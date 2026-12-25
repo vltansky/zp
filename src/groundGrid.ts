@@ -27,6 +27,7 @@ import {paintStationApron,stationApron} from './stationApron.ts'
 import {hasUnionVerge,paintUnionVerge} from './unionTrees.ts'
 import {parkContacts,paintParkSoil,paintParkPaving,paintUpperCourt} from './parkPaving.ts'
 import {collegeForecourt,collegeVerge,paintCollegeVerge} from './collegeVerge.ts'
+import {islandPaved,paintIsland} from './khortytsia/plans.ts'
 import {onMemorialCourt,paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {memorialPaving} from './memorySites.ts'
@@ -115,7 +116,7 @@ export function paved(px:number,pz:number){
   }
   return px>972&&px<1064&&pz>48&&pz<167&&collegeWalks.some(p=>inside(px,pz,p))||yardSurfaces.some(p=>inside(px,pz,p))||pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
-    onMemorialCourt(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
+    onMemorialCourt(px,pz)||islandPaved(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
     px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
     const dx=px-x,dz=pz-z
     return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
@@ -551,6 +552,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     }
   }
   paintMemorialCourts(g,x,z,size)
+  paintIsland(g,x,z,size)
   if(x<4251&&x+size>4184&&z<2712&&z+size>2646){
     g.beginPath();pointPath(g,libraryCourt,true);g.fillStyle='#0014de';g.fill()
   }

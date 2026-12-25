@@ -45,6 +45,7 @@ import {axis as damAxis} from './damba.ts'
 import {riverMastSites} from './riverMastPlan.ts'
 import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
+import {islandSites} from './khortytsia/index.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
 import {finish} from './startupWork.ts'
 import {random,type World} from './geography.ts'
@@ -582,6 +583,7 @@ export function landmarks(w:World){
   const stockade=w.city.areas.find(a=>a.type==='palisade')?.p??[]
   stamp('sich',[[-2603.96,-848.17],...stockade],120,s=>sich(w,s))
   stamp('khortytsia-trail',trailBoards.map(({p})=>p),8,s=>khortytsiaTrail(w,s))
+  for(const site of islandSites)stamp(site.name,site.points,site.margin,(s,out)=>site.draw(w,s,out))
   stamp('rainbow-cascade',[terrace(0,-bay),terrace(0,6*bay)],45,(s,out)=>rainbow(w,s,out))
   const lake=w.city.areas.filter(a=>a.type==='water'&&a.p.some(([x,z])=>Math.hypot(x-570,z-1824)<50))
   stamp('lakeside',[bridgePoint(0,0),...lake.flatMap(a=>a.p)],20,s=>lakeside(w,s))
@@ -717,7 +719,7 @@ function* balka(w:World,s:Site){
 
 function sich(w:World,s:Site){
   const rnd=random(447)
-  const oak=()=>[0x9c876f,0x998874,0x907f69,0x93836e,0x998875][Math.floor(rnd()*5)]
+  const oak=()=>[0x716e67,0x68655e,0x7b7770,0x615d56,0x6e6a61][Math.floor(rnd()*5)]
   church(w,s)
   const towers=w.city.buildings.filter(b=>b.id===532082992||b.id===532082993)
   for(const b of towers)for(const gate of rows.get(b)??[])timberGate(s,gate,b.id===532082993,w.height)
@@ -735,7 +737,7 @@ function sich(w:World,s:Site){
     for(let i=0;i<24;i++)s.put(0,i*.285-.35,0,width,.278,width,oak(),bit,wall)
     s.put(0,5.2,0,width*1.08,.28,width*1.08,0x69533c)
     for(const a of [-.45,0,.45])for(const b of [-.45,0,.45])s.put(width*a,7.2,width*b,.22,2.6,.22,0x7c634b)
-    s.put(0,10.28,0,width+.75,4.1,width+.75,0x514334,towerRoof,wall)
+    s.put(0,10.28,0,width+.75,4.1,width+.75,0x5f625e,towerRoof,wall)
     s.put(0,12.72,0,.16,2,.16,0x776241,rod)
   }
 }

@@ -64,7 +64,7 @@ export function church(w:World,s:Site){
       const n=Math.ceil(height/.244),step=height/n
       for(let i=0;i<n;i++){
         const size=radius+rnd()*.035
-        s.put(0,base+(i+.5)*step,0,size,step*.981,size,[0xf5f6f8,0xebeef2,0xe2e1e6,0xe5e0e1][Math.floor(rnd()*4)],body,log)
+        s.put(0,base+(i+.5)*step,0,size,step*.981,size,[0xc6c8c4,0xbcbdb8,0xb2b3ae,0xb7b6b0][Math.floor(rnd()*4)],body,log)
         for(let k=0;k<8;k++){
           const a=(.5+k)*Math.PI/4,u=Math.cos(a)*size,v=Math.sin(a)*size
           const angle=(k+(i%2))*Math.PI/4
@@ -74,7 +74,7 @@ export function church(w:World,s:Site){
       s.put(0,base+height/2,0,radius-.07,height,radius-.07,0x483628,body)
     }
     function eaves(base:number,height:number,radius:number){
-      s.put(0,base+height/2,0,radius,height,radius,0xf1f0ed,roof,tiles)
+      s.put(0,base+height/2,0,radius,height,radius,0xd2d6d8,roof,tiles)
       s.put(0,base-.095,0,radius*.98,.19,radius*.98,0x695e51,body)
       for(let k=0;k<8;k++){
         const a=(.5+k)*Math.PI/4,u=Math.cos(a)*radius,v=Math.sin(a)*radius

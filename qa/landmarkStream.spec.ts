@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import * as T from 'three'
+import {markCullBox,withFrustumCull} from '../src/sceneCull.ts'
 import {LandmarkStream,landmarkBounds,type LandmarkWork} from '../src/landmarkStream.ts'
 
 test('the opening loads the nearby landmark footprint before farther districts',()=>{
@@ -45,4 +47,37 @@ test('jumping elsewhere can pause an unfinished site and resume it without rebui
   assert.equal(stream.load(0,0,100,0),true)
   assert.equal(stream.load(0,0,100,0),true)
   assert.deepEqual(events,['start','jump','finish'])
+})
+
+test('a landmark too far away to cast a shadow here does not redraw the shadows',()=>{
+  const stream=new LandmarkStream([
+    {bounds:landmarkBounds([[300,0]],2),build(){}},
+    {bounds:landmarkBounds([[2600,0]],2),build(){}}
+  ])
+  assert.equal(stream.load(0,0,3000,Infinity),true)
+  assert.equal(stream.revision,2)
+  assert.equal(stream.casters,1)
+})
+
+test('a landmark is skipped whole only past the range of its farthest part',()=>{
+  const scene=new T.Scene(),site=new T.Group(),camera=new T.PerspectiveCamera(60,1,.1,5000)
+  for(const [x,reach] of [[-20,150],[20,400]]){
+    const part=new T.LOD()
+    part.position.set(x,0,0)
+    part.addLevel(new T.Mesh(new T.BoxGeometry(4,4,4)),0)
+    part.addLevel(new T.Object3D(),reach)
+    site.add(part)
+  }
+  scene.add(site)
+  site.updateMatrixWorld(true)
+  markCullBox(site)
+  const drawn=(z:number,view:T.Camera=camera)=>{
+    view.position.z=z;view.updateMatrixWorld(true)
+    return withFrustumCull(view,scene,()=>site.visible)
+  }
+  assert.equal(drawn(300),true)
+  assert.equal(drawn(400),true)
+  assert.equal(drawn(420),false)
+  assert.equal(site.visible,true)
+  assert.equal(drawn(420,new T.OrthographicCamera(-50,50,50,-50,1,1000)),true)
 })

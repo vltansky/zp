@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {RegisterLandmark,Site} from './landmarks.ts'
 import type {World} from './geography.ts'
-import {genericMonuments,formOf,footprint,ring,type GenericMonument} from './genericMonumentPlan.ts'
+import {genericMonuments,formOf,footprint,type GenericMonument} from './genericMonumentPlan.ts'
 import {head} from './monuments.ts'
 
 // Shared low-poly parts; every colour is an instance tint on the site material.
@@ -183,10 +183,6 @@ function sculpt(s:Site,m:GenericMonument,form:string):Face|undefined{
       s.put(0,.75,0,.6,1.5,.45,0x9a8b78,rough)
       s.put(0,1.55,0,.32,.36,.3,0x9a8b78,ball)
       return
-    case 'circle':
-      s.put(0,.6,0,.6,1.2,.5,0x8f8577,rough)
-      for(const [u,v] of ring)s.put(u,.45,v,.5,.95,.4,0x968b7c,rough,undefined,Math.atan2(u,v))
-      return
     case 'wallPlaque':
       s.put(0,2.1,.015,.72,.5,.03,black)
       return [0,2.1,.032,.64,.42]
@@ -197,14 +193,14 @@ function sculpt(s:Site,m:GenericMonument,form:string):Face|undefined{
 // Granite apron levelled at the centre; its skirt reaches the lowest corner.
 function apron(s:Site,w:World,m:GenericMonument,form:string,y:number){
   if(form==='wallPlaque'||form==='idol')return
-  const [fw,fd]=footprint(m),r=form==='circle'?11:0,aw=r||fw+1.6,ad=r||fd+1.6
+  const [fw,fd]=footprint(m),aw=fw+1.6,ad=fd+1.6
   const c=Math.cos(m.yaw),n=Math.sin(m.yaw)
   let low=y
   for(const [u,v] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
     low=Math.min(low,w.ground(m.p[0]+u*aw/2*c+v*ad/2*n,m.p[1]-u*aw/2*n+v*ad/2*c))
   }
   const bottom=low-y-.3
-  s.put(0,(bottom+.06)/2,0,aw,.06-bottom,ad,form==='circle'?0x8d8270:paving,form==='circle'?drum:undefined)
+  s.put(0,(bottom+.06)/2,0,aw,.06-bottom,ad,paving)
 }
 
 let atlas:T.MeshStandardMaterial|undefined

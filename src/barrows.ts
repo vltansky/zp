@@ -13,11 +13,27 @@ export const barrows=[
   {way:1446011509,x:256.96,z:4087.67,r:6.24,rise:1.3},
   {way:1446231103,x:182.36,z:4262.1,r:6.72,rise:1.55}
 ]
+// The first barrow group beside the Sich. OSM maps the two mounds rebuilt in
+// 2005 as points; the third is a mark of the reserve's guide map. Radii and
+// rises are estimates, kept clear of the surveyed paths.
+export const sichBarrows=[
+  {node:13284670879,x:-2730.21,z:-871.07,r:4.7,rise:2.1},
+  {node:13284675219,x:-2738.54,z:-867.27,r:4.4,rise:2},
+  {x:-2758,z:-733,r:9.5,rise:2.2}
+]
+// Every height query passes here, so each group is rejected by its box first.
+const groups=[barrows,sichBarrows].map(mounds=>({
+  mounds,
+  west:Math.min(...mounds.map(b=>b.x-b.r)),east:Math.max(...mounds.map(b=>b.x+b.r)),
+  north:Math.min(...mounds.map(b=>b.z-b.r)),south:Math.max(...mounds.map(b=>b.z+b.r))
+}))
 export function barrowRise(x:number,z:number){
-  if(x<149||x>265||z<4080||z>4270)return 0
-  for(const b of barrows){
-    const s=((x-b.x)**2+(z-b.z)**2)/(b.r*b.r)
-    if(s<1)return b.rise*(1-s)**2
+  for(const {mounds,west,east,north,south} of groups){
+    if(x<west||x>east||z<north||z>south)continue
+    for(const b of mounds){
+      const s=((x-b.x)**2+(z-b.z)**2)/(b.r*b.r)
+      if(s<1)return b.rise*(1-s)**2
+    }
   }
   return 0
 }
@@ -37,7 +53,7 @@ export const uprightStones=[
 // The terrain mesh splits each four-metre square on the same diagonal.
 // Sampling the smooth hill directly would leave the stelae above the mesh.
 export function barrowGrade(x:number,z:number){
-  if(x<144||x>268||z<4076||z>4276)return 0
+  if(!groups.some(g=>x>g.west-terrainStep&&x<g.east+terrainStep&&z>g.north-terrainStep&&z<g.south+terrainStep))return 0
   const i=Math.floor(x/terrainStep)*terrainStep,j=Math.floor(z/terrainStep)*terrainStep
   return terrainY(x-i,z-j,1,k=>barrowRise(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
 }

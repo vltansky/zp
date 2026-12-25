@@ -4,7 +4,7 @@ import type {Point} from './types.ts'
 // monumentPlan.ts. The OSM node fixes the centre; yaw turns the plaque (+z)
 // toward the nearest street or path. Dates and removals: docs/monuments.md.
 export type Archetype='figure'|'group'|'relief'|'bust'|'stele'|'obelisk'|'flame'|'cross'|'plaque'|'wallPlaque'|
-  'idol'|'circle'|'gun'|'tank'|'turret'|'jet'|'tractor'|'engine'
+  'idol'|'gun'|'tank'|'turret'|'jet'|'tractor'|'engine'
 export interface GenericMonument {node:number;p:Point;yaw:number;name?:string;memorial?:string;form?:Archetype;
   plaque?:string;pose?:'mace'|'cross';small?:boolean;since:string}
 
@@ -28,7 +28,6 @@ export const genericMonuments:GenericMonument[]=[
   {node:13724209198,p:[5553.8,-1226],yaw:.61,memorial:'plaque',form:'wallPlaque',plaque:'Михайло Якович Билкін, 4 січня 1950 року',since:'Soviet street plaque'},
   {node:13961871567,p:[5450.52,5306.97],yaw:2.24,name:'Пам\'ятна табличка Сосюра',memorial:'plaque',form:'wallPlaque',plaque:'Володимир Сосюра',since:'date unknown'},
   {node:13269833201,p:[171.54,4222.25],yaw:1.29,name:'Половецька баба',since:'medieval stone figure'},
-  {node:6534024185,p:[-3723.57,1678.64],yaw:-2.94,name:'Святилище доби бронзи',since:'re-erected early 2000s'},
   {node:1672652107,p:[-2398.78,-2722.03],yaw:-.5,name:'МЛ-20',plaque:'152-мм гаубиця-гармата МЛ-20',since:'1975, removed 2022'},
   {node:7052315575,p:[4325.97,-1251.65],yaw:-2.75,name:'Т-34-76 (башта)',since:'Soviet display, date unknown'},
   {node:7052315571,p:[7271.48,1999.69],yaw:.09,name:'Аеро Л-29 «Дельфін»',plaque:'Л-29 «Дельфін»',since:'Soviet display, date unknown'},
@@ -42,6 +41,7 @@ export const genericMonuments:GenericMonument[]=[
 // and are not in OSM, so the summer-2016 city shows neither.
 // `late` marks the ones installed after summer 2016.
 export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=[
+  {node:6534024185,p:[-3723.57,1678.64],reason:'rebuilt from the excavation photographs in khortytsia/sanctuaries.ts'},
   {node:13269833202,p:[158.04,4246.78],reason:'rebuilt as the open iron beacon in memorySites.ts'},
   {node:12501154301,p:[-1132.85,-1067.92],reason:'second Khmelnytskyi point mapped 2025; the 1995 statue is node 14076500539'},
   {node:7446798460,p:[5448.26,3454.35],reason:'students killed in the Russo-Ukrainian war, after 2022',late:true},
@@ -60,7 +60,7 @@ export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=
   {node:9485619043,p:[5498.65,3629.49],reason:'mural on the puppet theatre, December 2018',late:true},
   {node:2229201334,p:[4146.48,3015.58],reason:'tagged «Пусто» (empty), nothing identified'},
   {node:7052315576,p:[-1018.39,-1756.01],reason:'Mi-2 on the «Платінум» roof, rendered by miTwo.ts'},
-  {node:7052019451,p:[1857.49,5571.05],reason:'Chaika boat inside a horse-theatre building outline, date unknown'},
+  {node:7052019451,p:[1857.49,5571.05],reason:'the raised Chaika in the museum hangar, rendered by khortytsia/horseTheatre.ts'},
   {node:13235004883,p:[-63.14,528.03],reason:'unnamed, first mapped 2025; cannot be dated'},
   {node:13541637109,p:[-1261.44,1892.33],reason:'unnamed, first mapped 2026; cannot be dated'},
   {node:14184728339,p:[-2857.94,-3301.57],reason:'unnamed, first mapped 2026; cannot be dated'},
@@ -77,7 +77,6 @@ export function classify(name='',memorial=''):Archetype{
   if(/паротяг/.test(n))return 'engine'
   if(/л-29|літак/.test(n))return 'jet'
   if(/універсал|трактор/.test(n))return 'tractor'
-  if(/святилище/.test(n))return 'circle'
   if(/баба|бекет/.test(n))return 'idol'
   if(/^комбат/.test(n))return 'relief'
   if(/^братська могила/.test(n))return 'stele'
@@ -93,26 +92,19 @@ export const formOf=(m:GenericMonument)=>m.form??classify(m.name,m.memorial)
 // Lower step across (x) and along (z): the collision capsule follows the longer side.
 const footprints:Record<Archetype,[width:number,depth:number]>={
   figure:[2.3,2.3],group:[3.3,3.3],relief:[4.8,1.6],bust:[1.2,1.1],stele:[2,1],obelisk:[2.1,2.1],flame:[2.6,2.6],
-  cross:[1.5,1],plaque:[1.6,1],wallPlaque:[0,0],idol:[.7,.6],circle:[.7,.6],gun:[2.4,6.2],tank:[3.4,7.4],
+  cross:[1.5,1],plaque:[1.6,1],wallPlaque:[0,0],idol:[.7,.6],gun:[2.4,6.2],tank:[3.4,7.4],
   turret:[2.4,2.4],jet:[1.2,1.2],tractor:[1.9,3.4],engine:[3,9.6]
 }
 export function footprint(m:GenericMonument):[number,number]{
   const [w,d]=footprints[formOf(m)]
   return m.small?[w*.75,d*.75]:[w,d]
 }
-// The Bronze Age ring: standing stones about 4.6 m from the centre.
-export const ring=Array.from({length:9},(_,i):Point=>[4.6*Math.sin(i*Math.PI*2/9),4.6*Math.cos(i*Math.PI*2/9)])
 
 export function genericBarriers(line:(a:Point,b:Point,r:number)=>void){
   for(const m of genericMonuments){
     const form=formOf(m),[x,z]=m.p,{yaw}=m
     if(form==='wallPlaque')continue
     const world=(u:number,v:number):Point=>[x+u*Math.cos(yaw)+v*Math.sin(yaw),z-u*Math.sin(yaw)+v*Math.cos(yaw)]
-    if(form==='circle'){
-      line(m.p,m.p,.35)
-      for(const [u,v] of ring){const s=world(u,v);line(s,s,.3)}
-      continue
-    }
     const [w,d]=footprint(m),half=Math.abs(w-d)/2
     if(w>=d)line(world(-half,0),world(half,0),d/2)
     else line(world(0,-half),world(0,half),w/2)

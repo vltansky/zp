@@ -236,10 +236,23 @@ ${riverWater}
    clockApron*=1.-.31*loop-.26*smoothstep(.46,.494,max(grout.x,grout.y));
    foot=mix(foot,clockApron,clockWeight);
  }
- float sich=1.-smoothstep(14.,19.,length((st-vec2(-2621.,-808.))*vec2(.83,1.)));
+ float sich=0.;
+ vec2 yardAxis=st-vec2(-2640.,-818.);
+ if(dot(yardAxis,yardAxis)<8400.){
+   // Pale gravel runs from the entrance tower across the square to the
+   // belfry and along the lane of the trade suburb.
+   vec2 wing=yardAxis-vec2(32.,23.);
+   float reach=length(wing-vec2(30.,36.)*clamp(dot(wing,vec2(30.,36.))/2196.,0.,1.))+20.;
+   wing=yardAxis-vec2(-7.,-15.);
+   reach=min(reach,length(wing-vec2(-18.,-26.)*clamp(dot(wing,vec2(-18.,-26.))/1000.,0.,1.))+21.5);
+   wing=yardAxis-vec2(-32.,-50.);
+   reach=min(reach,length(wing-vec2(-32.,-7.5)*clamp(dot(wing,vec2(-32.,-7.5))/1080.,0.,1.))+21.);
+   reach=min(reach,length(yardAxis-vec2(16.,6.)));
+   sich=1.-smoothstep(21.5,26.5,reach+(noiseVal.g-.2)*4.);
+ }
  if(sich>0.){
    vec3 sand=textureGrad(soil,st*.31,stDx*.31,stDy*.31).rgb*vec3(3.51,3.84,3.93);
-   ground=mix(ground,mix(sand,textureGrad(paver,st*.19,stDx*.19,stDy*.19).rgb*vec3(2.47,2.36,2.12),.65),sich);
+   ground=mix(ground,mix(sand,textureGrad(paver,st*.19,stDx*.19,stDy*.19).rgb*vec3(2.47,2.36,2.12),.65)*vec3(1.32,1.4,1.5),sich);
  }
  float poliak=1.-smoothstep(60.,85.,length(st-vec2(123.,-440.)));
  // The 2015 view across the 171A shop shows a pale stone strip between

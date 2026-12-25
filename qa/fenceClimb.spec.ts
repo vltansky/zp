@@ -9,7 +9,7 @@ import type {Cell} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sichStockade,campusFences}=await importSource(`
+const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sichStockade,campusFences,rails,theatre}=await importSource(`
   export {World} from './src/geography.ts'
   export {Player} from './src/motion.ts'
   export {buildLandmarkObstacles} from './src/landmark-collision.ts'
@@ -17,6 +17,7 @@ const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sich
   export {lots} from './src/lotFence.ts'
   export {fields,fences} from './src/footballPlan.ts'
   export {sichStockade} from './src/sichStockade.ts'
+  export {rails,palisade as theatre} from './src/khortytsia/plans/horseTheatre.ts'
   export {fenceRuns as campusFences} from './src/gymnasiumPlan.ts'`)
 const w=new World(city),p=new Player(w),landmark=buildLandmarkObstacles(w.city)
 p.obstacle=(x:number,z:number,r:number,_moving:boolean,climb:Climb)=>landmark(x,z,r,p.y,climb)
@@ -47,6 +48,7 @@ const classes:Record<string,Point[][]>={
   mapped:spans.filter(d=>barrierHeight(d)!<=climbReach&&!d.id.includes('w109161124')).map(d=>d.p),
   yards:yard.filter((_,i)=>i%25===0).map(([x,z,u,v])=>[[x,z],[u,v]] as Point[]),
   gymnasium:campusFences(),
+  arena:rails,
 }
 // A try fails only where there is nowhere to come down: a house, a parked
 // car, water or a deep drop right behind the fence.
@@ -79,12 +81,12 @@ test('walking into a fence without a jump still stops',()=>{
   }
 })
 
-test('the Sich palisade and the football cages stay out of reach',()=>{
+test('the Sich and theatre palisades and the football cages stay out of reach',()=>{
   const cages=fields.flatMap((f:{x:number;z:number;angle:number})=>fences(f).map((s:Point[])=>s.map(([x,z])=>
     [f.x+x*Math.cos(f.angle)-z*Math.sin(f.angle),f.z+x*Math.sin(f.angle)+z*Math.cos(f.angle)] as Point)))
   const palisade=sichStockade(w.city).spans.filter(([a,b]:Point[])=>Math.hypot(b[0]-a[0],b[1]-a[1])>3)
   assert.ok(cages.length>10&&palisade.length>5)
-  for(const s of [...cages,...palisade])for(const side of [-1,1])assert.notEqual(attempt(s,side).result,'over',String(s))
+  for(const s of [...cages,...palisade,...theatre.filter(([a,b]:Point[])=>Math.hypot(b[0]-a[0],b[1]-a[1])>3)])for(const side of [-1,1])assert.notEqual(attempt(s,side).result,'over',String(s))
 })
 
 test('the climb is smooth: no teleport, the feet pass near the top edge',()=>{
