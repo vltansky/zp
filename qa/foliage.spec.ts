@@ -125,6 +125,9 @@ test('foliage color shaders gate clump loops, leaf normals, and near-crown scatt
     assert.equal(shootLeaves.userData.thin,true)
     assert.equal(shootLeaves.userData.noShadow,true)
     assert.equal(leafShadow(shootLeaves),undefined)
+    // Three adds the sky light in this chunk. The shoots once dropped it, went
+    // black in shade and carried a pale texture to make up for it in the sun.
+    assert.ok(compileHook(shootLeaves).fragmentShader.includes('#include <lights_fragment_end>'))
   }finally{
     restore()
   }

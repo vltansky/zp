@@ -39,7 +39,11 @@ class LeafMesh{
     const base=this.position.length/3,{p}=this
     this.lean.setFromUnitVectors(up,out).multiply(this.turn.setFromAxisAngle(up,turn))
     for(const [u,v] of corners){
-      p.set(u*size*(column?1.3:1),v*size*1.12,size*(.17*Math.sin(v*Math.PI)-.12*Math.abs(u))).applyQuaternion(this.lean).add(at)
+      p.set(u*size,v*size*1.12,size*(.17*Math.sin(v*Math.PI)-.12*Math.abs(u))).applyQuaternion(this.lean)
+      // A poplar is about four times as tall as wide. Undo that here, or its
+      // leaves hang as long smears.
+      if(column)p.set(p.x*1.7,p.y*.45,p.z*1.7)
+      p.add(at)
       // The tip of a long shoot may not outgrow the silhouette it replaces.
       const r=Math.hypot(p.x,p.z)
       if(r>.45)p.setX(p.x*.45/r).setZ(p.z*.45/r)

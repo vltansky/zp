@@ -137,6 +137,33 @@ const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.715
 // Light passing through a leaf comes out green, not yellow.
 const throughLeaf='vec3(.62,.9,.36)'
 
+// One tree is drawn with crossed cards, fans of shoots or, close by, fine
+// clusters. Light them all as one round body, so that no layer stands out
+// pale against another and no plane shows its own flat side.
+//
+// The crossed cards also threw hard shadows on each other: half a crown went
+// black along a straight line. Look the sun up where its ray enters the
+// crown instead. Walls and neighbouring trees still shade it, and its own far
+// side turns away from the sun through the normal. The offset is linear in the
+// position, so it interpolates exactly, and it costs no extra shadow sample.
+const bodyVertex=(half:string,middle:string)=>`
+  vec3 bodySize=${half}*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[0].xyz));
+  vec3 bodyAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-(modelMatrix*instanceMatrix*vec4(0.,${middle},0.,1.)).xyz;
+  crownBody=mat3(viewMatrix)*(bodyAt/bodySize);
+  #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+    mat4 sunMatrix=directionalShadowMatrix[0];
+    vec3 toSun=-normalize(vec3(sunMatrix[0][2],sunMatrix[1][2],sunMatrix[2][2]));
+    worldPosition.xyz+=toSun*(length(bodySize*toSun)+.4-dot(bodyAt,toSun));
+  #endif
+  #include <shadowmap_vertex>`
+// The visible surface of that body, on the viewer's side. Needs viewDir.
+const bodyNormal=`
+  float bodyDepth=dot(crownBody,viewDir);
+  vec3 bodyN=normalize(crownBody+viewDir*(.85*(sqrt(max(0.,bodyDepth*bodyDepth+1.-dot(crownBody,crownBody)))-bodyDepth)));`
+// Single leaves catch the sun while the gaps between them stay dark. The
+// texture knows which is which, so let it steer the sunlight as well.
+const leafSpeckle='reflectedLight.directDiffuse*=mix(.55,1.8,smoothstep(.015,.15,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
+
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=diffuseSrcs.map((src,i)=>{
   const m=new T.MeshStandardMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86})
@@ -314,24 +341,27 @@ shootLeaves.userData.noShadow=true
 const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolean)=>{
   windUniforms(s)
   s.uniforms.fineRange=fineRange
-  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage;\n'+fineCode+
+  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+
     s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
       '#include <begin_vertex>','#include <begin_vertex>'+windCode+(detailed?'\ncoverage=fineFade();':
-      '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));'))
+      '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));')).replace(
+      '#include <shadowmap_vertex>',bodyVertex('vec3(.45,.42,.45)','.1'))
 }
 const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
   bendShoots(s,detailed)
-  s.fragmentShader='varying float coverage;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader='varying float coverage; varying vec3 crownBody;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec3 face=cross(dFdx(vViewPosition),dFdy(vViewPosition));
     float facing=abs(dot(normalize(face),normalize(vViewPosition)));
-    diffuseColor.a*=coverage*smoothstep(.08,.34,facing);
+    diffuseColor.a*=coverage*smoothstep(.16,.46,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
     ${summerLeaf}
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
+    vec3 viewDir=normalize(vViewPosition);${bodyNormal}
     ${detailed?`// The normals point out of the crown on both faces of a leaf.
-    normal=normalize(.95*up+faceDirection*normal);`:'normal=normalize(up+.54*normal);'}
-  `).replace('#include <lights_fragment_end>',`
+    normal=normalize(bodyN+.3*up+.35*faceDirection*normal);`:'normal=normalize(bodyN+.3*up+.35*normal);'}
+  `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    ${leafSpeckle}
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
       float light=smoothstep(0.,.32,dot(sun,up));
@@ -520,7 +550,7 @@ unifiedLeaves.onBeforeCompile=s=>{
   s.vertexShader=`attribute vec2 cardVert; attribute float backed,aSpecies;
     uniform vec4 crownBands[48]; uniform float windTime,fineRange;
     varying vec2 vLeafUv; varying float vSpecies,rimFade,crownHue,coverage,canopyLevel,clumpSeed;
-    varying vec3 crownRight;`+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
+    varying vec3 crownRight,crownBody;`+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
     '#include <begin_vertex>',`#include <begin_vertex>${unifiedVertDecode}
     float cardRise=(cardPos.y-yBot)/(.52-yBot);
     float cardFine=backed>.5&&sIdx!=4?7.:0.;
@@ -534,12 +564,13 @@ unifiedLeaves.onBeforeCompile=s=>{
     #ifdef USE_INSTANCING
       crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
     #endif
-    crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${clumpSeedCode}`)
+    crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${clumpSeedCode}`).replace(
+    '#include <shadowmap_vertex>',bodyVertex('vec3(max(-crownBands[sIdx*4+1].x,crownBands[sIdx*4+1].y),.5*(.52-yBot),max(-crownBands[sIdx*4+1].x,crownBands[sIdx*4+1].y))','.5*(.52+yBot)'))
   s.fragmentShader=`uniform sampler2D crownNormal;
     uniform highp sampler2DArray leafDiffuseArray;
     uniform highp sampler2DArray leafNormalArray;
     varying vec2 vLeafUv;
-    varying vec3 crownRight;
+    varying vec3 crownRight,crownBody;
     varying float vSpecies,rimFade,crownHue,coverage,canopyLevel;
     ${clumpCode}
   `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -551,7 +582,9 @@ unifiedLeaves.onBeforeCompile=s=>{
     // Gate clump Voronoi, spray noise, and leaf normal-map relief together
     // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
     float detailFade=1.-smoothstep(45.,110.,viewDist);
-    if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);
+    // The Streets GL photographs are twice as pale as the baked crowns: meet halfway.
+    if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9)*(speciesLayer<3.5?.62:1.);
+    else diffuseColor.rgb*=1.3;
     ${summerLeaf}
     if(rimFade!=0.){
       float hue=crownHue*2.-1.;
@@ -589,10 +622,9 @@ unifiedLeaves.onBeforeCompile=s=>{
       roughnessFactor=clamp(roughnessFactor+(.11*length(leafN.xy)-.13*max(leafN.z,0.))*detailFade,.68,.98);
     }
     vec3 shape=(hasHull?hull:texture2D(crownNormal,vLeafUv).rgb)*2.-1.;
-    vec3 forward=normalize(cross(crownRight,up));
-    vec2 tilt=shape.xy*.78+branch.xy*.48-leafClump.xy*.55;
-    normal=normalize(up*(.94+tilt.y*.69)+crownRight*tilt.x+
-      forward*dot(forward,viewDir)*(.24+.2*shape.z));
+${bodyNormal}
+    vec2 relief=branch.xy*.6-leafClump.xy*.5;
+    normal=normalize(bodyN+up*(.3+relief.y)+crownRight*relief.x);
   `).replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
     float leafAccess=1.;
@@ -602,7 +634,8 @@ unifiedLeaves.onBeforeCompile=s=>{
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
       reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
-      reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
+      reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
+      ${leafSpeckle}
       leafAccess=mix(.43,1.,crownAO);
     }
     #if NUM_DIR_LIGHTS > 0
