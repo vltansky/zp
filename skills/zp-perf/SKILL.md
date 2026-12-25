@@ -55,6 +55,17 @@ Run from the repository root after `pnpm build`:
 - **Do not cache `walls(b)` across all 48k buildings in a global `WeakMap`** — pins ~18 MB of `Wall` objects in V8 heap for the session.
 - **KTX2 / Basis Universal** is currently blocked by `qa/guard.json` `files` budgets (`basis_transcoder.wasm` is 515 KB) and standalone IIFE bundling (`build.mjs`). Prefer runtime cubemap/PMREM, decal, and URL-dedup VRAM cuts first.
 
+## Recurring agent regressions from git history (now guarded)
+
+History of `zp` (`49c45b3c`, `ab8e97a1`, `ee6c02c9`, `bfc25153`, `5f376659`, `aadb8ccf`, `9eb9699c`) shows feature and place commits repeatedly introducing the same 6 regressions. `qa/perfInvariants.spec.ts` now enforces the static ones automatically:
+
+1. **Hardcoded `anisotropy = 4|8` & oversized `>512px` procedural canvases**: always clamp `Math.min(N, device.anisotropy)` and scale `CanvasTexture`s by `Math.min(1, device.textureSize / Math.max(w, h))` before painting.
+2. **Unkeyed `onBeforeCompile` hooks**: every `onBeforeCompile` must set a deterministic `customProgramCacheKey` (with per-material constants passed as uniforms, never interpolated into GLSL).
+3. **Duplicate `new T.TextureLoader()` calls**: always use `sharedTexture` / `clonedTexture` from `src/textureCache.ts` so shared scans upload to VRAM once.
+4. **Disabling frustum culling (`frustumCulled = false`) or leaving static subtrees with `matrixAutoUpdate = true`**: compute a tight `boundingSphere` and freeze static `matrixAutoUpdate = matrixWorldAutoUpdate = false`.
+5. **Per-frame DOM layout reflows & scene-graph searches**: cache DOM sizes via `ResizeObserver` (never read `getBoundingClientRect()` / `offsetWidth` in `rAF`), cache bone/child lookups in a `Map` (never call `getObjectByName()` per frame), and avoid per-frame `new Vector3/Matrix4` allocations.
+6. **Synchronous WebGL stalls & unintended `transmission`**: never call `gl.finish` / `gl.readPixels` / `gl.getParameter` in runtime paths, and zero out unintended GLB `transmission` (`MeshPhysicalMaterial`) so Three.js does not render an extra full-scene refraction pass.
+
 ## Workflow per optimization batch
 
 1. Capture baseline with `pnpm guard` and `node qa/perfBreakdown.mjs` (plus `node qa/mobileBootProfile.mjs --throttle --cpu` for mobile boot/drive changes).

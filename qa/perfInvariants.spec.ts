@@ -97,3 +97,95 @@ test('baked World.build clears dead one-shot city fields without mutating caller
   assert.equal(raw.river.pages.length,originalPages)
   assert.equal(raw.surveyIndex.geometry.corners.length,originalCorners)
 })
+
+// Existing files allowed to construct their own TextureLoader (specialized
+// loaders or textureCache itself). New static image loads must use
+// sharedTexture / clonedTexture from src/textureCache.ts to prevent duplicate VRAM.
+const allowedTextureLoaders=new Set([
+  'src/complexions.ts',
+  'src/hairCards.ts',
+  'src/light.ts',
+  'src/openingStreet.ts',
+  'src/roomLight.ts',
+  'src/textureCache.ts',
+  'src/timberMap.ts',
+])
+
+test('no new src/ file instantiates TextureLoader directly instead of using textureCache.ts',()=>{
+  const extra=srcFiles.filter(f=>!allowedTextureLoaders.has(f)&&/new\s+(?:T\.)?TextureLoader\b/.test(read(f)))
+  assert.deepEqual(extra,[],'use sharedTexture/clonedTexture from src/textureCache.ts')
+})
+
+// Existing >512px CanvasTexture sites without inline device.textureSize scaling
+// (shopAtlas uses displayScale from shopGlass.ts; others are legacy).
+const legacyLargeCanvases=new Set([
+  'src/arcades.ts',
+  'src/kombat.ts',
+  'src/labourAlley.ts',
+  'src/poliakMarker.ts',
+  'src/shopAtlas.ts',
+  'src/trolleyBus.ts',
+])
+
+test('no new >512px CanvasTexture omits device.textureSize scaling',()=>{
+  const bad:string[]=[]
+  for(const file of srcFiles){
+    if(legacyLargeCanvases.has(file))continue
+    const text=read(file)
+    if(!text.includes('CanvasTexture')||text.includes('device.textureSize')||text.includes('device.mobile'))continue
+    for(const m of text.matchAll(/\.(?:width|height)\s*=\s*(\d+)/g)){
+      if(Number(m[1])>512){bad.push(`${file}: ${m[0]}`);break}
+    }
+  }
+  assert.deepEqual(bad,[],'scale procedural CanvasTextures >512px by Math.min(1, device.textureSize / maxDim)')
+})
+
+// Dynamic instance pools, sky/horizon domes, rain, and hidden-draw probes that
+// legitimately manage their own culling. New static meshes must keep frustum culling on.
+const allowedUnculled=new Set([
+  'src/aerialCity.ts',
+  'src/boatWake.ts',
+  'src/boats.ts',
+  'src/cafeHands.ts',
+  'src/craft.ts',
+  'src/craftParts.ts',
+  'src/crowd.ts',
+  'src/crowdFar.ts',
+  'src/crownDetail.ts',
+  'src/distantWoods.ts',
+  'src/driveLights.ts',
+  'src/farCountry.ts',
+  'src/farTraffic.ts',
+  'src/footContact.ts',
+  'src/hairCards.ts',
+  'src/hiddenDraws.ts',
+  'src/litter.ts',
+  'src/mapTrees.ts',
+  'src/movingCars.ts',
+  'src/openingTraffic.ts',
+  'src/openingWalkers.ts',
+  'src/personalEffects.ts',
+  'src/poolMirror.ts',
+  'src/rain.ts',
+  'src/riverHorizon.ts',
+  'src/stormBolt.ts',
+  'src/tyreTracks.ts',
+  'src/wheelBlur.ts',
+])
+
+test('no new src/ file disables frustum culling with frustumCulled = false',()=>{
+  const extra=srcFiles.filter(f=>!allowedUnculled.has(f)&&/frustumCulled\s*=\s*false/.test(read(f)))
+  assert.deepEqual(extra,[],'compute a tight boundingSphere instead of disabling frustumCulled')
+})
+
+// Legitimate one-time init/capability checks (never add per-frame sync GL stalls).
+const allowedSyncGl=new Set([
+  'src/aprilDrive.ts',
+  'src/hiddenDraws.ts',
+  'src/main.ts',
+])
+
+test('no new src/ file adds synchronous gl.finish/readPixels/getParameter calls',()=>{
+  const extra=srcFiles.filter(f=>!allowedSyncGl.has(f)&&/\b(?:gl|ctx)\.(?:finish|readPixels|getParameter)\s*\(/.test(read(f)))
+  assert.deepEqual(extra,[],'avoid synchronous WebGL pipeline stalls (finish/readPixels/getParameter)')
+})
