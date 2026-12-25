@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
-import {World,isDrive,type Edge} from '../src/geography.ts'
+import {World,distance,isDrive,nearest,type Edge} from '../src/geography.ts'
 import {velycharaBanks} from '../src/places/terrain/velychara.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
@@ -113,7 +113,10 @@ test('stair bridges to a high bank clear each road and keep both stair approache
         const a:Point=[lower.toe[0]+lower.u*(lower.run+depth/2),lower.toe[1]+lower.v*(lower.run+depth/2)]
         const b:Point=[f.toe[0]-f.u*depth/2,f.toe[1]-f.v*depth/2]
         path.splice(0,1,lower.toe,a,b)
-        assert.ok(w.street(...toe,false,true).d<3,'mapped toe is in the road')
+        // In the map the toe is in w1436487783. That way is a paved walk in the
+        // game since 25.12.2026 (docs/places/veselyi-rodzher.md); the turn stays.
+        const lane=w.city.roads.find(q=>q.id===1436487783)!
+        assert.ok(lane.p.slice(1).some((q,k)=>distance(toe,nearest(...toe,lane.p[k],q))<3),'mapped toe is in the lane')
         assert.ok(w.street(...lower.toe,false,true).d>5,'new toe must be off the road')
       }
       let y=w.height(...path[0])

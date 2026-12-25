@@ -34,7 +34,7 @@ import {nearVergeTree} from './vergeCrowns.ts'
 import {roadsideSpecies} from './streetSpecies.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
-import {avenueTrees,besideAvenue} from './avenueTrees.ts'
+import {besideAvenue,plantedTrees} from './avenueTrees.ts'
 import {krutVerge} from './krutVerge.ts'
 import {onPoliakSpan} from './poliakSpan.ts'
 import {nearPool} from './basinPlan.ts'
@@ -487,7 +487,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   avenueStreet(w,c,batch,blocks,lod,tree,bench)
   yield
-  for(const [x,z,h,d,species] of avenueTrees.get(key(c.i,c.j))??[]){
+  for(const [x,z,h,d,species] of plantedTrees(key(c.i,c.j))){
     // Lower limbs are cut for the footway; a spruce keeps its skirt.
     plant(x,z,h,species,species===Species.fir?0:Math.min(3.2,h*.3),d)
   }
