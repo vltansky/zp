@@ -35,6 +35,7 @@
   "cityRelay": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityRound": {"args":["{out}"]},
   "citySound": {},
+  "cityStall": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "citySpawn": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityTabs": {},
   "clockCrossing": {},

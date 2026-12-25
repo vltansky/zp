@@ -108,7 +108,8 @@ export class City {
     const room=this.room
     if(now-room.start>=1000){room.start=now;room.count=0}
     // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the seats.
-    if(!allow(p.frames,24))return this.drop(socket,dropReason.peer_rate)
+    // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
+    if(!allow(p.frames,240,10000))return this.drop(socket,dropReason.peer_rate)
     if(++room.count>seats*24)return this.drop(socket,dropReason.room_rate)
     if(raw==='ping')return this.send(socket,'pong')
     const event=decode(raw)

@@ -4,6 +4,7 @@ import type {Controls} from './control.ts'
 import {cityChat} from './cityChat.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
+import {sendBudget} from './sendBudget.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,roster,type Link} from './cityHud.ts'
@@ -42,6 +43,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let roomId:string|undefined
   let timedOut=false
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
+  let budget=sendBudget()
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
@@ -101,6 +103,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ui.room={...view,names:[...peers.keys()]}
     chat.status(view,link==='online'?chatOn:view.online)
   }
+  function post(ws:WebSocket,raw:string){
+    ws.send(raw)
+    if(budget.sent(raw==='ping')){
+      ws.send('ping')
+      budget.sent(true)
+    }
+  }
+  const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
   function send(text:string,retryDraft:boolean){
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
@@ -113,7 +123,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
     if(!retryDraft||!waiting)waiting=++request
-    try{socket.send(JSON.stringify({type:'chat',text,id:waiting}))}
+    try{post(socket,JSON.stringify({type:'chat',text,id:waiting}))}
     catch{
       waiting=0
       return chat.finish('Немає зв’язку')
@@ -232,12 +242,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const url=new URL(address)
     url.searchParams.set('v',revision)
     const ws=socket=new WebSocket(url)
+    budget=sendBudget()
     timedOut=false
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
-      if(e.data==='pong')return
+      if(e.data==='pong')return budget.pong(performance.now())
       const event:Event=JSON.parse(e.data)
       if(event.type==='welcome')telemetry?.connection.welcome(performance.now())
       receive(event)
@@ -257,7 +268,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   if(address)heartbeat(()=>{
     if(!socket)return
     if(Date.now()-lastSeen>30000){timedOut=true;socket.close()}
-    else if(socket.readyState===WebSocket.OPEN)socket.send('ping')
+    else if(socket.readyState===WebSocket.OPEN)post(socket,'ping')
   })
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
@@ -281,7 +292,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       settled()
       const p=ui.player
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
-      if(now-last>=interval&&(tabs||socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)){
+      if(now-last>=interval&&(tabs||ready(performance.now()))){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
         // Others see the person where they boarded a boat or the helicopter.
         const at=p.craft?.presence??p
@@ -294,7 +305,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         if(jump||still<2||now-last>5000){
           const pose:Pose={type:'pose',...state,seq:++seq,jump}
           if(tabs)tabs.pose(pose)
-          else socket?.send(JSON.stringify(pose))
+          else if(socket)post(socket,JSON.stringify(pose))
           jump=false
           previous=key
           last=now
@@ -306,7 +317,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)
-        else if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)socket.send(JSON.stringify(npc))
+        else if(socket&&ready(performance.now()))post(socket,JSON.stringify(npc))
       }
       actors.frame(dt,chat.lines,self,visible?newPosition(p):undefined)
     }

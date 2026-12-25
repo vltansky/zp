@@ -190,7 +190,7 @@ test('relay disconnects preserve 4004 and report only known reasons',async()=>{
     const closed:unknown[]=[]
     const socket={close:(...args:unknown[])=>closed.push(args),send(){throw Error('send failed')}}
     const now=Date.now()
-    room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(24).fill(now):[]})
+    room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(240).fill(now):[]})
     if(reason==='room_rate')room.room={start:now,count:2400}
     if(reason==='idle_timeout')room.flush()
     else room.receive(socket,reason==='invalid_frame'?'{}':'ping')
@@ -201,4 +201,34 @@ test('relay disconnects preserve 4004 and report only known reasons',async()=>{
   assert.equal(closeReason(4004,'private-text'),'unknown')
   assert.equal(closeReason(1006,'private-text'),'transport')
   assert.equal(closeReason(4001,'version'),'version')
+})
+
+// Replays the client's sending rules over a link that stalls, against a relay
+// that closes the socket on the 25th frame within a second.
+test('a stalled connection never delivers more frames than the relay accepts',async()=>{
+  const {sendBudget}=await import('../src/sendBudget.ts')
+  for(const rtt of [20,100,300,800])for(const stall of [0,1500,2500,5000,12000]){
+    const budget=sendBudget(),arrivals:number[]=[],pongs:number[]=[]
+    const held=(t:number)=>stall&&t>=5000&&t<5000+stall?5000+stall:t
+    let pose=-Infinity,npc=-Infinity,poses=0
+    const deliver=(now:number,ping:boolean)=>{
+      const at=held(now+rtt/2)
+      arrivals.push(at)
+      if(ping)pongs.push(at+rtt/2)
+    }
+    const post=(now:number,ping=false)=>{
+      deliver(now,ping)
+      if(budget.sent(ping)){deliver(now,true);budget.sent(true)}
+    }
+    for(let now=0;now<30000;now+=10){
+      while(pongs.length&&pongs[0]<=now){pongs.shift();budget.pong(now)}
+      if(now%10000===0)post(now,true)
+      if(now-pose>=100&&budget.free(now)){pose=now;poses++;post(now)}
+      if(now-npc>=200&&budget.free(now)){npc=now;post(now)}
+    }
+    const most=Math.max(...arrivals.map((t,i)=>arrivals.filter((u,j)=>j<=i&&u>t-1000).length))
+    assert.ok(most<=24,`rtt ${rtt}, stall ${stall}: ${most} frames in a second`)
+    const rate=poses/(30-stall/1000)
+    if(rtt<=300)assert.ok(rate>=6,`rtt ${rtt}, stall ${stall}: only ${rate.toFixed(1)} poses/s`)
+  }
 })
