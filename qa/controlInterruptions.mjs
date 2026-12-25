@@ -23,8 +23,19 @@ await withBrowser(async browser=>{
   for(const width of [540,1024,1280,1920]){
     await pc.setViewportSize({width,height:720})
     const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()
+    // The invitation to write to us stays in every state and clear of the street name.
+    for(const state of ['driving','passenger','sailing','looking']){
+      const invite=await pc.evaluate(state=>{
+        const had=document.body.classList.contains(state)
+        document.body.classList.add(state)
+        const box=q=>document.querySelector(q).getBoundingClientRect(),b=box('#requestHud'),place=box('#place')
+        if(!had)document.body.classList.remove(state)
+        return b.width>0&&b.left>=place.right&&b.right<=innerWidth&&b.top>=0
+      },state)
+      assert.ok(invite,'feedback invitation while '+state+' at '+width)
+    }
     assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
-    assert.equal(await pc.locator('#requestHud,#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
+    assert.equal(await pc.locator('#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
   }
   await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
   assert.equal((await pc.locator('#radar').boundingBox()).width,156,'walking keeps the driving minimap')
@@ -81,20 +92,20 @@ await withBrowser(async browser=>{
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})
     const blocked=await page.evaluate(()=>{
-      const ids=['base','Nitro','Space','radar','menuBtn','speed']
+      const ids=['base','Nitro','Space','radar','menuBtn','gamesBtn','requestHud','speed']
       const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
       return ids.filter((id,i)=>{
         const b=boxes[i]
         if(boxes.some((a,j)=>i!==j&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom))return true
         if(id==='speed')return false
         const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
-        return Math.min(b.width,b.height)<48||!hit?.closest('#'+id)
+        return Math.min(b.width,b.height)<(id==='requestHud'?44:id==='gamesBtn'?46:48)||!hit?.closest('#'+id)
       })
     })
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
     assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space',...width>height?['fullBtn']:[],'gamesBtn','menuBtn','radar'])
+    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space',...width>height?['fullBtn']:[],'gamesBtn','menuBtn','radar','requestHud'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)

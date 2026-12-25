@@ -109,12 +109,19 @@ body:not(.touchUi) #ride{border-right:0}
 #fullBtn span{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding:4px 7px;background:var(--panel);border-radius:7px;color:var(--muted);font-size:.8rem;white-space:nowrap;opacity:0;transition:opacity .16s;pointer-events:none}
 #fullBtn span kbd{color:var(--ink)}
 #fullBtn:is(:hover,:focus-visible) span{opacity:1}
-/* Desktop chip for I, next to the fullscreen button; touch players use the menu. */
+/* The standing invitation to write to us. It stays in play in both layouts: with the mouse
+   captured nobody can click it, so the desktop chip shows its key. Touch gets a short pill beside the star. */
 #requestHud{position:absolute;top:var(--pad);right:calc(var(--pad) + 42px);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 11px 0 6px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
 #requestHud kbd{min-width:1.7em;text-align:center;color:var(--accent);border-color:var(--accent)}
+#requestHud i{font-style:normal}
 #requestHud:is(:hover,:focus-visible){background:oklch(.24 .01 160/.92)}
-#fullBtn[hidden]+#requestHud{right:var(--pad)}
-.touchUi #requestHud,body:has(dialog[open]) #requestHud,.photograph #requestHud{display:none}
+.compactHud #requestHud,#fullBtn[hidden]+#requestHud{right:var(--pad)}
+body:not(.touchUi) #requestHud svg,.touchUi #requestHud i{display:none}
+.touchUi #requestHud{top:calc(var(--top) + 57px);right:calc(var(--pad) + var(--safeR,0px) + 55px);height:44px;padding:0 14px 0 11px;border-radius:22px;background:var(--glass)}
+.touchUi #requestHud svg{width:18px;height:18px;color:var(--accent)}
+body:has(dialog[open]) #requestHud,.photograph #requestHud,.touchUi.gaming #requestHud{display:none}
+/* The task panel is centred and needs the corner on a narrow window. */
+@media(max-width:900px){.gaming #requestHud{display:none}}
 .touchUi :is(#fullBtn,#horn,.keymap){display:none}
 .touchUi #menuBtn{width:48px;height:48px}
 .touchUi #chatMenu:not([hidden]){flex:1;min-height:44px;background:var(--panel);border-radius:10px}
@@ -566,7 +573,7 @@ body:not(.touchUi) .extras :is(#chatMenu,#requestBtn) svg{display:none}
 @media(max-width:520px){#search{margin-top:5vh}.badge{width:68px;font-size:.62rem}#searchHint span+span{display:none}}
 
 /* Compact desktop HUD. Keep route and interaction prompts independent of the instruments. */
-.touchUi #hudOption,.compactHud :is(#fullBtn,#requestHud),.compactHud.looking #cityChat:not(.writing) .cityBar{display:none}
+.touchUi #hudOption,.compactHud #fullBtn,.compactHud.looking #cityChat:not(.writing) .cityBar{display:none}
 .compactHud #ui{background:linear-gradient(0deg,#0003,transparent 16%)}
 .compactHud:not(.passenger) #place.arrived{animation:streetName 3s both}
 .compactHud #place{max-width:min(38vw,440px);text-shadow:0 1px 4px #000,0 1px 10px #0009}

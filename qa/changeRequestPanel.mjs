@@ -68,8 +68,8 @@ try{
   const pick=m=>page.locator(`#changeRequest .modes [data-mode=${m}]`).click()
   const stored=()=>page.evaluate(()=>localStorage.getItem('zp-change-mode'))
 
-  // The default HUD keeps the shortcut, the full layout adds a clickable chip.
-  assert.ok(await page.locator('#requestHud').isHidden())
+  // Both layouts keep the invitation on screen while playing.
+  assert.ok(await page.locator('#requestHud').isVisible(),'the default HUD invites feedback')
   await k.press('c')
   await page.locator('#fullHud').check()
   await k.press('Escape')
