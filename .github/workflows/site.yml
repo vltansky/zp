@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     # Per-shard group lets all shards of one run execute in parallel while
     # cancelling older shards on the same branch/PR.
     concurrency:
@@ -136,7 +136,8 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    # The specs only compute, and the Arm runners do that a third faster.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -149,7 +150,7 @@ jobs:
           node-version: '24.22.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node --test --test-shard=${{ matrix.shard }}/6 --test-concurrency=4 qa/*.spec.ts
+      - run: node --test --test-shard=${{ matrix.shard }}/8 --test-concurrency=4 qa/*.spec.ts
 
   # Work per frame, graphics memory, download size and picture statistics of the
   # built game against qa/guard.json. See docs/guard.md.
