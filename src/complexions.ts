@@ -3,8 +3,10 @@ import atlas from '../assets/complexions.webp'
 
 // Every body batch holds the same uniform. Keep Sam's original skin
 // through a late decode or a network failure without delaying startup.
+let shared:{map:{value:Texture|null};ready:{value:number}}|undefined
 export function complexions(){
-  const texture={map:{value:null as Texture|null},ready:{value:0}}
+  if(shared)return shared
+  const texture=shared={map:{value:null as Texture|null},ready:{value:0}}
   new TextureLoader().load(atlas,map=>{
     map.flipY=false
     map.colorSpace=SRGBColorSpace

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hem} from './hem.ts'
 import arms from '../data/forearms.json' with {type:'json'}
 
 // Use the same hand weights and pose texture for both arm lengths. Only
@@ -145,10 +146,7 @@ export function dressPlayer(body:T.Group){
   body.traverse(o=>{if(o instanceof T.SkinnedMesh)meshes.push(o)})
   const top=meshes.find(o=>o.material.name.endsWith('top'))!
   const skin=meshes.find(o=>o.material.name.endsWith('.body'))!
-  const g=new T.BufferGeometry()
-  for(const [key,a] of Object.entries(top.geometry.attributes))g.setAttribute(key,a)
-  g.setIndex(summerTop(top.geometry,false))
-  top.geometry=g
+  top.geometry=hem(top)
   top.material.side=T.DoubleSide
   const sleeves=new T.SkinnedMesh(forearms(false),skin.material)
   sleeves.name='Player forearms'

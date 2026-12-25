@@ -42,13 +42,30 @@ export function seatedArms(body:T.Group){
   return arms
 }
 
-export function fingers(body:T.Object3D){
-  const chain=(name:string)=>[1,2,3].map(i=>body.getObjectByName(name+'_0'+i+'_r')!)
+export function fingers(body:T.Object3D,side='_r'){
+  const chain=(name:string)=>[1,2,3].map(i=>body.getObjectByName(name+'_0'+i+side)!)
   const digits=['index','middle','ring','pinky'].map(chain),thumb=chain('thumb')
   // Simplified rigs (the tab transport fixture) have no finger joints.
   const bones=[...digits.flat(),...thumb].filter(Boolean)
-  const hand=body.getObjectByName('hand_r')!
-  return {bones,close(q:T.Quaternion,centre:T.Vector3,radius:number){
+  const hand=body.getObjectByName('hand'+side)!
+  // A hand lying on the table: palm down, knuckles raised, fingers loosely
+  // bent so that the tips touch the wood. The outer fingers bend more.
+  return {bones,rest(ahead:T.Vector3,inner:T.Vector3){
+    if(bones.length!==15)return
+    const axis=pos(digits[1][0]).sub(pos(hand)).normalize()
+    const from=pos(digits[0][0]).sub(pos(digits[3][0])).projectOnPlane(axis).normalize()
+    const to=inner.clone().addScaledVector(new T.Vector3(0,1,0),.12).projectOnPlane(axis).normalize()
+    rotate(hand,new T.Quaternion().setFromAxisAngle(axis,Math.atan2(axis.dot(from.clone().cross(to)),from.dot(to))))
+    for(const [i,[base,mid,tip]] of digits.entries()){
+      const spread=inner.clone().multiplyScalar(.13-.09*i),bend=.09*i
+      const way=(down:number)=>ahead.clone().add(spread).add(new T.Vector3(0,-down,0))
+      aim(base,pos(mid).sub(pos(base)),way(.02+bend*.5))
+      aim(mid,pos(tip).sub(pos(mid)),way(.52+bend))
+      rotate(tip,new T.Quaternion().setFromAxisAngle(inner.clone().cross(ahead).y>0?inner:inner.clone().negate(),.3))
+    }
+    aim(thumb[0],pos(thumb[1]).sub(pos(thumb[0])),ahead.clone().addScaledVector(inner,.75).add(new T.Vector3(0,-.12,0)))
+    aim(thumb[1],pos(thumb[2]).sub(pos(thumb[1])),ahead.clone().addScaledVector(inner,.2).add(new T.Vector3(0,-.12,0)))
+  },close(q:T.Quaternion,centre:T.Vector3,radius:number){
     if(bones.length!==15)return
     const axis=pos(digits[1][0]).sub(pos(hand)).normalize()
     const up=new T.Vector3(0,1,0).applyQuaternion(q)
@@ -67,7 +84,9 @@ export function fingers(body:T.Object3D){
       const dx=T.MathUtils.clamp(-p.sub(centre).dot(inward)-radius-.016,-length*.85,length*.85)
       const bend=inward.clone().multiplyScalar(dx).addScaledVector(across,-Math.sqrt(length*length-dx*dx))
       aim(base,link,bend)
-      aim(mid,pos(tip).sub(pos(mid)),across.clone().addScaledVector(inward,-.18))
+      aim(mid,pos(tip).sub(pos(mid)),across.clone().addScaledVector(inward,-.1))
+      // Share the curl with the last joint. Two joints alone fold flat.
+      rotate(tip,new T.Quaternion().setFromAxisAngle(up,.62))
     }
     aim(thumb[0],pos(thumb[1]).sub(pos(thumb[0])),inward.clone().multiplyScalar(.35).addScaledVector(up,.55).add(axis))
     aim(thumb[1],pos(thumb[2]).sub(pos(thumb[1])),axis.clone().addScaledVector(up,-.4))

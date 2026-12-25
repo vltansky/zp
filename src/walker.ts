@@ -11,6 +11,7 @@ import {footfall} from './footfall.ts'
 import {footContact} from './footContact.ts'
 import {knit,drape} from './knit.ts'
 import {dressPlayer} from './outfit.ts'
+import {playerLook} from './playerLook.ts'
 import {hairCards} from './hairCards.ts'
 import {crowd} from './crowd.ts'
 import * as T from 'three'
@@ -71,6 +72,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
     }
   })
   dressPlayer(body)
+  const look=playerLook(body)
   const arms=seatedArms(body)
   const shade=footContact(1,contact())
   body.add(shade.shadows)
@@ -102,6 +104,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       stairs.restore()
       chair.restore()
       body.visible=visible&&!p.drive
+      if(body.visible)look(dt)
       arms.visible=!!p.seat&&!visible&&!!drink?.seat
       if(p.seat){
         // Seated at a terrace table: hips over the cushion, facing the

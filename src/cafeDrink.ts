@@ -95,6 +95,7 @@ export function cafeDrink(){
     },
     frame(dt:number,yaw:number,pitch:number){
       if(!seat)return
+      kinds[seat.drink].fizz(dt)
       if(poured>0){
         poured-=dt
         if(poured<=0){poured=0;level=1}

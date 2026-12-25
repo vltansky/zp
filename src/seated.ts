@@ -144,8 +144,8 @@ function reach(arm:T.Object3D,elbow:T.Object3D,hand:T.Object3D,knuckle:T.Object3
 export function seatPose(body:T.Object3D){
   const bone=(name:string)=>body.getObjectByName(name)!
   const spine=bone('spine_01'),head=bone('head')
-  const gripPose=fingers(body)
-  const bones=[head,bone('neck_01'),spine,...gripPose.bones]
+  const gripPose=fingers(body),restPose=fingers(body,'_l')
+  const bones=[head,bone('neck_01'),spine,...gripPose.bones,...restPose.bones]
   for(const side of ['_l','_r'])for(const k of ['upperarm','lowerarm','hand','thigh','calf','foot'])bones.push(bone(k+side))
   const saved=bones.map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
   const arm=bone('upperarm_r'),elbow=bone('lowerarm_r'),hand=bone('hand_r'),knuckle=bone('middle_01_r')
@@ -199,7 +199,9 @@ export function seatPose(body:T.Object3D){
         const drop=T.MathUtils.clamp(shoulder.y-seat.cup[1]-.037,0,upper.length()-.001)
         const reachAcross=Math.sqrt(upper.lengthSq()-drop*drop)
         aim(left,upper,forward.clone().multiplyScalar(reachAcross).addScaledVector(up,-drop))
-        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.21).addScaledVector(up,-.016))
+        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.1).addScaledVector(up,-.016))
+        aim(wrist,pos(bone('middle_01_l')).sub(pos(wrist)),forward.clone().addScaledVector(right,.06).addScaledVector(up,-.05))
+        restPose.rest(forward,right)
         if(!firstPerson){
           const nod=drink.raise*(1-drink.toastLift)
           // Fade out the idle clip's sideways glance before rim contact.
@@ -212,6 +214,9 @@ export function seatPose(body:T.Object3D){
           drink.atFace(new T.Vector3(0,-.043,.105).applyQuaternion(look).add(pos(head)))
         }
         const grip=drink.grip.clone().applyQuaternion(drink.group.quaternion)
+        // The palm lies against the outside of the handle and the fingers
+        // reach through it. A palm on the handle itself would swallow it.
+        grip.add(new T.Vector3(.016,0,0).applyQuaternion(drink.group.quaternion))
         const target=drink.group.position.clone().add(grip)
         reach(arm,elbow,hand,knuckle,target,right.multiplyScalar(.5+drink.toastLift*.88).sub(up),firstPerson)
         gripPose.close(drink.group.quaternion,drink.group.position,drink.radius)
