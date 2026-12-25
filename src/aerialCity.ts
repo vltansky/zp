@@ -162,7 +162,7 @@ void main(){
   float d=length(cameraPosition-location);
   vec3 base=pow(paint,vec3(2.2));
   // Bitumen and old slate are darker than the lit walls around them.
-  if(n.y>.5)base*=.62;
+  if(n.y>.5)base*=.8;
   float facing=max(dot(n,sunVector),0.)*(1.-.75*rain);
   float side=.5+.62*facing+.12*n.y;
   vec3 lit=vec3(0.);
@@ -174,7 +174,8 @@ void main(){
     float on=mix(step(.62,fract(sin(dot(cell+floor(location.xz/9.),vec2(12.99,78.23)))*4375.5)),.38,smoothstep(.4,1.,max(span.x,span.y)));
     lit=vec3(1.,.62,.27)*pane*on*.55*(1.-skyDay);
   }
-  vec3 color=base*side*1.25/(1.+.9*base);
+  // Fitted to the map blocks in front of them under the midday sun.
+  vec3 color=base*side*vec3(.96,.8,.68)/(1.+.9*base);
   color=color*mix(.05,1.,skyDay)*(1.-.3*rain)+lit;
   vec3 veil=horizonHaze(haze,location,d);
   vec3 low=mix(color,veil*vec3(.93,.92,.9),1.-exp(-.00022*d));
@@ -185,7 +186,6 @@ void main(){
 }`
 
 export type AerialStats={buildings:number;triangles:number;far:number;vertices:number;bytes:number;chunks:number}
-type Pages=ReadonlyMap<number,unknown>
 export class AerialCity{
   readonly group=new T.Group()
   readonly stats:AerialStats={buildings:0,triangles:0,far:0,vertices:0,bytes:0,chunks:0}
@@ -278,14 +278,14 @@ export class AerialCity{
   private sphere=new T.Sphere()
   private frustum=new T.Frustum()
   private view=new T.Matrix4()
-  frame(camera:T.PerspectiveCamera,pages:Pages,revision:number,strength:number,range:number){
+  frame(camera:T.PerspectiveCamera,cells:()=>Iterable<number>,revision:number,strength:number,range:number){
     this.group.visible=strength>.004
     if(!this.group.visible)return
     if(revision!==this.revision){
       this.revision=revision
       const data=this.mask.image.data as Uint8Array,nx=this.mask.image.width
       data.fill(0)
-      for(const k of pages.keys()){
+      for(const k of cells()){
         // grid.ts packs a cell as i*65536+j.
         const i=Math.round(k/65536),j=k-i*65536,u=i-this.origin[0],v=j-this.origin[1]
         if(u>=0&&v>=0&&u<nx&&v<this.mask.image.height)data[v*nx+u]=255

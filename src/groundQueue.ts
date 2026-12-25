@@ -38,8 +38,9 @@ export class GroundQueue{
   private flight=new Set<number>()
   private jobs=new Map<string,Job>()
   private wake?:()=>void
-  // One overhead block at a time, and only behind every wanted street tile.
-  private block?:{job:MapBlockJob;posted:boolean;done:(data:MapBlockData|null)=>void}
+  // One overhead block at a time. It waits behind every wanted street tile,
+  // unless the visitor flies: the blocks are then what they look at.
+  private block?:{job:MapBlockJob;posted:boolean;urgent:boolean;done:(data:MapBlockData|null)=>void}
   // Reflected sunlight, traced once no visible tile waits.
   private glow?:{job:BounceJob;posted:boolean;done:(data:BounceData|null)=>void}
   stats={used:0,cached:0,failed:false}
@@ -142,6 +143,7 @@ export class GroundQueue{
   // Post the most urgent planned tiles while fewer than depth are in flight.
   private pump(){
     if(!this.worker||!this.ready)return
+    if(this.block?.urgent)this.postBlock()
     for(const tile of this.wanted){
       if(this.flight.size>=depth)break
       const job=this.jobs.get(address(tile))
@@ -156,11 +158,14 @@ export class GroundQueue{
       this.flight.add(glow.job.id)
       this.worker.postMessage(glow.job)
     }
+    this.postBlock()
+  }
+  private postBlock(){
     const block=this.block
     if(!block||block.posted||this.flight.size>=depth)return
     block.posted=true
     this.flight.add(block.job.id)
-    this.worker.postMessage(block.job)
+    this.worker!.postMessage(block.job)
   }
   get lightReady(){return !!this.worker&&this.ready&&!this.glow}
   light(job:Omit<BounceJob,'id'|'light'>,done:(data:BounceData|null)=>void){
@@ -171,9 +176,9 @@ export class GroundQueue{
   get mapIdle(){return !!this.worker&&this.ready&&!this.block}
   // The caller owns the bitmap of the reply. Null means the block failed or
   // the worker stopped.
-  mapBlock(job:Omit<MapBlockJob,'id'>,done:(data:MapBlockData|null)=>void){
+  mapBlock(job:Omit<MapBlockJob,'id'>,done:(data:MapBlockData|null)=>void,urgent=false){
     if(this.deferred)this.activate()
-    this.block={job:{...job,id:++this.serial},posted:false,done}
+    this.block={job:{...job,id:++this.serial},posted:false,urgent,done}
     this.pump()
   }
   plan(queue:Tile[]){

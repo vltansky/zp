@@ -11,7 +11,7 @@ import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import type {Climb} from './fenceClimb.ts'
 import {stride} from './frontageLod.ts'
-import {inView,rectDistance,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {inView,rectDistance,select,flightPages,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
@@ -82,6 +82,8 @@ export class District{
   // At rest above the city the map layer draws it alone. During the flights
   // the resident street pages share the picture.
   private resting=false
+  // Map blocks surround the machine while it is in the air.
+  private airborne=false
   // The layer keeps standing in for street pages after a landing.
   private filling=false
   private lifted=false
@@ -195,15 +197,29 @@ export class District{
     this.map?.fill(missing)
     this.filling=missing.size>0
   }
-  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1){
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/32),Math.round(reachScale*100)].join(',')
+  // Every cell drawn in detail, as a street page or a map block.
+  *detailed(){
+    yield* this.pages.keys()
+    if(this.airborne&&this.map)yield* this.map.drawnCells()
+  }
+  private fly(x:number,z:number,heading:number,altitude:number,flying:boolean){
+    const up=flying&&!!this.map&&this.mapped&&altitude>(this.airborne?10:14)
+    if(up)this.map!.fly(x,z,heading,k=>this.pages.has(k))
+    else if(this.airborne){this.filling=true;this.last=''}
+    if(up)this.filling=false
+    this.airborne=up
+    return up
+  }
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false){
+    const up=this.fly(x,z,travel,altitude,flying)
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/(up?16:32)),up,Math.round(reachScale*100)].join(',')
     if(this.last===id)return
     this.last=id
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale))
-    if(this.map)this.leaveMap()
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity))
+    if(this.map&&!up)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
     if(this.map&&this.mapped){this.updateMap(this.map,camera,focus,quality,flying,landing);return}
@@ -382,7 +398,7 @@ export class District{
     if(!this.queue.length){
       if(!this.resting)this.batch(budget)
       const rest=stop-performance.now()
-      if(rest>.3&&!drain&&!this.overlookStreet&&!this.filling&&this.mapped)this.map!.warm(...this.here,rest)
+      if(rest>.3&&!drain&&!this.overlookStreet&&!this.filling&&!this.airborne&&this.mapped)this.map!.warm(...this.here,rest)
       return
     }
     // Arrival collision queries and synchronous survey scripts must finish

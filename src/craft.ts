@@ -14,6 +14,7 @@ import {craftFinish,craftGlass} from './craftFinish.ts'
 import {helicopterModel} from './helicopterModel.ts'
 import {clamp,onDeck} from './geography.ts'
 
+const airNear=1
 export type CraftKind='boat'|'heli'
 // The part of Player a craft moves. The body stays with the craft so that
 // streaming, the map, sound and the HUD keep reading one position.
@@ -250,9 +251,16 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
 
   // Chase camera. Yaw eases after the hull, looking around stays immediate.
   const eye=new T.Vector3(),aim=new T.Vector3()
-  let heading=0
+  let heading=0,street=0
+  function lens(camera:T.PerspectiveCamera,near:number){
+    if(!street&&!near)return
+    street||=camera.near
+    const next=near||street
+    if(!near)street=0
+    if(camera.near!==next){camera.near=next;camera.updateProjectionMatrix()}
+  }
   function view(camera:T.PerspectiveCamera,p:Rider,dt:number){
-    if(!active){following=false;return false}
+    if(!active){following=false;lens(camera,0);return false}
     const air=active.kind==='heli',c=air?heli:boat
     const turn=Math.atan2(Math.sin(c.yaw-heading),Math.cos(c.yaw-heading))
     heading=following?heading+turn*(1-Math.exp(-dt*(air?3.2:4.6))):c.yaw
@@ -272,6 +280,9 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     camera.position.copy(eye)
     aim.x+=fx*(air?6:3.2);aim.z+=fz*(air?6:3.2);aim.y+=clamp(p.pitch,-1,1)*(air?5:2)
     camera.up.set(0,1,0);camera.lookAt(aim)
+    // The street's near plane leaves no depth past 700 m: bridges and towers
+    // would sink behind the distant ground. Nothing comes this close in the air.
+    lens(camera,air&&heli.height>12&&clear>6?airNear:0)
     return true
   }
   // Walls carry no height, so confirm against the roofs when flying above.

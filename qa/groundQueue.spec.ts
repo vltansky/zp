@@ -70,6 +70,19 @@ test('terrain can download before the map and fall back if the worker fails earl
   lit.dispose()
   assert.deepEqual(traces,['traced',null])
 
+  // Map blocks wait behind the street, but come first for a flying visitor.
+  for(const urgent of [false,true]){
+    const map=new GroundQueue(),worker=Worker.current,job={block:[1,2] as const,lod:2 as const,maskOnly:false}
+    map.start(new Uint8Array([4]))
+    map.mapBlock(job,()=>{},urgent)
+    map.plan([tile,other,third])
+    const before=messages.length
+    worker.onmessage({data:'ready'})
+    assert.equal(messages.slice(before).some(m=>'block' in (m as object)),urgent)
+    assert.equal(messages.length,before+2)
+    map.dispose()
+  }
+
   // A blocked renderer must not cause an already posted tile to be lost.
   t.mock.timers.enable({apis:['setTimeout']})
   let now=performance.now()+5000

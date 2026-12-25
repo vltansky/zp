@@ -79,10 +79,14 @@ type Loaded={lod:Lod;architecture:Lod}
 
 const none:ReadonlySet<number>=new Set()
 
+// Street pages needed around a flying viewer. Map blocks carry the same roads,
+// trees and walls beyond it, so pages only stay where balconies can be seen.
+export const flightPages=(altitude:number)=>altitude<45?Infinity:Math.max(0,360*(1-(altitude-45)/200))
+
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the full-detail band, as on handheld devices.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1,limit=Infinity){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const s=MathUtils.clamp(reachScale,.5,1)
@@ -101,6 +105,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
     const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
     const k=key(i,j),prev=pages.get(k)
+    if(d>limit+(prev&&limit?hold:0))continue
     const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
     if(!near&&rectDistance(x,z,i,j)>=anchor&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
     const lod=lodAt(altitude?Math.hypot(d,altitude):d,detail,prev?.lod)

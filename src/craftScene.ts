@@ -86,6 +86,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
       return above
     },
     // Height that relaxes streaming detail and haze. Zero except in flight and on a roof.
+    get flying(){return craft?.active==='heli'},
     get altitude(){return craft?.active==='heli'?craft.heli.height:player.roof?player.y-world.height(player.x,player.z):0},
     get covered(){return strength>.5},
     get stats(){return aerial?.stats},
@@ -112,7 +113,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
       if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;closeCountry();strength=0;return}
       const open=sky.weather==='Clear'||sky.weather==='Overcast'
       strength=aerial.ready&&open?smooth((height-16)/30):0
-      aerial.frame(camera,district.pages,district.shadowRevision,strength,device.mobile?2400:this.wide?9000:4390)
+      aerial.frame(camera,()=>district.detailed(),district.casters,strength,device.mobile?2400:this.wide?9000:4390)
       country?.show(open&&this.wide?sky.aloft:0,uploads-->0)
     }
   }

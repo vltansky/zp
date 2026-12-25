@@ -26,6 +26,8 @@ import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops
 import {AtmosphereLut} from './atmosphereLut.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
+// Fog of the street materials in flight. At a kilometre it matches highAir.
+const highHaze=.00022
 const openSky=new T.Color(0xbab4a6),flashSky=new T.Color(0xc9d6f5)
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
 // every lit material without it, then again with it. Boot waits for the image
@@ -254,7 +256,7 @@ export class Atmosphere {
     if(this.weather==='Overcast')this.scene.fog.density=density
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
     if(this.aloft&&(this.weather==='Clear'||this.weather==='Overcast'))
-      this.scene.fog.density=Math.min(this.scene.fog.density,hazeByQuality[this.quality]*.12**this.aloft)
+      this.scene.fog.density=Math.min(this.scene.fog.density,hazeByQuality[this.quality]**(1-this.aloft)*highHaze**this.aloft)
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){

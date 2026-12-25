@@ -18,6 +18,8 @@ const stride=19
 // Each refill copies the visible set and redraws the shadow map, so freshly
 // planted cells wait for company.
 const refillEvery=180
+// In flight new cells appear a kilometre away, where nobody waits for them.
+const refillAloft=450
 
 type StreetPlan=NonNullable<MapBlockData['streets']>[number]
 type Part={geometry:T.BufferGeometry;material:T.Material;fine:boolean;stamps:Float32Array}
@@ -91,7 +93,8 @@ export class MapTrees{
     return true
   }
   // Cells come nearest first. `budget` is in ms and covers planting only.
-  frame(wanted:ReadonlySet<number>,coarse:boolean,budget:number){
+  // Only the first `close` cells keep their trunks, benches and signs.
+  frame(wanted:ReadonlySet<number>,coarse:boolean,budget:number,close=Infinity){
     const stop=performance.now()+budget
     let waiting=false
     for(const k of wanted){
@@ -105,9 +108,9 @@ export class MapTrees{
     let gained=false,lost=0
     for(const k of wanted)if(!this.shown.has(k)&&this.cells.has(k)){gained=true;break}
     for(const k of this.shown)if(!wanted.has(k))lost++
-    if((gained||lost>this.shown.size/3)&&(!waiting||stop-this.filled>refillEvery)){
+    if((gained||lost>this.shown.size/3)&&(!waiting||stop-this.filled>refillEvery)&&(close===Infinity||stop-this.filled>refillAloft)){
       this.filled=stop
-      this.fill(wanted)
+      this.fill(wanted,close)
     }
     for(const {mesh,fine} of this.pools.values())mesh.visible=mesh.count>0&&!(fine&&coarse)
   }
@@ -143,20 +146,24 @@ export class MapTrees{
     group?.removeFromParent()
     group?.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
   }
-  private fill(wanted:ReadonlySet<number>){
+  private fill(wanted:ReadonlySet<number>,close:number){
     this.revision++
-    const totals=new Map<string,number>(),cells:Cell[]=[]
+    const totals=new Map<string,number>(),parts:[string,Part][]=[]
     for(const k of this.shown)if(!wanted.has(k))this.cells.get(k)?.group?.removeFromParent()
     this.shown.clear()
     for(const k of wanted){
       const cell=this.cells.get(k)
       if(!cell)continue
-      cells.push(cell);this.shown.add(k)
+      const near=this.shown.size<close
+      this.shown.add(k)
       if(cell.group&&cell.group.parent!==this.group)this.group.add(cell.group)
-      for(const [id,part] of cell.parts)totals.set(id,(totals.get(id)??0)+part.stamps.length/stride)
+      for(const [id,part] of cell.parts)if(near||!part.fine){
+        parts.push([id,part])
+        totals.set(id,(totals.get(id)??0)+part.stamps.length/stride)
+      }
     }
     for(const pool of this.pools.values())pool.mesh.count=0
-    for(const cell of cells)for(const [id,part] of cell.parts){
+    for(const [id,part] of parts){
       const {mesh}=this.pool(id,part,totals.get(id)!),matrices=mesh.instanceMatrix.array,colors=mesh.instanceColor!.array
       let n=mesh.count
       for(let at=0;at<part.stamps.length;at+=stride,n++){

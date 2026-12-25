@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Vector3} from 'three'
 import {entryAltitude,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {World,key,size} from '../src/geography.ts'
-import {anchor,hold,inView,lodAt,offscreen,priority,rectDistance,select,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import {anchor,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
 import type {City} from '../src/types.ts'
 
@@ -182,6 +182,16 @@ test('walking a zigzag along a 128 m boundary while looking around never rebuild
     assert.ok(before.thrash>0,`quality ${quality}: the path must cross a limit`)
     assert.equal(after.thrash,0,`quality ${quality}: ${JSON.stringify(after)}, without hysteresis ${JSON.stringify(before)}`)
   }
+})
+
+test('street pages give way to map blocks as the helicopter climbs',()=>{
+  assert.equal(flightPages(44),Infinity)
+  assert.ok(flightPages(60)>flightPages(100)&&flightPages(100)>100)
+  assert.equal(flightPages(245),0)
+  const none=new Map()
+  const all=select(world,none,300,-300,0,2,0,Infinity,60),near=select(world,none,300,-300,0,2,0,Infinity,60,1,200)
+  assert.ok(near.queue.length>0&&near.queue.length<all.queue.length)
+  assert.equal(select(world,none,300,-300,0,2,0,Infinity,300,1,0).queue.length,0)
 })
 
 test('looking around on the spot at an arrival keeps the loaded neighbourhood',()=>{

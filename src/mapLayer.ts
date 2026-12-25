@@ -42,6 +42,18 @@ const frustum=new T.Frustum(),projection=new T.Matrix4(),box=new T.Box3()
 // The city as the overhead camera sees it: one ground draw and one building
 // draw per 256 metre block, built whole in the worker. Street pages carry
 // facades, kerbs and furniture that no pixel can show from here.
+// In flight the blocks form a disc around the machine, whatever the view, so a
+// turn never waits for them. The plain city of aerialCity.ts continues it.
+const flightReach=device.mobile?850:1250
+// Bars, vents and frames past this distance are smaller than a pixel.
+const plainPast=520
+// Milliseconds between two looks at which trees belong in the picture.
+const relist=150
+// Lane marks under the machine need the finer mask.
+const laneMarks=device.mobile?0:400
+// Trunks and benches, in 128 metre cells around the machine: about 350 metres.
+const closeCells=device.mobile?12:24
+
 export class MapLayer{
   readonly group=new T.Group()
   // Every block of the last picture was on screen.
@@ -64,6 +76,9 @@ export class MapLayer{
   rested=false
   private tick=0
   private open=false
+  private flying=false
+  private listed=0
+  private orchard:ReadonlySet<number>=new Set()
   private unseen=0
   private warmed=0
   private compiled=false
@@ -88,7 +103,7 @@ export class MapLayer{
 
   // Draw every cell that has no street page of its own on screen.
   frame(camera:T.PerspectiveCamera,focus:T.Vector3,covered:(k:number)=>boolean){
-    this.open=true;this.show(true)
+    this.open=true;this.flying=false;this.show(true)
     this.tick++
     const height=camera.position.y-focus.y
     this.choose(camera,focus,height)
@@ -115,11 +130,51 @@ export class MapLayer{
     this.last.copy(camera.matrixWorld)
     this.plant(focus,covered,coarse,device.mobile?still?5:2:still?8:3)
   }
+  // The same picture around a flying viewer. `heading` only orders the work.
+  fly(x:number,z:number,heading:number,covered:(k:number)=>boolean){
+    this.open=this.flying=true;this.show(true)
+    this.tick++
+    if(this.relief)this.relief.mesh.visible=false
+    const list:Wanted[]=[],east=Math.sin(heading),north=Math.cos(heading),reach=Math.ceil(flightReach/side)
+    const ci=Math.floor(x/side),cj=Math.floor(z/side)
+    for(let bi=ci-reach;bi<=ci+reach;bi++)for(let bj=cj-reach;bj<=cj+reach;bj++){
+      const dx=(bi+.5)*side-x,dz=(bj+.5)*side-z,d=Math.hypot(dx,dz),k=key(bi,bj),slot=this.slots.get(k)
+      // A block on screen stays a little longer, so circling does not flicker.
+      if(d>flightReach+(slot?side*.6:0))continue
+      if(slot){
+        slot.seen=this.tick
+        slot.buildings?.geometry.setDrawRange(0,d>plainPast?slot.buildings.userData.major:Infinity)
+        if(slot.lod===2&&d<laneMarks&&!this.arrived.some(a=>a.wanted.k===k))
+          list.push({k,bi,bj,lod:1,maskOnly:true,priority:flightReach+d})
+      }else if(!this.failed.has(k)&&!this.arrived.some(a=>a.wanted.k===k))
+        list.push({k,bi,bj,lod:2,maskOnly:false,priority:d*(1-.4*(dx*east-dz*north)/(d||1))})
+    }
+    this.wanted=list.sort((a,b)=>a.priority-b.priority)
+    this.upload(1)
+    this.request()
+    this.reveal()
+    for(const slot of this.slots.values()){
+      const on=slot.drawn&&slot.seen===this.tick
+      slot.ground.coarse(Math.hypot((slot.bi+.5)*side-x,(slot.bj+.5)*side-z)>plainPast)
+      slot.ground.mesh.visible=on
+      if(slot.buildings)slot.buildings.visible=on
+      if(on)this.hide(slot,covered)
+    }
+    // The trees refill twice a second at most, so their list can be this old.
+    const now=performance.now()
+    if(now-this.listed>relist){this.listed=now;this.orchard=new Set(this.cells(x,z,covered))}
+    this.trees.frame(this.orchard,false,device.mobile?1:1.5,closeCells)
+  }
+  // Cells this layer has on screen, for the plain city below them.
+  *drawnCells(){
+    for(const {bi,bj,drawn,seen} of this.slots.values())if(drawn&&seen===this.tick)
+      for(let n=0;n<span*span;n++)yield key(bi*span+n%span,bj*span+Math.floor(n/span))
+  }
   // Keys of the street pages on screen, so the relief stays out from under them.
   streets:Iterable<number>=[]
   // After landing, stand in only for the street pages still on their way.
   fill(missing:ReadonlySet<number>){
-    this.open=false
+    this.open=this.flying=false
     this.wanted=[]
     if(this.relief)this.relief.mesh.visible=false
     this.show(missing.size>0)
@@ -263,7 +318,7 @@ export class MapLayer{
         // worker idle for half of its time.
         this.wanted=this.wanted.filter(w=>w.k!==wanted.k)
         if(this.open)this.request()
-      })
+      },this.flying)
       return
     }
   }
