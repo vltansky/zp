@@ -3,6 +3,12 @@ import {raining} from './wetness.ts'
 
 export const initialAtmosphere={hour:8,weather:'Clear'}
 export const hazeByQuality=[.0051,.00337,.00255]
+// Share of that haze left in clear daylight. Street panoramas of August 2016
+// keep near-black windows 300 m away, while the full haze lifted the darkest
+// twentieth of the picture from L* 13 to 25. The low preset draws fewer
+// streets and keeps more haze over the place where they end.
+const clearAir=[.45,.3,.3]
+export const clearHaze=(quality:number,day:number)=>1+(clearAir[quality]-1)*day
 
 export function weatherFogDensity(quality:number,weather:string,hazeScale:number){
   return weather==='Mist'?.013:weather==='Storm'?.0072:raining(weather)?.0063:hazeByQuality[quality]*hazeScale
@@ -22,9 +28,9 @@ export function lightingProfile(hour:number,weather:string){
   const day=clamp01(altitude*3)
   const wet=raining(weather),cloud=weather!=='Clear',storm=weather==='Storm'
   const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
-  // Hot summer: a bleached, slightly dusty sky fill and sun-baked ground
-  // bounce keep the shade warm instead of blue. Dusk leans lilac.
-  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:cloud?0xc5d3e4:0xdedfe6),day)
+  // The warm summer belongs to the sun and to the ground bounce. The sky fill
+  // is blue, so shade reads neutral instead of brown. Dusk leans lilac.
+  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:cloud?0xc5d3e4:0xceddf6),day)
   skyColor.lerp(new Color(0xbcb6e2),twilight*(cloud?.25:.65))
   const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
   if(!cloud)groundColor.lerp(new Color(0xe2c8a0),day)
@@ -43,19 +49,18 @@ export function lightingProfile(hour:number,weather:string){
   // Daylight adds a cool component to distant air. Vanish at low sun so
   // amber sunsets and the lilac twilight keep their existing colours.
   const air=cloud?0:smooth(.18,.66,altitude)
-  const airTint=new Color(1-.11*air,1+.01*air,1+.20*air)
+  const airTint=new Color(1-.26*air,1-.04*air,1+.45*air)
   // A thunderhead takes about half the light of an ordinary rain cloud. The
   // horizon stays a little brighter than the zenith, as under a squall line.
-  // Clear sky fill is about a third of direct sun on open ground, so cast
-  // shadows read at roughly 3:1 after tone mapping. A brighter fill washed
-  // out portico, crown and kerb shadows; a weaker one turned the warm summer
-  // palette's shaded plaster muddy. Overcast keeps its soft fill.
+  // Clear sky fill is about a quarter of direct sun on open ground, as deep as
+  // the shade in the 2016 street panoramas. A brighter fill washed out
+  // portico, crown and kerb shadows. Overcast keeps its soft fill.
   return {
     glow,hazeScale,airTint,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
-    sunIntensity:(storm?.24:cloud?.63:3.9)*day,
-    ambient:(.32+day*(cloud?2.21:1.1)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
-    environment:.04+day*(storm?.22:wet?.35:cloud?.29:.4)+twilight*(cloud?.045:.075),
-    background:.045+day*(storm?.27:cloud?.699:1.539)+twilight*(cloud?.13:.24)
+    sunIntensity:(storm?.24:cloud?.63:4.35)*day,
+    ambient:(.32+day*(cloud?2.21:.76)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
+    environment:.04+day*(storm?.22:wet?.35:cloud?.29:.32)+twilight*(cloud?.045:.075),
+    background:.045+day*(storm?.27:cloud?.699:1.22)+twilight*(cloud?.13:.24)
   }
 }
 
@@ -102,7 +107,7 @@ export function clearLighting(profile:ReturnType<typeof lightingProfile>,contras
   return {
     ambient:profile.ambient*(1-.208*exposure),
     environment:profile.environment*(1-.259*exposure),
-    background:profile.background-.46*exposure,
+    background:profile.background-.36*exposure,
     exposure
   }
 }

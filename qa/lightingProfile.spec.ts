@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {lightingProfile,lightStops,clearLighting,initialAtmosphere,previewLighting,weatherFogDensity} from '../src/lightingProfile.ts'
+import {clearHaze,hazeByQuality,lightingProfile,lightStops,clearLighting,initialAtmosphere,previewLighting,weatherFogDensity} from '../src/lightingProfile.ts'
 
 const weathers=['Clear','Overcast','Rain','Mist']
 const close=(actual:number,expected:number)=>assert.ok(Math.abs(actual-expected)<1e-8)
@@ -11,11 +11,11 @@ test('daytime exposure remains calibrated for every weather',()=>{
     const cloud=weather!=='Clear',wet=weather==='Rain'
     assert.equal(p.day,1)
     assert.equal(p.twilight,0)
-    close(p.ambient,(.32+(cloud?2.21:1.1))*(wet?.78:1))
-    close(p.environment,.04+(wet?.35:cloud?.29:.4))
-    close(p.background,.064+(cloud?.68:1.52))
+    close(p.ambient,(.32+(cloud?2.21:.76))*(wet?.78:1))
+    close(p.environment,.04+(wet?.35:cloud?.29:.32))
+    close(p.background,.064+(cloud?.68:1.201))
     assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xe9d8bb)
-    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xdedfe6)
+    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xceddf6)
     assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xe2c8a0)
   }
 })
@@ -56,7 +56,7 @@ test('clear landmark contrast preserves night and does not accumulate',()=>{
     close(neutral.background,p.background)
     close(local.ambient,p.ambient*(1-.208*p.day))
     close(local.environment,p.environment*(1-.259*p.day))
-    close(local.background,p.background-.46*p.day)
+    close(local.background,p.background-.36*p.day)
     assert.deepEqual(clearLighting(p,1),local)
   }
 })
@@ -137,17 +137,18 @@ test('cooler distant air leaves nearby materials, low sun and wet streets intact
     for(let minute=1;minute<=1440;minute++){
       const {airTint,altitude}=lightingProfile(minute/60,weather)
       if(weather!=='Clear'||altitude<=.18)assert.deepEqual(airTint.toArray(),[1,1,1])
-      for(const channel of ['r','g','b'])assert.ok(Math.abs(airTint[channel]-previous[channel])<.003)
+      for(const channel of ['r','g','b'])assert.ok(Math.abs(airTint[channel]-previous[channel])<.0065)
       previous=airTint
     }
   }
   const p=lightingProfile(14,'Clear')
   const air=p.fogColor.clone().multiply(p.airTint)
   assert.ok(air.r<p.fogColor.r&&air.b>p.fogColor.b)
-  // FogExp2 at the highest density used for clear weather on mobile.
+  // FogExp2 at the highest density used for clear daylight, on the low preset.
+  const density=hazeByQuality[0]*clearHaze(0,p.day)
   for(const c of ['r','g','b']){
     const diff=Math.abs(air[c]-p.fogColor[c])
-    assert.ok(diff*(1-Math.exp(-((.0051*20)**2)))<.002)
+    assert.ok(diff*(1-Math.exp(-((density*20)**2)))<.002)
   }
 })
 
@@ -157,4 +158,16 @@ test('the exposure meter expects a darker street in rain, at dusk and at night',
   assert.ok(stops(14,'Rain')<-.6&&stops(14,'Rain')>-1.1)
   assert.ok(stops(14,'Overcast')<0&&stops(14,'Overcast')>stops(14,'Rain'))
   assert.ok(stops(22)<stops(19.5)&&stops(19.5)<stops(18))
+})
+
+test('clear daylight keeps deep darks at the far end of the street, night haze stays',()=>{
+  for(const quality of [0,1,2]){
+    assert.equal(clearHaze(quality,0),1)
+    assert.ok(clearHaze(quality,.5)<1&&clearHaze(quality,.5)>clearHaze(quality,1))
+  }
+  // Share of a black window's light that is haze 150 m away, on the default preset.
+  const veil=1-Math.exp(-((hazeByQuality[1]*clearHaze(1,1)*150)**2))
+  assert.ok(veil<.03)
+  // The low preset loads streets to 315 m and still hides part of their end.
+  assert.ok(1-Math.exp(-((hazeByQuality[0]*clearHaze(0,1)*315)**2))>.3)
 })

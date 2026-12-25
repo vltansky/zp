@@ -4,10 +4,10 @@ import {fullscreenVertex} from './temporalOptics.ts'
 // Exposure offset in stops around the calibrated film exposure. A pupil closes
 // faster than it opens. The narrow range keeps the April look recognisable.
 export const eye={darkest:-.5,brightest:.7,closing:2.4,opening:1.1,
-  // Metered log2 luminance of an open avenue on a clear afternoon (five QA
-  // views gave -2.4 to -3.0), and the share of the difference that the eye
-  // makes up. The rest stays visible as shade or glare.
-  key:-2.75,share:.45}
+  // Metered log2 luminance of an open avenue on a clear afternoon (five street
+  // views gave -2.7 to -3.3 with thin daylight haze), and the share of the
+  // difference that the eye makes up. The rest stays visible as shade or glare.
+  key:-3.05,share:.45}
 
 // Night is lit on purpose, so the range narrows with darkness.
 // The overhead map keeps the calibrated exposure.

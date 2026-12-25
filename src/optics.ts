@@ -21,9 +21,11 @@ const displayLook=`
   float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
   float daylight=1.-night;
   vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.18*smoothstep(.4,1.,tone));
-  graded*=mix(mix(vec3(.965,1.,1.05),vec3(1.015,.985,.94),daylight),
-    mix(vec3(1.03,1.,.955),vec3(1.055,1.,.89),daylight),smoothstep(.04,.5,tone));
-  gl_FragColor.rgb=graded*mix(.996,.99,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.007,.005,.002),daylight);
+  // By day only lit surfaces lean warm; shade and blacks stay neutral.
+  graded*=mix(mix(vec3(.965,1.,1.05),vec3(.995,1.,1.02),daylight),
+    mix(vec3(1.03,1.,.955),vec3(1.03,1.,.95),daylight),smoothstep(.04,.5,tone));
+  graded=mix(graded,graded*graded*(3.-2.*graded),.12*daylight);
+  gl_FragColor.rgb=graded*mix(.996,1.1,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.0015),daylight);
   #include <colorspace_fragment>
   // Triangular IGN dither (±0.5/255 in display-sRGB) breaks 8-bit sky and fog banding.
   float ditherU=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*2.-1.;

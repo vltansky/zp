@@ -22,13 +22,13 @@ import {Rain,type Shell} from './rain.ts'
 import {Lightning} from './storm.ts'
 import {inCabin} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
-import {clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
+import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
 import {fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
 // Fog of the street materials in flight. At a kilometre it matches highAir.
 const highHaze=.00022
-const openSky=new T.Color(0xbab4a6),flashSky=new T.Color(0xc9d6f5)
+const openSky=new T.Color(0xa9b4bf),flashSky=new T.Color(0xc9d6f5)
 // Until the sky decodes, Three has no PMREM for scene.environment and builds
 // every lit material without it, then again with it. Boot waits for the image
 // so the first frame compiles only the variants the game keeps using.
@@ -155,7 +155,10 @@ export class Atmosphere {
     const {angle:a,altitude,day}=profile
     this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
     this.light=day
-    this.stops=lightStops(profile)
+    // eye.key describes a clear day with thin haze. Night and cloudy streets
+    // kept their haze, so they still meter 0.3 stops brighter than that
+    // (lightStops already counts 0.05 of it for cloud).
+    this.stops=lightStops(profile)+.3-(cloud?.05:.3)*day
     // Low sun gives the longest, warmest beams. Overcast keeps a faint
     // glow through thin cloud; rain and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
@@ -192,7 +195,7 @@ export class Atmosphere {
     this.hangSky()
     scene.backgroundRotation.y=a-1.38
     scene.environmentRotation.y=scene.backgroundRotation.y
-    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale))
+    scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale)*(cloud?1:clearHaze(quality,day)))
   }
   // Three would convert the panorama into the same cube, but with a depth
   // buffer on each face that nothing reads: 96 MB for the desktop sky.
@@ -264,7 +267,7 @@ export class Atmosphere {
       const lighting=clearLighting(this.profile,squareContrast(haze))
       // Keep the low end of the 171A street front legible against the
       // sunlit 214 wing without erasing the twilight profile every frame.
-      this.scene.fog.density=hazeByQuality[this.quality]*this.profile.hazeScale*haze*(1-.827*vista(groundFocus.x,groundFocus.z))
+      this.scene.fog.density=hazeByQuality[this.quality]*clearHaze(this.quality,this.profile.day)*this.profile.hazeScale*haze*(1-.827*vista(groundFocus.x,groundFocus.z))
       this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure).multiply(this.profile.airTint)
       this.scene.backgroundIntensity=lighting.background
       this.scene.environmentIntensity=lighting.environment
