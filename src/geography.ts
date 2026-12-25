@@ -39,6 +39,7 @@ import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
 import {rememberedYards} from './places/scenery/rememberedYards.ts'
 import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
+import {withMappedPitches} from './mappedPitches.ts'
 import {withSchoolPitches} from './edu/schoolPitches.ts'
 import {addAlefPrimary} from './edu/alefPrimaryPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
@@ -88,6 +89,7 @@ import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
+import {lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
@@ -199,7 +201,7 @@ function buildHeight(city:City,banks:Elevation,damCrossings:Map<number,DamCrossi
   // Use a single grade for walking, the mesh and the stone bases.
   const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
   const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
-  return hydroBanks(damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
+  return hydroBanks(damCrossings,poolGrade(city,lockGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z))))
 }
 
 function buildForebayFloor(damCrossings:Map<number,DamCrossing>):((x:number,z:number)=>number|undefined)|undefined{
@@ -323,7 +325,7 @@ export class World {
     city=addQuarter03(addQuarter18(city))
     city=rememberedYards(withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city)))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
-    city=addAlefPrimary(withSchoolPitches(city))
+    city=addAlefPrimary(withSchoolPitches(withMappedPitches(city)))
     if(index){
       for(const [i,k,info] of index.hosts)institutions.set(city.buildings[i],{...info,campus:city.campuses?.[k]})
       return {city,buildings,forecourts,campus:publishCampus(index.campus)}
@@ -368,7 +370,8 @@ export class World {
       if(banks&&r.bridge){
         // The two short island links ride on the corrected bank of the first
         // Preobrazhensky span. Subtract the deck lift added by both samplers.
-        const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:this.originalHeight
+        const height=r.id===57016211||r.id===782612212?(x:number,z:number)=>banks(x,z)-.15:
+          lockBridges.has(r.id)?(x:number,z:number)=>(lockFloor(x,z)??this.height(x,z))-.15:this.originalHeight
         this.bridges.set(r,this.damCrossings.get(r.id)?.ends??[height(...r.p[0]),height(...last)])
       }
       let sum=0
@@ -797,6 +800,9 @@ export class World {
     const rails=cell.railEdges
     if(rails&&previous!==undefined)y=Math.max(y,railFloor(this,rails,x,z,previous))
     const crossing=this.crossingAt(x,z,cell)
+    // Under the viaduct a walker keeps to the quay. From above the deck wins.
+    const quay=lockFloor(x,z)
+    if(quay!==undefined&&(!crossing||previous!==undefined&&previous<quay+underDeck))return quay
     const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
     const base=y,edges=cell.edges
@@ -912,7 +918,7 @@ export class World {
     const c=this.near(x,z),water=c.water
     let inWater=false
     for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
-    if(!inWater)return false
+    if(!inWater||lockFloor(x,z)!==undefined)return false
     if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
     const edges=c.edges
     for(let i=0;i<edges.length;i++){
@@ -926,6 +932,11 @@ export class World {
       }
     }
     return true
+  }
+  // The viaduct passes above the old lock. Traffic there ignores its railings.
+  private onDeckOver(x:number,z:number,level?:number){
+    const run=this.damCrossingAt(x,z,0)
+    return !!run&&(level===undefined||level>run.top(run.locate(x,z).s)-underDeck)
   }
   private boxes(cell:Cell){
     const cached=this.wallBoxes.get(cell)
@@ -957,6 +968,7 @@ export class World {
     const cityBounds=this.city.bounds
     if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
+    if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
     if(actor||cameraY!==undefined){
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(bed.p[0],bed.p[1])+bed.height))return true

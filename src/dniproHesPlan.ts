@@ -1,4 +1,5 @@
 import {RiverBridge,joinHydroDeck,railPaint,type XYZ} from './bridgePlan.ts'
+import {lockChannel} from './lockPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import type {Elevation,Point,Road} from './types.ts'
 
@@ -27,9 +28,14 @@ export const craneStations=[233,787]
 // The western stele keeps the order of deniszp’s July 2015 view.
 export function damRailPaint(run:DamCrossing,side:number,station:number){
   const {yellow,blue}=railPaint
-  // No view of the lock railing has been found.
-  if(run.road.id===lockWay)return
   const post=Math.floor((station-damMasts.first)/damMasts.step)
+  if(run.road.id===lockWay){
+    // Read off two August 2016 panoramas on the island side. The rest repeats
+    // the same alternation by lamp post and is an estimate.
+    if(side<0)for(const [from,to,color] of [[107,109.8,blue],[109.8,120.5,yellow],[120.5,134,blue],[261,267.8,yellow],[267.8,271,blue],[271,282,yellow]])
+      if(station>=from&&station<to)return color
+    return post&1?yellow:blue
+  }
   if(run.road.id===spillwayWay){
     if(side<0)return post&1?blue:yellow
     if(station>=steleStation)return yellow
@@ -66,16 +72,20 @@ export class DamCrossing extends RiverBridge {
     return this.pos(s,-this.profile.curb+1.35,7.14)
   }
 
-  override floor(x:number,z:number){
+  // People walk on the quays below the lock viaduct. The other two decks
+  // stand in deep water and always carry whoever is there.
+  override under(s:number,previous?:number){return this.road.id===lockWay&&super.under(s,previous)}
+
+  override floor(x:number,z:number,previous?:number){
     const {s,t}=this.locate(x,z),side=Math.abs(t)
-    if(!this.containsStation(s)||side>this.profile.half)return
+    if(!this.containsStation(s)||side>this.profile.half||this.under(s,previous))return
     return this.top(Math.min(this.length,Math.max(0,s)))+(side>this.profile.curb?damWalkRise:0)
   }
 
-  override blocked(x:number,z:number,r:number,driving=false){
+  override blocked(x:number,z:number,r:number,driving=false,previous?:number){
     const {s,t}=this.locate(x,z),side=Math.abs(t)
     const {curb,half}=this.profile
-    if(!this.containsStation(s))return false
+    if(!this.containsStation(s)||this.under(s,previous))return false
     if(side<=half+.25+r&&side>=(driving?curb:half-damRailInset)-r)return true
     const mast=14+Math.round((s-14)/31)*31
     return mast>=14&&mast<this.length-8&&Math.hypot(s-mast,t+half-damMastInset)<r+.09
@@ -161,4 +171,19 @@ export function spillwayFlow(bay:number):[number,number]|undefined{
   const first=25,count=7
   const i=bay-first
   if(i>=0&&i<count)return [i/count,(i+1)/count]
+}
+
+// Even spans, except that no support may stand in a lock or its canal.
+export function approachPiers(run:DamCrossing,spans:number){
+  const {half}=run.profile
+  const stands=(s:number)=>![-half*.52,0,half*.52].some(t=>{
+    const [x,,z]=run.pos(s,t)
+    return lockChannel(x,z,2.4)
+  })
+  return Array.from({length:spans+1},(_,i)=>{
+    const s=2+(run.length-4)/spans*i
+    if(!i||i===spans)return s
+    for(let d=0;d<30;d+=.5)for(const side of [-1,1])if(stands(s+side*d))return s+side*d
+    return s
+  })
 }

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
-import {damRailPaint,damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwayFlow,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
+import {approachPiers,damRailPaint,damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwayFlow,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
+import {buildLocks} from './lockBuild.ts'
 import {still} from './still.ts'
 import type {World} from './geography.ts'
 import {Batch} from './street.ts'
@@ -19,7 +20,6 @@ import {
   addEntrancePylons,
   addCraneRunway,
   addLampMast,
-  addLockCanalStructures,
   addPowerhouse,
   addSpillwayStele,
   stampBeam,
@@ -293,9 +293,9 @@ function buildApproachSpans(run:DamCrossing,shell:ConcreteShell,fixtures:Batch,w
     shell.strip(run,[e.start,t,-2.28],[e.end,t,-2.28],[e.start,edge,-2.28],[e.end,edge,-2.28],wetConcrete)
     shell.strip(run,[e.start,edge,-2.28],[e.end,edge,-2.28],[e.start,edge,-1.14],[e.end,edge,-1.14],0x908a80)
   }
-  const spanLen=(run.length-4)/spans
+  const stations=approachPiers(run,spans)
   for(let i=0;i<=spans;i++){
-    const s=2+spanLen*i
+    const s=stations[i],spanLen=(stations[i+1]??s)-s
     const [x,y,z]=run.pos(s,0,-2.28)
     const a=run.pos(Math.max(0,s-1),0),b=run.pos(Math.min(run.length,s+1),0)
     const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
@@ -325,7 +325,6 @@ function buildApproachSpans(run:DamCrossing,shell:ConcreteShell,fixtures:Batch,w
     }
   }
   if(run.road.id===lockWay){
-    addLockCanalStructures(fixtures,run,mats)
     addEntrancePylons(fixtures,run,run.length-3,mats)
   }else if(forebay){
     addEntrancePylons(fixtures,run,run.length-3,mats)
@@ -464,6 +463,7 @@ export function dniproHes(w:World,scene:T.Scene){
   const runs=[...w.damCrossings.values()]
   let landmark:T.Group|undefined
   const pickets:T.Group[][]=[]
+  let lockRails:T.Group|undefined
   return (x:number,z:number,quality:number)=>{
     if(!runs.length)return
     const spots=runs.map(run=>run.locate(x,z))
@@ -518,6 +518,11 @@ export function dniproHes(w:World,scene:T.Scene){
         pickets.push(fine)
         landmark.add(shell.finish(shellConc),fixtures.finish(true),...fine)
       }
+      if(w.damCrossings.has(lockWay)){
+        const locks=buildLocks(w,mats)
+        lockRails=locks.fine
+        landmark.add(locks.mass,locks.fine)
+      }
       scene.add(landmark)
       still(landmark)
       landmark.traverse(o=>{o.matrixWorldAutoUpdate=false})
@@ -527,6 +532,7 @@ export function dniproHes(w:World,scene:T.Scene){
     }
     if(!landmark)return
     landmark.visible=distance<2200
+    if(lockRails)lockRails.visible=Math.hypot(x+1440,z+1590)<[230,320,420][quality]
     pickets.forEach((groups,i)=>{
       const {s,t}=spots[i]
       groups.forEach((group,j)=>{

@@ -23,6 +23,7 @@ test('the three DniproHES decks carry both lanes and pavements in both direction
       for(let s=e.start+3;s<e.end-3;s+=9){
         for(const [side,yaw] of [[-1,heading],[1,heading+Math.PI]]){
           const [x,y,z]=run.pos(s,side*2.6)
+          player.y=y
           assert.ok(player.free(x,z,true,yaw),id+' blocked lane at '+s)
           assert.ok(Math.abs(w.ground(x,z,undefined,true)-y)<.16,id+' misplaced deck at '+s)
           const [u,,v]=run.walk(s,side)
@@ -150,11 +151,12 @@ test('crowd routes on each deck follow both rendered sidewalks',()=>{
 
 test('both dam railings carry the blue and yellow lengths of the 2016 street views',()=>{
   const {blue,yellow}=railPaint
-  const spillway=w.damCrossings.get(spillwayWay)!,forebay=w.damCrossings.get(forebayWay)!
+  const spillway=w.damCrossings.get(spillwayWay)!,forebay=w.damCrossings.get(forebayWay)!,lock=w.damCrossings.get(lockWay)!
   // Colour on either side of the change next to each panorama, downstream then reservoir.
   for(const [run,side,s,low,high] of [
     [spillway,-1,386,blue,yellow],[spillway,-1,510,blue,yellow],[spillway,-1,603,yellow,blue],[spillway,-1,789,yellow,blue],
     [spillway,1,366,blue,yellow],[spillway,1,786.5,blue,yellow],[forebay,1,169,blue,yellow],
+    [lock,-1,120.5,yellow,blue],[lock,-1,271,blue,yellow],
   ] as const){
     assert.equal(damRailPaint(run,side,s-2),low,`${run.road.id} ${side} below ${s}`)
     assert.equal(damRailPaint(run,side,s+2),high,`${run.road.id} ${side} above ${s}`)
@@ -166,7 +168,8 @@ test('both dam railings carry the blue and yellow lengths of the 2016 street vie
   for(const id of ways){
     const run=w.damCrossings.get(id)!
     for(const side of [-1,1])for(let s=2;s<run.length-2;s+=4){
-      assert.equal(!!damRailPaint(run,side,s),id!==lockWay)
+      assert.ok(damRailPaint(run,side,s))
+      player.y=run.top(s)
       const [x,,z]=run.walk(s,side),[a,,b]=run.pos(s,side*(run.profile.half-.09))
       assert.ok(player.free(x,z,false)&&!player.free(a,b,false),`${id} ${side} ${s}`)
     }

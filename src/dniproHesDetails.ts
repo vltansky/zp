@@ -341,30 +341,6 @@ export function addEastIntakeTerrace(batch:Batch,run:DamCrossing,tailwater:numbe
   }
 }
 
-// Concrete shipping lock chamber walls & heavy dark steel mitre lock gates visible
-// beneath and beside the lock viaduct (lockWay = 368431593).
-export function addLockCanalStructures(batch:Batch,run:DamCrossing,mats:HesMaterials){
-  // In lockWay (368431593), s runs from spit (-1519,-1647, s=0) to left bank (-1472,-1341, s=355).
-  // The lock canal crosses under s = 105..265 m.
-  for(const wallS of [118,162,216,256]){
-    if(wallS>=run.length)continue
-    const [wx,,wz]=run.pos(wallS,0,0)
-    const a=run.pos(wallS-1,0),b=run.pos(wallS+1,0)
-    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
-    // Heavy weathered concrete lock chamber wall running along the shipping canal.
-    stampBox(batch,mats.concrete,wx,34.5,wz,3.6,23,88,yaw,0x948d80)
-    stampBox(batch,mats.concrete,wx,46.2,wz,4.1,.6,89,yaw,0xb5ada0)
-  }
-  // Massive steel mitre lock gates with service walkways spanning the main chamber.
-  for(const tGate of [-26,26]){
-    const [gx,,gz]=run.pos(140,tGate,0)
-    const a=run.pos(139,0),b=run.pos(141,0)
-    const yaw=-Math.atan2(b[2]-a[2],b[0]-a[0])
-    stampBox(batch,mats.darkSteel,gx,34.2,gz,40.5,16.5,1.3,yaw,0x2f373b)
-    stampBox(batch,mats.iron,gx,42.8,gz,40.5,1.1,2.2,yaw,0x525a5d)
-  }
-}
-
 // Monumental Constructivist entrance pylons at the left-bank and right-bank approaches.
 export function addEntrancePylons(batch:Batch,run:DamCrossing,station:number,mats:HesMaterials){
   const {half}=run.profile

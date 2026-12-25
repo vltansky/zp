@@ -56,6 +56,8 @@ function noLanding({from:[x,z]}:Try,[a,b]:Point[]){
   const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,n=Math.hypot(mx-x,mz-z),near=w.ground(x,z)
   for(let d=.45;d<=1.3;d+=.1){
     const u=mx+(mx-x)/n*d,v=mz+(mz-z)/n*d
+    // A shed or a wall against the fence blocks the way before any landing.
+    if(!p.free(u,v,false,0,false,{top:0}))return true
     if(p.free(u,v,false,0)&&Math.abs(w.ground(u,v)-near)<.5)return false
   }
   return true
