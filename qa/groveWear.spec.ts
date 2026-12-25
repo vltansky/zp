@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,size} from '../src/geography.ts'
+import {besideAvenue} from '../src/avenueTrees.ts'
 import {yardTree} from '../src/doorPlan.ts'
 import {groveWear} from '../src/groveWear.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
@@ -15,8 +16,8 @@ const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))
 function census(world:World){
   let yard=0,worn=0,closed=0
   for(const [i,j,code] of world.city.trees?.pages??[]){
-    const wear=groveWear(world,world.at(i,j))
-    for(const [x,z,h] of decodeCrowns(i,j,code))if(h>=7&&yardTree(world,x,z))yard++
+    const cell=world.at(i,j),wear=groveWear(world,cell)
+    for(const [x,z,h] of decodeCrowns(i,j,code))if(h>=7&&yardTree(world,x,z)&&!besideAvenue(cell.edges,x,z))yard++
     for(const t of wear){
       worn++
       if(t.closed)closed++

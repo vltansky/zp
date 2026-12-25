@@ -1,7 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {crownOffsets} from '../src/crownPlacement.ts'
-import {boulevardCanopy} from '../src/boulevardCanopy.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
@@ -14,25 +13,6 @@ test('sample the interior of the measured crown without crossing page seams',()=
   for(const [x,z] of options){
     assert.ok(x<0&&z>=128)
     assert.ok(Math.hypot(x+.25,z-128.25)<=4.5)
-  }
-})
-
-test('the two blocks either side of Parkovyi have a clipped street row clear of the crossings',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
-  const road=w.city.roads.find(r=>r.id===970897779)!
-  for(const i of [3,2]){
-    const a=road.p[i],b=road.p[i-1]
-    const row=[...w.cells.values()].flatMap(c=>boulevardCanopy(w,c)).filter(({x,z})=>{
-      const q=nearest(x,z,a,b)
-      return distance([x,z],q)<11.9&&x>q[0]&&z<q[1]&&distance(q,a)>6&&distance(q,b)>6
-    })
-    assert.ok(row.length>=4,String(i)+' '+row.length)
-    for(const {x,z} of row){
-      const c=w.near(x,z),{walks,margins}=pavement(w,c)
-      assert.ok(!onPaving(walks,x,z)&&!onPaving(margins,x,z))
-      assert.ok(!w.wall(x,z,2)&&!w.wet(x,z))
-      assert.ok(c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1))
-    }
   }
 })
 

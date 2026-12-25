@@ -36,22 +36,3 @@ test('the western lawn frames both tower crowns from the 2012 witness position',
     }
   }
 })
-
-test('the boulevard rows start behind the two tower fronts and preserve all mapped pathways',async()=>{
-  const {avenueCanopy}=await import('../src/poliakCanopy.ts')
-  const roads=city.roads.filter(r=>r.name==='Соборний проспект'&&r.p.some(([x,z])=>x>90&&x<110&&z> -470&&z< -455)&&r.p.some(([x])=>x>230))
-  assert.equal(roads.length,2)
-  const rows=avenueCanopy(w)
-  for(const road of roads){
-    const found=rows.filter(([x,z])=>road.p.some((a,i)=>i&&distance([x,z],nearest(x,z,road.p[i-1],a))<11.1))
-    assert.ok(found.length>=6,String(road.id))
-  }
-  for(const [i,[x,z,h,d]] of rows.entries()){
-    const p:Point=[x,z]
-    assert.ok(h>=4.5&&d<h&&d>2.1)
-    clear(p)
-    assert.ok(rows.every(([u,v],k)=>k===i||distance([u,v],p)>4),'duplicate '+p)
-    assert.ok(!hit(x,z,.4))
-    assert.ok(!beds.some(b=>inside(x,z,b)))
-  }
-})

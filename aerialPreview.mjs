@@ -6,14 +6,11 @@ import {transformSync} from 'esbuild'
 import {ShapeUtils,Vector2} from 'three'
 import {cityPayload} from './cityPayload.mjs'
 import {openingCity} from './openingCity.mjs'
-import {World,random} from './src/geography.ts'
+import {World} from './src/geography.ts'
 import {damFootprint} from './src/dniproHesFootprint.ts'
 import {eastPowerhouseId,indexDamCrossings,spillwaySections,spillwayWay} from './src/dniproHesPlan.ts'
 import {shoreline} from './src/shoreline.ts'
 import {Player} from './src/motion.ts'
-import {avenueCanopy} from './src/poliakCanopy.ts'
-import {avenueLayout} from './src/avenueLayout.ts'
-import {sobornyiTrees} from './src/sobornyiTrees.ts'
 import {arrivalFraming} from './src/arrivalFraming.ts'
 import {initialAtmosphere,previewLighting} from './src/lightingProfile.ts'
 
@@ -107,13 +104,6 @@ export function previewData(payload){
   const add=(x,z,h,d)=>{
     if(!wet(x,z))stems.push([x,z,h,d].map(n=>Math.round(n*10)/10))
   }
-  for(const tree of avenueCanopy(world))add(...tree)
-  for(const page of sobornyiTrees(world).values())for(const [x,z] of page){
-    const vary=random(Math.round(x*917+z*311)),h=9.4+vary()*4.6
-    add(x,z,h,h*(.55+vary()*.15))
-  }
-  for(const page of avenueLayout(world).values())for(const f of page)
-    if(f.kind==='tree')add(...f.p,f.shape[0],f.shape[3])
   for(const item of world.city.items)if(item.type==='tree')add(...item.p,9,5)
 
   // Heights in half metres. Sample the 2016 vegetation survey at twice

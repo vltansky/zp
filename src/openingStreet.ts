@@ -5,9 +5,7 @@ import linden from '../assets/open-linden0_diffuse.webp'
 import oak from '../assets/open-oak_diffuse.webp'
 import sky from '../assets/open-sky.webp'
 import {decodeCrowns} from './treeSurvey.ts'
-import {avenueCanopy} from './poliakCanopy.ts'
 import {avenueLayout} from './avenueLayout.ts'
-import {sobornyiTrees} from './sobornyiTrees.ts'
 import {random,size,type World} from './geography.ts'
 
 // Small mip levels of the same foliage and sky as the streamed city.
@@ -284,12 +282,6 @@ export function openingStreet(scene:T.Group,w:World,cx:number,cz:number,textures
     if(Math.hypot(i*128+64-cx,j*128+64-cz)>380)continue
     for(const crown of decodeCrowns(i,j,code))plant(...crown)
   }
-  for(const [x,z,h,d] of avenueCanopy(w))plant(x,z,h,d)
-  for(const page of sobornyiTrees(w).values())for(const [x,z] of page){
-    const vary=random(Math.round(x*917+z*311)),h=9.4+vary()*4.6
-    plant(x,z,h,h*(.55+vary()*.15))
-  }
-  for(const page of avenueLayout(w).values())for(const f of page)if(f.kind==='tree')plant(...f.p,f.shape[0],f.shape[3])
   for(const item of w.city.items)if(item.type==='tree')plant(...item.p,9,5)
   // Crossed leaf cards hold the silhouette from the car. A third plane
   // through each crown keeps its canopy visible from the top-down camera.

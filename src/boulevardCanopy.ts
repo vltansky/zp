@@ -38,13 +38,6 @@ const head:Point[]=[
   [-709,1202],[-701,1198],[-696,1206],[-688,1202],[-681,1197],
   [-674,1192],[-675,1203],[-668,1211],[-682,1211],[-667,1220],[-777,-1621]
 ]
-// Gaps between the visible groups outside Sobornyi 232 and the block
-// towards Portova. Distances are estimates along way 970897779 in metres.
-const parkovyiRows=new Map([
-  [3,[13,20,31,37,48,55,63,71,82,89,97,108]],
-  [2,[13,25,31,38,52,59,65,72,81,88,96]]
-])
-
 // Local offsets along and across the photographed walk, in metres.
 // Round to the same integer grid as the other manually surveyed groups.
 function bank(x:number,z:number,yaw:number,offsets:Point[]):Point[]{
@@ -87,9 +80,8 @@ export function boulevardCanopy(w:World,c:Cell){
   const owns=([x,z]:Point)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   const grove=head.filter(owns)
   const yard=yards.filter(owns)
-  const avenue=c.edges.filter(e=>e.r.id===970897779)
   const survey=frontageGroups(c)
-  if(!survey&&!roads.length&&!grove.length&&!avenue.length&&!yard.length)return trees
+  if(!survey&&!roads.length&&!grove.length&&!yard.length)return trees
   const {walks,margins}=pavement(w,c)
   const fixtures=parkWalks(w,c)
   function open(x:number,z:number,island=false){
@@ -109,18 +101,6 @@ export function boulevardCanopy(w:World,c:Cell){
     if(!open(x,z))continue
     const h=7+Math.abs(x+z)%6
     trees.push({x,z,h,species:treeForm('unknown',Math.round(x*917+z*311),'wood'),diameter:h*.87})
-  }
-  for(const {r,a,b,len} of avenue){
-    const stations=parkovyiRows.get(r.p.indexOf(b))
-    if(!stations)continue
-    const dx=(a[0]-b[0])/len,dz=(a[1]-b[1])/len
-    for(const t of stations){
-      if(t>len-8)continue
-      const offset=t<65?8.75:8.14
-      const x=b[0]+dx*t+dz*offset,z=b[1]+dz*t-dx*offset
-      if(Math.floor(x/size)!==c.i||Math.floor(z/size)!==c.j||!open(x,z))continue
-      trees.push({x,z,h:6.7+t%5*.39,species:treeForm('unknown',Math.round(x*917+z*311),'street'),diameter:4.5+t%3*.49})
-    }
   }
   for(const {r,a,b,start,len,total} of roads){
     const dual=paired.has(r.id),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len

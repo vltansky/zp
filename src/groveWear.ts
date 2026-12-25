@@ -1,4 +1,5 @@
 import {random,size,type Cell,type World} from './geography.ts'
+import {besideAvenue} from './avenueTrees.ts'
 import {yardTree} from './doorPlan.ts'
 import {decodeCrowns} from './treeSurvey.ts'
 
@@ -22,7 +23,7 @@ export function groveWear(w:World,c:Cell){
     if(code)for(const [x,z,,d] of decodeCrowns(i,j,code))around.push([x,z,d])
   }
   for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.crowns)){
-    if(h<7||!yardTree(w,x,z))continue
+    if(h<7||!yardTree(w,x,z)||besideAvenue(c.edges,x,z))continue
     const closed=around.some(([u,v,e])=>(u!==x||v!==z)&&Math.hypot(u-x,v-z)<(d+e)*closure)
     out.push({x,z,r:d*.45,closed})
   }

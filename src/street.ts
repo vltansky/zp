@@ -33,7 +33,7 @@ import {damYards17Trees} from './damYards17Plan.ts'
 import {nearVergeTree} from './vergeCrowns.ts'
 import {squareMast} from './aprilPlan.ts'
 import {plazaLight} from './squareFixtures.ts'
-import {avenueCanopy} from './poliakCanopy.ts'
+import {avenueTrees,besideAvenue} from './avenueTrees.ts'
 import {krutVerge} from './krutVerge.ts'
 import {onPoliakSpan} from './poliakSpan.ts'
 import {nearPool} from './basinPlan.ts'
@@ -54,7 +54,6 @@ import {drawKerb} from './kerbDetail.ts'
 import {kerbStones} from './kerbRun.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
-import {prepareSobornyiTrees} from './sobornyiTrees.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
 import {streetLimits,streetPlan} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
@@ -207,6 +206,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   const setting=(x:number,z:number,row:boolean):Setting=>row||roadway(x,z,7)?'street':c.areas.some(a=>(a.type==='wood'||a.type==='park')&&inArea(x,z,a))?'wood':'yard'
   const guess=(x:number,z:number,h:number,d:number)=>treeForm('unknown',Math.round(x*917+z*311),setting(x,z,false),h,d)
   const tree=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
+    // Beside Sobornyi only the survey plants trees.
+    if(!besideAvenue(c.edges,x,z))plant(x,z,h,species,clearance,diameter,column,scenery)
+  }
+  const plant=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
     if(onDkCourt(x,z)||roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
@@ -230,16 +233,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     stampTree(batch,w,blocks,lod,{x,y,z,h,a,clearance,column,diameter,scenery,species,tint,width,spread})
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
-  const promenadeTrees=c.i>=0&&c.i<=2&&c.j>=-4&&c.j<=-2?avenueCanopy(w):[]
-  // Keep row reservations stable for furniture and paving. At either
-  // side of a tile boundary the mapped verge wins over an inferred tree.
-  for(const [x,z,h,width,form] of promenadeTrees){
-    if(inside(x,z)&&!nearVergeTree(x,z,3.3))tree(x,z,h,form,2.13,width)
-  }
   const courtyard=c.i===1&&c.j===-2
   const {onWalk,onPlatform}=streetLimits(c,w,plan.shops)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0,yard=false)=>{
-    if(restaurantCourt(x,z)||promenadeTrees.some(([u,v])=>Math.hypot(u-x,v-z)<3.58))return
+    if(restaurantCourt(x,z))return
     // A canopy peak can overhang a surfaced walk just as it can a
     // centreline. The displaced stem still has to clear both surfaces.
     if(diameter&&(onPaving(plan.walks,x,z)||nearPool(w.city,x,z)))return 'clipped'
@@ -289,6 +286,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
     const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
     if(++trees%6===0)yield
+    if(besideAvenue(c.edges,x,z))continue
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const species=treeForm(row?.form??'unknown',row?row.id:Math.round(x*917+z*311),setting(x,z,!!row),h,diameter)
     const stem=!row&&w.wall(x,z,h*.22,undefined,false,undefined,false)?yardStem(w,c,x,z,h):undefined
@@ -484,10 +482,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   avenueStreet(w,c,batch,blocks,lod,tree,bench)
   yield
-  const rows=yield* prepareSobornyiTrees(w)
-  for(const [x,z] of rows.get(key(c.i,c.j))??[]){
-    const vary=random(Math.round(x*917+z*311)),h=9.4+vary()*4.6
-    tree(x,z,h,vary()<.5?Species.chestnut:Species.linden,3.1+vary(),h*(.55+vary()*.15))
+  for(const [x,z,h,d,species] of avenueTrees.get(key(c.i,c.j))??[]){
+    // Lower limbs are cut for the footway; a spruce keeps its skirt.
+    plant(x,z,h,species,species===Species.fir?0:Math.min(3.2,h*.3),d)
   }
   yield
   marketWalk(w,c,batch,blocks,lamps,lod,tree)

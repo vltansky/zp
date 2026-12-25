@@ -1,12 +1,6 @@
 import type {City,Point} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 
-// Inferred from the street views in #117–119, #123–124. Only synthetic
-// infill is thinned. The surveyed avenue canopy remains authoritative.
-export function aprilSpacing([x,z]:Point){
-  return Math.hypot(x-104,z+464)<56?12:5
-}
-
 function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):MapDetail{
   return {id,estimated:true,kind:'playground',play,
     p:[[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]]}

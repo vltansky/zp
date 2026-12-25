@@ -75,7 +75,7 @@ test('the shopfronts have continuous paving across page seams without paving the
 
 test('campus walks keep planted verges beside the clear pedestrian route',()=>{
   const trees=[...world.cells.values()].flatMap(c=>boulevardCanopy(world,c))
-  for(const [x,z] of [[5015,3705],[5054,2742],[5125,2815],[5246,3534],[1010,121],[1706,1570]]){
+  for(const [x,z] of [[5054,2742],[5125,2815],[5246,3534],[1010,121],[1706,1570]]){
     const count=trees.filter(t=>Math.hypot(t.x-x,t.z-z)<37).length
     assert.ok(count>=3,JSON.stringify({x,z,count}))
   }
@@ -83,7 +83,7 @@ test('campus walks keep planted verges beside the clear pedestrian route',()=>{
 
 test('the three paved approaches keep small planting pockets outside the walking line',()=>{
   const trees=[...world.cells.values()].flatMap(c=>boulevardCanopy(world,c))
-  for(const [x,z] of [[5620,6218],[1627,806],[1875,469]]){
+  for(const [x,z] of [[5620,6218],[1875,469]]){
     const count=trees.filter(t=>Math.hypot(t.x-x,t.z-z)<37).length
     assert.ok(count>=2,JSON.stringify({x,z,count}))
   }

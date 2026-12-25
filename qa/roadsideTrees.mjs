@@ -2,31 +2,27 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {withBrowser,openGame,settle} from './harness.mjs'
 import {cityPayload} from '../cityPayload.mjs'
-import {avenueLayout} from '../src/avenueLayout.ts'
 import {distance,World,size} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
-import {avenueCanopy} from '../src/poliakCanopy.ts'
-import {decodeCrowns} from '../src/treeSurvey.ts'
 import verges from '../data/vergeCrowns.json' with {type:'json'}
+import avenueTrees from '../data/avenueTrees.json' with {type:'json'}
 
 // Build the control list independently of the two in-game spatial indices.
 // The inferred plans retain reservations even where a survey wins the spot.
 const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
 const cells=[...world.cells.values()]
 const parks=cells.flatMap(c=>parkWalks(world,c).filter(t=>t.kind==='tree').map(t=>[t.x,t.z]))
-const shops=[...avenueLayout(world).values()].flat().filter(t=>t.kind==='tree'&&t.seed!==191&&t.seed!==193).map(t=>t.p)
-const peaks=cells.flatMap(c=>c.crowns?[...decodeCrowns(c.i,c.j,c.crowns)]:[])
 const near=(points,source)=>points.filter(p=>source.some(q=>distance(p,q)<3.3))
-const avenues=near(avenueCanopy(world),verges),walks=near(parks,verges),retail=near(shops,peaks)
-const conflicts=[...avenues,...walks,...retail]
-const dumka=[[283.5,-330.3],[252.7,-355]]
+const conflicts=near(parks,verges)
+// Beside the avenue only its own survey plants trees.
+const dumka=avenueTrees.filter(([x,z])=>Math.hypot(x-268,z+342)<26)
 const at=([x,z])=>x.toFixed(4)+','+z.toFixed(4)
 
 export function checkStems(stems){
   const positions=new Set(stems.map(at))
   const extra=conflicts.map(at).filter(p=>positions.has(p))
-  console.log({avenue:avenues.length,walks:walks.length,shops:retail.length,duplicates:extra.length})
-  assert.ok(avenues.length&&walks.length&&retail.length,'missing overlapping layer in the survey')
+  console.log({walks:conflicts.length,duplicates:extra.length})
+  assert.ok(conflicts.length&&dumka.length,'missing overlapping layer in the survey')
   for(const p of dumka)assert.ok(positions.has(at(p)),`missing surveyed stem at ${at(p)}`)
   assert.deepEqual(extra,[],'an inferred stem competes with a mapped tree')
 }

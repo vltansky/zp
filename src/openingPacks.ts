@@ -1,7 +1,5 @@
 import {cachedMap} from './streamCache.ts'
 import {device} from './deviceProfile.ts'
-import {prepareSobornyiTrees} from './sobornyiTrees.ts'
-import {inSlices} from './startupWork.ts'
 import {World} from './geography.ts'
 import type {City} from './types.ts'
 import type {Survey} from './treeSurvey.ts'
@@ -67,9 +65,6 @@ export function openingPacks(city:Opening,mobile=device.mobile){
       sides[i]=strip
       if(signal.aborted)return
       const next=await World.background(expand(city,manifest,sides))
-      // The first street draw normally computes all inferred rows. Let
-      // those searches yield too, before swapping the player's world.
-      if(!signal.aborted)await inSlices(prepareSobornyiTrees(next))
       if(!signal.aborted)ready=next
     }catch(error){
       // Keep the last safe boundary. The full survey is already in flight.
