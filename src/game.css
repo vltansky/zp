@@ -151,7 +151,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 @media(prefers-reduced-motion:reduce){#chooser{animation:none}#speed #dial,#nitro i{transition:none}}
 @media(max-width:960px){#transport span{display:none}#chooser button{width:100px;min-height:92px}}
 @media(max-width:560px){#speed{bottom:calc(var(--pad) + 54px);grid-template-columns:78px auto;padding:5px 11px 6px}#speed svg{width:78px;height:42px}#nitro{height:32px}#kmh{margin-bottom:-.32em;font-size:1.15rem}#gear{width:28px;height:28px;font-size:.98rem}.driving #toast{bottom:calc(var(--pad) + 124px)}#chooser{padding-bottom:calc(var(--pad) + 130px)}#chooser button{width:calc(33.3vw - 22px);min-height:84px;padding:10px 4px 8px}#chooser p{display:none}}
-#radar{position:absolute;bottom:var(--pad);left:var(--pad);width:140px;height:140px;border-radius:50%;overflow:hidden;border:2px solid oklch(1 0 0/.84);box-shadow:0 2px 8px #0006}
+#radar{position:absolute;bottom:var(--pad);left:var(--pad);width:176px;height:176px;border-radius:50%;overflow:hidden;border:2px solid oklch(1 0 0/.84);box-shadow:0 2px 8px #0006}
 #radar:hover{border-color:var(--accent)}
 #mini{width:100%;height:100%;display:block}
 #north{position:absolute;top:1px;left:calc(50% - 10px);font-size:.68rem;font-weight:750;background:var(--bg);width:20px;border-radius:5px}
@@ -192,22 +192,22 @@ option{background:var(--bg)}
 dl{display:grid;grid-template-columns:1fr auto;row-gap:8px;padding:16px 0;margin:8px 0;border-block:1px solid var(--line);font-size:.86rem}
 dd{margin:0;color:var(--muted)}
 a{color:var(--accent)}
-@media(max-width:790px){#hint{display:none}#radar{width:106px;height:106px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 49px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
+@media(max-width:790px){#hint{display:none}#radar{width:128px;height:128px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 49px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
 /* Touch layout. Detection or ?touch=1 sets the class in control.ts. */
 .touchUi{--top:calc(var(--pad) + env(safe-area-inset-top,0px));--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--safeB:env(safe-area-inset-bottom,0px);--stick:clamp(96px,27vw,116px);--edge:calc(var(--pad) + var(--safeB) + 10px);--pedal:clamp(52px,16vw,68px);--glass:oklch(.16 .01 160/.62);-webkit-touch-callout:none}
 .touchUi .touch{display:block!important}
 .touchUi label.touch{display:flex!important}
 .touchUi #pad.touch{display:flex!important}
 .touchUi :is(#hint,kbd){display:none}
-.touchUi #radar{width:56px;height:56px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
-.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 66px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
+.touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
+.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
 .touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
 .touchUi.passenger #ui #place{opacity:1}
 @keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}
 .touchUi :is(#name,#addr){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .touchUi #name{font-size:1rem}
 .touchUi #addr{font-size:.78rem}
-.touchUi #ui #cityChat{top:calc(var(--top) + 72px);left:calc(var(--pad) + var(--safeL))}
+.touchUi #ui #cityChat{top:calc(var(--top) + 96px);left:calc(var(--pad) + var(--safeL))}
 .touchUi #cityChat .cityBar{background:var(--glass);border-radius:22px;flex-wrap:wrap}
 .touchUi #cityChat #chatToggle{position:relative;display:flex!important;width:44px;height:44px}
 .touchUi #cityChat:has(#chatToggle[aria-expanded=false]){display:none}
@@ -216,9 +216,10 @@ a{color:var(--accent)}
 .touchUi #cityChat #cityStatus{max-width:100%;overflow:hidden}
 .touchUi #cityChat .cityBar button{min-height:44px}
 .touchUi #cityChat #connection{min-height:44px;margin:0}
-.touchUi #goal{top:calc(var(--top) + 72px);left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 110px)}
+.touchUi #goal{top:calc(var(--top) + 96px);left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 110px)}
 .touchUi #cityChat:has([aria-expanded=true]){z-index:2}
-.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--top) + 166px)}
+.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--top) + 190px)}
+.touchUi.sailing #goal{top:calc(var(--top) + 160px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}
 .touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
@@ -571,8 +572,8 @@ body:not(.touchUi) .extras :is(#chatMenu,#requestBtn) svg{display:none}
 .compactHud #place{max-width:min(38vw,440px);text-shadow:0 1px 4px #000,0 1px 10px #0009}
 .compactHud #name{font-size:1.1rem}
 .compactHud #addr{font-size:.83rem}
-.compactHud #radar{width:96px;height:96px;border:1px solid #fffa;box-shadow:0 2px 10px #0005}
-.compactHud:not(.photograph) #speed{left:calc(var(--pad) + 110px);bottom:calc(var(--pad) + 6px);transform:none;display:flex;align-items:baseline;gap:6px;background:none;border:0;box-shadow:none;padding:0;text-shadow:0 1px 4px #000,0 1px 10px #0009}
+.compactHud #radar{width:156px;height:156px;border:1px solid #fffa;box-shadow:0 2px 10px #0005}
+.compactHud:not(.photograph) #speed{left:calc(var(--pad) + 170px);bottom:calc(var(--pad) + 6px);transform:none;display:flex;align-items:baseline;gap:6px;background:none;border:0;box-shadow:none;padding:0;text-shadow:0 1px 4px #000,0 1px 10px #0009}
 .compactHud #speed :is(svg,#nitro,#gear:not(.reverse)){display:none}
 .compactHud #kmh{font-size:2rem;margin:0;line-height:1}
 .compactHud #speed small{font-size:.76rem;font-weight:600;color:var(--ink);margin:0}
@@ -585,13 +586,15 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .compactHud #hint kbd{margin:0}
 .compactHud #toast{bottom:calc(var(--pad) + 48px)}
 @media(max-width:850px){
+  .compactHud #radar{width:128px;height:128px}
+  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 142px)}
   .compactHud.driving #hint{bottom:calc(var(--pad) + 40px)}
   .compactHud.driving #toast{bottom:calc(var(--pad) + 86px)}
 }
 @media(max-width:650px){
-  .compactHud #radar{width:76px;height:76px}
-  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 86px)}
-  .compactHud #toast{bottom:calc(var(--pad) + 90px)}
+  .compactHud #radar{width:108px;height:108px}
+  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 120px)}
+  .compactHud #toast{bottom:calc(var(--pad) + 120px)}
 }
 
 /* Hold Tab to check the current room without taking focus from the game. */
@@ -614,7 +617,7 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 #craftHud #craftKeys{color:var(--muted)}
 .sailing #hint,.photograph #craftHud,.clean #craftHud{display:none!important}
 .sailing #toast{bottom:calc(var(--pad) + 118px)}
-.touchUi #craftHud{bottom:auto;top:calc(var(--pad) + 46px);padding:5px 12px;background:var(--glass)}
+.touchUi #craftHud{bottom:auto;top:calc(var(--top) + 94px);padding:5px 12px;background:var(--glass)}
 .touchUi #craftHud #craftKeys{display:none}
 .touchUi.sailing #mode{font-size:.92rem;gap:6px}
 @media(max-width:560px){#craftHud #craftKeys{display:none}}
@@ -631,6 +634,7 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
   .touchUi.passenger #action{left:50%;max-width:80vw}
   .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 112px);transform:none;max-width:none;white-space:nowrap}
+  .touchUi #craftHud{top:calc(var(--pad) + 46px)}
   .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
   .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
