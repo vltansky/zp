@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {texture} from './surface.ts'
 import asphalt from '../assets/worn_asphalt.webp'
 import asphaltN from '../assets/worn_asphalt_n.webp'
@@ -19,7 +20,7 @@ function makeCanvas(size:number){
 function makeTexture(canvas:HTMLCanvasElement,srgb:boolean){
   const t=new T.CanvasTexture(canvas)
   t.wrapS=t.wrapT=T.RepeatWrapping
-  t.anisotropy=8
+  t.anisotropy=Math.min(8,device.anisotropy)
   t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
   t.needsUpdate=true
   return t

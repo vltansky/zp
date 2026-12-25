@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {XYZ} from './bridgePlan.ts'
 import type {DamCrossing} from './dniproHesPlan.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -90,8 +91,10 @@ export function addSpillwayStele(batch:Batch,run:DamCrossing,water:number,mats:H
   stampBox(batch,mats.concrete,x,(top+base)/2,z,8,top-base,3.4,yaw,0xbfb8aa)
   const a=x+Math.sin(yaw)*1.73,b=z+Math.cos(yaw)*1.73
   const canvas=document.createElement('canvas')
-  canvas.width=768;canvas.height=144
+  const scale=Math.min(1,device.textureSize/768)
+  canvas.width=Math.max(1,Math.round(768*scale));canvas.height=Math.max(1,Math.round(144*scale))
   const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(canvas.width/768,canvas.height/144)
   g.font='900 134px Arial';g.textAlign='center'
   g.fillStyle='#42372b';g.fillText('ДНЕПРОГЭС',389,131,750)
   g.fillStyle='#eee3c6';g.fillText('ДНЕПРОГЭС',383,116,750)

@@ -1,5 +1,6 @@
 import {slope} from './groundShade.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {size,type Cell,type World} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import {sites,bedAngle,wallAngle,flagField,motif} from './memorySites.ts'
@@ -14,10 +15,12 @@ function surface(kind:'bed'|'wall'){
   const saved=finishes.get(kind)
   if(saved)return saved
   const c=document.createElement('canvas')
-  c.width=1536;c.height=kind==='bed'?1152:512
+  const w=1536,h=kind==='bed'?1152:512,scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
   const g=c.getContext('2d')!
+  if(scale<1)g.scale(c.width/w,c.height/h)
   if(kind==='bed'){
-    g.fillStyle='#c9bdac';g.fillRect(0,0,c.width,c.height)
+    g.fillStyle='#c9bdac';g.fillRect(0,0,w,h)
     g.beginPath()
     for(const [x,z] of motif)g.lineTo(768+x*186,576+z*186)
     g.closePath()
@@ -31,7 +34,7 @@ function surface(kind:'bed'|'wall'){
       g.fillRect(768+620*Math.sin(i*17.9),581+435*Math.sin(i*1.31),4,4)
     }
   }else{
-    g.fillStyle='#373939';g.fillRect(0,0,c.width,c.height)
+    g.fillStyle='#373939';g.fillRect(0,0,w,h)
     g.font='35px sans-serif';g.fillStyle='#dad6c6';g.textAlign='left'
     g.fillText('МЕМОРІАЛЬНИЙ ПРОСТІР «ПРАПОРЕЦЬ ПАМ’ЯТІ»',70,53)
     for(let i=0;i<32;i++)for(let j=0;j<4;j++){
@@ -45,7 +48,7 @@ function surface(kind:'bed'|'wall'){
   }
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide})
   finishes.set(kind,mat)
   return mat

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {random} from './geography.ts'
 
 // Four lanes by 54 metres. Paint once per opening drive, including the
@@ -8,8 +9,10 @@ function pavement(grain:T.Texture){
   const cached=tiles.get(grain)
   if(cached)return cached
   const tile=document.createElement('canvas')
-  tile.width=256;tile.height=1024
+  const scale=Math.min(1,device.textureSize/1024)
+  tile.width=Math.max(1,Math.round(256*scale));tile.height=Math.max(1,Math.round(1024*scale))
   const c=tile.getContext('2d')!,roll=random(562)
+  if(scale<1)c.scale(tile.width/256,tile.height/1024)
   c.fillStyle='#827d78';c.fillRect(0,0,256,1024)
   c.globalCompositeOperation='multiply'
   for(const span of [256,512,1024]){
@@ -53,7 +56,7 @@ function pavement(grain:T.Texture){
     }
   }
   c.stroke()
-  const image=c.getImageData(0,0,256,1024),p=image.data
+  const image=c.getImageData(0,0,tile.width,tile.height),p=image.data
   for(let i=0;i<p.length;i+=4){
     const grit=(roll()-.5)*38
     p[i]+=grit;p[i+1]+=grit;p[i+2]+=grit
@@ -77,7 +80,7 @@ export function openingAsphalt(grain:T.Texture){
       const map=new T.CanvasTexture(pavement(grain))
       map.colorSpace=T.SRGBColorSpace
       map.wrapS=map.wrapT=T.RepeatWrapping
-      map.anisotropy=4
+      map.anisotropy=Math.min(4,device.anisotropy)
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))

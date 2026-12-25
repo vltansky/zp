@@ -108,7 +108,7 @@ function sheet(kind:Board){
     g.fillRect(rnd()*640,rnd()*460,rnd()*2,1.68)
   }
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const panel=new T.MeshStandardMaterial({map,roughness:.78})
   panels.set(kind,panel)
   return panel

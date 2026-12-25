@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import {Fittings,fittingMaterial} from './carFittings.ts'
@@ -39,7 +40,7 @@ function routePlate(ref:string){
   ctx.textAlign='center';ctx.fillText(ref,93,70,152)
   ctx.font='bold 46px Arial';ctx.fillText('ЗАПОРІЖЖЯ',335,68,304)
   const map=uploadOnce(new T.CanvasTexture(c))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshBasicMaterial({map})
 }
 

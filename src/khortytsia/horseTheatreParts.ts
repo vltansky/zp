@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import {uploadOnce} from '../uploadOnce.ts'
 
 export const box=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,6),ring=new T.TorusGeometry(.5,.08,5,14)
@@ -46,7 +47,7 @@ function canvas(w:number,h:number,draw:(g:CanvasRenderingContext2D)=>void){
   draw(c.getContext('2d')!)
   const map=uploadOnce(new T.CanvasTexture(c))
   map.wrapS=map.wrapT=T.RepeatWrapping
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 // Repeatable noise. The pictures must not change between visits.

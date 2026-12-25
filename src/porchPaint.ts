@@ -1,4 +1,5 @@
 import {claddingShader} from './claddingShader.ts'
+import {device} from './deviceProfile.ts'
 import * as T from 'three'
 import {hash} from './masonry.ts'
 
@@ -26,7 +27,7 @@ function steelMap(){
   const map=new T.CanvasTexture(tile)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   shared=map
   return map
 }

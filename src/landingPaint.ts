@@ -41,6 +41,6 @@ export function agedFinish(kind:'drum'|'band'|'door'){
   }
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.81,side:T.DoubleSide})
 }

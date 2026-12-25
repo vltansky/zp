@@ -85,7 +85,7 @@ function crossingNotice(){
     g.stroke()
   }
   const map=uploadOnce(new T.CanvasTexture(c))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   face=new T.MeshStandardMaterial({map,roughness:.68,alphaTest:.45})
   return face
 }

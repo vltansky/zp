@@ -1,4 +1,5 @@
 import {recreationSites} from './labourRecreation.ts'
+import {device} from './deviceProfile.ts'
 import {handGeometry,boulevardHands} from './clockHands.ts'
 import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
@@ -592,8 +593,10 @@ export function landmarks(w:World){
 
 function* concrete(){
   const canvas=document.createElement('canvas')
-  canvas.width=1536;canvas.height=256
+  const scale=Math.min(1,device.textureSize/1536)
+  canvas.width=Math.max(1,Math.round(1536*scale));canvas.height=Math.max(1,Math.round(256*scale))
   const ctx=canvas.getContext('2d')!,rnd=random(7943)
+  if(scale<1)ctx.scale(canvas.width/1536,canvas.height/256)
   const bg=ctx.createLinearGradient(0,0,0,256)
   bg.addColorStop(0,'#827d61');bg.addColorStop(.47,'#95845c');bg.addColorStop(.86,'#47432c')
   ctx.fillStyle=bg;ctx.fillRect(0,0,1536,256)
@@ -634,7 +637,7 @@ function* concrete(){
     ctx.fillRect(rnd()*1536,rnd()*256,2,1)
     if(i%2048===2047)yield
   }
-  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,side:T.DoubleSide,bumpMap:map,bumpScale:.13,roughness:.95})
 }
 

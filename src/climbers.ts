@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {type Face,hash,type Vertex} from './masonry.ts'
 
 // A single cutout with a branching vein structure gives the azimuth and pitch
@@ -38,7 +39,7 @@ export function leafMaterial(){
   }
   c.fillStyle='#f5f4cf';c.fillRect(95,12,2.1,158)
   const map=new T.CanvasTexture(canvas)
-  map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=Math.min(4,device.anisotropy);map.colorSpace=T.SRGBColorSpace
   return new T.MeshLambertMaterial({map,alphaTest:.42,vertexColors:true,side:T.DoubleSide})
 }
 export function leaf(f:Face,center:Vertex,w:number,h:number,angle:number,yaw:number,color:number,wind:number){

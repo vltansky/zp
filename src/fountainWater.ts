@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {time} from './surface.ts'
 import {nightPower} from './lampGlow.ts'
 import {graniteGrain} from './graniteGrain.ts'
@@ -13,7 +14,7 @@ grain.wrapS=grain.wrapT=T.RepeatWrapping
 grain.magFilter=T.LinearFilter
 grain.minFilter=T.LinearMipmapLinearFilter
 grain.generateMipmaps=true
-grain.anisotropy=4
+grain.anisotropy=Math.min(4,device.anisotropy)
 grain.needsUpdate=true
 
 // Box and drum UVs stretch with each instance. Sample the grain in world

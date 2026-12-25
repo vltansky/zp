@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
@@ -44,7 +45,7 @@ function stencil(){
   for(let i=1;i<8000;i++)g.clearRect(i*139%512,i*i*17%319,2,1.5)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   inscription=new T.MeshStandardMaterial({map,roughness:1,transparent:true,opacity:.78,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,depthWrite:false})
   return inscription

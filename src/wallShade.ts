@@ -1,11 +1,12 @@
 import {ageWall,type Wear} from './residentialWear.ts'
 import type {Point} from './types.ts'
+import {device} from './deviceProfile.ts'
 import {runoff} from './runoff.ts'
 
 type Surface={positions:number[]}
 type Sample=[batch:Surface,index:number,x:number,y:number]
 type Ledge=[center:number,y:number,width:number,height:number,depth:number]
-const limit=1024
+const maxLimit=1024
 
 // Footprints are clockwise in game coordinates. An inward turn has the
 // opposite winding. Ignore short notches such as an offset in the plinth.
@@ -86,7 +87,8 @@ export class Wall{
 export class Facades{
   walls:Wall[]=[]
   density:number
-  constructor(lod:number){this.density=lod===0?7:2.5}
+  limit:number
+  constructor(lod:number,limit=Math.min(maxLimit,device.textureSize)){this.density=lod===0?7:2.5;this.limit=limit}
   face(...args:ConstructorParameters<typeof Wall>){
     const wall=new Wall(...args)
     this.walls.push(wall)
@@ -97,6 +99,7 @@ export class Facades{
     // supplies a neutral sample for all geometry outside wall charts.
     const walls=this.walls.filter(w=>w.samples.length).sort((a,b)=>(b.top-b.bottom)-(a.top-a.bottom))
     if(!walls.length)return
+    const limit=this.limit
     let width=limit,height=0,scale=this.density
     for(;;){
       let x=1,y=2,row=0,right=0

@@ -1,4 +1,5 @@
 import {hospitalCounter} from './hospitalKiosks.ts'
+import {device} from './deviceProfile.ts'
 import {temple} from './kioskTemple.ts'
 import {parkBooth,stalevarivCounters,iceBooth,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
@@ -43,7 +44,7 @@ function weathering(){
     g.fillStyle='#ffffff78';g.fillRect(i+1,0,1,256)
   }
   const t=new T.CanvasTexture(canvas)
-  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+  t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(4,device.anisotropy)
   return t
 }
 

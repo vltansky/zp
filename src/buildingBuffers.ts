@@ -32,10 +32,10 @@ type Buildings={
 
 // The worker owns all arrays until postMessage transfers them. Only geometry
 // crosses the boundary. Shader callbacks and image atlases stay in the renderer.
-export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transferable[],light?:(group:T.Group)=>void){
+export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transferable[],light?:(group:T.Group)=>void,textureSize?:number){
   const result:Buildings={parts:[],porches:[]}
   const group=buildBuildings(cell.buildings,world.height,lod,world.doors,result.porches,
-    (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z))
+    (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z),textureSize)
   light?.(group)
   group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh))return

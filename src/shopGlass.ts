@@ -28,7 +28,7 @@ export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:nu
 export const displayColumns=Math.ceil(interiors.length/4)
 // Handheld budgets draw smaller cells instead of letting the renderer shrink
 // a wide sheet, so a shop keeps the resolution it had with three columns.
-export const displayScale=Math.min(1,device.textureSize/2048)
+export const displayScale=Math.min(1,2**Math.floor(Math.log2(device.textureSize/Math.max(displayColumns*512,2048))))
 export const shopProjection=`
   const float displayColumns=${displayColumns}.;
   uniform sampler2D shopRooms;

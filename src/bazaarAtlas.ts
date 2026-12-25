@@ -86,7 +86,7 @@ function paint(){
     }
   })
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 

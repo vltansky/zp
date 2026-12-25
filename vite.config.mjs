@@ -20,7 +20,7 @@ const encode=(key,build)=>{
   return pending
 }
 
-const mobileScan=/\/(worn_asphalt|cracked_concrete|park_dirt|leafy_grass|rock_face|sand_01|grey_plaster_02|red_plaster_weathered|bark_willow|sky|complexions)\.webp$/
+const mobileScan=/\/(worn_asphalt|cracked_concrete|park_dirt|leafy_grass|rock_face|sand_01|grey_plaster_02|red_plaster_weathered|bark_willow|sky|complexions|window_rooms)\.webp$/
 const masonryMap=/\/masonry_(brick|plaster|stone)_[nr]\.webp$/
 
 // Shared between the main bundle and Web Workers (e.g. groundWorker.ts) so

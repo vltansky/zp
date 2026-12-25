@@ -1,4 +1,5 @@
 import {finishPrint,wash} from './printSurface.ts'
+import {device} from './deviceProfile.ts'
 import {roadPrints,type RoadPrint} from './roadsideAds.ts'
 
 export const isRoadPrint=(id:string):id is RoadPrint=>roadPrints.some(k=>k===id)
@@ -8,9 +9,11 @@ export const isRoadPrint=(id:string):id is RoadPrint=>roadPrints.some(k=>k===id)
 export function roadsidePrint(c:HTMLCanvasElement,id:RoadPrint){
   const cloth=id==='gaga'||id==='curtains',tall=id==='salon'||id==='gym'
   const w=cloth?1024:tall?128:512,h=cloth?80:id==='salon'?360:id==='gym'?218:256
-  c.width=w*(tall?2:1);c.height=h*(tall?2:1)
+  const fullW=w*(tall?2:1),fullH=h*(tall?2:1)
+  const scale=Math.min(1,device.textureSize/Math.max(fullW,fullH))
+  c.width=Math.max(1,Math.round(fullW*scale));c.height=Math.max(1,Math.round(fullH*scale))
   const g=c.getContext('2d')!
-  if(tall)g.scale(2,2)
+  if(tall||scale<1)g.scale(c.width/w,c.height/h)
   const paper='#fffaf0',navy='#1b2a4c',crimson='#b5202c',sun='#f6cf43'
   function rect(x:number,y:number,w:number,h:number,color:string|CanvasGradient){
     g.fillStyle=color;g.fillRect(x,y,w,h)

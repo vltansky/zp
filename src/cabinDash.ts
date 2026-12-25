@@ -1,4 +1,5 @@
 import type {windowProbes} from './reflections.ts'
+import {device} from './deviceProfile.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -115,7 +116,7 @@ function sheet({dials:[speed,rSpeed,rev,rRev],style}:Cockpit['cluster']){
   g.strokeStyle='#34332f';g.lineWidth=2;g.strokeRect(22,278,596,210)
   slab(290,300,60,20,'#6b6a64')
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 // A flat card showing one rectangle of the sheet.

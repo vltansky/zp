@@ -1,4 +1,5 @@
 import {finishPrint,wash} from './printSurface.ts'
+import {device} from './deviceProfile.ts'
 import {carPrint} from './metalistivPrint.ts'
 import {banners,lightboxes,type Design} from './sobornyiAds2015.ts'
 
@@ -7,10 +8,12 @@ import {banners,lightboxes,type Design} from './sobornyiAds2015.ts'
 export function archivePrint(c:HTMLCanvasElement,id:Design){
   const span=banners.some(k=>k===id),vertical=lightboxes.some(k=>k===id)
   const detail=vertical||id==='redCar'||id==='silverCar'?2:1
-  c.width=(span?1024:vertical?192:512)*detail
-  c.height=(span?80:vertical?288:256)*detail
+  const w=span?1024:vertical?192:512,h=span?80:vertical?288:256
+  const scale=Math.min(1,device.textureSize/Math.max(w*detail,h*detail))
+  c.width=Math.max(1,Math.round(w*detail*scale))
+  c.height=Math.max(1,Math.round(h*detail*scale))
   const g=c.getContext('2d')!
-  g.scale(detail,detail)
+  g.scale(c.width/w,c.height/h)
   const paper='#fff9e9',navy='#18243c',red='#ae2b30',sun='#f7d555'
   function rect(x:number,y:number,w:number,h:number,color:string){
     g.fillStyle=color;g.fillRect(x,y,w,h)
@@ -250,5 +253,5 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     for(let i=0;i<3;i++)rect(36,64+41*i,249-29*i,23,ink)
     rect(0,221,512,35,id==='yellowBlue'?sun:'#5b657a')
   }
-  finishPrint(g,c.width/detail,c.height/detail,span?'banner':vertical?'glass':'panel')
+  finishPrint(g,w,h,span?'banner':vertical?'glass':'panel')
 }

@@ -85,7 +85,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     const light=lod<2?pageSky(world,i,j,geo):undefined
     const skyLoss=geo.attributes.skyLoss?.array
     if(skyLoss)transfer.push(skyLoss.buffer)
-    const buildings=packBuildings(world,cell,data.architecture??lod,transfer,light)
+    const buildings=packBuildings(world,cell,data.architecture??lod,transfer,light,data.textureSize)
     const street=streetPlan(world,cell,lod)
     let wear:ImageBitmap|undefined
     if(wearKind(cell,lod)==='paint'){

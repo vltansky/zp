@@ -1,4 +1,5 @@
 import {finishPrint,wash} from './printSurface.ts'
+import {device} from './deviceProfile.ts'
 
 // Fotobus and Transphoto. Small or obscured lettering stays as colour.
 const streetDesigns=['pawn','playbills','moving','stationPaper','pork','tagliata','course','scraps','sep:birthday','sep:lemon','sep:peace',
@@ -10,9 +11,12 @@ export function isTransportPrint(id:string):id is TransportPrint{
 }
 export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
   const food=id==='pork'||id==='tagliata',span=id==='sep:birthday'||id==='sep:lemon'
-  const w=c.width=span?1280:food||id==='playbills'?768:384
-  const h=c.height=span?80:food?232:id==='playbills'?398:id==='pawn'?480:576
+  const w=span?1280:food||id==='playbills'?768:384
+  const h=span?80:food?232:id==='playbills'?398:id==='pawn'?480:576
+  const scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
   const g=c.getContext('2d')!,paper='#fff9ee',navy='#10162b',wine='#872236'
+  if(scale<1)g.scale(c.width/w,c.height/h)
   function rect(x:number,y:number,a:number,b:number,ink:string|CanvasGradient){
     g.fillStyle=ink;g.fillRect(x,y,a,b)
   }

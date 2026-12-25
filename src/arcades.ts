@@ -1,4 +1,5 @@
 import {enamel,stopSheet} from './canopySheet.ts'
+import {device} from './deviceProfile.ts'
 import {board} from './passagePanels.ts'
 import {entrance} from './subwayInterior.ts'
 import {roofSkin} from './passageFinish.ts'
@@ -28,7 +29,7 @@ function lettering(line:string,paper:string,ink:string){
   g.textBaseline='middle';g.textAlign='center';g.fillStyle=ink
   g.font='bold 61px Arial';g.fillText(line,384,60,731)
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   material=new T.MeshStandardMaterial({map,roughness:.64})
   boards.set(key,material)
   return material

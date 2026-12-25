@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {random,type World} from './geography.ts'
 import type {Site} from './landmarks.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -16,9 +17,11 @@ export const peakHeight=(volume:Chamber)=>volume.main?22:17.68
 // Produce reusable shingle and split timber maps once for the three towers.
 function timber(shingle:boolean){
   const c=document.createElement('canvas')
-  c.width=1024;c.height=shingle?512:128
+  const w=1024,h=shingle?512:128,scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
   const g=c.getContext('2d')!,rand=random(2031)
-  g.fillStyle='#4a423d';g.fillRect(0,0,c.width,c.height)
+  if(scale<1)g.scale(c.width/w,c.height/h)
+  g.fillStyle='#4a423d';g.fillRect(0,0,w,h)
   if(shingle){
     for(let row=0;row<=16;row++)for(let i=-1;i<16;i++){
       const x=i*64+(row%2)*32,y=row*32-19
@@ -44,7 +47,7 @@ function timber(shingle:boolean){
   }
   const map=uploadOnce(new T.CanvasTexture(c))
   map.wrapS=T.RepeatWrapping;map.repeat.x=shingle?12:7
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:shingle?.15:.074,roughness:.89})
 }
 export function church(w:World,s:Site){

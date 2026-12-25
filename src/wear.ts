@@ -1,4 +1,5 @@
 import {avenueWear,yardMarks} from './yardWear.ts'
+import {device} from './deviceProfile.ts'
 import {paintMemorialCourts} from './memorialCourtsPlan.ts'
 import {plazaPaths,inferredWalk,outsidePlazas} from './plazaPaths.ts'
 import {paintSurfaces} from './hardscape.ts'
@@ -185,7 +186,7 @@ export function workerWear(cell:Cell,lod:number,bitmap?:ImageBitmap){
 }
 function wearTexture(canvas:HTMLCanvasElement){
   const texture=uploadOnce(new T.CanvasTexture(canvas))
-  texture.anisotropy=2
+  texture.anisotropy=Math.min(2,device.anisotropy)
   return texture
 }
 export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|OffscreenCanvas,walks?:ReturnType<typeof pavement>['walks']){

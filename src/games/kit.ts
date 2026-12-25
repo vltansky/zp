@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 
 // Merges simple solids into one vertex-coloured mesh. Each game scene is a
 // handful of draw calls and needs no asset download.
@@ -62,7 +63,7 @@ export function canvas(w:number,h:number,draw:(g:CanvasRenderingContext2D)=>void
   sheet.width=w;sheet.height=h
   draw(sheet.getContext('2d')!)
   const map=new T.CanvasTexture(sheet)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 // A soft dark patch that stands in for a cast shadow. The city's shadow map

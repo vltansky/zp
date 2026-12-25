@@ -1,4 +1,5 @@
 import {stopPlacards,transportStop} from './transportStops.ts'
+import {device} from './deviceProfile.ts'
 import {septemberStop,stationStop} from './septemberStops.ts'
 import {shelter} from './shelter.ts'
 import {paintStopSign,stopSign} from './stopSign.ts'
@@ -68,7 +69,7 @@ function face(label:string,sign?:ReturnType<typeof stopSign>){
     g.fillStyle='#f2f0e5';g.textAlign='center';g.textBaseline='middle'
     g.font='bold 43px Arial';g.fillText(label,256,42,476)
   }
-  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const m=new T.MeshStandardMaterial({map,roughness:.51})
   faces.set(key,m)
   return m

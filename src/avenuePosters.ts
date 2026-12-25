@@ -9,6 +9,7 @@ import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Artwork} from './avenueLayout.ts'
 import {uploadOnce} from './uploadOnce.ts'
+import {device} from './deviceProfile.ts'
 
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
@@ -20,17 +21,6 @@ function print(kind:Print){
   const existing=stock.get(kind)
   if(existing)return existing
   const c=document.createElement('canvas')
-  c.width=kind==='optics'?1024:kind==='menu'?128:512;c.height=kind==='optics'?256:kind.startsWith('cafe:')?112:kind==='menu'?224:768
-  const g=c.getContext('2d')!
-  const rect=(x:number,y:number,w:number,h:number,color:string)=>{
-    g.fillStyle=color;g.fillRect(x,y,w,h)
-  }
-  const oval=(x:number,y:number,w:number,h:number,color:string,angle=0)=>{
-    g.beginPath();g.ellipse(x,y,w,h,angle,0,Math.PI*2);g.fillStyle=color;g.fill()
-  }
-  const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
-    g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
-  }
   if(isTransportPrint(kind)){
     transportPrint(c,kind)
   }else if(kind==='tea'||kind==='station'||kind==='lotos'||kind==='taxi'||kind==='notices'){
@@ -39,7 +29,22 @@ function print(kind:Print){
     roadsidePrint(c,kind.slice(5) as RoadPrint)
   }else if(kind.startsWith('sep:')){
     archivePrint(c,kind.slice(4) as Design)
-  }else if(kind==='demos'){
+  }else{
+    const w=kind==='optics'?1024:kind==='menu'?128:512,h=kind==='optics'?256:kind.startsWith('cafe:')?112:kind==='menu'?224:768
+    const scale=Math.min(1,device.textureSize/Math.max(w,h))
+    c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
+    const g=c.getContext('2d')!
+    if(scale<1)g.scale(c.width/w,c.height/h)
+    const rect=(x:number,y:number,w:number,h:number,color:string)=>{
+      g.fillStyle=color;g.fillRect(x,y,w,h)
+    }
+    const oval=(x:number,y:number,w:number,h:number,color:string,angle=0)=>{
+      g.beginPath();g.ellipse(x,y,w,h,angle,0,Math.PI*2);g.fillStyle=color;g.fill()
+    }
+    const label=(text:string,x:number,y:number,size:number,color='#fff',width=470)=>{
+      g.font='bold '+size+'px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,x,y,width)
+    }
+    if(kind==='demos'){
     rect(0,0,512,768,'#151315')
     g.fillStyle='#eec577';g.textAlign='center'
     g.save();g.scale(2,1);g.font='bold 126px Georgia, serif'
@@ -154,9 +159,10 @@ function print(kind:Print){
     }
     oval(634,133,43,43,'#052247');oval(662,109,19,19,'#eafaff')
     for(const [i,line] of ['НАМ','ДОВЕРЯЮТ','КАК СВОИМ','ГЛАЗАМ'].entries())label(line,143,53+i*50,33,'#fff',260)
+    }
   }
   const map=uploadOnce(new T.CanvasTexture(c))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const material=new T.MeshStandardMaterial({map,roughness:.8})
   stock.set(kind,material)
   return material

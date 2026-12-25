@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {RegisterLandmark,Site} from './landmarks.ts'
 import type {World} from './geography.ts'
 import {genericMonuments,formOf,footprint,type GenericMonument} from './genericMonumentPlan.ts'
@@ -207,9 +208,11 @@ let atlas:T.MeshStandardMaterial|undefined
 const cols=4,rows=16,cellW=256,cellH=128
 function lettering(texts:string[]){
   const c=document.createElement('canvas')
-  c.width=cols*cellW;c.height=rows*cellH
+  const w=cols*cellW,h=rows*cellH,scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
   const g=c.getContext('2d')!
-  g.fillStyle='#2a2728';g.fillRect(0,0,c.width,c.height)
+  if(scale<1)g.scale(c.width/w,c.height/h)
+  g.fillStyle='#2a2728';g.fillRect(0,0,w,h)
   g.fillStyle='#d6bf7c';g.textAlign='center';g.textBaseline='middle'
   texts.forEach((text,i)=>{
     const x=(i%cols)*cellW,y=Math.floor(i/cols)*cellH
@@ -228,7 +231,7 @@ function lettering(texts:string[]){
   })
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.55,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
 }
 

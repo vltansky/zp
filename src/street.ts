@@ -192,7 +192,7 @@ function sign(text:string){
     g.fillStyle='#f4f1dd';g.fillRect(0,0,512,128);g.fillStyle='#16466c';g.fillRect(6,6,500,116)
     g.fillStyle='white';g.font='bold 54px Arial';g.textAlign='center'
     g.fillText(text.replace('вулиця ','вул. '),256,82,474)
-    const t=uploadOnce(new T.CanvasTexture(c));t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+    const t=uploadOnce(new T.CanvasTexture(c));t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(4,device.anisotropy)
     signs.set(text,new T.MeshStandardMaterial({map:t,side:T.DoubleSide}))
   }
   return signs.get(text)!

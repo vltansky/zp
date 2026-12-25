@@ -1,4 +1,5 @@
 import {cabin} from './cabin.ts'
+import {device} from './deviceProfile.ts'
 import type {Riders} from './seated.ts'
 import {trolleyRoof} from './trolleyBus.ts'
 import type {World} from './geography.ts'
@@ -37,7 +38,7 @@ function numberBoard(ref:string){
     g.font='900 77px Arial';g.fillText('ТАКСІ',192,117,362)
   }
   const map=uploadOnce(new T.CanvasTexture(c))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.73})
 }
 

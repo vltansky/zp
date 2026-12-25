@@ -90,7 +90,7 @@ function finish(style:string){
     for(let i=0;i<220;i++)rect(W*rnd(),H*rnd(),1+9*rnd(),2,'#d8d2bd66')
   }
   const map=uploadOnce(new T.CanvasTexture(canvas))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const material=new T.MeshStandardMaterial({map,roughness:.55,alphaTest:.3,emissiveMap:map,emissive:0x59554e})
   finishes.set(style,material)
   return material

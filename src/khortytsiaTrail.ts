@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
 import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
@@ -16,7 +17,7 @@ function label(title:string,marker:boolean){
     g.font='26px Georgia';g.fillText('Національний заповідник «Хортиця»',256,137,450)
   }
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.96})
 }
 

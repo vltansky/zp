@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {distance,nearest,isDrive,isRail,type Cell,type World} from './geography.ts'
 import {inCrossing,type Crossing} from './crossings.ts'
 import type {Point} from './types.ts'
@@ -63,7 +64,7 @@ export function pedestrianSign(){
     g.lineTo(139+37*i,214);g.lineTo(117+37*i,214);g.fill()
   }
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   enamel=new T.MeshStandardMaterial({map,roughness:.39})
   return enamel
 }

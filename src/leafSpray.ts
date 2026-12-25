@@ -1,5 +1,6 @@
 import {paint} from './startupPaint.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {random} from './geography.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
@@ -7,16 +8,18 @@ import {uploadOnce} from './uploadOnce.ts'
 // low branches. Bake it once so crossed layers still use one instanced draw.
 export function leafSpray(outer=false){
   const c=document.createElement('canvas')
-  c.width=c.height=768
+  const scale=Math.min(1,device.textureSize/768)
+  c.width=c.height=Math.round(768*scale)
   paint(draw(c,outer))
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 
 function* draw(c:HTMLCanvasElement,outer:boolean){
   const g=c.getContext('2d')!,r=random(8953)
+  if(c.width!==768)g.scale(c.width/768,c.height/768)
   g.translate(384,768)
   g.lineCap='round'
   const leaf=(size:number,side:number,light:number)=>{

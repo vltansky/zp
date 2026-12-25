@@ -92,7 +92,16 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     // The synchronous fallback must retain grass coverage as well, even
     // when this page is first seen from outside the lawn radius.
     if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
-    map=uploadOnce(new T.CanvasTexture(canvas))
+    let upload=canvas
+    if(canvas.width>device.textureSize){
+      const limit=device.textureSize
+      upload=document.createElement('canvas')
+      upload.width=upload.height=limit
+      upload.getContext('2d')!.drawImage(canvas,0,0,limit,limit)
+      if(!lod)rememberPlanting(upload,plantingPixels(canvas))
+      canvas.width=canvas.height=0
+    }
+    map=uploadOnce(new T.CanvasTexture(upload))
   }
   map.anisotropy=Math.min(4,device.anisotropy)
   const m=new T.MeshStandardMaterial({map,roughness:.88})

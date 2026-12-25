@@ -63,9 +63,9 @@ import {buildingHooks} from './places/registry.ts'
 import {facadeWalls} from './facadeWalls.ts'
 const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
 const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
-export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean):T.Group {
+export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean,textureSize?:number):T.Group {
   const group=new T.Group()
-  const shade=lod<2?new Facades(lod):undefined
+  const shade=lod<2?new Facades(lod,textureSize!==undefined?Math.min(1024,textureSize):undefined):undefined
   const b=batches()
   const fallback=(id:number)=>(group.userData.flatRoofFallbacks??=[]).push(id)
   // Keep an identical vertex layout across distant pages. A separate

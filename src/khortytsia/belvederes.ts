@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import type {World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
 import type {Point} from '../types.ts'
@@ -236,7 +237,7 @@ function ornament(){
   g.strokeStyle='#4b5549';g.lineWidth=4
   g.beginPath();for(let x=0;x<=512;x+=8)g.lineTo(x,49-24*Math.cos(x*Math.PI/51.2));g.stroke()
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.repeat.set(2,1);map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.repeat.set(2,1);map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.92})
 }
 function pysankaWall(w:World,s:Site){

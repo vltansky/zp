@@ -1,4 +1,5 @@
 import {labourAlley} from './labourAlley.ts'
+import {device} from './deviceProfile.ts'
 import {jumpingJets} from './sprayPlan.ts'
 import {fountainSpray} from './fountainSpray.ts'
 import {jumpingCentre,grateWidth,grateDepth,roundGarden,gardenRadius} from './labourParkPlan.ts'
@@ -31,7 +32,7 @@ function grateMaterial(){
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   map.needsUpdate=true
   return new T.MeshStandardMaterial({map,roughness:.36,metalness:.18})
 }

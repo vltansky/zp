@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {MapDetail} from './mapDetail.ts'
 import {frame} from './mapDetail.ts'
 import {detailFrame,round} from './detailPlay.ts'
@@ -50,7 +51,7 @@ function markerMaterial(r:MapDetail){
     g.fillRect(rnd()*384,rnd()*576,rnd()*2.8,1+rnd()*3.4)
   }
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.74})
 }
 

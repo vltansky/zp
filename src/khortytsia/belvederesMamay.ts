@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import {random,type World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
 import {granite} from '../outcrops.ts'
@@ -47,7 +48,7 @@ function flags(){
   }
   g.putImageData(image,0,0)
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.9})
 }
 // Fine salt-and-pepper grain. The shared cliff granite has metre-wide stains
@@ -61,7 +62,7 @@ function speckle(){
   }
   g.putImageData(image,0,0)
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1.4,1.4);map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1.4,1.4);map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.84})
 }
 let paving:T.Material|undefined

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import type {World} from './geography.ts'
 import {wireHeight} from './trolleyStreet.ts'
@@ -41,7 +42,7 @@ export function trolleyRoof(w:World,pool:Pool,stage:Stage){
     ctx.fillStyle='#ffd478';ctx.font='bold 67px Arial';ctx.textAlign='center'
     ctx.fillText(label,320,72,600)
     const map=uploadOnce(new T.CanvasTexture(c))
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
     batch=pool(new T.PlaneGeometry(1.52,.23),new T.MeshBasicMaterial({map}),2,false)
     displays.set(label,batch)
     return batch
@@ -58,7 +59,7 @@ export function trolleyRoof(w:World,pool:Pool,stage:Stage){
     if(r===3||r<=1||r===6)g.fillRect(29+i*7,29+j*7,7,7)
   }
   const band=uploadOnce(new T.CanvasTexture(c))
-  band.colorSpace=T.SRGBColorSpace;band.wrapS=T.RepeatWrapping;band.repeat.x=27;band.anisotropy=4
+  band.colorSpace=T.SRGBColorSpace;band.wrapS=T.RepeatWrapping;band.repeat.x=27;band.anisotropy=Math.min(4,device.anisotropy)
   const ribbon=pool(new T.PlaneGeometry(5.13,.19),new T.MeshStandardMaterial({map:band}),2,false,true)
   const front=new T.Matrix4().makeRotationY(Math.PI/2)
   const steel=new T.MeshStandardMaterial({metalness:.32,roughness:.43})

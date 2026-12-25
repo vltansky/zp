@@ -11,6 +11,7 @@ import type {PorchLamp} from './porchLights.ts'
 import {RoomCodes} from './roomCodes.ts'
 import type {Wall} from './wallShade.ts'
 import {shaded,type WallMaps} from './wallMaps.ts'
+import {device} from './deviceProfile.ts'
 import {paintedSteel} from './porchPaint.ts'
 import {leafMaterial} from './climbers.ts'
 import {marks,finish,weathering} from './rendering.ts'
@@ -53,7 +54,7 @@ function weathered() {
   const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
-  map.anisotropy=8
+  map.anisotropy=Math.min(8,device.anisotropy)
   return finish(map)
 }
 
@@ -66,8 +67,10 @@ export function setWindowLight(day:number){
 }
 function atlas() {
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=CELL*4
+  const scale=Math.min(1,device.textureSize/(CELL*4))
+  canvas.width=canvas.height=Math.round(CELL*4*scale)
   const c=canvas.getContext('2d')!
+  if(scale<1)c.scale(canvas.width/(CELL*4),canvas.height/(CELL*4))
   const fill=(x:number,y:number,w:number,h:number,col:string|CanvasGradient)=>{
     c.fillStyle=col
     c.fillRect(x,y,w,h)
@@ -168,10 +171,11 @@ function atlas() {
   }
   const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=8
+  map.anisotropy=Math.min(8,device.anisotropy)
   const lights=document.createElement('canvas')
-  lights.width=lights.height=1024
+  lights.width=lights.height=Math.round(1024*scale)
   const ctx=lights.getContext('2d')!
+  if(scale<1)ctx.scale(lights.width/1024,lights.height/1024)
   // Keep alpha zero outside the individual lights. Reflection coverage
   // and the five illuminated interiors then share one filtered texture.
   for(let idx=0;idx<12;idx++){
@@ -227,8 +231,10 @@ const glyphs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГҐДЕЄЖЗИІЇЙК
 const rows=4+chainRows+bandRows+Math.ceil(glyphs.length/16)
 function* signAtlas(){
   const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=rows*128
+  const w=1024,h=rows*128,scale=Math.min(1,device.textureSize/Math.max(w,h))
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale))
   const ctx=canvas.getContext('2d')!
+  if(scale<1)ctx.scale(canvas.width/w,canvas.height/h)
   ctx.fillStyle='#096293'
   ctx.textAlign='center'
   ctx.textBaseline='middle'
@@ -249,7 +255,7 @@ function* signAtlas(){
   districtHeaders(ctx,(rows-bandRows)*128)
   const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   // A repeat above U=1 designates lit fascia letters. Civic signage and
   // house plates in the original interval stay unlit in the same draw.
   map.wrapS=T.RepeatWrapping

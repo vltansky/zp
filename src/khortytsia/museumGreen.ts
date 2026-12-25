@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {random,type World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
@@ -285,7 +286,7 @@ function inscription(){
   g.font='bold 38px Georgia';g.textAlign='center';g.fillStyle='#37342f'
   g.fillText('Тарас',128,52,240);g.fillText('Шевченко',128,98,240)
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,transparent:true,roughness:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
 }
 const plate=new T.PlaneGeometry()

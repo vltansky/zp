@@ -1,10 +1,14 @@
 import {finishPrint,wash} from './printSurface.ts'
+import {device} from './deviceProfile.ts'
 import type {StopPrint} from './septemberStops.ts'
 
 export function stopPrint(c:HTMLCanvasElement,id:StopPrint){
-  c.width=id==='notices'?1024:512
-  c.height=id==='notices'||id==='taxi'?512:id==='lotos'?328:id==='station'?96:72
+  const w=id==='notices'?1024:512
+  const h=id==='notices'||id==='taxi'?512:id==='lotos'?328:id==='station'?96:72
+  const scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
   const g=c.getContext('2d')!
+  if(scale<1)g.scale(c.width/w,c.height/h)
   const rect=(x:number,y:number,w:number,h:number,color:string|CanvasGradient)=>{
     g.fillStyle=color;g.fillRect(x,y,w,h)
   }
@@ -97,5 +101,5 @@ export function stopPrint(c:HTMLCanvasElement,id:StopPrint){
     rect(344,268,336,244,wash(g,268,512,'#969894','#deddd5','#b8bbbe'))
     for(const x of [356,509,661])for(const y of [278,498])rect(x,y,5,5,'#464037')
   }
-  finishPrint(g,c.width,c.height,id==='tea'?'banner':id==='notices'?'sheet':'panel')
+  finishPrint(g,w,h,id==='tea'?'banner':id==='notices'?'sheet':'panel')
 }

@@ -1,5 +1,6 @@
 import {finish} from './startupWork.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {displayColumns,displayScale} from './shopGlass.ts'
 import {bread,crates,goods,greenCross,mannequin} from './shopGoods.ts'
 import {interiors,type Interior} from './retail.ts'
@@ -30,7 +31,7 @@ export function* shopDisplays(){
   // cells are already painted at that size, so hand over their pixels.
   const map=displayScale<1?pixels(g,atlas):uploadOnce(new T.CanvasTexture(atlas))
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 

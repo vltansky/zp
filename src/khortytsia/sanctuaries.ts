@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import type {World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
 import type {Point} from '../types.ts'
@@ -87,7 +88,7 @@ function carving(){
   g.lineWidth=4
   for(let k=0;k<3;k++){g.beginPath();g.moveTo(116,350+k*26);g.lineTo(128,338+k*26);g.lineTo(140,350+k*26);g.stroke()}
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return new T.MeshStandardMaterial({map,roughness:.93})
 }
 let wood:T.MeshStandardMaterial|undefined

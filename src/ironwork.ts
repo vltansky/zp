@@ -77,7 +77,7 @@ function ironAtlas(){
   sheet.width=device.mobile?512:1536;sheet.height=device.mobile?213:640
   paint(draw(sheet))
   const map=uploadOnce(new T.CanvasTexture(sheet))
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const material=new T.MeshStandardMaterial({map,alphaTest:.48,roughness:.79,metalness:.23,polygonOffset:true,polygonOffsetFactor:-1})
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`

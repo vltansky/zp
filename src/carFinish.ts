@@ -43,7 +43,7 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat){
     m.metalness=.12;m.roughness=.14
   }else if(kind==='aged'){
     m.roughness=.42;m.metalness=.18
-    if(m.map)m.map.anisotropy=8
+    if(m.map)m.map.anisotropy=Math.min(8,device.anisotropy)
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
   }else{
@@ -491,7 +491,7 @@ function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>v
   if(cap<1)c.scale(canvas.width/width,canvas.height/height)
   draw(c)
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   return map
 }
 

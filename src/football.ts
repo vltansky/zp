@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {fields,fences} from './footballPlan.ts'
 import type {Site} from './landmarks.ts'
 import {texture} from './surface.ts'
@@ -14,8 +15,10 @@ const surround=texture(stone);surround.repeat.set(18,.7)
 const path=new T.MeshStandardMaterial({map:surround,roughness:.92})
 function pitch(l:number,b:number,small:boolean){
   const canvas=document.createElement('canvas')
-  canvas.width=2048;canvas.height=1024
+  const scale=Math.min(1,device.textureSize/2048)
+  canvas.width=Math.max(1,Math.round(2048*scale));canvas.height=Math.max(1,Math.round(1024*scale))
   const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(canvas.width/2048,canvas.height/1024)
   g.translate(1024,512);g.scale(1024/l,512/b)
   const a=l-3,d=b-2
   g.fillStyle='#3e662e';g.fillRect(-l,-b,2*l,2*b)
@@ -39,7 +42,7 @@ function pitch(l:number,b:number,small:boolean){
     circle(a,d,1,Math.PI,Math.PI*1.5);circle(a,-d,1,Math.PI*.5,Math.PI)
     g.rotate(Math.PI)
   }
-  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+  const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,device.anisotropy)
   const mat=new T.MeshStandardMaterial({map,roughness:.93})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.blades={value:turf}
@@ -66,7 +69,7 @@ function grid(light:boolean){
     if(light){g.moveTo(0,j);g.lineTo(128,j)}else{g.moveTo(j,0);g.lineTo(j+128,128)}
     g.stroke()
   }
-  const t=uploadOnce(new T.CanvasTexture(canvas));t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
+  const t=uploadOnce(new T.CanvasTexture(canvas));t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(4,device.anisotropy)
   const mat=new T.MeshStandardMaterial({map:t,side:T.DoubleSide,roughness:.76,transparent:true,depthWrite:false})
   // Gates and goal nets share one unit plane. Instance scales keep the
   // physical mesh spacing constant across panels of different lengths.
