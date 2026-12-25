@@ -2,6 +2,7 @@ import type {Object3D,PerspectiveCamera,Scene} from 'three'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
+import type {Person} from '../footTraffic.ts'
 import type {Place,Point} from '../types.ts'
 import {device} from '../deviceProfile.ts'
 import {walkGuide} from '../polyakWalk.ts'
@@ -38,7 +39,7 @@ function guideTo(pos:Point,path:Point[]){
 
 // The voice carries further to someone at the wheel by the kerb.
 const earshot=(drive:boolean)=>drive?8.5:3.6
-export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
+export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,cast:Person[],compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
   let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
   const input={x:0,y:0,lift:0,act:false}
   let down=false
@@ -56,7 +57,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     field('time').dispatchEvent(new Event('input'))
   }
   const stage:Stage={
-    player:ui.player,world,scene,camera,traffic,touch:ui.touch,mobile:device.mobile,root:document.getElementById('ui')!,
+    player:ui.player,world,scene,camera,traffic,cast,touch:ui.touch,mobile:device.mobile,root:document.getElementById('ui')!,
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches,
     jump(place){jump(place);ui.release();ui.mode();ui.atlas.goal=undefined},
     toast:text=>ui.toast(text),

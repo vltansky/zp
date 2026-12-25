@@ -2,6 +2,7 @@ import type {PerspectiveCamera,Scene} from 'three'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Motorist,Traffic} from '../traffic.ts'
+import type {Person} from '../footTraffic.ts'
 import type {Place,Point} from '../types.ts'
 
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
@@ -21,6 +22,8 @@ export interface Stage{
   world:World
   scene:Scene
   traffic:Traffic
+  // Street people a game places and moves itself. It takes them out again.
+  cast:Person[]
   camera:PerspectiveCamera
   touch:boolean
   mobile:boolean

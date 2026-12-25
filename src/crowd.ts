@@ -10,7 +10,7 @@ import {firstStepSample} from './pivot.ts'
 import {pivotRows,pivotStrips} from './pivotStrips.ts'
 import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
-import {portraitIndex,portraitShader,portraitPart,features,blink,glance} from './portrait.ts'
+import {portraitIndex,portraitShader,portraitPart,features,garb,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
 import {farCrowd,farWalker} from './crowdFar.ts'
 import {recolor,rematrix} from './instanceTint.ts'
@@ -316,12 +316,15 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     effects.start()
     cuts.start()
     background.start()
-    for(const w of flow.people){
+    let drawn=0
+    for(const w of flow.cast.length?[...flow.cast,...flow.people]:flow.people){
       sphere.center.set(w.x,w.y+.9,w.z)
       const distance=sphere.center.distanceTo(cam.position)
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
       if(inside&&distance>39)continue
       if(distance>15&&!frustum.intersectsSphere(sphere))continue
+      // The buffers hold the street limit. Staged people take places from it.
+      if(drawn++>=pedestrianLimit)break
       const distant=distance>18
       const f=features(w.seed)
       const breadth=w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1))
@@ -370,7 +373,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         r=t;t=row;blend=weight
       }
       r=Math.fround(r)
-      const style=(Math.imul(w.seed^(w.seed>>>13),1597334677)>>>0)%8
+      const style=w.garb??garb(w.seed)
       if(distance>farWalker){
         effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support)
         background.add(mat,t,blend,r,grade,shirts[w.jersey??(w.seed>>>3)%shirts.length],style>=3,

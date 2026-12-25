@@ -9,7 +9,7 @@ const node=(tag:string,cls='')=>{const e=document.createElement(tag);if(cls)e.cl
 const key=(b:HTMLElement,k:string)=>{const e=node('kbd');e.textContent=k;b.append(e)}
 
 function create(stage:Stage,level:number):Run{
-  const day=days[level],game=new Kiosk(day),view=kioskScene(stage.scene,stage.world,game)
+  const day=days[level],game=new Kiosk(day),view=kioskScene(stage.scene,stage.world,game,stage.cast)
   stage.weather(day.hour,day.weather)
   const p=boothPoint(0,2.35),to=boothPoint(0,9)
   stage.jump({id:'game',name:'',current:'',p,target:to,note:''})

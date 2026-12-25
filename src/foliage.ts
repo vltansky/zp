@@ -133,7 +133,7 @@ export const leafShadow=(m:T.Material)=>shadows.get(m)
 // sunlit crowns measured a hue of 51 to 60 degrees, where summer leaves sit
 // near 80 to 95. Take the red out here, so every leaf material agrees and the
 // sun can keep its colour. Amber evenings still come from the light.
-export const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
+const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
 // Light passing through a leaf comes out green, not yellow.
 const throughLeaf='vec3(.62,.9,.36)'
 

@@ -595,7 +595,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
-  const games=gameHost(ui,world,scene,cam,jump,traffic,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
+  const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed

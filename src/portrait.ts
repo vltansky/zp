@@ -25,6 +25,8 @@ export function haircut(seed:number){
   return 'ponytail01'
 }
 
+// Garment cut. The first three are long sleeves.
+export const garb=(seed:number)=>(Math.imul(seed^(seed>>>13),1597334677)>>>0)%8
 export function features(seed:number){
   const key=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0
   const width=(key&255)/127.5-1
