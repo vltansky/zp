@@ -31,7 +31,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   dlg.setAttribute('aria-describedby','changeAbout')
   // The copy describes what the code really does: sync.mjs publishes the voice note, text, picture and place as a GitHub issue
   // without the player name and user agent; the outbox waits for a connection.
-  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p class="lead">Чого бракує чи що зламалося?</p></div>
+  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p class="lead">Чого бракує, що зламалося, що покращити?</p></div>
     <button type="button" class="close" aria-label="Скасувати (Esc)">${cross}</button></header>
     <div class="modes" role="group" aria-label="Спосіб запиту"><button type="button" data-mode="voice" aria-pressed="true">Голос</button><button type="button" data-mode="text" aria-pressed="false">Текст</button></div>
     <div class="voicePane"><div class="take" tabindex="-1" data-state="idle"><button type="button" class="rec">${mic}<i aria-hidden="true"></i></button>
