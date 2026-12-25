@@ -13,10 +13,10 @@ const heart=new T.Vector3(0,.03,0)
 // Keep leaf roots inside the crown the survey measured. The broad crown is an
 // egg with its widest part below the middle, the column a spindle.
 function inside(p:T.Vector3,column:boolean){
-  const v=T.MathUtils.clamp((p.y+.3)/.77,0,1)
+  const v=T.MathUtils.clamp((p.y+.38)/.85,0,1)
   const most=column?.27*Math.min(1,.3+1.5*v)*Math.sqrt(1-v**1.8):.32*Math.sqrt(Math.max(0,1-(2*v**.86-1)**2))
   const r=Math.hypot(p.x,p.z)
-  p.y=T.MathUtils.clamp(p.y,-.23,.45)
+  p.y=T.MathUtils.clamp(p.y,column?-.23:-.29,.45)
   if(r>most)p.setX(p.x*most/r).setZ(p.z*most/r)
   return p
 }
@@ -47,7 +47,7 @@ class LeafMesh{
       // The tip of a long shoot may not outgrow the silhouette it replaces.
       const r=Math.hypot(p.x,p.z)
       if(r>.45)p.setX(p.x*.45/r).setZ(p.z*.45/r)
-      p.y=T.MathUtils.clamp(p.y,-.29,.52)
+      p.y=T.MathUtils.clamp(p.y,column?-.29:-.34,.52)
       this.position.push(p.x,p.y,p.z)
       // Light the crown as one round body: leaves face away from its heart.
       p.sub(heart).normalize()
@@ -99,7 +99,7 @@ export function fineCrown(column=false){
     const from=joint.clone().applyMatrix4(spin),to=origin.clone().applyMatrix4(spin)
     const outward=new T.Vector3(Math.sin(a),0,Math.cos(a)),side=new T.Vector3(outward.z,0,-outward.x)
     // The lowest limbs hang a little, the highest close the top.
-    const lift=column?-.5+1.1*t:-.3+1.05*t
+    const lift=column?-.5+1.1*t:-.3+1.05*t-1.1*Math.max(0,1-t*2.4)
     for(let k=0;k<7;k++){
       const s=k/6,sign=(k+j)%2?1:-1
       const dir=outward.clone().multiplyScalar(.35+.65*s)

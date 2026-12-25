@@ -12,7 +12,8 @@ test('a detailed crown stays inside the silhouette it replaces and within its tr
     let top=-1
     for(let i=0;i<p.count;i++){
       assert.ok(Math.hypot(p.getX(i),p.getZ(i))<=.4501)
-      assert.ok(p.getY(i)>=-.2901&&p.getY(i)<=.5201)
+      // The broad cards start at .14 of the crown, .48 below the centre.
+      assert.ok(p.getY(i)>=(column?-.2901:-.3401)&&p.getY(i)<=.5201)
       // Leaves are lit as one round body, so none may face the trunk.
       assert.ok(p.getX(i)*n.getX(i)+p.getZ(i)*n.getZ(i)>=0)
       top=Math.max(top,p.getY(i))

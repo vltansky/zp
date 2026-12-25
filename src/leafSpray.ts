@@ -10,54 +10,101 @@ export function leafSpray(outer=false){
   const c=document.createElement('canvas')
   const scale=Math.min(1,device.textureSize/768)
   c.width=c.height=Math.round(768*scale)
-  paint(outer?clumps(c):draw(c))
-  const map=uploadOnce(new T.CanvasTexture(c))
+  const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=Math.min(4,device.anisotropy)
+  if(outer){
+    const levels=[c]
+    while(levels.at(-1)!.width>1){
+      const next=document.createElement('canvas')
+      next.width=next.height=Math.floor(levels.at(-1)!.width/2)
+      levels.push(next)
+    }
+    paint(sprig(levels))
+    map.mipmaps=levels
+    map.generateMipmaps=false
+    // Same as uploadOnce, for every level.
+    if(device.mobile)map.onUpdate=()=>{
+      for(const level of levels)level.width=level.height=0
+      map.onUpdate=null
+    }
+  }else{
+    paint(draw(c))
+    uploadOnce(map)
+  }
   return map
 }
 
-// The outer shoots of a crown. Each card is seen at a tenth of its size, so
-// single leaves average out. What survives is the clump: leaves lit from above
-// over a dark hollow, with sky between one clump and the next. Paint those,
-// the deep ones first.
-function* clumps(c:HTMLCanvasElement){
-  const g=c.getContext('2d')!,r=random(8953)
-  if(c.width!==768)g.scale(c.width/768,c.height/768)
-  g.lineCap='round'
-  const all=Array.from({length:46},(_,i)=>{
-    // Even spacing by the golden angle, then a shake: no rows and no rings.
-    const a=i*2.39996,d=Math.sqrt((i+.5)/46)
-    return {x:384+(d*Math.cos(a)*292)+(r()-.5)*70,y:318+d*Math.sin(a)*258+(r()-.5)*60,size:40+r()*30,deep:r()}
-  }).filter(p=>p.y<384||Math.abs(p.x-384)<(768-p.y)*.72)
-  g.strokeStyle='#40382a'
-  for(const p of all){
-    g.lineWidth=1.5+r()*3
-    g.beginPath();g.moveTo(384,768);g.quadraticCurveTo(384+(p.x-384)*.35,p.y+(768-p.y)*.3,p.x,p.y);g.stroke()
-  }
-  all.sort((a,b)=>b.deep-a.deep)
-  for(const [i,p] of all.entries()){
-    const n=34
+// The outer shoots of a crown. From across the street a whole card covers about
+// fifty pixels. Averaged mips would leave a smooth blob with a hard edge there,
+// so the small levels are painted again: fewer leaves, never much below two texels,
+// from the same list, so the levels agree and cross over without a jump.
+type Leaf={x:number;y:number;turn:number;wide:number;size:number;hue:number;sat:number;light:number;rank:number}
+const smallest=1.9
+function* sprig(levels:HTMLCanvasElement[]){
+  const r=random(8953),leaves:Leaf[]=[]
+  // Tufts at the ends of a forked shoot, spread by the golden angle.
+  const tufts=Array.from({length:62},(_,i)=>{
+    const a=i*2.39996,d=Math.sqrt((i+.5)/62)
+    return {x:384+d*Math.cos(a)*306+(r()-.5)*96,y:330+d*Math.sin(a)*278+(r()-.5)*88,size:20+r()*32,deep:r()}
+  }).filter(p=>p.y<384||Math.abs(p.x-384)<(768-p.y)*.78)
+  tufts.sort((a,b)=>b.deep-a.deep)
+  const add=(x:number,y:number,turn:number,light:number)=>leaves.push({x,y,turn,wide:.5+r()*.5,size:14+r()*12,
+    hue:70+r()*24,sat:36+r()*14,light,rank:r()})
+  for(const p of tufts){
+    const n=Math.round(p.size*1.15)
     for(let k=0;k<n;k++){
-      const a=r()*Math.PI*2,d=Math.sqrt(r())*p.size,x=p.x+Math.cos(a)*d*1.2,y=p.y+Math.sin(a)*d*.85
-      // Later leaves lie on top: higher in the clump, and in more light.
-      const lift=k/n,top=.5-(y-p.y)/(p.size*1.7)
-      const light=8+(1-p.deep*.6)*(9+42*lift*top+(r()<.18?17:0)*lift)+r()*5
-      const size=19+r()*17
+      // Dense in the middle, single leaves at the rim.
+      const a=r()*Math.PI*2,d=r()**.7*p.size*1.5,x=p.x+Math.cos(a)*d*1.15,y=p.y+Math.sin(a)*d*.85
+      // Later leaves lie on top: higher in the tuft, and in more light.
+      const lift=k/n,top=Math.max(0,.55-(y-p.y)/(p.size*2))
+      const light=6+(1-p.deep*.6)*(8+30*lift*top+(r()<.24?17:0)*lift)+r()*13
+      add(x,y-lift*p.size*.2,Math.atan2(y-p.y,x-p.x)+Math.PI/2+(r()-.5)*2.2,light)
+    }
+  }
+  const limbs=(g:CanvasRenderingContext2D,thin:number)=>{
+    g.lineCap='round';g.strokeStyle='#40382a'
+    // A few boughs fork into twigs. One line per tuft from the root would
+    // fill the foot of the card with solid brown.
+    const forks=[-190,-110,-35,40,115,185].map((dx,i)=>({x:384+dx,y:400+40*(i%2)-Math.abs(dx)*.1}))
+    for(const p of forks){
+      g.lineWidth=Math.max(thin,6)
+      g.beginPath();g.moveTo(384,768);g.quadraticCurveTo(384+(p.x-384)*.4,560,p.x,p.y);g.stroke()
+    }
+    for(const p of tufts){
+      const from=forks.reduce((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)<Math.hypot(b.x-p.x,b.y-p.y)?a:b)
+      g.lineWidth=Math.max(thin,1.5+2*p.deep)
+      g.beginPath();g.moveTo(from.x,from.y);g.lineTo(p.x,p.y);g.stroke()
+    }
+  }
+  let painted=0
+  for(const [n,c] of levels.entries()){
+    const g=c.getContext('2d')!,scale=c.width/768,least=smallest/scale
+    // Leaves of the first levels are large enough for a plain reduction.
+    if(n&&(least<9||c.width<24)){
+      g.imageSmoothingQuality='high'
+      g.drawImage(levels[n-1],0,0,c.width,c.height)
+      continue
+    }
+    g.scale(scale,scale)
+    limbs(g,.7/scale)
+    for(const leaf of leaves){
+      const size=Math.max(leaf.size,least)
+      if(leaf.rank>1.25*(leaf.size/size)**2)continue
       g.save()
-      g.translate(x,y-lift*p.size*.2)
-      // Leaves hang outward and down around the clump.
-      g.rotate(Math.atan2(y-p.y,x-p.x)+Math.PI/2+(r()-.5)*1.9)
-      g.scale(size*(.5+r()*.5),size)
+      g.translate(leaf.x,leaf.y);g.rotate(leaf.turn);g.scale(size*leaf.wide,size)
       g.beginPath()
-      g.moveTo(0,.45)
-      g.bezierCurveTo(-.52,.2,-.5,-.25,0,-.6)
-      g.bezierCurveTo(.5,-.25,.52,.2,0,.45)
-      g.fillStyle='hsl('+(70+r()*22)+' '+(38+r()*12)+'% '+light+'%)'
+      if(n)g.ellipse(0,0,.34,.56,0,0,Math.PI*2)
+      else{
+        g.moveTo(0,.45)
+        g.bezierCurveTo(-.52,.2,-.5,-.25,0,-.6)
+        g.bezierCurveTo(.5,-.25,.52,.2,0,.45)
+      }
+      g.fillStyle='hsl('+leaf.hue+' '+leaf.sat+'% '+leaf.light+'%)'
       g.fill()
       g.restore()
+      if(++painted%400===0)yield
     }
-    if(i%8===7)yield
   }
 }
 

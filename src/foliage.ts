@@ -94,7 +94,14 @@ export function advanceWind(dt:number,rain:boolean){
 const foliageParams=new URLSearchParams(globalThis.location?.search)
 const still=foliageParams.has('reference')
 const eagerLeafPack=still||foliageParams.has('qa')
-const windSway=(foot:string,pos:string)=>still?'':`
+// No two neighbours stand alike: each crown leans its own way, most at the top.
+const crownLean=(foot:string,pos:string)=>`
+  if(${foot}!=0.){
+    float leanTo=dot(instanceMatrix[3].xz,vec2(1.731,2.377)),leanLift=clamp(${pos}.y+.5,0.,1.);
+    vec3 lean=vec3(cos(leanTo),0.,sin(leanTo))*(.025+.045*fract(leanTo*3.17))*length(instanceMatrix[1].xyz)*leanLift*leanLift;
+    transformed+=vec3(dot(lean,instanceMatrix[0].xyz)/dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),0.,dot(lean,instanceMatrix[2].xyz)/dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
+  }`
+const windSway=(foot:string,pos:string)=>crownLean(foot,pos)+(still?'':`
   if(${foot}!=0.){
     vec3 c0=instanceMatrix[0].xyz,c1=instanceMatrix[1].xyz,c2=instanceMatrix[2].xyz;
     float phase=dot(instanceMatrix[3].xz,vec2(.071,.053));
@@ -108,7 +115,7 @@ const windSway=(foot:string,pos:string)=>still?'':`
     #endif
     // Back to card space: instance columns are orthogonal (rotation x scale).
     transformed+=vec3(dot(drift,c0)/dot(c0,c0),dot(drift,c1)/dot(c1,c1),dot(drift,c2)/dot(c2,c2));
-  }`
+  }`)
 const windCode=windSway('crownFoot','position')
 const unifiedWindCode=windSway('cardFoot','cardPos')
 const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
@@ -135,6 +142,9 @@ export const leafShadow=(m:T.Material)=>shadows.get(m)
 // near 80 to 95. Take the red out here, so every leaf material agrees and the
 // sun can keep its colour. Amber evenings still come from the light.
 const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
+// One tone per tree, from its place: `hue` runs from cool -1 to dusty 1. Cards
+// and shoots of a tree share it.
+const crownTone='(hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue))'
 // Light passing through a leaf comes out green, not yellow.
 const throughLeaf='vec3(.62,.9,.36)'
 
@@ -163,7 +173,9 @@ const bodyNormal=`
   vec3 bodyN=normalize(crownBody+viewDir*(.85*(sqrt(max(0.,bodyDepth*bodyDepth+1.-dot(crownBody,crownBody)))-bodyDepth)));`
 // Single leaves catch the sun while the gaps between them stay dark. The
 // texture knows which is which, so let it steer the sunlight as well.
-const leafSpeckle='reflectedLight.directDiffuse*=mix(.55,1.8,smoothstep(.015,.15,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
+// A clump of leaves faces every way, so it has no common sheen: a low sun used
+// to turn whole patches of a crown beige.
+const leafSpeckle='reflectedLight.directSpecular*=.22;reflectedLight.directDiffuse*=mix(.55,1.8,smoothstep(.015,.15,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
 
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=diffuseSrcs.map((src,i)=>{
@@ -232,7 +244,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
         // Street trees of one row differ in hue, not only in brightness:
         // dusty olive crowns beside cooler deep green ones.
         float hue=crownHue*2.-1.;
-        diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
+        diffuseColor.rgb*=${crownTone};
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
         float facing=abs(dot(axis,viewDir));
         diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
@@ -294,6 +306,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
         // light on the tips and reduce transmission through the core.
         reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
         reflectedLight.indirectSpecular*=crownAO;
+        reflectedLight.directSpecular*=.22;
         reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
         leafAccess=mix(.43,1.,crownAO);
       }
@@ -339,14 +352,41 @@ export const shootLeaves=new T.MeshStandardMaterial({
 })
 shootLeaves.userData.thin=true
 shootLeaves.userData.noShadow=true
+// Turns each fan to the eye, tip outward, and moves it a little per tree, so a
+// row of trees shares one geometry but no outline. The direction depends on
+// where the eye is, not on where it looks: turning the head moves nothing.
+const facePuff=`
+  float shootLight=1.;
+  if(puff.w>6.5){
+    vec3 s0=instanceMatrix[0].xyz,s1=instanceMatrix[1].xyz,s2=instanceMatrix[2].xyz;
+    vec3 roll=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233))+puff.xyz*vec3(91.7,57.3,73.1)+puff.yzx*39.7)*43758.5453)-.5;
+    float bearing=atan(puff.z,puff.x),own=dot(instanceMatrix[3].xz,vec2(.73,.41));
+    // Two or three broad lobes per crown, elsewhere on every tree.
+    float lobe=1.+.17*sin(bearing*2.+puff.y*7.+own)+.12*sin(bearing*3.-puff.y*11.+own*2.3)+.16*roll.x;
+    vec3 at=vec3(puff.x*lobe,puff.y,puff.z*lobe)+roll*vec3(.07,.06,.07);
+    vec3 toEye=normalize(cameraPosition-(modelMatrix*instanceMatrix*vec4(at,1.)).xyz);
+    vec3 across=normalize(cross(vec3(0.,1.,.001),toEye)),rise=cross(toEye,across);
+    vec3 outward=normalize((mat3(modelMatrix)*mat3(instanceMatrix))*(at-vec3(0.,-.05,0.)));
+    vec2 tip=normalize(vec2(dot(outward,across),dot(outward,rise)+.45)+roll.zy*.6);
+    // Every tree lacks a few of its shoots, each tree others: sky shows there.
+    float grown=step(-.33,roll.x)*(1.+.9*roll.y);
+    vec2 leafAt=(uv-vec2(.5,.52))*(puff.w-7.)*length(s0)*grown;
+    vec3 off=across*(leafAt.x*tip.y+leafAt.y*tip.x)+rise*(leafAt.y*tip.y-leafAt.x*tip.x);
+    // Each shoot hides the one below it, and no two catch the same light.
+    shootLight=1.+.55*roll.z+.34*(leafAt.y*tip.y-leafAt.x*tip.x)/((puff.w-7.)*length(s0));
+    transformed=at+vec3(dot(off,s0)/dot(s0,s0),dot(off,s1)/dot(s1,s1),dot(off,s2)/dot(s2,s2));
+  }`
 const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolean)=>{
   windUniforms(s)
   s.uniforms.fineRange=fineRange
-  s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+
+  s.vertexShader='#define LEAF_SHOOT\n'+(detailed?'':'attribute vec4 puff;')+'attribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+
     s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
-      '#include <begin_vertex>','#include <begin_vertex>'+windCode+(detailed?'\ncoverage=fineFade();':
+      '#include <begin_vertex>','#include <begin_vertex>'+(detailed?'':facePuff+'\nvColor.rgb*=shootLight;')+windCode+(detailed?'\ncoverage=fineFade();':
       '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));')).replace(
-      '#include <shadowmap_vertex>',bodyVertex('vec3(.45,.42,.45)','.1'))
+      '#include <shadowmap_vertex>',bodyVertex('vec3(.45,.42,.45)','.1')).replace(
+      '#include <color_vertex>',`#include <color_vertex>
+      float hue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453)*2.-1.;
+      vColor.rgb*=${crownTone};`)
 }
 const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
   bendShoots(s,detailed)
@@ -356,6 +396,8 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     diffuseColor.a*=coverage*smoothstep(.16,.46,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
     ${summerLeaf}
+    // Measured against August 2016 street photographs: hue 70, not 85.
+    diffuseColor.rgb*=vec3(1.45,1.27,1.42);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     vec3 viewDir=normalize(vViewPosition);${bodyNormal}
@@ -363,7 +405,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     normal=normalize(bodyN+.3*up+.35*faceDirection*normal);`:'normal=normalize(bodyN+.3*up+.35*normal);'}
   `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     ${leafSpeckle}
-    reflectedLight.indirectDiffuse*=1.55;
+    reflectedLight.indirectDiffuse*=1.8;
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
       float light=smoothstep(0.,.32,dot(sun,up));
@@ -575,7 +617,9 @@ unifiedLeaves.onBeforeCompile=s=>{
     ${clumpCode}
   `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     float speciesLayer=floor(vSpecies+.5);
-    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,speciesLayer));
+    // Averaged mips turn leaves into paste. Half a level sharper keeps the
+    // speckle, and alpha to coverage keeps it calm.
+    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,speciesLayer),-.6);
   `).replace('#include <alphatest_fragment>',`
     float viewDist=length(vViewPosition);
     vec3 viewDir=vViewPosition/max(viewDist,1e-4);
@@ -586,12 +630,16 @@ unifiedLeaves.onBeforeCompile=s=>{
     if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9)*(speciesLayer<3.5?.62:1.);
     else diffuseColor.rgb*=1.3;
     ${summerLeaf}
+    // The shoots of the same tree carry the same correction.
+    diffuseColor.rgb*=vec3(1.17,1.,1.12);
     if(rimFade!=0.){
       float hue=crownHue*2.-1.;
-      diffuseColor.rgb*=hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue);
+      diffuseColor.rgb*=${crownTone};
       vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
       float facing=abs(dot(axis,viewDir));
-      diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
+      // A card seen at a slant smears its leaves into streaks. The other of
+      // the crossed pair faces the eye then, so drop this one early.
+      diffuseColor.a*=coverage*smoothstep(.28,.6,facing);
     }
     if(rimFade>0.){
       float gaps=smoothstep(.01,.21,diffuseColor.g);
@@ -634,7 +682,7 @@ ${bodyNormal}
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
       // Leaves pass light on to each other, so the shaded side of a real crown
       // is deep green, not black.
-      reflectedLight.indirectDiffuse*=mix(1.1,1.8,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
+      reflectedLight.indirectDiffuse*=mix(1.35,2.05,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
       reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
       ${leafSpeckle}

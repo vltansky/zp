@@ -34,19 +34,19 @@ function card(base:number,bands:Band[]){
 // even in distant tiles. Every tip uses the same survey height convention.
 export const canopyCards=[
   card(.135,[[.048,.13,.39],[.19,.49,.5],[.43,.5,.48],[.71,.28,.16]]),
-  card(.259,[[.255,.11,.29],[.44,.45,.39],[.76,.39,.41],[1,.06,.06]]),
-  card(.171,[[.109,.27,.48],[.24,.45,.49],[.48,.5,.5],[.865,.13,.085]]),
+  card(.18,[[.255,.11,.29],[.44,.45,.39],[.76,.39,.41],[1,.06,.06]]),
+  card(.14,[[.109,.27,.48],[.24,.45,.49],[.48,.5,.5],[.865,.13,.085]]),
   card(.14,[[.056,.38,.3],[.166,.5,.5],[.27,.49,.5],[.799,.13,.18]]),
   card(.125,[[.116,.14,.14],[.33,.31,.3],[.72,.25,.23],[.95,.07,.1]]),
   // Local species baked by data/crowns/bake.mjs; bands from its bands.json.
   // Horse chestnut, white acacia, maple, Siberian elm, pyramidal poplar,
   // silver birch, white mulberry.
-  card(.2,[[.237,.3,.34],[.453,.36,.41],[.683,.36,.43],[.956,.21,.21]]),
-  card(.2,[[.185,.37,.46],[.421,.38,.46],[.673,.41,.46],[.972,.21,.21]]),
-  card(.17,[[.13,.43,.41],[.333,.45,.47],[.55,.45,.47],[.808,.17,.17]]),
-  card(.16,[[.04,.19,.4],[.253,.32,.48],[.48,.32,.48],[.749,.14,.14]]),
+  card(.14,[[.237,.3,.34],[.453,.36,.41],[.683,.36,.43],[.956,.21,.21]]),
+  card(.15,[[.185,.37,.46],[.421,.38,.46],[.673,.41,.46],[.972,.21,.21]]),
+  card(.13,[[.13,.43,.41],[.333,.45,.47],[.55,.45,.47],[.808,.17,.17]]),
+  card(.12,[[.04,.19,.4],[.253,.32,.48],[.48,.32,.48],[.749,.14,.14]]),
   card(.12,[[.181,.06,.07],[.417,.07,.08],[.669,.08,.08],[.968,.05,.05]]),
-  card(.17,[[.173,.3,.3],[.407,.34,.4],[.657,.34,.4],[.954,.22,.22]]),
+  card(.14,[[.173,.3,.3],[.407,.34,.4],[.657,.34,.4],[.954,.22,.22]]),
   card(.14,[[.151,.38,.43],[.395,.47,.46],[.655,.47,.46],[.964,.2,.2]])
 ]
 
@@ -109,6 +109,21 @@ export const limbs=()=>Array.from({length:12},(_,j)=>{
   return {t,a,envelope,reach,joint,origin}
 })
 
+// Past the detailed crowns a tilted fan is seen along its length, and its leaves
+// smear into streaks. The shader in foliage.ts therefore turns every fan to the
+// eye about the point stored here (xyz) at this size (w, in crown widths). The
+// offset of 7 marks geometry that carries it: no program leaves such a default.
+const puffMark=7
+function puff(fan:T.BufferGeometry,inner:boolean,t:number,column:boolean){
+  const p=fan.getAttribute('position'),n=p.count,c=new T.Vector3(),v=new T.Vector3()
+  for(let i=0;i<n;i++)c.add(v.fromBufferAttribute(p,i).multiplyScalar(1/n))
+  // Street crowns start low and wide: the first limbs hang below their joints.
+  const low=column?0:Math.max(0,1-t*2.4)
+  c.set(c.x*(1+.45*low),c.y-.08*low,c.z*(1+.45*low))
+  const size=column?inner?.5:.42:inner?.25:.235
+  fan.setAttribute('puff',new T.Float32BufferAttribute(Array.from({length:n},()=>[c.x,c.y,c.z,puffMark+size]).flat(),4))
+}
+
 // The stem ends a third of the way up a tree. Continue it through the
 // crown and root the leaf fans at the same points as the tapered limbs.
 // One shared pair of meshes keeps all branches instanced across the tile.
@@ -154,6 +169,7 @@ function branches(column=false,overhead=false){
       fan.setAttribute('crownFoot',new T.Float32BufferAttribute(new Array(p.count).fill(-1),1))
       fan.computeVertexNormals()
       fan.translate(start.x,start.y,start.z).rotateY(a)
+      if(!overhead)puff(fan,inner,t,column)
       fans.push(fan)
     }
   }
