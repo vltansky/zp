@@ -1,5 +1,6 @@
 import rows from '../data/avenueTrees.json' with {type:'json'}
 import {key,size} from './grid.ts'
+import {quayTrees} from './places/shore/plan.ts'
 import type {Point,Road} from './types.ts'
 
 // Crowns read off the canopy raster beside Sobornyi, with the species of
@@ -11,6 +12,10 @@ for(const row of rows as AvenueTree[]){
   if(!avenueTrees.has(k))avenueTrees.set(k,[])
   avenueTrees.get(k)!.push(row)
 }
+
+/** Everything planted by hand in one page: the avenue and the river walk. */
+export const plantedTrees=(page:number)=>[...avenueTrees.get(page)??[],
+  ...quayTrees.filter(([x,z])=>key(Math.floor(x/size),Math.floor(z/size))===page)]
 
 // The survey covers this strip outside both kerbs and the median. Every
 // other source of trees yields to it here, including where it found a gap.

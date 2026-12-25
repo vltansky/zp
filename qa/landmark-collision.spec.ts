@@ -67,7 +67,7 @@ test('the median blocks deck traffic without closing the road below',async()=>{
 // Reference values recorded from the allocating version of the same check. On
 // 25.12.2026 only the Sich changed: its huts, carts and palisade became solid.
 // Slavutych Arena then added its own probes. Without them the old values held:
-// 53849, 1036014163.
+// 53849, 1036014163. Planters on the beach square added 151 hits.
 test('barriers answer the same at every probed point of the city',()=>{
   let hits=0,hash=0
   const probe=(x:number,z:number,r:number,height?:number)=>{
@@ -81,5 +81,5 @@ test('barriers answer the same at every probed point of the city',()=>{
     const x=px+i*.83,z=pz+j*.79
     probe(x,z,.32);probe(x,z,1.1,0);probe(x,z,.9,40)
   }
-  assert.deepEqual([hits,hash],[55755,1409344073])
+  assert.deepEqual([hits,hash],[55906,-627939958])
 })

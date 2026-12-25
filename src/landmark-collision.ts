@@ -1,3 +1,4 @@
+import {quayBarriers} from './places/shore/plan.ts'
 import {islandBarriers} from './khortytsia/plans.ts'
 import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -164,6 +165,7 @@ export function buildLandmarkObstacles(city:City){
     for(const [a,b] of gate.leaves)line(a,b,gateLeafRadius)
   }
   islandBarriers(city,(a,b,radius,fence)=>line(a,b,radius,false,fence))
+  quayBarriers(line)
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)
   sportsBarriers(line)

@@ -11,10 +11,13 @@ test('the added layer keeps mapped sources separate and preserves manual approac
   const w=new World({...city,details})
   assert.equal(new Set(details.map(r=>r.id)).size,details.length)
   assert.ok(details.filter(r=>r.id.startsWith('ts/')).length>150)
+  // Ten permits on the river walk stood empty in August 2016 (veselyi-rodzher.md).
+  const kept=new Set(w.city.details!.map(r=>r.id))
+  assert.equal(details.filter(r=>r.kind==='kiosk'&&!kept.has(r.id)).length,10)
   for(const r of details){
     assert.ok(!['ts/1848','ts/1890'].includes(r.id))
     for(const [x,z] of r.p)assert.ok(Number.isFinite(x+z))
-    if(r.kind==='kiosk')assert.ok(w.wall(...r.p[0],.32),r.id)
+    if(r.kind==='kiosk'&&kept.has(r.id))assert.ok(w.wall(...r.p[0],.32),r.id)
   }
   for(const p of w.city.places)assert.equal(w.wall(...p.p,1.3),false,p.id)
   assert.ok(!w.wall(-.9,-153.05,.32))
