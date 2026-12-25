@@ -12,7 +12,8 @@ import {boatWakes} from './boatWake.ts'
 import {Parts,rider} from './craftParts.ts'
 import {craftFinish,craftGlass} from './craftFinish.ts'
 import {helicopterModel} from './helicopterModel.ts'
-import {clamp,onDeck} from './geography.ts'
+import {clamp,inside,onDeck,type Deck} from './geography.ts'
+import {leads} from './arrivalSpot.ts'
 import {Stork,warmth} from './storkFlight.ts'
 import {storkModel,type StorkPose} from './storkModel.ts'
 
@@ -124,17 +125,43 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     }
     return 'air'
   }
+  // Where a person fits after a landing: right here, on the flat roof next to
+  // the bird's feet, or down on open ground beside the house, post or tree.
+  function below(p:Rider):{x:number;z:number;y:number;roof?:Deck}{
+    const {x,y,z,spot}=stork
+    if(spot?.roof)return {x,y,z,roof:spot.roof}
+    const [l,t,r,b]=w.city.bounds
+    let found:{x:number;z:number;y:number}|undefined
+    for(let i=0;i<9000;i++){
+      const d=.3*Math.sqrt(i),u=x+d*Math.sin(i*2.39996),v=z-d*Math.cos(i*2.39996)
+      if(u<l+20||u>r-20||v<t+20||v>b-20)continue
+      const host=w.near(u,v).walls.some(o=>inside(u,v,o.p))
+      if(host){
+        const deck=d<4?air.foothold(u,v,y+.5):undefined
+        if(deck?.roof&&Math.abs(deck.y-y)<3)return {x:u,z:v,y:deck.y,roof:deck.roof}
+        continue
+      }
+      const level=w.ground(u,v,y)
+      if(w.wet(u,v,y)&&!w.pierStep(u,v))continue
+      p.y=level
+      if(!p.free(u,v,false))continue
+      found??={x:u,z:v,y:level}
+      // Not into a slit between two garages.
+      if(leads((a,c)=>p.free(a,c,false),u,v))return {x:u,z:v,y:level}
+    }
+    return found??{x,z,y:w.ground(x,z,y)}
+  }
   // Returns why leaving is refused, or undefined after stepping out.
   function leave(p:Rider):Refusal|undefined{
     if(!active)return
     if(active.kind==='stork'){
       if(!stork.landed){stork.descend();return 'air'}
-      const {x,y,z,spot}=stork
+      const {x,y,z}=stork
       active=anchor=undefined
-      p.roof=spot?.roof;p.x=x;p.y=y;p.z=z
+      p.roof=undefined;p.x=x;p.y=y;p.z=z
       p.speed=p.side=p.vertical=p.view=0;p.pitch=0
-      const to=p.roof||p.free(x,z,false)?undefined:footing(p,stork,.35,3,1.2)
-      if(to){p.x=to.x;p.y=to.y;p.z=to.z}
+      const to=below(p)
+      p.roof=to.roof;p.x=to.x;p.y=to.y;p.z=to.z
       return
     }
     const to=exit(p)

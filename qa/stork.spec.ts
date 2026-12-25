@@ -9,6 +9,7 @@ import {Waterway} from '../src/waterway.ts'
 import {Airspace,ceiling,type Stick} from '../src/flight.ts'
 import {createCraft} from '../src/craft.ts'
 import {Stork,thermalsAround,updraught,warmth} from '../src/storkFlight.ts'
+import {Patch,Sight} from '../src/relief.ts'
 import {storkGeometry,storkRig} from '../src/storkModel.ts'
 import {plumageTexels} from '../src/plumage.ts'
 
@@ -113,6 +114,84 @@ test('it lands by hand on the ground and on a flat roof, and does not swim',()=>
   const r=aloft(roof.x,roof.z,roof.y-w.height(roof.x,roof.z)+12)
   r.descend();fly(r,40,still)
   assert.ok(r.landed)
+})
+// What the game sees from above, made of one surface function.
+function seen(top:(x:number,z:number)=>number){
+  const eyes=new Airspace(new Waterway(w))
+  eyes.survey=(x,z,ceil)=>{eyes.relief={ceil,covers:(u,v)=>Math.abs(u-x)<6.9&&Math.abs(v-z)<6.9,at:(u,v)=>{
+    const y=top(u,v)
+    return y<ceil?y:w.height(u,v)
+  }}}
+  return eyes
+}
+test('it lands on a lamp post, on a ridge and in a crown right below, and takes off again',()=>{
+  const land=w.height(hx,hz),shapes:Record<string,(x:number,z:number)=>number>={
+    lamp:(x,z)=>Math.hypot(x-hx-.8,z-hz)<.25?land+10:w.height(x,z),
+    ridge:(x,z)=>land+9-Math.abs(x-hx)*.5,
+    crown:(x,z)=>land+12-Math.hypot(x-hx,z-hz)**2*.1+Math.sin(x*9)*.2
+  }
+  for(const [name,top] of Object.entries(shapes))for(const up of [20,120]){
+    const b=new Stork(seen(top))
+    b.place(hx,land+up,hz,.7);b.sun=0
+    b.tick(1/60,{...still,up:-.06})
+    b.descend()
+    for(let t=0;t<60&&!b.landed;t+=1/60)b.tick(1/60,still)
+    assert.ok(b.landed&&Math.abs(b.y-top(b.x,b.z))<.06&&b.y>land+6,name+' '+[b.x-hx,b.y-land,b.z-hz])
+    const {x,y,z}=b
+    fly(b,1,{...still,f:1})
+    assert.ok(b.landed&&Math.abs(b.y-top(b.x,b.z))<.3,name+' walks on it')
+    if(name==='lamp')assert.ok(Math.hypot(b.x-x,b.z-z)<.5,'does not step off')
+    fly(b,3,{...still,up:1})
+    assert.ok(!b.landed&&b.y>y+6,name+' up again')
+  }
+})
+test('back into a person on a lamp post: down on free ground beside it',()=>{
+  const craft=createCraft(w),p=new Player(w)
+  p.craft=craft
+  p.place(w.city.places[0])
+  assert.ok(craft.takeWing(p))
+  const b=craft.stork
+  b.x=hx;b.z=hz;b.y=w.height(hx,hz)+10;b.landed=true;b.spot={y:b.y,pitch:0,roll:0}
+  assert.equal(craft.leave(p),undefined)
+  assert.ok(!p.roof&&Math.abs(p.y-w.ground(p.x,p.z,p.y))<.01&&p.free(p.x,p.z,false))
+  assert.ok(Math.hypot(p.x-hx,p.z-hz)<12)
+})
+test('it flies between the two towers of a house known as one box, and only there',()=>{
+  // Khortitsa Palace: one outline, two towers on a low hall.
+  const [x,z,tx,tz]=[-560,1160,-614,1232],yaw=Math.atan2(tx-x,z-tz)
+  const cross=(open:boolean)=>{
+    const eyes=new Airspace(new Waterway(w))
+    if(open)eyes.open={look(){},seen:(u,v,s)=>v>w.height(tx,tz)+16&&Math.abs((u-tx)*Math.cos(yaw)+(s-tz)*Math.sin(yaw))<9}
+    const b=new Stork(eyes)
+    b.place(x,w.height(x,z)+30,z,yaw);b.sun=0
+    b.tick(1/60,{...still,up:-.06})
+    fly(b,10,still)
+    return {along:(b.x-x)*Math.sin(yaw)-(b.z-z)*Math.cos(yaw),aside:Math.abs((b.x-x)*Math.cos(yaw)+(b.z-z)*Math.sin(yaw))}
+  }
+  const through=cross(true),turned=cross(false)
+  assert.ok(through.along>105&&through.aside<1,JSON.stringify(through))
+  assert.ok(turned.along<90,JSON.stringify(turned))
+})
+test('a picture of a wall proves the air before it and nothing behind it',()=>{
+  const camera=new PerspectiveCamera(120,1,.15,100)
+  camera.position.set(0,20,0);camera.updateMatrixWorld()
+  const s=new Sight(camera,0,70)
+  // A wall 12 m ahead with an opening 6 m wide.
+  const n=Math.sqrt(s.depths.length),wide=Math.tan(Math.PI/3)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)s.depths[j*n+i]=Math.abs(((i+.5)/n*2-1)*wide*12)<3?60:12
+  assert.ok(s.open(0,19,-8,.75,1.1)&&s.open(0,19,-12,.75,1.1)&&s.open(0,19,-30,.75,1.1))
+  assert.ok(s.open(8,19,-10,.75,1.1)&&!s.open(8,19,-11.6,.75,1.1)&&!s.open(8,19,-16,.75,1.1))
+  assert.ok(!s.open(2.7,19,-12,.75,1.1),'too close to the jamb')
+  assert.ok(!s.open(0,19,6,.75,1.1),'behind the back')
+  assert.ok(!s.open(0,19,-69.8,.75,1.1),'past the loaded streets')
+  assert.ok(!s.open(0,17,-12,6,4.2)&&s.open(0,17,-5,6,4.2),'a helicopter is wider')
+})
+test('the heights from above are smooth on a slope and keep the high side of an edge',()=>{
+  const n=128,step=14/n,h=new Float32Array(n*n)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)*step-7;h[j*n+i]=x<0?x*.5:-Infinity}
+  const p=new Patch(100,200,50,h)
+  assert.ok(Math.abs(p.at(97,200)!+1.5)<.01&&p.at(103,200)===undefined&&p.at(108,200)===undefined)
+  assert.ok(p.at(100,200)!>-.1)
 })
 test('warm air rises by day over dry land and lifts a circling bird',()=>{
   assert.equal(warmth(2,'Clear'),0);assert.equal(warmth(13,'Rain'),0)

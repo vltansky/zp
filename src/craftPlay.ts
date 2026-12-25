@@ -24,8 +24,9 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0,chatter=0,perched=false
   function leave(){
     if(craft.active==='stork'){
+      const high=p.y
       if(craft.leave(p)==='air')ui.toast('Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»',3200)
-      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — L':'Ви знову людина')}
+      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — L':high-p.y>2.5?'Ви знову людина, вже внизу на землі':'Ви знову людина')}
       ui.mode()
       return true
     }

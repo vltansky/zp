@@ -17,14 +17,16 @@ import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
 import {device} from './deviceProfile.ts'
 import {clamp} from './geography.ts'
+import {reliefCamera} from './relief.ts'
 
 const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 
 // Everything main.ts needs for the river and the air, behind one object:
 // passing boats, the player's craft, and the simplified city seen from above.
 export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:District,
-  {obstacle,busy,clock,wait,compile,air}:{obstacle:(x:number,z:number,r:number)=>boolean;busy:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
-    wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>;air:Record<string,T.IUniform>}){
+  {obstacle,busy,clock,wait,compile,air,renderer,actors,complete}:{obstacle:(x:number,z:number,r:number)=>boolean;busy:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
+    wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>;air:Record<string,T.IUniform>;
+    renderer:T.WebGLRenderer;actors:readonly T.Object3D[];complete:(x:number,z:number,r:number)=>boolean}){
   const {world}=player,group=new Group()
   group.name='vessels'
   scene.add(group)
@@ -41,7 +43,13 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     fleet=new Boats(spots.water,device.mobile)
     yield
     craft=createCraft(world,{fleet,mobile:device.mobile,spots})
+    relief=reliefCamera(renderer,scene,{skip:[group,...actors],
+      ready:complete,changed:patch=>{spots.air.relief=patch}})
+    spots.air.open=relief.open
+    // Asked for by the flight, drawn between frames.
+    spots.air.survey=(x,z,ceil,still)=>{wanted={x,z,ceil,still}}
   }
+  let relief:ReturnType<typeof reliefCamera>|undefined,wanted:{x:number;z:number;ceil:number;still:boolean}|undefined
   function ready(){
     player.craft=craft
     ui.vessels=craftPlay(ui,craft!,fleet!)
@@ -112,6 +120,12 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
       if(!craft||!fleet)return
       const seconds=clock(now),flying=craft.flying||!!player.roof
       craft.frame(player,dt,seconds,sky)
+      if(wanted){
+        const {x,z,ceil,still}=wanted
+        relief!.want(x,z,ceil,world.height(x,z),still)
+        wanted=undefined
+      }
+      if(!craft.flying)relief!.drop()
       fleet.frame(camera.position,seconds,sky)
       if(flying&&!aerial){
         aerial=new AerialCity(world,air);scene.add(aerial.group)

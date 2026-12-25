@@ -577,7 +577,9 @@ async function start(){
   const vessels=craftScene(player,ui,scene,district,{obstacle:scenery,
     busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
-    wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms})
+    wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
+    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,drink.group,smokes.group],
+    complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
