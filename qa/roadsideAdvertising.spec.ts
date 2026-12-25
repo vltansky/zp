@@ -41,9 +41,13 @@ test('roadside signs stand clear of traffic, crossings, paths and trunks, with o
     assert.ok(!cell.crossings.some(q=>inCrossing(q,x,z,r+.5)),id+' crossing')
     for(const e of cell.edges)if(isDrive(e.r)||isRail(e.r)||e.r.type==='tram')
       assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,id+' road')
-    if(ad.form!=='board')continue
-    for(const u of [-3,-1.5,1.5,3])
-      assert.ok(!w.wall(x+u*Math.cos(angle),z+u*Math.sin(angle),.2),id+' panel in a wall')
+    if(ad.form!=='board'&&ad.form!=='prism')continue
+    // The panels of a three-sided stand sit 1.77 m out from its post.
+    const [turns,out]=ad.form==='prism'?[[0,1,2],1.77]:[[0],0]
+    for(const i of turns)for(const u of [-3,-1.5,1.5,3]){
+      const a=angle+i*2*Math.PI/3
+      assert.ok(!w.wall(x+u*Math.cos(a)-out*Math.sin(a),z+u*Math.sin(a)+out*Math.cos(a),.2),id+' panel in a wall')
+    }
     for(const q of [...roadsideAds,...sobornyiAds2015])if(q.p!==p)assert.ok(distance(p,q.p)>5,id+' overlaps '+q.p)
   }
 })
@@ -59,6 +63,6 @@ test('roadside cloths hang between trolley standards or house walls',()=>{
 
 test('every roadside print is used by a sign',()=>{
   const used=new Set(roadsideAds.flatMap(({ad})=>ad.form==='flag'||ad.form==='stele'?['road:'+ad.art]
-    :ad.form==='board'?[ad.art,ad.reverse]:[ad.art]))
+    :ad.form==='board'?[ad.art,ad.reverse]:ad.form==='prism'?ad.art:[ad.art]))
   assert.deepEqual(roadPrints.filter(k=>!used.has('road:'+k)),[])
 })

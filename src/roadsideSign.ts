@@ -28,6 +28,17 @@ export function roadsideSign(batch:Batch,blocks:Blocker[],ad:Roadside,p:Point,an
     return
   }
   blocks.push([...p,.55])
+  if(ad.form==='prism'){
+    block([0,1.72,0],.42,3.44,.42,steel,0,round)
+    if(lod<2)block([0,.14,0],1.8,.33,1.8,0xaaa599)
+    for(const [i,art] of ad.art.entries()){
+      const turn=angle+i*2*Math.PI/3
+      detailFrame(batch,p,turn,height).block([0,4.74,1.77],6.12,3.12,.12,frame)
+      if(typeof document!=='undefined')poster(batch,art,p[0]-1.85*Math.sin(turn),y+4.74,p[1]+1.85*Math.cos(turn),turn,5.88,2.88)
+    }
+    if(!lod)shadow(0,0,3.4)
+    return
+  }
   const tone=ad.tone==='red'?red:steel
   if(ad.legs==='pair')for(const u of [-.55,.55])block([u,1.72,0],.2,3.44,.24,tone)
   else if(ad.tone==='banded'&&lod<2){
