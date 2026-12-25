@@ -4,8 +4,8 @@ import {damName} from './damba.ts'
 import {lampSite} from './trolleySupports.ts'
 import {roadsideLights} from './tramSupports.ts'
 import type {Point} from './types.ts'
+import {lampRadius as radius} from './lampList.ts'
 
-const radius=18
 export function placeBulb(w:World,bulb:Point,order?:WeakMap<Point,number>){
   // Include the entire light footprint. Both tiles must evaluate shared
   // border vertices from the same emitters, independently of load order.

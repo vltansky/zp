@@ -11,6 +11,7 @@ import type {Atmosphere} from './light.ts'
 import type {District} from './stream.ts'
 import {AerialCity} from './aerialCity.ts'
 import type {farCountry as FarCountry} from './farCountry.ts'
+import {nightPower} from './lampGlow.ts'
 import {Boats} from './boats.ts'
 import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
@@ -71,6 +72,18 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     country=made
   }
   function closeCountry(){asked++;country?.dispose();country=undefined}
+  // The lamps of the whole city arrive on the first flight after dusk.
+  let lamps:Awaited<ReturnType<typeof import('./cityLamps.ts')['cityLamps']>>|undefined,lighting=0,retry=0
+  async function lightCity(city:AerialCity){
+    const turn=++lighting
+    const {cityLamps}=await import('./cityLamps.ts')
+    const made=await cityLamps(world,{pages:city.uniforms.pages,origin:city.uniforms.origin})
+    if(turn===lighting)await compile(made.points).catch(error=>console.warn('lamp material',error))
+    if(turn!==lighting){made.dispose();return}
+    scene.add(made.points)
+    lamps=made
+  }
+  function closeLamps(){lighting++;lamps?.dispose();lamps=undefined;retry=0}
   // Cars and people below must not brake for, or bump into, a craft that only
   // shares their map position. They read it as someone on another level.
   const above={x:0,y:0,z:0,yaw:0,drive:false,belowStreet:true}
@@ -91,6 +104,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     get covered(){return strength>.5},
     get stats(){return aerial?.stats},
     get country(){return country},
+    get lamps(){return lamps},
     // Off for timing the view with and without the far layers in one session.
     wide:true,
     frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
@@ -110,10 +124,16 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
       aerial.load(dt?2:0)
       grounded=flying?0:grounded+dt
       // Phones give the memory back soon after the flight.
-      if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;closeCountry();strength=0;return}
+      if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;closeCountry();closeLamps();strength=0;return}
       const open=sky.weather==='Clear'||sky.weather==='Overcast'
       strength=aerial.ready&&open?smooth((height-16)/30):0
-      aerial.frame(camera,()=>district.detailed(),district.casters,strength,device.mobile?2400:this.wide?9000:4390)
+      aerial.frame(camera,()=>district.detailed(),k=>district.pages.has(k),district.casters,strength,device.mobile?2400:this.wide?9000:4390)
+      if(flying&&!lamps&&nightPower.value>.004&&now>retry){
+        // Try again in a while if the file does not arrive.
+        retry=now+30000
+        void lightCity(aerial).catch(error=>console.error('lamps',error))
+      }
+      lamps?.show(open?sky.aloft:0,device.mobile?2400:this.wide?9000:4390)
       country?.show(open&&this.wide?sky.aloft:0,uploads-->0)
     }
   }

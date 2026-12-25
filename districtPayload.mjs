@@ -1,6 +1,7 @@
 import {splitGeometry} from './districtGeometry.mjs'
 import {splitBuildings} from './districtBuildings.mjs'
 import {gunzipSync,gzipSync} from 'node:zlib'
+import {packLamps} from './src/lampList.ts'
 import {region} from './src/districtPacks.ts'
 
 const pack=value=>gzipSync(JSON.stringify(value),{level:9})
@@ -49,6 +50,8 @@ export function districtPayload(bytes,emit,world){
   if(trees?.woodland)trees.woodland=split(trees.woodland,'woodland')
   if(scenery?.crowns)scenery.crowns=split(scenery.crowns,'outerCrowns')
   if(city.lots)city.lots=split(city.lots,'lots')
+  const lamps=city.surveyIndex?.geometry?.bulbs
+  if(lamps?.length)city.lamps=emit('lamps',gzipSync(packLamps(lamps),{level:9}))
   splitGeometry(city,(i,j,patch)=>add(i,j,'geometry',patch))
   if(world){
     splitBuildings(city,world,add)

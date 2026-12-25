@@ -1,5 +1,6 @@
 import {riverWater,waterOverlapEnd} from './riverWater.ts'
 import {aerialSampling} from './aerialSampling.ts'
+import {farLamplight} from './farLamplight.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 
 export const sampling=`
@@ -97,7 +98,7 @@ void main(){
   gl_Position.z=mix(gl_Position.z,gl_Position.w*.999997,damWindow.x*damWindow.y);
 }`
 
-export const distantFragment=sampling+directionalHaze+riverWater+highVeil+aerialSampling+`
+export const distantFragment=sampling+directionalHaze+riverWater+highVeil+aerialSampling+farLamplight+`
 uniform sampler2D aerial;
 uniform float seconds,aloft;
 void main(){
@@ -129,6 +130,7 @@ void main(){
   vec3 lake=riverWater(p,d,seconds,location.y);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
   color=airVeil(color,horizonHaze(haze,location,d),daylight,rain,d,aloft);
+  if(lampShare*nightPower>.001)color+=farLamplight(base*(1.-water)*(1.-.6*woods),p,d);
   gl_FragColor=vec4(color,visibility);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

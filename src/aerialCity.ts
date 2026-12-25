@@ -2,6 +2,7 @@ import {openYard} from './khortytsia/plans/horseTheatre.ts'
 import * as T from 'three'
 import {skyDay} from './skyLighting.ts'
 import {bankDepth,directionalHaze,highAir} from './horizonShader.ts'
+import {farLamplight} from './farLamplight.ts'
 import {hash,sheetTone} from './buildingStyle.ts'
 import {roofTop} from './roofTops.ts'
 import {surveyedHome} from './surveyedHome.ts'
@@ -148,7 +149,7 @@ void main(){
   shown=1.-smoothstep(.79*limit,limit,range);
   if(paged>.5||range>limit)gl_Position=vec4(2.,2.,2.,1.);
 }`
-const fragmentShader='uniform vec3 haze;\nuniform float rain;\n'+directionalHaze+highAir+`
+const fragmentShader='uniform vec3 haze;\nuniform float rain;\n'+directionalHaze+highAir+farLamplight+`
 uniform float skyDay,strength,aloft;
 varying float shown;
 varying vec3 location,paint,bay;
@@ -177,6 +178,11 @@ void main(){
   // Fitted to the map blocks in front of them under the midday sun.
   vec3 color=base*side*vec3(.96,.8,.68)/(1.+.9*base);
   color=color*mix(.05,1.,skyDay)*(1.-.3*rain)+lit;
+  // Lamps stand lower than the third floor and throw their light down.
+  if(lampShare*nightPower>.001&&abs(n.y)<.5){
+    float up=max(bay.y,0.)*3.;
+    color+=farLamplight(base*.7*exp(-up*up/70.),location.xz+n.xz*5.,0.);
+  }
   vec3 veil=horizonHaze(haze,location,d);
   vec3 low=mix(color,veil*vec3(.93,.92,.9),1.-exp(-.00022*d));
   color=mix(low,highAir(color,veil,rain,d),aloft);
@@ -194,7 +200,7 @@ export class AerialCity{
   private mask:T.DataTexture
   private origin:[number,number]
   private revision=-1
-  private uniforms
+  readonly uniforms
   private material:T.ShaderMaterial
   private work?:Generator<void>
   private world:World
@@ -278,17 +284,19 @@ export class AerialCity{
   private sphere=new T.Sphere()
   private frustum=new T.Frustum()
   private view=new T.Matrix4()
-  frame(camera:T.PerspectiveCamera,cells:()=>Iterable<number>,revision:number,strength:number,range:number){
+  frame(camera:T.PerspectiveCamera,cells:()=>Iterable<number>,street:(k:number)=>boolean,revision:number,strength:number,range:number){
     this.group.visible=strength>.004
     if(!this.group.visible)return
     if(revision!==this.revision){
+      // Both values hide the plain homes. cityLamps.ts tells a street page,
+      // which has lamps of its own, from a map block, which has none.
       this.revision=revision
       const data=this.mask.image.data as Uint8Array,nx=this.mask.image.width
       data.fill(0)
       for(const k of cells()){
         // grid.ts packs a cell as i*65536+j.
         const i=Math.round(k/65536),j=k-i*65536,u=i-this.origin[0],v=j-this.origin[1]
-        if(u>=0&&v>=0&&u<nx&&v<this.mask.image.height)data[v*nx+u]=255
+        if(u>=0&&v>=0&&u<nx&&v<this.mask.image.height)data[v*nx+u]=street(k)?255:160
       }
       this.mask.needsUpdate=true
     }
