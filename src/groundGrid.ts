@@ -34,6 +34,7 @@ import {memorialPaving} from './memorySites.ts'
 import {paintLandings} from './parkWalks.ts'
 import {paintYardTrails} from './yardGames.ts'
 import {paintGroveWear} from './groveWear.ts'
+import {paintTrodden} from './troddenYards.ts'
 import {paintDesirePaths} from './desirePaths.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
@@ -422,6 +423,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.strokeStyle=stroke;g.lineWidth=width;g.stroke()
   }
   paintParkSoil(g,cell)
+  paintTrodden(g,cell)
   // Paved approach between the restaurant doors and the avenue crossing.
   if(cell.walls.some(b=>b.id===428980449)){
     g.beginPath();pointPath(g,drivePaving,true)

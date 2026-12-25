@@ -13,8 +13,10 @@ import {plantGeometry} from './petals.ts'
 import {courtyardBeds,polyakBorder} from './polyakBorder.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {yardGames} from './yardGames.ts'
+import {centreGarden} from './centreGarden.ts'
+import {rememberedGames} from './places/scenery/pravdyYards.ts'
 import {addDovzhenkoBasin} from './gagarinYardsFountain.ts'
-import type {World,Cell} from './geography.ts'
+import {size,type World,type Cell} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 
 type Frame=ReturnType<typeof detailFrame>
@@ -135,12 +137,16 @@ export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:nu
   sonechkoYard(w,c,batch,blocks,lod)
   addDovzhenkoBasin(w,c,batch,blocks,lod)
   drawFishBasin(w,c,batch,blocks,lod)
-  for(const {p,kind,seed,angle} of yardGames(w,c)){
+  centreGarden(w,c,batch,blocks,lod)
+  // A guessed piece stays plain: no loose pieces on the table, no bolts.
+  const remembered=rememberedGames.filter(({p})=>Math.floor(p[0]/size)===c.i&&Math.floor(p[1]/size)===c.j)
+    .map(game=>({...game,detail:Math.max(1,lod)}))
+  for(const {p,kind,seed,angle,detail} of [...yardGames(w,c).map(game=>({...game,detail:lod})),...remembered]){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     // Furniture and blockers share a transform at every detail level.
     const reserve:Reserve=(u,v,r)=>blocks.push([p[0]+u*dx-v*dz,p[1]+u*dz+v*dx,r])
     const frame=detailFrame(batch,p,angle,w.height)
-    if(kind==='domino')domino(frame,reserve,seed,lod)
-    else rack(frame,reserve,seed,kind==='rug',lod)
+    if(kind==='domino')domino(frame,reserve,seed,detail)
+    else rack(frame,reserve,seed,kind==='rug',detail)
   }
 }

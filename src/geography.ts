@@ -13,6 +13,7 @@ import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCoast} from './places/scenery/coastPlan.ts'
+import {withPravdyYards} from './places/scenery/pravdyYards.ts'
 import {withMarketYard} from './places/scenery/marketYard.ts'
 import {withSportsSchool} from './places/scenery/sportsSchoolPlan.ts'
 import {plazaGrade,plazaGround,withKyiashkaPlaza} from './kyiashkaPlaza.ts'
@@ -275,7 +276,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
-    city=withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city))))))
+    city=withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city)))))))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
