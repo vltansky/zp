@@ -122,6 +122,8 @@ async function measure(part){
       const arrive=time=>page.evaluate(({v,time})=>{
         __held.reset(time);__held.rows=[]
         const {sky,city,jump,district}=sim
+        // How long the wait took must not show in where the drops hang.
+        sky.rain.offset.set(0,0,0);sky.rain.cursor=sky.rain.owed=0
         sky.hour=v.hour??14;sky.weather=v.weather??'Clear';sky.set()
         jump({...city.places[0],id:'probe',p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
         document.body.classList.add('clean')
@@ -135,14 +137,21 @@ async function measure(part){
         if(n>30)throw Error(id+' did not settle')
         await new Promise(r=>setTimeout(r,700))
         await run(page,2)
-        // The overview map prepares its trees in idle frames. The held clock lets
-        // it finish them all in one, and that frame must not be measured.
-        const {busy,revision}=await page.evaluate(n=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0||n<20&&!sim.district.mapRested,
-          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}),n)
+        const {busy,revision}=await page.evaluate(()=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0,
+          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}))
         quiet=busy||revision!==last?0:quiet+1
         last=revision
       }
       const arrival=summary(await rows(page),'arrival')
+      // The overview map takes one block every 250 ms of the held clock and then
+      // prepares all its trees in a single frame, which must not be measured.
+      await pixels(false)
+      for(let n=0;!await page.evaluate(()=>sim.district.mapRested);n++){
+        if(n>60)throw Error(id+': the overview map did not rest')
+        await new Promise(r=>setTimeout(r,150))
+        await run(page,8)
+      }
+      await pixels(true)
       // Arrive again now that everything is loaded: cars and people start from
       // the same places however long the wait took.
       await arrive(1e5*(2*i+2))
