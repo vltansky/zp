@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {damp,pools,rainfall,raining,settleWetness,soak} from '../src/wetness.ts'
 import {Lightning,farthest,flashShape,nearest,storm,type Strike} from '../src/storm.ts'
 import {lightingProfile} from '../src/lightingProfile.ts'
+import {fillAtmosphereLut} from '../src/atmosphereLut.ts'
 import {forecasts} from '../src/pauseMenu.ts'
 
 const run=(seconds:number,weather:string,dt=.1)=>{for(let t=0;t<seconds;t+=dt)soak(dt,weather)}
@@ -102,4 +103,12 @@ test('a storm is darker than rain by day and equal on a dark night',()=>{
     for(const k of ['ambient','environment','background'] as const)assert.ok(p[k]>0&&Math.abs(p[k]-last[k])<.05)
     last=p
   }
+})
+
+test('steady rain falls from a grey sky and a dry street keeps its colours',()=>{
+  const {r,g,b}=lightingProfile(14,'Rain').fogColor
+  assert.ok(Math.max(r,g,b)/Math.min(r,g,b)<1.1)
+  const alpha=(weather:string)=>fillAtmosphereLut(new Uint8Array(256*64*4),14,weather).at(-1)!
+  assert.ok(alpha('Rain')>190)
+  assert.ok(alpha('Storm')<60&&alpha('Overcast')<60)
 })

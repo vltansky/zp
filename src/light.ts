@@ -340,9 +340,9 @@ export class Atmosphere {
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
-    // Lighter than the air behind it. City glow keeps drops readable at night,
-    // even between the lamps.
-    this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.95*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
+    // As bright as the sky a drop refracts: it shows against crowns and walls
+    // and melts into the clouds. City glow keeps drops readable at night.
+    this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
     this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
       this.lights,sheltered,lens,this.photo?undefined:this.shell(driver),this.floor)
   }

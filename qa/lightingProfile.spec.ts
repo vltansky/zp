@@ -14,8 +14,8 @@ test('daytime exposure remains calibrated for every weather',()=>{
     close(p.ambient,(.32+(cloud?2.21:.76))*(wet?.78:1))
     close(p.environment,.04+(wet?.35:cloud?.29:.32))
     close(p.background,.064+(cloud?.68:1.201))
-    assert.equal(p.fogColor.getHex(),cloud?0xb7c3cd:0xe9d8bb)
-    assert.equal(p.skyColor.getHex(),cloud?0xc5d3e4:0xceddf6)
+    assert.equal(p.fogColor.getHex(),wet?0xbec2c3:cloud?0xb7c3cd:0xe9d8bb)
+    assert.equal(p.skyColor.getHex(),wet?0xd6d0c6:cloud?0xc5d3e4:0xceddf6)
     assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xe2c8a0)
   }
 })

@@ -30,11 +30,13 @@ export function lightingProfile(hour:number,weather:string){
   const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
   // The warm summer belongs to the sun and to the ground bounce. The sky fill
   // is blue, so shade reads neutral instead of brown. Dusk leans lilac.
-  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:cloud?0xc5d3e4:0xceddf6),day)
+  // A rain cloud hides the blue, and the image lighting behind it is a clear
+  // sky, so the fill under rain is slightly warm to land on grey.
+  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:wet?0xd6d0c6:cloud?0xc5d3e4:0xceddf6),day)
   skyColor.lerp(new Color(0xbcb6e2),twilight*(cloud?.25:.65))
   const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
   if(!cloud)groundColor.lerp(new Color(0xe2c8a0),day)
-  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:cloud?0xb7c3cd:0xe9d8bb),day)
+  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xb7c3cd:0xe9d8bb),day)
   fogColor.lerp(new Color(storm?0x3c4757:cloud?0x647287:0x7a789f),twilight*.82)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.

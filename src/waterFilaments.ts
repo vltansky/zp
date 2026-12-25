@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {time} from './surface.ts'
+import {rainfall} from './wetness.ts'
 import {nightPower} from './lampGlow.ts'
 import {pulsing,waterPath,type Jet} from './sprayPlan.ts'
 
@@ -7,7 +8,7 @@ import {pulsing,waterPath,type Jet} from './sprayPlan.ts'
 // A thin camera-facing strip retains that core when the separate particles
 // are smaller than a pixel. The last third breaks up into free drops.
 const stream=new T.ShaderMaterial({
-  uniforms:{time,nightPower},
+  uniforms:{time,nightPower,rainfall},
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
   vertexShader:`
     uniform float time;
@@ -36,7 +37,7 @@ const stream=new T.ShaderMaterial({
       sheen=.69+.31*ripple;
     }`,
   fragmentShader:`
-    uniform float nightPower,time;
+    uniform float nightPower,time,rainfall;
     varying vec2 flow;
     varying float sheen;
     void main(){
@@ -50,6 +51,7 @@ const stream=new T.ShaderMaterial({
       if(flow.x<0.)tail=1.-smoothstep(.28,1.,-flow.x);
       vec3 tone=mix(vec3(.84,.951,1.),vec3(.35,.67,1.27),nightPower);
       gl_FragColor=vec4(tone*(.62+.74*glint+.22*sheen),edge*tail*(.47+.45*sheen));
+      gl_FragColor*=mix(vec4(1.),vec4(.62,.6,.58,.8),min(1.,rainfall));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`

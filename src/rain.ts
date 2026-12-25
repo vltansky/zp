@@ -6,11 +6,13 @@ import {rainfall} from './wetness.ts'
 // Falling rain and its splashes. The streaks live in the vertex shader: one
 // static buffer wraps around the camera and only a few uniforms change, so a
 // downpour costs no buffer uploads.
-const box=new T.Vector3(26,17,26)
+const box=new T.Vector3(22,15,22)
 // Metres per second. The slant is the prevailing summer wind, not a gust map.
 const fall=new T.Vector3(-1.5,-9.2,.9)
 const stormFall=new T.Vector3(-4.6,-11.5,2.6)
-const streaks=device.mobile?[1400,2600,3600]:[2000,4200,6400]
+// Real drops are thin, so rain needs many of them. Each covers less than half
+// the pixels of the old wide strokes, and the total stays below what it was.
+const streaks=device.mobile?[2400,4500,6200]:[4000,8400,12800]
 const crowns=device.mobile?[0,70,110]:[0,170,260]
 const life=.34
 
@@ -91,9 +93,10 @@ export class Rain{
         vec3 head=mat3(viewMatrix)*p,tail=mat3(viewMatrix)*(p-streak*length_);
         vec3 along=tail-head;
         vec3 side=normalize(cross(along,head)+vec3(1e-5,0.,0.));
-        // Never thinner than a pixel. The lost width becomes transparency.
-        float width=.003+.0025*seed.w,shown=max(width,pixel*reach*.55);
-        float fade=smoothstep(.5,1.5,reach)*(1.-smoothstep(.4,.54,reach/box.x));
+        // Never thinner than a pixel. The lost width becomes transparency, so
+        // rain dissolves into the haze instead of ending as white hairs.
+        float width=.0011+.0012*seed.w,shown=max(width,pixel*reach*.5);
+        float fade=smoothstep(.5,1.5,reach)*(1.-smoothstep(.44,.54,reach/box.x));
         vec3 inside=p-shellAt;
         vec2 local=abs(vec2(inside.x*shell.x+inside.z*shell.y,inside.z*shell.x-inside.x*shell.y));
         if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)fade=0.;
@@ -107,8 +110,10 @@ export class Rain{
       varying vec2 st;
       varying vec4 tone;
       void main(){
-        // Bright rounded head, thinning tail.
-        float edge=1.-st.x*st.x,trail=smoothstep(0.,.12,st.y)*(1.-st.y)*(1.-st.y*.4);
+        // An open shutter smears a drop evenly and softens both ends.
+        // Multisampling evaluates edge pixels outside the quad. Unclamped, that
+        // gave negative opacity and black dashes beside every bright line.
+        float edge=max(0.,1.-st.x*st.x),trail=max(0.,3.4*st.y*(1.-st.y));
         gl_FragColor=vec4(tone.rgb,tone.a*edge*trail);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -132,11 +137,11 @@ export class Rain{
         vec4 eye=viewMatrix*vec4(landed.xyz,1.);
         float reach=length(eye.xyz);
         st=vec2(position.x,position.y);
-        float size=.04+.035*fract(landed.x*7.31+landed.z*3.17);
+        float size=.022+.026*fract(landed.x*7.31+landed.z*3.17);
         // Upright cards read as crowns from eye height and from the chase camera.
         eye.xyz+=vec3(position.x*size*1.25,0.,0.)+mat3(viewMatrix)*vec3(0.,position.y*size*1.5,0.);
         vec3 lit=nearLight(landed.xyz);
-        tone=vec4(tint*1.15+lit,(1.-smoothstep(9.,14.,reach))*clamp(body*1.9+max(lit.r,lit.b)*.6,0.,.9));
+        tone=vec4(tint+lit,(1.-smoothstep(9.,14.,reach))*clamp(body*1.15+max(lit.r,lit.b)*.6,0.,.8));
         gl_Position=age>=0.&&age<1.?projectionMatrix*eye:vec4(2.,2.,2.,1.);
       }`,fragmentShader:`
       varying vec2 st;
@@ -185,8 +190,8 @@ export class Rain{
       this.offset[k]%=box[k]
       u.shift.value[k]=((this.offset[k]-eye[k])%box[k]+box[k])%box[k]
     }
-    // What a 1/30 s exposure would smear, seen from the moving camera.
-    u.streak.value.copy(this.velocity).addScaledVector(this.speed,-.55).multiplyScalar(.052)
+    // What a 1/38 s exposure would smear, seen from the moving camera.
+    u.streak.value.copy(this.velocity).addScaledVector(this.speed,-.55).multiplyScalar(.026)
     u.pixel.value=2*Math.tan(fov*Math.PI/360)/Math.max(320,globalThis.innerHeight||720)
     u.tint.value.copy(tint);u.body.value=body;u.clock.value=clock
     for(let i=0;i<4;i++){

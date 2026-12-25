@@ -329,15 +329,23 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
       ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=contactLight(pixel,filteredShade(p,normal));'}
       if(pixel.a>1.94)color=waterMirror(p,color);
-      if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<35.){
+      if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<75.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
         vec3 ray=mat3(eyeWorld)*reflect(normalize(p),normal);
+        // Falling drops and aggregate tilt the film. Near the horizon that
+        // draws facades and lamps out into the long streaks of a wet street.
+        float gloss=1.-pixel.a;
+        vec2 tilt=textureLod(waves,pos.xz*.31+vec2(.05,-.04)*waterTime,clamp(log2(-p.z*.3),0.,6.)).rg-.5;
+        ray=normalize(ray+vec3(tilt.x,0.,tilt.y)*mix(.34,.12,gloss));
+        ray.y=abs(ray.y);
         vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),1.85).rgb;
         if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),1.85).rgb,street,streetMix);
+        // The probe still sees the clear panorama. Clouds have no blue to mirror.
+        street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),(1.-night)*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
         float fresnel=.0204+.9796*pow(edge,5.);
-        float coverage=(1.-pixel.a)*(1.-smoothstep(15.,35.,-p.z));
-        color=mix(color,street*.74,.72*fresnel*coverage);
+        float coverage=gloss*(1.-smoothstep(35.,75.,-p.z));
+        color=mix(color,street*.92,fresnel*coverage);
       }
       // A town at night has no black ground: haze returns a little of its light.
       // Only the deepest tones rise, so pools, lamps and windows keep contrast.

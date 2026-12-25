@@ -3,6 +3,7 @@ import {waterFilaments} from './waterFilaments.ts'
 import * as T from 'three'
 import {random} from './geography.ts'
 import {time,waterWaves} from './surface.ts'
+import {rainfall} from './wetness.ts'
 import {nightPower} from './lampGlow.ts'
 import {splashRings} from './fountainWater.ts'
 import {pulsing,upright,type Jet} from './sprayPlan.ts'
@@ -13,6 +14,7 @@ const spray=new T.PointsMaterial({size:.049,color:0xe6f6ff,opacity:.58,transpare
 spray.customProgramCacheKey=()=>'fountain-spray'
 spray.onBeforeCompile=shader=>{
   shader.uniforms.t=time
+  shader.uniforms.rainfall=rainfall
   shader.vertexShader='uniform float t; attribute vec4 launch; attribute float duration; attribute vec2 pulse; varying vec3 drop;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     float flight=duration;
     float age=flight*fract(t/flight+launch.w);
@@ -32,12 +34,14 @@ spray.onBeforeCompile=shader=>{
     gl_PointSize=clamp(gl_PointSize*diameter*(1.+.82*stretch),1.,14.);
     #include <logdepthbuf_vertex>
   `)
-  shader.fragmentShader='varying vec3 drop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform float rainfall; varying vec3 drop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 q=(gl_PointCoord-.5)*vec2(1.,-1.);
     float side=dot(q,vec2(-drop.y,drop.x));
     float r=length(vec2(side*(1.+2.25*drop.z),dot(q,drop.xy)));
     diffuseColor.a*=1.-smoothstep(.18,.48,r);
     diffuseColor.rgb*=.81+.53*(1.-smoothstep(.03,.21,abs(side+.07)));
+    // Without the sun the drops only carry the grey of the cloud.
+    diffuseColor*=mix(vec4(1.),vec4(.62,.6,.58,.72),min(1.,rainfall));
     #include <opaque_fragment>
   `)
 }

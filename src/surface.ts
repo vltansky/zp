@@ -451,8 +451,9 @@ ${riverWater}
  // The asphalt scans are brown, and the warm sun made whole streets look like
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
  // and a trace of their colour. The slight blue offsets the low red-to-blue
- // ratio of the sun, as dark stone does, so sunlit asphalt stays grey.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,1.27);
+ // ratio of the sun, as dark stone does, so sunlit asphalt stays grey. Under
+ // a rain cloud there is no sun to offset.
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,mix(1.27,1.,min(1.,rainfall)));
  // Weeds root in the seams of the old square.
  road=mix(road,vec3(.052,.066,.026),oldSquare*cracked*.8*smoothstep(.5,.62,macro));
  // Dust, sand and a damp line gather along the kerb. The wear map already
@@ -501,7 +502,7 @@ ${riverWater}
  if(uGroundA.w>.5){
    waterTint=mix(waterTint,vec3(.085,.147,.105),_shallow*(1.-boulevard)*.68);
  }
- diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),waterTint,water);
+ diffuseColor.rgb=mix(surf*shade*(1.-damp*(.3+.2*smoothstep(.3,.8,m.g+m.b))),waterTint,water);
  if(uGroundA.x>.5){
    ${stoneWash}
  }
@@ -525,6 +526,10 @@ ${riverWater}
  reflectedLight.indirectDiffuse+=lamps*diffuseColor.rgb*vec3(1.26,.59,.21);
  reflectedLight.indirectDiffuse*=exposure;
  reflectedLight.indirectSpecular*=mix(1.,exposure,.54);
+ // A rain cloud leaves no sun to glint, only the lamps after dark.
+ reflectedLight.directSpecular*=1.-.88*min(1.,rainfall)*(1.-nightPower);
+ // The image lighting is a clear sky. Under rain a wet street mirrors cloud.
+ if(damp>0.)reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(dot(reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722))),.9*damp);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  // The cyan sand mask contains both paving channels. Keep it porous,
  // along with soil and grass, even in rain. Paint overrides the road.
@@ -538,7 +543,8 @@ ${riverWater}
  vec3 wear=_wear;
  float trackSheen=clamp(bandWear,0.,1.);
  float polish=clamp(.68-.52*(macro-.5)+.32*trackSheen+.14*resurfaced*fade-.22*roughPatch*fade-.38*spall+.23*_aprilLayers.x+.23*_aprilLayers.y-.67*_aprilLayers.z,.18,1.);
- float film=damp*asphaltMask*(1.-marking)*(1.-water)*polish;
+ // Paving holds a thinner, more broken film than bitumen.
+ float film=damp*(1.-water)*max(asphaltMask*(1.-marking)*polish,.4*m.b*pavedCover);
  float dryTar=clamp(.92-.22*polish-.19*trackSheen+.09*spall,.44,.96);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);

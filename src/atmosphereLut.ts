@@ -23,6 +23,9 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   const {altitude,day,twilight,glow,fogColor,airTint,sunColor,skyColor}=profile
   const clear=weather==='Clear'?1:0
   const overcast=weather==='Overcast'?1:0
+  // Steady rain falls from a closed grey deck: hide most of the blue panorama.
+  // A thunderhead keeps its clouds, which the lightning has to light.
+  const deck=weather==='Rain'?.8*Math.min(1,day+twilight*.6):0
   const lowSun=clear*smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
   const dusk=clear*Math.max(glow,twilight)
 
@@ -40,7 +43,7 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   const goldB=sunB*.5+.10
 
   // Zenith sky target for upper-elevation rows so high sky stays clean.
-  const zenithScale=.18+.82*day+.22*twilight
+  const zenithScale=(.18+.82*day+.22*twilight)*(1-.5*deck)
   const zenR=skyColor.r*zenithScale
   const zenG=skyColor.g*zenithScale
   const zenB=skyColor.b*zenithScale
@@ -126,7 +129,7 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
       }
 
       const glowBand=(glow*.25+twilight*clear*.14)*(.55+.45*toward)*glowExp
-      const alpha=Math.min(.92,baseBand+glowBand)
+      const alpha=Math.min(.92,Math.max(deck,baseBand+glowBand))
 
       const offset=(y*ATMOSPHERE_LUT_WIDTH+x)*4
       data[offset]=toByte(r*invScale)
