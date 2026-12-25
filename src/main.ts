@@ -82,6 +82,7 @@ import {buildLandmarkObstacles} from './landmark-collision.ts'
 import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
+import {Birds} from './birds.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
@@ -284,7 +285,8 @@ async function start(){
   }
   if(gentle)await resumeLater()
   const grass=lawns(district),rubbish=litter(world)
-  scene.add(fleetGroup,passersGroup,grass.mesh,rubbish.mesh)
+  const birds=new Birds(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),device.mobile)
+  scene.add(fleetGroup,passersGroup,grass.mesh,rubbish.mesh,birds.group)
   progress(75)
   let session:ReturnType<typeof multiplayer>
   let seeded=false
@@ -414,7 +416,7 @@ async function start(){
   // Phones and the low preset keep the plain crowns at every distance.
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,sky.drops,fleetGroup,passersGroup,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
   reflectCars(glazing.road)
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
@@ -575,7 +577,7 @@ async function start(){
     return {x:player.x,y:player.y,z:player.z}
   }
   const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport},district.prefetch)
-  ui.onHorn=()=>foot.horn(player)
+  ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held,drive.keys)
     // Leave the last street frame in place until the full renderer draws.
@@ -607,7 +609,7 @@ async function start(){
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
-  sky.cacheShadows(renderer,[vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup])
+  sky.cacheShadows(renderer,[birds.group,vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup])
   // Build the traffic fleet, pedestrians and multiplayer beside the first city
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.
@@ -872,6 +874,8 @@ async function start(){
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)
+    // Reference pictures are compared with photographs, so they stay without birds.
+    if(!referenceCapture)birds.frame(ui.paused?0:dt,cam,p,traffic.cars,foot.people,sky)
     updatePorches(district.porches,cam.position,sky.light)
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
@@ -981,7 +985,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

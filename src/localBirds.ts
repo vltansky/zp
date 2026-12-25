@@ -16,6 +16,9 @@ export const birdSamples=()=>recordings.map(samples)
 export const birdDurations=recordings.map(clipDuration)
 export const birdRate=recordingRate
 export const firstSparrow=gull.length+swift.length
+// Flocks that have just left the ground (src/birds.ts), for the clap of their
+// wings. The sound can be off for minutes, so only the latest few are kept.
+export const takeoffs:{x:number;z:number;count:number}[]=[]
 export const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21
 
 // The three large Dnipro polygons include the two arms around Khortytsia.

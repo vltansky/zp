@@ -4,7 +4,8 @@ import {audioGestures} from './audioGestures.ts'
 export {audioGestures}
 import {roadWetness} from './engineMix.ts'
 import {damp} from './wetness.ts'
-import {streetLife} from './streetLife.ts'
+import {streetLife,wings} from './streetLife.ts'
+import {takeoffs} from './localBirds.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
@@ -136,6 +137,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       }
       if(p.belowStreet){birds.reset();street.reset();life.reset();transit.reset();district.reset();return}
       if(activity?.takeoff)fire(activity.takeoff)
+      for(const {x,z,count} of takeoffs.splice(0))if(Math.hypot(x-p.x,z-p.z)<45)fire(wings(x,z,Math.random,count))
       if(activity?.latch)fire(activity.latch)
       if(activity?.phrase)fire(activity.phrase)
       if(activity?.quiet)birds.reset()
