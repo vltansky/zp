@@ -315,6 +315,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   else connect()
   return {
     group:actors.group,
+    swimmers:actors.swimmers,
     jump(){
       jump=true
       origin=undefined

@@ -2,6 +2,7 @@ import {finish,inSlices,resumeLater} from './startupWork.ts'
 import {seatedArms} from './cafeHands.ts'
 import type {Elevation} from './types.ts'
 import {stairPose} from './stairPose.ts'
+import {swimPose} from './swimPose.ts'
 import {contact} from './contact.ts'
 import {seatPose,seatedModels} from './seated.ts'
 import type {cafeDrink} from './cafeDrink.ts'
@@ -31,7 +32,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   body.traverse(object=>{
     if(object instanceof T.Mesh)object.castShadow=object.receiveShadow=true
   })
-  const stairs=stairPose(body),steps=footfall(body),chair=seatPose(body)
+  const stairs=stairPose(body),steps=footfall(body),chair=seatPose(body),water=swimPose(body)
   const animations=background?await inSlices(strideSteps(body,raw)):naturalStride(body,raw)
   const riders=seatedModels(body,animations)
   if(background)await resumeLater()
@@ -94,6 +95,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   return {
     body,arms,passers,riders,animations,
     get motion(){return motion},
+    get heading(){return heading},
     resetHeading(yaw:number){
       steps.reset()
       continuous=false
@@ -101,6 +103,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       body.rotation.y=Math.PI-yaw
     },
     frame(p:Player,visible:boolean,dt:number,dx:number,dz:number,drink?:ReturnType<typeof cafeDrink>){
+      water.restore()
       stairs.restore()
       chair.restore()
       body.visible=visible&&!p.drive
@@ -129,21 +132,27 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       // Use displacement after collision resolution so pressing into a wall
       // does not keep the feet moving while the character stands still.
       const speed=dt>0?Math.hypot(dx,dz)/dt:0
-      const run=p.passage?.run(p.x,p.z)
+      const run=p.passage?.run(p.x,p.z),swim=p.swim
       motion=gaitFor(run?Math.min(speed,2.65):speed)
-      steps.prepare(motion,walk,dx,dz,continuous&&body.visible&&!run&&Math.abs(p.vertical)<.1)
+      steps.prepare(motion,walk,dx,dz,continuous&&body.visible&&!run&&!swim&&Math.abs(p.vertical)<.1)
       continuous=body.visible&&!run
       body.position.set(p.x,p.y,p.z)
       // Keep facing the last step when stopping or looking around in place.
-      if(motion!=='Idle')heading=Math.atan2(dx,-dz)
+      // A swimmer faces their own stroke, not the way the current carries them.
+      if(swim?.floating){
+        if(Math.hypot(p.speed,p.side)>.3)heading=p.yaw+Math.atan2(p.side,p.speed)
+      }else if(motion!=='Idle')heading=Math.atan2(dx,-dz)
       const angle=Math.PI-heading-body.rotation.y
-      body.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16))
+      body.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*(swim?.floating?5:16)))
       // Scale the strides with ground speed so the outgoing motion can
       // settle at zero travel without shuffling on the spot.
       blendGait(actions,motion,dt,name=>Math.min(speed/(run?run.f.tread*2/.9:gaitSpeed[name]),1.55))
       mixer.update(dt)
       chair.apply(dt)
-      if(body.visible){
+      if(body.visible&&swim){
+        shade.start();shade.finish()
+        water.apply(swim.stroke,p.x,p.y+swim.depth,p.z,p.y,body.rotation.y)
+      }else if(body.visible){
         if(run)stairs.fit(run,T.MathUtils.smoothstep(speed,.035,.48))
         else steps.apply(dt,dx,dz)
         shade.start()

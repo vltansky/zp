@@ -32,7 +32,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     }
     const flew=craft.active==='heli',refused=craft.leave(p)
     ui.toast(refused==='speed'?'Спершу зупиніть човен':refused==='shore'?'Підійдіть до причалу або вільного берега':
-      refused==='air'?'Спершу посадіть гелікоптер':flew?p.roof?'Ви на даху. Гелікоптер чекає поруч':'Ви вийшли з гелікоптера':'Ви вийшли на берег')
+      refused==='air'?'Спершу посадіть гелікоптер':flew?p.roof?'Ви на даху. Гелікоптер чекає поруч':'Ви вийшли з гелікоптера':p.swim?'Ви у воді. Човен чекає поруч':'Ви вийшли на берег')
     if(!refused)ui.release()
     ui.mode()
     return true

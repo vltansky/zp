@@ -25,7 +25,7 @@ export type CraftKind=Parked|'stork'
 // The part of Player a craft moves. The body stays with the craft so that
 // streaming, the map, sound and the HUD keep reading one position.
 type Rider=Pick<Player,'world'|'x'|'y'|'z'|'yaw'|'pitch'|'view'|'speed'|'side'|'vertical'|'drive'|'free'>&
-  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'|'roof'|'belowStreet'>>
+  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'|'roof'|'belowStreet'|'swim'|'enterWater'>>
 export type CraftInput={f:number;s:number;up:number}
 export type CraftSky={hour:number;weather:string;light:number}
 // `at` is the surface a helicopter was left on, once it has moved.
@@ -98,7 +98,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     active=offer;following=led=false
     if(offer.kind==='boat')boat.place(v.x,v.z,v.yaw)
     else{heli.place(v.x,v.z,v.yaw,v.at);heli.running=true}
-    p.roof=undefined
+    p.roof=p.swim=undefined
     p.view=0;p.pitch=-.06
     settle(p)
     return true
@@ -113,7 +113,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       heli.place(to.x,to.z,to.yaw,{y:to.y,pitch:to.pitch,roll:to.roll})
       heli.rotor=to.power
     }
-    p.roof=undefined
+    p.roof=p.swim=undefined
     p.view=0;p.pitch=-.06
     settle(p)
     return true
@@ -165,7 +165,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
     active={kind:'stork',index:0};following=led=false
     stork.place(p.x,p.y,p.z,p.yaw)
-    p.roof=undefined;p.view=0;p.pitch=-.06
+    p.roof=p.swim=undefined;p.view=0;p.pitch=-.06
     settle(p)
     return true
   }
@@ -180,10 +180,17 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       if(y-c.y<drop&&c.y-y<drop)return {x,z,y}
     }
   }
-  function exit(p:Rider):{x:number;z:number;y:number}|Refusal{
+  // Open water beside the hull, for stepping off far from any bank.
+  function overboard(p:Rider){
+    for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
+      const r=a%Math.PI?1.75:3.2,x=boat.x+Math.sin(boat.yaw+a)*r,z=boat.z-Math.cos(boat.yaw+a)*r
+      if(w.wet(x,z,boat.y)&&p.free(x,z,false,p.yaw,true)&&!fleet?.obstacle(x,z,.4))return {x,z,y:boat.y,swim:true}
+    }
+  }
+  function exit(p:Rider):{x:number;z:number;y:number;swim?:boolean}|Refusal{
     if(active?.kind==='boat'){
       if(Math.hypot(boat.speed,boat.side)>1.6)return 'speed'
-      return footing(p,boat,1.2,4.6,1.9)??'shore'
+      return footing(p,boat,1.2,4.6,1.9)??(p.enterWater&&overboard(p))??'shore'
     }
     if(!heli.landed)return 'air'
     const roof=heli.spot?.roof
@@ -244,6 +251,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     led=landing=false
     p.x=to.x;p.z=to.z;p.y=to.y
     p.speed=p.side=p.vertical=p.view=0;p.pitch=0
+    if(to.swim)p.enterWater?.(2)
     return
   }
   // A teleport or a return home drops the craft at once.
@@ -562,6 +570,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     get led(){return led},
     berth:(kind:Parked,index:number)=>!!list(kind)[index],
     join,carry,take,drop,park,
+    // The passing boat that touches a disc, for swimmers.
+    afloat:(x:number,z:number,r:number)=>fleet?.at(x,z,r),
     nearby,board,takeWing,leave,abandon,tick,frame,view,solid,stands,
     // Map markers.
     markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],

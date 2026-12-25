@@ -215,7 +215,7 @@ export class Robot{
       time+=dt
       const moved=Math.hypot(p.x-px,p.z-pz)
       this.metres[drive?'drive':'walk']+=moved
-      if(rescued||(p as unknown as {sinking:number}).sinking){this.fault('sinks',road,p.x,p.z,'water');return}
+      if(rescued||p.swim||(p as unknown as {sinking:number}).sinking){this.fault('sinks',road,p.x,p.z,'water');return}
       if(!p.passage){
         const drop=py-p.y
         if(drive&&drop>.35+moved*.8)this.fault('drops',road,p.x,p.z,'floor falls '+drop.toFixed(2)+' m')

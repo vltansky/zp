@@ -140,12 +140,11 @@ test('the player can board every berth from its pier and step off again',()=>{
     assert.ok(p.free(p.x,p.z,false)&&(!w.wet(p.x,p.z)||w.pierStep(p.x,p.z)))
   }
 })
-test('leaving is refused at speed, offshore and in the air',()=>{
+test('leaving is refused at speed and in the air',()=>{
   const craft=createCraft(w),p=new Player(w),m=markers[0]
   p.x=m.x;p.z=m.z;p.y=water.level(m.x,m.z)!
   assert.ok(craft.board(craft.nearby(p),p))
   craft.boat.place(1200,2950,1.87)
-  assert.equal(craft.leave(p),'shore')
   for(let i=0;i<200;i++)craft.tick(p,.05,{f:1,s:0,up:0},false)
   assert.equal(craft.leave(p),'speed')
   assert.ok(p.x===craft.boat.x&&p.speed>5)

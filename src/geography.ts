@@ -235,6 +235,8 @@ export class World {
   deckProfiles=new Map<Road,DeckProfile>()
   private poliakSpan!:boolean
   riverBridges=new Map<number,RiverBridge>()
+  private basins=new Map<ReturnType<typeof shoreline>,Area>()
+  private rivers=new Map<ReturnType<typeof shoreline>,boolean>()
   damCrossings!:ReturnType<typeof indexDamCrossings>
   private damCrossingList:(ReturnType<typeof indexDamCrossings> extends Map<number,infer V>?V:never)[]=[]
   private forebayFloor?:(x:number,z:number)=>number|undefined
@@ -462,6 +464,7 @@ export class World {
       const a=city.areas[ai]
       if((ai&127)===127)yield
       const water=a.type==='water'?shoreline(a):undefined
+      if(water)this.basins.set(water,a)
       if(water)waterRings.set(a,water)
       visit(a.p,c=>{
         c.areas.push(a)
@@ -936,6 +939,24 @@ export class World {
       }
     }
     return true
+  }
+  // The survey lifts some river edges up to a few metres above the pool. They
+  // still belong to the river when its outline meets the level elsewhere.
+  // Fountains and yard pools are small and stay solid.
+  riverside(x:number,z:number){
+    const levels=this.city.river?.levels,y=this.height(x,z)
+    if(!levels?.some(l=>y>l-.45&&y<l+4))return false
+    return this.near(x,z).water.some(hit=>{
+      if(!hit(x,z))return false
+      let river=this.rivers.get(hit)
+      if(river===undefined){
+        const p=this.basins.get(hit)?.p??[]
+        const wide=(i:0|1)=>p.reduce((m,q)=>Math.max(m,q[i]),-Infinity)-p.reduce((m,q)=>Math.min(m,q[i]),Infinity)
+        river=Math.max(wide(0),wide(1))>80&&p.some(q=>levels.some(l=>Math.abs(this.height(q[0],q[1])-l)<=.45))
+        this.rivers.set(hit,river)
+      }
+      return river
+    })
   }
   // The viaduct passes above the old lock. Traffic there ignores its railings.
   private onDeckOver(x:number,z:number,level?:number){

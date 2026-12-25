@@ -38,6 +38,7 @@ import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from '
 import {dismiss,padMenu} from './padMenu.ts'
 import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
 import {deckTremor} from './deckTremor.ts'
+import {swimSound} from './swimSound.ts'
 import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
@@ -573,6 +574,7 @@ export class Controls{
       const t=list[i]
       hide()
       if(i===activeTransport(list,player))return
+      if(player.swim&&t.model!==undefined){this.toast('Спершу вийдіть на берег');return}
       telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
@@ -738,7 +740,7 @@ export class Controls{
       if(this.paused)return
       const d=this.drink
       if(player.seat){player.stand();d?.stand();this.mode();return}
-      const seat=player.drive||player.trip?undefined:nearestSeat(player.world,[player.x,player.z])
+      const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
       if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
       telemetry?.used('cafe','sit')
@@ -770,6 +772,14 @@ export class Controls{
       // By a car this button calls the player's own one. By a boat or a
       // helicopter it takes the free seat, like it takes an empty vessel.
       if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
+      if(player.swim){
+        if(player.ashore()){
+          if(atlas.timed)atlas.goal=undefined
+          this.release();this.toast('Ви на березі')
+        }
+        this.mode()
+        return
+      }
       if(player.visitClub()){
         this.release();this.mode()
         if(player.inClub){telemetry?.used('club');this.toast('Ігротека · спогад')}
@@ -1017,6 +1027,9 @@ export class Controls{
     return true
   }
   private pinned=0
+  private swimming=false
+  private taught=false
+  private paddle?:ReturnType<typeof swimSound>
   private clubAction?:string
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
@@ -1024,6 +1037,8 @@ export class Controls{
     const craft=this.vessels?.active
     if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+'Стати людиною <kbd>E</kbd>':icon('down')+'Сісти <kbd>E</kbd>':icon(craft)+'Вийти <kbd>E</kbd>'
     document.body.classList.toggle('sailing',!!craft)
+    this.swimming=!!this.player.swim
+    if(this.swimming&&!craft)el('mode').innerHTML=icon('walk')+'На берег <kbd>E</kbd>'
     this.clubAction=this.player.clubAction
     document.body.classList.toggle('clubAction',!!this.clubAction)
     if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
@@ -1034,7 +1049,7 @@ export class Controls{
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
     const drive=this.player.drive,photo=this.photo.active||craft==='heli'||craft==='stork'
-    el('Space').hidden=craft==='boat'&&!photo
+    el('Space').hidden=(craft==='boat'||this.swimming)&&!photo
     const action=(id:string,symbol:string,label:string)=>{
       const key=el(id)
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
@@ -1050,7 +1065,7 @@ export class Controls{
   private touchExit(){
     if(!this.touch)return
     const p=this.player
-    el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&(!p.drive||Math.abs(p.speed)>.15)
+    el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&!p.swim&&(!p.drive||Math.abs(p.speed)>.15)
   }
   // Fill the speedometer bar and the ring of the touch button.
   nitroGauge(){
@@ -1130,7 +1145,7 @@ export class Controls{
         if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,raining(this.sky.weather))==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
-          this.toast(p.drive?'Авто затонуло. Вас повернуто на берег':'Ви потонули. Вас повернуто на берег')
+          this.toast('Авто затонуло. Вас повернуто на берег')
           break
         }
         // Settle on the first active movement tick inside the finish. The
@@ -1151,6 +1166,14 @@ export class Controls{
     else if(Math.abs(p.speed)>3)this.pinned=0
     if(pinned&&this.pinned>=pinnedHint&&this.pinned-dt<pinnedHint)
       this.toast(this.touch?'Застрягли? У меню є «Повернути авто на дорогу»':'Застрягли? Натисніть X, і авто повернеться на дорогу',4200)
+    const swim=p.swim
+    if(swim?.floating&&!this.taught){
+      this.taught=true
+      telemetry?.used('ride','swim')
+      this.toast(this.touch?'Джойстик — плисти, до краю — кролем. Виходьте на берег де завгодно':'WASD — плисти, Shift — кролем. Виходьте на берег де завгодно',4800)
+    }
+    if(swim&&swim.held>=2.5&&swim.held-dt<2.5)
+      this.toast(this.touch?'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'Тут не вилізти. Пливіть уздовж або натисніть E',4200)
     const hit=this.hits(p.impact)
     if(hit&&this.haptics)this.feel(hit.strength)
     this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
@@ -1171,9 +1194,11 @@ export class Controls{
     // The HUD runs at 9 Hz. Sample movement before its throttle so short
     // runs, blocked steps and stair landings keep their actual timing.
     this.vessels?.hear()
-    this.ambience?.walk(p,audible&&!p.craft?.active?Math.hypot(p.x-startX,p.z-startZ):0,dt)
+    if(p.swim&&this.audio)this.paddle??=swimSound(this.audio)
+    this.paddle?.(p,Math.hypot(p.x-startX,p.z-startZ),audible)
+    this.ambience?.walk(p,audible&&!p.craft?.active&&!p.swim?Math.hypot(p.x-startX,p.z-startZ):0,dt)
     if(now-this.last<110&&this.last)return
-    if(this.clubAction!==p.clubAction)this.mode()
+    if(this.clubAction!==p.clubAction||this.swimming!==!!p.swim)this.mode()
     this.last=now
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible)
@@ -1194,7 +1219,7 @@ export class Controls{
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
-    const seat=p.drive||p.trip||p.roof?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
+    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     el('sit').hidden=!seat
     this.shown.html('sit',!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat
@@ -1233,6 +1258,10 @@ export class Controls{
     else if(this.vessels?.active){
       detail=title==='Запоріжжя'?'':title
       title=this.vessels.name
+    }
+    if(p.swim&&!this.vessels?.active){
+      title='Вплав'
+      detail='Запоріжжя'
     }
     if(p.seat){
       title=p.seat.venue??'Тераса кафе'

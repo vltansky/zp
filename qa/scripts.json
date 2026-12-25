@@ -4,6 +4,8 @@
  "scripts": {
   "craft": {"args":["{out}"]},
   "storkSheet": {},
+  "swim": {"args":["{out}"]},
+  "swimSheet": {},
   "firstDrive": {"args":["{out}"],"timing":true},
   "freezes": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},
