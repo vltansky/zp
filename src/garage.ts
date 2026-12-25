@@ -63,13 +63,15 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
       // The near-black, quarter-opaque nose strip is exported as fully
       // transmissive. Any visible 2109 then made Three re-render every opaque
       // object into a refraction buffer each frame. Plain blending keeps its tint.
-      else if(m.name==='Chrome'&&m instanceof T.MeshPhysicalMaterial)m.transmission=0
+      else if(m.name==='Chrome'&&m instanceof T.MeshPhysicalMaterial){
+        m.transmission=0
+      }
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
     }else if(url===tavria){
       if(wheel)m.color.setHex(0x282729)
       else coat(m,'tavria')
-    }else if(m.name==='Glass'&&bounds.max.y>1)coat(m,'glass')
+    }else if(m.name==='Glass')coat(m,'glass')
     else if(m.name==='Body')coat(m,'aged')
     if(!wheel){car.add(mesh);continue}
     const key='Wheel'+(center.z<0?'Front':'Rear')+(center.x<0?'Left':'Right')
@@ -82,16 +84,51 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
   }
   if(wheels.size!==4)throw new Error('Incomplete wheel set for '+name)
   let radius=0
+  let sharedWheel:{geometry:T.BufferGeometry;material:T.Material;side:number}|undefined
   for(const pivot of wheels.values()){
     const b=new T.Box3().setFromObject(pivot,true)
     const c=b.getCenter(new T.Vector3())
     radius+=(b.max.y-b.min.y)/8
     pivot.position.copy(c)
+    if(url===nexia){
+      for(const child of pivot.children as T.Mesh[]){
+        if(!sharedWheel){
+          child.geometry.translate(-c.x,-c.y,-c.z)
+          child.geometry.computeBoundingBox()
+          child.geometry.computeBoundingSphere()
+          sharedWheel={geometry:child.geometry,material:child.material as T.Material,side:Math.sign(c.x)}
+        }else{
+          const oldGeom=child.geometry,oldMat=child.material as T.Material
+          child.geometry=sharedWheel.geometry
+          child.material=sharedWheel.material
+          if(Math.sign(c.x)!==sharedWheel.side)child.rotation.z=Math.PI
+          oldGeom.dispose();oldMat.dispose()
+        }
+        child.position.set(0,0,0)
+      }
+      continue
+    }
     for(const child of pivot.children)child.position.copy(c).negate()
-    if(url!==nexia)fitWheel(pivot,url===tavria?'tavria':'samara',b)
+    fitWheel(pivot,url===tavria?'tavria':'samara',b)
   }
   if(url!==nexia)fittings(car,url===tavria)
   return {car,radius}
+}
+
+// coachwork() places opaque lampFace lenses 1.5mm ahead of lower Glass meshes
+// on Daewoo Nexia and VAZ-2104; drop the occluded backing meshes so they add
+// zero extra draws or z-fighting risk at far LODs.
+function dropLampBacking(car:T.Group){
+  if(car.name!=='Daewoo Nexia'&&car.name!=='VAZ-2104')return
+  if(!car.getObjectByName('Fittings'))return
+  for(const o of [...car.children]){
+    if(!(o instanceof T.Mesh)||Array.isArray(o.material)||o.material.name!=='Glass')continue
+    o.geometry.computeBoundingBox()
+    if(o.geometry.boundingBox!.max.y>=.85)continue
+    car.remove(o)
+    o.geometry.dispose()
+    o.material.dispose()
+  }
 }
 
 type LoadedCar={car:T.Group;radius:number}
@@ -187,7 +224,7 @@ export async function starterGarage(background=false){
       if(gentle)await resumeLater()
       const loaded=[c.car,n.car,d.car,...street]
       for(const model of loaded){
-        coachwork(model);fitFinish(model)
+        coachwork(model);dropLampBacking(model);fitFinish(model)
         if(gentle)await resumeLater()
       }
       occludeCars(loaded)
@@ -214,7 +251,7 @@ export async function garage(background=false,onAsset?:()=>void){
   const compact=zaporozhets()
   const models=[nine,zaz,daewoo,compact]
   const choices=[classic.car,...models.map(model=>model.car)]
-  for(const model of [...choices,...street]){coachwork(model);fitFinish(model)}
+  for(const model of [...choices,...street]){coachwork(model);dropLampBacking(model);fitFinish(model)}
   if(background)await resumeLater()
   occludeCars([...choices,...street])
   const ctrl=createGarageController(choices,models,0,()=>classic,()=>nine)

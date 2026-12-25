@@ -194,6 +194,7 @@ export function* farTraffic(world:World,lanes:Lane[],capacity:number){
   }
   const uniforms={farRoad:{value:map},farTime:{value:0},farReach:{value:0},farPlayer:{value:new T.Vector2()}}
   const enamel=new T.MeshLambertMaterial({vertexColors:true})
+  enamel.customProgramCacheKey=()=>'far-traffic'
   enamel.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
     shader.vertexShader=(place+'\nattribute vec3 farPaint;\nvarying float farShown;\n'+shader.vertexShader)

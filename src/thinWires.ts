@@ -17,6 +17,7 @@ export function wireMaterial(base:T.MeshStandardMaterial){
   Object.assign(material,{blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor})
   material.userData.wires=true
+  material.customProgramCacheKey=()=>'thin-wires'
   material.onBeforeCompile=shader=>{
     shader.uniforms.wireRows=wireRows
     shader.vertexShader='uniform float wireRows; varying float vWire;\n'+shader.vertexShader.replace('#include <begin_vertex>',`

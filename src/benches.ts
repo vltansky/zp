@@ -15,6 +15,7 @@ const yAxis=new T.Vector3(0,1,0),xAxis=new T.Vector3(1,0,0)
 const oak=new T.MeshStandardMaterial({map:timberMap(),roughness:.75})
 // Use the longitudinal grain for the board's long side. The scan is dark
 // stained timber, so retain its detail while allowing painted instance tints.
+oak.customProgramCacheKey=()=>'bench-oak'
 oak.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
     #include <uv_vertex>

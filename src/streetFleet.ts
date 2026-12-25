@@ -1,4 +1,4 @@
-import {refit,type FinishName} from './carFittings.ts'
+import {refit,fittingMaterial,type FinishName} from './carFittings.ts'
 import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -51,6 +51,7 @@ async function load(url:string,length:number,name:string){
       hang(tyreBox(tyre))
     }
   }
+  const octaviaWheels=new Map<string,{part:T.Mesh;c:T.Vector3;name:string}[]>()
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     // Lamps and windows can share a source material. Tinting the glass
@@ -68,10 +69,7 @@ async function load(url:string,length:number,name:string){
       if(m.name==='.020'||m.name==='.017')return
       if(m.name==='.021'){joined(g);return}
     }
-    if(url===estate&&m.name==='Glass'&&c.y>.8)coat(m,'glass')
-    if(url===estate&&m.name==='Glass'&&c.y<.8){
-      m.color.setHex(0xc3c1b6);m.opacity=.68;m.roughness=.24
-    }
+    if(url===estate&&m.name==='Glass')coat(m,'glass')
     if(url===estate&&m.name==='material')return
     if(url===estate&&m.name==='Wheel'){
       const box=g.boundingBox!,half=(box.max.x-box.min.x)*.585
@@ -82,15 +80,65 @@ async function load(url:string,length:number,name:string){
     if(url===octavia&&m.name==='glass.002')coat(m,'glazing')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
     if(url===octavia&&c.y<.4&&Math.abs(c.z)>1){
-      part.name='Wheel'
-      part.position.copy(c)
-      g.translate(-c.x,-c.y,-c.z)
+      const key='Wheel'+(c.z<0?'Front':'Rear')+(c.x<0?'Left':'Right')
+      let list=octaviaWheels.get(key)
+      if(!list)octaviaWheels.set(key,list=[])
+      list.push({part,c,name:m.name})
+      return
     }
     part.castShadow=!m.transparent
     const look=trims.get(url)?.get(m.name)
     if(look)refit(part,look)
     car.add(part)
   })
+  if(octaviaWheels.size){
+    let sharedWheel:T.BufferGeometry|undefined,sharedCap:T.BufferGeometry|undefined,sharedCapMat:T.Material|undefined,refSide=0
+    for(const [key,list] of octaviaWheels){
+      const tyre=list.find(it=>it.name==='negru')??list[0]
+      const rim=list.find(it=>it.name==='rims')
+      const cap=list.find(it=>it.name==='wheel.0')
+      const hub=tyre.c
+      const pivot=new T.Group()
+      pivot.name=key
+      pivot.position.copy(hub)
+      car.add(pivot)
+      if(!sharedWheel){
+        refSide=Math.sign(hub.x)
+        refit(tyre.part,'rubber')
+        tyre.part.geometry.translate(-hub.x,-hub.y,-hub.z)
+        if(rim){
+          refit(rim.part,'alloy')
+          rim.part.geometry.translate(-hub.x,-hub.y,-hub.z)
+          sharedWheel=mergeGeometries([tyre.part.geometry,rim.part.geometry],false)!
+          tyre.part.geometry.dispose();rim.part.geometry.dispose()
+        }else{
+          sharedWheel=tyre.part.geometry
+        }
+        sharedWheel.computeBoundingBox();sharedWheel.computeBoundingSphere()
+        if(cap){
+          cap.part.geometry.translate(-hub.x,-hub.y,-hub.z)
+          cap.part.geometry.computeBoundingBox();cap.part.geometry.computeBoundingSphere()
+          sharedCap=cap.part.geometry
+          sharedCapMat=cap.part.material as T.Material
+        }
+      }else{
+        for(const it of list){it.part.geometry.dispose();(it.part.material as T.Material).dispose()}
+      }
+      const opposite=Math.sign(hub.x)!==refSide
+      const wheelMesh=new T.Mesh(sharedWheel,fittingMaterial())
+      wheelMesh.name='Tyre and rim'
+      wheelMesh.castShadow=wheelMesh.receiveShadow=true
+      if(opposite)wheelMesh.rotation.z=Math.PI
+      pivot.add(wheelMesh)
+      if(sharedCap&&sharedCapMat){
+        const capMesh=new T.Mesh(sharedCap,sharedCapMat)
+        capMesh.name='Wheel'
+        capMesh.castShadow=!(sharedCapMat as T.MeshStandardMaterial).transparent
+        if(opposite)capMesh.rotation.z=Math.PI
+        pivot.add(capMesh)
+      }
+    }
+  }
   if(url===saloon||url===octavia){
     const tag=plate(fleetPlates[url===saloon?'VAZ-2101':'Skoda Octavia'])
     tag.position.set(0,url===saloon?.34:.4,url===saloon?-2.045:-2.25)
@@ -116,6 +164,37 @@ function isIdentity(m:T.Matrix4){
 const matIds=new WeakMap<T.Material,number>()
 let nextMatId=1
 const matId=(m:T.Material)=>{let id=matIds.get(m);if(!id)matIds.set(m,id=nextMatId++);return id}
+// Downgrade MeshPhysicalMaterial with no active physical extensions so it shares
+// MeshStandardMaterial shader programs and merges in rigidBins.
+function normalizeMaterial(m:T.Material):T.Material{
+  if(!(m instanceof T.MeshPhysicalMaterial))return m
+  if(m.clearcoat!==0||m.transmission!==0||m.sheen!==0||m.iridescence!==0)return m
+  const std=new T.MeshStandardMaterial({
+    name:m.name,color:m.color.clone(),emissive:m.emissive.clone(),emissiveIntensity:m.emissiveIntensity,
+    roughness:m.roughness,metalness:m.metalness,opacity:m.opacity,transparent:m.transparent,
+    depthWrite:m.depthWrite,depthTest:m.depthTest,alphaTest:m.alphaTest,side:m.side,
+    flatShading:m.flatShading,vertexColors:m.vertexColors,dithering:m.dithering,wireframe:m.wireframe,
+    blending:m.blending,polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,polygonOffsetUnits:m.polygonOffsetUnits,
+    envMapIntensity:m.envMapIntensity,
+    map:m.map,normalMap:m.normalMap,normalScale:m.normalScale.clone(),
+    roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,emissiveMap:m.emissiveMap,
+    aoMap:m.aoMap,aoMapIntensity:m.aoMapIntensity,alphaMap:m.alphaMap,
+    bumpMap:m.bumpMap,bumpScale:m.bumpScale,envMap:m.envMap
+  })
+  if(m.defines)std.defines={...m.defines}
+  const defs=(m as T.Material&{defaultAttributeValues?:Record<string,number[]>}).defaultAttributeValues
+  if(defs)(std as T.Material&{defaultAttributeValues?:Record<string,number[]>}).defaultAttributeValues={...defs}
+  std.userData={...m.userData}
+  if(m.onBeforeCompile!==T.Material.prototype.onBeforeCompile){
+    const old=m.onBeforeCompile
+    std.onBeforeCompile=(s,r)=>old.call(m,s,r)
+  }
+  if(m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey){
+    const oldKey=m.customProgramCacheKey
+    std.customProgramCacheKey=()=>oldKey.call(m)
+  }
+  return std
+}
 function materialKey(m:T.Material):string{
   if(!(m instanceof T.MeshStandardMaterial))return `u:${matId(m)}`
   const customOnBefore=m.onBeforeCompile!==T.Material.prototype.onBeforeCompile
@@ -213,16 +292,17 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
     const paint=['CarBody','ZAZ enamel','material_12','.019','primary'].includes(m.name)
-    const material=paint||m.name==='Windows'?m.clone():m
+    const raw=paint||m.name==='Windows'?m.clone():m
     if(m.name==='Windows'){
-      coat(material,'glass')
-      material.roughness=.2
-      material.color.setHex(0x171d1f)
+      coat(raw,'glass')
+      raw.roughness=.2
+      raw.color.setHex(0x171d1f)
     }
     if(paint){
-      material.color.setHex(0xffffff)
-      coat(material,'paint')
+      raw.color.setHex(0xffffff)
+      coat(raw,'paint')
     }
+    const material=normalizeMaterial(raw) as T.MeshStandardMaterial
     // Tiny trim pieces and glass never shaded the street. The shell and
     // wheel silhouettes now cast through one low-poly hull per model.
     o.geometry.computeBoundingSphere()

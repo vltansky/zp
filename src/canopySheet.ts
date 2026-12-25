@@ -5,6 +5,7 @@ import {BoxGeometry,MeshStandardMaterial} from 'three'
 // even when the roof is rebuilt from fewer strips on distant pages.
 export const stopSheet=new BoxGeometry()
 export const enamel=new MeshStandardMaterial({roughness:.61,metalness:.18})
+enamel.customProgramCacheKey=()=>'canopy-sheet'
 enamel.onBeforeCompile=s=>{
   const vary='varying vec4 canopyFrame;\n'
   s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>',`

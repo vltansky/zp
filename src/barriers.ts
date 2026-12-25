@@ -6,15 +6,15 @@ import {barrierStyle} from './barrierStyle.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
-import {texture} from './surface.ts'
+import {sharedTexture} from './textureCache.ts'
 import brick from '../assets/brick_wall_diffuse.png'
 import hedge from '../assets/hedge_diffuse.png'
 import mineral from '../assets/grey_plaster_02.webp'
 
 const up=new T.Vector3(0,1,0),box=new T.BoxGeometry(),panel=new T.PlaneGeometry()
 const leaves=new T.SphereGeometry(.5,10,8)
-const masonry=new T.MeshStandardMaterial({map:texture(brick),roughness:.94})
-const concrete=new T.MeshStandardMaterial({map:texture(mineral),roughness:.93})
+const masonry=new T.MeshStandardMaterial({map:sharedTexture(brick),roughness:.94})
+const concrete=new T.MeshStandardMaterial({map:sharedTexture(mineral),roughness:.93})
 // The plaster scan carries a brown colour cast. Retain mineral variation
 // at a lower contrast for the poured panels rather than tinting them as brick.
 concrete.onBeforeCompile=s=>{
@@ -23,7 +23,7 @@ concrete.onBeforeCompile=s=>{
     diffuseColor.rgb*=.39+.39*dot(mineral,vec3(.213,.715,.072));
   `)
 }
-export const shrubs=new T.MeshLambertMaterial({map:texture(hedge)})
+export const shrubs=new T.MeshLambertMaterial({map:sharedTexture(hedge)})
 const urn=new T.LatheGeometry([[.16,0],[.16,.055],[.08,.09],[.08,.14],[.15,.18],
   [.21,.29],[.225,.36],[.225,.39],[.183,.39],[.16,.36]].map(([x,y])=>new T.Vector2(x,y)),10)
 const rosette=new T.TorusGeometry(.065,.014,4,10)

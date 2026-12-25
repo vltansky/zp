@@ -10,6 +10,7 @@ import {pulsing,upright,type Jet} from './sprayPlan.ts'
 // Every basin owns a single cloud. The shared shader advances it on the
 // scene clock so a distant spray requires no per-frame CPU position updates.
 const spray=new T.PointsMaterial({size:.049,color:0xe6f6ff,opacity:.58,transparent:true,depthWrite:false})
+spray.customProgramCacheKey=()=>'fountain-spray'
 spray.onBeforeCompile=shader=>{
   shader.uniforms.t=time
   shader.vertexShader='uniform float t; attribute vec4 launch; attribute float duration; attribute vec2 pulse; varying vec3 drop;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -46,6 +47,7 @@ spray.onBeforeCompile=shader=>{
 const mist=spray.clone()
 mist.size=.048
 mist.opacity=.59
+mist.customProgramCacheKey=()=>spray.customProgramCacheKey()+'|mist'
 mist.onBeforeCompile=(shader,renderer)=>{
   spray.onBeforeCompile(shader,renderer)
   // Scattered mist vanishes when a subpixel point is rounded down.
@@ -103,6 +105,7 @@ export function fountainSpray(x:number,y:number,z:number,jets:Jet[]=[upright(0,0
 // grid and caustics shift with the same waves that bend the reflection,
 // and fade as Fresnel reflection takes over at grazing angles.
 export const poolSurface=new T.MeshStandardMaterial({roughness:.115,metalness:0})
+poolSurface.customProgramCacheKey=()=>'pool-surface'
 poolSurface.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,poolMirror)
   shader.uniforms.waveClock=time

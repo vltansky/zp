@@ -35,6 +35,7 @@ function steelMap(){
 export function paintedSteel(){
   const map=steelMap()
   const material=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.63,metalness:.13,bumpMap:map,bumpScale:.005})
+  material.customProgramCacheKey=()=>'cladding'
   material.onBeforeCompile=claddingShader
   return material
 }

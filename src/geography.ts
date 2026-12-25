@@ -84,7 +84,7 @@ import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
-import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay} from './dniproHesPlan.ts'
+import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
 import {passages,platform,latticeStop} from './platforms.ts'
@@ -109,7 +109,7 @@ import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
 import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
-import type {Area,Building,City,Item,Point,Road} from './types.ts'
+import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
 // street.ts reaches the lime rule here, under its import ceiling.
@@ -187,6 +187,34 @@ export interface SurveyIndex {
   geometry?:SurveyGeometry
 }
 type SurveyCapture=Pick<SurveyIndex,'tracks'>&Pick<SurveyGeometry,'parked'|'gardens'|'counters'|'bulbs'>
+
+// Extracted outside World.build() so the long-lived height and forebayFloor
+// closures do not retain World.build()'s FunctionContext (input/baked/buildings).
+function buildHeight(city:City,banks:Elevation,damCrossings:Map<number,DamCrossing>){
+  const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
+  // Use a single grade for walking, the mesh and the stone bases.
+  const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
+  const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
+  return hydroBanks(damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
+}
+
+function buildForebayFloor(damCrossings:Map<number,DamCrossing>):((x:number,z:number)=>number|undefined)|undefined{
+  const spillway=damCrossings.get(spillwayWay),forebay=damCrossings.get(forebayWay)
+  if(!spillway||!forebay)return undefined
+  const triangles=[-1,1].flatMap(side=>{
+    const [a,b,c,d]=forebayPavement(spillway,forebay,side).map(([x,,z]):Point=>[x,z])
+    return [[a,b,c],[a,c,d]]
+  })
+  const [left,top,right,bottom]=bounds(triangles.flat())
+  const level=forebay.top(0)+.145
+  // Span projections overlap at the angled caps. Keep the visible
+  // pavement above the carriageway floor inside the shared wedge.
+  return (x,z)=>{
+    if(x<left||x>right||z<top||z>bottom)return undefined
+    for(let i=0;i<triangles.length;i++)if(inside(x,z,triangles[i]))return level
+    return undefined
+  }
+}
 
 export class World {
   formations:Boulder[]=[]
@@ -380,13 +408,9 @@ export class World {
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
     const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
-    const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
-    // Use a single grade for walking, the mesh and the stone bases.
-    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
-    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.damCrossingList=[...this.damCrossings.values()]
-    this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
+    this.height=buildHeight(city,banks,this.damCrossings)
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)
@@ -504,22 +528,7 @@ export class World {
     }
     for(const e of rails)if(e.r.bridge||this.railApproaches.has(e.r))
       visit([e.a,e.b],c=>(c.railEdges??=[]).push(e),e.r.w/2+5)
-    const spillway=this.damCrossings.get(spillwayWay),forebay=this.damCrossings.get(forebayWay)
-    if(spillway&&forebay){
-      const triangles=[-1,1].flatMap(side=>{
-        const [a,b,c,d]=forebayPavement(spillway,forebay,side).map(([x,,z]):Point=>[x,z])
-        return [[a,b,c],[a,c,d]]
-      })
-      const [left,top,right,bottom]=bounds(triangles.flat())
-      const level=forebay.top(0)+.145
-      // Span projections overlap at the angled caps. Keep the visible
-      // pavement above the carriageway floor inside the shared wedge.
-      this.forebayFloor=(x,z)=>{
-        if(x<left||x>right||z<top||z>bottom)return undefined
-        for(let i=0;i<triangles.length;i++)if(inside(x,z,triangles[i]))return level
-        return undefined
-      }
-    }
+    this.forebayFloor=buildForebayFloor(this.damCrossings)
     yield
     if(baked){
       if(baked.bulbRanks)this.wiredEdges=wired
@@ -664,6 +673,29 @@ export class World {
         }
         for(const c of touched)c.roads.push(r)
       }
+    }
+    // On baked city payloads, shallow-copy this.city without mutating caller
+    // input so dead one-shot payload sections can be garbage-collected after
+    // World.build(). Unbaked surveys (tests rebuilding World from w.city) stay intact.
+    if(baked)this.city={
+      ...this.city,
+      scenery:undefined,
+      signals:undefined,
+      lots:undefined,
+      ...(this.city.river?{river:{levels:this.city.river.levels,pages:[],stone:[]}}:{}),
+      ...(this.city.surveyIndex?{surveyIndex:{
+        tracks:[],
+        campus:this.city.surveyIndex.campus,
+        hosts:[],
+        geometry:{
+          cells:[],corners:[],entrances:[],doors:[],parked:[],gardens:[],
+          avenue:baked.avenue,counters:[],bridges:[],decks:[],rail:[],
+          wires:{pairs:[],joints:baked.wires.joints,edges:[]},
+          trams:[],
+          bulbs:this.city.regions?baked.bulbs:[],
+          bulbRanks:this.city.regions?baked.bulbRanks:undefined,
+        }
+      }}:{})
     }
     return wired
   }

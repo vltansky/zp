@@ -34,6 +34,7 @@ export function sleeve(avenue:boolean){
 
 export function paintSleeves(coating:T.MeshStandardMaterial){
   coating.bumpScale=.0021
+  coating.customProgramCacheKey=()=>'lamp-sleeve'
   coating.onBeforeCompile=s=>{
     // One texture repeat per turn joins the seam. Offset paint and bump by
     // world position so moving between pages cannot change the weathering.

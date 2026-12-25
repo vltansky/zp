@@ -144,6 +144,7 @@ const kerbConcrete=castStone.clone()
 kerbConcrete.vertexColors=true
 // Sample different areas of the same concrete scan along a run. Instance
 // positions keep colour and normal detail aligned across page rebuilds.
+kerbConcrete.customProgramCacheKey=()=>'kerb-concrete'
 kerbConcrete.onBeforeCompile=shader=>{
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
     #include <uv_vertex>
@@ -176,6 +177,7 @@ function verge(){
   }
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
   const m=new T.MeshLambertMaterial({map:t,alphaTest:.32,side:T.DoubleSide})
+  m.customProgramCacheKey=()=>'upright-grass'
   m.onBeforeCompile=upright
   return m
 }

@@ -17,6 +17,7 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
   // The two new lanterns differ in height. Place the blue strip on the
   // projecting roof edge, keeping the illuminated shafts and spires warm.
   const lanternRim=drumBase+lanternHeight(t.number==='214')
+  material.customProgramCacheKey=()=>'tower-light'
   material.onBeforeCompile=shader=>{
     shader.uniforms.lanternRim={value:lanternRim}
     shader.uniforms.storey={value:storeyHeight(t)}

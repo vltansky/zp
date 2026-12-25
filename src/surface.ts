@@ -35,15 +35,12 @@ import {uploadOnce} from './uploadOnce.ts'
 import {damp} from './wetness.ts'
 import {puddleFunctions,puddleNormal,puddleSurface,puddleUniforms} from './puddles.ts'
 import {aprilBlockAxis,aprilBlockTile,aprilRoadFinish} from './places/terrain/aprilBlockFinish.ts'
-const loader=new T.TextureLoader()
+import {clonedTexture,sharedTexture} from './textureCache.ts'
 export function texture(path:string,srgb=true){
-  const map=loader.load(path)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=Math.min(4,device.anisotropy)
-  if(srgb)map.colorSpace=T.SRGBColorSpace
-  return map
+  return clonedTexture(path,srgb)
 }
-export const waterWaves=texture(waves,false)
-export const diffuse=[texture(grass),texture(tarmac),texture(stone),texture(dirt),texture(normal,false),waterWaves,texture(pavers),aerial]
+export const waterWaves=sharedTexture(waves,false)
+export const diffuse=[sharedTexture(grass),sharedTexture(tarmac),sharedTexture(stone),sharedTexture(dirt),sharedTexture(normal,false),waterWaves,sharedTexture(pavers),aerial]
 export {damp}
 export const time={value:0}
 function unpack(data:GroundData){

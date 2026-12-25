@@ -22,6 +22,7 @@ import type { Point } from './types.ts'
 import ivy from '../assets/hedge_diffuse.png'
 import brick from '../assets/brick_wall_diffuse.png'
 import plaster from '../assets/plaster_wall_diffuse.png'
+import {clonedTexture} from './textureCache.ts'
 import {masonryMaterial} from './facadeMaterials.ts'
 
 import {hash} from './buildingStyle.ts'
@@ -203,9 +204,7 @@ function atlas() {
 }
 
 function vineMaterial(){
-  const map=new T.TextureLoader().load(ivy)
-  map.colorSpace=T.SRGBColorSpace
-  map.wrapS=map.wrapT=T.RepeatWrapping
+  const map=clonedTexture(ivy,true)
   // The source is an opaque hedge swatch. Taper the silhouette with overlapping leaf clusters.
   const mask=document.createElement('canvas')
   mask.width=mask.height=256

@@ -5,22 +5,15 @@ import textureNormal from '../assets/red_plaster_weathered_n.webp'
 import textureRoughness from '../assets/masonry_plaster_r.webp'
 import aggregate from '../assets/grey_plaster_02.webp'
 import {hash} from './masonry.ts'
+import {sharedTexture} from './textureCache.ts'
 import {uploadOnce} from './uploadOnce.ts'
-
-function plasterMap(src:string,albedo=true){
-  const t=new T.TextureLoader().load(src)
-  t.wrapS=t.wrapT=T.RepeatWrapping
-  if(albedo)t.colorSpace=T.SRGBColorSpace
-  t.anisotropy=Math.min(8,device.anisotropy)
-  return t
-}
 
 // Coarse flecks, old lime render and rain marks use independent scales. Their
 // coordinates run along the measured wall, continuous behind the window trim.
 export function finish(map:T.Texture){
-  const material=new T.MeshStandardMaterial({map,normalMap:plasterMap(textureNormal,false),
-    roughnessMap:plasterMap(textureRoughness,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
-  const paint=plasterMap(aged),lime=plasterMap(aggregate)
+  const material=new T.MeshStandardMaterial({map,normalMap:sharedTexture(textureNormal,false),
+    roughnessMap:sharedTexture(textureRoughness,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
+  const paint=sharedTexture(aged),lime=sharedTexture(aggregate)
   material.onBeforeCompile=s=>{
     s.uniforms.pigment={value:paint}
     s.uniforms.lime={value:lime}

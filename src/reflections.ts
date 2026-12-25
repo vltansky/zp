@@ -51,6 +51,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   camera.updateCoordinateSystem()
   // One atlas survives material recompilation and page evictions.
   const shopRooms={value:displays}
+  material.customProgramCacheKey=()=>'window-glass'
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
@@ -73,6 +74,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   }
   // Vehicles borrow the street probe after the capture, while the fleet
   // is excluded from all six faces. No additional cube renders are needed.
+  vehicleGlass.customProgramCacheKey=()=>'vehicle-glass'
   vehicleGlass.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{streetSky,lastSky,streetMix,streetReady,streetCenter,lastCenter,streetBox,lastBox})
     s.fragmentShader=`

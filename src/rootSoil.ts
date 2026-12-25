@@ -5,6 +5,7 @@ import {texture} from './surface.ts'
 import dirt from '../assets/park_dirt.webp'
 
 export const earth=new T.MeshLambertMaterial({map:texture(dirt),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
+earth.customProgramCacheKey=()=>'root-soil'
 earth.onBeforeCompile=s=>{
   // Darken the creases at the collar and break the boundary up with soil
   // detail. Fading the outer ring leaves the underlying path visible.
