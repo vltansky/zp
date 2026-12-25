@@ -39,3 +39,13 @@ test('the square daylight correction fades out before reaching either face of Pr
   assert.equal(contrast(18.21,-459.91),1)
   for(let z=-569;z<0;z++)assert.ok(Math.abs(contrast(81,z)-contrast(81,z+1))<.03)
 })
+
+test('the far shadows take over where the close map ends, on every preset',()=>{
+  // The close map reaches 49 m on medium and on phones. A fixed 62-80 m blend
+  // left everything between without any shadow.
+  lighting.sunCascade(new T.Scene())
+  const chunk=T.ShaderChunk.lights_fragment_begin
+  const edge=chunk.match(/smoothstep\( ([\d.]+), ([\d.]+), max\( closeEdge\.x, closeEdge\.y \) \)/)
+  assert.ok(edge&&+edge[1]<+edge[2]&&+edge[2]<.5)
+  assert.match(chunk,/closeEdge = abs\( vDirectionalShadowCoord\[ 0 \]\.xy - 0\.5 \)/)
+})

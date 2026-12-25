@@ -95,7 +95,10 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     }
     // Pre-flip on the worker so WebGL uploads the ImageBitmap directly with
     // the same V-axis orientation as CanvasTexture (which uses UNPACK_FLIP_Y_WEBGL).
-    const mask=await createImageBitmap(image,{imageOrientation:'flipY'})
+    // The alpha channel holds contact shade, not coverage. A premultiplied bitmap
+    // would reach the GPU with every surface weight cut by it: bare soil round
+    // each house instead of asphalt, paving and grass.
+    const mask=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none'})
     image.width=image.height=0
     const result:GroundData={buildings,street,planting,mask,wear,
       position:position.array,normal:normal.array,pool:pool.array,skyLoss}

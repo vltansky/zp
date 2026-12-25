@@ -210,7 +210,7 @@ async function start(){
       preset=sky.quality
       whole=true
       budget.reset()
-      scene.environment=sky.sky
+      scene.environment=sky.environment
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()

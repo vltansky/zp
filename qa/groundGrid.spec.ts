@@ -74,3 +74,10 @@ if(process.env.ZP_GRID_BENCH)test('alternate warmed terrain builders on the same
   console.log({pages:cells.length,oldMs:median(old),newMs:median(current),
     bytesReused:g.index!.array.byteLength+g.attributes.uv.array.byteLength})
 })
+
+test('the ground mask reaches the GPU with straight alpha',()=>{
+  // Its alpha is contact shade. A premultiplied bitmap turned the asphalt and
+  // paving round every house into bare soil.
+  const worker=readFileSync(new URL('../src/groundWorker.ts',import.meta.url),'utf8')
+  assert.match(worker,/createImageBitmap\(image,\{[^}]*premultiplyAlpha:'none'/)
+})

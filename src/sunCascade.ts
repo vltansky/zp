@@ -12,10 +12,13 @@ const blend=`
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
     // Three sorts shadow lights stably. The close sun enters the scene first.
     {
-      #if UNROLLED_LOOP_INDEX == 0
-        float cascadeW = 1.0 - smoothstep( 62.0, 80.0, length( geometryPosition ) );
-      #else
-        float cascadeW = smoothstep( 62.0, 80.0, length( geometryPosition ) );
+      // The close map ends 49 m from the player on medium and on phones, and
+      // 88 m on high. Hand over at its own edge: past it every receiver is lit.
+      vec2 closeEdge = abs( vDirectionalShadowCoord[ 0 ].xy - 0.5 );
+      float cascadeW = ( 1.0 - smoothstep( 62.0, 80.0, length( geometryPosition ) ) )
+        * ( 1.0 - smoothstep( 0.41, 0.48, max( closeEdge.x, closeEdge.y ) ) );
+      #if UNROLLED_LOOP_INDEX == 1
+        cascadeW = 1.0 - cascadeW;
       #endif
       directLight.color *= cascadeW;
       directLight.visible = directLight.visible && cascadeW > 0.0;

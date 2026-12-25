@@ -124,7 +124,7 @@ export class Atmosphere {
     dippedBeam()
     this.scene=scene
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
-    scene.background=this.sky;scene.environment=hdrEnvironment??this.sky
+    scene.background=this.sky;scene.environment=this.environment
     if(!hdrEnvironment)void imageLighting.then(texture=>{if(texture)scene.environment=texture})
     scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
     this.cascade=sunCascade(scene)
@@ -199,6 +199,9 @@ export class Atmosphere {
     scene.environmentRotation.y=scene.backgroundRotation.y
     scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale)*(cloud?1:clearHaze(quality,day)))
   }
+  // The sky light of every preset. The panorama itself is a third brighter than
+  // the measured radiance and only stands in for it on a retried phone.
+  get environment(){return hdrEnvironment??this.sky}
   // Three would convert the panorama into the same cube, but with a depth
   // buffer on each face that nothing reads: 96 MB for the desktop sky.
   drawSky(renderer:T.WebGLRenderer){
