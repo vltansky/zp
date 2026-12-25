@@ -172,6 +172,10 @@ export class FrameBudget{
 // miss the 8.33 ms budget alternate 8.33 ms <-> 16.67 ms and look juddery.
 // Lock cleanly to every 2nd VSync (16.67 ms) when rolling work cannot hold
 // 120 FPS, and unlock back to 120 Hz once work stays light for 3+ seconds.
+// While locked, frames are 16.67 ms apart by design, so their spacing cannot
+// tell whether the graphics card has recovered. Try 120 Hz instead, and wait
+// twice as long after each try that fails.
+const firstTry=3000,longestTry=60_000,provenMs=10_000
 export class ProMotionPacer{
   private readonly samples=new Float64Array(15)
   private count=0
@@ -184,6 +188,8 @@ export class ProMotionPacer{
   private span=-1
   private heavyMs=0
   private lightMs=0
+  private wait=firstTry
+  private freeMs=0
 
   get highRefresh(){return this._highRefresh}
   get locked(){return this._locked}
@@ -222,13 +228,21 @@ export class ProMotionPacer{
     const dt=Number.isFinite(spanMs)&&spanMs>0?Math.min(140,spanMs):0
     if(dt>0)this.span=this.span<0?dt:this.span+(dt-this.span)*.15
     if(!this._locked){
+      this.freeMs+=dt
+      if(this.freeMs>=provenMs)this.wait=firstTry
       if(this.work>=7.2||this.span>=11.5){
         this.heavyMs+=dt
         if(this.heavyMs>=400){this._locked=true;this.heavyMs=0;this.lightMs=0}
       }else this.heavyMs=0
-    }else if(this.work<6.0&&this.span>=0&&this.span<9.5){
+    }else if(this.work<6.0){
       this.lightMs+=dt
-      if(this.lightMs>=3000){this._locked=false;this.lightMs=0;this.heavyMs=0}
+      if(this.lightMs>=this.wait){
+        this._locked=false
+        this.lightMs=this.heavyMs=this.freeMs=0
+        this.wait=Math.min(longestTry,this.wait*2)
+        // Forget the locked spacing, or it would count against the try.
+        this.span=-1
+      }
     }else this.lightMs=0
   }
 }
