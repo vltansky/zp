@@ -1,5 +1,5 @@
 import {Face} from '../masonry.ts'
-import {industrialBank} from '../stalevarivPhotos.ts'
+import {bankTower,industrialBank} from '../stalevarivPhotos.ts'
 import {shopfronts} from '../storefronts.ts'
 import {storefront} from '../facades.ts'
 import type {Place} from './place.ts'
@@ -16,8 +16,9 @@ export const place:Place={name:'stalevariv-bank',buildings:[[112577428,{
       const at=bank?.center??f.length/2,grade=elevation(f.x+f.u*at,f.z+f.v*at)
       industrialBank(f,bottom,top,grade,bank,lod===0)
       if(a===building.p[3]&&end===building.p[2]){
-        f.box(f.length/2,top-1.02,9,.76,.17,.19,0x255078)
-        f.text('ІНДУСТРІАЛБАНК',f.length/2,top-.99,.69,.19)
+        bankTower(f,top,grade,lod)
+        f.box(8.6,top-1.02,9,.76,.2,.19,0x255078)
+        f.text('ІНДУСТРІАЛБАНК',8.6,top-.99,.69,.22)
       }
       if(bank)storefront(f,bank,grade,building.id,3.3,lod===0)
     }

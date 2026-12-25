@@ -8,6 +8,7 @@ import {binOverflow,drawCurbTrade} from './curbTrade.ts'
 import {planLitter} from './litterPlan.ts'
 import {drawProp,propBlocks} from './detailProps.ts'
 import {drawKiosk} from './kiosk.ts'
+import {drawStreetFridge} from './streetFridge.ts'
 import {drawFuelForecourt} from './fuelForecourt.ts'
 import {barrier} from './barriers.ts'
 import {drawLots} from './lotFence.ts'
@@ -23,6 +24,7 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
     else if(r.fuel)drawFuelForecourt(batch,r.fuel,w.height,lod)
     else if(r.portal)arcade(batch,r,w.height,lod)
     else if(r.kind==='kiosk')drawKiosk(batch,r,w,c,lod,blocks)
+    else if(r.kind==='fridge')drawStreetFridge(batch,r,w.height,lod)
     else if(r.kind==='shelter'||r.kind==='bus_stop')drawStop(batch,r,w.height,lod,lamps)
     else if(r.kind==='wall'||r.kind==='fence')barrier(batch,r,w.height,lod)
     else if(lod<2||liftGates.has(r.id)){

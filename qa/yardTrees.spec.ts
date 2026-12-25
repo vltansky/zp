@@ -40,7 +40,11 @@ test('Sobornyi fill preserves measured sizes and lane clearance across page seam
     assert.ok(h>=5&&h<=31&&d>=3&&d<=10)
     assert.deepEqual(seen(x,z),[[x,z,h,d]])
     const c=world.near(x,z)
-    assert.ok(!world.wet(x,z)&&!world.wall(x,z,Math.max(2.6,h*.23)))
+    // Surveyed crowns hang over the low fence of the sports ground (#189) and the
+    // yard wall by Героїв Крут 173 (#192). Only the trunk has to stand clear there.
+    const reach=Math.max(2.6,h*.23)
+    const under=c.details.some(f=>/^(april\/grounds|krut\/173-wall)/.test(f.id??'')&&f.p.some((p,i,line)=>i>0&&distance([x,z],nearest(x,z,line[i-1],p))<reach+.3))
+    assert.ok(!world.wet(x,z)&&!world.wall(x,z,under?.6:reach))
     for(const e of c.edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>=e.r.w*.5+1.17)
     for(const a of c.walks)if(a.to)assert.ok(distance([x,z],nearest(x,z,a.p,a.to))>=1.86)
     for(let i=c.i-1;i<=c.i+1;i++)for(let j=c.j-1;j<=c.j+1;j++){

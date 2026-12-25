@@ -45,7 +45,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Eight September 2015 frontages supplement seven existing shop pins.
   // The arch at 169 replaces the generic bar generated from pub 442085471.
   // Signs read on the August 2016 panoramas outnumber the later brands they replace by four.
-  assert.equal(shops.length,886)
+  // Three more stand on the corner of Перемоги and Сталеварів, issue #128.
+  assert.equal(shops.length,889)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

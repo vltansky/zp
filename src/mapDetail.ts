@@ -1,4 +1,5 @@
 import {liftGates} from './liftGates.ts'
+import {fridgeBlocked} from './fridgePlan.ts'
 import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
@@ -65,6 +66,7 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
     const {post,span}=courtPosts(length/2,width,basketball)
     return Math.hypot(Math.abs(dx*c+dz*s)-post,Math.abs(dz*c-dx*s)-span)<radius+(basketball?.052:.035)
   }
+  if(r.kind==='fridge')return fridgeBlocked(r,x,z,radius)
   if(r.fuel)return fuelFixtureBlocked(r.fuel,x,z,radius)
   const lift=r.kind==='gate'?liftGates.get(r.id):undefined
   if(lift){

@@ -1,5 +1,6 @@
 import {hospitalCounter} from './hospitalKiosks.ts'
-import {stalevarivCounters,iceBooth,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
+import {temple} from './kioskTemple.ts'
+import {parkBooth,stalevarivCounters,iceBooth,grassClub,mallCounters,mallTent,serviceBooth,snackAwning,snackCounter} from './sobornyiKiosks.ts'
 import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
@@ -445,6 +446,7 @@ export function kioskSetting(w:World,c:Cell,r:MapDetail){
 export function drawKiosk(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Blocker[]){
   const f=frameFor(batch,r,w.height),at=frame(r)
   if(r.id===mallTent)return tent(f,r,lod)
+  if(r.id===parkBooth)return temple(f,r,lod)
   if(r.id===coffeeBooth)return coffeeCapsule(f,r,lod)
   const setting=kioskSetting(w,c,r),type=kioskType(r,setting)
   if(type==='legacy')return legacy(f,r,lod)

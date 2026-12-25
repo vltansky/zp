@@ -2,15 +2,17 @@ import type {FuelCanopy} from './fuelForecourtPlan.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
-const cream=0xe1e3db,green=0x639432,dark=0x323937
+const dark=0x323937
+const liveries={green:{body:0xe1e3db,stripe:0x639432,sign:0x639432},grey:{body:0xc9cccc,stripe:0xb23a37,sign:0x20376e}}
 
 export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,lod:number){
   const {p:[x,z],angle,width,depth}=roof
+  const {body:cream,stripe:green,sign}=liveries[roof.livery??'green']
   const c=Math.cos(angle),s=Math.sin(angle)
   const px=(u:number,v:number)=>x+c*u-s*v
   const pz=(u:number,v:number)=>z+s*u+c*v
   const head=Math.max(height(x,z),height(px(width,0),pz(width,0)),height(px(0,depth),pz(0,depth)),
-    height(px(width,depth),pz(width,depth)))+4.55
+    height(px(width,depth),pz(width,depth)))+(roof.livery?5:4.55)
   const roofBox=(u:number,v:number,y:number,sx:number,sy:number,sz:number,color:number)=>
     batch.block(px(u,v),y,pz(u,v),sx,sy,sz,color,-angle)
 
@@ -26,7 +28,7 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
       batch.block(a+u*c,floor+y,b+u*s,sx,sy,sz,color,-angle)
     if(kind==='pylon'){
       box(0,2.1,.54,4.20,1.18,cream)
-      box(0,3.28,.62,1.78,1.25,green)
+      box(0,3.28,.62,1.78,1.25,sign)
       box(.31,2.22,.04,2.25,1.05,dark)
       if(lod===0)for(const y of [1.5,1.94,2.39,2.83])box(.34,y,.025,.055,.72,cream)
       continue

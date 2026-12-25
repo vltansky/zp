@@ -13,6 +13,7 @@ export interface FuelCanopy {
   width:number
   depth:number
   fixtures:FuelFixture[]
+  livery?:'grey'
 }
 
 const stationId=1366547400

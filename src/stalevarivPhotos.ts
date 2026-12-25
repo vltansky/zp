@@ -67,6 +67,39 @@ export function dentalFront(f:Face,shop:Frontage,y:number,index:number,near:bool
 
 // The April photo crops the elevation to one corner. Extend its panel
 // module around the block. The other windows and entrance are inferred.
+// The Сталеварів side in the August 2016 panorama, issue #156: two storeys of
+// red-brown glazing over the entrance and, at the far end, a white tower with a
+// round top and one round window. The front fans out from `x`.
+export function bankTower(f:Face,top:number,grade:number,lod:number){
+  const w=f.length,frame=0x6b2f28,x0=.7,x1=w-7.6,floor=grade+3.4,n=lod?6:Math.round((x1-x0)/1.5),step=(x1-x0)/n
+  f.box((x0+x1)/2,floor,x1-x0,top-1.3-floor,.16,.14,frame)
+  for(let row=0;row<2;row++)for(let i=0;i<n;i++){
+    const h=(top-1.5-floor)/2
+    f.pane(x0+step*(i+.5),floor+.12+row*h,step-.12,h-.2,.18,3+(i+row)%4,0x8c5b50)
+  }
+  const at=w-3.6,half=3.4,spring=top+.7,d=.55,white=0xe6e6e2,back=-4.2,parts=lod?8:16
+  f.box(at,grade-.3,2*half,spring-grade+.3,d,d-back,white,true)
+  for(let i=0;i<parts;i++){
+    const a=Math.PI*i/parts,b=Math.PI*(i+1)/parts
+    const p=(t:number,z:number):[number,number,number]=>[at+half*Math.cos(t),spring+half*Math.sin(t),z]
+    f.poly([at,spring,d],p(a,d),p(b,d),[at,spring,d],white)
+    f.poly([at,spring,back],p(b,back),p(a,back),[at,spring,back],white,.85)
+    f.poly(p(a,d),p(a,back),p(b,back),p(b,d),white,.92)
+  }
+  const eye=(r:number,z:number,col:number)=>{
+    for(let i=0;i<parts;i++){
+      const a=2*Math.PI*i/parts,b=2*Math.PI*(i+1)/parts,y=spring+.25
+      f.poly([at,y,z],[at+r*Math.cos(a),y+r*Math.sin(a),z],[at+r*Math.cos(b),y+r*Math.sin(b),z],[at,y,z],col)
+    }
+  }
+  eye(1.18,d+.015,0xb9bcba);eye(1,d+.03,0x23292c)
+  if(lod===2)return
+  // Seams of the square panels, and two small windows.
+  for(let h=grade+1.1;h<spring;h+=1.45)f.panel(at,h,2*half,.03,d+.012,0xa9adab)
+  for(let k=1;k<5;k++)f.panel(at-half+k*2*half/5,grade,.03,spring-grade,d+.012,0xa9adab)
+  for(const h of [3.9,7.2])if(grade+h+1.2<spring-1){f.panel(at+.1,grade+h-.06,1.15,1.3,d+.02,frame);f.pane(at+.1,grade+h,1.02,1.18,d+.035,5,0x8c5b50)}
+}
+
 export function industrialBank(f:Face,bottom:number,top:number,grade:number,front:Frontage|undefined,near:boolean){
   const w=f.length,mid=w/2,grey=0xcfd0cf
   f.panel(mid,bottom,w,top-bottom,0,grey)

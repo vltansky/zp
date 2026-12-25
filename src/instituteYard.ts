@@ -1,4 +1,4 @@
-import {branch,courtPoint,craneWall,fenceDepth,frontPosts,gateHalf,sidePosts,siding} from './institutePlan.ts'
+import {branch,buffer,courtPoint,craneWall,fenceDepth,frontPosts,gateHalf,sidePosts,siding} from './institutePlan.ts'
 import {Face,type Batches} from './masonry.ts'
 import type {Elevation,Point} from './types.ts'
 
@@ -79,9 +79,33 @@ function rails(b:Batches,line:Point[],elevation:Elevation,lod:number,buried:bool
   }
 }
 
+// Rails end at a bent-rail stop with a painted beam, not in the grass.
+function bufferStop(b:Batches,elevation:Elevation,lod:number){
+  const [x,z]=buffer,[u,v]=siding[1],l=Math.hypot(u-x,v-z),e:Point=[(u-x)/l,(v-z)/l]
+  const f=new Face([x-e[1]*1.5,z+e[0]*1.5],[x+e[1]*1.5,z-e[0]*1.5],b),y=elevation(x,z)
+  for(const at of [.74,2.26]){
+    f.box(at,y,.12,1.15,.06,.12,0x6d5a4d,true)
+    f.poly([at-.05,y+1.1,0],[at+.05,y+1.1,0],[at+.05,y+.1,-1.4],[at-.05,y+.1,-1.4],0x6d5a4d)
+    f.poly([at+.05,y+1.1,0],[at-.05,y+1.1,0],[at-.05,y+.1,-1.4],[at+.05,y+.1,-1.4],0x6d5a4d)
+  }
+  for(let k=0;k<(lod?1:6);k++)f.box(lod?1.5:.25+k*.5,y+.82,lod?3:.5,.34,.16,.2,k%2?0xe9e6dc:0xa8301f,true)
+}
+
+// Signs of the ground floor of No. 16, read on the panorama: «ВЗУТТЯ» and
+// «АТЕЛЬЄ» side by side over two windows at the drive end of the street wall.
+function atelier(b:Batches,elevation:Elevation){
+  const f=new Face([-3239.1,-2298.8],[-3187.1,-2292.1],b),x=f.length-4.2,y=elevation(-3190,-2291)
+  f.box(x,y+3.02,4.3,.72,.16,.14,0xc4252c)
+  f.text('Ательє',x,y+3.12,.58,.17,0xf6f1e6,true)
+  f.box(x-4.1,y+3.02,3.6,.66,.16,.14,0x8a3f86)
+  f.text('Взуття',x-4.1,y+3.12,.46,.17,0xf6f1e6,true)
+}
+
 export function instituteYard(b:Batches,elevation:Elevation,lod:number){
   fence(b,elevation,lod)
   craneSign(b,elevation,lod)
   rails(b,siding,elevation,lod,false)
   rails(b,branch,elevation,lod,true)
+  bufferStop(b,elevation,lod)
+  if(lod<2)atelier(b,elevation)
 }
