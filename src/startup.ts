@@ -111,14 +111,14 @@ export async function land(){
   finally{clearTimeout(timer);input.stop()}
 }
 
-export function failed(error:unknown){
+export function failed(error:unknown,message='Не вдалося завантажити місто. '){
   clearTimeout(stalledTimer)
   window.zpArrival?.dispose()
   window.zpArrival=undefined
   const loading=loadingMeter()
   if(loading){
     loading.style.animation='none'
-    loading.replaceChildren('Не вдалося завантажити місто. ',retryButton())
+    loading.replaceChildren(message,retryButton())
   }
   console.error(error)
 }

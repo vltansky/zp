@@ -85,6 +85,7 @@ import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
 import {lostContext} from './contextLoss.ts'
+import {cityRenderer,NoGraphics} from './cityRenderer.ts'
 import type {Place} from './types.ts'
 function decodeMap(base64:string){
   const encoded=atob(base64),bytes=new Uint8Array(encoded.length)
@@ -157,7 +158,7 @@ async function start(){
   let pedestrian=initialPedestrian
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
-  const renderer=drive?.shared?.renderer??new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
+  const renderer=drive?.shared?.renderer??await cityRenderer(canvas)
   // Skip blocking gl.getProgramInfoLog / gl.getShaderInfoLog sync IPC calls on ANGLE/Metal.
   renderer.debug.checkShaderErrors=false
   // A shared renderer was wrapped where the opening street created it.
@@ -994,7 +995,8 @@ async function start(){
   requestAnimationFrame(firstFrame)
 }
 function failStartup(error:unknown){
-  telemetry?.fault('startup',error)
-  failed(error)
+  const blind=error instanceof NoGraphics
+  telemetry?.fault(blind?'nowebgl':'startup',error)
+  failed(error,blind?'Браузер не зміг запустити 3D-графіку. Повністю закрийте його й відкрийте знову. Якщо не допоможе, увімкніть апаратне прискорення в налаштуваннях браузера. ':undefined)
 }
 export function startGame(){void start().catch(failStartup)}
