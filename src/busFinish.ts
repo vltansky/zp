@@ -51,6 +51,17 @@ export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
         #endif
       `}
       diffuseColor.rgb=mix(diffuseColor.rgb,stripe.rgb,mask);
+    `).replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      // The donor's two rear doors lie in one plane, but their normals lean
+      // apart: a grazing sun lit one and left the other in shade. Let the true
+      // plane decide once the sun runs along it.
+      #if NUM_DIR_LIGHTS>0
+        vec3 plane=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+        float grazing=smoothstep(.02,.3,dot(plane,directionalLights[0].direction));
+        reflectedLight.directDiffuse*=grazing;
+        reflectedLight.directSpecular*=grazing;
+      #endif
     `)
   }})
 }

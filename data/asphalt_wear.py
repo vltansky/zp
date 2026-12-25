@@ -101,7 +101,8 @@ grain /= grain.mean()
 tone /= tone.mean()
 linear = np.clip(np.stack([grain * .5, cracks, tone * .5], -1), 0, 1)
 srgb = np.where(linear < .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055) * 255
+# Lossy colour planes leak the cracks into the other two maps as pale lines.
 # Coarse steps are invisible under light and keep the lossless file small.
-steps = np.array([10, 12, 5])
+steps = np.array([24, 64, 16])
 out = np.clip(np.round(srgb / steps) * steps, 0, 255).astype(np.uint8)
 Image.fromarray(out).save(sys.argv[1], lossless=True, method=6, quality=100)

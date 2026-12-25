@@ -38,8 +38,10 @@ export function lightingProfile(hour:number,weather:string){
   fogColor.lerp(new Color(storm?0x3c4757:cloud?0x647287:0x7a789f),twilight*.82)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.
-  const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
-  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xfff3e1:0xffe0b0),cloud?1:clamp01(altitude*1.07)*(1-.32*lowSun))
+  // By eight in the morning, when the game opens, the August sun stands almost
+  // thirty degrees up and lights the street nearly as white as at noon.
+  const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.22,.52,altitude))
+  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xfff3e1:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.32*lowSun))
   fogColor.lerp(new Color(0xffbb7a),.5*lowSun)
   // Ease visibility at both ends of the clear morning so moving the
   // clock never switches fog abruptly or overrides an explicit weather preset.

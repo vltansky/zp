@@ -362,6 +362,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     normal=normalize(bodyN+.3*up+.35*faceDirection*normal);`:'normal=normalize(bodyN+.3*up+.35*normal);'}
   `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     ${leafSpeckle}
+    reflectedLight.indirectDiffuse*=1.55;
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
       float light=smoothstep(0.,.32,dot(sun,up));
@@ -632,7 +633,9 @@ ${bodyNormal}
       float rise=smoothstep(.04,.88,canopyLevel);
       float inner=clamp(shape.z,0.,1.)*(1.-smoothstep(.2,.55,leafClump.z));
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
-      reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
+      // Leaves pass light on to each other, so the shaded side of a real crown
+      // is deep green, not black.
+      reflectedLight.indirectDiffuse*=mix(1.1,1.8,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
       reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
       ${leafSpeckle}

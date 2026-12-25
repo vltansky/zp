@@ -65,13 +65,19 @@ test('low clear sun warms direct light and distant haze without tinting shade',(
   const noon=lightingProfile(12.5,'Clear')
   assert.equal(noon.sunColor.getHex(),0xffe0b0)
   assert.equal(noon.glow,0)
-  for(const hour of [8.25,17]){
+  for(const hour of [7,18.25]){
     const p=lightingProfile(hour,'Clear')
     assert.ok(p.sunColor.b<.55)
     assert.ok(p.fogColor.r>noon.fogColor.r)
     assert.deepEqual(p.skyColor,noon.skyColor)
     close(p.ambient,noon.ambient)
+    assert.ok(p.sunColor.b<noon.sunColor.b*.8)
   }
+  // The game opens at eight: a clear morning, not a sunrise. The August sun
+  // stands almost thirty degrees up by then.
+  const opening=lightingProfile(initialAtmosphere.hour,'Clear')
+  assert.ok(opening.sunColor.b>noon.sunColor.b*.8)
+  assert.ok(opening.glow<.05)
   for(const weather of weathers){
     let prev=lightingProfile(0,weather)
     for(let minute=1;minute<=1440;minute++){
