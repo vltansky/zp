@@ -68,8 +68,10 @@ try{await withBrowser(async browser=>{
     await a.waitForTimeout(1500)
     const pads=page=>page.evaluate(()=>sim.vessels.craft.markers().filter(m=>m.kind==='heli').map(({x,z})=>[x,z]))
     const was=await pads(a)
-    const card=page=>page.evaluate(()=>{
+    const card=page=>page.evaluate(async()=>{
       document.querySelector('#transport').click()
+      // As a person would: the mouse is let go before a card is picked.
+      await new Promise(r=>setTimeout(r,700))
       const cards=[...document.querySelectorAll('#chooser .cards button')],own=cards.find(c=>c.textContent.includes('Гелікоптер'))
       own.click()
       return own.textContent
@@ -210,7 +212,8 @@ try{await withBrowser(async browser=>{
   }
   if(parts.includes('heli')){
     // A helicopter: the pilot takes off with one passenger and loses the connection.
-    const pad=await a.evaluate(()=>{const m=sim.vessels.craft.markers().find(m=>m.kind==='heli');return {x:m.x,z:m.z,y:sim.world.height(m.x,m.z),yaw:0}})
+    // The last pad: the part above moves the ones near the start.
+    const pad=await a.evaluate(()=>{const m=sim.vessels.craft.markers().findLast(m=>m.kind==='heli');return {x:m.x,z:m.z,y:sim.world.height(m.x,m.z),yaw:0}})
     await Promise.all([a,b,c].map(page=>page.evaluate(({x,z,yaw})=>sim.jump({...sim.city.places[0],id:'pad',p:[x+3.3,z],target:[x,z-1]}),pad)))
     await a.evaluate(()=>document.querySelector('#mode').click())
     await a.waitForFunction(()=>sim.player.craft.active==='heli')
