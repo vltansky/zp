@@ -712,7 +712,8 @@ export function facadeWalls(s:WallScope){
         // At the opposite end of the embankment, wall/window separation
         // falls below depth precision. Give distant panes a dark reveal.
         if(lod===2&&a[0]>2060&&a[0]<3640&&a[1]>1200&&a[1]<2350){
-          f.panel(x,sill,width,wh,.52,idx%3?0x434d54:0x777467)
+          // Dark rooms, drawn curtains and blinds, each darker under its lintel.
+          f.panel(x,sill,width,wh,.52,pick([0x23292d,0x2f363a,0x3a4247,0x2b2b29,0x474f54,0x6c675b,0x7a7466,0x5b4a3e],idx*11+j),undefined,undefined,1.35)
           continue
         }
         // The balcony owns its opening. A regular wall window behind

@@ -61,6 +61,18 @@ if(vGrid.z>0.){
   float tone=mix(float((hash>>8u)&255u)/255.,.5,fade);
   vec3 glass=mix(vec3(.041,.061,.072),vec3(.135,.199,.26),mix(.5,sky,detail));
   glass*=(.64+.72*tone)*(1.-.51*detail*smoothstep(.73,1.,sky));
+  // The same mix as in the street (src/windowDressing.ts): dark rooms, drawn
+  // curtains, blinds at any height. Blend to its mean as the bays merge.
+  uint roomBits=(hash^(hash>>13u))*0x85ebca6bu;
+  roomBits^=roomBits>>15u;
+  vec3 habit=vec3((uvec3(roomBits)>>uvec3(3u,11u,19u))&uvec3(255u))/255.;
+  float aside=abs(offset.x)/max(.05,vGrid.z);
+  float cloth=habit.x<.36?0.:habit.x>.86?1.:smoothstep(-.06,.06,aside-.56+habit.x*.38);
+  cloth=max(cloth,step(.82,habit.y)*smoothstep(-.05,.05,offset.y+habit.z*.4-.2));
+  vec3 linen=mix(vec3(.34,.31,.26),vec3(.28,.31,.33),habit.z);
+  if(habit.y<.1)linen=mix(vec3(.24,.1,.07),vec3(.13,.18,.14),step(.5,habit.z));
+  glass=mix(glass*mix(1.,mix(.35,1.3,habit.y*habit.y),detail),linen*(1.-.5*smoothstep(.75,1.,sky)),mix(.3,cloth*.85,detail)*.8);
+  glass=mix(glass,vec3(.105,.125,.135),fade);
   glass=mix(glass,vec3(.46,.421,.36),frame);
   diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
   roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
