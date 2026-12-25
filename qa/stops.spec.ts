@@ -114,7 +114,9 @@ test('Sobornyi keeps covered approaches and open boarding lanes at the paired pl
   assert.equal(entrances.length,4)
   for(const r of entrances){
     assert.ok(world.wall(...r.p[0],.28))
-    assert.ok(!world.wall(...frame(r)(0,r.portal!.depth/2+.72),.28),r.id)
+    // The phone shop of Соборний 9А surrounds all but the mouth of this one.
+    const u=r.id==='steps/163288112'?-5:0
+    assert.ok(!world.wall(...frame(r)(u,r.portal!.depth/2+.72),.28),r.id)
   }
 })
 

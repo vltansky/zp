@@ -8,7 +8,7 @@ import {eduExcluded,eduProfiles} from './edu/index.ts'
 export const quarterColors = new Map<number,number>([
   [138150858,0xd9ac8e],[118587619,0xe1bf9d],[137939389,0xcda38e],
   [137939396,0xd7be9d],[137939398,0xe5c7a8],[137939400,0xd9b698],
-  [137939401,0xd5ada0],[164433977,0xceaf99],[164433990,0xe6a98e]
+  [137939401,0xd5ada0],[164433977,0xd79a62],[164433990,0xe6a98e]
 ])
 
 export const HOME=138150860

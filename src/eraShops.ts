@@ -200,7 +200,7 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
       return {...i,name,retail,fascia:{width,tone},p}
     }
     if(cinema){
-      if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,78),fascia:{width:37,tone:0xf77921}}
+      if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,83.4),fascia:{width:27,tone:0xf77921}}
       if(i.node===13472915787||i.node===13472915789||i.node===13472915791)return {type:'frontage',p:i.p}
     }
     if(stalevarivLater.has(i.node))return {type:'frontage',p:i.p,node:i.node}

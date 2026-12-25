@@ -126,6 +126,18 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       }
       continue
     }
+    if(r.fenceType==='pipe_railing'){
+      // Two faded yellow pipes joined by short rungs, one post to a span.
+      const yellow=0xb99a35,rail=(rise:number)=>batch.rod(ax,y+rise,az,bx,end+rise,bz,.028,yellow)
+      batch.block(ax,y+h*.5-.05,az,.08,h+.1,.08,yellow,angle)
+      if(i===n-1)batch.block(bx,end+h*.5-.05,bz,.08,h+.1,.08,yellow,angle)
+      rail(h);rail(h-.17)
+      if(!lod)for(let k=1;k<6;k++){
+        const t=k/6,ground=y+(end-y)*t
+        batch.block(ax+(bx-ax)*t,ground+h-.085,az+(bz-az)*t,.022,.17,.022,yellow,angle)
+      }
+      continue
+    }
     if(r.fenceType==='diamond_railing'){
       // Welded pipe panel with rounded corners, a diamond between two uprights.
       const yellow=0xe0ae1c,reach=span-.16

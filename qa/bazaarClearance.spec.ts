@@ -43,7 +43,8 @@ test('every market keeps the same collision plan and clear openings at all three
 test('shoppers pass the two affected trees without losing either aisle',()=>{
   obstacles(2)
   const lines=bazaarAisles(w,[0,0],20000)
-  assert.equal(lines.length,85)
+  // The photographed shed and stores on Гончаренка replace twelve short aisles.
+  assert.equal(lines.length,73)
   for(const p of trunks.slice(4,6)){
     assert.ok(lines.some(([a,b])=>distance(p,nearest(...p,a,b))<1),String(p))
   }

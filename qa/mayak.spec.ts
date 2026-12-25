@@ -33,12 +33,12 @@ test('the cinema sits between existing stores on the avenue',()=>{
   const shops=shopfronts.get(house)!.get(wall.a)!
   const frontage=pavedFronts(house)!.get(wall.a)!
   // Dolce Vita opened after the target period. Its bay stays paved and unsigned.
-  // The documented 37 m EVA window replaces three shorter, later shop bays.
+  // The photographed 27 m EVA window replaces three shorter, later shop bays.
   // The meat shop there is mapped after 2016 and has no dated source either.
   assert.equal(shops.length,2)
   const eva=shops.find(s=>s.name==='EVA')!
-  assert.equal(eva.width,37)
-  assert.equal(frontage.length,4)
+  assert.equal(eva.width,27)
+  assert.equal(frontage.length,5)
   assert.equal(frontage.find(s=>!s.name)?.source.type,'frontage')
   assert.ok(frontage.every(s=>Math.abs(s.center-46.8)>s.width/2+11))
 })

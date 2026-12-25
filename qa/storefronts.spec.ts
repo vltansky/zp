@@ -196,7 +196,7 @@ test('August 2016 shop rows follow the Sobornyi walls without spanning a carriag
       assert.equal(retailStyle(source,31).tone,source.fascia.tone)
       assert.ok(center-width/2>0&&center+width/2<length)
       if(gate)assert.ok(Math.abs(distance(a,[gate.x,gate.z])-center)>width/2+gate.half)
-      if(shop.name==='EVA')assert.ok(width>35&&center-width/2>58)
+      if(shop.name==='EVA')assert.ok(width===27&&center-width/2>58)
       if(shop.name==='Лексика')assert.ok(width>30)
     }
   }

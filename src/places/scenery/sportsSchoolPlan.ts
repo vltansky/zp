@@ -18,6 +18,7 @@ export const fenceRuns:[number,number][][]=[
   [[-60,0],[-2.9,0]],
   [[5.3,0],[7.1,0],[17.6,-3.2]],
   [[21.7,-4.8],[24,-5.35],[137,-5.35]],
+  [[148,-5.35],[172,-5.35]],
 ]
 const fenceHeight=1.9
 export const boothSize={width:3.3,depth:2.7,height:3.05}
