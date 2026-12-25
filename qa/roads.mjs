@@ -26,9 +26,13 @@ await withBrowser(async browser=>{
         // changing the compiled material or allocating another WebGL program.
         const shader={vertexShader:'',fragmentShader:'',uniforms:{}}
         m.onBeforeCompile(shader,renderer)
-        const wear=shader.uniforms.streetWear?.value
-        if(lod===2){if(wear)failures.push('far page with mask');continue}
-        if(!wear){failures.push('absent near mask');continue}
+        const wear=shader.uniforms.streetWear.value
+        // Every page binds a mask, because all tiles share one shader. The
+        // switch says whether it is used: a far page has it off and holds only
+        // the shared 1x1 blank, a near page without a mask would look the same.
+        const worn=shader.uniforms.uGroundB.value.y===1
+        if(lod===2){if(worn||wear.image.width!==1)failures.push('far page with mask');continue}
+        if(!worn){failures.push('absent near mask');continue}
         if(wear.image.width===1){shared++;continue}
         if(wear.image.width!==[390,130][lod])failures.push('wrong resolution')
         counts[lod]++
