@@ -1,3 +1,4 @@
+import {fair,fairStalls,flowerStalls,market} from './centre/plan.ts'
 import {bazaars} from './bazaarGrounds.ts'
 import {hash} from './bazaarPlan.ts'
 import {bustle} from './bustle.ts'
@@ -81,6 +82,31 @@ function row(w:World,at:Point,reach:number,count:number,seed:number,goods:readon
   return out
 }
 
+// Two markets with a known place: the flower stalls on Зайцева and the weekend
+// market by the circus. The exact tables and goods are estimated.
+const planned:readonly {x:number;z:number;out:Point;goods:readonly Goods[]}[]=[
+  ...flowerStalls.map(([s,t,out])=>{
+    const [x,z]=market(s,t),[u,v]=market(s,t+out)
+    return {x,z,out:[u-x,v-z] as Point,goods:['flowers'] as const}
+  }),
+  ...fairStalls.map(({s,t,side})=>{
+    const [x,z]=fair(s,t),[u,v]=fair(s,t-side)
+    return {x,z,out:[u-x,v-z] as Point,goods:marketGoods}
+  })]
+function plannedTrade(w:World):CurbTrade{
+  const out:CurbTrade={stalls:[],posts:[]}
+  for(const [i,{x,z,out:[u,v],goods}] of planned.entries()){
+    const edge=footPaths(w,[x,z],24)[0]
+    if(!edge||w.wall(x,z,.7))continue
+    const n=hash(x*7+z*13),seed=Math.floor(n*0x7fffffff),back=stallSize.depth/2+.42
+    // The front of the table, local +v, looks at the buyers.
+    const stall:CurbStall={x,z,angle:Math.atan2(-u,v),goods:goods[(i*5+Math.floor(n*3))%goods.length],seed}
+    out.stalls.push(stall)
+    out.posts.push({x:x-u*back,z:z-v*back,heading:Math.atan2(u,v),seed:seed^0x2f6b,edge,stall})
+  }
+  return out
+}
+
 // In a busy place about half the booths have somebody at the hatch, one in
 // twelve in a quiet street.
 function customer(w:World,r:MapDetail):Post|undefined{
@@ -137,6 +163,10 @@ export function* curbSteps(w:World,c:Cell):Generator<void,CurbTrade>{
       take(source(w,s.id,()=>row(w,s.p[0],19,1+Math.floor(h*8)%3,Math.floor(h*1e7),stopGoods)))
       yield
     }
+  }
+  if(planned.some(p=>mine(p.x,p.z))){
+    take(source(w,'planned',()=>plannedTrade(w)))
+    yield
   }
   for(const r of c.details)if(r.kind==='kiosk'){
     const post=customer(w,r)

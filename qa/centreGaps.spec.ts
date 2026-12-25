@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+import {World,distance,isDrive,isRail,nearest} from '../src/geography.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {curbTrade} from '../src/curbPlan.ts'
+import {boards,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
+  tallWingId,toyCars,toyTent} from '../src/centre/plan.ts'
+import type {City,Point} from '../src/types.ts'
+
+const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
+const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')} as City)
+const gap=([x,z]:Point)=>Math.min(...world.near(x,z).edges.filter(e=>(isDrive(e.r)||isRail(e.r))&&!e.r.bridge)
+  .map(e=>distance([x,z],nearest(x,z,e.a,e.b))-e.r.w/2))
+const obstacle=buildLandmarkObstacles(world.city)
+const solid=([x,z]:Point)=>world.wall(x,z,.34)||!!obstacle(x,z,.34,world.ground(x,z))
+const ids=[flowerId,drumId,tallWingId,lowWingId]
+
+test('nothing near the centre stands on a carriageway or a tram track',()=>{
+  const {width:W,depth:D}=marketSize,{width:w,depth:d}=dryPoolSize
+  const points:Point[]=[...boards.map(([x,z]):Point=>[x,z]),...toyCars.map(([x,z]):Point=>[x,z]),toyTent,...flagpoles.map(({p})=>p),cross.p,
+    ...flowerPosts.map(s=>market(s,.1)),market(0,D),market(W,D),dryPool(0,0),dryPool(w,0),dryPool(w,d),dryPool(0,d),
+    ...fairStalls.map(({s,t})=>fair(s,t)),...world.city.buildings.filter(b=>ids.includes(b.id)).flatMap(b=>b.p),
+    ...world.city.details!.filter(r=>r.id.startsWith('dorm/fence')).flatMap(r=>r.p)]
+  assert.deepEqual(points.filter(p=>gap(p)<.4),[])
+})
+
+test('the new buildings do not cross their neighbours',()=>{
+  const made=world.city.buildings.filter(b=>ids.includes(b.id))
+  assert.equal(made.length,4)
+  for(const b of world.city.buildings)if(!ids.includes(b.id))for(const m of made)
+    assert.ok(!b.p.some(p=>m.p.some(q=>distance(p,q)<2)),`${b.id} touches ${m.id}`)
+})
+
+test('both markets trade, and every seller has a table and room to stand',()=>{
+  const at=(p:Point)=>curbTrade(world,world.near(...p)).stalls.some(s=>distance([s.x,s.z],p)<.01)
+  assert.deepEqual(flowerStalls.filter(([s,t])=>!at(market(s,t))),[])
+  assert.deepEqual(fairStalls.filter(({s,t})=>!at(fair(s,t))).length,0)
+})
+
+test('a walker can enter the flower market and cannot cross its canvas or the dorm fence',()=>{
+  assert.ok(!solid(market(8.75,.1)),'the way in is open')
+  assert.ok(!solid(market(8.75,6)),'the yard is open')
+  assert.ok(solid(market(.1,9))&&solid(market(16.9,9)))
+  assert.ok(solid([1845,311])&&solid(cross.p)&&solid(flagpoles[0].p))
+})
+
+test('both walks of the art exhibition stay passable',()=>{
+  for(const line of [[[1422.92,483.6],[1444.6,455.12],[1464.44,427.24]],[[1429.73,488.94],[1451.58,460.91],[1472.86,434.45]]] as Point[][])
+    for(let i=1;i<line.length;i++)for(let t=0;t<=1;t+=.02){
+      const [a,b]=[line[i-1],line[i]],p:Point=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
+      assert.ok(!boards.some(([x,z])=>distance([x,z],p)<1.6),`a board on the walk at ${p}`)
+    }
+})

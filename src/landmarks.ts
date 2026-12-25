@@ -41,6 +41,7 @@ import {axis as damAxis} from './damba.ts'
 import {riverMastSites} from './riverMastPlan.ts'
 import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
+import {centreRegions} from './centre/plan.ts'
 import {islandRegions} from './khortytsia/plans.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
 import {finish} from './startupWork.ts'
@@ -120,6 +121,9 @@ export class Site {
   coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
   shadows=true
+  // Caps how far parts are drawn. Long thin steel is under a pixel wide long
+  // before its length says so.
+  range=Infinity
   local=new T.Matrix4()
   at(x:number,y:number,z:number,yaw=0){this.local=frame(x,y,z,yaw)}
   put(x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number,
@@ -166,7 +170,7 @@ export class Site {
         if(!g.boundingSphere)g.computeBoundingSphere()
         const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
         const {center,radius}=mesh.boundingSphere!
-        const reach=Math.max(90,size*700)+radius
+        const reach=Math.min(this.range,Math.max(90,size*700))+radius
         if(reach>1200)out.add(mesh)
         else{
           const lod=new T.LOD()
@@ -609,6 +613,11 @@ export function landmarks(w:World){
       return mod.islandRegionSites(region.id).map(site=>stampWork(site.name,site.points,site.margin,(s,out)=>site.draw(w,s,out)))
     })
   }
+  let centreChunk:Promise<typeof import('./centre/index.ts')>|undefined
+  for(const {id,points,margin} of centreRegions)lazy([...points],margin,async()=>{
+    const {centreSites}=await (centreChunk??=import('./centre/index.ts'))
+    return [stampWork(id,[...points],margin,(s,out)=>{s.range=700;centreSites[id](w,s,out)})]
+  })
   let parkDetailsChunk:Promise<typeof import('./parkDetails.ts')>|undefined
   const loadParkDetails=()=>parkDetailsChunk??=import('./parkDetails.ts')
   const rainbowPoints:Point[]=[terrace(0,-bay),terrace(0,6*bay)]

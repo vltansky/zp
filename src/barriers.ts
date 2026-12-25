@@ -113,11 +113,12 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     const y=height(ax,az)+plinth,end=height(bx,bz)+plinth,base=(y+end)*.5
     const cx=(ax+bx)/2,cz=(az+bz)/2
     if(r.fenceType==='corrugated'){
-      batch.block(cx,base+h*.49,cz,span+.015,h+.04,.053,i%3?0x365850:0x425b51,angle)
+      const bare=r.material==='grey'
+      batch.block(cx,base+h*.49,cz,span+.015,h+.04,.053,bare?(i%3?0x8a8f8f:0x7b8182):i%3?0x365850:0x425b51,angle)
       batch.block(ax,y+h*.5,az,.091,h+.09,.11,0x54493e,angle)
       if(!lod)for(let k=0;k<17;k++){
         const t=(k+.5)/17
-        batch.block(ax+(bx-ax)*t,base+h*.5,az+(bz-az)*t,.039,h,.087,0x304e49,angle)
+        batch.block(ax+(bx-ax)*t,base+h*.5,az+(bz-az)*t,.039,h,.087,bare?0x747a7b:0x304e49,angle)
       }
       continue
     }

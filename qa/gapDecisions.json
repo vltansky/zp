@@ -26,8 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
-  {"id": 1681068, "name": "Старый шлюз ДнепроГЭСа", "p": [-1442, -1652], "status": "open", "why": "Задача №197"},
-  {"id": 1747234, "name": "Новый шлюз ДнепроГЭСа", "p": [-1398, -1533], "status": "open", "why": "Задача №197"},
+  {"id": 1681068, "name": "Старый шлюз ДнепроГЭСа", "p": [-1442, -1652], "status": "drawn", "why": "src/lockPlan.ts, docs/places/dniprohes-locks.md"},
+  {"id": 1747234, "name": "Новый шлюз ДнепроГЭСа", "p": [-1398, -1533], "status": "drawn", "why": "src/lockPlan.ts, docs/places/dniprohes-locks.md"},
   {"id": 1704, "name": "Стадион «Славутич-Арена»", "p": [-1000, -1062], "status": "drawn", "why": "Был в двух списках с 16 декабря, построен 25 декабря, docs/places/slavutych-arena.md"},
   {"id": 3315058, "name": "Речной порт", "p": [48, -2587], "status": "open", "why": "Берег и склады без кранов, причальной стенки и судов"},
   {"id": 12962630, "name": "Станция «Запорожье-2»", "p": [5564, 3113], "status": "open", "why": "Вокзал и пути без вагонов, навесов и контактной сети"},
@@ -46,6 +46,13 @@
   {"id": 4548332, "name": "Башня ЗОРТПЦ", "p": [2690, 1069], "status": "open", "why": "Во дворе ничего нет. Высоту и вид в 2016 году проверить"},
   {"id": 23975606, "name": "Недостроенный ТРЦ «Караван»", "p": [1727, 2291], "status": "open", "why": "Поле. Состояние в 2016 году проверить"},
   {"id": 7665854, "name": "Трамвайное депо №2", "p": [2406, -4967], "status": "open", "why": "Корпус без путей и трамваев"},
-  {"id": 13476012, "name": "Градирни и брызгальный бассейн", "p": [3500, -1550], "status": "open", "why": "Градирни нарисованы круглыми домами с окнами"}
+  {"id": 13476012, "name": "Градирни и брызгальный бассейн", "p": [3500, -1550], "status": "open", "why": "Градирни нарисованы круглыми домами с окнами"},
+  {"id": 27365806, "name": "Старый фонтан на Фестивальной", "p": [2058, 1255], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 5984797, "name": "Цветочный рынок на Зайцева", "p": [1651, 636], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 19590638, "name": "Запорожский Вернисаж", "p": [1441, 468], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 37627597, "name": "Ярмарка между цирком и ТЮЗом", "p": [1856, 517], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 31568056, "name": "Спортивная площадка 28-й школы", "p": [1257, 912], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 9709318, "name": "Крест на Центральном бульваре", "p": [1980, 1520], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 11950225, "name": "Недостроенное общежитие у цирка", "p": [1814, 302], "status": "drawn", "why": "docs/places/centre-gaps.md"}
  ]
 }

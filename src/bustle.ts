@@ -1,4 +1,5 @@
 import {bazaars} from './bazaarGrounds.ts'
+import {fair,fairLength} from './centre/plan.ts'
 import {clamp,distance,nearest,type World} from './geography.ts'
 import type {Point} from './types.ts'
 
@@ -25,6 +26,8 @@ function plan(w:World){
     }
   }
   for(const {gate} of bazaars)if(gate)busy.push({a:gate.at,b:gate.at,level:.9,full:90,fade:220})
+  // The weekend market between the circus and the theatre.
+  busy.push({a:fair(0,0),b:fair(fairLength,0),level:.7,full:40,fade:120})
   busy.push({a:station,b:station,level:.8,full:120,fade:260})
   return {busy,known:new Map<number,number>()}
 }
