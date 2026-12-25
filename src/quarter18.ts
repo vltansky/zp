@@ -41,7 +41,7 @@ const lawnRail:MapDetail={id:'quarter18/pivdenna3-rail',kind:'fence',fenceType:'
   [829.2,-53.3],[822.5,-45.2],[823.4,-43.8],[830.6,-38.3],[840.1,-38.8]
 ]}
 
-const brickColours=new Map([[1486400478,'#b9b0a3'],[47497964,'#b4a999']])
+const brickColours=new Map([[1486400478,'#b9b0a3'],[47497964,'#b4a999'],[47497951,'#bcb2a2'],[60908585,'#bfb29c']])
 
 export function addQuarter18(city:City):City{
   if(!city.buildings.some(b=>b.id===47497954)||city.roads.some(r=>r.id===firstWalk))return city

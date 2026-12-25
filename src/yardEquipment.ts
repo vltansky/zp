@@ -14,6 +14,7 @@ import {courtyardBeds,polyakBorder} from './polyakBorder.ts'
 import {detailFrame,round} from './detailPlay.ts'
 import {yardGames} from './yardGames.ts'
 import {centreGarden} from './centreGarden.ts'
+import {pivdennaTerrace} from './pivdennaTerrace.ts'
 import {rememberedGames} from './places/scenery/pravdyYards.ts'
 import {addDovzhenkoBasin} from './gagarinYardsFountain.ts'
 import {size,type World,type Cell} from './geography.ts'
@@ -138,6 +139,7 @@ export function yardEquipment(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:nu
   addDovzhenkoBasin(w,c,batch,blocks,lod)
   drawFishBasin(w,c,batch,blocks,lod)
   centreGarden(w,c,batch,blocks,lod)
+  pivdennaTerrace(w,c,batch,blocks,lod)
   // A guessed piece stays plain: no loose pieces on the table, no bolts.
   const remembered=rememberedGames.filter(({p})=>Math.floor(p[0]/size)===c.i&&Math.floor(p[1]/size)===c.j)
     .map(game=>({...game,detail:Math.max(1,lod)}))

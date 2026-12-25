@@ -149,8 +149,8 @@ export function jointWall(f:Face,a:CourtArch,id:number,index:number,top:number,b
   if(!front&&index!==(owner?2:8))return false
   const x=front===owner?0:f.length,s=x===0?1:-1,r=a.half,y=archBase(a,grade),h=front?8.6:4.42
   const side=x+s*(f.length+r)/2
-  f.panel(side,bottom,f.length-r,top-bottom,0,0xcda98e,f.batches.brick,2.56)
-  f.panel(x+s*r/2,y+h,r,top-y-h,0,0xcda98e,f.batches.brick,2.56)
+  f.panel(side,bottom,f.length-r,top-bottom,0,0xd6c3a0,f.batches.brick,2.56)
+  f.panel(x+s*r/2,y+h,r,top-y-h,0,0xd6c3a0,f.batches.brick,2.56)
   f.box(side,bottom,f.length-r,y+.58-bottom,.08,.1,shade)
   const column=x+s*(r+.33)
   f.box(column,y-.8,.65,h+.81,.23,.28,0xb4846b,true)
