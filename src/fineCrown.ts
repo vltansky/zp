@@ -14,7 +14,7 @@ const heart=new T.Vector3(0,.03,0)
 // egg with its widest part below the middle, the column a spindle.
 function inside(p:T.Vector3,column:boolean){
   const v=T.MathUtils.clamp((p.y+.3)/.77,0,1)
-  const most=column?.27*Math.min(1,.45+1.6*v)*Math.sqrt(1-v**2.4):.32*Math.sqrt(Math.max(0,1-(2*v**.86-1)**2))
+  const most=column?.27*Math.min(1,.3+1.5*v)*Math.sqrt(1-v**1.8):.32*Math.sqrt(Math.max(0,1-(2*v**.86-1)**2))
   const r=Math.hypot(p.x,p.z)
   p.y=T.MathUtils.clamp(p.y,-.23,.45)
   if(r>most)p.setX(p.x*most/r).setZ(p.z*most/r)
@@ -42,7 +42,7 @@ class LeafMesh{
       p.set(u*size,v*size*1.12,size*(.17*Math.sin(v*Math.PI)-.12*Math.abs(u))).applyQuaternion(this.lean)
       // A poplar is about four times as tall as wide. Undo that here, or its
       // leaves hang as long smears.
-      if(column)p.set(p.x*1.7,p.y*.45,p.z*1.7)
+      if(column)p.set(p.x*1.4,p.y*.65,p.z*1.4)
       p.add(at)
       // The tip of a long shoot may not outgrow the silhouette it replaces.
       const r=Math.hypot(p.x,p.z)
