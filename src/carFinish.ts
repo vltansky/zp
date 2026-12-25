@@ -538,40 +538,47 @@ export function contactPatch(){
   return {mesh,update}
 }
 
+const doorDecals=new Map<string,T.CanvasTexture>()
 function doorFinish(m:T.MeshStandardMaterial,zaz:boolean){
-  const decals=texture(2048,768,c=>{
-    c.translate(1024,768);c.scale(490,-490)
-    function strip(x:number,y:number,w:number,h:number,color:string){
-      c.fillStyle=color;c.fillRect(x,y,w,h)
-    }
-    if(m.name==='.019'){
-      c.strokeStyle='#261f1dd9';c.lineWidth=.009
-      for(const [x,bottom] of [[-.867,-.827],[.23,.23],[1.026,.683]]){
-        c.beginPath();c.moveTo(x,.883);c.lineTo(x,.71);c.lineTo(bottom,.355);c.stroke()
+  const key=m.name==='.019'?'019':zaz?'zaz':'sedan'
+  let decals=doorDecals.get(key)
+  if(!decals){
+    decals=texture(1024,384,c=>{
+      c.scale(.5,.5)
+      c.translate(1024,768);c.scale(490,-490)
+      function strip(x:number,y:number,w:number,h:number,color:string){
+        c.fillStyle=color;c.fillRect(x,y,w,h)
       }
-      strip(-.827,.351,1.51,.01,'#312d28')
-      strip(-.965,.298,1.633,.022,'#9f9e94')
-      for(const x of [.082,.87])strip(x,.77,.162,.048,'#3a3331')
-      strip(-1.38,.716,2.786,.013,'#4e4840')
-      return
-    }
-    const front=zaz?-.76:-.74,back=zaz?.51:1.11
-    const seam=new Path2D()
-    seam.moveTo(front,.89);seam.lineTo(front-.04,.38);seam.lineTo(front,.282)
-    if(!zaz){seam.lineTo(back-.27,.282);seam.lineTo(back-.25,.49)}
-    else seam.lineTo(back,.282)
-    seam.lineTo(back,.69);seam.lineTo(back,.91)
-    if(!zaz){seam.moveTo(.26,.88);seam.lineTo(.24,.282)}
-    c.strokeStyle='#271e1bbb';c.lineWidth=.009;c.stroke(seam)
-    strip(-.935,.463,1.87,.047,'#151a20')
-    strip(-.935,.505,1.87,.009,'#676967')
-    strip(-.93,.295,1.86,.016,'#29292b')
-    strip(front,.823,back-front,.012,'#15171b')
-    if(zaz){
-      strip(.24,.745,.19,.053,'#1e2124');strip(.245,.782,.18,.009,'#909390')
-    }
-    if(zaz){strip(-1.04,.671,.08,.036,'#381e11');strip(-1.033,.676,.066,.026,'#f28b1d')}
-  })
+      if(m.name==='.019'){
+        c.strokeStyle='#261f1dd9';c.lineWidth=.009
+        for(const [x,bottom] of [[-.867,-.827],[.23,.23],[1.026,.683]]){
+          c.beginPath();c.moveTo(x,.883);c.lineTo(x,.71);c.lineTo(bottom,.355);c.stroke()
+        }
+        strip(-.827,.351,1.51,.01,'#312d28')
+        strip(-.965,.298,1.633,.022,'#9f9e94')
+        for(const x of [.082,.87])strip(x,.77,.162,.048,'#3a3331')
+        strip(-1.38,.716,2.786,.013,'#4e4840')
+        return
+      }
+      const front=zaz?-.76:-.74,back=zaz?.51:1.11
+      const seam=new Path2D()
+      seam.moveTo(front,.89);seam.lineTo(front-.04,.38);seam.lineTo(front,.282)
+      if(!zaz){seam.lineTo(back-.27,.282);seam.lineTo(back-.25,.49)}
+      else seam.lineTo(back,.282)
+      seam.lineTo(back,.69);seam.lineTo(back,.91)
+      if(!zaz){seam.moveTo(.26,.88);seam.lineTo(.24,.282)}
+      c.strokeStyle='#271e1bbb';c.lineWidth=.009;c.stroke(seam)
+      strip(-.935,.463,1.87,.047,'#151a20')
+      strip(-.935,.505,1.87,.009,'#676967')
+      strip(-.93,.295,1.86,.016,'#29292b')
+      strip(front,.823,back-front,.012,'#15171b')
+      if(zaz){
+        strip(.24,.745,.19,.053,'#1e2124');strip(.245,.782,.18,.009,'#909390')
+      }
+      if(zaz){strip(-1.04,.671,.08,.036,'#381e11');strip(-1.033,.676,.066,.026,'#f28b1d')}
+    })
+    doorDecals.set(key,decals)
+  }
   const old=m.onBeforeCompile
   // Preserve the authored UVs. A second projection fits the trim to both sides.
   m.onBeforeCompile=(shader,renderer)=>{

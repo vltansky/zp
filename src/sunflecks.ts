@@ -107,7 +107,7 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
   if(!crowns.size)return
   const mesh=new T.InstancedMesh(disc,material,crowns.size)
   const matrix=new T.Matrix4()
-  let i=0
+  let i=0,minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity
   for(const [x,gy,z,r,h] of crowns.values()){
     // Fit the ground plane across the reach of the crown's shadow.
     const d=Math.max(2,r+h*.8),grade=(a:number,b:number)=>Math.max(-.7,Math.min(.7,(a-b)/(2*d)))
@@ -115,9 +115,14 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
     matrix.elements[1]=grade(ground(x+d,z),ground(x-d,z))
     matrix.elements[9]=grade(ground(x,z+d),ground(x,z-d))
     mesh.setMatrixAt(i++,matrix)
+    // Include generous sun-projection margin so low-sun flecks never cull early.
+    const reach=r*1.3+h*2.5
+    if(x-reach<minX)minX=x-reach;if(x+reach>maxX)maxX=x+reach
+    if(gy-4<minY)minY=gy-4;if(gy+4>maxY)maxY=gy+4
+    if(z-reach<minZ)minZ=z-reach;if(z+reach>maxZ)maxZ=z+reach
   }
-  // The decal moves with the sun in the vertex shader: CPU bounds do not apply.
-  mesh.frustumCulled=false
+  const cx=(minX+maxX)*.5,cy=(minY+maxY)*.5,cz=(minZ+maxZ)*.5
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),Math.hypot(maxX-cx,maxY-cy,maxZ-cz))
   mesh.receiveShadow=true
   mesh.castShadow=false
   mesh.renderOrder=1

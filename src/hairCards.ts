@@ -25,6 +25,7 @@ export function hairCards(){
     })
     const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:.31,roughness:.77})
     material.name='Hair | '+cut.name
+    material.customProgramCacheKey=()=>'hair-card'
     material.onBeforeCompile=s=>{
       s.uniforms.gain={value:255/middle}
       s.fragmentShader='uniform float gain;\n'+s.fragmentShader.replace('#include <map_fragment>',`

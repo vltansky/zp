@@ -324,8 +324,9 @@ export class World {
   // no elevation data for bridge anchors or pedestrian spans over water.
   private *indexRoads(city:City,banks?:ReturnType<typeof velycharaBanks>){
     const wired:Edge[]=[],tracks:Edge[]=[],lit:Edge[]=[],rails:Edge[]=[]
-    for(const r of city.roads) {
-      yield
+    for(let ri=0;ri<city.roads.length;ri++) {
+      const r=city.roads[ri]
+      if((ri&127)===127)yield
       // Both OSM footways cover several bridges and the land between them.
       // The custom decks and road verges own the pavement and support floor.
       if(damWalks.has(r.id))continue
@@ -374,10 +375,7 @@ export class World {
     this.campus=campus
     // Planning may visit otherwise empty cells. Keep their stable iteration
     // order even when decorative layers arrive later in separate packs.
-    if(baked)for(const [i,j] of baked.cells){
-      yield
-      this.at(i,j)
-    }
+    if(baked)for(const [i,j] of baked.cells)this.at(i,j)
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
@@ -426,8 +424,9 @@ export class World {
     for(const forecourt of forecourts)indexDetail(forecourt.detail)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
-    for(const a of city.areas){
-      yield
+    for(let ai=0;ai<city.areas.length;ai++){
+      const a=city.areas[ai]
+      if((ai&127)===127)yield
       const water=a.type==='water'?shoreline(a):undefined
       if(water)waterRings.set(a,water)
       visit(a.p,c=>{
@@ -435,26 +434,37 @@ export class World {
         if(water)c.water.push(water)
       })
     }
-    for(const [i,b] of city.buildings.entries()){
-      yield
+    const corners=baked?.corners
+    for(let i=0;i<city.buildings.length;i++){
+      if((i&127)===127)yield
+      const b=city.buildings[i]
       // Four vertex ordinals retain the exact footprint extrema without
       // duplicating coordinates for every wall in every collision cell.
-      const k=i*4,corners=baked?.corners
-      const box=corners?[b.p[corners[k]][0],b.p[corners[k+1]][1],b.p[corners[k+2]][0],b.p[corners[k+3]][1]]:bounds(b.p)
-      const [l,t,r,h]=box
+      let l:number,t:number,r:number,h:number
+      if(corners){
+        const k=i*4
+        l=b.p[corners[k]][0];t=b.p[corners[k+1]][1];r=b.p[corners[k+2]][0];h=b.p[corners[k+3]][1]
+      }else{
+        [l,t,r,h]=bounds(b.p)
+      }
       const owner=this.near((l+r)/2,(t+h)/2)
       const room=interiors.get(b.id)?.(b,this.height)
       if(room){this.rooms.set(b,room);this.roomList.push(room)}
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
-      this.visitBox(box,c=>{
-        c.walls.push(b)
-        if(!baked)return
-        let boxes=this.wallBoxes.get(c)
-        if(!boxes)this.wallBoxes.set(c,boxes=[])
-        if(Array.isArray(boxes))boxes.push(l,t,r,h)
-      })
-      this.visitBox(box,c=>c.casters.push(b),casterMargin)
+      for(let ci=Math.floor((l-3)/size);ci<=(r+3)/size;ci++)
+        for(let cj=Math.floor((t-3)/size);cj<=(h+3)/size;cj++){
+          const c=this.at(ci,cj)
+          c.walls.push(b)
+          if(baked){
+            let boxes=this.wallBoxes.get(c)
+            if(!boxes)this.wallBoxes.set(c,boxes=[])
+            if(Array.isArray(boxes))boxes.push(l,t,r,h)
+          }
+        }
+      for(let ci=Math.floor((l-casterMargin)/size);ci<=(r+casterMargin)/size;ci++)
+        for(let cj=Math.floor((t-casterMargin)/size);cj<=(h+casterMargin)/size;cj++)
+          this.at(ci,cj).casters.push(b)
     }
     // Preserve OSM identity separately. Decode estimated crowns only when
     // their owning page streams, not during initial city deserialization.

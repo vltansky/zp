@@ -140,7 +140,8 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
 }
 
 function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTexture,dyed:boolean,part='',garment='',atlas?:ReturnType<typeof complexions>){
-  m.customProgramCacheKey=()=>'pedestrian-'+part+'-'+garment+'-'+dyed
+  const isDepth=m instanceof T.MeshDepthMaterial
+  m.customProgramCacheKey=()=>isDepth?'pedestrian-depth':'pedestrian-'+part+'-'+garment+'-'+dyed
   m.onBeforeCompile=s=>{
     s.uniforms.poses={value:texture}
     s.vertexShader=`

@@ -198,15 +198,35 @@ export class Atmosphere {
     this.renderer=renderer
     this.hangSky()
   }
+  private blurredSky?:T.CanvasTexture
   private hangSky(){
     const {scene,sky,renderer}=this
     if(!renderer)return
-    // Clouds blur the sky. Three prepares the blur from the panorama at a
-    // quarter of its width; from the cube it would take four times the memory.
-    if(scene.backgroundBlurriness){scene.background=sky;return}
-    const height=(sky.image as HTMLImageElement|undefined)?.height
+    const img=sky.image as HTMLImageElement|undefined
+    // Clouds blur the sky (backgroundBlurriness=0.32 -> <128px effective mip).
+    // Feed a cached 512x256 copy so Three's PMREMGenerator allocates 256x256
+    // (~8 MB) instead of two 1024x1024x6 RGBA16F targets + 4096x2048 (+170 MB).
+    if(scene.backgroundBlurriness){
+      if(!this.blurredSky&&img?.width&&typeof document!=='undefined'){
+        const c=document.createElement('canvas')
+        c.width=512;c.height=256
+        c.getContext('2d')!.drawImage(img,0,0,512,256)
+        const low=new T.CanvasTexture(c)
+        low.mapping=T.EquirectangularReflectionMapping
+        low.colorSpace=T.SRGBColorSpace
+        low.generateMipmaps=false
+        low.minFilter=T.LinearFilter
+        this.blurredSky=low
+      }
+      scene.background=this.blurredSky??sky
+      return
+    }
+    const height=img?.height
     if(!this.dome&&height){
-      const cube=new T.WebGLCubeRenderTarget(height,{depthBuffer:false})
+      // Exact 1:1 horizontal texel match to equirectangular width/4 (1024 desktop,
+      // 128 phone) with mipmaps disabled since clear sky samples base level only.
+      const face=Math.max(128,Math.floor((img?.width||height*2)/4))
+      const cube=new T.WebGLCubeRenderTarget(face,{depthBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter})
       this.dome=cube.fromEquirectangularTexture(renderer,sky).texture
     }
     scene.background=this.dome??sky

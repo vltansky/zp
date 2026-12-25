@@ -22,12 +22,13 @@ function sichGates(x:number,z:number,h:number,water:number){
 // The high bit selects the pool. The other seven bits blend from the
 // untouched surface model to the level inferred from offshore samples.
 export function riverGrade(data:RiverGrade,base:Elevation):Elevation{
+  const levels=data.levels
   const pages=new Map<number,number|string|Uint8Array>()
   for(const [i,j,block] of data.pages)pages.set(i*65536+j,block)
 
   function vertex(x:number,z:number,code:number){
     const weight=code&127
-    const level=data.levels[code>>7]
+    const level=levels[code>>7]
     if(weight===127)return level
     const h=base(x,z)
     const y=h+(level-h)*(weight/127)

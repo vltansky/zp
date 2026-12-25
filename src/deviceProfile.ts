@@ -35,7 +35,7 @@ export type DeviceBudget={
   cars:number
 }
 
-const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:Infinity,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76}
+const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:1.13,textureSize:Infinity,modelTexture:1024,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76}
 const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.5,1.9],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2,pedestrians:28,cars:48}
 
 // Keep retry settings on the current URL. A reload must pick them up before

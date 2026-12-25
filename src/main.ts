@@ -7,7 +7,7 @@ import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
-import {advanceWind,leafArraysReady} from './foliage.ts'
+import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
@@ -963,6 +963,7 @@ async function start(){
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
           groundQueue.activate()
+          startLeafNormals()
           startDeferredLife()
           last=performance.now()
           requestAnimationFrame(render)
@@ -972,6 +973,7 @@ async function start(){
       progress(100)
       menuReady();telemetry?.ready(startup.began)
       groundQueue.activate()
+      startLeafNormals()
       startDeferredLife()
     }
     requestAnimationFrame(frames<opens?firstFrame:render)

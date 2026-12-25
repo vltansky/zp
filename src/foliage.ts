@@ -353,7 +353,7 @@ export const encodeSpecies=(species:number)=>1+(species+1)*.01
 // DataArrayTexture. Starts as a tiny transparent placeholder so draws before
 // decode never produce WebGL warnings or solid quads, then swaps atomically.
 const yieldLeafSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
-function leafArrayStack(paths:readonly string[],srgb:boolean){
+function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
   const size=device.mobile?256:512,depth=paths.length
   const init=new Uint8Array(4*depth)
   // Neutral tangent-space flat normal (0, 0, 1) so normal-map reads stay smooth
@@ -370,8 +370,10 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
   placeholder.wrapS=placeholder.wrapT=T.RepeatWrapping
   if(srgb)placeholder.colorSpace=T.SRGBColorSpace
   placeholder.needsUpdate=true
-  const uniform:{value:T.DataArrayTexture;ready:Promise<void>}={value:placeholder,ready:Promise.resolve()}
-  if(typeof Image!=='undefined'&&typeof document!=='undefined'){
+  let started=false
+  const start=()=>{
+    if(started||typeof Image==='undefined'||typeof document==='undefined')return Promise.resolve()
+    started=true
     const stride=size*size*4,pixels=new Uint8Array(stride*depth)
     const decoded=paths.map(src=>{
       const img=new Image()
@@ -380,7 +382,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
       void task.catch(()=>{})
       return task
     })
-    uniform.ready=(async()=>{
+    return (async()=>{
       // Reuse one software-backed canvas and yield every 2 layers on normal boot
       // to avoid a multi-hundred-ms main-thread readback stall on mobile.
       const canvas=document.createElement('canvas')
@@ -414,14 +416,18 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
       console.warn('Leaf array texture decode failed',err)
     })
   }
+  const uniform:{value:T.DataArrayTexture;ready:Promise<void>;start:()=>void}={value:placeholder,ready:Promise.resolve(),start:()=>{void start()}}
+  if(!defer)uniform.ready=start()
   return uniform
 }
 
+const deferMobileNormals=device.mobile&&!eagerLeafPack
 const leafDiffuseArray=leafArrayStack(diffuseSrcs,true)
-const leafNormalArray=leafArrayStack(maps,false)
-// On normal mobile boot, only block on diffuse so leafNormalArray decodes and
-// swaps in asynchronously without delaying first frame; ?qa/?reference and desktop wait for both.
-export const leafArraysReady=(device.mobile&&!eagerLeafPack
+const leafNormalArray=leafArrayStack(maps,false,deferMobileNormals)
+// Defer mobile normal-map decode/readback until after boot reveal so boot
+// avoids decoding and canvas-packing 12 normal maps alongside first frame.
+export function startLeafNormals(){leafNormalArray.start()}
+export const leafArraysReady=(deferMobileNormals
   ?leafDiffuseArray.ready
   :Promise.all([leafDiffuseArray.ready,leafNormalArray.ready])).then(()=>{})
 

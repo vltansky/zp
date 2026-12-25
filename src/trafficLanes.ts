@@ -26,7 +26,8 @@ const classes=new Map([
 // PBF import already reverses oneway=-1. Join only identical vertices,
 // never projected intersections between overpasses or parallel streets.
 export function lanesFor(roads:Road[]){
-  const lanes:Lane[]=[],starts=new Map<string,Lane[]>()
+  const lanes:Lane[]=[],starts=new Map<number,Map<number,Lane[]>>()
+  const at=(p:Point)=>starts.get(p[0])?.get(p[1])
   function add(road:Road,a:Point,b:Point,limit:number,sign=1){
     const len=Math.hypot(b[0]-a[0],b[1]-a[1])
     if(!len)return
@@ -35,9 +36,11 @@ export function lanesFor(roads:Road[]){
     const offset=road.oneway?(count%2===0?-road.w/(2*count):0):
       Math.max(1.26,road.w/(2*Math.max(2,count))*(count%2===0?1:2))
     const lane={road,a,b,u,v,len,offset,sign,limit,next:[]}
-    const key=a.join(',')
-    if(!starts.has(key))starts.set(key,[])
-    starts.get(key)!.push(lane)
+    let row=starts.get(a[0])
+    if(!row)starts.set(a[0],row=new Map())
+    let bucket=row.get(a[1])
+    if(!bucket)row.set(a[1],bucket=[])
+    bucket.push(lane)
     lanes.push(lane)
   }
   for(const source of roads){
@@ -54,7 +57,7 @@ export function lanesFor(roads:Road[]){
   for(const l of lanes){
     const dot=(k:Lane)=>k.u*l.u+k.v*l.v
     const score=(k:Lane)=>islandTurn(l.road.id,k.road.id)?.5:dot(k)+(k.road.name&&k.road.name===l.road.name?.23:0)
-    l.next=(starts.get(l.b.join(','))??[]).filter(k=>dot(k)>-.19||islandTurn(l.road.id,k.road.id))
+    l.next=(at(l.b)??[]).filter(k=>dot(k)>-.19||islandTurn(l.road.id,k.road.id))
       .sort((a,b)=>score(b)-score(a))
     for(const k of l.next){
       if(!incoming.has(k))incoming.set(k,[])

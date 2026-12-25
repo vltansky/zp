@@ -83,7 +83,8 @@ export class SignalNetwork {
   constructor(w:World,place:(d:MapDetail)=>void){
     this.lanes=lanesFor(w.city.roads)
     const poles=(w.city.details??[]).filter(d=>d.kind==='signal')
-    const markings=new Set([...w.cells.values()].flatMap(cell=>cell.crossings))
+    const markings=new Set<ReturnType<World['at']>['crossings'][number]>()
+    for(const cell of w.cells.values())for(const c of cell.crossings)markings.add(c)
     const occupied=poles.map(d=>d.p[0])
     for(const g of candidates(w.city.signals??[],this.lanes)){
       const axis=g.reduce((a,b)=>a.lane.limit>=b.lane.limit?a:b)
