@@ -6,6 +6,8 @@
 
 | Нужно | Читайте |
 | --- | --- |
+| Какой файл открыть для задачи | [docs/source-map.md](docs/source-map.md) |
+| Все документы по темам | [docs/README.md](docs/README.md) |
 | Устройство мира, генераторы, загрузка | [docs/architecture.md](docs/architecture.md) |
 | Обновить карту или данные | [docs/data.md](docs/data.md) |
 | Жалоба на вид места, список заметок | [docs/places/README.md](docs/places/README.md) |
@@ -14,8 +16,9 @@
 | Референсы, вдохновение и идеи из других 3D-проектов | [docs/references.md](docs/references.md) |
 | Запустить игру, открыть, проверить руками | [.vs/verify-map/README.md](.vs/verify-map/README.md) |
 | Проверка `guard` не прошла в CI | [docs/guard.md](docs/guard.md) |
-| Команды проверок | [README.md](README.md#проверка), `qa/scripts.json` |
+| Команды проверок | [docs/checks.md](docs/checks.md), `qa/scripts.json` |
 | Журнал изменений | [docs/changelog.md](docs/changelog.md) |
+| Публикация на сайте | [docs/deploy.md](docs/deploy.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
 | Голосовые записи в issue | [zp-transcribe-voice](skills/zp-transcribe-voice/SKILL.md) |
 | Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
@@ -41,7 +44,7 @@
 4. После правки повторите кадр с тем же объективом, светом и разрешением. Проверьте второй угол, столкновения и переходы детализации. Отдельно проверьте:
    - куда смотрит объект: лавка вдоль дорожки, вывеска к улице своего адреса, лестница к тропе, машина по разметке;
    - мост и путепровод на обоих уровнях, пешком и на машине: по нему и под ним.
-5. Замеченный, но не сделанный пробел запишите в `qa/gapDecisions.json`, сделанный отметьте там же `drawn`. Стадион девять дней числился в двух отчётах без решения. Расхождения запишите в файл места в `docs/places/`. Новый файл — одна строка в [списке](docs/places/README.md) по алфавиту имени.
+5. Замеченный, но не сделанный пробел запишите в `qa/gapDecisions.json`, сделанный отметьте там же `drawn`. Стадион девять дней числился в двух отчётах без решения. Расхождения запишите в файл места в `docs/places/`. Новый файл — одна строка в [списке](docs/places/README.md) по алфавиту имени. Заметка по теме в `docs/` — одна строка в [указателе](docs/README.md).
 
 ## Проверки
 

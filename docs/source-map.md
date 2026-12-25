@@ -1,0 +1,104 @@
+# Карта кода
+
+С какого файла начать. Как части связаны между собой — в [устройстве мира](architecture.md). Все пути проверяет `qa/agentDocs.spec.ts`.
+
+## По задаче
+
+| Задача | Начните с |
+| --- | --- |
+| Изменить конкретный дом или место | `src/places/index.ts`, затем файл этого места. Контракт — `src/places/place.ts` |
+| Лестница или подход к двери | `src/places/entrances/`, `src/entrances.ts`, `src/doorPlan.ts` |
+| Школа, вуз и их дворы | `src/edu/index.ts` |
+| Хортица | `src/khortytsia/index.ts` |
+| Обычные дома: стены, окна, крыши | `src/buildings.ts`, `src/facades.ts`, `src/facadeWalls.ts`, `src/masonry.ts`, `src/roofline.ts` |
+| Витрины и вывески | `src/storefronts.ts` |
+| Дороги, тротуары, разметка, грунт | `src/street.ts`, `src/streetBatch.ts`, `src/surface.ts`, `src/groundGrid.ts` |
+| Высота, поиск по карте, индекс города | `src/geography.ts` |
+| Загрузка и выгрузка ячеек | `src/stream.ts`, `src/streamPolicy.ts` |
+| Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
+| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/walker.ts` |
+| Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
+| Лодки и вертолёт | `src/craft.ts` |
+| Поток машин, автобусы, трамваи | `src/traffic.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
+| Прохожие | `src/crowd.ts`, `src/footTraffic.ts` |
+| Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
+| Карта и обзор сверху | `src/map.ts`, `src/mapLayer.ts`, `src/overlook.ts` |
+| Интерфейс на экране | `src/cityHud.ts` |
+| Мини-игры | `src/games/index.ts` |
+| Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts` |
+| Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
+| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
+| Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
+| Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/npcSync.ts`, `relay/` |
+| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
+
+## Запуск игры
+
+`src/launch.ts` ждёт жеста и начинает загрузку, `src/startup.ts` и `src/openingStreet.ts` показывают стартовую улицу, `src/main.ts` собирает мир и ведёт кадр. Автономный файл стартует с `src/standalone.ts`.
+
+## Имена файлов в `src/`
+
+Большинство файлов лежит в `src/` без подпапок, поэтому ищите по окончанию имени.
+
+| Окончание | Что внутри |
+| --- | --- |
+| `*Plan.ts` | Размеры и координаты. Three.js не импортируют, их можно проверять в Node |
+| `*Yard.ts`, `*Yards.ts`, `*Court.ts` | Дворы |
+| `*Front.ts` | Фасад первого этажа |
+| `*Shader.ts`, `*Finish.ts` | Материалы и вид поверхностей |
+| `*Atlas.ts` | Общая текстура для многих деталей |
+| `*Worker.ts` | Работа вне основного потока |
+| `*Cache.ts` | Кеши |
+| `*Sound.ts` | Звук одного источника |
+
+`src/meshopt/` — сторонний код, его не правим. Общие типы карты — в `src/types.ts`.
+
+## Сборка
+
+| Файл | Зачем |
+| --- | --- |
+| `vite.config.mjs` | Веб-версия, `pnpm dev` |
+| `build.mjs` | Автономный `dist/Zaporizhzhia.html` |
+| `cityPayload.mjs` | Упаковка карты |
+| `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
+| `indexedPayload.mjs` | Повторы в JSON хранятся один раз |
+| `homeSurvey.mjs` | Контуры крыш, которых нет в OSM, и оценочные заборы |
+| `openingCity.mjs` | Срез карты для стартовой улицы |
+| `aerialPreview.mjs` | Вид сверху на время загрузки |
+| `mobileModels.mjs` | Облегчённые модели для телефона |
+| `inlineWorker.mjs` | Workers внутри автономного файла |
+| `assetCache.mjs` | Список файлов для кеша браузера |
+| `browserTarget.mjs` | Самые старые поддерживаемые браузеры |
+| `changelog.mjs` | `pnpm change` и страница журнала |
+
+## Данные
+
+`data/city.json` — готовая карта, её собирает `data/prepare.py`. Обычно скрипт и результат называются одинаково: `data/hardscape.py` пишет `data/hardscape.json`. Источники и лицензии — в `data/SOURCES.md`, порядок обновления — в [руководстве по данным](data.md).
+
+## Проверки
+
+| Что | Где |
+| --- | --- |
+| Тесты без браузера, `pnpm test` | `qa/*.spec.ts` |
+| Проверки в Chrome, `pnpm qa` | `qa/*.mjs`, список в `qa/scripts.json` |
+| Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
+| Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
+| Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
+
+Когда какую проверку запускать — в [списке команд](checks.md).
+
+## Остальные папки
+
+| Папка | Что внутри |
+| --- | --- |
+| `adr/` | Принятые решения об устройстве кода |
+| `assets/` | Модели, текстуры, звук и файлы с лицензиями |
+| `changes/` | Одна запись журнала на файл |
+| `docs/` | [Указатель](README.md) |
+| `relay/` | Сервер сетевой игры на Cloudflare |
+| `skills/` | Навыки агентов |
+| `tools/` | Индекс архивных фотографий |
+| `.github/` | CI и сборка сайта |
+| `.vs/` | Как запустить игру и проверить её руками |
+
+`dist/`, `references/` и `.wix/` в репозиторий не входят.
