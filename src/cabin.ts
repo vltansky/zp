@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type {Riders} from './seated.ts'
 import type {Pool,Stage} from './busFleet.ts'
+import {lodPools} from './vehicleLod.ts'
 
 const driverCoat=new T.Color(0x647480)
 const local=new T.Matrix4()
@@ -22,11 +23,12 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
     s.vertexShader='attribute float fabric;\n'+s.vertexShader.replace('#include <color_vertex>',
       '#include <color_vertex>\nvColor.rgb=mix(color.rgb,vColor.rgb,fabric);')
   }
+  const people=(g:T.BufferGeometry,parts:number)=>lodPools(g,g=>pool(g,finish,parts,false))
   const occupants={
-    driver:pool(riders.driver,finish,1,false),
-    forward:pool(riders.forward,finish,22,false),
-    left:pool(riders.left,finish,22,false),
-    right:pool(riders.right,finish,22,false)
+    driver:people(riders.driver,1),
+    forward:people(riders.forward,22),
+    left:people(riders.left,22),
+    right:people(riders.right,22)
   }
   const back=new RoundedBoxGeometry(.105,.64,.465,1,.043).rotateZ(.1).translate(-.147,.21,0)
   const lower=new RoundedBoxGeometry(.488,.112,.472,1,.033).translate(.117,-.127,0)
@@ -39,7 +41,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
   // Bounds include the backrest, knees, feet and the tallest seated pose.
   // Only the shell casts shadows, so clipped rows need no GPU instances.
   const bounds=new T.Sphere(new T.Vector3(),1.02)
-  return (pose:T.Matrix4,kind:Saloon,seed:number,range:number,view:T.Frustum,passenger=false)=>{
+  return (pose:T.Matrix4,kind:Saloon,seed:number,range:number,view:T.Frustum,passenger=false,tier=0)=>{
     // Cull seat rows beyond the range where passengers are legible.
     if(range>=39)return
     const coach=kind==='coach',trolley=kind==='trolleybus',row=coach?coachRows:shuttleRows
@@ -53,7 +55,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       stage(seat,local,cover)
       if(i===2&&passenger)return
       if(!i){
-        stage(occupants.driver,local,driverCoat)
+        stage(occupants.driver[tier],local,driverCoat)
         return
       }
       // Passenger choice remains fixed as the bus passes different stops.
@@ -64,7 +66,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       local.makeScale(a,a,a).setPosition(x,h,z).premultiply(pose)
       const neighbour=(k>>>23)%3
       const model=neighbour===0?occupants.forward:neighbour===1?occupants.left:occupants.right
-      stage(model,local,trim[((k>>>12)+i*3)%trim.length])
+      stage(model[tier],local,trim[((k>>>12)+i*3)%trim.length])
     }
     if(trolley){
       place(4.72,-.62,0)

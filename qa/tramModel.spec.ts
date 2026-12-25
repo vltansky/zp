@@ -71,7 +71,7 @@ test('raised collector stays connected to the roof and reaches the wire in every
     if(!batch.geometry.boundingBox)batch.geometry.computeBoundingBox()
     pieces.push(batch.geometry.boundingBox!.clone().applyMatrix4(pose))
   })
-  for(const tier of [0,1,2]){
+  for(const tier of [0,1,2,3]){
     pieces.length=0
     draw(new Matrix4(),undefined,0,false,tier)
     const parts=pieces.filter(b=>b.max.y>roof&&b.min.x>1.6)

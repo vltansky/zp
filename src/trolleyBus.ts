@@ -88,7 +88,7 @@ export function trolleyRoof(w:World,pool:Pool,stage:Stage){
     box(1.42,2.97,0,2.84,.18,1.48,0xd5dfdc)
     box(-1.86,2.84,0,1.94,.24,1.34,0x52616b)
     box(-1.86,2.973,0,1.99,.06,1.39,0xc6d1cf)
-    if(!tier)for(let i=0;i<12;i++)box(-2.56+i*.126,3.01,0,.078,.018,1.08,0x364750)
+    if(tier<2)for(let i=0;i<12;i++)box(-2.56+i*.126,3.01,0,.078,.018,1.08,0x364750)
     for(const s of [-1,1]){
       const z=s*.30
       box(.43,3.09,z,.64,.13,.21,0x27343d)
@@ -106,7 +106,7 @@ export function trolleyRoof(w:World,pool:Pool,stage:Stage){
       rod(base,point,.055,0xf2b632)
       point.set(m[0],m[1],m[2]).multiplyScalar(.16).add(end)
       rod(end,point,.048,0x121b22)
-      if(!tier){
+      if(tier<2){
         point.set(-3.62,1.08,z).applyMatrix4(pose)
         box(-3.60,1.08,z,.12,.27,.27,0x293941)
         rod(point,end,.009,0x2f3536)

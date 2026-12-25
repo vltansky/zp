@@ -9,10 +9,11 @@ export {lodReady}
 // Distances are normalised to a 60° vertical field of view: a zoomed camera
 // sees the same pixels per metre at a longer range and keeps the finer mesh.
 export type Tier={end:number;margin:number}
-export const carTiers:Tier[]=[{end:32,margin:3},{end:80,margin:6}]
+export const carTiers:Tier[]=[{end:14,margin:1.5},{end:32,margin:3},{end:80,margin:6}]
 // Absolute simplification error in metres per tier. At the start of each tier
-// it is about a third of a pixel of the 1280 × 800 view at 60°.
-export const carErrors=[0,.018,.045]
+// it is about 0.4 of a pixel of the 1280 × 800 view at 60°.
+export const carErrors=[0,.008,.018,.045]
+export const farthest=carTiers.length
 const reference=Math.tan(Math.PI/6)
 
 export function screenRange(range:number,fov:number){
@@ -134,4 +135,13 @@ export function scheduleLod(source:T.BufferGeometry,error:number,apply:(g:T.Buff
     }
     apply(g)
   })
+}
+
+// One pool per tier. A tier uses the detailed pool until its mesh is ready.
+export function lodPools(source:T.BufferGeometry,create:(g:T.BufferGeometry)=>T.InstancedMesh){
+  const detailed=create(source),tiers=carErrors.map(()=>detailed)
+  for(let t=1;t<tiers.length;t++)scheduleLod(source,carErrors[t],g=>{
+    if(g!==source)tiers[t]=create(g)
+  })
+  return tiers
 }

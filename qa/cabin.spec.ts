@@ -55,8 +55,8 @@ test('inner wheel wells separate the passenger compartment from the road',()=>{
 
 test('off-camera passengers and individual seat rows are culled without moving visible seats',async()=>{
   const {cabin}=await import('../src/cabin.ts')
-  const {BufferGeometry,Frustum,Matrix4,PerspectiveCamera,InstancedMesh}=await import('three')
-  const models={driver:new BufferGeometry(),left:new BufferGeometry(),right:new BufferGeometry(),forward:new BufferGeometry()}
+  const {BoxGeometry,Frustum,Matrix4,PerspectiveCamera,InstancedMesh}=await import('three')
+  const models={driver:new BoxGeometry(),left:new BoxGeometry(),right:new BoxGeometry(),forward:new BoxGeometry()}
   const positions:number[]=[]
   const draw=cabin((g,m)=>new InstancedMesh(g,m,13),(_,p)=>positions.push(p.elements[12]),models)
   const cam=new PerspectiveCamera(48,1,.05,500)
@@ -83,8 +83,8 @@ test('off-camera passengers and individual seat rows are culled without moving v
 
 test('the minibus driving position leaves head clearance under the sloping glass',async()=>{
   const {cabin}=await import('../src/cabin.ts')
-  const {BufferGeometry,Frustum,Matrix4,InstancedMesh}=await import('three')
-  const riders={driver:new BufferGeometry(),left:new BufferGeometry(),right:new BufferGeometry(),forward:new BufferGeometry()}
+  const {BoxGeometry,Frustum,Matrix4,InstancedMesh}=await import('three')
+  const riders={driver:new BoxGeometry(),left:new BoxGeometry(),right:new BoxGeometry(),forward:new BoxGeometry()}
   const driver=new Vector3()
   const draw=cabin((g,m)=>new InstancedMesh(g,m,13),(batch,m)=>{
     if(batch.geometry===riders.driver)driver.setFromMatrixPosition(m)

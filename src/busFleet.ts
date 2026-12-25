@@ -8,6 +8,7 @@ import {doorOpenings,shuttleDoor} from './busDoors.ts'
 import {periodTrim} from './periodTrim.ts'
 import {busWheels,crosswise} from './busWheels.ts'
 import {wheelGeometry} from './carWheels.ts'
+import {lodPools} from './vehicleLod.ts'
 import {fittingMaterial} from './carFittings.ts'
 import {busBody} from './busBody.ts'
 import {busLamps} from './busLamps.ts'
@@ -61,7 +62,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   const trolley=trolleyBody(glass,pool,stage)
-  const trolleyWheel=pool(crosswise(wheelGeometry('coach',wheelRadius,.3)),fittingMaterial(),6)
+  const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6))
   const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
   const leaf=pool(trolleyLeaf(),fittingMaterial(),6,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)
@@ -92,7 +93,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     curPose=pose
     curRef=service.line.stops.length?service.line.ref:''
     const near=range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
-    if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger)
+    if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger,tier)
     const display=near&&!service.outOfService
     if(service.trolleybus){
       trolley(pose,tier)
@@ -117,7 +118,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
           const r=wheelRadius,z=side*(1.25-inset)
           if(near){
             local.makeRotationY(side<0?Math.PI:0).premultiply(rotate.makeRotationZ(-c.metres/r)).setPosition(x,r,z).premultiply(pose)
-            stage(trolleyWheel,local,white)
+            stage(trolleyWheel[tier],local,white)
           }else{
             panel(x,r,z,2*r,2*r,.3,rubber,drums)
             if(inset<.5)panel(x,r,side*1.2,r*1.1,r*1.1,.03,0x858582,drums)
@@ -160,7 +161,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
       for(const side of sides){
-        for(const axle of shuttleAxles)wheel(pose,axle,side,false,near,c.metres)
+        for(const axle of shuttleAxles)wheel(pose,axle,side,false,near,c.metres,tier)
       }
       lights(motion.ruta?'Ruta':'Sprinter',pose,near,night,c.braking)
       return
@@ -175,7 +176,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       sign(-3.566,1.63,.61,-Math.PI/2,.43)
     }
     for(const side of sides){
-      for(const axle of coachAxles)wheel(pose,axle,side,true,near,c.metres)
+      for(const axle of coachAxles)wheel(pose,axle,side,true,near,c.metres,tier)
     }
     lights('Bogdan',pose,near,night,c.braking)
     for(const [x,w] of doorOpenings){

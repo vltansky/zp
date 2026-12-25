@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {carErrors,carTiers,lodGeometry,lodReady,pickTier,screenRange,simplify,TierMemory,triangles} from '../src/vehicleLod.ts'
+import {carErrors,carTiers,farthest,lodGeometry,lodPools,lodReady,pickTier,screenRange,simplify,TierMemory,triangles} from '../src/vehicleLod.ts'
 import {shadowHull} from '../src/shadowProxy.ts'
 
 // Read every primitive of a GLB as an indexed geometry, scaled to metres
@@ -38,16 +38,17 @@ const sum=(parts:T.BufferGeometry[])=>parts.reduce((s,g)=>s+triangles(g),0)
 
 test('a tier changes only past its margin, in either direction',()=>{
   assert.equal(pickTier(undefined,10),0)
-  assert.equal(pickTier(undefined,33),1)
-  assert.equal(pickTier(undefined,500),2)
+  assert.equal(pickTier(undefined,15),1)
+  assert.equal(pickTier(undefined,33),2)
+  assert.equal(pickTier(undefined,500),3)
   const {end,margin}=carTiers[0]
   assert.equal(pickTier(0,end+margin-.01),0)
   assert.equal(pickTier(0,end+margin+.01),1)
   assert.equal(pickTier(1,end-margin+.01),1)
   assert.equal(pickTier(1,end-margin-.01),0)
   // A jump across both boundaries settles in one call.
-  assert.equal(pickTier(0,400),2)
-  assert.equal(pickTier(2,1),0)
+  assert.equal(pickTier(0,400),3)
+  assert.equal(pickTier(3,1),0)
 })
 
 test('a car oscillating around a boundary never flickers',()=>{
@@ -109,10 +110,10 @@ test('far tiers cut the heavy cars and keep their silhouette',async()=>{
     const full=sum(parts)
     const tiers=carErrors.map(e=>sum(parts.map(g=>lodGeometry(g,e))))
     assert.equal(tiers[0],full)
-    assert.ok(tiers[1]<=full&&tiers[2]<=tiers[1],name)
-    if(full>15000)assert.ok(tiers[1]<full*.45&&tiers[2]<full*.25,`${name} ${tiers}`)
+    assert.ok(tiers[1]<=full&&tiers[2]<=tiers[1]&&tiers[3]<=tiers[2],name)
+    if(full>15000)assert.ok(tiers[1]<full*.75&&tiers[2]<full*.45&&tiers[3]<full*.25,`${name} ${tiers}`)
     for(const g of parts){
-      const lod=lodGeometry(g,carErrors[2])
+      const lod=lodGeometry(g,carErrors[farthest])
       if(lod===g)continue
       // Index-only LOD: shares the vertex buffer of the detailed mesh.
       assert.equal(lod.attributes.position,g.attributes.position)
@@ -138,7 +139,7 @@ test('the procedural Zaporozhets gets far tiers and a hull within budget',async(
   car.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
   const full=sum(meshes.map(o=>o.geometry))
   const tiers=carErrors.map(e=>sum(meshes.map(o=>lodGeometry(o.geometry,e))))
-  assert.ok(tiers[1]<full*.45&&tiers[2]<full*.25,String(tiers))
+  assert.ok(tiers[1]<full*.75&&tiers[2]<full*.45&&tiers[3]<full*.25,String(tiers))
   // Same caster filter as trafficModel.
   const solid=meshes.filter(o=>{o.geometry.computeBoundingSphere();return o.castShadow&&o.geometry.boundingSphere!.radius>.25})
   const hull=shadowHull(solid.map(o=>({geometry:o.geometry,matrix:o.matrixWorld})))
@@ -149,4 +150,22 @@ test('simplifying an already coarse mesh keeps the source',async()=>{
   await lodReady
   const box=new T.BoxGeometry(1,1,1)
   assert.equal(simplify(box,.05),box)
+})
+
+// About 0.4 of a pixel at 60 degrees and 800 lines, so no switch is seen.
+test('every tier starts where its error is under half a pixel',()=>{
+  for(const [i,{end,margin}] of carTiers.entries())
+    assert.ok(carErrors[i+1]/((end-margin)*2*Math.tan(Math.PI/6)/800)<.5,'tier '+(i+1))
+})
+
+test('bus wheels and passengers get lighter tiers',async()=>{
+  const {wheelGeometry}=await import('../src/carWheels.ts')
+  await lodReady
+  for(const style of ['van','coach'] as const){
+    const full=wheelGeometry(style),pools=lodPools(full,g=>new T.InstancedMesh(g,undefined,1))
+    assert.ok(pools.every(p=>p.geometry===full),'detailed mesh until the tiers are ready')
+    await new Promise(r=>setTimeout(r,50))
+    const counts=pools.map(p=>triangles(p.geometry))
+    assert.ok(counts[1]<counts[0]*.45&&counts[2]<counts[1]&&counts[3]<counts[2],String(counts))
+  }
 })

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Pool,Stage} from './busFleet.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import {Fittings,fittingMaterial} from './carFittings.ts'
+import {farthest} from './vehicleLod.ts'
 
 // A continuous strip behind the glazing. Project in body coordinates so
 // neighbouring panes share the same horizon and interior fittings.
@@ -74,14 +75,14 @@ export function tramDetails(pool:Pool,stage:Stage){
       box(3.75,5.98,side*.96,.24,.05,.28,0x4d4946,-side*.61)
       if(night>.03)stage(lamps,local.makeTranslation(7.602,1.055,side*.54).premultiply(pose),color.setHex(0xffefc6))
       if(braking||night>.03)stage(lamps,local.makeTranslation(-7.228,1.06,side*.56).premultiply(pose),color.setHex(braking?0xff351e:0xd82d1b))
-      if(tier<2){
+      if(tier<farthest){
         box(2.1,3.21,side*.71,1.24,.14,.10,0x53575a)
         box(-2.5,3.21,side*.71,1.24,.14,.10,0x53575a)
       }
     }
     stage(lenses,pose,white)
     for(const x of [2.1,-2.5])box(x,3.26,0,1.36,.09,1.58,0xb9b8ab)
-    if(tier===2)return
+    if(tier===farthest)return
     for(const x of [-6,0,6]){
       box(x,.44,1.306,1.28,.095,.075,0x292d30)
       box(x,1.63,1.313,.036,2.32,.04,0x23282b)
