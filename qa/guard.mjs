@@ -110,6 +110,19 @@ const summary=(list,prefix='')=>prefix
   :{calls:Math.round(mean(list.map(r=>r[0]))),triangles:Math.round(mean(list.map(r=>r[1]))),
     spikeCalls:spike(list.map(r=>r[0])),spikeTriangles:Math.round(spike(list.map(r=>r[1])))}
 
+async function settle(page,id){
+  // Workers and image decoding answer in real time, so a slow machine needs
+  // fewer frames for it than a fast one. Two quiet looks end the wait.
+  for(let quiet=0,n=0,last;quiet<2;n++){
+    if(n>30)throw Error(id+' did not settle')
+    await new Promise(r=>setTimeout(r,700))
+    await run(page,2)
+    const {busy,revision}=await page.evaluate(()=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0,
+      revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}))
+    quiet=busy||revision!==last?0:quiet+1
+    last=revision
+  }
+}
 async function measure(part){
   const report={},frames=12
   await withBrowser(async browser=>{
@@ -133,17 +146,7 @@ async function measure(part){
       },{v,time})
       await arrive(1e5*(2*i+1))
       await run(page,6)
-      // Workers and image decoding answer in real time, so a slow machine needs
-      // fewer frames for it than a fast one. Two quiet looks end the wait.
-      for(let quiet=0,n=0,last;quiet<2;n++){
-        if(n>30)throw Error(id+' did not settle')
-        await new Promise(r=>setTimeout(r,700))
-        await run(page,2)
-        const {busy,revision}=await page.evaluate(()=>({busy:sim.glazing.busy||!!sim.bounce?.busy||sim.district.queue.length>0,
-          revision:[sim.district.shadowRevision,sim.landmarkStream.revision,sim.renderer.info.programs.length].join()}))
-        quiet=busy||revision!==last?0:quiet+1
-        last=revision
-      }
+      await settle(page,id)
       const arrival=summary(await rows(page),'arrival')
       // The overview map takes one block every 250 ms of the held clock and then
       // prepares all its trees in a single frame, which must not be measured.
@@ -205,6 +208,8 @@ async function measure(part){
       await page.evaluate(([x,z,yaw])=>{
         sim.jump({...sim.city.places[0],id:'probe',p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{x,z,yaw});sim.district.load(Infinity)
       },[x,z,yaw])
+      await run(page,6)
+      await settle(page,`${part} shaders at ${x}, ${z}`)
       await run(page,6)
     }
     const refused=await page.evaluate(()=>{
