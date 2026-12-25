@@ -69,6 +69,37 @@ test('browser events omit private values and respect storage, privacy and offlin
   assert.ok(!bodies.join('').includes('private-text'))
 })
 
+test('a check that passes for a person is still labelled as automation on the live site',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const {visitor}=await import('./harness.mjs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function visit(href:string){
+    const events:string[]=[]
+    class Navigator{get webdriver(){return true}}
+    const location=new URL(href),navigator=new Navigator()
+    const context={window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),location,navigator,Navigator,
+      history:{state:null,replaceState:(_state:unknown,_title:string,next:string)=>{location.href=new URL(next,location).href}},
+      URL,URLSearchParams,crypto,fetch:async(_url:string,{body}:{body:string})=>{events.push(body)}}
+    // Playwright sends init scripts to the page as source, so outer variables would be lost there too.
+    runInNewContext('('+visitor.init+')()',context)
+    runInNewContext(source,context)
+    return {href:location.href,webdriver:navigator.webdriver,sent:events.map(body=>JSON.parse(body).properties)}
+  }
+  for(const url of ['https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
+    const {href,webdriver,sent}=visit(url)
+    assert.equal(webdriver,false,'the game still sees a person')
+    assert.deepEqual(sent.map(p=>[p.automation,p.probe]),[['yes','yes']],url)
+    assert.equal(new URL(href).hash,new URL(url).hash)
+    assert.equal(new URL(href).searchParams.get('touch'),new URL(url).searchParams.get('touch'))
+  }
+  // An explicit label wins, and local checks keep the exact URL they opened.
+  for(const url of ['https://www.vltansky.com/zp/?telemetry=probe','http://127.0.0.1:5173/zp/?inspect=qa#damba']){
+    assert.equal(visit(url).href,url)
+  }
+})
+
 test('a recovery includes backoff and failed attempts, and repeats are measured independently',async()=>{
   const {connectionMeter}=await import('../src/telemetry.ts')
   const events:any[]=[]

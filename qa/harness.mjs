@@ -34,7 +34,15 @@ export function launch({args=[],throttle=false,...options}={}){
 // to load the plain page as a person. Set zp-played as well to skip the gesture.
 export const visitor={
   userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
-  init:()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})
+  init:()=>{
+    Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})
+    // Hiding webdriver would count this check as a player in src/telemetry.ts.
+    // Label it after the request, so the site still serves the plain shared URL.
+    const url=new URL(location.href)
+    if(!/^(www\.)?vltansky\.com$/.test(url.hostname)||url.searchParams.has('telemetry'))return
+    url.searchParams.set('telemetry','automation')
+    history.replaceState(history.state,'',url.href)
+  }
 }
 
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
