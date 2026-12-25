@@ -8,24 +8,37 @@ export function apartmentWindows(b:Building,tower:boolean){
     (b.type==='yes'&&!!estimatedFloors(b))
 }
 
+// Seed by the physical opening, never by render order or atlas index.
+function openingSeed(x:number,y:number,z:number){
+  const seed=Math.imul(Math.round(x*4),73856093)^Math.imul(Math.round(y*4),19349663)^
+    Math.imul(Math.round(z*4),83492791)
+  return (seed^(seed>>>13))&255
+}
+
 // Three bytes per vertex. Zero width opts out, including cropped stair
 // panes and the shop quads which bypass Face.pane entirely.
 export class RoomCodes{
   private cells:number[]=[]
   pane(end:number,idx:number,w:number,h:number,x:number,y:number,z:number,inset=false){
     if(idx<0||idx>=12||w<.77||w>3.6||h<.94||h>3.25)return
-    // Seed by the physical opening, never by render order or atlas index.
-    const seed=Math.imul(Math.round(x*4),73856093)^Math.imul(Math.round(y*4),19349663)^
-      Math.imul(Math.round(z*4),83492791)
     // Plain heights stop at 130. Reserve 144..255 for shallow openings
     // without extra attributes. Balcony ranges have zero width instead.
     const height=Math.round(h*40)
-    this.cells.push(end,Math.round(w*40),height+(inset&&height<=111?144:0),(seed^(seed>>>13))&255)
+    this.cells.push(end,Math.round(w*40),height+(inset&&height<=111?144:0),openingSeed(x,y,z))
   }
   // A zero width keeps room projection off. Reserve the other two
   // bytes for a balcony pane's position across one shared light spill.
   balcony(end:number,start:number,stop:number){
     this.cells.push(end,0,1+Math.round(start*254),1+Math.round(stop*254))
+  }
+  // Other glass has no room behind it, only a variant for the shader in
+  // src/windowDressing.ts. Below 32 it stays bare (stairs, doors, curtain
+  // walls), above it may carry blinds or curtains. Later codes override.
+  sash(end:number,idx:number,w:number,h:number,x:number,y:number,z:number,bare:boolean){
+    if(idx<0||idx>=12)return
+    const seed=openingSeed(x,y,z)
+    const plain=bare||w<.77||w>3.6||h<.94||h>3.25
+    this.cells.push(end,0,0,plain?1+seed%31:32+seed%224)
   }
   // Shop glass keeps both room bytes at zero and stores its opening hours
   // in the third one (src/shopHours.ts).

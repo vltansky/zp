@@ -1,3 +1,5 @@
+import {dressedSurface} from './windowDressing.ts'
+
 // Map an eye ray through the wall opening before sampling the shared
 // glass atlas. Keep depth in metres and filter the reveal at pixel scale.
 export const recessedGlass=`
@@ -35,11 +37,12 @@ export const recessedGlass=`
     glassUv=(floor(vMapUv*4.)+.01+.98*clamp(end,0.,1.))*.25;
   }
   vec4 surface=textureGrad(map,glassUv,dFdx(vMapUv),dFdy(vMapUv));
+  vec4 lightsAtGlass=textureGrad(emissiveMap,glassUv,dFdx(vMapUv),dFdy(vMapUv));
+  ${dressedSurface}
   diffuseColor.rgb*=mix(lining,surface.rgb*recessShade,paneCoverage);
   diffuseColor.a*=surface.a;
 `
 
 export const recessedLights=`
-  vec4 lightsAtGlass=textureGrad(emissiveMap,glassUv,dFdx(vMapUv),dFdy(vMapUv));
   totalEmissiveRadiance*=lightsAtGlass.rgb*paneCoverage*recessShade;
 `

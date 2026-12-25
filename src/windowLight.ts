@@ -1,3 +1,5 @@
+import {skyInGlass} from './windowDressing.ts'
+
 // The emission atlas stores a pane mask in alpha, including unlit windows.
 // Frames, doors, number plates and condenser fans share the same draw call.
 export const windowLight=`
@@ -114,6 +116,7 @@ export const windowLight=`
     float reflection=coverage*fresnel;
     outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
+  ${skyInGlass}
   #include <opaque_fragment>`
 
 

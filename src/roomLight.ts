@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {windowDressing} from './windowDressing.ts'
 import atlas from '../assets/window_rooms.webp'
 
 // A shared, mipmapped strip keeps longitude repeatable at the seam.
@@ -13,6 +14,7 @@ export const roomTexture=new T.TextureLoader().loadAsync(atlas).then(t=>{
 export const roomProjection=`
   uniform sampler2D roomStrip;
   varying vec4 roomCode;
+  ${windowDressing}
   vec3 roomInterior(vec2 uv, vec3 delta, vec3 n, float metres){
     vec2 span=roomCode.xy*.025;
     float seed=floor(roomCode.z+.5);
@@ -41,7 +43,7 @@ export const roomProjection=`
     // more slowly than the opposite wall and is independent of the frame.
     vec2 cloth=uv+slope*.154/span;
     float folds=sin(cloth.x*span.x*44.+.44*sin(cloth.y*3.7+seed)+seed);
-    float gathered=.13+fract(seed*.521)*.27+.035*cos(cloth.y*4.+seed);
+    float gathered=curtainReach(seed)+.035*cos(cloth.y*4.+seed);
     float curtain=1.-smoothstep(-.016,.016,min(cloth.x-gathered,1.-cloth.x-gathered*.79));
     // Fade the slats and lace before they alias at street distances.
     float nearPane=1.-smoothstep(6.,15.,metres);

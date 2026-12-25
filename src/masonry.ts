@@ -484,6 +484,9 @@ export class Face {
     this.vertex(buf,[x+w/2,y+h,d],col,a+s,b+s)
     this.vertex(buf,[x-w/2,y+h,d],col,a,b+s)
     buf.quad()
+    // Housing marks its real windows below. Whatever else it glazes is a
+    // stair, a door or a balcony and gets no curtains.
+    buf.rooms?.sash(buf.positions.length/3,idx,w,h,this.x+x*this.u,y,this.z+x*this.v,buf.residential)
   }
   // Doors, galleries and glazing around manually modelled balconies also
   // use the window atlas. Only an explicit room opening may add depth.

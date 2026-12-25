@@ -36,3 +36,22 @@ test('glass codes stay aligned with the original quads across skipped doors, sig
   again.pane(4,6,1.4,1.8,12,70,-182)
   assert.deepEqual(again.pack(4).slice(0,3),packed.slice(60,63))
 })
+
+test('public glass gets a variant without a room, housing windows and balconies keep their own codes',()=>{
+  const codes=new RoomCodes()
+  codes.sash(4,3,1.4,1.8,12,70,-182,false)
+  codes.sash(8,3,1.4,1.8,12,70,-182,true)
+  codes.sash(12,3,7,5,12,70,-182,false)
+  codes.sash(16,13,1.4,1.8,12,70,-182,false)
+  codes.sash(20,3,1.4,1.8,12,70,-182,true)
+  codes.pane(20,3,1.4,1.8,12,70,-182)
+  codes.sash(24,3,1.4,1.8,12,70,-182,true)
+  codes.balcony(24,.5,1)
+  const a=codes.pack(24),code=(quad:number)=>[...a.slice(quad*12,quad*12+3)]
+  assert.deepEqual(code(0).slice(0,2),[0,0])
+  assert.ok(code(0)[2]>=32)
+  for(const bare of [1,2])assert.ok(code(bare)[2]>0&&code(bare)[2]<32)
+  assert.deepEqual(code(3),[0,0,0])
+  assert.equal(code(4)[0],56)
+  assert.deepEqual(code(5),[0,128,255])
+})
