@@ -10,6 +10,7 @@ import {profiles,delegated} from '../src/profiles.ts'
 import {BusNetwork} from '../src/busNetwork.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {Atlas} from '../src/map.ts'
+import {kioskPlans} from '../src/kioskPlans.ts'
 import {World} from '../src/geography.ts'
 import {Batch} from '../src/street.ts'
 import {paintRailEdges} from '../src/railPlatforms.ts'
@@ -78,7 +79,8 @@ function atlasPaths(world:World){
     roads:track('roads',world.city.roads,r=>String(r.id)),
   }
   Object.assign(atlas,{city,map,player:{x:0,z:0,yaw:0,view:0,world},
-    selection:world.city.places[0],labels:civicLabels(world.city),cx:(l+r)*.5,cz:(t+b)*.5,zoom:.5})
+    selection:world.city.places[0],labels:civicLabels(world.city),cx:(l+r)*.5,cz:(t+b)*.5,zoom:.5,
+    mapSize:{width:r-l+1024,height:b-t+1024},stalls:[...kioskPlans(world.cells.values()).values()]})
   Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
   atlas.render()
   return {buildings:[...drawn.buildings],areas:[...drawn.areas],roads:[...drawn.roads],labels:[...labels]}
