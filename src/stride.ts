@@ -187,8 +187,8 @@ function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D,target
 }
 
 export const riseDuration=1.52
-function pose(body:Object3D,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0){
-  const bone=(name:string)=>body.getObjectByName(name)!
+function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0){
+  const bone=(name:string)=>bones.get(name)!
   const pelvis=bone('pelvis'),idle=motion==='Idle',running=motion==='Run'
   const cycle=phase*Math.PI*2
   const hips=pos(pelvis)
@@ -344,11 +344,13 @@ export function naturalStride(body:Object3D,clips:AnimationClip[]){
 }
 
 export function* strideSteps(body:Object3D,clips:AnimationClip[]){
+  const bones=new Map<string,Object3D>()
+  body.traverse(o=>{if(o.name&&!bones.has(o.name))bones.set(o.name,o)})
   // Capture the ankle socket in bind space before any clip retargets it.
   const cuffs=new Map<Object3D,Vector3>()
   for(const side of ['l','r']){
-    const foot=body.getObjectByName('foot_'+side)!
-    cuffs.set(foot,body.getObjectByName('calf_'+side)!.worldToLocal(pos(foot)))
+    const foot=bones.get('foot_'+side)!
+    cuffs.set(foot,bones.get('calf_'+side)!.worldToLocal(pos(foot)))
   }
   const mixer=new AnimationMixer(body)
   const idle=AnimationClip.findByName(clips,'Idle')!
@@ -372,7 +374,7 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
     const times=Array.from({length:count+1},(_,i)=>i/count*duration)
     const tracks=source.tracks.filter(t=>!t.name.endsWith('.scale')).map(track=>{
       const [name,key]=track.name.split('.')
-      const node=body.getObjectByName(name)!
+      const node=bones.get(name)!
       return {track,node,key,values:[] as number[]}
     })
     mixer.clipAction(source).play()
@@ -380,7 +382,7 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
       yield
       mixer.setTime(striding||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
-      pose(body,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
+      pose(bones,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
         boarding?{coach:name==='BoardCoach',exit:name==='ExitVan',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
       for(const {node,key,values} of tracks){
         values.push(...(key==='quaternion'?node.quaternion:node.position).toArray())

@@ -1,4 +1,5 @@
 import {MiniLayer} from './miniLayer.ts'
+import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
@@ -26,11 +27,16 @@ function nearbyStreets(world:World,x:number,z:number,across:number,down:number):
   return {roads,areas,buildings,walks}
 }
 type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas'][number]>;buildings:Iterable<City['buildings'][number]>;walks:Iterable<{p:Point;to?:Point}>}
+type Size={width:number;height:number}
+type MiniDraw={at:number;x:number;z:number;heading:number;goalX:number;goalZ:number;guide:Atlas['guide'];width:number;height:number}
 export class Atlas{
   private readonly streets:MiniLayer
   private cone?:CanvasGradient
   private pois?:ReturnType<typeof atlasPois>
   private zoomTools:HTMLElement|null
+  private miniSize?:Size
+  private mapSize?:Size
+  private miniDraw?:MiniDraw
   city:City
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
@@ -73,12 +79,42 @@ export class Atlas{
       g.fillStyle='#222d2b';g.fillRect(x-across,z-down,across*2,down*2)
       this.ground(g,x,z,k,Math.hypot(across,down),nearbyStreets(world,x,z,across,down),true)
     })
+    // Cache CSS canvas dimensions via ResizeObserver + resize so render() never forces layout reflows.
+    this.refreshSize()
+    if(typeof ResizeObserver==='function'){
+      const observer=new ResizeObserver(entries=>{
+        for(const entry of entries){
+          const size={width:Math.round(entry.contentRect.width),height:Math.round(entry.contentRect.height)}
+          if(entry.target===this.mini)this.miniSize=size
+          else if(entry.target===this.map)this.mapSize=size
+        }
+      })
+      observer.observe(this.mini)
+      observer.observe(this.map)
+    }
+    if(typeof window!=='undefined')window.addEventListener('resize',()=>this.refreshSize())
     this.fit()
   }
+  refreshSize(mini?:boolean){
+    if(mini!==false&&this.mini)this.miniSize={width:this.mini.clientWidth,height:this.mini.clientHeight}
+    if(mini!==true&&this.map)this.mapSize={width:this.map.clientWidth,height:this.map.clientHeight}
+  }
+  private size(mini:boolean):Size{
+    const canvas=mini?this.mini:this.map
+    let cached=mini?this.miniSize:this.mapSize
+    if(!cached||!cached.width||!cached.height){
+      cached={width:canvas.clientWidth,height:canvas.clientHeight}
+      if(mini)this.miniSize=cached
+      else this.mapSize=cached
+    }
+    return cached
+  }
   fit(){
+    this.refreshSize(false)
+    const {width,height}=this.size(false)
     const [l,t,r,b]=this.city.bounds
     this.cx=(l+r)/2;this.cz=(t+b)/2
-    this.zoom=Math.min(this.map.clientWidth/(r-l),this.map.clientHeight/(b-t))*.96
+    this.zoom=Math.min(width/(r-l),height/(b-t))*.96
   }
   // Everything that stays in place: water, parks, houses, streets and kiosks.
   private ground(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,radius:number,streets:Streets,mini:boolean){
@@ -121,14 +157,26 @@ export class Atlas{
   }
   render(mini=false){
     const canvas=mini?this.mini:this.map
-    if(!canvas.clientWidth)return
-    const ratio=Math.min(2,devicePixelRatio||1),width=canvas.clientWidth,height=canvas.clientHeight
+    const {width,height}=this.size(mini)
+    if(!width||!height)return
+    const {x,z,yaw,view,world}=this.player
+    // Throttle mobile minimap redraws to <=20 Hz unless movement, heading, route, or size changed.
+    if(mini&&device.mobile){
+      const now=performance.now(),heading=yaw+view
+      const goalX=this.goal?.[0]??NaN,goalZ=this.goal?.[1]??NaN
+      const prev=this.miniDraw
+      if(prev&&now-prev.at<50&&prev.width===width&&prev.height===height&&
+        Object.is(goalX,prev.goalX)&&Object.is(goalZ,prev.goalZ)&&this.guide===prev.guide&&
+        Math.hypot(x-prev.x,z-prev.z)<=1.5&&
+        Math.abs(Math.atan2(Math.sin(heading-prev.heading),Math.cos(heading-prev.heading)))<=.08)return
+      this.miniDraw={at:now,x,z,heading,goalX,goalZ,guide:this.guide,width,height}
+    }
+    const ratio=Math.min(mini&&device.mobile?1.5:2,devicePixelRatio||1)
     // Setting the size drops the canvas memory, even to the same value.
     const wide=Math.floor(width*ratio),high=Math.floor(height*ratio)
     if(canvas.width!==wide)canvas.width=wide
     if(canvas.height!==high)canvas.height=high
     const g=canvas.getContext('2d')!
-    const {x,z,yaw,view,world}=this.player
     const cx=mini?x:this.cx,cz=mini?z:this.cz,k=mini?width/228:this.zoom
     const radius=Math.hypot(width,height)*.5/k
     const blocks=mini||k>.4?roadBlocks(world):[]
@@ -191,7 +239,7 @@ export class Atlas{
       g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?'Г':'Ч',0,3.2)
       g.restore()
     }
-    if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini)
+    if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -215,8 +263,8 @@ export class Atlas{
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
   }
   // On the minimap the closest caller outside the circle waits at its rim.
-  private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean){
-    const rim=mini?this.mini.clientWidth/2/k-9/k:Infinity
+  private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number){
+    const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
     for(const [i,{who,p,d}] of list.entries()){
       if(d>rim&&i)break

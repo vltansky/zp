@@ -355,7 +355,16 @@ export const encodeSpecies=(species:number)=>1+(species+1)*.01
 const yieldLeafSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
 function leafArrayStack(paths:readonly string[],srgb:boolean){
   const size=device.mobile?256:512,depth=paths.length
-  const placeholder=new T.DataArrayTexture(new Uint8Array(4*depth),1,1,depth)
+  const init=new Uint8Array(4*depth)
+  // Neutral tangent-space flat normal (0, 0, 1) so normal-map reads stay smooth
+  // if foliage draws on mobile before the background normal decode completes.
+  if(!srgb){
+    for(let i=0;i<depth;i++){
+      const o=i*4
+      init[o]=128;init[o+1]=128;init[o+2]=255;init[o+3]=255
+    }
+  }
+  const placeholder=new T.DataArrayTexture(init,1,1,depth)
   placeholder.minFilter=T.LinearFilter
   placeholder.magFilter=T.LinearFilter
   placeholder.wrapS=placeholder.wrapT=T.RepeatWrapping
@@ -410,7 +419,11 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
 
 const leafDiffuseArray=leafArrayStack(diffuseSrcs,true)
 const leafNormalArray=leafArrayStack(maps,false)
-export const leafArraysReady=Promise.all([leafDiffuseArray.ready,leafNormalArray.ready]).then(()=>{})
+// On normal mobile boot, only block on diffuse so leafNormalArray decodes and
+// swaps in asynchronously without delaying first frame; ?qa/?reference and desktop wait for both.
+export const leafArraysReady=(device.mobile&&!eagerLeafPack
+  ?leafDiffuseArray.ready
+  :Promise.all([leafDiffuseArray.ready,leafNormalArray.ready])).then(()=>{})
 
 // 12 species x 4 silhouette rows = 48 vec4(leftX, rightX, y, v), copied from
 // canopyCards so unified cards match each species' exact inscribed geometry.

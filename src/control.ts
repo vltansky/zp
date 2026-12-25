@@ -107,6 +107,8 @@ export class Controls{
   // A key and several fingers can hold the same action. A stale release
   // must only affect its own press, including after a focus change.
   private held=new Map<string|number,string>()
+  private stickRadius=0
+  private readStickRadius(){return this.stickRadius=el('base').offsetWidth/2}
   private press(source:string|number,code:string){
     this.held.set(source,code)
     this.keys.add(code)
@@ -120,6 +122,7 @@ export class Controls{
     if(!pending.size)return
     for(const [id,code] of held)this.press(id,code)
     this.thumb=thumb;this.stick()
+    this.readStickRadius()
     const controller=new AbortController(),{signal}=controller
     const end=(e:PointerEvent)=>{
       if(!pending.delete(e.pointerId))return
@@ -128,7 +131,7 @@ export class Controls{
       if(!pending.size)controller.abort()
     }
     window.addEventListener('pointermove',e=>{
-      if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,el('base').offsetWidth/2))this.stick()
+      if(pending.has(e.pointerId)&&this.thumb.move(e.pointerId,e.clientX,e.clientY,this.stickRadius||this.readStickRadius()))this.stick()
     },{signal})
     window.addEventListener('pointerup',end,{signal})
     window.addEventListener('pointercancel',end,{signal})
@@ -356,7 +359,7 @@ export class Controls{
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
     for(const dlg of [places,settings,search.dialog])
-      dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);this.paused=!!document.querySelector('dialog[open]');this.last=0}
+      dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);if(dlg===places)atlas.refreshSize();this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
@@ -865,16 +868,17 @@ export class Controls{
     }
     // The stick appears under the left thumb and returns to its rest place.
     const zone=el('stick'),base=el('base')
+    this.stickRadius=base.offsetWidth/2
     // Clamp only the artwork. Moving the input origin makes edge taps steer before a drag.
     zone.onpointerdown=e=>{
-      const r=base.offsetWidth/2,box=zone.getBoundingClientRect()
+      const r=this.stickRadius=base.offsetWidth/2,box=zone.getBoundingClientRect()
       const x=clamp(e.clientX,box.left+r+4,box.right-r),y=clamp(e.clientY,box.top+r,box.bottom-r-4)
       if(this.paused&&!this.photo.active||!this.thumb.down(e.pointerId,e.clientX,e.clientY))return
       zone.setPointerCapture(e.pointerId)
       base.style.left=x-box.left-r+'px';base.style.bottom=box.bottom-y-r+'px'
       this.stick()
     }
-    zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,base.offsetWidth/2))this.stick()}
+    zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,this.stickRadius||this.readStickRadius()))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
     for(const b of el('pad').querySelectorAll('button')){
       b.onpointerdown=e=>{
@@ -882,7 +886,7 @@ export class Controls{
       }
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
     }
-    window.addEventListener('resize',()=>{if(places.open)atlas.render();this.last=0})
+    window.addEventListener('resize',()=>{this.stickRadius=base.offsetWidth/2;if(places.open)atlas.render();this.last=0})
     // Browsers expose a pad after its first button press. Until then the
     // frame never touches the API, so play without one is unchanged.
     let pads=!!connectedPad(navigator)

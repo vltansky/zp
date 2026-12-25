@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
@@ -483,8 +484,12 @@ function tyre(m:T.MeshStandardMaterial,list:T.Vector2[],radius:number){
 
 function texture(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
-  canvas.width=width;canvas.height=height
-  draw(canvas.getContext('2d')!)
+  const cap=device.mobile?Math.min(1,device.textureSize/Math.max(width,height)):1
+  canvas.width=Math.max(1,Math.round(width*cap))
+  canvas.height=Math.max(1,Math.round(height*cap))
+  const c=canvas.getContext('2d')!
+  if(cap<1)c.scale(canvas.width/width,canvas.height/height)
+  draw(c)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   return map

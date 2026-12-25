@@ -6,7 +6,7 @@ const recoverySeconds=2
 // A cut to .82 or below removes a third to two thirds of the pixels. When
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
 const helped=.93
-const judgedStep=4
+const judgedStep=3
 // Wait between attempts whose answer is unlikely to change.
 const firstWait=8,longestWait=160
 // The full picture goes away again at once when the small one was this much

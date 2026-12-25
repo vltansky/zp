@@ -80,9 +80,11 @@ export function finish(map:T.Texture){
 // Original non-lettering paint marks reproduce the colours and extent of the
 // street art without importing a photograph or repeating the same tag across walls.
 export function marks(){
+  const scale=device.mobile?.5:1
   const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=768
+  canvas.width=1024*scale;canvas.height=768*scale
   const c=canvas.getContext('2d')!
+  if(scale!==1)c.scale(scale,scale)
   c.lineCap=c.lineJoin='round'
   for(let k=0;k<3;k++){
     c.save();c.translate(0,k*256)
@@ -119,7 +121,7 @@ export function marks(){
     }
     c.restore()
   }
-  const pix=c.getImageData(0,0,1024,768)
+  const pix=c.getImageData(0,0,canvas.width,canvas.height)
   for(let i=3;i<pix.data.length;i+=4)pix.data[i]*=.46+hash(i)*.56
   c.putImageData(pix,0,0)
   const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)

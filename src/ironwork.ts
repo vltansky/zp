@@ -1,5 +1,6 @@
 import {paint} from './startupPaint.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {random,type World} from './geography.ts'
 import {slope} from './groundShade.ts'
 import type {Batch} from './street.ts'
@@ -73,7 +74,7 @@ function casting(lid:boolean,pair:boolean,slant:boolean){
 // the tile origin only, so clear the tint after selecting its UV rectangle.
 function ironAtlas(){
   const sheet=document.createElement('canvas')
-  sheet.width=1536;sheet.height=640
+  sheet.width=device.mobile?512:1536;sheet.height=device.mobile?213:640
   paint(draw(sheet))
   const map=uploadOnce(new T.CanvasTexture(sheet))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
@@ -104,6 +105,7 @@ export function ironwork(batch:Batch,w:World,{x,z,angle,kind,seed}:Fitting){
 
 function* draw(sheet:HTMLCanvasElement){
   const ctx=sheet.getContext('2d')!
+  if(sheet.width!==1536||sheet.height!==640)ctx.scale(sheet.width/1536,sheet.height/640)
   for(let i=0;i<5;i++){
     const tile=casting(i===4,i===2||i===3,i%2===1)
     // Canvas rows start at the top. UV row zero samples the bottom row.
