@@ -315,5 +315,19 @@
     "source": "https://www.ucrdc.org/holodomor-monuments/zaporizh.html",
     "credit": "UCRDC",
     "check": "Compare the full cross, stele and mourning figure."
+  },
+  {
+    "id": "slavutych",
+    "x": -956,
+    "z": -1034,
+    "yaw": -1.13,
+    "pitch": 0.09,
+    "hour": 14,
+    "fov": 66,
+    "width": 1280,
+    "height": 800,
+    "source": "https://commons.wikimedia.org/wiki/Category:Slavutych-Arena",
+    "credit": "Alexey Novik, V&A Dudush, Wikimedia Commons",
+    "check": "Compare the west stand: glazed boxes, stepped roof, cream and orange seats, yellow aisles."
   }
 ]

@@ -1,3 +1,4 @@
+import {arenaBarriers,arenaGrade} from './arenaPlan.ts'
 import type {Point} from './types.ts'
 
 // East/south metres. The main field follows OSM way 100950791 and the
@@ -9,7 +10,7 @@ export const fields:Field[]=[
   {x:-197.33,z:-341.94,alt:73.55,angle:Math.atan2(-40.43,51.36),l:32,b:20.8,gate:0,small:true},
 ]
 export function grounds(x:number,z:number,base:number){
-  if(x< -267||x> -31||z< -455||z> -173)return base
+  if(x< -267||x> -31||z< -455||z> -173)return arenaGrade(x,z,base)
   let value=base
   for(const f of fields){
     const a=Math.cos(f.angle),b=Math.sin(f.angle),u=x-f.x,v=z-f.z
@@ -31,6 +32,7 @@ export function fences(f:Field):Segment[]{
   return edges
 }
 export function sportsBarriers(line:(p:Point,q:Point,r:number)=>void){
+  arenaBarriers(line)
   for(const f of fields){
     const a=Math.cos(f.angle),b=Math.sin(f.angle)
     const point=(x:number,z:number):Point=>[f.x+x*a-z*b,f.z+x*b+z*a]

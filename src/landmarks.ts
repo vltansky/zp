@@ -19,6 +19,8 @@ import {bell,film,polishedGranite,sheet} from './fountainWater.ts'
 import {bloom} from './flowerbeds.ts'
 import {poolJets,promenadeBeds,alongBoulevard,boulevardLights,basinKind,clockAngle} from './boulevard.ts'
 import {football} from './football.ts'
+import {slavutychArena} from './slavutychArena.ts'
+import {arenaCampus,arenaCentre} from './arenaPlan.ts'
 import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {pintaBasin} from './pintaBasin.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
@@ -576,6 +578,7 @@ export function landmarks(w:World){
     add('fountain-'+item.p.join(','),[item.p,...(mappedPool(item)??[])],64,out=>fountain(w,out,group,item))
   }
   stamp('union-garden',[gardenCenter,...gardenArcs.flat()],10,s=>unionGarden(s,w,plant))
+  if(w.city.campuses?.some(c=>c.id===arenaCampus))stamp('slavutych-arena',[arenaCentre],95,(s,out)=>slavutychArena(w,s,out))
   stamp('football-grounds',fields.map(({x,z})=>[x,z]),75,s=>football(s))
   if(w.city.buildings.some(b=>b.id===gymnasiumId))stamp('gymnasium-fence',[
     schoolAt(campus.west,campus.street),schoolAt(campus.east,campus.street),

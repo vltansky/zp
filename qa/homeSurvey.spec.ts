@@ -26,7 +26,7 @@ const roads=city.roads.map(r=>({p:r.p,foot:/foot|path|step|pedestrian|cycle|trac
 const world=new World(city),before=new World(bare)
 
 test('surveyed roofs keep only the keys the district split can stream',()=>{
-  assert.equal(homes.length,25349)
+  assert.equal(homes.length,25345)
   assert.equal(new Set(homes.map(b=>b.id)).size,homes.length)
   const rows:number[][]=JSON.parse(readFileSync('data/homeSurvey.json','utf8'))
   assert.ok(rows.every(r=>r[1]<=2&&r.length>=10&&r.length%2===0))

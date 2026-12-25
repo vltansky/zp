@@ -13,7 +13,7 @@ const meshGreen=0x23543d,steel=0x797f7e
 const turf=texture(grass)
 const surround=texture(stone);surround.repeat.set(18,.7)
 const path=new T.MeshStandardMaterial({map:surround,roughness:.92})
-function pitch(l:number,b:number,small:boolean){
+export function pitchPaint(l:number,b:number,small:boolean){
   const canvas=document.createElement('canvas')
   const scale=Math.min(1,device.textureSize/2048)
   canvas.width=Math.max(1,Math.round(2048*scale));canvas.height=Math.max(1,Math.round(1024*scale))
@@ -85,7 +85,7 @@ const fence=grid(false),net=grid(true)
 const meshPlane=new T.PlaneGeometry()
 const lid=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
 const goalWhite=0xe6e6d7
-function goal(s:Site,x:number,w:number,dir:number,small:boolean){
+export function goal(s:Site,x:number,w:number,dir:number,small:boolean){
   const h=small?2:2.44
   for(const z of [-w,w]){
     s.bar(x,.02,z,x,h,z,.121,goalWhite)
@@ -131,7 +131,7 @@ export function football(s:Site){
   for(const f of fields){
     const {x,z,l,b,angle,alt,small}=f
     s.at(x,alt,z,-angle)
-    s.put(0,.048,0,l*2,1,b*2,0xffffff,floor,pitch(l,b,small))
+    s.put(0,.048,0,l*2,1,b*2,0xffffff,floor,pitchPaint(l,b,small))
     for(const side of [-1,1]){
       s.put(0,.036,side*(b+1.01),l*2+4,1,2.08,0xc6bca8,floor,path)
       s.put(side*(l+1.01),.036,0,b*2,1,2.08,0xc6bca8,floor,path,Math.PI/2)

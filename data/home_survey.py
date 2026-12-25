@@ -62,6 +62,8 @@ keep = sh.STRtree(
     + [sh.Point(*i["p"]).buffer(9) for i in world["items"] if i["type"] == "bus_stop"]
     + [sh.Point(*d["p"][0]).buffer(9) for d in details if d["kind"] in ("bus_stop", "shelter")]
     + [sh.Polygon(g).buffer(4) for g in markets]
+    # The stands of Slavutych Arena are drawn by src/slavutychArena.ts.
+    + [sh.Polygon(c["p"]).buffer(12) for c in world["campuses"] if c["id"] == "w95359781"]
     # Measured avenue trees keep the clearance they were placed with.
     + [
         sh.Point(x, z).buffer(max(2.6, h * 0.23) + 0.3)

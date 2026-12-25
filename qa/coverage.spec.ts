@@ -23,7 +23,7 @@ test('home is the mapped three-storey building on the former Pravdy street',()=>
 
 test('the map destinations have dry spawn points, a forward view and a finite ground elevation',()=>{
   const ids=['home','alef','zieit','damba','april','bulvar','balka','college','station','island','circus','festival','metalurh','city-hall','dovzhenko',
-    'rainbow','dk','prince','steel','industry','plane','bucket','cross']
+    'rainbow','dk','prince','steel','industry','plane','bucket','cross','slavutych']
   assert.deepEqual(new Set(places.keys()),new Set(ids))
   assert.equal(city.places.length,ids.length)
   for(const {id,p,target} of places.values()){
