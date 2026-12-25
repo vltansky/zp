@@ -45,24 +45,12 @@ export function unionLawns(c:Cell){
   return c.areas.find(a=>a.type==='park'&&inArea(...gardenCenter,a))
 }
 
-// Paint wear into the material channels, then use coverage alone for
+// Paint wear over the pale pad, then use coverage alone for
 // contact occlusion. Kept on the terrain so it follows the slope at all LODs.
 function playSoil(g:CanvasRenderingContext2D){
   const rnd=random(2010)
   const {tracks:[tx,tz],swings:[sx,sz],tower:[hx,hz],roundabout:[rx,rz]}=playSites
   g.save()
-  g.beginPath()
-  g.moveTo(...playClearing[0])
-  for(const p of playClearing.slice(1))g.lineTo(...p)
-  g.closePath()
-  g.lineJoin='round'
-  g.strokeStyle='#60000045'
-  for(const width of [1.7,.95,.46]){
-    g.lineWidth=width
-    g.stroke()
-  }
-  g.fillStyle='#350613'
-  g.fill()
   const spot=(x:number,z:number,w:number,d:number,ink:string)=>{
     g.save()
     g.translate(x,z)
@@ -80,9 +68,6 @@ function playSoil(g:CanvasRenderingContext2D){
     spot(tx,tz+side*1.44,1.04,1.4,'#080035')
   }
   spot(hx,hz+2,.98,1.19,'#080035')
-  for(const [x,z] of playClearing)for(let i=0;i<14;i++){
-    spot(x+1.7*rnd()-.85,z+1.7*rnd()-.85,.13+rnd()*.58,.13+rnd()*.44,'#90000088')
-  }
   g.globalCompositeOperation='destination-out'
   for(const [x,z] of playTrees){
     spot(x,z,4.5,4.3,'#00000053')

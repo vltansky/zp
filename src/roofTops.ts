@@ -13,7 +13,7 @@ export function roofTop(w:Pick<World,'height'>,b:Building):RoofTop{
   let base=0,low=Infinity
   for(const [x,z] of b.p){const y=w.height(x,z);base+=y/b.p.length;low=Math.min(low,y)}
   const {levels,rise,flat,small,hall,stall}=style
-  const tall=levels*rise+(style.levels<2&&small?.2:.66)
+  const tall=levels*rise+(small?style.levels<2?.2:.14:.66)
   const pitched=b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
   return {base:low,eaves:base+tall,top:base+Math.max(tall+(pitched?3.2:levels>4?2.6:1),b.height??0),pitched,style}
 }

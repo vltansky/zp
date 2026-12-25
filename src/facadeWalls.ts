@@ -57,7 +57,7 @@ import {railStation} from './railStation.ts'
 import {hallFront} from './publicHalls.ts'
 import {marketHall} from './marketHall.ts'
 import {marketRow} from './marketRows.ts'
-import {alefFront,alefGrille,alefPlinth} from './alefFront.ts'
+import {alefFront,alefGrille,alefPlinth,alefSide} from './alefFront.ts'
 import {classroomFrame} from './classroomFrame.ts'
 import {centralLoggia} from './centralLoggias.ts'
 import {tenantSeed} from './wingGrade.ts'
@@ -511,6 +511,7 @@ export function facadeWalls(s:WallScope){
     }
     if(gate?.front&&tunnel?.lavrov&&w<12)continue
     if(!gate&&faces&&cornices.has(id))classical(f,y,rise,top,shops)
+    if(lod<2&&id===alefFront.id&&a===p[alefFront.edge]){alefSide(f,y,rise,top,elevation,lod);continue}
     if(faces&&id===alefFront.id&&a===p[alefFront.edge+1]){
       alefPlinth(f,y,top)
       // Service fittings are visible in the oblique view. Positions are

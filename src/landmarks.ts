@@ -560,7 +560,7 @@ export function landmarks(w:World){
   const upperPark=[jumpingCentre,roundGarden,...artFrames,...medians.flatMap(([a,b]):Point[]=>[[medianX,a],[medianX,b]]),
     ...labourBeds.map(({p}):Point=>[...p])]
   add('labour-garden',upperPark,18,out=>labourGarden(w,new Site(),out,plant))
-  add('labour-playground',[...Object.values(playSites),...playTrees,[473,797]],20,out=>drawPlayground(w,new Site(),out))
+  add('labour-playground',[...Object.values(playSites),...playTrees,[551,563]],20,out=>drawPlayground(w,new Site(),out))
   recreationSites(w,()=>new Site(),add)
 
   const pools=w.city.areas.filter(a=>basinKind(a))

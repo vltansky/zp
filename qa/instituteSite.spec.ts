@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {inside,World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
+import * as plan from '../src/institutePlan.ts'
 import {civicLabels} from '../src/schoolSites.ts'
 import type {City,Point} from '../src/types.ts'
 
@@ -95,4 +96,14 @@ test('Tavria turns around in the lot and returns to Kyiashka under vehicle physi
   }
   assert.ok(metres>275&&metres<290)
   assert.ok(Math.hypot(x-p.x,z-p.z)<.7)
+})
+
+test('the 2016 fence closes the court and leaves its gate and side gate open',()=>{
+  const {courtPoint,fenceDepth,frontPosts,gateHalf}=plan
+  const hit=(u:number)=>[-.6,-.3,0,.3,.6].some(d=>world.wall(...courtPoint(u,fenceDepth+d),.32))
+  for(let u=-gateHalf+.9;u<=gateHalf-.9;u+=.3)assert.ok(!hit(u),'the main gate is blocked at '+u)
+  const spans=frontPosts.slice(1).map((u,i)=>[frontPosts[i],u]).filter(([,u])=>u!==gateHalf)
+  assert.ok(spans.length>4)
+  for(const [a,b] of spans)assert.ok(hit((a+b)/2),'the fence is open between '+a+' and '+b)
+  for(let d=20;d<30;d+=.25)assert.ok(!world.wall(...courtPoint(0,d),.32),'the walk to the lot is blocked at '+d)
 })

@@ -42,19 +42,18 @@ function sports(s:Site,kind:Equipment){
       s.put(0,h-.05,i,1.38,.1,1,orange)
     }
   }else{
-    s.bar(0,-.07,0,0,3.51,0,.144,steel)
-    s.bar(0,2.1,0,0,3.2,1.16,.074,steel)
-    s.bar(0,3.47,0,0,3.47,1.21,.102,steel)
-    s.put(0,3.37,1.23,1.8,1.09,.09,white)
-    for(const d of sides){
-      s.put(d*.308,3.23,1.28,.04,.46,.02,red)
-      s.put(0,3.23+d*.216,1.28,.65,.04,.02,red)
+    // A generic seat trainer of the municipal kind. The 2016 panoramas show
+    // blue frames through the trees, the exact machines are not legible.
+    s.bar(0,-.12,-.42,0,1.86,-.42,.11,blue)
+    s.put(0,1.9,-.42,.17,.06,.17,yellow,disk)
+    for(const side of sides){
+      s.bar(0,1.62,-.42,side*.38,1.42,-.05,.048,blue)
+      s.bar(side*.38,1.42,-.05,side*.38,1.05,.12,.036,yellow)
     }
-    s.put(0,3.05,1.535,.47,.48,.47,orange,ring)
-    for(let i=0;i<12;i++){
-      const a=i*tau/12
-      s.bar(.23*Math.cos(a),3.05,1.535+.23*Math.sin(a),.154*Math.cos(a),2.68,1.535+.154*Math.sin(a),.012,white)
-    }
+    s.bar(0,.42,-.42,0,.42,.38,.074,blue)
+    s.bar(0,-.12,.38,0,.42,.38,.074,blue)
+    s.put(0,.49,.27,.4,.055,.36,yellow)
+    s.put(0,.78,.47,.38,.42,.05,yellow)
   }
 }
 
@@ -144,7 +143,7 @@ function lower(s:Site,kind:Equipment,x:number){
 
 function draw(s:Site,kind:Equipment,x:number){
   switch(kind){
-    case 'basket':case 'basketBack':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
+    case 'trainer':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
     default:return lower(s,kind,x)
   }
 }
@@ -163,7 +162,7 @@ export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
     const s=make()
     s.coating=painted
     for(const [kind,x,z] of cluster){
-      s.at(x,w.ground(x,z),z,kind==='basketBack'||kind==='bench'&&x>510?Math.PI:0)
+      s.at(x,w.ground(x,z),z,kind==='bench'&&x>510?Math.PI:0)
       draw(s,kind,x)
       if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
     }

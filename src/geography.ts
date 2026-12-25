@@ -9,6 +9,7 @@ import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
+import {plazaGrade,plazaGround,withKyiashkaPlaza} from './kyiashkaPlaza.ts'
 import {academy226,academyApronExcludesCar,addAcademyPaving} from './academy226Plan.ts'
 import {lobanovKindergarten,lobanovPaving} from './lobanovCourtyardPlan.ts'
 import {addGagarina129} from './gagarina129Plan.ts'
@@ -239,7 +240,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
-    city=withInstituteSite(city)
+    city=withKyiashkaPlaza(withInstituteSite(city))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
@@ -377,8 +378,8 @@ export class World {
     const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
     const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
     // Use a single grade for walking, the mesh and the stone bases.
-    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface)
-    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)
+    const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
+    const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.damCrossingList=[...this.damCrossings.values()]
     this.height=hydroBanks(this.damCrossings,poolGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z)))
@@ -723,6 +724,7 @@ export class World {
     }
     let y=stairGrade(x,z,this.height(x,z),this.height)
     y=parkGround(x,z,y,this.height)
+    y=plazaGround(x,z,y,this.height)
     y=dkGrade(x,z,this.height,y)
     y=palaceGrade(x,z,this.height,y)
     y=councilGround(x,z,y,this.height)

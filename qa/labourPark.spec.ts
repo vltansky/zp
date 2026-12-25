@@ -116,16 +116,20 @@ test('the 2012 art promenade leaves both lanes and each cross path walkable',()=
   }
 })
 
-test('2010 play equipment leaves the approach from the Il-18 and the path behind the swings open',()=>{
+test('2010 play equipment stands on the pad by Pivdennoukrainska 17 and leaves its middle and the aircraft apron open',()=>{
   const blocked=buildLandmarkObstacles(world.city)
-  const grounds=world.city.areas.filter(a=>a.type==='playground'&&inArea(473,796,a))
+  const grounds=world.city.areas.filter(a=>a.type==='playground'&&inArea(551,562,a))
   assert.equal(grounds.length,1)
-  for(const [x,z] of [[473,796],[474,790],[474,791.6],[478.21,791],[479.79,791],[468,792]]){
+  for(const [x,z] of [[551,562],[552,556],[552,557.6],[556.21,557],[557.79,557],[546,558]]){
     assert.ok(inArea(x,z,grounds[0]))
     assert.ok(blocked(x,z,.25),String([x,z]))
   }
-  for(let x=467;x<=492;x+=.25)assert.equal(blocked(x,793.5,.34),false,String(x))
-  for(let z=790;z<=812;z+=.25)assert.equal(blocked(476,z,.34),false,String(z))
+  for(let x=545;x<=570;x+=.25)assert.equal(blocked(x,559.5,.34),false,String(x))
+  for(let z=555;z<=568;z+=.25)assert.equal(blocked(554,z,.34),false,String(z))
+  // #175: nothing of the group remains by the Il-18, and no basketball posts.
+  for(const [x,z] of [[473,796],[474,790],[478.21,791],[468,792],[476,788],[553,570]]){
+    assert.equal(blocked(x,z,.25),false,String([x,z]))
+  }
   const trail=road(1354162207)
   for(const p of grounds[0].p){
     assert.ok(distance(p,nearest(...p,trail.p[0],trail.p[1]))>trail.w/2)
@@ -133,16 +137,16 @@ test('2010 play equipment leaves the approach from the Il-18 and the path behind
 })
 
 test('playground shade stays on the perimeter without closing the photo sightlines',()=>{
-  const cell=world.at(3,6)
+  const cell=world.at(4,4)
   assert.ok(cell)
-  const ground=cell.areas.find(a=>a.type==='playground'&&inArea(473,796,a))
+  const ground=cell.areas.find(a=>a.type==='playground'&&inArea(551,562,a))
   assert.ok(ground)
   const fixtures=parkWalks(world,cell)
   for(const [x,z] of playTrees){
     assert.equal(fixtures.filter(f=>f.kind==='tree'&&f.shade&&f.x===x&&f.z===z).length,1)
     assert.ok(!inArea(x,z,ground)&&!world.wall(x,z,.4))
-    for(const target of [[474,790],[479,791],[468,792]] as Point[]){
-      assert.ok(distance([x,z],nearest(x,z,[473,799.4],target))>1)
+    for(const target of [[552,556],[557,557],[546,558]] as Point[]){
+      assert.ok(distance([x,z],nearest(x,z,[551,565.4],target))>1)
     }
   }
 })
@@ -182,7 +186,7 @@ test('park recreation stays off mapped paths and has a solid core in every activ
     const z=area.p.reduce((sum,p)=>sum+p[1],0)/area.p.length
     assert.ok(clearParkPlanting(x,z))
   }
-  for(const [x,z] of [[536,295],[539,298],[543,302],[549,306],[546,559],[552,591],[479,791]]){
+  for(const [x,z] of [[536,295],[539,298],[543,302],[549,306],[549,559],[552,591],[557,557]]){
     assert.equal(blocked(x,z,.32),false,String([x,z]))
   }
 })

@@ -24,62 +24,75 @@ export function onAlefWalk(u:number,d:number){
   return false
 }
 
+// The panorama of August 2016 shows turquoise mesh on wide flat posts with a
+// thinner one between them. The dense dark bars of the 2021–2024 pictures are
+// a later fence. A closed wicket stands 21 m from the eastern corner.
+const teal=0x24767a,wide=0x1f6c74,wire=0x4d8a88
+const alefWicket=21.3
+type Run=(at:number)=>[u:number,d:number]
+
 export function schoolRailing(f:Face,height:Elevation,lod:number){
   const d=alefFront.depth
   const {end,railEnd,sideStart,limit}=alefPassage
-  const grade=(u:number)=>height(f.x+f.u*u-f.v*d,f.z+f.v*u+f.u*d)
-  const post=0x164b3e
-  function run(start:number,stop:number){
-    const n=Math.round((stop-start)/2.6),span=(stop-start)/n
+  const grade=(u:number,v:number)=>height(f.x+f.u*u-f.v*v,f.z+f.v*u+f.u*v)
+  function run(start:number,stop:number,point:Run,across=false){
+    const n=Math.max(1,Math.round((stop-start)/1.55)),span=(stop-start)/n
+    // Along the wall a box is wide in u. On the return it is deep in d.
+    const box=(at:number,y:number,w:number,h:number,t:number,col:number,out=0)=>{
+      const [u,v]=point(at)
+      if(across)f.box(u,y,t,h,v+w/2,w,col,true)
+      else f.box(u,y,w,h,v+t/2+out,t,col,true)
+    }
     for(let i=0;i<=n;i++){
-      const x=start+i*span,y=grade(x)
-      f.box(x,y-.12,.106,1.93,d+.053,.106,post,true)
-      if(!lod)f.box(x,y+1.81,.117,.024,d+.058,.117,0x41745a,true)
-      // The boulevard fence ends at the turn. Return the mesh into the
-      // posts without closing the passage or placing a door in this elevation.
-      if(!lod&&(i===n||i===0)){
-        for(const h of [.36,1.42])f.box(x,y+h,.154,.128,d+.081,.162,0x486853,true)
-        f.box(x,y+1.835,.146,.053,d+.073,.146,0x355743,true)
-      }
-      if(i===n)continue
-      // Short stepped sections follow the sloping lawn. The rolled sheet at
-      // the foot is visible in both standing sections of the damaged fence.
-      const u=x+span*.5,base=grade(u)+.075
-      const green=[0x225849,0x205142,0x205648,0x245546][i%4]
-      f.box(u,base,span-.08,.52,d+.018,.036,green,true)
-      for(const h of [.5,1.6])f.box(u,base+h,span-.07,.051,d+.037,.066,post,true)
+      const at=start+i*span,y=grade(...point(at)),broad=i%2===0
+      box(at,y-.15,broad?.24:.07,broad?1.72:1.62,broad?.09:.07,broad?wide:teal)
+      if(i===n)break
+      const mid=at+span/2,base=grade(...point(mid))
+      for(const h of [.1,1.43])box(mid,base+h,span-.02,.045,.045,teal)
       if(lod===2)continue
-      const bars=lod?9:15
-      for(let j=1;j<=bars;j++){
-        const at=x+j*span/(bars+1)
-        f.box(at,base+.53,lod?.038:.027,1.07,d+.016,.032,post,true)
-        if(!lod)f.panel(at,base+.02,.019,.465,d+.021,0x173f36)
-      }
-      if(!lod){
-        for(let k=1;k<4;k++)f.box(u,base+.53+k*.254,span-.08,.019,d+.023,.046,0x375c4d,true)
-        for(const side of [-1,1])f.box(u+side*(span*.5-.094),base+.54,.037,1.06,d+.028,.056,post,true)
-      }
-      if(!lod)f.box(u,base-.021,span-.07,.046,d+.039,.078,0x284c41,true)
+      const bars=lod?4:11
+      for(let j=1;j<=bars;j++)box(at+j*span/(bars+1),base+.12,.011,1.33,.012,wire)
+      if(!lod)for(let k=1;k<7;k++)box(mid,base+.12+k*.19,span-.05,.011,.012,wire)
     }
   }
-  run(0,f.length)
-  run(f.length+end,f.length+railEnd)
-  run(f.length+sideStart,f.length+limit)
+  const front:Run=at=>[at,d]
+  run(0,f.length,front)
+  run(f.length+end,f.length+railEnd,front)
+  run(f.length+sideStart,f.length+limit,front)
   // Return the last panel to No. 12, whose corner lies 4.7 m out from the school.
-  {
-    const u=f.length+limit,start=alefPassage.wall
-    const count=Math.ceil((d-start)/2.6),step=(d-start)/count
-    const level=(v:number)=>height(f.x+f.u*u-f.v*v,f.z+f.v*u+f.u*v)
-    for(let i=0;i<count;i++){
-      const v=start+i*step,base=level(v+step/2)+.075
-      f.box(u,level(v)-.12,.106,1.93,v+.053,.106,post,true)
-      f.box(u,base,.036,.52,v+step-.04,step-.08,0x205648,true)
-      for(const h of [.5,1.6])f.box(u,base+h,.066,.051,v+step-.035,step-.07,post,true)
-      if(lod===2)continue
-      const bars=lod?9:15
-      for(let j=1;j<=bars;j++)f.box(u,base+.53,.032,1.07,v+j*step/(bars+1)+.015,.03,post,true)
-    }
+  run(alefPassage.wall,d,at=>[f.length+limit,at],true)
+  const u=f.length-alefWicket,y=grade(u,d)
+  for(const side of [-1,1])f.box(u+side*.62,y-.1,.14,1.86,d+.1,.14,wide,true)
+  f.box(u,y+.12,1.06,.86,d+.075,.04,teal,true)
+  for(const h of [.98,1.58])f.box(u,y+h,1.06,.05,d+.08,.05,teal,true)
+  if(lod<2)for(let k=-3;k<=3;k++)f.box(u+k*.15,y+1,.018,.6,d+.07,.02,teal,true)
+}
+
+// The end wall by the passage: a door under a small white canopy, painted
+// ground floor and one tall stair window above it. Position is read from the
+// 2016 panorama to about half a metre. Leaf and frame details are estimated.
+const alefDoor=7.6
+export function alefSide(f:Face,y:number,rise:number,top:number,height:Elevation,lod:number){
+  const w=f.length,x=alefDoor,sill=height(f.x+f.u*x,f.z+f.v*x)+.14
+  f.panel(w/2,y-1.8,w,rise+1.7,.03,0x91a1a4)
+  f.box(w/2,y+rise-.12,w,.07,.07,.08,0x7d8a8c,true)
+  f.box(w/2,top-.255,w,.096,.402,.17,0x56483b,true)
+  f.box(x,sill-.4,2.1,.4,.95,.95,0xa09c92,true)
+  f.panel(x,sill,1.62,2.22,.05,0x24292b)
+  for(const side of [-1,1]){
+    f.box(x+side*.4,sill+.03,.75,2.1,.12,.06,0x55636a)
+    f.box(x+side*.85,sill,.1,2.24,.14,.12,0xd9ddd9)
+    if(!lod)f.box(x+side*.09,sill+.98,.035,.26,.17,.05,0xb9bdb8)
   }
+  f.box(x,sill+2.24,1.8,.1,.14,.12,0xd9ddd9)
+  f.box(x,sill+2.52,2.7,.16,1.15,1.14,0xe5e8e6,true)
+  f.box(x,sill+2.68,2.8,.05,1.2,1.18,0x4b7fa6,true)
+  if(lod<2)for(const side of [-1,1])f.box(x+side*1.2,sill+2.05,.05,.5,.5,.05,0x6f7a7c)
+  // The glazing spans both landings between the three floors.
+  const from=y+rise+.35,to=top-1,n=6,h=(to-from)/n
+  f.panel(x,from-.08,1.76,to-from+.16,.05,0x6d6458)
+  for(let k=0;k<n;k++)for(const side of [-1,1])f.pane(x+side*.4,from+k*h+.05,.74,h-.1,.08,3+k%3*3,0x9aa7a9)
+  if(lod<2)f.box(x,from-.14,1.9,.08,.16,.16,0x969c95,true)
 }
 
 // The second photograph shows painted diamond lattice over the ground-floor
