@@ -24,6 +24,19 @@ export function summerTop(top:T.BufferGeometry,far:boolean){
   return out
 }
 
+// Below the hem the trouser leg shrinks onto the calf inside it. The axis and
+// girth follow the ankle and knee rings of the same GLB, in bind space.
+export const bareCalf=`
+  float bareLeg=step(position.y,hem);
+  if(bareLeg>.5){
+    float up=clamp((position.y-.15)/.35,0.,1.),thigh=clamp((position.y-.5)/.18,0.,1.);
+    vec2 axis=vec2(sign(position.x)*(mix(.199,.157,up)-.032*thigh),.004+.028*clamp((position.y-.42)/.2,0.,1.));
+    float girth=mix(mix(.74,.8,smoothstep(.12,.36,position.y)),.9,thigh);
+    transformed.xz=axis+(transformed.xz-axis)*girth;
+  }
+`
+const skinTan='vec3(.55,.32,.175)'
+
 // Bind-space tailoring precedes skinning in both shadow and colour passes.
 // Fade the fit at the neck, cuffs and shoes where the other meshes start.
 export function tailor(s:T.WebGLProgramParametersWithUniforms,garment:string){
@@ -35,7 +48,7 @@ export function tailor(s:T.WebGLProgramParametersWithUniforms,garment:string){
   `)
   if(garment==='arms')return
   const shirt=garment==='top'
-  const varying=shirt?'varying vec4 fabric;\n':''
+  const varying=shirt?'varying vec4 fabric;\n':'varying vec2 trouser;\n'
   s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     float fit=style.y;
@@ -53,9 +66,30 @@ export function tailor(s:T.WebGLProgramParametersWithUniforms,garment:string){
       transformed.x-=position.x*style.z*.083*smoothstep(.58,.92,position.y);
       transformed.x+=fit*.075*(position.x-sign(position.x)*.077)*smoothstep(.12,.46,position.y);
       transformed.z*=1.+fit*.07*smoothstep(.18,.5,position.y);
+      // The body batches carry the hem where the shirts carry their cut.
+      float hem=style.x;
+      ${bareCalf}
+      trouser=vec2(position.y,hem);
     `}
   `)
-  if(!shirt)return
+  if(!shirt){
+    s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float hemEdge=clamp(fwidth(trouser.x)*.6,.0008,.02);
+      float bare=step(.01,trouser.y)*(1.-smoothstep(trouser.y-hemEdge,trouser.y+hemEdge,trouser.x));
+      // Skin sits in the shade of the cloth just below the hem.
+      float under=1.-.45*(1.-smoothstep(.0,.045,trouser.y-trouser.x));
+      diffuseColor.rgb=mix(diffuseColor.rgb,${skinTan}*under,bare);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.58,bare);
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      // The denim creases do not belong on a bare calf.
+      normal=normalize(mix(normal,nonPerturbedNormal,bare*.9));
+    `)
+    return
+  }
   s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     float x=abs(fabric.x),y=fabric.y,z=fabric.z,cut=fabric.w;

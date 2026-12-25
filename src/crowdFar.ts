@@ -1,5 +1,6 @@
 import * as T from 'three'
 import figure from '../data/crowdFar.json'
+import {bareCalf} from './outfit.ts'
 import {pedestrianLimit} from './footTraffic.ts'
 import {rematrix} from './instanceTint.ts'
 
@@ -59,7 +60,7 @@ function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
 export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>void){
   const g=farFigure()
   const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*pedestrianLimit),size).setUsage(T.DynamicDrawUsage)
-  const phase=pool(3),slope=pool(2),top=pool(4),legs=pool(3),hair=pool(3)
+  const phase=pool(3),slope=pool(2),top=pool(4),legs=pool(4),hair=pool(3)
   g.setAttribute('stepPhase',phase);g.setAttribute('walkSlope',slope)
   g.setAttribute('dyeTop',top);g.setAttribute('dyeLegs',legs);g.setAttribute('dyeHair',hair)
   const material=new T.MeshStandardMaterial({roughness:.88})
@@ -71,15 +72,18 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
     skinned.call(material,s,renderer)
     s.vertexShader=`
       attribute float region;
-      attribute vec4 dyeTop;
-      attribute vec3 dyeLegs,dyeHair;
+      attribute vec4 dyeTop,dyeLegs;
+      attribute vec3 dyeHair;
       varying vec3 dye;
     `+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 skin=vec3(.47,.27,.18);
       // Bare forearms below a short sleeve.
       bool bare=region<.5||region<1.5&&dyeTop.w>.5&&abs(position.x)>.36;
-      dye=bare?skin:region<1.5?dyeTop.rgb:region<2.5?dyeLegs:region<3.5?vec3(.045,.04,.036):dyeHair;
+      float hem=region>1.5&&region<2.5?dyeLegs.w:-1.;
+      ${bareCalf}
+      bare=bare||bareLeg>.5;
+      dye=bare?skin:region<1.5?dyeTop.rgb:region<2.5?dyeLegs.rgb:region<3.5?vec3(.045,.04,.036):dyeHair;
     `)
     s.fragmentShader='varying vec3 dye;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=dye;')
   }
@@ -103,14 +107,14 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
       matStart=phaseStart=slopeStart=topStart=legsStart=hairStart=Infinity
       matEnd=phaseEnd=slopeEnd=topEnd=legsEnd=hairEnd=0
     },
-    add(root:T.Matrix4,t:number,blend:number,rest:number,grade:T.Vector2,shirt:T.Color,short:boolean,trousers:T.Color,cut:T.Color){
+    add(root:T.Matrix4,t:number,blend:number,rest:number,grade:T.Vector2,shirt:T.Color,short:boolean,trousers:T.Color,hem:number,cut:T.Color){
       const i=mesh.count++
       if(rematrix(mesh.instanceMatrix,i,root)){if(i<matStart)matStart=i;matEnd=i+1}
       if(write3(phase,i,t,blend,rest)){if(i<phaseStart)phaseStart=i;phaseEnd=i+1}
       if(write2(slope,i,grade.x,grade.y)){if(i<slopeStart)slopeStart=i;slopeEnd=i+1}
       // Knit, seams and folds darken the close garments by about a third.
       if(write4(top,i,shirt.r*.66,shirt.g*.66,shirt.b*.66,short?1:0)){if(i<topStart)topStart=i;topEnd=i+1}
-      if(write3(legs,i,trousers.r*.62,trousers.g*.62,trousers.b*.62)){if(i<legsStart)legsStart=i;legsEnd=i+1}
+      if(write4(legs,i,trousers.r*.62,trousers.g*.62,trousers.b*.62,hem)){if(i<legsStart)legsStart=i;legsEnd=i+1}
       if(write3(hair,i,cut.r*.5,cut.g*.5,cut.b*.5)){if(i<hairStart)hairStart=i;hairEnd=i+1}
     },
     finish(){
@@ -121,7 +125,7 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
       if(phaseEnd){uploadSlice(phase,phaseStart*3,phaseEnd*3);phaseEnd=0}
       if(slopeEnd){uploadSlice(slope,slopeStart*2,slopeEnd*2);slopeEnd=0}
       if(topEnd){uploadSlice(top,topStart*4,topEnd*4);topEnd=0}
-      if(legsEnd){uploadSlice(legs,legsStart*3,legsEnd*3);legsEnd=0}
+      if(legsEnd){uploadSlice(legs,legsStart*4,legsEnd*4);legsEnd=0}
       if(hairEnd){uploadSlice(hair,hairStart*3,hairEnd*3);hairEnd=0}
     }
   }

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {features,haircut} from '../src/portrait.ts'
+import {features,garb,haircut,hemline,trouserDye} from '../src/portrait.ts'
 
 test('pedestrians retain distinct silhouettes without a second haircut under a cap',()=>{
   const styles=new Set<string>()
@@ -70,4 +70,21 @@ test('the hair clears both pupils and covers the occiput in the neutral pose',()
     }
     for(const x of [-.032,.032])assert.ok(Math.max(...depths(hair,tri,x,1.654))<.12,name+' fringe over eye')
   }
+})
+
+test('summer clothes do not depend on the hair above them',()=>{
+  const share=(list:boolean[])=>list.filter(Boolean).length/list.length
+  const seeds=Array.from({length:20000},(_,i)=>Math.imul(i+1,0x9e3779b1)>>>0)
+  const long=(s:number)=>garb(s)<3,capped=seeds.filter(s=>haircut(s)==='cap')
+  // Both once came from the low bits of one product: every cap wore a sweater.
+  assert.ok(share(capped.map(long))<.12,'caps still come with sweaters')
+  assert.ok(share(seeds.map(long))>.03&&share(seeds.map(long))<.12)
+  for(let cut=3;cut<8;cut++)assert.ok(share(seeds.map(s=>garb(s)===cut))>.1,'missing cut '+cut)
+  const bare=(s:number)=>hemline(s,garb(s),features(s).tile)>0
+  const old=seeds.filter(s=>features(s).tile%4===3),rest=seeds.filter(s=>features(s).tile%4!==3)
+  assert.ok(share(rest.map(bare))>.38&&share(rest.map(bare))<.55)
+  assert.ok(share(old.map(bare))<.2)
+  assert.ok(seeds.every(s=>!long(s)||!bare(s)),'shorts under a sweater')
+  // Grey hair once always meant beige trousers.
+  for(let k=0;k<5;k++)assert.ok(share(old.map(s=>Math.floor(trouserDye(s)*5)===k))>.15)
 })

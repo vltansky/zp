@@ -10,7 +10,7 @@ import {firstStepSample} from './pivot.ts'
 import {pivotRows,pivotStrips} from './pivotStrips.ts'
 import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
-import {portraitIndex,portraitShader,portraitPart,features,garb,blink,glance} from './portrait.ts'
+import {portraitIndex,portraitShader,portraitPart,features,garb,hemline,trouserDye,blink,glance} from './portrait.ts'
 import {contact} from './contact.ts'
 import {farCrowd,farWalker} from './crowdFar.ts'
 import {recolor,rematrix} from './instanceTint.ts'
@@ -35,9 +35,10 @@ const atlasRows=stumbleStart+stumbleRows
 const models=new Map(Object.entries(shapes).map(([part,bytes])=>
   [part,new T.Int8BufferAttribute(Int8Array.from(atob(bytes),c=>c.charCodeAt(0)),4)]))
 
-const tops=[0x364054,0xbec6c1,0x7e3432,0x376780,0x9d734e,0x242e2c,0x4b575e,0x6a7558,0xd4b886]
-const pants=[0x454752,0x252d37,0x807769,0x272626,0x3d5069]
-const shoes=[0x363334,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
+// Summer cottons. games/kioskScene.ts picks shirts by index.
+const tops=[0x33456b,0xf0eee8,0xb0352f,0x7fa9cc,0xc98a4b,0x2b2d31,0xdfe0dc,0x7d8a63,0xe3cd9f]
+const pants=[0x6d6f73,0x2d3b55,0xb7a98c,0x2a2b2e,0x5b7698]
+const shoes=[0xd8d5cd,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
 const hair=[0x613c25,0x4a3024,0xbeb4a2,0x292224,0x9b764c]
 const palette=(values:number[])=>values.map(v=>new T.Color(v))
 
@@ -284,7 +285,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       mesh.matrixAutoUpdate=false
       mesh.matrixWorldAutoUpdate=false
       group.add(mesh)
-      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops,colorStart:Infinity,colorEnd:0}]
+      return [{mesh,colors:dye&&palette(dye),jersey:dye===tops,legs:dye===pants,colorStart:Infinity,colorEnd:0}]
     })
     return {
       batches,matrices,slopes,phases,styles,faces,expressions,hasPortrait,hasStyle,
@@ -373,11 +374,12 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         r=t;t=row;blend=weight
       }
       r=Math.fround(r)
-      const style=w.garb??garb(w.seed)
+      const style=w.garb??garb(w.seed),hem=hemline(w.seed,style,f.tile)
+      const legs=Math.floor(trouserDye(w.seed)*pants.length)
       if(distance>farWalker){
         effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support)
         background.add(mat,t,blend,r,grade,shirts[w.jersey??(w.seed>>>3)%shirts.length],style>=3,
-          trousers[(w.seed>>>3)%trousers.length],tint[(w.seed>>>3)%tint.length])
+          trousers[legs],hem,tint[(w.seed>>>3)%tint.length])
         continue
       }
       const lead=w.lead??0
@@ -405,7 +407,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
             level.eEnd=id+1
           }
         }
-        if(level.hasStyle&&write4(level.styles,id,style,fit,f.frame,f.tile<4?1:0)){
+        if(level.hasStyle&&write4(level.styles,id,pass===0?style:hem,fit,f.frame,f.tile<4?1:0)){
           if(id<level.stylesStart)level.stylesStart=id
           level.stylesEnd=id+1
         }
@@ -423,7 +425,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         }
         for(const batch of level.batches){
           if(batch.colors){
-            const colorIndex=batch.jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%batch.colors.length
+            const colorIndex=batch.legs?legs:batch.jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%batch.colors.length
             if(recolor(batch.mesh.instanceColor!,id,batch.colors[colorIndex])){
               if(id<batch.colorStart)batch.colorStart=id
               batch.colorEnd=id+1

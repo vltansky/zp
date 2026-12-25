@@ -25,8 +25,21 @@ export function haircut(seed:number){
   return 'ponytail01'
 }
 
-// Garment cut. The first three are long sleeves.
-export const garb=(seed:number)=>(Math.imul(seed^(seed>>>13),1597334677)>>>0)%8
+// Garment cut. The first three are long sleeves, rare in July. The mix must
+// differ from haircut()'s: sharing it put every cap above a sweater.
+export function garb(seed:number){
+  const h=Math.imul(seed^(seed>>>16),0x7feb352d)>>>0
+  return (h>>>16)%100<7?h%3:3+(h>>>8)%5
+}
+// Trouser colour, independent of the hair and shirt that follow seed>>>3.
+export const trouserDye=(seed:number)=>(Math.imul(seed^(seed>>>14),0x85ebca6b)>>>0)/2**32
+// Hem height of the legwear in bind-pose metres: 0 for full length, about .53
+// for shorts to the knee, .37 for capris. Pensioners mostly keep trousers.
+export function hemline(seed:number,cut:number,tile:number){
+  const h=Math.imul(seed^(seed>>>12),0x297a2d39)>>>0,share=(h>>>16)/65536
+  if(cut<3||share>=(tile%4===3?.12:.5))return 0
+  return tile<4?share<.17?.37:share<.33?.53:.63:.5+.05*((h&255)/255)
+}
 export function features(seed:number){
   const key=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0
   const width=(key&255)/127.5-1

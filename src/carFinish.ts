@@ -207,7 +207,7 @@ function grime(kind:Coat){
       // Flecks smaller than a pixel would only shimmer in distant traffic.
       float fine=1.-smoothstep(.15,.5,length(fwidth(bodyPos))*160.);
       fleck*=fine;
-      grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.55'};
+      grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.42'};
       float top=smoothstep(.72,.93,abs(face.y))*smoothstep(.62,.85,bodyPos.y);
       float dust=top*(.04+.07*blot(bodyPos*3.1));
       #ifdef USE_MAP
@@ -284,7 +284,7 @@ export function reflectCars(probe:Probe){
             // Dirt settles where the air is still: in occluded, creased and
             // downward-facing surfaces, and more on neglected cars.
             float still=clamp(carOcc.x*1.4-.22,0.,1.)*mix(1.,.3,clamp(carNormal.y,0.,1.))+carOcc.y*.7+clamp(-carNormal.y,0.,1.)*carOcc.x*.4;
-            float soil=clamp(still,0.,1.)*mix(.24,.55,worn)${aged?'*.6':''};
+            float soil=clamp(still,0.,1.)*mix(.2,.38,worn)${aged?'*.6':''};
             #ifdef USE_MAP
               soil*=.55;
             #endif
@@ -292,7 +292,7 @@ export function reflectCars(probe:Probe){
             grime=clamp(max(grime*mix(.75,1.45,worn),soil),0.,1.);
             // Oxidised enamel chalks: lighter, greyer and flatter.
             float chalk=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(chalk)*1.12+.012,.38*worn);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(chalk)*1.08+.006,.2*worn);
           }`}
         ${kind==='paint'?`
           #ifdef USE_COLOR
@@ -304,8 +304,16 @@ export function reflectCars(probe:Probe){
         roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.52),.7*worn);
       `).replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
-        material.clearcoat*=(1.-min(1.,grime*1.6))*mix(1.,.15,worn);
-        material.clearcoatRoughness=mix(material.clearcoatRoughness,.3,worn);
+        // Old enamel is duller, not matt: 2016 street photos show the sky in
+        // the panels of thirty-year-old Ladas.
+        material.clearcoat*=(1.-min(1.,grime*1.6))*mix(1.,.6,worn);
+        material.clearcoatRoughness=mix(material.clearcoatRoughness,.17,worn);
+        // A pane is flat, so it needs no distance floor. The floor spread the
+        // sun over whole windscreens and turned them white from afar.
+        if(windowMask>.5){
+          material.roughness=min(material.roughness,.15);
+          material.clearcoatRoughness=min(material.clearcoatRoughness,.045);
+        }
         // Film on the paint kills the glint as well as the gloss.
         material.specularColorBlended*=1.-.55*grime;
         material.specularF90*=1.-.5*grime;
@@ -336,7 +344,9 @@ export function reflectCars(probe:Probe){
       `).replace('#include <opaque_fragment>',`
         vec3 eye=normalize(vViewPosition);
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-        float edge=pow(clamp(1.-abs(dot(normal,eye)),0.,1.),3.);
+        float facing=clamp(1.-abs(dot(normal,eye)),0.,1.),edge=pow(facing,3.);
+        // Schlick's term for a dielectric film, as glass and lacquer share.
+        float fresnel=pow(facing,5.);
         // Clearcoat already dimmed the base by its Fresnel term. Return that
         // share as sky or street so the silhouettes brighten, not blacken.
         float coatShare=0.;
@@ -366,15 +376,15 @@ export function reflectCars(probe:Probe){
               // Seen through two tinted panes, the street beyond is dim.
               vec3 beyond=skyTint*ambient;
               if(streetReady>.5)beyond=textureLod(streetSky,transformDirectionByInverseViewMatrix(normalize(carAxes*view),viewMatrix),2.).rgb;
-              outgoingLight=mix(outgoingLight,mix(inside.rgb,beyond*.3,inside.w),near*(1.-edge)*.75);
+              outgoingLight=mix(outgoingLight,mix(inside.rgb,beyond*.13,inside.w),near*(1.-edge)*.75);
             }
           }
         #endif
-        outgoingLight+=skyTint*ambient*(.08+.22*edge+.26*windowMask)*(1.-grime)*open;
+        outgoingLight+=skyTint*ambient*(.08+.22*edge)*(1.-windowMask)*(1.-grime)*open;
         // Fresh, clean enamel mirrors the street crisply; film and chalk blur
         // and dull it. The horizon and occlusion fades still apply below.
         float fresh=(1.-worn)*(1.-grime);
-        float gloss=mix(${aged?'.042':'mix(.05,.11,fresh)'}+.11*edge,.1+.2*edge,windowMask)*(1.-grime)*mix(1.,.45,worn);
+        float gloss=mix(${aged?'.05':'mix(.07,.11,fresh)'}+.09*edge+.4*fresnel,.06+.6*fresnel,windowMask)*(1.-grime)*mix(1.,.75,worn);
         if(streetReady>.5){
           float lod=mix(mix(1.75,1.05,fresh),.55,windowMask);
           // Sharp glass takes the full street parallax, blurred paint most of it.
@@ -382,9 +392,9 @@ export function reflectCars(probe:Probe){
           vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,parallax),lod).rgb;
           if(streetMix<1.)reflected=mix(textureLod(lastSky,boxRay(pos,ray,lastCenter,lastBox,parallax),lod).rgb,reflected,streetMix);
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
-          reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.54,.8,windowMask));
+          reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.75,.9,windowMask));
           reflected*=carHorizon(ray)*specOpen;
-          outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5;
+          outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
         }else outgoingLight+=skyTint*.35*coatShare*carHorizon(ray)*specOpen;
         if(windowMask>.5){
           #ifndef OPAQUE
@@ -466,13 +476,13 @@ function tyre(m:T.MeshStandardMaterial,list:T.Vector2[],radius:number){
       float rubber=1.-smoothstep(.045,.13,l);
       float wall=smoothstep(.35,.8,abs(normalize(cross(dFdx(wheelPos),dFdy(wheelPos))).x));
       float band=smoothstep(.8,.83,r)*(1.-smoothstep(.87,.9,r));
-      vec3 worn=vec3(.034,.031,.028)*mix(.62,1.,smoothstep(.66,.78,r))*(1.+.35*band);
+      vec3 worn=vec3(.034,.031,.028)*mix(.45,.75,smoothstep(.66,.78,r))*(1.+.35*band);
       vec3 rubberTone=mix(vec3(.012,.012,.013),worn,wall);
       #ifdef USE_MAP
         rubberTone=mix(diffuseColor.rgb,rubberTone,.55);
       #endif
       diffuseColor.rgb=mix(diffuseColor.rgb,rubberTone,rubber);
-      float dust=(1.-rubber)*(.16+.4*smoothstep(.38,.85,r));
+      float dust=(1.-rubber)*(.1+.25*smoothstep(.38,.85,r));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.115,.08),dust);
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>

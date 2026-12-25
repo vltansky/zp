@@ -130,6 +130,8 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const head=rig.bones.indexOf(rig.getBoneByName('head')!)*16
   const back=rig.bones.indexOf(rig.getBoneByName('spine_03')!)*16
   const cloth=[0x414956,0x674336,0x333235,0x586354,0x355877,0x844039,0xb1a48f].map(c=>new T.Color(c))
+  // Caps in summer cotton and straw. Rucksacks keep the darker cloth.
+  const caps=[0xe8e4da,0x674336,0x2d2e33,0xc9bda3,0x355877,0x844039,0xd9cfb6].map(c=>new T.Color(c))
   const pose=new T.Matrix4(),shade=footContact(pedestrianLimit,material)
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
@@ -156,7 +158,7 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     }
     function attach(mesh:T.InstancedMesh,bone:number,key:number){
       mesh.setMatrixAt(mesh.count,bone===head?atHead():sample(bone).premultiply(root))
-      mesh.setColorAt(mesh.count++,cloth[key%cloth.length])
+      mesh.setColorAt(mesh.count++,(mesh===capMesh?caps:cloth)[key%cloth.length])
     }
     if(grounded&&!run)shade.body(support)
     if(grounded&&distance<18){

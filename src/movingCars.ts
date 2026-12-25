@@ -44,7 +44,7 @@ function carWear(model:number,a:number,b:number){
 function weathered(out:T.Color,color:T.Color,wear:number){
   const l=color.r*.3+color.g*.59+color.b*.11
   grey.setRGB(l*1.03,l,l*.9)
-  return out.copy(color).lerp(grey,wear*.32).multiplyScalar(1-wear*.13)
+  return out.copy(color).lerp(grey,wear*.2).multiplyScalar(1-wear*.1)
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
 const sides=[-1,1] as const,coachAxles=[2.17,-1.35] as const,shuttleAxles=[1.78,-1.78] as const
