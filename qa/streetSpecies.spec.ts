@@ -1,12 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../cityPayload.mjs'
 import {World,isDrive,nearest} from '../src/geography.ts'
 import {roadsideSpecies,viewedStreets} from '../src/streetSpecies.ts'
 import streetCrowns from '../data/streetCrowns.json' with {type:'json'}
 import {vergeCrowns} from '../src/vergeCrowns.ts'
 import {besideAvenue} from '../src/avenueTrees.ts'
 import {Species} from '../src/treeSurvey.ts'
+import {blockBands} from '../src/blockSidewalk.ts'
+import {onPaving,pavement} from '../src/pavement.ts'
+import {polyakWalk} from '../src/polyakWalk.ts'
+import {streetLimits} from '../src/streetPlan.ts'
+import type {Point} from '../src/types.ts'
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')),w=new World(city)
 // The outer kerb of the named road near [x,z], on a compass side. A divided
@@ -62,5 +69,19 @@ test('added street trees stand on a viewed verge, apart and off the carriageway'
     const i=Math.floor(x/8),j=Math.floor(z/8)
     for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++)for(const [a,b] of bins.get(u+','+v)??[])
       assert.ok(a===x&&b===z||Math.hypot(a-x,b-z)>=4.4,`crowded trunks at ${x},${z}`)
+  }
+})
+test('added street trees leave pavements, stops and the Poliak walk passable',()=>{
+  // The shipped map: its splits and additions decide where pavements run.
+  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const clear=(p:Point,a:Point,b:Point)=>{
+    const q=nearest(...p,a,b)
+    return Math.hypot(p[0]-q[0],p[1]-q[1])>=1
+  }
+  for(const [x,z] of streetCrowns){
+    const p:Point=[x!,z!],c=w.near(...p),{onWalk,onPlatform}=streetLimits(c,w),where=`tree at ${p}`
+    assert.ok(c.roads.every(r=>blockBands(r).every(b=>clear(p,b.a,b.b))),`${where} blocks a pavement`)
+    assert.ok(polyakWalk.every((q,i)=>!i||clear(p,polyakWalk[i-1]!,q)),`${where} blocks the Poliak walk`)
+    assert.ok(!onWalk(...p)&&!onPlatform(...p)&&!onPaving(pavement(w,c).walks,...p),`${where} stands on paving`)
   }
 })

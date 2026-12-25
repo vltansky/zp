@@ -75,7 +75,9 @@ await withBrowser(async browser=>{
             if(count!==r.name.length)missing.push({lod,...r,count})
           }
           if(r.surveyed)continue
-          const tolerance=r.id===47497952?1.52:.04
+          // avenueFront trims the bank at Sobornyi 129 to the bay beside Оптика,
+          // which moves the centre of its glass 0.55 m along the wall.
+          const tolerance=r.id===47497952?1.52:r.id===60908461?.6:.04
           const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
           if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.l===r.mark.l&&m.t===r.mark.t)){
             wrongMarks.push({lod,...r})
@@ -109,10 +111,12 @@ await withBrowser(async browser=>{
   // modern chain signs behind the single historic pavilion at 218.
   // data/eraRenames.json then removes Ощадбанк at 218 and brings back Апельмон
   // at Незалежної України 62 and ПриватБанк at Ладозька 4 (100 to 101).
+  // The 2016 street views (fe1d377) add EVA, Алло, ПриватБанк and УкрСиббанк
+  // and retire Vodafone, lifecell and Апельмон (102).
   assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
   // The wide PROSTOR display has no OSM node or separate chain mark.
   assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.width>9&&!t.mark&&t.node===undefined))
-  assert.equal(report.brands,101)
+  assert.equal(report.brands,102)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])

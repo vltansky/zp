@@ -5,6 +5,11 @@ import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,nearest} from '../src/geography.ts'
 import {besideAvenue} from '../src/avenueTrees.ts'
+import {blockBands} from '../src/blockSidewalk.ts'
+import {paved} from '../src/groundGrid.ts'
+import {onPaving,pavement} from '../src/pavement.ts'
+import {polyakWalk} from '../src/polyakWalk.ts'
+import {streetLimits} from '../src/streetPlan.ts'
 import {roadsideAds} from '../src/roadsideAds.ts'
 import {roadsideSpecies} from '../src/streetSpecies.ts'
 import {grown,halfMetre,spread,trunkGround,trunkSteps} from './trunkGround.ts'
@@ -29,8 +34,14 @@ function open(p:Point){
     if(bins.get(u+','+v)?.some(b=>Math.hypot(b[0]-p[0],b[1]-p[1])<(b[2]===tree?apart:1.6)))return false
   const c=world.near(...p)
   if(besideAvenue(c.edges,...p)||!free(p)||world.wall(...p,1)||roadsideAds.some(o=>distance(p,o.p)<6))return false
-  // Unlike the avenue's wide pavements, these side paths are kept clear.
+  // Unlike the avenue's wide pavements, these side paths are kept clear, and
+  // a walker keeping to a painted pavement must pass every trunk.
   if(c.edges.some(e=>distance(p,nearest(...p,e.a,e.b))<e.r.w/2+.7))return false
+  if(c.roads.some(r=>blockBands(r).some(b=>distance(p,nearest(...p,b.a,b.b))<1.1)))return false
+  if(polyakWalk.some((q,i)=>i&&distance(p,nearest(...p,polyakWalk[i-1],q))<1.1))return false
+  if(paved(...p)||onPaving(pavement(world,c).walks,...p))return false
+  const {onWalk,onPlatform}=streetLimits(c,world)
+  if(onWalk(...p)||onPlatform(...p))return false
   // Only the verge a street view shows, not a yard or a wood behind it.
   return roadsideSpecies(c.edges,...p,9,0)!==undefined
 }
