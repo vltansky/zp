@@ -7,7 +7,7 @@ import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {basinReflections} from './poolMirror.ts'
-import {advanceWind} from './foliage.ts'
+import {advanceWind,leafArraysReady} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
@@ -126,8 +126,8 @@ async function start(){
   data.remove()
   // Start downloading vehicles and horizon/satellite imagery while the city
   // map downloads and indexes instead of waiting for World construction.
-  // Deferred opening: 1 starter car + 6 texture tasks = 7 steps; full: 17 steps (30%..70%).
-  const assetSteps=deferTraffic?7:17
+  // Deferred opening: 1 starter car + 7 texture tasks = 8 steps; full: 18 steps (30%..70%).
+  const assetSteps=deferTraffic?8:18
   let ready=0,assetsVisible=false
   const tick=()=>{
     ready++
@@ -163,6 +163,7 @@ async function start(){
     deferTraffic?undefined:track(walker(world.height,gentle,walkerModel)),
     track(roomTexture),
     track(riverHorizon(world,gentle,horizonImage)),track(localColor.ready),track(localNormal.ready),
+    track(leafArraysReady),
     track(prepareAerial(green2016,aerialImage)),track(skyReady)
   ])
   const garageFleet=(starterFleet??fullGarage)!

@@ -118,7 +118,7 @@ const fineCode=`
   float fineFade(){
     vec3 toEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
     toEye.y=max(0.,abs(toEye.y)-length(instanceMatrix[1].xyz)*.55);
-    return fineRange>0.?1.-smoothstep(fineRange*.8,fineRange,length(toEye)):0.;
+    return fineRange>0.?1.-smoothstep(fineRange*.5,fineRange,length(toEye)):0.;
   }
 `
 // A crown with no coverage left collapses, so its leaves cost no pixels.
@@ -307,7 +307,8 @@ const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolea
   s.uniforms.fineRange=fineRange
   s.vertexShader='#define LEAF_SHOOT\nattribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage;\n'+fineCode+
     s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
-      '#include <begin_vertex>','#include <begin_vertex>'+windCode+(detailed?'\ncoverage=fineFade();':'\ncoverage=fine>6.5?1.-fineFade():1.;'))
+      '#include <begin_vertex>','#include <begin_vertex>'+windCode+(detailed?'\ncoverage=fineFade();':
+      '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));'))
 }
 const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
   bendShoots(s,detailed)
@@ -360,7 +361,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
   placeholder.wrapS=placeholder.wrapT=T.RepeatWrapping
   if(srgb)placeholder.colorSpace=T.SRGBColorSpace
   placeholder.needsUpdate=true
-  const uniform:{value:T.DataArrayTexture}={value:placeholder}
+  const uniform:{value:T.DataArrayTexture;ready:Promise<void>}={value:placeholder,ready:Promise.resolve()}
   if(typeof Image!=='undefined'&&typeof document!=='undefined'){
     const stride=size*size*4,pixels=new Uint8Array(stride*depth)
     const decoded=paths.map(src=>{
@@ -370,7 +371,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
       void task.catch(()=>{})
       return task
     })
-    void (async()=>{
+    uniform.ready=(async()=>{
       // Reuse one software-backed canvas and yield every 2 layers on normal boot
       // to avoid a multi-hundred-ms main-thread readback stall on mobile.
       const canvas=document.createElement('canvas')
@@ -409,6 +410,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean){
 
 const leafDiffuseArray=leafArrayStack(diffuseSrcs,true)
 const leafNormalArray=leafArrayStack(maps,false)
+export const leafArraysReady=Promise.all([leafDiffuseArray.ready,leafNormalArray.ready]).then(()=>{})
 
 // 12 species x 4 silhouette rows = 48 vec4(leftX, rightX, y, v), copied from
 // canopyCards so unified cards match each species' exact inscribed geometry.
