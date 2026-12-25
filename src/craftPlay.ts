@@ -72,12 +72,25 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     return true
   }
   // Picked in the chooser from afar: point the map at the closest one.
-  function guide(kind:'boat'|'heli'){
-    if(craft.nearby(p)?.kind===kind){use();return}
-    const near=craft.markers().filter(m=>m.kind===kind).sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
+  function guide(){
+    if(craft.nearby(p)?.kind==='boat'){use();return}
+    const near=craft.markers().filter(m=>m.kind==='boat').sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
     if(!near)return
     ui.atlas.goal=[near.x,near.z]
-    ui.toast(kind==='boat'?'Найближчий човен позначено на мапі':'Найближчий гелікоптер позначено на мапі',3200)
+    ui.toast('Найближчий човен позначено на мапі',3200)
+  }
+  // The helicopter card: a free one comes to stand beside the player.
+  function summon(){
+    if(craft.nearby(p)?.kind==='heli'){use();return}
+    if(document.body.classList.contains('gaming')){ui.toast('Спершу завершіть завдання');return}
+    if(p.trip||p.inClub||p.passage||p.belowStreet){ui.toast('Вийдіть надвір, щоб викликати гелікоптер');return}
+    if(p.drive&&Math.abs(p.speed)>2){ui.toast('Спершу зупиніться');return}
+    const to=craft.call(p,ui.others?.()??[])
+    if(to==='taken'){ui.toast('Усі гелікоптери зараз зайняті іншими гравцями',3200);return}
+    if(to==='nowhere'){ui.toast('Тут гелікоптеру немає де стати. Підійдіть до двору, площі чи ширшої вулиці',4200);return}
+    if(!to.here)telemetry?.used('ride','call-heli')
+    const turn=Math.atan2(to.x-p.x,p.z-to.z)-p.yaw-p.view,ahead=Math.cos(turn)
+    ui.toast((to.here?'Гелікоптер уже поруч: ':'Гелікоптер стоїть ')+(ahead>.7?'попереду':ahead<-.7?'позаду':Math.sin(turn)>0?'праворуч':'ліворуч')+', '+Math.round(to.away)+' м',3600)
   }
   function status(){
     const r=craft.readout
@@ -163,7 +176,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     boat.hit=heli.hit=0
   }
   return {
-    use,guide,wing,call,hud,hear,
+    use,guide,summon,wing,call,hud,hear,
     get active(){return craft.active},
     get name(){return craft.active?names[craft.active]:''},
     get offer(){

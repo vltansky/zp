@@ -2,8 +2,8 @@ import {rearDriven} from './handling.ts'
 
 // Entries for the V chooser. Walking comes first, then the garage in
 // model order, so card n + 2 always drives model n. The bus is listed
-// for discovery but only works beside the open doors at a stop. A boat or
-// helicopter out of reach marks the closest one on the map.
+// for discovery but only works beside the open doors at a stop. A boat
+// out of reach marks the closest one on the map, a helicopter comes over.
 export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli'|'stork';name:string;note:string;icon:string;model?:number}
 export const carLabel=(name:string)=>name.replace(/^VAZ-/,'ВАЗ-')
 export function transports(models:string[]):Transport[]{
@@ -12,7 +12,7 @@ export function transports(models:string[]):Transport[]{
     ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?'Задній привід':'Передній привід',icon:'car',model})),
     {kind:'bus',name:'Міський транспорт',note:'Тролейбус · автобус · маршрутка',icon:'bus'},
     {kind:'boat',name:'Моторний човен',note:'Біля причалів Дніпра',icon:'boat'},
-    {kind:'heli',name:'Гелікоптер',note:'На відкритих майданчиках',icon:'heli'},
+    {kind:'heli',name:'Гелікоптер',note:'Стане поруч із вами',icon:'heli'},
     {kind:'stork',name:'Лелека',note:'Злетіти просто звідси',icon:'stork'}
   ]
 }

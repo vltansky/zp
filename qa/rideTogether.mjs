@@ -3,7 +3,7 @@ import {mkdir} from 'node:fs/promises'
 import {withBrowser} from './harness.mjs'
 import {cityServers,relayInit} from './servers.mjs'
 // Players in one car, boat and helicopter over the local relay.
-// Usage: node qa/rideTogether.mjs [output folder] [car,sky,heli,boat]
+// Usage: node qa/rideTogether.mjs [output folder] [call,car,sky,heli,boat]
 const out=process.argv[2]||'dist/ride-together',parts=(process.argv[3]||'car,heli,boat').split(',')
 await mkdir(out,{recursive:true})
 const servers=await cityServers()
@@ -59,6 +59,48 @@ try{await withBrowser(async browser=>{
     assert.ok(Math.hypot(p.x-d.x,p.z-d.z)<within&&Math.abs(p.y-d.y)<within,JSON.stringify([p,d]))
   }
   let s
+  if(parts.includes('call')){
+    // The helicopter card brings a free one over. A friend close by and one
+    // past the 300 m of the fast updates must both find it in its new place.
+    const spot=await a.evaluate(()=>{const [x,z]=sim.city.places[0].p;return {x,z}})
+    const stand=(page,away)=>page.evaluate(({x,z,away})=>{sim.jump({...sim.city.places[0],id:'call'+away,p:[x+away,z],target:[x,z]});if(sim.player.drive)document.querySelector('#mode').click()},{...spot,away})
+    await stand(a,0);await stand(b,-12);await stand(c,600)
+    await a.waitForTimeout(1500)
+    const pads=page=>page.evaluate(()=>sim.vessels.craft.markers().filter(m=>m.kind==='heli').map(({x,z})=>[x,z]))
+    const was=await pads(a)
+    const card=page=>page.evaluate(()=>{
+      document.querySelector('#transport').click()
+      const cards=[...document.querySelectorAll('#chooser .cards button')],own=cards.find(c=>c.textContent.includes('Гелікоптер'))
+      own.click()
+      return own.textContent
+    })
+    say('card:',await card(a),'·',(await state(a)).toast)
+    const own=await a.evaluate(()=>sim.vessels.craft.called)
+    assert.ok(own,'a helicopter came')
+    await b.waitForFunction(i=>sim.vessels.craft.peers.some(p=>p.kind==='heli'&&p.index===i),own.index)
+    const there=(page)=>page.waitForFunction(({index,x,z})=>{
+      const {craft}=sim.vessels,m=craft.markers().find(m=>m.kind==='heli'&&m.index===index)
+      return !craft.peers.length&&Math.hypot(m.x-x,m.z-z)<.1
+    },own)
+    await there(b);await there(c)
+    const moved=(await pads(b)).filter(([x,z],i)=>Math.hypot(x-was[i][0],z-was[i][1])>1).length
+    assert.equal(moved,1)
+    assert.equal((await state(a)).craft,undefined)
+    say('both friends see it',Math.hypot(own.x-spot.x,own.z-spot.z).toFixed(0)+' m from the caller')
+    // The friend's card brings another one: the first has its player beside it.
+    say('friend:',await card(b),'·',(await state(b)).toast)
+    const second=await b.evaluate(()=>sim.vessels.craft.called?.index)
+    assert.ok(second!==undefined&&second!==own.index)
+    // Seen from a few steps back, then boarded by its caller.
+    await a.evaluate(({x,z})=>{const p=sim.player;p.yaw=Math.atan2(x-p.x,p.z-z);p.view=0},own)
+    await a.waitForTimeout(3500)
+    await picture(a,'heli-called')
+    await a.evaluate(({x,z,yaw})=>{const p=sim.player;p.x=x+Math.cos(yaw)*3.1;p.z=z+Math.sin(yaw)*3.1;p.y=sim.world.ground(p.x,p.z)},own)
+    await card(a)
+    await a.waitForFunction(()=>sim.vessels.craft.active==='heli')
+    await b.waitForFunction(i=>sim.vessels.craft.peers.some(p=>p.kind==='heli'&&p.index===i),own.index)
+    say('the caller is in it')
+  }
   if(parts.includes('car')){
     // A car with two passengers.
     await a.evaluate(()=>{const p=sim.player;p.model=3;p.x+=Math.sin(p.yaw)*14;p.z-=Math.cos(p.yaw)*14})

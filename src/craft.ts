@@ -16,6 +16,7 @@ import {clamp,inside,onDeck,type Deck} from './geography.ts'
 import {leads} from './arrivalSpot.ts'
 import {Stork,warmth} from './storkFlight.ts'
 import {storkModel,type StorkPose} from './storkModel.ts'
+import {besidePlayer,walk,type Caller,type Someone} from './craftCall.ts'
 import {passengers} from './craftPassengers.ts'
 import type {Hull} from './sharedRide.ts'
 
@@ -42,7 +43,10 @@ export type PeerCraft={kind:CraftKind;index:number;x:number;y:number;z:number;ya
 
 const boardReach={boat:3.1,heli:4.6}
 // A craft left behind returns to its berth once nobody can see it.
-const forgotten=700,shownBoats=420,shownHeli=1500
+const forgotten=700
+// A helicopter this close to another player is theirs to take back.
+const guarded=30
+const shownBoats=420,shownHeli=1500
 // Vessels of other players drawn at once, of each kind.
 const shownPeers=6
 const nobody:readonly number[]=[]
@@ -96,6 +100,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     const v=list(offer.kind)[offer.index]
     anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
     active=offer;following=led=false
+    if(offer.kind==='heli'&&offer.index===called)called=undefined
     if(offer.kind==='boat')boat.place(v.x,v.z,v.yaw)
     else{heli.place(v.x,v.z,v.yaw,v.at);heli.running=true}
     p.roof=p.swim=undefined
@@ -150,6 +155,26 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   function drop(){
     if(led)active=anchor=undefined
     led=landing=false
+  }
+  // A helicopter moved here and not yet announced to the other players.
+  let called:number|undefined
+  // Brings the closest helicopter nobody uses to free ground beside a player.
+  function call(p:Caller,others:readonly Someone[]=[]):{away:number;x:number;z:number;here?:boolean}|'taken'|'nowhere'{
+    let index=-1,range=Infinity
+    for(const [i,v] of helis.entries()){
+      const d=Math.hypot(v.x-p.x,v.z-p.z)
+      if(d>=range||taken('heli',i)||others.some(o=>Math.hypot(o.x-v.x,o.z-v.z)<guarded))continue
+      index=i;range=d
+    }
+    if(index<0)return 'taken'
+    const v=helis[index]
+    if(range<22&&walk(w,p,v.x,v.z,range))return {x:v.x,z:v.z,away:range,here:true}
+    const to=besidePlayer(air,p,others)
+    if(!to)return 'nowhere'
+    if(heli.x===v.x&&heli.z===v.z)heli.rotor=0
+    v.x=to.x;v.z=to.z;v.yaw=to.yaw;v.at=to.at
+    called=index
+    return to
   }
   // Where another player left a vessel is where everyone finds it.
   function park(h:{kind:Parked;index:number;x:number;y:number;z:number;yaw:number}){
@@ -568,6 +593,14 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     get peers(){return peers},
     set peers(list:readonly PeerCraft[]){peers=list},
     get led(){return led},
+    call,
+    // The called helicopter while other players do not know of its new place.
+    get called():{index:number;x:number;y:number;z:number;yaw:number;hull:Hull}|undefined{
+      if(called===undefined)return
+      const {x,z,yaw,at}=helis[called]
+      return at&&{index:called,x,y:at.y,z,yaw,hull:{kind:'heli',index:called,landed:true,pitch:at.pitch,roll:at.roll,power:0}}
+    },
+    announced(){called=undefined},
     berth:(kind:Parked,index:number)=>!!list(kind)[index],
     join,carry,take,drop,park,
     // The passing boat that touches a disc, for swimmers.

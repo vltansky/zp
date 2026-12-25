@@ -78,6 +78,21 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     for(const [driver,h] of bodies)if(h.hull&&code(driver)===b.ride.code)return h.hull.kind==='heli'&&!h.hull.landed
     return b.ride.code===code(self)&&!!ui.player.craft?.flying
   }
+  // A helicopter called over is shown to everyone as if this player had landed
+  // it there and got out: that is how others learn where one stands. It lasts
+  // longer than the 2 s between the updates that far players get.
+  const showing=2400
+  let shownFrom=0,contested=false
+  function delivery(now:number){
+    const p=ui.player,own=p.craft?.called
+    if(!own){shownFrom=0;contested=false;return}
+    // In a car the passengers would lose their driver. It waits until later.
+    if(p.drive||p.trip||p.seat||p.ride||p.passage||p.craft!.active)return
+    shownFrom||=now
+    if(now-shownFrom<showing)return own
+    p.craft!.announced()
+    shownFrom=0;contested=false
+  }
   // Last snapshot time per broadcasting player, on the performance clock.
   const hosts=new Map<string,number>()
   let hosting=false,npcSeq=0,lastNpc=0
@@ -227,12 +242,20 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
       const pose:Rider=readRide(event)
-      const me=ui.player.seat,before=bodies.get(event.name)?.cheer,them=seatAtPose(seats,pose)
-      if(me&&them&&event.cheer!==undefined&&before!==undefined&&event.cheer!==before&&me.table===them.table){
+      const me=ui.player.seat,cheered=bodies.get(event.name)?.cheer,them=seatAtPose(seats,pose)
+      if(me&&them&&event.cheer!==undefined&&cheered!==undefined&&event.cheer!==cheered&&me.table===them.table){
         ui.toast(event.name+': Будьмо!')
         clink(ui.audio,sound.muted)
       }
       if(!pose.hull)moor(event.name)
+      // Two players called the same helicopter at once: the earlier guest has it.
+      const own=ui.player.craft?.called
+      if(own&&pose.hull?.kind==='heli'&&pose.hull.index===own.index){
+        if(!shownFrom||before(event.name,self)){
+          ui.player.craft!.announced()
+          if(shownFrom)ui.toast('Цей гелікоптер щойно взяв '+event.name,3200)
+        }else contested=true
+      }
       actors.receive(event.name,pose)
       bodies.set(event.name,pose)
       rides.receive(event.name,pose)
@@ -328,8 +351,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||ready(performance.now()))){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
-        const seat=rides.seat,hull=seat?undefined:p.craft?.hull
-        const at=seat||hull?p:p.craft?.presence??p
+        const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
+        const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive&&!seat?p.model:-1,
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
@@ -363,7 +386,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         craft.places=places
         craft.peers=actors.vessels
         // The berth is free only once its last keeper is off the list above.
-        for(const v of left)craft.park(v)
+        const own=craft.called
+        for(const v of left)
+          if(own&&contested&&v.kind==='heli'&&v.index===own.index){shownFrom=0;contested=false}
+          else craft.park(v)
       }
       left.length=0
     }

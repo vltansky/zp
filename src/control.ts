@@ -580,7 +580,7 @@ export class Controls{
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
       if(t.kind==='stork'){wing();return}
-      if(t.kind==='boat'||t.kind==='heli'){this.vessels?.guide(t.kind);return}
+      if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast('Ще мить: місто завантажується');return}
       // Every model shares one collision footprint, so a swap on the road
       // keeps position, heading and speed. From foot, E finds a free lane.
       const was=player.model
