@@ -1,5 +1,5 @@
 import {riverWater,waterOverlapEnd} from './riverWater.ts'
-import {aerialSampling} from './aerial.ts'
+import {aerialSampling} from './aerialSampling.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 
 export const sampling=`
@@ -33,11 +33,35 @@ vec3 horizonHaze(vec3 baseHaze,vec3 worldPos,float d){
 }
 `
 
-export const project=`vec4 projectBank(vec3 world,float range){
+// From the air the nearest ground is hundreds of metres away, and the street's
+// summer haze would hide everything past the next district. Up there use the
+// air of a clear day: distance turns the land blue before it turns it pale.
+export const highAir=`
+vec3 highAir(vec3 lit,vec3 veil,float rain,float d){
+  vec3 through=exp(-vec3(.000042,.000055,.00008)*(1.+1.1*rain)*d);
+  // Towards the very horizon the land melts into the brighter air behind it.
+  return mix(veil*mix(vec3(.8,.87,.98),vec3(.93,.96,1.),smoothstep(9000.,36000.,d)),lit,through);
+}
+`
+export const highVeil=highAir+`
+vec3 airVeil(vec3 color,vec3 veil,float daylight,float rain,float d,float aloft){
+  vec3 low=aerialVeil(color,veil,daylight,rain,d);
+  if(aloft<.001)return low;
+  return mix(low,highAir(color*mix(.065,1.,daylight)*(1.-.37*rain),veil,rain,d),aloft);
+}
+`
+
+// Depth inside the slice kept for the distant layers. Past the street's reach
+// the rest of the map shares what is left.
+export const bankDepth=`float bankDepth(float range){
+  return .999899+.0001*(range<4400.?.85*range/4400.:1.-.15*4400./range);
+}
+`
+export const project=bankDepth+`vec4 projectBank(vec3 world,float range){
   vec4 clip=projectionMatrix*viewMatrix*vec4(world,1.);
   // Reserve the last part of the depth buffer for both distant layers.
   // Preserve the near camera's precision and let ridges occlude far walls.
-  clip.z=clip.w*(.999899+.0001*clamp(range/4400.,0.,1.));
+  clip.z=clip.w*bankDepth(range);
   return clip;
 }`
 
@@ -73,7 +97,7 @@ void main(){
   gl_Position.z=mix(gl_Position.z,gl_Position.w*.999997,damWindow.x*damWindow.y);
 }`
 
-export const distantFragment=sampling+directionalHaze+riverWater+aerialSampling+`
+export const distantFragment=sampling+directionalHaze+riverWater+highVeil+aerialSampling+`
 uniform sampler2D aerial;
 uniform float seconds,aloft;
 void main(){
@@ -104,7 +128,7 @@ void main(){
   land=mix(land,land*vec3(1.75,1.45,1.05)+vec3(.012,.008,0.),aloft);
   vec3 lake=riverWater(p,d,seconds,location.y);
   vec3 color=mix(land/(1.+1.36*land),lake*mix(.76,1.,smoothstep(.97,1.,wet)),water);
-  color=aerialVeil(color,horizonHaze(haze,location,d),daylight,rain,d*mix(1.,.55,aloft));
+  color=airVeil(color,horizonHaze(haze,location,d),daylight,rain,d,aloft);
   gl_FragColor=vec4(color,visibility);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

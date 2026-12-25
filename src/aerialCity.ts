@@ -1,6 +1,7 @@
 import {openYard} from './khortytsia/plans/horseTheatre.ts'
 import * as T from 'three'
 import {skyDay} from './skyLighting.ts'
+import {bankDepth,directionalHaze,highAir} from './horizonShader.ts'
 import {hash,sheetTone} from './buildingStyle.ts'
 import {roofTop} from './roofTops.ts'
 import {surveyedHome} from './surveyedHome.ts'
@@ -13,8 +14,10 @@ import type {Building,Point} from './types.ts'
 // beyond comes from here in one draw per chunk. A page mask hides a building
 // as soon as its detailed page is on screen, so the two never overlap.
 const chunkCells=8
-// A one-storey home past this distance is a few pixels in the haze.
-const homeRange=2600
+// Added to the packed owner cell of a surveyed home.
+const homeSlot=256
+// A one-storey home past this distance is a pixel or two.
+const homeRange=4200
 // Positions are stored in 16 bits on a 5 cm grid inside a chunk.
 const grain=.05
 const roofs=[0x7b5140,0x8a5b46,0x6b6660,0x77706a,0x8d5038,0x5f6468]
@@ -47,7 +50,7 @@ function emit(w:World,b:Building,sink:Sink,i:number,j:number){
     // with shared corners: 18 vertices with a gable, 14 without.
     const p=box(b.p),ends:number[]=[],start=sink.xyz.length/4
     const put=(p:Point,y:number,color:number,along:number,up:number)=>{
-      sink.xyz.push(Math.round((p[0]-ox)/grain),Math.round(y/grain),Math.round((p[1]-oz)/grain),i*16+j)
+      sink.xyz.push(Math.round((p[0]-ox)/grain),Math.round(y/grain),Math.round((p[1]-oz)/grain),i*16+j+homeSlot)
       const [r,g,l]=rgb(color)
       sink.look.push(r,g,l,style.levels);sink.wall.push(Math.round(along/grain),Math.round(up/grain))
       return sink.xyz.length/4-1
@@ -118,7 +121,9 @@ function emit(w:World,b:Building,sink:Sink,i:number,j:number){
   for(const [a,c,d] of T.ShapeUtils.triangulateShape(flat,[]))sink.index.push(first+a,first+d,first+c)
 }
 
-const vertexShader=`
+const vertexShader=bankDepth+`
+uniform float reach;
+varying float shown;
 attribute vec4 look;
 attribute vec2 wall;
 uniform sampler2D pages;
@@ -129,21 +134,23 @@ varying vec3 bay;
 void main(){
   vec4 world=modelMatrix*vec4(position*${grain},1.);
   // The owner cell inside the chunk is packed next to the position.
-  float owner=float(slot);
+  float home=step(255.5,slot),owner=slot-home*256.;
   vec2 cell=corner+vec2(floor(owner/16.),mod(owner,16.));
-  float shown=texelFetch(pages,ivec2(cell-origin.xy),0).r;
+  float paged=texelFetch(pages,ivec2(cell-origin.xy),0).r;
   location=world.xyz;
   paint=look.rgb/255.;
   bay=vec3(wall*vec2(${grain},${grain}*.1),look.a);
   float range=length(world.xz-cameraPosition.xz);
   gl_Position=projectionMatrix*viewMatrix*world;
   // The same reserved depth slice as horizonShader.ts, behind every page.
-  gl_Position.z=gl_Position.w*(.999899+.0001*clamp(range/4400.,0.,1.));
-  if(shown>.5||range>4390.)gl_Position=vec4(2.,2.,2.,1.);
+  gl_Position.z=gl_Position.w*bankDepth(range);
+  float limit=mix(reach,min(reach,${homeRange.toFixed(1)}),home);
+  shown=1.-smoothstep(.79*limit,limit,range);
+  if(paged>.5||range>limit)gl_Position=vec4(2.,2.,2.,1.);
 }`
-const fragmentShader=`
-uniform vec3 sunVector,haze;
-uniform float skyDay,strength,density,gloom;
+const fragmentShader='uniform vec3 haze;\nuniform float rain;\n'+directionalHaze+highAir+`
+uniform float skyDay,strength,aloft;
+varying float shown;
 varying vec3 location,paint,bay;
 float strip(float x,float width,float centre,float px){
   float offset=abs(fract(x)-centre);
@@ -156,7 +163,7 @@ void main(){
   vec3 base=pow(paint,vec3(2.2));
   // Bitumen and old slate are darker than the lit walls around them.
   if(n.y>.5)base*=.62;
-  float facing=max(dot(n,sunVector),0.)*(1.-.75*gloom);
+  float facing=max(dot(n,sunVector),0.)*(1.-.75*rain);
   float side=.5+.62*facing+.12*n.y;
   vec3 lit=vec3(0.);
   if(bay.y>=0.&&abs(n.y)<.5){
@@ -168,10 +175,11 @@ void main(){
     lit=vec3(1.,.62,.27)*pane*on*.55*(1.-skyDay);
   }
   vec3 color=base*side*1.25/(1.+.9*base);
-  color=color*mix(.05,1.,skyDay)*(1.-.3*gloom)+lit;
-  color=mix(color,haze*vec3(.93,.92,.9),1.-exp(-density*d));
-  float edge=1.-smoothstep(3460.,4390.,length(cameraPosition.xz-location.xz));
-  gl_FragColor=vec4(color,strength*edge);
+  color=color*mix(.05,1.,skyDay)*(1.-.3*rain)+lit;
+  vec3 veil=horizonHaze(haze,location,d);
+  vec3 low=mix(color,veil*vec3(.93,.92,.9),1.-exp(-.00022*d));
+  color=mix(low,highAir(color,veil,rain,d),aloft);
+  gl_FragColor=vec4(color,strength*shown);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -190,7 +198,8 @@ export class AerialCity{
   private material:T.ShaderMaterial
   private work?:Generator<void>
   private world:World
-  constructor(world:World){
+  // `air` holds the light and haze uniforms of riverHorizon.ts.
+  constructor(world:World,air:Record<string,T.IUniform>={}){
     this.world=world
     const [l,t,r,b]=world.city.bounds
     this.origin=[Math.floor(l/size)-1,Math.floor(t/size)-1]
@@ -199,7 +208,7 @@ export class AerialCity{
     this.mask.unpackAlignment=1
     this.mask.needsUpdate=true
     this.uniforms={pages:{value:this.mask},origin:{value:new T.Vector4(this.origin[0],this.origin[1],nx,nz)},
-      sunVector:{value:new T.Vector3(.4,.8,.3)},haze:{value:new T.Color(0xb8c6d0)},skyDay,strength:{value:1},density:{value:.00022},gloom:{value:0}}
+      ...air,skyDay,strength:{value:1},reach:{value:0}}
     this.material=new T.ShaderMaterial({uniforms:{...this.uniforms,corner:{value:new T.Vector2()}},vertexShader:'attribute float slot;\n'+vertexShader,fragmentShader,transparent:true})
     this.group.name='aerial-city';this.group.visible=false
     this.work=this.build()
@@ -269,7 +278,7 @@ export class AerialCity{
   private sphere=new T.Sphere()
   private frustum=new T.Frustum()
   private view=new T.Matrix4()
-  frame(camera:T.PerspectiveCamera,pages:Pages,revision:number,sky:{dir:T.Vector3;haze:T.Color;density:number;gloom:number},strength:number,range=4390){
+  frame(camera:T.PerspectiveCamera,pages:Pages,revision:number,strength:number,range:number){
     this.group.visible=strength>.004
     if(!this.group.visible)return
     if(revision!==this.revision){
@@ -284,8 +293,7 @@ export class AerialCity{
       this.mask.needsUpdate=true
     }
     const u=this.uniforms,half=chunkCells*size*.72
-    u.sunVector.value.copy(sky.dir);u.haze.value.copy(sky.haze)
-    u.density.value=sky.density;u.gloom.value=sky.gloom;u.strength.value=strength
+    u.strength.value=strength;u.reach.value=range
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     // The horizon lies past the camera's far plane, so test the sides only.
     this.frustum.planes[4].constant=1e6;this.frustum.planes[5].constant=1e6

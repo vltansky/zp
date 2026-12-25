@@ -151,5 +151,5 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     uniforms.aloft.value=sky.aloft
     if(nearShore)woods.frame(x,z,uniforms.bearing.value,uniforms.arc.value,uniforms.edge.value)
   }
-  return {mesh:group,frame}
+  return {mesh:group,frame,uniforms}
 }

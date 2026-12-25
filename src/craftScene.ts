@@ -10,6 +10,7 @@ import type {Controls} from './control.ts'
 import type {Atmosphere} from './light.ts'
 import type {District} from './stream.ts'
 import {AerialCity} from './aerialCity.ts'
+import {farCountry} from './farCountry.ts'
 import {Boats} from './boats.ts'
 import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
@@ -21,8 +22,8 @@ const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 // Everything main.ts needs for the river and the air, behind one object:
 // passing boats, the player's craft, and the simplified city seen from above.
 export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:District,
-  {obstacle,busy,clock,wait,compile}:{obstacle:(x:number,z:number,r:number)=>boolean;busy:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
-    wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>}){
+  {obstacle,busy,clock,wait,compile,air}:{obstacle:(x:number,z:number,r:number)=>boolean;busy:(x:number,z:number,r:number)=>boolean;clock:(now:number)=>number;
+    wait:boolean;compile:(g:T.Object3D)=>Promise<unknown>;air:Record<string,T.IUniform>}){
   const {world}=player,group=new Group()
   group.name='vessels'
   scene.add(group)
@@ -56,6 +57,19 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     ready()
   }
   let aerial:AerialCity|undefined,grounded=0,strength=0,frames=0
+  // The country past the map edge arrives while the rotor spins up. Its shader
+  // is linked and its images uploaded before the ground drops away.
+  let country:Awaited<ReturnType<typeof farCountry>>|undefined,asked=0,uploads=0
+  async function openCountry(){
+    const turn=++asked
+    const made=await farCountry(air)
+    if(turn===asked)await compile(made.mesh).catch(error=>console.warn('country material',error))
+    if(turn!==asked){made.dispose();return}
+    uploads=2
+    scene.add(made.mesh)
+    country=made
+  }
+  function closeCountry(){asked++;country?.dispose();country=undefined}
   // Cars and people below must not brake for, or bump into, a craft that only
   // shares their map position. They read it as someone on another level.
   const above={x:0,y:0,z:0,yaw:0,drive:false,belowStreet:true}
@@ -74,25 +88,31 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     get altitude(){return craft?.active==='heli'?craft.heli.height:player.roof?player.y-world.height(player.x,player.z):0},
     get covered(){return strength>.5},
     get stats(){return aerial?.stats},
+    get country(){return country},
+    // Off for timing the view with and without the far layers in one session.
+    wide:true,
     frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
       if(!begun&&++frames>40&&!district.queue.length)void start().catch(error=>console.error('boats',error))
       if(!craft||!fleet)return
       const seconds=clock(now),flying=craft.active==='heli'||!!player.roof
       craft.frame(player,dt,seconds,sky)
       fleet.frame(camera.position,seconds,sky)
-      if(flying&&!aerial){aerial=new AerialCity(world);scene.add(aerial.group)}
+      if(flying&&!aerial){
+        aerial=new AerialCity(world,air);scene.add(aerial.group)
+        void openCountry().catch(error=>console.error('country',error))
+      }
       const height=flying?camera.position.y-world.height(camera.position.x,camera.position.z):0
-      sky.aloft=smooth((height-14)/130)
+      sky.aloft=smooth((height-14)/56)
       if(!aerial)return
       // The rotor needs five seconds to spin up, enough to build the mesh.
       aerial.load(dt?2:0)
       grounded=flying?0:grounded+dt
       // Phones give the memory back soon after the flight.
-      if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;strength=0;return}
+      if(device.mobile&&grounded>20){aerial.dispose();aerial=undefined;closeCountry();strength=0;return}
       const open=sky.weather==='Clear'||sky.weather==='Overcast'
       strength=aerial.ready&&open?smooth((height-16)/30):0
-      aerial.frame(camera,district.pages,district.shadowRevision,
-        {dir:sky.dir,haze:(sky.scene.fog as T.FogExp2).color,density:.00022,gloom:Number(sky.weather!=='Clear')},strength,device.mobile?2400:4390)
+      aerial.frame(camera,district.pages,district.shadowRevision,strength,device.mobile?2400:this.wide?9000:4390)
+      country?.show(open&&this.wide?sky.aloft:0,uploads-->0)
     }
   }
 }

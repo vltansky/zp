@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {aerial,aerialSampling} from './aerial.ts'
+import {aerial} from './aerial.ts'
+import {aerialSampling} from './aerialSampling.ts'
 import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
 import {size} from './grid.ts'
