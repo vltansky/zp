@@ -709,9 +709,10 @@ async function start(){
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
+    const prevScale=budget.scale,prevReduced=budget.reduced
     if(budget.sample(elapsed,active)){
-      sky.reduce(budget.reduced)
-      resize()
+      if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
+      if(budget.scale!==prevScale||budget.reduced!==prevReduced)resize()
     }
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
@@ -746,7 +747,7 @@ async function start(){
       district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying,overlook.landingCandidate)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
-      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined,vessels.altitude)
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined,vessels.altitude,device.mobile?budget.reach:1)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
         const car=p.trip?.car
         district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)

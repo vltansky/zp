@@ -2,6 +2,7 @@
 // probe cost early, keeping the same shader variants as resolution falls.
 // The first step only reduces shadows, reflections and light effects.
 const scales=[1,1,.92,.82,.70,.60] as const
+const reachSteps=[1,.78,.62] as const
 const recoverySeconds=2
 // A cut to .82 or below removes a third to two thirds of the pixels. When
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
@@ -17,6 +18,7 @@ const sharpSeconds=6,sharpMean=.0185,sharpLimit=.0205,sharpGrowth=1.1
 
 export class FrameBudget{
   private step=0
+  private reachStep=0
   private frames=0
   private elapsed=0
   private misses=0
@@ -49,6 +51,7 @@ export class FrameBudget{
   }
   get scale(){return this.sharp?this.ceiling:scales[this.step]}
   get reduced(){return this.step>0}
+  get reach(){return reachSteps[this.reachStep]}
 
   private clearWindow(){
     this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=0
@@ -59,7 +62,7 @@ export class FrameBudget{
     this.resumed=true
   }
   reset(){
-    this.step=this.trial=this.settled=this.full=this.hold=this.stuck=this.back=0
+    this.step=this.reachStep=this.trial=this.settled=this.full=this.hold=this.stuck=this.back=0
     this.recovery=recoverySeconds
     this.wait=firstWait
     this.sharp=false
@@ -86,7 +89,7 @@ export class FrameBudget{
       this.sharpWait=Math.min(480,Math.max(60,this.sharpWait*2))
       return true
     }
-    this.calm=this.step===0&&mean<sharpMean?this.calm+span:0
+    this.calm=this.step===0&&this.reachStep===0&&mean<sharpMean?this.calm+span:0
     if(this.ceiling<=1||this.calm<this.sharpWait)return false
     this.sharp=true
     this.normal=mean
@@ -142,11 +145,23 @@ export class FrameBudget{
       this.stuck=ready?0:this.stuck+span
       const judged=this.step>=judgedStep?this.settled>=1:!cut&&this.settled>=2
       if(!ready&&judged&&real>this.full*helped){
+        if(this.reachStep<reachSteps.length-1)this.reachStep++
         this.restore(real)
         return true
       }
       // The scene that needed the cut may be long gone.
       if(this.stuck>=this.wait){this.restore(real);return true}
+    }else if(this.step===1&&this.hold>0){
+      if(mean>limit&&this.reachStep<reachSteps.length-1){
+        this.settled++
+        if(this.settled>=2){
+          this.reachStep++
+          this.settled=0
+          if(this.trial>0)this.recovery=20
+          this.trial=0
+          return true
+        }
+      }else if(mean<=limit)this.settled=0
     }
     if(cut){
       this.fast=this.settled=0
@@ -157,7 +172,15 @@ export class FrameBudget{
       return true
     }
     this.trial=Math.max(0,this.trial-span)
-    if(!this.step||this.fast<this.recovery)return false
+    if(this.fast<this.recovery)return false
+    if(this.step<=1&&this.reachStep>0){
+      this.reachStep--
+      this.fast=this.settled=0
+      this.trial=3
+      this.recovery=recoverySeconds
+      return true
+    }
+    if(!this.step)return false
     // Back off when a promotion immediately misses budget. Repeated
     // reallocations of the same render targets would stall the drive.
     this.step--

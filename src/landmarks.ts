@@ -3,8 +3,6 @@ import {device} from './deviceProfile.ts'
 import {handGeometry,boulevardHands} from './clockHands.ts'
 import {registerBasin} from './poolMirror.ts'
 import {drawPlayground} from './labourPlayground.ts'
-import {khortytsiaTrail} from './khortytsiaTrail.ts'
-import {sichStockade} from './sichStockade.ts'
 import {gloryBeds} from './gloryPlan.ts'
 import {miTwo} from './miTwo.ts'
 import {labourGarden} from './labourGarden.ts'
@@ -16,10 +14,6 @@ import {festivalBasin,unionGarden} from './civicGardens.ts'
 import {lifeFountain,lifeLevel} from './lifeFountain.ts'
 import {monumentSites} from './monuments.ts'
 import {genericMonumentSites} from './genericMonuments.ts'
-import {rows} from './passageRows.ts'
-import {palisadeGate,timberGate} from './sichGates.ts'
-import {sichGateSites} from './sichGatePlan.ts'
-import {lakeside,rainbow} from './parkDetails.ts'
 import {fountainSpray,poolSurface} from './fountainSpray.ts'
 import {bell,film,polishedGranite,sheet} from './fountainWater.ts'
 import {bloom} from './flowerbeds.ts'
@@ -29,7 +23,6 @@ import {gymnasiumFence} from './gymnasiumGrounds.ts'
 import {pintaBasin} from './pintaBasin.ts'
 import {buildAprilKiosk} from './aprilKiosk.ts'
 import {embankment} from './embankment.ts'
-import {church} from './sich.ts'
 import {aprilKiosk,pavedAtPoliak,basinRadius} from './aprilPlan.ts'
 import * as T from 'three'
 import {poliakBridge} from './poliakBridge.ts'
@@ -46,7 +39,7 @@ import {axis as damAxis} from './damba.ts'
 import {riverMastSites} from './riverMastPlan.ts'
 import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
-import {islandSites} from './khortytsia/index.ts'
+import {islandRegions} from './khortytsia/plans.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
 import {finish} from './startupWork.ts'
 import {random,type World} from './geography.ts'
@@ -531,9 +524,9 @@ export function landmarks(w:World){
       buckets.set(key,merged)
     }
   }
-  const add:RegisterLandmark=(name,points,margin,draw)=>{
-    if(!points.length)return
-    work.push({bounds:landmarkBounds(points,margin),*build(){
+  const makeWork=(name:string,points:Point[],margin:number,draw:(group:T.Group)=>void|Generator<void>):LandmarkWork=>({
+    bounds:landmarkBounds(points,margin),
+    *build(){
       const out=new T.Group()
       out.name=name
       const steps=draw(out)
@@ -542,15 +535,27 @@ export function landmarks(w:World){
         coalesce(out)
         if(out.children.length){group.add(out);freezeSubtree(out);markCullBox(out)}
       }
-    }})
+    }
+  })
+  const add:RegisterLandmark=(name,points,margin,draw)=>{
+    if(!points.length)return
+    work.push(makeWork(name,points,margin,draw))
   }
-  const stamp=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>)=>
-    add(name,points,margin,function*(out){
+  const stampWork=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>):LandmarkWork=>
+    makeWork(name,points,margin,function*(out){
       const site=new Site(),steps=draw(site,out)
       if(steps)yield* steps
       else yield
       yield* site.finishSteps(out)
     })
+  const stamp=(name:string,points:Point[],margin:number,draw:(site:Site,out:T.Group)=>void|Generator<void>)=>{
+    if(!points.length)return
+    work.push(stampWork(name,points,margin,draw))
+  }
+  const lazy=(points:Point[],margin:number,load:()=>Promise<LandmarkWork[]>)=>{
+    if(!points.length)return
+    work.push({bounds:landmarkBounds(points,margin),load})
+  }
   const clockPoint=w.city.items.find(i=>i.type==='clock')?.p
   if(clockPoint)stamp('boulevard-clock',[clockPoint,...boulevardLights(clockPoint),...promenadeBeds],12,s=>clock(w,s))
   const glory=gloryBeds(w.city)
@@ -581,13 +586,39 @@ export function landmarks(w:World){
   add('river-mast-crossing',riverMastSites.flatMap(shore=>shore.map(({p})=>p)),20,out=>{out.add(...riverMasts(w))})
   if(hasPoliakSpan(w.city))add('poliak-bridge',[spanPoint(spanWest,0),spanPoint(spanEast,0)],24,out=>poliakBridge(w,new Site(),out))
   stamp('balka',[balkaCentre],20,s=>balka(w,s))
+  const khortytsiaParts={bit,rod,beam,needle,wall}
+  let khortytsiaChunk:Promise<typeof import('./khortytsia/index.ts')>|undefined
+  const loadKhortytsia=()=>khortytsiaChunk??=import('./khortytsia/index.ts')
   const stockade=w.city.areas.find(a=>a.type==='palisade')?.p??[]
-  stamp('sich',[[-2603.96,-848.17],...stockade],120,s=>sich(w,s))
-  stamp('khortytsia-trail',trailBoards.map(({p})=>p),8,s=>khortytsiaTrail(w,s))
-  for(const site of islandSites)stamp(site.name,site.points,site.margin,(s,out)=>site.draw(w,s,out))
-  stamp('rainbow-cascade',[terrace(0,-bay),terrace(0,6*bay)],45,(s,out)=>rainbow(w,s,out))
+  const sichPoints:Point[]=[[-2603.96,-848.17],...stockade]
+  lazy(sichPoints,120,async()=>{
+    const {sich}=await loadKhortytsia()
+    return [stampWork('sich',sichPoints,120,s=>sich(w,s,khortytsiaParts))]
+  })
+  const trailPoints=trailBoards.map(({p})=>p)
+  lazy(trailPoints,8,async()=>{
+    const {khortytsiaTrail}=await loadKhortytsia()
+    return [stampWork('khortytsia-trail',trailPoints,8,s=>khortytsiaTrail(w,s))]
+  })
+  for(const region of islandRegions){
+    lazy(region.points,region.margin,async()=>{
+      const mod=await loadKhortytsia()
+      return mod.islandRegionSites(region.id).map(site=>stampWork(site.name,site.points,site.margin,(s,out)=>site.draw(w,s,out)))
+    })
+  }
+  let parkDetailsChunk:Promise<typeof import('./parkDetails.ts')>|undefined
+  const loadParkDetails=()=>parkDetailsChunk??=import('./parkDetails.ts')
+  const rainbowPoints:Point[]=[terrace(0,-bay),terrace(0,6*bay)]
+  lazy(rainbowPoints,45,async()=>{
+    const {rainbow}=await loadParkDetails()
+    return [stampWork('rainbow-cascade',rainbowPoints,45,(s,out)=>rainbow(w,s,out))]
+  })
   const lake=w.city.areas.filter(a=>a.type==='water'&&a.p.some(([x,z])=>Math.hypot(x-570,z-1824)<50))
-  stamp('lakeside',[bridgePoint(0,0),...lake.flatMap(a=>a.p)],20,s=>lakeside(w,s))
+  const lakesidePoints:Point[]=[bridgePoint(0,0),...lake.flatMap(a=>a.p)]
+  lazy(lakesidePoints,20,async()=>{
+    const {lakeside}=await loadParkDetails()
+    return [stampWork('lakeside',lakesidePoints,20,s=>lakeside(w,s))]
+  })
   return {group,stream:new LandmarkStream(work)}
 }
 
@@ -717,30 +748,5 @@ function* balka(w:World,s:Site){
   for(let i=0;i<510;i++){
     const a=rnd()*tau,d=5.4-Math.pow(rnd(),3)*5
     s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,rock,wall,rnd()*tau)
-  }
-}
-
-function sich(w:World,s:Site){
-  const rnd=random(447)
-  const oak=()=>[0x716e67,0x68655e,0x7b7770,0x615d56,0x6e6a61][Math.floor(rnd()*5)]
-  church(w,s)
-  const towers=w.city.buildings.filter(b=>b.id===532082992||b.id===532082993)
-  for(const b of towers)for(const gate of rows.get(b)??[])timberGate(s,gate,b.id===532082993,w.height)
-  const palisadeGates=sichGateSites(w.city)
-  for(const gate of palisadeGates)palisadeGate(s,gate,w.height)
-  s.at(0,0,0)
-  for(const [x,z] of sichStockade(w.city).posts){
-    const y=w.height(x,z),height=3.03+rnd()*.52
-    s.put(x,y+height/2-.1,z,.315,height+.25,.315,oak(),beam)
-    s.put(x,y+height+.15,z,.304,.36+rnd()*.23,.304,oak(),needle)
-  }
-  const towerRoof=new T.CylinderGeometry(.15,.76,1,4,1,false,Math.PI/4)
-  for(const [x,z,width,angle] of [[-2603.96,-848.17,5.4,.51]]){
-    s.at(x,w.height(x,z),z,angle)
-    for(let i=0;i<24;i++)s.put(0,i*.285-.35,0,width,.278,width,oak(),bit,wall)
-    s.put(0,5.2,0,width*1.08,.28,width*1.08,0x69533c)
-    for(const a of [-.45,0,.45])for(const b of [-.45,0,.45])s.put(width*a,7.2,width*b,.22,2.6,.22,0x7c634b)
-    s.put(0,10.28,0,width+.75,4.1,width+.75,0x5f625e,towerRoof,wall)
-    s.put(0,12.72,0,.16,2,.16,0x776241,rod)
   }
 }

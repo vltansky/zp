@@ -82,10 +82,11 @@ const none:ReadonlySet<number>=new Set()
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the full-detail band, as on handheld devices.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
-  const radius=[315,475,640][quality]
+  const s=MathUtils.clamp(reachScale,.5,1)
+  const radius=[315,475,640][quality]*s
   // Keep the opposite skyline visible through a narrow strip. Loading a
   // full 1 km disc would needlessly stream the entire valley behind us.
   const reach=radius+vista(x,z)*(quality===0?680:852)
@@ -101,7 +102,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
     const k=key(i,j),prev=pages.get(k)
     const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
-    if(!near&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
+    if(!near&&rectDistance(x,z,i,j)>=anchor&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
     const lod=lodAt(altitude?Math.hypot(d,altitude):d,detail,prev?.lod)
     // A passenger looking sideways still needs the next strip along
     // the bus route. Only worker prefetch uses the travel direction.

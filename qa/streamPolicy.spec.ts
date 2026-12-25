@@ -230,3 +230,29 @@ test('zooming out simplifies the focus at every destination and quality without 
     }
   }
 })
+
+test('scaling draw reach shrinks kept pages while preserving every collision anchor cell',()=>{
+  for(const p of world.city.places.slice(0,8)){
+    const [x,z]=p.p
+    for(const quality of [0,1,2]){
+      const full=select(world,new Map(),x,z,0,quality)
+      const mid=select(world,new Map(),x,z,0,quality,0,Infinity,0,.78)
+      const tight=select(world,new Map(),x,z,0,quality,0,Infinity,0,.62)
+      const clampedLow=select(world,new Map(),x,z,0,quality,0,Infinity,0,.1)
+      const half=select(world,new Map(),x,z,0,quality,0,Infinity,0,.5)
+      const clampedHigh=select(world,new Map(),x,z,0,quality,0,Infinity,0,2)
+      assert.ok(mid.keep.size<full.keep.size,`quality ${quality}: ${mid.keep.size} < ${full.keep.size}`)
+      assert.ok(tight.keep.size<mid.keep.size,`quality ${quality}: ${tight.keep.size} < ${mid.keep.size}`)
+      assert.deepEqual([...clampedLow.keep].sort(),[...half.keep].sort())
+      assert.deepEqual([...clampedHigh.keep].sort(),[...full.keep].sort())
+      for(let i=Math.floor((x-anchor)/size);i<=Math.floor((x+anchor)/size);i++){
+        for(let j=Math.floor((z-anchor)/size);j<=Math.floor((z+anchor)/size);j++){
+          if(rectDistance(x,z,i,j)<anchor){
+            assert.ok(tight.keep.has(key(i,j)),`anchor ${i},${j} kept at reachScale=0.62`)
+            assert.ok(half.keep.has(key(i,j)),`anchor ${i},${j} kept at reachScale=0.5`)
+          }
+        }
+      }
+    }
+  }
+})

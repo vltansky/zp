@@ -1,9 +1,28 @@
-import type {City} from '../types.ts'
+import type {City,Point} from '../types.ts'
 import type {Barrier,Disc,Height} from './plan.ts'
-import {plan as belvederes} from './plans/belvederes.ts'
-import {plan as horseTheatre} from './plans/horseTheatre.ts'
-import {plan as museumGreen} from './plans/museumGreen.ts'
+import {cliff,lighthouse,mamay,oak,plan as belvederes,pysanka,ring,steppe} from './plans/belvederes.ts'
+import {at as stairAt,legs as stairLegs} from './plans/belvederesStairs.ts'
+import {hangar,inHangar,mill,plan as horseTheatre,yardRing} from './plans/horseTheatre.ts'
+import {amulets,barrels,cannons,carts,courtBenches,flagstones,koloCross,lanterns,logSeats,millstones,plan as museumGreen,pots,stelae,trailBenches,vendorCart,woodpiles,anvil,type Prop} from './plans/museumGreen.ts'
 import {plan as sanctuaries} from './plans/sanctuaries.ts'
+import {settings as sanctuarySettings} from './plans/sanctuaryStones.ts'
+import {ship as tryhlavShip} from './plans/tryhlav.ts'
+
+export type IslandRegionId='belvederes-north'|'belvederes-south'|'belvederes-oak'|'horseTheatre'|'museumGreen'|'sanctuaries'
+const propPoint=([x,z]:Prop):Point=>[x,z]
+// Tight per-region bounds keep Khortytsia's 3D builder chunk unloaded at the
+// starter courtyard (every box is >2.4 km away) while triggering on approach.
+export const islandRegions:{id:IslandRegionId;points:Point[];margin:number}[]=[
+  {id:'belvederes-north',points:[cliff.p,mamay.p,lighthouse.p],margin:21},
+  {id:'belvederes-south',points:[ring.p,steppe.p,pysanka.a,pysanka.b,...stairLegs.flatMap(leg=>[stairAt(leg,0),stairAt(leg,leg.feet.at(-1)!)])],margin:17},
+  {id:'belvederes-oak',points:[oak.p],margin:20},
+  {id:'horseTheatre',points:[...yardRing,mill.p,inHangar(0,-10),inHangar(0,10),inHangar(hangar.length,-10),inHangar(hangar.length,10)],margin:12},
+  {id:'museumGreen',points:[
+    ...[...carts,...cannons,...barrels,...logSeats,...lanterns,millstones,pots,anvil,...woodpiles,vendorCart,...courtBenches,...amulets,koloCross,...stelae,...trailBenches].map(propPoint),
+    ...flagstones
+  ],margin:16},
+  {id:'sanctuaries',points:[...sanctuarySettings.map(s=>s.centre),[tryhlavShip.x,tryhlavShip.z]],margin:18},
+]
 
 const plans=[belvederes,horseTheatre,museumGreen,sanctuaries]
 const cleared=plans.flatMap(p=>p.clear??[]),paved=plans.flatMap(p=>p.paved??[])

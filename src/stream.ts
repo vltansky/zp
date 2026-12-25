@@ -195,14 +195,14 @@ export class District{
     this.map?.fill(missing)
     this.filling=missing.size>0
   }
-  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0){
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/32)].join(',')
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1){
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/32),Math.round(reachScale*100)].join(',')
     if(this.last===id)return
     this.last=id
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale))
     if(this.map)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){

@@ -221,7 +221,32 @@ test('a reduced start recovers resolution with stable fast frames',()=>{
   const budget=new FrameBudget()
   budget.startReduced()
   assert.ok(budget.reduced&&budget.scale<1)
+  assert.equal(budget.reach,1)
   feed(budget,1000,1/60)
   assert.equal(budget.scale,1)
   assert.equal(budget.reduced,false)
+})
+
+test('a cpu-bound stall steps draw reach down and recovers it when frames become fast',()=>{
+  const b=new FrameBudget()
+  assert.equal(b.reach,1)
+  // DPR cut does not shorten CPU-bound frames, so reach steps down while DPR restores.
+  play(b,8,.055,.001)
+  assert.equal(b.scale,1)
+  assert.ok(b.reduced)
+  assert.equal(b.reach,.62)
+  // Fast frames recover reach back to 1 before restoring full effects.
+  feed(b,60*10,1/60)
+  assert.equal(b.reach,1)
+  assert.equal(b.reduced,false)
+  // GPU-bound load trades pixels without shrinking draw reach.
+  const gpu=new FrameBudget()
+  play(gpu,8,.004,.08)
+  assert.ok(gpu.scale<1)
+  assert.equal(gpu.reach,1)
+  // reset() restores reach to 1.
+  play(b,8,.055,.001)
+  assert.ok(b.reach<1)
+  b.reset()
+  assert.equal(b.reach,1)
 })

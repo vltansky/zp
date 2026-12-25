@@ -10,7 +10,7 @@ import type {Controls} from './control.ts'
 import type {Atmosphere} from './light.ts'
 import type {District} from './stream.ts'
 import {AerialCity} from './aerialCity.ts'
-import {farCountry} from './farCountry.ts'
+import type {farCountry as FarCountry} from './farCountry.ts'
 import {Boats} from './boats.ts'
 import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
@@ -59,9 +59,10 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
   let aerial:AerialCity|undefined,grounded=0,strength=0,frames=0
   // The country past the map edge arrives while the rotor spins up. Its shader
   // is linked and its images uploaded before the ground drops away.
-  let country:Awaited<ReturnType<typeof farCountry>>|undefined,asked=0,uploads=0
+  let country:Awaited<ReturnType<typeof FarCountry>>|undefined,asked=0,uploads=0
   async function openCountry(){
     const turn=++asked
+    const {farCountry}=await import('./farCountry.ts')
     const made=await farCountry(air)
     if(turn===asked)await compile(made.mesh).catch(error=>console.warn('country material',error))
     if(turn!==asked){made.dispose();return}
