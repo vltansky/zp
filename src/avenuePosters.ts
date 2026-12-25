@@ -3,6 +3,8 @@ import {stopPrint} from './stopPrints.ts'
 import type {StopPrint} from './septemberStops.ts'
 import type {Design} from './sobornyiAds2015.ts'
 import {archivePrint} from './sobornyiPrints.ts'
+import {isRoadPrint,roadsidePrint} from './roadsidePrints.ts'
+import type {RoadPrint} from './roadsideAds.ts'
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import type {Artwork} from './avenueLayout.ts'
@@ -12,7 +14,7 @@ const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
 export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'skyline'|'field'
-type Print=StreetPrint|StopPrint|`sep:${Design}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
+type Print=StreetPrint|StopPrint|`sep:${Design}`|`road:${RoadPrint}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -33,6 +35,8 @@ function print(kind:Print){
     transportPrint(c,kind)
   }else if(kind==='tea'||kind==='station'||kind==='lotos'||kind==='taxi'||kind==='notices'){
     stopPrint(c,kind)
+  }else if(kind.startsWith('road:')&&isRoadPrint(kind.slice(5))){
+    roadsidePrint(c,kind.slice(5) as RoadPrint)
   }else if(kind.startsWith('sep:')){
     archivePrint(c,kind.slice(4) as Design)
   }else if(kind==='demos'){
