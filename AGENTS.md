@@ -17,6 +17,7 @@
 | Журнал изменений | [docs/changelog.md](docs/changelog.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
 | Голосовые записи в issue | [zp-transcribe-voice](skills/zp-transcribe-voice/SKILL.md) |
+| Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
 
 Навыки лежат в `skills/`. `.claude/skills` и `.agents/skills` — ссылки на эту папку, копий не заводите.
 

@@ -1,0 +1,64 @@
+---
+name: zp-perf
+description: Measure, verify, and optimize loading time, frame rate, draw calls, shader programs, and GPU/JS memory in vltansky/zp using deterministic scripts and guard rails. Use when profiling, optimizing performance, investigating regressions, or checking mobile boot and driving speed.
+---
+
+# ZP performance verification & optimization
+
+Never optimize from intuition alone. Measure before and after every batch, keep only verified wins, and revert any change whose `guard` or profile trade-off is net-negative.
+
+## Deterministic verification tools
+
+Run from the repository root after `pnpm build`:
+
+1. **Static & unit invariants (<1 s, runs in `pnpm test`):**
+   ```bash
+   node --test qa/perfInvariants.spec.ts
+   ```
+   Verifies every `.anisotropy =` clamps to `device.anisotropy`, no new `onBeforeCompile` hook omits `customProgramCacheKey`, `textureCache.ts` hashes long standalone `data:` URIs, and baked `World.build()` frees dead one-shot fields without mutating caller input.
+
+2. **Guard rails (CI gate — deterministic held clock):**
+   ```bash
+   pnpm guard                        # full files + phone + day + dark
+   pnpm guard phone                  # quick phone-only check (~15 s)
+   pnpm qa:baseline guard phone      # compare against origin/main
+   ```
+   See [docs/guard.md](../../docs/guard.md) for `--update --reason "..."` when locking in gains.
+
+3. **Subsystem breakdown (deterministic held clock — draws, shaders, VRAM, LODs, resize warnings):**
+   ```bash
+   node qa/perfBreakdown.mjs phone day --strict
+   ```
+   Attributes draw calls per top-level scene group, groups compiled programs by `customProgramCacheKey`, lists top VRAM textures, reports `T.LOD` and `matrixAutoUpdate` counts, and enforces mobile oversized texture resize limits with `--strict`.
+
+4. **Mobile cold-boot & driving profiler (iPhone 390×844 dpr=3, 4× CPU + optional 4G + V8 CPU sampling):**
+   ```bash
+   node qa/mobileBootProfile.mjs --throttle --cpu --strict
+   ```
+   Measures cold-load milestones, verifies `groundWorker` stays deferred until after reveal, captures 12 s driving FPS / `1% low` / `dt` / `cb` percentiles, and prints top V8 CPU hotspots.
+
+5. **Fixed-pose desktop breakdown:**
+   ```bash
+   node qa/perf.mjs run --frames 8
+   ```
+   See [docs/perf.md](../../docs/perf.md) for historical baselines.
+
+## Proven rules & known traps in `zp`
+
+- **Every texture anisotropy must clamp to `device.anisotropy`** (`Math.min(N, device.anisotropy)` — desktop `8`, mobile `2`, recovery `1`).
+- **Every procedural canvas / `DataTexture` must respect `device.textureSize`** (`512` on mobile) before painting/upload so Three.js never synchronously resizes on the main thread.
+- **Every `onBeforeCompile` hook must set a deterministic `customProgramCacheKey`** — never share a key across hooks that emit different GLSL strings (convert per-material constants to uniforms first).
+- **Never use raw image URLs as permanent `Map` keys** — in standalone `dist/Zaporizhzhia.html`, image URLs are multi-MB base64 `data:` URIs; hash long URLs (see `src/textureCache.ts`).
+- **Do not pool `>600`-tri `lod=1` furniture into `PageBatches`** — portrait phone FOV (`28.4°`) culls most `lod=1` pages per-page; 4×4 clustering saves `0` draws on phone while adding `+50k` triangles.
+- **Do not batch `lod=1` shadow-casting buildings into `SkylineBatches`** — adds `+4–5` `USE_BATCHING` shader programs and `+24k–41k` triangles for `-2` draws.
+- **Do not `structuredClone(city)` across threads** — `structuredClone` of the parsed 11 MB `city.bin` graph is ~3× slower than `gunzip + JSON.parse` (`193 ms` vs `68 ms`). Keep `GroundWorker` deferred on mobile cold boot until after reveal.
+- **Do not cache `walls(b)` across all 48k buildings in a global `WeakMap`** — pins ~18 MB of `Wall` objects in V8 heap for the session.
+- **KTX2 / Basis Universal** is currently blocked by `qa/guard.json` `files` budgets (`basis_transcoder.wasm` is 515 KB) and standalone IIFE bundling (`build.mjs`). Prefer runtime cubemap/PMREM, decal, and URL-dedup VRAM cuts first.
+
+## Workflow per optimization batch
+
+1. Capture baseline with `pnpm guard` and `node qa/perfBreakdown.mjs` (plus `node qa/mobileBootProfile.mjs --throttle --cpu` for mobile boot/drive changes).
+2. Implement one focused batch; keep diffs disjoint when orchestrating parallel subagents.
+3. Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm guard` (compare any pre-existing failures with `pnpm qa:baseline guard <part>`).
+4. Re-measure and compare **Before** vs **After**. Revert any sub-change that regresses `guard` or fails to improve real measurements.
+5. Commit with `Changelog-exempt: <reason>` (or `pnpm change "..."` if player-visible) and push to `main`.

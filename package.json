@@ -22,6 +22,8 @@
     "mobile": "node qa/mobile.mjs",
     "routeHome": "node qa/routeHome.mjs",
     "guard": "node qa/guard.mjs",
+    "perf:audit": "node qa/perfBreakdown.mjs",
+    "perf:mobile": "node qa/mobileBootProfile.mjs",
     "gate": "node qa/gate.mjs",
     "dvir": "node qa/dvir.mjs",
     "site": "node qa/site.mjs",
