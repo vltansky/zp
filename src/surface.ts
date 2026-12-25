@@ -500,6 +500,11 @@ ${riverWater}
  }else if(uLodNear>.5){
    reflectedLight.directDiffuse*=mix(daylightContact(groundMask.a),1.,water);
  }
+ // Lit by the blue sky alone, shaded paving came out navy: L* 15 and b* -10.
+ // A shaded road in one August 2016 panorama reads 24 and -5. Add the warm
+ // light that sunlit surroundings return. The factors are matched by eye.
+ float sunny=smoothstep(.8,2.6,directionalLights[0].color.g);
+ reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.12,1.,.8)*mix(1.,1.5,sunny),vSkyLight.a);
  // The baked footprint belongs to the street, independent of camera orbit
  // and which nearby fixtures currently shade moving traffic.
  float lamps=lightingPool*nightPower*(1.-water);
