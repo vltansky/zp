@@ -2,10 +2,9 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest,inArea,isDrive} from '../src/geography.ts'
+import {World,distance,nearest} from '../src/geography.ts'
 import {besideAvenue,onAvenue,type AvenueTree} from '../src/avenueTrees.ts'
-import {inCrossing} from '../src/crossings.ts'
-import {onPoliakSpan} from '../src/poliakSpan.ts'
+import {grown,halfMetre,spread,trunkGround,trunkSteps} from './trunkGround.ts'
 import {Species} from '../src/treeSurvey.ts'
 import type {City,Point} from '../src/types.ts'
 
@@ -45,19 +44,9 @@ function speciesAt([x,z]:Point,h:number,east:boolean){
 
 const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
 const world=new World(city)
-const hard=new Set(['parking','platform','pitch','playground','water','sand'])
-function clear(p:Point){
-  const [x,z]=p,c=world.near(x,z)
-  if(!besideAvenue(c.edges,x,z)||world.wall(x,z,.9)||world.wet(x,z)||onPoliakSpan(x,z))return false
-  if(c.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+(isDrive(e.r)?.86:e.r.footway==='crossing'?1:-.4)))return false
-  if(c.crossings.some(o=>inCrossing(o,x,z,1.8))||c.walks.some(d=>d.to&&distance(p,nearest(x,z,d.p,d.to))<1.5))return false
-  if(c.covers.some(d=>distance(p,d.p[0])<(d.kind==='bus_stop'?4.5:d.kind==='signal'?2.5:1.6)))return false
-  if(c.edges.some(e=>e.wires?.some(s=>s.poles.some(t=>Math.hypot(t.x-x,t.z-z)<1.2))))return false
-  if(c.areas.some(a=>hard.has(a.type)&&inArea(x,z,a)))return false
-  return !city.places.some(t=>distance(p,nearest(x,z,t.p,t.target))<2)
-}
+const free=trunkGround(world)
+const clear=(p:Point)=>besideAvenue(world.near(...p).edges,...p)&&free(p)
 
-const bin=(v:number)=>Math.floor(v*2)/2+.25
 const raw:[number,number,number][]=JSON.parse(readFileSync(0,'utf8'))
 // Trunks in the 2016 street views that the 2018 raster does not show, from
 // the bearing of the trunk crossed with the line of its row. Heights are estimates.
@@ -68,11 +57,9 @@ const seen:[number,number,number][]=[
 ]
 const kept:AvenueTree[]=[]
 let dropped=0
-// Tall crowns choose first. A trunk may stand up to 2.6 m from the summit.
-const steps:Point[]=[[0,0]]
-for(const r of [.7,1.4,2,2.6])for(let i=0;i<12;i++)steps.push([r*Math.cos(i*Math.PI/6),r*Math.sin(i*Math.PI/6)])
+// Tall crowns choose first.
 for(let [x,z,h] of [...seen,...raw].sort((a,b)=>b[2]-a[2]||a[0]-b[0]||a[1]-b[1])){
-  const at=steps.map(([u,v]):Point=>[bin(x+u),bin(z+v)])
+  const at=trunkSteps.map(([u,v])=>halfMetre(x+u,z+v))
     .find(p=>clear(p)&&kept.every(t=>distance(p,[t[0],t[1]])>=3.6))
   if(!at){dropped++;continue}
   const {edge}=world.street(...at,false,true)
@@ -81,11 +68,10 @@ for(let [x,z,h] of [...seen,...raw].sort((a,b)=>b[2]-a[2]||a[0]-b[0]||a[1]-b[1])
   const [a,b]=nearest(...at,road.a,road.b)
   const north=(at[0]-a)-(at[1]-b)>0
   const species=speciesAt(at,h,north)
-  // The raster flattens narrow spruces. Beside the avenue they stood about
-  // three storeys tall in the street views.
-  if(species===fir)h=Math.max(h,x<0?8:10)
-  const d=species===Species.poplar?h*.24:species===fir?h*.46:Math.min(8,h*.66)
-  kept.push([...at,Math.min(31,h),Math.max(3,Math.min(10,Math.round(d))),species])
+  // Narrow spruces nearly vanish from the raster. Two by the station came
+  // out at 12 and 17 m in the street views.
+  h=species===fir?Math.max(h,x<0?12:10):grown(h)
+  kept.push([...at,Math.min(31,h),spread(species,h),species])
 }
 kept.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
 console.error('raw',raw.length,'seen',seen.length,'kept',kept.length,'no room',dropped)

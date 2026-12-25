@@ -47,10 +47,8 @@ def crowns(height, zone):
         free[p] = False
 
 
-def survey(tiles, city):
-    roads = sh.union_all([sh.LineString(r["p"]).buffer(r["w"] / 2, cap_style="flat")
-                          for r in city["roads"]
-                          if r.get("name") == "Соборний проспект" and r["type"] == "primary"])
+def survey(tiles, ways, reach=REACH):
+    roads = sh.union_all([sh.LineString(r["p"]).buffer(r["w"] / 2, cap_style="flat") for r in ways])
     west, north, east, south = roads.bounds
     local = (np.arange(int((TILE + 2 * PAD) / STEP)) + .5) * STEP - PAD
     for i in range(int(west // TILE) - 1, int(east // TILE) + 2):
@@ -65,7 +63,7 @@ def survey(tiles, city):
             points = sh.points(x, z)
             outside = sh.distance(near, points)
             # A crown leans over the lane. Its summit may sit inside the kerb.
-            zone = (outside <= REACH) & ((outside > 0) | (sh.distance(near.boundary, points) < 3))
+            zone = (outside <= reach) & ((outside > 0) | (sh.distance(near.boundary, points) < 3))
             for a, b in crowns(height, zone):
                 if not (x0 <= x[a, b] < x0 + TILE and z0 <= z[a, b] < z0 + TILE):
                     continue
@@ -75,6 +73,7 @@ def survey(tiles, city):
 
 
 if __name__ == "__main__":
+    avenue = [r for r in json.loads((ROOT / "city.json").read_text())["roads"]
+              if r.get("name") == "Соборний проспект" and r["type"] == "primary"]
     with ExitStack() as stack:
-        json.dump(list(survey(open_tiles(stack, Path(sys.argv[1])),
-                              json.loads((ROOT / "city.json").read_text()))), sys.stdout)
+        json.dump(list(survey(open_tiles(stack, Path(sys.argv[1])), avenue)), sys.stdout)

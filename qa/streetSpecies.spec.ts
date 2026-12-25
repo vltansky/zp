@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,nearest} from '../src/geography.ts'
+import {World,isDrive,nearest} from '../src/geography.ts'
 import {roadsideSpecies,viewedStreets} from '../src/streetSpecies.ts'
+import streetCrowns from '../data/streetCrowns.json' with {type:'json'}
+import {vergeCrowns} from '../src/vergeCrowns.ts'
+import {besideAvenue} from '../src/avenueTrees.ts'
 import {Species} from '../src/treeSurvey.ts'
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')),w=new World(city)
@@ -37,4 +40,27 @@ test('Peremohy keeps poplars on one kerb only',()=>{
 test('the reading ends where nobody looked',()=>{
   assert.equal(at(kerb('вулиця Перемоги',3000,2330,219),18),undefined)
   assert.equal(roadsideSpecies([],0,0,10,1),undefined)
+})
+test('added street trees stand on a viewed verge, apart and off the carriageway',()=>{
+  assert.ok(streetCrowns.length>2000)
+  const all=[...vergeCrowns.values()].flat()
+  assert.equal(all.filter(r=>r[4]===4).length,streetCrowns.length)
+  const bins=new Map<string,number[][]>()
+  for(const [x,z] of all){
+    const k=Math.floor(x/8)+','+Math.floor(z/8)
+    bins.set(k,[...bins.get(k)??[],[x,z]])
+  }
+  for(const [x,z,h,d] of streetCrowns){
+    const {edges}=w.near(x,z)
+    assert.ok(h>=7&&h<=31&&d>=3&&d<=8)
+    assert.ok(!besideAvenue(edges,x,z))
+    assert.notEqual(roadsideSpecies(edges,x,z,h,0),undefined)
+    for(const e of edges){
+      const [a,b]=nearest(x,z,e.a,e.b)
+      if(isDrive(e.r))assert.ok(Math.hypot(x-a,z-b)>e.r.w/2+.8,`tree on a road at ${x},${z}`)
+    }
+    const i=Math.floor(x/8),j=Math.floor(z/8)
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++)for(const [a,b] of bins.get(u+','+v)??[])
+      assert.ok(a===x&&b===z||Math.hypot(a-x,b-z)>=4.4,`crowded trunks at ${x},${z}`)
+  }
 })
