@@ -82,11 +82,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       return vec3(xy,invProjection[3].z)/(invProjection[2].w*d+invProjection[3].w);
     }
   `
-  // Half-res R16F linear depth (-p.z, clamped to 65504 for sky) shared by
-  // half-res SSAO and quarter-res shafts so neither fetches full-res 32-bit depth.
+  // Half-res linear depth (-p.z, clamped to 65504 for sky) shared by half-res
+  // SSAO and quarter-res shafts so neither fetches full-res depth. Sixteen bits
+  // step 4 mm at 5 m, a quarter of a row on a sharp screen: the shade then took
+  // flat asphalt for ridges and drew stripes across it. Hence 32.
   // Phones skip both passes and never allocate or compile them.
   const linearDepth=device.mobile?null:new T.WebGLRenderTarget(1,1,{
-    format:T.RedFormat,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false
+    format:T.RedFormat,type:renderer.extensions.has('EXT_color_buffer_float')?T.FloatType:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false
   })
   const linearDepthScene=linearDepth?new T.Scene():null
   if(linearDepthScene)linearDepthScene.add(new T.Mesh(quad,new T.ShaderMaterial({
@@ -97,7 +99,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform mat4 invProjection;
     varying vec2 st;
     void main(){
-      float raw=texture2D(depthMap,st).r;
+      // The centre of a half-size pixel is a corner between four full ones.
+      // Name the pixel, or rounding takes another row from line to line and the
+      // shade pass sees ridges on a flat road.
+      float raw=texelFetch(depthMap,ivec2(gl_FragCoord.xy)*2,0).r;
       float d=raw*2.-1.;
       float z=raw>.99999?65504.:min(65504.,-invProjection[3].z/max(invProjection[2].w*d+invProjection[3].w,1e-7));
       gl_FragColor=vec4(z,0.,0.,1.);
@@ -153,7 +158,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform mat4 invProjection;
     varying vec2 st;
     vec3 linearPoint(vec2 uv){
-      float z=texture2D(linearDepth,uv).r;
+      // Place the point where its depth was read, so a plane stays a plane.
+      vec2 cell=floor(uv*vec2(textureSize(linearDepth,0)));
+      float z=texelFetch(linearDepth,ivec2(cell),0).r;
+      uv=(cell*2.+.5)/size;
       vec2 xy=((uv*2.-1.)*vec2(invProjection[0].x,invProjection[1].y)+invProjection[3].xy)*z;
       return vec3(xy,-z);
     }
@@ -161,7 +169,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
       float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
       if(fall<=0.)return vec4(0.,0.,0.,1.);
-      vec2 radius=min(52.,size.y*.60/max(-p.z,.3))/size;
+      // The cap covers the same patch of the scene on a sharper screen.
+      vec2 radius=min(max(52.,size.y*.06),size.y*.60/max(-p.z,.3))/size;
       float base=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*6.283;
       float ao=0.,most=0.;
       vec2 nearest=st,spoke=vec2(cos(base),sin(base));
