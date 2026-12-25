@@ -3,7 +3,8 @@ import {court179Shrubs,metalurhiv22Apron,metalurhiv22Beds} from './gagarinYardsS
 import {metalYards15svDivider} from './metalYards15sv.ts'
 import {tyreSite} from './entryYards.ts'
 import * as T from 'three'
-import {inArea,key,size,random,type Cell,type World} from './geography.ts'
+import {lotBeds} from './lotFence.ts'
+import {distance,inArea,key,nearest,size,random,type Cell,type World} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import {leaves} from './foliage.ts'
 import {undergrowth} from './canopy.ts'
@@ -75,6 +76,13 @@ export function frontPlants(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
     }
     if(!lod)batch.shadow(x,y,z,r*2.32)
     blocks.push([x,z,r])
+  }
+  if(lod<2)for(const {x,z,bush} of lotBeds(c,random)){
+    if(hardGround(w,c,x,z)||crowded(w,x,z)||w.wet(x,z)||w.wall(x,z,.3)||
+      c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w/2+1.1))continue
+    const rnd=random(Math.round(x*873+z*451)),angle=rnd()*Math.PI
+    if(bush)undergrowth(batch,w,leaves,[x,z,6+rnd()*8,rnd()*4],false)
+    else annualPatch(batch,x,w.height(x,z),z,angle,.7+.4*rnd(),rnd()<.4?0xffb73e:rnd()<.5?0xad4943:0xf5e6cb,!lod)
   }
   if(lod>1||!c.gardens)return
   for(const [x,z,kind] of c.gardens){

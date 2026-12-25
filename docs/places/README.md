@@ -43,6 +43,7 @@
 - [Героїв Крут, гаражи у дома 1/5](heroiv-krut-garages.md)
 - [Героїв Крут, магазин у дома 1/5](heroiv-krut-shop.md)
 - [Гетьманська, 1/2, крыша и витрины на углу Перемоги](hetmanska.md)
+- [Частный сектор, которого нет в OSM](home-survey.md)
 - [«Интурист», Соборный, 135](intourist.md)
 - [Пушки на редуте у музея на Хортице](khortytsia-redoubt-cannons.md)
 - [Киоски](kiosks.md)

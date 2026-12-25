@@ -18,6 +18,7 @@ import {depots,massing,parapet} from './massing.ts'
 import {gymnasiumId,levels as gymnasiumLevels,rise as gymnasiumRise,palette as gymnasiumPalette} from './gymnasiumPlan.ts'
 import {institutions,typology} from './institutionPlan.ts'
 import {coveredHallId,marketPavilion,pavilionRise} from './bazaarGrounds.ts'
+import {surveyedFinish,surveyedHome} from './surveyedHome.ts'
 import type {Building} from './types.ts'
 
 export function hash(seed: number) {
@@ -25,6 +26,10 @@ export function hash(seed: number) {
   k = Math.imul(k ^ k >>> 15, 0x846ca68b)
   return ((k ^ k >>> 16) >>> 0) / 4294967296
 }
+// Weathered asbestos sheet on most private homes, painted red or green on a
+// few. The street and the view from the air share it.
+export const sheetTone=(id:number)=>
+  hash(id+5)>.88?0x7c4133:hash(id+5)>.83?0x4f6152:hash(id+42)>.58?0x7d7a73:hash(id+42)>.25?0x8b8982:0x6c6f6d
 
 export function pick(colors:number[],seed:number){return colors[Math.floor(hash(seed)*colors.length)]}
 
@@ -59,15 +64,18 @@ const publicUses=new Set(['hospital','school','university','college','kindergart
 // 435 of the 439 local house/detached footprints up to 150 m² with
 // recorded height or storey data are single storey. This is a fallback
 // for numbered homes only, never a survey or an apartment classification.
+// Roofs added by data/home_survey.py have no number; most of them fill the
+// private districts, so they share the fallback up to a larger plan.
 function compactDwelling(b:Building){
-  if((b.type!=='house'&&b.type!=='detached')||!b.number||b.name||b.shop||b.roof||
+  const surveyed=surveyedHome(b.id)
+  if((b.type!=='house'&&b.type!=='detached')||!b.number&&!surveyed||b.name||b.shop||b.roof||
     b.height!=null||b.levels!=null||b.p.length<3||b.p.length>9)return false
   let twice=0
   for(const [i,[x,z]] of b.p.entries()){
     const [a,c]=b.p[(i+1)%b.p.length]
     twice+=x*c-z*a
   }
-  return Math.abs(twice)<=300
+  return Math.abs(twice)<=(surveyed?900:300)
 }
 
 // Use the same surveyed overrides, fallbacks and colour seed at street
@@ -87,7 +95,8 @@ export function buildingStyle(building:Building){
   const academy=studentHalls.has(id)
   const school=isSchool(building)
   const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
-  const brick=finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
+  const made=surveyedHome(id)&&type==='house'?surveyedFinish(id):undefined
+  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
   // A shop node in a residential block cannot change its host's roofline.
   const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
@@ -121,7 +130,7 @@ export function buildingStyle(building:Building){
   const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:fallbackRise))
   const tiled=!profile&&!heritage&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
-  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
+  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(made?made[0]:tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
   const publicHall=school||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)

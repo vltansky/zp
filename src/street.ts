@@ -42,7 +42,7 @@ import {unionTrees} from './unionTrees.ts'
 import {parkPockets} from './parkPaving.ts'
 import {metalYardTerraces} from './metalYards.ts'
 import {collegeTrees} from './collegeVerge.ts'
-import {columnWidth,crownSites} from './crownPlacement.ts'
+import {columnWidth,crownSites,yardStem} from './crownPlacement.ts'
 import {fieldMemorials} from './fieldMemorials.ts'
 import {stoneSites} from './stoneSites.ts'
 import {memorialTrees,dedication} from './memorialTrees.ts'
@@ -238,7 +238,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   const courtyard=c.i===1&&c.j===-2
   const {onWalk,onPlatform}=streetLimits(c,w,plan.shops)
-  const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0)=>{
+  const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0,yard=false)=>{
     if(restaurantCourt(x,z)||promenadeTrees.some(([u,v])=>Math.hypot(u-x,v-z)<3.58))return
     // A canopy peak can overhang a surfaced walk just as it can a
     // centreline. The displaced stem still has to clear both surfaces.
@@ -259,7 +259,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(x>12&&x<87&&z> -476&&z< -423)return
     if(x>50&&x<265&&z> -513&&z< -332&&Math.abs(.776*(z+462)-.632*(x-98))<21)return
     if(frontCourt(x,z)||tended(x,z)||paved(x,z)||Math.hypot(x-474,z+111)<13||clearParkPlanting(x,z)||avoid(x,z,h*.47)||w.wet(x,z))return
-    if(!column&&w.wall(x,z,h*.22))return 'clipped'
+    // An estimated yard fence runs around a real trunk; it never removes one.
+    if(!column&&!yard&&w.wall(x,z,h*.22,undefined,false,undefined,false))return 'clipped'
     if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return 'clipped'
     if(c.areas.some(a=>['pitch','parking','sand','pedestrian'].includes(a.type)&&inArea(x,z,a)
       &&!(a.type==='pitch'&&underPlayTree)
@@ -290,6 +291,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(++trees%6===0)yield
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const species=treeForm(row?.form??'unknown',row?row.id:Math.round(x*917+z*311),setting(x,z,!!row),h,diameter)
+    const stem=!row&&w.wall(x,z,h*.22,undefined,false,undefined,false)?yardStem(w,c,x,z,h):undefined
+    if(stem&&!shifted.some(q=>distance(q,stem)<2)&&addTree(...stem,h,species,diameter,false,0,true)==='placed'){shifted.push(stem);continue}
     // Keep mapped rows and previously corrected stems fixed. Only a
     // collision with a wall, rim or path permits inferring a different trunk.
     if(addTree(x,z,h,species,diameter,!!row)!=='clipped'||row||h<7||w.recoveredTrees.has(x+','+z))continue

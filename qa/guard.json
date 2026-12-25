@@ -1,5 +1,5 @@
 {
- "reason": "The overview map now rests before the measured frames, and rain drops hang the same in every run",
+ "reason": "25,349 surveyed homes and their fences: script memory +11 MB, map files +1.6 MB",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -14,7 +14,7 @@
     "textureMB": 188.4,
     "bufferMB": 0,
     "geometryMB": 81.9,
-    "heapMB": 94.1
+    "heapMB": 105.1
    },
    "picture": {
     "light": 106.7,
@@ -37,7 +37,7 @@
     "textureMB": 190.1,
     "bufferMB": 0.4,
     "geometryMB": 72.8,
-    "heapMB": 94.4
+    "heapMB": 105.4
    },
    "picture": {
     "light": 128.1,
@@ -50,7 +50,7 @@
   "files": {
    "numbers": {
     "code": 11.9,
-    "map": 16.7,
+    "map": 18.3,
     "media": 10.3,
     "model": 22.3
    }
@@ -68,7 +68,7 @@
     "textureMB": 797.1,
     "bufferMB": 10.7,
     "geometryMB": 98.3,
-    "heapMB": 97.5
+    "heapMB": 108.5
    },
    "picture": {
     "light": 115.2,
@@ -91,7 +91,7 @@
     "textureMB": 816.3,
     "bufferMB": 11.5,
     "geometryMB": 96.9,
-    "heapMB": 97.9
+    "heapMB": 108.9
    },
    "picture": {
     "light": 120.2,
@@ -122,7 +122,7 @@
     "textureMB": 1006.7,
     "bufferMB": 6.6,
     "geometryMB": 70.8,
-    "heapMB": 97.8
+    "heapMB": 108.8
    },
    "picture": {
     "light": 91.5,
@@ -145,7 +145,7 @@
     "textureMB": 999.3,
     "bufferMB": 7,
     "geometryMB": 62.9,
-    "heapMB": 99.3
+    "heapMB": 110.3
    },
    "picture": {
     "light": 23.7,

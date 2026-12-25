@@ -10,12 +10,14 @@ import {drawProp,propBlocks} from './detailProps.ts'
 import {drawKiosk} from './kiosk.ts'
 import {drawFuelForecourt} from './fuelForecourt.ts'
 import {barrier} from './barriers.ts'
+import {drawLots} from './lotFence.ts'
 import {drawShelterRoof} from './shelterRoof.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
 
 export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker[],lamps:T.Vector3[]){
   drawShopBoards(batch,w,c,lod,blocks)
+  drawLots(batch,c,w.height,lod)
   for(const r of c.details){
     if(r.shelterRoof)drawShelterRoof(batch,r,r.shelterRoof,w.height,lod)
     else if(r.fuel)drawFuelForecourt(batch,r.fuel,w.height,lod)

@@ -35,7 +35,7 @@ export function splitBuildings(city,world,add){
   // Preserve buildings involved in cross-district planning even when the
   // destination is remote. Generic rings are restored in place before use.
   for(const [n,raw] of city.buildings.entries()){
-    if(Object.keys(raw).length!==3||!['yes','house','detached','industrial','garage','garages'].includes(raw.type))continue
+    if(Object.keys(raw).length!==3||!['yes','house','detached','shed','industrial','garage','garages'].includes(raw.type))continue
     const ordinal=order.get(raw.id)
     if(ordinal===undefined||fixed.has(ordinal)||border.has(raw.id))continue
     const b=world.city.buildings[ordinal]

@@ -41,9 +41,12 @@ for(const degrees of [0,17,45,90,152,271]){
     cap(flat,p,10,0)
     roofline(flat,{id:1,type:'house',p,roof:'flat'},p,10,0)
     measure(flat,32*12,0)
-    const compact=batches()
-    assert.equal(domesticRoof(compact,p,10,1,0),true)
-    measure(compact,32.44*12.44,2.34,24)
+    // The first is a gable of asbestos sheet, the other a hipped roof.
+    for(const [id,rise] of [[1,2.9],[4,2.34]]){
+      const compact=batches()
+      assert.equal(domesticRoof(compact,p,10,id,0),true)
+      measure(compact,32.44*12.44,rise,24)
+    }
     const inset=batches()
     assert.equal(hipRoof(inset,p,10,1,0,0,false),true)
     measure(inset,32.84*12.84,5.4*.6+.06)

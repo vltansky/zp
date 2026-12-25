@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {applyFloorGuesses} from './src/floorGuess.ts'
+import {lotPages,surveyedHomes} from './homeSurvey.mjs'
 
 const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.meta.url),'utf8'))
 
@@ -65,7 +66,7 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   // Interpolated storeys travel in their own field; city.json keeps only mapped counts.
   applyFloorGuesses(city.buildings)
   // Surveyed roofs participate in the same World indices as mapped garages.
-  city.buildings.push(...read('garageSurvey'))
+  city.buildings.push(...read('garageSurvey'),...surveyedHomes(read('homeSurvey')))
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
   const {plans,sites}=read('playgrounds')
@@ -84,6 +85,7 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
     survey.pages=shiftCrowns(survey.pages,offsets)
     survey.recovered=offsets.map(row=>row.slice(5,7))
   }
+  city.lots=lotPages(read('homeFences'))
   city.trees=withYardTrees(survey,crowns,includeFill?read('canopyFill'):[])
   city.trees.low=read('yardCover')
   city.trees.woodland=read('woodland')

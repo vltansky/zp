@@ -70,14 +70,26 @@ export function prospectWalls(city:City,walls:(b:Building)=>{a:Point;end:Point;l
 function* wallSteps(city:City,walls:(b:Building)=>{a:Point;end:Point;length:number}[],skip:(b:Building)=>boolean){
   const roads=segments(city).filter(([p,q])=>Math.max(p[0],q[0])>prospectStretch.from-60&&Math.min(p[0],q[0])<prospectStretch.to+60)
   const found:ProspectWall[]=[]
-  const box=(p:Point[])=>p.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity])
   const reach=prospectReach+5
   const lanes=roads.map(([p,q])=>[Math.min(p[0],q[0])-reach,Math.min(p[1],q[1])-reach,Math.max(p[0],q[0])+reach,Math.max(p[1],q[1])+reach])
   const near:{b:Building;box:number[]}[]=[]
+  let pause=0
   for(const b of city.buildings){
-    yield
-    const bounds=box(b.p),[x0,z0,x1,z1]=bounds
-    if(lanes.some(([a0,b0,a1,b1])=>x0<a1&&x1>a0&&z0<b1&&z1>b0))near.push({b,box:bounds})
+    // Most of the city is nowhere near the prospect: reject it without
+    // allocating, and hand the thread back in groups.
+    if(!(++pause&63))yield
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+    for(const p of b.p){
+      const x=p[0],z=p[1]
+      if(x<x0)x0=x
+      if(x>x1)x1=x
+      if(z<z0)z0=z
+      if(z>z1)z1=z
+    }
+    for(const lane of lanes)if(x0<lane[2]&&x1>lane[0]&&z0<lane[3]&&z1>lane[1]){
+      near.push({b,box:[x0,z0,x1,z1]})
+      break
+    }
   }
   for(const {b} of near){
     yield

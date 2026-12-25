@@ -181,7 +181,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     }
     const hipped=id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
       :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
-    const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod)
+    const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod,tint)
     if(hipped==='flat'||homeRoof==='flat')fallback(id)
     if(compact&&!openings?.length&&!shopfronts.has(building)){
       const door=compactDoor(ring,blocked)

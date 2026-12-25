@@ -48,6 +48,7 @@ export function districtPayload(bytes,emit,world){
   if(trees?.pages)trees.pages=split(trees.pages,'crowns')
   if(trees?.woodland)trees.woodland=split(trees.woodland,'woodland')
   if(scenery?.crowns)scenery.crowns=split(scenery.crowns,'outerCrowns')
+  if(city.lots)city.lots=split(city.lots,'lots')
   splitGeometry(city,(i,j,patch)=>add(i,j,'geometry',patch))
   if(world){
     splitBuildings(city,world,add)

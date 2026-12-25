@@ -40,7 +40,8 @@ export function openingCity(bytes,emit,detailed=false){
   if(detailed){
     district.trees.nodes=city.trees.nodes.filter(near)
     return pack({...district,green2016:city.green2016,details:city.details.filter(touches),
-      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches)})
+      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches),
+        lots:city.lots?.filter(([a,b])=>near([a*128+64,b*128+64]))})
   }
   // The inline aerial preview still has the whole district available.
   if(!emit)return pack(district)
@@ -84,6 +85,7 @@ export function* sharedDistricts(bytes){
       areas:city.areas.filter(touches),items:city.items.filter(o=>near(o.p)),
       trees:{pages:city.trees.pages.filter(([a,b])=>near([a*128+64,b*128+64])),nodes:city.trees.nodes.filter(near)},
       green2016:city.green2016,details:city.details.filter(touches),
-      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches)})]
+      signals:city.signals.filter(o=>near(o.p)),campuses:city.campuses.filter(touches),
+        lots:city.lots?.filter(([a,b])=>near([a*128+64,b*128+64]))})]
   }
 }

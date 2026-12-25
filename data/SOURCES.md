@@ -129,3 +129,9 @@ Pinned inputs and SHA-256 digests follow. The live region link changes.
 - [Zaporizhia Oblast](https://download.openstreetmap.fr/extracts/europe/ukraine/zaporizhia_oblast-latest.osm.pbf), 2026-12-21T02:56:23Z, `0cc80294ba725d5295d40519f9cf0b65687d274d8983050a1c5ec0c35904ccb2`.
 - [Ukraine 120330021](https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120330021/part-00036-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz), 2026-02-23, `d37a6f40fad77698840edad20e4de70737e4c945336ce54294dc8a3549227196`.
 - [Ukraine 120330030](https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120330030/part-00059-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz), 2026-02-23, `122415b3f6260c94b62afb8c9e146f5f09ffe066c55c70805956265af83e3021`.
+
+### Home survey, 24 December 2026
+
+[Derived outlines, method and limits](../docs/places/home-survey.md). `homeSurvey.json` and `homeFences.json` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), © Microsoft [Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), via [Overture Maps Foundation](https://docs.overturemaps.org/attribution/), release 2026-12-16.0, theme buildings, type building, only rows whose first source is Microsoft. The imagery date is unknown. Fences are estimates and come from no source.
+The clipped input for the map bounds has SHA-256 `bd266e7adb4c3d4ec43a951799806fbe151e782d9f6cd941007fd53a306597f9`.

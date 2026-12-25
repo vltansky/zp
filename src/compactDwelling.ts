@@ -1,4 +1,5 @@
 import {fittedEave} from './roofBounds.ts'
+import {sheetTone} from './buildingStyle.ts'
 import {clearThreshold} from './stairBays.ts'
 import {Face,hash,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -28,7 +29,7 @@ export function compactDoor(ring:Point[],occupied?:Occupied){
 
 // Include shallow returns under the eaves. A deep notch is a real courtyard,
 // so never span it with the oriented bounding rectangle.
-export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod){
+export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod,wall=0xd9d3c4){
   const sides=ring.map((a,i)=>new Face(a,ring[(i+1)%ring.length],b))
   const axis=sides.reduce((a,f)=>f.length>a.length?f:a)
   const {x,z,u,v}=axis
@@ -43,21 +44,33 @@ export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod
   if(w<3.2||d<3.1||area<w*d*.868)return false
   const at=(s:number):Point=>[x+u*s+v*near,z+v*s-u*near]
   const f=new Face(at(lo),at(hi),b)
-  const y=top+.021,h=Math.min(d*.252,2.34),mid=-d/2
-  const color=hash(id+5)>.78?0x7c4133:hash(id+42)>.58?0x68645e:0x626d70
-  const hip=Math.min(w*.417,d*(hash(id+97)>.6?.23:.43))
+  // Most old houses in the private districts carry a plain gable of weathered
+  // asbestos sheet; painted sheet and hipped roofs are the minority. The shares
+  // are an estimate from street photographs (docs/places/home-survey.md).
+  const gable=hash(id+131)<.68
+  const y=top+.021,h=Math.min(d*(gable?.33:.252),gable?2.9:2.34),mid=-d/2
+  const color=sheetTone(id)
+  const hip=gable?0:Math.min(w*.417,d*(hash(id+97)>.6?.23:.43))
   const eave=fittedEave(ring,f,d,hip,.22)
   if(eave===undefined)return 'flat'
   const back=-d-eave,front=eave,left=-eave,right=w+eave
-  f.poly([left,y,front],[right,y,front],[w-hip,y+h,mid],[hip,y+h,mid],color)
-  f.poly([right,y,back],[left,y,back],[hip,y+h,mid],[w-hip,y+h,mid],color,.79)
-  f.poly([left,y,back],[left,y,front],[hip,y+h,mid],[hip,y+h,mid],color,.72)
-  f.poly([right,y,front],[right,y,back],[w-hip,y+h,mid],[w-hip,y+h,mid],color,.9)
+  const start=gable?left:hip,end=gable?right:w-hip
+  f.poly([left,y,front],[right,y,front],[end,y+h,mid],[start,y+h,mid],color)
+  f.poly([right,y,back],[left,y,back],[start,y+h,mid],[end,y+h,mid],color,.79)
+  if(gable){
+    // The triangle stands on the wall line; the sheets overhang it.
+    const face=hash(id+17)>.6?0x80705c:wall
+    f.poly([0,y,-d],[0,y,0],[0,y+h,mid],[0,y+h,mid],face,.86)
+    f.poly([w,y,0],[w,y,-d],[w,y+h,mid],[w,y+h,mid],face,.94)
+  }else{
+    f.poly([left,y,back],[left,y,front],[hip,y+h,mid],[hip,y+h,mid],color,.72)
+    f.poly([right,y,front],[right,y,back],[w-hip,y+h,mid],[w-hip,y+h,mid],color,.9)
+  }
   const chimney=w*(hash(id+9)>.5?.36:.64)
   f.box(chimney,y,.55,h+.485,mid+.06,.599,0xa37253,true)
   if(lod<2){
     f.box(chimney,y+h+.48,.675,.103,mid+.125,.723,0x524e47,true)
-    f.box(w/2,y+h-.036,w-2*hip+.11,.074,mid+.068,.136,0x665b4a,true)
+    f.box(w/2,y+h-.036,end-start+.11,.074,mid+.068,.136,0x665b4a,true)
     for(const side of sides)side.box(side.length/2,top-.12,side.length+.395,.126,.205,.243,0x685c50)
   }
   return true

@@ -8,6 +8,7 @@ import {boulevardCanopy} from './boulevardCanopy.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
+import {surveyedHome} from './surveyedHome.ts'
 import type {Point} from './types.ts'
 
 // The height raster locates a crown peak, not the foot of its trunk.
@@ -84,4 +85,25 @@ export function columnWidth(w:World,x:number,z:number,h:number){
     if(!w.wall(x,z,width/2+.18))return width
   }
   return 0
+}
+
+// A measured crown beside or over a roof from data/home_survey.py is a yard
+// tree. Its trunk stands next to the wall, not a crown's width away. Any other
+// building keeps the usual clearance.
+const trunkGap=.95
+export function yardStem(w:World,c:Cell,x:number,z:number,h:number):Point|undefined{
+  let best=Infinity,stem:Point=[x,z]
+  for(const b of c.buildings){
+    const home=surveyedHome(b.id),reach=home?best:h*.22
+    for(let i=0;i<b.p.length;i++){
+      const q=nearest(x,z,b.p[i],b.p[(i+1)%b.p.length]),gap=Math.hypot(x-q[0],z-q[1])
+      if(gap>=reach||gap>=best&&home)continue
+      if(!home)return
+      best=gap
+      const inside=inArea(x,z,{type:b.type,p:b.p}),away=inside?-1:1
+      stem=gap<.05||!inside&&gap>=trunkGap?[x,z]:[q[0]+(x-q[0])/gap*trunkGap*away,q[1]+(z-q[1])/gap*trunkGap*away]
+    }
+  }
+  if(best===Infinity||distance(stem,[x,z])>4.5||w.near(...stem)!==c||w.wall(...stem,trunkGap-.1,undefined,false,undefined,false))return
+  return stem
 }

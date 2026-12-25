@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {skyDay} from './skyLighting.ts'
-import {hash} from './buildingStyle.ts'
+import {hash,sheetTone} from './buildingStyle.ts'
 import {roofTop} from './roofTops.ts'
+import {surveyedHome} from './surveyedHome.ts'
 import {size} from './grid.ts'
 import type {World} from './geography.ts'
 import type {Building,Point} from './types.ts'
@@ -11,6 +12,8 @@ import type {Building,Point} from './types.ts'
 // beyond comes from here in one draw per chunk. A page mask hides a building
 // as soon as its detailed page is on screen, so the two never overlap.
 const chunkCells=8
+// A one-storey home past this distance is a few pixels in the haze.
+const homeRange=2600
 // Positions are stored in 16 bits on a 5 cm grid inside a chunk.
 const grain=.05
 const roofs=[0x7b5140,0x8a5b46,0x6b6660,0x77706a,0x8d5038,0x5f6468]
@@ -19,10 +22,57 @@ const slabs=[0x77736c,0x6a6864,0x85807a,0x5f5d5a]
 type Sink={xyz:number[];look:number[];wall:number[];index:number[];ox:number;oz:number;low:number;high:number}
 const rgb=(hex:number)=>[hex>>16&255,hex>>8&255,hex&255] as const
 
+// The four corners around an outline, along its longest wall, long side first.
+function box(p:Point[]):Point[]{
+  let best=0,u=1,v=0
+  for(const [k,[x,z]] of p.entries()){
+    const [a,c]=p[(k+1)%p.length],l=Math.hypot(a-x,c-z)
+    if(l>best){best=l;u=(a-x)/l;v=(c-z)/l}
+  }
+  const s=p.map(([x,z])=>x*u+z*v),t=p.map(([x,z])=>z*u-x*v)
+  const [a,b,c,d]=[Math.min(...s),Math.max(...s),Math.min(...t),Math.max(...t)]
+  const at=(s:number,t:number):Point=>[s*u-t*v,s*v+t*u]
+  const ring=[at(a,c),at(b,c),at(b,d),at(a,d)]
+  return b-a<d-c?[...ring.slice(1),ring[0]]:ring
+}
+
 function emit(w:World,b:Building,sink:Sink,i:number,j:number){
   const {base,eaves,top,pitched,style}=roofTop(w,b),{ox,oz}=sink
   const n=b.p.length
   if(n<3)return
+  if(surveyedHome(b.id)){
+    // The outlying homes outnumber the rest of the city, so each is one box
+    // with shared corners: 18 vertices with a gable, 14 without.
+    const p=box(b.p),ends:number[]=[],start=sink.xyz.length/4
+    const put=(p:Point,y:number,color:number,along:number,up:number)=>{
+      sink.xyz.push(Math.round((p[0]-ox)/grain),Math.round(y/grain),Math.round((p[1]-oz)/grain),i*16+j)
+      const [r,g,l]=rgb(color)
+      sink.look.push(r,g,l,style.levels);sink.wall.push(Math.round(along/grain),Math.round(up/grain))
+      return sink.xyz.length/4-1
+    }
+    sink.low=Math.min(sink.low,base);sink.high=Math.max(sink.high,top)
+    const up=style.small?-1:style.levels*10,seed=Math.abs(b.id)|0
+    let along=0
+    for(let k=0;k<5;k++){
+      const q=p[k%4]
+      put(q,base-1,style.tint,along,Math.min(up,0));put(q,eaves,style.tint,along,up)
+      along+=Math.hypot(p[(k+1)%4][0]-q[0],p[(k+1)%4][1]-q[1])
+      if(k<4)sink.index.push(start+2*k,start+2*k+1,start+2*k+2,start+2*k+2,start+2*k+1,start+2*k+3)
+    }
+    const tone=pitched?sheetTone(b.id):slabs[Math.floor(hash(seed)*slabs.length)]
+    const roof=p.map(q=>put(q,eaves,tone,0,-1))
+    if(!pitched){sink.index.push(roof[0],roof[2],roof[1],roof[0],roof[3],roof[2]);return}
+    const ridge=eaves+Math.min(2.9,Math.hypot(p[1][0]-p[2][0],p[1][1]-p[2][1])*.33)
+    for(const [c,d] of [[p[1],p[2]],[p[3],p[0]]]){
+      const mid:Point=[(c[0]+d[0])/2,(c[1]+d[1])/2]
+      ends.push(put(mid,ridge,tone,0,-1))
+      put(mid,ridge,style.tint,0,up)
+    }
+    const [r,l]=ends
+    sink.index.push(roof[0],l,r,roof[0],r,roof[1],roof[2],r,l,roof[2],l,roof[3])
+    sink.index.push(start+3,r+1,start+5,start+7,l+1,start+9)
+    return
+  }
   let area=0
   for(let k=0;k<n;k++){const [x,z]=b.p[k],[u,v]=b.p[(k+1)%n];area+=x*v-u*z}
   const ring=area>0?b.p:b.p.slice().reverse()
@@ -124,13 +174,13 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export type AerialStats={buildings:number;triangles:number;vertices:number;bytes:number;chunks:number}
+export type AerialStats={buildings:number;triangles:number;far:number;vertices:number;bytes:number;chunks:number}
 type Pages=ReadonlyMap<number,unknown>
 export class AerialCity{
   readonly group=new T.Group()
-  readonly stats:AerialStats={buildings:0,triangles:0,vertices:0,bytes:0,chunks:0}
+  readonly stats:AerialStats={buildings:0,triangles:0,far:0,vertices:0,bytes:0,chunks:0}
   ready=false
-  private chunks:{mesh:T.Mesh;x:number;z:number}[]=[]
+  private chunks:{mesh:T.Mesh;x:number;z:number;core:number}[]=[]
   private mask:T.DataTexture
   private origin:[number,number]
   private revision=-1
@@ -172,20 +222,24 @@ export class AerialCity{
     yield
     for(const {i,j,cells} of groups.values()){
       const sink:Sink={xyz:[],look:[],wall:[],index:[],ox:(i+.5)*chunkCells*size,oz:(j+.5)*chunkCells*size,low:Infinity,high:-Infinity}
-      for(const [a,b,list] of cells){
+      // Homes go last, so a draw range can leave the distant ones out.
+      let core=0
+      for(const homes of [false,true])for(const [a,b,all] of cells){
+        const list=all.filter(o=>surveyedHome(o.id)===homes)
         for(let k=0;k<list.length;k++){
           emit(this.world,list[k],sink,a,b)
           this.stats.buildings++
           if(k%24===23)yield
         }
+        if(!homes)core=sink.index.length
         yield
       }
       if(!sink.index.length)continue
-      this.add(sink,i,j)
+      this.add(sink,i,j,core)
       yield
     }
   }
-  private add(s:Sink,i:number,j:number){
+  private add(s:Sink,i:number,j:number,core:number){
     const g=new T.BufferGeometry(),count=s.xyz.length/4
     const xyz=new T.InterleavedBuffer(Int16Array.from(s.xyz),4)
     g.setAttribute('position',new T.InterleavedBufferAttribute(xyz,3,0))
@@ -205,9 +259,9 @@ export class AerialCity{
     mesh.renderOrder=-198
     const corner=new T.Vector2(i*chunkCells,j*chunkCells)
     mesh.onBeforeRender=()=>{this.material.uniforms.corner.value.copy(corner);this.material.uniformsNeedUpdate=true}
-    this.chunks.push({mesh,x:s.ox,z:s.oz})
+    this.chunks.push({mesh,x:s.ox,z:s.oz,core})
     this.group.add(mesh)
-    this.stats.chunks++;this.stats.vertices+=count;this.stats.triangles+=s.index.length/3
+    this.stats.chunks++;this.stats.vertices+=count;this.stats.triangles+=s.index.length/3;this.stats.far+=core/3
     this.stats.bytes+=count*16+index.byteLength
   }
   private sphere=new T.Sphere()
@@ -236,7 +290,9 @@ export class AerialCity{
     const {x,z}=camera.position
     for(const c of this.chunks){
       this.sphere.center.set(c.x,60,c.z);this.sphere.radius=half+70
-      c.mesh.visible=Math.hypot(c.x-x,c.z-z)<range+half&&this.frustum.intersectsSphere(this.sphere)
+      const away=Math.hypot(c.x-x,c.z-z)
+      c.mesh.geometry.setDrawRange(0,away<homeRange+half?Infinity:c.core)
+      c.mesh.visible=away<range+half&&this.frustum.intersectsSphere(this.sphere)
     }
   }
   dispose(){

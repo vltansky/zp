@@ -6,7 +6,7 @@ import {cachedMap} from './streamCache.ts'
 
 type Tile={i:number;j:number}
 export type DistrictRows=(
-  | [number,number,'crowns'|'woodland'|'outerCrowns',string]
+  | [number,number,'crowns'|'woodland'|'outerCrowns'|'lots',string]
   | [number,number,'geometry',GeometryPatch]
   | [number,number,'footprints',Footprint[]]
   | [number,number,'exterior',Building[]]

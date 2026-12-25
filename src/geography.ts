@@ -1,3 +1,4 @@
+import {lotBlocked} from './lotFence.ts'
 import {expandEnvelopes} from './districtBuildings.ts'
 import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
 import {railBlocked,railFloor} from './railCollision.ts'
@@ -168,7 +169,7 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+export type Cell={lots?:string;railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
 const deferred=Symbol('deferred')
 // References in the live plan are keyed by object identity. Only stable
 // array ordinals and geometry cross the build/browser boundary.
@@ -456,6 +457,7 @@ export class World {
     for(const p of city.trees?.gardens??[])visit([[p[0],p[1]]],c=>(c.gardens??=[]).push(p),4)
     for(const p of city.trees?.low??[])(this.near(p[0],p[1]).low??=[]).push(p)
     for(const [i,j,encoded] of city.trees?.pages??[])this.at(i,j).crowns=encoded
+    for(const [i,j,encoded] of city.lots??[])this.at(i,j).lots=encoded
     for(const [i,j,encoded] of city.trees?.woodland??[])this.at(i,j).woodland=encoded
     // A row may cross several cells. Index the line with a gutter, then
     // each page owns only the inferred stems inside its half-open bounds.
@@ -894,7 +896,8 @@ export class World {
   }
   // `level` is the moving body's own height for deck rails, so a street
   // under a raised deck stays open. Camera rays pass it as cameraY.
-  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY) {
+  // Estimated yard fences stop bodies. A surveyed crown may hang over one.
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true) {
     const cityBounds=this.city.bounds
     if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
@@ -971,6 +974,7 @@ export class World {
         if(detailBlocked(solids[n],x,z,radius))return true
       }
     }
+    if(fences&&cell.lots&&lotBlocked(cell,x,z,radius))return true
     const walls=cell.walls
     if(walls.length){
       const boxes=this.boxes(cell),r2=radius>0?radius*radius:-1
