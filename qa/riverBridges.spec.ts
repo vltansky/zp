@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
+import {archRailPaint,railPaint} from '../src/bridgePlan.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
@@ -86,11 +87,18 @@ test('bridge geometry and vehicle sampling use the same centreline through every
 
 test('the steel lamp bases and concrete pier towers are solid along a walkway',()=>{
   const steel=w.riverBridges.get(31099264)!
-  const [x,,z]=steel.pos(102,7.53)
+  const [x,,z]=steel.pos(116,9.66)
   assert.ok(!player.free(x,z,false))
   const east=w.riverBridges.get(57016216)!
   const [a,,b]=east.pos(east.profile.first+140,3.98)
   assert.ok(!player.free(a,b,false))
+})
+
+test('the Arch Bridge railing changes colour at the lamps, in opposite order on the two sides',()=>{
+  // August 2016 panoramas beside the posts at 116 m and 285 m.
+  const {blue,yellow}=railPaint
+  assert.deepEqual(([[112,1],[120,1],[112,-1],[120,-1],[282,-1],[288,-1]] as const).map(([s,side])=>archRailPaint(s,side)),
+    [yellow,blue,blue,yellow,yellow,blue])
 })
 
 test('all six landings meet the road and walkway without a bank cutting through the asphalt',()=>{

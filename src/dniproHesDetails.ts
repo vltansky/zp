@@ -3,7 +3,7 @@ import {device} from './deviceProfile.ts'
 import type {XYZ} from './bridgePlan.ts'
 import type {DamCrossing} from './dniproHesPlan.ts'
 import {uploadOnce} from './uploadOnce.ts'
-import {damMastInset,damWalkRise,steleStation} from './dniproHesPlan.ts'
+import {craneStations,damMastInset,damWalkRise,steleStation} from './dniproHesPlan.ts'
 import type {Point} from './types.ts'
 import type {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
@@ -106,7 +106,7 @@ export function addSpillwayStele(batch:Batch,run:DamCrossing,water:number,mats:H
 
 // Estimated from the October 2016 trolleybus views. Heights follow the
 // road grade so the girders, tracks and crane trucks share one datum.
-const trackRise=6.1,trackCentre=3.4,halfGauge=2.2
+const trackRise=6.1,trackCentre=6,halfGauge=4.8
 
 export function addCraneRunway(batch:Batch,run:DamCrossing,sections:readonly {s:number}[],water:number,mats:HesMaterials){
   const centre=run.profile.half+trackCentre
@@ -115,76 +115,85 @@ export function addCraneRunway(batch:Batch,run:DamCrossing,sections:readonly {s:
     const [x,y,z]=line(s,0,0),[u,,v]=line(s+1,0,0)
     const yaw=-Math.atan2(v-z,u-x)
     const cap=y+4.05,base=water-.8
-    stampBox(batch,mats.concrete,x,(base+cap)/2,z,3.32,cap-base,6,yaw,0xaba395)
+    stampBox(batch,mats.concrete,x,(base+cap)/2,z,3.32,cap-base,2*halfGauge+1.6,yaw,0xaba395)
     if(!i)continue
     const start=sections[i-1].s
     const beam=(t:number,h:number,depth:number,width:number,color:number,mat=mats.crane)=>
       stampBeam(batch,mat,line(start,t,h),line(s,t,h),depth,width,color,.12)
     for(const t of [-halfGauge,halfGauge]){
-      beam(t,4.96,1.86,.48,0xd8d4c7)
+      beam(t,4.96,1.86,.48,0xe0e1dc)
       beam(t,trackRise-.09,.18,.19,0x45494a,mats.darkSteel)
     }
-    beam(0,5.81,.18,5.84,0xbdb9ae)
+    // Light falls between the two beams, each carries its own catwalk.
+    for(const t of [-halfGauge,halfGauge])beam(t,5.81,.18,1.5,0xbdb9ae)
     beam(-halfGauge,4.1,.14,.76,0x907e69)
     // The road-facing girder has vertical stiffeners and a fenced catwalk.
-    for(const h of [6.36,7.02])beam(-2.82,h,.055,.055,0x807f78)
+    for(const h of [6.36,7.02])beam(-halfGauge-.62,h,.055,.055,0xdfe1dd)
     for(let j=0;j<12;j++){
       const station=start+(s-start)*j/12
-      const [a,b,c]=line(station,-2.5,4.96)
-      stampBox(batch,mats.crane,a,b,c,.085,1.8,.16,yaw,0xb5ad9b)
-      const [p,q,r]=line(station,-2.82,6.46)
-      stampBox(batch,mats.iron,p,q,r,.055,1.18,.055,yaw,0x93948d)
+      const [a,b,c]=line(station,-halfGauge-.3,4.96)
+      stampBox(batch,mats.crane,a,b,c,.085,1.8,.16,yaw,0xc9cac4)
+      const [p,q,r]=line(station,-halfGauge-.62,6.46)
+      stampBox(batch,mats.iron,p,q,r,.055,1.18,.055,yaw,0xdfe1dd)
     }
   }
-  for(const s of [233,754])addGantryCrane(batch,run,s,centre,run.top(s)+trackRise,mats)
+  for(const s of craneStations)addGantryCrane(batch,run,s,centre,run.top(s)+trackRise,mats)
 }
 
-// Monumental industrial portal gantry crane straddling the upstream spillway rails.
+// The white lattice crane towers of the August 2016 panoramas. Heights read
+// from three viewpoints agree on 33 to 34 m above the rail. The house hangs at
+// two thirds of the height and a hoist trolley sits on the open crown.
 function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,railHeight:number,mats:HesMaterials){
   const [x,,z]=run.pos(s,tCenter,0)
   const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
   const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
   const cos=Math.cos(yaw),sin=Math.sin(yaw)
   const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,railHeight+h,z-sin*u+cos*t]
-  const halfLen=6.8,halfSpan=halfGauge,height=12.4
-  const bodyCol=0xc4c3b9,trimCol=0x777f84,warnCol=0xc99c2c,cabCol=0x47515a
-
+  const half=5,white=0xe2e3df,shade=0xc3c7c8,trim=0x777f84,cab=0x6f7a84
+  const levels=[.9,8.6,15.6,22.2,28,33]
+  const bar=(a:XYZ,b:XYZ,size:number,tint=white)=>stampBeam(batch,mats.crane,a,b,size,size,tint)
   for(const side of [-1,1]){
-    const dt=side*halfSpan
-    // Heavy wheeled bogie trucks riding the crane rails.
-    stampBeam(batch,mats.darkSteel,at(-halfLen-1.5,dt,.39),at(halfLen+1.5,dt,.39),.78,.62,trimCol)
-    for(const ds of [-halfLen,halfLen]){
-      const [bx,by,bz]=at(ds,dt,.86)
-      stampBox(batch,mats.darkSteel,bx,by,bz,2.2,.24,.74,yaw,warnCol)
-      // Tapered steel portal legs rising to the upper crane bridge.
-      stampBeam(batch,mats.crane,at(ds,dt,.9),at(ds*.80,dt,height),.82,.76,bodyCol)
-      stampBeam(batch,mats.darkSteel,at(ds*.86,dt,.9),at(ds*.80,dt,height),.38,.36,trimCol)
+    const t=side*halfGauge
+    // Wheeled bogies ride the rails on both beams.
+    stampBeam(batch,mats.darkSteel,at(-half-3.4,t,.39),at(half+3.4,t,.39),.78,.62,trim)
+    for(const u of [-half,half]){
+      bar(at(u,t,.8),at(u,t,33),.62)
+      const [bx,by,bz]=at(u,t,.86)
+      stampBox(batch,mats.darkSteel,bx,by,bz,2.2,.24,.74,yaw,0xc99c2c)
     }
-    // Horizontal tie beam and X-bracing on each side leg frame.
-    stampBeam(batch,mats.darkSteel,at(-halfLen*.95,dt,3.2),at(halfLen*.95,dt,3.2),.42,.38,trimCol)
-    stampBeam(batch,mats.crane,at(-halfLen*.84,dt,height-.75),at(halfLen*.84,dt,height-.75),1.35,.68,bodyCol)
-    stampBeam(batch,mats.darkSteel,at(-halfLen*.95,dt,3.2),at(-halfLen*.80,dt,height-.9),.28,.26,trimCol)
-    stampBeam(batch,mats.darkSteel,at(halfLen*.95,dt,3.2),at(halfLen*.80,dt,height-.9),.28,.26,trimCol)
   }
-  // Cross ties in the end portals are visible looking along the tracks.
-  for(const ds of [-halfLen,halfLen])for(const side of [-1,1]){
-    stampBeam(batch,mats.crane,at(ds*.95,side*halfSpan,3.2),
-      at(ds*.8,-side*halfSpan,height-.7),.28,.25,bodyCol)
+  const faces:readonly [[number,number],[number,number]][]=[
+    [[-half,-halfGauge],[half,-halfGauge]],[[half,-halfGauge],[half,halfGauge]],
+    [[half,halfGauge],[-half,halfGauge]],[[-half,halfGauge],[-half,-halfGauge]],
+  ]
+  for(const [a,b] of faces)for(let k=1;k<levels.length;k++){
+    const low=levels[k-1],high=levels[k],mid:[number,number]=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+    bar(at(...a,high),at(...b,high),.42)
+    // Alternating chevrons and crosses, as in the near view from the footway.
+    if(k%2){
+      bar(at(...a,low),at(...mid,high),.26,shade)
+      bar(at(...b,low),at(...mid,high),.26,shade)
+    }else{
+      bar(at(...a,low),at(...b,high),.24,shade)
+      bar(at(...b,low),at(...a,high),.24,shade)
+    }
   }
-  // Twin upper box bridge girders spanning across the rail gauge with cantilevers.
-  for(const ds of [-halfLen*.76,halfLen*.76]){
-    stampBeam(batch,mats.crane,at(ds,-halfSpan-2.1,height+.45),at(ds,halfSpan+2.1,height+.45),1.45,.82,bodyCol)
+  // Crown rails, the hoist trolley and a zigzag stair on the road side.
+  for(const u of [-half*.45,half*.45])bar(at(u,-halfGauge,33),at(u,halfGauge,33),.4)
+  const [hx,hy,hz]=at(.4,.8,29.4)
+  stampBox(batch,mats.darkSteel,hx,hy,hz,3.4,2.1,2.6,yaw,cab)
+  bar(at(.4,.8,28.4),at(.4,.8,16),.12,trim)
+  for(let k=1;k<4;k++){
+    const flip=k%2?1:-1,t=-halfGauge+.7
+    bar(at(-flip*3.6,t,levels[k-1]),at(flip*3.6,t,levels[k]),.2,shade)
   }
-  for(const dt of [-halfSpan,0,halfSpan]){
-    stampBeam(batch,mats.crane,at(-halfLen*.80,dt,height+.82),at(halfLen*.80,dt,height+.82),1.15,.60,bodyCol)
-  }
-  // Enclosed machinery house atop the bridge + glazed operator cabin beneath.
-  const [mx,my,mz]=at(0,0,height+2.55)
-  stampBox(batch,mats.crane,mx,my,mz,9.4,3.1,4.6,yaw,cabCol)
-  stampBox(batch,mats.darkSteel,mx,my+1.65,mz,9.9,.26,5.0,yaw,trimCol)
-  const [cx,cy,cz]=at(halfLen*.52,-halfSpan-.5,height-1.85)
-  stampBox(batch,mats.crane,cx,cy,cz,2.3,2.2,1.8,yaw,cabCol)
-  stampBox(batch,mats.glass,cx,cy+.18,cz,2.4,.92,1.45,yaw,0xffffff)
+  // Machinery house overhanging the road side, glazed at the operator's end.
+  const [mx,my,mz]=at(0,-2.4,23.9)
+  stampBox(batch,mats.crane,mx,my,mz,7.4,3.2,10.4,yaw,cab)
+  stampBox(batch,mats.darkSteel,mx,my+1.75,mz,7.9,.28,10.9,yaw,trim)
+  const [cx,cy,cz]=at(1.2,-halfGauge-3.6,23.7)
+  stampBox(batch,mats.crane,cx,cy,cz,3.4,2.4,2,yaw,cab)
+  stampBox(batch,mats.glass,cx,cy+.2,cz,3.5,.95,2.1,yaw,0xffffff)
 }
 
 export function addPowerhouse(

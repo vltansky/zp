@@ -44,15 +44,15 @@ test('the elevated crane runway follows all 47 reservoir-side spans and supports
     members.push({x,z,t:t-run.profile.half,h:y-run.top(s),len,height,width})
   }} as unknown as Batch
   addCraneRunway(batch,run,sections,48.5,mats)
-  const piers=members.filter(m=>m.height>6&&m.width>5)
+  const piers=members.filter(m=>m.height>6&&m.width>9)
   assert.equal(piers.length,48)
   for(const [i,{s}] of sections.entries()){
     const pier=piers[i]
-    const [x,,z]=run.pos(s,run.profile.half+3.4)
+    const [x,,z]=run.pos(s,run.profile.half+6)
     assert.ok(Math.hypot(pier.x-x,pier.z-z)<.01&&pier.t>pier.width/2&&pier.h+pier.height/2>3.9)
     if(!i)continue
     // On a bend the centre of a straight girder is off the curved road axis.
-    for(const offset of [1.2,5.6]){
+    for(const offset of [1.2,10.8]){
       const [a,,b]=run.pos(sections[i-1].s,run.profile.half+offset)
       const [c,,d]=run.pos(s,run.profile.half+offset)
       const span=members.filter(m=>Math.hypot(m.x-(a+c)/2,m.z-(b+d)/2)<.01&&m.len>=Math.hypot(c-a,d-b))
@@ -60,6 +60,10 @@ test('the elevated crane runway follows all 47 reservoir-side spans and supports
       assert.ok(span.some(m=>Math.abs(m.h+m.height/2-6.1)<.05))
     }
   }
+  // The 2016 towers stand about 33 m above the rail, one of them by station 787.
+  const legs=members.filter(m=>m.len>30)
+  assert.equal(legs.length,8)
+  assert.equal(legs.filter(m=>Math.abs(run.locate(m.x,m.z).s-787)<6).length,4)
   const trucks=members.filter(m=>m.len>16&&m.height>.7&&m.width>.5)
   assert.equal(trucks.length,4)
   for(const m of trucks)assert.ok(Math.abs(m.h-m.height/2-6.1)<.1)

@@ -1,4 +1,4 @@
-import {RiverBridge,joinHydroDeck,type XYZ} from './bridgePlan.ts'
+import {RiverBridge,joinHydroDeck,railPaint,type XYZ} from './bridgePlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import type {Elevation,Point,Road} from './types.ts'
 
@@ -16,18 +16,33 @@ export const damRailInset=.09
 export const damMastInset=.27
 export const steleStation=spillwayEnd+4
 
-// The five visible stretches in deniszp’s July 2015 view. Boundaries
-// beyond the joint are estimates fitted to the first forebay bend.
+const damMasts={first:14,step:31}
+// The western crane where the August 2016 panoramas show it, the other one an
+// estimate from the far view.
+export const craneStations=[233,787]
+
+// Blue and yellow lengths of the railing. August 2016 panoramas at stations
+// 361, 505, 611 and 804: downstream the colour changes at the lamp posts,
+// on the reservoir side of the spillway at every pier of the crane runway.
+// The western stele keeps the order of deniszp’s July 2015 view.
 export function damRailPaint(run:DamCrossing,side:number,station:number){
-  if(side!==1)return
-  const yellow=0xf4c123,blue=0x198fc2
-  if(run.road.id===spillwayWay&&station>=steleStation)return yellow
-  if(run.road.id!==forebayWay)return
+  const {yellow,blue}=railPaint
+  // No view of the lock railing has been found.
+  if(run.road.id===lockWay)return
+  const post=Math.floor((station-damMasts.first)/damMasts.step)
+  if(run.road.id===spillwayWay){
+    if(side<0)return post&1?blue:yellow
+    if(station>=steleStation)return yellow
+    const bay=Math.floor((station-spillwayStart)/(spillwayEnd-spillwayStart)*spillwayBays)
+    return bay&1?blue:yellow
+  }
   const bend=run.segments[0].end
-  if(station<bend/3)return blue
-  if(station<2*bend/3)return yellow
-  if(station<bend)return blue
-  if(station<bend+7)return yellow
+  if(side>0&&station<bend+7){
+    if(station<bend/3)return blue
+    if(station<2*bend/3)return yellow
+    return station<bend?blue:yellow
+  }
+  return post&1?yellow:blue
 }
 
 export class DamCrossing extends RiverBridge {
@@ -44,7 +59,7 @@ export class DamCrossing extends RiverBridge {
   }
 
   *masts(){
-    for(let s=14;s<this.length-8;s+=31)yield s
+    for(let s=damMasts.first;s<this.length-8;s+=damMasts.step)yield s
   }
 
   bulb(s:number){

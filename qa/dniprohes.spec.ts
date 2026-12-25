@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance} from '../src/geography.ts'
+import {railPaint} from '../src/bridgePlan.ts'
 import {damRailPaint,damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
@@ -147,23 +148,27 @@ test('crowd routes on each deck follow both rendered sidewalks',()=>{
   }
 })
 
-test('only the reservoir rail around the western stele has the five painted stretches',()=>{
-  const colours:number[]=[]
+test('both dam railings carry the blue and yellow lengths of the 2016 street views',()=>{
+  const {blue,yellow}=railPaint
+  const spillway=w.damCrossings.get(spillwayWay)!,forebay=w.damCrossings.get(forebayWay)!
+  // Colour on either side of the change next to each panorama, downstream then reservoir.
+  for(const [run,side,s,low,high] of [
+    [spillway,-1,386,blue,yellow],[spillway,-1,510,blue,yellow],[spillway,-1,603,yellow,blue],[spillway,-1,789,yellow,blue],
+    [spillway,1,366,blue,yellow],[spillway,1,786.5,blue,yellow],[forebay,1,169,blue,yellow],
+  ] as const){
+    assert.equal(damRailPaint(run,side,s-2),low,`${run.road.id} ${side} below ${s}`)
+    assert.equal(damRailPaint(run,side,s+2),high,`${run.road.id} ${side} above ${s}`)
+  }
+  // The western stele keeps the order of the July 2015 photograph.
+  const bend=forebay.segments[0].end
+  assert.equal(damRailPaint(spillway,1,845),yellow)
+  assert.deepEqual([.1,.5,.9].map(k=>damRailPaint(forebay,1,bend*k)),[blue,yellow,blue])
   for(const id of ways){
     const run=w.damCrossings.get(id)!
-    for(const e of run.segments){
-      const count=Math.ceil(e.len/8.08)
-      for(let i=0;i<count;i++){
-        const s=e.start+(i+.5)*e.len/count
-        assert.equal(damRailPaint(run,-1,s),undefined)
-        const paint=damRailPaint(run,1,s)
-        assert.equal(!!paint,id===spillwayWay?s>=839:id===forebayWay&&s<48)
-        if(!paint)continue
-        if(colours.at(-1)!==paint)colours.push(paint)
-        const [x,,z]=run.walk(s,1),[a,,b]=run.pos(s,run.profile.half-.09)
-        assert.ok(player.free(x,z,false)&&!player.free(a,b,false))
-      }
+    for(const side of [-1,1])for(let s=2;s<run.length-2;s+=4){
+      assert.equal(!!damRailPaint(run,side,s),id!==lockWay)
+      const [x,,z]=run.walk(s,side),[a,,b]=run.pos(s,side*(run.profile.half-.09))
+      assert.ok(player.free(x,z,false)&&!player.free(a,b,false),`${id} ${side} ${s}`)
     }
   }
-  assert.deepEqual(colours,[0xf4c123,0x198fc2,0xf4c123,0x198fc2,0xf4c123])
 })

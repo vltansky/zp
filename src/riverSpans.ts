@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {World} from './geography.ts'
-import type {RiverBridge,XYZ} from './bridgePlan.ts'
+import {archLamps,archRailPaint,type RiverBridge,type XYZ} from './bridgePlan.ts'
 import {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
 import {bridgePalette} from './bridgeMaterials.ts'
@@ -294,15 +294,18 @@ function build(c:RiverBridge,w:World){
         line(main,s,b,t,-.38,.20,.36,steel?oxideRust:0x867b6d,steel?steelMat:concrete)
         line(main,s,b,t,.14,.14,.28,steel?0x7b7871:0x9a9080,concrete)
         // Outer pedestrian parapet railing (molded top handrail, upper frieze rail, bottom rail)
-        line(main,s,b,t,1.24,.10,.11,0x525a5f,steelMat)
-        line(main,s,b,t,1.06,.042,.055,0x60696e,steelMat)
-        line(main,s,b,t,.34,.065,.075,0x626b70,steelMat)
+        const coat=steel?archRailPaint((s+b)/2,sign):undefined,railMat=steel?paint:steelMat
+        line(main,s,b,t,1.24,.10,.11,coat??0x525a5f,railMat)
+        if(!steel)line(main,s,b,t,1.06,.042,.055,0x60696e,steelMat)
+        line(main,s,b,t,.34,.065,.075,coat??0x626b70,railMat)
         // Main parapet post every 4 m with stepped base & cap finial
-        post(main,s,t,.14,1.26,.095,.095,0x596166,steelMat)
-        post(detail,s,t,.145,.29,.19,.18,0x495054,steelMat)
-        post(detail,s,t,1.26,1.35,.13,.13,0x666f74,steelMat)
+        post(main,s,t,.14,1.26,.095,.095,coat??0x596166,railMat)
+        if(!steel){
+          post(detail,s,t,.145,.29,.19,.18,0x495054,steelMat)
+          post(detail,s,t,1.26,1.35,.13,.13,0x666f74,steelMat)
+        }
         // Dense vertical balusters + decorative mid-panel medallions on Preobrazhensky
-        for(let k=1;k<15;k++)post(detail,s+k*d/15,t,.34,1.22,.032,.032,0x60696e,steelMat)
+        for(let k=1;k<15;k++)post(detail,s+k*d/15,t,.34,1.22,steel?.05:.032,.032,coat??0x60696e,railMat)
         if(!steel){
           // Stalinist Empire cast-iron framed diamond accent centered in each 4 m railing bay
           post(detail,s+d*.5,t,.66,.92,.22,.048,0x737c80,steelMat)
@@ -311,18 +314,10 @@ function build(c:RiverBridge,w:World){
         // Edge lane stripe
         line(main,s,b,sign*(curb-.21),.011,.012,.106,0xd0ccc0,paint)
         if(steel){
-          // Arch Bridge: black-and-white curb blocks, dashed lane lines, galvanized W-beam crash barrier,
-          // vertical plate-girder web stiffeners & cantilevered deck brackets.
-          for(let k=0;k<4;k++){
-            line(detail,s+d*k/4,s+d*(k+1)/4,sign*(curb+.133),.109,.18,.311,k%2?0xdedad0:0x3e403d,concrete)
-          }
+          // The 2016 street views show a bare concrete kerb on the span: the crash
+          // barrier of the approaches stops at the abutments.
+          line(main,s,b,sign*(curb+.133),.109,.18,.311,0xa39c8f,concrete)
           line(main,s,s+d*.53,sign*curb*.5,.012,.012,.108,0xd4d0c2,paint)
-          // Galvanized highway W-beam guardrail separating cars from the wide sidewalk
-          const guardT=sign*(curb+.34)
-          line(detail,s,b,guardT,.66,.26,.065,galvTone,galvanized)
-          line(detail,s,b,guardT,.66,.09,.095,0x8f969c,galvanized)
-          post(detail,s,guardT,.14,.76,.09,.08,0x73797e,galvanized)
-          if(d>2.4)post(detail,s+d*.5,guardT,.14,.76,.09,.08,0x73797e,galvanized)
           // Cantilevered steel deck bracket & stiffening girder web rib
           beam(main,pos(s,sign*web,-1.56),pos(s,t,-.58),.24,.19,darkSteel,steelMat)
           post(detail,s,sign*(web+.38),-1.74,-.62,.09,.14,darkSteel,steelMat)
@@ -368,21 +363,16 @@ function build(c:RiverBridge,w:World){
   }
 
   // 6. LIGHTING MASTS, TUNNEL LUMINAIRES & RAILWAY CATENARY GANTRIES
-  for(let s=6;s<length;s+=steel?16:46){
+  for(let s=steel?archLamps.first:6;s<length;s+=steel?archLamps.step:46){
     if(steel)for(const sign of sides){
-      const t=sign*(curb+.68)
-      // Chamfered concrete lamp plinth & bolted flange collar
-      post(main,s,t,.12,1.16,.34,.34,0x7d7b74,concrete)
-      post(main,s,t,1.16,1.28,.40,.40,darkSteel,steelMat)
-      // Galvanized tapered lamp mast
-      post(main,s,t,1.28,7.14,.138,.138,0xd0d4d6,galvanized)
-      // Angled cantilever arm + diagonal tension strut
-      beam(main,pos(s,t,7.06),pos(s,t-sign*2.68,9.02),.112,.110,0xd8dce0,galvanized)
-      beam(main,pos(s,t,6.18),pos(s,t-sign*1.25,7.96),.058,.058,0xc4c8cc,galvanized)
-      // Cobra-head luminaire housing & warm glowing lens
-      post(main,s,t-sign*2.68,8.86,9.16,.31,.82,0x6e7377,steelMat)
-      post(main,s,t-sign*2.68,8.79,8.87,.26,.69,0xf1e8cf,paint)
-      lens(main,...pos(s,t-sign*2.68,8.76))
+      const t=sign*(half-archLamps.inset)
+      // Slim posts stand in the railing line, as in the street views.
+      post(main,s,t,.12,.62,.26,.26,0x34383a,steelMat)
+      post(main,s,t,.62,8.2,.138,.138,0xb9c0c4,galvanized)
+      beam(main,pos(s,t,8.12),pos(s,t-sign*2.5,9.42),.1,.1,0xb9c0c4,galvanized)
+      post(main,s,t-sign*2.68,9.36,9.56,.26,.72,0x6e7377,steelMat)
+      post(main,s,t-sign*2.68,9.3,9.37,.22,.6,0xf1e8cf,paint)
+      lens(main,...pos(s,t-sign*2.68,9.26))
     }else{
       // Steel catenary gantry mast & twin cross-arms over the railway deck
       post(main,s,0,7.45,14.72,.20,.24,0x4a4d4c,steelMat)

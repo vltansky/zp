@@ -79,8 +79,8 @@ export class RiverBridge{
     if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return side>=5.84-.04-r
     if(driving&&side>curb-r||side>=half-.1-r)return true
     if(this.steel){
-      const light=6+Math.round((s-6)/16)*16
-      return light>0&&light<this.length&&Math.abs(side-curb-.68)<r+.16&&Math.abs(s-light)<r+.16
+      const light=archLamps.first+Math.round((s-archLamps.first)/archLamps.step)*archLamps.step
+      return light>0&&light<this.length&&Math.abs(side-half+archLamps.inset)<r+.16&&Math.abs(s-light)<r+.16
     }
     // The paired portals are wider than the regular uprights. The walkway
     // runs outside the uprights, leaving the carriageway clear underneath.
@@ -90,6 +90,18 @@ export class RiverBridge{
     return Math.abs(side-3.98)<(portal?.54:.34)+r&&
       (portal||Math.abs(s-first-Math.round((s-first)/bay)*bay)<.39+r)
   }
+}
+
+// Painted railings of the Arch Bridge and the DniproHES road, 2016 street
+// panoramas: blue and yellow lengths change over at the lamp posts.
+export const railPaint={yellow:0xd6ae4c,blue:0x3f8db8}
+// Two posts were measured, 116 m and 285 m from the north bank. The 34 m step
+// between them is the count that keeps the colours seen beside both.
+export const archLamps={first:14,step:34,inset:.34}
+// The downstream (west) side runs in the opposite order to the east side.
+export function archRailPaint(s:number,side:number){
+  const k=Math.floor((s-archLamps.first)/archLamps.step)
+  return (k&1)===(side>0?1:0)?railPaint.blue:railPaint.yellow
 }
 
 export function indexBridges(bridges:Map<Road,Point>){

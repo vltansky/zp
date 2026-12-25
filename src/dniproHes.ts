@@ -191,25 +191,28 @@ function buildDeck(
         }
         // Outer Constructivist balustrade: concrete base plinth + cast-iron rails.
         const paint=damRailPaint(run,side,(s+u)/2)
-        stampBeam(fixtures,mats.concrete,run.pos(s,edge,.24),run.pos(u,edge,.24),.21,.22,0xb3aba0)
-        for(const [h,thick,col] of [[.40,.048,0x3c474a],[.98,.048,0x3c474a],[1.18,.082,railCol]] as const){
-          stampBeam(fixtures,mats.iron,run.pos(s,edge,h),run.pos(u,edge,h),thick,thick*1.3,paint??col)
+        if(!paint)stampBeam(fixtures,mats.concrete,run.pos(s,edge,.24),run.pos(u,edge,.24),.21,.22,0xb3aba0)
+        for(const [h,thick,col] of paint?[[.27,.05,paint],[1.18,.07,paint]] as const:
+          [[.40,.048,0x3c474a],[.98,.048,0x3c474a],[1.18,.082,railCol]] as const){
+          stampBeam(fixtures,mats.iron,run.pos(s,edge,h),run.pos(u,edge,h),thick,thick*1.3,col)
         }
         // Intermediate concrete balustrade post every ~8 m; heavier Constructivist pier
         // pedestal every ~16 m aligned with structural bays.
+        // The painted lengths are plain welded bars between slim steel posts.
         const heavy=i%2===0
         const [px,py,pz]=run.pos(s,edge,heavy?.78:.70)
-        stampBox(fixtures,mats.concrete,px,py,pz,heavy?.64:.24,heavy?1.26:1.08,heavy?.38:.24,yaw,heavy?0xc6beb0:0xb9b1a3)
-        if(heavy){
+        if(paint)stampBox(fixtures,mats.iron,px,run.top(s)+.68,pz,.09,1.08,.09,yaw,paint)
+        else stampBox(fixtures,mats.concrete,px,py,pz,heavy?.64:.24,heavy?1.26:1.08,heavy?.38:.24,yaw,heavy?0xc6beb0:0xb9b1a3)
+        if(heavy&&!paint){
           const [cx,cy,cz]=run.pos(s,edge,1.43)
           stampBox(fixtures,mats.concrete,cx,cy,cz,.74,.10,.44,yaw,0xd4ccbe)
         }
         // Fine cast-iron vertical pickets & geometric Constructivist medallions (distance-culled).
-        const pickets=Math.max(8,Math.round(ds/(paint?.15:.42)))
+        const pickets=Math.max(8,Math.round(ds/(paint?.2:.42)))
         for(let n=1;n<pickets;n++){
           const ps=s+n*ds/pickets
-          const [kx,ky,kz]=run.pos(ps,edge,.69)
-          stampBox(detail,mats.iron,kx,ky,kz,paint?.055:.028,.56,.028,yaw,paint??0x3c474a)
+          const [kx,ky,kz]=run.pos(ps,edge,paint?.73:.69)
+          stampBox(detail,mats.iron,kx,ky,kz,paint?.05:.028,paint?.9:.56,.028,yaw,paint??0x3c474a)
           if(!paint&&n%4===2){
             const [mx,my,mz]=run.pos(ps,edge,1.08)
             stampBox(detail,mats.iron,mx,my,mz,.11,.13,.042,yaw,0x49565a)
