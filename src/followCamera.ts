@@ -124,7 +124,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     if(Math.abs(next-kick)>=.01||!next&&kick){camera.fov+=next-kick;kick=next;camera.updateProjectionMatrix()}
     applied=camera.fov
   }
-  return (p:Player,fixed:boolean,dt=1/60)=>{
+  // A minibus is a metre taller than a car and longer behind the wheel.
+  return (p:Player,fixed:boolean,dt=1/60,minibus=false)=>{
     const framed=firstPerson(p,fixed)
     const pace=Math.min(1,Math.abs(p.speed)/32)
     // Smooth the chassis heading only. Mouse look, rear view, and
@@ -164,9 +165,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const {boost,shake}=nitroCamera(p.tank.boost,pace)
     time+=dt
     lens(boost)
-    const boom=6.2+pace*1.38+p.tank.boost*.85
+    const boom=(minibus?9.2:6.2)+pace*1.38+p.tank.boost*.85
     const elevation=clamp(.265-p.pitch*.68,.12,1.12)
-    anchor.set(p.x,p.y+1.05,p.z)
+    anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
     offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.

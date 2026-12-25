@@ -31,7 +31,8 @@ export function beacon(scene:T.Object3D,world:World,radius:number,calm:boolean){
     },
     frame(dt:number,progress:number){
       t+=dt
-      glow.opacity=calm?.42:.36+.1*Math.sin(t*3)
+      // Standing inside, the column would hide the street.
+      glow.opacity=progress>0?.08:calm?.42:.36+.1*Math.sin(t*3)
       ring.material.color.setHex(progress>0?0x7dffc4:amber)
     },
     dispose(){discard(group)}

@@ -22,6 +22,9 @@ export const style=`
 #gameDesk li button[aria-disabled=true]:hover{background:none}
 #gameDesk li .next{background:oklch(.34 .038 160)}
 #gameDesk li .next .no{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+#gameDesk .album{padding:8px 22px 14px}
+#gameDesk .album li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;padding:8px 0}
+#gameDesk .album .on{color:var(--gold);border-color:var(--gold)}
 #gameDesk .stars{color:var(--gold);letter-spacing:2px;white-space:nowrap}
 #gameDesk .stars i{font-style:normal;color:oklch(1 0 0/.24)}
 #gameDesk .talk{display:grid;gap:9px;padding:18px 22px 4px}

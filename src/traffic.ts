@@ -354,6 +354,9 @@ export class Traffic {
   // A movable body at a point other than a traffic car, such as a parked
   // car a sliding car runs into.
   strike?:(x:number,z:number,r:number)=>Hit|undefined
+  // Drawn with the traffic in place of the player's own car. The player
+  // drives it, so it takes no part in the simulation.
+  worn?:Motorist
   readonly buses:BusNetwork
   readonly trolleys:BusNetwork
   private bins=new Map<number,Start[]>()

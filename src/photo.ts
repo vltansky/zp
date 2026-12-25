@@ -9,6 +9,9 @@ const direction=new Vector3()
 export class Photo {
   private saved?:{hour:number;weather:string;fov:number;clean:boolean}
   private pending=false
+  private album?:typeof import('./album.ts')
+  private since=0
+  private aimed=''
   private camera:PerspectiveCamera
   private sky:Atmosphere
   private ui:Controls
@@ -22,7 +25,7 @@ export class Photo {
     panel.hidden=true
     panel.setAttribute('aria-label','Фоторежим')
     panel.innerHTML=`
-      <label><output id="degrees"></output><input aria-label="Кут огляду" type="range" id="lens" min="8" max="95"></label>
+      <output id="albumCount" title="Знахідки у фотоальбомі" hidden></output><label><output id="degrees"></output><input aria-label="Кут огляду" type="range" id="lens" min="8" max="95"></label>
       <input type="time" id="lightTime" aria-label="Час зйомки">
       <select id="forecast" aria-label="Погода"></select>
       <button id="shutter">Зберегти PNG</button>
@@ -64,10 +67,39 @@ export class Photo {
       field('lightTime').valueAsNumber=Math.round(sky.hour*60)%1440*60000
       if(!ui.touch)ui.toast('WASD · Потягніть для огляду · Q / E — висота · P — вийти')
     }
+    if(this.active){
+      this.since=0;this.aimed=''
+      if(this.album)this.count()
+      else import('./album.ts').then(m=>{this.album=m;this.count()},()=>{/* Offline before the first visit: the camera works without the album. */})
+    }
     ui.paused=this.active
     field('photoPanel').hidden=!this.active
     document.body.classList.toggle('photograph',this.active)
     ui.mode()
+  }
+  private count(){
+    const {album,found}=this.album!
+    field('albumCount').hidden=false
+    field('albumCount').textContent='★ '+found().length+'/'+album.length
+  }
+  // Something from the album counts after half a second in the picture.
+  private look(dt:number,p:Player){
+    this.since+=dt
+    if(!this.album||this.since<.25)return
+    this.since=0
+    const {framed,found,keep,album}=this.album,{position:c,fov}=this.camera,had=found()
+    if(had.length===album.length)return
+    const seen=framed(p.world,{x:c.x,y:c.y,z:c.z,yaw:this.yaw,fov},id=>had.includes(id))
+    if(seen&&seen.id===this.aimed){
+      this.ui.toast('У фотоальбомі: '+seen.title+' · '+keep(seen.id)+' з '+album.length)
+      this.aimed='';this.count()
+    }else this.aimed=seen?.id??''
+  }
+  // On foot the lens starts in the player's own head. The body shows again
+  // once the lens has moved away.
+  inside(p:Player){
+    const {x,y,z}=this.camera.position
+    return Math.hypot(x-p.x,y-p.y-1.6,z-p.z)<.8
   }
   turn(dx:number,dy:number){
     this.yaw+=dx;this.pitch=clamp(this.pitch+dy,-1.54,1.54)
@@ -87,6 +119,7 @@ export class Photo {
     const ground=p.world.ground(pos.x,pos.z,pos.y)
     pos.y=clamp(pos.y+up*step,ground+.22,ground+85)
     camera.rotation.set(this.pitch,-this.yaw,0,'YXZ')
+    this.look(dt,p)
   }
   // Copy immediately after the final optics pass. Waiting until the next
   // browser event would read an already discarded WebGL drawing buffer.

@@ -234,7 +234,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range<55)tyres(pose,model,.004,range<30||drift.has(car),resting(car,model,car[3]+yawJitter))
       if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
     }
-    for(const car of traffic.cars){
+    for(const car of traffic.worn?[...traffic.cars,traffic.worn]:traffic.cars){
       const {x,z}=car
       const dx=x-camX,dz=z-camZ,range=Math.hypot(dx,dz)
       // Cull distant traffic while retaining nearby off-camera shadows.
