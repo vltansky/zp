@@ -13,9 +13,6 @@ import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
-import parkViews from '../qa/parkViews.json'
-import monumentViews from '../qa/monumentViews.json'
-import prospectViews from '../qa/prospectViews.json'
 import {dniproHes} from './dniproHes.ts'
 import {riverSpans} from './riverSpans.ts'
 import {fitDriver} from './driverSeat.ts'
@@ -45,22 +42,7 @@ import {leftOut,programReady} from './programReady.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
-import beachViews from '../qa/beachViews.json'
-import reveals from '../qa/revealViews.json'
-import shoreViews from '../qa/shoreViews.json'
-import platformViews from '../qa/platformViews.json'
-import municipalViews from '../qa/municipalViews.json'
-import playViews from '../qa/playViews.json'
-import frontGardenViews from '../qa/frontGardenViews.json'
-import entryViews from '../qa/entryViews.json'
-import stalevarivViews from '../qa/stalevarivCafeViews.json'
-import wingViews from '../qa/wingViews.json'
-import surveyViews from '../qa/archSurveyViews.json'
-import archViews from '../qa/archViews.json'
-import avenueViews from '../qa/sobornyiViews.json'
-import layerViews from '../qa/layerViews.json'
 import {damArrival} from './damba.ts'
-import quarterViews from '../qa/quarterViews.json'
 import {glassMaterial} from './masonry.ts'
 import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
@@ -174,7 +156,11 @@ async function start(){
   // Skip blocking gl.getProgramInfoLog / gl.getShaderInfoLog sync IPC calls on ANGLE/Metal.
   renderer.debug.checkShaderErrors=false
   // A shared renderer was wrapped where the opening street created it.
-  if(!drive?.shared)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
+  if(!drive?.shared){
+    cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
+    const pv=renderer.getContext().getExtension('WEBGL_provoking_vertex')
+    pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL)
+  }
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
@@ -323,25 +309,7 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
-  const prospect=prospectViews.find(v=>'city-'+v.id===key)
-  const layer=layerViews.find(v=>v.id===key&&city.details?.some(d=>d.id===v.ref))
-    ??surveyViews.find(v=>'arch-'+v.id===key)
-    ??archViews.find(v=>'arch-'+v.id===key)
-    ??parkViews.find(v=>'park-'+v.id===key)
-    ??monumentViews.find(v=>'monument-'+v.id===key)
-    ??prospect
-    ??avenueViews.find(v=>'sobornyi-'+v.id===key)
-    ??beachViews.find(v=>'beach-'+v.id===key)
-    ??reveals.find(v=>'facade-'+v.id===key)
-    ??shoreViews.find(v=>'river-'+v.id===key)
-    ??platformViews.find(v=>'stop-'+v.id===key)
-    ??municipalViews.find(v=>'court-'+v.id===key)
-    ??playViews.find(v=>'play-'+v.id===key)
-    ??frontGardenViews.find(v=>'garden-'+v.id===key)
-    ??entryViews.find(v=>'porch-'+v.id===key)
-    ??stalevarivViews.find(v=>'stalevariv-'+v.id===key)
-    ??wingViews.find(v=>'yard-'+v.id===key)
-  const view=quarterViews.find(v=>v.id===key)??layer
+  const {prospect,layer,view}=location.hash?(await import('./qaViews.ts')).findQaView(key,city.details):{prospect:undefined,layer:undefined,view:undefined}
   const walk=key==='walk'?polyakWalk:key==='walk-back'?polyakWalk.slice().reverse():undefined
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // The map and R still use the first place as home. Only an unlinked
@@ -613,11 +581,14 @@ async function start(){
   // slow for the opening view still gets them without a stall while driving.
   async function cityLife(models:ReturnType<typeof loadLife>){
     const [rest,sam]=await models
+    if(mobileFast)await resumeLater()
     const ped=await walker(world.height,true,Promise.resolve(sam))
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders.driver)
+    if(mobileFast)await resumeLater()
     const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
     const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
+    if(mobileFast)await resumeLater()
     const far=farSlots?await inSlices(farTraffic(world,traffic.lanes,farSlots)):undefined
     await resumeLater()
     fleetGroup.visible=false
@@ -629,6 +600,7 @@ async function start(){
     armsGroup.add(ped.arms)
     passersGroup.add(ped.passers.group)
     ped.resetHeading(player.yaw)
+    if(mobileFast)await resumeLater()
     // Pre-upload textures and compile shaders in tiny slices against the
     // active HDR render target before revealing, so the first traffic frame
     // does not stall on getProgramInfoLog or texSubImage2D.
@@ -658,17 +630,32 @@ async function start(){
     // sight, unless the player jumps elsewhere or joins a shared city.
     const cut=cameraCut
     await inSlices(traffic.preroll(player))
+    if(mobileFast)await resumeLater()
+    if(ui.traffic&&cut===cameraCut&&!crowd.following){
+      foot.reset(player)
+      if(mobileFast)await resumeLater()
+      trams.reset(player)
+    }
+    if(mobileFast)await resumeLater()
     seeded=ui.traffic&&cut===cameraCut&&!crowd.following
-    if(seeded){foot.reset(player);trams.reset(player)}
-    else traffic.cars=[]
+    if(!seeded){traffic.cars=[];foot.people=[];trams.trams=[]}
     fleetGroup.visible=true
     bodyGroup.visible=true
     passersGroup.visible=true
     pedestrian=ped
     fleet=built
     farCars=far
+    if(mobileFast)await resumeLater()
     session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery)
     if(session)sessionGroup.add(session.group)
+  }
+  function startRevealWork(){
+    groundQueue.activate()
+    // Defer leaf normal-map decodes on mobile so initial driving and traffic
+    // GLBs do not contend with 12 texture decodes right at reveal.
+    if(mobileFast)setTimeout(startLeafNormals,1500)
+    else startLeafNormals()
+    startDeferredLife()
   }
   const life=lifeModels&&cityLife(lifeModels).catch(error=>console.warn('Background vehicle preload failed',error))
   let deferredLifeStarted=false
@@ -962,9 +949,7 @@ async function start(){
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
-          groundQueue.activate()
-          startLeafNormals()
-          startDeferredLife()
+          startRevealWork()
           last=performance.now()
           requestAnimationFrame(render)
         }).catch(failStartup)
@@ -972,9 +957,7 @@ async function start(){
       }
       progress(100)
       menuReady();telemetry?.ready(startup.began)
-      groundQueue.activate()
-      startLeafNormals()
-      startDeferredLife()
+      startRevealWork()
     }
     requestAnimationFrame(frames<opens?firstFrame:render)
   }

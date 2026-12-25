@@ -1,5 +1,4 @@
 import * as T from 'three'
-import data from '../data/haircuts.json'
 import bob02 from '../assets/bob02.webp'
 import short03 from '../assets/short03.webp'
 import short04 from '../assets/short04.webp'
@@ -15,43 +14,68 @@ const textures=new Map<string,[string,number]>([
 
 export function hairCards(){
   const loader=new T.TextureLoader()
-  const loaded=new Set<string>()
-  const entries=data.map(cut=>{
-    const [url,middle]=textures.get(cut.name)!
+  const loaded=new Set<string>(),ready=new Set<string>()
+  const batches=new Map<string,readonly T.InstancedMesh[]>(),all:T.InstancedMesh[]=[]
+  const groups=new Set<T.Group>()
+  const maps=new Map<string,[T.Texture,number]>()
+  for(const [name,[url,middle]] of textures){
     // Decoding a hairstyle must never hold the start screen open. Until
-    // this texture is ready, draw the original rig's hair at both distances.
-    const map=loader.load(url,()=>loaded.add(cut.name),undefined,()=>{
-      console.warn('Using the original hairstyle in place of '+cut.name)
+    // both this texture and the geometry chunk are ready, draw the original rig's hair.
+    const map=loader.load(url,()=>{
+      ready.add(name)
+      if(batches.has(name))loaded.add(name)
+    },undefined,()=>{
+      console.warn('Using the original hairstyle in place of '+name)
     })
-    const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:.31,roughness:.77})
-    material.name='Hair | '+cut.name
-    material.customProgramCacheKey=()=>'hair-card'
-    material.onBeforeCompile=s=>{
-      s.uniforms.gain={value:255/middle}
-      s.fragmentShader='uniform float gain;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-        #include <map_fragment>
-        float brightness=dot(diffuseColor.rgb,vec3(.333333))*gain;
-        diffuseColor.rgb=vec3(clamp(brightness*brightness,.08,2.45));
-      `)
+    maps.set(name,[map,middle])
+  }
+  void import('../data/haircuts.json').then(({default:data})=>{
+    const added:T.InstancedMesh[]=[]
+    for(const cut of data){
+      const [map,middle]=maps.get(cut.name)!
+      const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,alphaTest:.31,roughness:.77})
+      material.name='Hair | '+cut.name
+      material.customProgramCacheKey=()=>'hair-card'
+      material.onBeforeCompile=s=>{
+        s.uniforms.gain={value:255/middle}
+        s.fragmentShader='uniform float gain;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          float brightness=dot(diffuseColor.rgb,vec3(.333333))*gain;
+          diffuseColor.rgb=vec3(clamp(brightness*brightness,.08,2.45));
+        `)
+      }
+      const position=new T.Float32BufferAttribute(cut.position.map(x=>x/10000),3)
+      const uv=new T.Float32BufferAttribute(cut.uv.map(x=>x/10000),2)
+      const levels=[cut.tri,cut.far].map(index=>{
+        const g=new T.BufferGeometry()
+        g.setAttribute('position',position)
+        g.setAttribute('uv',uv)
+        g.setIndex(index)
+        g.computeVertexNormals()
+        const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
+        mesh.count=0
+        mesh.visible=false
+        mesh.castShadow=mesh.receiveShadow=true
+        mesh.frustumCulled=false
+        mesh.matrixAutoUpdate=false
+        mesh.matrixWorldAutoUpdate=false
+        return mesh
+      })
+      batches.set(cut.name,levels)
+      added.push(...levels)
+      all.push(...levels)
+      if(ready.has(cut.name))loaded.add(cut.name)
     }
-    const position=new T.Float32BufferAttribute(cut.position.map(x=>x/10000),3)
-    const uv=new T.Float32BufferAttribute(cut.uv.map(x=>x/10000),2)
-    const levels=[cut.tri,cut.far].map(index=>{
-      const g=new T.BufferGeometry()
-      g.setAttribute('position',position)
-      g.setAttribute('uv',uv)
-      g.setIndex(index)
-      g.computeVertexNormals()
-      const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
-      mesh.castShadow=mesh.receiveShadow=true
-      mesh.frustumCulled=false
-      return mesh
-    })
-    return [cut.name,levels] as const
+    for(const group of groups)group.add(...added)
+  },error=>{
+    console.warn('Using the original hairstyles',error)
   })
-  const batches=new Map(entries),all=entries.flatMap(([,pair])=>pair)
   return {
     all,loaded,
+    attach(group:T.Group){
+      groups.add(group)
+      if(all.length)group.add(...all)
+    },
     start(){for(const mesh of all)mesh.count=0},
     place(name:string,distant:boolean,head:T.Matrix4,color:T.Color){
       const mesh=batches.get(name)![Number(distant)]

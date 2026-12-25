@@ -94,7 +94,11 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const renderer=area?.renderer??(device.mobile?new T.WebGLRenderer({
     canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'
   }):new T.WebGLRenderer({antialias:device.antialias}))
-  if(!area)cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
+  if(!area){
+    cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
+    const pv=renderer.getContext().getExtension('WEBGL_provoking_vertex')
+    pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL)
+  }
   const canvas=renderer.domElement
   if(!area&&!device.mobile)canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   const hud=document.createElement('div')

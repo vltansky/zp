@@ -1,5 +1,3 @@
-import data from '../data/addresses.json' with {type:'json'}
-import outside from '../data/outsideStreets.json' with {type:'json'}
 import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
 import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
 import {outsideStreets,type OutsideRow} from './outsideStreets.ts'
@@ -44,7 +42,21 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
   const input=dialog.querySelector<HTMLInputElement>('#searchInput')!
   const list=dialog.querySelector<HTMLUListElement>('#searchList')!
   const beyond=dialog.querySelector<HTMLParagraphElement>('#searchBeyond')!
-  let index:AddressIndex|undefined,hits:Hit[]=[],selected=0
+  let index:AddressIndex|undefined,outsideData:OutsideRow[]|undefined,loading:Promise<void>|undefined
+  let hits:Hit[]=[],selected=0
+  const loadIndex=()=>{
+    if(index)return Promise.resolve()
+    return loading??=Promise.all([
+      import('../data/addresses.json'),
+      import('../data/outsideStreets.json'),
+    ]).then(([addresses,outside])=>{
+      index=new AddressIndex(addresses.default as unknown as AddressData,places)
+      outsideData=outside.default as OutsideRow[]
+    }).catch(error=>{
+      loading=undefined
+      throw error
+    })
+  }
   const option=(id:string,html:string,onclick:()=>void)=>{
     const li=document.createElement('li')
     li.id=id;li.setAttribute('role','option');li.innerHTML=html;li.onclick=onclick
@@ -59,7 +71,6 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     else input.removeAttribute('aria-activedescendant')
   }
   const render=()=>{
-    index??=new AddressIndex(data as unknown as AddressData,places)
     const query=input.value.trim()
     list.replaceChildren()
     beyond.replaceChildren()
@@ -72,10 +83,28 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
       examples.forEach((q,i)=>option('searchOpt'+i,'<span class="badge">Приклад</span><span class="what"><b>'+text(q)+'</b></span>',()=>{input.value=q;render();input.focus()}))
       mark();return
     }
+    if(!index){
+      hits=[]
+      list.dataset.state='loading'
+      input.removeAttribute('aria-activedescendant')
+      const li=document.createElement('li');li.className='none';li.textContent='Завантаження адрес…'
+      list.append(li)
+      void loadIndex().then(()=>{
+        if(dialog.open&&input.value.trim())render()
+      },()=>{
+        if(dialog.open&&input.value.trim()){
+          list.replaceChildren()
+          list.dataset.state='empty'
+          const err=document.createElement('li');err.className='none';err.textContent='Не вдалося завантажити базу адрес.'
+          list.append(err)
+        }
+      })
+      return
+    }
     hits=index.search(query,from())
     // A street past the map edge that matches better than anything
     // reachable is named with its side, instead of a silent near-miss.
-    const far=outsideStreets(outside as OutsideRow[],query).filter(o=>!hits.length||o.score>hits[0].score)
+    const far=outsideStreets(outsideData!,query).filter(o=>!hits.length||o.score>hits[0].score)
     for(const o of far){
       const line=document.createElement('span')
       line.textContent=`${o.name} — за межею мапи, ${formatDistance(o.metres)} на ${o.side} від краю`
@@ -107,13 +136,13 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     const n=list.children.length
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault()
-      if(n&&list.dataset.state!=='empty'){selected=(selected+(e.key==='ArrowDown'?1:n-1))%n;mark()}
+      if(n&&(list.dataset.state==='examples'||list.dataset.state==='hits')){selected=(selected+(e.key==='ArrowDown'?1:n-1))%n;mark()}
     }else if(e.key==='Enter'){
       e.preventDefault()
-      if(!e.repeat)(list.children[selected] as HTMLElement|undefined)?.click()
+      if(!e.repeat&&(list.dataset.state==='examples'||list.dataset.state==='hits'))(list.children[selected] as HTMLElement|undefined)?.click()
     }
   })
   dialog.querySelector<HTMLButtonElement>('.close')!.onclick=()=>dialog.close()
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
-  return {dialog,opened(){render();input.focus();input.select()}}
+  return {dialog,opened(){void loadIndex().catch(()=>{});render();input.focus();input.select()}}
 }

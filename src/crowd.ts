@@ -198,7 +198,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const group=new T.Group()
   const atlas=complexions()
   const tint=palette(hair),shirts=palette(tops),trousers=palette(pants),head=new T.Matrix4()
-  group.add(...cuts.all)
+  cuts.attach(group)
   const skins:Skin[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&parts.some(p=>p.name===o.material.name))skins.push(o as Skin)})
   const {texture,data,stairs,turns}=yield* bake(body,skins[0],clips,height)
