@@ -3,6 +3,7 @@ import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
+import {MapPeople,type MapPerson} from './mapPeople.ts'
 import {atlasPois,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
@@ -49,6 +50,9 @@ export class Atlas{
   craft?:()=>readonly {kind:string;x:number;z:number}[]
   // People with a task for the player.
   callers?:()=>readonly {who:string;p:Point}[]
+  // Everyone else in the shared city.
+  people?:()=>readonly MapPerson[]
+  private marks?:MapPeople
   timed?:{route:string;drive:boolean;elapsed:number}
   // A driving route follows the streets and is drawn as a solid line.
   guide?:ReturnType<typeof walkGuide>&{road?:true}
@@ -239,6 +243,7 @@ export class Atlas{
       g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?'Г':'Ч',0,3.2)
       g.restore()
     }
+    if(mini)this.drawPeople(g,cx,cz,radius,k)
     if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
@@ -261,6 +266,34 @@ export class Atlas{
     }
     g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
+    if(!mini)this.showPeople()
+  }
+  private drawPeople(g:CanvasRenderingContext2D,cx:number,cz:number,radius:number,k:number){
+    for(const {x,z,yaw,drive} of this.people?.()??[]){
+      if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius)continue
+      g.save();g.translate(x,z);g.scale(1/k,1/k)
+      g.beginPath()
+      if(drive){g.rotate(yaw);g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,3.4);g.lineTo(-6,6);g.closePath()}
+      else g.arc(0,0,4.6,0,TAU)
+      g.lineWidth=2.5;g.strokeStyle='#152321';g.stroke();g.fillStyle='#ff9ad5';g.fill();g.restore()
+    }
+  }
+  // Marks lie over the canvas, so they can move without redrawing the city.
+  showPeople(now=performance.now()){
+    const people=this.people?.()??[]
+    if(!people.length){this.marks?.hide();return}
+    const {width,height}=this.size(false),{cx,cz,zoom}=this
+    if(!width||!height)return
+    this.marks??=new MapPeople(this.map.parentElement!,(x,z)=>{this.cx=x;this.cz=z;this.render()},()=>document.querySelector('#places .close'))
+    this.marks.frame(people,undefined,[this.player.x,this.player.z],{
+      width,height,turn:0,inset:[84,28,84,84],
+      project:p=>[width/2+(p.x-cx)*zoom,height/2+(p.z-cz)*zoom],
+      toward:p=>[p.x-cx,p.z-cz]
+    },now)
+  }
+  hidePeople(){this.marks?.hide()}
+  person(p:Point){
+    return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }
   // On the minimap the closest caller outside the circle waits at its rim.
   private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number){

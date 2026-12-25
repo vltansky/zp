@@ -53,6 +53,11 @@ export class OverlookGlide{
       view.tilt=clamp(view.tilt+tilt,.25,.70)
     }
   }
+  // Move over a point and keep the zoom and the heading.
+  go(x:number,z:number){
+    this.hold()
+    this.shift(this.goal,x-this.goal.x,z-this.goal.z)
+  }
   // Scaling the view about the point under the cursor keeps it there.
   zoom(delta:number,about:Point|undefined,direct:boolean){
     this.hold()

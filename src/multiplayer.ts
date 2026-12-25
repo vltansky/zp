@@ -39,6 +39,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(!me)return []
     return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>name)
   }
+  // Where everyone else is, for the maps. The relay covers the whole city.
+  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model}])=>({name,x,y,z,yaw,drive:model>=0}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let timedOut=false

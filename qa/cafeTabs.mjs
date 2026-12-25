@@ -81,6 +81,8 @@ await withBrowser(async browser=>{
       return session.group.children.filter(o=>o.visible&&o.name==='Cafe drink').length===2
     },null,{timeout:5000})
     assert.equal(await page.evaluate(()=>ui.company().length),page===next.page?0:1)
+    // The maps mark everyone, wherever they are.
+    assert.deepEqual(await page.evaluate(()=>ui.others().map(o=>[typeof o.name,Number.isFinite(o.x+o.y+o.z+o.yaw),o.drive])),Array(3).fill(['string',true,false]))
     assert.equal(await page.evaluate(()=>toasts.filter(t=>t.endsWith(': Будьмо!')).length),page===next.page?0:1)
   }
   assert.deepEqual(all.flatMap(t=>t.errors),[])
