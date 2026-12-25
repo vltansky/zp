@@ -102,4 +102,25 @@ test('terrain can download before the map and fall back if the worker fails earl
   t.mock.timers.tick(101)
   assert.equal(queue.take(tile),undefined)
   assert.equal(queue.stats.failed,true)
+
+  // Deferred mode skips worker creation during boot, keeps mapWorker true,
+  // falls back synchronously in take(), and transfers bytes + districts on activate().
+  const beforeDeferred=Worker.current
+  const deferred=new GroundQueue('deferred')
+  assert.equal(Worker.current,beforeDeferred)
+  assert.equal(deferred.mapWorker,true)
+  assert.equal(deferred.take(tile),undefined)
+  const deferredBytes=new Uint8Array([4,5,6])
+  deferred.start(deferredBytes)
+  assert.equal(deferredBytes.byteLength,3,'deferred start retains bytes until activate')
+  deferred.district([[0,0,'crowns','abc']])
+  deferred.plan([tile])
+  assert.equal(deferred.posted(tile),false)
+  deferred.activate()
+  assert.notEqual(Worker.current,beforeDeferred)
+  assert.equal(deferredBytes.byteLength,0,'activate transfers bytes to worker')
+  assert.deepEqual(messages.at(-1),new Uint8Array([4,5,6]))
+  Worker.current.onmessage({data:'ready'})
+  assert.equal(deferred.posted(tile),true)
+  deferred.dispose()
 })

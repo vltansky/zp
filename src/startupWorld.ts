@@ -6,8 +6,10 @@ import {resumeLater} from './startupWork.ts'
 
 // Both the starter street and the full renderer use this single preparation.
 // takeSurvey snapshots the compressed bytes before the worker takes ownership.
-export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:boolean){
-  const groundQueue=new GroundQueue()
+// On mobile cold boot, deferWorker delays spawning GroundWorker until after
+// reveal so boot avoids duplicate city.bin decoding and peak worker RAM.
+export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:boolean,deferWorker=false){
+  const groundQueue=new GroundQueue(deferWorker?'deferred':'worker')
   try{
     const bytes=await map
     progress(20)

@@ -120,7 +120,7 @@ async function start(){
   const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
   const deferLifeAfterOpen=deferTraffic&&mobileFast
   const mapped=startup.map
-  const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle)
+  const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle,mobileFast)
   startup.prepared=undefined
   startup.map=undefined
   data.remove()
@@ -958,6 +958,7 @@ async function start(){
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
+          groundQueue.activate()
           startDeferredLife()
           last=performance.now()
           requestAnimationFrame(render)
@@ -966,6 +967,7 @@ async function start(){
       }
       progress(100)
       menuReady();telemetry?.ready(startup.began)
+      groundQueue.activate()
       startDeferredLife()
     }
     requestAnimationFrame(frames<opens?firstFrame:render)

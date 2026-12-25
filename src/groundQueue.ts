@@ -21,15 +21,17 @@ export function discard(result:GroundData){
 
 export class GroundQueue{
   private worker?:Worker
+  private deferred=false
+  private pendingBytes?:Uint8Array<ArrayBuffer>
   private started=0
   private ready=false
   private districts:DistrictRows[]=[]
   districtsSeen=0
   district(rows:DistrictRows){
     this.districtsSeen++
-    if(!this.worker)return
+    if(!this.worker&&!this.deferred)return
     if(!this.ready)this.districts.push(rows)
-    else this.worker.postMessage({district:rows})
+    else this.worker!.postMessage({district:rows})
   }
   private serial=0
   private wanted:Tile[]=[]
@@ -41,9 +43,13 @@ export class GroundQueue{
   // Reflected sunlight, traced once no visible tile waits.
   private glow?:{job:BounceJob;posted:boolean;done:(data:BounceData|null)=>void}
   stats={used:0,cached:0,failed:false}
-  constructor(mode:'worker'|'local'='worker'){
+  constructor(mode:'worker'|'local'|'deferred'='worker'){
     if(mode==='local')return
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
+    if(mode==='deferred'){this.deferred=true;return}
+    this.spawn()
+  }
+  private spawn(){
     try{
       const worker=this.worker=new GroundWorker()
       worker.onerror=event=>{event.preventDefault();this.stop(event.message)}
@@ -94,11 +100,25 @@ export class GroundQueue{
   }
   // Download the script alongside the map. Only count time spent waiting
   // for the worker once the main thread has handed over its copy of the map.
-  start(bytes:Uint8Array){
+  // In deferred mode, hold the compressed bytes until activate() after boot
+  // reveal so mobile avoids duplicate city.bin parsing and peak worker RAM.
+  start(bytes:Uint8Array<ArrayBuffer>){
+    if(this.deferred){
+      this.pendingBytes=bytes
+      return
+    }
     this.started=performance.now()
     try{
       this.worker?.postMessage(bytes,[bytes.buffer])
     }catch(error){this.stop(error)}
+  }
+  activate(){
+    if(!this.deferred)return
+    this.deferred=false
+    this.spawn()
+    const bytes=this.pendingBytes
+    this.pendingBytes=undefined
+    if(bytes&&this.worker)this.start(bytes)
   }
   private stop(error:unknown){
     this.stats.failed=true
@@ -106,6 +126,8 @@ export class GroundQueue{
     this.dispose()
   }
   dispose(){
+    this.deferred=false
+    this.pendingBytes=undefined
     this.worker?.terminate()
     this.worker=undefined
     for(const job of this.jobs.values())if(job.result)discard(job.result)
@@ -145,16 +167,17 @@ export class GroundQueue{
     this.glow={job:{...job,light:true,id:++this.serial},posted:false,done}
     this.pump()
   }
-  get mapWorker(){return !!this.worker}
+  get mapWorker(){return !!this.worker||this.deferred}
   get mapIdle(){return !!this.worker&&this.ready&&!this.block}
   // The caller owns the bitmap of the reply. Null means the block failed or
   // the worker stopped.
   mapBlock(job:Omit<MapBlockJob,'id'>,done:(data:MapBlockData|null)=>void){
+    if(this.deferred)this.activate()
     this.block={job:{...job,id:++this.serial},posted:false,done}
     this.pump()
   }
   plan(queue:Tile[]){
-    if(!this.worker)return
+    if(!this.worker&&!this.deferred)return
     // Bound outstanding masks and retain useful results across small yaw changes.
     // Small far masks can cover a full frame of uploads. Cap the larger
     // 1040px foreground masks separately to bound transient bitmap memory.
