@@ -117,7 +117,6 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  // Startup and R after power-off both use the first station (Хіт FM).
   for(const [label,list] of [['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])],['Станції гри',ownStations.map(s=>[s.name,s.id])]] as const){
     const group=document.createElement('optgroup')
     group.label=label
@@ -130,7 +129,6 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const now=document.createElement('small')
   now.id='radioNow'
   toggle.after(next,now)
-  select.selectedIndex=0
   const title=(id:string)=>[...select.options].find(o=>o.value===id)?.text??''
   const own=ownRadio(({kind,station,text})=>{
     if(kind==='track'){
@@ -142,7 +140,23 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   reserved=undefined
   // Automated camera runs must remain deterministic and network-free.
   const query=new URLSearchParams(location.search)
-  let enabled=!query.has('qa')&&!query.has('reference')
+  const automated=query.has('qa')||query.has('reference')
+  let enabled=!automated
+  // The last station and a radio turned off by the player outlive the page.
+  // Only the player's own choice is kept, never a blocked autoplay or a spare
+  // station. The first visit starts with the first station (Хіт FM).
+  select.selectedIndex=0
+  if(!automated)try{
+    const kept=[...select.options].findIndex(o=>o.value===localStorage.getItem('zp-radio-station'))
+    if(kept>0)select.selectedIndex=kept
+    enabled=localStorage.getItem('zp-radio-off')!=='1'
+  }catch{/* Storage may be unavailable. */}
+  const keep=()=>{
+    if(!automated)try{
+      localStorage.setItem('zp-radio-station',select.value)
+      localStorage.setItem('zp-radio-off',enabled?'0':'1')
+    }catch{/* Keep the choice for this tab. */}
+  }
   let stream:HTMLAudioElement|undefined,timer=0
   let volume=.14,place='none',paused=false,near=false,leaving=0
   let parked:[number,number]|undefined,driving=false,earphones=false,onFoot=true
@@ -215,12 +229,14 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   // A choice made on foot, or against the driver's taste, goes to earphones.
   const chosen=()=>{
     enabled=true;spare=''
+    keep()
     telemetry?.used('radio',select.value)
     if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
     tune(0,true)
   }
   const turnOff=()=>{
     enabled=earphones=false
+    keep()
     telemetry?.used('radio','off')
     tune()
     notify('Радіо вимкнено')
@@ -228,8 +244,10 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const step=(includeOff=false)=>{
     if(!musicOn){notify(status.textContent!);return}
     const nextIndex=select.selectedIndex+1
-    if(includeOff&&isOn()&&nextIndex===select.options.length){turnOff();return}
-    select.selectedIndex=includeOff&&!isOn()?0:nextIndex%select.options.length
+    // R passes every station on its way to off, so its next round starts from
+    // the first one. A radio turned off by the button keeps its station.
+    if(includeOff&&isOn()&&nextIndex===select.options.length){select.selectedIndex=0;turnOff();return}
+    if(!includeOff||isOn())select.selectedIndex=nextIndex%select.options.length
     notify(title(select.value))
     chosen()
   }
@@ -257,6 +275,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       if(!musicOn){notify(status.textContent!);return}
       if(isOn()){turnOff();return}
       enabled=true;spare=''
+      keep()
       if(onFoot&&!near)earphones=near=true
       tune()
     },

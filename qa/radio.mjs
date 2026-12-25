@@ -117,8 +117,8 @@ await withBrowser(async browser=>{
   await until(()=>contexts.at(-1).state==='running'&&level()>.004)
   assert.equal(await page.evaluate(()=>contexts.length),2)
   assert.deepEqual(errors,[])
-  // Old saved stations are ignored on the next visit, and QA pages stay silent.
-  const again=await mount(browser,source,{...options,query:'qa',init:()=>localStorage.setItem('zp-station','zmina')})
+  // QA pages ignore the saved choice and stay silent.
+  const again=await mount(browser,source,{...options,query:'qa',init:()=>{localStorage.setItem('zp-radio-station','zmina');localStorage.setItem('zp-radio-off','0')}})
   await again.page.locator('#playCity').click()
   assert.equal(await again.page.locator('#station').inputValue(),'live-0')
   await again.page.waitForTimeout(800)
@@ -130,12 +130,13 @@ await withBrowser(async browser=>{
   const order=[]
   for(let i=0;i<9;i++)order.push(await cycle())
   assert.deepEqual(order,['live-0','live-1','live-2','shovkovytsia','zmina','naberezhna','proizd','off','live-0'])
+  assert.equal(await again.page.evaluate(()=>localStorage.getItem('zp-radio-station')),'zmina','a QA page keeps nothing')
   assert.deepEqual(again.errors,[])
 })
 await withBrowser(async browser=>{
   // A live stream that answers plays as before and only changes its volume.
   const {page,errors}=await mount(browser,source.replace("const menu=","window.tracks=[];window.Audio=class extends Audio{constructor(...a){super(...a);tracks.push(this)}};const menu="),{html,css:false,query:'',
-    init:()=>localStorage.setItem('zp-station','live-1'),
+    init:()=>localStorage.setItem('zp-radio-station','gone'),
     route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}:undefined})
   const stream=()=>page.evaluate(()=>{const t=tracks.at(-1);return {src:t.src,volume:t.volume,muted:t.muted}})
   await page.locator('#playCity').click()
@@ -150,5 +151,53 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>tracks.at(-1).muted)
   await page.evaluate(()=>{player.drive=true})
   await page.waitForFunction(()=>!tracks.at(-1).muted&&tracks.at(-1).volume===.14)
+  assert.deepEqual(errors,[])
+})
+await withBrowser(async browser=>{
+  // The last station and a radio turned off survive a car change and a new visit.
+  const context=await browser.newContext()
+  // Every visit is a new page over the same storage, as after a reload.
+  let page
+  const errors=[]
+  const visit=async()=>{
+    await page?.close()
+    const next=await mount({newPage:options=>context.newPage(options)},source,{html,css:false,query:'',
+      route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{status:404,body:''}:undefined})
+    page=next.page
+    page.on('pageerror',e=>errors.push(e.message))
+    errors.push(...next.errors)
+    await page.locator('#playCity').click()
+  }
+  const seen=()=>page.evaluate(()=>[document.querySelector('#station').value,document.querySelector('#radioStatus').textContent])
+  // The label settles on the first radio frame, about 110 ms after the visit.
+  const settled=async(...want)=>{
+    await page.waitForFunction(want=>document.querySelector('#radioStatus').textContent===want,want[1],{timeout:10000}).catch(()=>{})
+    assert.deepEqual(await seen(),want)
+  }
+  const on='Вимкнути радіо',off='Увімкнути радіо'
+  await visit()
+  await page.waitForFunction(()=>toasts.some(t=>t.startsWith('Прямий ефір недоступний')))
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-radio-station')),null,'a spare station is not a choice')
+  await page.locator('#station').selectOption('zmina')
+  await page.waitForFunction(()=>window.meter&&level()>.004)
+  await visit()
+  await settled('zmina',on)
+  await page.waitForFunction(()=>toasts.some(t=>t.includes('«Третя зміна»'))&&level()>.004)
+  await page.evaluate(()=>set.toggle())
+  await page.evaluate(()=>{Object.assign(player,{drive:false,x:300})})
+  await page.waitForTimeout(400)
+  await page.evaluate(()=>{player.drive=true})
+  await page.waitForTimeout(400)
+  assert.deepEqual(await seen(),['zmina',off],'another car stays silent')
+  await visit()
+  await page.keyboard.press('KeyW')
+  await page.waitForTimeout(1500)
+  assert.deepEqual(await seen(),['zmina',off])
+  assert.equal(await page.evaluate(()=>contexts.length),0,'a radio turned off stays silent after a reload')
+  // R turns the kept station back on, and that is remembered too.
+  await page.evaluate(()=>set.cycle())
+  await settled('zmina',on)
+  await visit()
+  await settled('zmina',on)
   assert.deepEqual(errors,[])
 })
