@@ -23,6 +23,19 @@ const steepest=.27
 // How far a descent with the stick released may drift to a free place.
 const drift=18
 export type Landing={y:number;pitch:number;roll:number;roof?:Deck}
+// Heights of everything drawn in a small square, seen from `ceil` downwards.
+export interface Relief{
+  readonly ceil:number
+  covers(x:number,z:number):boolean
+  at(x:number,z:number):number|undefined
+}
+// What the graphics card saw ahead. Houses, the dam and bridges are kept as
+// boxes, with gaps, arches and gates filled in; the picture knows better.
+export interface OpenAir{
+  // Whether an upright body here was in plain sight and touches nothing.
+  seen(x:number,y:number,z:number,r:number,high:number):boolean
+  look(x:number,y:number,z:number,yaw:number,apart:number):void
+}
 // Powerhouse, gate piers and the portal cranes on the crest of the dam.
 const damTop=84
 // Hovering room over water, trees, roofs and uneven ground.
@@ -36,12 +49,17 @@ export const ceiling=400
 export class Airspace{
   readonly world:World
   private water:Waterway
-  private tops=new Map<Building,{top:number;deck?:number}>()
+  private tops=new Map<Building,{top:number;eaves:number;deck?:number}>()
   private crowns=new WeakMap<Cell,Float32Array>()
   // Street furniture and trunks of the streamed pages, supplied by the game.
   obstacle:(x:number,z:number,r:number)=>boolean
   // Cars, trams and people that are below right now.
   busy:(x:number,z:number,r:number)=>boolean=()=>false
+  // What the graphics card saw below the stork, and the way to ask for it. Only
+  // in the game: without them the bird keeps to the collision data.
+  relief?:Relief
+  open?:OpenAir
+  survey?:(x:number,z:number,ceil:number,still:boolean)=>void
   constructor(water:Waterway,obstacle:(x:number,z:number,r:number)=>boolean=()=>false){
     this.world=water.world;this.water=water;this.obstacle=obstacle
   }
@@ -50,13 +68,13 @@ export class Airspace{
     if(!t){
       const roof=roofTop(this.world,b),deck=roofDeck(b,roof)
       // A plain slab has nothing above it, so the machine may stand on it.
-      this.tops.set(b,t={top:deck??roof.top,deck})
+      this.tops.set(b,t={top:deck??roof.top,eaves:roof.eaves,deck})
     }
     return t
   }
   // Highest roof within r of a point, or -Infinity. Walls are indexed by every
   // cell they cross with a small margin, so look at the cells under the disc.
-  private roof(x:number,z:number,r:number){
+  private roof(x:number,z:number,r:number,known=-Infinity){
     let top=-Infinity,last:Cell|undefined
     for(const dx of [-r,r])for(const dz of [-r,r]){
       const cell=this.world.near(x+dx,z+dz)
@@ -67,28 +85,78 @@ export class Airspace{
         const [a,c]=b.p[0]
         if(Math.abs(a-x)>260||Math.abs(c-z)>260)continue
         const y=this.top(b).top
-        if(y>top&&touches(b,x,z,r))top=y
+        if(y>top&&y>known&&touches(b,x,z,r))top=y
       }
     }
     return top
   }
+  probe(x:number,y:number,z:number,r:number,high=tall,known=-Infinity){
+    const box=this.boxes(x,y,z,r,high,known)
+    return box.blocked&&this.open?.seen(x,y,z,r,high)?this.boxes(x,y,z,r,high,Infinity):box
+  }
+  // Inside the box of a house or a bridge, which may be empty right here.
+  boxed(x:number,y:number,z:number,r:number,high:number){return this.boxes(x,y,z,r,high).blocked}
+  // Look ahead when a box stands in the way within the next seconds.
+  scout(x:number,y:number,z:number,u:number,climb:number,v:number,yaw:number,r:number,high:number,times:readonly number[]){
+    if(!this.open)return
+    const pace=Math.hypot(u,v)
+    if(times.some(t=>this.boxes(x+u*t,y+climb*t,z+v*t,r,high).blocked))
+      this.open.look(x,y+high*.6,z,pace>2?Math.atan2(u,-v):yaw,Math.max(r*.7,pace*.15))
+  }
   // The tallest thing under a body at height y that it could rest above, and
   // whether something at its own height is in the way.
-  probe(x:number,y:number,z:number,r:number,high=tall){
+  // Tops below `known` are left to the relief, which has seen them.
+  private boxes(x:number,y:number,z:number,r:number,high:number,known=-Infinity){
     let floor=this.world.height(x,z),blocked=false
-    const roof=this.roof(x,z,r)
+    const roof=this.roof(x,z,r,known)
     if(roof>y+.5)blocked=true
     else floor=Math.max(floor,roof)
     for(const s of this.water.nearSolids(x,z)){
-      if(s.high<=floor||s.low>=y+high||solidGap(s,x,z)>=r)continue
+      if(s.high<=floor||s.high<=known||s.low>=y+high||solidGap(s,x,z)>=r)continue
       if(s.high>y+.5)blocked=true
       else floor=Math.max(floor,s.high)
     }
-    if(damGap(x,z)<r+4){
+    if(damTop>known&&damGap(x,z)<r+4){
       if(y<damTop-.5)blocked=true
       else floor=Math.max(floor,damTop)
     }
     return {floor,blocked}
+  }
+  // From where to look down: over the whole of a house, dam or tower the bird
+  // is level with or inside the box of, otherwise from just above the bird,
+  // under crowns and decks.
+  outlook(x:number,y:number,z:number){
+    let ceil=y+1.2
+    for(const b of this.world.near(x,z).walls){
+      const {top,eaves}=this.top(b)
+      if(top+.6>ceil&&!openYard(b.id)&&touches(b,x,z,y>eaves-1.5?2:.8))ceil=top+.6
+    }
+    for(const s of this.water.nearSolids(x,z))if(s.high+.6>ceil&&s.low<y+1.2&&solidGap(s,x,z)<.8)ceil=s.high+.6
+    if(damGap(x,z)<6)ceil=Math.max(ceil,damTop+.6)
+    return ceil
+  }
+  // The same as probe() for a bird: a surface seen by the relief counts where
+  // it is, not at the estimated top of its house.
+  feel(x:number,y:number,z:number,r:number,high:number){
+    const {relief}=this
+    if(!relief?.covers(x,z))return this.probe(x,y,z,r,high)
+    const known=relief.ceil-.3,found=this.probe(x,y,z,r,high,known)
+    let top=-Infinity
+    for(const [u,v] of [[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]])top=Math.max(top,relief.at(x+u,z+v)??-Infinity)
+    if(top<=y+.5)found.floor=Math.max(found.floor,top)
+    // Crowns and posts let a bird through, the skipped house does not.
+    else if(this.probe(x,y,z,r,high).blocked)found.blocked=true
+    return found
+  }
+  // Where a bird can stand on something the relief has seen.
+  perch(x:number,z:number,y:number):Landing|undefined{
+    const w=this.world,top=this.relief?.at(x,z),[l,t,r,b]=w.city.bounds
+    if(top===undefined||top>y+.5||x<l+60||x>r-60||z<t+60||z>b-60)return
+    const land=w.height(x,z)
+    if(top<land-.6||w.wet(x,z,y)&&top<(this.water.level(x,z)??land)+.35)return
+    if(top<land+2.5&&this.busy(x,z,.5))return
+    if(this.probe(x,Math.max(y,top),z,.3,1.2,this.relief!.ceil-.3).blocked)return
+    return {y:top,pitch:0,roll:0}
   }
   // Position and clearance radius of every tree in a streamed page: measured
   // crowns by their width, woodland by the square it was sampled on.
@@ -189,6 +257,8 @@ function touches(b:Building,x:number,z:number,r:number){
 }
 
 const step=1/120
+// Seconds ahead at which the way is checked.
+const soon=[0,.4,.9,1.6,2.4]
 export class Helicopter{
   x=0;z=0;y=0;yaw=0
   // Ground speed along and across the nose, climb and yaw rates.
@@ -213,6 +283,8 @@ export class Helicopter{
   private goal?:{x:number;z:number;best:number;still:number}
   private tried=0
   private pause=0
+  private count=0
+  private held=0
   constructor(air:Airspace){this.air=air}
   get open(){return !!this.spot}
   get seeking(){return !!this.goal}
@@ -267,6 +339,8 @@ export class Helicopter{
     }else this.turn*=-.25
     this.limit()
     const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw)
+    if(!(this.count=(this.count+1)%12))this.air.scout(this.x,this.y,this.z,this.speed*sin+this.side*cos,this.climb*.6,
+      this.side*sin-this.speed*cos,this.yaw,reach,tall,soon)
     const u=(this.speed*sin+this.side*cos)*step,w=(-this.speed*cos+this.side*sin)*step
     if(this.free(this.x+u,this.y,this.z+w,this.yaw)){this.x+=u;this.z+=w}
     else{
@@ -336,7 +410,12 @@ export class Helicopter{
     if(above<0)want=Math.max(want,Math.min(5,-above*3))
     this.climb+=(want-this.climb)*(1-Math.exp(-step*2.8))
     let y=this.y+this.climb*step
-    if(this.climb>0&&this.air.probe(this.x,y,this.z,reach).blocked){y=this.y;this.climb=0}
+    if((this.climb>0||this.air.open)&&this.air.probe(this.x,y,this.z,reach).blocked&&!this.air.probe(this.x,this.y,this.z,reach).blocked){
+      // The way up from a narrow place is not always in sight. Held there for
+      // a while, the machine may leave through the box of the house.
+      this.held+=step
+      if(this.held<1.5||this.climb<0||!this.air.open){y=this.y;this.climb=0}
+    }else if(slow&&up<=0||!slow)this.held=0
     if(y<=base&&above>=0&&this.climb<=0){
       y=base;this.climb=0
       if(spot&&up<0&&Math.hypot(this.speed,this.side)<1.2){this.landed=true;this.forget()}

@@ -526,6 +526,12 @@ export class District{
     if(!opening)this.plan(this.queue.concat(this.ahead))
   }
   obstacle=(x:number,z:number,r:number,climb?:Climb)=>overlapsBlock(this.pages,x,z,r,climb)
+  // Whether the streets around a point are drawn in full.
+  paged(x:number,z:number,r:number){
+    for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
+      for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++)if(!this.pages.has(key(i,j)))return false
+    return true
+  }
   private collisionReady(x:number,z:number,margin:number,requirePages=false){
     for(let i=Math.floor((x-margin)/size);i<=Math.floor((x+margin)/size);i++){
       for(let j=Math.floor((z-margin)/size);j<=Math.floor((z+margin)/size);j++){

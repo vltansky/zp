@@ -79,6 +79,12 @@ export class LandmarkStream {
     return 'done'
   }
 
+  // Whether everything within r of a point has been built.
+  settled(x:number,z:number,r:number){
+    for(const {bounds:[l,t,right,b]} of this.remaining)
+      if(x>l-r&&x<right+r&&z>t-r&&z<b+r)return false
+    return true
+  }
   *prepare(x:number,z:number,reach:number){
     for(const {work,distance} of this.near(x,z,reach)){
       while(this.remaining.has(work)){
