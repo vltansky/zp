@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {bloom} from './flowerbeds.ts'
 import type {Site} from './landmarks.ts'
 import {random,type World} from './geography.ts'
 import {backedCards,crownStem,crownWood,crownSprays,staysPlain} from './crownGeometry.ts'
@@ -13,11 +12,11 @@ import paving from '../assets/pavement_diffuse.png'
 import {bay,bridgeLength,bridgePoint,bridgeYaw,cascadeLevels,catchDepth,slope,stepCount,stepTop,terrace,tread} from './parkPlan.ts'
 
 const tau=2*Math.PI
-const stone=0xcac6b6,granite=0x747275,steel=0x425054
+const stone=0xcac6b6,granite=0x747275,concrete=0xaba79b
 const drum=new T.CylinderGeometry(.5,.5,1,24)
 const bead=new T.IcosahedronGeometry(.5)
 const slabs=new T.MeshStandardMaterial({map:texture(paving)})
-const block=new T.BoxGeometry(),flowers=new T.PlaneGeometry()
+const block=new T.BoxGeometry()
 const globe=new T.SphereGeometry(.5,10,8)
 const fall=new T.PlaneGeometry()
 // The terrace trees belong to a landmark, not to a page that lists its crowns.
@@ -49,16 +48,16 @@ export function rainbow(w:World,s:Site,out:T.Group){
   const levels=cascadeLevels(w.height)
   for(let j=0;j<6;j++){
     const v=bay*j,h=levels[j],next=levels[j+1]
-    s.put(0,h-1.52,v,17.9,3,bay,granite)
-    s.put(0,h,v,16.8,.06,bay-.07,0x438993,block,poolSurface)
+    s.put(0,h-1.52,v,17.9,3,bay,concrete)
+    s.put(0,h,v,16.8,.06,bay-.07,0x5d7a6b,block,poolSurface)
     for(const side of [-1,1]){
       s.put(side*8.65,h+.08,v,.63,.28,bay,stone)
       s.put(side*7.3,h+.09,v+bay/2-.5,2.5,.21,1,stone)
     }
-    s.put(0,h-.12,v+bay/2,12.25,.29,.28,0x507d84)
+    s.put(0,h-.12,v+bay/2,12.25,.29,.28,0x6f6352)
     const drop=h-next
     if(j===5){
-      s.put(0,next-.52,v+bay/2+catchDepth/2,17.9,1.04,catchDepth,granite)
+      s.put(0,next-.52,v+bay/2+catchDepth/2,17.9,1.04,catchDepth,concrete)
       s.put(0,next,v+bay/2+catchDepth/2,16.8,.06,catchDepth-.19,0x438993,block,poolSurface)
       for(const side of [-1,1])s.put(side*8.65,next+.08,v+bay/2+catchDepth/2,.63,.28,catchDepth,stone)
       s.put(0,next+.07,v+bay/2+catchDepth-.05,17.9,.28,.28,stone)
@@ -78,14 +77,8 @@ export function rainbow(w:World,s:Site,out:T.Group){
       s.put(15*side,h-.31,v,8,.62,tread+.01,j%3?0xb7b3ae:0xbfb9b3,block,slabs)
       s.put(15*side,h-.016,v+tread*.46,8,.033,.08,stone)
       for(const u of [10.82,19.18])s.put(side*u,h-.12,v,.36,.64,tread+.01,stone)
-      s.put(side*9.91,h-.22,v,1.48,.65,tread,0x657933)
-      // The narrow strip follows the treads. Do not spill the flower
-      // clusters over the inside coping into the stair route.
-      for(let k=0;k<3;k++){
-        const x=side*(9.9+(k-1)*.304),z=v+(k-1)*.31
-        const hue=[0xdc2544,0xffcd45,0xffeee1][Math.floor(j/5)%3]
-        s.put(x,h+.235,z,1.11,.49,1,hue,flowers,bloom,k*1.26+j%3)
-      }
+      // Dry grass beside the inner coping, no flowers in the 2016 views.
+      s.put(side*9.91,h-.22,v,1.48,.65,tread,j%3?0x8c8455:0x96895a)
     }
     for(let j=0;j<9;j++){
       const u=21*side,v=j*10-2,h=height(u,v)
@@ -99,11 +92,9 @@ export function rainbow(w:World,s:Site,out:T.Group){
       s.put(u,h+3+span*.48,v,width,span,width,0x806b57,crownWood,wood,yaw)
       s.put(u,h+3+span*.48,v,width,span,width,0xd5d4b8,parkSprays,shootLeaves,yaw)
       if(j%2===0){
-        s.put(u-side,h+2.36,v,.106,4.72,.106,steel,drum)
-        for(const d of [-1,1]){
-          s.bar(u-side,h+4.1,v,u-side,h+4.9,v+d*.53,.074,steel)
-          s.put(u-side,h+5,v+d*.53,.4,.46,.4,0xf6edd1,bead)
-        }
+        // One white globe on a pale post, as on the lower flights.
+        s.put(u-side,h+1.95,v,.12,3.9,.12,0xc9cdcb,drum)
+        s.put(u-side,h+4.08,v,.42,.46,.42,0xf6edd1,bead)
       }
     }
   }

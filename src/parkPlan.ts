@@ -15,6 +15,8 @@ export function parkFountain(x:number,z:number){
 }
 export const stepCount=6*16,tread=bay*6/stepCount
 export const rainbowApron=[...terrace(0,-bay/2-5),41,11,-slope]
+// The tiled court at the foot of both stairways, August 2016 panoramas (#56).
+export const rainbowFoot=[...terrace(0,93.4),41,17.6,-slope]
 // Keep the whole cross-section level. The upper apron meets the first
 // tread without a lip, then the two stairways descend to the pond path.
 export function rainbowGrade(base:Height):Height{
