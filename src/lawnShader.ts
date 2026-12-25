@@ -50,6 +50,38 @@ export const lawnDetail=`
  ground=mix(ground,vec3(.185,.15,.082)*mix(.45,1.55,tuft)*mix(1.,blade,.8),cover*parched*.6);
  float litter=smoothstep(1.05,1.5,leafDust.r/max(leafDust.g,.01));
  ground=mix(ground,vec3(.17,.105,.052),cover*litter*.45);
+ // Underfoot the scans end in a blur. Draw single blades: each cell roots two,
+ // which point away from the eye as upright ones do, at three heights so they
+ // slide over each other. Only the nearest metres pay for it.
+ float bladeSize=max(length(stDx),length(stDy))*19.;
+ float close=cover*(1.-smoothstep(.16,.62,bladeSize))*(1.-smoothstep(7.,11.,camDist));
+ if(close>.01){
+   vec3 eye=cameraPosition-terrainPosition;
+   vec2 slant=eye.xz/max(eye.y,.4);
+   slant*=min(1.,3./max(.01,length(slant)));
+   vec3 turfTone=ground*.62;
+   float soft=.35*bladeSize+.02;
+   for(int i=0;i<3;i++){
+     float lift=float(i);
+     // Turn every layer its own way, or the rows of cells show as a weave.
+     float turn=.61+lift*1.03;
+     mat2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+     vec2 p=spin*(st+slant*(.006+.013*lift))*(23.-3.*lift);
+     vec2 id=floor(p),f=p-id-.5;
+     float h=groundHash(id);
+     vec3 pick=fract(h*vec3(57.31,113.7,291.1));
+     for(int k=0;k<2;k++){
+       vec2 way=normalize(spin*(-slant*.7)+(pick.xy-.5)*4.2+.001);
+       vec2 q=f-(pick.yz-.5)*.56;
+       float along=dot(q,way),across=abs(q.x*way.y-q.y*way.x+.5*along*along*(pick.x-.5));
+       float ink=1.-smoothstep(-soft,soft,across-.085*(1.-smoothstep(.05,.42,abs(along))));
+       ink*=step(max(abs(f.x),abs(f.y)),.49)*step(.22,pick.x)*min(1.,.1/soft);
+       turfTone=mix(turfTone,ground*mix(vec3(.75,.85,.7),mix(vec3(1.7,1.95,1.35),vec3(2.5,2.05,1.5),step(.78,pick.z)),(.3+.35*lift)*(.6+.8*pick.y)),ink);
+       pick=pick.zxy;
+     }
+   }
+   ground=mix(ground,turfTone,close*(.35+.65*living));
+ }
  // Preserve the tended institute lawn. Its archived photo shows bright
  // blades along the stairs even though this pixel includes the portico.
  ground*=mix(vec3(1.),vec3(1.2,1.41,.94)*(.78+.37*growth+.16*thatch),campusGrass);
