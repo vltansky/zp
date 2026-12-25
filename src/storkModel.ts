@@ -411,9 +411,10 @@ export function storkRig(){
 
 const glide:StorkPose={open:1,beat:0,effort:0,tuck:0,gear:0,step:0,pace:0,clatter:0,turn:.5,soar:1,seconds:0}
 
-// The player's bird: one mesh, one draw.
-export function storkModel(){
-  const geometry=storkGeometry(true),material=plumageFinish(),rig=storkRig()
+// The player's bird: one mesh, one draw. Birds of other players take the shape
+// and the plumage of `twin` and only have bones of their own.
+export function storkModel(twin?:T.SkinnedMesh<T.BufferGeometry,ReturnType<typeof plumageFinish>>){
+  const geometry=twin?.geometry??storkGeometry(true),material=twin?.material??plumageFinish(),rig=storkRig()
   const mesh=new T.SkinnedMesh(geometry,material),skeleton=new T.Skeleton(rig.bones,rig.inverses)
   mesh.name='stork'
   // The bones already stand in model space: nothing to undo.

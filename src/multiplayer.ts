@@ -74,7 +74,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Nobody below shares the traffic of somebody up in the air.
   const aloft=(name:string)=>{
     const b=bodies.get(name)
-    if(!b?.ride)return b?.hull?.kind==='heli'&&!b.hull.landed
+    if(!b?.ride)return !!b?.hull&&b.hull.kind!=='boat'&&!b.hull.landed
     for(const [driver,h] of bodies)if(h.hull&&code(driver)===b.ride.code)return h.hull.kind==='heli'&&!h.hull.landed
     return b.ride.code===code(self)&&!!ui.player.craft?.flying
   }
@@ -187,7 +187,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // A boat or a helicopter stays where another player got out of it.
   function moor(name:string){
     const b=bodies.get(name)
-    if(b?.hull&&(b.hull.kind==='boat'||b.hull.landed)){
+    if(b?.hull&&b.hull.kind!=='stork'&&(b.hull.kind==='boat'||b.hull.landed)){
       const {x,y,z,yaw,hull:{kind,index}}=b
       left.push({kind,index,x,y,z,yaw})
     }
@@ -328,7 +328,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(now-last>=interval&&(tabs||ready(performance.now()))){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
         const seat=rides.seat,hull=seat?undefined:p.craft?.hull
-        // Others see the person where they became a stork.
         const at=seat||hull?p:p.craft?.presence??p
         const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive&&!seat?p.model:-1,
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),

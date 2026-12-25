@@ -36,8 +36,8 @@ export const standing=(list:readonly Stand[],x:number,z:number,r:number)=>list.s
 const nothing:readonly Stand[]=[]
 type Refusal='speed'|'air'|'shore'
 export type Offer={kind:Parked;index:number}
-// A boat or helicopter another player steers, already smoothed.
-export type PeerCraft={kind:Parked;index:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;
+// A boat, helicopter or stork another player steers, already smoothed.
+export type PeerCraft={kind:CraftKind;index:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;
   power:number;speed:number;turn:number;landed:boolean;places:readonly number[]}
 
 const boardReach={boat:3.1,heli:4.6}
@@ -152,7 +152,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     led=landing=false
   }
   // Where another player left a vessel is where everyone finds it.
-  function park(h:Pick<Hull,'kind'|'index'>&{x:number;y:number;z:number;yaw:number}){
+  function park(h:{kind:Parked;index:number;x:number;y:number;z:number;yaw:number}){
     const v=list(h.kind)[h.index]
     if(!v||taken(h.kind,h.index))return
     const at=h.kind==='heli'?air.landing(h.x,h.z,h.yaw,h.y):undefined
@@ -398,6 +398,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       }
     }
     drawPeers(dt,seconds,sky.light)
+    drawStorks(p,dt,seconds)
   }
   // Helicopters of other players, one model each, kept for the next flight.
   const hangar:ReturnType<typeof helicopterModel>[]=[]
@@ -414,6 +415,36 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       m.frame(dt,c.power,seconds,light)
     }
     for(;n<hangar.length;n++)hangar[n].group.visible=false
+  }
+  // Storks of other players. Only place, lean and the strength of the beat are
+  // sent, the rest of the posture follows from the way the bird moves.
+  const roost:{model:ReturnType<typeof storkModel>;posture:StorkPose}[]=[]
+  function drawStorks(p:Rider,dt:number,seconds:number){
+    let n=0
+    const ease=(rate:number)=>1-Math.exp(-dt*rate)
+    for(const c of peers){
+      if(c.kind!=='stork'||n>=shownPeers)continue
+      const own=roost[n]??={model:storkModel(roost[0]?.model.mesh),posture:{...posture}}
+      n++
+      const {model:{group:g,pose},posture:s}=own
+      if(!g.parent)group.add(g)
+      g.visible=true
+      s.open+=(+!c.landed-s.open)*ease(c.landed?5:7)
+      s.gear+=(+c.landed-s.gear)*ease(3)
+      s.effort=c.landed?0:c.power
+      s.beat=(s.beat+dt*2*Math.PI*(1.9+.9*s.effort))%(2*Math.PI)
+      s.tuck+=(clamp(-c.pitch*2-.4,0,1)*(1-s.gear)-s.tuck)*ease(3.5)
+      s.pace=c.landed?c.speed:0;s.step+=s.pace*dt/.52*Math.PI
+      s.turn=clamp(c.turn,-1.9,1.9);s.soar=.35;s.seconds=(seconds+n*7)%1000
+      g.rotation.set(c.roll,Math.PI/2-c.yaw,c.pitch)
+      // A bird is two metres wide: far away it is drawn larger to stay visible.
+      const size=c.landed?1:clamp(Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z)/90,1,3)
+      eye.set(0,.5*size,0).applyEuler(g.rotation)
+      g.position.set(c.x-eye.x,c.y+.5-eye.y,c.z-eye.z)
+      g.scale.setScalar(size)
+      pose(s)
+    }
+    for(;n<roost.length;n++)roost[n].model.group.visible=false
   }
   function flyStork(dt:number,seconds:number,sky:CraftSky){
     stork.sun=warmth(sky.hour,sky.weather)
@@ -503,11 +534,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   return {
     group,water,air,boat,heli,stork,
     get active(){return active?.kind},
-    // Where the player boarded. Others see a stork as a person standing there.
+    // Where the player boarded or became a stork.
     get presence(){return anchor},
     // What other players should see of a vessel under this player's command.
     get hull():Hull|undefined{
-      if(!active||led||active.kind==='stork')return
+      if(!active||led)return
+      if(active.kind==='stork')return {kind:active.kind,index:0,landed:stork.landed,pitch:stork.pitch,roll:stork.roll,power:stork.effort}
       return active.kind==='heli'?{kind:active.kind,index:active.index,landed:heli.landed,pitch:heli.pitch,roll:heli.roll,power:heli.rotor}:
         {kind:active.kind,index:active.index,landed:false,pitch:0,roll:0,power:Math.min(1,Math.abs(boat.throttle))}
     },

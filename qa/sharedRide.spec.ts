@@ -28,6 +28,15 @@ test('a passenger seat and a helicopter pass the relay that is already running',
   for(const m of createCraft(w).markers())assert.deepEqual(
     (({kind,index,landed})=>({kind,index,landed}))(relayed({...foot,...hullFields({...hull,kind:m.kind,index:m.index,landed:true})}).hull!),{kind:m.kind,index:m.index,landed:true})
 })
+test('a stork is seen by others, carries nobody and is told from every boat',()=>{
+  const hull:Hull={kind:'stork',index:0,landed:false,pitch:-.7,roll:.9,power:1}
+  const seen=relayed({...foot,...hullFields(hull)}),back=seen.hull!
+  assert.deepEqual([back.kind,back.landed,back.power],['stork',false,1])
+  assert.ok(Math.abs(back.pitch-hull.pitch)<.011&&Math.abs(back.roll-hull.roll)<.002)
+  assert.equal(relayed({...foot,...hullFields({...hull,landed:true})}).hull!.landed,true)
+  assert.equal(nearestLift(new Map([['Гість 1',{...seen,hull:{...back,landed:true}}]]),{x:0,y:80,z:0},()=>0),undefined)
+  assert.ok(createCraft(w).markers().every(m=>m.index<128))
+})
 test('an older game takes neither for a chair, and real chairs and cars stay what they were',()=>{
   const chairs=wireSeats(cafeSeats(w))
   assert.ok(chairs.length<2048)

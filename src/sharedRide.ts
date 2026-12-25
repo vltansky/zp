@@ -5,8 +5,9 @@ import {clamp} from './geography.ts'
 // Nothing here owns state on the server. Every player announces the vehicle
 // they steer or the seat they took, and all of them apply the same rules.
 export type RideKind='car'|'boat'|'heli'
-// A boat or a helicopter another player steers. `index` is its berth.
-export type Hull={kind:'boat'|'heli';index:number;landed:boolean;pitch:number;roll:number;power:number}
+// A boat or a helicopter another player steers, or the stork they became.
+// `index` is the berth, always 0 for a stork.
+export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
 export type Rider=Pose&{hull?:Hull;ride?:Berth}
@@ -20,9 +21,10 @@ export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
 //   passenger: chair 2048+place, counters hold the driver's code
 //   boat or helicopter: chair 3072 + 512 helicopter + 256 landed + berth,
 //     counters hold pitch and power, then roll
+//   stork: chair 3072 + 128 + 256 on its feet, power is the strength of the beat
 // An older game finds no such chair and draws a person standing there.
-const passenger=2048,steering=3072,heli=512,down=256
-const lean=.5
+const passenger=2048,steering=3072,heli=512,down=256,stork=128
+const lean=(kind:Hull['kind'])=>kind==='stork'?1:.5
 // Tabs of one browser carry a hexadecimal name instead of a guest number.
 export function code(name:string){
   const tab=/^Вкладка ([0-9a-f]{8})$/.exec(name)
@@ -30,9 +32,9 @@ export function code(name:string){
 }
 export const seatFields=({code,place}:Berth)=>({seat:passenger+place,sip:Math.floor(code/1000),cheer:code%1000})
 export const hullFields=(h:Hull)=>({
-  seat:steering+(h.kind==='heli'?heli:0)+(h.landed?down:0)+h.index,
-  sip:Math.round(clamp(h.pitch/lean+1,0,2)*49.5)*10+Math.round(clamp(h.power,0,1)*9),
-  cheer:Math.round(clamp(h.roll/lean+1,0,2)*499.5)
+  seat:steering+(h.kind==='heli'?heli:h.kind==='stork'?stork:0)+(h.landed?down:0)+h.index,
+  sip:Math.round(clamp(h.pitch/lean(h.kind)+1,0,2)*49.5)*10+Math.round(clamp(h.power,0,1)*9),
+  cheer:Math.round(clamp(h.roll/lean(h.kind)+1,0,2)*499.5)
 })
 // Reads a received pose back. Chairs and cars pass through unchanged.
 export function readRide(p:Pose):Rider{
@@ -42,12 +44,13 @@ export function readRide(p:Pose):Rider{
     const place=seat-passenger
     return place<1||place>8?rest:{...rest,ride:{code:sip*1000+cheer,place}}
   }
-  const bits=seat-steering
-  return {...rest,hull:{kind:bits&heli?'heli':'boat',landed:!!(bits&down),index:bits&(down-1),
-    pitch:(Math.floor(sip/10)/49.5-1)*lean,power:sip%10/9,roll:(cheer/499.5-1)*lean}}
+  const bits=seat-steering,kind=bits&heli?'heli':bits&stork?'stork':'boat',most=lean(kind)
+  return {...rest,hull:{kind,landed:!!(bits&down),index:bits&(stork-1),
+    pitch:(Math.floor(sip/10)/49.5-1)*most,power:sip%10/9,roll:(cheer/499.5-1)*most}}
 }
 
-export const kindOf=(p:Rider):RideKind|undefined=>p.ride?undefined:p.model>=0?'car':p.hull?.kind
+// Nobody rides on a stork.
+export const kindOf=(p:Rider):RideKind|undefined=>p.ride?undefined:p.model>=0?'car':p.hull?.kind==='stork'?undefined:p.hull?.kind
 // Seats taken in one driver's vehicle.
 export function aboard(bodies:ReadonlyMap<string,Rider>,driver:string){
   const wanted=code(driver),list:{name:string;place:number}[]=[]

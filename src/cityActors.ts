@@ -100,10 +100,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     tag.style.top=(1-point.y)*50+'%'
     tag.style.marginTop=row?-row*18+'px':''
   }
-  const tall=(p:Rider|{model:number;hull?:undefined})=>p.hull?p.hull.kind==='heli'?3.95:1.7:p.model===-1?1.99:1.78
+  const tall=(p:Rider|{model:number;hull?:undefined})=>p.hull?p.hull.kind==='heli'?3.95:p.hull.kind==='stork'?1.45:1.7:p.model===-1?1.99:1.78
   // A name in the sky is read from farther away than one in the street.
-  const reach=(p:Rider)=>p.hull?.kind==='heli'?400:35
-  // Boats and helicopters of other players, drawn by craft.ts.
+  const reach=(p:Rider)=>p.hull?.kind==='heli'?400:p.hull?.kind==='stork'?200:35
+  // Boats, helicopters and storks of other players, drawn by craft.ts.
   const vessels:PeerCraft[]=[],empty:readonly number[]=[]
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.

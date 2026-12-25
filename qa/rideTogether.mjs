@@ -106,7 +106,9 @@ try{await withBrowser(async browser=>{
     await a.waitForFunction(()=>sim.player.craft.active==='heli')
     await a.evaluate(()=>{const h=sim.vessels.craft.heli;h.rotor=1;h.landed=false;h.y+=60;window.gas=setInterval(()=>{h.speed=20},30)})
     await a.waitForTimeout(4000)
+    const where=()=>a.evaluate(()=>{const {x,z}=sim.vessels.craft.heli;return {x,z,t:performance.now()}})
     for(const [page,who] of [[b,'near'],[c,'far']]){
+      const from=await where()
       const steps=await page.evaluate(async()=>{
         const list=[];let was
         for(const end=performance.now()+7000;performance.now()<end;){
@@ -119,11 +121,12 @@ try{await withBrowser(async browser=>{
         }
         return list
       })
+      const to=await where(),real=Math.hypot(to.x-from.x,to.z-from.z)/((to.t-from.t)/1000)
       const sorted=[...steps].sort((x,y)=>x-y),at=q=>+sorted[Math.floor(q*(sorted.length-1))].toFixed(1)
       const [d,truth]=[await page.evaluate(()=>{const p=sim.vessels.craft.peers[0];return p&&{away:Math.hypot(p.x-sim.player.x,p.z-sim.player.z),y:p.y-sim.player.y}}),await a.evaluate(()=>sim.vessels.craft.heli.y)]
-      say('helicopter in the sky,',who,{...d,truth,frames:steps.length,slow:at(.1),middle:at(.5),fast:at(.95)})
+      say('helicopter in the sky,',who,{...d,truth,frames:steps.length,real,slow:at(.1),middle:at(.5),fast:at(.95)})
       assert.ok(d&&!steps.some(Number.isNaN),'the helicopter is always there')
-      assert.ok(at(.5)>8,'it flies instead of hopping')
+      assert.ok(at(.5)>real*.5,'it flies instead of hopping')
     }
     await a.evaluate(()=>{clearInterval(window.gas);sim.vessels.craft.heli.speed=0})
     await b.waitForTimeout(4000)
@@ -134,6 +137,33 @@ try{await withBrowser(async browser=>{
       sim.ui.photo.yaw=Math.atan2(p.x-x,z-p.z);sim.ui.photo.pitch=Math.atan2(p.y+1.5-y,Math.hypot(p.x-x,p.z-z))
     })
     await picture(b,'heli-sky')
+    await b.evaluate(()=>sim.ui.photo.toggle())
+    // A stork over the same place, seen by the second player and the far one.
+    await stand(b,30);await stand(c,26)
+    await c.evaluate(()=>{
+      if(!sim.vessels.craft.takeWing(sim.player))throw new Error('no wings')
+      window.gas=setInterval(()=>{const s=sim.vessels.craft.stork;s.y=Math.max(s.y,sim.world.height(s.x,s.z)+25)},30)
+    })
+    const bird=page=>page.evaluate(()=>{
+      const o=sim.vessels.craft.peers.find(p=>p.kind==='stork'),mesh=[];sim.vessels.craft.group.traverse(m=>{if(m.name==='stork'&&m.parent.visible)mesh.push(m)})
+      return o&&{x:o.x,y:o.y,z:o.z,landed:o.landed,power:o.power,drawn:mesh.length}
+    })
+    await b.waitForFunction(()=>sim.vessels.craft.peers.some(p=>p.kind==='stork'&&!p.landed))
+    await b.waitForTimeout(3000)
+    const [seen,real]=await Promise.all([bird(b),c.evaluate(()=>{const {x,y,z}=sim.vessels.craft.stork;return {x,y,z}})])
+    say('stork in the sky',seen,real)
+    assert.equal(seen.drawn,1)
+    assert.ok(Math.hypot(seen.x-real.x,seen.y-real.y,seen.z-real.z)<15,'the stork is where its player flies')
+    for(let i=0;i<2;i++){
+      await b.evaluate(()=>{
+        const p=sim.vessels.craft.peers.find(p=>p.kind==='stork'),u=Math.sin(p.yaw),v=-Math.cos(p.yaw)
+        const x=p.x+u*14-v*4,y=p.y+1,z=p.z+v*14+u*4
+        if(!sim.ui.photo.active)sim.ui.photo.toggle()
+        sim.cam.position.set(x,y,z)
+        sim.ui.photo.yaw=Math.atan2(p.x-x,z-p.z);sim.ui.photo.pitch=0
+      })
+      await picture(b,'stork-sky'+i)
+    }
     await b.evaluate(()=>sim.ui.photo.toggle())
   }
   if(parts.includes('heli')){

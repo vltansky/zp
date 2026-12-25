@@ -61,8 +61,8 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(!lift.place){ui.toast('Усі місця зайняті');return true}
     if(lift.kind==='car'){own=p.model;p.board(pose.model);p.x=pose.x;p.y=pose.y;p.z=pose.z;p.yaw=pose.yaw}
     else{
-      const {kind,index,...rest}=pose.hull!,{x,y,z,yaw}=pose
-      const to:PeerCraft={kind,index,...rest,x,y,z,yaw,speed:0,turn:0,places:[]}
+      const {kind}=lift,{index}=pose.hull!,{x,y,z,yaw}=pose
+      const to:PeerCraft={...pose.hull!,kind,x,y,z,yaw,speed:0,turn:0,places:[]}
       if(!p.craft?.join({kind,index},to,p))return false
     }
     seat={name:lift.name,kind:lift.kind,place:lift.place,self:self()}
