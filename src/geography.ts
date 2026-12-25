@@ -44,6 +44,7 @@ import {guardBlocked} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
+import {islandFloor} from './khortytsia/plans.ts'
 import {unityGrade} from './unityPlan.ts'
 import {fortressGrade,withFortress} from './labourFortressPlan.ts'
 import {withLabourParkMemory} from './labourParkMemory.ts'
@@ -735,6 +736,7 @@ export class World {
     y=councilGround(x,z,y,this.height)
     y=arcadeGround(x,z,y,this.height)
     y=mayakGround(x,z,y,this.height)
+    y=islandFloor(x,z,y,this.height)
     y=metalYardGround(x,z,y,this.height)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
     for(const a of this.approachesAt(x,z,0))y=a.ground(x,z,y)

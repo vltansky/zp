@@ -1,6 +1,7 @@
 import {recreationAreas} from './labourRecreationPlan.ts'
 import {planeApron,playClearing,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
+import {islandClear} from './khortytsia/plans.ts'
 import {onMemorialCourt} from './memorialCourtsPlan.ts'
 import {blocksMemorialView} from './monumentPlan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
@@ -22,6 +23,7 @@ const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
 
 // The tree survey and procedural fixtures must leave both courts clear.
 export function clearParkPlanting(x:number,z:number){
+  if(islandClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (x>458&&x<566&&z>=177&&z<790&&recreationAreas.some(a=>inArea(x,z,a)))
 }

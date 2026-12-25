@@ -88,7 +88,8 @@ function bars(){
 }
 
 export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
-  if(lod>1)return
+  // The Sich palisade is drawn log by log in landmarks.ts.
+  if(lod>1||r.id.startsWith('osm/w109161124#'))return
   const [[x,z],[u,v]]=r.p,dx=u-x,dz=v-z
   const length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
   const q=new T.Quaternion().setFromAxisAngle(up,angle)

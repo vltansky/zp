@@ -468,7 +468,7 @@ async function start(){
     pedestrian?.passers.update(foot,cam)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns()
-    sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.revision,true,false)
+    sky.frame(cam.position,0,moving,0,district.lamps,district.shadowRevision+landmarkStream.casters,true,false)
     await resumeLater()
     // The April scene already primed the real street materials. Compile
     // remaining variants without drawing over the active driving canvas.
@@ -858,7 +858,7 @@ async function start(){
     mapShadow.reach=mapReach(mapHeight)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns()
-    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.revision,
+    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false

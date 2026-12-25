@@ -1,3 +1,4 @@
+import {openYard} from './khortytsia/plans/horseTheatre.ts'
 import {clamp,distance,inside,isDrive,isRail,nearest,onDeck,type Cell,type Deck,type World} from './geography.ts'
 import {damGap,solidGap,type Waterway} from './waterway.ts'
 import {roofDeck,roofTop} from './roofTops.ts'
@@ -62,6 +63,7 @@ export class Airspace{
       if(cell===last)continue
       last=cell
       for(const b of cell.walls){
+        if(openYard(b.id))continue
         const [a,c]=b.p[0]
         if(Math.abs(a-x)>260||Math.abs(c-z)>260)continue
         const y=this.top(b).top
@@ -109,7 +111,7 @@ export class Airspace{
     if(blocked)return
     const at=(ahead:number,side:number):[number,number]=>[x+sin*ahead+cos*side,z-cos*ahead+sin*side]
     const boom=(level:number)=>!this.probe(...tailOver(x,level,z,yaw),tailReach).blocked
-    const host=w.near(x,z).walls.find(o=>inside(x,z,o.p))
+    const host=w.near(x,z).walls.find(o=>inside(x,z,o.p)&&!openYard(o.id))
     if(host){
       const deck=this.top(host).deck
       if(deck===undefined||Math.abs(floor-deck)>.01||!boom(deck)||!wheels.every(([a,s])=>onDeck(host,...at(a,s),.8)))return

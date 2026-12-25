@@ -21,7 +21,7 @@ test('Archetype follows the OSM memorial tag and the name',()=>{
     ['','','stele'],['Мемориал погибшим ВОВ','war_memorial','obelisk'],['Вічний вогонь','','flame'],
     ['МЛ-20','','gun'],['Т-34-85','','tank'],['Т-34-76 (башта)','','turret'],['Аеро Л-29 «Дельфін»','','jet'],
     ['Універсал-2','','tractor'],['Паротяг 9П-260','','engine'],['Половецька баба','','idol'],
-    ['Святилище доби бронзи','','circle'],['Могила Осипа Гладкого (Кенотаф)','','cross'],
+    ['Могила Осипа Гладкого (Кенотаф)','','cross'],
     ['Братська могила загиблих 1917-1920','','stele'],['Комбат','','relief'],['Дружба народов','statue','group'],
     ['Пам\'ятна дошка','','plaque'],['Памятник Днепру','plaque','plaque']]
   for(const [name,memorial,form] of cases)assert.equal(classify(name,memorial),form,name)
@@ -55,7 +55,7 @@ test('Pedestals block walkers on their footprint and leave the approach clear',(
     const form=formOf(m),[w,d]=footprint(m)
     if(form==='wallPlaque')continue
     assert.ok(blocked(...m.p,.32),'centre '+m.node)
-    if(form==='jet'||form==='circle')continue
+    if(form==='jet')continue
     const far=Math.max(w,d)/2-.3
     assert.ok(blocked(...toWorld(m,w>=d?far:0,w>=d?0:far),.32),'end '+m.node)
     assert.ok(!blocked(...toWorld(m,0,d/2+2.2),.32),'approach '+m.node)

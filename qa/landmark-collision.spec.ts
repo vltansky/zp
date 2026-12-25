@@ -64,7 +64,8 @@ test('the median blocks deck traffic without closing the road below',async()=>{
   assert.ok(!blocked(...p,.32,roadLevel(258)-8))
 })
 
-// Reference values recorded from the allocating version of the same check.
+// Reference values recorded from the allocating version of the same check. On
+// 25.12.2026 only the Sich changed: its huts, carts and palisade became solid.
 test('barriers answer the same at every probed point of the city',()=>{
   let hits=0,hash=0
   const probe=(x:number,z:number,r:number,height?:number)=>{
@@ -78,5 +79,5 @@ test('barriers answer the same at every probed point of the city',()=>{
     const x=px+i*.83,z=pz+j*.79
     probe(x,z,.32);probe(x,z,1.1,0);probe(x,z,.9,40)
   }
-  assert.deepEqual([hits,hash],[53678,1909847374])
+  assert.deepEqual([hits,hash],[53849,1036014163])
 })
