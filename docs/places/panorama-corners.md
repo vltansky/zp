@@ -31,8 +31,19 @@
 
 Ось Гончаренка на карте проходит на 4–6 м ближе к рынку, чем дорога на снимках. Дорогу не двигали, поэтому стоянка в игре у́же: один ряд мест вместо двух.
 
+## Стоянка у City Mall, набережная и мост Преображенского
+
+Третья серия, 25.12.2026, запросы [#57](https://github.com/vltansky/zp/issues/57), [#148](https://github.com/vltansky/zp/issues/148), [#151](https://github.com/vltansky/zp/issues/151).
+
+| Место | Точка съёмки | Что видно в 2016 году | Оценка |
+| --- | --- | --- | --- |
+| Стоянка City Mall | 35,122877; 47,836353 | ряды машин по обе стороны проездов | занято около двух третей мест, проезды из OSM |
+| «Акваріум» на набережной | 35,098713; 47,839062 | низкий павильон с белым фризом, синие плакаты, ограда с розовыми столбиками | задние стены, надпись по карте |
+| I мост Преображенского, Хортица | 35,080150; 47,843865 | круглая каменная башня у портала, ограда по внешней стороне поворота | диаметр 7,4 м и высота 11,4 м. В жизни тротуар проходит сквозь дверь башни, в игре рядом с ней |
+
 ## Не сделано
 
+- Вантовый мост в 2016 году не был достроен: пилон с краном и отдельные опоры. В игре по нему ездят, автор решил 25.12.2026 оставить мост открытым.
 - На тихих улицах кроны в 2016 году смыкались над дорогой, а трава была сухой. В игре деревьев меньше и газоны зеленее. Это общая настройка города, а не одного места.
 
-Код: `src/places/scenery/panoramaCorners.ts`, `src/places/scenery/sportsSchoolPlan.ts`, `src/places/sportsSchool.ts`, `src/places/domovychok.ts`, `src/kioskTemple.ts`, `src/fridgePlan.ts`, `src/places/scenery/marketYard.ts`, `src/places/marketYard.ts`, `src/places/evaFront.ts`, `src/places/patriotychnaCafe.ts`. Проверка: `node --test qa/panoramaPlaces.spec.ts qa/marketYard.spec.ts`.
+Код: `src/places/scenery/panoramaCorners.ts`, `src/places/scenery/sportsSchoolPlan.ts`, `src/places/sportsSchool.ts`, `src/places/domovychok.ts`, `src/kioskTemple.ts`, `src/fridgePlan.ts`, `src/places/scenery/marketYard.ts`, `src/places/marketYard.ts`, `src/places/evaFront.ts`, `src/places/patriotychnaCafe.ts`, `src/places/scenery/coastPlan.ts`, `src/places/akvarium.ts`, `src/places/bridgeTower.ts`. Проверка: `node --test qa/panoramaPlaces.spec.ts qa/marketYard.spec.ts qa/coastPlan.spec.ts`.

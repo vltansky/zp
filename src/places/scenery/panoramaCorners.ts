@@ -33,7 +33,7 @@ export function pavilionPoint(u:number,d:number):Point{
 }
 function pavilion():Building{
   const {half,length}=domovychok
-  return {id:domovychokId,type:'yes',levels:1,height:4.8,
+  return {id:domovychokId,type:'yes',levels:1,height:4.06,
     p:[pavilionPoint(-half,1.5),pavilionPoint(-half*.72,.42),pavilionPoint(-half*.27,0),pavilionPoint(half*.27,0),
       pavilionPoint(half*.72,.42),pavilionPoint(half,1.5),pavilionPoint(half,length),pavilionPoint(-half,length)]}
 }
