@@ -221,6 +221,22 @@ try{await withBrowser(async browser=>{
     await together(c,b)
     await picture(c,'boat-passenger')
     say('boat together')
+    // Over the side at walking pace and back in from the water.
+    await b.evaluate(()=>{sim.ui.keys.clear();window.gas=setInterval(()=>{sim.vessels.craft.boat.speed=0},16)})
+    await c.waitForTimeout(1500)
+    await c.evaluate(()=>{
+      const p=sim.player,craft=sim.vessels.craft,o={...craft.boat}
+      sim.ui.rides.leave(true)
+      // Beside the boat on whichever side is open water.
+      const side=[1,-1].find(k=>sim.world.wet(o.x+2.2*k*Math.cos(o.yaw),o.z+2.2*k*Math.sin(o.yaw)))??1
+      p.swim=undefined;p.x=o.x+2.2*side*Math.cos(o.yaw);p.z=o.z+2.2*side*Math.sin(o.yaw);p.y=o.y
+      p.enterWater()
+    })
+    await c.waitForFunction(()=>sim.player.swim?.floating)
+    say('swimming beside it',await c.evaluate(()=>({y:sim.player.y,boat:sim.vessels.craft.peers[0]?.y,offer:!document.querySelector('#ride').hidden})))
+    await board(c);await together(c,b)
+    assert.equal(await c.evaluate(()=>!!sim.player.swim),false)
+    say('aboard from the water')
   }
   assert.deepEqual(errors,[])
   say('riding together passed')
