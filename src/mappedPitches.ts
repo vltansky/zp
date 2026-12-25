@@ -1,3 +1,4 @@
+import {tableAcross,tennisGround,tennisTables} from './centre/notesPlan.ts'
 import type {City,Point} from './types.ts'
 import type {MapDetail} from './mapDetail.ts'
 
@@ -35,7 +36,17 @@ const lyceumField=138219145
 const lyceumNet:Point[]=[[74.2,-80.6],[66.7,-71.7],[53.3,-83.2],[70.2,-103.1],[83.6,-91.6],[76.2,-82.8]]
 const lyceumSand:Point[]=[[88.9,-90.9],[101.6,-80.6],[86.4,-61.5],[73.5,-71.1]]
 
+// See src/centre/notesPlan.ts: tables instead of the mapped volleyball court.
+function withTables(details:MapDetail[]):MapDetail[]{
+  const [u,v]=tableAcross
+  return details.flatMap(d=>d.id!==tennisGround?[d]:tennisTables.map(([x,z],i):MapDetail=>{
+    const at=(a:number,b:number):Point=>[x+u*a-v*b,z+v*a+u*b]
+    return {id:'myru/table'+i,kind:'pitch',sport:'table_tennis',estimated:true,p:[at(-3.2,-1.8),at(3.2,-1.8),at(3.2,1.8),at(-3.2,1.8)]}
+  }))
+}
+
 export function withMappedPitches(city:City):City{
+  if(city.details?.some(d=>d.id===tennisGround))city={...city,details:withTables(city.details)}
   const known=new Set(city.details?.map(d=>d.id)),extra:MapDetail[]=[]
   const grounds=city.areas.filter(a=>a.type==='pitch').map(a=>({p:a.p,c:centre(a.p)}))
   for(const [way,x,z,sport,surface] of rows){

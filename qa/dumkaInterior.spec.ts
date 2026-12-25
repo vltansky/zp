@@ -99,3 +99,19 @@ test('both street arches transmit sightlines through every wall skin at walking 
     if(!lod)assert.ok(b.timber.positions.length>0)
   }
 })
+
+test('Думка: the party room opens from the upper landing, its table leaves a way round',()=>{
+  const upper=()=>player.y
+  ;[player.x,player.z]=point(4.44,-1.63)
+  player.y=world.ground(...point(1.7,-2.94))+2.88
+  const level=upper()
+  walk(6.0,-1.63);walk(6.0,-6.1);walk(9.65,-6.1);walk(9.65,-.7);walk(6.0,-.7);walk(6.0,-1.63)
+  assert.ok(Math.abs(player.y-level)<.1)
+  assert.ok(!player.free(...point(7.86,-3.45)),'the long table')
+  assert.ok(!player.free(...point(5.3,-4)),'the wall beside the door')
+  assert.ok(!player.free(...point(10.1,-3)),'the outer wall')
+  walk(4.44,-1.63)
+  // Downstairs the same place stays solid.
+  player.y-=2.88
+  assert.ok(!player.free(...point(7,-3)))
+})

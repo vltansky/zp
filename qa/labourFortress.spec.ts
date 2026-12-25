@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {World,inArea} from '../src/geography.ts'
-import {parkWalks} from '../src/parkWalks.ts'
+import {clearParkPlanting,parkWalks} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {fortressRing,wallRing,lateFortressPlayground,moundRise} from '../src/labourFortressPlan.ts'
-import {ilyushin} from '../src/labourParkMemory.ts'
+import {ilyushin,planeClear} from '../src/labourParkMemory.ts'
 import type {City,MapDetail,Point} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
@@ -91,4 +91,12 @@ test('the Il-18 stands on its apron at the end of the main walk, clear of paths'
       if(Math.hypot(q[0]-ilyushin.p[0],q[1]-ilyushin.p[1])<60)assert.ok(!obstacle(...q,.3),`${r.id} blocked`)
     }
   }
+})
+
+test('no tree is planted under the Il-18',()=>{
+  const c=Math.cos(ilyushin.yaw),n=Math.sin(ilyushin.yaw)
+  const at=(u:number,v:number):Point=>[ilyushin.p[0]+u*c+v*n,ilyushin.p[1]-u*n+v*c]
+  for(let u=-17;u<=17;u++)assert.ok(clearParkPlanting(...at(u,0)),'fuselage '+u)
+  for(let v=-18;v<=18;v++)assert.ok(clearParkPlanting(...at(0,v)),'wing '+v)
+  assert.ok(!planeClear(ilyushin.p[0],ilyushin.p[1]-40))
 })

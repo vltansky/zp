@@ -7,6 +7,11 @@ import type {EntrancePlace,Interior} from '../place.ts'
 // decreases up the flight as it returns to the two street arches.
 export const hall={left:-1.7,right:5.25,back:8.45,rear:13.728,upper:2.88,roof:6.1,
   stair:4.44,half:.81,start:7.00,count:16,run:.29,door:.79,bar:2.02,turn:3.68}
+// A player remembers a small room with one long table for private parties
+// beside the stairs upstairs (issue #210). Its size and door are estimates,
+// kept clear of the driveway under the right arch.
+export const party={left:5.37,right:10.1,front:.16,back:6.7,door:1.63,half:.55}
+export const banquet={x:7.86,d:3.45,w:1.08,l:3.3,seats:5}
 export const end=hall.start-hall.run*hall.count
 export const bays=[0,2.52],boothWidth=1.12,boothDepth=.94
 export const tables=[
@@ -45,18 +50,21 @@ function plan(b:Building,height:Elevation):Interior|undefined{
   // Only the lower floor continues behind the stairs. A conservative
   // radius keeps the far corners inside the fast ground lookup.
   const radius=Math.hypot(rear,right)
+  const inParty=(s:number,d:number)=>s<party.right&&d>party.front&&d<party.back
   const limit=(y?:number)=>high(y)?back:rear
   return {
     floor(x,z,previous){
       if(Math.abs(x-x0)>radius||Math.abs(z-z0)>radius)return
       const s=along(x,z),d=depth(x,z)
       if(d<0)return d>=-1.13&&Math.abs(s)<1.04?base:undefined
+      if(s>right&&high(previous)&&inParty(s,d))return base+upper
       if(s<left||s>right||d>limit(previous))return
       if(flight(s,d))return base+upper*Math.min(1,(start-d)/run/count)
       return base+(high(previous)?upper:0)
     },
     ceiling(x,z,y){
       const s=along(x,z),d=depth(x,z)
+      if(s>right&&high(y)&&inParty(s,d))return base+hall.roof
       if(s<left||s>right||d<0||d>limit(y))return
       return base+(high(y)||flight(s,d)?hall.roof:upper-.16)
     },
@@ -65,6 +73,16 @@ function plan(b:Building,height:Elevation):Interior|undefined{
       // Only the two folded door leaves project beyond the façade.
       // The terrace aisle continues behind the tables on either side.
       if(d< -r)return d>=-1.18-r&&Math.abs(Math.abs(s)-.762)<.05+r?true:undefined
+      if(s>right-r&&high(y)){
+        // Through the doorway, then the walls, the long table and its chairs.
+        if(s<party.left+r&&Math.abs(d-party.door)<party.half-r)return false
+        if(s>right){
+          if(!inParty(s,d))return
+          const {x,d:c,w,l}=banquet
+          return s<party.left+r||s>party.right-r||d<party.front+r||d>party.back-r||
+            Math.hypot(Math.max(0,Math.abs(s-x)-w/2-.42),Math.max(0,Math.abs(d-c)-l/2-.42))<r
+        }
+      }
       if(s<left||s>right||d>limit(y))return
       if(r>=door||s<left+r||s>right-r||d>limit(y)-r)return true
       const up=high(y)

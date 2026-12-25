@@ -9,7 +9,8 @@ import type {City} from '../src/types.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const details=JSON.parse(readFileSync('data/details.json','utf8'))
-const added=withMappedPitches({...city,details}).details!.slice(details.length).filter(d=>d.kind==='pitch'&&d.sport)
+const known=new Set(details.map((d:{id:string})=>d.id))
+const added=withMappedPitches({...city,details}).details!.filter(d=>d.kind==='pitch'&&d.sport&&!known.has(d.id)&&!d.id.startsWith('myru/'))
 const world=new World({...city,details})
 
 test('every mapped ground with a known sport gets its equipment once',()=>{

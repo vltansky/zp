@@ -1,5 +1,5 @@
 import {board,bookcase,booth,condiments,wheel} from './dumka/furnishings.ts'
-import {bays,boothDepth,boothWidth,divider,end,hall,partitions,seats,tables} from './entrances/dumka.ts'
+import {banquet,bays,boothDepth,boothWidth,divider,end,hall,partitions,party,seats,tables} from './entrances/dumka.ts'
 import {dumkaBays,dumkaRailDepth as rail,dumkaTerraces} from '../dumkaTerraces.ts'
 import {Face,type Vertex} from '../masonry.ts'
 import {strip} from '../fittings.ts'
@@ -203,6 +203,8 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   box(edge,upper-.19,(start+end)/2,.14,.206,start-end,oak)
   for(const {x,d,w,l} of partitions.slice(0,2))box(x,0,d,w,upper-.16,l,plaster)
   if(lod===2)return
+  // The right wall upstairs opens into the party room.
+  const beside=[[0,party.door-party.half],[party.door+party.half,back]]
   // Opposite-facing arched lights inside the two street bays.
   const wall=0xb34836
   const sill=spring-1.546,crown=spring+.804
@@ -215,7 +217,7 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
   }
   for(const s of [-1,1]){
     const x=s<0?left:right
-    box(x+s*.06,upper,back/2,.12,roof-upper,back,s<0?wall:plaster)
+    for(const [a,b] of s<0?[[0,back]]:beside)box(x+s*.06,upper,(a+b)/2,.12,roof-upper,b-a,s<0?wall:plaster)
     box(x+s*.06,0,rear/2,.12,upper,rear,plaster)
   }
   box((right+left)/2,upper,back+.06,right-left,roof-upper,.12,plaster)
@@ -236,12 +238,15 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     const far=h?back:rear,r=right,top=h?roof:upper-.16
     for(const s of [-1,1]){
       const x=s<0?left:r
-      box(x,h,far/2,.075,.94,far,0x7c4736)
+      const open=(d:number)=>!!h&&s>0&&Math.abs(d-party.door)<party.half+.2
+      const runs=h&&s>0?beside:[[0,far]]
+      for(const [a,b] of runs)box(x,h,(a+b)/2,.075,.94,b-a,0x7c4736)
       if(!lod)for(let i=0;i<6;i++)for(let j=0;j<Math.floor(far/.42);j++){
         const d=j*.42+.22+(i%2)*.16
+        if(open(d))continue
         box(x,h+.015+i*.154,d,.096,.14,.405,[0xb06b46,0xc18355,0x9c5335][(i+j*5)%3])
       }
-      for(const [a,t] of [[h,.1],[h+.93,.07],[top-.12,.12]])box(x,a,far/2,.16,t,far,oak)
+      for(const [a,t] of [[h,.1],[h+.93,.07],[top-.12,.12]])for(const [p,q] of a>h+2?[[0,far]]:runs)box(x,a,(p+q)/2,.16,t,q-p,oak)
       for(let i=1;i<far;i+=2)box(x,h,i,.164,top-h,.117,walnut)
     }
     for(let i=1;i<far;i+=2){
@@ -476,6 +481,66 @@ export function tavern(front:Face,u:number,y:number,lod:number,unit:number,sprin
     const a=origin+x*f.u+boothDepth*f.v,b=z0+x*f.v-boothDepth*f.u
     const bay=frame(new Face([a,b],[a+f.v,b-f.u],f.batches))
     dining({x:0,d:0,w:boothWidth,n:2},upper,bay,true)
+  }
+
+  partyRoom()
+  function partyRoom(){
+    const {left:l,right:r,front:n,back:b,door:c,half:w}=party,m=(l+r)/2,long=b-n,mid=(n+b)/2,h=upper
+    slab(right,r,n,b,h)
+    box(m,roof,mid,r-l,.12,long,plaster)
+    // Whitewashed upper walls over timber, as the café was described in 2011.
+    for(const [x,d,wide,deep] of [[r+.06,mid,.12,long],[m,n-.06,r-l+.24,.12],[m,b+.06,r-l+.24,.12]]){
+      box(x,h,d,wide,roof-h,deep,plaster)
+      box(x,h,d,wide+.05,.96,deep+.05,0x7c4736)
+      for(const [a,t] of [[h,.1],[h+.94,.07],[roof-.13,.13]])box(x,a,d,wide+.12,t,deep+.12,oak)
+    }
+    for(const [p,q] of [[n,c-w],[c+w,b]])box(l-.02,h,(p+q)/2,.07,.96,q-p,0x7c4736)
+    // Doorway: posts, a lintel and the wall above it. The leaf stands open.
+    for(const s of [-1,1])box((right+l)/2,h,c+s*(w+.04),.26,2.16,.08,walnut)
+    box((right+l)/2,h+2.12,c,.26,.1,w*2+.16,walnut)
+    box((right+l)/2,h+2.22,c,.13,roof-h-2.22,w*2+.16,plaster)
+    box(l+.52,h+.02,c-w-.03,.98,2.06,.05,oak)
+    if(!lod)for(const [a,t] of [[.2,.78],[1.12,.8]])box(l+.52,h+a,c-w-.002,.7,t,.02,walnut)
+    for(let i=1;i<4;i++)box(m,roof-.1,n+long*i/4,r-l,.1,.16,walnut)
+    const {x,d,w:tw,l:tl,seats:count}=banquet
+    box(x,h+.72,d,tw,.075,tl,walnut)
+    box(x,h+.796,d,tw+.04,.012,tl+.05,linen)
+    box(x,h+.809,d,.34,.006,tl-.3,oxblood)
+    for(const s of [-1,1]){
+      box(x+s*(tw/2+.018),h+.62,d,.014,.18,tl+.05,linen)
+      box(x,h+.62,d+s*(tl/2+.022),tw+.04,.18,.014,linen)
+      box(x,h,d+s*(tl/2-.42),.72,.72,.11,oak)
+      box(x,h,d+s*(tl/2-.42),.9,.09,.2,walnut)
+    }
+    box(x,h+.26,d,.09,.11,tl-.8,oak)
+    // Turned out by one seat row on both sides and a chair at each head.
+    const chair=(cx:number,cd:number,ox:number,od:number)=>{
+      box(cx,h+.43,cd,.42,.06,.42,honey)
+      for(const a of [-1,1])for(const e of [-1,1]){
+        const out=a*ox+e*od>0||(ox?a===ox:e===od)
+        box(cx+a*.18,h,cd+e*.18,.048,out?1.0:.44,.048,walnut)
+      }
+      for(const k of [.62,.8,.93])box(cx+ox*.18,h+k,cd+od*.18,ox?.04:.38,.075,ox?.38:.04,oak)
+    }
+    for(let i=0;i<count;i++){
+      const at=d+tl*((i+.5)/count-.5)
+      for(const s of [-1,1]){
+        chair(x+s*(tw/2+.17),at,s,0)
+        if(lod)continue
+        const px=x+s*.34
+        turned(px,h+.81,at,[[0,.087],[.022,.123],[.028,.12],[.01,.083],[.01,0]],0xfff8ee,14)
+        turned(px-s*.18,h+.815,at+.13,[[0,.037],[.009,.011],[.071,.009],[.098,.036],[.158,.04]],0xe2e5db,8)
+        for(const j of [-1,1])box(px,h+.811,at+j*.15,.168,.012,.015,0xe3e1c9)
+      }
+      if(!lod){if(i%2)bottle(turned,x,h+.816,at,i);else condiments(room,x,h+.815,at)}
+    }
+    for(const s of [-1,1])chair(x,d+s*(tl/2+.17),0,s)
+    picture(6.6,h+1.25,b-.05,1.2);picture(8.9,h+1.25,b-.05,1.2)
+    // Wall lamps only: the hall was described as dim, lit by sconces.
+    for(const at of [2,4.6])for(const u of [r-.1])
+      {box(u,h+1.62,at,.1,.32,.09,brass);turned(u-.13,h+1.73,at,[[0,.075],[.22,.137],[.24,0]],0xffe6a3,10,true)}
+    for(const u of [6.4,8.8]){box(u,h+1.62,n+.05,.1,.32,.09,brass);turned(u,h+1.73,n+.17,[[0,.075],[.22,.137],[.24,0]],0xffe6a3,10,true)}
+    wheel(room,x,d,roof-.66,.7)
   }
 
   // Leave the upper landing clear. The lower pendant hangs over the

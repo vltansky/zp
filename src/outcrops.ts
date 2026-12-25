@@ -1,3 +1,4 @@
+import {coinPile,ledge} from './coins.ts'
 import {carvedStone} from './stoneFigure.ts'
 import * as T from 'three'
 import {Batch} from './streetBatch.ts'
@@ -131,13 +132,16 @@ export function permanentGranite(w:World){
     let batch=groups.get(id)
     if(!batch)groups.set(id,batch=new Batch())
     if(figure){
-      batch.stamp(carvedStone(),granite,x,y+.42,z,1,1,1,new T.Quaternion(),new T.Color(1.6,1.36,1.04))
+      batch.stamp(carvedStone(),granite,x,y+.24,z,1,1,1,new T.Quaternion(),new T.Color(1.72,1.56,1.27))
       for(let i=0;i<9;i++){
-        const a=i*2.4,d=.55+.12*Math.sin(i*7)
-        const u=x+d*Math.sin(a),v=z+d*Math.cos(a)
-        batch.stamp(slabs,granite,u,y+.12,v,.51,.48+.13*Math.sin(i*4),.53,
+        const a=i*2.4,d=.62+.12*Math.sin(i*7)
+        batch.stamp(slabs,granite,x+d*Math.sin(a),y+.04,z+d*Math.cos(a),.51,.42+.12*Math.sin(i*4),.53,
           new T.Quaternion().setFromEuler(new T.Euler(.18,a,.25)),0xe8e2dc)
       }
+      // Two rounded boulders on the river side, and the flat stone for coins.
+      for(const [u,v,r] of [[-1.05,-.72,.5],[.72,-1.12,.42]])batch.stamp(crown,granite,x+u,y-.04,z+v,r,r*1.15,r*1.1,new T.Quaternion(),new T.Color(1.3,1.22,1.08))
+      batch.block(x,y+ledge.top-.21,z+ledge.z,ledge.width,.42,ledge.depth,0x8d8474)
+      result.add(coinPile(y))
       batch.block(x-.91,y+.18,z+.55,.035,.58,.035,0x51392b)
       batch.block(x-.91,y+.45,z+.55,.32,.21,.035,0x72503b,-.22)
       continue

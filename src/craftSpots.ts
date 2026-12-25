@@ -1,4 +1,5 @@
 import {distance,inside,type World} from './geography.ts'
+import {guidePiers} from './lockPlan.ts'
 import {Waterway} from './waterway.ts'
 import {Airspace} from './flight.ts'
 import type {Point} from './types.ts'
@@ -14,6 +15,7 @@ function *berths(w:World,water:Waterway,apart=330):Generator<void,(Spot&{deck:Po
   const out:(Spot&{deck:Point})[]=[]
   for(const pier of w.city.shore?.piers??[]){
     yield
+    if(guidePiers.has(pier.id))continue
     let best:(Spot&{deck:Point})|undefined,longest=0
     const n=pier.p.length
     for(let i=0;i<n;i++){

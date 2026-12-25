@@ -3,17 +3,17 @@ import {stampBeam,stampBox,type HesMaterials} from './dniproHesDetails.ts'
 import type {World} from './geography.ts'
 import {Batch} from './street.ts'
 import {archHalf,archStation,archTop,chamberHalf,control,gantries,gateHall,lockPoint,lowerRoad,newLock,oldHeads,oldLock,
-  oldTowers,portal,quayHalf,upperGate,type LockAxis} from './lockPlan.ts'
+  guideWalls,oldTowers,portal,quayHalf,upperGate,type GuideWall,type LockAxis} from './lockPlan.ts'
 
 const pale=0xe9e4d8,limestone=0xd3c6a8,wall=0xa3a29c,coping=0xbfbdb6,rust=0x7a4334,gate=0x7d4a38,yellow=0xd9a62b
 const seasoned=0x8d8b84,scrub=0x6d7247,window=0x3a4852
 const cyl=new T.CylinderGeometry(.5,.5,1,10)
 
 class LockFrame {
-  readonly lock:LockAxis
+  readonly lock:Pick<LockAxis,'from'|'u'|'v'|'quays'>
   readonly batch:Batch
   readonly yaw:number
-  constructor(lock:LockAxis,batch:Batch){this.lock=lock;this.batch=batch;this.yaw=-Math.atan2(lock.v,lock.u)}
+  constructor(lock:Pick<LockAxis,'from'|'u'|'v'|'quays'>,batch:Batch){this.lock=lock;this.batch=batch;this.yaw=-Math.atan2(lock.v,lock.u)}
   /** A block between two heights, `long` metres along the lock and `wide` across it. */
   block(m:T.Material,s:number,t:number,bottom:number,top:number,long:number,wide:number,color:number,geo?:T.BufferGeometry){
     const [x,z]=lockPoint(this.lock,s,t)
@@ -266,6 +266,33 @@ function historicLock(f:LockFrame,mats:HesMaterials,headwater:number){
   for(const [s,t] of oldTowers)gateTower(f,mats,s,t,quay(s)+.1)
 }
 
+// Straight pours of concrete, dark and mossy at the waterline.
+function guide(f:LockFrame,fine:LockFrame,wall:GuideWall,mats:HesMaterials){
+  const {side,width,quays}=wall,mole=width<9
+  for(const [start,end,top] of quays){
+    const s=(start+end)/2,long=end-start
+    f.block(mats.concrete,s,side*width/2,12.5,top+.1,long,width,seasoned)
+    f.block(mats.concrete,s,-side*.04,12.5,15.3,long-.02,.2,0x4b5145)
+    f.block(mats.concrete,s,side*.28,top+.1,top+.42,long,.5,coping)
+    if(mole)f.block(mats.concrete,s,side*(width-.28),top+.1,top+.42,long,.5,coping)
+    // Joints between the pours, and iron ladders down to the water.
+    const n=Math.max(1,Math.round(long/12))
+    for(let i=1;i<n;i++)f.block(mats.concrete,start+long*i/n,-side*.02,13,top,.16,.16,0x605d56)
+    for(let q=start+24;q<end-8;q+=72){
+      for(const d of [-.24,.24])fine.block(mats.iron,q+d,-side*.16,13.6,top+.9,.06,.06,rust)
+      for(let y=14;y<top;y+=.36)fine.block(mats.iron,q,-side*.16,y,y+.04,.48,.05,rust)
+    }
+    // Mooring bollards behind the kerb.
+    for(let q=start+9;q<end-3;q+=24)fine.block(mats.darkSteel,q,side*1.5,top+.1,top+.62,.46,.46,0x3b3d3b,cyl)
+    for(const t of mole?[.28,width-.28]:[.28])for(let q=start+.2;q<end-.3;q+=3){
+      const to=Math.min(end-.2,q+3)
+      fine.block(mats.iron,q,side*t,top+.4,top+1.42,.06,.06,0x9aa09c)
+      for(const h of [.9,1.4])fine.block(mats.iron,(q+to)/2,side*t,top+h-.025,top+h+.025,to-q,.05,0x9aa09c)
+    }
+    for(const h of [.6,1.15])fine.block(mats.iron,end-.2,side*width/2,top+h-.025,top+h+.025,.05,width-.6,0x9aa09c)
+  }
+}
+
 /** Both shipping locks at the left bank. Notes: docs/places/dniprohes-locks.md. */
 export function buildLocks(w:World,mats:HesMaterials){
   const headwater=w.city.river?.levels[1]??48.5
@@ -274,5 +301,6 @@ export function buildLocks(w:World,mats:HesMaterials){
   historicLock(new LockFrame(oldLock,mass),mats,headwater)
   railings(new LockFrame(newLock,fine),mats,0xc9c5b9,[[portal.start-.5,portal.end+.5],[lowerRoad.s-3.8,lowerRoad.s+3.8]])
   railings(new LockFrame(oldLock,fine),mats,0x9aa09c,[[archStation-archHalf-.5,archStation+archHalf+.5]])
+  for(const g of guideWalls)guide(new LockFrame(g,mass),new LockFrame(g,fine),g,mats)
   return {mass:mass.finish(true),fine:fine.finish(false)}
 }

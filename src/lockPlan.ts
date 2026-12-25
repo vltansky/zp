@@ -34,14 +34,34 @@ export const oldLock:LockAxis={
   quays:[[22,215,50.4],[215,258,46.5],[258,296,42],[296,340,36.5],[340,385,30],[385,434,26.5]],
   floors:[[35,163,32.7],[163,296,21.7],[296,440,tailwater]],
 }
+// Vertical concrete walls carry on from both locks along the lower canal.
+// Lines from OSM 154563136 and 154563135, straight on the satellite picture.
+// Their levels follow the land behind them and are estimates.
+export interface GuideWall extends Pick<LockAxis,'from'|'u'|'v'|'quays'>{
+  /** Side of the land, and how far the masonry reaches into it. */
+  side:1|-1
+  width:number
+}
+const bankWidth=10,moleWidth=5.2
+export const guideWalls:readonly GuideWall[]=[
+  {...axis([-1517.34,-1403.51],[-1701.57,-1188.25]),side:-1,width:bankWidth,quays:[[0,45,34],[45,110,29],[110,283.3,25]]},
+  {...axis([-1585.33,-1525.53],[-1628.67,-1473.31]),side:1,width:bankWidth,quays:[[0,67.9,26.5]]},
+  {...axis([-1628.67,-1473.31],[-1670.6,-1428.2]),side:1,width:bankWidth,quays:[[0,61.6,25]]},
+  // Past the island the wall runs on as a mole between the canal and the river.
+  {...axis([-1670.6,-1428.2],[-1715.93,-1379.49]),side:1,width:moleWidth,quays:[[0,66.5,19]]},
+  {...axis([-1715.93,-1379.49],[-1802.4,-1283.6]),side:1,width:moleWidth,quays:[[0,129.1,19]]},
+]
+/** Mapped pier outlines that these walls replace. */
+export const guidePiers=new Set([154563135,154563136])
 export const oldHeads=[30,163,296,429]
 export const locks=[newLock,oldLock]
 
-function along(l:LockAxis,x:number,z:number):[s:number,t:number]{
+type Axis=Pick<LockAxis,'from'|'u'|'v'>
+function along(l:Axis,x:number,z:number):[s:number,t:number]{
   const dx=x-l.from[0],dz=z-l.from[1]
   return [dx*l.u+dz*l.v,dz*l.u-dx*l.v]
 }
-export function lockPoint(l:LockAxis,s:number,t:number):Point{
+export function lockPoint(l:Axis,s:number,t:number):Point{
   return [l.from[0]+l.u*s-l.v*t,l.from[1]+l.v*s+l.u*t]
 }
 const pick=(rows:LockAxis['quays'],s:number)=>{
@@ -52,6 +72,8 @@ export type LockBox=readonly [s:number,t:number,halfS:number,halfT:number]
 // The roadway over the old lock rests on one arch. Two gate towers flank it.
 // Service roads over both locks. Their mapped decks rest on the quays.
 export const lockBridges=new Set([387694544,154912302])
+// Where way 154912302 meets the mainland.
+const lowerRoadEnd:Point=[-1501.25,-1395.34]
 export const lowerRoad={s:339.85,half:4.7}
 export const archStation=199,archHalf=4.4,archTop=50.55
 export const oldTowers:readonly LockBox[]=[[186,16.5,4.4,4.4],[186,-16.5,4.4,4.4]]
@@ -67,6 +89,14 @@ const newSolids:readonly LockBox[]=[...gantries,gateHall]
 function insideControl(s:number,t:number,r=0){
   const a=(t-control.t)/(control.halfT+r)
   return Math.abs(a)<1&&Math.abs(s-control.s)<(control.halfS+r)*(1-a*a)**.7
+}
+
+/** Level of a guide wall under a point, with `pad` metres around it. */
+function guideAt(x:number,z:number,pad=0){
+  for(const g of guideWalls){
+    const [s,t]=along(g,x,z),inland=t*g.side,length=g.quays.at(-1)![1]
+    if(s>= -pad&&s<length+pad&&inland>= -pad&&inland<=g.width+pad)return pick(g.quays,Math.max(0,Math.min(length-.01,s)))
+  }
 }
 
 const west=-1810,east=-1230,north=-1810,south=-1170
@@ -114,6 +144,19 @@ export function lockGrade(city:City,base:Elevation):Elevation{
       const weight=1-ease(Math.max((side-reach)/fade,(first-s)/8))
       y+=(top-y)*weight
     }
+    for(const g of guideWalls){
+      const [s,t]=along(g,x,z),inland=t*g.side,length=g.quays.at(-1)![1]
+      if(s< -4||s>length+4||inland< -5||inland>40)continue
+      const top=Math.min(...[-5.7,0,5.7].map(d=>pick(g.quays,Math.max(0,Math.min(length-.01,s+d)))!))
+      // The lower road leaves the lock beside the first wall: its bank stays.
+      if(Math.hypot(x-lowerRoadEnd[0],z-lowerRoadEnd[1])<6)continue
+      const shelf=g===guideWalls[0]&&inland>g.width+4?Math.max(0,18-s)*.8:0
+      // The cut edge of the grid stays under the masonry. Behind it the bank
+      // climbs or falls to the natural slope.
+      if(inland<g.width/2||g.width===moleWidth&&inland<g.width+2)y=tailwater
+      else if(g.width===moleWidth)continue
+      else y=Math.max(top-Math.max(0,inland-g.width-4)*.6-.3,Math.min(base(x,z),top-.3+Math.max(0,inland-g.width-4)*.6+shelf))
+    }
     return y
   }
   const cols=(east-west)/terrainStep,rows=(south-north)/terrainStep
@@ -121,7 +164,7 @@ export function lockGrade(city:City,base:Elevation):Elevation{
   const saved=new Float32Array((cols+3)*(rows+3)).fill(NaN)
   const touched=(x:number,z:number)=>{
     const [s,t]=along(newLock,x,z),[a,b]=along(oldLock,x,z)
-    return s>-14&&t> -56&&t<76||a>10&&a<442&&Math.abs(b)<46||s>318
+    return s>-14&&t> -56&&t<76||a>10&&a<442&&Math.abs(b)<46||s>318||guideAt(x,z,44)!==undefined
   }
   return (x,z)=>{
     if(!near(x,z)||!touched(x,z))return base(x,z)
@@ -144,6 +187,8 @@ export function lockFloor(x:number,z:number):number|undefined{
     if(top===undefined)continue
     if(side>=chamberHalf||l===newLock&&s>=portal.start&&s<=portal.end)return top+.1
   }
+  const guide=guideAt(x,z)
+  if(guide!==undefined)return guide+.1
 }
 
 const hits=([s,t,a,b]:LockBox,u:number,v:number,r:number)=>Math.abs(u-s)<a+r&&Math.abs(v-t)<b+r
@@ -168,13 +213,19 @@ export function lockBlocked(x:number,z:number,r:number):boolean{
     if(s>first&&s<last&&side<chamberHalf+.3+r)return true
     if(side<quayHalf+r)for(const [,end] of l.quays)if(Math.abs(s-end)<.25+r)return true
   }
+  for(const g of guideWalls){
+    const [s,t]=along(g,x,z),inland=t*g.side,length=g.quays.at(-1)![1]
+    if(s< -r||s>length+r||inland< -r||inland>g.width+r)continue
+    if(inland<.55+r||g.width===moleWidth&&inland>g.width-.55-r)return true
+    if(g.quays.some(([,end],i)=>(i<g.quays.length-1||g===guideWalls[0]||g===guideWalls.at(-1))&&Math.abs(s-end)<.25+r))return true
+  }
   return false
 }
 
 /** No street trees, grass or lots on the locks. */
 export function lockClear(x:number,z:number){
   if(!near(x,z))return false
-  return locks.some(l=>{
+  return guideAt(x,z,3)!==undefined||locks.some(l=>{
     const [s,t]=along(l,x,z)
     return s>l.quays[0][0]-4&&s<l.quays.at(-1)![1]+3&&Math.abs(t)<quayHalf+2||
       l===newLock&&(insideControl(s,t,14)||hits(gateHall,s,t,3))

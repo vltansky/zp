@@ -48,6 +48,7 @@ import type {Operator} from './games/types.ts'
 import {lockLandscape} from './landscape.ts'
 import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
+import {byFigure,leaveCoin} from './coins.ts'
 import {nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {hudText} from './hudText.ts'
@@ -740,6 +741,11 @@ export class Controls{
       if(this.paused)return
       const d=this.drink
       if(player.seat){player.stand();d?.stand();this.mode();return}
+      if(byFigure(player)){
+        const n=leaveCoin()
+        this.toast(n===1?'Ви залишили монету':'Ви залишили монету · тут уже '+n)
+        return
+      }
       const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
       if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
@@ -1220,8 +1226,9 @@ export class Controls{
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
     const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
-    el('sit').hidden=!seat
-    this.shown.html('sit',!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
+    const stone=!p.seat&&!p.craft?.active&&byFigure(p)
+    el('sit').hidden=!seat&&!stone
+    this.shown.html('sit',stone?'Залишити монету <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
     this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')

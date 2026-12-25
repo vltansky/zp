@@ -172,7 +172,7 @@ export class Flock{
     b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt
     if(landing)b.y=Math.max(b.y,ground)
     // Rising ground: stay above it on the way out.
-    else if(b.y<this.floor+6)b.y=Math.max(b.y,this.world.height(b.x,b.z)+.05)
+    else b.y=Math.max(b.y,this.world.height(b.x,b.z)+.05)
     const pace=Math.hypot(b.vx,b.vz),yaw=pace>.4?Math.atan2(b.vx,-b.vz):b.yaw,swing=wrap(yaw-b.yaw)
     b.yaw+=swing*Math.min(1,dt*7)
     const slow=Math.max(0,1-pace/7),effort=Math.max(slow,b.vy>.8?1:0,landing&&near<9?1:0)

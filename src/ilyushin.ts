@@ -1,5 +1,7 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Site} from './landmarks.ts'
+import {granite,slabs} from './outcrops.ts'
 import type {World} from './geography.ts'
 import {ilyushin} from './labourParkMemory.ts'
 
@@ -11,7 +13,7 @@ const tube=new T.CylinderGeometry(.5,.5,1,28)
 const cone=new T.CylinderGeometry(0,.5,1,28)
 const ball=new T.SphereGeometry(.5,24,14)
 const block=new T.BoxGeometry()
-const white=0xe8eae6,silver=0xb4b8ba,blue=0x274d93,dark=0x23272b,tyre=0x1f1f1f,metal=0x8d9195
+const white=0xe8eae6,silver=0xb4b8ba,dark=0x23272b,tyre=0x1f1f1f,metal=0x8d9195
 const axisX=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-Math.PI/2)
 const flat=new T.MeshStandardMaterial({roughness:.45,metalness:.25})
 
@@ -47,14 +49,16 @@ function wing(s:Site,side:number,y:number){
 }
 
 function engine(s:Site,z:number,y:number){
-  along(s,-1.5,3.6,y-.25,z,1.18,silver)
-  s.put(3.75,y-.25,z,.5,.6,.5,dark,cone,flat,0,axisX)
-  s.put(3.95,y-.25,z,.55,.04,.55,metal,ball)
+  along(s,-1.7,3.1,y-.25,z,1.3,silver)
+  s.put(3.35,y-.25,z,1.12,.5,1.12,0xc3c6c6,tube,flat,0,axisX)
+  s.put(3.62,y-.25,z,.98,.12,.98,dark,tube,flat,0,axisX)
+  s.put(3.92,y-.25,z,1.05,.62,.62,0xd9d9d2,ball)
   // Four-blade AV-68 propellers, 4.5 m in diameter, feathered at rest.
   for(let k=0;k<4;k++){
     const a=k*Math.PI/2+.4
     const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),a)
-    s.put(3.92,y-.25+Math.cos(a)*1.1,z+Math.sin(a)*1.1,.04,2.2,.13,0x70767a,block,flat,0,q)
+    s.put(3.92,y-.25+Math.cos(a)*1.1,z+Math.sin(a)*1.1,.04,2.2,.13,0x1c2c5a,block,flat,0,q)
+    s.put(3.93,y-.25+Math.cos(a)*2.12,z+Math.sin(a)*2.12,.043,.2,.14,0xd98a2b,block,flat,0,q)
   }
 }
 
@@ -64,35 +68,81 @@ function gear(s:Site,x:number,z:number,top:number,pair:boolean){
     s.put(x,.5,z+o,1,.32,1,tyre,tube,flat,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2))
 }
 
-// The cockpit slopes into a rounded nose. A conical tip left the flight
-// deck floating beyond the fuselage. Rotate this Y-axis profile onto +X.
-const nose=new T.LatheGeometry([[1.72,0],[1.65,.65],[1.5,1.25],[1.19,1.94],
-  [.78,2.52],[.42,2.85],[0,3.04]].map(([r,x])=>new T.Vector2(r,x)),32)
+// One skin from the tail cone to the radome: station, radius, height of the
+// middle over the cabin axis. The nose droops, the tail sweeps up.
+const skin=[[-18.4,.14,1.08],[-17.2,.42,.95],[-15.5,.79,.71],[-13.6,1.18,.42],[-11.6,1.5,.18],[-9.4,1.69,.05],[-7,1.75,0],
+  [10.8,1.75,0],[12.2,1.7,-.01],[13.4,1.58,-.05],[14.4,1.39,-.12],[15.2,1.16,-.2],[15.55,1.03,-.25],[15.95,.94,-.28],[16.5,.72,-.31],[16.9,.44,-.33],[17.1,.2,-.34],[17.16,0,-.34]] as const
+const from=skin[0][0],length=skin.at(-1)![0]-from,sides=40
+const fuselage=(()=>{
+  const g=new T.BufferGeometry(),p:number[]=[],uv:number[]=[],index:number[]=[]
+  for(const [i,[x,r,y]] of skin.entries())for(let k=0;k<=sides;k++){
+    // Round from the crown over the right side (+Z) and the belly.
+    const a=k/sides*Math.PI*2
+    p.push(x,y+r*Math.cos(a),r*Math.sin(a));uv.push((x-from)/length,1-k/sides)
+    if(i&&k<sides){const n=i*(sides+1)+k,m=n-sides-1;index.push(m,m+1,n,n,m+1,n+1)}
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+})()
+
+// Paint of the archive photographs: white crown, a dark blue band through the
+// windows, bare metal below, «АЭРОФЛОТ» with the winged badge, «ИЛ-18» at the
+// nose. The board number differs between sources, so it is not shown.
+function livery(){
+  const W=2048,H=512,scale=Math.min(1,device.textureSize/W)
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.max(1,Math.round(W*scale));canvas.height=Math.max(1,Math.round(H*scale))
+  const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(canvas.width/W,canvas.height/H)
+  const X=(x:number)=>(x-from)/length*W,Y=(degrees:number)=>degrees/360*H
+  g.fillStyle='#f0efe6';g.fillRect(0,0,W,H)
+  const navy='#1d2b57'
+  for(const turned of [false,true]){
+    g.save()
+    if(turned){g.translate(W,H);g.rotate(Math.PI)}
+    // On the left side the nose lies to the left, so stations are mirrored.
+    const at=(x:number)=>turned?W-X(x):X(x),span=(a:number,b:number)=>[Math.min(at(a),at(b)),Math.abs(at(b)-at(a))] as const
+    const strip=(a:number,b:number,top:number,low:number,color:string)=>{const [x,w]=span(a,b);g.fillStyle=color;g.fillRect(x,Y(top),w,Y(low)-Y(top))}
+    strip(from,15.6,101,180,'#b9bcbb')
+    strip(from,15.6,66,91,navy);strip(from,15.6,95,98.5,navy)
+    // Skin joints and rivet lines on the metal belly.
+    g.fillStyle='#8f9493'
+    for(let x=-17;x<15;x+=1.6)g.fillRect(at(x),Y(101),1.4,Y(79))
+    g.fillRect(...[0,Y(122),W,1.4] as const);g.fillRect(...[0,Y(146),W,1.4] as const)
+    for(let i=0;i<21;i++){
+      const x=-10.2+i*1.02
+      g.fillStyle='#cfd2d2';g.beginPath();g.ellipse(at(x),Y(78),13,11.5,0,0,7);g.fill()
+      g.fillStyle='#20262d';g.beginPath();g.ellipse(at(x),Y(78),9.5,8.4,0,0,7);g.fill()
+    }
+    // Closed doors, ahead of the wing and behind it.
+    g.strokeStyle='#6f7678';g.lineWidth=2.4
+    for(const x of [-11.4,11.5]){const [l,w]=span(x-.42,x+.42);g.strokeRect(l,Y(63),w,Y(112)-Y(63))}
+    // Flight deck glazing wraps over the nose.
+    g.fillStyle='#1b242c'
+    for(const [a,b,top,low] of [[13.25,13.8,50,68],[13.88,14.4,42,67],[14.46,14.95,25,66],[14.5,15,2,22]]){const [x,w]=span(a,b);g.fillRect(x,Y(top),w,Y(low)-Y(top))}
+    g.fillStyle=navy;g.textAlign='center';g.textBaseline='middle'
+    g.font='italic bold 52px Arial, sans-serif'
+    g.fillText('АЭРОФЛОТ',at(5.4),Y(46),390)
+    g.font='bold 23px Arial, sans-serif';g.fillStyle='#f0efe6';g.fillText('ИЛ-18',at(12.65),Y(79))
+    // Winged badge.
+    const c=at(10.1),y=Y(46)
+    g.strokeStyle=navy;g.lineWidth=3.4
+    for(const s of [-1,1])for(let k=0;k<4;k++){g.beginPath();g.moveTo(c+s*5,y+k*2);g.lineTo(c+s*(36-k*6),y-10+k*5);g.stroke()}
+    g.beginPath();g.arc(c,y,7,0,7);g.stroke()
+    g.restore()
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,device.anisotropy)
+  return new T.MeshStandardMaterial({map,roughness:.42,metalness:.12})
+}
 
 export function drawIlyushin(w:World,s:Site){
   const [x,z]=ilyushin.p
   s.at(x,w.ground(x,z),z,ilyushin.yaw)
   const axis=3.55,r=1.72
-  // Fuselage: lower silver, upper white, blue cheatline over the windows.
-  along(s,-12.5,13.6,axis,0,2*r,white)
-  along(s,-12.5,13.6,axis-.42,0,2*r+.02,silver,tube,2*r-.9)
-  s.put(13.6,axis,0,1,1,1,white,nose,flat,0,axisX)
-  s.put(-16.1,axis+.55,0,2*r-.2,7.2,2*r-.6,white,cone,flat,0,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2-.08))
+  s.put(0,axis,0,1,1,1,0xffffff,fuselage,livery())
   for(const side of [-1,1]){
-    along(s,-12.48,13.6,axis+.35,side*(r-.03),.47,blue,block,.075)
-    // Closed front and rear doors, no boarding stairs in the remembered view.
-    for(const u of [-11.64,11.94]){
-      s.put(u,axis+.06,side*r,.94,1.86,.072,metal)
-      s.put(u,axis+.06,side*(r+.04),.84,1.76,.04,white)
-      s.put(u,axis+.35,side*(r+.066),.84,.47,.025,blue)
-      s.put(u,axis+.35,side*(r+.08),.28,.28,.028,dark,ball)
-      s.put(u-.29,axis-.08,side*(r+.08),.13,.038,.04,metal)
-    }
-    for(let i=0;i<22;i++)s.put(-10.8+i*1.02,axis+.37,side*(r+.028),.34,.29,.051,dark,ball)
-    // Flight-deck glazing: a narrow band of panes over the nose.
-    // Each pane faces out along the nose: angle from straight ahead.
-    for(const [u,o,away] of [[16.13,.24,.28],[15.89,.68,.74],[15.51,1.01,1.08]] as const)
-      s.put(u,axis+.62-o*.12,side*o,.49,.32,.13,0x273e52,block,flat,Math.atan2(Math.cos(away),side*Math.sin(away)))
     wing(s,side,axis-1.45)
     engine(s,side*4.6,axis-1.05)
     engine(s,side*9.6,axis-.75)
@@ -102,7 +152,11 @@ export function drawIlyushin(w:World,s:Site){
   }
   // Fin, swept and tall: the aircraft is 10.2 m to the fin tip.
   s.put(0,axis+1.1,0,1,1,1,white,fin,flat)
-  s.put(-16.6,axis+4.6,0,3,.5,.36,blue)
+  s.put(-17.1,axis+5,0,1.3,.8,.37,0xc23a30)
   gear(s,12.4,0,axis-1.6,false)
+  // Boulders and long green benches of the photographs, around the apron.
+  for(const [u,v,r] of [[13.5,8.6,2.1],[16.2,7.4,1.3],[18.4,8,1.15],[17.3,-9.4,1.6]]){
+    const a=ilyushin.yaw,wx=x+u*Math.cos(a)+v*Math.sin(a),wz=z-u*Math.sin(a)+v*Math.cos(a)
+    s.at(wx,w.ground(wx,wz),wz,u+v);s.put(0,r*.27,0,r*.66,r*.66,r*.7,0xf6efe4,slabs,granite)
+  }
 }
-

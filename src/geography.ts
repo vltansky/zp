@@ -91,7 +91,7 @@ import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
-import {lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
+import {guidePiers,lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
 import {damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
@@ -105,6 +105,7 @@ import {approachGrid,barrierBoxes} from './collisionIndex.ts'
 import {stairGrade} from './culturePlan.ts'
 import {metalYardBlocked,metalYardGround} from './metalYards.ts'
 import {grounds} from './footballPlan.ts'
+import {withLanes} from './roadLanes.ts'
 import {arenaFloor,withArena} from './arenaPlan.ts'
 import {damLevel,damGround,damName} from './damba.ts'
 import {destination} from './blockLayout.ts'
@@ -285,6 +286,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
+    city=withLanes(city)
     city=withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city))))))))))))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
@@ -434,6 +436,7 @@ export class World {
     // Keep collision data on both sides of seams after the render owner
     // streams out. The deck mesh itself has a single midpoint owner.
     for(const d of city.shore?.piers??[]){
+      if(guidePiers.has(d.id))continue
       const [l,t,r,b]=bounds(d.p),owner=this.near((l+r)/2,(t+b)/2)
       ;(owner.decks??=[]).push(d)
       visit(d.p,c=>(c.piers??=[]).push(d))

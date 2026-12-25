@@ -1,3 +1,4 @@
+import {patriotychnaKiosk} from './centre/notesPlan.ts'
 import {hospitalCounter} from './hospitalKiosks.ts'
 import {device} from './deviceProfile.ts'
 import {temple} from './kioskTemple.ts'
@@ -205,6 +206,10 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if((type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
     Object.assign(L,{body:0xcfd1cc,display:['shutter'],hatch:false,door:false,sill:.3,extra:undefined,awning:undefined})
   }
+  // August 2016: ribbed grey sheet, three wide panes full of goods, a grey
+  // roof edge without lettering and an A-board on the pavement.
+  if(r.id===patriotychnaKiosk)Object.assign(L,{body:0x9fa3a3,frame:0xb9bdbc,lower:galvanised,height:2.9,fascia:.42,sign:'grey',
+    display:['drinks','snacks','tobacco'],sill:.78,hatch:true,door:false,extra:'board',sticker:false,awning:undefined,hip:undefined})
   if(hospitalDrinks.has(r.id))Object.assign(L,{sign:'beer',display:['drinks','snacks'],extra:'fridge',hatch:true,sill:.82})
   // Snacks and drinks at 151. The photograph shows red parasols but
   // does not identify a food chain or the 2026 tenant.
@@ -283,7 +288,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if(L.sticker&&L.sill>.6)front(-span/2+.3,(foot+L.sill)/2+.04,.34,.34,atlas.display.get('balls')!,v+.012)
   face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,atlas.material,0xffffff,0,atlas.sign.get(L.sign)!)
   // Front glazing in bays of about a metre, one optionally a glazed door.
-  const bays=Math.max(1,Math.round(span/1.05)),bay=span/bays
+  const bays=Math.max(1,Math.round(span/(r.id===patriotychnaKiosk?1.3:1.05))),bay=span/bays
   const doorBay=L.door?bays-1:-1
   for(let i=0;i<bays;i++){
     const u=-span/2+bay*(i+.5)

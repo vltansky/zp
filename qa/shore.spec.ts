@@ -1,3 +1,4 @@
+import {guidePiers} from '../src/lockPlan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -33,7 +34,8 @@ test('beach surfaces and the offshore dock network stay separate from dry roads'
   for(const p of shore.piers){
     assert.ok(p.p.length>=3)
     for(const [x,z] of p.p){
-      assert.ok(w.near(x,z).piers?.includes(p))
+      // The lock's own walls replace two of them.
+      assert.equal(!!w.near(x,z).piers?.includes(p),!guidePiers.has(p.id))
       assert.ok(Number.isFinite(w.ground(x,z)))
     }
   }

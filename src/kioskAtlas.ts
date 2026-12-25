@@ -9,7 +9,7 @@ import type {BoardLabel} from './shopBoardPlan.ts'
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
 export type Sign='ice'|'grass'|'services'|'mak'|'mall'|'pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
-  'bistro'|'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'
+  'bistro'|'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'|'grey'
 export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'|'green-menu'|'yellow-menu'|'wrap'|'prep'
 const signs:[Sign,string,string,string][]=[
   ['pressa','ПРЕССА','#f2c230','#173f86'],['presa','ПРЕСА','#f2c230','#173f86'],
@@ -20,7 +20,7 @@ const signs:[Sign,string,string,string][]=[
   ['shawarma','ШАУРМА','#b8161b','#ffd23f'],['shawarma-dog','ШАУРМА · ХОТ-ДОГ','#ffcc2a','#b8161b'],
   ['coffee','КОФЕ · ЧАЙ','#4a2b1c','#f3dfb6'],['chebureki','ЧЕБУРЕКИ','#ffcc2a','#b8161b'],
   ['beer','ПИВО · ВОДЫ','#1b4fa0','#ffffff'],['icecream','МОРОЖЕНОЕ','#ffffff','#1f58b5'],
-  ['red','','#d21a1f','#ffffff'],['blue','','#163f99','#ffffff'],
+  ['red','','#d21a1f','#ffffff'],['blue','','#163f99','#ffffff'],['grey','','#8d9293','#ffffff'],
   // Liveries of two local meat chains, without their names.
   ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
   ['doner','ДОНЕР-КЕБАБ','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],

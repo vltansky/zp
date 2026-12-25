@@ -2,6 +2,7 @@ import type {Barrier,Disc} from '../khortytsia/plan.ts'
 import type {MapDetail} from '../mapDetail.ts'
 import type {Area,Building,City,Point} from '../types.ts'
 import {frame,type Region} from './frame.ts'
+import {notesBarriers,notesClear,notesRegions,withNotes} from './notesPlan.ts'
 import {withWorks,worksBarriers,worksClear,worksRegions} from './worksPlan.ts'
 
 // Places between бульвар Шевченка and площа Фестивальна that the city census
@@ -99,12 +100,13 @@ export function withCentre(city:City):City{
   const lot:Area={type:'parking',p:[fair(6,-13),fair(fairLength-4,-13),fair(fairLength-4,13),fair(6,13)],
     parking:{id:flowerId,access:'yes',surface:'paving_stones',cars:fairCars.map(({s,t,side}):[number,number,number]=>
       [...fair(s,t),Math.atan2(-.78*side,-.625*side)])}}
-  city=withWorks(city)
+  city=withNotes(withWorks(city))
   return {...city,buildings:[...city.buildings,...buildings],areas:[...city.areas,yard,lot],details:[...city.details??[],...details]}
 }
 
 export function centreBarriers(city:City,line:Barrier){
   worksBarriers(city,line)
+  notesBarriers(city,line)
   if(!city.buildings.some(b=>b.id===flowerId))return
   // Side walls of canvas around the flower stalls. The street side stays open.
   const {width,depth}=marketSize
@@ -124,7 +126,7 @@ export function centreBarriers(city:City,line:Barrier){
 }
 
 /** Streamed groups of meshes. Their code loads with the first one that comes near. */
-export const centreRegions=[...worksRegions,
+export const centreRegions=[...worksRegions,...notesRegions,
   {id:'festival-dry-fountain',points:[dryPool(0,0),dryPool(dryPoolSize.width,dryPoolSize.depth)],margin:4},
   {id:'festival-flagpoles',points:flagpoles.map(({p})=>p),margin:6},
   {id:'christ-saviour-cross',points:[cross.p],margin:4},
@@ -137,7 +139,7 @@ const cleared:readonly Disc[]=[[...market(8.5,9),12.5],[...dryPool(8.2,10.2),13]
   ...[-14,0,14].map((s):Disc=>[...field(s,0),15]),...boards.map(([x,z]):Disc=>[x,z,1.5]),...toyCars.map(([x,z]):Disc=>[x,z,1.2])]
 /** No surveyed or inferred tree may stand here. */
 export function centreClear(x:number,z:number){
-  if(worksClear(x,z))return true
+  if(worksClear(x,z)||notesClear(x,z))return true
   if(x<1230||x>2200||z<250||z>1530)return false
   for(const [u,v,r] of cleared)if((x-u)**2+(z-v)**2<r*r)return true
   return false
