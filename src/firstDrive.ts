@@ -89,7 +89,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   let traffic=openingTraffic(actors,world,player)
   if(walking){
     const cars=player.obstacle
-    player.obstacle=(x,z,r,moving)=>obstacle(x,z,r,moving)||cars(x,z,r,moving)
+    player.obstacle=(x,z,r,moving,climb)=>obstacle(x,z,r,moving,climb)||cars(x,z,r,moving)
   }
   const renderer=area?.renderer??(device.mobile?new T.WebGLRenderer({
     canvas:document.querySelector<HTMLCanvasElement>('#game')!,antialias:device.antialias,powerPreference:'high-performance'

@@ -97,8 +97,8 @@ export const schoolTrees:Planting[]=[
   ...[[30,-19.5,11.5,0],[63,-19.5,10,1],[70,-20.5,9,1]].map(([s,o,h,k]):Planting=>[...at(s,o),h,k,2.8]),
 ]
 
-export function gymnasiumBarriers(line:(p:Point,q:Point,r:number)=>void){
-  for(const [a,b] of [...fenceRuns(),...gateLeaves()])line(a,b,.06)
+export function gymnasiumBarriers(line:(p:Point,q:Point,r:number,bridge?:boolean,fence?:number)=>void){
+  for(const [a,b] of [...fenceRuns(),...gateLeaves()])line(a,b,.06,false,fenceHeight)
   // Risalits, portal piers and the landing stand proud of the mapped wall.
   for(const r of [...ends,centre])line(at(r.from+.3,r.out/2),at(r.to-.3,r.out/2),r.out/2)
   for(const side of [-1,1]){

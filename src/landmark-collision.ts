@@ -29,10 +29,11 @@ import {pintaBarriers,pintaFountain} from './pintaPlan.ts'
 import {galleryPiers} from './galleryPlan.ts'
 import {pavedAtPoliak,basinRadius,aprilKiosk,plantings,squarePosts,plazaBoards} from './aprilPlan.ts'
 import {mappedPool,pondOutlet,poolPages} from './basinPlan.ts'
+import {climbs,type Climb} from './fenceClimb.ts'
 import {inside,key,size} from './geography.ts'
 import type {City,Point} from './types.ts'
 
-type Capsule=[a:Point,b:Point,radius:number,bridge:boolean]
+type Capsule=[a:Point,b:Point,radius:number,bridge:boolean,fence:number]
 import {along,axis,midline,outside,roadLevel} from './damba.ts'
 import {apronLength,balkaCentre,radius,depth,dishes,fountainAngle} from './labourParkPlan.ts'
 
@@ -48,13 +49,14 @@ function touches(x:number,z:number,a:Point,b:Point,reach:number){
 // Include adjacent cells at the boundary so a vehicle cannot straddle a barrier.
 export function buildLandmarkObstacles(city:City){
   const cells=new Map<number,Capsule[]>()
-  function line(a:Point,b:Point,radius:number,bridge=false){
+  // `fence` is the height of a fence a walker may climb, 0 for the rest.
+  function line(a:Point,b:Point,radius:number,bridge=false,fence=0){
     const margin=radius+2
     for(let i=Math.floor((Math.min(a[0],b[0])-margin)/size);i<=(Math.max(a[0],b[0])+margin)/size;i++){
       for(let j=Math.floor((Math.min(a[1],b[1])-margin)/size);j<=(Math.max(a[1],b[1])+margin)/size;j++){
         const id=key(i,j)
         if(!cells.has(id))cells.set(id,[])
-        cells.get(id)!.push([a,b,radius,bridge])
+        cells.get(id)!.push([a,b,radius,bridge,fence])
       }
     }
   }
@@ -201,9 +203,9 @@ export function buildLandmarkObstacles(city:City){
   }
   const packed=new Map<number,Float64Array>()
   for(const [id,list] of cells){
-    const arr=new Float64Array(list.length*11)
-    for(let i=0,k=0;i<list.length;i++,k+=11){
-      const [a,b,rad,br]=list[i]
+    const arr=new Float64Array(list.length*12)
+    for(let i=0,k=0;i<list.length;i++,k+=12){
+      const [a,b,rad,br,fence]=list[i]
       const ax=a[0],az=a[1],bx=b[0],bz=b[1],dx=bx-ax,dz=bz-az
       arr[k]=Math.min(ax,bx)-rad
       arr[k+1]=Math.max(ax,bx)+rad
@@ -216,6 +218,7 @@ export function buildLandmarkObstacles(city:City){
       arr[k+8]=dx*dx+dz*dz||1
       arr[k+9]=rad
       arr[k+10]=br?1:0
+      arr[k+11]=fence
     }
     packed.set(id,arr)
   }
@@ -225,7 +228,7 @@ export function buildLandmarkObstacles(city:City){
   const kHalfX=Math.abs(ku)*kw+Math.abs(kv)*kd,kHalfZ=Math.abs(kv)*kw+Math.abs(ku)*kd
   // Traffic, walkers and the camera ask this thousands of times a second.
   // Nothing here allocates, so phones do not pay for it in collector pauses.
-  return (x:number,z:number,r:number,height?:number)=>{
+  return (x:number,z:number,r:number,height?:number,climb?:Climb)=>{
     const kdx=x-kx,kdz=z-kz
     if(Math.abs(kdx)<kHalfX+r&&Math.abs(kdz)<kHalfZ+r){
       const a=Math.max(0,Math.abs(kdx*ku+kdz*kv)-kw)
@@ -242,7 +245,7 @@ export function buildLandmarkObstacles(city:City){
     }
     const c=packed.get(id)
     if(!c)return false
-    for(let k=0;k<c.length;k+=11){
+    for(let k=0;k<c.length;k+=12){
       if(x<c[k]-r||x>c[k+1]+r||z<c[k+2]-r||z>c[k+3]+r)continue
       const reach=r+c[k+9]
       if(!(reach>0))continue
@@ -256,7 +259,7 @@ export function buildLandmarkObstacles(city:City){
         else if(u>1)u=1
         ox=x-ax-dx*u;oz=z-az-dz*u
       }
-      if(ox*ox+oz*oz>=reach*reach)continue
+      if(ox*ox+oz*oz>=reach*reach||climbs(climb,c[k+11]))continue
       if(!c[k+10])return true
       if(height!==undefined){
         if(height>=roadLevel(along(x,z))-2)return true

@@ -114,7 +114,7 @@ export function enclosures(world:World,cell:Cell,lod:number,blocks:Blocker[]):T.
       const samples=Math.ceil(len/.45)
       for(let k=0;k<=samples;k++){
         const u=k*len/samples,s=x+u*dx,t=z+u*dz
-        if(local(s,t,1.5))blocks.push([s,t,.082])
+        if(local(s,t,1.5))blocks.push([s,t,.082,undefined,undefined,h+.12])
       }
       const bays=Math.ceil(len/2.68),width=len/bays
       for(let i=0;i<=bays;i++){

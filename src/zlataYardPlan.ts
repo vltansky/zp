@@ -35,11 +35,11 @@ export function addZlataYard(city:City){
   return {...city,areas:[...city.areas,zlataPath]}
 }
 
-export function zlataBarriers(line:(a:Point,b:Point,r:number)=>void){
+export function zlataBarriers(line:(a:Point,b:Point,r:number,bridge?:boolean,fence?:number)=>void){
   for(const p of zlataCanopyPosts)line(p,p,.055)
   for(const p of zlataGate)line(p,p,.33)
   for(const p of zlataBollards)line(p,p,.078)
-  line(zlataFence[0],zlataFence[1],.07)
-  line(zlataFence[1],zlataFence[2],.07)
+  line(zlataFence[0],zlataFence[1],.07,false,1.3)
+  line(zlataFence[1],zlataFence[2],.07,false,1.3)
   line(zlataAt(-4.45,5.06),zlataAt(-2.85,5.06),.26)
 }

@@ -11,7 +11,8 @@ import {wireMaterial,wiresLast} from './thinWires.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
-export type Blocker=[x:number,z:number,r:number,mass?:number,car?:Parked]
+// `fence` is the height of a fence made of these, see fenceClimb.ts.
+export type Blocker=[x:number,z:number,r:number,mass?:number,car?:Parked,fence?:number]
 export const up=new T.Vector3(0,1,0)
 const depth=new T.Vector3(0,0,1)
 export const box=new T.BoxGeometry(),plane=new T.PlaneGeometry()

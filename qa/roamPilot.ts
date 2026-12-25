@@ -4,6 +4,7 @@ import {street,type Blocker} from '../src/street.ts'
 import {enclosures} from '../src/enclosures.ts'
 import {courtyard} from '../src/courtyard.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import type {Climb} from '../src/fenceClimb.ts'
 import {blockAt,overlapsBlock} from '../src/blockContact.ts'
 import {LooseCars,released} from '../src/looseCars.ts'
 import {targetAt} from '../src/contactTargets.ts'
@@ -41,7 +42,7 @@ export class Robot{
     const fixed=(x:number,z:number,r:number)=>this.block(x,z,r)||this.landmark(x,z,r,w.ground(x,z))
     this.loose=new LooseCars(w,fixed,(x,z,r,except)=>targetAt(w,district,[],x,z,r,movers,except))
     const movers={shove:()=>{},loose:this.loose}
-    p.obstacle=(x,z,r)=>this.block(x,z,r)||this.landmark(x,z,r,p.y)||this.loose.obstacle(x,z,r)
+    p.obstacle=(x,z,r,_moving,climb)=>this.block(x,z,r,climb)||this.landmark(x,z,r,p.y,climb)||this.loose.obstacle(x,z,r)
     p.vehicleTarget=(x,z,r)=>targetAt(w,district,[],x,z,r,movers)
   }
   // The blocks a street page would hold, built the way District.assemble does.
@@ -60,11 +61,11 @@ export class Robot{
     tag('enclosures',()=>enclosures(this.world,cell,0,blocks))
     tag('courtyard',()=>courtyard(this.world,cell,0,blocks))
   }
-  private block(x:number,z:number,r:number){
+  private block(x:number,z:number,r:number,climb?:Climb){
     const m=r+2.8
     for(let i=Math.floor((x-m)/size);i<=Math.floor((x+m)/size);i++)
       for(let j=Math.floor((z-m)/size);j<=Math.floor((z+m)/size);j++)this.page(i,j)
-    return overlapsBlock(this.pages,x,z,r)
+    return overlapsBlock(this.pages,x,z,r,climb)
   }
   // Names the first thing that stops a probe, in the order Player.free asks.
   blame(x:number,z:number,r:number):string|undefined{

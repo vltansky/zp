@@ -102,11 +102,11 @@ export function unityRim(roads:Road[]){
   return result
 }
 
-export function unityBarriers(roads:Road[],line:(a:Point,b:Point,r:number)=>void){
+export function unityBarriers(roads:Road[],line:(a:Point,b:Point,r:number,bridge?:boolean,fence?:number)=>void){
   line(pole,pole,.73)
   // Only the two feet meet the pavement. Keep the opening traversable.
   for(const side of [-1,1])line(ringPoint(side*1.5),ringPoint(side*2.32),.49)
-  for(const [a,b] of unityRim(roads))line(a,b,.065)
+  for(const [a,b] of unityRim(roads))line(a,b,.065,false,1.1)
   for(const {p:[x,z],yaw} of displays){
     const end=(s:number):Point=>[x+s*Math.sin(yaw),z+s*Math.cos(yaw)]
     line(end(-.52),end(.52),.72)

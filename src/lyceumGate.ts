@@ -46,5 +46,5 @@ export function lyceumGate(w:Pick<World,'height'>,b:Pick<Batch,'block'|'rod'>,bl
     gate(0,.948,.322,.052,.064,.04,0x645348)
     for(const side of [-1,1])gate(side*.097,.948,.046,.089,.081,.026,red)
   }
-  for(let k=-5;k<=5;k++)blocks.push([10.35+.28*k,-108.17-.35*k,.11])
+  for(let k=-5;k<=5;k++)blocks.push([10.35+.28*k,-108.17-.35*k,.11,undefined,undefined,2.09])
 }

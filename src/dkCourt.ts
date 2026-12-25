@@ -28,15 +28,15 @@ type Part=(x:number,y:number,z:number,w:number,h:number,d:number,color:number,an
 
 export function dkYard(height:Elevation,local:Local,part:Part,blocks:Blocker[],lod:number){
   // Duplicate collision at the 128 m seam, but give each visible part one owner.
-  const post=(x:number,z:number,r:number)=>{
-    if(local(x,z,r+1.5))blocks.push([x,z,r])
+  const post=(x:number,z:number,r:number,fence?:number)=>{
+    if(local(x,z,r+1.5))blocks.push([x,z,r,undefined,undefined,fence])
   }
-  function line(a:Point,b:Point,r:number){
+  function line(a:Point,b:Point,r:number,fence?:number){
     const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.39)
-    for(let i=0;i<=n;i++)post(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r)
+    for(let i=0;i<=n;i++)post(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r,fence)
   }
   function sheets(a:Point,b:Point){
-    line(a,b,.09)
+    line(a,b,.09,2.12)
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
     const n=Math.ceil(length/1.72),w=length/n
     for(let i=0;i<n;i++){

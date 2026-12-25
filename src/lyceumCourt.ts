@@ -69,12 +69,12 @@ export function lyceumVerge(w:Pick<World,'height'>,b:Pick<Batch,'rod'>,blocks:Bl
     for(let i=0;i<=n;i++){
       const [a,,c]=at(i,0)
       b.rod(...at(i,-.076),...at(i,.439),.038,0x437d8e)
-      blocks.push([a,c,.054])
+      blocks.push([a,c,.054,undefined,undefined,.44])
       if(i===n)continue
       for(const y of [.111,.417])b.rod(...at(i,y),...at(i+1,y),.032,0xd5b559)
       for(let k=1;k<5;k++){
         const [u,,v]=at(i+k/5,0)
-        blocks.push([u,v,.034])
+        blocks.push([u,v,.034,undefined,undefined,.44])
       }
     }
   }

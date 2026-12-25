@@ -9,6 +9,7 @@ import {PageBatches} from './pageBatches.ts'
 import {coalesceInstanced} from './coalesceInstanced.ts'
 import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
+import type {Climb} from './fenceClimb.ts'
 import {stride} from './frontageLod.ts'
 import {inView,rectDistance,select,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
@@ -508,7 +509,7 @@ export class District{
     // Let the worker continue while the remaining landmarks are built.
     if(!opening)this.plan(this.queue.concat(this.ahead))
   }
-  obstacle=(x:number,z:number,r:number)=>overlapsBlock(this.pages,x,z,r)
+  obstacle=(x:number,z:number,r:number,climb?:Climb)=>overlapsBlock(this.pages,x,z,r,climb)
   private collisionReady(x:number,z:number,margin:number,requirePages=false){
     for(let i=Math.floor((x-margin)/size);i<=Math.floor((x+margin)/size);i++){
       for(let j=Math.floor((z-margin)/size);j<=Math.floor((z+margin)/size);j++){
@@ -519,5 +520,5 @@ export class District{
   }
   // Match the margin used by street collision owners across page seams.
   // A failed download must not let the player enter approximate collision.
-  playerObstacle=(x:number,z:number,r:number)=>!this.collisionReady(x,z,r+2.8)||this.obstacle(x,z,r)
+  playerObstacle=(x:number,z:number,r:number,climb?:Climb)=>!this.collisionReady(x,z,r+2.8)||this.obstacle(x,z,r,climb)
 }

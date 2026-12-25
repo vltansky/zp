@@ -47,13 +47,13 @@ export function lobanovKindergarten(building:Building):Building{
   return building.id===ryabaId?{...building,p:ryabaOutline,levels:2,material:'brick',colour:'#aa9676',roof:'hipped'}:building
 }
 
-export function lobanovBarriers(city:City,line:(a:Point,b:Point,r:number)=>void){
+export function lobanovBarriers(city:City,line:(a:Point,b:Point,r:number,bridge?:boolean,fence?:number)=>void){
   if(city.buildings.some(b=>b.id===ryabaId)){
     for(let i=0;i<poolRing.length;i++)line(poolRing[i],poolRing[(i+1)%poolRing.length],.12)
     line(ryabaFrog,ryabaFrog,.42)
-    line(ryabaFence[0],ryabaFence[1],.14)
-    line(ryabaFence[2],ryabaFence[3],.14)
-    for(const p of ryabaFence)line(p,p,.28)
+    line(ryabaFence[0],ryabaFence[1],.14,false,1.3)
+    line(ryabaFence[2],ryabaFence[3],.14,false,1.3)
+    for(const p of ryabaFence)line(p,p,.28,false,1.3)
   }
   if(city.buildings.some(b=>b.id===sportyId)){
     for(let i=0;i<sportyBed.length;i++)line(sportyBed[i],sportyBed[(i+1)%sportyBed.length],.055)

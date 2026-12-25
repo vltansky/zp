@@ -21,7 +21,7 @@ export function laneBorder(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:numbe
     const count=Math.round(span/1.27),step=span/count
     const colour=span<5?0x496657:0x41645e
     const points=edgePoints(plot)
-    for(const [x,z] of points)blocks.push([x,z,.185])
+    for(const [x,z] of points)blocks.push([x,z,.185,undefined,undefined,.47])
     for(let i=0;i<=count;i++){
       const u=i*step-span*.5,g=ground(u,0)
       block([u,g+.19,0],.052,.52,.052,colour,0,round)

@@ -1,4 +1,5 @@
 import {size} from './grid.ts'
+import {climbs,type Climb} from './fenceClimb.ts'
 import type {Cell} from './geography.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
@@ -58,12 +59,13 @@ export function lots(cell:Cell):Lot[]{
   return list
 }
 
-export function lotBlocked(cell:Cell,x:number,z:number,radius:number){
+export function lotBlocked(cell:Cell,x:number,z:number,radius:number,climb?:Climb){
   const reach=radius+.06
-  for(const {solid} of lots(cell))for(const [a,b,u,v] of solid){
+  // Gates stand a little taller than their fence.
+  for(const {solid,style,gate} of lots(cell))for(const [a,b,u,v] of solid){
     if(x<Math.min(a,u)-reach||x>Math.max(a,u)+reach||z<Math.min(b,v)-reach||z>Math.max(b,v)+reach)continue
     const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
-    if(Math.hypot(x-a-dx*t,z-b-dz*t)<reach)return true
+    if(Math.hypot(x-a-dx*t,z-b-dz*t)<reach&&!climbs(climb,styles[style].height+(gate?.22:.06)))return true
   }
   return false
 }

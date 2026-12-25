@@ -1,5 +1,6 @@
 import {key,size} from './geography.ts'
 import type {Blocker} from './street.ts'
+import {climbs,type Climb} from './fenceClimb.ts'
 import {isReleased} from './looseCars.ts'
 
 // A page holds hundreds of blocks and every walker, car and wheel asks about
@@ -27,15 +28,15 @@ function gridOf(blocks:Blocker[]){
 }
 
 // The earliest block in the page's own order, the one a full scan would meet.
-function blockIn(blocks:Blocker[],x:number,z:number,r:number){
+function blockIn(blocks:Blocker[],x:number,z:number,r:number,climb?:Climb){
   const squares=gridOf(blocks)
   let first=blocks.length
   for(let i=cell(x-r);i<=cell(x+r);i++)for(let j=cell(z-r);j<=cell(z+r);j++){
     for(const n of squares.get(at(i,j))??[]){
       if(n>=first)break
-      const [a,b,d,,car]=blocks[n]
+      const [a,b,d,,car,fence]=blocks[n]
       // A parked car's blocks go with it once it is pushed loose.
-      if((x-a)**2+(z-b)**2<(r+d)**2&&!(car&&isReleased(car[0],car[2])))first=n
+      if((x-a)**2+(z-b)**2<(r+d)**2&&!(car&&isReleased(car[0],car[2]))&&!climbs(climb,fence))first=n
     }
   }
   return first<blocks.length?blocks[first]:undefined
@@ -43,17 +44,17 @@ function blockIn(blocks:Blocker[],x:number,z:number,r:number){
 
 // Seats belong to the page holding their midpoint. The end of a long
 // bench, and a basket set beside it, can extend into the adjacent page.
-export function blockAt(pages:ReadonlyMap<number,{blocks:Blocker[]}>,x:number,z:number,r:number){
+export function blockAt(pages:ReadonlyMap<number,{blocks:Blocker[]}>,x:number,z:number,r:number,climb?:Climb){
   const margin=r+2.8
   for(let i=Math.floor((x-margin)/size);i<=Math.floor((x+margin)/size);i++){
     for(let j=Math.floor((z-margin)/size);j<=Math.floor((z+margin)/size);j++){
       const page=pages.get(key(i,j))
-      const block=page&&blockIn(page.blocks,x,z,r)
+      const block=page&&blockIn(page.blocks,x,z,r,climb)
       if(block)return block
     }
   }
 }
 
-export function overlapsBlock(pages:ReadonlyMap<number,{blocks:Blocker[]}>,x:number,z:number,r:number){
-  return !!blockAt(pages,x,z,r)
+export function overlapsBlock(pages:ReadonlyMap<number,{blocks:Blocker[]}>,x:number,z:number,r:number,climb?:Climb){
+  return !!blockAt(pages,x,z,r,climb)
 }

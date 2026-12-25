@@ -1,4 +1,6 @@
 import {lotBlocked} from './lotFence.ts'
+import {climbs,type Climb} from './fenceClimb.ts'
+import {barrierHeight} from './barrierStyle.ts'
 import {expandEnvelopes} from './districtBuildings.ts'
 import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
 import {railBlocked,railFloor} from './railCollision.ts'
@@ -899,7 +901,8 @@ export class World {
   // `level` is the moving body's own height for deck rails, so a street
   // under a raised deck stays open. Camera rays pass it as cameraY.
   // Estimated yard fences stop bodies. A surveyed crown may hang over one.
-  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true) {
+  // With `climb`, fences a walker can get over do not count as walls.
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
     const cityBounds=this.city.bounds
     if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
@@ -973,10 +976,10 @@ export class World {
       const fences=this.fences(cell)
       for(let n=0,k=0;n<solids.length;n++,k+=4){
         if(x<fences[k]-radius||z<fences[k+1]-radius||x>fences[k+2]+radius||z>fences[k+3]+radius)continue
-        if(detailBlocked(solids[n],x,z,radius))return true
+        if(detailBlocked(solids[n],x,z,radius)&&!(climb&&climbs(climb,barrierHeight(solids[n]))))return true
       }
     }
-    if(fences&&cell.lots&&lotBlocked(cell,x,z,radius))return true
+    if(fences&&cell.lots&&lotBlocked(cell,x,z,radius,climb))return true
     const walls=cell.walls
     if(walls.length){
       const boxes=this.boxes(cell),r2=radius>0?radius*radius:-1

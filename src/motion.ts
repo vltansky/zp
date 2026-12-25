@@ -11,6 +11,7 @@ import {mouthAt,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
 import type {Place,Point} from './types.ts'
 import type {CafeSeat} from './cafeSeats.ts'
+import {climbReach,haul,tuck,type Climb,type Vault} from './fenceClimb.ts'
 // Take-off speed of each jump on foot, about 0.68 m at 9.81 m/s² with the
 // key held. The air jump repeats it, so a double jump from the apex reaches
 // about 1.36 m.
@@ -39,6 +40,9 @@ export class Player extends Handling {
   private ledge=0
   private queued=0
   private rising=false
+  // Climbing over a fence. The way across was clear when it started, so
+  // nothing can leave the player inside the fence.
+  vault?:Vault
   // Save a dry pose before the first bumper crosses the bank. A jump may
   // also clear the water completely before the player's feet touch down.
   private bank?:{x:number;z:number;y:number;yaw:number}
@@ -82,6 +86,7 @@ export class Player extends Handling {
     this.bank=undefined;this.sinking=0
     this.impactDelay=0;this.impact=undefined;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
+    this.vault=undefined
   }
   world:World
   trip?:Trip
@@ -120,13 +125,14 @@ export class Player extends Handling {
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
-  obstacle:(x:number,z:number,r:number,moving?:boolean)=>boolean=()=>false
+  obstacle:(x:number,z:number,r:number,moving?:boolean,climb?:Climb)=>boolean=()=>false
   // Carry a jump across the survey switch without treating a held
   // button as another press or spending the remaining air jump.
   resumeWalk(from:Player){
     this.vertical=from.vertical;this.airJump=from.airJump
     this.jumpHeld=from.jumpHeld;this.ledge=from.ledge
     this.queued=from.queued;this.rising=from.rising
+    this.vault=from.vault
   }
   constructor(w:World){super();this.world=w}
   inClub=false
@@ -147,7 +153,7 @@ export class Player extends Handling {
     this.pitch=-.12
     return true
   }
-  free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false){
+  free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false,climb?:Climb){
     if(this.inClub)return !driving&&clubClear(x,z)
     if(this.roof)return !driving&&onDeck(this.roof.b,x,z,.45)&&!this.craft?.solid(x,z,.32)
     if(!driving){
@@ -155,7 +161,7 @@ export class Player extends Handling {
         const step=this.passage.sample(x,z)
         if(step)return !this.people(x,z,.32,step.y)&&(!step.top||!this.obstacle(x,z,.32))
         if(!this.passage.exit(x,z))return false
-      }else if(mouthAt(x,z))return !this.obstacle(x,z,.32)
+      }else if(mouthAt(x,z))return !this.obstacle(x,z,.32,false,climb)
     }
     const r=driving?.93:.32
     for(const off of (driving?[0,1.17,-1.17]:[0])){
@@ -165,7 +171,7 @@ export class Player extends Handling {
       // Deck rails test the actor's own level: the street under a raised
       // road deck stays open, the kerb beside its carriageway does not.
       const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz,this.y)
-      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving))||this.obstacle(px,pz,r,moving&&driving))return false
+      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving),true,climb)||this.obstacle(px,pz,r,moving&&driving,climb))return false
       // Only real movement may enter the Dnipro. Spawns and lane recovery
       // require solid footing. Keep ungraded pools and fountains solid.
       if(this.world.wet(px,pz,this.y)){
@@ -256,6 +262,35 @@ export class Player extends Handling {
     this.speed=this.side=this.steer=this.vertical=this.view=0
     return true
   }
+  // Look across the fence along a blocked step. The far side must be free,
+  // dry and close enough to its ground that the player can climb back.
+  private overFence(dx:number,dz:number):Vault|undefined{
+    if(this.roof||this.passage)return
+    const w=this.world,step=Math.hypot(dx,dz),u=dx/step,v=dz/step
+    const climb:Climb={top:0},near=w.ground(this.x,this.z,this.y)
+    let high=near
+    for(let length=.1;length<1.95;length+=.1){
+      const x=this.x+u*length,z=this.z+v*length
+      if(!this.free(x,z,false,this.yaw,false,climb))return
+      const floor=w.ground(x,z,this.y)
+      high=Math.max(high,floor)
+      if(!climb.top||!this.free(x,z))continue
+      const top=high+climb.top
+      if(top-Math.min(near,floor)>climbReach+.3)return
+      return {x:this.x,z:this.z,u,v,length,top,done:0,pace:Math.max(2.3,Math.min(4.2,step))}
+    }
+  }
+  private climbOver(over:Vault,dt:number){
+    const crest=over.top-tuck
+    // Anything but zero: feet off the ground, no steps and no landing yet.
+    this.vertical=1
+    if(this.y<crest)this.y=Math.min(crest,this.y+haul*dt)
+    if(this.y<crest-.12)return
+    over.done=Math.min(over.length,over.done+over.pace*dt)
+    this.x=over.x+over.u*over.done;this.z=over.z+over.v*over.done
+    if(over.done<over.length)return
+    this.vault=undefined;this.vertical=0;this.airJump=true;this.queued=0;this.rising=false
+  }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
     if(dt<=0)return
     if(this.craft?.active){this.craft.tick(this,dt,{f,s,up:this.lift},wet);return}
@@ -263,6 +298,7 @@ export class Player extends Handling {
     const press=brake&&!this.jumpHeld
     this.jumpHeld=brake
     if(this.trip||this.seat)return
+    if(this.vault&&!this.drive){this.climbOver(this.vault,dt);return}
     const w=this.world
     if(this.sinking&&this.bank){
       this.sinking+=dt
@@ -326,6 +362,14 @@ export class Player extends Handling {
       if((dx||dz)&&this.free(this.x+dx,this.z+dz,false,this.yaw,true)){
         this.x+=dx;this.z+=dz
       }else if(dx||dz){
+        // A jump into a fence goes over it. Aim with the stick, not with the
+        // speed, which a slide along the fence has already bent.
+        const airborne=this.vertical>0||!grounded
+        if(airborne&&(f||s)){
+          const pace=Math.max(1,Math.hypot(this.speed,this.side)),turn=this.yaw+Math.atan2(s,f)
+          this.vault=this.overFence(pace*Math.sin(turn),-pace*Math.cos(turn))
+          if(this.vault){this.climbOver(this.vault,dt);return}
+        }
         if(this.free(this.x+dx,this.z,false,this.yaw,true))this.x+=dx
         else if(this.free(this.x,this.z+dz,false,this.yaw,true))this.z+=dz
       }
