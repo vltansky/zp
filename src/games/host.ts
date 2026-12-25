@@ -7,6 +7,7 @@ import {device} from '../deviceProfile.ts'
 import {walkGuide} from '../polyakWalk.ts'
 import {along} from '../navigation.ts'
 import type {createDesk} from './index.ts'
+import {telemetry} from '../telemetry.ts'
 import {giverMark} from './giverMark.ts'
 import {givers,waiting,type Giver} from './givers.ts'
 import {parse,storageKey} from './progress.ts'
@@ -113,10 +114,11 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     loading=true
     try{
       desk??=(await import('./index.ts')).createDesk(stage)
+      telemetry?.used('games',who?'person':'menu')
       if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
-    catch(error){console.error('games',error);ui.toast('Завдання не завантажилися. Перевірте з’єднання')}
+    catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast('Завдання не завантажилися. Перевірте з’єднання')}
     finally{loading=false}
   }
   ui.openGames=()=>void open()

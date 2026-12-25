@@ -1,5 +1,6 @@
 import type {Controls} from './control.ts'
 import type {Hud} from './cityHud.ts'
+import {telemetry} from './telemetry.ts'
 
 export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void){
   const panel=document.createElement('section')
@@ -83,6 +84,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     close(false)
     notice.value='Надсилання…'
     send(text,uncertain)
+    telemetry?.used('chat') // Only that a message was sent, never its text.
   }
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{

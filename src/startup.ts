@@ -2,6 +2,7 @@ import type {arrivalCamera} from './arrivalCamera.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
+import {telemetry} from './telemetry.ts'
 
 type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
@@ -26,6 +27,7 @@ function retryButton(){
   const retry=document.createElement('button')
   retry.textContent='Повторити'
   retry.onclick=()=>{
+    telemetry?.fault('retry',previous)
     try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
     location.reload()
   }
@@ -35,6 +37,7 @@ function retryButton(){
 function showStalledLoading(){
   const meter=loadingMeter()
   if(!meter)return
+  telemetry?.fault('stalled',previous)
   const warning=document.createElement('div')
   warning.id='loadingWarning'
   warning.append('Завантаження триває довше, ніж зазвичай.',retryButton())
@@ -49,6 +52,7 @@ export function progress(n:number){
   if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
   previous=n
+  telemetry?.loading(stage??'city',n,startup.began)
   clearTimeout(stalledTimer)
   document.getElementById('loadingWarning')?.remove()
   // Street readiness is followed by a new set of milestones for mobile.

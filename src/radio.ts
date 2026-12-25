@@ -1,5 +1,6 @@
 import themeUrl from '../assets/khorta-menu.mp3'
 import type {Player} from './motion.ts'
+import {telemetry} from './telemetry.ts'
 import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
 // Live broadcasts on the internet. The game's own stations are in radioOwn.ts.
@@ -199,6 +200,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   }
   // A dead stream or no network leaves the car with the game's own station.
   const fallBack=()=>{
+    telemetry?.fault('radio')
     stop()
     spare=ownStations[0].id
     notify('Прямий ефір недоступний · грає '+ownStations[0].name,3600)
@@ -213,11 +215,13 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   // A choice made on foot, or against the driver's taste, goes to earphones.
   const chosen=()=>{
     enabled=true;spare=''
+    telemetry?.used('radio',select.value)
     if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
     tune(0,true)
   }
   const turnOff=()=>{
     enabled=earphones=false
+    telemetry?.used('radio','off')
     tune()
     notify('Радіо вимкнено')
   }
@@ -232,6 +236,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   music.checked=musicOn
   music.onchange=()=>{
     musicOn=music.checked
+    if(!musicOn)telemetry?.used('off','radio')
     try{localStorage.setItem('zp-music',musicOn?'1':'0')}catch{/* Keep the choice for this tab. */}
     if(intro)intro.muted=sound.muted||!musicOn
     tune()

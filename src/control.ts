@@ -38,6 +38,7 @@ import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
 import {deckTremor} from './deckTremor.ts'
 import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
+import {telemetry} from './telemetry.ts'
 import {bindings,escapeAction,forecasts,gestures,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
@@ -280,9 +281,10 @@ export class Controls{
     }
     // Keep the current view until its destination is ready. Closing that
     // view or changing destination invalidates the deferred action.
+    const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id)}
     const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void)=>{
       cancelArrival()
-      const failure=()=>this.toast('Не вдалося завантажити місце')
+      const failure=()=>{telemetry?.fault('place');this.toast('Не вдалося завантажити місце')}
       let ready:Promise<unknown>|undefined
       try{ready=prefetch?.(...p)}catch{failure();return}
       if(!ready){action();return}
@@ -296,6 +298,7 @@ export class Controls{
     }
     const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>afterDestination(hit.target,search.dialog,()=>{
       const spot=arriveAt(player,jump,hit)
+      telemetry?.used('travel',spot?'search':'search-blocked')
       search.dialog.close();menu.close()
       this.mode();atlas.goal=undefined
       this.toast(spot?hit.label:'Немає вільного місця поруч')
@@ -310,6 +313,7 @@ export class Controls{
       this.release();this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
+      telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
         atlas.fit();atlas.render()
@@ -366,6 +370,7 @@ export class Controls{
     const showOverlook=()=>{
       cancelArrival()
       if(places.open){places.close();return}
+      telemetry?.used('open','overlook')
       this.release();this.paused=true
       document.body.classList.remove('clean')
       if(document.pointerLockElement)document.exitPointerLock()
@@ -400,6 +405,7 @@ export class Controls{
     el('full').onclick=el('fullBtn').onclick=async()=>{
       try{
         await toggleFullscreen()
+        telemetry?.used('fullscreen')
         if(this.touch&&inFullscreen(document))await lockLandscape()
       }catch{this.toast('У цьому вікні повноекранний режим недоступний')}
       fullBtn()
@@ -442,7 +448,7 @@ export class Controls{
       const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
-        jump(p,view);this.mode();atlas.goal=undefined;places.close();menu.close()
+        jump(p,view);went('map',p.id);this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
     el('pose').onclick=()=>{
@@ -450,6 +456,7 @@ export class Controls{
       if(!v)return
       afterDestination([v.x,v.z],places,()=>{
         jump({...p,p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
+        went('photo-view',p.id)
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
@@ -458,6 +465,7 @@ export class Controls{
       afterDestination(path[0],places,()=>{
         jump({...p,p:path[0],target:path[1]})
         atlas.guideWalk(path)
+        telemetry?.used('route',(timed?'timed-':'walk-')+p.id)
         if(timed&&atlas.walk)atlas.timed={route:p.id,drive:false,elapsed:0}
         this.mode();places.close();menu.close()
       })
@@ -470,11 +478,11 @@ export class Controls{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast('Немає місця для старту')}
-        if(atlas.walk)atlas.timed={route:p.id,drive:true,elapsed:0}
+        if(atlas.walk){atlas.timed={route:p.id,drive:true,elapsed:0};telemetry?.used('route','timed-'+p.id)}
         this.mode();places.close();menu.close()
       })
     }
-    el('mark').onclick=()=>{atlas.goal=atlas.selection.p;places.close();settings.close();menu.close()}
+    el('mark').onclick=()=>{telemetry?.used('goal','set');atlas.goal=atlas.selection.p;places.close();settings.close();menu.close()}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Вулиці':'Супутник';atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
@@ -539,6 +547,7 @@ export class Controls{
       const t=list[i]
       hide()
       if(i===activeTransport(list,player))return
+      telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
       if(t.kind==='boat'||t.kind==='heli'){this.vessels?.guide(t.kind);return}
@@ -577,8 +586,8 @@ export class Controls{
       this.clock.reset()
       paint();resize()
     }
-    for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting()}
-    for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting()}
+    for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}
+    for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
     const look=el<HTMLInputElement>('sensitivity')
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
     const wheel=el<HTMLInputElement>('steering')
@@ -592,6 +601,8 @@ export class Controls{
     }
     hour.onblur=()=>{hour.value=clock(sky.hour)}
     for(const k of ['time','weather','quality'])el(k).oninput=lighting
+    // Jobs set the weather through the same fields; only a person's own choice counts.
+    el('quality').addEventListener('change',e=>{if(e.isTrusted)telemetry?.used('quality',['low','medium','high'][sky.quality??1])})
     el<HTMLSelectElement>('weather').value=sky.weather
     el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
@@ -602,6 +613,7 @@ export class Controls{
     traffic.onchange=()=>{
       if(!traffic.checked&&player.trip)el('mode').click()
       this.traffic=traffic.checked
+      if(!traffic.checked)telemetry?.used('off','traffic')
     }
     const city=el<HTMLInputElement>('citySound')
     // Each start gets a token. A start that resolves after the player
@@ -625,6 +637,7 @@ export class Controls{
       }catch(error){
         void audio?.close()
         console.error('city sound',error)
+        telemetry?.fault('sound',error)
         if(token!==starting)return
         city.checked=false
         this.ambience?.close()
@@ -636,6 +649,7 @@ export class Controls{
       gesture.abort()
       this.ambience?.close()
       this.ambience=undefined
+      if(!city.checked)telemetry?.used('off','city-sound')
       starting++
       if(city.checked)void start()
     }
@@ -655,14 +669,14 @@ export class Controls{
           const audio=this.audio
           void import('./engineSound.ts').then(({engineSound})=>{
             if(this.audio===audio)this.engine=engineSound(audio,player.world)
-          }).catch(error=>{console.error('engine sound',error);engineLoading=false})
+          }).catch(error=>{console.error('engine sound',error);telemetry?.fault('sound',error);engineLoading=false})
         }
       }
       if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
     }
     const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start();if(engineBox.checked)engine()}
     for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
-    engineBox.onchange=engine
+    engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
     el('horn').onclick=()=>{
       if(!player.drive||this.paused)return
       if(sound.muted){this.toast('Звук вимкнено');return}
@@ -672,6 +686,7 @@ export class Controls{
     el('recover').onclick=()=>{
       if(!player.drive)return
       if(settings.open)settings.close()
+      telemetry?.used('recover')
       if(!player.recover()){this.toast('Немає вільної смуги поруч');return}
       if(atlas.timed)atlas.goal=undefined
       this.release();this.toast('Авто відновлено')
@@ -687,6 +702,7 @@ export class Controls{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
         if(!car||!boardPlayer(player,car)){this.toast('Підійдіть до відчинених дверей на зупинці');return}
+        telemetry?.used('ride','bus')
         atlas.goal=undefined;this.release()
       }
       this.mode()
@@ -698,6 +714,7 @@ export class Controls{
       const seat=player.drive||player.trip?undefined:nearestSeat(player.world,[player.x,player.z])
       if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
+      telemetry?.used('cafe','sit')
       const where=seat.venue?'«'+seat.venue+'»':'Кафе'
       this.toast(where+(seat.drink==='beer'?' · ось ваше пиво':' · ось ваша кава'))
       this.mode()
@@ -709,6 +726,7 @@ export class Controls{
     el('cheer').onclick=()=>{
       if(this.paused||!player.seat||!this.drink?.cheer())return
       const names=this.company()
+      telemetry?.used('cafe',names.length?'cheer-together':'cheer')
       this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
       // The glass across the table rings only with someone sitting there.
       if(names.length)clink(this.audio,sound.muted)
@@ -717,7 +735,7 @@ export class Controls{
       if(this.vessels?.use())return
       if(player.visitClub()){
         this.release();this.mode()
-        if(player.inClub)this.toast('Ігротека · спогад')
+        if(player.inClub){telemetry?.used('club');this.toast('Ігротека · спогад')}
         return
       }
       if(player.trip){
@@ -741,6 +759,7 @@ export class Controls{
         afterDestination([x,z],settings,()=>{
           select(home)
           jump({...home,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},view)
+          went('home-view',home.id)
           this.release();this.mode();atlas.goal=undefined
         })
       }
@@ -748,7 +767,7 @@ export class Controls{
     }
     el('goHome').onclick=()=>{
       const home=atlas.city.places[0]
-      afterDestination(home.p,settings,()=>{select(home);jump(home);this.mode();atlas.goal=undefined})
+      afterDestination(home.p,settings,()=>{select(home);jump(home);went('go-home',home.id);this.mode();atlas.goal=undefined})
     }
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     el('photo').onclick=()=>{resume(false);this.photo.toggle()}
@@ -1073,6 +1092,7 @@ export class Controls{
           atlas.timed.elapsed+=dt/n
           if(atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
             this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
+            telemetry?.used('route','finished-'+atlas.timed.route)
             atlas.goal=undefined;this.last=0
           }
         }
@@ -1194,6 +1214,7 @@ export class Controls{
       this.nitroGauge()
     }
     if(!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
+      telemetry?.used('goal','reached')
       this.toast('Ви на місці'+(way&&way.walk>25?' · далі пішки '+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }

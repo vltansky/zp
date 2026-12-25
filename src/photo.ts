@@ -3,6 +3,7 @@ import {clamp} from './geography.ts'
 import type {Atmosphere} from './light.ts'
 import type {Player} from './motion.ts'
 import type {Controls} from './control.ts'
+import {telemetry} from './telemetry.ts'
 
 const field=(id:string)=>document.getElementById(id) as HTMLInputElement
 const direction=new Vector3()
@@ -57,6 +58,7 @@ export class Photo {
       document.body.classList.toggle('clean',saved.clean)
     }else{
       if(ui.paused)return
+      telemetry?.used('photo','open')
       this.saved={hour:sky.hour,weather:sky.weather,fov:camera.fov,clean:document.body.classList.contains('clean')}
       document.body.classList.remove('clean')
       camera.getWorldDirection(direction)
@@ -91,6 +93,7 @@ export class Photo {
     if(had.length===album.length)return
     const seen=framed(p.world,{x:c.x,y:c.y,z:c.z,yaw:this.yaw,fov},id=>had.includes(id))
     if(seen&&seen.id===this.aimed){
+      telemetry?.used('album',seen.id)
       this.ui.toast('У фотоальбомі: '+seen.title+' · '+keep(seen.id)+' з '+album.length)
       this.aimed='';this.count()
     }else this.aimed=seen?.id??''
@@ -127,11 +130,12 @@ export class Photo {
     if(!this.pending)return
     this.pending=false
     canvas.toBlob(blob=>{
-      if(!blob){this.ui.toast('Не вдалося зберегти кадр');return}
+      if(!blob){telemetry?.fault('photo');this.ui.toast('Не вдалося зберегти кадр');return}
       const link=document.createElement('a')
       link.href=URL.createObjectURL(blob)
       link.download='Zaporizhzhia-'+Date.now()+'.png'
       link.click()
+      telemetry?.used('photo','saved')
       // Give the browser time to claim the blob before releasing it.
       window.setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     },'image/png')

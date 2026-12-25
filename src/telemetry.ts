@@ -1,20 +1,25 @@
 type Send=(event:string,data?:Record<string,string|number>)=>void
 type Mode='walk'|'drive'|'ride'
+type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
 
 export function meter(send:Send){
-  let started=false, idle=Infinity, seconds=0, frames=0
+  let started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
+  let vehicle:string|undefined, view:string|undefined
   const distance={walk:0,drive:0,ride:0}
   function flush(){
     if(!frames)return
     send('zp_play',{seconds:+seconds.toFixed(3),walk_m:+distance.walk.toFixed(2),
-      drive_m:+distance.drive.toFixed(2),ride_m:+distance.ride.toFixed(2),fps:Math.round(frames/seconds)})
-    seconds=frames=distance.walk=distance.drive=distance.ride=0
+      drive_m:+distance.drive.toFixed(2),ride_m:+distance.ride.toFixed(2),fps:Math.round(frames/seconds),
+      slow_s:+slow.toFixed(3),worst_ms:Math.round(worst*1000),...vehicle&&{vehicle},...view&&{view}})
+    seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
   }
   return {
     flush,
     input(){idle=0},
-    frame(dt:number,active:boolean,meters:number,mode:Mode){
+    frame(dt:number,active:boolean,meters:number,mode:Mode,by?:string,quality?:string){
       if(!active||dt<=0){flush();return}
+      // One record holds one vehicle and one picture quality, so time adds up by either.
+      if(by!==vehicle||quality!==view){flush();vehicle=by;view=quality}
       idle+=dt
       // Ignore suspended frames and discontinuities from spawning or changing places.
       if(dt>2)return
@@ -26,6 +31,9 @@ export function meter(send:Send){
       if(!started){started=true;send('zp_started')}
       seconds+=dt
       frames++
+      // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
+      if(dt>.05)slow+=dt
+      if(dt>worst)worst=dt
       if(seconds>=30)flush()
     }
   }
@@ -57,6 +65,46 @@ export function connectionMeter(send:Send){
   }
 }
 
+// Loading that never ends sends nothing by itself. The first hidden or closed
+// page before the game is ready reports how far it got. A player who comes back
+// still sends zp_ready, so count a run as lost only without one.
+export function loadingMeter(send:Send){
+  let done=false, stage='open', percent=0, began=0
+  return {
+    at(next:string,n:number,since=0){stage=next;percent=n;began=since},
+    ready(){done=true},
+    leave(now:number){
+      if(done)return
+      done=true
+      send('zp_leave',{stage,percent,waited_ms:Math.round(now-began)})
+    }
+  }
+}
+
+// What a visit tried, once per choice: a share of visits, not a count of taps.
+// Callers pass fixed names only. The pattern is a second guard: sentences, addresses
+// and Cyrillic text do not fit it. The cap bounds what one page load can send.
+export function choiceMeter(send:Send){
+  const seen=new Set<string>()
+  return (feature:string,choice='')=>{
+    const key=feature+' '+choice
+    if(seen.size>=80||seen.has(key)||!/^[\w-]{1,24} [\w-]{0,24}$/.test(key))return
+    seen.add(key)
+    send('zp_use',{feature,choice})
+  }
+}
+
+// One start and one ending per attempt. A start without an ending is a closed page.
+export function missionMeter(send:Send){
+  let attempt:{id:string,start:number}|undefined
+  return (id:string,outcome:Outcome,now:number,stars=0)=>{
+    if(outcome==='start')attempt={id,start:now}
+    else if(attempt?.id!==id)return
+    send('zp_mission',{id,outcome,stars,seconds:attempt?Math.round((now-attempt.start)/1000):0})
+    if(outcome!=='start')attempt=undefined
+  }
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
@@ -77,16 +125,18 @@ function connect(){
     else localStorage.setItem(key,run+':'+(Date.now()+30*86400000))
   }catch{/* Private browsing. */}
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
+  // iPads report a Mac with a touch screen.
+  const agent=navigator.userAgent??'',device=/Android|iPhone|iPad|iPod|Mobile/.test(agent)||/Mac/.test(agent)&&navigator.maxTouchPoints>1?'phone':'desktop'
   const send:Send=(event,data)=>{
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,probe,automation,$process_person_profile:false,$geoip_disable:true,...data}})
+        distinct_id,run,build,device,probe,automation,$process_person_profile:false,$geoip_disable:true,...data}})
       // POST survives navigation without cookies, page links or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
-  const play=meter(send),seen=new Set<string>()
+  const play=meter(send),loading=loadingMeter(send),seen=new Set<string>()
   function fault(issue:string,error?:unknown){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
@@ -97,15 +147,17 @@ function connect(){
     seen.add(issue+detail)
     send('zp_fault',{issue,detail})
   }
+  function away(){play.flush();loading.leave(performance.now())}
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   window.addEventListener('error',e=>fault(e.target===window?'runtime':'resource',e.error),true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
   document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)play.flush()})
-  window.addEventListener('pagehide',play.flush)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)away()})
+  window.addEventListener('pagehide',away)
   send('zp_open')
-  return {...play,fault,connection:connectionMeter(send),ready:(began=0)=>send('zp_ready',{load_ms:Math.round(performance.now()-began)})}
+  return {...play,fault,connection:connectionMeter(send),loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
+    ready(began=0){loading.ready();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
 }
 
 function initialize(){

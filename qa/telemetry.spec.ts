@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {meter} from '../src/telemetry.ts'
+import {choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -15,7 +15,7 @@ test('active time and travel are deltas, excluding idle, paused, stalled and jum
   m.frame(.1,true,0,'walk')
   m.flush()
   m.flush()
-  assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10}])
+  assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10,slow_s:.3,worst_ms:100}])
 })
 
 test('input starts a stationary session, background flushes once and passenger time checkpoints',()=>{
@@ -30,18 +30,64 @@ test('input starts a stationary session, background flushes once and passenger t
   assert.deepEqual(events,['zp_started:0','zp_play:0','zp_play:120'])
 })
 
+test('time splits by vehicle and picture quality, and stutter shows beside the average',()=>{
+  const records:any[]=[]
+  const m=meter((event,data)=>{if(event==='zp_play')records.push(data)})
+  m.input()
+  for(let i=0;i<10;i++)m.frame(.0166,true,.1,'walk','foot','high')
+  m.frame(.4,true,1,'drive','VAZ-2101','high')
+  m.frame(.02,true,1,'drive','VAZ-2101','reduced')
+  m.flush()
+  assert.deepEqual(records.map(r=>[r.vehicle,r.view,r.slow_s,r.worst_ms]),
+    [['foot','high',0,17],['VAZ-2101','high',.4,400],['VAZ-2101','reduced',0,20]])
+})
+
+test('an abandoned load reports its last milestone once, and a finished load never does',()=>{
+  const events:any[]=[]
+  const send=(event:string,data?:object)=>{events.push({event,...data})}
+  const gone=loadingMeter(send)
+  gone.at('invite',0)
+  gone.at('city',40,1000)
+  gone.leave(9000)
+  gone.leave(12000)
+  const loaded=loadingMeter(send)
+  loaded.ready()
+  loaded.leave(9000)
+  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,waited_ms:8000}])
+})
+
+test('a choice counts once per visit and cannot carry typed text',()=>{
+  const events:any[]=[]
+  const used=choiceMeter((_event,data)=>events.push(data))
+  used('weather','rain');used('weather','rain');used('weather','snow');used('club')
+  used('place','вулиця Незалежної України, 57');used('place','a@b.com');used('place','12 Main St')
+  assert.deepEqual(events,[{feature:'weather',choice:'rain'},{feature:'weather',choice:'snow'},{feature:'club',choice:''}])
+  for(let i=0;i<200;i++)used('place','p'+i)
+  assert.equal(events.length,80)
+})
+
+test('a job has one start and one ending with its own time',()=>{
+  const events:any[]=[]
+  const job=missionMeter((_event,data)=>events.push(data))
+  job('yard-1','quit',500)
+  job('yard-1','start',1000);job('yard-1','restart',4000)
+  job('yard-1','start',4000);job('yard-1','done',64000,2);job('yard-1','quit',65000)
+  assert.deepEqual(events.map(e=>[e.outcome,e.seconds,e.stars]),[['start',0,0],['restart',3,0],['start',0,0],['done',60,2]])
+})
+
 test('browser events omit private values and respect storage, privacy and offline boundaries',async()=>{
   const {runInNewContext}=await import('node:vm')
   const {stripTypeScriptTypes}=await import('node:module')
   const {readFileSync}=await import('node:fs')
   const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
-  function visit(origin:string,search='',navigator={},pathname='/zp/'){
+  function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false){
     const events:string[]=[]
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
-    runInNewContext(source,{window,document,location:{origin,pathname,search},navigator,URLSearchParams,crypto,
+    runInNewContext(source,{window,document,location:{origin,pathname,search},navigator,URLSearchParams,crypto,performance,
       fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
     for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),{error:new Error('private-text')}))
+    if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
   const site='https://vltansky.com'
@@ -63,6 +109,10 @@ test('browser events omit private values and respect storage, privacy and offlin
     }
   }
   assert.equal(JSON.parse(visit(site,'?telemetry=probe')[0]).properties.automation,'no')
+  const device=(navigator:object)=>JSON.parse(visit(site,'',navigator)[0]).properties.device
+  assert.deepEqual([{},{userAgent:'iPhone'},{userAgent:'Macintosh',maxTouchPoints:5},{userAgent:'Macintosh',maxTouchPoints:0}].map(device),
+    ['desktop','phone','phone','desktop'])
+  assert.deepEqual(visit(site,'',{},'/zp/',true).map(body=>JSON.parse(body).event),['zp_open','zp_fault','zp_leave'])
   const bodies=visit(site)
   assert.equal(JSON.parse(bodies[0]).properties.automation,'no')
   assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])

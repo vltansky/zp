@@ -1,4 +1,5 @@
 import type {Controls} from './control.ts'
+import {telemetry} from './telemetry.ts'
 import type {createCraft,CraftKind} from './craft.ts'
 import type {Boats} from './boats.ts'
 import {craftSound} from './craftSound.ts'
@@ -35,6 +36,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(craft.active)return leave()
     const offer=craft.nearby(p)
     if(!offer||!craft.board(offer,p))return false
+    telemetry?.used('ride',offer.kind)
     ui.atlas.goal=undefined
     ui.release();ui.mode()
     if(offer.kind==='heli')ui.toast('Гвинт розкручується. Зачекайте кілька секунд',3200)

@@ -14,7 +14,7 @@ import {startup,progress,failed,openingInput} from './startup.ts'
 import {landscapeOnFirstTap,landscapePrompt} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
-import './telemetry.ts'
+import {telemetry} from './telemetry.ts'
 
 const downloadTimeout=30000
 
@@ -148,6 +148,7 @@ async function launch(){
       input.stop()
       // An unavailable starter must never strand a player on the title.
       console.warn('Loading the full city directly',error)
+      telemetry?.fault('starter',error)
     }
   }
   if(startup.stage)startup.stage='city'
@@ -202,9 +203,11 @@ async function open(){
     invite.textContent=matchMedia('(hover:hover)').matches?'Натисніть будь-яку клавішу, щоб поїхати':'Торкніться, щоб поїхати'
     document.getElementById('loading')?.append(invite)
     landscapeOnFirstTap()
+    telemetry?.loading('invite',0)
     await gesture()
+    telemetry?.loading('city',0,startup.began)
     invite.remove()
   }else if(!location.search.includes('qa'))await visible()
   await launch()
 }
-open().catch(failed)
+open().catch(error=>{telemetry?.fault('launch',error);failed(error)})

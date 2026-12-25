@@ -553,6 +553,8 @@ async function start(){
     const driving=player.drive
     const spot=landing(x,z,place,true)
     if(!spot)return
+    telemetry?.used('travel','overlook')
+    if(place)telemetry?.used('place',place.id)
     const {x:px,z:pz,yaw:angle}=spot
     arrivalShot.stop()
     player.y=probe.y
@@ -816,7 +818,9 @@ async function start(){
       ui.checkExit()
     }
     telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
-      Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk')
+      Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
+      p.trip?'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
+      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1])
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow

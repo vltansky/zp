@@ -1,4 +1,5 @@
 import type {Controls} from './control.ts'
+import {telemetry} from './telemetry.ts'
 import {revision} from './cityWire.ts'
 import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
@@ -161,8 +162,9 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     manual:()=>setMode('text',false),
     say,
     busy(on){send.disabled=on;dlg.classList.toggle('busy',on);if(on)retry.hidden=true},
-    failed(message){say(message,'error');retry.hidden=false},
+    failed(message){telemetry?.fault('request');say(message,'error');retry.hidden=false},
     sent(result){
+      telemetry?.used('request',result.state==='sent'?'sent':'queued')
       text.value='';method=undefined;keep();counter()
       close()
       ui.toast(result.state==='sent'?'Запит надіслано. Дякуємо!':'Запит збережено на пристрої. Надішлемо, коли буде зв’язок')

@@ -1,3 +1,4 @@
+import {telemetry} from '../telemetry.ts'
 import {icon} from '../controlIcons.ts'
 import {campaign,missions} from './missions.ts'
 import {Progress,before,starsOf} from './progress.ts'
@@ -75,7 +76,7 @@ export function createDesk(stage:Stage){
   }
   async function brief(m:Mission,met=false){
     let game:Game
-    try{({game}=await load[m.kind]())}catch{stage.toast('Не вдалося завантажити гру. Перевірте з’єднання');return}// Offline before the first visit. The list stays open.
+    try{({game}=await load[m.kind]())}catch(error){telemetry?.fault('games',error);stage.toast('Не вдалося завантажити гру. Перевірте з’єднання');return}// Offline before the first visit. The list stays open.
     if(!met&&!dlg.open)return
     const best=progress.best(m.id)
     page({eyebrow:m.place,title:m.title,back:met?()=>dlg.close():()=>list(),
@@ -83,9 +84,11 @@ export function createDesk(stage:Stage){
         '<p class="help">'+esc(game.help(stage.touch))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
       foot:[['Почати',()=>start(m,game)],[met?'Усі завдання':'До списку',()=>list()]]})
   }
+  const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
   function start(m:Mission,game:Game){
     if(starting)return
     starting=true
+    if(run)report(run.mission.id,'restart')
     stop()
     try{
       const play=game.create(stage,m.level)
@@ -93,6 +96,7 @@ export function createDesk(stage:Stage){
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
       stage.operate(play.captures)
       ;({x,z}=stage.player)
+      report(m.id,'start')
     }finally{starting=false}
     dlg.close()
     // Until the next frame the focus stays on the closed dialog's button,
@@ -112,10 +116,11 @@ export function createDesk(stage:Stage){
     const {mission:m,game}=run
     run.hud.release()
     page({eyebrow:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch))+'</p>',
-      foot:[['Продовжити',()=>dlg.close()],['Почати знову',()=>start(m,game)],['Завершити',()=>{stop();list()}]]})
+      foot:[['Продовжити',()=>dlg.close()],['Почати знову',()=>start(m,game)],['Завершити',()=>{report(m.id,'quit');stop();list()}]]})
   }
   function finish(m:Mission,game:Game,result:Result){
     const wasDone=progress.complete,n=starsOf(result),gain=progress.record(m,result),next=progress.after(m.id)
+    report(m.id,n?'done':'failed',n)
     const again:[string,()=>void]=['Ще раз',()=>start(m,game)],lists:[string,()=>void]=['До списку',()=>list()]
     const finale=progress.complete&&!wasDone
     page({eyebrow:m.title,title:finale?'Їдемо на море!':n===3?'Бездоганно!':n?'Готово!':'Не цього разу',back:list,
@@ -159,6 +164,7 @@ export function createDesk(stage:Stage){
       const {mission,game,play,hud}=run,p=stage.player
       // A jump from the map or the address search is a way out of the job.
       if(teleported(x,z,p.x,p.z)){
+        report(mission.id,'interrupted')
         stop();stage.restoreWeather()
         stage.toast('Завдання перервано')
         return
