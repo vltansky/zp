@@ -10,3 +10,13 @@ test('node qa/gapAudit.mjs --json stays wired', () => {
   assert.ok(out.features.length>=out.places)
   assert.ok(out.ms<5000,'offline audit runs under 5 s: '+out.ms)
 })
+
+// These audits need outside data, so nobody runs them in CI. Building the part
+// that reads the game here shows when a change in src/ breaks them.
+test('the city coverage runtime still builds and reads the game', async () => {
+  const {runtime}=await import('./coverageOsm.mjs')
+  const game=await runtime()
+  assert.ok(game.buildings.length>20000)
+  assert.ok(game.atlas.buildings.length>20000,'the atlas draws the buildings')
+  assert.ok(game.details.some(d=>d.lod.length),'street details emit geometry')
+})

@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {build} from 'esbuild'
 import {cityPayload} from '../cityPayload.mjs'
+import {inlineWorker} from '../inlineWorker.mjs'
 import {areaType,itemType} from './gapAudit.mjs'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
@@ -26,15 +27,15 @@ function inside(p,ring){
   return hit
 }
 
-async function runtime(){
+export async function runtime(){
   const result=await build({absWorkingDir:root,entryPoints:['qa/coverageRuntime.ts'],bundle:true,
-    platform:'node',format:'esm',write:false,loader:{'.png':'empty','.jpg':'empty','.webp':'empty','.svg':'empty','.glb':'empty'}})
+    platform:'node',format:'esm',write:false,plugins:[inlineWorker],loader:{'.png':'empty','.jpg':'empty','.webp':'empty','.svg':'empty','.glb':'empty'}})
   // Three.js uses canvas for generated textures. Stub only the raster surface
   // here. Geometry and atlas operations are exercised by the real functions.
   let context
   globalThis.Image=class Image {async decode(){}}
   globalThis.Path2D=class Path2D {constructor(){return context}}
-  globalThis.document={createElement:()=>({style:{},getContext:()=>context}),
+  globalThis.document={body:{classList:{contains:()=>true}},createElement:()=>({style:{},getContext:()=>context}),
     createElementNS:()=>({addEventListener(){},removeEventListener(){}})}
   const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
   context=new Proxy({measureText:s=>({width:s.length*7}),createImageData:pixels,getImageData:(_x,_y,w,h)=>pixels(w,h)},
