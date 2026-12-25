@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inArea,key,isDrive,isRail} from '../src/geography.ts'
+import {besideAvenue} from '../src/avenueTrees.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {blockBands} from '../src/blockSidewalk.ts'
 import {streetLimits} from '../src/streetPlan.ts'
@@ -43,6 +44,8 @@ const exclude=new Set(['pitch','parking','sand','pedestrian','playground','water
 const output:[...Stem,profile:0|1|2|3][]=[]
 function plant([x,z,h,d]:Stem,source:string){
   const p:Point=[x,z],c=world.near(x,z)
+  // avenue_trees.py surveys that strip on its own.
+  if(besideAvenue(c.edges,x,z))return false
   if(occupied(p,Math.min(6,Math.max(4.7,d*.8))))return false
   if(world.wall(x,z,Math.max(2.35,d*.5))||world.wet(x,z)||paved(x,z)||forecourt(x,z)||frontCourt(x,z))return false
   if(c.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+(isDrive(e.r)||isRail(e.r)?1.15:.65)))return false

@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs'
 import {World,distance,key,size,nearest,isDrive} from '../src/geography.ts'
 import {inCrossing} from '../src/crossings.ts'
 import {nearVergeTree} from '../src/vergeCrowns.ts'
-import {sobornyiTrees} from '../src/sobornyiTrees.ts'
+import {nearAvenueTree} from '../src/avenueTrees.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {frame} from '../src/mapDetail.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
@@ -33,14 +33,12 @@ test('four avenue stops keep the seat back solid and the boarding side free',()=
 
 test('avenue props have a single owner, clear of the boarding strip and traffic',()=>{
   const features=[...pages.values()].flat()
-  // Shops read on the 2016 panoramas at 129 and 156 open where three trees stood.
-  assert.equal(features.filter(f=>f.kind==='tree').length,34)
   // Later banks and pharmacies leave unnamed fronts; some become cafe bays (cafeBay).
   // The 2016 shops at 129 and 156 replaced two of those bays.
   assert.equal(features.filter(f=>f.kind==='table'&&!f.outdoor).length,20)
   for(const [owner,list] of pages)for(const {p,kind} of list){
     assert.equal(owner,key(Math.floor(p[0]/size),Math.floor(p[1]/size)))
-    if(kind!=='tree'&&kind!=='table')continue
+    if(kind!=='table')continue
     const {d,edge}=w.street(...p,false,true)
     assert.ok(edge&&d>edge.r.w/2+1)
     assert.ok(!w.wall(...p,1))
@@ -98,18 +96,12 @@ test('tables and their seats keep the same footprint across detail levels',()=>{
 })
 
 test('the photographed ad placements stay on the street wall at 133',()=>{
-  const media=[...pages.values()].flat().filter(f=>!['tree','table','board','planter','terrace-rail','bench','citylight','advert'].includes(f.kind))
+  const media=[...pages.values()].flat().filter(f=>!['table','board','planter','terrace-rail','bench','citylight','advert'].includes(f.kind))
   assert.deepEqual(media.map(f=>f.kind).sort(),['optics','travel','ukrtelecom'])
   for(const {p:[x,z]} of media){
     assert.ok(x>=2327&&x<=2455)
     assert.ok(Math.abs((x-2453.84)*.617-(z-1481.3)*.787)<1.1)
   }
-})
-
-test('the 190 portico retains the two photographed trees',()=>{
-  const a=w.steel!
-  const trees=[...pages.values()].flat().filter(f=>f.kind==='tree'&&distance(f.p,[a.x,a.z])<20)
-  assert.equal(trees.length,2)
 })
 
 test('photographed median spans keep the crossings and boarding zones clear',()=>{
@@ -164,60 +156,12 @@ test('photographed median spans keep the crossings and boarding zones clear',()=
   assert.ok(rails.some(({id,p})=>id==='192/rail'&&distance(stop,nearest(...stop,p[0],p[1]))<25))
 })
 
-test('shop trees break the six-bay repeat without expanding a single trunk or shifting a well',()=>{
-  const batch={block(){},stamp(){},shadow(){}} as unknown as Batch
-  type Profile=[height:number,shape:number,clearance:number,width:number]
-  const profiles=new Map<number,Profile>()
-  const fronts=new Map<number,number>()
-  for(const [owner,list] of pages){
-    const trees=list.filter(f=>f.kind==='tree')
-    if(!trees.length)continue
-    // Keep posters out of this geometry-only pass. Preserve the two individually
-    // documented trees at 190 and check the full retail row on every detail level.
-    pages.set(owner,trees)
-    try{
-      for(const lod of [0,1,2,0]){
-        const seen=new Set<number>()
-        avenueStreet(w,w.cells.get(owner)!,batch,[],lod,(x,z,h,form,clearance,d)=>{
-          const item=trees.find(t=>t.p[0]===x&&t.p[1]===z)
-          if(!item)return
-          assert.ok(!seen.has(item.seed))
-          seen.add(item.seed)
-          if(item.seed===191||item.seed===193){
-            assert.deepEqual([h,d,form,clearance],item.seed===191?[14.67,12.08,0,2.69]:[15.31,11.24,0,2.69])
-            return
-          }
-          // The old height also fixed the collision radius (14 mm per metre).
-          assert.ok(h>4&&h<=6.1+item.seed%6*.48)
-          assert.ok(clearance>=2&&clearance<h)
-          const shape:Profile=[h,form,clearance,d]
-          fronts.set(item.seed,item.angle)
-          const earlier=profiles.get(item.seed)
-          if(earlier)assert.deepEqual(shape,earlier)
-          else profiles.set(item.seed,shape)
-        })
-        assert.equal(seen.size,trees.length)
-      }
-    }finally{pages.set(owner,list)}
-  }
-  const samePairs:number[]=[]
-  for(const [seed,shape] of profiles){
-    const next=profiles.get(seed+6)
-    if(next&&fronts.get(seed)===fronts.get(seed+6)&&shape.every((n,i)=>n===next[i]))samePairs.push(seed)
-  }
-  assert.equal(profiles.size,32)
-  assert.deepEqual(samePairs,[])
-  const byBanner=profiles.get(60908480)!,byShop=profiles.get(60908481)!
-  assert.ok(byBanner[0]>byShop[0]+1.5&&byBanner[3]>byShop[3])
-})
-
 test('170, 172 and 222 carry median lightboxes, 230 has two benches beside the walk',()=>{
   const fixtures=[...pages.values()].flat().filter(t=>t.kind==='bench'||t.kind==='citylight')
   assert.deepEqual(fixtures.map(i=>i.seed).sort(),[170,172,222,230,230])
-  const trees=[...sobornyiTrees(w).values()].flat()
   for(const {p,kind} of fixtures){
     const cell=w.near(...p)
-    assert.ok(!nearVergeTree(...p,1.3)&&trees.every(t=>distance(t,p)>1.3))
+    assert.ok(!nearVergeTree(...p,1.3)&&!nearAvenueTree(...p,1.3))
     assert.ok(!w.wall(...p,.7)&&!cell.crossings.some(t=>inCrossing(t,...p,2)))
     for(const e of cell.edges){
       const d=distance(p,nearest(...p,e.a,e.b))

@@ -109,24 +109,7 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
   for(const item of avenueLayout(world).get(key(cell.i,cell.j))??[]){
     const {p,angle,kind,seed,outdoor,venue}=item
     const [x,z]=p
-    if(kind==='tree'){
-      // Keep the well reserved for furniture even where the survey
-      // already supplies a tree. Only the inferred bed yields to it.
-      if(item.bed&&nearStem(world,x,z,3.3))continue
-      tree(x,z,...item.shape)
-      if(!item.bed)continue
-      if(lod===0){
-        const {block,ground}=detailFrame(batch,p,angle,world.height)
-        for(const s of [-1,1]){
-          block([s*.57,ground(s*.57,0)+.033,0],.094,.12,1.23,0x88857c)
-          block([0,ground(0,s*.57)+.033,s*.57],1.06,.12,.094,0x88857c)
-        }
-        for(let i=-2;i<=2;i++)for(const s of [-1,1]){
-          const u=i*.19,v=s*(.34+Math.sin(i+seed)*.084)
-          block([u,ground(u,v)+.106,v],.33,.28+(i%2)*.077,.28,i%2?0x576e32:0x445526,0,dome)
-        }
-      }
-    }else if(kind==='advert'){
+    if(kind==='advert'){
       avenueAdvertising(batch,blocks,item.ad,p,angle,world.ground,lod)
     }else if(kind==='bench'){
       bench?.(x,z,-angle,{backrest:true,seats:4,material:'wood'})

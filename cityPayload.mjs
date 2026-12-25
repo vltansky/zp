@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {applyFloorGuesses} from './src/floorGuess.ts'
 import {lotPages,surveyedHomes} from './homeSurvey.mjs'
+import {avenueReach,besideAvenue,onAvenue} from './src/avenueTrees.ts'
 
 const read=name=>JSON.parse(readFileSync(new URL('./data/'+name+'.json',import.meta.url),'utf8'))
 
@@ -58,6 +59,32 @@ function withYardTrees(survey,extra,fill){
   return survey
 }
 
+// The avenue survey replaces every other crown beside Sobornyi. Pack its
+// stems with the rest, so furniture, flight and the overview see them too.
+function withAvenueTrees(survey,roads,stems){
+  const edges=roads.filter(onAvenue).flatMap(r=>r.p.slice(1).map((b,i)=>({r,a:r.p[i],b})))
+  const near=(i,j)=>edges.filter(({r,a,b})=>{
+    const m=r.w/2+avenueReach
+    return Math.min(a[0],b[0])-m<(i+1)*128&&Math.max(a[0],b[0])+m>i*128&&Math.min(a[1],b[1])-m<(j+1)*128&&Math.max(a[1],b[1])+m>j*128
+  })
+  const pages=new Map()
+  for(const [i,j,code] of survey.pages){
+    const local=near(i,j),bytes=Buffer.from(code,'base64'),kept=[]
+    if(local.length)for(let k=0;k<bytes.length;k+=3){
+      if(!besideAvenue(local,i*128+bytes[k]*.5+.25,j*128+bytes[k+1]*.5+.25))kept.push(...bytes.subarray(k,k+3))
+    }
+    pages.set(i+','+j,[i,j,local.length?kept:bytes])
+  }
+  for(const [x,z,h,d] of stems){
+    const i=Math.floor(x/128),j=Math.floor(z/128),key=i+','+j
+    if(!pages.has(key))pages.set(key,[i,j,[]])
+    pages.get(key)[2].push(Math.floor((x-128*i)*2),Math.floor((z-128*j)*2),h+32*(d-3))
+  }
+  survey.pages=Array.from(pages.values(),([i,j,bytes])=>[i,j,Buffer.from(bytes).toString('base64')])
+  for(const row of survey.rows??[])row.stems=row.stems.filter(([x,z])=>!besideAvenue(edges,x,z))
+  return survey
+}
+
 // Both Vite and the standalone file receive the same immutable city snapshot.
 // Manual placements stay in city.json when the independent survey is replaced.
 // The offline survey must always start from uncorrected coordinates.
@@ -87,6 +114,7 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   }
   city.lots=lotPages(read('homeFences'))
   city.trees=withYardTrees(survey,crowns,includeFill?read('canopyFill'):[])
+  if(resolveCrowns)city.trees=withAvenueTrees(city.trees,city.roads,read('avenueTrees'))
   city.trees.low=read('yardCover')
   city.trees.woodland=read('woodland')
   city.trees.gardens=patches.map(([x,z,k])=>[x,z,k])

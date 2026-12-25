@@ -1,3 +1,4 @@
+import {besideAvenue,nearAvenueTree} from '../src/avenueTrees.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -38,6 +39,8 @@ test('Sobornyi fill preserves measured sizes and lane clearance across page seam
   const bands=new Set<number>()
   for(const [x,z,h,d] of fill){
     assert.ok(h>=5&&h<=31&&d>=3&&d<=10)
+    // The kerb strip of the avenue belongs to data/avenueTrees.json.
+    if(besideAvenue(world.near(x,z).edges,x,z))continue
     assert.deepEqual(seen(x,z),[[x,z,h,d]])
     const c=world.near(x,z)
     // Surveyed crowns hang over the low fence of the sports ground (#189) and the
@@ -51,7 +54,7 @@ test('Sobornyi fill preserves measured sizes and lane clearance across page seam
       const page=world.cells.get(key(i,j))
       if(!page?.crowns)continue
       for(const [u,v] of decodeCrowns(i,j,page.crowns)){
-        if(x!==u||z!==v)assert.ok((x-u)**2+(z-v)**2>=6.5**2)
+        if((x!==u||z!==v)&&!nearAvenueTree(u,v,.01))assert.ok((x-u)**2+(z-v)**2>=6.5**2)
       }
     }
     bands.add(Math.floor((x+800)/500))

@@ -1,3 +1,5 @@
+import {avenueTrees,besideAvenue,onAvenue} from '../src/avenueTrees.ts'
+import type {Point,Road} from '../src/types.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -25,21 +27,32 @@ test('both production builds consume the same number of survey points after reso
   const packed:Survey=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()).trees
   const actual=stems(packed.pages)
   const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns,JSON.parse(readFileSync('data/canopyFill.json','utf8')))
-  assert.equal(actual.size,points.size+extras.length)
+  // Beside Sobornyi the avenue survey stands in for every other source.
+  const roads=JSON.parse(readFileSync('data/city.json','utf8')).roads.filter(onAvenue)
+  const edges=roads.flatMap((r:Road)=>r.p.slice(1).map((b,i)=>({r,a:r.p[i],b})))
+  const beside=(k:string)=>besideAvenue(edges,...k.split(',').map(Number) as Point)
+  for(const [x,z,h,d] of [...avenueTrees.values()].flat()){
+    assert.deepEqual(actual.get(x+','+z),[h,d])
+    actual.delete(x+','+z)
+  }
+  assert.ok(![...actual.keys()].some(beside))
+  const cut=(xs:Iterable<string>)=>[...xs].filter(k=>!beside(k)).length
+  const moved=[...points.keys()].filter(k=>!offsets.some(([x,z])=>x+','+z===k)).concat(offsets.map(r=>r[5]+','+r[6]))
+  assert.equal(actual.size,cut(moved)+cut(extras.map(([x,z]:Point)=>(Math.floor(x*2)/2+.25)+','+(Math.floor(z*2)/2+.25))))
   for(const [x,z,h,d,,u,v,now,old,green] of offsets){
     assert.deepEqual(points.get(x+','+z),[h,d])
     assert.ok(!actual.has(x+','+z))
-    assert.deepEqual(actual.get(u+','+v),[h,d])
+    if(!beside(u+','+v))assert.deepEqual(actual.get(u+','+v),[h,d])
     assert.ok(Math.hypot(x-u,z-v)<=Math.min(4.5,d*.48))
     assert.ok(Math.hypot(u,v+144)>=145&&Math.hypot(x,z+144)>=145)
     assert.ok(now>=.82*h&&old>=.64*h&&green>=10)
     points.delete(x+','+z)
   }
   assert.ok(offsets.some(([x,z])=>x===-1051.25&&z===-735.25))
-  for(const [key,dim] of points)assert.deepEqual(actual.get(key),dim,key)
+  for(const [key,dim] of points)if(!beside(key))assert.deepEqual(actual.get(key),dim,key)
   assert.deepEqual(packed.recovered,offsets.map(r=>r.slice(5,7)))
   assert.deepEqual(packed.nodes,survey.nodes)
-  assert.deepEqual(packed.rows,survey.rows)
+  assert.deepEqual(packed.rows!.map(r=>r.stems),survey.rows!.map(r=>r.stems.filter(([x,z])=>!besideAvenue(edges,x,z))))
 })
 
 test('crowns that straddle a pavement leave headroom without changing ordinary trees or firs',()=>{
