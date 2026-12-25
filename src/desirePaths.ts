@@ -41,11 +41,40 @@ function graph(w:World,cells:Set<Cell>):Graph{
     const list=stops.get(e)!
     if(!list.some(([,q])=>q===p))list.push([along(e,p),p])
   }
+  const margin=.3,margin2=margin*margin
+  type Seg={e:Edge;ax:number;az:number;dx:number;dz:number;invLenSq:number;minX:number;maxX:number;minZ:number;maxZ:number}
+  const segCache=new Map<Edge,Seg>()
+  const segOf=(e:Edge):Seg=>{
+    let s=segCache.get(e)
+    if(!s){
+      const ax=e.a[0],az=e.a[1],bx=e.b[0],bz=e.b[1],dx=bx-ax,dz=bz-az
+      s={e,ax,az,dx,dz,invLenSq:1/(dx*dx+dz*dz||1),
+        minX:Math.min(ax,bx)-margin,maxX:Math.max(ax,bx)+margin,
+        minZ:Math.min(az,bz)-margin,maxZ:Math.max(az,bz)+margin}
+      segCache.set(e,s)
+    }
+    return s
+  }
+  const hits=(s:Seg,p:Point)=>{
+    const px=p[0],pz=p[1]
+    if(px<s.minX||px>s.maxX||pz<s.minZ||pz>s.maxZ)return false
+    let u=((px-s.ax)*s.dx+(pz-s.az)*s.dz)*s.invLenSq
+    if(u<0)u=0;else if(u>1)u=1
+    const ox=px-s.ax-s.dx*u,oz=pz-s.az-s.dz*u
+    return ox*ox+oz*oz<margin2
+  }
   for(const c of cells){
-    const edges=c.edges.filter(e=>!isRail(e.r))
-    for(const e of edges){
+    const segs:Seg[]=[]
+    for(const e of c.edges)if(!isRail(e.r))segs.push(segOf(e))
+    for(let i=0;i<segs.length;i++){
+      const s=segs[i],e=s.e
       put(e,e.a)
-      for(const f of edges)if(f!==e)for(const p of [f.a,f.b])if(distance(p,nearest(...p,e.a,e.b))<.3)put(e,p)
+      for(let j=0;j<segs.length;j++){
+        if(i===j)continue
+        const f=segs[j].e
+        if(hits(s,f.a))put(e,f.a)
+        if(hits(s,f.b))put(e,f.b)
+      }
     }
   }
   const links=new Map<string,[string,number][]>()
@@ -110,16 +139,17 @@ function plan(w:World){
       c.solids.some(s=>s.p.length>=2&&s.p.some((a,i)=>i>0&&distance(q,nearest(x,z,s.p[i-1],a))<(s.id?.startsWith('return/')?1.2:.7)))||
       c.edges.some(e=>isDrive(e.r)&&e.r.type!=='service'&&distance(q,nearest(x,z,e.a,e.b))<e.r.w/2+.3)
   }
+  const typedDoors:[Building,typeof w.walkPlans extends Map<Building,infer D>?D:never][]=[]
+  for(const entry of w.walkPlans)if(typed(w,entry[0]))typedDoors.push(entry)
   let built:Graph|undefined
   const net=()=>{
     if(built)return built
     const cells=new Set<Cell>()
-    for(const [b,doors] of w.walkPlans)if(typed(w,b))for(const d of doors)for(const c of around(w,d.p,2))cells.add(c)
+    for(const [,doors] of typedDoors)for(const d of doors)for(const c of around(w,d.p,2))cells.add(c)
     return built=graph(w,cells)
   }
   const paved=(q:Point)=>w.near(...q).edges.some(e=>distance(q,nearest(...q,e.a,e.b))<e.r.w/2+.2)
-  for(const [b,doors] of w.walkPlans){
-    if(!typed(w,b))continue
+  for(const [b,doors] of typedDoors){
     for(const [i,d] of doors.entries()){
       const note=(reason:Candidate['reason'],ratio=0)=>candidates.push({building:b.id,door:i,ratio,reason})
       if(!d.to){note('open');continue}

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
 import {plazaBoards} from './aprilPlan.ts'
@@ -47,8 +48,10 @@ function sheet(kind:Board){
   const previous=panels.get(kind)
   if(previous)return previous
   const canvas=document.createElement('canvas')
-  canvas.width=640;canvas.height=460
+  const scale=Math.min(1,device.textureSize/640)
+  canvas.width=Math.round(640*scale);canvas.height=Math.round(460*scale)
   const g=canvas.getContext('2d')!,watch=kind==='watch',rnd=random(518)
+  if(scale<1)g.scale(scale,scale)
   const bg=g.createLinearGradient(0,50,550,350)
   bg.addColorStop(0,watch?'#0b101a':'#dddcd8')
   bg.addColorStop(.57,watch?'#292c35':'#fcfaf5')

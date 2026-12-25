@@ -25,6 +25,8 @@ export function cacheArrayUniforms(gl:Pick<WebGL2RenderingContext,'uniform4fv'|'
     if(!location||!(data instanceof Float32Array)||!repeated(location,data))vectors(location,data as Float32Array)
   }) as Upload as typeof gl.uniform4fv
   gl.uniformMatrix4fv=((location,transpose,data)=>{
-    if(!location||!(data instanceof Float32Array)||!repeated(location,data))matrices(location,transpose,data as Float32Array)
+    // Three.js already caches single mat4 uniforms; modelViewMatrix changes on
+    // every draw call, so only cache multi-matrix arrays (>16 floats).
+    if(!location||!(data instanceof Float32Array)||data.length<=16||!repeated(location,data))matrices(location,transpose,data as Float32Array)
   }) as MatrixUpload as typeof gl.uniformMatrix4fv
 }

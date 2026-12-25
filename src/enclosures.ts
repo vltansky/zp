@@ -1,6 +1,7 @@
 import {dkYard} from './dkCourt.ts'
 import {kiosk,boothDepth,boothWidth} from './blockLayout.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {bins,frontages} from './enclosure-data.ts'
 import {random,size,type Cell,type World} from './geography.ts'
 import type {Blocker} from './street.ts'
@@ -47,8 +48,10 @@ let face:T.MeshStandardMaterial|undefined
 function crossingNotice(){
   if(face)return face
   const c=document.createElement('canvas')
-  c.width=512;c.height=645
+  const scale=Math.min(1,device.textureSize/645)
+  c.width=Math.round(512*scale);c.height=Math.round(645*scale)
   const g=c.getContext('2d')!
+  if(scale<1)g.scale(scale,scale)
   g.fillStyle='#f1eee1'
   g.beginPath();g.moveTo(256,10);g.lineTo(502,437);g.lineTo(10,437);g.closePath();g.fill()
   g.strokeStyle='#b32922';g.lineWidth=34;g.lineJoin='round'

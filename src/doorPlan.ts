@@ -299,19 +299,39 @@ function facadeWalks(world:World,b:Building,faces:Wall[]){
 // above: the owner chose a typical section module over leaving the yard
 // blank. Every door still needs a clear pedestrian link off the yard side.
 const avenueReach=200
-const avenues=new WeakMap<World,[Point,Point][]>()
-function avenueGap(world:World,p:Point){
-  let segments=avenues.get(world)
-  if(!segments){
-    segments=world.city.roads.filter(r=>/Соборн/.test(r.name??'')).flatMap(r=>r.p.slice(1).map((q,i):[Point,Point]=>[r.p[i],q]))
-    avenues.set(world,segments)
+type AvenueSeg={ax:number;az:number;dx:number;dz:number;invLenSq:number;minX:number;maxX:number;minZ:number;maxZ:number}
+type AvenueIndex={segs:AvenueSeg[];minX:number;maxX:number;minZ:number;maxZ:number}
+const avenues=new WeakMap<World,AvenueIndex>()
+function avenueGap(world:World,p:Point,limit=Infinity){
+  let index=avenues.get(world)
+  if(!index){
+    const segs:AvenueSeg[]=[]
+    let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity
+    for(const r of world.city.roads){
+      if(!/Соборн/.test(r.name??''))continue
+      for(let i=1;i<r.p.length;i++){
+        const a=r.p[i-1],b=r.p[i],ax=a[0],az=a[1],bx=b[0],bz=b[1],dx=bx-ax,dz=bz-az
+        const sMinX=Math.min(ax,bx),sMaxX=Math.max(ax,bx),sMinZ=Math.min(az,bz),sMaxZ=Math.max(az,bz)
+        if(sMinX<minX)minX=sMinX;if(sMaxX>maxX)maxX=sMaxX;if(sMinZ<minZ)minZ=sMinZ;if(sMaxZ>maxZ)maxZ=sMaxZ
+        segs.push({ax,az,dx,dz,invLenSq:1/(dx*dx+dz*dz||1),minX:sMinX,maxX:sMaxX,minZ:sMinZ,maxZ:sMaxZ})
+      }
+    }
+    index={segs,minX,maxX,minZ,maxZ}
+    avenues.set(world,index)
   }
-  let best=Infinity,at:Point|undefined
-  for(const [a,b] of segments){
-    const q=nearest(...p,a,b),d=distance(p,q)
-    if(d<best){best=d;at=q}
+  const px=p[0],pz=p[1]
+  if(limit<Infinity&&(px<index.minX-limit||px>index.maxX+limit||pz<index.minZ-limit||pz>index.maxZ+limit))return {d:Infinity,at:undefined}
+  let best2=limit<Infinity?limit*limit:Infinity,best=limit,axBest=0,azBest=0,found=false
+  const segs=index.segs
+  for(let i=0;i<segs.length;i++){
+    const s=segs[i]
+    if(px<s.minX-best||px>s.maxX+best||pz<s.minZ-best||pz>s.maxZ+best)continue
+    let u=((px-s.ax)*s.dx+(pz-s.az)*s.dz)*s.invLenSq
+    if(u<0)u=0;else if(u>1)u=1
+    const qx=s.ax+s.dx*u,qz=s.az+s.dz*u,ox=px-qx,oz=pz-qz,d2=ox*ox+oz*oz
+    if(d2<best2){best2=d2;best=Math.sqrt(d2);axBest=qx;azBest=qz;found=true}
   }
-  return {d:best,at}
+  return {d:found?best:Infinity,at:found?[axBest,azBest] as Point:undefined}
 }
 const footprint=(p:Point[])=>Math.abs(p.reduce((s,[x,z],i)=>s+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0))/2
 const centre=(p:Point[]):Point=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]
@@ -321,7 +341,7 @@ export function typed(world:World,b:Building){
   if(!b.number||b.name||b.shop||b.amenity||b.tourism||b.party||sealed(b))return false
   if(b.type!=='apartments'&&b.type!=='residential'&&(b.type!=='yes'||(b.levels??0)<3))return false
   if(b.p.length<4||b.p.length>8||footprint(b.p)<250)return false
-  return avenueGap(world,centre(b.p)).d<=avenueReach
+  return avenueGap(world,centre(b.p),avenueReach).d<=avenueReach
 }
 // Section module: Stalin-era walk-ups (up to four storeys) ~20 m, the
 // five-storey slab ~16 m, nine storeys and more ~24 m per stair.

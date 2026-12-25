@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Sign} from './bazaarGrounds.ts'
 
 // One painted sheet for every market: gate boards, row signs and three
@@ -35,8 +36,10 @@ function region(x:number,y:number,w:number,h:number){
 
 function paint(){
   const canvas=document.createElement('canvas')
-  canvas.width=S;canvas.height=H
+  const scale=Math.min(1,device.textureSize/Math.max(S,H))
+  canvas.width=Math.round(S*scale);canvas.height=Math.round(H*scale)
   const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(scale,scale)
   let seed=40417
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296
   const any=<V>(list:V[])=>list[Math.floor(rnd()*list.length)]

@@ -1,5 +1,6 @@
 import {grillMenu} from './grillMenu.ts'
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import type {BoardLabel} from './shopBoardPlan.ts'
 
@@ -47,8 +48,10 @@ function region(x:number,y:number,w:number,h:number){
 
 function paint(){
   const canvas=document.createElement('canvas')
-  canvas.width=S;canvas.height=SH
+  const scale=Math.min(1,device.textureSize/Math.max(S,SH))
+  canvas.width=Math.round(S*scale);canvas.height=Math.round(SH*scale)
   const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(scale,scale)
   let seed=90173
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296
   const any=<V>(list:V[])=>list[Math.floor(rnd()*list.length)]

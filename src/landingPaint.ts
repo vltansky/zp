@@ -1,13 +1,16 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
 // Original weathering patterns. The 2013 study shows chipped rings and
 // overlapping faded paint on the drum, not legible lettering to reproduce.
 export function agedFinish(kind:'drum'|'band'|'door'){
   const c=document.createElement('canvas')
-  c.width=kind==='door'?256:1024;c.height=kind==='band'?96:512
+  const w=kind==='door'?256:1024,h=kind==='band'?96:512
+  const scale=Math.min(1,device.textureSize/Math.max(w,h))
+  c.width=Math.round(w*scale);c.height=Math.round(h*scale)
   const g=c.getContext('2d')!
-  const {width:w,height:h}=c
+  if(scale<1)g.scale(scale,scale)
   // Use a local generator so creating this material cannot change other assets.
   let state=3375
   function r(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}

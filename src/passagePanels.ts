@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Batch} from './street.ts'
 import type {Point} from './types.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -12,7 +13,10 @@ function finish(style:string){
   const cached=finishes.get(style)
   if(cached)return cached
   const canvas=document.createElement('canvas')
-  const W=canvas.width=768,H=canvas.height=384,g=canvas.getContext('2d')!
+  const W=768,H=384,scale=Math.min(1,device.textureSize/Math.max(W,H))
+  canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale)
+  const g=canvas.getContext('2d')!
+  if(scale<1)g.scale(scale,scale)
   let state=2597+style.charCodeAt(0)
   const rnd=()=>((state=Math.imul(state,1664525)+1013904223)>>>0)/4294967296
   const rect=(x:number,y:number,w:number,h:number,c:string|CanvasGradient)=>{

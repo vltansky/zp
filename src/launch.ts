@@ -123,7 +123,7 @@ async function launch(){
     // The viewer normally discovers the car only after Three.js has
     // downloaded and parsed. Request it alongside the street and renderer.
     preloadCar(tavria)
-    if(device.mobile)prepareRadio()
+    if(device.mobile&&street)prepareRadio()
   }
   if(street){
     const input=openingInput()
