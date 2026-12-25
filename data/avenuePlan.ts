@@ -28,7 +28,7 @@ const northEast:Stretch[]=[
   [3700,[[fir,85],[linden,15]],[poplar,19]],[3960,lime],[4250,[[linden,55],[lindenAlt,35],[fir,10]]],[4440,half],[Infinity,lime80]
 ]
 const southWest:Stretch[]=[
-  [-1000,[[fir,100]]],[-600,lime],[-190,[[linden,60],[elm,40]]],[200,mixed],[760,horse],[2350,lime],
+  [-1000,[[fir,100]]],[-600,lime],[-190,[[linden,60],[elm,40]]],[150,mixed],[760,horse],[2350,lime],
   [2500,half,[poplar,16]],[3300,wild,[poplar,17]],[3500,[[fir,50],[linden,50]],[poplar,13]],
   [3900,lime,[poplar,16]],[4250,lime80],[Infinity,half]
 ]
