@@ -663,7 +663,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(lod===2||(o.type!=='bench'&&o.type!=='street_lamp'))continue
     const {edge}=w.street(x,z,false,true)
     const a=edge?Math.atan2(edge.a[1]-edge.b[1],edge.b[0]-edge.a[0]):0
-    if(o.type==='bench')bench(x,z,benchAngle(o.p,c.edges,a),o.seat,o.node)
+    if(o.type==='bench')bench(x,z,o.angle??benchAngle(o.p,c.edges,a,(u,v,r)=>w.wall(u,v,r,undefined,false,undefined,false)),o.seat,o.node)
     if(o.type==='street_lamp')lamp(x,z,Math.sin(a),Math.cos(a))
   }
   // Park fixtures have now passed collision checks. Only retained

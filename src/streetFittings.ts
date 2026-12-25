@@ -6,6 +6,7 @@ import {inCrossing} from './crossings.ts'
 import {finishFor} from './roadFinish.ts'
 import {tramAt} from './tramPlan.ts'
 import {exitSegments} from './subwayExits.ts'
+import {facesHouse} from './benchPlan.ts'
 
 export interface Fitting {
   kind:'grate'|'lid'|'seat'|'block'
@@ -128,7 +129,11 @@ export function streetFittings(w:World,c:Cell){
           c.covers.some(o=>distance([x,z],o.p[0])<5)||c.gardens?.some(([a,b])=>Math.hypot(x-a,z-b)<1.9)||
           c.edges.some(e=>e.r!==r&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+2.1)||
           Math.abs(w.height(x+u,z+v)-w.height(x-u,z-v))>.14)continue
-        list.push({kind:'seat',x,z,yardWalk:residential?r.id:undefined,angle:Math.atan2(v,u)+(sign>0?Math.PI:0),seed})
+        // Between a house and a walk the seat has its back to the house (#194).
+        // The far bank would look at the windows, so it stays empty.
+        const angle=Math.atan2(v,u)+(sign>0?Math.PI:0)
+        if(facesHouse((a,b,r)=>w.wall(a,b,r,undefined,false,undefined,false),x,z,-angle))continue
+        list.push({kind:'seat',x,z,yardWalk:residential?r.id:undefined,angle,seed})
         break
       }
     }

@@ -56,8 +56,9 @@ await withBrowser(async browser=>{
       if(world.wall(x,z,.29)||district.obstacle(x,z,.29))walk.push([x,z])
     }
     for(let d=21;d>=3;d-=.1)probe(0,d)
-    for(let d=18.7;d>=5.55;d-=.1)probe(-11,d)
-    for(let u=-11;u<=0;u+=.1)probe(u,5.55)
+    // The loop round the lawn since #195: cross walk, link and fence walk.
+    for(let u=-28.5;u<=0;u+=.1){probe(u,6.5);probe(u,21)}
+    for(let d=6.5;d<=21;d+=.1)probe(-28.5,d)
     for(const r of rows)delete r.item
     return {tiles:tiles.size,rows,walk,lost:renderer.getContext().isContextLost()}
   })
@@ -67,12 +68,13 @@ await withBrowser(async browser=>{
   console.log({tiles,total:rows.length,visible:visible.length,baskets:rows.filter(r=>r.basket).length,walk:walk.length})
   assert.deepEqual(errors,[])
   assert.ok(!lost)
-  // dee3624 adds two node-less courtyard benches in src/yard149Plan.ts.
-  assert.equal(rows.length,166)
-  // Two existing way widths cover mapped points. Keep both out of traffic.
-  assert.deepEqual(rows.filter(r=>!r.boards).map(r=>r.node).sort(),[13227454672,13344971858])
+  // 212 mapped, two in src/yard149Plan.ts, nine in rememberedYards.ts.
+  assert.equal(rows.length,223)
+  // Way widths cover these mapped points. Keep them out of traffic.
+  assert.deepEqual(rows.filter(r=>!r.boards).map(r=>r.node).sort(),
+    [13227454672,13247617537,13247617538,13247617539,13247617540,13344971858])
   assert.deepEqual(visible.filter(r=>!r.middle||!r.blocked||r.boards!==r.expected||Math.abs(r.length-r.expectedLength)>.001),[])
-  // One of the dee3624 yard149 benches has a bin (src/yard149Plan.ts).
-  assert.equal(rows.filter(r=>r.basket).length,16)
+  // 15 mapped, one in yard149Plan.ts, four in rememberedYards.ts.
+  assert.equal(rows.filter(r=>r.basket).length,20)
   assert.deepEqual(walk,[])
 })

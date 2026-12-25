@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import type {City,Point} from '../src/types.ts'
-import {key} from '../src/geography.ts'
+import {distance,key,nearest} from '../src/geography.ts'
 import {benchAngle,seatShape,seatBlocks} from '../src/benchPlan.ts'
 
 test('mapped furniture survives the PBF conversion without losing negative tags',()=>{
@@ -61,4 +61,28 @@ test('husks lie in a small drift in front of two thirds of the city benches, the
     }
   }
   assert.ok(empty>rows.length*.2&&empty<rows.length*.45,`${empty} of ${rows.length} benches clean`)
+})
+
+test('no bench is placed to stare at a house (#194)',async()=>{
+  const {World}=await import('../src/geography.ts')
+  const {streetFittings}=await import('../src/streetFittings.ts')
+  const {facesHouse,offset}=await import('../src/benchPlan.ts')
+  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const wall=(x:number,z:number,r:number)=>w.wall(x,z,r,undefined,false,undefined,false)
+  for(const c of [...w.cells.values()])for(const f of streetFittings(w,c))
+    if(f.kind==='seat'&&f.yardWalk!==undefined)assert.ok(!facesHouse(wall,f.x,f.z,-f.angle),`${f.x},${f.z}`)
+  // With no walk near, a mapped seat turns its back to the house.
+  const north=(_x:number,z:number)=>z<-3
+  assert.ok(Math.cos(benchAngle([0,0],[],Math.PI,north))>.99)
+  assert.ok(Math.cos(benchAngle([0,0],[],0,north))>.99)
+  // Pairs by the doors of Жаботинського, 3 and 3-А look across the way in.
+  const pairs=w.city.items.filter(i=>i.type==='bench'&&i.angle!==undefined&&i.p[0]>0&&i.p[0]<60&&i.p[1]>-245&&i.p[1]< -205)
+  assert.equal(pairs.length,7)
+  for(const {p,angle} of pairs){
+    assert.ok(!facesHouse(wall,...p,angle!))
+    for(const t of [-.7,0,.7]){
+      const q=offset(p,angle!,t)
+      assert.ok(!wall(...q,.4)&&!w.near(...q).edges.some(e=>distance(q,nearest(...q,e.a,e.b))<e.r.w/2+.25),String(p))
+    }
+  }
 })

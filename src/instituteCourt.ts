@@ -3,14 +3,21 @@ import type {World} from './geography.ts'
 import type {Batch} from './street.ts'
 import type {Seat} from './types.ts'
 
-// The institute photo shows seats off the brick walk, with the foreground
-// bench side-on and the other two backs toward the camera. Distances are fitted.
+// Fitted to the institute's photo of the court (#195). Three benches stand on
+// the lawn edge of the cross walk and look over it at the portico and the wing.
+// The fourth has its own bay beside the main walk and faces that walk. Yaw is
+// that of drawBench, front (sin, cos): the plan angle read as a yaw had left
+// every seat askew.
+const [ox,oz]=courtPoint(0,0),facing=(u:number,d:number)=>{
+  const [x,z]=courtPoint(u,d)
+  return Math.atan2(x-ox,z-oz)
+}
+const toHouse=facing(0,-1),toWalk=facing(1,0)
 export const instituteSeats:[number,number,number,Seat][]=[
-  [...courtPoint(6.4,10.7),-.62,{forged:true}],
-  [...courtPoint(-12.65,15.95),-2.88,{forged:true,bin:true}],
-  [...courtPoint(-10.28,4.02),-.62,{forged:true,bin:true}],
-  [...courtPoint(-20,4.1),-.62,{forged:true,bin:true}],
-  [...courtPoint(-29,-2.9),-.62,{forged:true}]
+  [...courtPoint(-6.6,8.42),toHouse,{forged:true,bin:true,binEnd:-1}],
+  [...courtPoint(-16.2,8.42),toHouse,{forged:true,bin:true,binEnd:-1}],
+  [...courtPoint(-25.4,8.42),toHouse,{forged:true,bin:true,binEnd:-1}],
+  [...courtPoint(-4.72,18.9),toWalk,{forged:true,bin:true,binEnd:1}],
 ]
 
 export function instituteEdge(batch:Batch,world:World,near:boolean){
@@ -30,13 +37,18 @@ export function instituteEdge(batch:Batch,world:World,near:boolean){
         j%4?0xaba293:0xa69989,Math.atan2(z-z2,x2-x))
     }
   }
-  curbs(-3.2,6.48,0,20.3)
-  curbs(3.2,3.77,0,25.35)
-  curbs(-10.05,6.48,0,12.27)
-  curbs(-11.95,6.48,0,7.58)
-  curbs(-11.95,17.38,0,1.37)
-  curbs(-10.05,6.48,6.75,0)
-  curbs(-11.95,6.48,-16.9,0)
+  // The lawn on the photographed side, with the notch of the bench bay.
+  curbs(-27.55,8.9,24.35,0)
+  curbs(-3.2,8.9,0,8.6)
+  curbs(-5.2,17.5,2,0)
+  curbs(-5.2,17.5,0,2.55)
+  curbs(-27.55,8.9,0,11.15)
+  curbs(-27.55,20.05,22.35,0)
+  // The strip by the wing railing, and the lawn right of the main walk.
+  curbs(-26.08,4.9,17.48,0)
+  curbs(3.2,8.9,5.4,0)
+  curbs(8.6,3.9,0,5)
+  curbs(3.2,8.9,0,11.15)
   const {start,end,depth}=instituteRail
   const anchor=(u:number,h:number,d=depth):[number,number,number]=>{
     const x=door.x+u*door.u-d*door.v,z=door.z+u*door.v+d*door.u

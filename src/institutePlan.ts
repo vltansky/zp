@@ -18,27 +18,31 @@ export function courtPoint(u:number,d:number):Point{
 
 export const institutePaving:[number,number,number,number,number][]=[
   [...courtPoint(0,16.4),6.4,25.7,angle],
-  [...courtPoint(-14.7,5.55),28.3,1.86,angle],
-  [...courtPoint(-11,12.15),1.9,13.2,angle],
-  [...courtPoint(-12.65,15.72),1.53,3.32,angle],
+  // The photo has paving right up to the red steps, a broad cross walk on to
+  // the left and unbroken lawn in front of it (#195). Widths are fitted.
+  [...courtPoint(0,6.15),17.2,5.5,angle],
+  [...courtPoint(-18.9,6.9),21.1,4,angle],
+  [...courtPoint(-4.2,19.8),2,4.6,angle],
   [...courtPoint(-23.5,-4.4),31.2,1.78,angle],
   [...courtPoint(-27,1),1.83,9.2,angle],
   // The wing walk runs on to the side gate on the lane, from #179.
   [...courtPoint(-47.8,-4.4),19.4,1.78,angle],
-  // The side walk stopped in the grass behind the benches (#184). It now meets
-  // a cross walk inside the fence, which closes the loop round the court.
-  [...courtPoint(-11,19.6),1.9,3.4,angle],
+  // A cross walk inside the fence and its link to the wing close the loop round
+  // the lawn (#184). Crowns hide both from above, so their course is estimated.
   [...courtPoint(-15.9,21),25.6,1.9,angle],
   [...courtPoint(-28.5,12.9),1.9,16.4,angle],
   [...courtPoint(6.6,21),7,1.9,angle],
 ]
 
 export const instituteTrees:[number,number,number,number,number?][]=[
-  [...courtPoint(-16,15),9,1],
-  [...courtPoint(-16.8,8.6),12,1],
-  [...courtPoint(-9.5,11.5),7.8,1],
-  [...courtPoint(-7.9,7.1),6.9,2,1.45],
-  [...courtPoint(5.8,8.7),11.5,1,3.17],
+  // Trunks of the court photo: two dark ones left of centre, a small one and
+  // a low forked one near the walk, and the broad crown at the lawn corner.
+  [...courtPoint(-18.5,13.2),12,1],
+  [...courtPoint(-9.3,17.6),12,1],
+  [...courtPoint(-12.6,14.3),7.8,1],
+  [...courtPoint(-10.5,11),6.9,2,1.45],
+  [...courtPoint(-4.5,10.3),11.5,1,3.17],
+  [...courtPoint(5.6,11.2),11,1,3.1],
   [...courtPoint(-22.8,16),11.4,1],
   [...courtPoint(-32,10),12.9,2],
   [...courtPoint(-35,19),10.3,1],

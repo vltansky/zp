@@ -16,7 +16,7 @@ export interface Road {
   id:number;p:Point[];type:string;name?:string;w:number;bridge?:boolean;lanes?:number;surface?:string;oneway?:boolean;trolley?:'forward'|'backward'|'both'}
 export interface Area {id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
-export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean}
+export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean;binEnd?:1|-1}
 export interface Item {type:string;basin?:{way?:number;relation?:number;ring:Point[]};seat?:Seat;retail?:string;fascia?:{width:number;tone:number};stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
 // Grounds mapped without a building tag (OSM way or relation, e.g. 'w154388619').
 export interface Campus {id:string;type:string;p:Point[];name?:string}

@@ -23,6 +23,10 @@ test('pavement sellers across the city keep off roads, walls and water',()=>{
   }
 })
 
+test('nobody trades on площа Поляка by the stop (#193)',()=>{
+  assert.ok(!stalls.some(s=>Math.hypot(s.x-157,s.z+395)<60))
+})
+
 test('every seller stands behind the goods and faces the buyers',()=>{
   const sellers=posts.filter(p=>p.stall)
   assert.equal(sellers.length,stalls.length)

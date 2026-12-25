@@ -58,6 +58,8 @@ test('residential benches follow whole walks and keep the short links passable',
       assert.ok(!c.edges.some(e=>distance([a,b],nearest(a,b,e.a,e.b))<e.r.w/2+.55),String(id))
     }
   }
-  assert.ok(short.has(-1643627282)&&short.size>2)
-  assert.ok(gardens.has(-210604)&&gardens.has(-1643627282))
+  // The former examples, -1643627282 and -210604, only had seats staring at
+  // a house, which #194 removed.
+  assert.ok(short.has(1436222591)&&short.size>2)
+  assert.ok(gardens.has(1436222591)&&gardens.size>50)
 })

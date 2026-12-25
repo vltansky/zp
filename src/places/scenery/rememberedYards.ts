@@ -1,4 +1,4 @@
-import type {City,Item,Point} from '../../types.ts'
+import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 
@@ -9,16 +9,31 @@ function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):M
 
 // Benches of the quarter behind Жаботинського, issues #190 and #191. Generated
 // yards seat only houses tagged as flats, and No. 3 and both 3-А are not.
-// Yards are off the panorama route, so the spots are estimated.
-const benches:[owner:number,x:number,z:number][]=[
-  [118587612,14.6,-224.6],[118587612,19.4,-221],[118587612,31.4,-212],[118587612,35.6,-208.8],
-  [118587617,29.6,-226.6],[118587617,66.6,-236.6],
-  [118587614,81.6,-311.4],[118587614,95.6,-299.6],
+// Yard benches stand at the door along the way in, never facing the house
+// (#194): a pair looks at each other across the walk. Each door is the one
+// drawn on the facade, the distances are estimated.
+const doors:[owner:number,door:Point,along:Point,sides:number[]][]=[
+  [118587612,[9.8,-224.13],[.801,.599],[-1,1]],[118587612,[29.13,-209.68],[.801,.599],[-1,1]],
+  [118587617,[41.98,-238.35],[.606,-.796],[-1,1]],[118587617,[54.98,-231.41],[-.606,.796],[-1]],
 ]
+// Two more rest on the edge of the play ground behind No. 3 and look into it.
+const playBenches:[owner:number,x:number,z:number][]=[[118587614,81.6,-311.4],[118587614,95.6,-299.6]]
+const playCentre:Point=[88,-305]
+const walkHalf=1.95,setback=2.3
 function yardBenches(city:City){
   const ids=new Set(city.buildings.map(b=>b.id))
-  return benches.filter(([owner])=>ids.has(owner)).map(([,x,z]):Item=>({type:'bench',p:[x,z],seat:{seats:3,backrest:true,bin:x===19.4||x===95.6}}))
+  const seat=(p:Point,angle:number,bin:boolean):Item=>({type:'bench',p,angle,seat:{seats:3,backrest:true,bin}})
+  return [...doors.filter(([owner])=>ids.has(owner)).flatMap(([,[x,z],[u,v],sides])=>sides.map(side=>
+    // The clockwise wall runs along (u,v), so (v,-u) leads out of the door.
+    seat([x+side*u*walkHalf+v*setback,z+side*v*walkHalf-u*setback],Math.atan2(-side*u,-side*v),side===1))),
+    ...playBenches.filter(([owner])=>ids.has(owner)).map(([,x,z])=>
+      seat([x,z],Math.atan2(playCentre[0]-x,playCentre[1]-z),x===95.6))]
 }
+// The doors of No. 3 opened onto bare lawn. Short walks lead to the drive.
+const doorWalks:Road[]=[
+  {id:-11858761201,type:'footway',surface:'asphalt',w:1.6,p:[[9.8,-224.13],[15.1,-231.2]]},
+  {id:-11858761202,type:'footway',surface:'asphalt',w:1.6,p:[[29.13,-209.68],[34.3,-216.6]]},
+]
 
 export function rememberedYards(city:City){
   const additions:MapDetail[]=[]
@@ -53,5 +68,7 @@ export function rememberedYards(city:City){
   const extra=additions.filter(a=>!city.details?.some(b=>a.id===b.id||a.kind===b.kind&&
     b.p.some(([x,z])=>a.kind==='playground'?x>=a.p[0][0]&&x<=a.p[2][0]&&z>=a.p[0][1]&&z<=a.p[2][1]:
       a.p.some(([u,v])=>Math.hypot(x-u,z-v)<2))))
-  return extra.length?{...city,items:[...city.items,...yardBenches(city)],details:[...city.details??[],...extra]}:city
+  return extra.length?{...city,items:[...city.items,...yardBenches(city)],
+    roads:city.buildings.some(b=>b.id===118587612)&&!city.roads.some(r=>r.id===doorWalks[0].id)?[...city.roads,...doorWalks]:city.roads,
+    details:[...city.details??[],...extra]}:city
 }

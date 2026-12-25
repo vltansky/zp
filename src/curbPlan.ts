@@ -104,6 +104,9 @@ function source(w:World,id:string,make:()=>CurbTrade){
   return plan
 }
 
+// Stops where a player who knows the place says nobody traded. The rule only
+// guesses, so their word wins: площа Поляка, issue #193.
+const quiet=new Set(['stop/1738581416'])
 const reach=46
 export function curbTrade(w:World,c:Cell):CurbTrade{
   const steps=curbSteps(w,c)
@@ -127,7 +130,7 @@ export function* curbSteps(w:World,c:Cell):Generator<void,CurbTrade>{
   }
   for(let i=c.i-1;i<=c.i+1;i++)for(let j=c.j-1;j<=c.j+1;j++){
     for(const s of w.cells.get(key(i,j))?.details??[]){
-      if(s.kind!=='bus_stop')continue
+      if(s.kind!=='bus_stop'||quiet.has(s.id))continue
       const h=kioskHash(s.id+'/trade'),[x,z]=s.p[0]
       // No trade at a stop in a quiet street.
       if(h>.4*bustle(w,x,z)||x<x0-20||x>x0+size+20||z<z0-20||z>z0+size+20)continue

@@ -3,9 +3,19 @@ import type {Point,Seat} from './types.ts'
 type Path={a:Point;b:Point;r:{type:string}}
 const walks=new Set(['footway','path','pedestrian'])
 
+type Wall=(x:number,z:number,r:number)=>boolean
+// Nobody sets a yard bench to look at a house (#194). True when a wall stands
+// within 7 m in front of the boards. Yaw as in drawBench: the front is (sin, cos).
+export function facesHouse(wall:Wall,x:number,z:number,angle:number){
+  const u=Math.sin(angle),v=Math.cos(angle)
+  for(let d=.6;d<=7;d+=.4)if(wall(x+u*d,z+v*d,.2))return true
+  return false
+}
+
 // No direction is tagged in the local extract. Prefer the side of a nearby
 // path, penalizing dead ends where the segment direction becomes ambiguous.
-export function benchAngle([x,z]:Point,edges:Path[],fallback:number){
+// With no path near, the fallback must not leave the seat staring at a house.
+export function benchAngle([x,z]:Point,edges:Path[],fallback:number,wall?:Wall){
   let angle=fallback,best=6
   for(const {a,b,r} of edges){
     if(!walks.has(r.type))continue
@@ -18,6 +28,7 @@ export function benchAngle([x,z]:Point,edges:Path[],fallback:number){
     best=score
     angle=Math.atan2(-dz,dx)+(side>0?Math.PI:0)
   }
+  if(best===6&&wall&&facesHouse(wall,x,z,angle)&&!facesHouse(wall,x,z,angle+Math.PI))angle+=Math.PI
   return angle
 }
 

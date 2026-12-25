@@ -117,7 +117,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   if(!seat.bin||w.city.details?.some(r=>r.kind==='waste_basket'&&Math.hypot(r.p[0][0]-x,r.p[0][1]-z)<2.2))return
   // bin=yes asserts presence, not which end. Only use a clear end, and
   // leave individually surveyed baskets to the details layer.
-  for(const sign of forged&&a> -2?[-1,1]:[1,-1]){
+  for(const sign of seat.binEnd?[seat.binEnd,-seat.binEnd]:forged&&a> -2?[-1,1]:[1,-1]){
     const spot=offset(p,a,(length*.5+.36)*sign)
     const [u,v]=spot
     if(blocked(u,v,.28)||w.wall(u,v,.28)||w.wet(u,v)||onShopPlot(shopPlots(w,w.near(u,v)),u,v))continue

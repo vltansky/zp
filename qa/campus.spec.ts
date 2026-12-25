@@ -49,15 +49,22 @@ test('institute railing follows the photographed left wing and stops before the 
  assert.ok(!hit(0,3.5))
 })
 
-test('institute side walk connects continuously to the cross walk, giving the front bench a verge',async()=>{
-  const {institutePaving}=await import('../src/institutePlan.ts')
-  const a=world.approaches.find(r=>r.buildingId===475839945)!
-  for(let d=5.55;d<18.74;d+=.05){
-    const x=a.x-11*a.u-d*a.v,z=a.z-11*a.v+d*a.u
-    assert.ok(institutePaving.some(([u,v,w,h,angle])=>{
-      const c=Math.cos(angle),s=Math.sin(angle)
-      return Math.abs((x-u)*c+(z-v)*s)<=w/2&&Math.abs((z-v)*c-(x-u)*s)<=h/2
-    }),String(d))
+test('the institute court has a paved forecourt and one closed loop, with every bench on its edge (#195)',async()=>{
+  const {institutePaving,courtPoint}=await import('../src/institutePlan.ts')
+  const {instituteSeats}=await import('../src/instituteCourt.ts')
+  const paved=([x,z]:[number,number])=>institutePaving.some(([u,v,w,h,angle])=>{
+    const c=Math.cos(angle),s=Math.sin(angle)
+    return Math.abs((x-u)*c+(z-v)*s)<=w/2&&Math.abs((z-v)*c-(x-u)*s)<=h/2
+  })
+  for(let u=-28.5;u<=8;u+=.25)assert.ok(paved(courtPoint(u,6.5)),'cross walk '+u)
+  for(let d=6.5;d<=21;d+=.25)assert.ok(paved(courtPoint(-28.5,d))&&paved(courtPoint(0,d)),'loop '+d)
+  for(let u=-28.5;u<=0;u+=.25)assert.ok(paved(courtPoint(u,21)),'walk by the fence '+u)
+  // The photographed lawn is unbroken.
+  for(let u=-27;u<-6;u+=.5)assert.ok(!paved(courtPoint(u,14)),'lawn '+u)
+  for(const [x,z,a] of instituteSeats){
+    const step=(d:number):[number,number]=>[x+Math.sin(a)*d,z+Math.cos(a)*d]
+    assert.ok(paved(step(.3))&&paved(step(1.5)),'the seat faces a walk')
+    assert.ok(!paved(step(-1)),'the back is to the lawn')
   }
 })
 
