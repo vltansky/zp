@@ -637,7 +637,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath();pointPath(g,island,true);g.fillStyle='#c60000';g.fill()
     line(.45,'#320035');line(.19,'#0000dd')
   }
-  if(lod<2){paintLanes(g,cell);paintRailEdges(g,w,cell)}
+  if(lod<2){paintLanes(g,cell,lod);paintRailEdges(g,w,cell)}
   for(const c of cell.crossings)paintCrossing(g,c)
   parkContacts(g,cell)
   imprint(g,cell.casters,lod)

@@ -39,6 +39,17 @@ export const lawnDetail=`
  ground=mix(ground,grassTint,cover*.86);
  float soilRim=smoothstep(.23,.86,edge+.48*(thatch-.55));
  ground=mix(ground,dust*vec3(.83,.78,.71),cover*soilRim*(.71-.24*verdure));
+ // The mixes above average three scans into one even tone. The grain of the
+ // wear scan, already read twice at 5 and 20 cm, stands in for tufts and the
+ // gaps between them. Bring back the leaf scan's own contrast, straw where the turf dried
+ // out and the brown litter that the scan already holds.
+ float tuft=.55*smoothstep(.66,1.36,2.*tarWide.r)+.45*smoothstep(.6,1.4,2.*tar.r);
+ float blade=clamp(leafDust.g*8.5,.3,2.3);
+ ground*=mix(1.,blade*mix(.38,1.62,tuft),cover*.85);
+ float parched=smoothstep(.42,.72,macro+(tuft-.5)*.5)*(1.-.6*verdure);
+ ground=mix(ground,vec3(.185,.15,.082)*mix(.45,1.55,tuft)*mix(1.,blade,.8),cover*parched*.6);
+ float litter=smoothstep(1.05,1.5,leafDust.r/max(leafDust.g,.01));
+ ground=mix(ground,vec3(.17,.105,.052),cover*litter*.45);
  // Preserve the tended institute lawn. Its archived photo shows bright
  // blades along the stairs even though this pixel includes the portico.
  ground*=mix(vec3(1.),vec3(1.2,1.41,.94)*(.78+.37*growth+.16*thatch),campusGrass);

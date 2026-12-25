@@ -51,7 +51,7 @@ float greenIndex=(sceneColor.a-.5)*photoWeight;
 ground*=mix(vec3(1.),vec3(1.-.36*greenIndex,1.+.49*greenIndex,1.-.34*greenIndex),turf);
 float macro=groundNoise(st*.047)*.6+groundNoise(st*.13+7.)*.4;
 float macroWide=groundNoise(st*.0113+3.);
-vec3 road=texture2D(asphalt,st*.21).rgb*3.48*(.82+.4*texture2D(grit,st*.061).r);
+vec3 road=vec3(.0678,.0753,.0956);
 road*=mix(.8,1.13,macro)*mix(.9,1.08,macroWide);
 vec3 foot=texture2D(paver,st*.26).rgb*.88*mix(.87,1.08,macro);
 ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
@@ -85,7 +85,7 @@ function material(){
       .replace('#include <project_vertex>',`#include <project_vertex>
         if(hidden[int(position.y+.5)]>.5)gl_Position=vec4(2.,2.,2.,1.);`)
     s.fragmentShader=`varying vec3 terrainPosition;varying float lightingPool;
-      uniform sampler2D sod,asphalt,paver,soil,grit,waves,aerial;uniform float damp,clockSec,nightPower;uniform vec4 riverLight;
+      uniform sampler2D sod,paver,soil,waves,aerial;uniform float damp,clockSec,nightPower;uniform vec4 riverLight;
       ${windCoordinates}${groundNoise}${aerialSampling}${riverWater}`+s.fragmentShader
       .replace('#include <map_fragment>',ground)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.9,.64-.31*damp,marking),.12,water);')

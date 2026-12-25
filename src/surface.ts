@@ -23,7 +23,7 @@ import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
 import grass from '../assets/grass_diffuse.png'
-import tarmac from '../assets/asphalt_diffuse.png'
+import tarmac from '../assets/asphalt_wear.webp'
 import normal from '../assets/asphalt_normal.png'
 import stone from '../assets/pavement_diffuse.png'
 import dirt from '../assets/dirt_road_diffuse.png'
@@ -198,7 +198,29 @@ ${riverWater}
  ${cuts}
  float camDist=length(cameraPosition.xz-st);
  float microFade=1.-smoothstep(65.,95.,camDist);
- float marking=smoothstep(.22,.81,min(min(m.r,m.g),m.b));
+ // A painted line is little more than one mask texel wide. Magnified, its
+ // filtered slope looked like a soft glow, so cut it at half coverage and keep
+ // one pixel of antialiasing. Paint alone pays for a cubic read, without which
+ // the cut follows the texels in scallops. Minified lines and coarse masks
+ // keep the plain coverage.
+ float paint=min(min(m.r,m.g),m.b);
+ float paintStep=fwidth(paint);
+ float maskSide=float(textureSize(map,0).x);
+ float marking=smoothstep(.22,.81,paint);
+ float soft=maskSide<500.?1.:smoothstep(.12,.45,paintStep);
+ vec2 paintDx=dFdx(vMapUv),paintDy=dFdy(vMapUv);
+ if(paint>0.&&soft<1.){
+   vec2 q=vMapUv*maskSide-.5,f=fract(q);q=floor(q)+.5;
+   vec2 g=1.-f,w1=.6667-.5*f*f*(2.-f),w0=g*g*g/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3;
+   vec2 s0=w0+w1,s1=w2+w3,p0=(q-1.+w1/s0)/maskSide,p1=(q+1.+w3/s1)/maskSide;
+   vec3 ink=s0.y*(s0.x*textureGrad(map,p0,paintDx,paintDy).rgb+s1.x*textureGrad(map,vec2(p1.x,p0.y),paintDx,paintDy).rgb)
+     +s1.y*(s0.x*textureGrad(map,vec2(p0.x,p1.y),paintDx,paintDy).rgb+s1.x*textureGrad(map,p1,paintDx,paintDy).rgb);
+   float cut=maskSide>1000.?.42:.28,rim=.7*paintStep+.01;
+   marking=mix(smoothstep(cut-rim,cut+rim,min(min(ink.r,ink.g),ink.b)),marking,soft);
+ }
+ // White ink raises all three weights. Without this the rim of every line
+ // showed grass and paving through the asphalt.
+ m.rb-=paint;
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
  vec3 noiseVal=texture2D(soil,st*.065).rgb;
  // Every surface below is weighted by its own mask channel. Read the grass
@@ -207,8 +229,17 @@ ${riverWater}
  bool grassy=m.r>.002||nearZone,walkway=m.b>.002||nearZone;
  vec3 ground=vec3(0.);
  if(grassy)ground=textureGrad(sod,st*.18,stDx*.18,stDy*.18).rgb*vec3(1.85,1.33,1.5);
- vec3 road=texture2D(asphalt,st*.21).rgb*3.48;
- road*=.82+.4*texture2D(grit,st*.061).r;
+ // The wear scan is synthetic (data/asphalt_wear.py): red aggregate, green open
+ // cracks, blue binder age. Cracks and repairs gather in some places and leave
+ // others sound, so the 9.6 m repeat does not read. A second, 43 m wide read of
+ // the same scan stains whole lanes.
+ float macro=groundNoise(st*.047)*.6+groundNoise(st*.13+7.)*.4;
+ float macroWide=groundNoise(st*.0113+3.);
+ vec3 tar=texture2D(asphalt,st*mat2(.0955,.0417,-.0417,.0955)).rgb;
+ vec3 tarWide=texture2D(asphalt,st*mat2(-.0127,.0195,-.0195,-.0127)).rgb;
+ float cracked=tar.g*(.25+.75*smoothstep(.66,.34,macro));
+ float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.78*cracked);
+ vec3 road=vec3(.0753);
 
  vec3 foot=vec3(0.),tile=vec3(0.);
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
@@ -380,8 +411,9 @@ ${riverWater}
  }
  // Tens of metres of uneven ageing on every page and at any distance, so
  // asphalt, paving and sod stop repeating once the close-up wear fades out.
- float macro=groundNoise(st*.047)*.6+groundNoise(st*.13+7.)*.4;
- float macroWide=groundNoise(st*.0113+3.);
+ road*=tarTone;
+ // Trodden paving carries the same stains and hairlines, only fainter.
+ foot*=mix(1.,tarTone,.5)*vec3(.85,.88,1.);
  road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
@@ -410,10 +442,14 @@ ${riverWater}
  }
  // The asphalt scans are brown, and the warm sun made whole streets look like
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
- // and a third of their colour.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.36);
+ // and a trace of their colour. The slight blue offsets the low red-to-blue
+ // ratio of the sun, as dark stone does, so sunlit asphalt stays grey.
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,1.27);
+ // The dirt scan behind 'shade' holds wheel ruts that drew stripes 15 m apart
+ // over every street. Hard surfaces have their own stains.
+ shade=mix(shade,.66,smoothstep(.3,.8,m.g)*(1.-customBlock));
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
- surf=mix(surf,vec3(.56,.53,.45),marking*.9);
+ surf=mix(surf,vec3(.56,.55,.51)*mix(1.,tarTone,.45),marking*.9*(1.-.8*cracked));
  float _shallow=0.;
  if(uGroundA.w>.5){
    // Sample the same banks as the collision mask. Restrict the silt band to

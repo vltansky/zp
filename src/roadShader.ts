@@ -31,10 +31,12 @@ export const roadShader=`
  float fade=microFade;
  vec3 wear=vec3(0.);
  vec2 mapUvDx=dFdx(vMapUv),mapUvDy=dFdy(vMapUv);
- vec2 laneUV=st*mat2(.239,.157,-.157,.239);
- vec2 stoneUV=laneUV*.61;
- vec2 laneDx=stDx*mat2(.239,.157,-.157,.239),laneDy=stDy*mat2(.239,.157,-.157,.239);
- vec2 stoneDx=laneDx*.61,stoneDy=laneDy*.61;
+ // 2.3 m per repeat keeps the scanned chips near 2 cm. At 3.5 m they looked
+ // like fallen petals.
+ vec2 laneUV=st*mat2(.3585,.2355,-.2355,.3585);
+ vec2 stoneUV=laneUV*.407;
+ vec2 laneDx=stDx*mat2(.3585,.2355,-.2355,.3585),laneDy=stDy*mat2(.3585,.2355,-.2355,.3585);
+ vec2 stoneDx=laneDx*.407,stoneDy=laneDy*.407;
  vec3 aggregate=vec3(0.);
  vec3 exposed=vec3(0.);
  vec3 leafDust=vec3(0.);
@@ -59,7 +61,10 @@ export const roadShader=`
    // Clean turf shows neither scan. The worn yard mixes both into its verges.
    if(m.g+m.b>.002||wear.r+wear.g>0.||(camDist<38.&&length(st-vec2(80.,-300.))<320.)){
      aggregate=sampleScanGrad(scans,laneUV,0.,laneDx,laneDy)*vec3(1.52,2.07,2.87);
-     exposed=sampleScanGrad(scans,stoneUV,1.,stoneDx,stoneDy)*vec3(.79,1.,1.34);
+     // Three blended copies of the slab scan put a ghost web over the streets.
+     // Pure asphalt takes its mean instead and saves the three reads.
+     exposed=vec3(.143,.141,.132);
+     if(m.g<.8||m.r+m.b>.02)exposed=sampleScanGrad(scans,stoneUV,1.,stoneDx,stoneDy)*vec3(.79,1.,1.34);
    }
    float gritVar=clamp(.42+aggregate.g*5.,.48,1.46);
    roughPatch=smoothstep(.123,.221,noiseVal.g*.8+.37*earth.g);
@@ -131,6 +136,8 @@ export const roadShader=`
    float fleck=smoothstep(.07,.18,aggregate.g*.62+earth.g*.38);
    float tyreWear=wear.r*fade;
    float missing=clamp(.12+(1.-fleck)*(.46+.34*tyreWear)+roughPatch*.14,0.,.88);
+   // Paint leaves in chips: bare aggregate shows through where it is highest.
+   missing=clamp(missing*.55+.5*smoothstep(.56,.68,tar.r)+.45*smoothstep(.44,.36,tar.r),0.,.9);
    float scuff=missing*fade*(1.-customBlock)*marking;
    m=mix(m,vec3(0.,1.,0.),scuff);
    marking*=1.-scuff;

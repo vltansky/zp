@@ -74,7 +74,7 @@ function strokeRange(g:CanvasRenderingContext2D,points:Point[],distances:number[
   if(dashed)g.lineDashOffset=from%9
   g.stroke()
 }
-function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[]){
+function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[],width:number){
   if(unlined.has(r.id)||r.bridge||!isDrive(r)||r.w<5.7||r.type==='service'||looseRoad(r))return
   const distances=[0]
   for(let i=1;i<r.p.length;i++)distances.push(distances[i-1]+Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]))
@@ -90,7 +90,7 @@ function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[]){
     }
     const dashed=!!offset||r.oneway||r.w<=10
     g.setLineDash(dashed?[3,6]:[]);g.lineDashOffset=0
-    g.lineCap='butt';g.strokeStyle='#e2ffe2';g.lineWidth=.135
+    g.lineCap='butt';g.strokeStyle='#e2ffe2';g.lineWidth=width
     let start=0
     for(const [from,to] of [...cuts,[total,total]]){
       if(from>start)strokeRange(g,points,distances,start,from,dashed)
@@ -99,13 +99,16 @@ function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[]){
     g.setLineDash([]);g.lineDashOffset=0
   }
 }
-export function paintLanes(g:CanvasRenderingContext2D,cell:Cell){
-  for(const road of cell.roads)paintRoad(g,road,cell.edges)
+export function paintLanes(g:CanvasRenderingContext2D,cell:Cell,lod=1){
+  // The near shader cuts the line at half coverage. Keep that above the limit
+  // wherever the line falls between texels.
+  const width=lod?.135:.17
+  for(const road of cell.roads)paintRoad(g,road,cell.edges,width)
   if(cell.areas.some(a=>a.parking?.id===115537695)){
     // Match the two rows of generated spaces at Ukraina including vacant
     // bays. Use world positions so adjacent ground tiles meet at the seams.
     g.save()
-    g.lineWidth=.14;g.strokeStyle='#e2ffe2';g.lineCap='butt'
+    g.lineWidth=width;g.strokeStyle='#e2ffe2';g.lineCap='butt'
     for(const [x,z,count] of [[1472.03,853.64,18],[1513.17,794.86,11]]){
       g.save();g.translate(x,z);g.rotate(-.8808);g.beginPath()
       for(let i=0;i<=count;i++){
