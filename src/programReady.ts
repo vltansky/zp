@@ -14,15 +14,22 @@ export function leftOut(renderer:T.WebGLRenderer){
   const count=counters.get(renderer),before=count?.()
   return ()=>count?.()!==before
 }
+type Pending={at:number;tick:number}
+
+// Defer the first COMPLETION_STATUS_KHR poll during paced play so ANGLE/Metal's
+// background compiler finishes asynchronously without CommandBufferHelper::Finish
+// stalling the main thread on the just-submitted frame.
+const linkGraceMs=24,linkGraceTicks=2,maxPollsPerFrame=2
+
 export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now()){
-  const waiting=new Set<Program>(),linking=Symbol('linking')
+  const waiting=new Map<Program,Pending>(),linking=Symbol('linking')
   const lights=lightUniforms(()=>renderer.info.render.frame)
-  let hooked:Program[]|undefined,holding=false,active=false,skipped=0
+  let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
   const adopt=(program:Program)=>{
     // Three deletes a program with its last material. Streets come back with
     // the same few hundred variants, so keep each one until the context dies.
     program.usedTimes++
-    waiting.add(program)
+    waiting.set(program,{at:now(),tick})
     const lookup=program.getUniforms
     // Three asks for uniforms after it has started the link and before it
     // touches GL state, so leaving here keeps the renderer consistent.
@@ -75,7 +82,7 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     get waiting(){return waiting.size},
     // True while the driver still builds a shader that a draw asked for.
     get linking(){
-      for(const program of waiting)if(!program.isReady())return true
+      for(const program of waiting.keys())if(!program.isReady())return true
       return false
     },
     // Loading screens and captures need complete pictures and may wait.
@@ -86,13 +93,28 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // queue and stop at the budget.
     frame(budget=1.5,limit=Infinity){
       hook()
+      tick++
       if(!active||!waiting.size)return
-      const stop=now()+budget
-      let done=0
-      for(const program of waiting){
-        if(!program.isReady())continue
+      const start=now(),stop=start+budget
+      const paced=Number.isFinite(budget)&&Number.isFinite(limit)
+      const maxPolls=Number.isFinite(budget)?maxPollsPerFrame:Infinity
+      let done=0,polls=0,remaining=waiting.size
+      for(const [program,meta] of waiting){
+        if(remaining--<=0)break
+        if(paced&&(tick-meta.tick<linkGraceTicks||start-meta.at<linkGraceMs))continue
+        polls++
+        if(!program.isReady()){
+          if(paced){
+            meta.at=start
+            meta.tick=tick
+            waiting.delete(program)
+            waiting.set(program,meta)
+          }
+          if(polls>=maxPolls||now()>=stop)return
+          continue
+        }
         program.getUniforms()
-        if(++done>=limit||now()>=stop)return
+        if(++done>=limit||polls>=maxPolls||now()>=stop)return
       }
     }
   }

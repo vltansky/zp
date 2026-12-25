@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {castsProxyShadows,shadowLayer} from './shadowProxy.ts'
 
 // This scene owns exactly one sun. Use its two nested shadow cameras only in
@@ -186,7 +187,10 @@ export function sunCascade(scene:T.Scene){
         state.gradual=state.building=false
         shadow.needsUpdate=true
       }
-      const grid=wide?reach/6:24,rise=wide?24:12
+      // Mobile snaps the 384 m far cascade to 48 m horizontally (camera stays within
+      // 24 m of center, leaving >=168 m coverage past the 130 m near-page radius) and
+      // 24 m vertically, halving far-shadow slice rebuilds while driving.
+      const grid=wide?reach/6:device.mobile?48:24,rise=wide||device.mobile?24:12
       const x=Math.round(p.x/grid)*grid,y=Math.round(p.y/rise)*rise,z=Math.round(p.z/grid)*grid
       const now=performance.now()
       if(wide){settled=now-refreshed>refreshInterval}

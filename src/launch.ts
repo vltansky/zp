@@ -98,7 +98,10 @@ async function launch(){
         })
         void startup.cover.catch(()=>{})
       }
-      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(prepareSurvey).catch(()=>{})
+      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(bytes=>{
+        prepareSurvey(bytes)
+        if(startup.stage!=='street')progress(20)
+      }).catch(()=>{})
       // prepareWorld reports failures when the full city takes over.
       void startup.map.catch(()=>{})
     }

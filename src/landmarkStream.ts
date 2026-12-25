@@ -49,10 +49,15 @@ export class LandmarkStream {
 
   load(x:number,z:number,reach:number,budget:number,prefetch=0){
     const queue=this.near(x,z,reach+prefetch)
-    const end=performance.now()+budget
+    const end=performance.now()+budget,paced=Number.isFinite(budget)
     let next=0
     while(next<queue.length){
-      if(this.step(queue[next].work))next++
+      if(this.step(queue[next].work)){
+        next++
+        // Mount at most one landmark per budgeted frame so GPU buffer uploads
+        // and first-draw Metal PSO compiles do not stack into one flush spike.
+        if(paced)break
+      }
       if(performance.now()>=end)break
     }
     return next===queue.length||queue[next].distance>reach

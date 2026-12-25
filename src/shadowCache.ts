@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {leftOut} from './programReady.ts'
 import {withFrustumCull} from './sceneCull.ts'
 import type {FarShadow} from './sunCascade.ts'
@@ -7,6 +8,9 @@ import type {FarShadow} from './sunCascade.ts'
 // actor keeps its depth until pages stream, the sun moves or the coverage
 // snaps to the next grid cell.
 const swayLayer=3
+// On mobile TBDR GPUs, throttle canopy sway shadow depth blits + passes to
+// ~3 Hz instead of the 8 Hz breeze tick; static/dirty rebuilds draw immediately.
+const mobileSwayInterval=333
 const sways=(o:T.Object3D):o is T.Mesh=>o instanceof T.Mesh&&o.castShadow&&
   (!!o.geometry.userData.sway||!!o.customDepthMaterial?.userData.sway&&!!o.geometry.attributes.crownFoot)
 
@@ -53,6 +57,7 @@ export class ShadowCache{
   private slice=-1
   private gaps=false
   private lastSwayRevision=NaN
+  private lastSwayAt=-Infinity
   private readonly built=new T.Matrix4()
   private readonly collectSway=(o:T.Object3D)=>{
     if(sways(o)){o.layers.enable(swayLayer);this.swaying.push(o)}
@@ -64,6 +69,7 @@ export class ShadowCache{
     free(this.still);free(this.leafy)
     this.still=this.leafy=null
     this.lastSwayRevision=NaN
+    this.lastSwayAt=-Infinity
     this.dirty=true
   }
   // Runs inside Three's own shadow step, where the render state is valid.
@@ -186,7 +192,9 @@ export class ShadowCache{
   private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[],streamRevision:number){
     const {shadow}=light,{mapSize}=shadow
     if(this.still&&(this.still.width!==mapSize.x||this.still.height!==mapSize.y))this.dispose()
+    let rebuiltStill=false
     if(this.dirty||!this.still){
+      rebuiltStill=true
       this.still??=shadowTarget(mapSize)
       if(this.lastSwayRevision!==streamRevision){
         this.lastSwayRevision=streamRevision
@@ -200,12 +208,21 @@ export class ShadowCache{
     }
     let source=this.still
     if(this.swaying.length){
+      const freshLeafy=!this.leafy
       source=this.leafy??=shadowTarget(mapSize)
       if(this.stirred){
-        this.copy(renderer,this.still,source)
-        const {layers}=shadow.camera,mask=layers.mask
-        layers.set(swayLayer)
-        try{this.stirred=this.draw(renderer,base,scene,camera,light,source,true)}finally{layers.mask=mask}
+        const now=performance.now()
+        if(!device.mobile||rebuiltStill||freshLeafy||now-this.lastSwayAt>=mobileSwayInterval){
+          this.copy(renderer,this.still,source)
+          const {layers}=shadow.camera,mask=layers.mask
+          layers.set(swayLayer)
+          try{
+            this.stirred=this.draw(renderer,base,scene,camera,light,source,true)
+            if(!this.stirred)this.lastSwayAt=now
+          }finally{layers.mask=mask}
+        }else{
+          this.stirred=false
+        }
       }
     }
     const live=(shadow.map??=shadowTarget(mapSize)) as T.WebGLRenderTarget

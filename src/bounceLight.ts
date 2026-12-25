@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {layers,layerTop,probes,probeStep,windowSide,type BounceData,type BounceJob} from './bounceField.ts'
+import {device} from './deviceProfile.ts'
 
 // Main-thread half of bounceField.ts. The worker traces a window of probes
 // around the camera; walls read it per vertex, so the light adds no pass and
@@ -62,7 +63,10 @@ export function bounceShader(shader:Shader,ground=false){
   `)
 }
 
-const snap=32
+// Mobile uses a 64 m rebake stride (camera stays within 32 m of window center,
+// keeping the 70 m full-strength core inside the 104 m window fade) to cut
+// worker ray-trace contention and 3D texture uploads while driving.
+const snap=device.mobile?64:32
 type Page={lod:number;ground:T.Mesh}
 type Queue={mapWorker:boolean;lightReady:boolean;districtsSeen:number;light(job:Omit<BounceJob,'id'|'light'>,done:(data:BounceData|null)=>void):void}
 
