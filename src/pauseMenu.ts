@@ -35,7 +35,10 @@ export const bindings:[string,[string,string][]][]=[
 ]
 
 // Links under every section. Absolute, so the standalone file opens them too.
+// The donation goes straight to the foundation: this is its own page, checked
+// against look-alikes such as savelife.net.ua. The game takes no money itself.
 export const links=[
+  {icon:'heart',label:'Донат фонду «Повернись живим»',href:'https://savelife.in.ua/donate/'},
   {icon:'news',label:'Що нового',href:'https://www.vltansky.com/zp/changelog/'},
   {icon:'send',label:'Оновлення в Telegram',href:'https://t.me/zp_game_updates'},
   {icon:'code',label:'Код гри на GitHub',href:'https://github.com/vltansky/zp'}
