@@ -10,6 +10,8 @@ const rest:Voice={kind:'boat',power:0,pace:0,gain:0,pan:0}
 export function craftMix({kind,power,pace,gain}:Voice){
   if(kind==='heli')return {tone:62+power*20,whine:480+power*1450,beat:12.3*power,
     toneGain:.05*power*gain,whineGain:.012*power**2*gain,chop:.34*power*(.85+.15*pace)*gain,wash:.05*power*gain}
+  // Wind over the feathers and a soft push of air on every down stroke.
+  if(kind==='stork')return {tone:40,whine:0,beat:0,toneGain:0,whineGain:0,chop:0,wash:(.11*pace**1.6+.07*power)*gain}
   const slow=kind==='vessel'
   return {tone:(slow?27:44)+(slow?14:92)*power,whine:0,beat:0,
     toneGain:(slow?.1:.055+.05*power)*gain,whineGain:0,chop:0,wash:.17*pace*gain}
@@ -44,8 +46,25 @@ export function craftSound(audio:AudioContext){
     }
   }
   const own=voice(),passing=voice()
+  // Storks have no voice: they clap the bill, faster and then slower again.
+  function clatter(){
+    const out=audio.createGain(),band=audio.createBiquadFilter(),t=audio.currentTime+.18
+    band.type='bandpass';band.frequency.value=1500;band.Q.value=2.2
+    out.gain.value=0
+    const source=audio.createBufferSource();source.buffer=noise;source.loop=true
+    source.connect(band);band.connect(out);out.connect(audio.destination)
+    for(let i=0,at=t;at<t+1.45;i++){
+      const loud=.5*Math.min(1,.35+i*.08)*Math.min(1,(t+1.6-at)*2.5)
+      out.gain.setValueAtTime(loud*(i%2?.75:1),at)
+      out.gain.exponentialRampToValueAtTime(.0008,at+.034)
+      at+=.052+.03*Math.abs(at-t-.7)
+    }
+    source.start(t);source.stop(t+1.7)
+    source.onended=()=>out.disconnect()
+  }
   let quiet=true
   return {
+    clatter,
     frame(mine:Voice|undefined,other:Voice|undefined,audible:boolean){
       if(!audible||!mine&&!other){
         if(quiet)return

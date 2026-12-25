@@ -74,13 +74,13 @@ export class Airspace{
   }
   // The tallest thing under a body at height y that it could rest above, and
   // whether something at its own height is in the way.
-  probe(x:number,y:number,z:number,r:number){
+  probe(x:number,y:number,z:number,r:number,high=tall){
     let floor=this.world.height(x,z),blocked=false
     const roof=this.roof(x,z,r)
     if(roof>y+.5)blocked=true
     else floor=Math.max(floor,roof)
     for(const s of this.water.nearSolids(x,z)){
-      if(s.high<=floor||s.low>=y+tall||solidGap(s,x,z)>=r)continue
+      if(s.high<=floor||s.low>=y+high||solidGap(s,x,z)>=r)continue
       if(s.high>y+.5)blocked=true
       else floor=Math.max(floor,s.high)
     }
@@ -141,6 +141,23 @@ export class Airspace{
       }
     }
     return {y:level,pitch:Math.atan(rise),roll:Math.atan(bank)}
+  }
+  // Where a bird can stand: dry ground clear of furniture and trunks, a bridge
+  // deck or a flat roof, a step away from its edge.
+  foothold(x:number,z:number,y:number):Landing|undefined{
+    const w=this.world,[l,t,r,b]=w.city.bounds
+    if(x<l+60||x>r-60||z<t+60||z>b-60||damGap(x,z)<8)return
+    const {floor,blocked}=this.probe(x,y,z,.6,1.2)
+    if(blocked)return
+    const host=w.near(x,z).walls.find(o=>inside(x,z,o.p)&&!openYard(o.id))
+    if(host){
+      const deck=this.top(host).deck
+      if(deck===undefined||Math.abs(floor-deck)>.01||!onDeck(host,x,z,.7))return
+      return {y:deck,pitch:0,roll:0,roof:{b:host,y:deck}}
+    }
+    const level=w.ground(x,z,y)
+    if(floor>level+.35||w.wet(x,z,y)||w.wall(x,z,.45,level+.3)||this.obstacle(x,z,.45)||this.busy(x,z,.5))return
+    return {y:level,pitch:0,roll:0}
   }
   // A stricter rule for the places where helicopters wait at the start: open,
   // level, dry ground with room for the whole disc, away from traffic.

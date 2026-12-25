@@ -4,7 +4,7 @@ import {rearDriven} from './handling.ts'
 // model order, so card n + 2 always drives model n. The bus is listed
 // for discovery but only works beside the open doors at a stop. A boat or
 // helicopter out of reach marks the closest one on the map.
-export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli';name:string;note:string;icon:string;model?:number}
+export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli'|'stork';name:string;note:string;icon:string;model?:number}
 export const carLabel=(name:string)=>name.replace(/^VAZ-/,'ВАЗ-')
 export function transports(models:string[]):Transport[]{
   return [
@@ -12,7 +12,8 @@ export function transports(models:string[]):Transport[]{
     ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?'Задній привід':'Передній привід',icon:'car',model})),
     {kind:'bus',name:'Міський транспорт',note:'Тролейбус · автобус · маршрутка',icon:'bus'},
     {kind:'boat',name:'Моторний човен',note:'Біля причалів Дніпра',icon:'boat'},
-    {kind:'heli',name:'Гелікоптер',note:'На відкритих майданчиках',icon:'heli'}
+    {kind:'heli',name:'Гелікоптер',note:'На відкритих майданчиках',icon:'heli'},
+    {kind:'stork',name:'Лелека',note:'Злетіти просто звідси',icon:'stork'}
   ]
 }
 export function activeTransport(list:Transport[],p:{drive:boolean;model:number;trip?:unknown}){

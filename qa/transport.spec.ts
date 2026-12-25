@@ -5,8 +5,8 @@ import {activeTransport,carLabel,chooserKey,dialTop,speedReadout,transports} fro
 const garage=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець']
 const list=transports(garage)
 const all=list.map(()=>true)
-test('the chooser lists walking, every garage model in order, the bus, a boat and a helicopter',()=>{
-  assert.deepEqual(list.map(t=>t.kind),['foot','car','car','car','car','car','bus','boat','heli'])
+test('the chooser lists walking, every garage model in order, the bus, a boat, a helicopter and the stork',()=>{
+  assert.deepEqual(list.map(t=>t.kind),['foot','car','car','car','car','car','bus','boat','heli','stork'])
   assert.deepEqual(list.filter(t=>t.kind==='car').map(t=>t.model),[0,1,2,3,4],'card n + 2 drives model n')
   assert.deepEqual(list.slice(1,6).map(t=>t.name),['ВАЗ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець'])
   assert.equal(carLabel('VAZ-2104'),'ВАЗ-2104')
@@ -22,8 +22,8 @@ test('digits and Enter pick, arrows wrap and skip unavailable cards',()=>{
   assert.deepEqual(chooserKey('Numpad1',5,all),{pick:0})
   assert.equal(chooserKey('Digit0',0,all),undefined,'no tenth card')
   assert.deepEqual(chooserKey('Enter',2,all),{pick:2})
-  assert.deepEqual(chooserKey('ArrowRight',8,all),{focus:0})
-  assert.deepEqual(chooserKey('ArrowLeft',0,all),{focus:8})
+  assert.deepEqual(chooserKey('ArrowRight',9,all),{focus:0})
+  assert.deepEqual(chooserKey('ArrowLeft',0,all),{focus:9})
   const noBus=[...all.slice(0,6),false]
   assert.deepEqual(chooserKey('ArrowRight',5,[...noBus,true,true]),{focus:7},'boats stay in reach without a bus')
   assert.deepEqual(chooserKey('ArrowRight',5,noBus),{focus:0},'the closed bus card is skipped')

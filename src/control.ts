@@ -525,7 +525,7 @@ export class Controls{
     let focus=0,enabled:boolean[]=[]
     list.forEach((t,i)=>{
       const b=document.createElement('button')
-      b.innerHTML='<kbd>'+(i+1)+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
+      b.innerHTML='<kbd>'+(t.kind==='stork'?'L':i+1)+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
       b.querySelector('b')!.textContent=t.name;b.querySelector('small')!.textContent=t.note
       b.onfocus=()=>{focus=i}
       b.onpointerenter=()=>{if(!b.disabled)b.focus()}
@@ -544,6 +544,8 @@ export class Controls{
       list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
     }
+    // The river and the air are built after the first streets.
+    const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast('Ще мить: місто завантажується')}
     const pick=(i:number)=>{
       const t=list[i]
       hide()
@@ -551,6 +553,7 @@ export class Controls{
       telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
+      if(t.kind==='stork'){wing();return}
       if(t.kind==='boat'||t.kind==='heli'){this.vessels?.guide(t.kind);return}
       // Every model shares one collision footprint, so a swap on the road
       // keeps position, heading and speed. From foot, E finds a free lane.
@@ -849,6 +852,8 @@ export class Controls{
         if(e.code==='KeyK'&&player.seat){el('cheer').click();return}
         if(e.code==='Space'&&player.seat){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
+        if(e.code==='KeyG'&&this.vessels?.call())return
+        if(e.code==='KeyL'){wing();return}
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
         if(e.code==='KeyZ'&&player.drive){el('cabinSeat').click();return}
@@ -980,7 +985,7 @@ export class Controls{
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
     if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>E</kbd>'
     const craft=this.vessels?.active
-    if(craft)el('mode').innerHTML=icon(craft)+'Вийти <kbd>E</kbd>'
+    if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+'Стати людиною <kbd>E</kbd>':icon('down')+'Сісти <kbd>E</kbd>':icon(craft)+'Вийти <kbd>E</kbd>'
     document.body.classList.toggle('sailing',!!craft)
     this.clubAction=this.player.clubAction
     document.body.classList.toggle('clubAction',!!this.clubAction)
@@ -989,7 +994,7 @@ export class Controls{
     el('horn').hidden=el('recover').hidden=!this.player.drive
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
-    const drive=this.player.drive,photo=this.photo.active||craft==='heli'
+    const drive=this.player.drive,photo=this.photo.active||craft==='heli'||craft==='stork'
     el('Space').hidden=craft==='boat'&&!photo
     const action=(id:string,symbol:string,label:string)=>{
       const key=el(id)

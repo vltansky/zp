@@ -13,13 +13,16 @@ import {Parts,rider} from './craftParts.ts'
 import {craftFinish,craftGlass} from './craftFinish.ts'
 import {helicopterModel} from './helicopterModel.ts'
 import {clamp,onDeck} from './geography.ts'
+import {Stork,warmth} from './storkFlight.ts'
+import {storkModel,type StorkPose} from './storkModel.ts'
 
-const airNear=1
-export type CraftKind='boat'|'heli'
+const airNear=1,birdNear=.7
+type Parked='boat'|'heli'
+export type CraftKind=Parked|'stork'
 // The part of Player a craft moves. The body stays with the craft so that
 // streaming, the map, sound and the HUD keep reading one position.
 type Rider=Pick<Player,'world'|'x'|'y'|'z'|'yaw'|'pitch'|'view'|'speed'|'side'|'vertical'|'drive'|'free'>&
-  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'|'roof'>>
+  Partial<Pick<Player,'trip'|'seat'|'passage'|'inClub'|'roof'|'belowStreet'>>
 export type CraftInput={f:number;s:number;up:number}
 export type CraftSky={hour:number;weather:string;light:number}
 // `at` is the surface a helicopter was left on, once it has moved.
@@ -29,7 +32,7 @@ export type Stand={x:number;z:number;r:number}
 export const standing=(list:readonly Stand[],x:number,z:number,r:number)=>list.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r+r)**2)
 const nothing:readonly Stand[]=[]
 type Refusal='speed'|'air'|'shore'
-export type Offer={kind:CraftKind;index:number}
+export type Offer={kind:Parked;index:number}
 
 const boardReach={boat:3.1,heli:4.6}
 // A craft left behind returns to its berth once nobody can see it.
@@ -43,11 +46,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const vessels=(list:Spot[]):Vessel[]=>list.map(spot=>({spot,x:spot.x,z:spot.z,yaw:spot.yaw}))
   const boats=vessels(spots.boats),helis=vessels(spots.helis)
   const home=(v:Vessel)=>{v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw;v.at=undefined}
-  let following=false,active:Offer|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
+  let following=false,active:{kind:CraftKind;index:number}|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
   const boat=new Motorboat(water,(x,z,r)=>!!fleet?.obstacle(x,z,r)||
     boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r))
   const heli=new Helicopter(air)
-  const list=(kind:CraftKind)=>kind==='boat'?boats:helis
+  const list=(kind:Parked)=>kind==='boat'?boats:helis
+  const own=()=>active!.kind==='boat'?boat:active!.kind==='heli'?heli:stork
 
   // Capsule along the keel or the cabin.
   function hullGap(v:{x:number;z:number;yaw:number},x:number,z:number,half:number,wide:number){
@@ -69,7 +73,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     return best
   }
   function settle(p:Rider){
-    const c=active!.kind==='boat'?boat:heli
+    const c=own()
     p.x=c.x;p.z=c.z;p.y=c.y;p.yaw=c.yaw;p.speed=c.speed;p.side=0;p.vertical=0
   }
   function board(offer:Offer|undefined,p:Rider){
@@ -81,6 +85,16 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     else{heli.place(v.x,v.z,v.yaw,v.at);heli.running=true}
     p.roof=undefined
     p.view=0;p.pitch=-.06
+    settle(p)
+    return true
+  }
+  // The player becomes a stork wherever there is sky above, even in mid-jump.
+  function takeWing(p:Rider){
+    if(active||p.drive||p.trip||p.seat||p.passage||p.inClub||p.belowStreet)return false
+    anchor={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
+    active={kind:'stork',index:0};following=false
+    stork.place(p.x,p.y,p.z,p.yaw)
+    p.roof=undefined;p.view=0;p.pitch=-.06
     settle(p)
     return true
   }
@@ -113,6 +127,16 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   // Returns why leaving is refused, or undefined after stepping out.
   function leave(p:Rider):Refusal|undefined{
     if(!active)return
+    if(active.kind==='stork'){
+      if(!stork.landed){stork.descend();return 'air'}
+      const {x,y,z,spot}=stork
+      active=anchor=undefined
+      p.roof=spot?.roof;p.x=x;p.y=y;p.z=z
+      p.speed=p.side=p.vertical=p.view=0;p.pitch=0
+      const to=p.roof||p.free(x,z,false)?undefined:footing(p,stork,.35,3,1.2)
+      if(to){p.x=to.x;p.y=to.y;p.z=to.z}
+      return
+    }
     const to=exit(p)
     if(typeof to==='string')return to
     const c=active.kind==='boat'?boat:heli,v=list(active.kind)[active.index]
@@ -127,8 +151,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   // A teleport or a return home drops the craft at once.
   function abandon(){
     if(!active)return
-    const v=list(active.kind)[active.index]
-    home(v)
+    if(active.kind!=='stork')home(list(active.kind)[active.index])
     heli.running=false;heli.rotor=0
     active=anchor=undefined
   }
@@ -138,6 +161,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       return
     }
     if(active.kind==='boat')boat.tick(dt,input,rain)
+    else if(active.kind==='stork')stork.tick(dt,input,rain)
     else heli.tick(dt,input,rain)
     settle(p)
   }
@@ -145,6 +169,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const solid=(x:number,z:number,r:number)=>
     boats.some((b,i)=>!(active?.kind==='boat'&&active.index===i)&&hullGap(b,x,z,1.5,.85)<r)||
     helis.some((h,i)=>!(active?.kind==='heli'&&active.index===i)&&hullGap(h,x,z,1.6,.95)<r)
+  const stork=new Stork(air,solid)
 
   // Helicopters standing or coming down on the ground away from their pads.
   function stands():readonly Stand[]{
@@ -184,9 +209,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     group.add(...moored,own,wake.mesh)
     return {moored,own,steer,wake,hull,finish,clear}
   }
+  let bird:ReturnType<typeof storkModel>|undefined,flock:T.InstancedMesh|undefined
+  const posture:StorkPose={open:0,beat:0,effort:0,tuck:0,gear:1,step:0,pace:0,clatter:0,turn:0,soar:0,seconds:0}
   // `seconds` is the clock shared with the water shader.
   function frame(p:Rider,dt:number,seconds:number,sky:CraftSky){
     const chop=raining(sky.weather)?1.8:1
+    flyStork(dt,seconds,sky)
     for(const kind of ['boat','heli'] as const)for(const [i,v] of list(kind).entries())
       if(!(active?.kind===kind&&active.index===i)&&(v.x!==v.spot.x||v.z!==v.spot.z)&&
         Math.hypot(v.x-p.x,v.z-p.z)>forgotten&&Math.hypot(v.spot.x-p.x,v.spot.z-p.z)>forgotten){
@@ -243,6 +271,42 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       }
     }
   }
+  function flyStork(dt:number,seconds:number,sky:CraftSky){
+    stork.sun=warmth(sky.hour,sky.weather)
+    if(active?.kind!=='stork'){if(bird)bird.group.visible=flock!.visible=false;return}
+    if(!bird){
+      bird=storkModel();flock=bird.soaring(mobile?3:6)
+      group.add(bird.group,flock)
+    }
+    bird.group.visible=true
+    bird.group.position.set(stork.x,stork.y,stork.z)
+    // The body sits half a metre above the feet: turn around it.
+    bird.group.rotation.set(stork.roll,Math.PI/2-stork.yaw,stork.pitch)
+    place.makeRotationFromEuler(bird.group.rotation)
+    eye.set(0,.5,0).applyMatrix4(place)
+    bird.group.position.x-=eye.x;bird.group.position.y+=.5-eye.y;bird.group.position.z-=eye.z
+    posture.open=stork.open;posture.beat=stork.beat;posture.effort=stork.effort;posture.tuck=stork.tuck;posture.gear=stork.gear
+    posture.step=stork.step;posture.pace=stork.landed?stork.speed:0;posture.clatter=stork.clatter;posture.turn=stork.turn
+    posture.soar+=((stork.soaring?1:.35)-posture.soar)*(1-Math.exp(-dt*2));posture.seconds=seconds%1000
+    bird.pose(posture)
+    // Other storks circle in the nearest rising air. That is how storks find
+    // it, and how the player does.
+    const near=stork.sun>.25?stork.thermals.reduce<{x:number;z:number;r:number}|undefined>((a,b)=>
+      a&&Math.hypot(a.x-stork.x,a.z-stork.z)<Math.hypot(b.x-stork.x,b.z-stork.z)?a:b,undefined):undefined
+    flock!.visible=!!near
+    if(!near)return
+    const floor=w.height(near.x,near.z),n=flock!.instanceMatrix.count
+    for(let i=0;i<n;i++){
+      const r=near.r*(.34+.09*(i%4)),a=seconds*9.5/r+i*2.4,up=floor+42+i*19+7*Math.sin(seconds*.11+i*1.7)
+      tilt.set(.42,-a-Math.PI/2,.04)
+      pose.makeRotationFromEuler(tilt).setPosition(near.x+Math.cos(a)*r,up,near.z+Math.sin(a)*r)
+      // Far off a bird would shrink below a pixel or two: draw it larger.
+      const size=clamp(Math.hypot(near.x-stork.x,near.z-stork.z)/150,1,2.2)
+      flock!.setMatrixAt(i,pose.scale(eye.setScalar(size)))
+    }
+    flock!.boundingSphere!.set(eye.set(near.x,floor+42+n*9.5,near.z),near.r+n*9.5+12)
+    flock!.count=n;flock!.instanceMatrix.needsUpdate=true
+  }
   function attach(){
     const m=helicopterModel()
     group.add(m.group)
@@ -251,7 +315,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
 
   // Chase camera. Yaw eases after the hull, looking around stays immediate.
   const eye=new T.Vector3(),aim=new T.Vector3()
-  let heading=0,street=0
+  let heading=0,street=0,lean=0
+  const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
   function lens(camera:T.PerspectiveCamera,near:number){
     if(!street&&!near)return
     street||=camera.near
@@ -261,13 +326,13 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   }
   function view(camera:T.PerspectiveCamera,p:Rider,dt:number){
     if(!active){following=false;lens(camera,0);return false}
-    const air=active.kind==='heli',c=air?heli:boat
+    const wings=active.kind==='stork',air=active.kind!=='boat',c=own()
     const turn=Math.atan2(Math.sin(c.yaw-heading),Math.cos(c.yaw-heading))
-    heading=following?heading+turn*(1-Math.exp(-dt*(air?3.2:4.6))):c.yaw
+    heading=following?heading+turn*(1-Math.exp(-dt*(wings?3.6:air?3.2:4.6))):c.yaw
     following=true
-    const pace=Math.min(1,Math.abs(c.speed)/(air?50:11)),yaw=heading+p.view
-    const length=air?17+pace*5:7.6+pace*1.8,rise=clamp((air?.24:.25)-p.pitch*.7,air?-.12:.09,1.3)
-    const fx=Math.sin(yaw),fz=-Math.cos(yaw),up=air?2.2:.95
+    const pace=Math.min(1,Math.abs(c.speed)/(wings?30:air?50:11)),yaw=heading+p.view
+    const length=wings?3.3+1.1*stork.open+pace*1.5:air?17+pace*5:7.6+pace*1.8,rise=clamp((air?.24:.25)-p.pitch*.7,air?-.12:.09,1.3)
+    const fx=Math.sin(yaw),fz=-Math.cos(yaw),up=wings?.75:air?2.2:.95
     aim.set(c.x,c.y+up,c.z)
     // Shorten the boom before it enters a wall, a deck or the ground.
     let clear=length
@@ -278,29 +343,37 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     eye.set(c.x-fx*clear*Math.cos(rise),aim.y+clear*Math.sin(rise),c.z-fz*clear*Math.cos(rise))
     eye.y=Math.max(eye.y,w.height(eye.x,eye.z)+.5)
     camera.position.copy(eye)
-    aim.x+=fx*(air?6:3.2);aim.z+=fz*(air?6:3.2);aim.y+=clamp(p.pitch,-1,1)*(air?5:2)
-    camera.up.set(0,1,0);camera.lookAt(aim)
+    const ahead=wings?2.6:air?6:3.2
+    aim.x+=fx*ahead;aim.z+=fz*ahead;aim.y+=clamp(p.pitch,-1,1)*(air&&!wings?5:2)
+    // The horizon leans a little with the bird.
+    lean=wings&&!still?lean+(stork.roll*.32-lean)*(1-Math.exp(-dt*3)):0
+    camera.up.set(Math.cos(yaw)*Math.sin(lean),Math.cos(lean),Math.sin(yaw)*Math.sin(lean));camera.lookAt(aim)
     // The street's near plane leaves no depth past 700 m: bridges and towers
     // would sink behind the distant ground. Nothing comes this close in the air.
-    lens(camera,air&&heli.height>12&&clear>6?airNear:0)
+    lens(camera,wings?stork.height>12&&clear>2.8?birdNear:0:air&&heli.height>12&&clear>6?airNear:0)
     return true
   }
   // Walls carry no height, so confirm against the roofs when flying above.
   const blockedAt=(x:number,y:number,z:number)=>air.probe(x,y,z,.4).blocked
 
   return {
-    group,water,air,boat,heli,
+    group,water,air,boat,heli,stork,
     get active(){return active?.kind},
     // What other players should see: the person stays where they boarded.
     get presence(){return anchor},
     get readout(){
       if(!active)return
+      if(active.kind==='stork')return {kind:active.kind,kmh:Math.round(stork.kmh),altitude:Math.round(stork.height),above:stork.above,ceiling,
+        landed:stork.landed,open:!!stork.spot,seeking:stork.descending}
       const c=active.kind==='boat'?boat:heli
       return {kind:active.kind,kmh:Math.round(Math.hypot(c.speed,c.side)*3.6),
         altitude:active.kind==='heli'?Math.round(heli.height):0,above:heli.above,ceiling,
         landed:active.kind==='heli'&&heli.landed,open:active.kind==='heli'&&heli.open,seeking:active.kind==='heli'&&heli.seeking}
     },
-    nearby,board,leave,abandon,tick,frame,view,solid,stands,
+    // Height in flight, zero for boats.
+    get flying(){return active?.kind==='heli'||active?.kind==='stork'},
+    get height(){return active?.kind==='heli'?heli.height:active?.kind==='stork'?stork.height:0},
+    nearby,board,takeWing,leave,abandon,tick,frame,view,solid,stands,
     // Map markers.
     markers:()=>[...boats.map(({x,z},index)=>({kind:'boat' as const,x,z,index})),...helis.map(({x,z},index)=>({kind:'heli' as const,x,z,index}))],
     dispose(){
@@ -311,6 +384,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         wake.dispose();hull.dispose();finish.dispose();clear.dispose()
       }
       machine?.dispose()
+      if(flock){flock.geometry.dispose();flock.dispose()}
+      bird?.dispose()
       group.removeFromParent()
     }
   }

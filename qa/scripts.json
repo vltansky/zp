@@ -3,6 +3,7 @@
  "tools": ["arrivalPosters","baseline","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
   "craft": {"args":["{out}"]},
+  "storkSheet": {},
   "firstDrive": {"args":["{out}"],"timing":true},
   "freezes": {"args":["{out}"],"timing":true},
   "driverView": {"args":["{out}"]},

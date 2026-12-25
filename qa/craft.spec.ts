@@ -234,7 +234,7 @@ test('landmarks without an outline are solid in the air: lock, arch, floodlights
 })
 
 test('engine levels rise with power, fall with distance and rest in silence',()=>{
-  for(const kind of ['boat','heli','vessel'] as const){
+  for(const kind of ['boat','heli','vessel','stork'] as const){
     const mix=(power:number,gain:number)=>{const m=craftMix({kind,power,pace:power,gain});return m.toneGain+m.whineGain+m.chop+m.wash}
     assert.equal(mix(1,0),0)
     assert.ok(mix(1,1)>mix(.3,1)&&mix(1,1)>mix(1,.4)&&mix(1,1)<.6)

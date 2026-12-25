@@ -11,7 +11,7 @@ import {clamp,distance} from './geography.ts'
 // height readout, help for the current device and sound. Controls calls it
 // through ui.vessels; the simulation itself lives in craft.ts.
 type Craft=ReturnType<typeof createCraft>
-const names:Record<CraftKind,string>={boat:'Моторний човен',heli:'Гелікоптер'}
+const names:Record<CraftKind,string>={boat:'Моторний човен',heli:'Гелікоптер',stork:'Лелека'}
 const el=(id:string)=>document.getElementById(id)!
 const keys=(...list:[string,string][])=>list.map(([k,what])=>'<kbd>'+k+'</kbd> '+what).join(' ')
 
@@ -21,8 +21,14 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   panel.id='craftHud';panel.hidden=true
   panel.innerHTML='<div><b id="craftSpeed">0</b><small>км/год</small></div><div id="craftHeight"><b id="craftAltitude">0</b><small>м над землею</small></div><p id="craftNote" role="status"></p><p id="craftKeys"></p>'
   el('ui').append(panel)
-  let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0
+  let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0,chatter=0,perched=false
   function leave(){
+    if(craft.active==='stork'){
+      if(craft.leave(p)==='air')ui.toast('Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»',3200)
+      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — L':'Ви знову людина')}
+      ui.mode()
+      return true
+    }
     const flew=craft.active==='heli',refused=craft.leave(p)
     ui.toast(refused==='speed'?'Спершу зупиніть човен':refused==='shore'?'Підійдіть до причалу або вільного берега':
       refused==='air'?'Спершу посадіть гелікоптер':flew?p.roof?'Ви на даху. Гелікоптер чекає поруч':'Ви вийшли з гелікоптера':'Ви вийшли на берег')
@@ -42,8 +48,29 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(offer.kind==='heli')ui.toast('Гвинт розкручується. Зачекайте кілька секунд',3200)
     return true
   }
+  // Into a stork from anywhere under the sky, and back.
+  function wing(){
+    if(ui.paused)return
+    if(craft.active==='stork'){leave();return}
+    if(craft.active){ui.toast('Спершу вийдіть: Y або E');return}
+    if(p.trip||p.inClub||p.passage||p.belowStreet||document.body.classList.contains('gaming')){
+      ui.toast(document.body.classList.contains('gaming')?'Спершу завершіть завдання':'Вийдіть надвір, щоб злетіти');return
+    }
+    if(p.drive)p.toggle()
+    p.stand()
+    if(!craft.takeWing(p))return
+    telemetry?.used('ride','stork')
+    if(ui.atlas.timed)ui.atlas.goal=undefined
+    ui.release();ui.mode()
+    ui.toast(ui.touch?'Джойстик — поворот. Кнопки праворуч — вище й піке':'A D — поворот, Пробіл — вище, Q — піке',4200)
+  }
+  function call(){
+    if(craft.active!=='stork')return false
+    if(craft.stork.landed)craft.stork.chatter()
+    return true
+  }
   // Picked in the chooser from afar: point the map at the closest one.
-  function guide(kind:CraftKind){
+  function guide(kind:'boat'|'heli'){
     if(craft.nearby(p)?.kind===kind){use();return}
     const near=craft.markers().filter(m=>m.kind===kind).sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
     if(!near)return
@@ -52,6 +79,13 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   }
   function status(){
     const r=craft.readout
+    if(r?.kind==='stork'){
+      if(r.landed)return ui.touch?'«Вище» — злетіти':'Пробіл — злетіти · E — стати людиною'
+      if(r.seeking)return 'Шукаємо місце й сідаємо'
+      if(craft.stork.soaring)return 'Тепле повітря несе вгору. Кружляйте тут'
+      if(r.altitude>r.ceiling-60)return 'Вище лелеки тут не літають'
+      return ''
+    }
     if(r?.kind!=='heli')return r&&craft.boat.shallow>.35?'Мілина':''
     if(r.landed)return craft.heli.rotor<.94?'Розкручування гвинта':'Готовий до зльоту'
     if(r.altitude>r.ceiling-110)return 'Гранична висота близько'
@@ -66,9 +100,11 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
       since=performance.now()
       shown=active
       el('craftHeight').hidden=active==='boat'
-      el('craftKeys').innerHTML=active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):
+      el('craftKeys').innerHTML=active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
+        keys(['A D','Поворот'],['Пробіл','Вище'],['Q','Піке'],['W S','Швидше · гальмо'],['E','Сісти']):
         keys(['Пробіл','Вище'],['Q','Нижче'],['W S','Вперед · назад'],['A D','Поворот'],['E','Вийти'])
     }
+    if(active==='stork'&&perched!==craft.stork.landed){perched=craft.stork.landed;ui.mode()}
     // The keys are a reminder, not a permanent panel over the view.
     el('craftKeys').hidden=performance.now()-since>14000
     el('craftSpeed').textContent=String(readout.kmh)
@@ -91,18 +127,21 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     return found&&{kind:found.big?'vessel' as const:'boat' as const,power:.55,pace:found.pace,gain:found.gain,pan:found.pan}
   }
   function hear(){
-    const other=passing(),{boat,heli,active}=craft
+    const other=passing(),{boat,heli,stork,active}=craft
     if(!ui.audio||!sounds&&!active&&!other)return
     sounds??=craftSound(ui.audio)
     const far=active==='heli'||heli.rotor<=.02?0:Math.max(0,1-Math.hypot(heli.x-p.x,heli.z-p.z)/150)
     sounds.frame(active==='boat'?{kind:'boat',power:Math.min(1,.12+Math.abs(boat.throttle)*.88),pace:Math.min(1,Math.abs(boat.speed)/11),gain:1,pan:0}:
+      active==='stork'?{kind:'stork',power:stork.effort*Math.max(0,-Math.cos(stork.beat)),pace:stork.landed?0:Math.min(1,stork.speed/28),gain:1,pan:0}:
       active==='heli'||far?{kind:'heli',power:heli.rotor,pace:Math.min(1,Math.abs(heli.speed)/50),gain:active==='heli'?1:far,pan:0}:undefined,
     other,!ui.paused&&!ui.photo.active&&!sound.muted)
+    if(stork.clatter>chatter&&!ui.paused&&!sound.muted)sounds.clatter()
+    chatter=stork.clatter
     if(boat.hit>1.2||heli.hit>1.2)ui.toast(active==='heli'?'Обережно: перешкода':'Обережно: берег',1200)
     boat.hit=heli.hit=0
   }
   return {
-    use,guide,hud,hear,
+    use,guide,wing,call,hud,hear,
     get active(){return craft.active},
     get name(){return craft.active?names[craft.active]:''},
     get offer(){

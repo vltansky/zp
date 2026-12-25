@@ -99,8 +99,8 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
       return above
     },
     // Height that relaxes streaming detail and haze. Zero except in flight and on a roof.
-    get flying(){return craft?.active==='heli'},
-    get altitude(){return craft?.active==='heli'?craft.heli.height:player.roof?player.y-world.height(player.x,player.z):0},
+    get flying(){return !!craft?.flying},
+    get altitude(){return craft?.flying?craft.height:player.roof?player.y-world.height(player.x,player.z):0},
     get covered(){return strength>.5},
     get stats(){return aerial?.stats},
     get country(){return country},
@@ -110,7 +110,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
       if(!begun&&++frames>40&&!district.queue.length)void start().catch(error=>console.error('boats',error))
       if(!craft||!fleet)return
-      const seconds=clock(now),flying=craft.active==='heli'||!!player.roof
+      const seconds=clock(now),flying=craft.flying||!!player.roof
       craft.frame(player,dt,seconds,sky)
       fleet.frame(camera.position,seconds,sky)
       if(flying&&!aerial){
