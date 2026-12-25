@@ -59,10 +59,10 @@ test('a pause holds everything still',()=>{
   assert.equal(s.flame,flame)
 })
 
-test('nobody smokes at the wheel, on a bus, at a table or in the club',()=>{
+test('nobody smokes at the wheel, on a bus, at a table, in the club or in the water',()=>{
   type Who=Parameters<typeof noSmoking>[0]
   const free={drive:false,inClub:false} as Who
   assert.equal(noSmoking(free),undefined)
-  for(const busy of [{drive:true},{trip:{}},{seat:{}},{inClub:true},{craft:{active:'boat'}}])
+  for(const busy of [{drive:true},{trip:{}},{seat:{}},{inClub:true},{craft:{active:'boat'}},{swim:{}}])
     assert.ok(noSmoking({...free,...busy} as Who),JSON.stringify(busy))
 })
