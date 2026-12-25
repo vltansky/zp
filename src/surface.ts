@@ -58,12 +58,15 @@ const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
 const emptyPads=new Float32Array(18*4)
 const emptyCuts=new Float32Array(4*8)
 // Smooth value noise for metre-scale variation that no texture repeat shares.
+// Ends with a line break: whatever follows may open with a #define, which must
+// start its own line or the whole program is refused without a word.
 export const groundNoise=`
 float groundHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float groundNoise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(groundHash(i),groundHash(i+vec2(1.,0.)),f.x),mix(groundHash(i+vec2(0.,1.)),groundHash(i+1.),f.x),f.y);
-}`
+}
+`
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   const rock=!!cell.stone

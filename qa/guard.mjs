@@ -102,6 +102,8 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
 const spike=a=>[...a].sort((x,y)=>y-x)[1]
 const MB=b=>+(b/2**20).toFixed(1)
 const run=(page,n)=>page.evaluate(n=>__held.run(n),n)
+// The Damba deck.
+const shaderStops={day:[[3227,2024,-.94]]}
 const rows=async page=>page.evaluate(()=>__held.rows.splice(0))
 const summary=(list,prefix='')=>prefix
   ?{[prefix+'Calls']:Math.max(...list.map(r=>r[0])),[prefix+'Triangles']:Math.round(Math.max(...list.map(r=>r[1])))}
@@ -196,6 +198,24 @@ async function measure(part){
       await pixels(true)
       console.log(`${id}  ${Math.round((Date.now()-started)/1000)} s`)
     }
+    // A shader the browser refuses leaves its surface undrawn without an error:
+    // the game does not ask, for speed. Look at every program, and at places
+    // with materials of their own that no measured view shows.
+    for(const [x,z,yaw] of shaderStops[part]??[]){
+      await page.evaluate(([x,z,yaw])=>{
+        sim.jump({...sim.city.places[0],id:'probe',p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{x,z,yaw});sim.district.load(Infinity)
+      },[x,z,yaw])
+      await run(page,6)
+    }
+    const refused=await page.evaluate(()=>{
+      const gl=sim.renderer.getContext()
+      return sim.renderer.info.programs.filter(p=>!gl.getProgramParameter(p.program,gl.LINK_STATUS)).map(p=>{
+        const shader=gl.createShader(gl.FRAGMENT_SHADER)
+        gl.shaderSource(shader,gl.getShaderSource(p.fragmentShader));gl.compileShader(shader)
+        return (p.name||p.type||'material')+' '+p.cacheKey.slice(0,80)+': '+(gl.getShaderInfoLog(shader)||gl.getProgramInfoLog(p.program))
+      })
+    })
+    if(refused.length)throw Error(`${part}: the browser refused ${refused.length} shaders\n`+refused.slice(0,3).join('\n'))
     if(errors.length)throw Error(`${part}: errors in the page\n`+errors.slice(0,5).join('\n'))
   })
   return report

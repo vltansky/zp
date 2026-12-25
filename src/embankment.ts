@@ -8,7 +8,7 @@ import stone from '../assets/pavement_diffuse.png'
 import type {Point} from './types.ts'
 
 // Metres of deck under one repeat of the asphalt scan.
-const roadTile=2.4
+const roadTile=3
 type Edge=(u:number)=>number
 
 // A shared deck avoids coplanar overlap between the two carriageways where
@@ -17,15 +17,15 @@ export function embankment(){
   const batch=new Batch()
   const surface=new T.MeshStandardMaterial({map:texture(asphalt),normalMap:texture(normal,false),
     normalScale:new T.Vector2(.24,.24),color:new T.Color(1.28,1.88,2.55),roughness:.86})
-  // Chips the size of cobbles gave the scale away. Tile the scan finer, calm it
-  // and let broad worn streaks run with the traffic instead.
+  // Chips the size of cobbles gave the scale away, so tile the scan finer. Keep
+  // its contrast, take out the brown and let worn streaks run with the traffic.
   surface.customProgramCacheKey=()=>'embankment-road'
   surface.onBeforeCompile=s=>{
     s.fragmentShader=groundNoise+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 deck=vMapUv*${roadTile.toFixed(1)};
       float tone=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-      diffuseColor.rgb=mix(vec3(.105),mix(vec3(tone),diffuseColor.rgb,.35),.5);
-      diffuseColor.rgb*=mix(.76,1.2,groundNoise(deck*vec2(.045,.85))*.6+groundNoise(deck*vec2(.31,.42)+9.)*.4);`)
+      diffuseColor.rgb=mix(vec3(.105),mix(vec3(tone),diffuseColor.rgb,.35),1.08)*.86;
+      diffuseColor.rgb*=mix(.84,1.13,groundNoise(deck*vec2(.045,.85))*.6+groundNoise(deck*vec2(.31,.42)+9.)*.4);`)
   }
   const pavement=new T.MeshStandardMaterial({map:texture(stone),color:0xbeb5ab,roughness:.91})
   const line=new T.MeshStandardMaterial({color:0xc6bfa8,roughness:.87})
