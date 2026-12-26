@@ -1,16 +1,18 @@
 """Khortytsia, summer pool. See docs/places/dnipro-khortytsia.md."""
 import numpy as np
 from scipy import ndimage as nd
-from shapely import LineString, Polygon
+from shapely import LineString, Polygon, distance, points
 
 
-def island_banks(grid, wet, dry, weight, stone, setback, left, top, step, city, sample, smooth):
+def island_banks(grid, wet, dry, weight, stone, outcrop, setback, left, top, step, city, sample, smooth):
     # The island continues past the southern cut. Label dry land before
     # considering bridges so neither mainland inherits the island profile.
     labels, _ = nd.label(wet == 0)
     island = labels == labels[(-748-top)//step, (-2568-left)//step]
     z, x = np.ogrid[:wet.shape[0], :wet.shape[1]]
     z, x = top+z*step, left+x*step
+    paths = {r['id']: LineString(r['p']) for r in city['roads']
+             if r.get('id') in (333314494, 154917772, 333313986)}
     sand = grid(Polygon(a['p']) for a in city['areas'] if a['type']=='sand')
     # Preserve a low apron at the foot of the bluff, even under the tree
     # canopy. Blend behind the mapped sand instead of making a raised lip.
@@ -57,9 +59,19 @@ def island_banks(grid, wet, dry, weight, stone, setback, left, top, step, city, 
     a,b = x[0,at[1]],z[at[0],0]
     rim = np.interp(b,[-464,-424,-380,-344,-320],[-2333,-2339,-2350,-2364,-2380])
     face = smooth((b+464)/40)*smooth((-320-b)/34)*smooth((a+2396)/24)
-    shelf = smooth((a-rim+6+1.6*np.sin(b*.22))/10)
+    shelf = smooth((a-rim+3.5+1.6*np.sin(b*.22))/6)
     weight[at] = np.maximum(weight[at],face*shelf*.93)
     stone[at] = np.maximum(stone[at],np.rint(245*face))
+
+    # The cliff line also covers the grassy approach. Keep surveyed rock
+    # polygons and the strand, then expose granite on the actual steep faces.
+    patch = np.ix_(np.flatnonzero((z>=-500)&(z<=-290)), np.flatnonzero((x>=-2520)&(x<=-2290)))
+    a,b = np.broadcast_arrays(x[:,patch[1].ravel()],z[patch[0].ravel(),:])
+    base = sample(city,a,b)
+    slope = np.hypot(*np.gradient(base+(14.5-base)*weight[patch],step))
+    cover = smooth((dry[patch]-7)/7)*(1-smooth((slope-.28)/.46))
+    cover *= smooth((a+2520)/16)*smooth((b+500)/20)*smooth((-290-b)/20)
+    stone[patch] = np.minimum(stone[patch],np.rint(255-215*cover*(1-outcrop[patch])))
 
     # Below Generalka the grassy camp and its through path occupy a bench.
     # The rock starts behind it, not where the beach polygon meets water.
@@ -67,25 +79,28 @@ def island_banks(grid, wet, dry, weight, stone, setback, left, top, step, city, 
     a,b = x[0,at[1]],z[at[0],0]
     depth = dry[at]
     width = 27+3*np.sin(.049*b)+2*np.cos(.13*a)
-    crest = smooth((depth-width)/11)
+    offset = np.minimum(depth-width, distance(points(a,b),paths[333314494])-10)
+    crest = smooth(offset/11)
     blend = smooth((b-1840)/54)*smooth((2470-b)/54)*setback[at]
     bench = .97-.06*smooth((depth-5)/21)
     weight[at] += blend*(bench*(1-crest)-weight[at])
-    cliff = smooth((depth-width+3)/5)*(1-smooth((depth-width-10)/12))
+    cliff = smooth((offset+3)/5)*(1-smooth((offset-10)/12))
+    stone[at] = np.rint(stone[at]*(1-.95*blend*smooth(-offset/4)))
     stone[at] = np.maximum(stone[at],np.rint(248*blend*cliff))
 
     # The Naumova path follows the bottom of a narrow, tree-lined gully.
     # Keep both shoulders above it, opening towards the sandy pocket.
-    at = np.nonzero(island & (x<-4230) & (z>270) & (z<410))
+    at = np.nonzero(island & (x<-4210) & (z>230) & (z<430))
     a,b = x[0,at[1]],z[at[0],0]
-    center = np.interp(a,[-4380,-4364,-4337,-4280,-4230],[330,332,330,337,356])
-    side = np.abs(b-center-2.1*np.sin(a*.173)-1.3*np.cos(a*.39))
-    blend = smooth((-4230-a)/90)*setback[at]
-    valley = 1-smooth((side-4)/24)
+    trail = points(a,b)
+    side = np.minimum(distance(trail,paths[154917772]),distance(trail,paths[333313986]))
+    blend = smooth((-4210-a)/45)*setback[at]
+    valley = 1-smooth((side-5)/27)
+    floor = np.interp(a,[-4370,-4340,-4320,-4304,-4284,-4250,-4210],[14.9,16.3,20.2,24,29,39,47])
+    target = 1-(floor-14.5)/np.maximum(.1,sample(city,a,b)-14.5)
+    weight[at] += blend*valley*np.maximum(0,target-weight[at])
     bank = smooth((side-7)/14)*(1-smooth((side-19)/16))*smooth((dry[at]-5)/9)
     bank *= .76+.22*np.sin(a*.27+b*.06)
-    target = np.maximum(weight[at],(.98-.48*smooth((a+4365)/114))*valley)
-    weight[at] += blend*(target*(1-.76*bank)-weight[at])
     stone[at] = np.maximum(stone[at],np.rint(250*blend*bank))
 
     # The mouth and the east shore have broken shelves at the waterline.

@@ -21,8 +21,8 @@ export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void
       if(x> -2480&&x< -2180&&z> -965&&z<565&&Math.hypot(x-lighthouse.p[0],z-lighthouse.p[1])>7){
         const joint=Math.sin(z*.102+x*.32)+.46*Math.cos(z*.64-x*.4)
         if(joint>.12&&w.height(x,z)===14.5){
-          const r=.54+joint*1.18
-          emit({x,z,y:14.5,r,angle:.62+.16*Math.sin(z),height:.16+.19*joint,shade:.62+.21*joint})
+          const r=.54+joint*.58
+          emit({x,z,y:14.5,r,angle:1.57+1.49*Math.sin(x*1.12+z*.85),height:.16+.19*joint,shade:.54+.16*joint})
         }
       }
       continue

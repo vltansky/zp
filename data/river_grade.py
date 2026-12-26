@@ -93,7 +93,7 @@ def escarpments(grid, dry, weight, wet, setback, data, sand, i, j):
     mineral = np.maximum(outcrop, (1-smooth((dist-10)/16)) * np.maximum(.28, setback))
     mineral *= .84+.16*apron
     mineral[at] *= .91+.09*joint
-    return np.rint(mineral*255).astype(np.uint8)
+    return np.rint(mineral*255).astype(np.uint8), outcrop
 
 
 def grade(city, rocks=None):
@@ -130,13 +130,13 @@ def grade(city, rocks=None):
     influence = (1-smooth((dry-4)/49))*np.maximum(setback, 1-smooth((dry-3)/12))
     weight = fixed*np.where(wet, 1, influence)
     sand = [Polygon(a['p']).buffer(2.5) for a in city['areas'] if a['type']=='sand']
-    stone = escarpments(grid, dry, weight, wet, setback, rocks, sand, i, j) if rocks else None
+    stone, outcrop = escarpments(grid, dry, weight, wet, setback, rocks, sand, i, j) if rocks else (None, None)
     if rocks:
         if __package__:
             from .island_grade import island_banks
         else:
             from island_grade import island_banks
-        island_banks(grid, wet, dry, weight, stone, setback, i*PAGE, j*PAGE, STEP, city, sample, smooth)
+        island_banks(grid, wet, dry, weight, stone, outcrop, setback, i*PAGE, j*PAGE, STEP, city, sample, smooth)
     # Every triangle that shares a wet vertex needs a flat rim. Otherwise
     # the painted contour can climb halfway up a sloping four-metre face.
     rim = nd.maximum_filter(wet, 3)>0

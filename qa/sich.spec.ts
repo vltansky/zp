@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {churchVolumes, peakHeight} from '../src/sich.ts'
+import {towerRoof} from '../src/sichGates.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
@@ -37,4 +38,27 @@ test('the stockade stops a walker without sealing the mapped gate approaches',()
   for(const [x,z] of [[-2609.23,-748.29],[-2710.36,-874.68],[-2668.04,-862.18]])
     assert.equal(blocked(x,z,.3),false,'open gate')
   assert.equal(blocked(-2692.32,-892.18,.3),true,'closed northern gate')
+})
+
+test('the three Sich watch roofs have lapped courses, outward normals and a narrow ridge',()=>{
+  towerRoof.computeBoundingBox()
+  const {min,max}=towerRoof.boundingBox!
+  assert.equal(min.y,0)
+  assert.equal(max.y,1)
+  assert.ok(max.x>=.5&&max.x<.56)
+  const {position,normal,uv}=towerRoof.attributes
+  const rows=new Set<number>()
+  let overhang=0
+  for(let i=0;i<position.count;i++){
+    assert.ok(Number.isFinite(uv.getX(i)+uv.getY(i)))
+    const x=position.getX(i),z=position.getZ(i),v=position.getY(i)
+    rows.add(v)
+    if(v===1)assert.ok(Math.max(Math.abs(x),Math.abs(z))<.05)
+    if(normal.getY(i)<0){
+      assert.ok(normal.getY(i)<-.99)
+      overhang++
+    }else assert.ok(x*normal.getX(i)+z*normal.getZ(i)>0)
+  }
+  assert.equal(rows.size,17)
+  assert.equal(overhang,4*15*6)
 })

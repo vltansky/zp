@@ -112,16 +112,16 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
         // within each outcrop. Offsets stay rooted in the same collider.
         const joint=Math.sin(x*1.72+z*.87+i*2.4)
         const q=new T.Quaternion().setFromEuler(new T.Euler(-.095+.15*joint,a+.19*joint,.06*i-.04+.18*Math.cos(z+i*3),'YXZ'))
-        const tint=shade*(.81+.25*Math.cos(z*4+i))
+        const tint=shade*(quarry?.76:1)*(.81+.25*Math.cos(z*4+i))
         batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*(stairs?.15+.16*i:.24),z-Math.sin(a)*offset,
-          r*(ribs?.48:.66+.12*joint),height*(ribs?1.36:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
+          r*(ribs?.48:.66+.12*joint),height*(ribs?1.36:quarry?1.18+.18*joint:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
       }
       continue
     }
     if(lod>0&&r<.3)continue
     if(y===14.5&&r>.5&&w.wet(x,z)){
       const q=new T.Quaternion().setFromEuler(new T.Euler(.04,angle,-.045,'YXZ'))
-      batch.stamp(chips,granite,x,y,z,r*1.5,height,r*.84,q,new T.Color(shade,shade*.94,shade*.89))
+      batch.stamp(chips,granite,x,y,z,r*1.16,height,r*1.13,q,new T.Color(shade*.91,shade*.96,shade))
       continue
     }
     const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
@@ -166,7 +166,27 @@ export function permanentGranite(w:World){
   return result
 }
 
-// Sample the water side of each beach only. Each fragment owns its
+// Low, broken scrub follows the dry back of the sand. Keep the walking
+// corridor open and use the same clumps on both sides of a detail switch.
+function beachScrub(w:World,batch:Batch,x:number,z:number){
+  const cover=Math.sin(.23*x+.07*z)+.61*Math.sin(.53*z-.18*x)
+  if(cover<-.38||w.wet(x,z)||w.pierAt(x,z)||w.wall(x,z,1.4))return
+  const {edge,d}=w.street(x,z)
+  if(edge&&d<edge.r.w*.5+1.65)return
+  const y=w.height(x,z)
+  if(y<14.62||y>22)return
+  const rng=random(Math.round(x*1739-z*2411))
+  const size=1.24+.86*cover+rng()
+  for(let i=0;i<5;i++){
+    const a=i*2.4+rng()*.7,h=size*(.69+rng()*.51)
+    const q=new T.Quaternion().setFromEuler(new T.Euler(.28,a,.24,'YXZ'))
+    batch.stamp(spray,leaves[0],x+.28*h*Math.sin(a),y+h*.34,z+.28*h*Math.cos(a),
+      1.36*h,h,1,q,i%2?0x88904a:0xa4aa5c)
+  }
+  batch.shadow(x,y,z,size*2.1,size*1.61)
+}
+
+// Each fragment owns its
 // landing point, not its source segment, so nudged chips cross tile seams.
 function drift(w:World,c:Cell,batch:Batch,lod:number){
   const left=c.i*128,top=c.j*128
@@ -178,7 +198,10 @@ function drift(w:World,c:Cell,batch:Batch,lod:number){
       const n=Math.ceil(Math.hypot(u-a,v-b)/.65)
       for(let k=0;k<n;k++){
         const x=a+(u-a)*k/n,z=b+(v-b)*k/n
-        if(!w.wet(x+.5,z)&&!w.wet(x-.5,z)&&!w.wet(x,z+.5)&&!w.wet(x,z-.5))continue
+        if(!w.wet(x+.5,z)&&!w.wet(x-.5,z)&&!w.wet(x,z+.5)&&!w.wet(x,z-.5)){
+          if(k%3===0&&x>=left&&x<left+128&&z>=top&&z<top+128)beachScrub(w,batch,x,z)
+          continue
+        }
         const rng=random(Math.round(x*1181+z*739))
         const shoal=Math.sin(x*.74+z*.24)+.7*Math.cos(z*.84-x*.32)
         if(shoal<-.3)continue

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {archRailPaint,railPaint} from '../src/bridgePlan.ts'
+import {spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
@@ -10,6 +11,40 @@ import type {Point} from '../src/types.ts'
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const player=new Player(w)
 const deck=(d:number):Point=>[-3578.78+26.30*.5-.9654*d,-1385.08+97.42*.5+.2606*d]
+
+test('the southern Turplyazh view keeps the Old Dnipro arch when the detailed span streams out',()=>{
+  const c=w.riverBridges.get(29499474)!
+  const {s,t}=c.locate(-3578,2385.1)
+  assert.ok(s>0&&s<c.length)
+  assert.equal(spanDetail(Math.abs(t)),'silhouette')
+  assert.equal(spanDetail(1049.99),'full')
+  assert.equal(spanDetail(1050),'silhouette')
+  assert.equal(spanDetail(3500),'hidden')
+})
+
+test('distant spans retain all six open arches, both banks and the upper railway',()=>{
+  for(const c of new Set(w.riverBridges.values())){
+    const {first,count,span}=c.profile
+    const beams=spanSilhouette(c,w.height)
+    assert.ok(beams.length<260)
+    for(const {p,q,h,width} of beams){
+      assert.ok([...p,...q,h,width].every(Number.isFinite))
+      assert.ok(width>0&&h>0)
+    }
+    const ends=beams.flatMap(({p,q})=>[p,q])
+    for(const s of [0,c.length]){
+      assert.ok(ends.some(p=>Math.abs(c.locate(p[0],p[2]).s-s)<.1&&Math.abs(p[1]-c.top(s))<1))
+      assert.equal(ends.some(p=>Math.abs(c.locate(p[0],p[2]).s-s)<.1&&Math.abs(p[1]-c.railTop(s))<1),!c.steel)
+    }
+    for(let k=0;k<count;k++){
+      const station=first+k*span
+      const bottom=(s:number)=>Math.min(...ends.filter(p=>Math.abs(c.locate(p[0],p[2]).s-s)<.1).map(p=>p[1]))
+      assert.ok(bottom(station)<15&&bottom(station+span)<15)
+      const mid=station+span/2
+      assert.ok(Math.abs(c.top(mid)-bottom(mid)-(c.steel?3.04:3.32))<.01)
+    }
+  }
+})
 
 test('the mapped sidewalk is carried by the same steel deck, including the strip between ways',()=>{
   const top=w.ground(...deck(0))

@@ -142,4 +142,7 @@ export function church(w:World,s:Site){
       s.put(0,4.443,4.931,.227,.227,.042,0xe3b868,ball)
     }
   }
+  // The palisade and towers belong to this same streaming site. Share
+  // both uploads for its lifetime, including re-entry after eviction.
+  return {log,tiles}
 }

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import type {World} from './geography.ts'
 import {archLamps,archRailPaint,type RiverBridge,type XYZ} from './bridgePlan.ts'
-import {Batch} from './street.ts'
+import {Batch,metal} from './streetBatch.ts'
 import {lens} from './lampGlow.ts'
 import {bridgePalette} from './bridgeMaterials.ts'
 import {modernBridges} from './modernBridges.ts'
+import {ribOffset,spanDetail,spanSilhouette} from './spanSilhouette.ts'
 
 const box=new T.BoxGeometry()
 const sides=[-1,1]
@@ -61,14 +62,7 @@ function build(c:RiverBridge,w:World){
   for(let k=0;k<count;k++){
     const a=first+k*span
     const at=(u:number)=>a+span*u
-    const rise=(u:number)=>{
-      const foot=c.top(at(u))-(steel?19.6:19.1)
-      const depth=steel?3.04:3.32
-      // Circular steel profile normalized to retained terrain anchors.
-      const d=2*u-1
-      const sag=steel?(190-Math.sqrt(190**2-(d*span/2)**2))/(190-Math.sqrt(190**2-(span/2)**2)):d*d
-      return -depth-(foot-depth)*sag
-    }
+    const rise=(u:number)=>ribOffset(c,at(u),u)
     const n=steel?48:span>150?44:32
     for(let j=0;j<n;j++){
       const l=j/n,r=(j+1)/n
@@ -499,7 +493,9 @@ function freezeSpan(root:T.Object3D){
 }
 
 export function riverSpans(w:World,scene:T.Scene){
-  const models=[...new Set(w.riverBridges.values())].map(run=>({run,group:undefined as ReturnType<typeof build>|undefined}))
+  const models=[...new Set(w.riverBridges.values())].map(run=>({
+    run,group:undefined as ReturnType<typeof build>|undefined,far:undefined as T.Group|undefined
+  }))
   const showModern=modernBridges(w,scene)
   // A span can cross six pages. Load it once on approach and share it
   // between all visible pages so the far end never vanishes mid-crossing.
@@ -507,13 +503,25 @@ export function riverSpans(w:World,scene:T.Scene){
     for(const model of models){
       const {run}=model
       const {s,t}=run.locate(x,z),d=Math.hypot(t,Math.max(0,-s,s-run.length))
-      if(!model.group&&d<1050){
+      const detail=spanDetail(d)
+      // One unshadowed box batch across water. Hide it in the same update
+      // that reveals the detailed model so the paired decks never flicker.
+      if(!model.far&&detail==='silhouette'){
+        const batch=new Batch()
+        for(const b of spanSilhouette(run,w.height))beam(batch,b.p,b.q,b.h,b.width,b.color,metal,.16)
+        model.far=batch.finish(false)
+        model.far.name='distant-span-'+run.road.id
+        scene.add(model.far)
+        freezeSpan(model.far)
+      }
+      if(model.far)model.far.visible=detail==='silhouette'
+      if(!model.group&&detail==='full'){
         model.group=build(run,w);scene.add(model.group.outer,...model.group.fine)
         freezeSpan(model.group.outer)
         for(const g of model.group.fine)freezeSpan(g)
       }
       if(!model.group)continue
-      model.group.outer.visible=d<1050
+      model.group.outer.visible=detail==='full'
       model.group.fine.forEach((group,i)=>{
         const gap=Math.max(i*88-s,s-(i+1)*88,0)
         group.visible=Math.hypot(t,gap)<[70,118,178][quality]

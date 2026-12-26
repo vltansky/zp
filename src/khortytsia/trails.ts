@@ -35,7 +35,7 @@ export function paintStrand(g:CanvasRenderingContext2D,points:[number,number][],
     for(let j=0;j<n;j++){
       const u=a+(c-a)*j/n,v=b+(d-b)*j/n
       if(!wet(u+.48,v)&&!wet(u-.48,v)&&!wet(u,v+.48)&&!wet(u,v-.48))continue
-      const band=.91+.35*Math.sin(u*.84+v*.3)+.18*Math.sin(v*2.3-u)
+      const band=1.21+.58*Math.sin(u*.84+v*.3)+.33*Math.sin(v*2.3-u)
       g.beginPath();g.ellipse(u,v,1.25,band,angle,0,Math.PI*2)
       g.fillStyle='#00ffd8';g.fill()
       for(let k=1;k<=6;k++){

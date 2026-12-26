@@ -272,3 +272,31 @@ test('the terrain along every unpaved island path stays within walking slope',as
   }
   assert.deepEqual([...steep],[])
 })
+
+test('mapped traverses at Naumova and the campsite sit on a continuous low bench',()=>{
+  for(const [x,z,limit] of [[-4284,312,32],[-4304,317,26],[-4330,332,19],
+    [-3792,2140,17],[-3796,2136,17],[-3572,2380,17]]){
+    const y=w.height(x,z)
+    assert.ok(y>=14.5&&y<limit,`ground at ${x},${z} is ${y}`)
+  }
+})
+
+test('stone follows the Sovutyna wall, leaving the grassy ridge and sandy Turplyazh open',()=>{
+  const stone=(x:number,z:number)=>{
+    const c=w.near(x,z)
+    return c.stone?.[(z-128*c.j)/4*33+(x-128*c.i)/4]??0
+  }
+  for(const [x,z] of [[-2476,-424],[-2384,-412],[-3576,2384],[-3800,2140]]){
+    assert.ok(stone(x,z)<90,`too much stone at ${x},${z}`)
+  }
+  assert.ok(stone(-2352,-376)>150)
+  assert.ok(stone(-2328,-400)>150)
+})
+
+test('broken reef below the Sich has gaps and a range of joint directions',()=>{
+  const rocks=[...w.cells.values()].flatMap(c=>c.rocks??[])
+    .filter(s=>w.wet(s.x,s.z)&&s.z> -660&&s.z< -475&&s.x> -2420&&s.x< -2300)
+  assert.ok(rocks.length>5)
+  assert.ok(new Set(rocks.map(r=>Math.floor(r.angle*3))).size>=5)
+  assert.ok(rocks.every(r=>r.r<1.45&&r.height<=.44))
+})
