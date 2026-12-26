@@ -2,7 +2,7 @@ import * as T from 'three'
 import {terrainY} from '../src/lawnField.ts'
 import {garage} from '../src/garage.ts'
 import {trafficModel} from '../src/streetFleet.ts'
-import {trafficCarPose,WheelSupport,tracks} from '../src/vehiclePose.ts'
+import {trafficCarPose,WheelSupport,playerFleet,tracks} from '../src/vehiclePose.ts'
 import {NitroTank} from '../src/nitro.ts'
 import {RoadContact} from '../src/roadContact.ts'
 
@@ -67,7 +67,7 @@ window.measure=async()=>{
             const shade=rig.car.getObjectByName('Underbody')
             const {position,uv}=shade.geometry.attributes
             // Match the four contact peaks painted into the canvas.
-            const [front,rear,half]=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.69],[1.25,1.12,.716],[1.1625,.9975,.614]][index]
+            const [front,rear,half]=tracks[playerFleet[index]]
             for(const side of [-1,1])for(const axle of [front,-rear]){
               let error=Infinity
               for(let i=0;i<uv.count;i++){
