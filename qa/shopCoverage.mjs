@@ -116,7 +116,10 @@ await withBrowser(async browser=>{
   assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
   // The wide PROSTOR display has no OSM node or separate chain mark.
   assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.width>9&&!t.mark&&t.node===undefined))
-  assert.equal(report.brands,102)
+  // The 2016 frontage survey (571688b6) replaced АНЦ and Апельмон.
+  assert.ok(targets.some(t=>t.id===164033423&&t.name==='Лотос'&&!t.mark))
+  assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
+  assert.equal(report.brands,100)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])

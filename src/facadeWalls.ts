@@ -157,7 +157,10 @@ export function facadeWalls(s:WallScope){
     const f=new Face(a,end,b),w=f.length
     const gradeA=elevation(...a),gradeEnd=elevation(...end)
     f.setGrade(gradeA,gradeEnd,top)
-    if(bays){
+    // A garage row can straddle a public drive. Its portals need the same
+    // wall cuts as residential arches, including half openings at vertices.
+    const cuts=grouped?rowCuts(f,grouped,elevation):undefined
+    if(bays&&!cuts?.length){
       garageWall(f,building,bottom,top,lod,bays.has(edge))
       if(bays.has(edge))garageDoors(f,id,top,elevation,lod,blocked)
       continue
@@ -270,7 +273,6 @@ export function facadeWalls(s:WallScope){
     const mayakovskyRear=rear186Edge(building,a,end)
     const ashlar=ensemble.has(id)&&!archiveRear
     const corner151=ashlar&&endPortico(id,p,a,end),bayFace=ashlar&&squareBay(id,p,a,end)
-    const cuts=grouped?rowCuts(f,grouped,elevation):undefined
     const gate=cuts?cuts[0]:mouth(tunnel,a,f,elevation)
     const clock=tower&&clockBanks(building,a,end)
     if(!gate&&(id===49046997||id===87150243)&&easternBlock(f,id,p.indexOf(a),top,elevation,lod,shopfronts.get(building)?.get(a)))continue

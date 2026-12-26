@@ -21,7 +21,7 @@ export const panoramaShops:PhotographedShop[]=[
   {building:163553678,from:6,to:7,at:30.9,name:'Техносток',retail:'electronics',fascia:{width:2.9,tone:0x215eb1}},
   {building:163559967,from:3,to:4,at:31.1,name:'Клондайк',retail:'jewelry',fascia:{width:4,tone:0x55402b}},
   {building:163559967,from:3,to:4,at:25.4,name:'Модница',retail:'clothes',fascia:{width:6.4,tone:0xb42c35}},
-  {building:163559967,from:3,to:4,at:15.6,name:'Кредитна спілка',retail:'yes',fascia:{width:4.6,tone:0x2d6b52}},
+  {building:163559967,from:3,to:4,at:18.6,name:'Кредитна спілка',retail:'yes',fascia:{width:4.6,tone:0x2d6b52}},
   {building:163559967,from:3,to:4,at:2.9,name:'Техносток',retail:'electronics',fascia:{width:5.2,tone:0x215eb1}},
   {building:114520204,from:7,to:0,at:86.1,name:'ДЕКА',retail:'jewelry',fascia:{width:6.8,tone:0x24211f}},
   {building:114520204,from:7,to:0,at:79.6,name:'УкрСиббанк',retail:'bank',fascia:{width:5.1,tone:0x168157}},
