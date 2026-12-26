@@ -243,6 +243,8 @@ async function start(){
   const noSwimmers:[]=[]
   const newYear=winter?(await import('./newYear/index.ts')).newYear(world):undefined
   if(newYear)scene.add(newYear.group)
+  const drifts=newYear?(await import('./snowdrifts.ts')).snowdrifts(world,newYear.solid):undefined
+  if(drifts)scene.add(drifts.group)
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))||!!newYear?.solid(x,z,r)
   const surface=(x:number,y:number,z:number)=>{
     const top=world.height(x,z)
@@ -387,6 +389,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
+  if(drifts)player.drift=drifts.depth
   player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
@@ -883,6 +886,7 @@ async function start(){
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
     newYear?.frame(now*.001,cam.position,district.heads)
+    drifts?.frame(cam.position)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     garageFleet.frame(p,!traffic.worn&&(seated||!obscured),ui.paused?0:dt,road)
@@ -1017,7 +1021,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,frost,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,frost,drifts,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

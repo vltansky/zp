@@ -131,6 +131,8 @@ export class Player extends Handling {
   passage?:Walkway
   belowStreet=false
   people:(x:number,z:number,r:number,y:number)=>boolean=()=>false
+  // Metres of loose snow at a spot. It slows whoever goes through it.
+  drift?:(x:number,z:number)=>number
   obstacle:(x:number,z:number,r:number,moving?:boolean,climb?:Climb)=>boolean=()=>false
   // Carry a jump across the survey switch without treating a held
   // button as another press or spending the remaining air jump.
@@ -387,6 +389,7 @@ export class Player extends Handling {
       }
       const limit=Math.abs(this.speed)*.68
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
+      if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
       advance(this,dt)
       if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
       this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,{
@@ -396,7 +399,8 @@ export class Player extends Handling {
       // Pace by tread depth keeps the cadence even on differently sized steps.
       const run=this.passage?.run(this.x,this.z)
       const pace=run?run.f.tread*(fast?stairPace.run:stairPace.walk):fast?4.6:1.86
-      const factor=pace/Math.max(1,Math.hypot(f,s))
+      const wade=this.drift&&!this.passage&&!this.roof&&!this.inClub?1-.55*Math.min(1,this.drift(this.x,this.z)/.8):1
+      const factor=pace*wade/Math.max(1,Math.hypot(f,s))
       const grounded=this.inClub||this.y<=(this.roof?.y??w.ground(this.x,this.z,this.y))+.002
       // Momentum carries through the air, so steering mid-jump is softer.
       const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))
