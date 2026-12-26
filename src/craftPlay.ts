@@ -1,3 +1,4 @@
+import {inGlade} from './oakGlade/plan.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import type {createCraft,CraftKind} from './craft.ts'
@@ -58,6 +59,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(p.trip||p.inClub||p.passage||p.belowStreet||document.body.classList.contains('gaming')){
       ui.toast(document.body.classList.contains('gaming')?'Спершу завершіть завдання':'Вийдіть надвір, щоб злетіти');return
     }
+    if(inGlade(p.x,p.z)){ui.toast('Навколо дуба лише невелика галявина. Політати можна в місті',3200);return}
     if(p.drive)p.toggle()
     p.stand()
     if(!craft.takeWing(p))return
@@ -84,6 +86,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(craft.nearby(p)?.kind==='heli'){use();return}
     if(document.body.classList.contains('gaming')){ui.toast('Спершу завершіть завдання');return}
     if(p.trip||p.inClub||p.passage||p.belowStreet){ui.toast('Вийдіть надвір, щоб викликати гелікоптер');return}
+    if(inGlade(p.x,p.z)){ui.toast('Навколо дуба лише невелика галявина. Політати можна в місті',3200);return}
     if(p.drive&&Math.abs(p.speed)>2){ui.toast('Спершу зупиніться');return}
     const to=craft.call(p,ui.others?.()??[])
     if(to==='taken'){ui.toast('Усі гелікоптери зараз зайняті іншими гравцями',3200);return}

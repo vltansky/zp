@@ -1,3 +1,4 @@
+import {inGlade} from '../src/oakGlade/plan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -41,7 +42,9 @@ function attempt([a,b]:Point[],side:number,jump=true,off=.75):Try{
 }
 const details=new Set<MapDetail>()
 for(const c of w.cells.values())for(const d of (c as Cell).solids)if(barrierHeight(d)&&Math.hypot(d.p[1][0]-d.p[0][0],d.p[1][1]-d.p[0][1])>1.2)details.add(d)
-const spans=[...details]
+// Village fences round the oak that stand past its glade are only a view.
+const [west]=w.city.bounds
+const spans=[...details].filter(({p:[[a,b],[c,d]]})=>a>west||inGlade((a+c)/2,(b+d)/2,4))
 const yard=[...w.cells.values()].flatMap(c=>lots(c as Cell).map((l:{solid:number[][]})=>l.solid[0])).filter(s=>Math.hypot(s[2]-s[0],s[3]-s[1])>1.5)
 const classes:Record<string,Point[][]>={
   // Way 109161124 is the palisade of the Sich, checked below.

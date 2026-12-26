@@ -27,6 +27,7 @@
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
 | Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |
+| Запорожский дуб за краем карты | `src/oakGlade/plan.ts`, `src/oakGlade/tree.ts` |
 | Козаки и «Посвята в козаки» | `src/khortytsia/cossacks.ts`, `src/cossackRite.ts`, `src/cossackCostume.ts` |
 | Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |

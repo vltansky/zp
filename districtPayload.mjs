@@ -50,7 +50,10 @@ export function districtPayload(bytes,emit,world){
   if(trees?.woodland)trees.woodland=split(trees.woodland,'woodland')
   if(scenery?.crowns)scenery.crowns=split(scenery.crowns,'outerCrowns')
   if(city.lots)city.lots=split(city.lots,'lots')
-  const lamps=city.surveyIndex?.geometry?.bulbs
+  // The far lamplight covers the mapped city. The oak glade west of it is lit
+  // by its own street pages alone.
+  const [west,north,east,south]=city.bounds
+  const lamps=city.surveyIndex?.geometry?.bulbs?.filter(([x,z])=>x>=west&&x<=east&&z>=north&&z<=south)
   if(lamps?.length)city.lamps=emit('lamps',gzipSync(packLamps(lamps),{level:9}))
   splitGeometry(city,(i,j,patch)=>add(i,j,'geometry',patch))
   if(world){

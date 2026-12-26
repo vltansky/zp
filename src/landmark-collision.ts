@@ -1,4 +1,5 @@
 import {quayBarriers} from './places/shore/plan.ts'
+import {oakBarriers} from './oakGlade/plan.ts'
 import {railBarriers,gate as railGate} from './childRail/plan.ts'
 import {chimneyIds,workBarriers} from './works/plan.ts'
 import {centreBarriers} from './centre/plan.ts'
@@ -175,6 +176,7 @@ export function buildLandmarkObstacles(city:City){
   // Test cities are cut-outs. Only a map that holds the station gets its fixtures.
   const [west,north,east,south]=city.bounds??[0,0,0,0]
   if(railGate.p[0]>west&&railGate.p[0]<east&&railGate.p[1]>north&&railGate.p[1]<south)railBarriers((a,b,radius)=>line(a,b,radius))
+  oakBarriers(city,(a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)

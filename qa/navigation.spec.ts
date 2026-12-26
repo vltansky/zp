@@ -18,7 +18,8 @@ function rig(line?:Point[]){
 
 test('a pin on every listed place gives a road route, and driving it ends at the pin with one search',()=>{
   for(const place of world.city.places){
-    if(place.id==='april')continue
+    // The oak stands off the map and is reached from the list, not by road.
+    if(place.id==='april'||place.id==='oak')continue
     const {nav,calls}=rig()
     let now=0,way=nav.frame(start,0,place.p,now)
     assert.ok(way,place.id)

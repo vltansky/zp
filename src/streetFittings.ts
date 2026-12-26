@@ -1,6 +1,7 @@
 import {nearBalka} from './labourParkPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import {isParkWalk} from './parkWalks.ts'
+import {oakClear} from './oakGlade/plan.ts'
 import {distance,nearest,inArea,isDrive,isRail,size,type Cell,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {finishFor} from './roadFinish.ts'
@@ -110,7 +111,7 @@ export function streetFittings(w:World,c:Cell){
       const residential=c.walls.some(b=>b.type==='apartments'&&b.p.some((q,i)=>
         distance([px,pz],nearest(px,pz,q,b.p[(i+1)%b.p.length]))<22))
       if(short&&!residential)continue
-      if(isParkWalk(px,pz)||Math.hypot(px,pz+145)<145||nearBalka(px,pz,120)||
+      if(isParkWalk(px,pz)||oakClear(px,pz)||Math.hypot(px,pz+145)<145||nearBalka(px,pz,120)||
         c.areas.some(o=>(o.type==='park'||o.type==='wood')&&inArea(px,pz,o)))continue
       for(const sign of [seed%2?1:-1,seed%2?-1:1]){
         const d=sign*(r.w/2+1.15),x=px-d*v,z=pz+d*u

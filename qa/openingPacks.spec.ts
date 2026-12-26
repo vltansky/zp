@@ -153,5 +153,6 @@ test('every named link keeps its destination, terrain and collision in the openi
     }
     seen.add(id)
   }
-  assert.deepEqual(seen,new Set(full.city.places.map(p=>p.id)))
+  // The oak glade is added past the survey, so its link waits for the full city.
+  assert.deepEqual(seen,new Set(full.city.places.map(p=>p.id).filter(id=>id!=='oak')))
 })

@@ -13,6 +13,7 @@ import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCentre} from './centre/plan.ts'
+import {inGlade,withOakGlade} from './oakGlade/plan.ts'
 import {withCoast} from './places/scenery/coastPlan.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
@@ -287,7 +288,7 @@ export class World {
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
     city=withLanes(city)
-    city=withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city))))))))))))
+    city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city)))))))))))))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
@@ -994,7 +995,7 @@ export class World {
   // With `climb`, fences a walker can get over do not count as walls.
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
     const cityBounds=this.city.bounds
-    if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
+    if((x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)&&!inGlade(x,z,radius))return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
     if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
     if(actor||cameraY!==undefined){

@@ -43,6 +43,7 @@ import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
 import {centreRegions} from './centre/plan.ts'
 import {railRegions} from './childRail/plan.ts'
+import {oakPlace,oakRegions} from './oakGlade/plan.ts'
 import {portalPoints} from './portal/plan.ts'
 import {islandRegions} from './khortytsia/plans.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
@@ -624,6 +625,11 @@ export function landmarks(w:World){
   for(const {id,points,margin} of railRegions)lazy([...points],margin,async()=>{
     const {railSites}=await (railChunk??=import('./childRail/index.ts'))
     return [stampWork(id,[...points],margin,(s,out)=>{s.range=420;railSites[id](w,s,out)})]
+  })
+  let oakChunk:Promise<typeof import('./oakGlade/draw.ts')>|undefined
+  if(w.city.places.some(p=>p.id===oakPlace.id))for(const {id,points,margin} of oakRegions)lazy([...points],margin,async()=>{
+    const {oakSites}=await (oakChunk??=import('./oakGlade/draw.ts'))
+    return [stampWork(id,[...points],margin,(s,out)=>oakSites[id](w,s,out))]
   })
   const portals=portalPoints(w.city)
   if(portals.length)lazy(portals,3,async()=>{
