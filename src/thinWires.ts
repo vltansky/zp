@@ -40,9 +40,37 @@ export function wireMaterial(base:T.MeshStandardMaterial){
   return material
 }
 
-// Wires blend over whatever is already drawn, so they follow the poles.
+const thin=({elements:e}:T.Matrix4)=>Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[8],e[9],e[10]))<wireLimit
+// Longer than any fence rail: a span that hangs over the street.
+const span=(m:T.Matrix4)=>thin(m)&&Math.hypot(m.elements[4],m.elements[5],m.elements[6])>4
+// Wires blend over whatever is already drawn, so they follow the poles. Long
+// spans come last of all.
 export function wiresLast<S extends [T.Matrix4,unknown]>(stamps:S[]){
-  const thin=({elements:e}:T.Matrix4)=>Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[8],e[9],e[10]))<wireLimit
   const wires=stamps.filter(([m])=>thin(m))
-  return wires.length?[...stamps.filter(([m])=>!thin(m)),...wires]:stamps
+  return wires.length?[...stamps.filter(([m])=>!thin(m)),...wires.filter(([m])=>!span(m)),...wires.filter(([m])=>span(m))]:stamps
+}
+
+// A 21 mm wire is under half a texel of the sun's map. It hit some texels and
+// missed the next, so its shadow was a row of dark dashes 64 cm apart on every
+// path below. From six metres up the sun's disc blurs such a shadow to almost
+// nothing. The spans are last in the draw, so the sun's pass stops before them.
+const shaded=new WeakMap<T.InstancedMesh,number>()
+export const spanStart=(mesh:T.InstancedMesh)=>shaded.get(mesh)??mesh.count
+export function noWireShadow(mesh:T.InstancedMesh,start=firstSpan(mesh)){
+  const {count}=mesh
+  if(start>=count)return
+  shaded.set(mesh,start)
+  let drawn=count
+  mesh.onBeforeShadow=()=>{drawn=mesh.count;mesh.count=start}
+  mesh.onAfterShadow=()=>{mesh.count=drawn}
+}
+const one=new T.Matrix4()
+function firstSpan(mesh:T.InstancedMesh){
+  let start=mesh.count
+  while(start){
+    mesh.getMatrixAt(start-1,one)
+    if(!span(one))break
+    start--
+  }
+  return start
 }

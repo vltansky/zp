@@ -119,7 +119,26 @@ export function mapReach(height:number){
   return height<90?0:height<170?260:height<300?420:height<520?680:1050
 }
 
+// Three turns five shadow taps by per-pixel noise. A temporal pass would melt
+// that; without one every soft edge is a screen of dots. Four fixed taps with
+// the weights of a tent four texels wide are smooth at any angle, and one fewer.
+const noisyTaps=/float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \([\s\S]*?\) \* 0\.2;/
+const smoothTaps=`vec2 at = shadowCoord.xy * shadowMapSize + 0.5;
+        vec2 cell = floor( at ), part = at - cell;
+        vec2 low = 3.0 - 2.0 * part, high = 1.0 + 2.0 * part;
+        vec4 tap = vec4( ( 2.0 - part ) / low - 1.5, part / high + 0.5 );
+        tap = ( tap + cell.xyxy ) * texelSize.xyxy;
+        shadow = (
+          low.y * ( low.x * texture( shadowMap, vec3( tap.xy, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zy, shadowCoord.z ) ) ) +
+          high.y * ( low.x * texture( shadowMap, vec3( tap.xw, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zw, shadowCoord.z ) ) )
+        ) * 0.0625;`
+function smoothShadows(){
+  const chunk=T.ShaderChunk.shadowmap_pars_fragment
+  T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,smoothTaps)
+}
+
 export function sunCascade(scene:T.Scene){
+  smoothShadows()
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
   if(supported&&!chunk.includes(blend)){

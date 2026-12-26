@@ -36,6 +36,82 @@ const displayLook=`
 // the night share is large. The square keeps a bright dusk sky from hazing.
 const haloShare=(darkness:number)=>.13+4.4*darkness**2
 const keptColor=new T.Color()
+// Three's material dither is half a step of an 8-bit screen. In the linear HDR
+// target the same half step is a fifth of a dark window's light: it drew dots
+// over cars and glass. Keep it only where a material writes to the screen.
+export function screenDither(){
+  T.ShaderChunk.dithering_fragment=T.ShaderChunk.dithering_fragment.replace('#ifdef DITHERING','#if defined( DITHERING ) && defined( TONE_MAPPING )')
+}
+// The half and quarter-size passes offset their samples from pixel to pixel to
+// hide steps. Interleaved gradient noise needs a 3x3 average to vanish, and
+// nothing here averages that much, so it stayed as a weave over dark glass and
+// shaded walls. Four offsets in a 2x2 square cancel exactly under a filter
+// whose weights per axis are (1-f)/2, 1/2, f/2: whatever f is, even and odd
+// pixels weigh the same. Two bilinear taps per axis give those weights.
+const squareStep='(mod(floor(gl_FragCoord.x),2.)+2.*mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.))*.25'
+const squareTaps=`
+    // Two taps per axis: xy is the lower one, zw the upper one.
+    vec4 squareTaps(vec2 at){
+      vec2 cell=floor(at)+.5,f=at-floor(at);
+      return vec4(cell-(1.-f)/(1.5-f),cell+f/(.5+f));
+    }`
+// Upsample half-resolution contact occlusion along the local surface plane.
+// Far-side silhouettes must never put a dark halo on the road. Each of four
+// bilinear taps answers for the outer corner that it blends in.
+const contactShade=`
+    uniform sampler2D linearDepth;
+    ${squareTaps}
+    vec4 filteredShade(vec3 p,vec3 normal){
+      if(-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
+      float tolerance=max(.018,-p.z*.002);
+      // Shade pixel n was measured at full pixel 2n.
+      vec2 at=(gl_FragCoord.xy+.5)*.5,cell=floor(at),f=at-cell,last=aoSize-1.;
+      // Distance from the plane is linear in the position on screen.
+      vec2 scale=vec2(invProjection[0].x,invProjection[1].y),across=normal.xy*scale*4./size;
+      float ahead=dot(normal.xy,(1./size-1.)*scale+invProjection[3].xy)-normal.z,plane=dot(normal,p);
+      vec4 tap=squareTaps(at),sum=vec4(0.);
+      vec2 low=.75-.5*f,high=.25+.5*f;
+      float weight=0.;
+      for(int i=0;i<4;i++){
+        vec2 axis=vec2(float(i%2),float(i/2));
+        vec2 corner=clamp(cell+axis*2.-1.,vec2(0.),last);
+        float z=texelFetch(linearDepth,ivec2(corner),0).r;
+        vec2 share=mix(low,high,axis);
+        float w=share.x*share.y*(1.-smoothstep(tolerance,4.*tolerance,abs(z*(ahead+dot(across,corner))-plane)));
+        w*=1.-smoothstep(.17,.75,abs(z+p.z));
+        vec4 near=texture2D(occlusion,mix(tap.xy,tap.zw,axis)/aoSize);
+        sum+=w*vec4(near.rgb*near.rgb,near.a);
+        weight+=w;
+      }
+      if(weight<.2){
+        // Something thin: every corner lies elsewhere. Ask the four nearest.
+        sum=vec4(0.,0.,0.,.015);weight=.015;
+        vec2 base=floor(at-.5),blend=at-.5-base;
+        for(int i=0;i<4;i++){
+          vec2 axis=vec2(float(i%2),float(i/2)),texel=clamp(base+axis,vec2(0.),last),kernel=mix(1.-blend,blend,axis);
+          float z=texelFetch(linearDepth,ivec2(texel),0).r;
+          float w=kernel.x*kernel.y*(1.-smoothstep(tolerance,4.*tolerance,abs(z*(ahead+dot(across,texel))-plane)));
+          w*=1.-smoothstep(.17,.75,abs(z+p.z));
+          vec4 near=texelFetch(occlusion,ivec2(texel),0);
+          sum+=w*vec4(near.rgb*near.rgb,near.a);
+          weight+=w;
+        }
+      }
+      return sum/weight;
+    }
+    // Contact shade takes sky light away; nearby surfaces give some of it back
+    // in their own colour. The reflectance is a guess from the pixel's hue, and
+    // the return never exceeds what the shade removed, so no wall can glow.
+    vec3 contactLight(vec4 pixel,vec4 shade){
+      vec3 kept=pixel.rgb*shade.a;
+      if(shade.a>.995||pixel.a<.99||pixel.a>1.94)return kept;
+      const vec3 luma=vec3(.2126,.7152,.0722);
+      float light=dot(pixel.rgb,luma);
+      vec3 back=shade.rgb*(.45*pixel.rgb/max(max(pixel.r,max(pixel.g,pixel.b)),.001));
+      float limit=.6*light*(1.-shade.a);
+      return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
+    }
+`
 // Occlusion lives in alpha, so an open sky is black with full alpha.
 function clearShade(renderer:T.WebGLRenderer){
   const alpha=renderer.getClearAlpha()
@@ -48,6 +124,7 @@ function clearShade(renderer:T.WebGLRenderer){
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false,qa=false){
+  screenDither()
   const supported=renderer.extensions.has('EXT_color_buffer_float')
   // Keep subpixel wires visible on desktop while staying under Apple Silicon's
   // 32 B/px TBDR tile cap (2x RGBA16F + 2x depth = 24 B/px). Phones skip MSAA.
@@ -127,7 +204,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float steps=max(float(raySteps),1.);
       vec2 delta=(sunUV-st)/steps;
       float away=length((sunUV-st)*vec2(size.x/size.y,1.));
-      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      float jitter=${squareStep}+.125;
       vec2 uv=st+delta*jitter;
       // Share of open sky on the way to the sun, mostly close to it. The sum
       // of glow along the way gave every pixel the glow of the sun itself: a
@@ -150,7 +227,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // holds the open share, RGB the light returned by whatever closes the rest.
   // Phones never draw this pass.
   const ao=new T.WebGLRenderTarget(1,1,{format:device.mobile?T.RedFormat:T.RGBAFormat,depthBuffer:false,
-    ...(device.mobile?{}:{minFilter:T.NearestFilter,magFilter:T.NearestFilter})})
+    ...(device.mobile?{}:{minFilter:T.LinearFilter,magFilter:T.LinearFilter})})
   const ambient=new T.Scene()
   if(linearDepth)ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture}},
@@ -174,13 +251,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(fall<=0.)return vec4(0.,0.,0.,1.);
       // The cap covers the same patch of the scene on a sharper screen.
       vec2 radius=min(max(52.,size.y*.06),size.y*.60/max(-p.z,.3))/size;
-      float base=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*6.283;
+      float turnBy=${squareStep},base=turnBy*6.2831853;
       float ao=0.,most=0.;
       vec2 nearest=st,spoke=vec2(cos(base),sin(base));
       // Turn the ray by the golden angle without a sine per tap.
       const mat2 turn=mat2(${Math.cos(2.39996).toFixed(7)},${Math.sin(2.39996).toFixed(7)},${(-Math.sin(2.39996)).toFixed(7)},${Math.cos(2.39996).toFixed(7)});
       for(int n=0;n<14;n++){
-        float dist=(1.+float(n))/14.;
+        float dist=(.625+float(n)+turnBy)/14.;
         vec2 uv=st+radius*spoke*dist;
         spoke=turn*spoke;
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
@@ -232,7 +309,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -255,41 +332,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${mirroredWater}
     ${reprojection}
     ${accumulate}
-    ${device.mobile?handheldResolve:''}
-    // Upsample half-resolution contact occlusion along the local surface
-    // plane. Far-side silhouettes must never put a dark halo on the road.
-    vec4 filteredShade(vec3 p,vec3 normal){
-      if(-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
-      float tolerance=max(.018,-p.z*.002);
-      vec2 samplePosition=st*aoSize-.5;
-      vec2 base=floor(samplePosition)+.5;
-      vec2 blend=fract(samplePosition);
-      vec4 sum=vec4(0.,0.,0.,.015);
-      float weight=.015;
-      for(int i=0;i<4;i++){
-        vec2 axis=vec2(float(i%2),float(i/2));
-        vec2 uv=clamp(base+axis,vec2(.5),aoSize-.5)/aoSize;
-        vec3 delta=point(uv)-p;
-        vec2 kernel=mix(1.-blend,blend,axis);
-        float w=kernel.x*kernel.y*(1.-smoothstep(tolerance,4.*tolerance,abs(dot(normal,delta))));
-        w*=1.-smoothstep(.17,.75,abs(delta.z));
-        vec4 near=texture2D(occlusion,uv);
-        sum+=w*vec4(near.rgb*near.rgb,near.a);
-        weight+=w;
-      }
-      return sum/weight;
-    }
-    // Contact shade takes sky light away; nearby surfaces give some of it back
-    // in their own colour. The reflectance is a guess from the pixel's hue, and
-    // the return never exceeds what the shade removed, so no wall can glow.
-    vec3 contactLight(vec4 pixel,vec4 shade){
-      vec3 kept=pixel.rgb*shade.a;
-      if(shade.a>.995||pixel.a<.99||pixel.a>1.94)return kept;
-      const vec3 luma=vec3(.2126,.7152,.0722);
-      float light=dot(pixel.rgb,luma);
-      vec3 back=shade.rgb*(.45*pixel.rgb/max(max(pixel.r,max(pixel.g,pixel.b)),.001));
-      float limit=.6*light*(1.-shade.a);
-      return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
+    ${device.mobile?handheldResolve:contactShade}
+    ${device.mobile?squareTaps:''}
+    // Beams march with four offsets in a 2x2 square; average exactly those.
+    float shafts(){
+      vec2 grid=vec2(textureSize(shaftMap,0)),at=st*grid,f=at-floor(at);
+      vec4 tap=squareTaps(at)/grid.xyxy;
+      vec2 low=.75-.5*f,high=.25+.5*f;
+      return low.y*(low.x*texture2D(shaftMap,tap.xy).r+high.x*texture2D(shaftMap,tap.zy).r)
+        +high.y*(low.x*texture2D(shaftMap,tap.xw).r+high.x*texture2D(shaftMap,tap.zw).r);
     }
     vec3 bloom(){
       // The halo adds light, so the day factor is lower than the glow alone
@@ -372,7 +423,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
         float air=depth>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
-        float shaft=texture2D(shaftMap,st).r;
+        float shaft=shafts();
         color+=sunTint*(shaft*shaft)*sunRays*air;
       }
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);

@@ -241,11 +241,15 @@ ${riverWater}
  float macroWide=groundNoise(st*.0113+3.);
  vec3 tar=texture2D(asphalt,st*mat2(.0955,.0417,-.0417,.0955)).rgb;
  vec3 tarWide=texture2D(asphalt,st*mat2(-.0127,.0195,-.0195,-.0127)).rgb;
+ // Crumbs break the edge of every crack, and it closes for a stretch here and
+ // there. Drawn evenly, the lines looked like ink. At a distance the grain
+ // averages out.
+ if(tar.g>.01)tar.g*=mix(.3,1.35,smoothstep(.38,.62,tar.r))*(.45+.7*groundNoise(st*1.7));
  float cracked=tar.g*(.25+.75*smoothstep(.66,.34,macro));
  // Nobody has resurfaced the circus square: cracks run all over it, and the
  // wide read supplies the long poured seams of the 2016 panorama.
  float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
- cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.85*tarWide.g)));
+ cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.5*tarWide.g*smoothstep(.3,.6,tar.r))));
  float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.78*cracked);
  vec3 road=vec3(.0753);
 
@@ -454,8 +458,12 @@ ${riverWater}
  // ratio of the sun, as dark stone does, so sunlit asphalt stays grey. Under
  // a rain cloud there is no sun to offset.
  road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,mix(1.27,1.,min(1.,rainfall)));
- // Weeds root in the seams of the old square.
- road=mix(road,vec3(.052,.066,.026),oldSquare*cracked*.8*smoothstep(.5,.62,macro));
+ // Dust fills the seams of the old square, and weeds root in tufts here and
+ // there. One even green along a whole seam read as olive paint.
+ if(oldSquare*cracked>.01){
+   float tuft=smoothstep(.62,.8,groundNoise(st*4.3))*smoothstep(.45,.6,macro);
+   road=mix(road,mix(vec3(.05,.047,.04),vec3(.045,.075,.022),tuft),oldSquare*cracked*mix(.45,.9,tuft));
+ }
  // Dust, sand and a damp line gather along the kerb. The wear map already
  // holds the edge band in green. Red marks holes and tyre tracks.
  float gutter=_wear.g*(1.-_wear.r)*_fade*smoothstep(.5,.9,m.g)*(1.-customBlock);

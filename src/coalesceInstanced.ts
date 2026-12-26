@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {noWireShadow,spanStart} from './thinWires.ts'
 
 const defaultBefore=T.Object3D.prototype.onBeforeRender
 const defaultAfter=T.Object3D.prototype.onAfterRender
@@ -66,12 +67,16 @@ export function coalesceInstanced(root:T.Group):number{
     const dstMat=merged.instanceMatrix.array as Float32Array
     const dstCol=hasColor?merged.instanceColor!.array as Float32Array:undefined
     let offset=0
-    for(const src of list){
-      const n=src.count
-      dstMat.set((src.instanceMatrix.array as Float32Array).subarray(0,n*16),offset*16)
-      if(dstCol)dstCol.set((src.instanceColor!.array as Float32Array).subarray(0,n*3),offset*3)
-      offset+=n
+    const copy=(src:T.InstancedMesh,from:number,to:number)=>{
+      dstMat.set((src.instanceMatrix.array as Float32Array).subarray(from*16,to*16),offset*16)
+      if(dstCol)dstCol.set((src.instanceColor!.array as Float32Array).subarray(from*3,to*3),offset*3)
+      offset+=to-from
     }
+    // Overhead wires stay at the end, where the sun's pass leaves them out.
+    for(const src of list)copy(src,0,spanStart(src))
+    const spans=offset
+    for(const src of list)copy(src,spanStart(src),src.count)
+    noWireShadow(merged,spans)
     merged.instanceMatrix.needsUpdate=true
     if(merged.instanceColor)merged.instanceColor.needsUpdate=true
     merged.castShadow=first.castShadow

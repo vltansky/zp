@@ -7,7 +7,7 @@ import {subCells,visibilityRange} from './furnitureCull.ts'
 import {slope} from './groundShade.ts'
 import {leaves,leafShadow,unifiedLeaves} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
-import {wireMaterial,wiresLast} from './thinWires.ts'
+import {noWireShadow,wireMaterial,wiresLast} from './thinWires.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -78,6 +78,7 @@ export class Batch {
       if(mesh.castShadow){
         const leafDepth=leafShadow(m)
         if(leafDepth)mesh.customDepthMaterial=leafDepth
+        if(lines)noWireShadow(mesh)
       }
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
     }
