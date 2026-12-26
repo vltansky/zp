@@ -35,6 +35,10 @@ document.body.append(menu)
 menu.oncancel=e=>e.preventDefault()
 const params=new URLSearchParams(location.search)
 export const directStart=!location.hash&&!visiting&&!params.has('qa')&&!params.has('menu')
+// Read before launch.ts records the first successful launch.
+export const firstVisit=directStart&&(()=>{
+  try{return !localStorage.getItem('zp-played')}catch{return true}
+})()
 if(!location.hash&&!visiting&&!params.has('qa')&&params.has('menu'))menu.showModal()
 const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)

@@ -21,7 +21,7 @@ import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
-import {directStart,menu,menuReady} from './menu.ts'
+import {directStart,firstVisit,menu,menuReady} from './menu.ts'
 import {FrameBudget,ProMotionPacer} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
@@ -674,6 +674,11 @@ async function start(){
   }
   function startRevealWork(){
     portals.reveal()
+    if(firstVisit){
+      ui.welcome()
+      // Standalone skips launch.ts, including its returning-player flag.
+      try{localStorage.setItem('zp-played','1')}catch{/* session only */}
+    }
     groundQueue.activate()
     // Defer leaf normal-map decodes on mobile so initial driving and traffic
     // GLBs do not contend with 12 texture decodes right at reveal.

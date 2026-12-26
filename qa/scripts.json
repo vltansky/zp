@@ -2,6 +2,7 @@
  "modules": ["arrivalSurface","freezeProbe","freezeTrace","gpuMemory","guardRules","harness","mount","passageGeometry","realismReview","servers"],
  "tools": ["arrivalPosters","baseline","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
+  "welcome": {},
   "craft": {"args":["{out}"]},
   "storkSheet": {},
   "swim": {"args":["{out}"]},

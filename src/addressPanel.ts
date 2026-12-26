@@ -12,8 +12,8 @@ const examples=['Соборний 152','пр. Леніна 166','Маяковс�
 // right cells stream in; the spot is then checked again against parked
 // cars, street furniture and landmarks. A driver keeps the car, stopped,
 // in the lane nearest the target. Returns the final spot, if any.
-export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'detail'|'target'>):Spot|undefined{
-  const world=player.world,driving=player.drive&&!player.trip
+export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'detail'|'target'>,driving=player.drive&&!player.trip):Spot|undefined{
+  const world=player.world
   const first=arrivalSpot(world,hit.target,driving)
   if(!first)return undefined
   const place=(s:Spot):Place=>({id:'address',name:hit.label,current:hit.detail,p:[s.x,s.z],target:hit.target,note:''})

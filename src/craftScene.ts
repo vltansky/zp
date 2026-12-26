@@ -65,6 +65,8 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     await compile(fleet!.group).catch(error=>console.warn('boat materials',error))
     ready()
   }
+  let loading:Promise<void>|undefined
+  ui.prepareFlight=()=>loading??=start()
   let aerial:AerialCity|undefined,grounded=0,strength=0,frames=0
   // The country past the map edge arrives while the rotor spins up. Its shader
   // is linked and its images uploaded before the ground drops away.
@@ -116,7 +118,7 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
     // Off for timing the view with and without the far layers in one session.
     wide:true,
     frame(camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,now:number){
-      if(!begun&&++frames>40&&!district.queue.length)void start().catch(error=>console.error('boats',error))
+      if(!begun&&++frames>40&&!district.queue.length)void ui.prepareFlight().catch(error=>console.error('boats',error))
       if(!craft||!fleet)return
       const seconds=clock(now),flying=craft.flying||!!player.roof
       craft.frame(player,dt,seconds,sky)

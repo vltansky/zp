@@ -50,7 +50,11 @@ import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
-import {nearestSeat} from './cafeSeats.ts'
+import {welcome} from './welcome.ts'
+import {firstTrip,itinerary} from './firstTrip.ts'
+import {arrivalSpot} from './arrivalSpot.ts'
+import {shawarmaKiosks} from './kioskTypes.ts'
+import {cafeSeats,nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {hudText} from './hudText.ts'
 import type {cafeDrink} from './cafeDrink.ts'
@@ -183,6 +187,13 @@ export class Controls{
   lookDelay=0
   private pad=new GamepadInput()
   private gamepad!:(dt:number)=>PadFrame
+  welcome!:()=>void
+  prepareFlight!:()=>Promise<void>
+  private trip!:ReturnType<typeof firstTrip>
+  private hungry(){
+    const p=this.player,stop=this.trip.current()
+    return stop?.action==='eat'&&!p.drive&&!p.trip&&!p.craft?.active&&!p.seat&&Math.hypot(p.x-stop.p[0],p.z-stop.p[1])<8
+  }
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
   private haptics=savedHaptics()
@@ -240,7 +251,7 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button><button id="firstTrip">${icon('star')}Мій маршрут</button></div>
     <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
     <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
@@ -295,11 +306,16 @@ export class Controls{
     // Keep the current view until its destination is ready. Closing that
     // view or changing destination invalidates the deferred action.
     const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id)}
-    const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void)=>{
+    const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void,extra?:Promise<void>)=>{
       cancelArrival()
-      const failure=()=>{telemetry?.fault('place');this.toast('Не вдалося завантажити місце')}
+      const failure=()=>{
+        telemetry?.fault('place')
+        if(dialog===intro.dialog)intro.status('Не вдалося завантажити маршрут. Спробуй ще раз.')
+        else this.toast('Не вдалося завантажити місце')
+      }
       let ready:Promise<unknown>|undefined
       try{ready=prefetch?.(...p)}catch{failure();return}
+      if(extra)ready=Promise.all([ready,extra])
       if(!ready){action();return}
       const pending=pendingArrival={dialog:dialog.open?dialog:undefined}
       const settle=(complete:()=>void)=>{
@@ -309,13 +325,16 @@ export class Controls{
       }
       void ready.then(()=>settle(action),()=>settle(failure))
     }
-    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>afterDestination(hit.target,search.dialog,()=>{
-      const spot=arriveAt(player,jump,hit)
-      telemetry?.used('travel',spot?'search':'search-blocked')
-      search.dialog.close();menu.close()
-      this.mode();atlas.goal=undefined
-      this.toast(spot?hit.label:'Немає вільного місця поруч')
-    }))
+    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>{
+      if(intro.select(hit)){search.dialog.close();return}
+      afterDestination(hit.target,search.dialog,()=>{
+        const spot=arriveAt(player,jump,hit)
+        telemetry?.used('travel',spot?'search':'search-blocked')
+        search.dialog.close();menu.close()
+        this.mode();atlas.goal=undefined
+        this.toast(spot?hit.label:'Немає вільного місця поруч')
+      })
+    })
     search.dialog.addEventListener('input',()=>cancelArrival(search.dialog))
     const open=(dlg:HTMLDialogElement)=>{
       cancelArrival()
@@ -326,7 +345,7 @@ export class Controls{
       this.release();this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
-      telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':'settings')
+      telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
         atlas.fit();atlas.render()
@@ -334,6 +353,44 @@ export class Controls{
         el('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
       }
     }
+    this.trip=firstTrip(atlas,text=>this.toast(text,3500))
+    const origin=atlas.city.places[0],school=atlas.city.places.find(p=>p.id==='alef')??origin
+    const intro=welcome(models,this.touch,origin,school,()=>open(search.dialog),(locations,mode)=>{
+      const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
+      intro.status(flight?'Готуємо політ…':'Будуємо маршрут…')
+      const home=locations.home??{label:origin.name,detail:origin.current,target:origin.p}
+      afterDestination(home.target,intro.dialog,()=>{
+        const drive=typeof mode==='number'
+        const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
+        if(!spot){intro.status('Немає вільного місця поруч. Обери інший старт.');return}
+        if(drive)player.model=model.selectedIndex=mode
+        intro.dialog.close()
+        this.paused=false
+        this.mode()
+        if(mode==='stork')wing()
+        else this.toast(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Рушай за стрілкою · натисни на неї, щоб завершити маршрут',4200)
+        const booths=new Set(shawarmaKiosks.values())
+        const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,school.p)-distance(b.p,school.p))[0]
+        const seat=cafeSeats(player.world).find(s=>s.venue==='Думка')
+        const stops=itinerary(locations,school,kiosk?.p,seat&&[seat.x,seat.z])
+        // An address can point to the middle of an impassable building.
+        for(const stop of stops)if(!stop.action){
+          const kerb=arrivalSpot(player.world,stop.p,false)
+          if(kerb)stop.p=[kerb.x,kerb.z]
+        }
+        this.trip.start(stops)
+        capture()
+      },flight)
+    })
+    this.welcome=()=>{
+      if(this.operator||document.body.classList.contains('gaming')){this.toast('Спершу завершіть завдання');return}
+      if(settings.open)resume(false)
+      intro.addresses()
+      open(intro.dialog)
+    }
+    el('firstTrip').onclick=this.welcome
+    intro.dialog.addEventListener('click',e=>{if((e.target as Element).closest('button'))cancelArrival(intro.dialog)},true)
+    search.dialog.addEventListener('close',intro.resetSearch)
     this.paused=menu.open
     const panes=[...settings.querySelectorAll<HTMLElement>('[role=tabpanel]')],tabList=[...settings.querySelectorAll<HTMLButtonElement>('[role=tab]')]
     let current:Tab='world'
@@ -375,7 +432,7 @@ export class Controls{
       dlg.querySelector('button.close')?.addEventListener('click',()=>dlg.close())
       dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     }
-    for(const dlg of [places,settings,search.dialog])
+    for(const dlg of [places,settings,search.dialog,intro.dialog])
       dlg.onclose=()=>{if(!dlg.open)cancelArrival(dlg);if(dlg===places){atlas.refreshSize();atlas.hidePeople()};this.paused=!!document.querySelector('dialog[open]');this.last=0}
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
@@ -740,6 +797,7 @@ export class Controls{
     }
     el('sit').onclick=()=>{
       if(this.paused)return
+      if(this.trip.eat(this.hungry()))return
       const d=this.drink
       if(player.seat){player.stand();d?.stand();this.mode();return}
       if(byFigure(player)){
@@ -762,7 +820,9 @@ export class Controls{
     }
     el('sip').onclick=()=>{
       if(this.paused||!player.seat)return
-      if(this.drink?.sip()==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
+      const result=this.drink?.sip()
+      if(result==='sip')this.trip.sip(player.seat.venue)
+      if(result==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
     }
     el('cheer').onclick=()=>{
       if(this.paused||!player.seat||!this.drink?.cheer())return
@@ -1234,8 +1294,9 @@ export class Controls{
     const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
-    el('sit').hidden=!seat&&!stone&&!host
-    this.shown.html('sit',stone?'Залишити монету <kbd>B</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
+    const hungry=this.hungry()
+    el('sit').hidden=!seat&&!stone&&!host&&!hungry
+    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>B</kbd>':stone?'Залишити монету <kbd>B</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
     this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')
@@ -1297,7 +1358,7 @@ export class Controls{
     const gaming=document.body.classList.contains('gaming')
     // A pin set at the wheel gets a road route. On foot it stays a straight
     // line, and a game brings its own.
-    const way=p.drive&&atlas.goal&&!atlas.walk&&!gaming?this.gps.frame(pos,p.yaw,atlas.goal,now):undefined
+    let way=p.drive&&atlas.goal&&!atlas.walk&&!gaming?this.gps.frame(pos,p.yaw,atlas.goal,now):undefined
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     else if(!gaming){
       atlas.guide=way?.guide
@@ -1310,20 +1371,25 @@ export class Controls{
       el('dial').style.strokeDasharray=dial*100+' 100'
       this.nitroGauge()
     }
-    if(!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
+    if(!this.paused&&!gaming&&this.trip.current()){
+      const previous=atlas.goal!
+      this.trip.visit(!!way?.arrived,distance(pos,previous))
+      if(previous!==atlas.goal)way=undefined
+    }else if(!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
       telemetry?.used('goal','reached')
       this.toast('Ви на місці'+(way&&way.walk>25?' · далі пішки '+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
     el('goal').hidden=!atlas.goal
     if(atlas.goal){
+      const mission=this.trip.label(distance(pos,atlas.goal)<(p.drive||p.craft?.active?55:9)||!!way?.arrived,p.seat?.venue==='Думка',p.drive||!!p.craft?.active)
       const left=metres(atlas.guide?.metres??distance(pos,atlas.goal))
       let [sign,pose]=signs[way?.turn??'ahead']
       if(!way){
         const target=atlas.guide?.next??atlas.goal
         pose='rotate('+(Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view)+'rad)'
       }
-      this.shown.html('goal',icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>ще '+left+'</small>')+
+      this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>ще '+left+'</small>')+
         (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
       el('goal').querySelector('svg')!.style.transform=pose
     }
