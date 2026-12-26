@@ -155,7 +155,7 @@ test('every shot class is finite, audible and short',()=>{
   const random=()=>(n=n*16807%2147483647)/2147483647
   const bus={x:3,z:4,speed:8,service:{coach:true}}
   const all=[...Array.from({length:30},()=>birdCall(2,3,random)),
-    brakeHiss(bus as never),footfall(.05,600,.03,.1,1,true,random)]
+    brakeHiss(bus as never),footfall('gravel',1.7,1,0,random)]
   for(const rows of all){
     assert.ok(rows.length&&rows.length%shotStride===0)
     for(let o=0;o<rows.length;o+=shotStride){
@@ -166,7 +166,7 @@ test('every shot class is finite, audible and short',()=>{
       for(const f of [shot.f0,shot.f1,shot.f2])assert.ok(rows[o+f]>30&&rows[o+f]<12000)
     }
   }
-  const steps=footfall(.05,600,.03,.1,1,false,random)
+  const steps=footfall('stair',1.7,-1,0,random)
   for(let o=0;o<steps.length;o+=shotStride){
     assert.equal(steps[o+shot.mode],mode.head)
     assert.equal(steps[o+shot.street],0,'footfalls stay audible underground')
@@ -216,7 +216,7 @@ test('the ears place a source by level, delay and brightness, and turn with the 
 })
 
 test('underground mutes street seats and shots but not footfalls',()=>{
-  const steps=footfall(.2,600,.2,.1,1,false,Math.random)
+  const steps=footfall('stone',1.7,1,0,Math.random)
   const out=render(field=>{
     const rows=new Float32Array(seats*seatStride)
     Object.assign(rows,{[seat.id]:1,[seat.x]:3,[seat.z]:0,[seat.level]:.5,[seat.colour]:colour.white,[seat.freq]:900,[seat.q]:.7,[seat.noise]:1})
@@ -494,5 +494,30 @@ test('walls attenuate both continuous sounds and short recordings without muting
       field.port.onmessage({data:continuous?{seats:rows}:{shots:streetClip([0,-3],carHorns[0],1,1),shadows:[shadow]}})
     }).left)
     assert.ok(hear(1)>0&&hear(1)<hear(0)*.45)
+  }
+})
+
+test('rain follows the visible shower through onset, storm and fade even after the forecast clears',()=>{
+  const mix=(amount:number,rain:boolean)=>soundVoices(listener,[],[],{...city0,rain,rainfall:amount,roof:true,inside:true})
+  for(const layer of ['rain','roof']){
+    const row=(amount:number,rain=true)=>mix(amount,rain).find(v=>v.layer===layer)?.row
+    assert.equal(row(0),undefined)
+    assert.ok(row(.2,false)!.level!<row(1)!.level!)
+    assert.ok(row(1)!.level!<row(1.7)!.level!)
+    assert.ok(row(1)!.crackle!<row(1.7)!.crackle!)
+  }
+})
+
+test('footfalls alternate subtly, compress on a run and add wet contact on hard ground',()=>{
+  const step=(side:number,speed=1.7,wet=0)=>footfall('stone',speed,side,wet,()=>.5)
+  const walk=step(-1),run=step(-1,4.5)
+  assert.ok(run[2*shotStride+shot.delay]<walk[2*shotStride+shot.delay])
+  assert.ok(run[shot.level]>walk[shot.level])
+  assert.ok(step(-1,1.7,1).length>walk.length)
+  for(const side of [-1,1]){
+    const out=render(field=>field.port.onmessage({data:{shots:step(side)}}),75)
+    const balance=energy(out.right)/energy(out.left)
+    assert.ok(side<0?balance<1:balance>1)
+    assert.ok(balance>.7&&balance<1.43)
   }
 })

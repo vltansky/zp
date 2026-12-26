@@ -1,3 +1,4 @@
+import {scuff} from './stepSound.ts'
 import {acousticBin,acousticFootprints} from './districtBuildings.ts'
 import type {Strike} from './storm.ts'
 import {birdActive,birdDurations,birdHabitat,firstSparrow,sparrowCalls} from './localBirds.ts'
@@ -18,7 +19,7 @@ export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
 export type Voice={key:unknown;layer:string;priority:number;row:Row}
-export type Scene={hour:number;rain:boolean;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
+export type Scene={hour:number;rain:boolean;rainfall?:number;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
 
 // Limit each layer to its strongest nearby source. A queue of buses or
 // a whole avenue of fountains must not sum to an uncontrolled level.
@@ -245,21 +246,23 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   const bed=(layer:string,angle:number,d:number,level:number,row:Row,m:number=mode.head)=>{
     for(const side of [-1,1])out.push({key:layer+side,layer,priority:10+level,row:{x:side*angle,z:d,mode:m,level,...row}})
   }
+  // The forecast switches instantly, but the visible shower builds and fades over seconds.
+  const rain=scene.rainfall??Number(scene.rain),intensity=Math.sqrt(rain)
   const gust=scene.gust
-  bed('wind',2,3,Math.min(.5,(.065+.16*scene.open+.2*scene.height)*(.3+.7*gust)*(scene.rain?1.3:1)),
+  bed('wind',2,3,Math.min(.5,(.065+.16*scene.open+.2*scene.height)*(.3+.7*gust)*(1+.3*intensity)),
     {colour:colour.brown,filter:filter.low,freq:260+520*gust,q:.9,noise:1})
   const night=scene.hour<5||scene.hour>=23?.45:1
   bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
-  if(scene.rain){
+  if(rain>0){
     const leaves=trees.find(item=>item.type==='tree'&&near(...item.p)<4)
     const sheltered=scene.covered||scene.canopy
-    bed('rain',1.1,3,sheltered?.045:leaves?.076:.11,{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900})
-    if(scene.canopy&&!scene.roof)bed('canopy',1.6,3,.14,
-      {colour:colour.white,filter:filter.band,freq:1850,q:2.4,noise:.24,crackle:245})
-    else if(leaves&&!sheltered)placed('drips','drips',...leaves.p,.12,
-      {colour:colour.pink,filter:filter.band,freq:3200,q:1.1,noise:.29,crackle:43})
+    bed('rain',1.1,3,intensity*(sheltered?.045:leaves?.076:.11),{colour:colour.white,filter:filter.high,freq:2600,q:.7,noise:.45,crackle:900*rain})
+    if(scene.canopy&&!scene.roof)bed('canopy',1.6,3,.14*intensity,
+      {colour:colour.white,filter:filter.band,freq:1850,q:2.4,noise:.24,crackle:245*rain})
+    else if(leaves&&!sheltered)placed('drips','drips',...leaves.p,.12*intensity,
+      {colour:colour.pink,filter:filter.band,freq:3200,q:1.1,noise:.29,crackle:43*rain})
     if(scene.roof)out.push({key:'roof',layer:'roof',priority:20,
-      row:{x:0,z:1.2,mode:mode.cabin,level:.2,colour:colour.white,filter:filter.band,freq:1100,q:.8,noise:.25,crackle:380}})
+      row:{x:0,z:1.2,mode:mode.cabin,level:.2*intensity,colour:colour.white,filter:filter.band,freq:1100,q:.8,noise:.25,crackle:380*rain}})
   }
   return out
 }
@@ -407,12 +410,32 @@ export const brakeHiss=(car:Vehicle,random:Random=Math.random)=>
 
 // Footfalls are head-locked just below the listener and bypass the street
 // mute, so stairs and underpasses stay audible.
-export function footfall(heel:number,frequency:number,gain:number,length:number,q:number,gravel:boolean,random:Random){
-  const list:Shot[]=[
-    {...hiss(0,0,1,heel,158,158*.63,.124,1),mode:mode.head,street:0},
-    {...hiss(.022,0,1,gain,frequency*(.9+random()*.2),frequency*.6,length,q),mode:mode.head,street:0}
+export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:number,random:Random){
+  const [frequency,gain,length]=scuff[kind]
+  const run=Math.max(0,Math.min(1,(speed-1.7)/2.6))
+  const weight=gain*(.72+.28*Math.min(1,speed/1.7)+.32*run)*(.93+.14*random())
+  const pitch=.91+.18*random(),angle=side*.16
+  const soft=kind==='grass'||kind==='soil'
+  const heel=(soft?112:kind==='stair'?190:158)*pitch
+  // Compress heel-to-toe time as pace rises. Keep each contact within the
+  // shared shot budget, including the last few stones settling on gravel.
+  const toe=(.092+.026*random())*(1-.54*run)
+  const contact=(delay:number,level:number,from:number,to:number,span:number,q=1,attack=.005)=>
+    ({...hiss(delay,angle,1,weight*level,from,to,span,q,attack),mode:mode.head,street:0})
+  const list=[
+    contact(0,soft?2:2.85,heel,heel*.63,.125-.025*run,1,soft?.014:.005),
+    contact(toe*.2,1.65,frequency*pitch,frequency*.6,length,kind==='metal'?6:1,soft?.018:.004),
+    contact(toe,soft?1.55:1.12,frequency*.74*pitch,frequency*.38,length*1.15,.85,.012)
   ]
-  if(gravel)list.push({...hiss(.053,0,1,.039,2460,1550,.17,1),mode:mode.head,street:0})
+  if(kind==='gravel'){
+    for(let i=0;i<3;i++){
+      const f=1600+3100*random()
+      list.push(contact(toe*(.4+i*.46+.28*random()),.65+random()*.6,f,f*.65,.046,2,.002))
+    }
+  }else if(kind==='metal'){
+    list.push({...tone(.005,angle,1,weight*.31,735,729,725,.02,.24,.2,.003),mode:mode.head,street:0})
+  }
+  if(wet>0&&!soft)list.push(contact(toe*.72,wet*1.35,2100,5100,.145,.65,.023))
   return rows(list)
 }
 

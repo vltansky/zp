@@ -3,10 +3,10 @@ import {underCanopy} from './platforms.ts'
 import {audioGestures} from './audioGestures.ts'
 export {audioGestures}
 import {roadWetness} from './engineMix.ts'
-import {damp} from './wetness.ts'
+import {damp,rainfall} from './wetness.ts'
 import {streetLife,wings} from './streetLife.ts'
 import {takeoffs} from './localBirds.ts'
-import {cadence,scuff,stepSurface} from './stepSound.ts'
+import {cadence,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import {stairSkip} from './underpass.ts'
 import type {World} from './geography.ts'
@@ -47,7 +47,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const birds=birdSchedule(world,Math.random)
   const street=streetSchedule(Math.random),life=streetLife(Math.random)
-  let playing=false,last=0,wet=0
+  let playing=false,last=0,wet=0,side=1
   const transit=transitSchedule(Math.random,world),district=districtSound(world,Math.random)
   // Sound follows the flash at 343 m/s. Waiting here instead of in the worklet
   // keeps its voices free and drops a clap that was due in a menu.
@@ -87,9 +87,8 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const stairs=p.passage?.run(p.x,p.z)
       if(!step(metres,dt,stairs&&stairs.f.tread*stairSkip(metres/dt,stairs.f.tread)))return
       const kind=stairs?'stair':p.passage?'stone':stepSurface(world,p.x,p.z)
-      const [frequency,gain,length]=scuff[kind]
-      const strength=metres>dt*2.65?1.32:1
-      field.fire(footfall(gain*strength*3,frequency,gain*strength*2,length,kind==='metal'?6:1,kind==='gravel',Math.random))
+      side=-side
+      field.fire(footfall(kind,metres/dt,side,p.passage?0:damp.value,Math.random))
     },
     frame(p:Player,cars:readonly Vehicle[],hour:number,rain:boolean,enabled:boolean){
       if(!enabled||document.hidden){if(playing)silent();return}
@@ -107,8 +106,8 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const wind=gust(t,dt)
       const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
       wet=roadWetness(wet,rain?1:damp.value,dt)
-      const canopy=rain&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))
-      const voices=soundVoices(p,items,cars,{hour,rain,open,traffic,height,
+      const canopy=rainfall.value>0&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))
+      const voices=soundVoices(p,items,cars,{hour,rain,rainfall:rainfall.value,open,traffic,height,
         inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind,wet,time:t,covered:room.covered,canopy})
       if(local)voices.push(...local.voices)
       voices.push(...deckRumble(p.tremor))
