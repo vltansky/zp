@@ -98,7 +98,7 @@ export const dressedSurface=`
       behind=mix(behind,dim,daylight);
     }else behind=dressedPane(sash,seed,pixel,home,daylight);
     // Old painted timber next to replaced white plastic.
-    float wood=bare?0.:paintedTimber(seed,home?.44:.2);
+    float wood=bare?0.:paintedTimber(seed,home?.36:.2);
     vec3 paint=mix(vec3(bare?1.:1.25+.3*daylight),mix(vec3(.26,.155,.1),vec3(.42,.35,.27),fract(seed*.91)),wood);
     surface.rgb*=mix(paint,vec3(1.),lightsAtGlass.a);
     surface.rgb=mix(surface.rgb,behind,lightsAtGlass.a*dressed);
@@ -132,7 +132,7 @@ export const skyInGlass=`
     float cloud=.5+.5*sin(at.x*.027+2.*sin(at.y*.021+there.y*.05));
     // Old single panes, stairs and balcony glazing are dusty and uneven.
     bool housed=roomCode.x>0.;
-    float clean=housed?1.-.5*paintedTimber(seed,.44):roomCode.y>0.?.6:.8;
+    float clean=housed?1.-.5*paintedTimber(seed,.36):roomCode.y>0.?.6:.8;
     vec3 grey=vec3(dot(radiance,vec3(.2126,.7152,.0722)));
     vec3 above=mix(radiance*1.3,grey*3.6,smoothstep(.45,.95,cloud));
     // Below the roofline: sunlit plaster opposite, broken by tree crowns.

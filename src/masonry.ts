@@ -20,7 +20,7 @@ import grey from '../assets/grey_plaster_02.webp'
 import * as T from 'three'
 import type { Point } from './types.ts'
 import ivy from '../assets/hedge_diffuse.png'
-import brick from '../assets/brick_wall_diffuse.png'
+import brick from '../assets/brick_courses.webp'
 import plaster from '../assets/plaster_wall_diffuse.png'
 import {clonedTexture} from './textureCache.ts'
 import {masonryMaterial} from './facadeMaterials.ts'
@@ -60,6 +60,12 @@ function weathered() {
 }
 
 const CELL=256
+// Two casements, two with a small vent pane, or three for a wide living room.
+// src/balcony.ts and stairLight sample the clear glass between these bars.
+function sashBars(i:number):[number,number,number,number][]{
+  if(i%3===1)return [[84,14,21,229],[151,14,21,229]]
+  return i%3===0?[[116,14,24,229],[14,80,102,15]]:[[116,14,24,229]]
+}
 export const glassMaterial = new T.MeshStandardMaterial({vertexColors:true,roughness:.226,metalness:.153,envMapIntensity:.65,emissive:0xffb564,emissiveIntensity:0})
 const signLight={value:0}
 export function setWindowLight(day:number){
@@ -81,7 +87,6 @@ function atlas() {
     c.translate(i%4*CELL,(i>>2)*CELL)
     c.beginPath(); c.rect(0,0,CELL,CELL); c.clip()
     fill(0,0,256,256,'#322c29')
-    const frame=['#eee9db','#e6e0d8','#bab4a5','#b9b1a2','#918678','#dbd8cd'][i%6]
     if(i===15){
       fill(6,5,244,246,'#eeeae3')
       fill(14,15,226,226,'#18385b')
@@ -120,8 +125,12 @@ function atlas() {
       fill(98,97,21,52,'#363633');fill(102,103,8,39,'#b5af94')
       fill(26,37,54,20,'#f3ead7')
     } else {
-      fill(7,5,242,247,frame)
-      fill(16,15,224,225,'#463e39')
+      // Frame and sash together show about ten centimetres on a real window,
+      // two of them meet in the middle. Thin bars read as a drawn grid.
+      const sash=['#edebe4','#e6e3da','#e9e7df','#dfdcd2'][i%4]
+      fill(7,5,242,247,sash)
+      fill(12,10,232,1.5,'#b9b5aa');fill(12,10,1.5,236,'#b9b5aa')
+      fill(19,17,218,221,'#2b2927')
       const g=c.createLinearGradient(0,15,0,235)
       const tone=['#86adc4','#84949c','#4d7088','#bac8d4','#5d7789','#b8b7ae'][i%6]
       g.addColorStop(0,tone); g.addColorStop(.57,['#668294','#4e6571','#3f5868','#778696'][i%4]); g.addColorStop(1,['#303b37','#1d2e31','#4b4743'][i%3])
@@ -158,11 +167,10 @@ function atlas() {
         fill(20,19,216,217,refl)
       }
       const bar=(x:number,y:number,w:number,h:number)=>{
-        fill(x-2,y-1,w+4,h+3,'#493e34'); fill(x,y,w,h,frame)
+        fill(x-2,y-1,w+4,h+3,'#2b2927'); fill(x,y,w,h,sash)
+        if(h>w)fill(x+w/2-1,y,2,h,'#8d897f')
       }
-      bar(i%3===1?92:124,14,8,229)
-      if(i%3===1) bar(159,14,7,229)
-      if(i%3!==2) bar(14,68,228,7)
+      for(const [x,y,w,h] of sashBars(i))bar(x,y,w,h)
       const shade=c.createLinearGradient(0,5,0,57)
       shade.addColorStop(0,'rgba(12,13,18,.63)')
       shade.addColorStop(1,'rgba(12,13,18,0)')
@@ -183,18 +191,16 @@ function atlas() {
     ctx.save()
     ctx.translate((idx%4)*CELL,(idx>>2)*CELL)
     ctx.fillStyle='black'
-    ctx.fillRect(20,19,216,217)
+    ctx.fillRect(22,20,212,215)
     if(occupied.has(idx)){
       const g=ctx.createRadialGradient(138,52,18,134,123,177)
       g.addColorStop(0,'#ffebc2')
       g.addColorStop(1,'#926748')
       ctx.fillStyle=g
       ctx.globalAlpha=.42+hash(idx)*.57
-      ctx.fillRect(20,19,216,217)
+      ctx.fillRect(22,20,212,215)
     }
-    ctx.clearRect(idx%3===1?90:122,14,12,229)
-    if(idx%3===1)ctx.clearRect(157,14,11,229)
-    if(idx%3!==2)ctx.clearRect(14,67,228,11)
+    for(const [x,y,w,h] of sashBars(idx))ctx.clearRect(x-2,y-1,w+4,h+2)
     ctx.restore()
   }
   glassMaterial.map=map

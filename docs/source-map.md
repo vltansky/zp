@@ -10,7 +10,7 @@
 | Лестница или подход к двери | `src/places/entrances/`, `src/entrances.ts`, `src/doorPlan.ts` |
 | Школа, вуз и их дворы | `src/edu/index.ts` |
 | Хортица | `src/khortytsia/index.ts` |
-| Обычные дома: стены, окна, крыши | `src/buildings.ts`, `src/facades.ts`, `src/facadeWalls.ts`, `src/masonry.ts`, `src/roofline.ts` |
+| Обычные дома: стены, окна, крыши | `src/buildings.ts`, `src/facades.ts`, `src/facadeWalls.ts`, `src/blockFittings.ts`, `src/masonry.ts`, `src/roofline.ts` |
 | Витрины и вывески | `src/storefronts.ts` |
 | Дороги, тротуары, разметка, грунт | `src/street.ts`, `src/streetBatch.ts`, `src/surface.ts`, `src/groundGrid.ts` |
 | Высота, поиск по карте, индекс города | `src/geography.ts` |

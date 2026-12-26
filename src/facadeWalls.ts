@@ -123,11 +123,14 @@ import {visibleFronts,prospectFill,shopfronts} from './storefronts.ts'
 import {classical,storefront,steps,streetDisplay,stalevarivBlocks,balconyBay,balconyFinish} from './facades.ts'
 import {batches,Face,hash} from './masonry.ts'
 import {ridgedRoof} from './roofline.ts'
+import {blockRoof,blockWindow,cooled,denseColumns,flatPatch,meanWidth,pipeBays,sashFor} from './blockFittings.ts'
 
+// Painted or bare render at the foot of the ordinary blocks, grey to black.
+const blockShades=[0x6f6e6a,0x5c5c5b,0x7d7a74,0x8a867d,0x6b6460]
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 
 export function facadeWalls(s:WallScope){
-  const {academy,b,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  const {academy,b,block:fabric,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
   const wear=shade&&residentialWear(building,s)
   let signed=false
   const bays=type==='garage'||type==='garages'
@@ -320,7 +323,7 @@ export function facadeWalls(s:WallScope){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
       continue
     }
-    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:mat,3,survey||id===52500958?.59:.33)
+    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(fabric?blockShades:shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:fabric?b.stucco:mat,3,survey||id===52500958?.59:.33)
     if(faces&&!section){
       f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
       if(home){
@@ -464,7 +467,9 @@ export function facadeWalls(s:WallScope){
           ?fanatska14aPorch(f,y,bottom,rise,elevation,lod):undefined
     const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
     if(romashka)romashkaEntrance(f,elevation,lod)
-    const col=windowCount(civic||schoolBlock?'school':type,levels,w)
+    const dense=!!fabric&&!wings&&!stepped&&!tiers&&!gate
+    const walkBays=windowCount(civic||schoolBlock?'school':type,levels,w)
+    const col=dense?denseColumns(w):walkBays
     if(!col)continue
     const pitch=w/col, seed=Math.abs(id+edge*643)
     const ornate=!heritage&&!schoolBlock&&levels<6&&rise>=3.4&&w>12&&!profile
@@ -474,7 +479,11 @@ export function facadeWalls(s:WallScope){
     const housing=faces&&dwelling
     const apartment=dwelling&&!cornices.has(id)&&levels>=2&&(type==='apartments'||type==='residential'||!!estimated)
     const entrances=wingDoors?[damYardsStair(w).center*w,damYardsSideStair(w).center*w]:
-      mainYardDoors?damYardsMainDoors(w,col):passport?.length?[]:entryOffsets(f,openings)
+      mainYardDoors?damYardsMainDoors(w,col):passport?.length?[]:
+      // The walking graph places doors by the wider bay count, so read them
+      // from it before the windows are spaced more closely.
+      dense&&!openings?.length?Array.from({length:walkBays},(_,i)=>i).filter(i=>facadeEntry(walkBays,i,edge,ring)).map(i=>(i+.5)*w/walkBays)
+        .filter(x=>clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked,s.wet)):entryOffsets(f,openings)
     if(id===parkovyi11&&lod<2&&w>20)parkovyiPlinth(f,y+h,top,rise,entrances)
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the
@@ -483,14 +492,14 @@ export function facadeWalls(s:WallScope){
     const regularGrid=!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
       levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36
     if(mat.windows&&regularGrid){
-      mat.windows.wall(faceStart,col,levels,rise,h,(ornate?1.86:1.57)/pitch,seed)
+      mat.windows.wall(faceStart,col,levels,rise,h,(meanWidth+(ornate?.12:0))/pitch,seed)
       continue
     }
     const stairs=estimated===2?pairedStairs(building,a,end):undefined
     // Register only the original panel after all hand-authored and
     // civic overrides have had a chance to claim this face.
     if(!gate&&!ashlar&&!stone&&dwelling&&!brick&&lod<2&&levels>=5&&w>6){
-      (mat.bond??=new Bond()).panels(faceStart,col,levels,rise,h,tiled)
+      (mat.bond??=new Bond()).panels(faceStart,col,levels,rise,h,tiled,tiled||fabric==='panel')
     }
     if(housing&&w>6&&!cuts?.length){
       const weather=seed%3
@@ -559,14 +568,21 @@ export function facadeWalls(s:WallScope){
     }
     const plinthDoors:number[]|undefined=raisedCellar&&family?[]:undefined
     const residentialBay=apartment||type==='dormitory'
+    // Surveyed yard walls keep the openings measured for them.
+    const plainBlock=apartment&&!family&&!archiveRear&&!metalurhiv22Rear&&!dovzhenkoRear&&!raisedCellar
+    const tallBlock=plainBlock&&levels>=4&&!gate&&!heritage
     const layout=apartment&&!archiveDoors&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
+    if(tallBlock&&ordinary&&!shops?.length)for(const x of pipeBays(w,layout?.slice(1).map(s=>s.x-s.span/2)??Array.from({length:col-1},(_,i)=>(i+1)*pitch))){
+      if(!entrances.some(at=>Math.abs(at-x)<1.3))downspout(f,x,top,elevation,id%3?'zinc':'grey',false,utilities?y+2.76:undefined)
+    }
+    if(tallBlock&&fabric&&lod<2&&w>18)blockRoof(f,top,seed,faces)
     for(let i=0;i<(layout?.length??col);i++){
       const slot=layout?.[i]
       const bay=slot?.span??pitch,x=slot?.x??(i+.5)*pitch
       if(porch&&Math.abs(x-porch.x)<porch.half+1.25)continue
       const paired=stairs?.find(u=>Math.floor(u/pitch)===i)
       const plannedEntry=entrances.find(a=>Math.floor(a/pitch)===i)
-      const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:openings?.length?plannedEntry!==undefined:
+      const door=archiveDoors?plannedEntry!==undefined:slot?.entry??(stairs?paired!==undefined:dense||openings?.length?plannedEntry!==undefined:
         !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge,ring)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)&&
         clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked,s.wet))
       const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
@@ -574,7 +590,7 @@ export function facadeWalls(s:WallScope){
         !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
       if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
       const metalurhiv22PhotoBay=metalurhiv22Rear&&(f.u<0?x:w-x)<metalurhiv22PhotoSpan
-      const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&(streetRow?balconyBay(streetRow,i,col):i%4===1)&&!door
+      const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&(streetRow?balconyBay(streetRow,i,col):dense?i%3===1:i%4===1)&&!door
       if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
       const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
       const column=door?entryX:x
@@ -602,6 +618,8 @@ export function facadeWalls(s:WallScope){
         if(j===0&&romashka&&x<romashkaFrontage+.2)continue
         if(j===0&&measuredPorch!==undefined&&Math.abs(x-measuredPorch.x)<pitch*.48)continue
         const floor=y+j*rise
+        const patch=tallBlock&&fabric&&fabric!=='render'&&lod<2&&j>0&&!stair?flatPatch(seed,i>>1,j):undefined
+        if(patch!==undefined)f.panel(x,floor+.12,bay,rise,.016,patch,b.stucco,3.64)
         const idx=seed+index*713+j*89
         if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
         if(gate){
@@ -686,7 +704,7 @@ export function facadeWalls(s:WallScope){
           if(faces&&form)porchTrim(f,entryX,ground,idx,form)
           continue
         }
-        const width=Math.min(bay*(classroom?.65:.7),school?2.44:ornate||profile?1.86:1.57)
+        const width=plainBlock?blockWindow(index,seed,bay,hasBalcony,ornate):Math.min(bay*(classroom?.65:.7),school?2.44:ornate||profile?1.86:1.57)
         const nominal=raisedCellar&&!j?y+1.625:floor+rise*(college?.423:.33)
         // A surveyed entrance may sit between bays. On a slope its
         // lintel can also reach the next row. Preserve the window head.
@@ -732,7 +750,8 @@ export function facadeWalls(s:WallScope){
           apartmentBalcony(f,x,floor+.14,Math.min(3.25,bay-.15),rise,idx,faces,false,courtyardBalcony)
           continue
         }
-        const windowSeed=school?1+3*(idx%4):regularGrid?apartmentPane(seed,index,j):idx
+        const pane=regularGrid?apartmentPane(seed,index,j):idx
+        const windowSeed=school?1+3*(idx%4):plainBlock?sashFor(pane,width):pane
         opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
         if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
         if(frontage&&faces&&heritage[4]!=='block')historicLintel(f,id,x,sill,width,wh)
@@ -760,7 +779,11 @@ export function facadeWalls(s:WallScope){
           if(archiveYard)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,true,glass||j!==2)
           else if(faces)balcony(f,x,floor+.24,Math.min(2.98,bay-.21),idx,ornate,glass,true)
           else f.panel(x,floor+.3,bay*.78,.98,.18,pick(plaster,idx))
-        } else if(faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college)condenser(f,x-1.31,floor+1.4)
+        } else if(plainBlock?lod<2&&j>0&&cooled(idx)&&(bay-width)/2>.78:faces&&j>0&&hash(idx)>.92&&bay>=3.37&&!college){
+          const side=plainBlock?(idx%2?1:-1)*(width/2+.52):-1.31
+          if(faces)condenser(f,x+side,floor+(plainBlock?.86+.2*(idx%4):1.4))
+          else f.panel(x+side,floor+.86+.2*(idx%4),.81,.59,.4,0xc5c2b8)
+        }
       }
     }
     if(plinthDoors)krutLintel(f,y+h,lod,plinthDoors)

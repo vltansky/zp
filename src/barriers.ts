@@ -8,7 +8,7 @@ import type {MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 import {sharedTexture} from './textureCache.ts'
-import brick from '../assets/brick_wall_diffuse.png'
+import brick from '../assets/brick_wall_diffuse.webp'
 import hedge from '../assets/hedge_diffuse.png'
 import mineral from '../assets/grey_plaster_02.webp'
 

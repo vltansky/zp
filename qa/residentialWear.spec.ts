@@ -22,12 +22,12 @@ test('residential weathering stays inside mapped and register-backed housing acr
     }
     assert.ok(kind,String(b.id))
     if(style.brick)assert.equal(kind,'brick')
-    if(style.tiled)assert.equal(kind,'panel')
+    if(style.tiled||style.block==='panel')assert.equal(kind,'panel')
     counts.set(kind,1+(counts.get(kind)??0))
   }
-  assert.ok((counts.get('render')??0)>1100)
-  assert.ok((counts.get('brick')??0)>300)
-  assert.ok((counts.get('panel')??0)>10)
+  assert.ok((counts.get('render')??0)>450)
+  assert.ok((counts.get('brick')??0)>700)
+  assert.ok((counts.get('panel')??0)>250)
 })
 
 function chart(lod:number,seed?:number,finish:'render'|'brick'|'panel'='render'){

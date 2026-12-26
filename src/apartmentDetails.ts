@@ -31,7 +31,7 @@ export function stairLight(f:Face,x:number,y:number,rise:number,seed:number,near
     f.vertex(atlas,[right,b,.067],tint,u+.084,v+.065)
     f.vertex(atlas,[left,b,.067],tint,u,v+.065)
     atlas.quad()
-    if(idx===5)atlas.rooms?.sash(atlas.positions.length/3,idx,.5,.5,f.x+x*f.u,y,f.z+x*f.v,true)
+    atlas.rooms?.sash(atlas.positions.length/3,idx,.5,.5,f.x+x*f.u,y,f.z+x*f.v,true)
   }
   f.box(x,bottom-.104,w+.23,.087,.19,.21,0xa39a91)
   f.panel(x,bottom+h+.023,w+.19,.117,.118,0xb7ad9f)

@@ -74,11 +74,21 @@ function weather(s:Program,kind:MasonryKind){
     aprilWallUV=aprilBlockUV(sitePoint.xz);`).replace('#include <project_vertex>',`#include <project_vertex>
     vFacadeNear=1.-smoothstep(${fadeStart.toFixed(1)},${fadeEnd.toFixed(1)},length(mvPosition.xyz));`)
   s.fragmentShader='uniform float facadeDamp,facadeStrength,facadeSoak,facadeWave;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    // Lime wash and dust fill old joints. Across a street the August 2016
-    // walls read smooth, while the crisp scan drew every brick.
+    // The scan holds clay and joints in red and one random number per brick in
+    // green. Real silicate brick is a patchwork: neighbours differ by a fifth,
+    // and one in fifteen is burnt dark. The tile index moves the draw, so the
+    // pattern of a 2.5 m scan never repeats along a wall.
     if(facadeWave<=0.){
-      float across=.45*smoothstep(12.,45.,length(vViewPosition));
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.667)/max(sampledDiffuseColor.rgb,vec3(.05)),across);
+      vec2 tile=floor(vMapUv);
+      vec2 course=fwidth(vMapUv)*vec2(10.,32.);
+      float crisp=1.-smoothstep(.4,1.15,max(course.x,course.y));
+      float draw=fract(texture2D(map,vMapUv).g*17.31+facadeHash(tile+3.7)*7.);
+      vec3 clay=mix(vec3(.74,.76,.8),vec3(1.2,1.17,1.1),draw);
+      clay*=mix(1.,.62,step(.93,fract(draw*13.7)));
+      clay=mix(vec3(1.),clay,crisp);
+      // Dust fills old joints: across a street the walls read smoother.
+      float face=mix(sampledDiffuseColor.r,.64,.3*smoothstep(12.,45.,length(vViewPosition)));
+      diffuseColor.rgb*=face*clay/max(sampledDiffuseColor.rgb,vec3(.02));
     }`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     {
       float wall=smoothstep(.5,.9,facadeSite.z)*facadeStrength;

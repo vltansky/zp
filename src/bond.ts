@@ -14,8 +14,8 @@ export class Bond{
 
   // Positions count vertices, not indices. Only the four original wall
   // corners receive coordinates; returns and later trim keep mode zero.
-  panels(first:number,bays:number,levels:number,rise:number,base:number,tiles:boolean){
-    this.walls.push([first,bays/(tiles?1:2),(base-.268)/rise,levels+(.66-.268)/rise,tiles?2:1])
+  panels(first:number,bays:number,levels:number,rise:number,base:number,tiles:boolean,single=tiles){
+    this.walls.push([first,bays/(single?1:2),(base-.268)/rise,levels+(.66-.268)/rise,tiles?2:1])
   }
   ashlar(first:number,width:number,height:number){
     this.walls.push([first,width/.819,0,height/.392,3])

@@ -31,6 +31,19 @@ function light(f:Face,x:number,y:number,w:number,h:number,d:number,i:number,tint
   glass.quad()
 }
 
+// Washing on a line over the rail of an open balcony. Some of the open ones in
+// the August 2016 street panoramas have it; the share here is a guess.
+const cloths=[0xe9e7e2,0xe9e7e2,0x9c3b3a,0x4e6f9c,0xcfc3a9,0x3c4350,0xb7c7cf,0x7c9a72]
+function washing(f:Face,x:number,y:number,width:number,depth:number,seed:number){
+  if(hash(seed+401)>.4)return
+  const line=y+1.72,n=3+seed%3,step=(width-.5)/n
+  f.panel(x,line,width-.12,.012,depth-.06,0x8b8880)
+  for(let i=0;i<n;i++){
+    const s=hash(seed+i*61),w=step*(.52+.36*s),h=.38+.42*hash(seed+i*17)
+    f.panel(x-width/2+.25+step*(i+.5),line-h,w,h,depth-.05+.01*(i%2),cloths[Math.floor(s*cloths.length)],f.batches.plain,3,.8)
+  }
+}
+
 // Keep the existing open/enclosed decision, colour and bay spacing across
 // LOD changes. The surveyed balconies of the home block bypass this pass.
 export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:number,seed:number,near:boolean,low:boolean,finish?:{enclosed:boolean;skirt:number;frame:number}){
@@ -93,7 +106,10 @@ export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:numb
       f.batches.glass.rooms?.balcony(f.batches.glass.positions.length/3,0,0)
     }
   }
-  if(!enclosed)return
+  if(!enclosed){
+    washing(f,x,y,width,depth,seed)
+    return
+  }
   const cols=width>2.8?(seed%5===2?5:4):3
   const pane=(width-.108)/cols
   f.panel(x,y+.929,width-.05,h-.929,depth-.008,frame)

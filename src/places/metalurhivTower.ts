@@ -10,8 +10,8 @@ const id=163559971
 // The tower stands on the short end of the avenue wing that faces Rekordna.
 // The edge nearest `corner` with a length in `span` becomes its front face.
 const corner:Point=[-80,-1265],span=[11,16]
-const render=0x6f6a64,joint=0x575450,plinth=0x8a8580,cornice=0x7e7972,stone=0x7a7772,
-  core=0x4f4c49,portal=0xcfc9bd,slab=0x8d8983,roof=0x5d5a57
+const render=0x908e8d,joint=0x73716f,plinth=0x7c7a78,cornice=0x7e7972,stone=0x7a7772,
+  core=0x4f4c49,portal=0xbdbab3,slab=0x8d8983,roof=0x5d5a57
 // Wing storeys, tower body, colonnade storey, entablature and belvedere.
 const H={storey:3.3,top:17.2,body:24.1,columns:29,entablature:30.1,belvedere:34.8,rail:35.7}
 const pitch=3.3,gallery=2.2,bel=5.4
@@ -30,7 +30,7 @@ function windows(f:Face,y:number,from:number,to:number,lod:number,edge:number,st
 function wall(f:Face,y:number,bottom:number,top:number,d:number,lod:number){
   const w=f.length,b=f.batches
   const base=Math.max(bottom,y+1)
-  if(bottom<base)f.panel(w/2,bottom,w,base-bottom,d,plinth,b.basement,1.6)
+  if(bottom<base)f.panel(w/2,bottom,w,base-bottom,d,plinth,b.stucco,2.4)
   f.panel(w/2,base,w,top-base,d,render,b.stucco,2.4)
   // Scored stone-like render: horizontal courses on the near view only.
   if(!lod)for(let v=base+.6;v<top-.8;v+=.8)f.panel(w/2,v,w,.05,d+.015,joint)
@@ -79,12 +79,22 @@ function tower(b:Batches,ring:Point[],front:number,y:number,bottom:number,lod:nu
     if(street)windows(f,y,1.1,H.top,lod,i,w/3)
     windows(f,y,H.top,H.body,lod,i+3,w/3)
     cornices(f,y+H.body,.6)
-    // White arched portal at the wing end of the avenue face (yds-9085).
+    // Pale arched portal on the axis of the avenue face: a wide surround, a
+    // recessed field with one window, and the door in its own frame. Its size
+    // is read off the storeys on the August 2016 street panorama.
     if(street&&i!==0&&lod<2){
-      const x=i===3?2.4:w-2.4
-      f.box(x,y,2.8,6.2,.3,.3,portal)
-      arch(f,x,y+6.2,1.4,.3,portal)
-      f.box(x,y,1.5,3.2,.32,.05,0x4a3a2e)
+      const x=w/2
+      if(y-bottom>.2)for(let k=0;k<2;k++)f.box(x,bottom,4.6+k*.6,(y-bottom)*(1-k*.45),1.5+k*.45,1.7+k*.45,slab)
+      f.box(x,y,4.6,5.4,.24,.24,portal)
+      arch(f,x,y+5.4,2.3,.24,portal)
+      f.panel(x,y,3.5,5.4,.26,0x9b9893,b.stucco,2.4)
+      arch(f,x,y+5.4,1.75,.26,0x9b9893)
+      f.pane(x,y+4.4,1.3,1.7,.28,4,0xdcdfdd)
+      f.box(x,y+4.24,1.6,.14,.4,.16,slab)
+      f.box(x,y,2.5,3.1,.36,.12,portal)
+      arch(f,x,y+3.1,1.25,.36,portal)
+      f.box(x,y,1.5,2.6,.38,.03,0x2f2a27)
+      arch(f,x,y+2.6,.75,.39,0x2f2a27)
     }
     // Open colonnade storey: core wall set back, columns on the face line.
     const g=y+H.body

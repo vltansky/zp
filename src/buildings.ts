@@ -101,7 +101,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(tower.number==='214')continue
     }
     if(id===163559970)spire(b,elevation(-252,-697),lod)
-    const {type,heritage,publicHall,domesticBalconies,market,stall,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet}=buildingStyle(building)
+    const {type,heritage,publicHall,domesticBalconies,market,stall,profile,small,compact,survey,brick,estimated,levels:rowsAtPeak,steel,rise,tiled,tint,flat:parapet,block}=buildingStyle(building)
     // At 189 and 224 the five-storey tag includes the raised section.
     // Subtract it only here, so the skyline still uses the full height.
     const levels=(id===163552835||id===163553688)&&rowsAtPeak===5?4:rowsAtPeak
@@ -205,7 +205,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const door=schoolEntry(ring,blocked)
       if(door)openings=[door]
     }
-    facadeWalls({academy,b,blocked,wet,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
+    facadeWalls({academy,b,block,blocked,wet,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
       elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,
       levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,
       roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,

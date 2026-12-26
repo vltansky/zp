@@ -3,7 +3,7 @@ import type {Site} from './landmarks.ts'
 import type {World} from './geography.ts'
 import type {Point} from './types.ts'
 import {texture} from './surface.ts'
-import brick from '../assets/brick_wall_diffuse.png'
+import brick from '../assets/brick_wall_diffuse.webp'
 import {wallRuns,wallRing,fortressTowers,fortressGate,cornerYaw,towerSize,towerHeight,
   wallHeight,wallThickness,merlonHeight} from './labourFortressPlan.ts'
 

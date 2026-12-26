@@ -58,6 +58,28 @@ const photographed=new Map<number,[number,number,number]>([
 const pavilions=[0xe9e6dc,0xd8d2c0,0xb8c4c8,0xcfd8d0,0xe4dccb]
 export const plaster=[0xe0c8a6,0xb7b8ad,0xeec9a5,0xd4cbb7,0xe7d7ba,0xccc2b4,0xe4d5b8,0xd9a78c,0xeddaae]
 const masonry=[0xe8dfc5,0xc89475,0xe1e2da,0xe0c79f,0xe6d5be]
+// What Soviet blocks are really built of. Fourteen blocks picked at random and
+// looked up on the August 2016 street panoramas: of eight with five storeys six
+// are bare ochre-grey silicate brick, of six with nine storeys four are
+// grey concrete panel and two are brick. OSM tags a wall material on twenty of
+// them, so the rest are drawn in the same proportion. docs/block-walls.md
+export type BlockWall='brick'|'panel'|'render'
+const blockTones:Record<BlockWall,number[]>={
+  brick:[0xc4b18f,0xbbaa8a,0xb3a588,0xc9b99c,0xa9a08c,0xb9ad96,0xcfc6b2],
+  panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
+  render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
+}
+const wallTones=new Map([[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
+const photographedWall=new Map<number,BlockWall>([
+  [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
+  [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel']
+])
+function blockWall(id:number,levels:number):BlockWall|undefined{
+  const known=photographedWall.get(id)
+  if(known||levels<5)return known
+  const draw=hash(id+56)
+  return levels>=9?(draw<.65?'panel':'brick'):draw<.75?'brick':draw<.88?'panel':'render'
+}
 const publicUses=new Set(['hospital','school','university','college','kindergarten','public','civic',
   'church','temple','synagogue','kingdom_hall','cinema','office','train_station','market','retail','commercial'])
 
@@ -96,7 +118,6 @@ export function buildingStyle(building:Building){
   const school=isSchool(building)
   const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
   const made=surveyedHome(id)&&type==='house'?surveyedFinish(id):undefined
-  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&hash(id+56)>.77))
   // A shop node in a residential block cannot change its host's roofline.
   const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
@@ -122,6 +143,10 @@ export function buildingStyle(building:Building){
   const wing=building.height||building.levels?undefined:id===1328912591?4:id===430218952?3:undefined
   const compact=!profile&&!market&&!heritage&&!survey&&type===building.type&&compactDwelling(building)
   const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:school?3:compact?1:guess??(type==='apartments'?5:2))
+  // Fitted paint keeps its own wall. Everything else follows the 2016 count.
+  const block=profile||heritage||survey||seen||building.material||building.colour||street||academy||school||finish||
+    avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'||renderZone(building)?undefined:blockWall(id,levels)
+  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
   const centre=centres.get(id)
   // Typical eaves for standalone steel boxes and masonry lock-ups. Explicit
@@ -130,12 +155,12 @@ export function buildingStyle(building:Building){
   const rise=stall?pavilionRise(building):hall?6.4:centre&&!building.height?(centre[2]-.66)/levels:market?(id===300802201?5.03:4.5):steel?3.78:squareBlocks.has(id)?3.68:id===6368086?4.35:profile?.[1]??seen?.[1]??mass?.rise??(building.height?building.height/Math.max(1,levels):heritage?.[2]??(typical?typical[1]:fallbackRise))
   const tiled=!profile&&!heritage&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
-  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(made?made[0]:tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
+  const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(made?made[0]:tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):block?wallTones.get(id)??pick(blockTones[block],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
   const publicHall=school||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
   const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!(type==='yes'&&factoryWings.has(id))
-  return {domesticBalconies,mass,flat,type,heritage,publicHall,market,stall,hall,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint}
+  return {domesticBalconies,mass,flat,type,heritage,publicHall,market,stall,hall,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint,block}
 }
 
 export function windowCount(type:string,levels:number,width:number){

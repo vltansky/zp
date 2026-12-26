@@ -6,14 +6,14 @@ import type {WallScope} from './wallScope.ts'
 
 type Finish='render'|'brick'|'panel'
 export type Wear={seed:number;finish:Finish}
-type Style=Pick<WallScope,'levels'|'estimated'|'brick'|'tiled'|'domesticBalconies'|'type'>
+type Style=Pick<WallScope,'levels'|'estimated'|'brick'|'tiled'|'block'|'domesticBalconies'|'type'>
 const housing=new Set(['apartments','residential','dormitory'])
 
 export function residentialWear(b:Building,s:Style):Finish|undefined{
   // The photographed house owns its calibrated plaster and plinth.
   if(b.id===HOME||s.levels<2||!s.domesticBalconies)return
   if(!housing.has(s.type)&&!(s.type==='yes'&&s.estimated!=null))return
-  return s.brick?'brick':s.tiled||b.material==='concrete'?'panel':'render'
+  return s.brick?'brick':s.tiled||s.block==='panel'||b.material==='concrete'?'panel':'render'
 }
 
 // Interpolate in wall metres so the same stains survive repacking and density

@@ -9,6 +9,7 @@ import type {WingSection} from './wingGrade.ts'
 import type {RowArch} from './passageRows.ts'
 import type {Batches} from './masonry.ts'
 import type {Facades} from './wallShade.ts'
+import type {BlockWall} from './buildingStyle.ts'
 
 // Everything the per-edge wall pass reads from one building's massing.
 // buildBuildings owns massing and roofs; this module owns every wall face.
@@ -16,6 +17,7 @@ export interface WallScope {
   academy:boolean
   b:Batches
   wet?: (x:number,z:number)=>boolean
+  block:BlockWall|undefined
   blocked:((x:number,z:number,r:number)=>boolean)|undefined
   bottom:number
   brick:boolean

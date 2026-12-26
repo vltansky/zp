@@ -9,10 +9,10 @@ const asset=name=>new URL('../assets/'+name,import.meta.url)
 const write=process.argv.includes('--write')
 await withBrowser(async browser=>{
   const page=await browser.newPage()
-  const brick=readFileSync(asset('brick_wall_diffuse.png')).toString('base64')
+  const brick=readFileSync(asset('brick_wall_diffuse.webp')).toString('base64')
   const result=await page.evaluate(async data=>{
     const image=new Image()
-    image.src='data:image/png;base64,'+data
+    image.src='data:image/webp;base64,'+data
     await image.decode()
     function noise(x,y,seed){
       let n=Math.imul(x+seed,0x1f123bb5)^Math.imul(y-seed,0x5f356495)

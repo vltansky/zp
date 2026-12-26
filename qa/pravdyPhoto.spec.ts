@@ -75,7 +75,8 @@ test('all matching L blocks render once per level and retain their physical wall
     for(const lod of [0,1,2]){
       const group=buildBuildings([building],world.height,lod,world.doors)
       const geometry=group.children.filter((m:{isMesh:boolean})=>m.isMesh)
-      assert.ok(geometry.some((m:{geometry:{attributes:{position:{count:number}}}})=>m.geometry.attributes.position.count>40),String(id))
+      // Wall and plinth may sit in separate materials, so count them together.
+      assert.ok(geometry.reduce((n:number,m:{geometry:{attributes:{position:{count:number}}}})=>n+m.geometry.attributes.position.count,0)>40,String(id))
       assert.equal(geometry.some((m:{material:{name:string}})=>m.material.name==='leaves'),id===HOME)
       const eyes=geometry.flatMap(catEyes)
       if(id!==HOME){
