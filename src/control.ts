@@ -49,6 +49,7 @@ import {lockLandscape} from './landscape.ts'
 import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
+import {byOtaman,isCossack,rite} from './cossackRite.ts'
 import {nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {hudText} from './hudText.ts'
@@ -746,6 +747,11 @@ export class Controls{
         this.toast(n===1?'Ви залишили монету':'Ви залишили монету · тут уже '+n)
         return
       }
+      if(!player.craft?.active&&byOtaman(player)){
+        const worn=rite()
+        this.toast(worn?'Отаман посвятив вас у козаки! Стрій видно у фоторежимі':'Ви повернули козацький стрій отаману')
+        return
+      }
       const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
       if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
@@ -756,7 +762,7 @@ export class Controls{
     }
     el('sip').onclick=()=>{
       if(this.paused||!player.seat)return
-      if(this.drink?.sip()==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави')
+      if(this.drink?.sip()==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
     }
     el('cheer').onclick=()=>{
       if(this.paused||!player.seat||!this.drink?.cheer())return
@@ -1227,12 +1233,13 @@ export class Controls{
     if(!p.seat&&this.drink?.seat)this.drink.stand()
     const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
-    el('sit').hidden=!seat&&!stone
-    this.shown.html('sit',stone?'Залишити монету <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
+    const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
+    el('sit').hidden=!seat&&!stone&&!host
+    this.shown.html('sit',stone?'Залишити монету <kbd>B</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
     this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')
-    this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':'Ковток кави')+' <kbd>Пробіл</kbd>')
+    this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':this.drink?.cake.left===0?'Ковток кави':'Кава й торт «Іній»')+' <kbd>Пробіл</kbd>')
     const lit=!!this.smoke?.lit
     // The round button already takes the drags on a phone.
     el('puff').hidden=!lit||this.touch

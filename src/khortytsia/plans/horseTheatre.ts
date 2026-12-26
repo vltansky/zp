@@ -62,6 +62,8 @@ export const tower={u:98.4,n:69.6,half:1.55,deck:7}
 export const carts=[{u:57,n:58,yaw:.5},{u:33,n:62.6,yaw:2.2}]
 export const hitching=[{u:46,n:49,l:6},{u:46,n:55,l:6}]
 export const show={gift:{u:58,n:9.5},jumps:[26,86],stakes:[40,45,50,66,71,76].map(u=>({u,n:19})),butts:[[118,9],[121,14],[118,19]]}
+/** The otaman and the guard inside the main gate, off the way in. */
+export const troupeStands:readonly Point[]=[[98.6,53.6],[100.6,45.4]]
 export const tavern={u:82.1,n:40.4,w:32.4,d:13.87}
 
 const hangarCorner:Point=[1824.23,5554.71],hangarEnd:Point=[1860.31,5580.25]
@@ -109,6 +111,7 @@ function barriers(line:Barrier){
     const p=at(tower.u+a*tower.half,tower.n+b*tower.half)
     line(p,p,.22)
   }
+  for(const [u,n] of troupeStands)line(at(u,n),at(u,n),.3)
   const gift=at(show.gift.u,show.gift.n)
   line(gift,gift,.16)
   for(const u of show.jumps)line(at(u,11),at(u,15),.2)

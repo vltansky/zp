@@ -1,4 +1,6 @@
 import {quayBarriers} from './places/shore/plan.ts'
+import {railBarriers,gate as railGate} from './childRail/plan.ts'
+import {chimneyIds,workBarriers} from './works/plan.ts'
 import {centreBarriers} from './centre/plan.ts'
 import {portalBarriers} from './portal/plan.ts'
 import {islandBarriers} from './khortytsia/plans.ts'
@@ -169,6 +171,10 @@ export function buildLandmarkObstacles(city:City){
   islandBarriers(city,(a,b,radius,fence)=>line(a,b,radius,false,fence))
   quayBarriers(line)
   centreBarriers(city,(a,b,radius,fence)=>line(a,b,radius,false,fence))
+  if(city.buildings.some(b=>b.id===chimneyIds[0]))for(const {a,b,radius} of workBarriers)line(a,b,radius)
+  // Test cities are cut-outs. Only a map that holds the station gets its fixtures.
+  const [west,north,east,south]=city.bounds??[0,0,0,0]
+  if(railGate.p[0]>west&&railGate.p[0]<east&&railGate.p[1]>north&&railGate.p[1]<south)railBarriers((a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)

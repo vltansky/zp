@@ -1,3 +1,4 @@
+import {workSolids} from './works/plan.ts'
 import type {World} from './geography.ts'
 import {nearest,distance,inside} from './geography.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
@@ -135,6 +136,7 @@ function riverSolids(w:World){
   }
   for(const [l,t,r,b,high] of monuments)add({x:(l+r)/2,z:(t+b)/2,u:1,v:0,a:(r-l)/2+.6,b:(b-t)/2+.6,low:-Infinity,high})
   add({x:-2054,z:-2328,u:-.438,v:-.899,a:130,b:9.5,low:49,high:61.5})
+  workSolids(w.height,add)
   add(moored(launch,30,6.6,8.4));add({...shipSolid,low:-Infinity})
   return list
 }

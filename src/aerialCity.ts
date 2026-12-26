@@ -1,4 +1,5 @@
 import {openYard} from './khortytsia/plans/horseTheatre.ts'
+import {atWorks} from './works/plan.ts'
 import * as T from 'three'
 import {skyDay} from './skyLighting.ts'
 import {bankDepth,directionalHaze,highAir} from './horizonShader.ts'
@@ -42,7 +43,7 @@ function box(p:Point[]):Point[]{
 }
 
 function emit(w:World,b:Building,sink:Sink,i:number,j:number){
-  if(openYard(b.id))return
+  if(openYard(b.id)||atWorks(b.id))return
   const {base,eaves,top,pitched,style}=roofTop(w,b),{ox,oz}=sink
   const n=b.p.length
   if(n<3)return

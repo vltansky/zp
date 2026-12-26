@@ -5,6 +5,7 @@ import type {Point} from '../types.ts'
 import {hangarFloor} from '../places/entrances/horseTheatre.ts'
 import {boards,box,corrugated,disc,drape,gabled,hangarShell,hipped,hull,hullWood,logs,matte,planks,pole,ring,rod,sand,signboard,stake,steel,thatch} from './horseTheatreParts.ts'
 import {arenaRing,at,axis,carts,gate,hangar,hitching,hulls,huts,inHangar,mill,palisade,rails,show,stable,stalls,stands,tavern,tower,track,yardRing} from './plans/horseTheatre.ts'
+import {troupe,troupePoints} from './cossacks.ts'
 import type {IslandSite} from './site.ts'
 
 const wood=0x85776a,dark=0x584c42,straw=0xa3947a,lime=0xded8ca,hole=0x211e1b,shingle=0x6b625a
@@ -282,6 +283,7 @@ const corners=[...yardRing,...arenaRing]
 export const sites:IslandSite[]=[
   {name:'horse-theatre',points:yardRing,margin:12,draw:yard},
   {name:'horse-theatre-fences',points:corners,margin:4,draw(w,s){s.shadows=false;fences(w,s)}},
+  {name:'horse-theatre-troupe',points:troupePoints,margin:6,draw:troupe},
   {name:'navigation-museum',points:[inHangar(0,-10),inHangar(0,10),inHangar(hangar.length,-10),inHangar(hangar.length,10)],margin:4,draw:museum},
   {name:'horse-theatre-mill',points:[mill.p],margin:9,draw:windmill}
 ]

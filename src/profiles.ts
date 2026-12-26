@@ -1,6 +1,7 @@
 import {instituteId,instituteStorey} from './institutePlan.ts'
 import {dobrolubova19} from './quarter08.ts'
 import {clinic7} from './quarter22ClinicPlan.ts'
+import {workTops} from './works/plan.ts'
 import {eduExcluded,eduProfiles} from './edu/index.ts'
 
 // The district archive (heritage.zp.ua, 514/37774) records this loggia type.
@@ -57,3 +58,5 @@ export const cornices = new Set([163559970,52501585,87150230,91461846,92417267,1
 // One continuous 1956 frontage split into two address polygons.
 profiles.set(1383635459,profiles.get(112577435)!)
 for(const [id,profile] of eduProfiles)profiles.set(id,profile)
+// Halls, cooling towers and chimneys of the steelworks are one mesh of their own.
+for(const [id,height] of workTops){profiles.set(id,[1,height,0x7a675a]);delegated.add(id)}

@@ -6,6 +6,8 @@ import {aprilKiosk} from './aprilPlan.ts'
 import {kiosk} from './blockLayout.ts'
 import {karakaika} from './khortytsia/plans/sanctuaryStones.ts'
 import {distance, type World} from './geography.ts'
+import {gate,plinth} from './childRail/plan.ts'
+import {otaman as theatreGate} from './cossackRite.ts'
 import {genericMonuments} from './genericMonumentPlan.ts'
 import {lifeSquare} from './lifePlan.ts'
 import type {MapDetail} from './mapDetail.ts'
@@ -27,7 +29,7 @@ const buildings=new Map([
 ])
 const memorials=new Map([
   [14076500539,'Богдан Хмельницький'],[2995675353,'Андрій Первозванний'],[12090441814,'Тарас Шевченко'],
-  [6514842637,'Алея захисників'],[3937095062,'Паротяг Кп4-456']
+  [6514842637,'Алея захисників']
 ])
 // The original versions of these restored kiosks predate 2017.
 const datedKiosks=new Set(['osm/n1515188502','osm/n4287997928',universityShawarma,coffeeBooth])
@@ -71,6 +73,9 @@ export function atlasPois(world:World){
     const label=typeof m.node==='number'?memorials.get(m.node):undefined
     if(label)add('n'+m.node,'landmark',m.p,label)
   }
+  add('n3937095062','landmark',plinth.p,'Паротяг Кп4-456')
+  add('children-railway','landmark',gate.p,'Дитяча залізниця')
+  add('horse-theatre','landmark',theatreGate,'Кінний театр')
   add('n'+karakaika.node,'landmark',karakaika.p,'Святилище доби бронзи')
   const fountain=city.items.find(i=>i.type==='fountain'&&lifeSquare(...i.p))
   if(fountain)add('life-fountain','landmark',fountain.p,'Фонтан життя')

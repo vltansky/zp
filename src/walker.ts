@@ -1,3 +1,4 @@
+import {isCossack} from './cossackRite.ts'
 import {finish,inSlices,resumeLater} from './startupWork.ts'
 import {seatedArms} from './cafeHands.ts'
 import type {Elevation} from './types.ts'
@@ -74,6 +75,15 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   })
   dressPlayer(body)
   const look=playerLook(body)
+  // The costume loads only for somebody who wears it.
+  let costume:(()=>void)|undefined,sewing=false
+  const dress=()=>{
+    if(costume)return costume()
+    if(!isCossack()||sewing)return
+    sewing=true
+    void Promise.all([import('./cossackCostume.ts'),import('./khortytsia/cossackLook.ts')])
+      .then(([{cossackCostume},parts])=>{costume=cossackCostume(body,parts)}).catch(()=>{sewing=false})
+  }
   const arms=seatedArms(body)
   const shade=footContact(1,contact())
   body.add(shade.shadows)
@@ -107,7 +117,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       stairs.restore()
       chair.restore()
       body.visible=visible&&!p.drive
-      if(body.visible)look(dt)
+      if(body.visible){look(dt);dress()}
       arms.visible=!!p.seat&&!visible&&!!drink?.seat
       if(p.seat){
         // Seated at a terrace table: hips over the cushion, facing the

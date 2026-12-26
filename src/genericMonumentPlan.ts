@@ -32,7 +32,6 @@ export const genericMonuments:GenericMonument[]=[
   {node:7052315575,p:[4325.97,-1251.65],yaw:-2.75,name:'Т-34-76 (башта)',since:'Soviet display, date unknown'},
   {node:7052315571,p:[7271.48,1999.69],yaw:.09,name:'Аеро Л-29 «Дельфін»',plaque:'Л-29 «Дельфін»',since:'Soviet display, date unknown'},
   {node:7052315577,p:[1269.53,-2921.35],yaw:-2.59,name:'Універсал-2',since:'display, date unknown'},
-  {node:3937095062,p:[5263.73,6521.39],yaw:2.21,name:'Паротяг Кп4-456',small:true,since:'1974, moved away Dec 2024'},
   {node:7019861438,p:[6100.62,-2460.29],yaw:2.67,name:'Паротяг 9П-260',since:'1984-08'},
 ]
 
@@ -43,6 +42,7 @@ export const genericMonuments:GenericMonument[]=[
 export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=[
   {node:6534024185,p:[-3723.57,1678.64],reason:'rebuilt from the excavation photographs in khortytsia/sanctuaries.ts'},
   {node:13269833202,p:[158.04,4246.78],reason:'rebuilt as the open iron beacon in memorySites.ts'},
+  {node:3937095062,p:[5263.73,6521.39],reason:'rebuilt from photographs with its tender in childRail/model.ts'},
   {node:12501154301,p:[-1132.85,-1067.92],reason:'second Khmelnytskyi point mapped 2025; the 1995 statue is node 14076500539'},
   {node:7446798460,p:[5448.26,3454.35],reason:'students killed in the Russo-Ukrainian war, after 2022',late:true},
   {node:12311685268,p:[-1238.87,-1177.93],reason:'Tree of Memory, start_date 2024-10-18',late:true},

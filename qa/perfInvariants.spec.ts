@@ -172,6 +172,7 @@ const allowedUnculled=new Set([
   'src/stormBolt.ts',
   'src/tyreTracks.ts',
   'src/wheelBlur.ts',
+  'src/works/skyline.ts',
 ])
 
 test('no new src/ file disables frustum culling with frustumCulled = false',()=>{

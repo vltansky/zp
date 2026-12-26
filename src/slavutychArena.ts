@@ -85,7 +85,7 @@ const seatMap=()=>canvasMap(64,64,g=>{
 },[1/.52,1])
 
 // Printed boards share one sheet: 16 sector plates, the beer board of 2015 and the score.
-const cells={board:[0,.5,.75,.75],crest:[0,.75,.5,1],score:[.5,.75,1,1],poster:[.75,.5,1,.75]} as const
+const cells={board:[0,.5,.75,.75],crest:[0,.75,.5,1],score:[.5,.75,1,1],poster:[.75,.5,1,.75],fans:[0,.125,1,.25],letters:[0,0,1,.125]} as const
 const plate=(n:number)=>[(n%8)/8,.25+Math.floor(n/8)*.125,(n%8+1)/8,.375+Math.floor(n/8)*.125] as const
 const prints=()=>canvasMap(1024,1024,g=>{
   g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
@@ -114,6 +114,16 @@ const prints=()=>canvasMap(1024,1024,g=>{
   ;[x,y]=box(cells.poster,'#4a3f9c')
   g.fillStyle='#fff';g.font='italic bold 52px Georgia';g.fillText('Славутич',x,y-26)
   g.font='bold 34px Arial';g.fillText('АРЕНА',x,y+34)
+  // Cloths of the home supporters: yellow on black, and red and yellow fields.
+  // Drawn afresh from match photographs of 2015, without the club's crest.
+  ;[x,y]=box(cells.fans,'#15120f')
+  g.fillStyle='#e8c22a';g.font='bold 104px Arial';g.fillText('МЕТАЛУРГ НАЗАВЖДИ',x,y+6,980)
+  g.fillRect(0,y-64,1024,7);g.fillRect(0,y+57,1024,7)
+  ;[x,y]=box(cells.letters,'#15120f')
+  for(const [i,c] of [...'ФКМЗ'].entries()){
+    g.fillStyle=i%2?'#e8c22a':'#b3201f';g.fillRect(6+i*256,y-58,244,116)
+    g.fillStyle='#15120f';g.font='bold 100px Arial';g.fillText(c,128+i*256,y+6)
+  }
 })
 
 function terraces(s:Stand,site:Site,solid:Sheets,seats:Sheets,metal:Sheets){
@@ -293,6 +303,12 @@ export function slavutychArena(w:World,site:Site,out:T.Group){
         const a=-s.half+.6+(i+.5)*gap
         print.quad(at(a-2.9,cap-4.6,back+.92),at(a+2.9,cap-4.6,back+.92),at(a+2.9,cap-.7,back+.92),at(a-2.9,cap-.7,back+.92),0xffffff,[...cells.poster])
       }
+    }
+    if(s.name==='north'){
+      // The supporters' end. Which end it was is a guess; the cloths are not.
+      const h=Math.min(3.1,s.base-.15)
+      print.quad(at(8.6,h-2.15,-.12),at(-8.6,h-2.15,-.12),at(-8.6,h,-.12),at(8.6,h,-.12),0xffffff,[...cells.fans])
+      for(const a of [-16.4,16.4])print.quad(at(a+7,h-1.7,-.12),at(a-7,h-1.7,-.12),at(a-7,h,-.12),at(a+7,h,-.12),0xffffff,[...cells.letters])
     }
     if(s.name==='south'){
       // Score screen: dark towards the pitch, white sheet towards the street.

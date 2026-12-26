@@ -1,4 +1,5 @@
 import {centreClear} from './centre/plan.ts'
+import {railClear} from './childRail/plan.ts'
 import {insideGardenBed} from './civicGardenPlan.ts'
 import {distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
 import {nearStem} from './stemClearance.ts'
@@ -20,7 +21,7 @@ export function gardenSeats(w:World,c:Cell,existing:Fixture[]){
   const pioneers=parks.find(a=>inArea(5496,4424,a))
   const attempt=(x:number,z:number,a:number,dense:boolean)=>{
     if(Math.floor(x/size)!==c.i||Math.floor(z/size)!==c.j)return
-    if(insideGardenBed(x,z)||centreClear(x,z))return
+    if(insideGardenBed(x,z)||centreClear(x,z)||railClear(x,z))return
     if(!parks.some(o=>inArea(x,z,o)))return
     const p:Point=[x,z]
     const clear=(f:Fixture)=>Math.hypot(x-f.x,z-f.z)>(f.kind==='seat'?2.8:2.5)

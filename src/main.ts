@@ -42,6 +42,8 @@ import {leftOut,programReady} from './programReady.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
+import {ChildTrain} from './childRail/train.ts'
+import {moveScenery,stage} from './movers.ts'
 import {damArrival} from './damba.ts'
 import {glassMaterial} from './masonry.ts'
 import {shopDisplays} from './shopAtlas.ts'
@@ -256,6 +258,7 @@ async function start(){
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
   // anything: a follower's traffic is the host's poses.
+  const childTrain=new ChildTrain(world,(x,z,r)=>Math.hypot(player.x-x,player.z-z)<r+(player.drive?1.6:.3)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r))
   const loose:LooseCars=new LooseCars(world,(x,z,r)=>fixed(x,z,r)||foot.obstacle(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),
     (x,z,r,except)=>targetAt(world,district,traffic.cars,x,z,r,movers(),except))
   const pushers:Movers={shove:traffic.shove,loose,trams}
@@ -363,7 +366,8 @@ async function start(){
   if(gentle)await inSlices(firstLandmarks)
   else finish(firstLandmarks)
   freezeLandmarks()
-  scene.add(sites,shore.mesh)
+  const troupes=new T.Group().add(childTrain.group,stage)
+  scene.add(sites,shore.mesh,troupes)
   if(gentle)await resumeLater()
   const showSpans=riverSpans(world,scene)
   if(gentle)await resumeLater()
@@ -374,7 +378,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -394,7 +398,7 @@ async function start(){
   // Phones and the low preset keep the plain crowns at every distance.
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
   reflectCars(glazing.road)
   const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
@@ -586,13 +590,13 @@ async function start(){
     busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
-    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,drink.group,smokes.group],
+    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   const swimmers=swimScene(vessels.group,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
-  sky.cacheShadows(renderer,[birds.group,vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup])
+  sky.cacheShadows(renderer,[birds.group,vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup,troupes])
   // Build the traffic fleet, pedestrians and multiplayer beside the first city
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.
@@ -897,6 +901,8 @@ async function start(){
     vessels.group.visible=smokes.group.visible=true
     session?.frame(dt,now,!obscured)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
+    moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
+    childTrain.frame(p,ui.paused?0:dt,cam.position)
     shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
@@ -992,7 +998,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

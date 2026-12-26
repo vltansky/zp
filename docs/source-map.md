@@ -25,6 +25,9 @@
 | Поток машин, автобусы, трамваи | `src/traffic.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
 | Прохожие | `src/crowd.ts`, `src/footTraffic.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
+| «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
+| Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |
+| Козаки и «Посвята в козаки» | `src/khortytsia/cossacks.ts`, `src/cossackRite.ts`, `src/cossackCostume.ts` |
 | Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
 | Карта и обзор сверху | `src/map.ts`, `src/mapLayer.ts`, `src/overlook.ts` |

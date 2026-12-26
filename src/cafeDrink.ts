@@ -1,5 +1,6 @@
 import {vessel} from './cafeGlass.ts'
 import * as T from 'three'
+import {cafeCake} from './cafeCake.ts'
 import type {CafeSeat,Drink} from './cafeSeats.ts'
 
 const up=new T.Vector3(0,1,0)
@@ -39,11 +40,13 @@ export function cafeDrink(){
   group.visible=false
   const kinds={beer:vessel('beer'),coffee:vessel('coffee')}
   group.add(kinds.beer.group,kinds.coffee.group)
+  // The plate stays on the table while the cup moves, so it hangs beside the group.
+  const cake=cafeCake()
   let seat:CafeSeat|undefined,level=1,t=0,poured=0,start=1,c=0,sips=0,cheers=0
   const eye=new T.Vector3(),rest=new T.Vector3(),mouth=new T.Vector3(),clink=new T.Vector3(),q=new T.Quaternion(),tip=new T.Quaternion()
   const euler=new T.Euler(0,0,0,'YXZ'),side=new T.Vector3()
   return {
-    group,
+    group,cake,
     get seat(){return seat},
     get level(){return level},
     get radius(){return kinds[seat!.drink].r},
@@ -66,11 +69,12 @@ export function cafeDrink(){
       for(const [k,v] of Object.entries(kinds))v.group.visible=k===s.drink
       kinds[s.drink].fill(1,group.quaternion.identity())
       group.visible=true
+      cake.serve(s)
     },
     // These meshes belong to one guest. Keep them through stand/sit,
     // then release the instance buffer and shared material on departure.
     dispose(){
-      group.removeFromParent()
+      group.removeFromParent();cake.dispose()
       const materials=new Set<T.Material>()
       group.traverse(o=>{
         if(!(o instanceof T.Mesh))return
@@ -80,7 +84,7 @@ export function cafeDrink(){
       })
       for(const m of materials)m.dispose()
     },
-    stand(){seat=undefined;t=0;c=0;poured=0;group.visible=false},
+    stand(){seat=undefined;t=0;c=0;poured=0;group.visible=false;cake.clear()},
     sip():Sip{
       if(!seat)return 'busy'
       if(t>0||c>0||poured>0)return 'busy'
@@ -95,14 +99,15 @@ export function cafeDrink(){
     },
     frame(dt:number,yaw:number,pitch:number){
       if(!seat)return
+      if(cake.group.parent!==group.parent)group.parent?.add(cake.group)
       kinds[seat.drink].fizz(dt)
       if(poured>0){
         poured-=dt
-        if(poured<=0){poured=0;level=1}
+        if(poured<=0){poured=0;level=1;if(!cake.left)cake.serve(seat)}
       }
       if(t>0){
         t+=dt
-        if(t>=sipTime)t=0
+        if(t>=sipTime){t=0;cake.bite()}
         level=Math.max(0,start-drained(t||sipTime,draught[seat.drink]))
       }
       if(c>0){c+=dt;if(c>=cheerTime)c=0}

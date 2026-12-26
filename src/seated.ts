@@ -199,9 +199,11 @@ export function seatPose(body:T.Object3D){
         const drop=T.MathUtils.clamp(shoulder.y-seat.cup[1]-.037,0,upper.length()-.001)
         const reachAcross=Math.sqrt(upper.lengthSq()-drop*drop)
         aim(left,upper,forward.clone().multiplyScalar(reachAcross).addScaledVector(up,-drop))
-        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.1).addScaledVector(up,-.016))
-        aim(wrist,pos(bone('middle_01_l')).sub(pos(wrist)),forward.clone().addScaledVector(right,.06).addScaledVector(up,-.05))
-        restPose.rest(forward,right)
+        // A plate of cake takes the place in front: the arm lies beside it.
+        const aside=drink.cake.group.visible?-.5:0
+        aim(joint,pos(wrist).sub(pos(joint)),forward.clone().addScaledVector(right,.1+aside).addScaledVector(up,-.016))
+        aim(wrist,pos(bone('middle_01_l')).sub(pos(wrist)),forward.clone().addScaledVector(right,.06+aside*.7).addScaledVector(up,-.05))
+        restPose.rest(aside?forward.clone().addScaledVector(right,aside*.6).normalize():forward,right)
         if(!firstPerson){
           const nod=drink.raise*(1-drink.toastLift)
           // Fade out the idle clip's sideways glance before rim contact.
