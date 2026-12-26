@@ -1,3 +1,4 @@
+import {walkFloor,walkSteps} from './places/entrances/dkWalk.ts'
 import type {Elevation,Point} from './types.ts'
 import type {Blocker} from './streetBatch.ts'
 
@@ -12,6 +13,7 @@ const angle=Math.atan2(18,6),c=Math.cos(angle),s=Math.sin(angle)
 const point=(t:number,d:number):Point=>[404+t*c+d*s,134-t*s+d*c]
 const porchHeight=(height:Elevation)=>height(...point(-.76,-.88))+.32
 export function dkGrade(x:number,z:number,height:Elevation,y:number){
+  if(x>=400&&x<=415&&z>=133&&z<=148)y=walkFloor(x,z,height,y)
   if(x>=401&&x<=411&&z>=115&&z<=136){
     const t=(x-404)*c-(z-134)*s,d=(x-404)*s+(z-134)*c
     if(d>=-1.76&&d<=0&&t>=-.76&&t<=19)return porchHeight(height)-(t<-.38?.16:0)
@@ -54,6 +56,8 @@ export function dkYard(height:Elevation,local:Local,part:Part,blocks:Blocker[],l
       }
     }
   }
+  // The entire flight belongs to the page south of the service porch.
+  if(local(411,145))walkSteps(height,part,lod)
   sheets([404,134],[446,163])
   // The service enclosure turns away from the path at the circular bed.
   // Follow the estimated tree line only up to the end of the visible run.

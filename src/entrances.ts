@@ -70,7 +70,6 @@ export const stairs=new StairMap([
   [60905925,{edge:7,center:.5,width:23,landing:2.53,count:10,rise:-.36}],
   [127596501,{edge:5,center:.5,width:35,landing:2.72,count:4,rise:1.08}],
   [9298377,{edge:7,center:.681,width:12.5,landing:1.35,count:6,rise:-.16}],
-  [52501586,{edge:0,center:.5,width:96,landing:3.1,count:13,rise:1.54}],
   [5674898,{edge:9,center:.5,width:16.68,landing:3.38,count:14,rise:1.3}],
   [156580012,{edge:21,center:.5,width:21,landing:1.5,count:11,rise:1}],
   ...eduStairs

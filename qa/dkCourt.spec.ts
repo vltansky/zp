@@ -78,3 +78,14 @@ test('the yard turns behind the circular bed without cutting the two paths',()=>
     }
   }
 })
+
+test('the park entry descends beside the fence with three level changes across the walk',()=>{
+  const walk=city.roads.find(r=>r.id===556890873)!.p
+  const [x,z]=walk[2],dx=walk[1][0]-x,dz=walk[1][1]-z,len=Math.hypot(dx,dz)
+  for(const d of [-4.48,-4,-3,0,.85]){
+    const at=(t:number)=>world.ground(x+(t*dx-d*dz)/len,z+(t*dz+d*dx)/len)
+    const levels=[at(16.8),at(17.25),at(17.7),at(18.15)]
+    for(let i=1;i<levels.length;i++)assert.ok(levels[i-1]-levels[i]>.09&&levels[i-1]-levels[i]<.18)
+    for(let i=60;i<200;i++)assert.ok(Math.abs(at(i/10)-at((i+1)/10))<.18,[d,i,at(i/10),at((i+1)/10)].join(','))
+  }
+})
