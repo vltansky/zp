@@ -4,20 +4,22 @@
 // menu switches by opening the same spot again.
 export type Season='summer'|'winter'
 /** What a player sees who has never chosen. The one line to flip for a holiday. */
-export const defaultSeason:Season='summer'
+export const defaultSeason:Season='winter'
 
 const key='zp-season',spotKey='zp-season-spot'
 const known=(value:unknown):value is Season=>value==='summer'||value==='winter'
-export function pickSeason(search:string,saved:string|null|undefined):Season{
+export function pickSeason(search:string,saved:string|null|undefined,first=defaultSeason):Season{
   const params=new URLSearchParams(search),asked=params.get('season')
   if(known(asked))return asked
-  // Checks and captures must not depend on what somebody chose earlier.
-  return !params.has('qa')&&known(saved)?saved:defaultSeason
+  // Checks and captures depend neither on an earlier choice nor on the holiday.
+  if(params.has('qa'))return 'summer'
+  return known(saved)?saved:first
 }
 function read(){
   try{return globalThis.localStorage?.getItem(key)}catch{return undefined}
 }
-export const season=pickSeason(globalThis.location?.search??'',read())
+// Workers and tests have no page to dress. They stay with the measured summer.
+export const season=pickSeason(globalThis.location?.search??'',read(),globalThis.document?defaultSeason:'summer')
 export const winter=season==='winter'
 
 export type Spot={x:number;z:number;yaw:number}

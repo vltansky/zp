@@ -3,7 +3,8 @@
 function dress(initial){
   const params=new URLSearchParams(location.search)
   let season=params.get('season')
-  try{if(!season&&!params.has('qa'))season=localStorage.getItem('zp-season')}catch{}
+  if(params.has('qa'))season||='summer'
+  try{season||=localStorage.getItem('zp-season')}catch{}
   document.documentElement.classList.toggle('winter',(season||initial)==='winter')
 }
 // Street and buildings share a projection. During loading the compositor only
