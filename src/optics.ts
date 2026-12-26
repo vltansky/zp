@@ -109,7 +109,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }`
   })))
   // Quarter-res R8 light shafts: march toward the sun against half-res linear
-  // depth and store half-scaled intensity so peaks near the sun disc never clip.
+  // depth. The square root spends the eight bits on the faint far glow.
   const shaftTarget=device.mobile?null:new T.WebGLRenderTarget(1,1,{
     format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false
   })
@@ -125,22 +125,25 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     varying vec2 st;
     void main(){
       float steps=max(float(raySteps),1.);
-      vec2 aspect=vec2(size.x/size.y,1.);
-      vec2 toSun=sunUV-st;
-      vec2 delta=toSun/steps;
+      vec2 delta=(sunUV-st)/steps;
+      float away=length((sunUV-st)*vec2(size.x/size.y,1.));
       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       vec2 uv=st+delta*jitter;
-      float weight=1.,light=0.;
+      // Share of open sky on the way to the sun, mostly close to it. The sum
+      // of glow along the way gave every pixel the glow of the sun itself: a
+      // milky sheet four times brighter than a shaded wall, in a third of all
+      // directions at eight in the morning.
+      float weight=1.,open=0.,total=0.,nearer=exp(6.*away/steps);
       for(int i=0;i<32;i++){
         if(i>=raySteps)break;
-        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(linearDepth,uv).r>1500.){
-          float d=length((uv-sunUV)*aspect);
-          light+=weight*(exp(-d*7.)*.3+exp(-d*20.)*1.6);
-        }
-        weight*=.965;
+        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(linearDepth,uv).r>1500.)open+=weight;
+        total+=weight;
+        weight*=nearer;
         uv+=delta;
       }
-      gl_FragColor=vec4(light/steps*.5,0.,0.,1.);
+      // Clear air and a clean lens scatter little light far from the sun.
+      float light=.9*exp(-14.*away)+.07*exp(-4.*away);
+      gl_FragColor=vec4(sqrt(light*open/total),0.,0.,1.);
     }`
   })))
   // Four bytes per pixel, no additional depth buffer or multisampling. Alpha
@@ -369,7 +372,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
         float air=depth>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
-        color+=sunTint*(texture2D(shaftMap,st).r*2.)*sunRays*air;
+        float shaft=texture2D(shaftMap,st).r;
+        color+=sunTint*(shaft*shaft)*sunRays*air;
       }
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
