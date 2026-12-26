@@ -27,21 +27,6 @@ const profiles=[
   {id:'gold',names:['Золотий Вік'],tags:['jewelry'],tone:0x493433,metal:0x593a36,ratio:2.5},
   {id:'silpo',names:['Сільпо'],tags:['supermarket','convenience'],tone:0xf9f8ed,metal:0x424b61,ratio:2.52}
 ] as const
-export type Chain=typeof profiles[number]
-const normalize=(name:string)=>name.trim().replace(/\s+/g,' ').toLowerCase()
-const byName=new Map<string,Chain>()
-for(const chain of profiles)for(const name of chain.names)byName.set(normalize(name),chain)
-
-// What trades behind the front: a shop point's tag, or the shop, amenity or
-// hotel tagged on a building outline.
-export const tenantTag=(source:Building|Item)=>'id' in source?source.shop??source.amenity??(source.tourism==='hotel'?'hotel':undefined):source.retail
-
-export function chainFor(source:Building|Item){
-  const tag=tenantTag(source)
-  const chain=source.name&&byName.get(normalize(source.name))
-  if(chain&&chain.tags.some(t=>t===tag))return chain
-}
-
 // Two padded cells per row immediately above the district plates. The same
 // ordering drives painting and sampling, including the night-light UV offset.
 // Keep two half rows for the window print, one for the small posters and
@@ -55,9 +40,27 @@ const mallSigns=[
   {id:'comfy',ratio:4.3,beside:'lviv'},
   {id:'jysk',ratio:2.16,beside:'pumb'},
   {id:'auchan',ratio:3.64,beside:'econom'},
-  {id:'colins',ratio:3.91,beside:'gold'},
-  {id:'varus',ratio:4.95,beside:'silpo'}
+  {id:'colins',ratio:3.91,beside:'gold',names:["Colin's",'Colin’s'],tags:['clothes'],tone:0x24211f,metal:0x373638},
+  {id:'varus',ratio:4.95,beside:'silpo',names:['Varus'],tags:['supermarket'],tone:0xfffcf4,metal:0x504d48}
 ] as const
+type MallSign=typeof mallSigns[number]
+export type Chain=typeof profiles[number]|Extract<MallSign,{names:readonly string[]}>
+const normalize=(name:string)=>name.trim().replace(/\s+/g,' ').toLowerCase()
+const byName=new Map<string,Chain>()
+for(const chain of [...profiles,...mallSigns]){
+  if('names' in chain)for(const name of chain.names)byName.set(normalize(name),chain)
+}
+
+// What trades behind the front: a shop point's tag, or the shop, amenity or
+// hotel tagged on a building outline.
+export const tenantTag=(source:Building|Item)=>'id' in source?source.shop??source.amenity??(source.tourism==='hotel'?'hotel':undefined):source.retail
+
+export function chainFor(source:Building|Item){
+  const tag=tenantTag(source)
+  const chain=source.name&&byName.get(normalize(source.name))
+  if(chain&&chain.tags.some(t=>t===tag))return chain
+}
+
 const stationIndex=profiles.length
 const signs=[...profiles,{id:'station',ratio:2.67},...mallSigns] as const
 export type Mark=typeof signs[number]['id']

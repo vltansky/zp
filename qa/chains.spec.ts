@@ -20,6 +20,16 @@ test('only a matching name and trade can claim a chain fascia',()=>{
   assert.equal(retailStyle(shop('Eva','chemist'),2).tone,retailStyle(shop('EVA','cosmetics'),7).tone)
 })
 
+test('street branches reuse mall signs only for the matching trade',()=>{
+  for(const [name,tag,id] of [["Colin's",'clothes','colins'],['COLIN’S','clothes','colins'],['VARUS','supermarket','varus']] as const){
+    const chain=chainFor(shop(name,tag))!
+    assert.equal(chain.id,id)
+    assert.deepEqual(cell(chain),markCell(id))
+    assert.equal(chainFor(shop(name,'cafe')),undefined)
+  }
+  assert.equal(chainFor(shop('BILLA','supermarket')),undefined)
+})
+
 test('two Citrus pins at 190 share one fascia without taking over other shops',()=>{
   const pin=(node:number,name:string,retail:string,center:number)=>({
     center,width:3.46,name,source:{...shop(name,retail),node}

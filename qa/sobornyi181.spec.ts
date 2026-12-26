@@ -1,3 +1,4 @@
+import {markCell} from '../src/chains.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -66,13 +67,18 @@ test('218 keeps one low pavilion with solid glazed walls on both avenues',()=>{
   }
   for(const lod of [0,1,2]){
     const model=buildBuildings([pavilion],()=>0,lod)
-    let high=-Infinity,avenue=false,side=false,letters=0
+    let high=-Infinity,avenue=false,side=false,signVertices=0
     model.traverse(m=>{
       if(!m.isMesh)return
       const p=m.geometry.attributes.position.array
       for(let i=0;i<p.length;i+=3){
         high=Math.max(high,p[i+1])
-        if(Math.abs(p[i+1]-3.5)<.001)letters++
+        if(Math.abs(p[i+1]-3.5)<.001){
+          const {l,w}=markCell('colins')
+          const u=Math.round(m.geometry.attributes.uv.getX(i/3)*1024)-1024
+          assert.ok(u===l||u===l+w)
+          signVertices++
+        }
         if(Math.abs(p[i+1]-3.38)>.001)continue
         if(p[i+2]>-882)avenue=true
         if(p[i+2]<-901)side=true
@@ -80,7 +86,7 @@ test('218 keeps one low pavilion with solid glazed walls on both avenues',()=>{
     })
     assert.ok(high>4&&high<4.6)
     assert.ok(avenue&&side)
-    assert.equal(letters,lod===2?0:14)
+    assert.equal(signVertices,lod===2?0:2)
   }
 })
 

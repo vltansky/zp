@@ -1,3 +1,4 @@
+import {shopMark} from '../chains.ts'
 import {steps} from '../facades.ts'
 import {floorAboveStairToe} from '../entrances.ts'
 import {pavilion218,shopStair} from './entrances/sobornyi218.ts'
@@ -22,7 +23,7 @@ export const place:Place={name:'sobornyi-218',buildings:[[pavilion218,{
       const c=w*shopStair.center
       const floor=from===corner?floorAboveStairToe(f.x+c*f.u,f.z+c*f.v,f.u,f.v,elevation,shopStair):y
       if(from===corner){
-        if(lod<2)f.text("COLIN’S",c,y+3.5,.73,.17)
+        if(lod<2)shopMark(f,'colins',c,y+3.5,3.1,.73,.18)
         steps(f,pavilion218,floor,0x918a80)
       }
       for(let j=0;j<count;j++){
