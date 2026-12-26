@@ -3,6 +3,7 @@ import {lightBlend,nightPower} from '../lampGlow.ts'
 
 // Every fairy light of the city is a point: a small hot core in a soft halo.
 // They burn all day in December and carry the picture after dark.
+// Cameras of car reflections have a negative angle, hence abs() in the shader.
 const clock={value:0},pixels={value:720}
 export const tickBulbs=(seconds:number)=>{clock.value=seconds%3600}
 
@@ -18,7 +19,7 @@ const material=new T.ShaderMaterial({
       vec4 eye=modelViewMatrix*vec4(position,1.);
       float reach=-eye.z;
       gl_Position=projectionMatrix*eye;
-      float wide=lamp.w*projectionMatrix[1][1]*.5*pixels/max(reach,.2);
+      float wide=lamp.w*abs(projectionMatrix[1][1])*.5*pixels/max(reach,.2);
       gl_PointSize=max(wide,3.);
       // A bulb smaller than its dot keeps only its share of the light.
       float share=pow(min(1.,wide/3.),1.3);

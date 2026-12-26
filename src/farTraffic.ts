@@ -237,7 +237,7 @@ export function* farTraffic(world:World,lanes:Lane[],capacity:number){
         if(shown<=.002){gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;}
         // Never smaller than 1.5 pixels, or a lamp blinks between samples.
         // The light it would have lost to the smaller area is taken off instead.
-        float size=(front>0.?.95:.72)*farPixels*projectionMatrix[1][1]*.5/reach;
+        float size=(front>0.?.95:.72)*farPixels*abs(projectionMatrix[1][1])*.5/reach;
         farSize=max(size,1.5);
         gl_PointSize=farSize;
         light=(front>0.?vec3(1.,.87,.66)*2.6:vec3(1.,.002,.001)*.95)*shown*pow(size/farSize,1.2);

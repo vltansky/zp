@@ -45,6 +45,13 @@ const keptColor=new T.Color()
 export function screenDither(){
   T.ShaderChunk.dithering_fragment=T.ShaderChunk.dithering_fragment.replace('#ifdef DITHERING','#if defined( DITHERING ) && defined( TONE_MAPPING )')
 }
+// One broken pixel would grow into a black block: the glow spreads it over
+// every wider level. Bits, because a fast compiler drops comparisons with NaN.
+const finite=`
+  vec3 finite(vec3 c){
+    uvec3 power=floatBitsToUint(c)&0x7f800000u;
+    return any(equal(power,uvec3(0x7f800000u)))?vec3(0.):c;
+  }`
 // The half and quarter-size passes offset their samples from pixel to pixel to
 // hide steps. Interleaved gradient noise needs a 3x3 average to vanish, and
 // nothing here averages that much, so it stayed as a weave over dark glass and
@@ -292,8 +299,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform sampler2D image;
     uniform vec2 size;
     varying vec2 st;
+    ${finite}
     vec3 highlights(vec2 uv){
-      vec3 rgb=texture2D(image,uv).rgb;
+      vec3 rgb=finite(texture2D(image,uv).rgb);
       float brightness=max(rgb.r,max(rgb.g,rgb.b));
       return rgb*min(1.,6./max(brightness,.001))*smoothstep(1.1,2.4,brightness);
     }
@@ -393,8 +401,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 light=sunTint*mix(vec3(1.),vec3(1.,.9,.75),glow);
       return hazed+light*rise*(core*22.+corona*mix(.55,1.,blue));
     }
+    ${finite}
     void main(){
       vec4 pixel=texture2D(image,st);
+      pixel.rgb=finite(pixel.rgb);
       float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));

@@ -190,3 +190,12 @@ test('no new src/ file adds synchronous gl.finish/readPixels/getParameter calls'
   const extra=srcFiles.filter(f=>!allowedSyncGl.has(f)&&/\b(?:gl|ctx)\.(?:finish|readPixels|getParameter)\s*\(/.test(read(f)))
   assert.deepEqual(extra,[],'avoid synchronous WebGL pipeline stalls (finish/readPixels/getParameter)')
 })
+
+test('shaders take the size of a view without its sign, so a cube camera gets no broken pixels',()=>{
+  const signed:string[]=[]
+  for(const rel of srcFiles){
+    const text=read(rel)
+    for(const m of text.matchAll(/(.{0,4})projectionMatrix\[([01])\]\[\2\]/g))if(!m[1].endsWith('abs('))signed.push(rel)
+  }
+  assert.deepEqual(signed,[],'reflection cameras have a negative field of view: pow() of a negative scale is NaN, and the glow turns it into black blocks')
+})

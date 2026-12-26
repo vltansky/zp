@@ -29,7 +29,7 @@ export function wireMaterial(base:T.MeshStandardMaterial){
           float reach=-(modelViewMatrix*instanceMatrix*vec4(0.,position.y,0.,1.)).z;
           // Pixels per wire thickness fall as 1/z; their inverse is linear
           // along the segment, so interpolation stays exact.
-          vWire=2.*reach/(projectionMatrix[1][1]*wireRows*thickness);
+          vWire=2.*reach/(abs(projectionMatrix[1][1])*wireRows*thickness);
           transformed.xz*=max(1.,vWire);
         }
       #endif`)

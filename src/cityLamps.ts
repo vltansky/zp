@@ -42,7 +42,7 @@ void main(){
   // reserved slice of horizonShader.ts, so stand a few metres before its walls.
   if(paged<.5)gl_Position.z=gl_Position.w*bankDepth(max(0.,across-12.));
   // Metres across, never smaller than a couple of pixels.
-  float wide=2.2*projectionMatrix[1][1]*.5*pixels/range,least=pixels*.0026;
+  float wide=2.2*abs(projectionMatrix[1][1])*.5*pixels/range,least=pixels*.0026;
   gl_PointSize=max(wide,least);
   // A lamp smaller than its dot keeps some of its light, as the eye sees it.
   power=strength*nightPower*pow(min(1.,wide/least),.8)*exp(-.00007*range)*(1.-smoothstep(.8*reach,reach,across));
