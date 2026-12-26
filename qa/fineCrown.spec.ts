@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {fineCrown,most,nearTrees,range} from '../src/fineCrown.ts'
 import {backedCards,canopyCards,columnSprays,crownSprays,overheadSprays,staysPlain} from '../src/crownGeometry.ts'
+import {encodeShoots} from '../src/shootCode.ts'
 
 test('a detailed crown stays inside the silhouette it replaces and within its triangle budget',()=>{
   for(const column of [false,true]){
@@ -42,4 +43,33 @@ test('a grove thicker than the pool shortens the range and leaves no tree bare',
   const grove=nearTrees(row(.25),new T.Vector3())
   assert.equal(grove.trees.length,most)
   assert.ok(grove.range<most*.25&&grove.range>0)
+})
+
+test('the width of a shoot instance names its species and stem clearance',()=>{
+  // readCrown() in src/foliage.ts decodes the same number after the matrix has
+  // passed through the 32-bit instance buffer.
+  const matrix=new T.Matrix4(),turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),2.3)
+  for(let species=0;species<12;species++)for(const clearance of [0,1.34,2,3.1]){
+    matrix.compose(new T.Vector3(4900,40,-3100),turn,new T.Vector3(7.3,11,7.3*encodeShoots(species,clearance)))
+    const e=new Float32Array(matrix.elements)
+    const code=Math.floor((Math.hypot(e[8],e[9],e[10])/Math.hypot(e[0],e[1],e[2])-1)*2000+.5)
+    assert.equal((code-1)%16,species)
+    assert.equal(Math.floor((code-1)/16)*.5,Math.floor(clearance*2)/2)
+  }
+})
+
+test('every fan names its limb, and side branches can be missed one by one',()=>{
+  for(const sprays of [crownSprays,columnSprays]){
+    const puff=sprays.getAttribute('puff'),limbs=new Set<number>()
+    for(let i=0;i<puff.count;i++){
+      limbs.add(Math.floor(puff.getW(i)-7))
+      const size=puff.getW(i)%1
+      assert.ok(size>.2&&size<.6)
+    }
+    assert.deepEqual([...limbs],Array.from({length:12},(_,i)=>i))
+  }
+  const foot=fineCrown().crown.getAttribute('crownFoot')
+  const values=new Set<number>()
+  for(let i=0;i<foot.count;i++){assert.ok(foot.getX(i)<=-1);values.add(foot.getX(i))}
+  assert.ok(values.size>80)
 })

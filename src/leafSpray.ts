@@ -45,7 +45,8 @@ function* sprig(levels:HTMLCanvasElement[]){
   const r=random(8953),leaves:Leaf[]=[]
   // Tufts at the ends of a forked shoot, spread by the golden angle.
   const tufts=Array.from({length:62},(_,i)=>{
-    const a=i*2.39996,d=Math.sqrt((i+.5)/62)
+    // Four uneven fingers: a round card would make every crown of round balls.
+    const a=i*2.39996,d=Math.sqrt((i+.5)/62)*(.86+.2*Math.sin(a*4+1)+.12*Math.sin(a*7))
     return {x:384+d*Math.cos(a)*306+(r()-.5)*96,y:330+d*Math.sin(a)*278+(r()-.5)*88,size:20+r()*32,deep:r()}
   }).filter(p=>p.y<384||Math.abs(p.x-384)<(768-p.y)*.78)
   tufts.sort((a,b)=>b.deep-a.deep)

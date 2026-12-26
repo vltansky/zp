@@ -2,7 +2,7 @@ import * as T from 'three'
 import {crownSprays,columnSprays} from './crownGeometry.ts'
 import {fineCrown,most,nearTrees,type FineTree} from './fineCrown.ts'
 import {fineLeaves,fineRange} from './foliage.ts'
-import {wood} from './canopy.ts'
+import {limbBark} from './limbBark.ts'
 
 // The wide fans mark every tree that hands over, with its size, place and tint.
 export function fineTrees(group:T.Object3D){
@@ -25,7 +25,7 @@ export class FineCrowns{
   readonly group=new T.Group()
   private parts=[false,true].map(column=>{
     const {crown,twigs}=fineCrown(column)
-    return [new T.InstancedMesh(crown,fineLeaves,most),new T.InstancedMesh(twigs,wood,most)]
+    return [new T.InstancedMesh(crown,fineLeaves,most),new T.InstancedMesh(twigs,limbBark,most)]
   })
   private shown?:readonly FineTree[]
   private at=new T.Vector3(Infinity,0,0)

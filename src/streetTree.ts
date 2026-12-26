@@ -3,7 +3,9 @@ import {up,type Batch,type Blocker} from './streetBatch.ts'
 import {random,limed,type World} from './geography.ts'
 import {crownPlanes,Species} from './treeSurvey.ts'
 import {encodeSpecies,shootLeaves,unifiedBackedCard,unifiedCanopyCard,unifiedLeaves} from './foliage.ts'
+import {encodeShoots} from './shootCode.ts'
 import {wood} from './canopy.ts'
+import {limbBark} from './limbBark.ts'
 import {rootSoil} from './rootSoil.ts'
 import {spruceTips} from './squareSpruce.ts'
 import {columnSprays,crownSprays,crownWood,crownStem,overheadColumn,overheadSprays} from './crownGeometry.ts'
@@ -63,8 +65,9 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     if(i===2&&detailed&&species===Species.fir){
       spruceTips(batch,x,y+clearance,z,span,diameter,q)
     }else if(i===2&&detailed){
-      batch.stamp(crownWood,wood,x,y+clearance+span*.48,z,diameter,span,diameter,q,0xbca892)
-      batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,diameter,q,tint)
+      batch.stamp(crownWood,limbBark,x,y+clearance+span*.48,z,diameter,span,diameter*encodeShoots(species,clearance),q,0xbca892)
+      batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,
+        diameter*encodeShoots(species,clearance),q,tint)
     }else{
       batch.stamp(card,unifiedLeaves,x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,encodeSpecies(species),q,tint)
     }

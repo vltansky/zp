@@ -95,7 +95,9 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
     const trimmed=source===2
     const seed=Math.round(x*917+z*311)
     const species=trimmed?0:roadsideSpecies(cell.edges,x,z,h,seed)??treeForm('unknown',seed,'street',h,d)
-    tree(x,z,h,species,trimmed?2.05:Math.min(3.1,h*.36),d)
+    // The August 2016 panoramas show the leaves starting a little above heads,
+    // about a fifth of the way up, not on bare poles.
+    tree(x,z,h,species,trimmed?2.05:Math.min(2,h*.23),d)
     if(source===3&&!lod){
       // The 218 frontage has paving right up to the trees. Keep the
       // grate flush so it doesn't introduce a barrier across the walk.

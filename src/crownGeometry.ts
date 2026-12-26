@@ -113,15 +113,17 @@ export const limbs=()=>Array.from({length:12},(_,j)=>{
 // smear into streaks. The shader in foliage.ts therefore turns every fan to the
 // eye about the point stored here (xyz) at this size (w, in crown widths). The
 // offset of 7 marks geometry that carries it: no program leaves such a default.
+// Whole steps above it number the limb, so the shader can shape whole boughs.
 const puffMark=7
-function puff(fan:T.BufferGeometry,inner:boolean,t:number,column:boolean){
+function puff(fan:T.BufferGeometry,inner:boolean,limb:number,column:boolean){
+  const t=limb/11
   const p=fan.getAttribute('position'),n=p.count,c=new T.Vector3(),v=new T.Vector3()
   for(let i=0;i<n;i++)c.add(v.fromBufferAttribute(p,i).multiplyScalar(1/n))
   // Street crowns start low and wide: the first limbs hang below their joints.
   const low=column?0:Math.max(0,1-t*2.4)
   c.set(c.x*(1+.45*low),c.y-.08*low,c.z*(1+.45*low))
   const size=column?inner?.5:.42:inner?.25:.235
-  fan.setAttribute('puff',new T.Float32BufferAttribute(Array.from({length:n},()=>[c.x,c.y,c.z,puffMark+size]).flat(),4))
+  fan.setAttribute('puff',new T.Float32BufferAttribute(Array.from({length:n},()=>[c.x,c.y,c.z,puffMark+limb+size]).flat(),4))
 }
 
 // The stem ends a third of the way up a tree. Continue it through the
@@ -169,13 +171,16 @@ function branches(column=false,overhead=false){
       fan.setAttribute('crownFoot',new T.Float32BufferAttribute(new Array(p.count).fill(-1),1))
       fan.computeVertexNormals()
       fan.translate(start.x,start.y,start.z).rotateY(a)
-      if(!overhead)puff(fan,inner,t,column)
+      if(!overhead)puff(fan,inner,j,column)
       fans.push(fan)
     }
   }
   const sprays=mergeGeometries(fans)
   sprays.name='leafy-shoots'
-  return {sprays,branches:mergeGeometries(wood)}
+  // Zero: the main limbs are never missing, see shapedLimbs in foliage.ts.
+  const boughs=mergeGeometries(wood)
+  boughs.setAttribute('crownFoot',new T.Float32BufferAttribute(new Float32Array(boughs.getAttribute('position').count),1))
+  return {sprays,branches:boughs}
 }
 const broad=branches()
 export const crownSprays=handsOver(broad.sprays),crownWood=broad.branches

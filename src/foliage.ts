@@ -148,6 +148,43 @@ const crownTone='(hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3
 // Light passing through a leaf comes out green, not yellow.
 const throughLeaf='vec3(.62,.9,.36)'
 
+// The outline of a crown, for the shoots and for the detailed leaves, so that a
+// tree keeps its shape on the way to the player. The instance names its species
+// and stem clearance in the unused difference between its two widths.
+// Per species: width at the foot, width at the top, how uneven, how open.
+const crownShape=`
+  const vec4 habit[12]=vec4[12](
+    vec4(1.05,.9,.8,.14),vec4(1.14,.62,.8,.18),vec4(1.16,.66,.8,.18),vec4(1.1,.8,.8,.14),
+    vec4(1.),vec4(1.16,.74,1.,.22),vec4(.86,1.08,1.5,.36),vec4(1.06,.84,1.,.22),
+    vec4(.92,1.04,1.3,.28),vec4(1.08,.68,.5,.1),vec4(.98,.62,1.1,.32),vec4(1.1,.9,1.1,.2));
+  vec4 crownHabit;
+  int crownKind;
+  float crownClear,crownOwn;
+  void readCrown(){
+    float code=floor((length(instanceMatrix[2].xyz)/length(instanceMatrix[0].xyz)-1.)*2000.+.5);
+    crownKind=code<.5?1:int(mod(code-1.,16.));
+    crownHabit=habit[crownKind];
+    crownClear=code<.5?-1.:floor((code-1.)/16.)*.5;
+    crownOwn=dot(instanceMatrix[3].xz,vec2(.73,.41));
+  }
+  vec3 shapeCrown(vec3 p,float foot,float hang){
+    float v=clamp((p.y+.34)/.86,0.,1.),b=atan(p.z,p.x+1e-5),uneven=crownHabit.z;
+    float lobe=1.+uneven*(.11*sin(b*2.+v*4.+crownOwn)+.09*sin(b*3.-v*9.+crownOwn*2.3)+.07*sin(b*5.+v*13.+crownOwn*1.7));
+    p.xz*=lobe*mix(crownHabit.x,crownHabit.y,smoothstep(0.,1.,v));
+    // One side of the top is lower than the other.
+    p.y-=uneven*.13*v*v*(.5+.5*sin(b+crownOwn*3.1));
+    // Pruned street crowns start just above heads, higher where buses pass.
+    if(crownClear>=0.&&p.y<.15){
+      // The hem is wavy, or the leaves would end in one level sheet.
+      float hem=.5+.25*sin(b*3.+crownOwn*1.3)+.25*sin(b*7.+crownOwn*4.1);
+      float limit=2.35+hem+.5*smoothstep(.12,.36,length(p.xz))-crownClear;
+      float bottom=min(-.48+max(.03,limit/length(instanceMatrix[1].xyz)),-.24)+hang;
+      p.y=max(bottom-.02,.15-(.15-p.y)*(.15-bottom)/(.15-foot));
+    }
+    return p;
+  }
+`
+
 // One tree is drawn with crossed cards, fans of shoots or, close by, fine
 // clusters. Light them all as one round body, so that no layer stands out
 // pale against another and no plane shows its own flat side.
@@ -359,29 +396,54 @@ const facePuff=`
   float shootLight=1.;
   if(puff.w>6.5){
     vec3 s0=instanceMatrix[0].xyz,s1=instanceMatrix[1].xyz,s2=instanceMatrix[2].xyz;
+    float limb=floor(puff.w-7.),size=fract(puff.w);
+    readCrown();
     vec3 roll=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233))+puff.xyz*vec3(91.7,57.3,73.1)+puff.yzx*39.7)*43758.5453)-.5;
-    float bearing=atan(puff.z,puff.x),own=dot(instanceMatrix[3].xz,vec2(.73,.41));
-    // Two or three broad lobes per crown, elsewhere on every tree.
-    float lobe=1.+.17*sin(bearing*2.+puff.y*7.+own)+.12*sin(bearing*3.-puff.y*11.+own*2.3)+.16*roll.x;
-    vec3 at=vec3(puff.x*lobe,puff.y,puff.z*lobe)+roll*vec3(.07,.06,.07);
+    vec3 bough=fract(sin(dot(instanceMatrix[3].xz,vec2(4.898,7.23))+limb*vec3(12.71,31.17,7.43))*4375.85);
+    // The shoots of a limb gather round it, and no two limbs are equally long.
+    // Between them the sky and the limbs show.
+    vec2 along=vec2(sin(limb*2.39996),cos(limb*2.39996));
+    vec3 at=puff.xyz;
+    at.xz=mix(at.xz,along*dot(at.xz,along),.4)*(1.+crownHabit.z*(.46*bough.x-.25));
+    at.y+=crownHabit.z*.1*(bough.y-.5);
+    size*=.94-.24*crownHabit.z*(1.-.8*bough.x);
+    at=shapeCrown(at,-.17,.42*size*length(s0)/length(s1))+roll*vec3(.06,.05,.06);
     vec3 toEye=normalize(cameraPosition-(modelMatrix*instanceMatrix*vec4(at,1.)).xyz);
     vec3 across=normalize(cross(vec3(0.,1.,.001),toEye)),rise=cross(toEye,across);
     vec3 outward=normalize((mat3(modelMatrix)*mat3(instanceMatrix))*(at-vec3(0.,-.05,0.)));
     vec2 tip=normalize(vec2(dot(outward,across),dot(outward,rise)+.45)+roll.zy*.6);
     // Every tree lacks a few of its shoots, each tree others: sky shows there.
-    float grown=step(-.33,roll.x)*(1.+.9*roll.y);
-    vec2 leafAt=(uv-vec2(.5,.52))*(puff.w-7.)*length(s0)*grown;
+    float grown=step(crownHabit.w*(.7+.6*smoothstep(-.1,.35,at.y))-.42,roll.x)*step(crownHabit.w*.7,bough.z)*(1.+.9*roll.y);
+    vec2 leafAt=(uv-vec2(.5,.52))*size*length(s0)*grown;
     vec3 off=across*(leafAt.x*tip.y+leafAt.y*tip.x)+rise*(leafAt.y*tip.y-leafAt.x*tip.x);
     // Each shoot hides the one below it, and no two catch the same light.
-    shootLight=1.+.55*roll.z+.34*(leafAt.y*tip.y-leafAt.x*tip.x)/((puff.w-7.)*length(s0));
+    shootLight=1.+.55*roll.z+.34*(leafAt.y*tip.y-leafAt.x*tip.x)/(size*length(s0));
     transformed=at+vec3(dot(off,s0)/dot(s0,s0),dot(off,s1)/dot(s1,s1),dot(off,s2)/dot(s2,s2));
   }`
+const fineShape=`
+  readCrown();
+  bool missing=fract(-crownFoot*7.31+crownOwn*3.7)<crownHabit.w*.6;
+  transformed=shapeCrown(transformed,crownKind==9?-.24:-.32,0.);`
+// Bark for the limbs and twigs of such a crown: they follow the same outline,
+// or leaves would float off their twigs. A twig without leaves goes with them.
+export function shapedLimbs(bark:T.MeshStandardMaterial){
+  const m=bark.clone()
+  m.customProgramCacheKey=()=>'bark-crown'
+  m.onBeforeCompile=(s,renderer)=>{
+    bark.onBeforeCompile(s,renderer)
+    s.vertexShader='attribute float crownFoot;\n'+crownShape+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>'+fineShape+crownLean('1.','position'))
+      .replace('#include <project_vertex>',`#include <project_vertex>
+      if(missing&&crownFoot<-.5)gl_Position=vec4(0.,0.,-2.,1.);`)
+  }
+  return m
+}
 const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolean)=>{
   windUniforms(s)
   s.uniforms.fineRange=fineRange
-  s.vertexShader='#define LEAF_SHOOT\n'+(detailed?'':'attribute vec4 puff;')+'attribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+
+  s.vertexShader='#define LEAF_SHOOT\n'+(detailed?'':'attribute vec4 puff;')+'attribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+crownShape+
     s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
-      '#include <begin_vertex>','#include <begin_vertex>'+(detailed?'':facePuff+'\nvColor.rgb*=shootLight;')+windCode+(detailed?'\ncoverage=fineFade();':
+      '#include <begin_vertex>','#include <begin_vertex>'+(detailed?fineShape:facePuff+'\nvColor.rgb*=shootLight;')+windCode+(detailed?'\ncoverage=missing?0.:fineFade();':
       '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));')).replace(
       '#include <shadowmap_vertex>',bodyVertex('vec3(.45,.42,.45)','.1')).replace(
       '#include <color_vertex>',`#include <color_vertex>
@@ -554,8 +616,13 @@ const unifiedVertDecode=`
   vec4 band=crownBands[sIdx*4+int(cardVert.x+.5)];
   float yBot=crownBands[sIdx*4+3].z;
   vec3 cardPos=vec3(cardVert.y>.5?band.y:band.x,band.z,0.);
-  transformed=cardPos;
   vLeafUv=vec2(.5+cardPos.x,band.w);
+  // Trees of one species share a picture. Half of them show its mirror image,
+  // and every tree draws in its sides at other heights.
+  float cardOwn=dot(instanceMatrix[3].xz,vec2(.73,.41));
+  float cardFlip=fract(cardOwn*5.3)<.5?-1.:1.;
+  cardPos.x*=cardFlip*(.95+.13*sin(cardOwn*2.9+cardVert.x*2.3+cardVert.y*3.7));
+  transformed=cardPos;
   float cardFoot=1.-(cardPos.y-yBot)/.064;`
 
 // Unified 12-species canopy material and shadow depth material backed by
@@ -606,7 +673,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     #ifdef USE_INSTANCING
       crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
     #endif
-    crownRight=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${clumpSeedCode}`).replace(
+    crownRight=cardFlip*normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);${clumpSeedCode}`).replace(
     '#include <shadowmap_vertex>',bodyVertex('vec3(max(-crownBands[sIdx*4+1].x,crownBands[sIdx*4+1].y),.5*(.52-yBot),max(-crownBands[sIdx*4+1].x,crownBands[sIdx*4+1].y))','.5*(.52+yBot)'))
   s.fragmentShader=`uniform sampler2D crownNormal;
     uniform highp sampler2DArray leafDiffuseArray;
