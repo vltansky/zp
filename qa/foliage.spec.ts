@@ -188,6 +188,13 @@ test('thickets halve card count at LOD 2 while preserving LOD 0 and LOD 1 covera
     assert.equal(countCards(1),4)
     assert.equal(countCards(2),2)
 
+    cell.water.push(()=>false)
+    assert.equal(countCards(0),4)
+    cell.stone=new Uint8Array(33*33).fill(198)
+    assert.equal(countCards(0),6)
+    assert.equal(countCards(1),6)
+    assert.equal(countCards(2),2)
+
     // Spruce needle fans are marked thin so paired backed fir cards own shadow casting.
     const stamped:T.Material[]=[]
     const spruceBatch={stamp(_g:T.BufferGeometry,m:T.Material){stamped.push(m)}} as unknown as import('../src/street.ts').Batch

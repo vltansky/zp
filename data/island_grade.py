@@ -42,7 +42,11 @@ def island_banks(grid, wet, dry, weight, stone, setback, left, top, step, city, 
     stations = [-2650,-2560,-2500,-2440,-2400,-2380]
     axis = np.interp(a,stations,[-452,-463,-480,-504,-516,-520])
     floor = np.interp(a,stations,[40,30,23,17.8,15.4,14.6])
-    cut = (1-smooth((np.abs(b-axis)-7)/52))*smooth((a+2650)/65)*setback[at]
+    # The right (southern) side climbs towards the masts. Taper the
+    # shorter run back into the original shoulder at either end of the gully.
+    reach = smooth((a+2600)/78)*smooth((-2380-a)/54)
+    run = 52-22*reach*(b>axis)
+    cut = (1-smooth((np.abs(b-axis)-7)/run))*smooth((a+2650)/65)*setback[at]
     base = sample(city,a,b)
     target = 1-(floor-14.5)/np.maximum(.1,base-14.5)
     weight[at] += cut*np.maximum(0,target-weight[at])

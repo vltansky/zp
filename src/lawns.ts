@@ -46,7 +46,7 @@ function blades(){
 }
 
 type Ground=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-type Sample={pixels:Uint8Array;y:(i:number)=>number}
+type Sample={pixels:Uint8Array;stone?: (i:number)=>number;y:(i:number)=>number}
 const rate=4,span=(size+2)*rate
 const cache=new WeakMap<Ground,Sample>()
 function sample(ground:Ground){
@@ -56,7 +56,8 @@ function sample(ground:Ground){
   if(pixels.length!==span*span)throw Error('Unexpected near terrain resolution')
   const p=ground.geometry.getAttribute('position')
   const pos=p.array,stride=p.itemSize
-  const value={pixels,y:(i:number)=>pos[i*stride+1]}
+  const rock=ground.geometry.getAttribute('mineral')
+  const value={pixels,stone:rock?(i:number)=>rock.getX(i):undefined,y:(i:number)=>pos[i*stride+1]}
   cache.set(ground,value)
   return value
 }
@@ -98,6 +99,7 @@ export function lawns(district:District){
     const tile=lastTile
     if(!tile)return
     const u=x-i*size,v=z-j*size
+    if(tile.stone&&terrainY(u,v,cols,tile.stone)>.68)return
     const at=(Math.floor((v+1)*rate)*span+Math.floor((u+1)*rate))
     if(!tile.pixels[at]||!tile.pixels[at-1]||!tile.pixels[at+1]||!tile.pixels[at-span]||!tile.pixels[at+span])return
     const herb=vergeSpecies(tile.pixels,at,span,seed)
@@ -137,6 +139,7 @@ export function lawns(district:District){
     const tile=lastTile
     if(!tile)return
     const u=x-i*size,v=z-j*size
+    if(tile.stone&&terrainY(u,v,cols,tile.stone)>.68)return
     const at=(Math.floor((v+1)*rate)*span+Math.floor((u+1)*rate)),px=tile.pixels
     if(!px[at])return
     const rim=!px[at-1]||!px[at+1]||!px[at-span]||!px[at+span]

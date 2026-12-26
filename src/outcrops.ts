@@ -108,10 +108,13 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       // Overlapping blocks follow the cliff normal and retain their skyline at every LOD.
       for(let i=0;i<3;i++){
         const a=(ribs?-.84:quarry?1.38:angle)+.1*Math.sin(x+i),offset=(i-1)*r*.63
-        const q=new T.Quaternion().setFromEuler(new T.Euler(-.095,a,.06*i-.04,'YXZ'))
+        // Fractures share a strike, with a smaller irregular bedding angle
+        // within each outcrop. Offsets stay rooted in the same collider.
+        const joint=Math.sin(x*1.72+z*.87+i*2.4)
+        const q=new T.Quaternion().setFromEuler(new T.Euler(-.095+.15*joint,a+.19*joint,.06*i-.04+.18*Math.cos(z+i*3),'YXZ'))
         const tint=shade*(.81+.25*Math.cos(z*4+i))
         batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*(stairs?.15+.16*i:.24),z-Math.sin(a)*offset,
-          r*(ribs?.48:.66),height*(ribs?1.36:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
+          r*(ribs?.48:.66+.12*joint),height*(ribs?1.36:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
       }
       continue
     }

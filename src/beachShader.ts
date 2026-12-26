@@ -11,7 +11,10 @@ export const beachTint=`
  vec3 golden=grainsBeach*vec3(.89,.78,.73)*(.69+sandNoise*.93);
  float drift=smoothstep(.04,.22,groundMask.g-groundMask.b);
  golden=mix(golden,golden*vec3(.45,.43,.41),max(swash,drift));
- golden*=1.-.44*drift;
+ // Broken ribbons of fine detritus between the wet grains. Keep the
+ // small flecks out of the distance where they shimmer during motion.
+ float wrack=groundNoise(st*2.4)*.38+groundNoise(st*17.)*.62;
+ golden*=1.-drift*(.31+.57*smoothstep(.54,.71,wrack)*(1.-smoothstep(9.,23.,camDist)));
  surf=mix(surf,golden,beachWeight);
  shade=mix(shade,1.,beachWeight*.8);
 `

@@ -1,6 +1,7 @@
+import {poplarGrove} from './khortytsia/molodniaga.ts'
 import * as T from 'three'
 import {up,type Batch,type Blocker} from './streetBatch.ts'
-import {random,limed,type World} from './geography.ts'
+import {random,limed,type Cell,type World} from './geography.ts'
 import {crownPlanes,Species} from './treeSurvey.ts'
 import {encodeSpecies,shootLeaves,unifiedBackedCard,unifiedCanopyCard,unifiedLeaves} from './foliage.ts'
 import {encodeShoots} from './shootCode.ts'
@@ -30,6 +31,7 @@ const birchBark=birchTexture()
 type Tree={
   x:number;y:number;z:number;h:number;a:number;clearance:number;column:number
   diameter?:number;scenery:boolean;species:number;tint:T.Color;width:number;spread:number
+  stem?:{dx:number;dz:number;circumference:number}
 }
 
 export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:Tree){
@@ -39,7 +41,9 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   // Lean from the root towards open water. The base remains the collision
   // anchor in the near mesh and in the coarser silhouette.
   let dx=0,dz=0
-  if(shore){
+  if(tree.stem){
+    dx=tree.stem.dx;dz=tree.stem.dz
+  }else if(shore){
     dx=Number(w.wet(x+23,z))-Number(w.wet(x-23,z))
     dz=Number(w.wet(x,z+23))-Number(w.wet(x,z-23))
     const lean=(.09+.25*Math.sin(a*5)**2)/Math.max(1,Math.hypot(dx,dz))
@@ -52,7 +56,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   const near=lod===0,narrow=species===Species.poplar,crown=h-clearance
   const solid=near&&!scenery&&(h>4||diameter&&h===4)
   const trunk=h*.35+clearance*.79
-  const birch=species===Species.birch,girth=(birch?.021:.03)*h
+  const birch=species===Species.birch,girth=tree.stem?tree.stem.circumference/Math.PI:(birch?.021:.03)*h
   if(solid){
     const q=new T.Quaternion().setFromAxisAngle(up,a)
     if(dx||dz)q.premultiply(new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize()))
@@ -60,8 +64,8 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     batch.stamp(column||species===4||narrow||birch?flaredTrunk:crownStem,birch?birchBark:wood,x+dx*trunk*.44,y+trunk*.44,z+dz*trunk*.44,girth,trunk*Math.sqrt(1+dx*dx+dz*dz),girth,
       q,birch?0xffffff:0xf2ead8)
     if(!dx&&!dz&&!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
-    blocks.push([x,z,h*.014])
-    rootSoil(batch,w.height,x,z,h*.03,a)
+    blocks.push([x,z,tree.stem?girth*.5:h*.014])
+    rootSoil(batch,w.height,x,z,tree.stem?girth:h*.03,a)
     batch.shadow(x,y,z,h*.19)
   }else if(dx||dz){
     const q=new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize())
@@ -96,4 +100,17 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   if(batch.overhead&&h>=2)batch.stamp(narrow||column?overheadColumn:overheadSprays,shootLeaves,
     cx,y+clearance+crown*.48,cz,width,crown,width,new T.Quaternion().setFromAxisAngle(up,a+.7),tint)
   if(lod<2)batch.shadow(x,y,z,width*.96)
+}
+
+// Replace the survey peaks in the same pass that owns their drawn trunks
+// and near collisions, so a streaming transition cannot double the grove.
+export function stampGrove(batch:Batch,w:World,c:Cell,blocks:Blocker[],lod:number){
+  const grove=poplarGrove(c.i,c.j)
+  // The atlas has only a columnar poplar. Use its spreading broadleaf
+  // counterpart for Populus alba, with pale foliage and high branching.
+  if(grove)for(const t of grove.trees){
+    stampTree(batch,w,blocks,lod,{...t,y:w.height(t.x,t.z),clearance:5.6,column:0,
+      species:Species.elm,scenery:false,tint:new T.Color(.89,.97,.91),spread:.92})
+  }
+  return grove
 }

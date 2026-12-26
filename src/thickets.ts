@@ -3,7 +3,7 @@ import type {Batch} from './street.ts'
 import {parkWalks} from './parkWalks.ts'
 import {distance,nearest,random,type Cell,type World} from './geography.ts'
 import {canopyCards} from './crownGeometry.ts'
-import {leaves} from './foliage.ts'
+import {encodeSpecies,leaves,unifiedCanopyCard,unifiedLeaves} from './foliage.ts'
 import {treeForm} from './treeSurvey.ts'
 import {gardenPeak,yardBranch} from './gardenPeaks.ts'
 import {patches,branchSite,type Stem} from './woodland.ts'
@@ -14,6 +14,9 @@ const up=new T.Vector3(0,1,0)
 // no evidence of another trunk, so it never enters the player's collision map.
 export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],avenue:Stem[],clear:(x:number,z:number,h:number)=>boolean){
   if(!c.woodland)return
+  // Water polygons have city-wide bounding boxes. A mapped beach or
+  // exposed rock page confines the extra layers to the actual shoreline.
+  const shore=!!c.stone||c.areas.some(a=>a.woodedShore)
   let count=0
   for(const [u,v,h,natural] of patches(c.i,c.j,c.woodland)){
     if(++count%28===0)yield
@@ -39,12 +42,28 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
     const base=w.height(x,z)
     const shade=.24+r()*.23
     const tint=new T.Color(shade*(.76+r()*.22),shade,shade*(.81+r()*.46))
+    // The riverbank understory has no trunk behind the cards. Offset
+    // three tilted sprays to avoid a dark vertical seam at eye level.
+    const bank=natural&&shore
+    if(bank)tint.multiplyScalar(.88/shade)
+    if(bank&&h<=5&&lod<2){
+      for(let k=0;k<3;k++){
+        const t=a+2.4*k,dx=Math.sin(t)*width*.16,dz=Math.cos(t)*width*.16
+        const q=new T.Quaternion().setFromEuler(new T.Euler(.32,t,.14*Math.cos(t),'YXZ'))
+        const y=Math.min(base+.3,w.height(x+dx,z+dz))
+        const size=depth*(1-.11*k)
+        batch.stamp(unifiedCanopyCard,unifiedLeaves,x+dx,y+size*.34,z+dz,width*.69,size,encodeSpecies(form),q,
+          tint.clone().multiplyScalar(.98+.15*k))
+      }
+      continue
+    }
     // Distant LOD 2 woodland patches (>318 m) halve card overdraw with one
     // card per patch while stems keep both crossed crown planes.
     const cards=lod<2?2:1
     for(let i=0;i<cards;i++){
       const q=new T.Quaternion().setFromAxisAngle(up,a+i*Math.PI*.5)
-      batch.stamp(canopyCards[form],leaves[form],x,base+top-depth*.52,z,width*(1-i*.19),depth,1,q,tint)
+      if(bank)batch.stamp(unifiedCanopyCard,unifiedLeaves,x,base+top-depth*.52,z,width*(1-i*.19),depth,encodeSpecies(form),q,tint)
+      else batch.stamp(canopyCards[form],leaves[form],x,base+top-depth*.52,z,width*(1-i*.19),depth,1,q,tint)
     }
     // Blended contact quads change the HDR water mask where they extend
     // past a river bank. Tall branches already share their stem's shadow.

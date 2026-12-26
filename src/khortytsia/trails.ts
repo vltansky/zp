@@ -15,8 +15,8 @@ export function paintTrail(g:CanvasRenderingContext2D,r:Road){
       const t=j/n,p=x+(a-x)*t,q=z+(b-z)*t
       const wear=.5+.26*Math.sin(p*.64+q*.48)+.24*Math.cos(q*1.74-p*.27)
       g.beginPath();g.moveTo(u,v);g.lineTo(p,q)
-      g.lineWidth=r.w*(.74+.46*wear);g.strokeStyle='#390020';g.stroke()
-      g.lineWidth=r.w*(.39+.42*wear);g.strokeStyle='#210000';g.stroke()
+      g.lineWidth=r.w*(.61+.38*wear);g.strokeStyle='#390020';g.stroke()
+      g.lineWidth=r.w*(.31+.36*wear);g.strokeStyle='#210000';g.stroke()
       u=p;v=q
     }
   }

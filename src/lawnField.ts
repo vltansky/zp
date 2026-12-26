@@ -54,7 +54,12 @@ export function coverAt(data:Uint8Array,width:number,height:number,u:number,v:nu
   const z=Math.min(height-1,Math.max(0,v*height-.5))
   const i=Math.floor(x),j=Math.floor(z),a=x-i,b=z-j
   const k=4*(width*j+i)+3,right=i+1<width?4:0,down=j+1<height?4*width:0
-  return ((data[k]*(1-a)+data[k+right]*a)*(1-b)+(data[k+down]*(1-a)+data[k+down+right]*a)*b)/255
+  const green=((data[k]*(1-a)+data[k+right]*a)*(1-b)+(data[k+down]*(1-a)+data[k+down+right]*a)*b)/255
+  // Match aerialWeight and lawnTone outside the original Sentinel image.
+  // Clamping alone repeats a single shore pixel across the western extension.
+  if(u>=0&&u<=1&&v>=0&&v<=1)return green
+  const t=Math.min(1,Math.max(-u*11445,(u-1)*11445,-v*10563,(v-1)*10563)/55)
+  return green+(.5-green)*t*t*(3-2*t)
 }
 
 // One indexed mesh per field. The same six blades bend in different

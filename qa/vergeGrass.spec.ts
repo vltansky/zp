@@ -61,3 +61,12 @@ test('the outer ring of sods keeps its plants when the camera square moves',()=>
   }
   assert.deepEqual(points(-2),points(2))
 })
+
+test('the west shore fades clipped Sentinel pixels over the same 55 metres as the ground',()=>{
+  const green=new Uint8Array([0,0,0,255])
+  const at=(x:number)=>field.coverAt(green,1,1,x/11445,.5)
+  assert.equal(at(0),1)
+  assert.equal(at(-27.5),.75)
+  assert.equal(at(-55),.5)
+  assert.equal(at(-250),.5)
+})

@@ -144,6 +144,13 @@ def grade(city, rocks=None):
     # Protected road heights belong to the dry abutment and bridge deck.
     # Never pull a water sample back up to the road elevation.
     weight[wet>0] = 1
+    if rocks:
+        if __package__:
+            from .island_trail_grade import grade_trails
+        else:
+            from island_trail_grade import grade_trails
+        # The pool and bridge exclusions must be final before solving the traverses.
+        grade_trails(city, weight, rim, fixed, setback, i*PAGE, j*PAGE, STEP, sample)
     codes = np.rint(weight*127).astype(np.uint8)
     codes[(codes > 0) & (wet[tuple(nearest)] == 2)] |= 128
     return i, j, codes, [v for v, _ in groups], stone

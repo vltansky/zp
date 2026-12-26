@@ -1,3 +1,4 @@
+import {trailVerges} from './khortytsia/verges.ts'
 import {onDkCourt} from './groundGrid.ts'
 import {academyFurniture} from './academy226Furniture.ts'
 import {drawLobanovCourtyards} from './lobanovCourtyard.ts'
@@ -61,8 +62,7 @@ import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
-import type {Seat} from './types.ts'
-import {stampTree} from './streetTree.ts'
+import {stampGrove,stampTree} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {isParkWalk,parkWalks,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
@@ -100,7 +100,7 @@ import {undergrowth,canopy,tended} from './canopy.ts'
 import {cars,isReleased,parkedRow,vergeCars,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
-import type {Point} from './types.ts'
+import type {Point,Seat} from './types.ts'
 import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
@@ -289,11 +289,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   const shifted:Point[]=[]
   const narrow:[Point,number,number,number][]=[]
+  const grove=stampGrove(batch,w,c,blocks,lod)
   let trees=0
   if(c.crowns)for(const crown of decodeCrowns(c.i,c.j,c.crowns)){
     const [x,z,h,diameter]=c.i===12&&c.j===7?dovzhenkoTrees.get(crown[0]+','+crown[1])??crown:crown
     if(++trees%6===0)yield
-    if(besideAvenue(c.edges,x,z))continue
+    if(grove?.replaces(x,z)||besideAvenue(c.edges,x,z))continue
     const row=c.treeRows?.find(r=>r.p.some((p,i)=>i>0&&distance([x,z],nearest(x,z,r.p[i-1],p))<3.6))
     const seed=Math.round(x*917+z*311)
     const species=(row?undefined:roadsideSpecies(c.edges,x,z,h,seed))??treeForm(row?.form??'unknown',row?row.id:seed,setting(x,z,!!row),h,diameter)
@@ -460,15 +461,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }else batch.stamp(box,metal,x,(h+k)*.5,z,len-.022,.098,.118,rot,color)
     }
   }
-  function grass(x:number,z:number,d:number,lowered=false){
-
+  function grass(x:number,z:number,d:number,lowered=false,rotation?:number){
     // The home block uses separately surveyed planting. Generic tufts
     // can sprout from paved entrances and the school lane.
     if(Math.hypot(x+9,z+148)<43)return
     if(restaurantCourt(x,z)||forecourt(x,z)||frontCourt(x,z)||paved(x,z)||clearParkPlanting(x,z)||c.edges.some(o=>distance([x,z],nearest(x,z,o.a,o.b))<o.r.w/2+1.1))return
     // Consume the same seeded samples even where a ramp suppresses a tuft.
     // Otherwise one crossing changes unrelated cars and grass on the entire tile.
-    const angle=rnd()*3.14
+    const angle=rotation??rnd()*3.14
     if(w.approaches.some(a=>a.paved(x,z)))return
     if((x-fishCourt.x)**2+(z-fishCourt.z)**2<(fishCourt.apron+.35)**2)return
     if(blocksTufts(c.areas,x,z))return
@@ -484,6 +484,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(c.areas.some(a=>['parking','pitch','pedestrian'].includes(a.type)&&inArea(x,z,a)))continue
       grass(x,z,.7+rnd()*.85)
     }
+    yield* trailVerges(w,c,inside,(x,z,d,angle)=>grass(x,z,d,false,angle))
   }
   yield
   yield* canopy(w,c,lod,batch,blocks,leaves,tufts)

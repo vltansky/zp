@@ -245,3 +245,30 @@ test('long beach chords have one irregular edge shared by water and sand',()=>{
     assert.equal(w.height(x,z),14.5)
   }
 })
+
+test('Sovutyna has a steep southern shoulder below the masts and an open north slope',()=>{
+  for(const [x,z] of [[-2500,-480],[-2476,-490],[-2440,-504]]){
+    const floor=w.height(x,z)
+    const north=w.height(x,z-24)-floor,south=w.height(x,z+24)-floor
+    assert.ok(north>1&&south>north*1.6,`at ${x}: north ${north}, south ${south}`)
+    assert.ok(Math.abs(w.height(x,z+4)-floor)<.3)
+  }
+})
+
+test('the terrain along every unpaved island path stays within walking slope',async()=>{
+  const {islandTrail}=await import('../src/khortytsia/trails.ts')
+  const steep=new Set<number>()
+  for(const road of city.roads.filter(islandTrail)){
+    for(let i=1;i<road.p.length;i++){
+      const [x,z]=road.p[i-1],[u,v]=road.p[i]
+      const d=Math.hypot(u-x,v-z),n=Math.ceil(d/.6)
+      let y=w.height(x,z)
+      for(let j=1;j<=n;j++){
+        const h=w.height(x+(u-x)*j/n,z+(v-z)*j/n)
+        if(Math.abs(h-y)>1.69*d/n)steep.add(road.id)
+        y=h
+      }
+    }
+  }
+  assert.deepEqual([...steep],[])
+})
