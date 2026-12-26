@@ -1,6 +1,6 @@
 import {plantingPixels,rememberPlanting} from './plantingPixels.ts'
 import {device} from './deviceProfile.ts'
-import {skyLighting} from './skyLighting.ts'
+import {cloudLight,skyLighting} from './skyLighting.ts'
 import {bounceShader} from './bounceLight.ts'
 import {courtSurface} from './courtSurface.ts'
 import {landingRows} from './platformFinish.ts'
@@ -164,7 +164,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.scans=localColor
     shader.uniforms.normals=localNormal
     names.forEach((name,i)=>shader.uniforms[name]={value:diffuse[i]})
-    shader.uniforms.damp=damp;shader.uniforms.clockSec=time
+    shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
     shader.uniforms.riverLight=riverLight
@@ -181,7 +181,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];
-uniform float damp;
+uniform float damp,cloudLight;
 float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}
 uniform float clockSec;
 ${windCoordinates}
@@ -456,8 +456,8 @@ ${riverWater}
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
  // and a trace of their colour. The slight blue offsets the low red-to-blue
  // ratio of the sun, as dark stone does, so sunlit asphalt stays grey. Under
- // a rain cloud there is no sun to offset.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*vec3(.9,1.,mix(1.27,1.,min(1.,rainfall)));
+ // a cloud layer there is no sun to offset.
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.9,1.,1.27),vec3(.97,1.,1.03),cloudLight);
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
  if(oldSquare*cracked>.01){
@@ -510,7 +510,7 @@ ${riverWater}
  if(uGroundA.w>.5){
    waterTint=mix(waterTint,vec3(.085,.147,.105),_shallow*(1.-boulevard)*.68);
  }
- diffuseColor.rgb=mix(surf*shade*(1.-damp*(.3+.2*smoothstep(.3,.8,m.g+m.b))),waterTint,water);
+ diffuseColor.rgb=mix(surf*mix(shade,1.,marking*damp)*(1.-damp*mix(.3+.2*smoothstep(.3,.8,m.g+m.b),-.2,marking)),waterTint,water);
  if(uGroundA.x>.5){
    ${stoneWash}
  }
@@ -526,8 +526,9 @@ ${riverWater}
  // Lit by the blue sky alone, shaded paving came out navy: L* 15 and b* -10.
  // A shaded road in one August 2016 panorama reads 24 and -5. Add the warm
  // light that sunlit surroundings return. The factors are matched by eye.
+ // Under cloud neither the blue nor the sunlit surroundings are there.
  float sunny=smoothstep(.8,2.6,directionalLights[0].color.g);
- reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.12,1.,.8)*mix(1.,1.5,sunny),vSkyLight.a);
+ reflectedLight.indirectDiffuse*=mix(vec3(1.),mix(vec3(1.12,1.,.8)*mix(1.,1.5,sunny),vec3(1.05,1.,.93),cloudLight),vSkyLight.a);
  // The baked footprint belongs to the street, independent of camera orbit
  // and which nearby fixtures currently shade moving traffic.
  float lamps=lightingPool*nightPower*(1.-water);
@@ -551,13 +552,15 @@ ${riverWater}
  vec3 wear=_wear;
  float trackSheen=clamp(bandWear,0.,1.);
  float polish=clamp(.68-.52*(macro-.5)+.32*trackSheen+.14*resurfaced*fade-.22*roughPatch*fade-.38*spall+.23*_aprilLayers.x+.23*_aprilLayers.y-.67*_aprilLayers.z,.18,1.);
- // Paving holds a thinner, more broken film than bitumen.
- float film=damp*(1.-water)*max(asphaltMask*(1.-marking)*polish,.4*m.b*pavedCover);
+ // Paving holds a thinner, more broken film than bitumen. Road paint mirrors
+ // as much sky as the asphalt beside it. With less, a bright mirrored sky
+ // matched the bare paint and the lane marks vanished.
+ float film=damp*(1.-water)*max(asphaltMask*polish,.4*m.b*pavedCover);
  float dryTar=clamp(.92-.22*polish-.19*trackSheen+.09*spall,.44,.96);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
- roughnessFactor=mix(mix(pavingFinish,.64-.31*damp,marking),.12,water);
+ roughnessFactor=mix(mix(pavingFinish,.64-.12*damp,marking),.12,water);
  ${puddleSurface(true)}`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this

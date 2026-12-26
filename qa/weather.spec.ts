@@ -105,10 +105,10 @@ test('a storm is darker than rain by day and equal on a dark night',()=>{
   }
 })
 
-test('steady rain falls from a grey sky and a dry street keeps its colours',()=>{
+test('steady rain falls from a grey sky and dry cloud keeps its folds',()=>{
   const {r,g,b}=lightingProfile(14,'Rain').fogColor
   assert.ok(Math.max(r,g,b)/Math.min(r,g,b)<1.1)
   const alpha=(weather:string)=>fillAtmosphereLut(new Uint8Array(256*64*4),14,weather).at(-1)!
-  assert.ok(alpha('Rain')>190)
+  assert.ok(alpha('Rain')>140&&alpha('Mist')>140)
   assert.ok(alpha('Storm')<60&&alpha('Overcast')<60)
 })

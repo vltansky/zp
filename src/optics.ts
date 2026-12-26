@@ -13,6 +13,7 @@ import {projection} from './windowLight.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import {eyeAdaptation,eyeOpen,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
+import {cloudLight} from './skyLighting.ts'
 import * as T from 'three'
 const displayLook=`
   #include <tonemapping_fragment>
@@ -23,7 +24,9 @@ const displayLook=`
   vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.18*smoothstep(.4,1.,tone));
   // By day only lit surfaces lean warm; shade and blacks stay neutral.
   graded*=mix(mix(vec3(.965,1.,1.05),vec3(.995,1.,1.02),daylight),
-    mix(vec3(1.03,1.,.955),vec3(1.03,1.,.95),daylight),smoothstep(.04,.5,tone));
+    mix(vec3(1.03,1.,.955),vec3(1.03,1.,.95),daylight),smoothstep(.04,.5,tone))*
+    // A cloud layer lights walls with grey, not with a warm sun.
+    mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
   graded=mix(graded,graded*graded*(3.-2.*graded),.12*daylight);
   gl_FragColor.rgb=graded*mix(.996,1.1,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.0015),daylight);
   #include <colorspace_fragment>
@@ -309,7 +312,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -320,7 +323,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform vec3 streetCenter,lastCenter;
     uniform float streetMix,streetReady;
     ${projection}
-    uniform float night;
+    uniform float night,cloudLight;
     uniform vec3 sunTint;
     uniform float sunRays;
     uniform vec3 horizon,sunDir;
@@ -400,7 +403,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float gloss=1.-pixel.a;
         vec2 tilt=textureLod(waves,pos.xz*.31+vec2(.05,-.04)*waterTime,clamp(log2(-p.z*.3),0.,6.)).rg-.5;
         ray=normalize(ray+vec3(tilt.x,0.,tilt.y)*mix(.34,.12,gloss));
-        ray.y=abs(ray.y);
+        // After dark a film tilted towards the eye also lifts the ray, which
+        // stretches each lamp and lit wall into a streak under itself.
+        ray.y=abs(ray.y+night*dot(tilt,normalize(ray.xz))*mix(.8,.42,gloss));
         vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),1.85).rgb;
         if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),1.85).rgb,street,streetMix);
         // The probe still sees the clear panorama. Clouds have no blue to mirror.
@@ -438,9 +443,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   post.add(new T.Mesh(quad,m))
   const display=new T.Scene()
   display.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{...depthUniforms,...temporal.uniforms,night,...eyeUniforms},depthTest:false,depthWrite:false,vertexShader,
+    uniforms:{...depthUniforms,...temporal.uniforms,night,cloudLight,...eyeUniforms},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
-    uniform float night;
+    uniform float night,cloudLight;
     ${eyeSampler}
     ${depthShader}
     ${reprojection}

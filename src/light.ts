@@ -1,4 +1,6 @@
-import {skyDay} from './skyLighting.ts'
+import {cloudLight,skyDay} from './skyLighting.ts'
+import {cloudDeck,deckEnvironment} from './cloudDeck.ts'
+import {mixLevels,turnShape,type SkyLevels} from './weatherTurn.ts'
 import {carQuality} from './carFinish.ts'
 import {setAvenueTime} from './clockHands.ts'
 import {setShopTime} from './shopTime.ts'
@@ -103,11 +105,23 @@ export class Atmosphere {
   rays=0
   // Warm sunrise/sunset glow along the horizon toward the sun, in optics.ts.
   glow=0
-  // Visible sun disc and corona in optics.ts: full in clear sky, a faint
-  // bright patch through overcast, hidden by mist and rain.
+  // Visible sun disc and corona in optics.ts, clear sky only.
   disc=0
   // How far the hour and weather dim an open street, for the exposure meter.
   stops=0
+  // Share of clear air, whose haze optics.ts tints towards the sun.
+  clearAir=1
+  // The forecast on screen. It follows `weather` once a crossfade has ended,
+  // so cached reflections are taken again only when the light has settled.
+  look=this.weather
+  private applied=this.weather
+  private turn?:{from:SkyLevels,seconds:number}
+  get turning(){return !!this.turn}
+  private goal?:SkyLevels
+  // The grey cloud layer replaces the panorama and its image lighting.
+  private decked=false
+  // Image lighting in the units of sky-light.hdr, whichever texture is up.
+  private environmentLevel=0
   private profile=lightingProfile(this.hour,this.weather)
   // Precomputed 256x64 directional haze LUT; updated only in set() on hour/weather changes.
   private lut=new AtmosphereLut(this.hour,this.weather)
@@ -125,7 +139,7 @@ export class Atmosphere {
     this.scene=scene
     this.sky.colorSpace=T.SRGBColorSpace;this.sky.mapping=T.EquirectangularReflectionMapping
     scene.background=this.sky;scene.environment=this.environment
-    if(!hdrEnvironment)void imageLighting.then(texture=>{if(texture)scene.environment=texture})
+    if(!hdrEnvironment)void imageLighting.then(texture=>{if(texture)scene.environment=this.environment})
     scene.add(this.headlights,this.headlights.target,...this.lights,this.ambient,this.sun,this.sun.target)
     this.cascade=sunCascade(scene)
     const shadow=this.sun.shadow
@@ -152,6 +166,16 @@ export class Atmosphere {
     }
     const wet=raining(weather),cloud=weather!=='Clear'
     if(this.steady)settleWetness(weather)
+    if(weather!==this.applied){
+      this.applied=weather
+      // Captures, and a forecast chosen before the first frame, switch at once.
+      if(!this.steady&&!Number.isNaN(this.last)){
+        this.turn={from:this.levels(),seconds:0}
+        this.lut.hold()
+      }
+    }
+    if(this.steady&&this.turn){this.turn=undefined;this.lut.blend(1,0)}
+    if(!this.turn){this.look=weather;this.dress(cloud)}
     const profile=this.profile=lightingProfile(hour,weather)
     this.lut.update(hour,weather)
     const {angle:a,altitude,day}=profile
@@ -161,15 +185,17 @@ export class Atmosphere {
     // kept their haze, so they still meter 0.3 stops brighter than that
     // (lightStops already counts 0.05 of it for cloud).
     this.stops=lightStops(profile)+.3-(cloud?.05:.3)*day
-    // Low sun gives the longest, warmest beams. Overcast keeps a faint
-    // glow through thin cloud; rain and the reduced budget turn them off.
+    // Low sun gives the longest, warmest beams. A closed cloud layer, rain
+    // and the reduced budget turn them off.
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
     this.glow=this.reduced?0:profile.glow
     // Sunflecks need a sharp sun and its shadow map: clear weather, quality above 0.
     setFlecks(cloud||quality===0||this.reduced?0:day)
     fleckLight.sun.value.copy(this.dir)
-    this.disc=weather==='Clear'?1:weather==='Overcast'?.25:0
-    this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:.18)
+    this.disc=cloud?0:1
+    this.clearAir=cloud?0:1
+    this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:0)
+    cloudLight.value=cloud?Math.min(1,day+profile.twilight*.6):0
     skyDay.value=day
     setWindowLight(day)
     streetTime(day)
@@ -191,44 +217,61 @@ export class Atmosphere {
     this.ambient.groundColor.copy(profile.groundColor)
     this.ambient.color.copy(profile.skyColor)
     this.ambient.intensity=profile.ambient
-    scene.environmentIntensity=profile.environment
+    this.environmentLevel=profile.environment
+    this.showEnvironment()
     scene.backgroundIntensity=profile.background
-    scene.backgroundBlurriness=cloud?.32:0
     this.hangSky()
     scene.backgroundRotation.y=a-1.38
     scene.environmentRotation.y=scene.backgroundRotation.y
     scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale)*(cloud?1:clearHaze(quality,day)))
+    this.goal=this.levels()
+  }
+  private levels():SkyLevels{
+    const {scene,ambient,sun}=this,fog=scene.fog as T.FogExp2
+    return {
+      sky:ambient.color.clone(),ground:ambient.groundColor.clone(),sun:sun.color.clone(),fog:fog.color.clone(),
+      ambient:ambient.intensity,sunlight:sun.intensity,environment:this.environmentLevel,background:scene.backgroundIntensity,density:fog.density,
+      disc:this.disc,rays:this.rays,glow:this.glow,stops:this.stops,clearAir:this.clearAir,flecks:fleckLight.strength.value,cloud:cloudLight.value
+    }
+  }
+  private show(v:SkyLevels){
+    const {scene,ambient,sun}=this,fog=scene.fog as T.FogExp2
+    ambient.color.copy(v.sky);ambient.groundColor.copy(v.ground);sun.color.copy(v.sun);fog.color.copy(v.fog)
+    ambient.intensity=v.ambient;sun.intensity=v.sunlight;this.environmentLevel=v.environment;scene.backgroundIntensity=v.background;fog.density=v.density
+    this.disc=v.disc;this.rays=v.rays;this.glow=v.glow;this.stops=v.stops;this.clearAir=v.clearAir
+    if(fleckLight.strength.value!==v.flecks)setFlecks(v.flecks)
+    cloudLight.value=v.cloud
+  }
+  private dress(decked:boolean){
+    if(decked===this.decked)return
+    const {scene}=this,ours=scene.environment===this.environment
+    this.decked=decked
+    // A software renderer runs without image lighting. Leave that alone.
+    if(ours)scene.environment=this.environment
+    this.hangSky()
+  }
+  private showEnvironment(){
+    this.scene.environmentIntensity=this.environmentLevel*(this.decked&&hdrEnvironment?deckEnvironment:1)
   }
   // The sky light of every preset. The panorama itself is a third brighter than
   // the measured radiance and only stands in for it on a retried phone.
-  get environment(){return hdrEnvironment??this.sky}
+  // A retried phone keeps it under cloud too: the deck has another size, and
+  // every lit material would compile again.
+  get environment():T.Texture{return hdrEnvironment?this.decked?cloudDeck():hdrEnvironment:this.sky}
   // Three would convert the panorama into the same cube, but with a depth
   // buffer on each face that nothing reads: 96 MB for the desktop sky.
   drawSky(renderer:T.WebGLRenderer){
     this.renderer=renderer
     this.hangSky()
   }
-  private blurredSky?:T.CanvasTexture
   private hangSky(){
     const {scene,sky,renderer}=this
     if(!renderer)return
     const img=sky.image as HTMLImageElement|undefined
-    // Clouds blur the sky (backgroundBlurriness=0.32 -> <128px effective mip).
-    // Feed a cached 512x256 copy so Three's PMREMGenerator allocates 256x256
-    // (~8 MB) instead of two 1024x1024x6 RGBA16F targets + 4096x2048 (+170 MB).
-    if(scene.backgroundBlurriness){
-      if(!this.blurredSky&&img?.width&&typeof document!=='undefined'){
-        const c=document.createElement('canvas')
-        c.width=512;c.height=256
-        c.getContext('2d')!.drawImage(img,0,0,512,256)
-        const low=new T.CanvasTexture(c)
-        low.mapping=T.EquirectangularReflectionMapping
-        low.colorSpace=T.SRGBColorSpace
-        low.generateMipmaps=false
-        low.minFilter=T.LinearFilter
-        this.blurredSky=low
-      }
-      scene.background=this.blurredSky??sky
+    // Drawn as it is, the 512 x 256 deck needs a 256 cube, about 2 MB. Three
+    // blurs a background through a chain of half-float maps instead.
+    if(this.decked){
+      scene.background=cloudDeck()
       return
     }
     const height=img?.height
@@ -265,8 +308,14 @@ export class Atmosphere {
     if(this.weather==='Clear'&&weight>0)this.scene.fog.density=Math.min(this.scene.fog.density,density)
     if(this.aloft&&(this.weather==='Clear'||this.weather==='Overcast'))
       this.scene.fog.density=Math.min(this.scene.fog.density,hazeByQuality[this.quality]**(1-this.aloft)*highHaze**this.aloft)
+    if(this.turn){
+      const {from,seconds}=this.turn
+      this.scene.fog.density=T.MathUtils.lerp(from.density,this.scene.fog.density,turnShape(seconds).share)
+    }
   }
   frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
+    // Mix from the full new forecast, not from the previous frame's mixture.
+    if(this.turn&&this.goal)this.show(this.goal)
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
       const haze=aprilHaze(groundFocus.x,groundFocus.z)
       const lighting=clearLighting(this.profile,squareContrast(haze))
@@ -275,7 +324,7 @@ export class Atmosphere {
       this.scene.fog.density=hazeByQuality[this.quality]*clearHaze(this.quality,this.profile.day)*this.profile.hazeScale*haze*(1-.827*vista(groundFocus.x,groundFocus.z))
       this.scene.fog.color.copy(this.profile.fogColor).lerp(openSky,lighting.exposure).multiply(this.profile.airTint)
       this.scene.backgroundIntensity=lighting.background
-      this.scene.environmentIntensity=lighting.environment
+      this.environmentLevel=lighting.environment
       this.ambient.intensity=lighting.ambient
     }
     // Spotlight follows the bumper. Camera orbit and wall clearance
@@ -331,11 +380,13 @@ export class Atmosphere {
       this.lit=flash>0
       if(weather!=='Clear'){
         this.ambient.intensity=profile.ambient+flash*2.1
-        scene.environmentIntensity=profile.environment+flash*.42
+        this.environmentLevel=profile.environment+flash*.42
         scene.backgroundIntensity=profile.background+flash*.95
         if(scene.fog)(scene.fog as T.FogExp2).color.copy(profile.fogColor).lerp(flashSky,flash*.62)
       }
     }
+    if(this.turn)this.advanceTurn(dt)
+    this.showEnvironment()
     const {struck}=this.lightning
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
@@ -345,6 +396,18 @@ export class Atmosphere {
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
     this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
       this.lights,sheltered,lens,this.photo?undefined:this.shell(driver),this.floor)
+  }
+  private advanceTurn(dt:number){
+    const turn=this.turn!
+    turn.seconds+=dt
+    const {share,veil,swapped,done}=turnShape(turn.seconds)
+    const decked=this.weather!=='Clear',crossing=this.look==='Clear'||!decked
+    if(swapped)this.dress(decked)
+    this.lut.blend(done?1:share,crossing?veil:0)
+    if(done){this.turn=undefined;this.look=this.weather;return}
+    // shoreHaze sets the density after this, so it is mixed there.
+    const {density}=this.scene.fog as T.FogExp2
+    this.show({...mixLevels(turn.from,this.levels(),share),density})
   }
   private cabin:Shell={x:0,y:0,z:0,yaw:0,half:1.3,length:3.4}
   // Keep drops out of the vehicle the eye sits in.

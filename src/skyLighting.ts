@@ -3,6 +3,10 @@ import type {Material} from 'three'
 // Stored loss is relative to the current sky, so changing the time or
 // weather needs no new bake. Fade on vertices before the far LOD.
 export const skyDay={value:0}
+// Share of the daylight that comes through a closed cloud layer, 0 in clear
+// weather. Shaders and the film grade answer a blue sky and a warm sun with
+// tints of their own. Under cloud there is neither.
+export const cloudLight={value:0}
 export function skyLighting(shader:Parameters<Material['onBeforeCompile']>[0]){
   shader.uniforms.skyDay=skyDay
   shader.vertexShader='uniform float skyDay; attribute vec3 skyLoss; varying vec4 vSkyLight;\n'+shader.vertexShader.replace(

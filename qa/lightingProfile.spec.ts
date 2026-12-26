@@ -11,12 +11,12 @@ test('daytime exposure remains calibrated for every weather',()=>{
     const cloud=weather!=='Clear',wet=weather==='Rain'
     assert.equal(p.day,1)
     assert.equal(p.twilight,0)
-    close(p.ambient,(.32+(cloud?2.21:.76))*(wet?.78:1))
+    close(p.ambient,(.32+(cloud?2.36:.76))*(wet?.78:1))
     close(p.environment,.04+(wet?.35:cloud?.29:.32))
-    close(p.background,.064+(cloud?.68:1.201))
-    assert.equal(p.fogColor.getHex(),wet?0xbec2c3:cloud?0xb7c3cd:0xe9d8bb)
-    assert.equal(p.skyColor.getHex(),wet?0xd6d0c6:cloud?0xc5d3e4:0xceddf6)
-    assert.equal(p.groundColor.getHex(),cloud?0xc1b199:0xe2c8a0)
+    close(p.background,.045+(wet?.76:cloud?.82:1.22))
+    assert.equal(p.fogColor.getHex(),wet?0xbec2c3:cloud?0xbec5ca:0xe9d8bb)
+    assert.equal(p.skyColor.getHex(),wet?0xc9cdd2:cloud?0xd2d7dc:0xceddf6)
+    assert.equal(p.groundColor.getHex(),wet?0xa3a29f:cloud?0xb6b2aa:0xe2c8a0)
   }
 })
 test('dawn and dusk retain skylight without switching off street lamps',()=>{
@@ -82,7 +82,7 @@ test('low clear sun warms direct light and distant haze without tinting shade',(
     let prev=lightingProfile(0,weather)
     for(let minute=1;minute<=1440;minute++){
       const p=lightingProfile(minute/60,weather)
-      if(weather!=='Clear')assert.equal(p.sunColor.getHex(),0xfff3e1)
+      if(weather!=='Clear')assert.equal(p.sunColor.getHex(),0xf6f7f8)
       for(const channel of ['r','g','b'] as const){
         assert.ok(Math.abs(p.sunColor[channel]-prev.sunColor[channel])<.02)
         assert.ok(Math.abs(p.fogColor[channel]-prev.fogColor[channel])<.025)

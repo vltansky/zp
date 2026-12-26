@@ -49,7 +49,8 @@ export const puddleSurface=(ruts:boolean)=>`
      film=max(film,pool*.96);
      roughnessFactor=mix(roughnessFactor,.035,pool);
      // A thin sheet of slightly silty water over soaked asphalt.
-     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5+vec3(.0045,.004,.003),pool);
+     // White paint still shows through it.
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5+vec3(.0045,.004,.003),pool${ruts?'*(1.-.8*marking)':''});
    }
  }`
 export const puddleNormal=`

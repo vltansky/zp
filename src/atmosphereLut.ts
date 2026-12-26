@@ -23,9 +23,10 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   const {altitude,day,twilight,glow,fogColor,airTint,sunColor,skyColor}=profile
   const clear=weather==='Clear'?1:0
   const overcast=weather==='Overcast'?1:0
-  // Steady rain falls from a closed grey deck: hide most of the blue panorama.
-  // A thunderhead keeps its clouds, which the lightning has to light.
-  const deck=weather==='Rain'?.8*Math.min(1,day+twilight*.6):0
+  // Rain and mist blur the cloud layer of cloudDeck.ts. Dry cloud keeps its
+  // folds, and so does a thunderhead, which the lightning has to light.
+  const veil=weather==='Rain'?.62:weather==='Mist'?.8:weather==='Overcast'?.12:weather==='Storm'?.2:0
+  const deck=veil*Math.min(1,day+twilight*.6)
   const lowSun=clear*smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
   const dusk=clear*Math.max(glow,twilight)
 
@@ -43,7 +44,7 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   const goldB=sunB*.5+.10
 
   // Zenith sky target for upper-elevation rows so high sky stays clean.
-  const zenithScale=(.18+.82*day+.22*twilight)*(1-.5*deck)
+  const zenithScale=(.18+.82*day+.22*twilight)*(1-.4*(weather==='Rain'?day:0))
   const zenR=skyColor.r*zenithScale
   const zenG=skyColor.g*zenithScale
   const zenB=skyColor.b*zenithScale
@@ -148,6 +149,9 @@ export class AtmosphereLut{
   readonly height=ATMOSPHERE_LUT_HEIGHT
   readonly data=new Uint8Array(ATMOSPHERE_LUT_WIDTH*ATMOSPHERE_LUT_HEIGHT*4)
   readonly texture:T.DataTexture
+  // The bytes on screen when the weather turned, and those it turns into.
+  private from?:Uint8Array
+  private goal?:Uint8Array
   private lastHour=NaN
   private lastWeather=''
   private updates=0
@@ -171,10 +175,31 @@ export class AtmosphereLut{
     if(hour===this.lastHour&&weather===this.lastWeather)return false
     this.lastHour=hour
     this.lastWeather=weather
-    fillAtmosphereLut(this.data,hour,weather)
+    fillAtmosphereLut(this.goal??this.data,hour,weather)
     this.texture.needsUpdate=true
     this.updates++
     return true
+  }
+
+  // Start a crossfade from whatever is shown now.
+  hold(){
+    this.from=this.data.slice()
+    this.goal??=this.data.slice()
+  }
+
+  // `veil` closes the horizon haze over the whole sky, so that the panorama
+  // and the cloud layer can change places behind it.
+  blend(share:number,veil:number){
+    const {from,goal,data}=this
+    if(!from||!goal)return
+    if(share>=1){
+      data.set(goal)
+      this.from=this.goal=undefined
+    }else for(let i=0;i<data.length;i++){
+      const value=from[i]+(goal[i]-from[i])*share
+      data[i]=Math.round(i%4===3?value+(255-value)*veil:value)
+    }
+    this.texture.needsUpdate=true
   }
 
   dispose(){

@@ -424,7 +424,7 @@ async function start(){
     sun.glow=sky.glow
     sun.disc=sky.disc
     sun.stops=sky.stops
-    sun.air=sky.weather==='Clear'&&scene.fog instanceof T.FogExp2?sky.light*scene.fog.density:0
+    sun.air=scene.fog instanceof T.FogExp2?sky.light*scene.fog.density*sky.clearAir:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
     wireRows.value=canvas.height
@@ -755,7 +755,7 @@ async function start(){
     }
     if(ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
       idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
-      const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather
+      const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather&&!sky.turning
         &&canvas.width===idleWidth&&canvas.height===idleHeight
       idleMatrix.copy(idleNow);idleHour=sky.hour;idleWeather=sky.weather
       idleWidth=canvas.width;idleHeight=canvas.height

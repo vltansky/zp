@@ -30,20 +30,21 @@ export function lightingProfile(hour:number,weather:string){
   const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
   // The warm summer belongs to the sun and to the ground bounce. The sky fill
   // is blue, so shade reads neutral instead of brown. Dusk leans lilac.
-  // A rain cloud hides the blue, and the image lighting behind it is a clear
-  // sky, so the fill under rain is slightly warm to land on grey.
-  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa3b2c4:wet?0xd6d0c6:cloud?0xc5d3e4:0xceddf6),day)
+  // A closed cloud layer hides the blue and its image lighting is grey too
+  // (cloudDeck.ts), so the fill is almost neutral and a shade cool.
+  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa8b0ba:wet?0xc9cdd2:cloud?0xd2d7dc:0xceddf6),day)
   skyColor.lerp(new Color(0xbcb6e2),twilight*(cloud?.25:.65))
   const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
-  if(!cloud)groundColor.lerp(new Color(0xe2c8a0),day)
-  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xb7c3cd:0xe9d8bb),day)
+  // Without sun the street returns grey light, not the warm summer bounce.
+  groundColor.lerp(new Color(wet?0xa3a29f:cloud?0xb6b2aa:0xe2c8a0),day)
+  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xbec5ca:0xe9d8bb),day)
   fogColor.lerp(new Color(storm?0x3c4757:cloud?0x647287:0x7a789f),twilight*.82)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.
   // By eight in the morning, when the game opens, the August sun stands almost
   // thirty degrees up and lights the street nearly as white as at noon.
   const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.22,.52,altitude))
-  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xfff3e1:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.32*lowSun))
+  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xf6f7f8:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.32*lowSun))
   fogColor.lerp(new Color(0xffbb7a),.5*lowSun)
   // Ease visibility at both ends of the clear morning so moving the
   // clock never switches fog abruptly or overrides an explicit weather preset.
@@ -61,10 +62,12 @@ export function lightingProfile(hour:number,weather:string){
   // portico, crown and kerb shadows. Overcast keeps its soft fill.
   return {
     glow,hazeScale,airTint,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
-    sunIntensity:(storm?.24:cloud?.63:4.35)*day,
-    ambient:(.32+day*(cloud?2.21:.76)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
+    // What is left of the sun under cloud only models form. At .63 it still
+    // drew the shadow of every car and post.
+    sunIntensity:(storm?.12:wet?.2:cloud?.26:4.35)*day,
+    ambient:(.32+day*(cloud?2.36:.76)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
     environment:.04+day*(storm?.22:wet?.35:cloud?.29:.32)+twilight*(cloud?.045:.075),
-    background:.045+day*(storm?.27:cloud?.699:1.22)+twilight*(cloud?.13:.24)
+    background:.045+day*(storm?.27:wet?.76:cloud?.82:1.22)+twilight*(cloud?.13:.24)
   }
 }
 

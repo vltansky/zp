@@ -177,10 +177,10 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     courtyardBusy=false
     if(!sky.quality||!probesEnabled){roaming.reset();return}
     const quarter=Math.round(sky.hour*4)
-    if(sky.weather!==lastWeather||quarter!==lastQuarter){
-      lastWeather=sky.weather
+    if(sky.look!==lastWeather||quarter!==lastQuarter){
+      lastWeather=sky.look
       lastQuarter=quarter
-      lastKey=sky.weather+':'+quarter
+      lastKey=sky.look+':'+quarter
     }
     const key=lastKey
     const radius=Math.hypot(eye.x,eye.z+145)
