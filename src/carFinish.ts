@@ -529,7 +529,7 @@ export function contactPatch(){
   const across=[0,65,128,191,256],along=[0,143,256,369,512]
   for(let i=0;i<25;i++)uv.setXY(i,across[i%5]/256,1-along[Math.floor(i/5)]/512)
   function update(x:number,y:number,z:number,yaw:number,model:number,support:WheelSupport,road:Surface){
-    const [front,rear,half]=tracks[model],scale=model===7?.89:1
+    const [front,rear,half]=tracks[model],scale=model===7?.89:model===8?.81:1
     const sin=Math.sin(yaw),cos=Math.cos(yaw)
     mesh.position.set(x,y,z)
     mesh.rotation.y=-yaw

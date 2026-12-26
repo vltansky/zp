@@ -8,7 +8,7 @@ import {serverFor} from './servers.mjs'
 const server=await serverFor(process.argv[2],'dev')
 const url=new URL('qa/showroom.html',server.game).href
 try{
-const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець']
+const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець']
 await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:640,height:400}})
   page.setDefaultTimeout(300_000)

@@ -29,7 +29,7 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 
 // Relative arcade weights follow the garage order. A fixed boundary has
 // effectively infinite mass, even when it is a narrow post.
-const mass=[1.05,1,.78,1.25,.72]
+const mass=[1.05,1,.78,1.25,.72,.65]
 
 // The weights in traffic.ts, trams.ts and blockContact.ts tell bodies apart.
 const kind=(t?:Target):Impact['kind']=>!t?'wall':t.axis?'tram':t.mass<.5?'prop':t.mass>=3?'bus':'car'

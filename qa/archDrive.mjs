@@ -33,7 +33,7 @@ await withBrowser(async browser=>{
       jump({...city.places[0],p:[x-v*4,z+u*4],target:[x,z]})
       const point=d=>[x+v*d,z-u*d],along=()=>(p.x-x)*v-(p.z-z)*u
       const runs=[]
-      for(const dir of [1,-1])for(const model of [0,1,2,3,4])for(const shift of [0,.45,-.45]){
+      for(const dir of [1,-1])for(const model of [0,1,2,3,4,5])for(const shift of [0,.45,-.45]){
         const yaw=Math.atan2(dir*v,dir*u),start=dir>0?-6:length+6,end=dir>0?length+4:-4
         // Begin at the farthest clear spot within 6 m of the mouth on
         // this axis. A garage row or a fence can stand right outside.

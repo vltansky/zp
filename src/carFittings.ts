@@ -10,6 +10,8 @@ const finishes={
   steel:[0xb4b5b2,.3,.86,0,0],
   silver:[0x929390,.42,.45,.5,0],
   alloy:[0xc3c6c9,.24,.8,.6,0],
+  // Wheels of the sixties, brushed over by the owner.
+  ivory:[0xcfc8b2,.42,0,.6,0],
   tyre:[0x1b1b1c,.93,0,0,0],
   tread:[0x141414,.97,0,0,0],
   rubber:[0x19191a,.82,0,.12,0],

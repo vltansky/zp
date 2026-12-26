@@ -160,8 +160,9 @@ test('the camera, sound and plume scale with the burn',()=>{
   assert.equal(quiet.hiss,0);assert.equal(quiet.rumble,0)
   const loud=nitroMix(1,true),soft=nitroMix(.3,true)
   assert.ok(loud.hiss>soft.hiss&&loud.band>soft.band&&loud.hiss<.1)
-  assert.equal(tailpipes.length,5,'one pipe per playable model')
-  for(const [x,y,z] of tailpipes)assert.ok(Math.abs(x)<.6&&y>.15&&y<.35&&z>1.8,'behind and below the bumper')
+  assert.equal(tailpipes.length,6,'one pipe per playable model')
+  // The ZAZ-965 is 3.33 m long, the others are longer by 40 cm and more.
+  for(const [i,[x,y,z]] of tailpipes.entries())assert.ok(Math.abs(x)<.6&&y>.15&&y<.35&&z>(i===5?1.6:1.8),'behind and below the bumper')
 })
 test('the controls reference lists nitro for keyboard and pad',()=>{
   const rows=Object.fromEntries(bindings.map(([name,list])=>[name,Object.fromEntries(list)]))

@@ -6,7 +6,7 @@ import {cityChat} from './cityChat.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
-import {code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
+import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
 import {sendBudget} from './sendBudget.ts'
@@ -353,7 +353,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
-        const state={x:at.x,y:at.y,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),model:p.drive&&!seat?p.model:-1,
+        const state={x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)

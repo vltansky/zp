@@ -27,9 +27,10 @@ export function chooserKey(code:string,focus:number,enabled:boolean[]):Choice|un
   const n=enabled.length
   if(code==='Escape'||code==='KeyV')return {close:true}
   if(code==='Enter'||code==='NumpadEnter'||code==='Space')return enabled[focus]?{pick:focus}:undefined
-  const digit=/^(?:Digit|Numpad)([1-9])$/.exec(code)
+  const digit=/^(?:Digit|Numpad)(\d)$/.exec(code)
   if(digit){
-    const i=+digit[1]-1
+    // 0 follows 9 on the keyboard and picks the tenth card.
+    const i=(+digit[1]+9)%10
     return i<n&&enabled[i]?{pick:i}:undefined
   }
   const step=code==='ArrowRight'||code==='ArrowDown'||code==='Tab'?1:code==='ArrowLeft'||code==='ArrowUp'?-1:0

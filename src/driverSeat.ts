@@ -43,11 +43,18 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
     for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
     return made
   }
-  const parts:T.BufferGeometry[]=[],dashParts:T.BufferGeometry[]=[]
+  const parts:T.BufferGeometry[]=[],dashParts:T.BufferGeometry[]=[],low:T.BufferGeometry[]=[]
   for(const x of [-.32,.32]){
-    parts.push(new RoundedBoxGeometry(.482,.49,.113,2,.045).rotateX(.17).translate(x,.72,.213))
+    const back=new RoundedBoxGeometry(.482,.49,.113,2,.045).rotateX(.17).translate(x,.72,.213)
+    parts.push(back)
     parts.push(new RoundedBoxGeometry(.25,.185,.116,2,.04).translate(x,1.006,.265))
+    // The 965 has low seats without head rests, and its rear bench sits
+    // between the wheel arches right in front of the engine.
+    low.push(back.clone())
   }
+  low.push(new RoundedBoxGeometry(1.06,.30,.13,2,.06).translate(0,.72,.86),
+    new RoundedBoxGeometry(1.06,.05,.26,1,.02).translate(0,.80,1.02),
+    new RoundedBoxGeometry(1.13,.068,1.13,1,.021).translate(0,.474,-.065))
   parts.push(new RoundedBoxGeometry(1.14,.33,.155,2,.065).translate(0,.678,.946))
   dashParts.push(new RoundedBoxGeometry(1.135,.18,.262,1,.041).translate(0,.754,-.55))
   dashParts.push(new T.TorusGeometry(.153,.017,8,30).rotateX(-.42).translate(-.32,.792,-.298).toNonIndexed())
@@ -55,13 +62,14 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
   parts.push(new RoundedBoxGeometry(1.12,.342,.056,1,.024).translate(0,.579,1.605))
   parts.push(new RoundedBoxGeometry(1.13,.068,1.62,1,.021).translate(0,.474,.18))
   // Apart from the seats: the cabin view swaps this plain dash for a detailed one.
-  const seats=mergeGeometries(parts),dash=mergeGeometries(dashParts)
+  const seats=mergeGeometries(parts),lowSeats=mergeGeometries(low),dash=mergeGeometries(dashParts)
   // Only the upper body is visible over the dashboard. Keep shoes and
   // shins within the floor pan instead of protruding under the car.
   const seated=shoeless(driver)
   figure={shape:shoeless(forward),cloth:occupant}
   for(const [index,body] of choices.entries()){
-    const zaz=index===2
+    // Our own bodies show their metal from within.
+    const own=!!body.userData.own,small=body.name==='ЗАЗ-965 Запорожець'
     body.traverse(o=>{
       if(!(o instanceof T.Mesh))return
       const m=o.material
@@ -75,7 +83,7 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
       pane.depthWrite=true
       o.renderOrder=1
     })
-    if(zaz){
+    if(own){
       // The shell is one-sided, so give the cabin its trim from within.
       const shell=body.children.find((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh&&o.material.name==='ZAZ enamel')
       if(shell){
@@ -91,9 +99,9 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
         // Boot walls hide the backs of the tail lamps. The floor and the bars
         // behind the bumpers cast the shadow in place of the 28,000 triangles
         // of trim, which would be drawn once more into the shadow map.
-        const boxes=[-.645,.645].map(x=>new T.BoxGeometry(.13,.28,.03).translate(x,.64,1.56))
-        boxes.push(new T.BoxGeometry(1.34,.03,1.46).translate(0,.30,0),new T.BoxGeometry(.8,.03,3.1).translate(0,.31,0))
-        for(const z of [-1.69,1.66])boxes.push(new T.BoxGeometry(1.2,.14,.06).translate(0,.45,z))
+        const boxes=[-.645,.645].map(x=>new T.BoxGeometry(.13,.28,.03).translate(small?x*.8:x,.64,small?1.36:1.56))
+        boxes.push(new T.BoxGeometry(small?1.22:1.34,.03,small?1.26:1.46).translate(0,.30,small?-.14:0),new T.BoxGeometry(small?.7:.8,.03,small?2.8:3.1).translate(0,.31,0))
+        for(const z of small?[-1.52,1.50]:[-1.69,1.66])boxes.push(new T.BoxGeometry(small?1:1.2,.14,.06).translate(0,.45,z))
         const frame=new T.Mesh(mergeGeometries(boxes),cloth)
         frame.name='Frame'
         frame.castShadow=true
@@ -104,14 +112,14 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
     const passenger=new T.Mesh(seated,occupant)
     passenger.rotation.y=Math.PI/2
     passenger.scale.setScalar(.85)
-    passenger.position.set(-.32,zaz?.593:index===0?.568:.506,.047)
+    passenger.position.set(-.32,small?.565:own?.593:index===0?.568:.506,.047)
     passenger.name='Seated driver'
     body.add(passenger)
     if(index!==0){
-      const seatsMesh=new T.Mesh(seats,cloth)
+      const seatsMesh=new T.Mesh(small?lowSeats:seats,cloth)
       const dashMesh=new T.Mesh(dash,cloth)
       dashMesh.name='Plain dash';seatsMesh.name='Plain seats'
-      if(zaz)seatsMesh.position.y=dashMesh.position.y=.08
+      if(own)seatsMesh.position.y=dashMesh.position.y=small?.05:.08
       body.add(seatsMesh,dashMesh)
     }
   }
