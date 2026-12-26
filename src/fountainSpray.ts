@@ -1,3 +1,4 @@
+import {winter} from './season.ts'
 import {poolMirror} from './poolMirror.ts'
 import {waterFilaments} from './waterFilaments.ts'
 import * as T from 'three'
@@ -100,6 +101,8 @@ export function fountainSpray(x:number,y:number,z:number,jets:Jet[]=[upright(0,0
   jet.rotation.y=yaw
   if(streams||jets.some(j=>pulsing(j)&&j.crest-j.height>=.8))jet.add(waterFilaments(jets,streams))
   jet.add(splashRings(jets))
+  // No fountain runs in the frost.
+  if(winter)jet.visible=false
   return jet
 }
 
@@ -177,4 +180,10 @@ poolSurface.onBeforeCompile=shader=>{
     // Underwater floods after dusk; the caustic web shows on the bed.
     totalEmissiveRadiance+=poolNight*vec3(.05,.22,.3)*(.45+1.4*poolLight);
   `)
+}
+// The basins are drained for the winter and fill with snow.
+if(winter){
+  poolSurface.onBeforeCompile=()=>{}
+  poolSurface.customProgramCacheKey=()=>'pool-in-snow'
+  poolSurface.roughness=.9
 }

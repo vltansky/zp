@@ -1,3 +1,4 @@
+import {winter} from './season.ts'
 import {openYard} from './khortytsia/plans/horseTheatre.ts'
 import {atWorks} from './works/plan.ts'
 import * as T from 'three'
@@ -164,7 +165,7 @@ void main(){
   float d=length(cameraPosition-location);
   vec3 base=pow(paint,vec3(2.2));
   // Bitumen and old slate are darker than the lit walls around them.
-  if(n.y>.5)base*=.8;
+  if(n.y>.5)${winter?'base=vec3(.7,.745,.81);':'base*=.8;'}
   float facing=max(dot(n,sunVector),0.)*(1.-.75*rain);
   float side=.5+.62*facing+.12*n.y;
   vec3 lit=vec3(0.);

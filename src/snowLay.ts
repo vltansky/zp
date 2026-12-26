@@ -1,0 +1,49 @@
+import * as T from 'three'
+import {winter} from './season.ts'
+import {snowPowder,snowRule} from './snowCover.ts'
+
+// Lays the snow of snowCover.ts inside Three's shader chunks. Kept apart from it
+// so that the workers, which build geometry, do not carry the shader library.
+const lay=(rough:string)=>`
+#ifndef SNOW_OWN
+{
+  vec3 snowUp=viewMatrix[1].xyz;
+  float snowFace=dot(nonPerturbedNormal,snowUp);
+  if(snowFace>.2&&snowRule.x>0.&&diffuseColor.a>.6){
+    vec3 snowAt=cameraPosition+vec3(dot(viewMatrix[0].xyz,-vViewPosition),dot(viewMatrix[1].xyz,-vViewPosition),dot(viewMatrix[2].xyz,-vViewPosition));
+    float snowLay=0.;
+    #if defined(USE_CLEARCOAT)
+      // A driven car keeps it on the flat of the roof and loses it elsewhere.
+      snowLay=.93*smoothstep(.955,.992,snowFace);
+    #elif defined(ALPHA_TO_COVERAGE)
+      // Needles and stems: it catches on the upper side of each spray.
+      snowLay=.62*smoothstep(.2,.85,snowFace)*smoothstep(.25,.7,snowNoise(snowAt.xz*2.3+snowAt.y*1.9));
+    #else
+      float snowRag=(snowNoise(snowAt.xz*3.1+snowAt.y)-.5)*.34+(snowNoise(snowAt.xz*13.+snowAt.y*5.)-.5)*.16;
+      snowLay=smoothstep(.5,.74,snowFace+snowRag);
+    #endif
+    snowLay*=snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
+    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.92+.1*snowNoise(snowAt.xz*.7)),snowLay);
+    ${rough}
+  }
+}
+#endif
+`
+const helpers=`
+uniform vec4 snowRule;
+float snowHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float snowNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(snowHash(i),snowHash(i+vec2(1.,0.)),f.x),mix(snowHash(i+vec2(0.,1.)),snowHash(i+1.),f.x),f.y);
+}
+`
+if(winter){
+  const chunks=T.ShaderChunk as Record<string,string>
+  const patch=(kind:'physical'|'lambert',rough:string)=>{
+    chunks[`lights_${kind}_fragment`]=lay(rough)+chunks[`lights_${kind}_fragment`]
+    chunks[`lights_${kind}_pars_fragment`]=helpers+chunks[`lights_${kind}_pars_fragment`]
+  }
+  patch('physical','roughnessFactor=mix(roughnessFactor,.94,snowLay);metalnessFactor*=1.-snowLay;')
+  patch('lambert','')
+  for(const name of ['physical','standard','lambert'] as const)T.ShaderLib[name].uniforms.snowRule=snowRule
+}

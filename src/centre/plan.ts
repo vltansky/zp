@@ -1,3 +1,4 @@
+import {winter} from '../season.ts'
 import type {Barrier,Disc} from '../khortytsia/plan.ts'
 import type {MapDetail} from '../mapDetail.ts'
 import type {Area,Building,City,Point} from '../types.ts'
@@ -35,6 +36,8 @@ const fairCars=Array.from({length:18},(_,i)=>({s:10+Math.floor(i/2)*7,t:i%2?10.4
 /** Boards along both walks into the park and above the low wall of the square. */
 export const boards:readonly [x:number,z:number,yaw:number][]=(()=>{
   const out:[number,number,number][]=[]
+  // The New Year fair takes the square, the painters are away until spring.
+  if(winter)return out
   const row=(a:Point,b:Point,off:number,from:number,to:number)=>{
     const u=unit(b[0]-a[0],b[1]-a[1]),at=frame(a,u)
     // The pictures look at the walk: +z of the board faces back over the offset.
@@ -48,7 +51,7 @@ export const boards:readonly [x:number,z:number,yaw:number][]=(()=>{
   return out
 })()
 /** Children's cars for hire at the entrance to the park, August 2016. */
-export const toyCars:readonly [x:number,z:number,yaw:number,tint:number][]=[
+export const toyCars:readonly [x:number,z:number,yaw:number,tint:number][]=winter?[]:[
   [1419.4,488.2,.5,0xd9b21f],[1417.6,490.4,.8,0x2b2d31],[1415.6,492.6,.35,0xb3282b],[1421.4,486,.7,0x2f5fa8]]
 export const toyTent:Point=[1424.2,482.4]
 

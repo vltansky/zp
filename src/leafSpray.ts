@@ -3,6 +3,8 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {random} from './geography.ts'
 import {uploadOnce} from './uploadOnce.ts'
+import {winter} from './season.ts'
+import {snowyShoot} from './winterCrown.ts'
 
 // A repeatable fan of small shoots replaces miniatures of whole trees on
 // low branches. Bake it once so crossed layers still use one instanced draw.
@@ -20,7 +22,8 @@ export function leafSpray(outer=false){
       next.width=next.height=Math.floor(levels.at(-1)!.width/2)
       levels.push(next)
     }
-    paint(sprig(levels))
+    if(winter)snowyShoot(levels)
+    else paint(sprig(levels))
     map.mipmaps=levels
     map.generateMipmaps=false
     // Same as uploadOnce, for every level.
@@ -29,7 +32,8 @@ export function leafSpray(outer=false){
       map.onUpdate=null
     }
   }else{
-    paint(draw(c))
+    if(winter)snowyShoot([c])
+    else paint(draw(c))
     uploadOnce(map)
   }
   return map

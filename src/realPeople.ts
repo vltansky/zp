@@ -5,6 +5,8 @@ import {figureShader} from './figure.ts'
 import {pedestrianLimit} from './footTraffic.ts'
 import {rematrix} from './instanceTint.ts'
 import {loadModel} from './models.ts'
+import {winter} from './season.ts'
+import {jacket,winterCoat} from './winterCoat.ts'
 
 // Passers-by from Microsoft Rocketbox, fitted to Sam's skeleton by
 // data/rocketbox_people.mjs. They read the same poses as he does.
@@ -60,6 +62,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         }
         diffuseColor.a=1.;
       `)
+      if(winter)winterCoat(s,`position*${unit}`,'shirtDye.rgb',true)
     }
   }
   bend(depth,'real-person-depth')
@@ -117,6 +120,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
       }
     },
     add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,shirt:T.Color|undefined){
+      if(winter)shirt=jacket(kind*977+(shirt?.getHex()??0))
       const pool=distance<realNear?kinds[kind].near:kinds[kind].far,i=pool.mesh.count++
       rematrix(pool.mesh.instanceMatrix,i,root)
       pool.room.expandByPoint(spot.setFromMatrixPosition(root))

@@ -21,6 +21,10 @@ export const gestures=[
 
 export const presets=[['Світанок',6],['Ранок',9],['День',13],['Вечір',19.5],['Ніч',23]] as const
 export const forecasts=[['Clear','sun','Ясно'],['Overcast','cloud','Хмарно'],['Rain','rain','Дощ'],['Storm','storm','Гроза'],['Mist','mist','Туман']] as const
+// A December day lasts from 7:25 to 15:55, and what falls is snow.
+export const winterPresets=[['Світанок',7.5],['День',12],['Сутінки',15.75],['Вечір',18.5],['Ніч',23]] as const
+export const winterNames:Partial<Record<string,readonly [icon:string,name:string]>>={Rain:['snow','Снігопад'],Storm:['snow','Хуртовина']}
+export const seasons=[['summer','sun','Літо'],['winter','snow','Зима']] as const
 
 export const bindings:[string,[string,string][]][]=[
   ['Рух',[['W A S D','Рух і керування'],['↑ ↓ ← →','Рух стрілками'],['Миша','Огляд'],['Shift','Біг'],['Пробіл','Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти, або ручник']]],

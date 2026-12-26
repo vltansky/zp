@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import {planterCenters} from './civicPlan.ts'
 import * as T from 'three'
 import {distance,inArea,nearest,random,size,type Cell,type World} from './geography.ts'
@@ -41,7 +42,7 @@ function annuals(){
   }
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
-  const m=new T.MeshLambertMaterial({map,alphaTest:.31,side:T.DoubleSide,alphaToCoverage:true})
+  const m=untilSpring(new T.MeshLambertMaterial({map,alphaTest:.31,side:T.DoubleSide,alphaToCoverage:true}))
   // Blue stores petal intensity alone. Mipmaps average it linearly with
   // the foliage, so small blooms retain their tint along the road.
   // The original leaf palette has about 20% as much linear blue as green.

@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import * as T from 'three'
 import {courtyardFlowers,type Species} from './herbaceous.ts'
 import {plantGeometry} from './petals.ts'
@@ -8,7 +9,7 @@ import {HOME} from './profiles.ts'
 const protectedAreas=new Set(['pitch','sand','playground','water','parking','flowerbed','pedestrian'])
 
 function material(from:number,to:number){
-  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const m=untilSpring(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   // Both stands share one program; the fade range is a uniform.
   const fade={value:new T.Vector2(+from.toFixed(1),+to.toFixed(1))}
   m.customProgramCacheKey=()=>'petals'

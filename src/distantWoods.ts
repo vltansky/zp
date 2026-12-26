@@ -4,6 +4,7 @@ import {leaves} from './foliage.ts'
 import {layeredSummits,summits} from './woodland.ts'
 import {directionalHaze,project,sampling} from './horizonShader.ts'
 import {riverWater} from './riverWater.ts'
+import {winter} from './season.ts'
 
 const vertex=sampling+project+`
 attribute vec4 summit;
@@ -45,6 +46,7 @@ void main(){
   if(a<.01)discard;
   float d=length(cameraPosition.xz-location.xz);
   vec3 green=mix(vec3(.018,.034,.016),vec3(.14,.185,.071),clamp(c.g*1.7,0.,1.));
+  ${winter?'green=mix(vec3(.12,.11,.115),vec3(.44,.47,.53),clamp(c.g*1.9,0.,1.));':''}
   green*=shade*(.48+.89*leaf.y);
   gl_FragColor=vec4(aerialVeil(green,horizonHaze(haze,location,d),daylight,rain,d),a);
   #include <tonemapping_fragment>

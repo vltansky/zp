@@ -3,6 +3,7 @@ import {underCanopy} from './platforms.ts'
 import {audioGestures} from './audioGestures.ts'
 export {audioGestures}
 import {roadWetness} from './engineMix.ts'
+import {winter} from './season.ts'
 import {damp,rainfall} from './wetness.ts'
 import {streetLife,wings} from './streetLife.ts'
 import {takeoffs} from './localBirds.ts'
@@ -39,10 +40,15 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
   const sources=soundSources(world,trees),around=surroundings(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
-  const loudness=.82
+  const loudness=winter?.64:.82
   const master=audio.createGain()
   master.gain.value=0
-  field.node.connect(master).connect(audio.destination)
+  if(winter){
+    // Fresh snow swallows the high end of a street and most of its echo.
+    const hush=audio.createBiquadFilter()
+    hush.type='lowpass';hush.frequency.value=5200;hush.Q.value=.4
+    field.node.connect(master).connect(hush).connect(audio.destination)
+  }else field.node.connect(master).connect(audio.destination)
   const space=streetAcoustics(world),echo=reflections(audio,field.node,master)
   const pool=seatPool(seats,seatStride),gust=gusts(),step=cadence()
   const birds=birdSchedule(world,Math.random)
@@ -102,7 +108,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const items=sources(p),{open,traffic}=around(p.x,p.z)
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
       const room=space(p.x,p.z,p.y)
-      echo(p.belowStreet?1:room.reflection)
+      echo(p.belowStreet?1:room.reflection*(winter?.35:1))
       const wind=gust(t,dt)
       const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
       wet=roadWetness(wet,rain?1:damp.value,dt)
@@ -141,7 +147,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       if(activity?.latch)fire(activity.latch)
       if(activity?.phrase)fire(activity.phrase)
       if(activity?.quiet)birds.reset()
-      const call=activity?.quiet?undefined:birds.tick(t,p,items,hour,rain)
+      const call=activity?.quiet||winter?undefined:birds.tick(t,p,items,hour,rain)
       if(call)fire(call)
       if(nearby)fire(nearby)
       if(local?.shots)fire(local.shots)

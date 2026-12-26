@@ -22,6 +22,8 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
+import {winter} from './season.ts'
+import {groundSnow,ownSnow} from './snowCover.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_wear.webp'
 import normal from '../assets/asphalt_normal.png'
@@ -148,7 +150,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     map=uploadOnce(new T.CanvasTexture(upload))
   }
   map.anisotropy=Math.min(4,device.anisotropy)
-  const m=new T.MeshStandardMaterial({map,roughness:.88})
+  const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.88}))
   m.userData.page=true
   // The stream releases the page material and its base mask on eviction.
   // Generated wear masks follow their page. The blank and scans stay shared.
@@ -587,6 +589,7 @@ ${pavingYears}
  if(uGroundA.x>.5){
    ${stoneWash}
  }
+ ${winter?groundSnow:''}
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
  float exposure=mix(groundMask.a,1.,water);
@@ -609,6 +612,8 @@ ${pavingYears}
  vec3 key=max(directionalLights[0].color,vec3(.0001));
  float balance=.52*sunny*smoothstep(.2,.36,key.b/key.r)*(1.-water)*smoothstep(.2,.8,m.g+m.b);
  vec3 grey=mix(vec3(1.),dot(key,vec3(.2126,.7152,.0722))/key,balance);
+ ${winter?`// Snow in shade is blue: it returns the sky and nothing else.
+ reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.9,.98,1.12),snowLay);`:''}
  reflectedLight.directDiffuse*=grey;
  reflectedLight.directSpecular*=grey;
  // The baked footprint belongs to the street, independent of camera orbit
@@ -644,7 +649,8 @@ ${pavingYears}
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
  roughnessFactor=mix(mix(pavingFinish,.64-.12*damp,marking),.12,water);
- ${puddleSurface(true)}`)
+ ${puddleSurface(true)}
+ ${winter?'roughnessFactor=mix(roughnessFactor,mix(.93,.62,smoothstep(.3,.75,m.g+paint)*(1.-.5*snowLay*_wear.g)),snowLay);':''}`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
@@ -704,6 +710,7 @@ ${pavingYears}
    // Still water hides the aggregate completely.
    bump=mix(bump,ripple*.012,pool);
  }${puddleNormal}
+ ${winter?'bump=mix(bump,bump*.18+snowSlope,snowLay);':''}
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
  if(uGroundA.x>.5){
    vec3 faceNormal=_rFN,weightsRock=_rW,rp=_rRP;

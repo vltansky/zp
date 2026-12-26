@@ -37,6 +37,7 @@
 | Мини-игры | `src/games/index.ts` |
 | Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts` |
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
+| Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/npcSync.ts`, `relay/` |

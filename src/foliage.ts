@@ -2,6 +2,9 @@ import {leafSpray} from './leafSpray.ts'
 import {crownLamps} from './lampGrid.ts'
 import {device} from './deviceProfile.ts'
 import {patientImage} from './retry.ts'
+import {winter} from './season.ts'
+import {ownSnow} from './snowCover.ts'
+import {crownPixels} from './winterCrown.ts'
 import {canopyCards} from './crownGeometry.ts'
 import * as T from 'three'
 import {texture} from './surface.ts'
@@ -35,8 +38,25 @@ const volume=texture(shape,false)
 const diffuseSrcs=[oak,linden,lindenAlt,beech,fir,chestnut,acacia,maple,elm,poplar,birch,mulberry]
 const maps=[oakNormal,lindenNormal,lindenAltNormal,beechNormal,firNormal,chestnutNormal,acaciaNormal,mapleNormal,elmNormal,poplarNormal,birchNormal,mulberryNormal]
 
+const conifer=4
+// Bare crowns share the size and the slots of the leaf pictures. Their pixels
+// arrive with the array below, which draws each species once.
+const bareSize=device.mobile?256:512
+const bareCrowns=winter?diffuseSrcs.map((_,i)=>{
+  if(i===conifer)return
+  const map=new T.DataTexture(new Uint8Array(bareSize*bareSize*4),bareSize,bareSize)
+  map.colorSpace=T.SRGBColorSpace
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.anisotropy=Math.min(4,device.anisotropy)
+  map.needsUpdate=true
+  return map
+}):[]
+
 // Rooted grass has no crown. Its lighting remains independent of the canopy.
 export const upright:T.Material['onBeforeCompile']=s=>{
+  // Grass lies under the snow.
+  if(winter)s.vertexShader=s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ngl_Position=vec4(2.,2.,2.,1.);')
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',
     '#include <normal_fragment_begin>\nnormal=mat3(viewMatrix)*vec3(0.,1.,0.);')
 }
@@ -149,16 +169,27 @@ export const leafShadow=(m:T.Material)=>shadows.get(m)
 // sunlit crowns measured a hue of 51 to 60 degrees, where summer leaves sit
 // near 80 to 95. Take the red out here, so every leaf material agrees and the
 // sun can keep its colour. Amber evenings still come from the light.
-const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
+const summerLeaf=winter?'':'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
 // The palest texels are washed-out highlights of the source pictures. In low sun
 // they turned crown tops cream, so hold them to a sunlit olive.
-const paleLeaf='{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffuseColor.rgb=mix(diffuseColor.rgb,pale*vec3(.98,1.04,.42),.75*smoothstep(.06,.2,pale))/(1.+2.4*pale);}'
+const paleLeaf=winter?'':'{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffuseColor.rgb=mix(diffuseColor.rgb,pale*vec3(.98,1.04,.42),.75*smoothstep(.06,.2,pale))/(1.+2.4*pale);}'
 // One tone per tree, from its place: `hue` runs from cool -1 to dusty 1. Cards
 // and shoots of a tree share it. In August a chestnut browned by leaf miner
 // stands next to a fresh one, so the range is wide.
-const crownTone='(hue>0.?mix(vec3(1.),vec3(1.11,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
+const crownTone=winter?'vec3(1.+.12*hue)':'(hue>0.?mix(vec3(1.),vec3(1.11,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
 // Light passing through a leaf comes out green, not yellow.
-const throughLeaf='vec3(.58,.88,.3)'
+const throughLeaf=winter?'vec3(0.)':'vec3(.58,.88,.3)'
+// Mips average a twig with the sky beside it and drop it under the alpha test.
+// Raise the coverage with the level, so a far crown thins out and never vanishes.
+const twigCover=(uv:string)=>winter?`
+    {vec2 texel=max(abs(dFdx(${uv})),abs(dFdy(${uv})))*${bareSize}.;
+    diffuseColor.a*=1.+.85*max(0.,log2(max(texel.x,texel.y)));}`:''
+// Needles stay. Snow lies on them in clumps, more towards the top.
+const snowyFir=(uv:string)=>winter?`{
+      float load=clumpHash(floor(${uv}*vec2(46.,70.))).x*.5+clumpHash(floor(${uv}*vec2(19.,31.))).x*.5;
+      float lit=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+      diffuseColor.rgb=mix(diffuseColor.rgb*.75,vec3(.72,.765,.84),smoothstep(.42,.72,load+3.*lit-.05));
+    }`:''
 
 // The outline of a crown, for the shoots and for the detailed leaves, so that a
 // tree keeps its shape on the way to the player. The instance names its species
@@ -225,18 +256,18 @@ const bodyNormal=`
 // texture knows which is which, so let it steer the sunlight as well.
 // A clump of leaves faces every way, so it has no common sheen: a low sun used
 // to turn whole patches of a crown beige.
-const leafSpeckle='reflectedLight.directSpecular*=.22;reflectedLight.directDiffuse*=mix(.62,1.55,smoothstep(.024,.24,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
+const leafSpeckle=winter?'reflectedLight.directSpecular*=.22;':'reflectedLight.directSpecular*=.22;reflectedLight.directDiffuse*=mix(.62,1.55,smoothstep(.024,.24,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
 
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=diffuseSrcs.map((src,i)=>{
-  const m=new T.MeshStandardMaterial({map:texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86})
+  const m=ownSnow(new T.MeshStandardMaterial({map:bareCrowns[i]??texture(src),side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86}))
   const detail=texture(maps[i],false)
   // Lobes split the even leaf mass of the Streets GL broadleaf maps. The
   // baked local crowns already carry their own limbs, gaps and inner shade,
   // and conifers keep their layered card. The Streets GL maps are also
   // greener than the dusty olive of the baked crowns: drop a quarter of
   // their saturation.
-  const lobed=i<4,dusty=i<5
+  const lobed=!winter&&i<4,dusty=!winter&&i<5
   // Shadow depth keeps the silhouette and wind sway without the 9-tap clump
   // Voronoi loop or extra volume-normal fetch; sunflecks.ts renders canopy
   // light spots separately, so all 12 species share one cheaper depth program.
@@ -284,10 +315,11 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       // Gate clump Voronoi, spray noise, and leaf normal-map relief together
       // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
       float detailFade=1.-smoothstep(45.,110.,viewDist);
+      ${i===conifer?'':twigCover('vMapUv')}
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       ${summerLeaf}
       // The street crowns carry the same August correction, see unifiedLeaves.
-      ${i===4?'':'diffuseColor.rgb*=vec3(1.46,1.18,1.33);'+paleLeaf}
+      ${i===4?winter?'diffuseColor.rgb=mix(diffuseColor.rgb*.7,vec3(.72,.765,.84),smoothstep(.02,.16,dot(diffuseColor.rgb,vec3(.3,.6,.1))));':'':winter?'':'diffuseColor.rgb*=vec3(1.46,1.18,1.33);'+paleLeaf}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -399,9 +431,9 @@ export const leaves=diffuseSrcs.map((src,i)=>{
 // Shade their leafy tips from above and scatter low sunlight through them.
 // Every shoot mesh is paired with two backed crown cards that already cast the
 // full silhouette shadow, so omit these 72 overlapping fans from shadow passes.
-export const shootLeaves=new T.MeshStandardMaterial({
+export const shootLeaves=ownSnow(new T.MeshStandardMaterial({
   map:leafSpray(true),vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:true,roughness:.91
-})
+}))
 shootLeaves.userData.thin=true
 shootLeaves.userData.noShadow=true
 // Turns each fan to the eye, tip outward, and moves it a little per tree, so a
@@ -476,7 +508,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     ${summerLeaf}
     // Measured against August 2016 street photographs, where the same road is as
     // light as here: crowns were eleven L* too dark and four a* too green.
-    diffuseColor.rgb*=vec3(1.98,1.52,1.85);
+    ${winter?'':'diffuseColor.rgb*=vec3(1.98,1.52,1.85);'}
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     vec3 viewDir=normalize(vViewPosition);${bodyNormal}
@@ -484,7 +516,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     normal=normalize(bodyN+.3*up+.35*faceDirection*normal);`:'normal=normalize(bodyN+.3*up+.35*normal);'}
   `).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     ${leafSpeckle}
-    reflectedLight.indirectDiffuse*=1.8;
+    reflectedLight.indirectDiffuse*=${winter?'1.1':'1.8'};
     #if NUM_DIR_LIGHTS > 0
       vec3 sun=directionalLights[0].direction;
       float light=smoothstep(0.,.32,dot(sun,up));
@@ -538,7 +570,9 @@ function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
     if(started||typeof Image==='undefined'||typeof document==='undefined')return Promise.resolve()
     started=true
     const stride=size*size*4,pixels=new Uint8Array(stride*depth)
-    const decoded=paths.map(src=>{
+    const bare=srgb&&winter
+    const decoded=paths.map((src,i)=>{
+      if(bare&&i!==conifer)return
       const task=patientImage(src)
       void task.catch(()=>{})
       return task
@@ -551,9 +585,19 @@ function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
       const ctx=canvas.getContext('2d',{willReadFrequently:true})!
       // WebGL2 DataArrayTexture has flipY=false; flip vertically to match TextureLoader UVs.
       ctx.translate(0,size);ctx.scale(1,-1)
+      let bareCanvas:HTMLCanvasElement|undefined
       try{
         for(let i=0;i<depth;i++){
-          const img=await decoded[i]
+          const crown=bare?bareCrowns[i]:undefined
+          if(crown){
+            const drawn=crownPixels(i,size,bareCanvas??=document.createElement('canvas'))
+            pixels.set(drawn,i*stride)
+            ;(crown.image.data as Uint8Array).set(drawn)
+            crown.needsUpdate=true
+            if(!eagerLeafPack)await yieldLeafSlice()
+            continue
+          }
+          const img=(await decoded[i])!
           ctx.clearRect(0,0,size,size)
           ctx.drawImage(img,0,0,size,size)
           pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
@@ -644,9 +688,9 @@ const unifiedVertDecode=`
 
 // Unified 12-species canopy material and shadow depth material backed by
 // DataArrayTextures, collapsing up to 12 per-species instanced draws into 1.
-export const unifiedLeaves=new T.MeshStandardMaterial({
+export const unifiedLeaves=ownSnow(new T.MeshStandardMaterial({
   side:T.DoubleSide,alphaTest:.28,alphaToCoverage:true,roughness:.86
-})
+}))
 const unifiedDepth=new T.MeshDepthMaterial({alphaTest:.5,side:T.DoubleSide})
 unifiedDepth.onBeforeCompile=s=>{
   windUniforms(s)
@@ -710,6 +754,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     // Gate clump Voronoi, spray noise, and leaf normal-map relief together
     // from 45 m to 110 m so distant crowns skip multi-tap loops and fetches.
     float detailFade=1.-smoothstep(45.,110.,viewDist);
+    ${winter?`if(speciesLayer==4.)${snowyFir('vLeafUv')}else${twigCover('vLeafUv')}`:`
     // The Streets GL photographs are twice as pale as the baked crowns: meet halfway.
     if(speciesLayer<4.5)diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9)*(speciesLayer<3.5?.62:1.);
     else diffuseColor.rgb*=1.3;
@@ -718,7 +763,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     if(speciesLayer!=4.){
       diffuseColor.rgb*=vec3(1.68,1.27,1.52);
       ${paleLeaf}
-    }else diffuseColor.rgb*=vec3(1.17,1.,1.12);
+    }else diffuseColor.rgb*=vec3(1.17,1.,1.12);`}
     if(rimFade!=0.){
       float hue=crownHue*2.-1.;
       diffuseColor.rgb*=${crownTone};
@@ -736,7 +781,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     vec3 leafClump=vec3(0.,0.,.3);
     vec3 hull=vec3(.5,.5,1.);
     bool hasHull=false;
-    if(speciesLayer<3.5){
+    if(${winter?'false':'speciesLayer<3.5'}){
       leafClump.z=.41;
       if(detailFade>0.&&diffuseColor.a>=alphaTest){
         hull=texture2D(crownNormal,vLeafUv).rgb;
@@ -769,7 +814,7 @@ ${bodyNormal}
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
       // Leaves pass light on to each other, so the shaded side of a real crown
       // is deep green, not black.
-      reflectedLight.indirectDiffuse*=mix(1.95,2.3,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
+      reflectedLight.indirectDiffuse*=${winter?'mix(.95,1.2,crownAO)':'mix(1.95,2.3,crownAO)'}*mix(vec3(.88,.98,1.),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
       reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
       ${leafSpeckle}

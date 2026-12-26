@@ -50,6 +50,7 @@ import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
+import {seasonSpot,winter} from './season.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
@@ -71,6 +72,7 @@ import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
 import {Birds} from './birds.ts'
+import {winterStreet} from './winterStreet.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
@@ -80,7 +82,7 @@ import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
-import {damp,raining} from './wetness.ts'
+import {damp,raining,slippery} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
@@ -238,7 +240,9 @@ async function start(){
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
   const noSwimmers:[]=[]
-  const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))
+  const newYear=winter?(await import('./newYear/index.ts')).newYear(world):undefined
+  if(newYear)scene.add(newYear.group)
+  const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))||!!newYear?.solid(x,z,r)
   const surface=(x:number,y:number,z:number)=>{
     const top=world.height(x,z)
     return y<top-.1&&world.wet(x,z,y)?top:undefined
@@ -288,6 +292,8 @@ async function start(){
   const grass=lawns(district),rubbish=litter(world)
   const birds=new Birds(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r),device.mobile)
   scene.add(fleetGroup,passersGroup,grass.mesh,rubbish.mesh,birds.group)
+  // Both lie under the snow.
+  if(winter)grass.mesh.visible=rubbish.mesh.visible=false
   progress(75)
   let session:ReturnType<typeof multiplayer>
   let seeded=false
@@ -336,7 +342,7 @@ async function start(){
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'april':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    arrivalPlace??(view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    arrivalPlace??(seasonSpot?{...arrival,p:[seasonSpot.x,seasonSpot.z],target:[seasonSpot.x+Math.sin(seasonSpot.yaw),seasonSpot.z-Math.cos(seasonSpot.yaw)]}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -380,7 +386,7 @@ async function start(){
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
-  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -392,7 +398,8 @@ async function start(){
   // QA captures and reduced motion keep the eye steady while walking.
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
   const frameCamera=followCamera(cam,still),swimCamera=swimView(calm)
-  const tracks=tyreTracks(road)
+  const tracks=tyreTracks(road),frost=winter?winterStreet(road):undefined
+  if(frost)scene.add(frost.group)
   const club=clubMemory(scene)
   const drink=cafeDrink()
   scene.add(garageFleet.car,bodyGroup,armsGroup,tracks.mesh,drink.group)
@@ -443,8 +450,7 @@ async function start(){
     cam.updateMatrixWorld()
     showSpans(moving.x,moving.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    grass.frame(cam)
-    rubbish.frame(cam.position)
+    if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
     shore.frame(cam,sky,0)
     // Populate dynamic instance buffers for the warm camera. Reseed at
     // the actual takeover point, which can be several blocks farther on.
@@ -592,7 +598,7 @@ async function start(){
     busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
-    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,drink.group,smokes.group,troupes],
+    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   const swimmers=swimScene(vessels.group,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
@@ -828,14 +834,14 @@ async function start(){
         if(ready){foot.reset(p);trams.reset(p);seeded=true;preroll=undefined}
       }else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
-        for(let i=0;i<n;i++)traffic.frame(seen,dt/n,raining(sky.weather))
+        for(let i=0;i<n;i++)traffic.frame(seen,dt/n,slippery(sky.weather))
         foot.frame(seen,dt)
         trams.frame(seen,dt)
       }
     }else if(seeded||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
-      for(let i=0;i<n;i++)loose.frame(seen,dt/n,raining(sky.weather))
+      for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
     }
     if(p.trip&&!ui.paused){
       followService(p)
@@ -869,13 +875,14 @@ async function start(){
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    grass.frame(cam)
-    rubbish.frame(cam.position)
+    if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
+    newYear?.frame(now*.001,cam.position,district.heads)
+    frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     garageFleet.frame(p,!traffic.worn&&(seated||!obscured),ui.paused?0:dt,road)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook,ui.rides?.seat?.place)
@@ -1009,7 +1016,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,frost,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

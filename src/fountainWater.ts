@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {time} from './surface.ts'
@@ -164,7 +165,7 @@ const foam=new T.ShaderMaterial({
       #include <colorspace_fragment>
     }`
 })
-for(const m of [sheet,foam])m.userData.noShadow=true
+for(const m of [sheet,foam])untilSpring(m).userData.noShadow=true
 
 const disc=new T.PlaneGeometry().rotateX(-Math.PI/2)
 // Open drums for overflow curtains. The bell widens 1.75× towards its foot.

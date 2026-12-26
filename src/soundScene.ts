@@ -415,7 +415,7 @@ export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:nu
   const run=Math.max(0,Math.min(1,(speed-1.7)/2.6))
   const weight=gain*(.72+.28*Math.min(1,speed/1.7)+.32*run)*(.93+.14*random())
   const pitch=.91+.18*random(),angle=side*.16
-  const soft=kind==='grass'||kind==='soil'
+  const soft=kind==='grass'||kind==='soil'||kind==='snow'
   const heel=(soft?112:kind==='stair'?190:158)*pitch
   // Compress heel-to-toe time as pace rises. Keep each contact within the
   // shared shot budget, including the last few stones settling on gravel.
@@ -427,7 +427,14 @@ export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:nu
     contact(toe*.2,1.65,frequency*pitch,frequency*.6,length,kind==='metal'?6:1,soft?.018:.004),
     contact(toe,soft?1.55:1.12,frequency*.74*pitch,frequency*.38,length*1.15,.85,.012)
   ]
-  if(kind==='gravel'){
+  if(kind==='snow'){
+    // Frost squeaks: the boot shears packed crystals in quick small breaks,
+    // higher as the weight rolls over the toe.
+    for(let i=0;i<7;i++){
+      const t=i/6,f=(1500+1900*t)*(.85+.3*random())
+      list.push(contact(.012+toe*(.15+1.25*t)+.012*random(),(.55+.75*Math.sin(Math.PI*t))*(.7+.6*random()),f,f*1.22,.032+.02*random(),3.4,.003))
+    }
+  }else if(kind==='gravel'){
     for(let i=0;i<3;i++){
       const f=1600+3100*random()
       list.push(contact(toe*(.4+i*.46+.28*random()),.65+random()*.6,f,f*.65,.046,2,.002))

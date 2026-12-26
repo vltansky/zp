@@ -11,6 +11,7 @@ import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
 import {shoreline} from '../src/shoreline.ts'
 import {Player} from '../src/motion.ts'
+import {pickSeason} from '../src/season.ts'
 
 function dimensions(bytes:Buffer){
   const extended=bytes.toString('ascii',12,16)==='VP8X'
@@ -121,12 +122,15 @@ test('inline script fits the opening page and skips excluded launches without al
   assert.ok(script.length<6000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   assert.doesNotMatch(script,/<\/script/i)
-  for(const option of ['?menu','?qa','#april','reduced']){
+  for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter']){
     const {hash,search}=new URL(option,'https://example.org/')
-    const window={}
+    const window={},dressed=new Set<string>()
+    const documentElement={classList:{toggle:(name:string,on:boolean)=>{if(on)dressed.add(name)}}}
     runInNewContext(script,{window,location:{hash,search},URLSearchParams,
-      matchMedia:()=>({matches:option==='reduced'}),document:{getElementById:()=>({})}})
+      matchMedia:()=>({matches:option==='reduced'}),document:{documentElement,getElementById:()=>({})}})
     assert.ok(!('zpArrival' in window))
+    // The loading picture and the game agree on the season.
+    assert.equal(dressed.has('winter'),pickSeason(search,undefined)==='winter')
   }
 })
 

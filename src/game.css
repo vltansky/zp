@@ -14,6 +14,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 body>#loading{background:#c5c7af url('../assets/arrival.webp') center/cover no-repeat}
 @media(orientation:portrait){body>#loading{background-image:url('../assets/arrival-portrait.webp')}}
 body>#loading{overflow:hidden}
+/* Greens turn to grey twigs, lawns and roofs to blue-white snow at dusk. */
+.winter body>#loading::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:#24406a59;-webkit-backdrop-filter:grayscale(.92) contrast(1.15) brightness(1.62);backdrop-filter:grayscale(.92) contrast(1.15) brightness(1.62)}
 .aprilView{position:absolute;inset:0;background:inherit;overflow:hidden;container-type:size}
 .aprilView>div{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,200vh);width:max(100cqw,200cqh);aspect-ratio:2;background-size:100% 100%;opacity:0}
 .aprilView>.built{opacity:1}
@@ -513,6 +515,7 @@ a{color:var(--accent)}
 #weatherClock svg{width:34px;height:34px;color:oklch(.89 .11 81)}
 #pane-world #time{margin:14px 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+#seasons{margin-bottom:12px}
 .chips button{border:1px solid var(--line);border-radius:999px;padding:0 15px;min-height:40px}
 .chips button small{color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
 .chips button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:transparent;font-weight:620}

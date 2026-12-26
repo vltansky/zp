@@ -170,6 +170,8 @@ const allowedUnculled=new Set([
   'src/tyreTracks.ts',
   'src/wheelBlur.ts',
   'src/works/skyline.ts',
+  // Falls round the camera wherever it looks, like the rain.
+  'src/snowfall.ts',
 ])
 
 test('no new src/ file disables frustum culling with frustumCulled = false',()=>{

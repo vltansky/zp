@@ -1,3 +1,5 @@
+import {winter} from './season.ts'
+import {farSnow,ownSnow} from './snowCover.ts'
 import * as T from 'three'
 import {aerial} from './aerial.ts'
 import {aerialSampling} from './aerialSampling.ts'
@@ -60,6 +62,7 @@ vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
 surf=mix(surf,vec3(.56,.53,.45),marking*.9);
 float shade=clamp(.53+noiseVal.g*1.7,.6,1.38);
 diffuseColor.rgb=mix(surf*shade*(1.-damp*.3),vec3(.016,.062,.072),water);
+${winter?`{float hard=smoothstep(.3,.8,m.g);diffuseColor.rgb=mix(mix(vec3(.8,.845,.91)*(.9+.35*noiseVal.g),vec3(.52,.555,.61),hard),diffuseColor.rgb,smoothstep(.02,.4,water));}`:''}
 `
 const swell=`
 if(water>.01){
@@ -70,7 +73,7 @@ if(water>.01){
 `
 
 function material(){
-  const m=new T.MeshStandardMaterial({map:blank,roughness:.88})
+  const m=ownSnow(new T.MeshStandardMaterial({map:blank,roughness:.88}))
   const hidden={value:new T.Vector4()}
   m.customProgramCacheKey=()=>'map-ground'
   m.onBeforeCompile=s=>{
@@ -202,7 +205,7 @@ export function* mapRelief(world:World){
   const covered=new T.DataTexture(new Uint8Array(width*height),width,height,T.RedFormat)
   covered.unpackAlignment=1
   covered.needsUpdate=true
-  const m=new T.MeshLambertMaterial()
+  const m=ownSnow(new T.MeshLambertMaterial())
   m.customProgramCacheKey=()=>'map-relief'
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{aerial:{value:aerial},covered:{value:covered},extent:{value:new T.Vector4(left*size,top*size,width*size,height*size)}})
@@ -212,7 +215,7 @@ export function* mapRelief(world:World){
     s.fragmentShader=`varying vec2 plan;uniform sampler2D aerial,covered;uniform vec4 extent;${aerialSampling}`+s.fragmentShader
       .replace('#include <map_fragment>',`if(texture2D(covered,(plan-extent.xy)/extent.zw).r>.5)discard;
         vec2 address=aerialUV(plan);
-        diffuseColor.rgb=mix(vec3(.09,.1,.055),texture2D(aerial,address).rgb*.9,aerialWeight(address));`)
+        diffuseColor.rgb=mix(vec3(.09,.1,.055),texture2D(aerial,address).rgb*.9,aerialWeight(address));${farSnow('diffuseColor.rgb')}`)
   }
   const mesh=new T.Mesh(g,m)
   mesh.name='map-relief'

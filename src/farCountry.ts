@@ -6,6 +6,7 @@ import {device} from './deviceProfile.ts'
 import {country,countryGrid} from './farGrid.ts'
 import {highVeil,sampling,directionalHaze} from './horizonShader.ts'
 import {riverWater} from './riverWater.ts'
+import {farSnow} from './snowCover.ts'
 
 const warp=`
 uniform sampler2D relief;
@@ -44,6 +45,7 @@ void main(){
     smoothstep(0.,60.,min(margin.x,margin.y)));
   vec3 land=(base*1.1+vec3(.028,.034,.018))*.84;
   land=land*vec3(1.75,1.45,1.05)+vec3(.012,.008,0.);
+  ${farSnow('land')}
   vec3 color=mix(land/(1.+1.36*land),riverWater(p,d,seconds,location.y),water);
   // Always opaque: the last filter adds the horizon band to bare sky only, so
   // a half transparent ring would show the sky without it. Appear out of haze.

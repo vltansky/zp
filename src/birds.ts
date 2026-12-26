@@ -1,3 +1,4 @@
+import {winter} from './season.ts'
 import * as T from 'three'
 import {birdShape,shapes,type BirdDetail,type Species} from './birdModel.ts'
 import {carReach,Flock,personReach,Soarers,type Bird,type Threat} from './birdFlight.ts'
@@ -129,6 +130,8 @@ export class Birds{
     }
     const flying=birdActive(hour,rain)
     for(const {species,far,most} of aloft){
+      // Swifts spend the winter in Africa.
+      if(winter&&species==='swift')continue
       const reach=this.mobile?far*.7:far
       let have=0
       for(const [id,{loft}] of this.soarers)if(loft.species===species){

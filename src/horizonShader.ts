@@ -2,6 +2,7 @@ import {riverWater,waterOverlapEnd} from './riverWater.ts'
 import {aerialSampling} from './aerialSampling.ts'
 import {farLamplight} from './farLamplight.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
+import {farSnow} from './snowCover.ts'
 
 export const sampling=`
 uniform sampler2D field;
@@ -118,6 +119,7 @@ void main(){
   float slope=clamp(.9+.4*n.x-.23*n.z,.55,1.15);
   float woods=mix(smoothstep(.08,.85,crown),crowns,.57);
   vec3 land=mix(base*1.17+vec3(.033,.037,.02),base*.64+vec3(.016,.045,.013),woods);
+  ${farSnow('land','woods')}
   land*=mix(.86,slope,.43)*(.78+.51*crowns);
   land*=mix(.83,1.,smoothstep(.0,.51,1.-wet));
   // Preserve the exposed faces when the 4 m terrain gives way to the horizon.
@@ -177,6 +179,7 @@ void main(){
   float occupied=mix(step(.57,intensity),.39,fade);
   vec3 paint=pow(finish.rgb,vec3(2.2));
   float cap=step(bays.w,y);
+  ${farSnow('paint','1.-step(.5,n.y)')}
   float floors=step(0.,y)*(1.-cap);
   float band=strip(y,.51,.585,span.y)*floors;
   float pane=strip(x,bays.z,.5,span.x)*band;

@@ -2,6 +2,7 @@ import {distance,inside,nearest,type World} from './geography.ts'
 import {paved} from './groundGrid.ts'
 import {onPaving,pavement} from './pavement.ts'
 import {finishFor,looseRoad} from './roadFinish.ts'
+import {winter} from './season.ts'
 import {strides} from './stride.ts'
 import type {Road} from './types.ts'
 
@@ -28,6 +29,7 @@ export function roadStep(r:Road){
 }
 
 export function stepSurface(w:World,x:number,z:number){
+  if(winter)return 'snow'
   const {edge,d}=w.street(x,z)
   if(edge&&d<=edge.r.w/2)return roadStep(edge.r)
   const cell=w.near(x,z)
@@ -41,5 +43,5 @@ export function stepSurface(w:World,x:number,z:number){
 // These are synthesized impressions, not recordings of particular sites.
 export const scuff={
   grass:[2800,.038,.18],soil:[790,.058,.14],gravel:[3600,.071,.15],
-  stone:[1650,.084,.093],stair:[1120,.106,.15],metal:[3100,.085,.13],asphalt:[930,.085,.11]
+  stone:[1650,.084,.093],snow:[2350,.062,.17],stair:[1120,.106,.15],metal:[3100,.085,.13],asphalt:[930,.085,.11]
 } as const

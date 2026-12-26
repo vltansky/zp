@@ -1,6 +1,7 @@
 import {nameField,savedStart} from './playerProfile.ts'
 import {icon} from './controlIcons.ts'
 import {transports} from './transport.ts'
+import {winter} from './season.ts'
 import type {Place} from './types.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Places} from './firstTrip.ts'
@@ -25,7 +26,7 @@ export function welcome(models:string[],touch:boolean,home:Place,school:Place,ap
   let editing:keyof Places|undefined
   dialog.onkeydown=e=>e.stopPropagation()
   function page(step:number,title:string,note:string){
-    dialog.innerHTML=`<header>ЗАПОРІЖЖЯ  ·  ЛІТО 2016<button>Пропустити</button></header>
+    dialog.innerHTML=`<header>ЗАПОРІЖЖЯ  ·  ${winter?'НОВИЙ 2016 РІК':'ЛІТО 2016'}<button>Пропустити</button></header>
       <h2 id="tripTitle">${title}</h2><p></p><div role="status"></div><section></section><footer></footer>`
     dialog.querySelector('p')!.textContent=note
     dialog.querySelector('button')!.onclick=()=>dialog.close()

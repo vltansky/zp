@@ -23,7 +23,7 @@ export const rainBlend={transparent:true,depthWrite:false,
 
 // Lamps and the player's beams light drops next to them, which is what makes
 // night rain visible at all.
-const lampLight=`
+export const lampLight=`
 uniform vec3 lampAt[4];
 uniform float lampPower[4];
 uniform vec3 beamAt,beamDir;

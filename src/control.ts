@@ -30,7 +30,7 @@ import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
-import {raining} from './wetness.ts'
+import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
 import type {ridePlay} from './ridePlay.ts'
 import {cabin} from './cabinView.ts'
@@ -43,7 +43,8 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {hintMode,keyHints} from './keyHints.ts'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,stepTab,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
+import {season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -253,11 +254,12 @@ export class Controls{
     <button id="requestBtn" data-short="Зміни" aria-label="Запросити зміни">${icon('pencil')}<span>Запросити зміни</span><kbd>I</kbd></button></div></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
+    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div>
     <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="Точний час"></div>
     <input id="time" type="range" aria-label="Час доби" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
-    <div class="chips" id="presets">${presets.map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
+    <div class="chips" id="presets">${(winter?winterPresets:presets).map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
     <h4>Погода й атмосфера</h4>
-    <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
+    <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
     <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button><button id="firstTrip">${icon('star')}Мій маршрут</button><button id="tour">${icon('play')}Автопроліт містом</button></div>
@@ -749,6 +751,10 @@ export class Controls{
       paint();resize()
     }
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}
+    for(const b of el('seasons').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{
+      telemetry?.used('season',b.dataset.season)
+      switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
+    }
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
     const look=el<HTMLInputElement>('sensitivity')
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
@@ -1308,7 +1314,7 @@ export class Controls{
       if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
-        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,raining(this.sky.weather))==='rescued'){
+        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,slippery(this.sky.weather))==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
           this.toast('Авто затонуло. Вас повернуто на берег')

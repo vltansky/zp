@@ -19,8 +19,12 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import sky from '../assets/sky.webp'
 import radiance from '../assets/sky-light.hdr'
 import {damp,time} from './surface.ts'
-import {raining,settleWetness,soak} from './wetness.ts'
+import {falls,settleWetness,soak} from './wetness.ts'
 import {Rain,type Shell} from './rain.ts'
+import {winter} from './season.ts'
+import {Snowfall} from './snowfall.ts'
+import {layoutSnow} from './snowCover.ts'
+import './snowLay.ts'
 import {Lightning} from './storm.ts'
 import {inCabin} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
@@ -76,7 +80,7 @@ export class Atmosphere {
   // Rain, splashes and lightning: everything a cached reflection must skip.
   drops=new T.Group()
   // Test pictures need the same drops however many random numbers came before.
-  private rain=new Rain(new URLSearchParams(globalThis.location?.search).has('qa')?random(7):Math.random)
+  private rain=new (winter?Snowfall:Rain)(new URLSearchParams(globalThis.location?.search).has('qa')?random(7):Math.random)
   private bolt=stormBolt()
   lightning=new Lightning()
   // Frame-exact captures switch wetness at once and keep the sky quiet.
@@ -164,7 +168,7 @@ export class Atmosphere {
       sun.shadow.camera.updateProjectionMatrix()
       sun.shadow.needsUpdate=true
     }
-    const wet=raining(weather),cloud=weather!=='Clear'
+    const cloud=weather!=='Clear'
     if(this.steady)settleWetness(weather)
     if(weather!==this.applied){
       this.applied=weather
@@ -190,11 +194,11 @@ export class Atmosphere {
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
     this.glow=this.reduced?0:profile.glow
     // Sunflecks need a sharp sun and its shadow map: clear weather, quality above 0.
-    setFlecks(cloud||quality===0||this.reduced?0:day)
+    setFlecks(winter||cloud||quality===0||this.reduced?0:day)
     fleckLight.sun.value.copy(this.dir)
     this.disc=cloud?0:1
     this.clearAir=cloud?0:1
-    this.rays=this.reduced||wet?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:0)
+    this.rays=this.reduced||falls(weather)?0:day*(weather==='Clear'?.8+.7*low:weather==='Mist'?.35:0)
     cloudLight.value=cloud?Math.min(1,day+profile.twilight*.6):0
     skyDay.value=day
     setWindowLight(day)
@@ -372,7 +376,7 @@ export class Atmosphere {
     if(!this.steady)soak(dt,weather)
     const storm=weather==='Storm'
     this.squall=this.steady?Number(storm):this.squall+(Number(storm)-this.squall)*(1-Math.exp(-dt*.5))
-    this.lightning.frame(dt,storm&&breeze&&!this.steady,this.calm)
+    this.lightning.frame(dt,!winter&&storm&&breeze&&!this.steady,this.calm)
     const {flash}=this.lightning
     // Lift the fill, sky and haze together. No light is added or removed,
     // so a strike never recompiles a material.
@@ -390,6 +394,7 @@ export class Atmosphere {
     const {struck}=this.lightning
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
+    if(winter)layoutSnow(!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage),!this.photo&&(!!driver.trip||inCabin(driver,false)))
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.

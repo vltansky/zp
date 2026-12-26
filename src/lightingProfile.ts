@@ -1,7 +1,10 @@
 import {Color} from 'three'
-import {raining} from './wetness.ts'
+import {winter} from './season.ts'
+import {falls,raining} from './wetness.ts'
 
-export const initialAtmosphere={hour:8,weather:'Clear'}
+// Winter opens in the last light of a snowy afternoon: the garlands are on and
+// the whole street is still readable.
+export const initialAtmosphere=winter?{hour:15.75,weather:'Rain'}:{hour:8,weather:'Clear'}
 export const hazeByQuality=[.0051,.00337,.00255]
 // Share of that haze left in clear daylight. Street panoramas of August 2016
 // keep near-black windows 300 m away, while the full haze lifted the darkest
@@ -11,6 +14,8 @@ const clearAir=[.45,.3,.3]
 export const clearHaze=(quality:number,day:number)=>1+(clearAir[quality]-1)*day
 
 export function weatherFogDensity(quality:number,weather:string,hazeScale:number){
+  // Falling snow hides more of a street than rain does.
+  if(winter&&falls(weather))return weather==='Storm'?.0185:.0082
   return weather==='Mist'?.013:weather==='Storm'?.0072:raining(weather)?.0063:hazeByQuality[quality]*hazeScale
 }
 
@@ -20,11 +25,21 @@ function smooth(min:number,max:number,value:number){
   return t*t*(3-2*t)
 }
 
+// Zaporizhzhia at the end of December: sunrise about 7:25, sunset about 15:55,
+// and at noon the sun stands 19 degrees high. The night takes the other half of
+// the circle, so the short day never leaks into it.
+const sunrise=7.42,dayLength=8.5
+function winterSun(hour:number){
+  const since=(hour-sunrise+24)%24
+  return Math.PI*(since<dayLength?since/dayLength:1+(since-dayLength)/(24-dayLength))
+}
+const winterHeight=(angle:number)=>Math.sin(angle)*(angle<Math.PI?.4:1.5)
+
 // Keep the established summer daylight and artificial-light schedule. Civil
 // twilight adds residual skylight below the horizon, independently of the sun.
 export function lightingProfile(hour:number,weather:string){
-  const angle=(hour-5.35)*Math.PI/14.55
-  const altitude=Math.sin(angle)
+  const angle=winter?winterSun(hour):(hour-5.35)*Math.PI/14.55
+  const altitude=winter?winterHeight(angle):Math.sin(angle)
   const day=clamp01(altitude*3)
   const wet=raining(weather),cloud=weather!=='Clear',storm=weather==='Storm'
   const twilight=smooth(-.20,0,altitude)*(1-smooth(0,1/3,altitude))
@@ -55,6 +70,15 @@ export function lightingProfile(hour:number,weather:string){
   // amber sunsets and the lilac twilight keep their existing colours.
   const air=cloud?0:smooth(.18,.66,altitude)
   const airTint=new Color(1-.26*air,1-.04*air,1+.45*air)
+  // A white ground returns cold sky light from below, and the air over it is pale.
+  if(winter){
+    // The low sun gilds the snow at the ends of the day and is white at noon.
+    sunColor.lerp(new Color(0xfff1e2),.62*smooth(.16,.38,altitude))
+    skyColor.lerp(new Color(0xc3d0e4),.45*day)
+    groundColor.lerp(new Color(0xc9d4e4),.8)
+    fogColor.lerp(new Color(cloud?0xd3dae3:0xd8dfea),.6*day)
+    fogColor.lerp(new Color(0x46546f),.5*(1-day)*(cloud?1:.5))
+  }
   // A thunderhead takes about half the light of an ordinary rain cloud. The
   // horizon stays a little brighter than the zenith, as under a squall line.
   // Clear sky fill is about a quarter of direct sun on open ground, as deep as

@@ -1,4 +1,5 @@
 import {clamp} from './geography.ts'
+import {winter} from './season.ts'
 import {NitroTank,speedCap,thrust} from './nitro.ts'
 
 // Arcade tuning in garage order. The shorter Tavria responds sooner,
@@ -12,6 +13,9 @@ const cars=[
   {wheelbase:2.02,power:.66,steering:1.05,rearDrive:true}
 ] as const
 export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
+// Pressed snow holds a little over half of what dry asphalt does. Real ice is
+// far worse, and nobody would enjoy it on a keyboard.
+const slick=winter?.58:.78,slide=winter?.92:.69
 const pitchPerAcceleration=.0027
 const shiftAt=[0,9,17,26,Infinity]
 // The player starts in the ЗАЗ-1102 Таврія, third in garage order.
@@ -52,7 +56,7 @@ export class Handling{
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
     this.grade=grade
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
-    const grip=(wet?.78:1)*(paved?1:.73)
+    const grip=(wet?slick:1)*(paved?1:.73)
     // Rough ground settles near 60 km/h, about half the paved top speed.
     const drag=(paved?.62:1.4)+speed**2*(paved?.0036:.012)
     this.shiftDelay=Math.max(0,this.shiftDelay-dt)
@@ -82,7 +86,7 @@ export class Handling{
     }
     this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt))
     const load=clamp((speed-5)/10,0,1)*Math.abs(s)
-    const powerSlide=car.rearDrive&&f>0?load*(wet?.69:.48):0
+    const powerSlide=car.rearDrive&&f>0?load*(wet?slide:.48):winter&&f>0?load*.3:0
     const drift=brake?clamp((speed-3)/7,0,1):powerSlide
     this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:6)*grip))
     const lateral=Math.atan2(this.side,Math.max(4,speed))

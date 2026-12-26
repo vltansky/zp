@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import {surveyedTyreRim,tyreBed} from './tyreBed.ts'
 import {court179Shrubs,metalurhiv22Apron,metalurhiv22Beds} from './gagarinYardsSector10Plan.ts'
 import {metalYards15svDivider} from './metalYards15sv.ts'
@@ -39,7 +40,7 @@ function rosette(){
   g.name='garden-leaves'
   return g
 }
-const blades=rosette(),mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const blades=rosette(),mat=untilSpring(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
 const up=new T.Vector3(0,1,0)
 
 function crowded(w:World,x:number,z:number){

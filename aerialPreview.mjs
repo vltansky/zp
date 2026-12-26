@@ -13,6 +13,7 @@ import {shoreline} from './src/shoreline.ts'
 import {Player} from './src/motion.ts'
 import {arrivalFraming} from './src/arrivalFraming.ts'
 import {initialAtmosphere,previewLighting} from './src/lightingProfile.ts'
+import {defaultSeason} from './src/season.ts'
 
 // Seconds, eye X/Z, height above the starter lane, bearing, tilt from vertical.
 // The first bend follows the crest of DniproHES, then lines up with Sobornyi.
@@ -153,5 +154,5 @@ export function posterScript(payload=cityPayload()){
 export function previewScript(){
   const source=readFileSync(new URL('./src/previewClient.js',import.meta.url),'utf8')
   const layouts=readFileSync(new URL('./assets/arrival-layout.json',import.meta.url),'utf8')
-  return transformSync(source+'\nlaunch('+JSON.stringify(arrivalFraming)+','+layouts+')',{minify:true,format:'iife',target:'es2020'}).code
+  return transformSync(source+'\ndress('+JSON.stringify(defaultSeason)+');launch('+JSON.stringify(arrivalFraming)+','+layouts+')',{minify:true,format:'iife',target:'es2020'}).code
 }

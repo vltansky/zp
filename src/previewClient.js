@@ -1,3 +1,11 @@
+// The loading picture was taken in summer. Snow lies over it by a colour rule in
+// game.css, chosen before the game itself arrives. The same rule as season.ts.
+function dress(initial){
+  const params=new URLSearchParams(location.search)
+  let season=params.get('season')
+  try{if(!season&&!params.has('qa'))season=localStorage.getItem('zp-season')}catch{}
+  document.documentElement.classList.toggle('winter',(season||initial)==='winter')
+}
 // Street and buildings share a projection. During loading the compositor only
 // moves small crops of the four sheets. No second game scene or animation loop.
 function launch({zoom,tilt,streetTilt},layouts){

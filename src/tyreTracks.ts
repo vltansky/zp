@@ -1,10 +1,13 @@
 import * as T from 'three'
 import {markLift,playerFleet,tracks,type Surface} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
+import {winter} from './season.ts'
 
 // The two rear contact patches share one fixed-size ring. Each entry
 // owns its endpoints so an interrupted slide never bridges a teleport.
-const capacity=256
+// In snow every metre leaves a rut, which lasts until the ring comes round.
+const capacity=winter?900:256
+const fade=winter?[150,240]:[8,17],stride=winter?.5:.16,ink=winter?'.10,.12,.16':'.004,.003,.002'
 export function tyreTracks(road:Surface){
   const geometry=new T.BufferGeometry()
   const positions=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)
@@ -26,7 +29,7 @@ export function tyreTracks(road:Surface){
       attribute float metres;
       varying vec3 tread;
       void main(){
-        tread=vec3(metres,stamp.x,stamp.y*(1.-smoothstep(8.,17.,age-stamp.z)));
+        tread=vec3(metres,stamp.x,stamp.y*(1.-smoothstep(${fade[0]}.,${fade[1]}.,age-stamp.z)));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
@@ -40,7 +43,7 @@ export function tyreTracks(road:Surface){
         float block=smoothstep(.06,.22,abs(fract(phase)-.5));
         float detail=1.-smoothstep(.12,.53,fwidth(phase));
         float groove=smoothstep(.035,.105,min(abs(x-.26),abs(x-.65)));
-        gl_FragColor=vec4(.004,.003,.002,tread.z*edge*mix(.62,.43+.39*block*groove,detail));
+        gl_FragColor=vec4(${ink},tread.z*edge*mix(.62,.43+.39*block*groove,detail));
         #include <colorspace_fragment>
       }`
   })
@@ -54,10 +57,10 @@ export function tyreTracks(road:Surface){
   const targets=Array.from({length:4},()=>new T.Vector3())
   function update(p:Player,dt:number){
     age.value+=dt
-    if(age.value-last>17&&count){count=cursor=0;mesh.visible=false;geometry.setDrawRange(0,0)}
-    if(!p.drive||!p.skid){previous=-1;return}
+    if(age.value-last>fade[1]&&count){count=cursor=0;mesh.visible=false;geometry.setDrawRange(0,0)}
+    if(!p.drive||!(winter||p.skid)){previous=-1;return}
     const travel=Math.hypot(p.x-x,p.z-z)
-    if(previous===p.model&&travel<.16)return
+    if(previous===p.model&&travel<stride)return
     const join=previous===p.model&&travel<4.5
     if(!join)metres=0
     const [,rear,track]=tracks[playerFleet[p.model]]
@@ -76,8 +79,9 @@ export function tyreTracks(road:Surface){
       }
     }
     previous=p.model;x=p.x;z=p.z
+    const mark=winter?.5+.45*p.skid:p.skid
     if(!join)return
-    const length=travel/steps
+    const length=travel/steps,begun=cursor
     for(let step=steps;step>0;step--){
       for(let i=0;i<4;i++){
         const edge=i%2?1:-1,start=cursor*8+(i<2?0:4)+i%2,end=ends[i]
@@ -86,14 +90,20 @@ export function tyreTracks(road:Surface){
         if(step>1)end.y=road(end.x,end.z,p.y)+markLift
         positions.setXYZ(start+2,end.x,end.y,end.z)
         lengths.setX(start,metres);lengths.setX(start+2,metres+length)
-        stamps.setXYZ(start,edge,p.skid,age.value)
-        stamps.setXYZ(start+2,edge,p.skid,age.value)
+        stamps.setXYZ(start,edge,mark,age.value)
+        stamps.setXYZ(start+2,edge,mark,age.value)
       }
       metres+=length
       cursor=(cursor+1)%capacity;count=Math.min(count+1,capacity)
     }
     last=age.value;mesh.visible=true
     geometry.setDrawRange(0,count*12)
+    if(winter)for(const a of [lengths,positions,stamps]){
+      // The longer ring sends only what this step wrote.
+      const row=8*a.itemSize,tail=Math.min(steps,capacity-begun)
+      a.clearUpdateRanges();a.addUpdateRange(begun*row,tail*row)
+      if(steps>tail)a.addUpdateRange(0,(steps-tail)*row)
+    }
     lengths.needsUpdate=positions.needsUpdate=stamps.needsUpdate=true
   }
   return {mesh,update}

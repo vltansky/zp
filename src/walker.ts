@@ -17,6 +17,8 @@ import {dressPlayer} from './outfit.ts'
 import {playerLook} from './playerLook.ts'
 import {hairCards} from './hairCards.ts'
 import {crowd} from './crowd.ts'
+import {winter} from './season.ts'
+import {dressForWinter} from './winterCoat.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/sam-pedestrian.glb'
@@ -75,6 +77,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
     }
   })
   dressPlayer(body)
+  if(winter)dressForWinter(body)
   const look=playerLook(body)
   // The costume loads only for somebody who wears it.
   let costume:(()=>void)|undefined,sewing=false

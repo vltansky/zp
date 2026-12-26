@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import {damYards13Edging} from './damYards13Planting.ts'
 import {damYards05Shrubs} from './damYards05Plan.ts'
 import {damYards27Shrubs} from './damYards27Plan.ts'
@@ -107,7 +108,7 @@ function rack({block,rod,ground,shadow}:Frame,reserve:Reserve,seed:number,rug:bo
 }
 
 const foxtail=plantGeometry('foxtail',true)
-const tuft=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+const tuft=untilSpring(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
 const up=new T.Vector3(0,1,0)
 function plantedVerge(w:World,c:Cell,batch:Batch,lod:number){
   if(lod>1)return

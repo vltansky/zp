@@ -1,3 +1,4 @@
+import {untilSpring} from './snowCover.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {type Face,hash,type Vertex} from './masonry.ts'
@@ -40,7 +41,7 @@ export function leafMaterial(){
   c.fillStyle='#f5f4cf';c.fillRect(95,12,2.1,158)
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=Math.min(4,device.anisotropy);map.colorSpace=T.SRGBColorSpace
-  return new T.MeshLambertMaterial({map,alphaTest:.42,vertexColors:true,side:T.DoubleSide})
+  return untilSpring(new T.MeshLambertMaterial({map,alphaTest:.42,vertexColors:true,side:T.DoubleSide}))
 }
 export function leaf(f:Face,center:Vertex,w:number,h:number,angle:number,yaw:number,color:number,wind:number){
   const [x,y,z]=center, c=Math.cos(angle),s=Math.sin(angle),a=Math.cos(yaw),b=Math.sin(yaw)
