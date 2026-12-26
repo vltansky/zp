@@ -40,8 +40,10 @@ export function welcome(models:string[],touch:boolean,home:Place,school:Place,ap
     return b
   }
   function begin(){
-    const list=page(0,'Вітаємо в Запоріжжі!','Обери місце старту. Його й нік запам’ятаємо на цьому пристрої.')
-    list.innerHTML='<label>Нік у грі<input class="nick" maxlength="20" placeholder="Гість" autocomplete="off"></label><small>Інші гравці бачитимуть твій нік.</small>'
+    const list=page(0,'Вітаємо в Запоріжжі!','Поглянь на місто з висоти або обери, звідки почати гру.')
+    const tour=button(list,icon('play')+'<b>Автопроліт містом</b><small>8 місць від Хортиці до «Райдуги» · без керування</small>',profile.tour)
+    tour.className='tourStart'
+    list.insertAdjacentHTML('beforeend','<label>Нік у грі<input class="nick" maxlength="20" placeholder="Гість" autocomplete="off"></label><small>Інші гравці бачитимуть твій нік.</small>')
     nameField(list.querySelector('input')!,profile.nick,profile.setNick)
     for(const id of ['home','april'] as const){
       const b=button(list,icon('map')+'<b></b><span></span>',()=>{from=id;addresses()})
@@ -50,7 +52,6 @@ export function welcome(models:string[],touch:boolean,home:Place,school:Place,ap
       if(id===from)b.className='preferred'
     }
     button(dialog.querySelector('footer')!,icon('settings')+'Налаштування',profile.settings)
-    button(dialog.querySelector('footer')!,icon('play')+'Автопроліт',profile.tour).className='tourStart'
   }
   function addresses(){
     const list=page(1,from==='home'?'Старт від дому':april.name,'Обери знайомі місця або залиш готовий маршрут. Власні адреси діють лише до перезавантаження.')

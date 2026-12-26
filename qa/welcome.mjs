@@ -32,6 +32,12 @@ await withBrowser(async browser=>{
     await trial.page.close()
   }
   const click=selector=>page.locator('#welcome '+selector).first().click()
+  for(const [width,height] of [[568,320],[320,568],[390,844]]){
+    await page.setViewportSize({width,height})
+    await page.locator('#welcome section > .tourStart:first-child').waitFor()
+    assert.ok(await page.locator('#welcome').evaluate(d=>
+      d.scrollWidth<=d.clientWidth&&d.querySelector('.tourStart').getBoundingClientRect().bottom<=d.getBoundingClientRect().bottom))
+  }
   await page.fill('#welcome input','Мрія')
   await click('footer button')
   assert.equal(await page.inputValue('#nickname'),'Мрія')
@@ -39,13 +45,13 @@ await withBrowser(async browser=>{
   await page.click('#resume')
   assert.equal(await page.inputValue('#welcome input'),'Мрія 7')
   assert.equal(await page.evaluate(()=>uiTest.paused),true)
-  await click('section button')
+  await click('section button:not(.tourStart)')
   await click('section div:nth-child(3) button')
   await page.fill('#searchInput','Соборний 152')
   await page.locator('#searchList[data-state=hits] li').first().click()
   assert.match(await page.locator('#welcome').innerText(),/152/)
   await click('.next')
-  await click('section button')
+  await click('section button:not(.tourStart)')
   assert.equal(await page.locator('.garage img').count(),6)
   for(const [width,height] of [[390,844],[568,320],[844,390],[1280,720]]){
     await page.setViewportSize({width,height})
@@ -65,7 +71,7 @@ await withBrowser(async browser=>{
     return [...start,work,trip.current()?.action]
   }),[true,3,true,'Школа «Алеф»','Робота','sip'])
   await page.evaluate(()=>uiTest.welcome())
-  await click('section button')
+  await click('section button:not(.tourStart)')
   // An abandoned flight must not move the player once its models arrive.
   await page.evaluate(()=>{
     uiTest.prepareFlight=()=>new Promise(resolve=>{window.finishFlight=resolve})
