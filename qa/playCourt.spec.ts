@@ -153,3 +153,19 @@ test('recalled play areas keep adjacent drives clear and add a solid rail beside
       assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.35,r.id+' near '+e.r.id)
   }
 })
+
+test('the Klitschko climbing frame leaves the cafe path and the Il-18 approach open',()=>{
+  const park=site('labour/klitschko')
+  assert.ok(park.estimated)
+  assert.deepEqual(park.play?.map(p=>p.kind),['monkey','ladder','horizontal'])
+  for(const p of park.play!){
+    assert.ok(inArea(p.x,p.z,{type:'playground',p:park.p}))
+    assert.ok(w.wall(p.x,p.z,.25))
+  }
+  for(const p of park.p){
+    assert.ok(p[1]>782&&p[1]<812)
+    for(const e of w.near(...p).edges)
+      assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.5,'path '+e.r.id)
+  }
+  assert.ok(!w.wall(470,797,.32))
+})

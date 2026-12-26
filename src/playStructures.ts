@@ -32,7 +32,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
   const sport170=site==='mtm/170-sport'
   const slide170=site==='mtm/170'&&p.kind==='slide'
   const swing170=site==='mtm/170'&&p.kind==='swing'
-  const [post,edge,trim]=court149?
+  const [post,edge,trim]=p.ref==='blue-rails'||p.ref==='arched-panel'?[0xc3c5bf,0x245197,0xc62a36]:court149?
     p.kind==='swing'?[0x923b36,0x7b302e,0x8d6b49]:[0x744939,0x5e4638,0x90604c]:soc?
     p.kind==='swing'?[0x254d83,0x254d83,yellow]:[0x248a71,yellow,red]:
     court151?
@@ -414,6 +414,28 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       shadow(0,0,2.26,.95)
       break
     case 'monkey':
+      if(p.ref==='arched-panel'){
+        for(const x of [-l,l]){
+          for(const v of [-w,w])leg(x,v,2.3,.095)
+          for(let i=1;i<=6;i++)tube([x,i*.3,-w],[x,i*.3,w],.045,edge)
+        }
+        for(const v of [-w,w]){
+          tube([-l,2.25,v],[l,2.25,v],.074,edge)
+          // Split the red cheek around the handhold so the opening survives at distance.
+          const x=l-.42
+          for(const side of [-1,1])block([x+side*.31,1.24,v],.18,1.98,.065,trim)
+          block([x,.65,v],.45,.8,.066,trim)
+          block([x,1.99,v],.45,.48,.066,trim)
+          for(let i=0;i<8;i++){
+            const a=Math.PI*(i+.5)/8
+            block([x+.4*Math.cos(a),2.22+.14*Math.sin(a),v],.16,.18,.066,trim)
+          }
+          if(near)for(const y of [.4,1.95])for(const u of [-.31,.31])
+            tube([x+u,y,v-.05],[x+u,y,v+.05],.04,steel)
+        }
+        for(let i=-3;i<=3;i++)tube([i*.3,2.25,-w],[i*.3,2.25,w],.047,edge)
+        break
+      }
       for(const x of [-l,l])for(const v of [-w,w])leg(x,v,2.05,.08,sport170?0x235994:post)
       for(const v of [-w,w])tube([-l,2.05,v],[l,2.05,v],.073,sport170?0xdf7836:post)
       for(let i=-3;i<=3;i++)tube([i*.287,2.05,-w],[i*.287,2.05,w],.04,sport170?0xdf7836:edge)
