@@ -14,6 +14,7 @@ export type HullPart={geometry:T.BufferGeometry;matrix:T.Matrix4}
 // is the cross-section's extreme vertex in each of `sides` directions, taken
 // from a window along the length (X). The vertices are real surface points,
 // pulled `inset` metres inward so the hull never shades the painted body.
+// Long flat sides in low sun need more of it, or their paint turns corrugated.
 // The map keeps the underside. Mudflaps drew it down to the road, where the
 // bias swallowed it: sun lay under the car and its shadow began half a metre
 // behind the bumper. `floor` holds the underside above that bias.

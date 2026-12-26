@@ -44,7 +44,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
       if(g!==geometry)tiers[t]=create(g)
     })
   }
-  const proxy=shadowProxy(pool,shadowHull(hull,10))
+  const proxy=shadowProxy(pool,shadowHull(hull,10,8,.1))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)

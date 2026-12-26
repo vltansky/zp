@@ -305,7 +305,7 @@ export function trolleyBody(glass:T.MeshStandardMaterial,pool:Pool,stage:Stage){
   const parts=trolleyShell(),paint=fittingMaterial()
   const shell=carErrors.map(()=>pool(parts.shell,paint,1,false,true))
   const panes=pool(parts.glass,glass,1,false)
-  const proxy=shadowProxy(pool,shadowHull([{geometry:parts.shell,matrix:new T.Matrix4()}],10))
+  const proxy=shadowProxy(pool,shadowHull([{geometry:parts.shell,matrix:new T.Matrix4()}],10,8,.1))
   for(let t=1;t<shell.length;t++)scheduleLod(parts.shell,carErrors[t],g=>{
     if(g!==parts.shell)shell[t]=pool(g,paint,1,false,true)
   })

@@ -51,7 +51,7 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
       if(g!==geometry)(tiers[t]=pool(g,m,1,false,true)).name=o.name
     })
   })
-  const proxy=shadowProxy(pool,shadowHull(hull,14))
+  const proxy=shadowProxy(pool,shadowHull(hull,14,8,.1))
   // The pose of a bogie: along the track under it, pitched with the body.
   function bogie(out:T.Matrix4,p:Pivot,y:number,pitch:number){
     ax.set(p.u*Math.cos(pitch),Math.sin(pitch),p.v*Math.cos(pitch))
