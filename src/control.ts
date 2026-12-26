@@ -495,7 +495,7 @@ export class Controls{
       // It would then keep the cursor and every drag from that window.
       if(document.pointerLockElement&&document.querySelector('dialog[open]')){document.exitPointerLock();return}
       document.body.classList.toggle('looking',document.pointerLockElement===canvas)
-      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
+      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing,#cityChat.unlocking'))return
       pause()
     })
     // Arrivals leave every menu layer, including the pause menu under the map.
@@ -1030,7 +1030,7 @@ export class Controls{
       if(this.paused)return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
-        if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
+        if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing,#summerCard:not([hidden])')||
           target!==document.body&&target!==canvas&&!document.pointerLockElement)return
         e.preventDefault()
         if(!e.repeat&&!document.body.classList.contains('clean')){

@@ -834,3 +834,23 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 #overlook .tourBar button{padding:6px 10px;min-height:44px;font-size:14px}
 #overlook .tourBar button:nth-child(2){background:var(--accent);color:#122820}
 @media(max-width:400px){.tourBar{padding:10px}#overlook .tourBar button{padding:6px}}
+
+#cityChat:has(#summer:not([hidden])) .cityBar{flex-wrap:wrap}
+#cityChat #summer,#summerCard{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);max-width:100%}
+#cityChat #summer{color:#ffda85;font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+#summerCard{display:flex;align-items:center;flex-wrap:wrap;gap:6px;width:340px;max-height:min(55dvh,460px);padding:12px;background:linear-gradient(140deg,#183635fa,#102122fa);overflow:auto;touch-action:pan-y;pointer-events:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#summerCard :is(div,small,strong){width:100%;white-space:pre-line;overflow-wrap:anywhere}
+#summerCard small{color:#c5d8d2;font-size:12px}
+#summerCard strong{color:#ffda85;font-size:16px}
+#summerCard button{max-width:100%;border-radius:8px;background:#ffffff17;overflow-wrap:anywhere}
+#summerCard button:hover{background:#ffffff29}
+#summerCard button:first-of-type{background:#ffda85;color:#192923;font-weight:700}
+#summerCard button:disabled{opacity:.58}
+#summerCard button:last-child:not(:first-of-type){color:#ffccc2}
+.touchUi #cityChat :is(#summer,#summerCard button){min-height:44px}
+.touchUi #summerCard{max-height:calc(100dvh - var(--top) - 250px)}
+#cityChat.writing :is(#summer,#summerCard){display:none}
+@media(max-height:500px){
+  .touchUi #ui #cityChat:has(#summerCard:not([hidden])){top:var(--top)}
+  .touchUi #summerCard{max-height:calc(100dvh - var(--top) - 161px)}
+}
