@@ -284,7 +284,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     }
     if(area)await area.ready()
     else if(window.zpArrival)await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
-    if(warming){
+    // With no flight to cover the wait, reveal the playable street while the city warms.
+    if(warming&&window.zpArrival){
       progress(90)
       // A slow connection must still get a playable street.
       let timer:number|undefined

@@ -675,7 +675,9 @@ async function start(){
   function startRevealWork(){
     portals.reveal()
     if(firstVisit){
-      ui.welcome()
+      // Opening a modal clears held controls. A player already moving on
+      // the starter street has chosen to play, even on the first visit.
+      if(!drive||(!ui.keys.size&&drive.thumb.id===undefined&&Math.abs(player.speed)<.01))ui.welcome()
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
     }
