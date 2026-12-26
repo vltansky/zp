@@ -1,16 +1,22 @@
 import type {Area,Point} from './types.ts'
 
+export const panelCentre:Point=[549,551]
+
 // Width and depth describe the solid core, leaving gaps between groups.
 export const equipment=[
-  ['vault',519,290,1.3,3.2],['vault',524,286,1.3,3.2],
-  ['rails',524,294,1.5,3],['bars',518,284,3.6,.22],
+  // ReporterUA 10.10.2015: blue steel on the north pad. The cross path
+  // separates it from the striped vaults and painted frames on rubber.
+  ['rings',554,555,3.6,.22],
+  ['bars',549,557,3.6,.22],['rails',559.5,556,1.5,3],
+  ['ladder',557,562,3.4,1.35],['bars',549,563,3.6,.22],
+  ['bars',549,569,3.6,.22],['ladder',558,569,3.4,1.35],
+  ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
+  ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
+  ['tyres',560,586,.8,7.2],
+  ['table',545,589,1.45,3.2],['table',545,595,1.45,3.2],
   ['bench',507,404,.65,2.15],['bin',507,405.7,.54,.54],
   ['bench',517,417,.65,2.15],['bin',517,415,.54,.54],
-  ['trainer',547.5,569.6,.9,1.3],['trainer',551.5,569.6,.9,1.3],
-  ['trainer',555.5,569.6,.9,1.3],['trainer',559.5,569.6,.9,1.3],
-  ['bars',547,585,3.6,.22],['rails',552,586,1.5,3],
-  ['ladder',557,583,3.4,1.35],['bars',546,595,3.6,.22],
-  ['tunnel',555.4,552.6,2.55,1.2],['fence',551,547.9,6,.1],['light',561.2,566.6,.19,.19],
+  ['tunnel',544.4,453.6,2.55,1.2],['fence',540,448.9,6,.1],['light',549,467.6,.19,.19],
 ] as const
 export type Equipment=typeof equipment[number][0]
 
@@ -21,27 +27,8 @@ export function equipmentBarriers(line:(a:Point,b:Point,r:number)=>void){
   }
 }
 
-function pad(x:number,z:number,w:number,d:number):Point[]{
-  return [[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]]
-}
-export const recreationAreas:Area[]=[
-  pad(522,289,6,8),
-].map(p=>({type:'playground',surface:'ground',p}))
-
 export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
   g.save()
-  for(const a of recreationAreas){
-    if(!areas.includes(a))continue
-    g.beginPath()
-    for(const p of a.p)g.lineTo(...p)
-    g.closePath()
-    g.fillStyle='#450016'
-    g.lineJoin='round'
-    for(const width of [1.63,.97,.45]){
-      g.lineWidth=width;g.strokeStyle='#58001852';g.stroke()
-    }
-    g.fill()
-  }
   // The two mapped pitch polygons are already part of the city.
   for(const a of areas){
     if(a.type!=='pitch')continue
@@ -55,11 +42,9 @@ export function paintRecreation(g:CanvasRenderingContext2D,areas:Area[]){
       g.strokeStyle='#0000ff';g.lineWidth=.22;g.stroke()
     }
     if(x===538.02&&z===576.81){
-      g.fillStyle='#490518';g.beginPath()
+      g.fillStyle='#0027bb';g.beginPath()
       for(const p of a.p)g.lineTo(...p)
       g.fill()
-      g.fillStyle='#007820'
-      g.fillRect(543,581,17,7);g.fillRect(543,590,9,6)
     }
   }
   g.restore()

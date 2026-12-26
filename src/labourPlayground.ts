@@ -215,6 +215,9 @@ function roundabout(s:Site){
 }
 
 export function drawPlayground(w:World,s:Site,group:T.Group){
+  // The overview casts distant shadows too. Keep small play equipment
+  // within the same range as the rail district props.
+  s.range=420
   s.coating=painted
   const parts={tracks:machine,tower,swings,roundabout}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
@@ -223,6 +226,6 @@ export function drawPlayground(w:World,s:Site,group:T.Group){
     parts[key](s)
   }
   for(const [x,z] of playTrees)fall(s,w,x,z,2.6,2.6,45)
-  fall(s,w,473,797,1.8,1.7,34)
+  fall(s,w,540,464,1.8,1.7,34)
   s.finish(group)
 }

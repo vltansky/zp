@@ -1,4 +1,4 @@
-import {equipmentBarriers,recreationAreas} from './labourRecreationPlan.ts'
+import {equipmentBarriers} from './labourRecreationPlan.ts'
 import {gardenRing,upperCourt,promenadeLane,labourAxis} from './labourParkPlan.ts'
 import type {City,Point} from './types.ts'
 
@@ -37,7 +37,7 @@ export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
 export function withLabourParkMemory(city:City):City{
   // The apron sits on the park's main walk, OSM 87175745.
   if(!city.roads.some(r=>r.id===labourAxis))return city
-  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,...recreationAreas,
+  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
     {type:'pedestrian',surface:'asphalt',p:planeApron},
@@ -47,14 +47,15 @@ export function withLabourParkMemory(city:City):City{
 
 // Four family photographs, 2010. Looking through the machine towards
 // the tower puts the swings on the right. Compass bearing is inferred.
-// #175 moves the group from the aircraft to the court by Південноукраїнська
-// 17. Street panoramas of August 2016 show a pale pad with blue frames there.
+// #175 rules out the aircraft apron. The opening photos put workout bars
+// on the pale court, with the older play area uphill between it and the fort.
+// The relative spacing comes from family photos, the exact clearing is estimated.
 export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout',Point>={
-  tracks:[551,562],tower:[552,556],swings:[557,557],roundabout:[546,558],
+  tracks:[540,463],tower:[541,457],swings:[546,458],roundabout:[535,459],
 }
 export const playClearing:Point[]=[
-  [543,550.5],[545,549.5],[556,549.5],[560,553],[561.5,557],[561.8,563.5],
-  [560,565.5],[546,565.5],[543.8,563],
+  [532,451.5],[534,450.5],[545,450.5],[549,454],[550.5,458],[550.8,464.5],
+  [549,466.5],[535,466.5],[532.8,464],
 ]
 export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   equipmentBarriers(line)
@@ -70,8 +71,8 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   line(roundabout,roundabout,1.12)
 }
 
-// Inferred positions on the grass around the pale pad.
+// Inferred positions on the edge of the family clearing.
 export const playTrees:Point[]=[
-  [539,553],[539.4,561],[538.6,569],[546,542.6],
-  [552,542.2],[558.4,545],[566,556],[566.8,564],
+  [528,454],[528.4,462],[527.6,470],[535,443.6],
+  [541,443.2],[547.4,446],[558,457],[557.8,465],
 ]

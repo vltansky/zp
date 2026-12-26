@@ -45,7 +45,7 @@ export function unionLawns(c:Cell){
   return c.areas.find(a=>a.type==='park'&&inArea(...gardenCenter,a))
 }
 
-// Paint wear over the pale pad, then use coverage alone for
+// Paint wear over the clearing, then use coverage alone for
 // contact occlusion. Kept on the terrain so it follows the slope at all LODs.
 function playSoil(g:CanvasRenderingContext2D){
   const rnd=random(2010)

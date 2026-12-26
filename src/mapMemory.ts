@@ -1,4 +1,5 @@
 import {ilyushin} from './labourParkMemory.ts'
+import {panelCentre} from './labourRecreationPlan.ts'
 import {balkaCentre} from './labourParkPlan.ts'
 import type {Controls} from './control.ts'
 import {spot,type Spot} from './changeRequests.ts'
@@ -55,7 +56,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
     jumps.replaceChildren()
     const dk=atlas.city.places.find(place=>place.id==='dk')
     if(!dk||Math.abs(atlas.cx-balkaCentre[0])>230||atlas.cz<dk.p[1]-120||atlas.cz>ilyushin.p[1]+120)return
-    const stops:[string,Point][]=[['ДК',dk.p],['Фонтан',balkaCentre],['Кличко',[470,793]],['Іл-18',ilyushin.p]]
+    const stops:[string,Point][]=[['ДК',dk.p],['Фонтан',balkaCentre],['Кличко',panelCentre],['Іл-18',ilyushin.p]]
     for(const [name,p] of stops){
       const button=document.createElement('button')
       button.textContent=name

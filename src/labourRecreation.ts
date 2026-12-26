@@ -1,13 +1,14 @@
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {fall,flaking,forged} from './parkFinish.ts'
-import {painted} from './playMaterials.ts'
+import {terrainStep,terrainY} from './lawnField.ts'
+import {painted,sandMaterial} from './playMaterials.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {RegisterLandmark,Site} from './landmarks.ts'
 import {equipment,type Equipment} from './labourRecreationPlan.ts'
 
 const red=0xd9382e,blue=0x275cba,yellow=0xffc934,green=0x189360,ink=0x263642,white=0xfff6df
-const steel=0x647579,orange=0xed7934,sea=0x37b5ce
+const steel=0x647579,sea=0x37b5ce
 const sides=[-1,1],tau=Math.PI*2
 const globe=new T.SphereGeometry(.5,12,8)
 const disk=new T.CylinderGeometry(.5,.5,1,24)
@@ -15,6 +16,9 @@ const ring=new T.TorusGeometry(.5,.031,6,32).rotateX(Math.PI/2)
 const tube=new T.CylinderGeometry(.5,.5,1,24,1,true).rotateZ(Math.PI/2)
 const hollow=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.62})
 const turn=(angle:number)=>new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),angle)
+
+const tyre=new T.TorusGeometry(.265,.082,8,18,Math.PI+.4).rotateZ(-.2)
+const stripe=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.45)
 
 function sports(s:Site,kind:Equipment){
   if(kind==='bars'){
@@ -29,32 +33,68 @@ function sports(s:Site,kind:Equipment){
       for(const d of sides)s.bar(x,-.15,d*1.18,x,1.21,d*1.18,.074,blue)
       s.bar(x,1.21,-1.45,x,1.21,1.45,.062,yellow)
     }
-  }else if(kind==='ladder'){
+  }else if(kind==='ladder'||kind==='frame'){
+    const high=kind==='ladder'
     for(const side of sides){
-      for(const d of sides)s.bar(d*1.62,-.24,side*.6,d*1.62,2.26,side*.6,.089,blue)
+      for(const d of sides){
+        const x=d*1.62,z=side*.6
+        if(high)s.bar(x,-.24,z,x,2.26,z,.089,blue)
+        else for(let i=0;i<7;i++)s.bar(x,i*.36-.1,z,x,(i+1)*.36-.1,z,.086,[blue,red,white][i%3])
+      }
       s.bar(-1.62,2.24,side*.6,1.62,2.24,side*.6,.075,blue)
     }
-    for(let i=-5;i<=5;i++)s.bar(i*.32,2.24,-.6,i*.32,2.24,.6,.042,yellow)
+    for(let i=-5;i<=5;i++)s.bar(i*.32,2.24,-.6,i*.32,2.24,.6,.042,high?red:blue)
+    for(let i=1;i<8;i++)s.bar(-1.62,i*.28,-.6,-1.62,i*.28,.6,.045,high?blue:red)
+  }else if(kind==='rings'){
+    for(const d of sides){
+      s.bar(d*1.7,-.1,0,d*1.7,2.85,0,.085,blue)
+      s.bar(d*.32,2.06,0,d*.32,2.83,0,.026,ink)
+      s.put(d*.32,1.95,0,.64,.64,.64,0xe2bc80,basketHoop,undefined,0,turn(-Math.PI/2))
+    }
+    s.bar(-1.7,2.82,0,1.7,2.82,0,.07,blue)
   }else if(kind==='vault'){
-    for(let i=-1;i<=1;i++){
-      const h=1.29-i*.32
-      s.put(0,h/2-.08,i,1.33,h,1,0xa19588)
-      s.put(0,h-.05,i,1.38,.1,1,orange)
+    // Opening photo 8870: dark and yellow diagonals on the two concrete faces.
+    s.put(0,.59,0,1.18,1.42,2.76,0x91887e)
+    for(const d of sides){
+      s.put(d*.595,.75,0,.016,1.08,2.76,0x413e41)
+      for(let i=-4;i<=4;i++)s.put(d*.608,.75,i*.27,.014,1.17,.12,0xeabd59,undefined,undefined,0,stripe)
     }
-  }else{
-    // A generic seat trainer of the municipal kind. The 2016 panoramas show
-    // blue frames through the trees, the exact machines are not legible.
-    s.bar(0,-.12,-.42,0,1.86,-.42,.11,blue)
-    s.put(0,1.9,-.42,.17,.06,.17,yellow,disk)
-    for(const side of sides){
-      s.bar(0,1.62,-.42,side*.38,1.42,-.05,.048,blue)
-      s.bar(side*.38,1.42,-.05,side*.38,1.05,.12,.036,yellow)
-    }
-    s.bar(0,.42,-.42,0,.42,.38,.074,blue)
-    s.bar(0,-.12,.38,0,.42,.38,.074,blue)
-    s.put(0,.49,.27,.4,.055,.36,yellow)
-    s.put(0,.78,.47,.38,.42,.05,yellow)
+  }else if(kind==='table'){
+    for(const side of sides)s.put(0,.37,side*1.44,1.4,.97,.23,0xaaa49a)
+    s.put(0,.87,0,1.4,.2,3.12,0xc2bcb0)
+    s.put(0,.98,0,1.4,.025,3.12,0xdab653)
+  }else if(kind==='tyres'){
+    for(let i=-5;i<=5;i++)s.put(0,.02,i*.64,1,1,1,i%2?0x78bbcc:0xf5d99a,tyre)
   }
+}
+
+// Sample the same triangles as groundGrid. Flat boxes cut through the hill
+// in alternating rows. The last half tiles follow the diagonal exit path.
+function rubber(group:T.Group,w:World){
+  const points:number[]=[],colors:number[]=[],indices:number[]=[]
+  const west=540,north=576,cols=6
+  const heights=Array.from({length:(cols+1)*9},(_,i)=>
+    w.height(west+i%(cols+1)*terrainStep,north+Math.floor(i/(cols+1))*terrainStep))
+  const y=(i:number)=>heights[i]
+  for(let x=542;x<560;x+=2)for(let z=578;z<604;z+=2){
+    if(x+z>=1152)continue
+    const color=new T.Color(x<550?0xbe904e:(x+z)%3?0xa74640:0xa0433e)
+    const base=points.length/3
+    for(const dz of [z===578?1.004:.004,1.996])for(const dx of [x===542?1.004:.004,1.996]){
+      points.push(x+dx,terrainY(x+dx-west,z+dz-north,cols,y)+.024,z+dz)
+      colors.push(color.r,color.g,color.b)
+    }
+    indices.push(base,base+2,base+1)
+    if(x+z<1150)indices.push(base+1,base+2,base+3)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mat=new T.Mesh(geo,sandMaterial)
+  mat.receiveShadow=true
+  group.add(mat)
 }
 
 const slat=new RoundedBoxGeometry(1,1,1,1,.035)
@@ -143,7 +183,7 @@ function lower(s:Site,kind:Equipment,x:number){
 
 function draw(s:Site,kind:Equipment,x:number){
   switch(kind){
-    case 'trainer':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
+    case 'rings':case 'frame':case 'table':case 'tyres':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
     default:return lower(s,kind,x)
   }
 }
@@ -160,7 +200,11 @@ export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
   }
   for(const [key,cluster] of clusters)add('labour-recreation-'+key,cluster.map(([,x,z])=>[x,z]),10,group=>{
     const s=make()
+    // The overview casts distant shadows too. Keep small play equipment
+    // within the same range as the rail district props.
+    s.range=420
     s.coating=painted
+    if(cluster.some(([kind])=>kind==='tyres'))rubber(group,w)
     for(const [kind,x,z] of cluster){
       s.at(x,w.ground(x,z),z,kind==='bench'&&x>510?Math.PI:0)
       draw(s,kind,x)

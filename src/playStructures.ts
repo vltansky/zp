@@ -421,15 +421,22 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         }
         for(const v of [-w,w]){
           tube([-l,2.25,v],[l,2.25,v],.074,edge)
-          // Split the red cheek around the handhold so the opening survives at distance.
-          const x=l-.42
-          for(const side of [-1,1])block([x+side*.31,1.24,v],.18,1.98,.065,trim)
-          block([x,.65,v],.45,.8,.066,trim)
-          block([x,1.99,v],.45,.48,.066,trim)
-          for(let i=0;i<8;i++){
-            const a=Math.PI*(i+.5)/8
-            block([x+.4*Math.cos(a),2.22+.14*Math.sin(a),v],.16,.18,.066,trim)
+          // The circular handhold is open on both faces. Keep the same
+          // aperture in the distant batch with fewer horizontal slices.
+          const x=-l+.44,r=.19,mid=1.67,n=near?10:4
+          block([x,.78,v],.86,1.4,.055,trim)
+          block([x,2.03,v],.86,.34,.055,trim)
+          for(let i=0;i<n;i++){
+            const y=r*((2*i+1)/n-1),hole=Math.sqrt(r*r-y*y)
+            for(const d of [-1,1])block([x+d*(.43+hole)/2,mid+y,v],.43-hole,2*r/n+.001,.055,trim)
           }
+          for(let i=0;i<8;i++){
+            const h=.11+.13*Math.sin(Math.PI*(i+.5)/8)
+            block([x+(i-3.5)*.1075,2.2+h/2,v],.108,h,.055,trim)
+          }
+          block([l-.41,1.14,v],.76,2.12,.055,trim)
+          leg(l-.82,v,2.3,.078)
+          leg(x+.43,v,2.3,.078)
           if(near)for(const y of [.4,1.95])for(const u of [-.31,.31])
             tube([x+u,y,v-.05],[x+u,y,v+.05],.04,steel)
         }

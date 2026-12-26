@@ -1,4 +1,3 @@
-import {recreationAreas} from './labourRecreationPlan.ts'
 import {planeApron,planeClear,playClearing,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {centreClear} from './centre/plan.ts'
@@ -28,7 +27,9 @@ const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
 export function clearParkPlanting(x:number,z:number){
   if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
-    (x>458&&x<566&&z>=177&&z<790&&recreationAreas.some(a=>inArea(x,z,a)))
+    (x>531&&x<551&&z>450&&z<467&&inArea(x,z,{type:'playground',p:playClearing}))||
+    (x>=542&&x<=563&&z>=546&&z<=573)||
+    (x>=538&&x<=578&&z>=576&&x+z<1156)
 }
 
 export function isParkWalk(x:number,z:number){

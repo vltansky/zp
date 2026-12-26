@@ -76,7 +76,9 @@ await withBrowser(async browser=>{
   // Sites placed in code carry their own units instead of a data/playgrounds.json plan.
   const built=rows.filter(r=>!r.lod&&!plans[r.id])
   const kept=Object.entries(plans).filter(([id])=>!removed.has(id))
-  assert.deepEqual(built.map(r=>r.id),['yard/sobornyi149'])
+  assert.deepEqual(built.map(r=>r.id).sort(),[
+    'krut/3-swings','labour/clearing','labour/klitschko','labour/rocket','yard/sobornyi149',
+  ])
   assert.equal(report.sites,kept.length+built.length)
   const expected=kept.flatMap(([,units])=>units).length+built.reduce((n,r)=>n+r.units,0)
   assert.deepEqual(report.counts,[expected,expected])

@@ -1,5 +1,6 @@
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
+import {panelCentre} from '../../labourRecreationPlan.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 
 function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):MapDetail{
@@ -54,19 +55,22 @@ export function rememberedYards(city:City){
     {kind:'roundabout',x:86.8,z:-307.2,angle:0,length:2.5,width:2.5},
     {kind:'ladder',x:88.6,z:-300,angle:-.935,length:2.2,width:.9}
   ]))
-  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',566,469,8,6,[
-    {kind:'swing',x:562,z:466,angle:.17,length:3.6,width:2},
-    {kind:'swing',x:568,z:467,angle:.17,length:3.6,width:2},
-    {kind:'roundabout',x:562,z:472,angle:0,length:2.5,width:2.5},
-    {kind:'sandpit',x:568,z:472,angle:.17,length:3,width:2.6}
+  // #123 and the family photos describe one clearing. The northern group
+  // already supplies a carousel and one swing frame.
+  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',540,481,6,5,[
+    {kind:'swing',x:537,z:479,angle:.17,length:3.6,width:2},
+    {kind:'sandpit',x:543,z:483,angle:.17,length:3,width:2.6}
   ]))
-  // The 2007 foundation project belongs to the lower clearing by the kiosk.
-  // Keep it separate from the family playground moved uphill in #175.
-  if(city.roads.some(r=>r.id===1354162207))additions.push(ground('labour/klitschko',470,793,6,4,[
-    {kind:'monkey',ref:'arched-panel',x:470,z:793,angle:.08,length:2.4,width:1.24},
-    {kind:'ladder',ref:'blue-rails',x:466.5,z:792,angle:-.84,length:1.45,width:.15},
-    {kind:'horizontal',ref:'blue-rails',x:473.6,z:792.2,angle:.95,length:1.84,width:.15}
-  ]))
+  // The curved red panel and white posts appear behind the workout bars
+  // in ReporterUA 8726/8728. Attribution to the foundation is probable.
+  if(city.roads.some(r=>r.id===1158144124)){
+    const [x,z]=panelCentre
+    additions.push(ground('labour/klitschko',x,z,5,2.5,[
+      {kind:'monkey',ref:'arched-panel',x,z,angle:0,length:3.2,width:1.24},
+      {kind:'ladder',ref:'blue-rails',x:x-3.2,z:z-.2,angle:-1.57,length:1.45,width:.15},
+      {kind:'horizontal',ref:'blue-rails',x:x+3.2,z:z-.2,angle:0,length:1.84,width:.15}
+    ]))
+  }
   if(city.campuses?.some(c=>c.id==='w1393982432'))additions.push(ground('labour/rocket',514,793,4,3,[
     {kind:'rocket',x:512,z:793,angle:0,length:1.2,width:1.2},
     {kind:'slide',x:514.1,z:793,angle:0,length:3.1,width:.65}

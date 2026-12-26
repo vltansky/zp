@@ -143,7 +143,9 @@ test('the wooded Trehubenka court keeps trunks clear of play equipment and circu
 
 test('recalled play areas keep adjacent drives clear and add a solid rail beside the courtyard',()=>{
   assert.deepEqual(site('krut/3-swings').play?.map(p=>p.kind),['swing','slide','sandpit','roundabout','ladder'])
-  assert.deepEqual(site('labour/clearing').play?.map(p=>p.kind),['swing','swing','roundabout','sandpit'])
+  const clearing=site('labour/clearing')
+  assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','sandpit'])
+  assert.ok(clearing.p.every(([x,z])=>x>525&&x<550&&z>470&&z<494))
   assert.deepEqual(site('labour/rocket').play?.map(p=>p.kind),['rocket','slide'])
   const fence=w.city.details!.find(d=>d.id==='krut/173-wall')!
   assert.ok(w.wall(34.4,-363.7,.15))
@@ -154,7 +156,7 @@ test('recalled play areas keep adjacent drives clear and add a solid rail beside
   }
 })
 
-test('the Klitschko climbing frame leaves the cafe path and the Il-18 approach open',()=>{
+test('the red climbing panel shares the pale north pad with workout frames and leaves the Il-18 approach open',()=>{
   const park=site('labour/klitschko')
   assert.ok(park.estimated)
   assert.deepEqual(park.play?.map(p=>p.kind),['monkey','ladder','horizontal'])
@@ -163,9 +165,11 @@ test('the Klitschko climbing frame leaves the cafe path and the Il-18 approach o
     assert.ok(w.wall(p.x,p.z,.25))
   }
   for(const p of park.p){
-    assert.ok(p[1]>782&&p[1]<812)
+    assert.ok(w.city.areas.some(a=>a.type==='pitch'&&inArea(551,562,a)&&inArea(...p,a)))
     for(const e of w.near(...p).edges)
       assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.5,'path '+e.r.id)
   }
-  assert.ok(!w.wall(470,797,.32))
+  for(const [x,z] of [[470,793],[466.5,792],[473.6,792.2],[470,797]])assert.ok(!w.wall(x,z,.32))
+  assert.ok(w.wall(549,551,.25))
+  assert.ok(!w.wall(549,556.25,.32))
 })
