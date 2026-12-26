@@ -1,6 +1,6 @@
 import {Face,type Vertex} from '../masonry.ts'
 import type {Place} from './place.ts'
-import {axis,fanatskaReturn,front,posts,rails,rear} from './entrances/sobornyi181.ts'
+import {axis,fanatskaReturn,front,piers,posts,rails,rear} from './entrances/sobornyi181.ts'
 
 const marble=0xe6e4dc,iron=0x5b4f43
 
@@ -28,7 +28,29 @@ function canopy(f:Face,y:number,lod:number){
     }
   }
   for(let i=0;i<n;i++)band(section(i),section(i+1))
+  // The lettering on the yellow panel is unresolved in the July 2015 view.
+  const centre=f.length+axis
+  f.box(centre,y+3.19,2.18,.08,front+.13,.09,iron,true)
+  f.box(centre,y+3.24,2.1,.69,front+.16,.08,0xd3b731,true)
   for(const side of [-1,1]){
+    if(lod<2){
+      f.box(centre+side*1.04,y+3.26,.045,.82,front+.07,.05,iron,true)
+      for(const h of [2.69,3.02]){
+        const span=2.84*Math.sqrt((3.43-h)/.98)
+        f.box(centre+side*(1.8+span/2),y+h,span,.046,front+.04,.05,iron,true)
+      }
+    }
+    // Scalloped fabric along the street-facing eave, visible from both sides.
+    const edge=centre+side*4.64
+    const a=front+.22,b=rear-.22
+    f.box(edge,y+2.32,.032,.13,a,a-b,0xe0e5de,true)
+    if(!lod)for(let i=0;i<28;i++){
+      const d=a-(a-b)*i/28,step=(a-b)/28
+      const hem=(t:number,h:number):Vertex=>[edge,y+h,d-t*step]
+      const l=hem(0,2.32),r=hem(1,2.32),p=hem(.72,2.24),q=hem(.28,2.24)
+      f.poly(l,r,p,q,0xe0e5de)
+      f.poly(q,p,r,l,0xe0e5de)
+    }
     const wing=(t:number)=>curve(side*(1.8+2.84*t),3.43-.98*t*t)
     for(let i=0;i<n/2;i++){
       const a=wing(i*2/n),b=wing((i+1)*2/n)
@@ -49,6 +71,14 @@ export const place:Place={
     for(const [x,d,w,t] of posts){
       const base=grade(x,d)-.1
       f.box(f.length+x,base,w,y-base+(Math.abs(x-axis)<2?3.43:2.48),d+t/2,t,iron,true)
+    }
+    for(const [s,d,size] of piers){
+      const x=f.length+s
+      f.box(x,y-.12,size,1.18,d+size/2,size,marble,true)
+      if(lod<2){
+        f.box(x,y+1.06,.51,.08,d+.255,.51,marble,true)
+        f.box(x,y,.5,.19,d+.25,.5,marble,true)
+      }
     }
     for(const [x,d,w,t] of rails){
       const along=w>t
