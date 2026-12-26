@@ -134,7 +134,7 @@ export default {
       return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
-      const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md', 'src/portal/LICENSE.txt'].map(read).join('\n')
+      const source = ['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md', 'src/portal/LICENSE.txt'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
       // Other towns show this view in their portals, so the address is fixed.
       this.emitFile({ type: 'asset', fileName: 'portal.jpg', source: readFileSync(new URL('./assets/portals/portal.jpg', import.meta.url)) })

@@ -138,7 +138,7 @@ function carrier(){
   return batch(pieces)
 }
 
-type Posture={frame:number;stoop:number;right:number;bag:number}
+type Posture={frame:number;stoop:number;right:number;bag:number;real?:boolean}
 const plain:Posture={frame:1,stoop:0,right:1,bag:0}
 
 // Accessories use the same interpolated pose as the clothes. Attaching
@@ -157,6 +157,7 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const pose=new T.Matrix4(),shade=footContact(pedestrianLimit,material)
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
+  const slim=new T.Matrix4().makeScale(.84,.97,.7)
   const sizing=new T.Matrix4(),axes=new T.Vector3()
   group.add(capMesh,packMesh,shade.shadows,frames,bagMesh)
   function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root,posture=plain){
@@ -199,9 +200,16 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     // Hair stays with the visible body beyond the accessory cutoff.
     if(hair)hair.copy(atHead())
     if(distance>=38)return
-    if(distance<11&&(seed>>>13)%5===0)attach(frames,head,seed>>>17)
-    if(haircut(seed)==='cap')attach(capMesh,head,seed>>>8)
-    if((seed>>>6)%6===0)attach(packMesh,back,seed>>>12)
+    if(!posture.real&&distance<11&&(seed>>>13)%5===0)attach(frames,head,seed>>>17)
+    if(!posture.real&&haircut(seed)==='cap')attach(capMesh,head,seed>>>8)
+    if((seed>>>6)%6===0){
+      attach(packMesh,back,seed>>>12)
+      // The straps were traced over Sam's broad chest.
+      if(posture.real){
+        packMesh.getMatrixAt(packMesh.count-1,pose)
+        packMesh.setMatrixAt(packMesh.count-1,pose.multiply(slim))
+      }
+    }
     if(posture.bag){
       // The grip in bind space sits inside the curled fingers. The bag hangs
       // straight down from there, whatever the wrist does.

@@ -16,6 +16,7 @@ import {contact} from './contact.ts'
 import {farCrowd,farWalker} from './crowdFar.ts'
 import {recolor,rematrix} from './instanceTint.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
+import {realPeople} from './realPeople.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
 import {pedestrianLimit,type FootTraffic} from './footTraffic.ts'
@@ -330,6 +331,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   })
   const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true))
   group.add(background.mesh)
+  const real=realPeople(group,m=>animated(m,texture,false))
+  // Who was drawn as which body while in view. Nobody changes close by.
+  const known=new WeakMap<FootTraffic['people'][number],number>()
   // All crowd children are identity InstancedMeshes; transforms live in instanceMatrix.
   group.matrixAutoUpdate=false
   group.matrixWorldAutoUpdate=false
@@ -338,7 +342,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     child.matrixWorldAutoUpdate=false
   }
   const grade=new T.Vector2(),support=new T.Matrix4()
-  const pose={frame:1,stoop:0,right:1,bag:0,hair:0}
+  const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false}
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
@@ -353,30 +357,35 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     effects.start()
     cuts.start()
     background.start()
+    real.start()
     let drawn=0
     for(const w of flow.cast.length?[...flow.cast,...flow.people]:flow.people){
       sphere.center.set(w.x,w.y+.9,w.z)
       const distance=sphere.center.distanceTo(cam.position)
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
       if(inside&&distance>39)continue
-      if(distance>15&&!frustum.intersectsSphere(sphere))continue
+      if(distance>15&&!frustum.intersectsSphere(sphere)){known.delete(w);continue}
       // The buffers hold the street limit. Staged people take places from it.
       if(drawn++>=pedestrianLimit)break
       const distant=distance>18
       const f=features(w.seed)
-      const breadth=w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1))
-      if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,w.scale,breadth,!!w.ride!.exit)
+      let body=w.garb===undefined?known.get(w)??(real.ready?real.kind(w.seed,f.tile<4):-1):-1
+      if(distance>farWalker&&real.ready&&w.garb===undefined)body=real.kind(w.seed,f.tile<4)
+      if(w.garb===undefined)known.set(w,body)
+      const tall=body<0?w.scale:w.scale*(f.tile<4?.935:.985)
+      const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
+      if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
       else if(inside)mat.copy(w.ride!.mount)
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
-      mat.scale(axes.set(breadth,w.scale,w.scale))
+      mat.scale(axes.set(breadth,tall,tall))
       grade.set(0,0)
       // Stairs, seats and vehicles already have authored support heights.
       if(!w.edge.crossing&&!w.ride&&!w.seated){
         walkGrade(grade,mat,flow.ground,height)
       }
       support.copy(mat)
-      support.elements[1]+=grade.x*w.scale
-      support.elements[9]+=grade.y*w.scale
+      support.elements[1]+=grade.x*tall
+      support.elements[9]+=grade.y*tall
       const si=strides.indexOf(w.stride),cycle=w.stride.length,offset=si*(frames+1)
       let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
       let r=restStart+w.rest*restFrames
@@ -425,6 +434,20 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const swing=Math.round(left*32)+Math.round(right*31)/32
       const build=Math.floor(look.frame*64)+Math.min(.98,look.tone)
       pose.frame=Math.floor(look.frame*64)/64;pose.stoop=stoop;pose.right=Math.round(right*31)/31;pose.bag=own&&free?look.bag:0;pose.hair=look.hair
+      pose.real=body>=0
+      if(body>=0){
+        pose.frame=1;pose.stoop=0
+        // A third keeps the shirt of the scan, the rest wear the game's cottons.
+        const wear=(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt
+        const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
+        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
+        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear)
+        else{
+          const own=real.look(body)
+          background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,own.legs,0,own.hair)
+        }
+        continue
+      }
       if(distance>farWalker){
         effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
         background.add(mat,t,blend,r,grade,build,stoop,swing,shirt,cutStyle>7.5?2:style>=3?1:0,
@@ -440,8 +463,8 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       // Keep outfit, build and colour stable across waiting, boarding and LOD.
       const outfit=(distant?6:4)+(style>=3?1:0)
       for(let pass=original?-1:0;pass<(distant?2:3);pass++){
-        const body=distant?1:pass===1?0:distance<3.1?3:2
-        const index=pass<0?(distant?9:8):pass===0?outfit:body
+        const mesh=distant?1:pass===1?0:distance<3.1?3:2
+        const index=pass<0?(distant?9:8):pass===0?outfit:mesh
         const level=levels[index],id=level.n++
         // Original hair owns a separate batch. Reuse its length slot on
         // the other meshes so the atlas doesn't cost another attribute.
@@ -485,6 +508,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     effects.finish()
     cuts.finish()
     background.finish()
+    real.finish()
     for(const level of levels){
       const {batches,matrices,slopes,phases,styles,faces,expressions,n}=level
       if(n){

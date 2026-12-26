@@ -14,7 +14,7 @@ for(const file of ['april-menu.webp','arrival-clouds.webp','arrival.webp','arriv
   const image=await readFile('assets/'+file,'base64')
   styles=styles.replaceAll('../assets/'+file,'data:image/webp;base64,'+image)
 }
-const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt','node_modules/three/LICENSE','assets/garage-CREDITS.txt','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt','assets/zaporizhzhia-arms-CREDITS.txt'].map(read))
+const license=await Promise.all(['assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt','node_modules/three/LICENSE','assets/garage-CREDITS.txt','assets/lada2107-CREDITS.txt','assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt','assets/zaporizhzhia-arms-CREDITS.txt'].map(read))
 // The single file has no asset folder beside it, so the icons travel as data URIs.
 const icon='data:image/svg+xml;base64,'+await readFile('assets/zaporizhzhia-arms.svg','base64')
 const touchIcon='data:image/png;base64,'+await readFile('assets/zaporizhzhia-arms-180.png','base64')
