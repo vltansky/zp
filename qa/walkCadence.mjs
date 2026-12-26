@@ -15,12 +15,14 @@ await withBrowser(async browser=>{
     const {page,errors:pageErrors}=await openGame(browser,{file:game,query:'',hash:direction,frames:false,
       offline:true,viewport,deviceScaleFactor:1,setup:page=>page.setDefaultTimeout(180000)})
     await page.locator('#goal').waitFor({state:'visible'})
-    {const metres=Number((await page.locator("#goal").innerText()).match(/(\d+) м/)?.[1]);assert.ok(metres>400&&metres<403,"guide length "+metres)}
+    // The HUD rounds to tens of metres. walkGuide checks the exact route length.
+    assert.match(await page.locator('#goal').innerText(),/\b400 м/)
     assert.ok(await page.locator('#traffic').isChecked())
     assert.equal(await page.locator('#quality').evaluate(el=>el.selectedIndex),1)
     for(const preset of [1,0]){
       if(preset===0){
         await page.keyboard.press('c')
+        await page.locator('#tab-settings').click()
         await page.locator('#quality').selectOption({index:preset})
         await page.keyboard.press('Escape')
         await page.locator('#settings').waitFor({state:'hidden'})

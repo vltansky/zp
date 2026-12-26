@@ -18,7 +18,10 @@ async function inspect(){
         original.call(this,renderer,scene,camera,g,...rest)
         if(camera!==cam||collected.has(o))return
         const view=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse)
-        collected.set(o,{key,clock,geometry:g,range:{...g.drawRange},m:view.multiply(o.matrixWorld).elements})
+        // Only single-sided front faces can safely exclude triangles facing away.
+        const eye=camera.isPerspectiveCamera&&rest[0]?.side===0&&o.matrixWorld.determinant()>0
+          ?o.worldToLocal(camera.getWorldPosition(camera.position.clone())):undefined
+        collected.set(o,{key,clock,eye,geometry:g,range:{...g.drawRange},m:view.multiply(o.matrixWorld).elements})
       }
     })
   }
@@ -28,7 +31,7 @@ async function inspect(){
   finally{restore.forEach(r=>r())}
   let total=0,outside=0,local=0,localOutside=0,box=0,localBox=0
   let skipped=0,localSkipped=0
-  for(const {clock,geometry:g,range,m} of collected.values()){
+  for(const {clock,eye,geometry:g,range,m} of collected.values()){
     const pos=g.attributes.position,ix=g.index.array
     const mask=new Uint8Array(pos.count)
     function bits(x,y,z){
@@ -37,6 +40,7 @@ async function inspect(){
       return (a< -w?1:0)|(a>w?2:0)|(b< -w?4:0)|(b>w?8:0)|(c< -w?16:0)|(c>w?32:0)
     }
     for(let i=0;i<pos.count;i++)mask[i]=bits(pos.getX(i),pos.getY(i),pos.getZ(i))
+    const a=eye?.clone(),b=eye?.clone(),c=eye?.clone(),ray=eye?.clone()
     let count=0
     // All three vertices must lie beyond the same plane. This is a
     // lower bound, since occlusion and back-face culling are ignored.
@@ -46,7 +50,14 @@ async function inspect(){
       // The real draw range is transient. Compare its exclusions against
       // the original index buffer, independent of the runtime grouping.
       if(j<range.start||j>=range.start+range.count){
-        if(!rejected)throw Error('visible triangle skipped at index '+j)
+        if(!rejected){
+          if(!eye)throw Error('unclipped triangle skipped at index '+j)
+          a.fromBufferAttribute(pos,ix[j])
+          b.fromBufferAttribute(pos,ix[j+1])
+          c.fromBufferAttribute(pos,ix[j+2])
+          const facing=b.sub(a).cross(c.sub(a)).dot(ray.copy(eye).sub(a))
+          if(!(facing<=0))throw Error('visible triangle skipped at index '+j)
+        }
         skipped++
         if(clock)localSkipped++
       }
