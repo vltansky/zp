@@ -79,6 +79,21 @@ test('inner wheel wells separate the passenger compartment from the road',()=>{
   }
 })
 
+test('the wheel shelves of the lining stay inside the body sides',()=>{
+  for(const name of ['Bogdan','Sprinter','Ruta']){
+    const shell=(scene.getObjectByName(name)!.children as Mesh<BufferGeometry>[]).filter(m=>m.name.endsWith('_paint'))
+    const p=lining(name==='Bogdan').attributes.position,seen=new Set<string>()
+    for(let i=0;i<p.count;i++){
+      const [x,y,z]=[p.getX(i),p.getY(i),p.getZ(i)],key=[x,y,z].map(v=>v.toFixed(3)).join()
+      if(y<.9||y>1||Math.abs(z)<.8||seen.has(key))continue
+      seen.add(key)
+      const side=Math.sign(z),hit=new Raycaster(new Vector3(x,y,side*1.4),new Vector3(0,0,-side)).intersectObjects(shell)[0]
+      assert.ok(hit&&hit.point.z*side>Math.abs(z),name+' lining outside the body at '+key)
+    }
+    assert.ok(seen.size)
+  }
+})
+
 test('off-camera passengers and individual seat rows are culled without moving visible seats',async()=>{
   const {cabin}=await import('../src/cabin.ts')
   const {BoxGeometry,Frustum,Matrix4,PerspectiveCamera,InstancedMesh}=await import('three')

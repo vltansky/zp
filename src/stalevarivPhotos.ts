@@ -1,3 +1,4 @@
+import {fanSlice} from './fanlight.ts'
 import type {Face} from './masonry.ts'
 import {shopDoor,type Frontage} from './storefronts.ts'
 import {displayGlass} from './shopGlass.ts'
@@ -122,8 +123,8 @@ export function industrialBank(f:Face,bottom:number,top:number,grade:number,fron
     const h=top-1.66
     for(let i=0;i<20;i++){
       const a=i*Math.PI/10,b=(i+1)*Math.PI/10
-      f.poly([x,h,.06],[x+.76*Math.cos(a),h+.76*Math.sin(a),.06],
-        [x+.76*Math.cos(b),h+.76*Math.sin(b),.06],[x,h,.06],0x51646a)
+      fanSlice(f,[x,h,.06],[x+.76*Math.cos(a),h+.76*Math.sin(a),.06],
+        [x+.76*Math.cos(b),h+.76*Math.sin(b),.06],.76,8)
     }
   }
   if(front){

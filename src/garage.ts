@@ -1,6 +1,7 @@
 import {resumeLater} from './startupWork.ts'
 import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
+import {smoothBody} from './smoothBody.ts'
 import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import tram from '../assets/tram.glb'
@@ -40,8 +41,10 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
   // The Samara's hub, rim and tyre are separate meshes without named pivots.
   for(const part of parts){
     if(!(part.material instanceof T.MeshStandardMaterial))throw new Error("Unexpected material in "+name)
-    const g=part.geometry
+    let g=part.geometry
     g.applyMatrix4(part.matrixWorld).translate(-shift.x,-shift.y,-shift.z).scale(scale,scale,scale)
+    // Every face of the Samara shell is exported flat. Panes stay flat.
+    if(url===samara&&part.material.name==='material_12')g=smoothBody(g,{cuts:2})
     g.computeBoundingBox()
     const bounds=g.boundingBox!,center=bounds.getCenter(new T.Vector3())
     const size=bounds.getSize(new T.Vector3())
@@ -69,7 +72,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
     }else if(m.name==='Glass')coat(m,'glass')
-    else if(m.name==='Body')coat(m,'aged')
+    else if(m.name==='Body')coat(m,'paint',[.041,.056,.1])
     if(!wheel){car.add(mesh);continue}
     const key='Wheel'+(center.z<0?'Front':'Rear')+(center.x<0?'Left':'Right')
     let pivot=wheels.get(key)

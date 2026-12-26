@@ -2,6 +2,7 @@ import {bodyFinish,prepareFinish,setFinish} from './busFinish.ts'
 import type {periodVehicle} from './periodFleet.ts'
 import * as T from 'three'
 import {openSaloon,saloon,van} from './saloon.ts'
+import {smoothBody} from './smoothBody.ts'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
@@ -11,6 +12,20 @@ import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 
 const white=new T.Color(),shift=new T.Matrix4()
 export type BodyName='Bogdan'|'Sprinter'|'Ruta'
+
+// The side repeaters are bare 2 cm boxes on the front doors. Sink them to a low
+// oblong lens that follows the panel.
+function flushRepeaters(g:T.BufferGeometry){
+  const at=g.attributes.position
+  for(let i=0;i<at.count;i++){
+    const x=at.getX(i),y=at.getY(i),z=at.getZ(i)
+    if(x<1.47||x>1.61||y<1.02||y>1.09||Math.abs(z)<.925)continue
+    const c=g.attributes.color
+    if(c.getX(i)<.7||c.getZ(i)>.05)continue
+    at.setXYZ(i,1.54+(x-1.54)*.72,1.055+(y-1.055)*.62,z-Math.sign(z)*(Math.abs(z)>.967||Math.abs(z)<.955&&Math.abs(z)>.94?.011:0))
+  }
+  at.needsUpdate=true
+}
 
 export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMaterial,pool:Pool,stage:Stage){
   const body=source.getObjectByName(name)
@@ -29,7 +44,10 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
       vertexColors:!!part.geometry.attributes.color,side:T.DoubleSide,metalness:.17,roughness:.39
     })
     // The body casts through one low-poly hull. Panes never cast.
-    const geometry=coach&&!pane&&!moving?openSaloon(part.geometry):part.geometry
+    // Each pane was cut out of the donor with its facets. Shared normals bend
+    // the reflection over it in one piece, at the same number of triangles.
+    const geometry=pane?smoothBody(part.geometry,{cuts:1}):coach&&!moving?openSaloon(part.geometry):part.geometry
+    if(kind==='trim'&&!coach)flushRepeaters(geometry)
     if(!pane)bodyFinish(mat,kind==='trim')
     const create=(g:T.BufferGeometry)=>{
       const batch=pool(g,mat,1,false,!pane)
@@ -45,7 +63,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
       if(g!==geometry)tiers[t]=create(g)
     })
   }
-  const proxy=shadowProxy(pool,shadowHull(hull,10,8,.1))
+  const proxy=shadowProxy(pool,shadowHull(hull,10,8,.18))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
   const fittings=pool(coach?saloon():van(),new T.MeshStandardMaterial({vertexColors:true,roughness:.86}),1,false)
   const tag=plate(fleetPlates[name],'transit')

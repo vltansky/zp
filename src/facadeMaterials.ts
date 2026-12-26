@@ -63,6 +63,9 @@ function weather(s:Program,kind:MasonryKind){
   s.uniforms.facadeDamp=damp
   s.uniforms.facadeStrength={value:strength}
   s.uniforms.facadeSoak={value:soak}
+  // Render is laid by hand and waves by a centimetre or two in a metre. Brick
+  // is flat, and its relief read large would show giant bricks.
+  s.uniforms.facadeWave={value:kind==='brick'?0:.13}
   s.vertexShader='varying vec3 facadeSite;\nvarying vec2 aprilWallUV;\nvarying float vFacadeNear;\n'+aprilBlockAxis+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec3 siteNormal=normalize(mat3(modelMatrix)*objectNormal);
     vec4 sitePoint=modelMatrix*vec4(transformed,1.);
@@ -70,7 +73,13 @@ function weather(s:Program,kind:MasonryKind){
     facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));
     aprilWallUV=aprilBlockUV(sitePoint.xz);`).replace('#include <project_vertex>',`#include <project_vertex>
     vFacadeNear=1.-smoothstep(${fadeStart.toFixed(1)},${fadeEnd.toFixed(1)},length(mvPosition.xyz));`)
-  s.fragmentShader='uniform float facadeDamp,facadeStrength,facadeSoak;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='uniform float facadeDamp,facadeStrength,facadeSoak,facadeWave;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    // Lime wash and dust fill old joints. Across a street the August 2016
+    // walls read smooth, while the crisp scan drew every brick.
+    if(facadeWave<=0.){
+      float across=.45*smoothstep(12.,45.,length(vViewPosition));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.667)/max(sampledDiffuseColor.rgb,vec3(.05)),across);
+    }`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     {
       float wall=smoothstep(.5,.9,facadeSite.z)*facadeStrength;
       // Evaluate derivatives in uniform control flow before distance branching.
@@ -118,7 +127,10 @@ function weather(s:Program,kind:MasonryKind){
         #if defined( USE_PACKED_NORMALMAP )
           mapN=vec3(mapN.xy,sqrt(saturate(1.-dot(mapN.xy,mapN.xy))));
         #endif
-        mapN.xy*=normalScale*vFacadeNear;
+        mapN.xy*=normalScale;
+        // The same relief read nine times larger, seen only in raking light.
+        if(facadeWave>0.)mapN.xy+=facadeWave*(texture2D(normalMap,vNormalMapUv*.11+.37).xy*2.-1.);
+        mapN.xy*=vFacadeNear;
         normal=normalize(tbn*mapN);
       }
       #undef USE_NORMALMAP_TANGENTSPACE

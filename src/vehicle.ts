@@ -1,3 +1,4 @@
+export {vergeCars} from './vergeCars.ts'
 import * as T from 'three'
 import {WheelSupport,type Surface} from './vehiclePose.ts'
 import type {Batch} from './streetBatch.ts'
@@ -23,7 +24,7 @@ export function cars(data:Parked[]){
 
 // Traffic model indices in movingCars.ts, with the share of each among parked
 // cars. The Octavia is left out: its traffic snapshot carries a seated driver.
-const mix:[model:number,share:number][]=[[0,.25],[1,.14],[2,.11],[3,.12],[4,.13],[5,.17],[7,.08]]
+const mix:[model:number,share:number][]=[[0,.21],[1,.15],[2,.11],[3,.24],[4,.11],[5,.12],[7,.06]]
 export function parkedModel([,,,,,paint,,variant]:Parked){
   let u=variant??(paint*7.13)%1
   for(const [model,share] of mix){

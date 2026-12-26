@@ -55,7 +55,8 @@ export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joint
           float nearSoil=1.-smoothstep(140.,190.,length(vViewPosition));
           soilMod=mix(1.045,1.24-.39*flow+.22*(.5-pore),nearSoil);
         }
-        float soil=clamp(stain*soilMod,0.,1.);
+        // At full strength the runoff read as soot beside the 2016 panoramas.
+        float soil=.72*clamp(stain*soilMod,0.,1.);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.24,.28,.34),soil);
         roughnessFactor=mix(roughnessFactor,.95,soil*.67);
       }

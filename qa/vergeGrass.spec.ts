@@ -28,3 +28,36 @@ test('clumps have tapered knees, shaded roots and narrow tips within the protect
     for(let k=0;k<5;k++)assert.ok(Math.hypot(at(k)[0],at(k)[2])*.5<.25)
   }
 })
+
+test('sown turf fills its cell with no more vertices than a clump and leaves short, dark-rooted blades',()=>{
+  const {positions,colors,indices}=field.turfPatch(),clump=field.bladeCluster()
+  assert.ok(positions.length<=clump.positions.length&&indices.length<clump.indices.length)
+  const quarters=new Set<string>()
+  for(let i=0;i<positions.length;i+=9){
+    const at=(k:number)=>positions.slice(i+k*3,i+k*3+3)
+    assert.ok(at(0)[1]===0&&at(1)[1]===0&&at(2)[1]>.4&&at(2)[1]<1.2)
+    assert.ok(colors[i+1]<colors[i+7])
+    // The first blade stands on an axis and belongs to no quarter.
+    const quarter=[Math.sign(at(0)[0]+at(1)[0]),Math.sign(at(0)[2]+at(1)[2])]
+    if(!quarter.includes(0))quarters.add(quarter.join())
+    for(let k=0;k<3;k++)assert.ok(Math.hypot(at(k)[0],at(k)[2])<.8)
+  }
+  assert.equal(quarters.size,4)
+})
+
+test('the soil noise is continuous over cell borders and stays within 0 and 1',()=>{
+  for(let i=-40;i<40;i++){
+    const x=i*1.37,z=i*-2.11,v=field.groundNoise(x,z)
+    assert.ok(v>=0&&v<1)
+    assert.ok(Math.abs(field.groundNoise(i-1e-4,z)-field.groundNoise(i+1e-4,z))<.002)
+  }
+})
+
+test('the outer ring of sods keeps its plants when the camera square moves',()=>{
+  const points=(x:number)=>{
+    const out=new Set<string>()
+    field.lawnPoints(x,2,(a,b,s)=>{if(Math.abs(a)<14&&Math.abs(b)<14)out.add([a,b,s].join())},field.sodReach,2)
+    return out
+  }
+  assert.deepEqual(points(-2),points(2))
+})

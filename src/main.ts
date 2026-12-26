@@ -443,7 +443,7 @@ async function start(){
     cam.updateMatrixWorld()
     showSpans(moving.x,moving.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    grass.frame(cam.position)
+    grass.frame(cam)
     rubbish.frame(cam.position)
     shore.frame(cam,sky,0)
     // Populate dynamic instance buffers for the warm camera. Reseed at
@@ -862,7 +862,7 @@ async function start(){
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    grass.frame(cam.position)
+    grass.frame(cam)
     rubbish.frame(cam.position)
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     smokes.restore()

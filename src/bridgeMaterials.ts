@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
-import {diffuse,texture} from './surface.ts'
+import {diffuse,texture,groundNoise} from './surface.ts'
 import {damp} from './wetness.ts'
 import asphalt from '../assets/worn_asphalt.webp'
 import asphaltN from '../assets/worn_asphalt_n.webp'
@@ -170,13 +170,16 @@ function buildBallastMaps(){
 export const deckShader=`
 uniform sampler2D wearScan;
 uniform float deckDamp;
-vec3 wornDeck(vec3 base,vec2 st,float kerb,float wheel){
+${groundNoise}vec3 wornDeck(vec3 base,vec2 st,float kerb,float wheel){
   vec3 tar=texture2D(wearScan,st*mat2(.0955,.0417,-.0417,.0955)).rgb;
   vec3 wide=texture2D(wearScan,st*mat2(-.0127,.0195,-.0195,-.0127)).rgb;
   float grey=dot(base,vec3(.2126,.7152,.0722));
   vec3 deck=vec3(mix(.083,grey,.3))*vec3(.94,1.,1.17);
   deck*=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.9)*mix(1.,2.*wide.b,.95);
-  deck*=1.-.8*tar.g*smoothstep(.66,.36,wide.r);
+  // Bitumen worn grey, soot and old spills run into each other.
+  float mottle=groundNoise(st*.83+31.)*.34+groundNoise(st*2.9+5.)*.36+groundNoise(st*7.3)*.12+tar.r*.18;
+  deck*=mix(.74,1.15,smoothstep(.3,.68,mottle));
+  deck*=1.-.85*min(1.,1.5*tar.g)*smoothstep(.8,.25,wide.r);
   deck*=1.-.14*(1.-smoothstep(.18,.62,abs(abs(wheel)-.77)));
   float silt=1.-smoothstep(.1,1.3,kerb+(tar.r-.5)*2.6+(wide.b-.5)*3.4);
   deck=mix(deck,vec3(.142,.128,.106)*mix(.55,1.45,tar.r),silt*(.5-.35*deckDamp));

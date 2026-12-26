@@ -92,7 +92,7 @@ export const roadShader=`
    vec3 pit=bitumen*.18+aggregate*.017;
    bitumen=mix(bitumen,mix(lip,pit,bowl),broken);
    road=mix(road,bitumen,fade*(1.-customBlock*.78));
-   vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.58)*vec3(1.07,.99,.95);
+   vec3 paverColor=mix(tile,vec3(dot(tile,vec3(.3,.59,.11))),.76)*vec3(1.05,1.,.97);
    float reserved=max(max(plaza,boulevard),poliak);
    float plainWalk=(1.-reserved)*(1.-customBlock);
    // Preserve the lighter paving on the station forecourt. The default
@@ -106,7 +106,7 @@ export const roadShader=`
    float retailWalk=1.-smoothstep(0.,.42,max(abs(shopAxis.x-37.43)-37.4,abs(shopAxis.y-2.85)-2.88));
    float blocks=max(retailWalk,wear.r*plainWalk);
    if(walkway&&(blocks>0.||poliak>0.)){
-     vec3 smallTile=textureGrad(stonePath,camber/2.65,camberDx/2.65,camberDy/2.65).rgb;
+     vec3 smallTile=paverTone(textureGrad(stonePath,camber/2.65,camberDx/2.65,camberDy/2.65).rgb);
      vec3 paving=vec3(dot(smallTile,vec3(.34,.55,.11)))*vec3(1.29,1.23,1.16);
      agedPaving=mix(paving,exposed*1.22,.28+.14*roughPatch);
      // Subtle patches of repaired paving break up long tiled promenades.
@@ -153,6 +153,6 @@ export const roadNormals=`
    chips*=1.-.35*clamp(bandWear,0.,1.);
    vec2 stone=vec2(0.);
    if(m.b>.002)stone=sampleScanGrad(normals,stoneUV,1.,stoneDx,stoneDy).rg-.5;
-   vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*.34,stone*.75,m.b);
+   vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*mix(.58,.34,damp),stone*.75,m.b);
    grain=mix(grain,rough,roadWeight);
  }`

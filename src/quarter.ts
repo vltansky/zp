@@ -1,3 +1,4 @@
+import {fanSlice} from './fanlight.ts'
 import {boxedBay} from './polyakYards.ts'
 import {downspout} from './downspout.ts'
 import {quarterColors} from './profiles.ts'
@@ -291,7 +292,7 @@ function ochre(f:Face,y:number,rise:number,lod:Level,barber:boolean){
       f.pane(x,y+1.352,2*r-.157,1.619,.103,i===4?3:1)
       for(let j=0;j<16;j++){
         const p=(k:number,m:number,d:number):Vertex=>[x+(r+m)*Math.cos(Math.PI*k/16),top+(h+m)*Math.sin(Math.PI*k/16),d]
-        f.poly([x,top,.055],p(j,0,.055),p(j+1,0,.055),[x,top,.055],0x51646a)
+        fanSlice(f,[x,top,.055],p(j,0,.055),p(j+1,0,.055),r,h)
         f.poly(p(j,0,.161),p(j,.11,.161),p(j+1,.11,.161),p(j+1,0,.161),0xffeac4)
         if(lod===0)f.poly(p(j,0,.065),p(j,0,.161),p(j+1,0,.161),p(j+1,0,.065),0x9b7d62)
       }

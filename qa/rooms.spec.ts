@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {apartmentWindows,RoomCodes} from '../src/roomCodes.ts'
+import {roundPane} from '../src/fanlight.ts'
+import type {Face} from '../src/masonry.ts'
 import type {City} from '../src/types.ts'
 import {avenueTower} from '../src/aprilPlan.ts'
 
@@ -66,4 +68,17 @@ test('wide and tall public glazing is hung with tulle, while stairs, doors and s
     const at=12*(seed*quads.length+i)
     assert.ok(q[3](packed.slice(at,at+3)))
   }
+})
+
+test('unlit arches are dressed like the sash below, lit ones keep their evening code',()=>{
+  const codes=(index:number)=>{
+    const rooms=new RoomCodes(),positions:number[]=[]
+    const f={x:0,z:0,u:1,v:0,batches:{glass:{positions,rooms,quad(){}}},
+      vertex(b:{positions:number[]},p:number[]){b.positions.push(...p)}} as unknown as Face
+    roundPane(f,3,5,1,0,.1,index,6)
+    return rooms.pack(24)
+  }
+  const dark=codes(5)
+  for(let v=0;v<24;v++)assert.deepEqual([...dark.slice(3*v,3*v+2),dark[3*v+2]>0&&dark[3*v+2]<32],[0,0,true])
+  assert.ok(codes(4).every(n=>n===0))
 })

@@ -1,3 +1,19 @@
+// The mask blends turf into paving over a quarter of a metre, so every lawn
+// ended in a soft ruler line. Cut the blend by noise instead: sods creep over
+// the edge and dust runs in between. Total coverage stays the same.
+export const lawnRim=`
+ float hardEdge=m.g+m.b,edgeSum=m.r+hardEdge;
+ if(m.r>.015&&hardEdge>.015&&paint<.02&&edgeSum<1.08&&camDist<55.){
+   float rimPixel=max(length(stDx),length(stDy));
+   float ragged=groundNoise(st*2.9)*.42+groundNoise(st*9.3)*.36+groundNoise(st*31.)*.22;
+   float share=m.r/edgeSum,rimSoft=.09+min(.4,rimPixel*3.);
+   float cut=smoothstep(.5-rimSoft,.5+rimSoft,share+(ragged-.5)*1.25);
+   cut=mix(share,cut,(1.-smoothstep(28.,55.,camDist))*(1.-smoothstep(1.,1.08,edgeSum)));
+   m.r=edgeSum*cut;
+   m.gb*=edgeSum*(1.-cut)/hardEdge;
+ }
+`
+
 // Use the same geographic signal on every LOD. Only the existing turf
 // component is eligible. The institute's photo-matched lawn must also win
 // over a satellite cell that includes the adjoining roof and path.
@@ -59,6 +75,14 @@ export const lawnDetail=`
  ground=mix(vec3(tone),ground,1.-.26*parchedTurf);
  ground=mix(ground,tone*vec3(.6,1.04,.42),parchedTurf*.72*smoothstep(.42,.64,clump));
  ground=mix(ground,vec3(.2,.176,.142)*mix(.62,1.38,tuft),parchedTurf*.7*bare);
+ // Sods stand a few centimetres proud of the hollows between them. Without
+ // that shade the lawn reads as a printed carpet.
+ float sodPixel=max(length(stDx),length(stDy));
+ float hollow=cover*(1.-smoothstep(.05,.17,sodPixel));
+ if(hollow>.01){
+   float sods=groundNoise(st*5.3)*.62+groundNoise(st*13.7+5.)*.38;
+   ground*=mix(1.,mix(.6,1.36,smoothstep(.3,.7,sods)),hollow);
+ }
  // Underfoot the scans end in a blur. Draw single blades: each cell roots two,
  // which point away from the eye as upright ones do, at three heights so they
  // slide over each other. Only the nearest metres pay for it.

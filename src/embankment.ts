@@ -24,7 +24,7 @@ export function embankment(){
   surface.onBeforeCompile=s=>{
     Object.assign(s.uniforms,deckUniforms)
     s.vertexShader='attribute vec2 kerbs;varying vec2 kerbSpan;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkerbSpan=kerbs;')
-    s.fragmentShader='varying vec2 kerbSpan;\n'+groundNoise+deckShader+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    s.fragmentShader='varying vec2 kerbSpan;\n'+deckShader+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 deck=vMapUv*${roadTile.toFixed(1)};
       float tone=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
       diffuseColor.rgb=mix(vec3(.105),mix(vec3(tone),diffuseColor.rgb,.35),1.08)*.86;

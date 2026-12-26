@@ -3,6 +3,7 @@ import {device} from './deviceProfile.ts'
 import type {Riders} from './seated.ts'
 import {trolleyRoof} from './trolleyBus.ts'
 import type {World} from './geography.ts'
+import type {Service} from './busNetwork.ts'
 import * as T from 'three'
 import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
@@ -89,8 +90,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     local.setPosition(x,y,z).premultiply(curPose)
     stage(board,local,white)
   }
-  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0)=>{
-    const service=c.service!
+  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0,service:Service=c.service!)=>{
     curPose=pose
     curRef=service.line.stops.length?service.line.ref:''
     const near=range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a

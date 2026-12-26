@@ -18,7 +18,7 @@ export async function lada2107(){
   car.traverse(object=>{
     if(!(object instanceof T.Mesh))return
     const materials=Array.isArray(object.material)?object.material:[object.material]
-    for(const m of materials)if(m.name==='CarBody')coat(m,'paint')
+    for(const m of materials)if(m.name==='CarBody')coat(m,'paint',[.539,.413,.254])
     object.castShadow=materials.every(material=>!material.transparent)
     object.receiveShadow=true
   })

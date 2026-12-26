@@ -65,7 +65,8 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   const {block,rod,shadow,ground}=detailFrame(batch,p,-a,w.ground)
   const near=lod===0,post=length/2-(forged?.065:.16)
   const seed=id||Math.abs(Math.round(x*213+z*53))
-  const hue=new T.Color(forged?0x744635:hues[seed%hues.length])
+  // Black slats and black castings, as by the Shevchenka fountains in 2016.
+  const hue=new T.Color(seat.iron?0x24272a:forged?0x744635:hues[seed%hues.length])
   const rotation=new T.Quaternion().setFromAxisAngle(yAxis,a)
   const plank=(h:number,d:number,tilt:number,n:number)=>{
     const col=hue.clone().multiplyScalar(.83+((seed+n*19)%7)*.048)

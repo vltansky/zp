@@ -26,8 +26,11 @@ export function carQuality(quality:number){detail.value=quality>0?1:0}
 // the instance colour reaches the shader.
 const metals={value:[0xa9adb0,0x4a4d52,0x5d84a3,0x1f2f4a].map(n=>new T.Vector3(...new T.Color(n).toArray()))}
 
-export function coat(m:T.MeshStandardMaterial,kind:Coat){
+// `enamel` is the linear colour of the paint drawn into a body's atlas. Traffic
+// replaces that colour, and only that, with the paint of each car.
+export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number,number,number]){
   finishes.set(m,kind)
+  if(enamel)m.userData.enamel=[...enamel]
   if(kind==='glass'||kind==='glazing')panes.add(m)
   // Standard materials skip three's clearcoat lobe unless asked. It adds a
   // sharp, shadowed sun glint over the broad base highlight.
@@ -69,7 +72,7 @@ export function enamel(m:T.MeshStandardMaterial,finish:readonly [number,number,n
 const envChunk=(()=>{
   const chunk=T.ShaderChunk.envmap_physical_pars_fragment,at=chunk.indexOf('vec3 getIBLRadiance(')
   const ret='return envMapColor.rgb * envMapIntensity;',end=chunk.indexOf(ret,at)
-  return end<0?chunk:chunk.slice(0,end)+'return envMapColor.rgb * envMapIntensity * carHorizon( reflectVec );'+chunk.slice(end+ret.length)
+  return end<0?chunk:chunk.slice(0,end)+'return envMapColor.rgb * envMapIntensity * carHorizon( reflectVec ) * carSkyline( reflectVec );'+chunk.slice(end+ret.length)
 })()
 
 // Occlusion baked by carOcclusion.ts, horizon fade, specular antialiasing and
@@ -78,11 +81,11 @@ const envChunk=(()=>{
 function carShading(s:T.WebGLProgramParametersWithUniforms){
   if(s.vertexShader.includes('carOcclusion'))return
   s.uniforms.carDetail=detail
-  // Wear is per instance. The player's plain meshes share the pool
+  // Wear is per instance, plus 2 when somebody drives the car. The player's plain meshes share the pool
   // geometry, so reading it there would borrow another car's value.
-  s.vertexShader='attribute vec2 carOcclusion;\n#ifdef USE_INSTANCING\nattribute float carWear;\n#endif\nvarying vec2 carOcc;\nvarying float carAge;\n'+
-    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarOcc=carOcclusion;\n#ifdef USE_INSTANCING\ncarAge=carWear;\n#else\n#ifdef CAR_AGE\ncarAge=CAR_AGE;\n#else\ncarAge=.35;\n#endif\n#endif')
-  s.fragmentShader='varying vec2 carOcc;\nvarying float carAge;\nuniform float carDetail;\n'+s.fragmentShader
+  s.vertexShader='attribute vec2 carOcclusion;\n#ifdef USE_INSTANCING\nattribute float carWear;\n#endif\nvarying vec2 carOcc;\nvarying float carAge;\nvarying float carDriver;\n'+
+    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarOcc=carOcclusion;\ncarDriver=0.;\n#ifdef USE_INSTANCING\ncarDriver=step(1.5,carWear);carAge=carWear-2.*carDriver;\n#else\n#ifdef CAR_AGE\ncarAge=CAR_AGE;\n#else\ncarAge=.35;\n#endif\n#endif')
+  s.fragmentShader='varying vec2 carOcc;\nvarying float carAge;\nvarying float carDriver;\nuniform float carDetail;\n'+s.fragmentShader
     .replace('#include <envmap_physical_pars_fragment>','')
     .replace('#include <normal_pars_fragment>',`
       #include <normal_pars_fragment>
@@ -92,8 +95,12 @@ function carShading(s:T.WebGLProgramParametersWithUniforms){
           vec3 g=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix)*(gl_FrontFacing?1.:-1.);
           h=clamp(1.+dot(ray,g),0.,1.);h*=h;
         #endif
-        return h*mix(.35,1.,clamp(ray.y*2.+1.,0.,1.));
+        // The street under the horizon is far darker than what stands on it.
+        // The line between them is what makes lacquer read as lacquer.
+        return h*mix(.24,1.,smoothstep(-.09,.03,ray.y));
       }
+      // The sky probe has no houses or trees. They fill the lowest 15°.
+      float carSkyline(vec3 ray){return mix(.42,1.,smoothstep(.06,.3,ray.y));}
     `+envChunk)
     .replace('#include <lights_physical_fragment>',`
       #include <lights_physical_fragment>
@@ -146,30 +153,56 @@ export function shadeCar(m:T.Material){
 }
 
 // Parallax interior behind opaque glass, in the bodyPos frame: forward is -Z,
-// the driver sits on the left. Rays from the pane exit a cabin box between
-// the pillars unless a seat back, headrest or the steering wheel is nearer.
-// Above the belt the far wall is glass: w reports how much street shows
-// through it, so the seats stand out as silhouettes against daylight.
+// the driver sits on the left. A ray from the pane crosses a cabin box between
+// the pillars unless a seat, a headrest, the steering wheel or the driver of a
+// moving car is nearer. They are solid, so a side window shows them as well as
+// the windscreen does. Above the belt the far wall is glass between pillars:
+// w reports how much street shows through it, so all of it stands out dark
+// against daylight.
 const cabin=`
+  float slab(vec3 p,vec3 inv,vec3 c,vec3 h){
+    vec3 a=(c-p)*inv,b=abs(inv)*h,n=a-b,f=a+b;
+    float near=max(max(n.x,n.y),n.z),far=min(min(f.x,f.y),f.z);
+    return near>far||far<0.?1e4:max(near,0.);
+  }
+  float egg(vec3 p,vec3 d,vec3 c,vec3 r){
+    vec3 q=(p-c)/r,e=d/r;
+    float a=dot(e,e),b=dot(q,e),k=b*b-a*(dot(q,q)-1.);
+    return k<0.||b>0.?1e4:max(0.,(-b-sqrt(k))/a);
+  }
   vec4 cabinView(vec3 p,vec3 d,vec3 light){
     float front=mix(arches.x,arches.y,.12),back=mix(arches.x,arches.y,1.05),belt=pane.x;
     vec3 lo=vec3(-.7,belt-.45,min(front,back)),hi=vec3(.7,pane.y-.03,max(front,back));
-    d=normalize(d+vec3(0.,0.,1e-4));
+    d=normalize(d+vec3(1e-4,1e-4,1e-4));
     p=clamp(p,lo+.002,hi-.002);
-    vec3 wall=(mix(lo,hi,step(0.,d))-p)/d;
+    vec3 inv=1./d,wall=(mix(lo,hi,step(0.,d))-p)*inv;
     float t=min(min(wall.x,wall.y),wall.z);
-    vec3 tone=vec3(.026,.024,.022)*(wall.y<=t+1e-4&&d.y>0.?2.4:1.);
+    vec3 tone=vec3(.034,.032,.03)*(wall.y<=t+1e-4&&d.y>0.?2.6:1.);
     vec3 exit=p+d*t;
-    float through=wall.y>t+1e-4?smoothstep(belt+.02,belt+.08,exit.y)*(1.-smoothstep(hi.y-.08,hi.y-.03,exit.y)):0.;
+    float through=wall.y>t+1e-4?smoothstep(belt+.02,belt+.06,exit.y)*(1.-smoothstep(hi.y-.08,hi.y-.04,exit.y)):0.;
+    // Door posts stand between the panes of the far side.
+    if(wall.x<=t+1e-4){
+      float along=(exit.z-lo.z)/(hi.z-lo.z);
+      through*=smoothstep(.025,.04,abs(along-.5))*smoothstep(.05,.09,along)*(1.-smoothstep(.93,.97,along));
+    }
+    float seat=mix(arches.x,arches.y,.56),hit=slab(p,inv,vec3(0.,belt-.14,mix(arches.x,arches.y,.9)),vec3(.6,.27,.07));
     for(int i=0;i<2;i++){
-      float z=mix(arches.x,arches.y,i==0?.56:.9),ts=(z-p.z)/d.z;
-      if(ts>0.&&ts<t){
-        vec3 h=p+d*ts;
-        float rest=step(abs(abs(h.x)-.37),.12)*step(belt+.16,h.y)*step(h.y,belt+.36);
-        if((abs(h.x)<.66&&h.y<belt+.12)||rest>.5){t=ts;through=0.;tone=vec3(.045,.04,.036)*(1.-.35*rest);}
+      float x=i==0?-.37:.37;
+      hit=min(hit,min(slab(p,inv,vec3(x,belt-.13,seat),vec3(.23,.28,.055)),slab(p,inv,vec3(x,belt+.23,seat+.01),vec3(.12,.07,.04))));
+    }
+    if(hit<t){t=hit;through=0.;tone=vec3(.075,.07,.064)*mix(.5,1.,smoothstep(belt-.2,belt+.2,p.y+d.y*t));}
+    if(carDriver>.5){
+      vec3 c=vec3(-.37,belt-.06,seat-.17),face=vec3(-.37,min(belt+.31,hi.y-.14),seat-.17);
+      hit=egg(p,d,c,vec3(.235,.29,.13));
+      if(hit<t){t=hit;through=0.;tone=vec3(.07,.076,.088)*(.35+.65*smoothstep(-.25,.25,p.y+d.y*t-c.y));}
+      hit=egg(p,d,face,vec3(.08,.12,.1));
+      if(hit<t){
+        t=hit;through=0.;
+        vec3 h=p+d*t-face;
+        tone=mix(vec3(.2,.125,.09),vec3(.03,.024,.02),smoothstep(-.01,.03,h.y*.8+h.z-.02));
       }
     }
-    float z=front+.34,ts=(z-p.z)/d.z;
+    float z=front+.34,ts=(z-p.z)*inv.z;
     if(ts>0.&&ts<t){
       vec3 h=p+d*ts;
       if(abs(length(h.xy-vec2(-.37,belt+.03))-.17)<.022){t=ts;through=0.;tone=vec3(.012);}
@@ -244,8 +277,9 @@ export function reflectCars(probe:Probe){
       // Arches and panes in the bodyPos frame, measured by fitFinish().
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
       s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
-      s.uniforms.clearcoat={value:pane?1:aged?.38:.82}
-      s.uniforms.clearcoatRoughness={value:pane?.03:aged?.2:.06}
+      s.uniforms.enamel={value:new T.Vector3(...(m.userData.enamel??[0,0,0]))}
+      s.uniforms.clearcoat={value:pane?1:aged?.6:.95}
+      s.uniforms.clearcoatRoughness={value:pane?.03:aged?.11:.045}
       // The 2107 alone retained its Z-up export. Express every pane in
       // car coordinates, including instanced copies in parked rows.
       const varyings='varying vec3 bodyPos; varying mat3 carAxes;\n'
@@ -268,9 +302,32 @@ export function reflectCars(probe:Probe){
         ${boxProjection}
         uniform vec4 arches;
         uniform vec2 pane;
+        uniform vec3 enamel;
         uniform vec3 carMetals[4];
       `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
+        float enamelled=0.;
+        ${pane?'#include <color_fragment>':`
+          vec3 atlas=diffuseColor.rgb;
+          #include <color_fragment>
+          #if defined(USE_MAP)&&defined(USE_COLOR)
+            if(enamel.x>0.){
+              const vec3 luma=vec3(.2126,.7152,.0722);
+              float own=1.-smoothstep(.16,.36,distance(atlas/max(length(atlas),1e-4),normalize(enamel)));
+              // The scans fade a blue door into brown rust through purple.
+              // Take what is left of the blue for paint and the rest for rust.
+              float bright=dot(atlas,luma),blue=0.;
+              if(enamel.z>enamel.x){
+                blue=smoothstep(.01,.17,(atlas.z-atlas.x)*enamel.z/max(atlas.z*(enamel.z-enamel.x),1e-4))*(1.-smoothstep(.3,.45,bright))*smoothstep(.012,.03,atlas.z);
+                atlas=mix(atlas,bright*vec3(.8,.52,.36),blue);
+              }
+              own=max(own,blue);
+              // Drawn seams stay, the blotches of a stretched photo go.
+              float even=min(1.15,bright/dot(enamel,luma));
+              even=mix(even,1.,.7*smoothstep(.35,.7,even));
+              enamelled=own;
+              diffuseColor.rgb=mix(atlas,vColor.rgb*even,own);
+            }
+          #endif`}
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':'0.'};
         vec3 face=normalize(cross(dFdx(bodyPos),dFdy(bodyPos)));
         float grime=0.,metal=0.,flakeBlur=0.,worn=clamp(carAge,0.,1.)*(1.-windowMask);
@@ -284,7 +341,7 @@ export function reflectCars(probe:Probe){
             // Dirt settles where the air is still: in occluded, creased and
             // downward-facing surfaces, and more on neglected cars.
             float still=clamp(carOcc.x*1.4-.22,0.,1.)*mix(1.,.3,clamp(carNormal.y,0.,1.))+carOcc.y*.7+clamp(-carNormal.y,0.,1.)*carOcc.x*.4;
-            float soil=clamp(still,0.,1.)*mix(.2,.38,worn)${aged?'*.6':''};
+            float soil=clamp(still,0.,1.)*mix(.12,.3,worn)${aged?'*.6':''};
             #ifdef USE_MAP
               soil*=.55;
             #endif
@@ -300,14 +357,16 @@ export function reflectCars(probe:Probe){
           #endif`:''}
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
+        // One coat of enamel has one gloss, whatever the scan recorded.
+        roughnessFactor=mix(roughnessFactor,.36,enamelled*.8);
         roughnessFactor=mix(roughnessFactor,.86,grime);
         roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.52),.7*worn);
       `).replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
         // Old enamel is duller, not matt: 2016 street photos show the sky in
         // the panels of thirty-year-old Ladas.
-        material.clearcoat*=(1.-min(1.,grime*1.6))*mix(1.,.6,worn);
-        material.clearcoatRoughness=mix(material.clearcoatRoughness,.17,worn);
+        material.clearcoat*=(1.-min(1.,grime*1.6))*mix(1.,.78,worn);
+        material.clearcoatRoughness=mix(material.clearcoatRoughness,.115,worn);
         // A pane is flat, so it needs no distance floor. The floor spread the
         // sun over whole windscreens and turned them white from afar.
         if(windowMask>.5){
@@ -322,8 +381,10 @@ export function reflectCars(probe:Probe){
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         if(windowMask>.5){
-          vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21,0.):
-            vec3(0.,bodyPos.z>0.?1.39:1.07,sign(bodyPos.z));
+          // Real panes bow. A flat one mirrors a single point of the sky.
+          float bow=(bodyPos.y-pane.x)/max(.05,pane.y-pane.x)-.5;
+          vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21+.16*bow,0.):
+            vec3(bodyPos.x*.34,(bodyPos.z>0.?1.39:1.07)+.3*bow,sign(bodyPos.z));
           normal=normalize(carAxes*plane);
         }
         ${kind==='paint'?`
@@ -376,7 +437,7 @@ export function reflectCars(probe:Probe){
               // Seen through two tinted panes, the street beyond is dim.
               vec3 beyond=skyTint*ambient;
               if(streetReady>.5)beyond=textureLod(streetSky,transformDirectionByInverseViewMatrix(normalize(carAxes*view),viewMatrix),2.).rgb;
-              outgoingLight=mix(outgoingLight,mix(inside.rgb,beyond*.13,inside.w),near*(1.-edge)*.75);
+              outgoingLight=mix(outgoingLight,mix(inside.rgb,beyond*.3,inside.w),near*(1.-edge)*.88);
             }
           }
         #endif
@@ -384,7 +445,7 @@ export function reflectCars(probe:Probe){
         // Fresh, clean enamel mirrors the street crisply; film and chalk blur
         // and dull it. The horizon and occlusion fades still apply below.
         float fresh=(1.-worn)*(1.-grime);
-        float gloss=mix(${aged?'.05':'mix(.07,.11,fresh)'}+.09*edge+.4*fresnel,.06+.6*fresnel,windowMask)*(1.-grime)*mix(1.,.75,worn);
+        float gloss=mix(${aged?'.05':'mix(.07,.11,fresh)'}+.09*edge+.4*fresnel,.07+.8*fresnel,windowMask)*(1.-grime)*mix(1.,.75,worn);
         if(streetReady>.5){
           float lod=mix(mix(1.75,1.05,fresh),.55,windowMask);
           // Sharp glass takes the full street parallax, blurred paint most of it.

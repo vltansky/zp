@@ -35,9 +35,9 @@ export function terrainY(x:number,z:number,cols:number,y:(i:number)=>number){
 export const reach=10.5
 const rate=4
 export const capacity=(2*reach*rate)**2
-export function lawnPoints(cx:number,cz:number,visit:(x:number,z:number,seed:number)=>void){
-  for(let a=(cx-reach)*rate;a<(cx+reach)*rate;a++){
-    for(let b=(cz-reach)*rate;b<(cz+reach)*rate;b++){
+export function lawnPoints(cx:number,cz:number,visit:(x:number,z:number,seed:number)=>void,far=reach,rate=4){
+  for(let a=(cx-far)*rate;a<(cx+far)*rate;a++){
+    for(let b=(cz-far)*rate;b<(cz+far)*rate;b++){
       let seed=Math.imul(a,73856093)^Math.imul(b,19349663)
       seed=Math.imul(seed^(seed>>>16),0x7feb352d)
       seed=Math.imul(seed^(seed>>>15),0x846ca68b)
@@ -83,4 +83,44 @@ export function bladeCluster(){
     indices.push(k,k+1,k+2, k+2,k+1,k+3, k+2,k+3,k+4)
   }
   return {positions,colors,indices}
+}
+
+// A computer sows whole turf instead of separate clumps. Short single-triangle
+// blades cover a grid cell evenly. Ten of them have as many vertices as one
+// clump above and 10 triangles instead of 18.
+// Beyond the first ring stand larger sods, one per half-metre cell. Half a
+// camera square plus their 15.5 m fade gives the outer radius.
+export const sodReach=18.5
+export const sodCapacity=capacity+(2*sodReach*2)**2
+export function turfPatch(){
+  const positions:number[]=[],colors:number[]=[],indices:number[]=[]
+  for(let i=0;i<10;i++){
+    const a=2.39996*i,r=.47*Math.sqrt((i+.4)/10),x=r*Math.cos(a),z=r*Math.sin(a)
+    const turn=a*1.7+1.1*Math.sin(i*5.1),lean=.1+.24*Math.abs(Math.sin(i*3.3))
+    const w=.024+.009*Math.cos(i*4.1),h=.78+.34*Math.sin(i*7.9)
+    const c=Math.cos(turn),s=Math.sin(turn)
+    positions.push(x-w*s,0,z+w*c, x+w*s,0,z-w*c, x+lean*c,h,z+lean*s)
+    const tip=1.28+.3*Math.cos(i*2.3)
+    colors.push(.5,.52,.46, .5,.52,.46, tip,tip,tip*.94)
+    indices.push(i*3,i*3+1,i*3+2)
+  }
+  return {positions,colors,indices}
+}
+
+// The value noise of the ground shader, in single precision like the shader's
+// own. Turf then stands on the green clumps drawn under it and leaves the
+// trodden dust bare.
+const f32=Math.fround,fract=(v:number)=>f32(v-Math.floor(v))
+function groundHash(x:number,y:number){
+  let a=fract(f32(x*f32(.1031))),b=fract(f32(y*f32(.1031))),c=a
+  const d=f32(f32(f32(a*f32(b+33.33))+f32(b*f32(c+33.33)))+f32(c*f32(a+33.33)))
+  a=f32(a+d);b=f32(b+d);c=f32(c+d)
+  return fract(f32(f32(a+b)*c))
+}
+export function groundNoise(x:number,y:number){
+  const i=Math.floor(x),j=Math.floor(y)
+  let u=x-i,v=y-j
+  u*=u*(3-2*u);v*=v*(3-2*v)
+  const top=groundHash(i,j)*(1-u)+groundHash(i+1,j)*u
+  return top*(1-v)+(groundHash(i,j+1)*(1-u)+groundHash(i+1,j+1)*u)*v
 }

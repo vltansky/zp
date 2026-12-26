@@ -76,7 +76,16 @@ function college(f:Face,y:number,top:number) {
       const k=x+(w-2.84)/10,w2=i===0||i===4?3.26:3.78
       const a=k-w2*.5,e=k+w2*.5
       const h2=(j:number)=>top+.58+Math.max(.029,3.82-Math.abs(j-m)*.334)
-      f.poly([a,top+.48,3.414],[e,top+.48,3.414],[e,h2(e),3.414],[a,h2(a),3.414],0x312b29)
+      // The recess is plaster in the shade of the raking cornice: darkest under
+      // it, lighter toward the ledge, which catches light from below.
+      const {plain}=f.batches,low=(j:number)=>top+.48+(h2(j)-top-.48)*.55
+      const shaded=(lower:(j:number)=>number,upper:(j:number)=>number,from:number,to:number)=>{
+        f.vertex(plain,[a,lower(a),3.414],0x8a7a6c,0,0,from);f.vertex(plain,[e,lower(e),3.414],0x8a7a6c,0,0,from)
+        f.vertex(plain,[e,upper(e),3.414],0x8a7a6c,0,0,to);f.vertex(plain,[a,upper(a),3.414],0x8a7a6c,0,0,to)
+        plain.quad()
+      }
+      shaded(()=>top+.48,low,.62,.3)
+      shaded(low,h2,.3,.2)
       f.poly([a,top+.48,3.46],[a,top+.48,3.414],[a,h2(a),3.414],[a,h2(a),3.46],0x938163)
       if(i===1||i===2)f.box(e+.38,top+.48,.78,3.14,3.503,.19,c)
       if(i===2) f.panel(k,top-.48,3.07,.8,3.35,0xe5d4b7)

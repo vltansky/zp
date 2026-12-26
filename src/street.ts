@@ -97,7 +97,7 @@ import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended} from './canopy.ts'
-import {cars,isReleased,parkedRow,type Parked} from './vehicle.ts'
+import {cars,isReleased,parkedRow,vergeCars,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
 import type {Point} from './types.ts'
@@ -564,7 +564,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   poliakStreet(w,c,batch,lod,blocks,kerbConcrete,castStone)
   if(lod<2){
     if(c.i===3&&c.j===-1)for(const [x,z,a] of poolSeats){
-      if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a)
+      if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a,{armrest:true,iron:true,bin:true})
     }
     let fixtures=0
     for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
@@ -572,7 +572,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(onDkCourt(x,z))continue
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){
-        bench(x,z,a,{armrest:true,forged:row,bin:seed%4===0},seed)
+        bench(x,z,a,{armrest:true,forged:row,iron:isParkWalk(x,z),bin:seed%4===0},seed)
       }else if(kind==='tree'){
         if(nearVergeTree(x,z,3.3))continue
         // Odd stations all have the same parity along a way. Mix by
@@ -753,10 +753,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
               if(!w.wall(u,v,.3))grass(u,v,rnd()*.58+.38,lowered)
             }
           }
-          if(!parkable||d<3.7||d>len-3.7||n%4!==0||((Math.abs(r.id)+n/4+side*2)%7)>(major?1:3))continue
+          // The August 2016 panoramas show fuller kerbs than a phone can draw.
+          const slot=(Math.abs(r.id)+n/4+side*2)%7,usual=major?1:3
+          if(!parkable||d<3.7||d>len-3.7||n%4!==0||slot>usual+(device.mobile?0:major?2:1))continue
           const [cx,cz]=at(d,(curb-1.07)*side)
           if(avoid(cx,cz,5.3)||w.wall(cx,cz,2)||w.wet(cx,cz)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(cx,cz,o.a,o.b),[cx,cz])<o.r.w*.5+3))continue
-          const finish=rnd()
+          // Added cars leave the sequence that places the grass alone.
+          const finish=slot>usual?(n*.618+side*.31+slot*.137+1)%1:rnd()
           if(c.crossings.some(cross=>inCrossing(cross,cx,cz,4.2)))continue
           if(c.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[cx,cz])<8.5))continue
           // Leave a mapped path that cuts through the row open.
@@ -774,6 +777,15 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     if(r.type==='tram')tramStreet(batch,w,e,lod,inside)
     if(isRail(r)||r.bridge)railAndDeck(batch,w,c,e,near,inside)
+  }
+  // Handhelds keep the kerb rows alone: their courtyard has no spare triangles.
+  if(lod<2&&!device.mobile)for(const {x,z,yaw,seed} of yield* vergeCars(w,c)){
+    const dx=Math.cos(yaw),dz=-Math.sin(yaw)
+    if(isReleased(x,z)||avoid(x,z,5.3)||blocks.some(([u,v,r])=>[-1.4,0,1.4].some(k=>Math.hypot(x+dx*k-u,z+dz*k-v)<r+1.05)))continue
+    const y=w.height(x,z),car:Parked=[x,y+.025,z,yaw,(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))/2,seed]
+    parked.push(car)
+    for(const k of [-1.37,0,1.37])blocks.push([x+dx*k,z+dz*k,.92,1,car])
+    batch.shadow(x,y-.02,z,6,3.15,yaw)
   }
   if(lod<2)parkedRow(batch,w,c,near,inside,parked)
   yield

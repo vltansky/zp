@@ -11,7 +11,7 @@ function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
 
 // Rubbish within a short walk of the camera, all in one draw call. Pieces
 // come from litterPlan.ts, which runs while a near page is built.
-const reach=device.mobile?24:36,capacity=device.mobile?220:480,step=5
+const reach=device.mobile?24:36,capacity=device.mobile?220:900,step=5
 
 // Sixteen sprites seen from above, drawn here instead of shipping a photo.
 function sprites(){
