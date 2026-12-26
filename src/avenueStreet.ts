@@ -91,6 +91,8 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
   tree:(x:number,z:number,h:number,species:number,clearance:number,width:number)=>void,
   bench?:(x:number,z:number,a:number,seat:Seat)=>void){
   for(const [x,z,h,d,source] of vergeCrowns.get(key(cell.i,cell.j))??[]){
+    // The packed city includes surveyed houses absent from the original verge map.
+    if(world.wall(x,z,h*.014,undefined,false,undefined,false))continue
     // Trimmed median trees keep a shallow, broad crown over a clear stem.
     const trimmed=source===2
     const seed=Math.round(x*917+z*311)

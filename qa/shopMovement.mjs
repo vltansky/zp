@@ -16,7 +16,9 @@ await withBrowser(async browser=>{
       p.place({...world.city.places[0],p:a,target:b})
       if(Math.hypot(p.x-a[0],p.z-a[1])>.02)return {reason:'start',at:[p.x,p.z]}
       let maxStep=0
-      for(let i=0;i<960;i++){
+      // Long boulevard links can reach 36 m. Allow the full walk at 60 Hz.
+      const ticks=Math.ceil((Math.hypot(b[0]-a[0],b[1]-a[1])+2)*60)
+      for(let i=0;i<ticks;i++){
         if(Math.hypot(b[0]-p.x,b[1]-p.z)<.07)return {ticks:i,maxStep}
         p.yaw=Math.atan2(b[0]-p.x,p.z-b[1])
         const y=p.y

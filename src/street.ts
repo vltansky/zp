@@ -240,6 +240,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
+  // Test the same three discs as the parked car collider, including
+  // the clearance for a pedestrian walking along a shop approach.
+  const blocksShop=(x:number,z:number,dx:number,dz:number)=>plan.shops.some(({link})=>link&&
+    [-1.37,0,1.37].some(k=>{
+      const u=x+dx*k,v=z+dz*k
+      return distance([u,v],nearest(u,v,link.from,link.to))<.92+.32+.05
+    }))
   const {onWalk,onPlatform}=streetLimits(c,w,plan.shops)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0,yard=false)=>{
     if(restaurantCourt(x,z))return
@@ -770,7 +777,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const ay=w.height(cx,cz)
           const facing=side<0&&!r.oneway?-1:1
           const car:Parked=[cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish]
-          if(isReleased(cx,cz))continue
+          if(isReleased(cx,cz)||blocksShop(cx,cz,dx,dz))continue
           parked.push(car)
           for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1,car])
           batch.shadow(cx,ay-.02,cz,6,3.15,ang)
@@ -783,7 +790,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   // Handhelds keep the kerb rows alone: their courtyard has no spare triangles.
   if(lod<2&&!device.mobile)for(const {x,z,yaw,seed} of yield* vergeCars(w,c)){
     const dx=Math.cos(yaw),dz=-Math.sin(yaw)
-    if(isReleased(x,z)||avoid(x,z,5.3)||blocks.some(([u,v,r])=>[-1.4,0,1.4].some(k=>Math.hypot(x+dx*k-u,z+dz*k-v)<r+1.05)))continue
+    if(isReleased(x,z)||blocksShop(x,z,dx,dz)||avoid(x,z,5.3)||blocks.some(([u,v,r])=>[-1.4,0,1.4].some(k=>Math.hypot(x+dx*k-u,z+dz*k-v)<r+1.05)))continue
     const y=w.height(x,z),car:Parked=[x,y+.025,z,yaw,(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))/2,seed]
     parked.push(car)
     for(const k of [-1.37,0,1.37])blocks.push([x+dx*k,z+dz*k,.92,1,car])

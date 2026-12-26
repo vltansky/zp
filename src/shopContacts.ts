@@ -1,3 +1,4 @@
+import {avenueTrees} from './avenueTrees.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {seatBlocks} from './benchPlan.ts'
 import {distance,key,nearest,size,type Cell,type World} from './geography.ts'
@@ -15,6 +16,7 @@ function contacts(w:World,c:Cell){
   const hit=cache.get(c)
   if(hit)return hit
   const obstacles:Circle[]=[]
+  for(const [x,z,h] of avenueTrees.get(key(c.i,c.j))??[])obstacles.push([x,z,h*.014])
   for(const f of parkWalks(w,c)){
     if(f.kind==='seat')obstacles.push(...seatBlocks([f.x,f.z],f.a,1.98))
     if(f.kind==='lamp')obstacles.push([f.x,f.z,.12])
