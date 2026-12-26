@@ -1,3 +1,5 @@
+import {shopMark} from '../chains.ts'
+import {poster} from '../chainFront.ts'
 import {bayDepth,bays,garageId,guardId,innerLine,phoneShop,phoneShopId,portalId,shedId,shopPoint,wineId,yardPoint} from './scenery/marketYard.ts'
 import {Face,type Batches} from '../masonry.ts'
 import type {Building,Elevation,Point} from '../types.ts'
@@ -105,7 +107,7 @@ const phones:Draw=(b,_building,elevation,lod)=>{
     const L=e.length
     // A red band leaning out over the walls on every side.
     e.poly([-.35,y+wall,.35],[L+.35,y+wall,.35],[L+.62,y+top,.62],[-.62,y+top,.62],red)
-    e.poly([L,y+wall,0],[0,y+wall,0],[-.35,y+wall,.35],[L+.35,y+wall,.35],0x9c1b20,.7)
+    e.poly([0,y+wall,0],[L,y+wall,0],[L+.35,y+wall,.35],[-.35,y+wall,.35],0x9c1b20,.7)
     e.poly([-.62,y+top,.62],[L+.62,y+top,.62],[L,y+top-.1,0],[0,y+top-.1,0],0x8f8e8c)
   }
   const D=g.length
@@ -114,19 +116,30 @@ const phones:Draw=(b,_building,elevation,lod)=>{
     e.box(e.length/2,low,e.length+.1,y+.85-low,.08,.1,granite)
     for(const x of [.4,e.length-.4])e.box(x,y+.8,.8,wall-.8,.07,.08,brick)
   }
+  // Keep the lettering parallel to the sloping red canopy, including its return over the stairs.
+  const slope=(.62-.35)/(top-wall)
+  for(const e of fs){
+    const count=e.length>12?3:2
+    for(let i=0;i<count;i++)shopMark(e,'allo',e.length*(i+.5)/count,y+wall+.23,3.24,.74,.365+.23*slope,slope)
+  }
   if(lod<2){
-    for(const [e,xs] of [[f,[2.6,6.8,11]],[g,[2.6,8]],[k,[2.6,8]]] as const)for(const x of xs)e.text('алло',x,y+wall+.32,.62,.6,0xffffff,true)
     // Phone posters behind the glass, four on the avenue.
     for(let i=0;i<5;i++){
       const x=1.9+i*2.05
       f.box(x,y+.95,1.95,2.15,.05,.05,0xd8dadb);f.pane(x,y+1.03,1.78,2,.08,3+i%4,0x8d9da6)
-      if(i<4)f.box(x,y+1.2,1.1,1.5,.09,.02,[0xe9ecee,0x3b6fb0,0xe9ecee,0xc9d9e6][i])
-      if(!lod&&i<4)f.box(x,y+1.45,.5,.9,.115,.01,[0x24262b,0xf0f0f0,0x3a4d63,0x24262b][i])
+      if(i<4)poster(f,i%2?'headset':'allo',x,y+1.2,1.04,1.62,.105)
+      if(!lod)f.box(x,y+.93,2,.075,.19,.18,0xb6b5ae)
     }
     // Glass door by the corner, then the posters above the steps.
-    g.box(1.9,y+.1,1.9,2.9,.06,.06,0xc9302f);g.pane(1.9,y+.18,1.6,2.7,.09,4,0x74848d)
+    g.box(1.9,y+.1,1.9,2.9,.06,.06,0xc9302f)
+    g.pane(1.9,y+.18,1.6,2.7,.09,4,0x74848d)
+    g.panel(1.9,y+2.32,1.65,.083,.108,red)
+    g.panel(1.9,y+.16,.065,2.2,.109,red)
+    if(!lod)for(const dx of [-.12,.12])g.box(1.9+dx,y+.92,.036,.49,.17,.07,0xd7d6d3)
     for(const [i,x] of [4.4,6.7,9].entries()){
-      g.box(x,y+.95,2.1,2.1,.05,.05,0xe8e8e6);g.box(x+(i===1?.3:-.3),y+1.15,.8,1.6,.075,.02,i===1?0x3a3f48:0xc9302f)
+      g.box(x,y+.95,2.1,2.1,.05,.05,0xe8e8e6)
+      g.pane(x,y+1.03,1.94,1.94,.08,3+i,0x8d9da6)
+      poster(g,i===1?'headset':'allo',x,y+1.18,1.04,1.62,.105)
     }
   }
 }

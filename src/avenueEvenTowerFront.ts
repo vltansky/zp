@@ -1,12 +1,10 @@
-import {cell,chainFor} from './chains.ts'
+import {shopMark} from './chains.ts'
 import {poster} from './chainFront.ts'
 import {towerRetail} from './avenueEvenPlan.ts'
 import {displayGlass} from './shopGlass.ts'
 import {retailStyle} from './retail.ts'
 import {shopDoor,type Frontage} from './storefronts.ts'
 import type {Face} from './masonry.ts'
-
-const alloMark=cell(chainFor({type:'shop',name:'Алло',retail:'mobile_phone',p:[0,0]})!)
 
 // Sobornyi 220 in August 2014: a wide red fascia with a short corner
 // return, then a separate dark fascia and glazed entrance on Metalurhiv.
@@ -38,17 +36,14 @@ export function towerShopFront(f:Face,shop:Frontage,y:number,near:boolean){
   const fasciaWidth=allo?f.length-left:width
   const fasciaCenter=allo?left+fasciaWidth/2:center
   f.box(fasciaCenter,fascia,fasciaWidth,.87,.446,.37,fasciaTone)
-  // Crop to each observed wordmark. The shared chain plates also contain
-  // the website and a second logo that were absent on these fascia panels.
   if(allo){
-    f.imprint(fasciaCenter,fascia+.058,3.16,.754,.463,1024+alloMark.l,alloMark.t,304,120)
+    shopMark(f,'allo',fasciaCenter,fascia+.058,3.16,.754,.463)
   }else{
-    const mark=cell(chain)
-    f.imprint(fasciaCenter,fascia+.044,2.05,.784,.463,1024+mark.l,mark.t,226,120)
+    shopMark(f,'gold',fasciaCenter,fascia+.044,2.05,.784,.463)
     for(const side of [-1,1])f.text('ЮВЕЛІРНИЙ ЗАВОД',fasciaCenter+side*3.13,fascia+.32,.166,.46,0xf4e5d8)
   }
   if(allo&&near){
-    for(const x of [left+.79,right-.78])poster(f,'phone',x,sill+.60,.93,1.39)
+    for(const x of [left+.79,right-.78])poster(f,'allo',x,sill+.60,.93,1.39)
   }
   if(near){
     f.box(door-.12,y+.96,.036,.38,.37,.061,0xc2b9a7)
@@ -56,7 +51,7 @@ export function towerShopFront(f:Face,shop:Frontage,y:number,near:boolean){
   }
   if(!allo){
     f.box(1.08,fascia,2.16,.87,.446,.37,0xc62935)
-    f.imprint(1.08,fascia+.237,1.59,.396,.463,1024+alloMark.l,alloMark.t,304,120)
+    shopMark(f,'allo',1.08,fascia+.237,1.59,.396,.463)
   }
   return true
 }

@@ -1,3 +1,4 @@
+import {shopMark} from './chains.ts'
 import {wingRoof} from './sobornyiRoof.ts'
 import {type ClockBank,balconyState} from './clockPlan.ts'
 import type {Elevation} from './types.ts'
@@ -109,7 +110,7 @@ function savings(f:Face,shop:Frontage,y:number,lod:Lod){
     if(!lod){
       f.panel(u,y+2.164,2.65,.333,.28,0x393331)
       f.panel(u,y+2.153,2.65,.024,.288,0xf9d226)
-      f.text('ОЩАДБАНК',u,y+2.181,.284,.298,0xe8e2cf)
+      shopMark(f,'oschad',u,y+2.181,2.6,.284,.298)
       f.panel(u-d*.513,y+.684,.76,1.057,.282,0x14424d)
       f.panel(u-d*.513,y+1.669,.76,.066,.287,0x39aebc)
       for(let j=0;j<3;j++)f.panel(u-d*.513,y+1.4-j*.061,.52,.021,.289,0xdcd6c9)

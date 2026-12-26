@@ -1,9 +1,9 @@
 import {shopMark,cell,printCell,type Print,type Chain} from './chains.ts'
 import {Face} from './masonry.ts'
 
-export function poster(f:Face,id:Print,x:number,y:number,w:number,h:number){
+export function poster(f:Face,id:Print,x:number,y:number,w:number,h:number,depth=.28){
   const {l,t}=printCell(id)
-  f.imprint(x,y,w,h,.28,l,t,76,120)
+  f.imprint(x,y,w,h,depth,l,t,76,120)
 }
 
 export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number,span:number){

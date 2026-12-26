@@ -545,12 +545,12 @@ export class Face {
     for(const p of [a,b,c,d])this.vertex(buf,p,tint,u,v)
     buf.quad()
   }
-  imprint(x:number,y:number,w:number,h:number,d:number,l:number,t:number,du:number,dv:number){
+  imprint(x:number,y:number,w:number,h:number,d:number,l:number,t:number,du:number,dv:number,topDepth=d){
     const buf=this.batches.sign,u=l/1024,v=(bandRows-t/128)/rows
     this.vertex(buf,[x-w/2,y,d],0xffffff,u,v-dv/(128*rows))
     this.vertex(buf,[x+w/2,y,d],0xffffff,u+du/1024,v-dv/(128*rows))
-    this.vertex(buf,[x+w/2,y+h,d],0xffffff,u+du/1024,v)
-    this.vertex(buf,[x-w/2,y+h,d],0xffffff,u,v)
+    this.vertex(buf,[x+w/2,y+h,topDepth],0xffffff,u+du/1024,v)
+    this.vertex(buf,[x-w/2,y+h,topDepth],0xffffff,u,v)
     buf.quad()
   }
   enamel(n:string,x:number,y:number,w:number,h:number,style:number,panelWidth:number,band:number){

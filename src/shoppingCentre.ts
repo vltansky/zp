@@ -12,6 +12,7 @@ const silver=0xbfc3c1,steel=0x43474b,white=0xf2f1e9,red=0xd92922,gold=0xe9cd87
 const dark=0x27262a,blue=0x43647f,brown=0x502d25
 
 function letters(f:Face,label:string,x:number,y:number,w:number,h:number,d:number,color:number){
+  if(label==='EVA')return shopMark(f,'eva',x,y,w,h,d+.04)
   if(label==='Сільпо'||label==='ALLO')return shopMark(f,label==='ALLO'?'allo':'silpo',x,y,w,h,d+.04)
   const size=Math.min(h,w/(label.length*.56))
   f.text(label,x,y+(h-size)/2,size,d+.017,0x222024)

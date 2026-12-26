@@ -132,12 +132,13 @@ function drawMark(c:CanvasRenderingContext2D,i:number,x:number,y:number,w:number
   c.drawImage(marks,i%4*400+.5,Math.floor(i/4)*100+.5,399,99,x,y,w,h)
 }
 
-export function shopMark(f:Face,id:Chain['id']|'station',x:number,y:number,w:number,h:number,d:number){
+export function shopMark(f:Face,id:Chain['id']|'station',x:number,y:number,w:number,h:number,d:number,slope=0){
   const index=id==='station'?stationIndex:profiles.findIndex(p=>p.id===id)
   const ratio=profiles[index]?.ratio??2.67
   const {l,t}=markCell(index)
   const height=Math.min(h,w/ratio)
-  f.imprint(x,y+(h-height)/2,height*ratio,height,d,1024+l,t,500,120)
+  const inset=(h-height)/2,depth=d+slope*inset
+  f.imprint(x,y+inset,height*ratio,height,depth,1024+l,t,500,120,depth+slope*height)
 }
 
 export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){

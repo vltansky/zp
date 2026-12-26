@@ -1,3 +1,4 @@
+import {importSource} from './mount.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -31,4 +32,29 @@ test('the phone shop keeps the underpass stairs open',()=>{
   const [x,z]=shopPoint(0,-15),walker=new Player(world)
   Object.assign(walker,{x,z,y:world.ground(x,z),drive:false,yaw:0})
   assert.ok(free([x,z])&&walker.free(x,z))
+})
+
+test('the four sloping canopy faces carry complete marks at every distance',async()=>{
+  const {place,batches,Face,shopMark}=await importSource(`
+    export {place} from './src/places/marketYard.ts'
+    export {batches,Face} from './src/masonry.ts'
+    export {shopMark} from './src/chains.ts'`)
+  const building=world.city.buildings.find(b=>b.id===phoneShopId)!
+  const hooks=new Map(place.buildings).get(phoneShopId)
+  const expected=batches()
+  shopMark(new Face([0,0],[1,0],expected),'allo',0,0,4,1,0)
+  for(const lod of [0,1,2]){
+    const b=batches()
+    hooks.replace({b,building,lod,elevation:()=>0})
+    let marks=0
+    for(let i=0;i<b.sign.uvs.length;i+=8){
+      if(b.sign.uvs[i]<1)continue
+      assert.deepEqual(b.sign.uvs.slice(i,i+8),expected.sign.uvs)
+      const j=i/8*12,p=b.sign.positions
+      const slope=Math.hypot(p[j+9]-p[j],p[j+11]-p[j+2])/(p[j+10]-p[j+1])
+      assert.ok(Math.abs(slope-.27/1.2)<1e-6)
+      marks++
+    }
+    assert.equal(marks,10)
+  }
 })
