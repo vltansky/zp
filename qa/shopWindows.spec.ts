@@ -5,7 +5,7 @@ import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
 import {World,distance,isDrive,nearest} from '../src/geography.ts'
 import {wrapSlices} from '../src/anglerMural.ts'
-import {chainRows,prints,printCell,tenantTag} from '../src/chains.ts'
+import {markCell,chainRows,prints,printCell,tenantTag} from '../src/chains.ts'
 import {interiors,retailStyle} from '../src/retail.ts'
 import {boardRadius,shopBoards} from '../src/shopBoardPlan.ts'
 import {allDay,openAt,packHours,schedule,schedules} from '../src/shopHours.ts'
@@ -42,9 +42,10 @@ test('door plate, door sign and window light share one schedule',()=>{
 })
 
 test('window prints fill free cells of the chain sheet without overlapping',()=>{
+  const station=markCell('station')
   const taken=[...wrapSlices.map(({l,t})=>[l,t,500,120]),...prints.map(p=>{const {l,t}=printCell(p);return [l,t,76,120]}),
     // The last chain mark, in the left half of its row.
-    [6,(10-chainRows)*128+4,500,120]]
+    [station.l,station.t,station.w,120]]
   const rects=printRects()
   assert.equal(rects.length,Object.keys(schedules).length-2+14)
   for(const [i,[l,t,w,h]] of rects.entries()){

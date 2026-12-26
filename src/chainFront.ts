@@ -92,7 +92,7 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
 }
 
 function fasciaMark(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
-  const {l,t}=cell(chain)
+  const {l,t,w:pixels}=cell(chain)
   const height=Math.min(h*(chain.id==='atb'?1.54:chain.id==='lviv'?.71:.96),(w-.23)/chain.ratio)
   const stretch=chain.id==='opt'
   const width=stretch?Math.min(w-.19,Math.max(w*.55,height*chain.ratio),height*chain.ratio*1.36):height*chain.ratio
@@ -122,7 +122,7 @@ function fasciaMark(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:num
     }
   }
   // U above one shares the emissive sign pass with the ordinary shop text.
-  f.imprint(x,bottom,width,height,d+.085,1024+l,t,500,120)
+  f.imprint(x,bottom,width,height,d+.085,1024+l,t,pixels,120)
 }
 
 // A quarter cylinder over the entrance, with scalloped edging and brass drops.

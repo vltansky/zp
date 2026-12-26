@@ -1,4 +1,4 @@
-import {shopMark} from './chains.ts'
+import {shopMark,type Mark} from './chains.ts'
 import {commercialWall} from './centrePlan.ts'
 import type {Face} from './masonry.ts'
 import type {Building,Elevation} from './types.ts'
@@ -11,9 +11,15 @@ import {retailStyle} from './retail.ts'
 const silver=0xbfc3c1,steel=0x43474b,white=0xf2f1e9,red=0xd92922,gold=0xe9cd87
 const dark=0x27262a,blue=0x43647f,brown=0x502d25
 
+const logos=new Map<string,Mark>([
+  ['EVA','eva'],['СІЛЬПО','silpo'],['ALLO','allo'],['АМСТОР','amstor'],['ФОКСТРОТ','foxtrot'],
+  ['БУДИНОК ІГРАШОК','toys'],['COMFY','comfy'],['JYSK','jysk'],['АШАН','auchan'],
+  ['COLINS','colins'],['VARUS','varus']
+])
+
 function letters(f:Face,label:string,x:number,y:number,w:number,h:number,d:number,color:number){
-  if(label==='EVA')return shopMark(f,'eva',x,y,w,h,d+.04)
-  if(label==='Сільпо'||label==='ALLO')return shopMark(f,label==='ALLO'?'allo':'silpo',x,y,w,h,d+.04)
+  const mark=logos.get(label.toUpperCase())
+  if(mark)return shopMark(f,mark,x,y,w,h,d+.04)
   const size=Math.min(h,w/(label.length*.56))
   f.text(label,x,y+(h-size)/2,size,d+.017,0x222024)
   f.text(label,x-.035,y+(h-size)/2+.065,size,d+.04,color,true)
@@ -48,7 +54,7 @@ function amstor(f:Face,y:number,top:number,lod:number){
   for(let i=0;i<4;i++)f.pane(wing*.37,y+1.1+i*2.43,1.04,1.08,.43,5,0x687b82)
   f.box(wing/2,top-.14,wing+.3,.18,.59,.79,silver)
   for(let i=0;i<6;i++){
-    const support=wing*(.09+.16*i)
+    const support=wing*.5+(i-2.5)*Math.min(wing*.16,1.98)
     f.box(support,top,.075,2.32,.12,.15,steel)
     if(!lod)f.poly([support,top,-1.6],[support,top,-1.47],[support,top+2,.08],[support,top+2,-.05],steel)
   }
@@ -77,7 +83,7 @@ function amstor(f:Face,y:number,top:number,lod:number){
     ['Сільпо',4.61,1.76,0xff6724],['COMFY',6.51,1.89,0x83d315],['UA',8.26,1.18,0x7ec929]]
   for(const [name,i,width,c] of shops)
     letters(f,name,wing+bay*i,top-3.34,bay*width,2.57,.79,c)
-  poster(f,wing+bay*6.6,y+3.65,bay*1.82,2.35,0x143965,white,'JYSK',lod)
+  poster(f,wing+bay*6.6,y+3.65,bay*1.82,2.35,0x143c8a,white,'JYSK',lod)
   poster(f,wing+bay*4.83,y+3.65,bay*1.57,1.85,0x902345,white,'PIZZA',lod)
   poster(f,wing+bay*3.25,y+3.65,bay*1.45,1.85,0x222328,white,'SERVICE',lod)
 }

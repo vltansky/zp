@@ -47,13 +47,32 @@ export function chainFor(source:Building|Item){
 // Keep two half rows for the window print, one for the small posters and
 // two for the generic door and window prints.
 // One additional mark for the red station ATB lettering.
+// Share the shorter street signs' slots with mall tenants to stay within 4096px.
+const mallSigns=[
+  {id:'amstor',ratio:3.73,beside:'atb'},
+  {id:'foxtrot',ratio:5.98,beside:'eva'},
+  {id:'toys',ratio:2.5,beside:'mavra'},
+  {id:'comfy',ratio:4.3,beside:'lviv'},
+  {id:'jysk',ratio:2.16,beside:'pumb'},
+  {id:'auchan',ratio:3.64,beside:'econom'},
+  {id:'colins',ratio:3.91,beside:'gold'},
+  {id:'varus',ratio:4.95,beside:'silpo'}
+] as const
 const stationIndex=profiles.length
+const signs=[...profiles,{id:'station',ratio:2.67},...mallSigns] as const
+export type Mark=typeof signs[number]['id']
 export const chainRows=Math.ceil((stationIndex+1+5)/2)
 export function cell(chain:Chain){
-  return markCell(profiles.indexOf(chain))
+  return markCell(chain.id)
 }
-function markCell(i:number){
-  return {l:i%2*512+6,t:(Math.floor(i/2)-chainRows)*128+4}
+const cells=signs.map((sign,i)=>{
+  const mall='beside' in sign
+  const slot=mall?profiles.findIndex(p=>p.id===sign.beside):i
+  const split=mall||mallSigns.some(m=>m.beside===sign.id)
+  return {l:slot%2*512+6+(mall?256:0),t:(Math.floor(slot/2)-chainRows)*128+4,w:split?244:500}
+})
+export function markCell(id:Mark){
+  return cells[signs.findIndex(s=>s.id===id)]
 }
 
 // One extra half row holds six unlit prints. Reserve it explicitly so the
@@ -117,28 +136,36 @@ function windowPrints(c:CanvasRenderingContext2D,plates:number){
   }
 }
 
-// retailMarks.png has four 400 × 100 cells per row in profile order.
+// Both sheets have four cells per row, 400 × 100 for streets and 240 × 100 for malls.
 // Only the renderer decodes the sheet. Worker geometry needs just the UVs.
-let marks:HTMLImageElement
-export async function loadMarks(url:string){
+let sheets:HTMLImageElement[]=[]
+async function decode(url:string){
   const image=new Image()
   image.src=url
   await image.decode()
-  marks=image
+  return image
+}
+export async function loadMarks(street:string,mall:string){
+  sheets=await Promise.all([decode(street),decode(mall)])
 }
 
 // Inset the source by half a texel to keep neighbouring inks out of the filter.
 function drawMark(c:CanvasRenderingContext2D,i:number,x:number,y:number,w:number,h:number){
-  c.drawImage(marks,i%4*400+.5,Math.floor(i/4)*100+.5,399,99,x,y,w,h)
+  const sheet=i>stationIndex?1:0
+  if(sheet)i-=stationIndex+1
+  const image=sheets[sheet]
+  if(!image)return // Geometry-only audits run without the browser image loader.
+  const width=image.naturalWidth/4
+  c.drawImage(image,i%4*width+.5,Math.floor(i/4)*100+.5,width-1,99,x,y,w,h)
 }
 
-export function shopMark(f:Face,id:Chain['id']|'station',x:number,y:number,w:number,h:number,d:number,slope=0){
-  const index=id==='station'?stationIndex:profiles.findIndex(p=>p.id===id)
-  const ratio=profiles[index]?.ratio??2.67
-  const {l,t}=markCell(index)
+export function shopMark(f:Face,id:Mark,x:number,y:number,w:number,h:number,d:number,slope=0){
+  const index=signs.findIndex(p=>p.id===id)
+  const {ratio}=signs[index]
+  const {l,t,w:pixels}=cells[index]
   const height=Math.min(h,w/ratio)
   const inset=(h-height)/2,depth=d+slope*inset
-  f.imprint(x,y+inset,height*ratio,height,depth,1024+l,t,500,120,depth+slope*height)
+  f.imprint(x,y+inset,height*ratio,height,depth,1024+l,t,pixels,120,depth+slope*height)
 }
 
 export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
@@ -147,12 +174,12 @@ export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
   fishingPrint(c,plates)
   yield
   shopPrints(c,plates)
-  for(let i=0;i<=stationIndex;i++){
+  for(const [i,{id}] of signs.entries()){
     yield
-    const {l,t}=markCell(i)
-    const id=profiles[i]?.id
+    const {l,t,w}=cells[i]
     c.save()
     c.translate(l,plates+t)
+    c.scale(w/500,1)
     if(id==='eva'){
       c.fillStyle='#fffef4'
       c.fill(new Path2D('M8 74Q48 -24 275 6Q415 14 492 42Q416 141 186 114Q74 111 8 74'))

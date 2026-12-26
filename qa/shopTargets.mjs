@@ -21,7 +21,7 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // 9430357523: the 2016 street views show no sign of it (fe1d377).
 const custom=new Map([[442087027,60908531]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
-// wordmarks, so the generic centre pane and 500 px mark do not apply. Their
+// wordmarks, so the generic centre pane and chain mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220
 // 9ae7e0f (avenueEvenTower.spec), bookstore 9b12bbb (avenueEvenBookshop.spec),
 // Sobornyi 52 1869d73 (avenueEvenLeshchynskyi.spec).

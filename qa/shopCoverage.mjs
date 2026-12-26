@@ -55,8 +55,8 @@ await withBrowser(async browser=>{
               if(width===62&&list.some(r=>r.lettering)){
                 letters.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
               }
-              if(width!==500)continue
-              marks.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,
+              if(!list.some(r=>r.mark?.w===width))continue
+              marks.push({width,x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,
                 l:Math.round((uv.getX(k)-1)*1024),t:bandRows*128-Math.round(uv.getY(k+2)*image.height)})
             }
           }
@@ -79,7 +79,7 @@ await withBrowser(async browser=>{
           // which moves the centre of its glass 0.55 m along the wall.
           const tolerance=r.id===47497952?1.52:r.id===60908461?.6:.04
           const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
-          if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.l===r.mark.l&&m.t===r.mark.t)){
+          if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.width===r.mark.w&&m.l===r.mark.l&&m.t===r.mark.t)){
             wrongMarks.push({lod,...r})
           }
           if(r.period||r.owned){
