@@ -7,7 +7,7 @@ import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
-import {mouthAt,Walkway} from './underpass.ts'
+import {mouthAt,stairPace,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
 import type {Place,Point} from './types.ts'
 import type {CafeSeat} from './cafeSeats.ts'
@@ -393,10 +393,9 @@ export class Player extends Handling {
         yaw:this.yaw,world:w,dt,model:this.model,turn:this.yaw-yaw0
       })
     }else{
-      // Keep the walking cadence within the stair animation range. Scaling
-      // by tread depth keeps the pace consistent on differently sized steps.
+      // Pace by tread depth keeps the cadence even on differently sized steps.
       const run=this.passage?.run(this.x,this.z)
-      const pace=run?run.f.tread*(fast?3.72:3.15):fast?4.6:1.86
+      const pace=run?run.f.tread*(fast?stairPace.run:stairPace.walk):fast?4.6:1.86
       const factor=pace/Math.max(1,Math.hypot(f,s))
       const grounded=this.inClub||this.y<=(this.roof?.y??w.ground(this.x,this.z,this.y))+.002
       // Momentum carries through the air, so steering mid-jump is softer.

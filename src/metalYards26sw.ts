@@ -10,7 +10,11 @@ const aprons:(Area&{id:number})[]=[
       [1552.8,930.8],[1530.1,911.7]]},
   {id:-60908568,type:'pedestrian',use:'forecourt',surface:'asphalt',
     p:[[1657.59,1034.25],[1672.74,1045.97],[1674.6,1048.8],[1670.6,1055.8],[1668.8,1060.7],
-      [1660.3,1053.9],[1648.2,1044.4],[1651.1,1039.8]]}
+      [1660.3,1053.9],[1648.2,1044.4],[1651.1,1039.8]]},
+  // Paved from the glass of the Intourist to its parking lane, August 2016
+  // panoramas (docs/places/intourist.md). The outer edge follows the lane.
+  {id:-1489174938,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+    p:[[2024,1225.6],[2070.2,1174],[2086.8,1179.2],[2037.2,1238.8],[2030.5,1233.2]]}
 ]
 
 const neck:Point[]=[[1437.67,948.96],[1439.54,947.28],[1443.22,943.2],[1447.81,937.9]]

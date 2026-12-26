@@ -1,3 +1,4 @@
+import {stall,stallPlan} from './passageStalls.ts'
 import {board} from './passagePanels.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
@@ -84,12 +85,26 @@ function gallery(batch:Batch,s:Subway,floor:number,lod:number){
   // centre lines. Keep the floor slightly lower than the landing finish.
   slab(paving,L/2,-.098,0,L+.35,.18,w+.36,0x988877)
   slab(tile,L/2,h+.112,0,L+.65,.224,w+.5,0xb4aea3)
-  for(const sign of [-1,1]){
+  const shops=stallPlan(s.straight,sections),edge=.27
+  for(const sign of [-1,1] as const){
     const v=sign*w/2
-    slab(tile,(a+b)/2,h/2,v+sign*.105,b-a+.56,h+.1,.21,0xc5c2b5)
-    slab(granite,(a+b)/2,.132,v,b-a+.47,.265,.093,0x756359)
-    block([(a+b)/2,.296,v],b-a+.5,.044,.077,0x61514a)
-    block([(a+b)/2,2.19,v],b-a+.5,.082,.035,0x4e7070)
+    // Plain wall between the shops, one lintel over everything.
+    let from=a-.28
+    const wall=(to:number)=>{
+      const m=(from+to)/2,run=to-from
+      slab(tile,m,1.3,v+sign*.105,run,2.6,.21,0xc5c2b5)
+      slab(granite,m,.132,v,run,.265,.093,0x756359)
+      block([m,.296,v],run,.044,.077,0x61514a)
+      block([m,2.19,v],run,.082,.035,0x4e7070)
+    }
+    for(const shop of shops.filter(q=>q.side===sign).sort((p,q)=>p.j-q.j)){
+      const x0=a+shop.j*span+edge,x1=x0+span-2*edge
+      wall(x0)
+      stall(batch,s,floor,slab,block,x0,x1,sign,shop.trade,lod)
+      from=x1
+    }
+    wall(b+.28)
+    slab(tile,(a+b)/2,(h+2.65)/2,v+sign*.105,b-a+.56,h-2.55,.21,0xc5c2b5)
     for(const y of [2.39,2.468])block([(a+b)/2,y,v-sign*.06],b-a+.23,.038,.056,0x979389)
     if(lod<2)for(let j=0;j<=sections;j++){
       const x=a+j*span
@@ -102,6 +117,7 @@ function gallery(batch:Batch,s:Subway,floor:number,lod:number){
   for(const side of [-1,1]){
     const v=side*w/2,angle=s.angle+(side>0?Math.PI:0)
     for(let j=0;j<sections;j++){
+      if(shops.some(q=>q.side===side&&q.j===j))continue
       const x=a+(j+.5)*span
       const order=(j+(side>0?2:0))%5
       if(order===0&&s.straight){

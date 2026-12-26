@@ -20,14 +20,14 @@ test('only the surveyed three-storey bend gets the Hetmanska roof and shops, at 
   const ring=building.p.slice().reverse()
   for(const lod of [0,1,2]){
     const b=batches()
-    assert.equal(facade({b,building,ring,top:10,y:0,lod,cap}),false)
+    assert.equal(facade({b,building,ring,top:10,y:0,bottom:-.4,lod,cap}),true)
     const {positions:p,indices:t}=b.plain
     assert.ok(p.every(Number.isFinite))
-    // First 84 indices belong to the hip roof. The street shops below
-    // it and the balcony above the centre bay survive all three LODs.
-    const heights=p.filter((_:number,i:number)=>i>=50*3&&i%3===1)
-    assert.ok(heights.includes(2.72))
-    assert.ok(heights.includes(6.4))
+    // First 84 indices belong to the hip roof. The pediment and the shop
+    // signs of the street side survive all three distances.
+    const street=p.filter((_:number,i:number)=>i>=50*3&&i%3===1)
+    assert.ok(street.includes(10+2.3))
+    assert.ok(b.sign.positions.length>0&&b.brick.positions.length>0)
     for(let i=0;i<84;i+=3){
       const a=3*t[i],c=3*t[i+1],d=3*t[i+2]
       assert.ok((p[c+2]-p[a+2])*(p[d]-p[a])>(p[c]-p[a])*(p[d+2]-p[a+2]))

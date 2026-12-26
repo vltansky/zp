@@ -39,7 +39,7 @@ test('Festival hotel occupies its mapped part once, and yields to a full outline
   const hotel=list.find(b=>b.id===1489174938)
   assert.ok(hotel)
   assert.equal(resolvedOutlines(list).length,list.length)
-  assert.equal(resolvedOutlines([...city.buildings,{...hotel,id:12345}]).length,list.length)
+  assert.equal(resolvedOutlines([...city.buildings,{...hotel,id:12345}]).length,list.length-1) // neither tower nor podium
 })
 
 test('Glory Alley keeps every mapped transverse walk open between the planted sections',async()=>{

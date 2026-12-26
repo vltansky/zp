@@ -1,6 +1,7 @@
 import {bodyFinish,prepareFinish,setFinish} from './busFinish.ts'
 import type {periodVehicle} from './periodFleet.ts'
 import * as T from 'three'
+import {openSaloon,saloon,van} from './saloon.ts'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
@@ -28,7 +29,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
       vertexColors:!!part.geometry.attributes.color,side:T.DoubleSide,metalness:.17,roughness:.39
     })
     // The body casts through one low-poly hull. Panes never cast.
-    const geometry=part.geometry
+    const geometry=coach&&!pane&&!moving?openSaloon(part.geometry):part.geometry
     if(!pane)bodyFinish(mat,kind==='trim')
     const create=(g:T.BufferGeometry)=>{
       const batch=pool(g,mat,1,false,!pane)
@@ -46,6 +47,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
   }
   const proxy=shadowProxy(pool,shadowHull(hull,10,8,.1))
   const interior=pool(lining(coach),new T.MeshStandardMaterial({color:0x303437}),1,false)
+  const fittings=pool(coach?saloon():van(),new T.MeshStandardMaterial({vertexColors:true,roughness:.86}),1,false)
   const tag=plate(fleetPlates[name],'transit')
   const board=pool(tag.geometry,tag.material,2,false)
   return (pose:T.Matrix4,near:boolean,dx:number,dz:number,tier=0,vehicle?:ReturnType<typeof periodVehicle>,enamel?:T.Color)=>{
@@ -60,6 +62,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
     }
     stage(interior,pose,white)
     if(near){
+      stage(fittings,pose,white)
       stage(board,shift.makeTranslation(coach?3.61:gaz?2.95:2.873,coach?.49:.5,0).multiply(front).premultiply(pose),white)
       stage(board,shift.makeTranslation(coach?-3.61:gaz?-2.89:-2.884,coach?.76:.86,0).multiply(back).premultiply(pose),white)
     }

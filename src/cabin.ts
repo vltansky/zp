@@ -34,9 +34,12 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
   const lower=new RoundedBoxGeometry(.488,.112,.472,1,.033).translate(.117,-.127,0)
   const mount=new T.BoxGeometry(.26,.379,.285).translate(.03,-.358,0).toNonIndexed()
   const head=new RoundedBoxGeometry(.131,.181,.316,1,.043).translate(-.158,.535,0)
-  const seat=pool(mergeGeometries([back,lower,mount,head]),new T.MeshStandardMaterial({roughness:.87}),23,false)
-  for(const g of [back,lower,mount,head])g.dispose()
-  const pattern=[0x364448,0x424c51,0x494844,0x48443d].map(h=>new T.Color(h))
+  // Loop handles on the backrests, as in the Cherkasy buses. Trolleybus and
+  // van seats share the mesh.
+  const loop=new T.TorusGeometry(.105,.013,5,9,Math.PI).scale(1,.62,1).rotateY(Math.PI/2).translate(-.165,.605,0).toNonIndexed()
+  const seat=pool(mergeGeometries([back,lower,mount,head,loop]),new T.MeshStandardMaterial({roughness:.87}),23,false)
+  for(const g of [back,lower,mount,head,loop])g.dispose()
+  const pattern=[0x2e4654,0x37504a,0x3f4448,0x5b3038].map(h=>new T.Color(h))
   const trim=[0x3d536a,0x964f39,0x8a8a70,0x37393a,0xc9c0ac,0x4a6956,0x6c3848,0x645649].map(h=>new T.Color(h))
   // Bounds include the backrest, knees, feet and the tallest seated pose.
   // Only the shell casts shadows, so clipped rows need no GPU instances.

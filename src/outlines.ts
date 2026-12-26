@@ -6,6 +6,8 @@ const same=(a:Point,b:Point)=>a[0]===b[0]&&a[1]===b[1]
 const matches=(a:Building,b:Building,count:number)=>a.p.slice(0,count).every((p,i)=>same(p,b.p[i]))
 const plain=(b:Building)=>!b.entrances?.length&&!b.height&&!b.shop&&!b.name&&!b.roof&&!b.material&&!b.colour
 
+export const hotelId=1489174938,podiumId=-1489174938
+
 // Only reviewed pairs from data/outline_audit.py. Containment alone is
 // ambiguous for markets, canopies and elevated floors. Never edit raw GIS.
 export function resolvedOutlines(buildings:Building[]){
@@ -56,11 +58,16 @@ export function resolvedOutlines(buildings:Building[]){
   const result=buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
   // The extract omits building:part without a parent. Anchor this single
   // recovery to the shared vertex with No. 4 and yield to a resurvey.
-  if(byId.get(6178517)?.p.some(p=>same(p,[2015.66,1214.03]))&&!byId.has(1489174938)&&
+  if(byId.get(6178517)?.p.some(p=>same(p,[2015.66,1214.03]))&&!byId.has(hotelId)&&
     !buildings.some(b=>b.p.some(p=>same(p,[2062.6,1180.69]))||
       (b.number==='135'||b.type==='hotel')&&b.p.some(([x,z])=>Math.hypot(x-2042,z-1187)<75))){
-    result.push({id:1489174938,type:'hotel',number:'135',name:'Інтурист',levels:12,height:39,
+    result.push({id:hotelId,type:'hotel',number:'135',name:'Інтурист',levels:12,height:39,
       p:[[2015.66,1214.03],[2039.56,1185.42],[2021.26,1170.88],[2033.12,1156.35],[2062.6,1180.69],[2023.26,1224.84]]})
+    // The glass podium carries on past the avenue end of the tower. Bearings
+    // from two August 2016 panoramas put its corner 11 to 14 m out.
+    const [a,b]:Point[]=[[2062.6,1180.69],[2033.12,1156.35]],[u,v]=[.665,-.747]
+    result.push({id:podiumId,type:'hotel',levels:2,height:9,
+      p:[a,b,[b[0]+11*u,b[1]+11*v],[a[0]+11*u,a[1]+11*v]]})
   }
   return result
 }

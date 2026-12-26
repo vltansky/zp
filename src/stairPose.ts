@@ -24,7 +24,9 @@ export function stairPose(body:Object3D){
     for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
     applied=false
   }
-  function fit({f,u,start}:Run,moving=1){
+  function fit({f,u,start}:Run,moving=1,skip=1){
+    // Land on tread centres whatever the step length.
+    const step=f.tread*skip,shift=(skip-1)/2
     for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
     applied=true
     const facing=new Vector3(0,0,1).applyQuaternion(body.quaternion)
@@ -34,12 +36,12 @@ export function stairPose(body:Object3D){
     const targets=legs.map(({side,foot,flat})=>{
       // An even/odd pair alternates support. Reverse the same trajectory
       // on descent, with clearance at the upper lip before lowering.
-      const phase=(u/f.tread-.5-(side<0?1:0))/2
+      const phase=((u/f.tread+shift)/skip-.5-(side<0?1:0))/2
       const t=2*(phase-Math.floor(phase))
       const swing=MathUtils.smoothstep(t,.45,1.55)
       const advance=2*swing-t
-      const rest=Math.max(.5,Math.min(f.count-.5,Math.floor(u/f.tread)+.5))
-      const at=MathUtils.lerp(rest*f.tread,u+advance*f.tread,moving)
+      const rest=Math.max(.5,Math.min(f.count-.5,(Math.floor((u/f.tread+shift)/skip)+.5)*skip-shift))
+      const at=MathUtils.lerp(rest*f.tread,u+advance*step,moving)
       const target=new Vector3(side*.101,0,-.066).applyQuaternion(body.quaternion).add(body.position)
       target.addScaledVector(axis,(at-u)*Math.abs(forward))
       const h=f.level(start+Math.max(0,Math.min(f.span,at)))
@@ -54,7 +56,7 @@ export function stairPose(body:Object3D){
     const slope=forward>0?.134:.048
     rotate(spine,new Quaternion().setFromAxisAngle(right,slope*weight))
     rotate(neck,new Quaternion().setFromAxisAngle(right,(forward>0?-.032:.123)*weight))
-    const lead=targets[0].clone().sub(targets[1]).dot(facing)/f.tread
+    const lead=targets[0].clone().sub(targets[1]).dot(facing)/step
     for(const {side,arm,elbow,hand} of legs){
       const reach=-.082*side*lead
       const upper=right.clone().multiplyScalar(side*.061).addScaledVector(facing,reach-.063)

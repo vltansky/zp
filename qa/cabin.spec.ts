@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {doorOpenings,shuttleDoor} from '../src/busDoors.ts'
 import {lining} from '../src/busLining.ts'
+import {openSaloon,saloon,van} from '../src/saloon.ts'
 import {shuttleMotion} from '../src/shuttleBody.ts'
 
 const bytes=readFileSync('assets/minibuses.glb')
@@ -40,6 +41,31 @@ for(const name of ['Bogdan','Sprinter','Ruta']){
     assert.equal(entry.intersectObjects(door).length,0)
   })
 }
+
+test('the Bogdan saloon opens down to its own floor and keeps doors, rows and head room clear',()=>{
+  const mat=new MeshBasicMaterial({side:DoubleSide}),shell=(scene.getObjectByName('Bogdan')!.children as Mesh<BufferGeometry>[])
+    .filter(m=>/_(paint|trim)$/.test(m.name))
+  const down=(x:number,z:number)=>new Raycaster(new Vector3(x,1.9,z),new Vector3(0,-1,0),0,2)
+  const before=new Set<number>()
+  for(const x of [-2.6,-1,.4,1.6]){
+    const hit=down(x,.1).intersectObjects(shell)[0]
+    if(hit&&hit.point.y>1.3)before.add(x)
+  }
+  assert.equal(before.size,4,'the donor deck is gone, drop openSaloon')
+  const open=shell.map(m=>new Mesh(openSaloon(m.geometry),mat)),room=new Mesh(saloon(),mat)
+  for(const x of [-3.1,-2.6,-1,.4,1.6,2.35])for(const z of [-.1,.1,.25]){
+    const hit=down(x,z).intersectObjects([...open,room])[0]
+    assert.ok(hit&&hit.point.y<.72,`something above the aisle floor at ${x},${z}`)
+  }
+  // Boarding paths and the windows stay free of rails and panels.
+  for(const [x] of doorOpenings)for(const offset of [-.2,0,.2])for(const y of [.8,1.1,1.7,2.2])
+    assert.equal(new Raycaster(new Vector3(x+offset,y,1.4),new Vector3(0,0,-1),0,.9).intersectObject(room).length,0)
+  for(const kind of [saloon(),van()]){
+    kind.computeBoundingBox()
+    const {min,max}=kind.boundingBox!
+    assert.ok(max.y<2.5&&min.y>.6&&max.z<1.11&&min.z>-1.11)
+  }
+})
 
 test('inner wheel wells separate the passenger compartment from the road',()=>{
   for(const [body,axles] of [[true,[-1.35,2.17]],[false,[-1.78,1.78]]] as const){

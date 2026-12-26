@@ -5,7 +5,8 @@ import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {frame} from '../src/mapDetail.ts'
 import {landingShops,passages,shopSill,shopSpan} from '../src/platforms.ts'
-import {headroom,invert,profile,subways,Walkway} from '../src/underpass.ts'
+import {headroom,invert,profile,subways,Walkway,stairPace,stairSkip} from '../src/underpass.ts'
+import {stallPlan} from '../src/passageStalls.ts'
 import type {Point} from '../src/types.ts'
 
 const read=(key:string)=>JSON.parse(readFileSync('data/'+key+'.json','utf8'))
@@ -66,11 +67,42 @@ for(const plan of subways){
       for(let i=0;i<40;i++)p.tick(.01,1,0,false,false,false)
       const cadence=p.speed/flight.tread
       assert.ok(direction*(flight.local(p.x,p.z)[0]-u)>.2,'player travelled along the stairs')
-      assert.ok(cadence>3&&cadence<3.4,'stair cadence '+cadence)
+      assert.ok(cadence>4.4&&cadence<5,'stair cadence '+cadence)
       assert.ok(Math.abs(p.y-flight.level(flight.local(p.x,p.z)[0]))<.001)
     }
   })
 }
+
+test('running takes both flights of every underpass two treads at a time',()=>{
+  for(const plan of subways){
+    const passage=new Walkway(plan,world.height)
+    for(const flight of passage.stairs)for(const run of [0,1]){
+      const p=new Player(world),u=flight.start(run)+flight.span/2
+      const [x,z]=flight.point(u),[toX,toZ]=flight.point(u-1)
+      p.x=x;p.z=z;p.y=flight.level(u);p.passage=passage
+      p.yaw=Math.atan2(toX-x,z-toZ)
+      for(let i=0;i<30;i++)p.tick(.01,1,0,true,false,false)
+      const cadence=p.speed/flight.tread
+      assert.ok(cadence>9&&cadence<10.5,'running cadence '+cadence)
+      assert.equal(stairSkip(p.speed,flight.tread),2)
+      assert.equal(stairSkip(flight.tread*stairPace.walk,flight.tread),1)
+    }
+  }
+})
+
+test('shops line the galleries without touching the walkway or the stairs',()=>{
+  for(const s of subways){
+    const sections=Math.round((s.length-(s.straight?0:(s.flights[0].width+s.flights[1].width)/2))/4.18)
+    const plan=stallPlan(s.straight,sections)
+    assert.ok(plan.length>=4)
+    assert.equal(new Set(plan.map(p=>p.side+':'+p.j)).size,plan.length)
+    assert.ok(plan.every(p=>p.j>=0&&p.j<sections))
+    if(s.straight)assert.ok(plan.every(p=>p.j>0&&p.j<sections-1)&&new Set(plan.map(p=>p.side)).size===2)
+    // The walkway keeps its full width next to every shop.
+    const passage=new Walkway(s,world.height)
+    for(const v of [-1,1])assert.ok(passage.sample(...s.point(s.length/2,v*(s.width/2-.4))))
+  }
+})
 
 test('ordinary walking recovers its street speed on the level gallery',()=>{
   const p=new Player(world)

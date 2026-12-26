@@ -8,6 +8,7 @@ import {streetLife,wings} from './streetLife.ts'
 import {takeoffs} from './localBirds.ts'
 import {cadence,scuff,stepSurface} from './stepSound.ts'
 import type {Player} from './motion.ts'
+import {stairSkip} from './underpass.ts'
 import type {World} from './geography.ts'
 import {reflections,streetAcoustics} from './streetAcoustics.ts'
 import {mode,seat,seatStride,seats,shot,shotStride,soundField} from './soundField.ts'
@@ -84,7 +85,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       if(playing)pose(p)
       if(!playing||document.hidden||p.trip||p.drive||p.vertical!==0||!metres){step(0,0);return}
       const stairs=p.passage?.run(p.x,p.z)
-      if(!step(metres,dt,stairs?.f.tread))return
+      if(!step(metres,dt,stairs&&stairs.f.tread*stairSkip(metres/dt,stairs.f.tread)))return
       const kind=stairs?'stair':p.passage?'stone':stepSurface(world,p.x,p.z)
       const [frequency,gain,length]=scuff[kind]
       const strength=metres>dt*2.65?1.32:1

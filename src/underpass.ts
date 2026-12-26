@@ -54,6 +54,10 @@ export function mouthAt(x:number,z:number){
   }
 }
 
+// Treads covered per second on foot. A runner takes the flight two at a time.
+export const stairPace={walk:4.7,run:9.8}
+export const stairSkip=(speed:number,tread:number)=>speed>tread*6.8?2:1
+
 export class Walkway{
   readonly floor:number
   readonly stairs
