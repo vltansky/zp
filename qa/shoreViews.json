@@ -60,5 +60,12 @@
   {"id":"canopy-evening","x":-598.7413193466471,"z":1212.9212891777818,"yaw":-2.444995015100412,"pitch":0.2065360731056761,"fov":50,"hour":20.5},
   {"id":"holova","x":-2935,"z":-1419,"yaw":1.075,"pitch":0.002,"fov":28,"hour":14},
   {"id":"stovpy","x":-1690.318,"z":-2127.091,"yaw":-2.09,"pitch":-0.034,"fov":24,"hour":14},
-  {"id":"stone-figure","x":-2983.3,"z":-1410.4,"yaw":-0.192,"pitch":-0.14,"fov":49,"hour":14}
+  {"id":"stone-figure","x":-2983.3,"z":-1410.4,"yaw":-0.192,"pitch":-0.14,"fov":49,"hour":14},
+  {"id":"sich-bank","x":-2420,"z":-705,"yaw":2.932153,"pitch":0,"fov":65,"hour":14},
+  {"id":"sovutyna","x":-2530,"z":-490,"yaw":1.53589,"pitch":0,"fov":65,"hour":14},
+  {"id":"three-masts","x":-2514,"z":-339,"yaw":1.064651,"pitch":0.17,"fov":65,"hour":14},
+  {"id":"sovutyna-mouth","x":-2383,"z":-523,"yaw":3.054326,"pitch":0,"fov":65,"hour":14},
+  {"id":"turplyazh","x":-3817,"z":2155.15,"yaw":2.356194,"pitch":0,"fov":65,"hour":14},
+  {"id":"zakalka","x":-4208,"z":-425,"yaw":-2.96706,"pitch":0,"fov":65,"hour":14},
+  {"id":"naumova","x":-4364,"z":331,"yaw":1.710423,"pitch":0,"fov":65,"hour":14}
 ]

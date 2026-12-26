@@ -1,3 +1,4 @@
+import {islandTrail,paintTrail} from './khortytsia/trails.ts'
 import {rainbowApron,rainbowFoot} from './parkPlan.ts'
 import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
 import {dkApron,dkWalk} from './dkCourt.ts'
@@ -457,7 +458,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   const plazas=plazaPaths(cell.areas)
   outsidePlazas(g,plazas,x,z,size,()=>{
     for(const r of cell.roads){
-      if(r.bridge||r.footway||isRail(r)||isDrive(r))continue
+      if(r.bridge||r.footway||isRail(r)||isDrive(r)||islandTrail(r))continue
       g.beginPath();pointPath(g,r.p)
       line(r.w+.28,'#390020')
     }
@@ -531,7 +532,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.beginPath();pointPath(g,r.p)
     if(isRail(r)){line(3.5,'#003333');continue}
     if(!isDrive(r)){
-      line(width,pavementInk(r))
+      if(islandTrail(r))paintTrail(g,r)
+      else line(width,pavementInk(r))
     }else if(closeRoads.has(r.id)){
       line(width+2.3,'#460002');line(width+.84,'#0f0019')
       if(unlined.has(r.id))for(const dir of [-1,1]){

@@ -14,7 +14,7 @@ export interface Road {
   widthTagged?:boolean
   gauge?:number;tramPower?:string;yard?:boolean
   id:number;p:Point[];type:string;name?:string;w:number;bridge?:boolean;lanes?:number;surface?:string;oneway?:boolean;trolley?:'forward'|'backward'|'both'}
-export interface Area {id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
+export interface Area {woodedShore?:boolean;id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
 export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean;iron?:boolean;binEnd?:1|-1}
 export interface Item {type:string;basin?:{way?:number;relation?:number;ring:Point[]};seat?:Seat;retail?:string;fascia?:{width:number;tone:number};stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}

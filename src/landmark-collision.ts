@@ -25,7 +25,7 @@ import {monumentBarriers} from './monumentPlan.ts'
 import {fortressBarriers} from './labourFortressPlan.ts'
 import {planeBarriers,playgroundBarriers} from './labourParkMemory.ts'
 import {genericBarriers} from './genericMonumentPlan.ts'
-import {riverMastSites} from './riverMastPlan.ts'
+import {riverMastSites,footingWidth} from './riverMastPlan.ts'
 import {parkBarriers,parkFountain} from './parkPlan.ts'
 import {arcadeId,arcadeColumns} from './arcadePlan.ts'
 import {clockAngle} from './boulevard.ts'
@@ -179,7 +179,7 @@ export function buildLandmarkObstacles(city:City){
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
-  for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,.34)
+  for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,footingWidth/2)
   sportsBarriers(line)
   gymnasiumBarriers(line)
   pintaBarriers(line)

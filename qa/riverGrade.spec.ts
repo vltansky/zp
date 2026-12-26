@@ -177,3 +177,40 @@ test('Sich Gates forms a dry cleft between the two cliff shoulders facing the da
   assert.equal(w.height(-2912,-1392),water)
   assert.ok(new Player(w).free(-2975,-1412,false))
 })
+
+test('Old Dnipro reaches the western coves beyond the former survey boundary',()=>{
+  for(const [x,z] of [[-4392,332],[-4248,-448],[-4280,1232]]){
+    assert.ok(w.wet(x,z))
+    assert.equal(w.height(x,z),14.5,`exposed river bed at ${x},${z}`)
+  }
+})
+
+test('Sovutyna descends through a wooded hollow between the Sich and the mast ridge',()=>{
+  for(const [x,z] of [[-2500,-480],[-2440,-504],[-2400,-516]]){
+    const y=w.height(x,z)
+    assert.ok(y>14.5&&y<30)
+    for(const side of [-1,1])assert.ok(w.height(x,z+side*44)>y+(x===-2400&&side<0?1:3))
+  }
+  assert.ok(w.height(-2356,-380)-w.height(-2340,-380)>7)
+})
+
+test('island sand and wooded approaches retain crown evidence without planting open city beaches',async()=>{
+  const {islandTrail}=await import('../src/khortytsia/trails.ts')
+  const {decodeCrowns}=await import('../src/treeSurvey.ts')
+  const beaches=city.areas.filter(a=>a.type==='sand'&&a.woodedShore)
+  assert.equal(beaches.length,24)
+  assert.ok(!beaches.some(a=>a.p[0][0]===-1255.49))
+  const trails=new Set(city.roads.filter(islandTrail).map(r=>r.id))
+  assert.equal(trails.size,339)
+  for(const id of [110382865,277893767,154917772])assert.ok(trails.has(id))
+  const extra=JSON.parse(readFileSync('data/islandTrees.json','utf8')) as number[][]
+  const packed=new Set<string>()
+  for(const [i,j,page] of city.trees!.pages)for(const [x,z] of decodeCrowns(i,j,page))packed.add(x+','+z)
+  for(const [x,z,h,d] of extra){
+    assert.ok(packed.has((x+.25)+','+(z+.25))&&h>=6&&h<=31&&d>=3&&d<=10)
+    assert.ok(!w.wet(x,z))
+  }
+  for(const [u,v] of [[-2440,-504],[-3800,2160],[-4200,-430],[-2580,-600]]){
+    assert.ok(extra.some(([x,z])=>Math.hypot(x-u,z-v)<80),`no canopy at ${u},${v}`)
+  }
+})

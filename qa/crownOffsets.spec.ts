@@ -26,7 +26,8 @@ test('both production builds consume the same number of survey points after reso
   const points=stems(survey.pages)
   const packed:Survey=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()).trees
   const actual=stems(packed.pages)
-  const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns,JSON.parse(readFileSync('data/canopyFill.json','utf8')))
+  const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns,JSON.parse(readFileSync('data/canopyFill.json','utf8')),
+    JSON.parse(readFileSync('data/islandTrees.json','utf8')))
   // Beside Sobornyi the avenue survey stands in for every other source.
   const roads=JSON.parse(readFileSync('data/city.json','utf8')).roads.filter(onAvenue)
   const edges=roads.flatMap((r:Road)=>r.p.slice(1).map((b,i)=>({r,a:r.p[i],b})))

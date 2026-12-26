@@ -46,7 +46,11 @@ class RiverGradeTest(unittest.TestCase):
         groups = pools(self.city)
         self.assertEqual([level for level, _ in groups], self.payload['levels'])
         self.assertEqual(self.payload['levels'], [14.5, 48.5])
-        self.assertEqual([len(p) for _, p in groups], [6, 2])
+        # The expanded extract joins the reservoir and western channel at the
+        # former tile seams. Check their coverage as well as the new counts.
+        self.assertEqual([len(p) for _, p in groups], [5, 1])
+        self.assertEqual(min(p.bounds[0] for p in groups[0][1]), self.city['bounds'][0])
+        self.assertEqual(groups[1][1][0].bounds[1], self.city['bounds'][1])
         left, top, right, bottom = self.city['bounds']
         x, z = left//PAGE, top//PAGE
         grid = np.zeros(((bottom//PAGE-z+1)*N+1, (right//PAGE-x+1)*N+1), np.uint8)

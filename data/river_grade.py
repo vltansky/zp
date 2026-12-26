@@ -69,7 +69,7 @@ def smooth(t):
     return t*t*(3-2*t)
 
 
-def escarpments(grid, dry, weight, wet, setback, data, sand):
+def escarpments(grid, dry, weight, wet, setback, data, sand, i, j):
     cliffs = [LineString(a['p']).buffer(2.2) for a in data if a['type']=='cliff']
     outcrops = [Polygon(a['p']) for a in data if a['type']!='cliff']
     dist = nd.distance_transform_edt(1-grid(cliffs)).astype(np.float32)*STEP
@@ -84,6 +84,9 @@ def escarpments(grid, dry, weight, wet, setback, data, sand):
     rows, cols = np.nonzero((exposed>0) & (wet==0))
     at = rows, cols
     # Fixed world phases avoid repeating identical breaks along long cliffs.
+    # Anchor the original fracture pattern in world space across map extensions.
+    cols = cols+(i+33)*N
+    rows = rows+(j+27)*N
     joint = np.sin(cols*2.21+rows*.43)*np.cos(rows*1.87-cols*.31)
     edge = smooth((dry[at]-6+joint*1.55)/6)
     weight[at] *= 1-exposed[at]*edge
@@ -127,7 +130,13 @@ def grade(city, rocks=None):
     influence = (1-smooth((dry-4)/49))*np.maximum(setback, 1-smooth((dry-3)/12))
     weight = fixed*np.where(wet, 1, influence)
     sand = [Polygon(a['p']).buffer(2.5) for a in city['areas'] if a['type']=='sand']
-    stone = escarpments(grid, dry, weight, wet, setback, rocks, sand) if rocks else None
+    stone = escarpments(grid, dry, weight, wet, setback, rocks, sand, i, j) if rocks else None
+    if rocks:
+        if __package__:
+            from .island_grade import island_banks
+        else:
+            from island_grade import island_banks
+        island_banks(grid, wet, dry, weight, stone, setback, i*PAGE, j*PAGE, STEP, city, sample, smooth)
     # Every triangle that shares a wet vertex needs a flat rim. Otherwise
     # the painted contour can climb halfway up a sloping four-metre face.
     rim = nd.maximum_filter(wet, 3)>0

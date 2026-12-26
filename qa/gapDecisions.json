@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 277890824, "name": "Совутина скеля", "p": [-2350, -380], "status": "drawn", "why": "Рельеф балки, уступ, три мачты и тропы, docs/places/dnipro-khortytsia.md. Координаты остатков четвёртого фундамента неизвестны"},
   {"id": 1681068, "name": "Старый шлюз ДнепроГЭСа", "p": [-1442, -1652], "status": "drawn", "why": "src/lockPlan.ts, docs/places/dniprohes-locks.md"},
   {"id": 1747234, "name": "Новый шлюз ДнепроГЭСа", "p": [-1398, -1533], "status": "drawn", "why": "src/lockPlan.ts, docs/places/dniprohes-locks.md"},
   {"id": 1704, "name": "Стадион «Славутич-Арена»", "p": [-1000, -1062], "status": "drawn", "why": "Был в двух списках с 16 декабря, построен 25 декабря, docs/places/slavutych-arena.md"},

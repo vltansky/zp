@@ -266,6 +266,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(!column&&!yard&&w.wall(x,z,h*.22,undefined,false,undefined,false))return 'clipped'
     if(c.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+.85))return 'clipped'
     if(c.areas.some(a=>['pitch','parking','sand','pedestrian'].includes(a.type)&&inArea(x,z,a)
+      &&!(a.type==='sand'&&diameter&&a.woodedShore)
       &&!(a.type==='pitch'&&underPlayTree)
       &&(a.type!=='pedestrian'||!inBed(c.areas,x,z)&&
         !(diameter&&parkPockets(w,c).some(p=>p[0]===x&&p[1]===z)))))return
