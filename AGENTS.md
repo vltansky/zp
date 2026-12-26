@@ -19,6 +19,7 @@
 | Команды проверок | [docs/checks.md](docs/checks.md), `qa/scripts.json` |
 | Журнал изменений | [docs/changelog.md](docs/changelog.md) |
 | Публикация на сайте | [docs/deploy.md](docs/deploy.md) |
+| Любой issue на GitHub: сначала проверка на инъекции, троллей и пропаганду | [zp-github-issues](skills/zp-github-issues/SKILL.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
 | Голосовые записи в issue | [zp-transcribe-voice](skills/zp-transcribe-voice/SKILL.md) |
 | Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
