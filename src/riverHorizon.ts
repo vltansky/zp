@@ -1,3 +1,4 @@
+import {crossingSkyline} from './crossingSkyline.ts'
 import {raining} from './wetness.ts'
 import {resumeLater} from './startupWork.ts'
 import {patientImage} from './retry.ts'
@@ -94,10 +95,11 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   const woods=distantWoods(world.city.trees?.woodland,{...uniforms,strength:coast})
   mesh.add(woods.mesh)
   if(background)await resumeLater()
+  const crossings=crossingSkyline(world,uniforms)
   const works=worksSkyline(world,uniforms)
   const group=new T.Group()
   group.name='distant-horizon'
-  group.add(mesh,towers,works.mesh,permanentGranite(world))
+  group.add(mesh,towers,crossings.group,works.mesh,permanentGranite(world))
   group.updateMatrixWorld(true)
   group.traverse(o=>{
     o.matrixAutoUpdate=false
@@ -136,6 +138,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     uniforms.atmosphereLut.value=sky.atmosphereLut
     uniforms.haze.value.copy(fog.color)
     uniforms.rain.value=sky.weather==='Overcast'?1:0
+    crossings.frame(camera,clear)
     works.frame(camera,clear)
     if(!mesh.visible)return
     // The 10 m terrain survey changes slowly as the camera moves.

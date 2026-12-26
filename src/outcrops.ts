@@ -31,7 +31,7 @@ granite.onBeforeCompile=s=>{
       vec3(b.x,0.,b.y)*plane.y+vec3(c,0.)*plane.z)*1.52);`)
 }
 
-function broken(detail:number){
+function broken(detail:number,split=false){
   const g=new T.IcosahedronGeometry(1,detail)
   const p=g.getAttribute('position')
   for(let i=0;i<p.count;i++){
@@ -40,13 +40,17 @@ function broken(detail:number){
     // direction alone so neighbouring facets meet after displacement.
     const r=1+.08*Math.sin(x*8-z*4)*Math.cos(y*9+z*3)+.055*Math.sin(13*z+x*7)
     const cut=(a:number)=>Math.sign(a)*Math.pow(Math.abs(a),.72)*r
-    p.setXYZ(i,cut(x)+y*.17,Math.min(.81+x*.22-z*.18,cut(y)),cut(z)*.73+y*.13)
+    if(split){
+      const side=Math.min(.72-.28*y+.12*z,cut(x))
+      const top=Math.min(.84+side*.26,.77+z*.39,cut(y))
+      p.setXYZ(i,side,top,Math.max(-.62+.27*x,cut(z)*.86))
+    }else p.setXYZ(i,cut(x)+y*.17,Math.min(.81+x*.22-z*.18,cut(y)),cut(z)*.73+y*.13)
   }
   g.computeVertexNormals()
   return g
 }
 export const slabs=broken(3)
-const grit=broken(0),chips=broken(1),spray=new T.PlaneGeometry()
+const grit=broken(0),chips=broken(1),fractured=broken(1,true),spray=new T.PlaneGeometry()
 export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   if(lod<2)drift(w,cell,batch,lod)
   const shore=random(key(cell.i,cell.j)^1844)
@@ -57,6 +61,30 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       const a=cell.i*128+i*4,b=cell.j*128+j*4
       const state=w.wet(a,b)
       if(state===w.wet(a+4,b)&&state===w.wet(a,b+4)&&state===w.wet(a+4,b+4))continue
+      // The lip below the Sich breaks into short fans of interlocking
+      // stones. A separate seed preserves the placement of fine scree.
+      if(a> -2460&&a< -2250&&b> -965&&b<270){
+        const scatter=random(Math.imul(a,92821)^Math.imul(b,68917))
+        const band=Math.sin(a*.27+b*.14)+.57*Math.cos(a*.43-b*.35)
+        if(band>-.28){
+          const u=a+scatter()*4,v=b+scatter()*4
+          const count=Math.floor(6+band*6)
+          for(let n=0;n<count;n++){
+            const phi=n*2.4,reach=Math.sqrt(n)*.67
+            const x=u+Math.cos(phi)*reach,z=v+Math.sin(phi)*reach
+            const r=.21+.44*scatter(),h=Math.min(.43,r*(.5+.58*scatter()))
+            const tint=.29+scatter()*.43
+            if(lod>0&&r<.36||w.pierAt(x,z))continue
+            const y=w.height(x,z)
+            if(y>14.87||Math.abs(w.height(x+1,z)-y)>.4)continue
+            const {d,edge}=w.street(x,z)
+            if(edge&&d<edge.r.w/2+r+.6)continue
+            const q=new T.Quaternion().setFromEuler(new T.Euler(.24*Math.sin(phi),.48+.66*Math.sin(n*7+v),.24*Math.cos(n),'YXZ'))
+            batch.stamp(n%3?fractured:chips,granite,x,y-h*.1,z,r,h,r*.94,q,new T.Color(tint*.9,tint*.94,tint))
+            if(lod===0&&!w.wet(x,z))batch.shadow(x,y,z,r*2.9,r*2.25,phi)
+          }
+        }
+      }
       // Place a broken strand on both sides of the surveyed edge. A
       // shallow rock only protrudes a few centimetres above the water.
       for(let s=0;s<12;s++){
@@ -119,9 +147,20 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       continue
     }
     if(lod>0&&r<.3)continue
-    if(y===14.5&&r>.5&&w.wet(x,z)){
-      const q=new T.Quaternion().setFromEuler(new T.Euler(.04,angle,-.045,'YXZ'))
-      batch.stamp(chips,granite,x,y,z,r*1.16,height,r*1.13,q,new T.Color(shade*.91,shade*.96,shade))
+    if(y===14.5&&w.wet(x,z)){
+      // One split boulder shares its footprint between two weathered
+      // pieces. Bury the seam and leave a different amount of each crown dry.
+      const strike=Math.sin(x*13.3-z*1.7),split=r>.63&&strike<.62
+      const along=Math.cos(angle),across=Math.sin(angle)
+      for(let side=0;side<=(split?1:0);side++){
+        const offset=split?(side?.48:-.32)*r:0
+        const width=r*(split?(side?.41:.61):.92)
+        const h=height*(side?.63:1)
+        const tint=shade*(side?.84:1)
+        const q=new T.Quaternion().setFromEuler(new T.Euler(.16*strike,angle+.21*side,.17*strike-.1*side,'YXZ'))
+        batch.stamp(side||strike>0?fractured:lod===0&&r>.51?slabs:chips,granite,x+along*offset,y-.06*h,z-across*offset,
+          width,h,r*(side?.72:1.04+.24*strike),q,new T.Color(tint*.89,tint*.94,tint))
+      }
       continue
     }
     const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
@@ -205,7 +244,7 @@ function drift(w:World,c:Cell,batch:Batch,lod:number){
         const rng=random(Math.round(x*1181+z*739))
         const shoal=Math.sin(x*.74+z*.24)+.7*Math.cos(z*.84-x*.32)
         if(shoal<-.3)continue
-        const r=.05+rng()**4*(.2+.23*shoal)
+        const r=.035+rng()**5*(.12+.13*shoal)
         if(lod>0&&r<.25)continue
         const px=x+(rng()-.5)*2.4,pz=z+(rng()-.5)*2.4
         if(px<left||px>=left+128||pz<top||pz>=top+128||w.pierAt(px,pz))continue

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {archRailPaint,railPaint} from '../src/bridgePlan.ts'
+import {damSilhouette} from '../src/damSilhouette.ts'
+import {spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -19,6 +21,7 @@ test('the southern Turplyazh view keeps the Old Dnipro arch when the detailed sp
   assert.equal(spanDetail(Math.abs(t)),'silhouette')
   assert.equal(spanDetail(1049.99),'full')
   assert.equal(spanDetail(1050),'silhouette')
+  assert.equal(spanDetail(2850),'silhouette')
   assert.equal(spanDetail(3500),'hidden')
 })
 
@@ -183,4 +186,19 @@ test('the upper railway has its own floor and parapets above both roadways',()=>
       }
     }
   }
+})
+
+test('the far dam follows all 47 surveyed bays across the camera clipping distance',()=>{
+  const run=w.damCrossings.get(spillwayWay)!
+  const sections=spillwaySections(run)
+  const parts=damSilhouette(w)
+  const gates=parts.filter(b=>b.color===0x333c40)
+  assert.equal(gates.length,47)
+  assert.ok(parts.every(({p,q,h,width})=>[...p,...q,h,width].every(Number.isFinite)&&h>0&&width>0))
+  for(const [i,{p,q}] of gates.entries()){
+    assert.deepEqual(p,run.pos(sections[i].s,-4,46-run.top(sections[i].s)))
+    assert.deepEqual(q,run.pos(sections[i+1].s,-4,46-run.top(sections[i+1].s)))
+  }
+  const reach=gates.map(({p})=>Math.hypot(p[0]+2377,p[2]+576))
+  assert.ok(Math.min(...reach)<1580&&Math.max(...reach)>1580)
 })

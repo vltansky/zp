@@ -300,3 +300,11 @@ test('broken reef below the Sich has gaps and a range of joint directions',()=>{
   assert.ok(new Set(rocks.map(r=>Math.floor(r.angle*3))).size>=5)
   assert.ok(rocks.every(r=>r.r<1.45&&r.height<=.44))
 })
+
+test('granite at the mouth of Sovutyna includes both submerged ledges and upright broken pieces',()=>{
+  const rocks=[...w.cells.values()].flatMap(c=>c.rocks??[])
+    .filter(s=>w.wet(s.x,s.z)&&s.z> -660&&s.z< -475&&s.x> -2420&&s.x< -2300)
+  assert.ok(rocks.some(s=>s.height/s.r>.64),'missing steep fragments')
+  assert.ok(rocks.some(s=>s.height/s.r<.24),'missing low shelves')
+  assert.ok(rocks.every(s=>s.height<=.44&&s.height>0))
+})

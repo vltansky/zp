@@ -1,11 +1,11 @@
 import * as T from 'three'
 import type {World} from './geography.ts'
 import {archLamps,archRailPaint,type RiverBridge,type XYZ} from './bridgePlan.ts'
-import {Batch,metal} from './streetBatch.ts'
+import {Batch} from './streetBatch.ts'
 import {lens} from './lampGlow.ts'
 import {bridgePalette} from './bridgeMaterials.ts'
 import {modernBridges} from './modernBridges.ts'
-import {ribOffset,spanDetail,spanSilhouette} from './spanSilhouette.ts'
+import {ribOffset,spanDetail} from './spanSilhouette.ts'
 
 const box=new T.BoxGeometry()
 const sides=[-1,1]
@@ -494,7 +494,7 @@ function freezeSpan(root:T.Object3D){
 
 export function riverSpans(w:World,scene:T.Scene){
   const models=[...new Set(w.riverBridges.values())].map(run=>({
-    run,group:undefined as ReturnType<typeof build>|undefined,far:undefined as T.Group|undefined
+    run,group:undefined as ReturnType<typeof build>|undefined
   }))
   const showModern=modernBridges(w,scene)
   // A span can cross six pages. Load it once on approach and share it
@@ -504,17 +504,6 @@ export function riverSpans(w:World,scene:T.Scene){
       const {run}=model
       const {s,t}=run.locate(x,z),d=Math.hypot(t,Math.max(0,-s,s-run.length))
       const detail=spanDetail(d)
-      // One unshadowed box batch across water. Hide it in the same update
-      // that reveals the detailed model so the paired decks never flicker.
-      if(!model.far&&detail==='silhouette'){
-        const batch=new Batch()
-        for(const b of spanSilhouette(run,w.height))beam(batch,b.p,b.q,b.h,b.width,b.color,metal,.16)
-        model.far=batch.finish(false)
-        model.far.name='distant-span-'+run.road.id
-        scene.add(model.far)
-        freezeSpan(model.far)
-      }
-      if(model.far)model.far.visible=detail==='silhouette'
       if(!model.group&&detail==='full'){
         model.group=build(run,w);scene.add(model.group.outer,...model.group.fine)
         freezeSpan(model.group.outer)

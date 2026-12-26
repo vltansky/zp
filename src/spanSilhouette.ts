@@ -1,8 +1,8 @@
 import type {RiverBridge,XYZ} from './bridgePlan.ts'
 
 // At 1.33 km from Turplyazh the road is a thin line but the whole arch is
-// still visible. Allow oblique views past the camera's 1580 m axial depth.
-export const spanDetail=(distance:number)=>distance<1050?'full':distance<2100?'silhouette':'hidden'
+// still visible. The horizon shader fades the final 500 metres before culling.
+export const spanDetail=(distance:number)=>distance<1050?'full':distance<3400?'silhouette':'hidden'
 
 // Both renderers use the same springings and crown. Steel follows a circular
 // arc, concrete a parabola, each relative to the local sloping deck.
@@ -14,7 +14,7 @@ export function ribOffset(c:RiverBridge,s:number,u:number){
   return -depth-(foot-depth)*sag
 }
 
-type Beam={p:XYZ;q:XYZ;h:number;width:number;color:number}
+export type Beam={p:XYZ;q:XYZ;h:number;width:number;color:number}
 
 // A single row of supports represents paired columns at this distance.
 // Keep the openings under the ribs and between the road and rail decks.
@@ -39,8 +39,8 @@ export function spanSilhouette(c:RiverBridge,height:(x:number,z:number)=>number)
     for(let j=1;j<=bays;j++){
       const at=s+span*j/bays,y=ribOffset(c,at,j/bays)
       const q=c.pos(at,0,y)
-      beams.push({p,q,h:c.steel?1.74:span>200?3.54:3,width:c.steel?11.24:9.68,color:frame})
-      if(j<bays)post(at,y,-1,c.steel?.65:1.06)
+      beams.push({p,q,h:c.steel?2.25:span>200?3.84:3.35,width:c.steel?11.24:9.68,color:frame})
+      if(j<bays)post(at,y,-1,c.steel?1.08:1.48)
       p=q
     }
   }
