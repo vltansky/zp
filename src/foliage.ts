@@ -120,7 +120,7 @@ const windCode=windSway('crownFoot','position')
 const unifiedWindCode=windSway('cardFoot','cardPos')
 const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
 // Metres to the edge of the detailed crowns, zero where they are off. The
-// plain and the detailed crown of one tree cross over the last fifth.
+// plain and the detailed crown of one tree cross over the last half.
 export const fineRange={value:0}
 const fineCode=`
   float fineFade(){
@@ -129,6 +129,14 @@ const fineCode=`
     return fineRange>0.?1.-smoothstep(fineRange*.5,fineRange,length(toEye)):0.;
   }
 `
+// Alpha testing a scaled opacity drops all opaque leaves at the same distance.
+// Split pixels between the two meshes after testing the leaf texture itself.
+// The stable screen pattern matches far traffic and needs no blending or sorting.
+const crownTransition=(detailed=false)=>`#include <alphatest_fragment>
+  if(coverage<1.){
+    float leafNoise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    if(${detailed?'leafNoise>=coverage':'leafNoise<1.-coverage'})discard;
+  }`
 // A crown with no coverage left collapses, so its leaves cost no pixels.
 const dropHidden=`#include <project_vertex>
   if(coverage<=0.)gl_Position=vec4(0.,0.,-2.,1.);`
@@ -291,7 +299,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
         diffuseColor.rgb*=${crownTone};
         vec3 axis=normalize(cross(crownRight,mat3(viewMatrix)*vec3(0.,1.,0.)));
         float facing=abs(dot(axis,viewDir));
-        diffuseColor.a*=coverage*smoothstep(.12,.48,facing);
+        diffuseColor.a*=smoothstep(.12,.48,facing);
       }
       if(rimFade>0.){
         float gaps=smoothstep(.01,.21,diffuseColor.g);
@@ -315,7 +323,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
         // Hollows between lobes are shaded by the leaves around them.
         diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
       #endif
-      #include <alphatest_fragment>
+      ${crownTransition()}
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
       vec3 branch=vec3(0.,0.,1.);
@@ -459,10 +467,11 @@ const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolea
 }
 const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
   bendShoots(s,detailed)
-  s.fragmentShader='varying float coverage; varying vec3 crownBody;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader='varying float coverage; varying vec3 crownBody;\n'+s.fragmentShader.replace(
+    '#include <alphatest_fragment>',crownTransition(detailed)).replace('#include <map_fragment>',`#include <map_fragment>
     vec3 face=cross(dFdx(vViewPosition),dFdy(vViewPosition));
     float facing=abs(dot(normalize(face),normalize(vViewPosition)));
-    diffuseColor.a*=coverage*smoothstep(.16,.46,facing);
+    diffuseColor.a*=smoothstep(.16,.46,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
     ${summerLeaf}
     // Measured against August 2016 street photographs, where the same road is as
@@ -717,7 +726,7 @@ unifiedLeaves.onBeforeCompile=s=>{
       float facing=abs(dot(axis,viewDir));
       // A card seen at a slant smears its leaves into streaks. The other of
       // the crossed pair faces the eye then, so drop this one early.
-      diffuseColor.a*=coverage*smoothstep(.28,.6,facing);
+      diffuseColor.a*=smoothstep(.28,.6,facing);
     }
     if(rimFade>0.){
       float gaps=smoothstep(.01,.21,diffuseColor.g);
@@ -738,7 +747,7 @@ unifiedLeaves.onBeforeCompile=s=>{
       }
       diffuseColor.rgb*=.84+.16*(1.-smoothstep(.25,.6,leafClump.z));
     }
-    #include <alphatest_fragment>
+    ${crownTransition()}
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     vec3 branch=vec3(0.,0.,1.);

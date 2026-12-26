@@ -23,6 +23,8 @@ function stubDom(){
 type VegetationBundle={
   leaves:T.MeshStandardMaterial[]
   leafShadow:(m:T.Material)=>T.Material|undefined
+  fineLeaves:T.MeshStandardMaterial
+  unifiedLeaves:T.MeshStandardMaterial
   shootLeaves:T.MeshStandardMaterial
   Batch:typeof import('../src/streetBatch.ts').Batch
   thickets:typeof import('../src/thickets.ts').thickets
@@ -35,7 +37,7 @@ function loadVegetation():Promise<VegetationBundle>{
     const result=await build({
       stdin:{
         contents:`
-          export {leaves,leafShadow,shootLeaves} from './src/foliage.ts'
+          export {leaves,leafShadow,shootLeaves,fineLeaves,unifiedLeaves} from './src/foliage.ts'
           export {Batch} from './src/streetBatch.ts'
           export {thickets} from './src/thickets.ts'
           export {spruceTips} from './src/squareSpruce.ts'
@@ -106,7 +108,7 @@ test('foliage color shaders gate clump loops, leaf normals, and near-crown scatt
       assert.ok(s.fragmentShader.includes('if(nearCrown>0.){'))
       // Lobed broadleaf species skip clump() on transparent, edge-on, or far (>110 m) fragments.
       if(i<4){
-        const rimIdx=s.fragmentShader.indexOf('diffuseColor.a*=coverage*smoothstep(.12,.48,facing);')
+        const rimIdx=s.fragmentShader.indexOf('diffuseColor.a*=smoothstep(.12,.48,facing);')
         const clumpGate=s.fragmentShader.indexOf('if(detailFade>0.&&diffuseColor.a>=alphaTest){')
         const clumpCall=s.fragmentShader.indexOf('clump(vMapUv)')
         assert.ok(rimIdx>0&&clumpGate>rimIdx&&clumpCall>clumpGate,'clump gated after alpha culling for '+i)
@@ -203,4 +205,17 @@ test('thickets halve card count at LOD 2 while preserving LOD 0 and LOD 1 covera
   }finally{
     restore()
   }
+})
+
+test('near and distant crowns split pixels without pushing opaque leaves through alphaTest',async()=>{
+  const restore=stubDom()
+  try{
+    const {leaves,unifiedLeaves,shootLeaves,fineLeaves}=await loadVegetation()
+    for(const material of [...leaves,unifiedLeaves,shootLeaves,fineLeaves]){
+      const {fragmentShader}=compileHook(material)
+      assert.doesNotMatch(fragmentShader,/diffuseColor\.a\s*\*=\s*coverage/)
+      assert.ok(fragmentShader.includes(material===fineLeaves?'leafNoise>=coverage':'leafNoise<1.-coverage'))
+      assert.ok(fragmentShader.includes('#include <alphatest_fragment>'))
+    }
+  }finally{restore()}
 })
