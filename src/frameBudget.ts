@@ -53,10 +53,16 @@ export class FrameBudget{
   private locked=false
   // Frame time to return to when a try at 120 Hz ends in the lock again.
   private paced=0
-  // `ceiling` above one allows a larger picture while frames stay short.
-  private ceiling:number
+  // `most` above one allows a larger picture while frames stay short. Half of
+  // the extra comes first: a card short of memory meets the smaller buffers.
   private readonly most:number
-  constructor(ceiling=1){this.ceiling=this.most=ceiling}
+  private readonly first:number
+  private ceiling:number
+  constructor(most=1){
+    const half=1+(most-1)/2
+    this.most=most
+    this.ceiling=this.first=half>smallestGain?half:most
+  }
   startReduced(){
     this.reset()
     this.step=scales.length-1
@@ -78,6 +84,7 @@ export class FrameBudget{
     this.recovery=recoverySeconds
     this.wait=firstWait
     this.sharp=false
+    this.ceiling=this.first
     this.sharpWait=sharpSeconds
     this.slow=this.paced=0
     this.locked=false
@@ -100,7 +107,7 @@ export class FrameBudget{
     this.clearWindow()
     this.calm=0
     if(!this.sharp){
-      if(locked){this.ceiling=this.most;this.sharpWait=sharpSeconds}
+      if(locked){this.ceiling=this.first;this.sharpWait=sharpSeconds}
       return
     }
     if(!locked){
@@ -125,18 +132,26 @@ export class FrameBudget{
       this.slow=mean>(trial?Math.min(sharpLimit,this.normal*sharpGrowth):sharpLimit)?this.slow+1:0
       if(!trial)this.paced=0
       // One bad window is a street being built, not the price of the pixels.
-      if(this.slow<2)return false
-      this.sharp=false
-      this.calm=this.slow=this.paced=0
-      if(!trial){
-        this.sharpWait=Math.min(480,2*this.sharpWait)
+      if(this.slow<2){
+        if(trial||this.ceiling===this.most)return false
+        // The first half is proven. Go on after the same steady time.
+        this.calm=mean<sharpMean?this.calm+span:0
+        if(this.calm<this.sharpWait)return false
+        this.ceiling=this.most
+        this.normal=mean
+        this.settled=this.calm=0
         return true
       }
-      // Too much at once. A screen that shows its frames at 120 Hz may still
-      // afford half of the extra sharpness.
-      const less=1+(this.ceiling-1)/2
-      this.ceiling=less>smallestGain?less:this.most
-      this.sharpWait=Math.min(480,Math.max(60,this.sharpWait*2))
+      this.calm=this.slow=this.paced=0
+      this.sharpWait=Math.min(480,Math.max(trial?60:0,this.sharpWait*2))
+      if(trial&&this.ceiling>this.first){
+        // The screen keeps what it could show before the last step.
+        this.ceiling=this.first
+        this.settled=0
+        return true
+      }
+      this.sharp=false
+      this.ceiling=this.first
       return true
     }
     this.calm=this.step===0&&this.reachStep===0&&mean<sharpMean?this.calm+span:0

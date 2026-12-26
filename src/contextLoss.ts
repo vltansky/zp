@@ -1,6 +1,14 @@
 import {device,recovering} from './deviceProfile.ts'
 import {menu} from './menu.ts'
 
+const failedKey='zp-graphics-failed',week=7*864e5
+
+// A card that has lost the picture once may lack the memory for the largest
+// buffers. It keeps the ordinary size for a week.
+export function graphicsFailed(now=Date.now()){
+  try{return now-Number(localStorage.getItem(failedKey)??-week)<week}catch{return false}
+}
+
 // The browser drops the WebGL context when the GPU or the tab runs out of
 // memory. Three stops drawing, but the streamed pages, cube probes and the
 // shadow cache cannot be rebuilt in place, so offer a clean reload instead
@@ -10,6 +18,7 @@ export function lostContext(canvas:HTMLCanvasElement){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault()
     lost=true
+    try{localStorage.setItem(failedKey,String(Date.now()))}catch{/* no storage */}
     if(document.getElementById('lost'))return
     if(menu.open)menu.close()
     const note=document.createElement('div')

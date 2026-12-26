@@ -15,6 +15,7 @@ export type DeviceBudget={
   // The medium preset may grow to this ratio while frames stay short. At 1.13
   // a 2x screen shows a third of its pixels, stretched: the city looked out of
   // focus. On an M-series Mac at 1280x720 the full 2x adds 3 to 4 ms a frame.
+  // FrameBudget reaches it in two steps and never after a lost context.
   sharpRatio:number
   // Upload limit for every image texture. Three downsamples larger ones.
   textureSize:number

@@ -86,7 +86,7 @@ import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
-import {lostContext} from './contextLoss.ts'
+import {graphicsFailed,lostContext} from './contextLoss.ts'
 import {cityRenderer,NoGraphics} from './cityRenderer.ts'
 import type {Place} from './types.ts'
 function decodeMap(base64:string){
@@ -184,7 +184,7 @@ async function start(){
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
-  const budget=new FrameBudget(device.sharpRatio/device.ratios[1])
+  const budget=new FrameBudget(graphicsFailed()?1:device.sharpRatio/device.ratios[1])
   const pacer=new ProMotionPacer()
   if(drive?.player.drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -207,6 +207,7 @@ async function start(){
   // After the menu, a jump or another preset almost every mesh needs a new
   // program. Waiting once looks better than a city that appears in pieces.
   let preset=sky.quality,whole=false
+  let shownRatio=0
   function resize(){
     if(preset!==sky.quality){
       preset=sky.quality
@@ -216,6 +217,7 @@ async function start(){
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+    shownRatio=ratio()
     // Resizing clears the shared screen. Do it in the same callback
     // as the first city draw, after the opening animation has stopped.
     if(streetOwnsSize)return
@@ -735,9 +737,11 @@ async function start(){
     const prevScale=budget.scale,prevReduced=budget.reduced
     budget.pace(pacer.locked)
     if(budget.sample(elapsed,active)){
-      if(prevScale>1&&budget.scale<=1)pacer.release()
+      if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
-      if(budget.scale!==prevScale||budget.reduced!==prevReduced)resize()
+      // An ordinary 1x screen has no more pixels to offer. New buffers of the
+      // same size would only cost it a stall.
+      if(budget.reduced!==prevReduced||budget.scale!==prevScale&&ratio()!==shownRatio)resize()
     }
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of
