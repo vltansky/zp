@@ -16,8 +16,12 @@ import type {Point} from './types.ts'
 // Everything is soft: a walker wades and a car is slowed, nobody gets stuck.
 const pitch=1,ribs=device.mobile?[-1,-.62,-.08,.55,1]:[-1,-.72,-.4,-.05,.32,.68,1]
 const reach=device.mobile?70:112
+// Beyond `sharp` a patch draws every second station and rib of the same
+// vertices, a quarter of the triangles. Nothing gets lower, only plainer.
+const patch=16,sharp=device.mobile?24:40
+type Patch={x:number;z:number;fine:number[];plain:number[]}
 type Bank={x:number;z:number;half:number;high:number}
-type Tile={id:number;x:number;z:number;mesh?:T.Mesh;grid:Map<number,Bank[]>}
+type Tile={id:number;x:number;z:number;mesh?:T.Mesh<T.BufferGeometry>;patches:Patch[];look:string;grid:Map<number,Bank[]>}
 type Clear=(x:number,z:number,half:number)=>boolean
 
 const lattice=(i:number,j:number)=>{
@@ -98,8 +102,14 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
   }
 
   function* build(tile:Tile):Generator<void,void>{
-    const at:number[]=[],rise:number[]=[],colour:number[]=[],index:number[]=[]
+    const at:number[]=[],rise:number[]=[],colour:number[]=[],patches=new Map<number,Patch>()
     const cell=world.at(tile.x/size,tile.z/size),mine=(x:number,z:number)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
+    const patchAt=(x:number,z:number)=>{
+      const i=Math.floor(x/patch),j=Math.floor(z/patch),id=key(i,j)
+      let p=patches.get(id)
+      if(!p)patches.set(id,p={x:(i+.5)*patch,z:(j+.5)*patch,fine:[],plain:[]})
+      return p
+    }
     const vertex=(x:number,y:number,z:number,up:number,soil:number)=>{
       at.push(x,y,z);rise.push(up)
       // Thrown up from the road it carries sand and soot at the foot.
@@ -125,9 +135,18 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       // A width changes over a few metres, not at a corner.
       const wide=spots.map((_,i)=>{let s=0,k=0;for(let j=Math.max(0,i-2);j<=Math.min(n,i+2);j++){s+=spots[j].half;k++}return Math.min(s/k,spots[i].half*1.15)})
       const tops=crest(free,i=>high(spots[i].x,spots[i].z)*Math.min(1,.35+.6*wide[i]),openStart,openEnd)
-      let last=-1
+      const quads=(into:number[],from:number,to:number,step:number)=>{
+        for(let k=0;k<ribs.length-1;k+=step){
+          const p=from+k,q=to+k
+          if(side>0)into.push(p,p+step,q,p+step,q+step,q)
+          else into.push(p,q,p+step,p+step,q,q+step)
+        }
+      }
+      // `pair` is the last station the plain look also draws.
+      let last=-1,pair=-1,into=patchAt(...a)
+      const finish=()=>{if(pair!==last)quads(into.plain,pair,last,2);pair=last=-1}
       for(let i=0;i<=n;i++){
-        if(!(tops[i]>0||tops[i-1]>0||tops[i+1]>0)){last=-1;continue}
+        if(!(tops[i]>0||tops[i-1]>0||tops[i+1]>0)){finish();continue}
         const {x,z}=spots[i],h=wide[i]*(.74+.36*lump(x*.38+5,z*.38)),base=at.length/3
         const swing=(lump(x*.45+9,z*.45)-.5)*.55*h,ragged=(lump(x*.8+31,z*.8)-.3)*.22
         const ground=[-1,0,1].map(u=>floor(x+vx*(offset+h+u*h),z+vz*(offset+h+u*h)))
@@ -140,15 +159,16 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
           const edge=Math.abs(u)===1
           vertex(px,y+(edge?-.06:up),pz,edge?0:up+.06,soot*smooth((.35-u)*.8)*(.45+.55*lump(px*2.1,pz*2.1)))
         }
-        if(last>=0)for(let k=0;k<ribs.length-1;k++){
-          const p=last+k,q=base+k
-          if(side>0)index.push(p,p+1,q,p+1,q+1,q)
-          else index.push(p,q,p+1,p+1,q,q+1)
+        if(last<0){pair=base;into=patchAt(x,z)}
+        else{
+          quads(into.fine,last,base,1)
+          if(last!==pair){quads(into.plain,pair,base,2);pair=base;into=patchAt(x,z)}
         }
         last=base
         if(tops[i]>.12)remember({x:x+vx*(offset+h),z:z+vz*(offset+h),half:h,high:tops[i]})
         if(i%6===5)yield
       }
+      finish()
     }
     function heap(x:number,z:number,r:number,high:number){
       const rings=[0,.2,.4,.6,.8,1],around=16,base=at.length/3,y0=floor(x,z)
@@ -158,14 +178,17 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         const up=high*(1-t**1.7)*(.6+.5*lump(px*1.2,pz*1.2)+.34*lump(px*2.8+7,pz*2.8))
         vertex(px,(t>.5?floor(px,pz):y0)+(edge?-.06:up),pz,edge?0:up+.06,.12*lump(px*2,pz*2))
       }
-      for(let k=0;k<around;k++){
-        const n=(k+1)%around
-        index.push(base,base+1+n,base+1+k)
-        for(let q=0;q<rings.length-2;q++){
-          const a=base+1+q*around
-          index.push(a+k,a+n,a+around+k,a+n,a+around+n,a+around+k)
+      const into=patchAt(x,z),cover=(out:number[],show:readonly number[],step:number)=>{
+        for(let k=0;k<around;k+=step){
+          const n=(k+step)%around,at=(ring:number,k:number)=>base+1+(ring-1)*around+k
+          out.push(base,at(show[0],n),at(show[0],k))
+          for(let q=0;q<show.length-1;q++){
+            const [p,o]=[show[q],show[q+1]]
+            out.push(at(p,k),at(p,n),at(o,k),at(p,n),at(o,n),at(o,k))
+          }
         }
       }
+      cover(into.fine,[1,2,3,4,5],1);cover(into.plain,[2,4,5],2)
       remember({x,z,half:r*.8,high})
     }
     // Most outer streets have no mapped pavement, only the strip people walk on.
@@ -204,7 +227,9 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       const place=frame(d),[x,z]=place(4.6,0)
       if(clearance([x,z],6,undefined)(x,z,1.7))heap(x,z,1.9,1.25)
     }
-    if(!index.length)return
+    if(!at.length)return
+    tile.patches=[...patches.values()]
+    const index=tile.patches.flatMap(p=>p.fine)
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(at,3))
     g.setAttribute('rise',new T.Float32BufferAttribute(rise,1))
@@ -215,10 +240,27 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     const mesh=tile.mesh=new T.Mesh(g,material)
     mesh.name='Snowdrift';mesh.receiveShadow=true
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+    thin(tile)
     group.add(mesh)
   }
 
-  let job:Generator<void,void>|undefined,cx=NaN,cz=NaN
+  // Which triangles of a tile are drawn from where the camera stands.
+  function thin(t:Tile){
+    if(!t.mesh)return false
+    const {x,y:z}=eyeAt.value
+    const level=t.patches.map(p=>{const d=Math.hypot(p.x-x,p.z-z)-patch*.71;return d>reach?0:d>sharp?1:2})
+    const look=level.join('')
+    if(look===t.look)return false
+    t.look=look
+    const index=t.mesh.geometry.index!,to=index.array
+    let n=0
+    t.patches.forEach((p,i)=>{if(level[i])for(const v of level[i]>1?p.fine:p.plain)to[n++]=v})
+    t.mesh.geometry.setDrawRange(0,n);t.mesh.visible=n>0
+    index.clearUpdateRanges();index.addUpdateRange(0,n);index.needsUpdate=true
+    return true
+  }
+
+  let job:Generator<void,void>|undefined,stale:Tile[]=[],tx=NaN,tz=NaN,cx=NaN,cz=NaN
   const wanted:Tile[]=[]
   function around(x:number,z:number){
     if(Math.hypot(x-cx,z-cz)<12)return
@@ -226,7 +268,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     const gap=(t:Tile)=>Math.hypot(Math.max(t.x-x,0,x-t.x-size),Math.max(t.z-z,0,z-t.z-size))
     const [w,n,e,s]=world.city.bounds
     for(let i=Math.floor((x-reach)/size);i<=Math.floor((x+reach)/size);i++)for(let j=Math.floor((z-reach)/size);j<=Math.floor((z+reach)/size);j++){
-      const id=key(i,j),t:Tile={id,x:i*size,z:j*size,grid:new Map()}
+      const id=key(i,j),t:Tile={id,x:i*size,z:j*size,patches:[],look:'',grid:new Map()}
       if(tiles.has(id)||t.x+size<w||t.x>e||t.z+size<n||t.z>s||gap(t)>reach)continue
       wanted.push(t)
     }
@@ -237,12 +279,15 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     }
   }
   return {group,
-    get busy(){return !!job||wanted.length>0},
+    get busy(){return !!job||wanted.length>0||stale.length>0},
     frame(eye:{x:number;z:number},ms=device.mobile?.8:1.5){
       eyeAt.value.set(eye.x,eye.z)
       around(eye.x,eye.z)
       if(!job&&wanted.length){const t=wanted.shift()!;tiles.set(t.id,t);job=build(t)}
       if(job&&runFor(job,ms))job=undefined
+      if(!stale.length&&!(Math.hypot(eye.x-tx,eye.z-tz)<5)){tx=eye.x;tz=eye.z;stale=[...tiles.values()]}
+      // One upload a frame.
+      while(stale.length&&!thin(stale.pop()!));
     },
     /** How deep somebody standing here is in a drift, in metres. */
     depth(x:number,z:number){

@@ -39,6 +39,10 @@ test('drifts are tall and leave carriageways, doors and the middle of paths free
       const n=m.geometry.getAttribute('normal')
       for(let i=0;i<n.count;i++)assert.ok(n.getY(i)>0,'every face of a drift looks up')
     }
+    // Far ones are plainer, which is what keeps winter as fast as before.
+    let drawn=0,whole=0
+    for(const m of drifts.group.children as Mesh[]){drawn+=m.visible?m.geometry.drawRange.count:0;whole+=m.geometry.index!.count}
+    assert.ok(drawn>0&&drawn<whole*.4,`${drawn} of ${whole} indices drawn`)
     assert.ok(top>.8,`the tallest near ${x},${z} is ${top}`)
     assert.ok(deep>20,`${deep} deep spots near ${x},${z}`)
   }
