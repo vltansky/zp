@@ -11,6 +11,11 @@ const source=`
   const player=new Player(new World(city))
   const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965']
   window.uiTest=new Controls(player,{set(){},hour:12,weather:'Clear'},p=>player.place(p),()=>{},city.places[0],models,new PerspectiveCamera(),{cars:[]})
+  window.tickTour=count=>{
+    const map=uiTest.overlook
+    for(let i=0;i<count&&map.active;i++){map.prepare(.1);map.frame(true);map.drawn()}
+    return map.focus.toArray()
+  }
   uiTest.welcome()
 `
 
@@ -84,5 +89,33 @@ await withBrowser(async browser=>{
   }))
   await page.waitForFunction(()=>!uiTest.paused)
   assert.deepEqual(errors,[])
-  console.log('First trip: search, phone layouts, garage, route, kiosk and dismissal passed')
+  await page.setViewportSize({width:390,height:844})
+  const parked=await page.evaluate(()=>[uiTest.player.x,uiTest.player.z])
+  await page.evaluate(()=>uiTest.welcome())
+  await click('.tourStart')
+  await page.evaluate(()=>tickTour(30))
+  await page.click('.tourBar button:first-child')
+  assert.deepEqual(await page.evaluate(()=>tickTour(1)),await page.evaluate(()=>tickTour(120)))
+  await page.click('.tourBar button:nth-child(2)')
+  assert.match(await page.innerText('.tourBar'),/Славутич/)
+  await page.evaluate(()=>tickTour(1200))
+  assert.deepEqual(await page.evaluate(()=>[uiTest.player.x,uiTest.player.z]),parked)
+  await page.waitForFunction(()=>!uiTest.paused&&!uiTest.overlook.active)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.evaluate(()=>document.getElementById('tour').click())
+  assert.deepEqual(await page.evaluate(()=>tickTour(3)),await page.evaluate(()=>tickTour(16)))
+  await page.evaluate(()=>tickTour(34))
+  assert.match(await page.innerText('.tourBar'),/Славутич/)
+  await page.click('.tourBar button:last-child')
+  await page.waitForFunction(()=>!uiTest.paused&&!uiTest.overlook.active)
+  await page.evaluate(()=>document.getElementById('openMap').click())
+  for(const group of ['culture','market','food']){
+    await page.selectOption('#mapGroup',group)
+    assert.ok(await page.locator('#list button').count()>=4)
+  }
+  await page.locator('#list button').filter({hasText:'Думка'}).first().click()
+  await page.click('#go')
+  await page.waitForFunction(()=>!uiTest.paused)
+  assert.deepEqual(errors,[])
+  console.log('First trip: search, phone layouts, garage, route, kiosk, tour, reduced motion and map categories passed')
 })

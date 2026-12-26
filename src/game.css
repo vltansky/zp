@@ -826,3 +826,16 @@ body:has(dialog[open],.loadTrack button,#cityProgress button) #rotate{display:no
   #welcome:has(.nick) p{display:none}
   #welcome:has(.nick) section{margin-top:6px;gap:5px}
 }
+
+#welcome footer{flex-wrap:wrap}
+#welcome footer .tourStart{color:var(--accent)}
+#overlook:has(.tourBar){cursor:default}
+#overlook:has(.tourBar) :is(footer,.overlook-zoom){display:none}
+.tourBar{position:absolute;bottom:max(var(--pad),env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:94%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 30px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;box-shadow:0 8px 28px #071c1e44}
+.tourBar small{color:var(--accent);letter-spacing:.05em}
+.tourBar strong{display:block;font-size:1.2rem;margin:3px 0}
+.tourBar span{color:var(--muted);font-size:.88rem}
+.tourBar nav{display:flex;gap:6px}
+#overlook .tourBar button{padding:6px 10px;min-height:44px;font-size:14px}
+#overlook .tourBar button:nth-child(2){background:var(--accent);color:#122820}
+@media(max-width:400px){.tourBar{padding:10px}#overlook .tourBar button{padding:6px}}

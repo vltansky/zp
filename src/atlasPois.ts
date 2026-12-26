@@ -1,3 +1,5 @@
+import {cafeFor,cafes} from './cafes.ts'
+import {dumkaVenue} from './dumkaTerraces.ts'
 import {gameClubs} from './gameClubs.ts'
 import {atlasMarkets} from './atlasMarkets.ts'
 import {coffeeBooth,shawarmaKiosks,universityShawarma} from './kioskTypes.ts'
@@ -14,7 +16,7 @@ import type {MapDetail} from './mapDetail.ts'
 import {monuments} from './monumentPlan.ts'
 import {civicLabels} from './schoolSites.ts'
 import {shopfronts, walls} from './storefronts.ts'
-import type {Point} from './types.ts'
+import type {Place,Point} from './types.ts'
 
 type Kind='market'|'landmark'|'civic'|'stop'|'service'|'kiosk'
 interface Poi {id:string;kind:Kind;p:Point;label:string}
@@ -67,6 +69,12 @@ export function atlasPois(world:World){
       add(id==='photo'?'photo/'+b.id+'/'+name:id,'service',p,label)
     }
   }
+  for(const item of city.items){
+    const cafe=cafeFor(item)
+    if(item.node===dumkaVenue)add('cafe/dumka','service',item.p,'Думка')
+    else if(cafe&&!pois.some(p=>p.id==='n'+item.node))add('cafe/'+cafe.id,'service',item.p,cafe.name)
+  }
+  for(const cafe of cafes)if(cafe.landmark&&cafe.p)add('cafe/'+cafe.id,'service',cafe.p,cafe.name)
   for(const {id,name,p} of gameClubs)add(id,'service',p,`Ігротека «${name}»`)
   for(const [id,p,label] of atlasMarkets())add(id,'market',p,label)
   for(const m of [...monuments,...genericMonuments]){
@@ -112,7 +120,17 @@ export function atlasPois(world:World){
   // Both hand-built booths replace registry records at their approaches.
   if(city.buildings.some(b=>b.id===138150860))add('ts/1890','kiosk',kiosk,'Кіоск')
   add('ts/1848','kiosk',aprilKiosk.center,'Кіоск')
-  return pois.sort((a,b)=>rank[a.kind]-rank[b.kind]||a.id.localeCompare(b.id))
+  return pois.sort((a,b)=>rank[a.kind]-rank[b.kind]||Number(a.id.startsWith('cafe/'))-Number(b.id.startsWith('cafe/'))||a.id.localeCompare(b.id))
+}
+
+export function destinations(pois:readonly Poi[],group:string):Place[]{
+  return pois.filter(({kind,id,label})=>group==='food'
+    ?id.startsWith('cafe/')||label==='Шаурма'||label==='Lavazza'
+    :group==='culture'?kind==='landmark'||gameClubs.some(c=>c.id===id):kind==='market'
+  ).map(({id,p,label})=>({
+    id:'poi/'+id,p,target:p,name:label,current:label,
+    note:cafes.find(c=>'cafe/'+c.id===id)?.address??'Позначте на мапі або перейдіть до місця.'
+  })).sort((a,b)=>a.name.localeCompare(b.name,'uk'))
 }
 
 export function layoutPois(pois:readonly Poi[],width:number,height:number,[cx,cz]:Point,zoom:number,

@@ -1,3 +1,4 @@
+import {CityTour,tourStops} from './cityTour.ts'
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
 import {mapNear,mapTilt} from './overlookZoom.ts'
@@ -49,6 +50,9 @@ export class Overlook{
   private next?:number
   private nextAerial=0
   private target=new Vector3()
+  private tour?:CityTour
+  private shot?:ReturnType<CityTour['sample']>
+  private bar=document.createElement('section')
   private glide:OverlookGlide
   private parked=new Vector3()
   private inverse=new Quaternion()
@@ -60,8 +64,6 @@ export class Overlook{
   constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
     const dialog=this.dialog=document.createElement('dialog')
     dialog.id='overlook'
-    dialog.setAttribute('aria-label','Тривимірна мапа міста')
-    dialog.setAttribute('aria-description','Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.')
     dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer><div class="overlook-zoom" role="group" aria-label="Масштаб"><button aria-label="Наблизити">+</button><button aria-label="Віддалити">−</button></div>'
     this.status=dialog.querySelector('.overlook-status')!
     this.view=camera.clone()
@@ -71,6 +73,16 @@ export class Overlook{
     const [closer,farther]=dialog.querySelectorAll<HTMLButtonElement>('.overlook-zoom button')
     closer.onclick=()=>{if(!this.flight)this.zoom(-.25)}
     farther.onclick=()=>{if(!this.flight)this.zoom(.25)}
+    this.bar.className='tourBar'
+    this.bar.innerHTML='<div aria-live="polite"><small></small><strong></strong><span></span></div><nav><button>Пауза</button><button>Далі →</button><button>Вийти</button></nav>'
+    const [pause,next,exit]=this.bar.querySelectorAll('button')
+    pause.onclick=()=>{
+      if(!this.tour)return
+      this.tour.paused=!this.tour.paused
+      this.describeTour()
+    }
+    next.onclick=()=>this.advanceTour()
+    exit.onclick=()=>this.close()
     this.footer=dialog.querySelector('footer')!
     this.marks=new MapPeople(dialog,(x,z)=>{if(!this.flight)this.glide.go(x,z)},()=>this.footer.querySelector('button'))
     if(navigation){
@@ -80,7 +92,7 @@ export class Overlook{
       this.marker.hidden=true
       dialog.append(this.marker)
       const track=(e:PointerEvent)=>{
-        if(!e.isPrimary)return
+        if(this.tour||!e.isPrimary)return
         this.pointer=[e.clientX,e.clientY]
         this.pointerChanged=true
       }
@@ -95,6 +107,7 @@ export class Overlook{
     // selected text becomes the browser's own and cancels the pointer.
     dialog.ondragstart=e=>e.preventDefault()
     dialog.onpointerdown=e=>{
+      if(this.tour)return
       if(e.pointerType==='touch'){
         // A lost pointerup must not leave a ghost finger behind.
         if(e.isPrimary)this.fingers.clear()
@@ -144,7 +157,7 @@ export class Overlook{
     }
     dialog.addEventListener('wheel',e=>{
       e.preventDefault()
-      if(this.flight)return
+      if(this.flight||this.tour)return
       if(this.drag)this.drag.moved=true
       const units=e.deltaMode===1?16:e.deltaMode===2?dialog.clientHeight:1
       this.glide.zoom(clamp(e.deltaY*units*.0016,-.25,.25),this.under(e.clientX,e.clientY),false)
@@ -156,7 +169,7 @@ export class Overlook{
         if(!e.repeat)this.close()
         return
       }
-      if(this.flight)return
+      if(this.flight||this.tour)return
       switch(e.key){
         case 'ArrowLeft':this.glide.pan(.065,0);break
         case 'ArrowRight':this.glide.pan(-.065,0);break
@@ -173,8 +186,26 @@ export class Overlook{
   }
 
   get active(){return !!this.saved}
+  private describeTour(){
+    const {index,stops,paused}=this.tour!
+    const stop=stops[index]
+    this.bar.querySelector('small')!.textContent='Запоріжжя з висоти · '+(index+1)+' / '+stops.length
+    this.bar.querySelector('strong')!.textContent=stop.name
+    this.bar.querySelector('span')!.textContent=stop.caption
+    const [pause,next]=this.bar.querySelectorAll('button')
+    pause.textContent=paused?'Продовжити':'Пауза'
+    next.textContent=index+1===stops.length?'Завершити':'Далі →'
+  }
+  private advanceTour(){
+    if(!this.tour)return
+    if(!this.tour.next(this.glide.now)){this.close();return}
+    this.shot=undefined
+    this.tour.paused=false
+    this.describeTour()
+  }
+  // Only the lift and landing need the street tiles retained during flight.
   get flying(){return !!this.flight}
-  get landingCandidate(){return !this.flight||!this.flight.returning&&this.next===this.flight.duration}
+  get landingCandidate(){return !this.tour&&(!this.flight||!this.flight.returning&&this.next===this.flight.duration)}
   get nearStreet(){return !!this.saved&&this.camera.position.distanceToSquared(this.saved.position)<4}
 
   private mark(){
@@ -241,7 +272,7 @@ export class Overlook{
     this.close()
   }
 
-  enter(x:number,z:number,heading:number){
+  enter(x:number,z:number,heading:number,touring=false){
     const camera=this.camera
     this.saved=pose(camera)
     this.parked.set(x,this.world.height(x,z),z)
@@ -259,7 +290,16 @@ export class Overlook{
     this.marks.hide()
     this.failureUntil=0
     this.status.hidden=true
+    const stops=touring?tourStops(this.world.city.places):[]
+    this.dialog.setAttribute('aria-label',stops.length?'Автопроліт містом':'Тривимірна мапа міста')
+    this.dialog.setAttribute('aria-description',stops.length?'Камера автоматично показує місто. Після огляду ви повернетеся до гри.':'Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.')
+    if(stops.length){
+      this.tour=new CityTour(stops,[x,z],this.glide.now.heading)
+      this.dialog.append(this.bar)
+      this.describeTour()
+    }
     this.dialog.showModal()
+    if(this.tour)this.bar.querySelector('button')!.focus()
   }
 
   close(){
@@ -284,6 +324,8 @@ export class Overlook{
     const saved=this.saved
     if(!saved)return
     restore(this.camera,saved)
+    this.bar.remove()
+    this.tour=this.shot=undefined
     this.saved=this.flight=this.drag=undefined
     if(this.dialog.open)this.dialog.close()
     this.closed()
@@ -298,8 +340,9 @@ export class Overlook{
       view.fov=saved.fov
       viewFocus.copy(this.parked)
     }else{
-      this.glide.step(dt,this.reduceMotion.matches)
-      const {x,z,heading,tilt,altitude}=this.glide.now
+      if(this.tour&&!flight)this.shot=this.tour.sample(dt,this.reduceMotion.matches)
+      else this.glide.step(dt,this.reduceMotion.matches)
+      const {x,z,heading,tilt,altitude}=this.shot??this.glide.now
       target.set(x,this.world.height(x,z),z)
       const behind=altitude*Math.tan(mapTilt(tilt,altitude))
       view.position.set(x-behind*Math.sin(heading),target.y+altitude,z+behind*Math.cos(heading))
@@ -361,6 +404,10 @@ export class Overlook{
     }
     if(!this.flight){
       this.dialog.setAttribute('aria-busy','false')
+      if(this.tour){
+        if(this.shot)Object.assign(this.glide.now,this.shot)
+        return
+      }
       const moved=this.places?.frame(camera,this.focus)
       this.mark()
       // Finding a landing spot walks the ground under the ray. Wait for the
@@ -372,6 +419,7 @@ export class Overlook{
 
   drawn(){
     const flight=this.flight
+    if(!flight&&this.tour&&this.shot&&this.tour.commit(this.reduceMotion.matches))this.advanceTour()
     if(flight?.returning&&flight.elapsed===flight.duration)this.finish()
   }
 

@@ -5,7 +5,7 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import evidence from '../data/atlasPois.json' with {type:'json'}
-import {atlasPois, layoutPois} from '../src/atlasPois.ts'
+import {atlasPois, destinations, layoutPois} from '../src/atlasPois.ts'
 import {World} from '../src/geography.ts'
 import {bazaars,within} from '../src/bazaarGrounds.ts'
 import type {City, Point} from '../src/types.ts'
@@ -137,4 +137,11 @@ test('each game club marker matches a walkable landing with solid sides',()=>{
     assert.deepEqual(pin.p,p)
     assert.ok(labels(800,600,p,3).some(m=>m.poi===pin),name)
   }
+})
+
+test('the map categories offer reachable places including the first trip stops',()=>{
+  const places=['culture','market','food'].flatMap(group=>destinations(pois,group))
+  assert.ok(places.length>=40)
+  for(const name of ['Думка','Шаурма'])assert.ok(places.some(p=>p.name===name),name)
+  assert.deepEqual(places.filter(p=>!arrivalSpot(world,p.target,false)).map(p=>p.name),[])
 })

@@ -4,7 +4,7 @@ import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {MapPeople,type MapPerson} from './mapPeople.ts'
-import {atlasPois,drawPois} from './atlasPois.ts'
+import {atlasPois,destinations,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
 import {isRail,isDrive,distance,clamp,type World} from './geography.ts'
@@ -42,6 +42,11 @@ export class Atlas{
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
+  private category?:Place[]
+  get destinations(){return this.category??this.city.places}
+  group(name:string){
+    this.category=name==='main'?undefined:destinations(this.pois??=atlasPois(this.player.world),name)
+  }
   selection:Place
   private readonly stalls:Point[][]
   private pin?:Point
@@ -217,7 +222,7 @@ export class Atlas{
       if(k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
-        const occupied=[...this.city.places.map(p=>p.p),[x,z] as Point]
+        const occupied=[...this.destinations.map(p=>p.p),[x,z] as Point]
         if(this.goal)occupied.push(this.goal)
         for(const {x,z} of blocks)occupied.push([x,z])
         const overlays:[number,number,number,number][]=[]
@@ -228,12 +233,14 @@ export class Atlas{
         drawPois(g,this.pois,width,height,[cx,cz],k,occupied,overlays)
         g.restore()
       }
-      this.city.places.forEach((p,i)=>{
-        const selected=this.selection.id===p.id
+      const drawPin=(p:Place,i:number,selected:boolean)=>{
         g.beginPath();g.arc(...p.p,(selected?13:10)/k,0,TAU)
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
-      })
+      }
+      const active=this.destinations.findIndex(p=>this.selection.id===p.id)
+      this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
+      if(active>=0)drawPin(this.destinations[active],active,true)
     }
     for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
@@ -319,7 +326,7 @@ export class Atlas{
   }
   caller(p:Point){return this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   hit(p:Point){
-    return this.city.places.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
+    return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){
     const old=this.zoom

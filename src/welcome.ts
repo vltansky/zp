@@ -14,7 +14,7 @@ import zaz965 from '../assets/garage-5.webp'
 const photos=[classic,samara,tavria,nexia,zaz968,zaz965]
 type Mode=number|'foot'|'stork'
 
-export function welcome(models:string[],touch:boolean,home:Place,school:Place,april:Place,profile:{nick:string;setNick:(s:string)=>void;settings:()=>void},search:()=>void,start:(places:Places,mode:Mode,from:'home'|'april')=>void){
+export function welcome(models:string[],touch:boolean,home:Place,school:Place,april:Place,profile:{nick:string;setNick:(s:string)=>void;settings:()=>void;tour:()=>void},search:()=>void,start:(places:Places,mode:Mode,from:'home'|'april')=>void){
   const dialog=document.createElement('dialog')
   dialog.id='welcome'
   dialog.setAttribute('aria-labelledby','tripTitle')
@@ -50,6 +50,7 @@ export function welcome(models:string[],touch:boolean,home:Place,school:Place,ap
       if(id===from)b.className='preferred'
     }
     button(dialog.querySelector('footer')!,icon('settings')+'Налаштування',profile.settings)
+    button(dialog.querySelector('footer')!,icon('play')+'Автопроліт',profile.tour).className='tourStart'
   }
   function addresses(){
     const list=page(1,from==='home'?'Старт від дому':april.name,'Обери знайомі місця або залиш готовий маршрут. Власні адреси діють лише до перезавантаження.')

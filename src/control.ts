@@ -243,7 +243,7 @@ export class Controls{
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${pedals()}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
-    <aside><header><h2>Запоріжжя</h2><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
+    <aside><header><select id="mapGroup" aria-label="Категорія місць"><option value="main">Основні місця</option><option value="culture">Пам’ятки й розваги</option><option value="food">Кафе та їжа</option><option value="market">Ринки</option></select><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
@@ -260,7 +260,7 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button><button id="firstTrip">${icon('star')}Мій маршрут</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button><button id="firstTrip">${icon('star')}Мій маршрут</button><button id="tour">${icon('play')}Автопроліт містом</button></div>
     <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
     <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
@@ -370,7 +370,7 @@ export class Controls{
     nameField(el<HTMLInputElement>('nickname'),this.nick,this.setNick)
     const ui=this
     const intro=welcome(models,this.touch,origin,school,april,{
-      get nick(){return ui.nick},setNick:this.setNick,settings:()=>pause('settings')
+      get nick(){return ui.nick},setNick:this.setNick,settings:()=>pause('settings'),tour:()=>startTour()
     },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
       intro.status(flight?'Готуємо політ…':'Будуємо маршрут…')
@@ -456,15 +456,22 @@ export class Controls{
     },navigation)
     overlook.people=()=>this.others()
     overlook.self=()=>({name:'',x:player.x,y:player.y,z:player.z,yaw:player.yaw+player.view,drive:player.drive})
-    const showOverlook=()=>{
+    const showOverlook=(touring=false)=>{
       cancelArrival()
       if(places.open){places.close();return}
       telemetry?.used('open','overlook')
       this.release();this.paused=true
       document.body.classList.remove('clean')
       if(document.pointerLockElement)document.exitPointerLock()
-      overlook.enter(player.x,player.z,player.yaw)
+      overlook.enter(player.x,player.z,player.yaw,touring)
     }
+    const startTour=()=>{
+      if(this.operator||document.body.classList.contains('gaming')){this.toast('Спершу завершіть завдання');return}
+      if(settings.open)resume(false)
+      intro.dialog.close()
+      showOverlook(true)
+    }
+    el('tour').onclick=startTour
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
     el('gamesBtn').onclick=()=>this.openGames?.()
@@ -505,10 +512,15 @@ export class Controls{
     fullBtn()
     for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,fullBtn)
     window.addEventListener('resize',fullBtn)
+    const group=el<HTMLSelectElement>('mapGroup')
     const select=(p:Place)=>{
       cancelArrival()
+      if(group.value!=='main'&&atlas.city.places.includes(p)){
+        group.value='main'
+        fillList()
+      }
       atlas.selection=p
-      ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.city.places[i].id===p.id)))
+      ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.destinations[i].id===p.id)))
       const timed=el('timedRoute')
       timed.hidden=p.id!=='home'&&p.id!=='april'&&p.id!=='damba'
       timed.textContent=p.id==='damba'?'Заїзд на час · Спуск Дамбою':'Пройти на час'
@@ -525,11 +537,30 @@ export class Controls{
       }
       el('address').textContent=p.current;el('note').textContent=p.note;atlas.render()
     }
-    atlas.city.places.forEach((p,i)=>{
-      const b=document.createElement('button')
-      const n=document.createElement('b');n.textContent=String(i+1)
-      b.append(n,p.name);b.onclick=()=>select(p);el('list').append(b)
-    })
+    function fillList(){
+      atlas.group(group.value)
+      const list=el('list')
+      list.replaceChildren()
+      atlas.destinations.forEach((p,i)=>{
+        const b=document.createElement('button')
+        const n=document.createElement('b');n.textContent=String(i+1)
+        b.append(n,p.name)
+        b.onclick=()=>{
+          if(group.value!=='main'){
+            atlas.cx=p.p[0];atlas.cz=p.p[1];atlas.zoom=Math.max(.55,atlas.zoom)
+          }
+          select(p)
+        }
+        list.append(b)
+      })
+      list.scrollTop=0
+    }
+    group.onchange=()=>{
+      fillList()
+      atlas.fit()
+      select(atlas.destinations[0]??origin)
+    }
+    fillList()
     select(arrival)
     for(const p of atlas.city.places){
       const b=document.createElement('button');b.textContent=p.name
@@ -540,7 +571,13 @@ export class Controls{
       const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
-        jump(p,view);went('map',p.id);this.mode();atlas.goal=undefined;places.close();menu.close()
+        if(p.id.startsWith('poi/')){
+          const hit={label:p.name,detail:p.current,target:p.target}
+          if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){
+            this.toast('Немає вільного місця поруч');return
+          }
+        }else jump(p,view)
+        went('map',p.id);this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
     el('pose').onclick=()=>{
@@ -574,7 +611,13 @@ export class Controls{
         this.mode();places.close();menu.close()
       })
     }
-    el('mark').onclick=()=>{telemetry?.used('goal','set');atlas.goal=atlas.selection.p;places.close();settings.close();menu.close()}
+    el('mark').onclick=()=>{
+      telemetry?.used('goal','set')
+      const p=atlas.selection
+      const spot=p.id.startsWith('poi/')?arrivalSpot(player.world,p.target,false):undefined
+      atlas.goal=spot?[spot.x,spot.z]:p.p
+      places.close();settings.close();menu.close()
+    }
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Вулиці':'Супутник';atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
