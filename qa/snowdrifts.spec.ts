@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import type {Mesh} from 'three'
 import {crest,snowdrifts} from '../src/snowdrifts.ts'
 import {distance,isDrive,nearest,World} from '../src/geography.ts'
 import {footPaths} from '../src/footPaths.ts'
@@ -32,6 +33,11 @@ test('drifts are tall and leave carriageways, doors and the middle of paths free
         assert.ok(distance(at,nearest(...at,e.a,e.b))>e.r.w/2-.5,`carriageway at ${at}`)
       for(const e of footPaths(world,at,3))assert.ok(distance(at,nearest(...at,e.a,e.b))>.4,`path at ${at}`)
       for(const door of world.near(...at).walks)assert.ok(distance(at,door.p)>1.9,`door at ${at}`)
+    }
+    // A face wound the wrong way is culled, and the bank shows its inside.
+    for(const m of drifts.group.children as Mesh[]){
+      const n=m.geometry.getAttribute('normal')
+      for(let i=0;i<n.count;i++)assert.ok(n.getY(i)>0,'every face of a drift looks up')
     }
     assert.ok(top>.8,`the tallest near ${x},${z} is ${top}`)
     assert.ok(deep>20,`${deep} deep spots near ${x},${z}`)

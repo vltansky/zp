@@ -142,8 +142,8 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         }
         if(last>=0)for(let k=0;k<ribs.length-1;k++){
           const p=last+k,q=base+k
-          if(side>0)index.push(p,q,p+1,p+1,q,q+1)
-          else index.push(p,p+1,q,p+1,q+1,q)
+          if(side>0)index.push(p,p+1,q,p+1,q+1,q)
+          else index.push(p,q,p+1,p+1,q,q+1)
         }
         last=base
         if(tops[i]>.12)remember({x:x+vx*(offset+h),z:z+vz*(offset+h),half:h,high:tops[i]})
