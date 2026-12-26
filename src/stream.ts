@@ -11,7 +11,7 @@ import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import type {Climb} from './fenceClimb.ts'
 import {stride} from './frontageLod.ts'
-import {inView,rectDistance,select,flightPages,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {inView,rectDistance,select,streetReach,flightPages,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
@@ -212,6 +212,7 @@ export class District{
   }
   update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false){
     const up=this.fly(x,z,travel,altitude,flying)
+    if(!up)reachScale=streetReach(device.mobile,quality,reachScale)
     const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/(up?16:32)),up,Math.round(reachScale*100)].join(',')
     if(this.last===id)return
     this.last=id

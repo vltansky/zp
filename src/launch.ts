@@ -11,7 +11,7 @@ import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
 import {directStart,openingId} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
-import {landscapeOnFirstTap,landscapePrompt} from './landscape.ts'
+import {desktopTip} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 import {again,patientFetch} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
@@ -192,7 +192,7 @@ function gesture(){
   })
 }
 async function open(){
-  landscapePrompt()
+  desktopTip()
   const retry=stored(()=>sessionStorage,'zp-retry')
   if(retry)sessionStorage.removeItem('zp-retry')
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
@@ -203,7 +203,6 @@ async function open(){
     invite.id='invite'
     invite.textContent=matchMedia('(hover:hover)').matches?'Натисніть будь-яку клавішу, щоб поїхати':'Торкніться, щоб поїхати'
     document.getElementById('loading')?.append(invite)
-    landscapeOnFirstTap()
     telemetry?.loading('invite',0)
     await gesture()
     telemetry?.loading('city',0,startup.began)

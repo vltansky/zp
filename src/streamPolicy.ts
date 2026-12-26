@@ -83,6 +83,11 @@ const none:ReadonlySet<number>=new Set()
 // trees and walls beyond it, so pages only stay where balconies can be seen.
 export const flightPages=(altitude:number)=>altitude<45?Infinity:Math.max(0,360*(1-(altitude-45)/200))
 
+// The phone's default street view skips the outer ring of distant blocks.
+// Preserve the near band, flight coverage and any tighter adaptive limit.
+export const streetReach=(mobile:boolean,quality:number,scale:number)=>
+  mobile&&quality===1?Math.min(.78,scale):scale
+
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the full-detail band, as on handheld devices.

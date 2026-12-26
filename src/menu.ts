@@ -1,5 +1,4 @@
 import {savedStart} from './playerProfile.ts'
-import {playLandscape} from './landscape.ts'
 import {titleMusic} from './radio.ts'
 import {visiting} from './portal/gates.ts'
 
@@ -69,7 +68,6 @@ export function connectMenu(play:()=>void){
   }
   menu.querySelector<HTMLButtonElement>('#playCity')!.onclick=()=>{
     menu.close()
-    playLandscape()
     play()
   }
   menu.onkeydown=e=>{

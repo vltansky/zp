@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Vector3} from 'three'
 import {entryAltitude,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {World,key,size} from '../src/geography.ts'
-import {anchor,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import {anchor,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,streetReach,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
 import type {City} from '../src/types.ts'
 
@@ -265,4 +265,17 @@ test('scaling draw reach shrinks kept pages while preserving every collision anc
       }
     }
   }
+})
+
+test('mobile medium streams fewer distant pages while retaining the nearby street',()=>{
+  for(const p of world.city.places.slice(0,12)){
+    const [x,z]=p.p
+    const full=select(world,new Map(),x,z,0,1,0,130)
+    const phone=select(world,new Map(),x,z,0,1,0,130,0,streetReach(true,1,1))
+    assert.ok(phone.keep.size<full.keep.size)
+    for(const r of full.queue)if(r.lod===0)assert.ok(phone.keep.has(key(r.i,r.j)))
+  }
+  assert.equal(streetReach(false,1,1),1)
+  assert.equal(streetReach(true,2,1),1)
+  assert.equal(streetReach(true,1,.62),.62)
 })

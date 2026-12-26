@@ -48,6 +48,8 @@ body>#loading .loadTrack::before,body>#loading .loadTrack::after{position:absolu
 body>#loading .loadTrack::before{width:100%}
 body>#loading .loadTrack::after{transition:width .3s}
 #loading .loadTrack button,#cityProgress button{display:flex;margin:8px auto 0;padding:0 16px;border:1px solid var(--line);border-radius:8px}
+#desktopTip{display:none}
+body>#loading #desktopTip{display:block;position:absolute;z-index:2;top:max(5dvh,env(safe-area-inset-top));margin:0;width:min(88vw,340px);padding:10px 16px;border-radius:14px;background:#11191edb;color:#fff7df;text-align:center;text-wrap:balance;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none}
 #invite{position:absolute;left:0;right:0;bottom:max(8dvh,env(safe-area-inset-bottom));z-index:2;margin:0;padding:0 16px;text-align:center;font:700 18px Arial,sans-serif;color:#fff7df}
 body>#loading:has(#invite) .loadTrack{visibility:hidden}
 /* Skip layout and paint of hidden HUD/dialogs while the full-screen loader is up. */
@@ -658,24 +660,6 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .touchUi #chooser button{width:108px;min-height:78px;padding:7px 4px}
   .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
 }
-
-/* Portrait phones are asked to turn. The poster and the loader stay visible behind. */
-#rotate{display:none}
-@media(orientation:portrait){
-  #rotate{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(18dvh + env(safe-area-inset-bottom,0px));text-align:center;background:linear-gradient(oklch(.13 .015 165/.84) 72%,oklch(.13 .015 165/.15) 86%);animation:rotateIn .25s ease-out}
-}
-#rotate svg{width:128px;height:128px;stroke-width:3.5}
-#rotate .phone{transform-origin:60px 60px;animation:rotatePhone 3.2s cubic-bezier(.6,0,.2,1) infinite}
-#rotate .phone rect{fill:oklch(1 0 0/.1)}
-#rotate .turn{color:var(--accent);stroke:var(--accent)}
-#rotate h2{margin:20px 0 0;max-width:15em;font-size:1.5rem;line-height:1.22;text-wrap:balance}
-#rotate p{margin:10px 0 0;font-size:.98rem;color:var(--ink);opacity:.8}
-#rotate button{margin-top:30px;min-height:46px;padding:0 20px;border:1px solid oklch(1 0 0/.28);border-radius:23px;font-size:.95rem;color:var(--ink)}
-@keyframes rotatePhone{0%,22%{transform:none}48%,84%{transform:rotate(-90deg)}100%{transform:none}}
-@keyframes rotateIn{from{opacity:0}}
-/* A failed download needs its retry button, and an open menu comes first. */
-body:has(dialog[open],.loadTrack button,#cityProgress button) #rotate{display:none}
-@media(prefers-reduced-motion:reduce){#rotate,#rotate .phone{animation:none}#rotate .phone{transform:rotate(-90deg)}}
 
 /* Pause menu under thumbs. Tablets keep the desktop frame with larger targets,
    phones get a sheet: full screen on their side, from the bottom edge upright. */

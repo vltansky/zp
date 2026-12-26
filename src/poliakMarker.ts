@@ -14,8 +14,10 @@ const up=new T.Vector3(0,1,0)
 // avenue. For the illegible lettering use only data for this boarding point.
 function markerMaterial(r:MapDetail){
   const canvas=document.createElement('canvas')
-  canvas.width=384;canvas.height=576
+  const scale=Math.min(1,device.textureSize/576)
+  canvas.width=Math.floor(384*scale);canvas.height=Math.floor(576*scale)
   const g=canvas.getContext('2d')!,info=stopSign(r)
+  g.scale(canvas.width/384,canvas.height/576)
   const paper='#ebe7d5',ink='#19497b'
   g.fillStyle=paper;g.fillRect(0,0,384,576)
   const bg=g.createLinearGradient(0,216,170,567)

@@ -3,22 +3,15 @@ import {readFile} from 'node:fs/promises'
 import {withBrowser,shot} from './harness.mjs'
 import {mount} from './mount.mjs'
 
-// The portrait prompt and the sideways phone HUD, without the renderer:
+// The startup tip and the sideways phone HUD, without the renderer:
 // `node qa/landscape.mjs [screenshot dir]`.
 const dir=process.argv[2]
 // Without the game's viewport tag a phone lays the page out 980 px wide.
 const viewportTag=(await readFile('index.html','utf8')).match(/<meta name="viewport"[^>]*>/)[0]
 const phone={hasTouch:true,isMobile:true,html:viewportTag+'<canvas id="game"></canvas><div id="ui"></div>'}
 const prompt=`
-  import {landscapePrompt} from './src/landscape.ts'
-  window.calls=[]
-  Element.prototype.requestFullscreen=async function(){
-    calls.push('fullscreen '+navigator.userActivation.isActive)
-    Object.defineProperty(document,'fullscreenElement',{configurable:true,value:this})
-  }
-  if(window.ios)Object.defineProperty(screen.orientation,'lock',{value:undefined})
-  else screen.orientation.lock=async to=>{calls.push(to);throw new DOMException('denied','NotSupportedError')}
-  landscapePrompt()
+  import {desktopTip} from './src/landscape.ts'
+  desktopTip()
 `
 const hud=`
   import {PerspectiveCamera} from 'three'
@@ -34,53 +27,25 @@ const hud=`
 `
 await withBrowser(async browser=>{
   const upright={width:390,height:844},sideways={width:844,height:390}
-  const {page,errors}=await mount(browser,prompt,{...phone,query:'',viewport:upright})
-  const box=page.locator('#rotate')
-  assert.ok(await box.isVisible())
-  assert.equal(await box.locator('h2').innerText(),'Поверніть телефон горизонтально')
-  for(const [width,height] of [[320,568],[375,667],[390,844]]){
-    await page.setViewportSize({width,height})
-    const outside=await box.locator(':scope>*').evaluateAll(all=>all.filter(e=>{
-      const b=e.getBoundingClientRect();return b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight
-    }).map(e=>e.tagName))
-    assert.deepEqual(outside,[],'the prompt fits '+width)
-  }
-  await page.setViewportSize(sideways)
-  assert.ok(await box.isHidden(),'turning the phone hides it')
-  await page.setViewportSize(upright)
-  assert.ok(await box.isVisible(),'turning back asks again')
-  await box.locator('svg').tap()
-  await page.waitForFunction(()=>calls.length===2)
-  assert.deepEqual(await page.evaluate(()=>calls),['fullscreen true','landscape'],'a tap turns the screen where it can')
-  await box.getByRole('button',{name:'Грати вертикально'}).tap()
-  assert.equal(await box.count(),0)
-  assert.equal(await page.evaluate(()=>calls.length),2,'staying upright locks nothing')
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-upright')),'1')
-  await page.setViewportSize(sideways);await page.setViewportSize(upright)
-  assert.equal(await box.count(),0,'the choice survives a turn')
-  assert.deepEqual(errors,[])
-  await page.close()
-
-  for(const [name,options,count] of [
-    ['chosen earlier',{...phone,init:()=>sessionStorage.setItem('zp-upright','1')},0],
-    ['without storage',{...phone,init:()=>Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('denied')}})},1],
-    ['captures',{...phone,query:'qa'},0],['desktop',{},0]
-  ]){
-    const view=await mount(browser,prompt,{query:'',viewport:upright,...options})
-    assert.equal(await view.page.locator('#rotate').count(),count,name)
-    if(count){
-      await view.page.locator('#rotate button').tap()
-      assert.equal(await view.page.locator('#rotate').count(),0)
+  for(const [query,mobile,shown] of [['',true,true],['qa',true,false],['',false,false]]){
+    const {page,errors}=await mount(browser,prompt,{...phone,query,viewport:upright,hasTouch:mobile,isMobile:mobile,
+      html:viewportTag+'<div id="loading"><p id="invite">Торкніться, щоб поїхати</p></div>'})
+    assert.equal(await page.locator('#rotate').count(),0)
+    const tip=page.locator('#desktopTip')
+    assert.equal(await tip.count(),Number(shown))
+    if(shown){
+      assert.match(await tip.innerText(),/комп’ютері/)
+      for(const viewport of [{width:320,height:568},upright,{width:568,height:320},sideways]){
+        await page.setViewportSize(viewport)
+        const box=await tip.boundingBox(),invite=await page.locator('#invite').boundingBox()
+        assert.ok(box.x>=0&&box.x+box.width<=viewport.width&&box.y>=0&&box.y+box.height<=invite.y)
+      }
+      await page.locator('#loading').evaluate(e=>e.remove())
+      assert.equal(await tip.count(),0)
     }
-    assert.deepEqual(view.errors,[])
-    await view.page.close()
+    assert.deepEqual(errors,[])
+    await page.close()
   }
-  const ios=await mount(browser,prompt,{...phone,query:'',viewport:upright,init:()=>{window.ios=true}})
-  await ios.page.locator('#rotate svg').tap()
-  assert.deepEqual(await ios.page.evaluate(()=>calls),[],'no lock, no fullscreen')
-  assert.deepEqual(ios.errors,[])
-  await ios.page.close()
-
   // Every readout at once. Phones under 800 px wide have no camera cutout to clear.
   const drive=await mount(browser,hud,{...phone,viewport:sideways}),p=drive.page
   await p.addStyleTag({content:'#game{width:100vw;height:100dvh;background:#8a9a8c}'})
@@ -162,4 +127,4 @@ await withBrowser(async browser=>{
   assert.deepEqual(drive.errors,[])
   await p.close()
 })
-console.log('Portrait prompt and landscape HUD checked')
+console.log('Mobile tip and landscape HUD checked')

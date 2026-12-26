@@ -36,8 +36,10 @@ export function trolleyRoof(w:World,pool:Pool,stage:Stage){
     let batch=displays.get(label)
     if(batch)return batch
     const c=document.createElement('canvas')
-    c.width=640;c.height=96
+    const scale=Math.min(1,device.textureSize/640)
+    c.width=Math.floor(640*scale);c.height=Math.floor(96*scale)
     const ctx=c.getContext('2d')!
+    ctx.scale(c.width/640,c.height/96)
     ctx.fillStyle='#172631';ctx.fillRect(0,0,640,96)
     ctx.fillStyle='#ffd478';ctx.font='bold 67px Arial';ctx.textAlign='center'
     ctx.fillText(label,320,72,600)

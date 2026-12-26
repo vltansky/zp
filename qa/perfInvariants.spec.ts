@@ -122,9 +122,7 @@ const legacyLargeCanvases=new Set([
   'src/arcades.ts',
   'src/kombat.ts',
   'src/labourAlley.ts',
-  'src/poliakMarker.ts',
   'src/shopAtlas.ts',
-  'src/trolleyBus.ts',
 ])
 
 test('no new >512px CanvasTexture omits device.textureSize scaling',()=>{
