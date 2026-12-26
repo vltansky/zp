@@ -205,6 +205,9 @@ export class FootTraffic{
       if(this.people.length>=(post?.named?pedestrianLimit:room))break
       if(!initial&&(ahead(p,x,z)?d<openArrival&&this.exposed(p,x,z):d>asideArrival))continue
       if(post){
+        // Kiosk customers are optional. The pavement plan cannot see props
+        // added by the loaded district. Keep named hosts and vendors at their posts.
+        if(!post.named&&!post.stall&&this.blocked(x,z,.35))continue
         if(this.people.some(w=>w.seed===seed||(x-w.x)**2+(z-w.z)**2<.7**2))continue
         this.people.push(standing(this.world,post,step))
         continue
