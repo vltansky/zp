@@ -119,7 +119,9 @@ await withBrowser(async browser=>{
   // The 2016 frontage survey (571688b6) replaced АНЦ and Апельмон.
   assert.ok(targets.some(t=>t.id===164033423&&t.name==='Лотос'&&!t.mark))
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
-  assert.equal(report.brands,100)
+  // Two Сільпо storefronts share the chain atlas. The other two have dedicated facades.
+  assert.deepEqual(targets.filter(t=>t.name==='Сільпо'&&t.mark).map(t=>t.id).sort((a,b)=>a-b),[92417267,162870687])
+  assert.equal(report.brands,102)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
