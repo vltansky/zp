@@ -40,6 +40,17 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
   wall.poly([left,top,d],[right,top,d],[right-1.4,crest,0],[left+1.4,crest,0],roof)
   wall.poly([left,top,0],[left,top,d],[left+1.4,crest,0],[left,top,0],roof)
   wall.poly([right,top,d],[right,top,0],[right-1.4,crest,0],[right,top,d],roof)
+  // Only the cloth above the opening is visible in the 2015 close-up.
+  const count=lod===0?20:10
+  for(let i=0;i<count;i++){
+    const edge=(t:number,h:number):Vertex=>[-avenueDoor.to+(i+t)*(avenueDoor.to-avenueDoor.from)/count,top-h,d+.016]
+    const tint=i%2?0xc8b6a8:0xe5dfd4
+    wall.poly(edge(0,.23),edge(1,.23),edge(1,0),edge(0,0),tint)
+    if(!lod){
+      wall.poly(edge(.25,.266),edge(.75,.266),edge(1,.23),edge(0,.23),tint)
+      wall.poly(edge(.84,.23),edge(.94,.23),edge(.94,0),edge(.84,0),0x9e887d)
+    }
+  }
   entrance(wall,floor(hallDoor.u,0),lod)
   if(lod===2)return
 
@@ -58,12 +69,12 @@ export function pintaPavilion(id:number,face:(a:Point,end:Point)=>Face,elevation
   }
   for(let i=1;i<ends.length;i++){
     const a=ends[i-1],b=ends[i]
+    if(a===avenueDoor.from)continue
     if(!lod){
       const x=-(a+b)/2
       wall.box(x,top-.68,.026,.52,2.74,.026,0x382c25,true)
       pendant(wall,x,top-.64,2.73)
     }
-    if(a===avenueDoor.from)continue
     rail(wall,-b+.08,-a-.08,floor(b,-depth),floor(a,-depth),depth,lod)
   }
   for(const [u,start,end] of [[to,0,-depth],[from,-depth,0]]){
@@ -231,19 +242,57 @@ function entrance(f:Face,y:number,lod:Lod){
       for(let i=0;i<4;i++)f.box(x+side*1.46,y+.43+i*.43,.23,.416,.395,.03,0x5c696b)
       f.pane(u,y+.69,r-.12,.47,.442,3,0x817e6e)
       f.pane(u,y+.18,r-.12,.37,.442,3,0x585e5c)
-      f.box(x+side*.13,y+.72,.034,.36,.539,.065,0xb99355,true)
-      for(const h of [.72,1.04])f.box(x+side*.13,y+h,.05,.04,.536,.104,0x735630)
+      for(let j=0;j<10;j++){
+        const handle=(a:number)=>[x+side*(.13+.146*Math.sin(a)),y+.88+.16*Math.cos(a)]
+        const [p,h]=handle(Math.PI*j/10),[q,k]=handle(Math.PI*(j+1)/10)
+        brace(f,p,h,q,k,.539,.033,0x282320)
+      }
+      for(const h of [.72,1.04])f.box(x+side*.13,y+h,.05,.04,.54,.104,0x282320)
     }
-    for(let i=1;i<6;i++){
-      const a=Math.PI*i/6
-      brace(f,x,spring,x+r*Math.cos(a),spring+r*Math.sin(a),.448,.036,wood)
-    }
-    f.box(x,y+2.38,2.3,.64,.478,.06,0x2e3939)
-    for(const side of [-1,1])f.box(x+side*1.14,y+2.38,.02,.61,.487,.025,0xae8b4c)
-    for(const h of [2.38,2.97])f.box(x,y+h,2.32,.023,.487,.025,0xae8b4c)
+    // Double doors and the single transom visible through the wooden arch.
+    for(const side of [-1,1])f.box(x+side*.66,y,.076,2.15,.462,.09,wood)
+    f.box(x,y+2.03,1.4,.097,.465,.1,wood)
+    f.box(x,y+1.18,.078,.87,.465,.09,wood)
   }
-  f.text('ПИВОВАРНЯ',x,y+2.767,.175,.49,0xf2e9d7,true)
-  f.text('Пинта',x,y+2.424,.32,.49,0xffd247,true)
+  brewerySign(f,x,y,lod)
+}
+
+// September 2015 close-up and the wider view published in December 2016.
+// Width and rise follow the existing opening, not a surveyed measurement.
+function brewerySign(f:Face,x:number,y:number,lod:Lod){
+  const arc=(u:number)=>2.46-.41*Math.min(1.18,u*u)
+  const n=lod===0?36:12
+  for(let i=0;i<n;i++){
+    const a=3.6*(i/n-.5),b=3.6*((i+1)/n-.5)
+    const board=(u:number,top:boolean,d:number):Vertex=>{
+      const inset=.238-Math.sqrt(Math.max(0,.238**2-Math.max(0,Math.abs(u)-1.562)**2))
+      return [x+u,y+arc(u)+(top ? .49-inset : inset),d]
+    }
+    const l=board(a,false,.52),r=board(b,false,.52)
+    f.poly(l,r,board(b,true,.52),board(a,true,.52),i%2?0x864928:0x8e502f)
+    f.poly(board(a,false,.38),board(b,false,.38),r,l,0x452719)
+    if(lod<2)brace(f,l[0],l[1],r[0],r[1],.53,.038,0x422819)
+  }
+  for(const [i,c] of [...'ПИНТА'].entries()){
+    const u=(i-2)*.284
+    f.text(c,x+u,y+arc(u)-.051,.462,.57,0xffcf38,true)
+  }
+  if(lod===2)return
+  for(const [i,c] of [...'ПИВОВАРНЯ'].entries()){
+    const u=(i-4)*.135
+    f.text(c,x+u,y+arc(u)+.317,.156,.56,0xfff6de,true)
+  }
+  if(lod)return
+  for(const side of [-1,1]){
+    // Paired interlaced curls on the two cheeks of the sign.
+    for(let j=0;j<2;j++){
+      const point=(t:number)=>[x+side*(1.16+.36*Math.sin(t)),y+2.33-.21*Math.sin(t)+.106*Math.sin(2*t)+j*.093]
+      for(let i=0;i<32;i++){
+        const [a,h]=point(i*Math.PI/16),[b,k]=point((i+1)*Math.PI/16)
+        brace(f,a,h,b,k,.536,.026,0x302a23)
+      }
+    }
+  }
 }
 
 function brace(f:Face,a:number,y:number,b:number,z:number,d:number,width:number,tint:number){
@@ -304,11 +353,6 @@ function tableService(f:Face,x:number,y:number,z:number,index:number){
 function breweryTrim(f:Face,x:number,y:number,r:number){
   const brass=0xc09a56,iron=0x302c29
   for(const side of [-1,1]){
-    // Raised corner studs, fine brass rule and a tapered end to the rule.
-    for(const h of [2.46,2.9])f.box(x+side*1.065,y+h,.026,.026,.497,.02,brass)
-    f.box(x+side*.802,y+2.671,.359,.012,.489,.016,brass)
-    const tip=x+side*.604
-    f.poly([tip-.036,y+2.677,.493],[tip,y+2.644,.493],[tip+.036,y+2.677,.493],[tip,y+2.71,.493],brass)
     const u=x+side*(r-.047)
     // Hinge straps, pivot pins, lock plates and the scuffed kick panels.
     for(const h of [.29,.99]){

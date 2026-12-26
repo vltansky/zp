@@ -64,12 +64,16 @@ function recorder(){
 test('the brewery has one two-line sign at the entrance and uses shared facade batches',()=>{
   const near=recorder()
   pintaPavilion(pintaBuilding,near.face,world.height.bind(world),0)
-  assert.deepEqual(near.texts.map(t=>t.str),['ПИВОВАРНЯ','Пинта'])
+  assert.equal(near.texts.map(t=>t.str).join(''),'ПИНТАПИВОВАРНЯ')
+  for(const row of [near.texts.slice(0,5),near.texts.slice(5)]){
+    assert.ok(row[Math.floor(row.length/2)].y>row[0].y+.1)
+    assert.equal(row[0].y,row.at(-1)!.y)
+  }
   assert.equal(new Set(near.texts.map(t=>t.face)).size,1)
   assert.ok(near.texts.every(t=>t.d<.6))
   const far=recorder()
   pintaPavilion(pintaBuilding,far.face,world.height.bind(world),2)
-  assert.equal(far.texts.length,2)
+  assert.equal(far.texts.map(t=>t.str).join(''),'ПИНТА')
   assert.ok(near.calls.timber>300)
   assert.equal(far.calls.timber,0)
   assert.ok(near.calls.linen>0)

@@ -67,9 +67,20 @@ function attic(f:Face,x:number,belt:number,top:number,w:number,lod:Lod){
   if(lod===0)for(let i=0;i<84;i++)f.box(x+w*((i+.5)/84-.5),top-.791,.126,.213,.712,.634,cream)
 }
 
-function chessSign(f:Face,x:number,y:number){
+function chessSign(f:Face,x:number,y:number,lod:Lod){
   // The September 2015 close-up shows a queen over a tilted checkerboard.
   const d=1.005,step=.226
+  // Horizontal boards, fastenings and twin chains behind the diamond.
+  for(let i=0;i<4;i++)f.box(x,y-.37+i*.194,2.86,.189,d-.038,.132,i%2?0x765339:0x885f42,true)
+  if(!lod)for(const side of [-1,1]){
+    const u=x+side*1.014
+    f.box(u,y+.304,.075,.088,d-.021,.025,iron)
+    for(let i=0;i<11;i++){
+      const a=i/11,b=(i+1)/11
+      strip(f,u+side*.381*a,y+.341+.524*a,u+side*.381*b,y+.341+.524*b,d-.014,i%2?.014:.033,0x292421)
+    }
+    f.box(u+side*.381,y+.84,.065,.064,d-.02,.59,iron,true)
+  }
   const tile=(u:number,v:number):Vertex=>[x+(u-v)*step,y+(u+v)*step,d]
   for(let row=-1.5;row<2;row++)for(let col=-1.5;col<2;col++){
     f.poly(tile(col-.5,row+.5),tile(col-.5,row-.5),tile(col+.5,row-.5),tile(col+.5,row+.5),
@@ -166,7 +177,7 @@ function cafe(f:Face,x:number,y:number,w:number,lod:Lod,height:Elevation){
     const u=x+side*unit*.5,landing=ground(u,.96)+.227
     if(side<0){
       threshold(f,u,landing,lod)
-      chessSign(f,u,landing+3.03)
+      chessSign(f,u,landing+3.03,lod)
     }else{
       tavern(f,u,landing,lod,unit,y+4.846-landing)
       cafeSign(f,u,landing+3.08,lod)
