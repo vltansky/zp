@@ -113,3 +113,36 @@ test('distant playground voices vary during dry daylight and stop in rain or at 
   assert.ok(!hear(p,site,16,true).clips.some(c=>children.includes(c)))
   assert.ok(!hear(p,site,2).clips.some(c=>children.includes(c)))
 })
+
+test('only the Lovers’ Clock strikes on a live hour crossing, never on arrival or resume',()=>{
+  const clocks=city.items.filter(i=>i.type==='clock')
+  assert.deepEqual(clocks.map(c=>c.name),['Годинник закоханих'])
+  const [x,z]=clocks[0].p,local=make([x,z])
+  const at=(minute:number,offset=0)=>local.tick(0,{x:x+offset,z},[],minute/60,false).shots
+  assert.equal(at(600),undefined)
+  assert.equal(at(659),undefined)
+  const bell=at(660,12)!
+  assert.ok(bell?.length&&bell.length<=shotStride*6)
+  for(let i=0;i<bell.length;i+=shotStride){
+    assert.equal(bell[i+shot.x],Math.fround(x))
+    assert.equal(bell[i+shot.z],Math.fround(z))
+    assert.equal(bell[i+shot.street],1)
+    assert.equal(bell[i+shot.mode],0)
+  }
+  assert.equal(at(660),undefined)
+  assert.equal(at(720),undefined)
+  at(779);local.reset()
+  assert.equal(at(780),undefined)
+  at(839,110)
+  assert.equal(at(840,110),undefined)
+  at(1439)
+  assert.ok(at(0))
+})
+
+test('Dnipro wash swells and recedes while the listener stands still',()=>{
+  const p=city.areas.find(a=>a.type==='water'&&a.p.some(([x,z])=>Math.hypot(x-a.p[0][0],z-a.p[0][1])>3000))!.p[0]
+  const local=make(p)
+  const levels=Array.from({length:40},(_,i)=>local.tick(i*.25,{x:p[0],z:p[1]},[],12,false,.5).voices.find(v=>v.layer==='river')!.row.level!)
+  assert.ok(Math.max(...levels)>1.3*Math.min(...levels))
+  assert.ok(Math.max(...levels)<.16)
+})

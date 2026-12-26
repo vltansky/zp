@@ -3,7 +3,7 @@ import {forebayWay,lockWay,spillwayWay} from './dniproHesPlan.ts'
 import {inArea,nearest,type World} from './geography.ts'
 import {key,size} from './grid.ts'
 import {colour,filter,mode,shot,shotStride} from './soundField.ts'
-import {streetClip,type Row,type Voice} from './soundScene.ts'
+import {rows,tone,streetClip,type Row,type Voice} from './soundScene.ts'
 import {chatter,children,districtClips,vehicleClips,vendors} from './streetClips.ts'
 import type {Point} from './types.ts'
 
@@ -122,9 +122,20 @@ function marketCalls([x,z]:Point){
   return vendors.all
 }
 
+// One struck bell. The hum outlasts the bright, slightly inharmonic attack.
+// The 2015 clock also played a film song. Only the strike is represented here.
+function hourBell([x,z]:Point,d:number){
+  const level=.064*Math.min(1,(85-d)/30)
+  const modes=[[216,.26,4.8],[431,1,3.9],[516,.35,2.6],[868,.29,1.8],[1320,.14,.68]] as const
+  return rows(modes.map(([hz,amount,decay])=>
+    tone(d/343,x,z,level*amount,hz,hz,hz,.01,decay,0,hz>800?.006:.016)))
+}
+
 // Timings are estimates of a summer weekday. Each layer has an independent
 // clock. Leaving earshot cancels the pending turn, including when teleporting.
 export function districtSound(world:World,random:Random){
+  const clock=world.city.items.find(o=>o.type==='clock'&&o.name==='Годинник закоханих')?.p
+  let lastMinute=-1
   const bank=riverBank(world),due=new Map<string,number>()
   let sites:ReturnType<typeof neighbourhood>={},cx=Infinity,cz=Infinity,quiet=0
   let freight:{p:Point;start:number;length:number}|undefined
@@ -136,12 +147,20 @@ export function districtSound(world:World,random:Random){
     previous.set(clips,clip)
     return clip
   }
-  function reset(){cx=Infinity;quiet=0;freight=undefined;due.clear()}
+  function reset(){lastMinute=-1;cx=Infinity;quiet=0;freight=undefined;due.clear()}
   function tick(t:number,ear:Listener,items:readonly Item[],hour:number,rain:boolean,gust=.5){
     const {x,z}=ear,delta=Math.hypot(x-cx,z-cz)
     if(delta>125)reset()
     if(delta>=3){sites=neighbourhood(world,ear,items);cx=x;cz=z}
     const voices:Voice[]=[],events:Float32Array[]=[]
+    // Follow the same minute grid as the hands. Never replay a missed hour
+    // after a teleport, menu pause, or manual jump to a different time.
+    const minute=Math.floor(hour*60+1e-8)%1440
+    if(clock&&minute%60===0&&lastMinute===(minute+1439)%1440){
+      const d=Math.hypot(clock[0]-x,clock[1]-z)
+      if(d<85){events.push(hourBell(clock,d));quiet=t+2.4}
+    }
+    lastMinute=minute
     const busy=hour>=7&&hour<9||hour>=17&&hour<20,day=hour>=7&&hour<21
     function bed(layer:string,s:Source,level:number,row:Row){
       const [x,z]=s.p
@@ -160,8 +179,12 @@ export function districtSound(world:World,random:Random){
     const shore=bank(x,z),water:Source|undefined=shore&&{p:[shore.x,shore.z],d:shore.d}
     if(water){
       const fade=Math.min(1,(90-water.d)/30)
-      bed('river',water,.14*(.6+.6*gust)*fade,{freq:430+160*gust})
-      bed('reach',water,.022*Math.max(1,water.d/6)*fade*(.5+gust),{colour:colour.brown,filter:filter.low,freq:330})
+      // Let the deeper wash lead the breaking wave. Two periods keep the
+      // crests uneven without consuming the random stream for distant calls.
+      const swell=(lag:number)=>.5+.32*Math.sin((t-lag)*1.31)+.18*Math.sin((t-lag)*2.07)
+      const crest=swell(.55)
+      bed('river',water,.14*(.6+.6*gust)*fade*(.61+.56*crest),{freq:320+160*gust+260*crest})
+      bed('reach',water,.022*Math.max(1,water.d/6)*fade*(.5+gust)*(.75+.4*swell(0)),{colour:colour.brown,filter:filter.low,freq:330})
     }
     if(ready('lap',water&&water.d<45?water:undefined,3.4,5,.4)&&water){
       const f=520+520*random()
@@ -174,7 +197,9 @@ export function districtSound(world:World,random:Random){
     if(dam){
       const level=.27*Math.max(1,dam.d/12)*(1-dam.d/125)
       bed('spillway',dam,level,{freq:240+gust*120,noise:1.4,tone:50,toneLevel:.13,harmonics:.4})
-      bed('spray',dam,level*.45,{freq:1400+gust*700,crackle:470})
+      // Spray blows in gusts above the steady low machinery at DniproHES.
+      const spray=.82+.18*gust+.1*Math.sin(t*.77)+.06*Math.sin(t*1.94)
+      bed('spray',dam,level*.45*spray,{freq:1400+gust*700,crackle:470*spray})
     }
     if(mill)bed('ventilation',mill,.15*Math.max(1,mill.d/12)*(1-mill.d/85),
       {freq:210+18*Math.sin(t*.29),tone:99.7,toneLevel:.18,harmonics:.33})
