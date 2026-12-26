@@ -460,7 +460,7 @@ ${riverWater}
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
  // and a trace of their colour. The tint of the sun is balanced
  // where the light is added up.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.9,1.,1.06),vec3(.97,1.,1.03),cloudLight);
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.94,1.,1.06),vec3(.97,1.,1.03),cloudLight);
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
  if(oldSquare*cracked>.01){

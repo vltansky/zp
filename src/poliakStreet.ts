@@ -120,9 +120,9 @@ function weepingCrown(b:Batch,w:World,lod:number){
 // The square posts are grey granite, 0.45 m wide beside a 1.68 m car in the
 // August 2016 panorama. Compensate for the brown aggregate
 // in the cast-concrete scan while keeping its normal and wear detail.
-const granite=new T.Color(1.22,1.62,2.55)
+const granite=new T.Color(1.22,1.6,2.36)
 const joint=new T.Color(.85,1.12,1.7)
-const topStone=new T.Color(1.36,1.8,2.8)
+const topStone=new T.Color(1.36,1.78,2.6)
 
 export function poliakStreet(w:World,c:Cell,b:Batch,lod:number,blocks:Blocker[],kerb:T.Material,concrete:T.Material){
   if(c.i<0||c.i>1||c.j< -4||c.j> -3)return

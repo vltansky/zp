@@ -51,13 +51,14 @@ export const lawnDetail=`
  float litter=smoothstep(1.05,1.5,leafDust.r/max(leafDust.g,.01));
  ground=mix(ground,vec3(.17,.105,.052),cover*litter*.45);
  // Dry August turf is never one carpet: green survives in clumps a step
- // across, and grey dust shows where it was trodden bare.
+ // across, and grey dust shows where it was trodden bare. Lush turf stays.
+ float parchedTurf=cover*smoothstep(.8,1.05,ground.r/max(ground.g,.001));
  float clump=groundNoise(st*1.35)*.6+groundNoise(st*3.7+11.)*.4+(tuft-.5)*.22;
  float bare=smoothstep(.5,.68,groundNoise(st*.58+23.)*.7+groundNoise(st*2.9)*.3+(tuft-.5)*.16);
  float tone=dot(ground,vec3(.2126,.7152,.0722));
- ground=mix(vec3(tone),ground,.82);
- ground=mix(ground,tone*vec3(.74,1.02,.42),cover*.72*smoothstep(.42,.64,clump));
- ground=mix(ground,vec3(.2,.176,.142)*mix(.62,1.38,tuft),cover*.7*bare);
+ ground=mix(vec3(tone),ground,1.-.26*parchedTurf);
+ ground=mix(ground,tone*vec3(.6,1.04,.42),parchedTurf*.72*smoothstep(.42,.64,clump));
+ ground=mix(ground,vec3(.2,.176,.142)*mix(.62,1.38,tuft),parchedTurf*.7*bare);
  // Underfoot the scans end in a blur. Draw single blades: each cell roots two,
  // which point away from the eye as upright ones do, at three heights so they
  // slide over each other. Only the nearest metres pay for it.
