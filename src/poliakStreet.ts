@@ -13,6 +13,10 @@ import {drawKerb} from './kerbDetail.ts'
 const noCut=()=>false
 const up=new T.Vector3(0,1,0)
 const timber=new T.BoxGeometry()
+// The concrete scan spans metres of slab. On a half-metre stone all its cracks
+// crowded together and looked inked on, so take the part that has none.
+const scanUV=timber.attributes.uv
+for(let i=0;i<scanUV.count;i++)scanUV.setXY(i,.045+scanUV.getX(i)*.12,.35+scanUV.getY(i)*.12)
 
 // One continuous stone casting, including the reveals under both arches.
 // Cutting the silhouette once keeps the near and middle pages identical.
@@ -113,10 +117,12 @@ function weepingCrown(b:Batch,w:World,lod:number){
   if(lod<2)b.shadow(x,y,z,4.71,4.48)
 }
 
-// The square posts are pale granite. Compensate for the brown aggregate
+// The square posts are grey granite, 0.45 m wide beside a 1.68 m car in the
+// August 2016 panorama. Compensate for the brown aggregate
 // in the cast-concrete scan while keeping its normal and wear detail.
-const granite=new T.Color(2.71,3.12,3.56)
-const topStone=new T.Color(3.05,3.45,3.82)
+const granite=new T.Color(1.22,1.62,2.55)
+const joint=new T.Color(.85,1.12,1.7)
+const topStone=new T.Color(1.36,1.8,2.8)
 
 export function poliakStreet(w:World,c:Cell,b:Batch,lod:number,blocks:Blocker[],kerb:T.Material,concrete:T.Material){
   if(c.i<0||c.i>1||c.j< -4||c.j> -3)return
@@ -128,12 +134,12 @@ export function poliakStreet(w:World,c:Cell,b:Batch,lod:number,blocks:Blocker[],
   for(const {p:[x,z],angle,cap} of squarePosts(w.city)){
     if(!owns(x,z))continue
     const y=w.height(x,z),q=new T.Quaternion().setFromAxisAngle(up,angle)
-    b.stamp(timber,concrete,x,y+.19,z,.482,.53,.475,q,granite)
+    b.stamp(timber,concrete,x,y+.155,z,.4,.46,.395,q,granite)
     if(cap){
-      b.stamp(timber,concrete,x,y+.467,z,.439,.044,.438,q,0x938b7b)
-      b.stamp(timber,concrete,x,y+.507,z,.566,.072,.558,q,topStone)
-    }else b.stamp(timber,concrete,x,y+.457,z,.453,.028,.446,q,topStone)
-    if(!lod)b.shadow(x,y,z,1.29,1.21,angle)
+      b.stamp(timber,concrete,x,y+.4,z,.366,.034,.365,q,joint)
+      b.stamp(timber,concrete,x,y+.442,z,.462,.06,.456,q,topStone)
+    }else b.stamp(timber,concrete,x,y+.387,z,.378,.022,.372,q,topStone)
+    if(!lod)b.shadow(x,y,z,1.07,1.,angle)
   }
   for(const [x,z,a] of squareSeats)if(owns(x,z))bench(w,b,x,z,a,blocks,lod,concrete)
   for(const [j,p] of squareBeds.entries()){

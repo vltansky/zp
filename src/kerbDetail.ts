@@ -34,8 +34,8 @@ export function kerbShape(lowA:boolean,lowB:boolean){
   // mortar line visible without a separate draw for each joint.
   function profile(low:boolean){
     const h=low?.022:.115
-    return [[-.095,-.085,.19],[-.095,h-.019,.77],[-.076,h,1],
-      [.076,h,1],[.095,h-.019,.77],[.095,-.085,.19]]
+    return [[-.095,-.085,.4],[-.095,h-.019,.77],[-.076,h,1],
+      [.076,h,1],[.095,h-.019,.77],[.095,-.085,.4]]
   }
   const a=profile(lowA),b=profile(lowB)
   function vertex(x:number,[z,y,light]:number[],u:number,v:number,tint=1){
@@ -51,7 +51,7 @@ export function kerbShape(lowA:boolean,lowB:boolean){
   }
   for(const side of [-1,1]){
     const n=positions.length/3
-    for(const p of side<0?a:b)vertex(side*.5,p,p[0],p[1],.39)
+    for(const p of side<0?a:b)vertex(side*.5,p,p[0],p[1],.72)
     for(let j=1;j<5;j++){
       if(side<0)indices.push(n,n+j+1,n+j)
       else indices.push(n,n+j,n+j+1)
@@ -78,8 +78,8 @@ export function drawKerb(batch:Batch,material:T.Material,height:Elevation,run:Ru
     let tone=(aged?.8:1.28)*(.95+.14*grain)
     // Bare stones between the painted ones are worn and dark.
     if(paint===false)tone*=.55
-    const tint=paint?new T.Color(2.9,3.05,3.5):new T.Color(tone*.86,tone,tone*1.31)
-    const gap=Math.min(span*.1,.014+.004*grain)
+    const tint=paint?new T.Color(2.9,3.05,3.5):new T.Color(tone*.8,tone,tone*1.4)
+    const gap=Math.min(span*.1,.0045+.0015*grain)
     batch.stamp(kerbShape(lowA,lowB),material,x,(a+b)/2,z,Math.hypot(span,b-a)-gap,aged?.7:1,1,q,tint)
     if(near&&!lowA&&!lowB)batch.shadow(x,(a+b)/2,z,span*1.85,.53,angle)
   }

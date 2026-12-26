@@ -27,8 +27,11 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   // folds, and so does a thunderhead, which the lightning has to light.
   const veil=weather==='Rain'?.62:weather==='Mist'?.8:weather==='Overcast'?.12:weather==='Storm'?.2:0
   const deck=veil*Math.min(1,day+twilight*.6)
-  const lowSun=clear*smooth(0,.32,altitude)*(1-smooth(.52,.91,altitude))
+  const lowSun=clear*smooth(0,.32,altitude)*(1-smooth(.22,.52,altitude))
   const dusk=clear*Math.max(glow,twilight)
+  // On a clear day only the lowest sky pales. The August 2016 panoramas keep
+  // blue between the clouds down to the roofs: L* 52 to 57, b* -26 to -38.
+  const open=clear*day*(1-dusk)
 
   // Base horizon color in linear space (matches scene.fog.color at profile level).
   const baseR=fogColor.r*airTint.r
@@ -61,7 +64,7 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
     // Sunset/dusk rose-coral arch just above the horizon line.
     const beltBand=Math.exp(-elev*2.2)*(1-Math.exp(-elev*11))
     const skyMix=smooth(.12,.85,elev)*.55
-    const baseBand=Math.exp(-elev*7.5)*.62+Math.exp(-elev*2.2)*.1
+    const baseBand=Math.exp(-elev*(7.5+5*open))*(.62-.16*open)+Math.exp(-elev*2.2)*(.1-.07*open)
     const glowExp=Math.exp(-elev*3)
 
     for(let x=0;x<ATMOSPHERE_LUT_WIDTH;x++){

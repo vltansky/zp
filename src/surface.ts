@@ -250,7 +250,7 @@ ${riverWater}
  // wide read supplies the long poured seams of the 2016 panorama.
  float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
  cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.5*tarWide.g*smoothstep(.3,.6,tar.r))));
- float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.78*cracked);
+ float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.45*cracked);
  vec3 road=vec3(.0753);
 
  vec3 foot=vec3(0.),tile=vec3(0.);
@@ -398,6 +398,10 @@ ${riverWater}
    _roughPatch=roughPatch;_bandWear=bandWear;_spall=spall;_resurfaced=resurfaced;_loose=loose;
    _courtRelief=courtRelief;
  }
+ // The paving scans are pink clay. The city's slabs and setts are grey-mauve
+ // (a* 1.5 to 3 in the August 2016 panoramas, 7 here). Finishes below this
+ // line were matched to their own photographs and keep their colour.
+ foot=mix(vec3(dot(foot,vec3(.2126,.7152,.0722))),foot,.5)*.93;
  // Two-tone pavers on the art walk. The mask follows the paving polygon
  // around the lawn and stops at the transition to the asphalt descent.
  if(st.x>486.&&st.x<512.&&st.y>175.&&st.y<370.&&m.b>.64){
@@ -425,7 +429,7 @@ ${riverWater}
  // asphalt, paving and sod stop repeating once the close-up wear fades out.
  road*=tarTone;
  // Trodden paving carries the same stains and hairlines, only fainter.
- foot*=mix(1.,tarTone,.5)*vec3(.85,.88,1.);
+ foot*=mix(1.,tarTone,.5)*vec3(.9,.92,1.);
  road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
@@ -444,7 +448,7 @@ ${riverWater}
      vec3 newBinder=road*vec3(.44,.54,.71)+roadStone*vec3(.005,.007,.011);
      road=mix(road,oldAsphalt,carriageway*asphaltHere*smoothstep(6.,16.,aprilUV.x)*(1.-smoothstep(212.,225.,aprilUV.x)));
      road=mix(road,newBinder,aprilLayers.x*.96);
-     road=mix(road,road*vec3(.38,.42,.47),aprilLayers.y*.77);
+     road=mix(road,road*vec3(.6,.63,.67),aprilLayers.y*.77);
      road=mix(road,oldAsphalt*1.12+vec3(.047,.036,.025)*(1.-.5*damp),aprilLayers.z*.62);
    }
    float curbFoot=apronDetail*smoothstep(3.44,3.75,abs(aprilUV.y))
@@ -454,10 +458,9 @@ ${riverWater}
  }
  // The asphalt scans are brown, and the warm sun made whole streets look like
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
- // and a trace of their colour. The slight blue offsets the low red-to-blue
- // ratio of the sun, as dark stone does, so sunlit asphalt stays grey. Under
- // a cloud layer there is no sun to offset.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.9,1.,1.27),vec3(.97,1.,1.03),cloudLight);
+ // and a trace of their colour. The tint of the sun is balanced
+ // where the light is added up.
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.9,1.,1.06),vec3(.97,1.,1.03),cloudLight);
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
  if(oldSquare*cracked>.01){
@@ -528,7 +531,16 @@ ${riverWater}
  // light that sunlit surroundings return. The factors are matched by eye.
  // Under cloud neither the blue nor the sunlit surroundings are there.
  float sunny=smoothstep(.8,2.6,directionalLights[0].color.g);
- reflectedLight.indirectDiffuse*=mix(vec3(1.),mix(vec3(1.12,1.,.8)*mix(1.,1.5,sunny),vec3(1.05,1.,.93),cloudLight),vSkyLight.a);
+ reflectedLight.indirectDiffuse*=mix(vec3(1.),mix(vec3(1.1,1.,.86)*mix(1.,1.5,sunny),vec3(1.05,1.,.93),cloudLight),vSkyLight.a);
+ // A camera balances its white for the sun, and grey stone in full light comes
+ // out grey: sunlit asphalt reads a* 0, b* 1 in the 2016 panoramas and read
+ // 4 and 7 here. Balance most of the sun's tint on asphalt and paving alone,
+ // so grass, walls and people stay warm. A low orange sun keeps its colour.
+ vec3 key=max(directionalLights[0].color,vec3(.0001));
+ float balance=.75*sunny*smoothstep(.2,.36,key.b/key.r)*(1.-water)*smoothstep(.2,.8,m.g+m.b);
+ vec3 grey=mix(vec3(1.),dot(key,vec3(.2126,.7152,.0722))/key,balance);
+ reflectedLight.directDiffuse*=grey;
+ reflectedLight.directSpecular*=grey;
  // The baked footprint belongs to the street, independent of camera orbit
  // and which nearby fixtures currently shade moving traffic.
  float lamps=lightingPool*nightPower*(1.-water);

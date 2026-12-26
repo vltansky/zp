@@ -24,7 +24,7 @@ const displayLook=`
   vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.18*smoothstep(.4,1.,tone));
   // By day only lit surfaces lean warm; shade and blacks stay neutral.
   graded*=mix(mix(vec3(.965,1.,1.05),vec3(.995,1.,1.02),daylight),
-    mix(vec3(1.03,1.,.955),vec3(1.03,1.,.95),daylight),smoothstep(.04,.5,tone))*
+    mix(vec3(1.03,1.,.955),vec3(1.02,1.,.955),daylight),smoothstep(.04,.5,tone))*
     // A cloud layer lights walls with grey, not with a warm sun.
     mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
   graded=mix(graded,graded*graded*(3.-2.*graded),.12*daylight);
@@ -377,6 +377,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     vec3 skyHaze(vec3 color,vec3 p){
       vec3 ray=normalize(mat3(eyeWorld)*normalize(p));
       vec4 atm=sampleAtmosphere(ray);
+      // The panorama is bleached on the sun's side. Deepen the air and leave the
+      // clouds, so they stand out white against blue as in the 2016 pictures.
+      float air=smoothstep(.38,.6,(color.b-color.r)/max(color.b,.001));
+      float bleached=smoothstep(.1,.42,dot(color,vec3(.2126,.7152,.0722)));
+      color*=mix(vec3(1.),vec3(.36,.55,.84),air*bleached*disc*(1.-night)*(1.-glow));
       vec3 hazed=mix(color,atm.rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)},atm.a);
       // The sun itself: a hot disc with a wide warm corona. Blue sky shows
       // it fully; the white cloud texture only lets the corona through.
@@ -384,7 +389,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float blue=smoothstep(.1,.32,(color.b-color.r)/max(color.b,.001));
       float rise=smoothstep(-.02,.015,sunDir.y)*disc;
       float core=smoothstep(.99955,.99972,c)*mix(.2,1.,blue);
-      float corona=pow(max(c,0.),500.)*2.4+pow(max(c,0.),60.)*.45+pow(max(c,0.),10.)*.1;
+      float corona=pow(max(c,0.),500.)*2.4+pow(max(c,0.),60.)*.45+pow(max(c,0.),10.)*mix(.05,.1,glow);
       vec3 light=sunTint*mix(vec3(1.),vec3(1.,.9,.75),glow);
       return hazed+light*rise*(core*22.+corona*mix(.55,1.,blue));
     }

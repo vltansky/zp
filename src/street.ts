@@ -157,7 +157,7 @@ kerbConcrete.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     vec3 baseTint=diffuseColor.rgb;
     #include <map_fragment>
-    diffuseColor.rgb=mix(diffuseColor.rgb,baseTint*vec3(.38,.33,.26),.32);
+    diffuseColor.rgb=mix(diffuseColor.rgb,baseTint*vec3(.34,.33,.31),.4);
   `)
 }
 
