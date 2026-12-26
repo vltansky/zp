@@ -18,12 +18,12 @@ const toWorld=({p:[x,z],yaw}:{p:Point;yaw:number},u:number,v:number):Point=>
 test('Archetype follows the OSM memorial tag and the name',()=>{
   const cases:[string,string,string][]=[
     ['Тарас Шевченко','','figure'],['Воїнам 274 стрілкової дивізії','','stele'],['Прикордонникам','','stele'],
-    ['','','stele'],['Мемориал погибшим ВОВ','war_memorial','obelisk'],['Вічний вогонь','','flame'],
+    ['','','stele'],['Меморіал загиблим у Другій світовій війні','war_memorial','obelisk'],['Вічний вогонь','','flame'],
     ['МЛ-20','','gun'],['Т-34-85','','tank'],['Т-34-76 (башта)','','turret'],['Аеро Л-29 «Дельфін»','','jet'],
     ['Універсал-2','','tractor'],['Паротяг 9П-260','','engine'],['Половецька баба','','idol'],
     ['Могила Осипа Гладкого (Кенотаф)','','cross'],
     ['Братська могила загиблих 1917-1920','','stele'],['Комбат','','relief'],['Дружба народов','statue','group'],
-    ['Пам\'ятна дошка','','plaque'],['Памятник Днепру','plaque','plaque']]
+    ['Пам\'ятна дошка','','plaque'],['Пам’ятник Дніпру','plaque','plaque']]
   for(const [name,memorial,form] of cases)assert.equal(classify(name,memorial),form,name)
 })
 

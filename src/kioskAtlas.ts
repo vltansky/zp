@@ -65,7 +65,7 @@ function paint(){
     g.fillStyle=ink
     if(name==='ice'){
       g.textAlign='center';g.textBaseline='middle';g.font='italic bold 26px Arial'
-      g.fillStyle='#f7f7fa';g.fillText('Сытно!   Перекус!',x+153,y+36,271)
+      g.fillStyle='#f7f7fa';g.fillText('Ситно!   Перекус!',x+153,y+36,271)
       g.font='bold 45px Arial';g.fillStyle=ink;g.fillText(text,x+398,y+40)
       g.beginPath();g.moveTo(x+332,y+22);g.lineTo(x+358,y+9);g.lineTo(x+376,y+15)
       g.lineTo(x+396,y+5);g.lineTo(x+439,y+17);g.lineTo(x+455,y+11);g.lineTo(x+475,y+22)

@@ -42,6 +42,8 @@ async function history(kind,id){
 
 async function main(){
   const city=JSON.parse(readFileSync(new URL('city.json',import.meta.url),'utf8'))
+  // Names tied to Russia are replaced: docs/no-russian-content.md.
+  const publicNames=JSON.parse(readFileSync(new URL('publicNames.json',import.meta.url),'utf8'))
   const targets=[
     ...city.items.filter(i=>i.type==='shop'&&i.node<NODE_ERA&&(!SIGNED.has(i.retail)||!i.name)&&(TENANT.has(i.retail)||i.retail==='hotel'))
       .map(i=>({kind:'node',id:i.node,name:i.name??''})),
@@ -55,7 +57,7 @@ async function main(){
     if(!versions)continue
     const then=atCutoff(versions),key=t.kind[0]+t.id
     if(then.later)later.push(key)
-    else if(then.name!==t.name)renamed[key]=then.name
+    else if(then.name!==t.name)renamed[key]=publicNames[then.name]??then.name
     if(n%20===0)console.error(`${n}/${unique.length}`)
     await new Promise(r=>setTimeout(r,200))
   }

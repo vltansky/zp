@@ -25,7 +25,7 @@ const hardware:Draw=(b,building,elevation,lod)=>{
   f.box(3.9,y+1.5,3,2,.09,.05,0xb3241e);f.box(7,y+1.5,1.5,2.4,.09,.05,0xd9c23a);f.box(4.6,y+3.6,5.2,.5,.09,.05,0xe0b53c)
   if(lod===2)return
   for(const [i,s] of ['СЕТКА','ГВОЗДИ','САМОРЕЗЫ'].entries())f.text(s,3.9,y+2.9-i*.58,.34,.13,0xf6f2e4,true)
-  f.text('Метизы',7,y+3.2,.32,.13,0x8a1c16,true);f.text('Всё для ремонта',4.6,y+3.68,.3,.13,0x8a1c16,true)
+  f.text('Метизы',7,y+3.2,.32,.13,0x8a1c16,true);f.text('Все для ремонту',4.6,y+3.68,.3,.13,0x8a1c16,true)
   f.box(11.5,y,1.7,2.3,.07,.06,0x2c5f8c)
 }
 

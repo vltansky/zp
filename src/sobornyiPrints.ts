@@ -57,16 +57,16 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     rect(0,0,1024,80,sun)
     if(id==='comedy'){
       rect(824,0,200,80,'#122643')
-      text('РЖЕВСКИЙ',102,60,39,183,'#674225')
-      text('ОТКРЫТИЕ НОВОГО СЕЗОНА',444,30,35,458)
+      text('РЖЕВСЬКИЙ',102,60,39,183,'#674225')
+      text('ВІДКРИТТЯ НОВОГО СЕЗОНУ',444,30,35,458)
       text('Дядя Жора Comedy.ua',444,70,44,462)
       text('11/09',749,68,72,142,red)
       text('Хортиця',925,55,36,176,paper)
     }else if(id==='school'){
       rect(0,0,1024,80,'#f4de95')
-      text('ЭйДоСу 20 лет!',423,64,68,742,red)
-      text('частная школа',875,33,29,200)
-      text('ЭйДоС',876,70,37,198)
+      text('ЕйДоСу 20 років!',423,64,68,742,red)
+      text('приватна школа',875,33,29,200)
+      text('ЕйДоС',876,70,37,198)
     }else if(id==='bmw'){
       rect(0,0,1024,80,'#eaf2fb')
       text('УВАГА! ЗНИЖЕНИЙ КУРС НА ВСІ АВТОМОБІЛІ BMW',461,55,48,905)
@@ -77,7 +77,7 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     }else if(id==='gallery'){
       rect(0,0,1024,80,paper);rect(330,62,694,18,'#754661')
       text('GALLERY',164,62,63,310)
-      text('ЛЮСТРЫ • ДЕКОР • МЕБЕЛЬ',677,48,45,670)
+      text('ЛЮСТРИ • ДЕКОР • МЕБЛІ',677,48,45,670)
     }else if(id==='localBank'){
       rect(0,0,1024,80,'#f2f2f6')
       for(const y of [0,77])rect(0,y,1024,3,'#852448')
@@ -96,7 +96,7 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     }else if(id==='blue'){
       rect(0,0,1024,80,'#72b9d9')
       for(let i=0;i<13;i++)oval(i*84,67,91,24+i%4*9,'#e3f0ef')
-      text('ИЩИ СЕБЯ НА ОБЛАКАХ',432,58,57,831)
+      text('ШУКАЙ СЕБЕ НА ХМАРАХ',432,58,57,831)
       rect(870,0,154,80,'#4282ac')
     }else if(id==='gold'){
       rect(0,0,1024,80,'#d69237');oval(459,37,393,34,'#f8d679')
@@ -119,9 +119,9 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     if(id==='lease'){
       const blue='#194885'
       rect(0,0,192,288,'#edeff2')
-      text('МЕСТО',82,102,36,136,blue)
+      text('МІСЦЕ',82,102,36,136,blue)
       rect(11,116,170,77,blue)
-      text('ДЛЯ',55,147,28,78,paper);text('РЕКЛАМЫ',95,181,31,150,paper)
+      text('ДЛЯ',55,147,28,78,paper);text('РЕКЛАМИ',95,181,31,150,paper)
     }else if(id==='rose'){
       const glow=g.createRadialGradient(132,91,1,132,96,141)
       glow?.addColorStop(0,'#ecce8b');glow?.addColorStop(1,'#231e21')
@@ -153,9 +153,10 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
       for(let i=-10;i<=8;i++)oval(i*5,0,1.4,1.2,'#35516a')
       shape('#b2c7d0',-8,4,28,4,-44,28,-57,27)
       oval(3,11,10,5,'#24374a');g.restore()
-      for(const [i,line] of ['Киев','Ужгород','Москва'].entries()){
-        text(line,97,141+i*45,41,174,'#25567e')
-        text(line,95,139+i*45,41,174,'#ffe545')
+      // The third name on the photograph is left out: docs/no-russian-content.md.
+      for(const [i,line] of ['Київ','Ужгород'].entries()){
+        text(line,97,158+i*52,45,174,'#25567e')
+        text(line,95,156+i*52,45,174,'#ffe545')
       }
       rect(0,260,192,28,'#246999')
     }else if(id==='independence'){
@@ -201,13 +202,14 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     g.save();g.scale(1,2.4);text('«УКРАВТО»',256,87,84,503,paper);g.restore()
   }else if(id==='choice'){
     rect(0,0,512,256,'#e6ecf0');rect(0,59,244,197,'#23222a');rect(0,71,112,39,red)
-    text('ЧТО ТЫ ВЫБИРАЕШЬ?',256,44,41,491)
-    text('ВЛАСТЬ',57,99,24,98,paper);text('КРИЗИС',122,175,40,216,paper)
-    text('СТАБИЛЬНОСТЬ',379,162,28,238,'#25539a')
-    rect(265,186,247,70,'#27579c');text('ОППОЗИЦИОННЫЙ БЛОК',388,230,23,227,paper)
+    // A pro-Russian party's election sheet stood here. Only its colour fields
+    // are kept, without the slogan: docs/no-russian-content.md.
+    rect(24,20,340,20,navy)
+    for(let i=0;i<3;i++){rect(24,142+i*30,176-i*34,14,paper);rect(272,90+i*30,196-i*38,14,'#25539a')}
+    rect(265,186,247,70,'#27579c')
   }else if(id==='tripway'){
     rect(0,0,512,256,'#deeff7');text('tripway',112,66,54,196);text('.com',251,66,36,79,'#da9844')
-    text('Купили Авиабилеты',161,121,29,302);text('Сэкономили 800 грн',161,169,29,302,red)
+    text('Купили авіаквитки',161,121,29,302);text('Заощадили 800 грн',161,169,29,302,red)
     figure(414,84,1.37,'#ad7150')
   }else if(id==='hotel'){
     rect(0,0,512,256,paper)
@@ -239,8 +241,8 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
     text('БУРЯК',368,245,49,244,paper)
   }else if(id==='fashion'){
     rect(0,0,512,256,paper);figure(53,63,1.45,'#caa276');figure(447,53,1.52,red)
-    text('НОВЫЕ',248,83,49,210);rect(115,145,282,42,'#348db2')
-    text('ТОРГОВЫЙ ЦЕНТР',255,175,26,263,paper);text('УКРАИНА',254,236,42,231,'#bd852e')
+    text('НОВІ',248,83,49,210);rect(115,145,282,42,'#348db2')
+    text('ТОРГОВИЙ ЦЕНТР',255,175,26,263,paper);text('УКРАЇНА',254,236,42,231,'#bd852e')
   }else if(id==='suit'||id==='athlete'){
     rect(0,0,512,256,id==='suit'?'#251d1d':'#283923')
     figure(355,92,1.38,id==='suit'?navy:'#6a9ac8')

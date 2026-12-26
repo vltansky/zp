@@ -128,7 +128,7 @@ function pediment(f:Face,y:number,rise:number,top:number,bottom:number,lod:numbe
   banner(f,'ОКНА ДВЕРИ',m+.1,y+2.6,2.1,.8,-.05,0xb02f2a,0xf4efe2,.3)
   banner(f,'',m-2.7,y+2.65,1.7,.7,-.05,0xe6e6df,0x2a4f8a,.3)
   banner(f,'МЕДКОМИССИЯ',m+2.75,y+2.65,1.7,.7,-.05,0xdfe8df,0x2d7350,.24)
-  banner(f,'АРЕНДА ПОМЕЩЕНИЙ',m-.4,low-.75,4.1,.85,.16,0xefeee8,0x1f2226,.36)
+  banner(f,'ОРЕНДА ПРИМІЩЕНЬ',m-.4,low-.75,4.1,.85,.16,0xefeee8,0x1f2226,.36)
   // Loggia of the third floor with the music shop's long banner.
   f.box(m,low,2*half+1.1,1.05,.34,.2,shade,true)
   banner(f,'МУЗЫКАЛЬНЫЙ МАГАЗИН',m,low+.12,2*half+.7,.75,.4,0xcfccc3,0x34363a,.46)

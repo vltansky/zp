@@ -33,17 +33,17 @@ export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
       g.fillStyle='#ffffff39';g.fill()
     }
     label(pork?'Свинина':'Тальята',215,89,78,379,navy)
-    label(pork?'по-бретонски':'из свинины',215,152,53,379,navy)
+    label(pork?'по-бретонськи':'зі свинини',215,152,53,379,navy)
     label('11:00 – 17:00',158,205,41,247,navy)
     label('-20%',409,207,54,134,wine)
-    label('в Ржевском',565,119,56,334,navy,'italic')
+    label('у «Ржевському»',582,119,52,300,navy,'italic')
     rect(450,136,264,3,wine)
   }else if(span){
     rect(0,0,w,h,wash(g,0,h,'#e4a91a','#ffe479','#ffcc33'))
     if(id==='sep:birthday'){
-      label('Ржевский',158,55,48,260,'#603b21','italic')
+      label('Ржевський',158,55,48,260,'#603b21','italic')
       label('-25%',429,65,77,312,wine)
-      label('ДЕНЬ РОЖДЕНИЯ',793,51,48,465,navy)
+      label('ДЕНЬ НАРОДЖЕННЯ',793,51,48,465,navy)
       rect(1042,0,238,h,'#182c49');label('Хортиця',1161,52,38,202)
     }else{
       rect(560,19,195,41,'#c97d2c');rect(990,0,290,h,'#594337')
@@ -69,10 +69,10 @@ export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
     rect(width/2-6,267,12,12,'#585869')
     g.restore()
     if(!phone)label(tablet?'iPad Air 2':'MacBook Pro',143,482,26,208,'#5a5651','normal')
-    if(phone||tablet)label('ВЫГОДНО',144,543,46,260,'#52464b','normal')
+    if(phone||tablet)label('ВИГІДНО',144,543,46,260,'#52464b','normal')
   }else if(id==='sep:peace'||id==='sep:work'||id==='sep:distantRed'){
     rect(0,0,w,h,wash(g,0,h,'#bd263d','#ab2338','#911a30'))
-    for(const [i,s] of ['ФРОЛОВ','ЭТО',id==='sep:peace'?'МИР':id==='sep:work'?'РАБОТА':''].entries())
+    for(const [i,s] of ['ФРОЛОВ','ЦЕ',id==='sep:peace'?'МИР':id==='sep:work'?'РОБОТА':''].entries())
       label(s,192,226+i*77,66,322)
     if(id==='sep:distantRed')rect(57,335,270,26,'#e5c6bb')
     rect(242,392,108,3,'#f1c9bb')
@@ -105,7 +105,7 @@ export function transportPrint(c:HTMLCanvasElement,id:TransportPrint){
     rect(0,0,w,h,paper);rect(0,0,w,168,'#1d1926')
     label('ВІРСЬКОГО',192,111,63,354,'#ebc44e')
     rect(10,173,364,46,'#a33135')
-    for(const [i,line] of ['ПЕРЕВОЗКИ','МЕБЕЛЬ','УСЛУГИ','СБОРКА'].entries())
+    for(const [i,line] of ['ПЕРЕВЕЗЕННЯ','МЕБЛІ','ПОСЛУГИ','ЗБИРАННЯ'].entries())
       label(line,192,304+i*56,i?50:76,356,navy)
     for(let j=0;j<2;j++)for(let i=0;i<7;i++)rect(22+i*49,496+j*31,38,19,'#3d3b46')
   }else if(id==='scraps'||id==='stationPaper'){

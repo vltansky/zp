@@ -88,7 +88,7 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.box(2.2,y+.34,2.32,2,.54,.58,0x171829)
     f.text('S-TELL',2.2,y+1.76,.49,.56,cream)
     f.panel(2.2,y+.89,2.18,.82,.56,cream)
-    f.text('СУПЕР КАЧЕСТВО',2.2,y+1.484,.209,.573,0x242038)
+    f.text('СУПЕР ЯКІСТЬ',2.2,y+1.484,.209,.573,0x242038)
     for(const u of [1.7,2.7]){
       f.panel(u-.19,y+.94,.33,.5,.573,0x232836)
       f.panel(u-.19,y+1,.275,.4,.579,0x5b9cb3)
@@ -102,7 +102,7 @@ export const place:Place={name:'sobornyi-september',buildings:[
     const base=grade(4.3)+.53
     f.panel(4.96,base,3.71,1.51,.351,0xecc92f)
     f.panel(4.96,base+1.155,3.71,.355,.355,0x173964)
-    f.text('Цены радуют!',4.96,base+1.19,.285,.361,0xffe357)
+    f.text('Ціни радують!',4.96,base+1.19,.285,.361,0xffe357)
     // Phone, laptop, camera and TV. Price tags are too small to transcribe.
     for(const side of [-1,1])for(const row of [0,1]){
       const x=4.96+side*.86,h=base+.115+row*.52
@@ -150,7 +150,7 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.text('ОБМЕН ВАЛЮТ',44.79,y+1.33,.153,.355,0x181825)
     f.panel(46.06,y+.54,1.4,1.55,.352,0xf2e8e4)
     f.panel(46.06,y+1.39,1.4,.7,.356,0xb43b58)
-    f.text('faberlic',46.06,y+1.717,.261,.362,cream)
+    f.text('КОСМЕТИКА',46.06,y+1.717,.261,.362,cream)
     f.text('Felicia',46.06,y+1.461,.184,.362,cream)
     for(let i=0;i<4;i++)for(let j=0;j<3;j++)
       f.panel(45.58+i*.32,y+.62+j*.248,.243,.164,.358,[0xc5a496,0xb17568,0x8a5251][(i+j)%3])

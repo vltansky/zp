@@ -42,7 +42,7 @@ export const place:Place={name:'sobornyi-208',buildings:[[49046997,{
     f.panel(x-.42,y+8.46,1.01,.54,.35,orange)
     f.text('МИГ',x-.42,y+8.49,.46,.36,cream,true)
     f.text('Начни день',x,y+7.17,.325,.36,orange)
-    f.text('с МИГом!',x,y+6.76,.35,.36,orange)
+    f.text('з МИГом!',x,y+6.76,.35,.36,orange)
     f.panel(x+.14,y+4.1,1.62,.8,.35,0xb66121)
     if(!lod){
       f.panel(x+.14,y+4.8,1.62,.12,.36,orange)

@@ -20,7 +20,7 @@ export const place:Place={name:'sobornyi-152',buildings:[[60905886,{facade:({b,b
     const u=x+side*4.19
     disc(f,u,base+2.98,.398,white,.654)
     f.panel(u,base+2.77,.38,.46,.66,side<0?0x236058:0xa23942)
-    f.text(side<0?'ВКУСНО':'ДОСТУПНО',x+side*2.46,base+2.85,.285,.663,white)
+    f.text(side<0?'СМАЧНО':'ДОСТУПНО',x+side*2.46,base+2.85,.285,.663,white)
     disc(f,x+.64+side*.107,base+3.247,.044,0x393130,.67)
     f.box(x+side*.854,base-.1,.334,2.51,.495,.25,frame)
     f.box(x+side*4.65,base-.22,.338,2.63,.495,.25,frame)
@@ -40,8 +40,8 @@ export const place:Place={name:'sobornyi-152',buildings:[[60905886,{facade:({b,b
     f.text(label,u,base+.707,.165,.39,white)
   }
   f.panel(x-1.58,base+1.06,.764,1.18,.39,0xb32756)
-  for(const [i,line] of ['СССР','ПИВО','НА РАЗЛИВ','ВОДКА','СИГАРЕТЫ'].entries())
-    f.text(line,x-1.58,base+2.003-i*.209,.143,.395,white)
+  for(const [i,line] of ['ПИВО','НА РОЗЛИВ','ГОРІЛКА','СИГАРЕТИ'].entries())
+    f.text(line,x-1.58,base+1.898-i*.209,.143,.395,white)
 
   const right=x+pitch*2.25
   f.box(right,base+3.14,4.68,.99,.618,.51,0x849b4b)
@@ -49,7 +49,7 @@ export const place:Place={name:'sobornyi-152',buildings:[[60905886,{facade:({b,b
   f.text('СУПЕРМАРКЕТ',right,base+3.655,.374,.64,white)
   f.text('КАНЦТОВАРОВ',right,base+3.185,.374,.64,white)
   const avon=x-pitch*.5
-  for(const [i,c] of [...'АРЕНДА'].entries())
+  for(const [i,c] of [...'ОРЕНДА'].entries())
     f.text(c,avon+(i-2.5)*pitch/2,y+5.13,1.21,.198,0xd3d13e)
   f.box(avon,y+7.186,3.45,.914,.508,.087,0xb73364,true)
   f.text('AVON',avon,y+7.3,.682,.517,white)

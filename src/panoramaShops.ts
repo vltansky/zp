@@ -15,7 +15,7 @@ export const panoramaShops:PhotographedShop[]=[
   {building:163552839,from:11,to:0,at:39.3,name:'SHARA.ZP.UA',retail:'electronics',fascia:{width:5,tone:0x2465ad}},
   {building:163552839,from:11,to:0,at:13.9,name:'VSESVIT.BIZ',retail:'yes',fascia:{width:6.4,tone:0xe58226}},
   {building:163553688,from:18,to:0,at:16.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:9.8,tone:0xc83065}},
-  {building:163553701,from:3,to:0,at:54,name:'МТС',retail:'mobile_phone',fascia:{width:7,tone:0xcf2630}},
+  {building:163553701,from:3,to:0,at:54,name:'Vodafone',retail:'mobile_phone',fascia:{width:7,tone:0xcf2630}},
   {building:163553701,from:3,to:0,at:44.8,name:'Ювелирный',retail:'jewelry',fascia:{width:9.2,tone:0x34302f}},
   {building:163553701,from:3,to:0,at:23.7,name:'Аптека Опт Торг',retail:'pharmacy',fascia:{width:5,tone:0xc0332f}},
   {building:163553678,from:6,to:7,at:30.9,name:'Техносток',retail:'electronics',fascia:{width:2.9,tone:0x215eb1}},
@@ -79,7 +79,7 @@ export const panoramaPins=new Map<number,ShopPin>([
   [11435610416,['Лото',3.6,0xe5862a,{building:430220907,from:1,to:2,at:3.2},'lottery']],
   [13437169512,['Капітал',3.2,0xc22e2c,{building:163553678,from:6,to:7,at:34.2}]],
   [13472915762,['Капітал',3.9,0xc22e2c]],
-  [4281098970,['Сбербанк России',11.4,0x248743,{building:114520204,from:7,to:0,at:45.8}]],
+  [4281098970,['Банк',11.4,0x5d6870,{building:114520204,from:7,to:0,at:45.8}]],
   [11169820825,['Люксоптика',7.4,0x327047,{building:114520204,from:7,to:0,at:35.8}]],
   [11152678443,["Colin's",5,0x24211f]],
   // Only the trade is legible: bicycles in the window, no brand.

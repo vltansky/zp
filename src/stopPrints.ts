@@ -70,7 +70,7 @@ export function stopPrint(c:HTMLCanvasElement,id:StopPrint){
   }else{
     // Handbills are overlapping sheets with tear-off strips. Omit contact details.
     rect(0,0,1024,512,'#87897e')
-    const labels=['КРЕДИТЫ','КАРПАТЫ','КУПЛЮ','СДАМ','ВОЛОСЫ','КРЫМ','СУДАК','ГРУЗИЯ','РЕМОНТ']
+    const labels=['КРЕДИТИ','КАРПАТИ','КУПЛЮ','ЗДАМ','ВОЛОССЯ','МОРЕ','БЕРДЯНСЬК','ГРУЗІЯ','РЕМОНТ']
     // Fragments under the newer rows of handbills. Keep the middle
     // lower bay covered as in the photograph, including its dark fasteners.
     for(let i=0;i<430;i++){

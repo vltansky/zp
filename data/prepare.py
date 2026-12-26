@@ -689,7 +689,16 @@ def refresh_purpose(city, fresh):
     return city
 
 
+# Mapped names tied to Russia. A null drops the name: docs/no-russian-content.md.
+PUBLIC_NAMES = json.loads(Path(__file__).with_name("publicNames.json").read_text(encoding="utf-8"))
+
+
 def write(city, out):
+    for row in city["items"] + city["buildings"]:
+        if row.get("name") in PUBLIC_NAMES:
+            row["name"] = PUBLIC_NAMES[row["name"]]
+            if row["name"] is None:
+                del row["name"]
     out.write_text(json.dumps(city, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
 

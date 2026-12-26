@@ -158,7 +158,7 @@ function print(kind:Print){
       oval(634+Math.cos(a)*69,133+Math.sin(a)*69,22,1.7,i%3?'#449ee6':'#98f1ff',a)
     }
     oval(634,133,43,43,'#052247');oval(662,109,19,19,'#eafaff')
-    for(const [i,line] of ['НАМ','ДОВЕРЯЮТ','КАК СВОИМ','ГЛАЗАМ'].entries())label(line,143,53+i*50,33,'#fff',260)
+    for(const [i,line] of ['НАМ','ДОВІРЯЮТЬ','ЯК СВОЇМ','ОЧАМ'].entries())label(line,143,53+i*50,33,'#fff',260)
     }
   }
   const map=uploadOnce(new T.CanvasTexture(c))

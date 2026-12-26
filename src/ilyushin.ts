@@ -5,7 +5,7 @@ import {granite,slabs} from './outcrops.ts'
 import type {World} from './geography.ts'
 import {ilyushin} from './labourParkMemory.ts'
 
-// Il-18 display aircraft in Aeroflot colours, from the ZaBor 2021 archive
+// Il-18 display aircraft, from the ZaBor 2021 archive
 // photos. Principal dimensions follow the type (35.9 m long, 37.4 m span,
 // 10.2 m tall); details are simplified. Board 75658, as identified by Roman Akbash.
 // Local +X points to the nose, +Z to the right wing, +Y up.
@@ -87,8 +87,9 @@ const fuselage=(()=>{
 })()
 
 // Paint of the archive photographs: white crown, a dark blue band through the
-// windows, bare metal below, «АЭРОФЛОТ» with the winged badge, «ИЛ-18» at the
-// nose. The board number differs between sources, so it is not shown.
+// windows, bare metal below, «ІЛ-18» at the nose. The Soviet airline's name,
+// its badge and the flag on the fin are left out: docs/no-russian-content.md.
+// The board number differs between sources, so it is not shown.
 function livery(){
   const W=2048,H=512,scale=Math.min(1,device.textureSize/W)
   const canvas=document.createElement('canvas')
@@ -122,14 +123,7 @@ function livery(){
     g.fillStyle='#1b242c'
     for(const [a,b,top,low] of [[13.25,13.8,50,68],[13.88,14.4,42,67],[14.46,14.95,25,66],[14.5,15,2,22]]){const [x,w]=span(a,b);g.fillRect(x,Y(top),w,Y(low)-Y(top))}
     g.fillStyle=navy;g.textAlign='center';g.textBaseline='middle'
-    g.font='italic bold 52px Arial, sans-serif'
-    g.fillText('АЭРОФЛОТ',at(5.4),Y(46),390)
-    g.font='bold 23px Arial, sans-serif';g.fillStyle='#f0efe6';g.fillText('ИЛ-18',at(12.65),Y(79))
-    // Winged badge.
-    const c=at(10.1),y=Y(46)
-    g.strokeStyle=navy;g.lineWidth=3.4
-    for(const s of [-1,1])for(let k=0;k<4;k++){g.beginPath();g.moveTo(c+s*5,y+k*2);g.lineTo(c+s*(36-k*6),y-10+k*5);g.stroke()}
-    g.beginPath();g.arc(c,y,7,0,7);g.stroke()
+    g.font='bold 23px Arial, sans-serif';g.fillStyle='#f0efe6';g.fillText('ІЛ-18',at(12.65),Y(79))
     g.restore()
   }
   const map=new T.CanvasTexture(canvas)
@@ -152,7 +146,6 @@ export function drawIlyushin(w:World,s:Site){
   }
   // Fin, swept and tall: the aircraft is 10.2 m to the fin tip.
   s.put(0,axis+1.1,0,1,1,1,white,fin,flat)
-  s.put(-17.1,axis+5,0,1.3,.8,.37,0xc23a30)
   gear(s,12.4,0,axis-1.6,false)
   // Boulders and long green benches of the photographs, around the apron.
   for(const [u,v,r] of [[13.5,8.6,2.1],[16.2,7.4,1.3],[18.4,8,1.15],[17.3,-9.4,1.6]]){

@@ -30,21 +30,21 @@ export function roadsidePrint(c:HTMLCanvasElement,id:RoadPrint){
   if(id==='gaga'){
     rect(0,0,w,h,'#8fc3dd')
     for(let i=0;i<14;i++)oval(i*81,70,74,20+i%4*7,'#dcecf1')
-    rect(0,0,112,h,navy);text('СОБЫТИЕ',56,49,22,100,sun)
-    text('«ОХОТА НА ОБЛАКА»',250,53,31,260,navy)
-    text('Леди Гага',560,60,60,310,'#1c1d2c')
-    text('НА ЛЕТНЕЙ',865,36,34,280,crimson);text('ТЕРРАСЕ',865,71,34,280,crimson)
+    rect(0,0,112,h,navy);text('ПОДІЯ',56,49,22,100,sun)
+    text('«ПОЛЮВАННЯ НА ХМАРИ»',250,53,31,260,navy)
+    text('Леді Гага',560,60,60,310,'#1c1d2c')
+    text('НА ЛІТНІЙ',865,36,34,280,crimson);text('ТЕРАСІ',865,71,34,280,crimson)
   }else if(id==='curtains'){
-    rect(0,0,w,h,'#8d2531');text('ОБОИ · ШТОРЫ · ЛЮСТРЫ',512,60,58,960)
+    rect(0,0,w,h,'#8d2531');text('ШПАЛЕРИ · ШТОРИ · ЛЮСТРИ',512,60,58,960)
   }else if(id==='salon'){
     rect(0,0,w,h,wash(g,0,h,'#1f86c8','#1559a0'))
-    for(const [x,word] of [[36,'САЛОН'],[92,'КРАСОТЫ']] as const)
+    for(const [x,word] of [[36,'САЛОН'],[92,'КРАСИ']] as const)
       for(const [i,letter] of [...word].entries())text(letter,x,48+i*47,42,40)
   }else if(id==='gym'){
     rect(0,0,w,h,'#23272d')
     rect(0,0,w,64,'#2f6ba8')
     for(let i=0;i<5;i++)oval(18+i*23,34,9,19,i%2?'#d6b58d':'#e9dfd0')
-    text('СТРОИТЕЛЬ',64,86,21,120,sun)
+    text('БУДІВЕЛЬНИК',64,86,21,120,sun)
     rect(0,97,w,42,'#1b1c20');text('TRX',64,132,38,118,sun)
     rect(0,142,w,40,sun);text('CrossFit',64,171,29,118,'#1b1c20')
     rect(12,193,104,11,crimson)
@@ -138,10 +138,10 @@ export function roadsidePrint(c:HTMLCanvasElement,id:RoadPrint){
     rect(168,202,186,34,'#232126');rect(186,213,150,12,paper)
   }else if(id==='wine'){
     rect(0,0,w,h,'#bf2030')
-    text('ВИНА',178,104,108,310);text('МИРА',178,196,108,310)
+    text('ВИНА',178,104,108,310);text('СВІТУ',178,196,108,310)
     rect(388,64,24,136,paper);rect(388,64,62,24,paper)
     g.fillStyle=paper;g.beginPath();g.moveTo(442,36);g.lineTo(496,76);g.lineTo(442,116);g.closePath();g.fill()
-    rect(0,212,w,44,'#8e1523');text('ул. Новокузнецкая',256,244,30,420)
+    rect(0,212,w,44,'#8e1523');rect(96,227,320,14,paper)
   }else if(id==='bill'){
     // The same black sheet stood on four boards. Its small type is not legible.
     rect(0,0,w,h,'#17161a');rect(22,16,468,34,paper)

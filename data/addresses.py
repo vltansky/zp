@@ -16,6 +16,7 @@ import math
 import re
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 import osmium as osm
 import shapely as sh
@@ -191,6 +192,9 @@ def localize(index, city):
         if road:
             p = sh.LineString(road["p"]).interpolate(.5, normalized=True)
             kept.append(["Державіна вулиця", r1(p.x), r1(p.y), ["Derzhavina Street", "Державина улица"]])
+    # Landmark names tied to Russia: docs/no-russian-content.md.
+    names = json.loads(Path(__file__).with_name("publicNames.json").read_text(encoding="utf-8"))
+    index["landmarks"] = [[names.get(r[0], r[0]), *r[1:]] for r in index["landmarks"] if names.get(r[0], r[0])]
     index["streets"] = kept
     index["addresses"] = sorted(rows.values(), key=lambda r: (r[0], number_key(r[1])))
     return index

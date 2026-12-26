@@ -138,7 +138,7 @@ export function matorinFront(f:Face,id:number,start:number,y:number,r:number,top
       f.box(x,base+h-.22,width+.22,.62,.48,.43,0xeee9de)
       f.text(sign!,x,base+h-.15,sale?.38:.48,.5,0x892229)
       f.box(x,base+h-.61,width-.16,.37,.45,.12,sale?0xf5c222:0x80211f,true)
-      f.text(sale?'СКИДКИ!':'САЛОН-МАГАЗИН',x,base+h-.59,sale?.34:.24,.47,sale?0xb12524:0xffefe2)
+      f.text(sale?'ЗНИЖКИ!':'САЛОН-МАГАЗИН',x,base+h-.59,sale?.34:.24,.47,sale?0xb12524:0xffefe2)
     }else if(sign||!projected)f.box(x,base+h-.22,width+.22,.62,.48,.43,tone)
     else f.box(x,base+h-.21,width+.16,.18,.41,.38,light)
     if(sign&&i!==4&&i!==6)f.text(sign,x,base+h-.17,Math.min(.51,width/(sign.length*.56)),.5,0xffefda,true)
