@@ -46,8 +46,7 @@ import {hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
-import {lockLandscape} from './landscape.ts'
-import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
+import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
@@ -283,7 +282,9 @@ export class Controls{
     <h4>Графіка</h4>
     <label>Якість і тіні<select id="quality"><option>Низька</option><option selected>Середня</option><option>Висока</option></select></label>
     <label id="hudOption">Повний інтерфейс<input id="fullHud" type="checkbox"></label>
-    <label>Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
+    <label id="fullOption">Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
+    <details id="homeScreen" hidden><summary>Грати без панелі Safari</summary>
+    <p>У Safari натисніть «Поширити» → «На Початковий екран». Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати». Запустіть гру з іконки.</p></details>
     <h4>Звук</h4>
     <label>Звук гри<span id="soundSlot"></span></label>
     <label>Музика й радіо<input type="checkbox" id="musicSound" checked></label>
@@ -501,12 +502,21 @@ export class Controls{
     // The corner icon offers fullscreen only where the page can take it,
     // and steps aside once the game fills the screen. Some browsers fire
     // the change event late, so the toggle and resizes recheck it too.
-    const fullBtn=()=>{el('fullBtn').hidden=!showFullscreenButton(document)}
+    // A Home Screen launch already hides Safari. Keep the game in the
+    // player's orientation across both fullscreen and standalone sessions.
+    const installed=matchMedia('(display-mode: standalone)').matches||
+      (navigator as Navigator&{standalone?:boolean}).standalone
+    const iphone=/iPhone|iPod/.test(navigator.userAgent)&&location.protocol!=='file:'
+    const fullBtn=()=>{
+      const native=fullscreenSupported(document)
+      el('fullBtn').hidden=!showFullscreenButton(document)
+      el('fullOption').hidden=!native
+      el('homeScreen').hidden=!!installed||native||!iphone
+    }
     el('full').onclick=el('fullBtn').onclick=async()=>{
       try{
         await toggleFullscreen()
         telemetry?.used('fullscreen')
-        if(this.touch&&inFullscreen(document))await lockLandscape()
       }catch{this.toast('У цьому вікні повноекранний режим недоступний')}
       fullBtn()
     }

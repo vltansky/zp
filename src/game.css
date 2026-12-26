@@ -130,7 +130,8 @@ body:not(.touchUi) #requestHud svg,.touchUi #requestHud i{display:none}
 body:has(dialog[open]) #requestHud,.photograph #requestHud,.touchUi.gaming #requestHud{display:none}
 /* The task panel is centred and needs the corner on a narrow window. */
 @media(max-width:900px){.gaming #requestHud{display:none}}
-.touchUi :is(#fullBtn,#horn,.keymap){display:none}
+.touchUi :is(#horn,.keymap){display:none}
+.touchUi #fullBtn{display:inline-flex;right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--glass);color:var(--ink)}
 .touchUi #menuBtn{width:48px;height:48px}
 .touchUi #chatMenu:not([hidden]){flex:1;min-height:44px;background:var(--panel);border-radius:10px}
 body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
@@ -224,6 +225,7 @@ a{color:var(--accent)}
 .touchUi.naming:not(.clubAction,.passenger) #mode{font-size:.92rem;gap:6px}
 .touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
+.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 114px)}
 .touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
 .touchUi.passenger #ui #place{opacity:1}
 @keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}
@@ -524,6 +526,8 @@ a{color:var(--accent)}
 .keymap dd{text-align:right}
 .keymap kbd{color:var(--ink)}
 #pane-transport #recover{margin-top:4px}
+#homeScreen summary{display:list-item;cursor:pointer;line-height:44px;color:var(--accent)}
+#homeScreen p{margin:0 0 12px;line-height:1.5}
 #full{padding:0 12px;border:1px solid var(--line);border-radius:6px;min-height:36px}
 #soundSlot #theme{width:40px;height:40px;border:1px solid var(--line)}
 #pane-settings small{display:block;margin-top:26px;font-size:.74rem}
@@ -646,8 +650,7 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 @media(orientation:landscape) and (max-height:560px){
   .touchUi{--pad:clamp(12px,2.2vw,20px);--safeL:max(0px,env(safe-area-inset-left,0px) + 6px - var(--pad));--safeR:max(0px,env(safe-area-inset-right,0px) + 6px - var(--pad));--safeB:max(0px,env(safe-area-inset-bottom,0px) - var(--pad));--stick:clamp(100px,30vh,124px);--pedal:clamp(56px,17.5vh,72px)}
   .touchUi #stick{width:42%;height:62%}
-  .touchUi:not(.photograph) #fullBtn:not([hidden]){display:inline-flex;right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--glass);color:var(--ink)}
-  .touchUi #ui #place{right:auto;max-width:min(34vw,300px)}
+  .touchUi #ui #place,.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:auto;max-width:min(34vw,300px)}
   .touchUi #speed,#driveStart output{left:calc(var(--pad) + var(--safeL,0px) + var(--stick,116px) + 14px);transform:none}
   .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
   .touchUi.passenger #action{left:50%;max-width:80vw}

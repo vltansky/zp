@@ -46,7 +46,7 @@ export async function toggleFullscreen(doc:Document=document){
   const d=doc as Document&{webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>void}
   const root=doc.documentElement as HTMLElement&{webkitRequestFullscreen?:()=>void}
   if(inFullscreen(d))await (d.exitFullscreen?d.exitFullscreen():d.webkitExitFullscreen?.())
-  else if(root.requestFullscreen)await root.requestFullscreen()
+  else if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
   else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen()
   else throw new Error('Fullscreen unsupported')
 }

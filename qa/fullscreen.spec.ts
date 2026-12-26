@@ -62,3 +62,9 @@ test('toggle enters, exits and falls back to the prefixed API',async()=>{
   await assert.rejects(toggleFullscreen(doc({})))
   await assert.rejects(toggleFullscreen(doc({documentElement:{requestFullscreen:()=>Promise.reject(new TypeError('denied'))}})))
 })
+
+test('fullscreen asks to hide browser controls without requiring landscape',async()=>{
+  let options:FullscreenOptions|undefined
+  await toggleFullscreen({documentElement:{requestFullscreen:async(o?:FullscreenOptions)=>{options=o}}} as Document)
+  assert.equal(options?.navigationUI,'hide')
+})

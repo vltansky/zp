@@ -46,9 +46,44 @@ await withBrowser(async browser=>{
     assert.deepEqual(errors,[])
     await page.close()
   }
+  for(const standalone of [false,true]){
+    const {page,errors}=await mount(browser,hud,{...phone,viewport:upright,userAgent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15',init:()=>{
+        Object.defineProperty(navigator,'standalone',{value:location.search.includes('installed')})
+        Object.defineProperties(document,{fullscreenEnabled:{value:false},webkitFullscreenEnabled:{value:false}})
+      },query:standalone?'qa&installed':'qa'})
+    assert.ok(await page.locator('#fullBtn').isHidden())
+    await page.locator('#menuBtn').tap()
+    await page.locator('#tab-settings').tap()
+    assert.ok(await page.locator('#fullOption').isHidden())
+    assert.equal(await page.locator('#homeScreen').isVisible(),!standalone)
+    if(!standalone){
+      await page.locator('#homeScreen summary').tap()
+      assert.match(await page.locator('#homeScreen p').innerText(),/На Початковий екран/)
+    }
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
   // Every readout at once. Phones under 800 px wide have no camera cutout to clear.
   const drive=await mount(browser,hud,{...phone,viewport:sideways}),p=drive.page
   await p.addStyleTag({content:'#game{width:100vw;height:100dvh;background:#8a9a8c}'})
+  await p.evaluate(()=>{
+    window.turns=[]
+    screen.orientation.lock=async mode=>{window.turns.push(mode)}
+  })
+  for(const viewport of [upright,sideways]){
+    await p.setViewportSize(viewport)
+    const full=p.locator('#fullBtn')
+    assert.ok(await full.isVisible())
+    const box=await full.boundingBox(),menu=await p.locator('#menuBtn').boundingBox()
+    assert.ok(box.width>=48&&box.x+box.width<=menu.x)
+    await full.tap()
+    await p.waitForFunction(()=>!!document.fullscreenElement)
+    assert.ok(await full.isHidden())
+    assert.deepEqual(await p.evaluate(()=>window.turns),[])
+    await p.evaluate(()=>document.exitFullscreen())
+    await full.waitFor()
+  }
+  console.log('Fullscreen entry, exit, rotation and iPhone Home Screen checked')
   const cdp=await p.context().newCDPSession(p)
   await p.evaluate(()=>{
     for(const [id,text] of [['goal','12400 м · 12:34'],['toast','Для виходу з автомобіля потрібно зупинитися'],['ride','Сісти в маршрутку №3']]){
@@ -121,9 +156,9 @@ await withBrowser(async browser=>{
     await shot(p,dir,id)
     await p.evaluate(id=>document.getElementById(id).close(),id)
   }
-  // In portrait the menu alone keeps the top corner.
+  // Turning the phone keeps fullscreen available.
   await p.setViewportSize(upright)
-  assert.ok(await p.locator('#fullBtn').isHidden())
+  assert.ok(await p.locator('#fullBtn').isVisible())
   assert.deepEqual(drive.errors,[])
   await p.close()
 })

@@ -1,0 +1,10 @@
+{
+  "name": "Запоріжжя",
+  "short_name": "Запоріжжя",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#11191e",
+  "theme_color": "#11191e"
+}
