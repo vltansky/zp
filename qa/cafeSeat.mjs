@@ -1,4 +1,4 @@
-// Sits at a Dumka terrace chair with B, sips beer with Space and gets up
+// Sits at a Dumka terrace chair with E, sips beer with Space and gets up
 // with W. Pass an output folder to keep the seated and mid-sip frames.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -19,7 +19,7 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>!document.getElementById('sit').hidden,null,{timeout:5000})
   assert.match(await page.textContent('#sit'),/Сісти/)
   const approach=await page.evaluate(()=>[sim.player.x,sim.player.z])
-  await page.keyboard.press('KeyB')
+  await page.keyboard.press('KeyE')
   const seated=await page.evaluate(()=>({seat:sim.player.seat,y:sim.cam.position.y,drink:sim.drink.group.visible}))
   assert.equal(seated.seat?.venue,'Думка')
   // The diagonal approach can put the adjacent booth chair closer.
@@ -55,7 +55,7 @@ await withBrowser(async browser=>{
   assert.ok(after.level<.95&&after.level>.85,`level ${after.level}`)
   // A toast alone still raises the glass over the table centre.
   await page.waitForFunction(()=>/Будьмо/.test(document.getElementById('cheer').textContent),null,{timeout:5000})
-  await page.keyboard.press('KeyK')
+  await page.keyboard.press('KeyG')
   await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
   const toast=await checkGrip()
   assert.ok(toast.visible&&toast.offset<.025,JSON.stringify(toast))

@@ -97,6 +97,12 @@ body.clubAction #mode{display:inline-flex;color:var(--accent)}
 .clubAction :is(#transport,#hint){display:none}
 body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
 body:not(.touchUi) #ride{border-right:0}
+/* The action prompt sits where the eyes are. Lasting ones (a drink, a cigarette,
+   a seat in the bus) stay low, just over the key line. */
+body:not(.touchUi) #action{right:auto;left:50%;transform:translateX(-50%);bottom:max(24vh,200px)}
+body:not(.touchUi) #action:has(:is(#sip,#stub):not([hidden])),body:not(.touchUi):is(.passenger,.clubAction) #action{bottom:calc(var(--pad) + 74px)}
+body:not(.touchUi) #action:has(:is(#sip,#stub):not([hidden]))~#toast,body:not(.touchUi):is(.passenger,.clubAction) #toast{bottom:calc(var(--pad) + 130px)}
+body:not(.touchUi) :is(#ride,#sit) kbd{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700;margin-left:8px}
 #menuBtn{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #menuBtn.touch{display:inline-flex!important}
 #find{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
@@ -140,7 +146,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #nitro i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,oklch(.74 .15 230),oklch(.85 .12 195) 60%,var(--accent));transform:scaleY(var(--nitro));transform-origin:bottom;transition:transform .12s linear,filter .15s}
 #nitro.on{box-shadow:0 0 8px oklch(.78 .15 220/.85)}#nitro.on i{filter:brightness(1.3) saturate(1.2)}
 #nitro.low i{background:oklch(.74 .15 55)}#nitro.charging i{opacity:.72}
-.driving #hint{display:none}.driving #toast{bottom:calc(var(--pad) + 86px)}
+.driving #hint{bottom:calc(var(--pad) + 84px)}.driving #toast{bottom:calc(var(--pad) + 158px)}
 #chooser{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 var(--pad) calc(var(--pad) + 104px);background:linear-gradient(0deg,oklch(.08 0 0/.55),transparent 62%);animation:rise .14s ease-out}
 #chooser .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #0007}
 #chooser button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:118px;min-height:104px;padding:12px 8px 10px;border:1px solid transparent;border-radius:11px;text-align:center;transition:background .1s,border-color .1s}
@@ -165,7 +171,11 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #hint,#toast{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);padding:10px 13px;display:flex;align-items:center;gap:7px;font-size:.84rem;white-space:nowrap}
 #toast{bottom:100px;color:var(--accent);max-width:90vw;white-space:normal}
 kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;padding:1px 6px;display:inline-block;border:1px solid oklch(1 0 0/.3);border-radius:4px}
-#hint kbd:not(:first-child){margin-left:7px}
+#hint{flex-wrap:wrap;justify-content:center;gap:4px 14px;width:max-content;max-width:calc(100vw - 2 * var(--pad) - 560px)}
+#hint kbd{margin-right:3px}
+/* No room beside the radar: only the key that opens the full list. */
+@media(max-width:1199px){#hint span:not(:last-child){display:none}}
+#hint.brief{padding:5px 9px;font-size:.76rem;color:var(--ink)}
 #goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81);font-variant-numeric:tabular-nums;white-space:nowrap}
 #goal small{color:var(--muted);font-size:.78rem}
 dialog{max-width:calc(100vw - 2*max(19px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
@@ -199,13 +209,17 @@ option{background:var(--bg)}
 dl{display:grid;grid-template-columns:1fr auto;row-gap:8px;padding:16px 0;margin:8px 0;border-block:1px solid var(--line);font-size:.86rem}
 dd{margin:0;color:var(--muted)}
 a{color:var(--accent)}
-@media(max-width:790px){#hint{display:none}#radar{width:128px;height:128px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 49px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
+@media(max-width:790px){#radar{width:128px;height:128px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 49px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
 /* Touch layout. Detection or ?touch=1 sets the class in control.ts. */
 .touchUi{--top:calc(var(--pad) + env(safe-area-inset-top,0px));--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px);--safeB:env(safe-area-inset-bottom,0px);--stick:clamp(96px,27vw,116px);--edge:calc(var(--pad) + var(--safeB) + 10px);--pedal:clamp(52px,16vw,68px);--glass:oklch(.16 .01 160/.62);-webkit-touch-callout:none}
 .touchUi .touch{display:block!important}
 .touchUi label.touch{display:flex!important}
 .touchUi #pad.touch{display:flex!important}
 .touchUi :is(#hint,kbd){display:none}
+/* The first few times a phone names its round buttons. */
+.touchUi.naming #pad button{position:relative}
+.touchUi.naming #pad button:not(#Nitro)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
+.touchUi.naming:not(.clubAction,.passenger) #mode{font-size:.92rem;gap:6px}
 .touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
 .touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
@@ -338,7 +352,7 @@ a{color:var(--accent)}
 #timedRoute,#recover{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 #ride,#horn,#sit,#sip,#cheer,#puff,#stub{border-right:1px solid var(--line)}
 #sit,#sip,#cheer,#puff{color:var(--accent)}
-.passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch,.passenger #hint{display:none!important}
+.passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch{display:none!important}
 .photograph :is(#cityChat,.cityTag,#menuBtn,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
 #photoPanel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;position:absolute;top:var(--top);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:5px 12px;background:var(--panel);border-radius:10px;font-variant-numeric:tabular-nums}
 #photoPanel :is(input,select,button){min-height:38px;padding:0 8px}
@@ -347,7 +361,6 @@ a{color:var(--accent)}
 #lens{width:115px}
 #degrees{min-width:3ch}
 .photograph #KeyQ svg{color:var(--ink)}
-@media(max-width:960px){#hint{display:none}}
 @media(max-width:790px){#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
 
 #cityChat{position:absolute;top:calc(var(--pad) + 64px);left:var(--pad);width:min(440px,100vw - 2 * var(--pad));font-size:14px}
@@ -586,16 +599,12 @@ body:not(.touchUi) .extras :is(#chatMenu,#requestBtn) svg{display:none}
 .compactHud #speed small{font-size:.76rem;font-weight:600;color:var(--ink);margin:0}
 .compactHud #gear.reverse{border:0;width:auto;height:auto;font-size:.95rem}
 .compactHud #speed:has(#nitro.on) #kmh{color:oklch(.9 .12 195)}
-#hint .moreKeys{display:contents}
-.compactHud #hint .moreKeys{display:none}
-.compactHud:not(.photograph,.clubAction) #hint{display:flex;animation:streetName 4s both;background:#101917eb}
+.compactHud #hint{bottom:var(--pad)}
 body:has(#loading,#cityMenu[open]) #hint{display:none!important}
-.compactHud #hint kbd{margin:0}
-.compactHud #toast{bottom:calc(var(--pad) + 48px)}
+.compactHud #toast{bottom:calc(var(--pad) + 74px)}
 @media(max-width:850px){
   .compactHud #radar{width:128px;height:128px}
   .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 142px)}
-  .compactHud.driving #hint{bottom:calc(var(--pad) + 40px)}
   .compactHud.driving #toast{bottom:calc(var(--pad) + 86px)}
 }
 @media(max-width:650px){
