@@ -1,3 +1,4 @@
+import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import {revision} from './cityWire.ts'
@@ -184,9 +185,9 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     return spot(p,models[p.model],street,hud==='Запоріжжя'?undefined:hud)
   }
   // The scene is drawn and copied before the panel opens, so the picture shows the view and not the form.
-  function snap(){
+  function snap(source=frame){
     forget()
-    if(!frame||!grabFrame(frame,surface as Surface))return
+    if(!source||!grabFrame(source,surface as Surface))return
     encode=shotEncoder(surface as Surface,scratch)
     // JPEG encoding waits until the panel is on screen.
     setTimeout(()=>{
@@ -202,12 +203,15 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     const pad=[...navigator.getGamepads?.()??[]].some(Boolean)
     keys.innerHTML=pad?'<kbd>A</kbd> надіслати · <kbd>B</kbd> скасувати':'<kbd>Enter</kbd> надіслати · <kbd>Esc</kbd> скасувати'
   }
-  function open(){
+  function open(mark?:MemoryMark){
     if(dlg.open||document.getElementById('loading'))return
-    snap()
+    snap(mark?.frame)
     // Capture where the player stands now, not where the car rolls to.
-    here=place()
-    $('.spot').textContent=placeLine(here)
+    here=mark?.place??place()
+    $('#changeTitle').textContent=mark?'Спогад про місце':'Запросити зміни'
+    $('.spot').textContent=mark?'Позначка · x '+here.x+', z '+here.z:placeLine(here)
+    $('.spot').title=mark?'Точка на мапі':'Місце додається автоматично'
+    $('.shotChip span').textContent=mark?'Мапа':'Кадр'
     ui.release()
     relock=!!document.pointerLockElement
     if(relock)document.exitPointerLock()
@@ -215,7 +219,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     document.body.classList.remove('clean')
     say(sink?'':'Надсилання вимкнено: запит збережеться на цьому пристрої');retry.hidden=true
     hints()
-    mode=chosen
+    mode=mark?.mode??chosen
     paintMode()
     dlg.showModal()
     if(mode==='text')focusText()
@@ -268,7 +272,8 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   },true)
   for(const id of ['cityRequest','requestBtn','requestHud']){
     const b=document.getElementById(id)
-    if(b)b.onclick=open
+    if(b)b.onclick=()=>open()
   }
+  mapMemory(ui,open,mic)
   void deliver()
 }

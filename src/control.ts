@@ -169,6 +169,7 @@ export class Controls{
     this.keys.delete(code)
   }
   atlas:Atlas
+  memoryTap?:(point:Point)=>void
   overlook:Overlook
   photo:Photo
   player:Player
@@ -635,7 +636,10 @@ export class Controls{
       if(!pan||!e.isPrimary)return
       pan=undefined
       if(travel>4)return
-      const tap=atlas.point(e),place=atlas.hit(tap),caller=atlas.caller(tap),who=atlas.person(tap)
+      const tap=atlas.point(e)
+      // A memory can sit inside a building or on water. Navigation would snap it to a POI.
+      if(this.memoryTap){this.memoryTap(tap);return}
+      const place=atlas.hit(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(place){select(place);return}
       if(caller){
