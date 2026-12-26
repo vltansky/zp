@@ -5,6 +5,7 @@ import {distance,inside,nearest} from './geography.ts'
 import {entryOffsets,facadeEntry} from './stairBays.ts'
 import {pairedStairs} from './residential.ts'
 import {buildingStyle} from './buildingStyle.ts'
+import {shopRows} from './shopRows.ts'
 
 // Sobornyi from DniproHES (#193/#234) to the station end (#1), 2005–2017
 // Wikimapia photos: nearly every block facing the carriageway has shops,
@@ -158,6 +159,21 @@ export function* indexProspect(city:City,walls:(b:Building)=>{a:Point;end:Point;
   }
   const found=yield* wallSteps(city,walls,skip),fronting=new Set(found.map(w=>w.a))
   for(const {building:b,a,end,length} of found)place(b,a,end,length)
+  const rows=new Map<number,typeof shopRows>()
+  for(const row of shopRows)rows.set(row.building,[...rows.get(row.building)??[],row])
+  for(const b of city.buildings)for(const {from,to,spans} of rows.get(b.id)??[]){
+    if(skip(b))continue
+    const wall=walls(b).find(w=>w.a===b.p[from]&&w.end===b.p[to])
+    if(!wall)continue
+    // Everything between the spans keeps its flats.
+    const reserved:Taken[]=[]
+    let edge=0
+    for(const [start,stop] of [...spans,[wall.length,wall.length]]){
+      if(start-edge>.1)reserved.push({center:(edge+start)/2,width:start-edge})
+      edge=stop
+    }
+    place(b,wall.a,wall.end,wall.length,reserved)
+  }
   // The shops turn the corner: 2009–2015 photos of 182, 190, 200 and 224
   // show the first bays of the side street glazed. The reach is estimated.
   for(const {building:b,a,end,length} of found){

@@ -125,8 +125,7 @@ function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
         const facing=(end[0]-a[0])*(item.p[1]-a[1])-(end[1]-a[1])*(item.p[0]-a[0])>0
         if(!facing||along<-2||along>length+2||crossesRoad(item.p,projection))continue
       }
-      // Keep the grocery bay clear of the stair door at Profspilok 3.
-      const offset=distance(projection,a)-(b.id===164033423&&item.node===4233401991?2.1:0)
+      const offset=distance(projection,a)
       const score=d+Math.max(0,1.58-Math.min(offset,length-offset))
       // add() clamps the sign off the corners; test where the glass will stand.
       const width=Math.min(length-.47,item.fascia?.width??Math.max(3.3,Math.min(item.name!.length*.39+1.12,6.95)))

@@ -49,12 +49,28 @@ export const panoramaShops:PhotographedShop[]=[
   {building:118587476,from:6,to:0,at:5.9,name:'Freely Dance',retail:'sports',fascia:{width:4.6,tone:0xa3262c}},
   {building:769123812,from:0,to:1,at:41.7,name:'Цирюльня',retail:'hairdresser',fascia:{width:3.7,tone:0x4b3a34}},
   {building:769123812,from:0,to:1,at:24.8,name:'Канцтовары',retail:'stationery',fascia:{width:4.7,tone:0xc7548a}},
-  {building:769123812,from:0,to:1,at:20.1,name:'Чистий світ',retail:'chemist',fascia:{width:3.8,tone:0x3f9a4b}}
+  {building:769123812,from:0,to:1,at:20.1,name:'Чистий світ',retail:'chemist',fascia:{width:3.8,tone:0x3f9a4b}},
+  // The rows off Соборный, docs/shop-rows.md.
+  {building:138219143,from:3,to:2,at:30.1,name:'ОТП Банк',retail:'bank',fascia:{width:12.3,tone:0x4f9a3a}},
+  {building:138219143,from:3,to:2,at:46.9,name:'Platinum Bank',retail:'bank',fascia:{width:18.6,tone:0x23262b}},
+  {building:1343513105,from:3,to:2,at:44.9,name:'Monterosa',retail:'clothes',fascia:{width:6.8,tone:0x8d8a86}},
+  {building:163553717,from:2,to:1,at:42.4,name:'Favorite Office',retail:'furniture',fascia:{width:8,tone:0xa08a55}},
+  {building:47497174,from:0,to:3,at:45.1,name:'Express',retail:'mobile_phone',fascia:{width:24.3,tone:0x2f5fae}},
+  {building:60908576,from:5,to:4,at:79,name:'Gordion Rich',retail:'clothes',fascia:{width:8.1,tone:0xa5843a}},
+  {building:47497964,from:4,to:3,at:42.3,name:'Альбіна',retail:'clothes',fascia:{width:8.6,tone:0xc2407f}},
+  {building:47497964,from:3,to:2,at:30.2,name:'Замки · Ключі',retail:'hardware',fascia:{width:6.4,tone:0xc79a24}},
+  {building:47497964,from:3,to:2,at:24,name:'Інструмент',retail:'hardware',fascia:{width:5.3,tone:0xc79a24}},
+  {building:1354006762,from:3,to:2,at:39.4,name:'Ювелірний центр',retail:'jewelry',fascia:{width:7.2,tone:0x2a2c30}},
+  {building:1354006762,from:3,to:2,at:49.2,name:'Будинок іграшок',retail:'toys',fascia:{width:11.4,tone:0xd0488f}},
+  {building:163553705,from:3,to:2,at:74.8,name:'Надежда',retail:'clothes',fascia:{width:3.4,tone:0xb95a24}}
 ]
 
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
+  [4233401991,['Торгівельний',18.4,0x7f9484,{building:164033423,from:3,to:2,at:33.4},'convenience']],
+  [2022776372,['Продовольча крамниця',10.5,0xd0602b,{building:164372298,from:1,to:0,at:25.5},'convenience']],
   [6846944492,['DRINK',7.2,0x712127,{building:163553688,from:18,to:0,at:7.3}]],
   [4281086291,['Crédit Agricole',6,0x1f7f86,{building:163553701,from:3,to:0,at:62.2}]],
   [4281086292,['Мед-Сервіс',7.8,0x2b5fa8,{building:163553701,from:3,to:0,at:35.1}]],

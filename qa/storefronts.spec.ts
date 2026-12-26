@@ -161,7 +161,7 @@ test('Panorama connects the rounded entrance to the paved square over a walkable
 test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
   const expected=new Map<number,[number,string]>([
     [4045571651,[167771403,'Ломбард']],
-    [4233401991,[164033423,'Продукти']],
+    [4233401991,[164033423,'Торгівельний']],
     [4239175363,[112577419,'Перукарня']]
   ])
   const seen=new Set<number>()

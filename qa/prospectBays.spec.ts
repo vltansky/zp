@@ -3,6 +3,7 @@ import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import {fillBays,prospectBays,prospectExceptions,prospectStretch,prospectWalls} from '../src/prospectBays.ts'
+import {shopRows} from '../src/shopRows.ts'
 import {World as IndexWorld} from '../src/geography.ts'
 import {walls as indexWalls} from '../src/storefronts.ts'
 import {shopPaving} from '../src/shopPaving.ts'
@@ -97,7 +98,8 @@ test('bays stay on the stretch and clear of mapped doors',()=>{
   const named=new Set<number>()
   for(const b of index.city.buildings){
     const fronts:Map<Point,{center:number;width:number}[]>|undefined=prospectBays.get(b)
-    if(!fronts)continue
+    // The surveyed rows elsewhere: qa/shopRows.spec.ts.
+    if(!fronts||shopRows.some(row=>row.building===b.id))continue
     named.add(b.id)
     for(const [a,list] of fronts){
       assert.ok(a[0]>prospectStretch.from-80&&a[0]<prospectStretch.to+80,`${b.id} off the stretch`)
