@@ -23,17 +23,24 @@ try{
           const cache=await caches.open('zp-mobile-survey-v1')
           return await cache.match('/zp/map-cache/city')&&await cache.match('/zp/map-cache/cover')&&!!await cache.match('/zp/model-cache/tavria')
         })
+        // On mobile the city appears before pedestrians. Wait for their cache
+        // write so a reload cannot race the cold download.
+        await page.waitForFunction(async()=>!!await (await caches.open('zp-mobile-survey-v1')).match('/zp/model-cache/people'),undefined,{timeout:120000})
         const requests=[]
-        await page.route(phone?/\/(city-|cover-|tavria\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
+        await page.route(phone?/\/(city-|cover-|tavria\.|people\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
           requests.push(route.request().url())
           return route.abort()
         })
         await page.reload({waitUntil:'domcontentloaded'})
         const warm=await ready()
+        await page.waitForFunction(()=>sim.foot.people.length>0&&sim.traffic.cars.length>0,undefined,{timeout:120000})
         assert.deepEqual(requests,[])
         assert.deepEqual(errors,[])
         const stats=await page.evaluate(()=>window.sim?.district.workerStats)
-        assert.ok(stats.cached>0,'reused generated spawn blocks')
+        // Mobile builds the spawn on the main thread before activating the
+        // terrain worker. Only worker-generated pages can have cache hits.
+        if(phone&&!stats.used)assert.ok(await page.evaluate(()=>sim.district.pages.size>0),'rendered spawn blocks')
+        else assert.ok(stats.cached>0,'reused generated spawn blocks')
         assert.equal(stats.failed,false)
         console.log({phone,cold,warm,stats})
       }finally{await page.close()}

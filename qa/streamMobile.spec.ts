@@ -78,6 +78,16 @@ test('both devices cache only immutable maps, replace old versions, reject corru
   await stored('/zp/map-cache/'+region,1)
   await load(region,1)
   assert.equal(downloads,8,'negative district coordinates share a versioned slot')
+  for(const variant of ['', '.mobile']){
+    const people='/zp/assets/people'+variant+'.glb-abcdefgh.bin'
+    const before=fetch.mock.callCount()
+    await (await cachedFetch(people)).arrayBuffer()
+    const key='/zp/model-cache/people'
+    for(let i=0;i<100&&slots.get(key)?.headers.get('x-map-url')!==people;i++)await wait(5)
+    assert.equal(slots.get(key)?.headers.get('x-map-url'),people)
+    await (await cachedFetch(people)).arrayBuffer()
+    assert.equal(fetch.mock.callCount(),before+1,'reuse the matching pedestrian mesh')
+  }
   t.mock.method(cache,'match',async()=>{throw Error('storage disabled')})
   assert.equal(gunzipSync(await load('city',3)).toString(),'3')
   assert.equal(downloads,9)
