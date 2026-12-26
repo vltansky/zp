@@ -1,3 +1,4 @@
+import {lighthouse} from './khortytsia/plans/belvederes.ts'
 import {figure} from './riverGranite.ts'
 import type {World,Cell} from './geography.ts'
 
@@ -13,7 +14,19 @@ export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void
     const x=cell.i*128+(i+random())*4,z=cell.j*128+(j+random())*4
     const dx=w.height(x+1,z)-w.height(x-1,z),dz=w.height(x,z+1)-w.height(x,z-1)
     const rise=Math.hypot(dx,dz)/2
-    if(w.wet(x,z)||w.pierAt(x,z))continue
+    if(w.pierAt(x,z))continue
+    if(w.wet(x,z)){
+      // The eastern bench carries joints several metres past the waterline.
+      // Use spatial noise, not the talus RNG. Inland blockers must stay put.
+      if(x> -2480&&x< -2180&&z> -965&&z<565&&Math.hypot(x-lighthouse.p[0],z-lighthouse.p[1])>7){
+        const joint=Math.sin(z*.102+x*.32)+.46*Math.cos(z*.64-x*.4)
+        if(joint>.12&&w.height(x,z)===14.5){
+          const r=.54+joint*1.18
+          emit({x,z,y:14.5,r,angle:.62+.16*Math.sin(z),height:.16+.19*joint,shade:.62+.21*joint})
+        }
+      }
+      continue
+    }
     const ledge=rise>.48,edge=w.wet(x+4,z)||w.wet(x-4,z)||w.wet(x,z+4)||w.wet(x,z-4)
     if(!ledge&&!edge&&random()>.12)continue
     const r=ledge?.30+random()*.85:edge?.14+random()**2*.74:.11+random()*.34

@@ -96,10 +96,8 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   city.buildings.push(...read('garageSurvey'),...surveyedHomes(read('homeSurvey')))
   // Append the supplementary survey without replacing hand-edited city geometry.
   city.areas.push(...read('hardscape'))
-  // Sand excludes generic plantings. Retain satellite peaks on wooded
-  // island beaches only, before the ground and street workers split.
-  const shores=new Set(read('islandPaths').sand.map(p=>p.join(',')))
-  for(const area of city.areas)if(area.type==='sand'&&shores.has(area.p[0].join(',')))area.woodedShore=true
+  const {sand,strands}=read('islandPaths')
+  city.islandBanks={sand,strands,rim:read('islandRim')}
   const {plans,sites}=read('playgrounds')
   // Period tram shelters share scene placement without entering the bus inventory.
   city.details=read('details').concat(sites,read('tramShelters'))
@@ -119,7 +117,7 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   city.lots=lotPages(read('homeFences'))
   city.trees=withYardTrees(survey,crowns,includeFill?read('canopyFill').concat(read('islandTrees')):[])
   if(resolveCrowns)city.trees=withAvenueTrees(city.trees,city.roads,read('avenueTrees'))
-  city.trees.low=read('yardCover')
+  city.trees.low=read('yardCover').concat(read('islandBrush'))
   city.trees.woodland=read('woodland')
   city.trees.gardens=patches.map(([x,z,k])=>[x,z,k])
   city.scenery=read('edgeScenery')

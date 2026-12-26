@@ -1,3 +1,4 @@
+import {withIslandBanks} from './khortytsia/banks.ts'
 import {lotBlocked} from './lotFence.ts'
 import {climbs,type Climb} from './fenceClimb.ts'
 import {barrierHeight} from './barrierStyle.ts'
@@ -287,7 +288,7 @@ export class World {
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
-    city=withLanes(city)
+    city=withIslandBanks(withLanes(city))
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city)))))))))))))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){

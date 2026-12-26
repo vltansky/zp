@@ -197,7 +197,7 @@ test('Sovutyna descends through a wooded hollow between the Sich and the mast ri
 test('island sand and wooded approaches retain crown evidence without planting open city beaches',async()=>{
   const {islandTrail}=await import('../src/khortytsia/trails.ts')
   const {decodeCrowns}=await import('../src/treeSurvey.ts')
-  const beaches=city.areas.filter(a=>a.type==='sand'&&a.woodedShore)
+  const beaches=w.city.areas.filter(a=>a.type==='sand'&&a.woodedShore)
   assert.equal(beaches.length,24)
   assert.ok(!beaches.some(a=>a.p[0][0]===-1255.49))
   const trails=new Set(city.roads.filter(islandTrail).map(r=>r.id))
@@ -212,5 +212,36 @@ test('island sand and wooded approaches retain crown evidence without planting o
   }
   for(const [u,v] of [[-2440,-504],[-3800,2160],[-4200,-430],[-2580,-600]]){
     assert.ok(extra.some(([x,z])=>Math.hypot(x-u,z-v)<80),`no canopy at ${u},${v}`)
+  }
+})
+
+test('sand gives way to a wooded terrace below the Turplyazh cliff',async()=>{
+  const {inArea}=await import('../src/geography.ts')
+  const sand=w.city.areas.filter(a=>a.woodedShore)
+  const sandy=(x:number,z:number)=>sand.some(a=>inArea(x,z,a))
+  assert.ok(sandy(-3815,2153))
+  assert.ok(!sandy(-3804,2142),'grass and shade behind the strand')
+  assert.ok(w.height(-3804,2142)<17)
+  assert.ok(w.height(-3784,2122)>w.height(-3804,2142)+6)
+})
+
+test('the eastern ledges leave the existing drilled stone isolated',async()=>{
+  const {lighthouse}=await import('../src/khortytsia/plans/belvederes.ts')
+  const [a,b]=lighthouse.p
+  assert.ok(!w.formations.some(s=>Math.hypot(s.x-a,s.z-b)<15))
+  const shelves=[...w.cells.values()].flatMap(c=>c.rocks??[]).filter(s=>w.wet(s.x,s.z))
+  assert.ok(shelves.some(s=>s.r>1&&Math.hypot(s.x+2380,s.z+523)<50))
+  assert.ok(shelves.every(s=>Math.hypot(s.x-a,s.z-b)>7))
+  assert.ok(shelves.every(s=>s.height<=.44&&!w.pierAt(s.x,s.z)))
+})
+
+test('long beach chords have one irregular edge shared by water and sand',()=>{
+  const onRim=([x,z]:Point)=>x> -3859&&x< -3810&&Math.abs(z-2118.84-(x+3859.25)*43.03/49.55)<2.2
+  const water=w.city.areas.filter(a=>a.type==='water').flatMap(a=>[a.p,...a.holes??[]]).flat().filter(onRim)
+  const sand=w.city.areas.filter(a=>a.woodedShore).flatMap(a=>a.p).filter(onRim)
+  assert.ok(water.length>=10)
+  for(const [x,z] of water){
+    assert.ok(sand.some(([u,v])=>Math.hypot(x-u,z-v)<.18))
+    assert.equal(w.height(x,z),14.5)
   }
 })

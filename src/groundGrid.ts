@@ -1,4 +1,4 @@
-import {islandTrail,paintTrail} from './khortytsia/trails.ts'
+import {islandTrail,paintTrail,paintStrand} from './khortytsia/trails.ts'
 import {rainbowApron,rainbowFoot} from './parkPlan.ts'
 import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
 import {dkApron,dkWalk} from './dkCourt.ts'
@@ -190,6 +190,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.fillStyle=surface==='gravel'?'#200000':a.parking&&surface!=='paving_stones'?'#00d01b':asphaltSquare(a)?'#00ea00':col
     g.beginPath();pointPath(g,a.p,true)
     a.holes?.forEach(h=>pointPath(g,h,true));g.fill('evenodd')
+    if(a.woodedShore&&cell.water.length)paintStrand(g,a.p,x,z,(u,v)=>w.wet(u,v))
   }
   if(cell.i===-9&&cell.j===-12){
     g.beginPath();pointPath(g,damYardsAsphalt,true)

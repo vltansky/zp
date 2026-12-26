@@ -33,24 +33,44 @@ type Tree={
 }
 
 export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:Tree){
-  const {x,y,z,h,a,clearance,column,diameter,scenery,species,tint,width,spread}=tree
+  const {x,y,z,h,a,column,diameter,scenery,species,tint,spread}=tree
+  let {width,clearance}=tree
+  const shore=diameter&&!column&&!scenery&&species!==Species.fir&&species!==Species.poplar&&h>5&&w.near(x,z).areas.some(p=>p.woodedShore)
+  // Lean from the root towards open water. The base remains the collision
+  // anchor in the near mesh and in the coarser silhouette.
+  let dx=0,dz=0
+  if(shore){
+    dx=Number(w.wet(x+23,z))-Number(w.wet(x-23,z))
+    dz=Number(w.wet(x,z+23))-Number(w.wet(x,z-23))
+    const lean=(.09+.25*Math.sin(a*5)**2)/Math.max(1,Math.hypot(dx,dz))
+    dx*=lean;dz*=lean
+    if(dx||dz){
+      width=Math.max(width,h*(.91+.28*Math.sin(a*6)**2))
+      clearance=Math.max(clearance,Math.min(3.4,h*.26))
+    }
+  }
   const near=lod===0,narrow=species===Species.poplar,crown=h-clearance
   const solid=near&&!scenery&&(h>4||diameter&&h===4)
   const trunk=h*.35+clearance*.79
   const birch=species===Species.birch,girth=(birch?.021:.03)*h
   if(solid){
     const q=new T.Quaternion().setFromAxisAngle(up,a)
+    if(dx||dz)q.premultiply(new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize()))
     // Poplars and slim white birches keep one straight stem in the crown.
-    batch.stamp(column||species===4||narrow||birch?flaredTrunk:crownStem,birch?birchBark:wood,x,y+trunk*.44,z,girth,trunk,girth,
+    batch.stamp(column||species===4||narrow||birch?flaredTrunk:crownStem,birch?birchBark:wood,x+dx*trunk*.44,y+trunk*.44,z+dz*trunk*.44,girth,trunk*Math.sqrt(1+dx*dx+dz*dz),girth,
       q,birch?0xffffff:0xf2ead8)
-    if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
+    if(!dx&&!dz&&!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
     blocks.push([x,z,h*.014])
     rootSoil(batch,w.height,x,z,h*.03,a)
     batch.shadow(x,y,z,h*.19)
+  }else if(dx||dz){
+    const q=new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize())
+    batch.stamp(flaredTrunk,wood,x+dx*trunk*.44,y+trunk*.44,z+dz*trunk*.44,girth,trunk*Math.sqrt(1+dx*dx+dz*dz),girth,q,0xc8b399)
   }else{
     // Subpixel stems in distant pages share the existing street furniture batch.
     batch.block(x,y+trunk*.44,z,h*.021,trunk,h*.021,birch?0xb0a58f:0x48382a,a)
   }
+  const cx=x+dx*trunk*.86,cz=z+dz*trunk*.86
   const detailed=near&&h>=4
   const card=detailed?unifiedBackedCard:unifiedCanopyCard
   const planes=crownPlanes(species,near)
@@ -65,15 +85,15 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     if(i===2&&detailed&&species===Species.fir){
       spruceTips(batch,x,y+clearance,z,span,diameter,q)
     }else if(i===2&&detailed){
-      batch.stamp(crownWood,limbBark,x,y+clearance+span*.48,z,diameter,span,diameter*encodeShoots(species,clearance),q,0xd6c8b2)
-      batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,
+      batch.stamp(crownWood,limbBark,cx,y+clearance+span*.48,cz,diameter,span,diameter*encodeShoots(species,clearance),q,0xd6c8b2)
+      batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,cx,y+clearance+span*.48,cz,diameter,span,
         diameter*encodeShoots(species,clearance),q,tint)
     }else{
-      batch.stamp(card,unifiedLeaves,x,y+clearance+span*.48,z,narrow?diameter/.16:diameter,span,encodeSpecies(species),q,tint)
+      batch.stamp(card,unifiedLeaves,cx,y+clearance+span*.48,cz,narrow?diameter/.16:diameter,span,encodeSpecies(species),q,tint)
     }
   }
   // Upright cards vanish edge-on under the map camera.
   if(batch.overhead&&h>=2)batch.stamp(narrow||column?overheadColumn:overheadSprays,shootLeaves,
-    x,y+clearance+crown*.48,z,width,crown,width,new T.Quaternion().setFromAxisAngle(up,a+.7),tint)
+    cx,y+clearance+crown*.48,cz,width,crown,width,new T.Quaternion().setFromAxisAngle(up,a+.7),tint)
   if(lod<2)batch.shadow(x,y,z,width*.96)
 }

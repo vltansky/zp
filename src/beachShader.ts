@@ -9,7 +9,9 @@ export const beachTint=`
  vec3 tide=textureLod(map,vMapUv,log2(densityBeach)+2.65).rgb;
  float swash=smoothstep(.008,.23,tide.r*(1.-tide.g)*tide.b+noiseVal.g*.059);
  vec3 golden=grainsBeach*vec3(.89,.78,.73)*(.69+sandNoise*.93);
- golden=mix(golden,golden*vec3(.45,.43,.41),swash);
+ float drift=smoothstep(.04,.22,groundMask.g-groundMask.b);
+ golden=mix(golden,golden*vec3(.45,.43,.41),max(swash,drift));
+ golden*=1.-.44*drift;
  surf=mix(surf,golden,beachWeight);
  shade=mix(shade,1.,beachWeight*.8);
 `

@@ -30,7 +30,8 @@ def recover(city, folder):
     label = labels[(-748-top)//4, (-2568-left)//4]
     assert label and not labels[(-162-top)//4, (-19-left)//4] == label
     island = labels == label
-    woods = mask(areas({'wood'})) | (nd.distance_transform_edt(~water)<55)
+    shore = nd.distance_transform_edt(~water)*4
+    woods = mask(areas({'wood'})) | (shore<220)
     exclude = areas({'pitch','parking','pedestrian','palisade'})
     exclude.extend(Polygon(b['p']).buffer(5) for b in city['buildings'])
     exclude.extend(LineString(r['p']).buffer(r['w']/2+3) for r in city['roads'])
@@ -43,7 +44,11 @@ def recover(city, folder):
     green = greenness([-4114,-3336,7331,7227], left+2+x*4, top+2+z*4)
     cover = (height>=5) & ((green>=7) | ((left+2+x*4 < -4114) & (height>=7)))
     supported = nd.uniform_filter(cover.astype(float),3)>.54
-    y,x = np.nonzero(allowed & supported & cover & (height>=6))
+    # The forest edge opens towards the water, so a 3x3 window often
+    # contains more empty beach than canopy. Require matching CHM heights
+    # in both years instead of discarding the last row of broad crowns.
+    edge = (shore<64) & (top+2+z*4<2540) & (height>=6) & (nd.uniform_filter((height>=4).astype(float),3)>.32)
+    y,x = np.nonzero(allowed & ((supported & cover & (height>=6)) | edge))
     points = np.column_stack((left+2+x*4, top+2+y*4))
     survey = json.loads((ROOT/'trees.json').read_text())
     existing = [(128*i+a*.5+.25,128*j+b*.5+.25) for i,j,page in survey['pages']
@@ -51,7 +56,7 @@ def recover(city, folder):
     existing.extend(p[:2] for p in json.loads((ROOT/'canopyFill.json').read_text()))
     existing.extend(p[:2] for p in survey['nodes'])
     # Preserve more detail along the river and in the wooded ravines.
-    spacing = np.where((nd.distance_transform_edt(~water)[y,x]<55) | (points[:,1]<0), 8, 12)
+    spacing = np.where(edge[y,x], 5.5, np.where((shore[y,x]<220) | (points[:,1]<0), 8, 12))
     free = cKDTree(existing).query(points)[0]>=spacing
     # Highest supported sample wins within each gap, north then west
     # for ties. Thin across page boundaries before packing into city cells.
@@ -64,10 +69,24 @@ def recover(city, folder):
         h = int(height[y[k],x[k]])
         result.append([int(a),int(b),h,min(10,round(h*.86))])
         free[tree.query_ball_point(points[k],spacing[k])] = False
-    return result
+    # Lower peaks at the woodland margin read as overlapping shrubs.
+    # Keep meadows open. Runtime lowCover rejects paths and occupied roots.
+    mixed = nd.uniform_filter((height>=4).astype(float),5)
+    under = allowed & (height>=2) & (mixed>.17) & (mixed<.86)
+    under &= shore<96
+    rows,cols = np.nonzero(under)
+    brush = []
+    for row,col in zip(rows,cols):
+        a,b = int(left+2+col*4), int(top+2+row*4)
+        seed = (a*73856093 ^ b*19349663) & 65535
+        if b>2600 or seed%5>2: continue
+        brush.append([round(a+(seed%31-15)/12,1),round(b+((seed//31)%31-15)/12,1),
+                      min(25,int(height[row,col])*4+seed%7),19+seed%27])
+    return result,brush
 
 
 if __name__=='__main__':
-    rows = recover(json.loads((ROOT/'city.json').read_text()), Path(sys.argv[1]))
-    print(len(rows),'secondary peaks')
+    rows,brush = recover(json.loads((ROOT/'city.json').read_text()), Path(sys.argv[1]))
+    print(len(rows),'secondary peaks',len(brush),'low patches')
+    (ROOT/'islandBrush.json').write_text(json.dumps(brush,separators=(',',':'))+'\n')
     (ROOT/'islandTrees.json').write_text(json.dumps(rows,separators=(',',':'))+'\n')

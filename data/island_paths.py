@@ -1,5 +1,6 @@
 """Select unpaved paths and sandy shores on the connected land of the Sich."""
 import json
+from island_strand import shared_rim, strand
 from pathlib import Path
 
 from shapely import Point, Polygon, box, get_parts, union_all
@@ -13,6 +14,7 @@ island = next(a for a in get_parts(land) if a.contains(Point(-2568,-748)))
 paths = sorted({r['id'] for r in city['roads'] if r['type']=='path'
                 and not r.get('bridge') and not r.get('surface') and island.contains(Point(r['p'][0]))})
 sand = []
+strands = []
 for area in city['areas']:
     if area['type']!='sand':
         continue
@@ -21,4 +23,7 @@ for area in city['areas']:
     # have no way ids, so identify them by the original first vertex.
     if p.intersection(island).area>p.area*.25:
         sand.append(area['p'][0])
-(root/'islandPaths.json').write_text(json.dumps(dict(paths=paths,sand=sand),separators=(',',':'))+'\n')
+        strands.append(strand(p,island.exterior))
+rim = shared_rim(city['areas'],sand,strands)
+(root/'islandRim.json').write_text(json.dumps(rim,separators=(',',':'))+'\n')
+(root/'islandPaths.json').write_text(json.dumps(dict(paths=paths,sand=sand,strands=strands),separators=(',',':'))+'\n')

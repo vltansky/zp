@@ -48,6 +48,7 @@ function broken(detail:number){
 export const slabs=broken(3)
 const grit=broken(0),chips=broken(1),spray=new T.PlaneGeometry()
 export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
+  if(lod<2)drift(w,cell,batch,lod)
   const shore=random(key(cell.i,cell.j)^1844)
   if(lod<2&&cell.stone){
     for(let k=0;k<1024;k++){
@@ -72,6 +73,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   }
   const rng=random(key(cell.i,cell.j)^573211)
   if(lod===0)for(const {x,z,r,shade} of cell.rocks??[]){
+    if(w.wet(x,z))continue
     // Fine scree is decorative. Keep it rooted below the walking surface
     // and clear of surveyed paths, even when the coarse rock lies uphill.
     const n=3+Math.floor(rng()*7)
@@ -100,17 +102,25 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   }
   for(const {x,z,y,r,height,angle,shade,face} of cell.rocks??[]){
     if(face){
+      const ribs=x< -3500&&z< -850
+      const stairs=x> -3517&&x< -3200&&z< -1100
+      const quarry=x> -2420&&x< -2300&&z> -500&&z< -310
       // Overlapping blocks follow the cliff normal and retain their skyline at every LOD.
       for(let i=0;i<3;i++){
-        const a=angle+.17*Math.sin(x+i),offset=(i-1)*r*.63
+        const a=(ribs?-.84:quarry?1.38:angle)+.1*Math.sin(x+i),offset=(i-1)*r*.63
         const q=new T.Quaternion().setFromEuler(new T.Euler(-.095,a,.06*i-.04,'YXZ'))
         const tint=shade*(.81+.25*Math.cos(z*4+i))
-        batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*.24,z-Math.sin(a)*offset,
-          r*.61,height*(.86+.21*Math.sin(x*3+i)),r*1.18,q,new T.Color(tint*.88,tint*.94,tint))
+        batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*(stairs?.15+.16*i:.24),z-Math.sin(a)*offset,
+          r*(ribs?.48:.66),height*(ribs?1.36:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
       }
       continue
     }
     if(lod>0&&r<.3)continue
+    if(y===14.5&&r>.5&&w.wet(x,z)){
+      const q=new T.Quaternion().setFromEuler(new T.Euler(.04,angle,-.045,'YXZ'))
+      batch.stamp(chips,granite,x,y,z,r*1.5,height,r*.84,q,new T.Color(shade,shade*.94,shade*.89))
+      continue
+    }
     const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
     batch.stamp(lod===0&&r>.31?slabs:chips,granite,x,y-.23*height,z,r*1.22,height,r,q,new T.Color(shade,shade,shade))
     if(lod===0&&r>.28)batch.shadow(x,y,z,r*3.45,r*2.73,angle)
@@ -151,4 +161,34 @@ export function permanentGranite(w:World){
   }
   for(const batch of groups.values())result.add(batch.finish(true))
   return result
+}
+
+// Sample the water side of each beach only. Each fragment owns its
+// landing point, not its source segment, so nudged chips cross tile seams.
+function drift(w:World,c:Cell,batch:Batch,lod:number){
+  const left=c.i*128,top=c.j*128
+  for(const {woodedShore,p} of c.areas){
+    if(!woodedShore)continue
+    for(let i=0;i<p.length;i++){
+      const [a,b]=p[i],[u,v]=p[(i+1)%p.length]
+      if(Math.max(a,u)<left-3||Math.min(a,u)>left+131||Math.max(b,v)<top-3||Math.min(b,v)>top+131)continue
+      const n=Math.ceil(Math.hypot(u-a,v-b)/.65)
+      for(let k=0;k<n;k++){
+        const x=a+(u-a)*k/n,z=b+(v-b)*k/n
+        if(!w.wet(x+.5,z)&&!w.wet(x-.5,z)&&!w.wet(x,z+.5)&&!w.wet(x,z-.5))continue
+        const rng=random(Math.round(x*1181+z*739))
+        const shoal=Math.sin(x*.74+z*.24)+.7*Math.cos(z*.84-x*.32)
+        if(shoal<-.3)continue
+        const r=.05+rng()**4*(.2+.23*shoal)
+        if(lod>0&&r<.25)continue
+        const px=x+(rng()-.5)*2.4,pz=z+(rng()-.5)*2.4
+        if(px<left||px>=left+128||pz<top||pz>=top+128||w.pierAt(px,pz))continue
+        const y=w.height(px,pz)
+        if(y>15)continue
+        const q=new T.Quaternion().setFromEuler(new T.Euler(.13,rng()*6.28,.16,'YXZ'))
+        const value=.48+rng()*.68
+        batch.stamp(r>.21?chips:grit,granite,px,y,pz,r*1.26,r*.65,r,q,new T.Color(value,value*.93,value*.82))
+      }
+    }
+  }
 }
