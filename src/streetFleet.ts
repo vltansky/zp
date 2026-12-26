@@ -76,7 +76,7 @@ async function load(url:string,length:number,name:string){
       box.min.x=c.x-half;box.max.x=c.x+half
       hang(box);return
     }
-    if(url===estate&&m.name==='Body')coat(m,'aged')
+    if(url===estate&&m.name==='Body')coat(m,'aged',[.08,.127,.279])
     if(url===octavia&&m.name==='glass.002')coat(m,'glazing')
     if(url===octavia&&m.name==='primary')coat(m,'paint')
     if(url===octavia&&c.y<.4&&Math.abs(c.z)>1){
@@ -292,6 +292,9 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     if(!(o instanceof T.Mesh))return
     const m=o.material as T.MeshStandardMaterial
     const paint=['CarBody','ZAZ enamel','material_12','.019','primary'].includes(m.name)
+    // The blue shell of the Nexia and the 2104 is one atlas with trim and
+    // lamps. The shader repaints only its enamel, see `enamel` in carFinish.ts.
+    const tinted=paint||Boolean(m.userData.enamel)
     const raw=paint||m.name==='Windows'?m.clone():m
     if(m.name==='Windows'){
       coat(raw,'glass')
@@ -322,19 +325,19 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       if(!wheel)wheels.set(key,wheel={hub,box:new T.Box3(),disc:new T.Matrix4(),spin:new T.Matrix4()})
       o.geometry.computeBoundingBox()
       wheel.box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
-      addPart(o.geometry,material,solid,o.matrixWorld.clone(),paint,wheel)
+      addPart(o.geometry,material,solid,o.matrixWorld.clone(),tinted,wheel)
       return
     }
     // Coated shaders read local `position` as `bodyPos`; avoid baking non-identity transforms.
     const coated=Boolean(material.defines&&'USE_CLEARCOAT' in material.defines)
     const matrix=o.matrixWorld.clone()
     if(Array.isArray(o.material)||matrix.determinant()<=0||(coated&&!isIdentity(matrix))){
-      addPart(o.geometry,material,solid,matrix,paint)
+      addPart(o.geometry,material,solid,matrix,tinted)
       return
     }
-    const key=`${materialKey(material)}|${solid?1:0}|${paint?1:0}|${attrLayout(o.geometry)}`
+    const key=`${materialKey(material)}|${solid?1:0}|${tinted?1:0}|${attrLayout(o.geometry)}`
     let bin=rigidBins.get(key)
-    if(!bin)rigidBins.set(key,bin={material,solid,paint,items:[]})
+    if(!bin)rigidBins.set(key,bin={material,solid,paint:tinted,items:[]})
     bin.items.push({geometry:o.geometry,matrix})
   })
   const occDone=Boolean((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)

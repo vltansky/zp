@@ -28,7 +28,7 @@ const view=q.get('view')??'front',hour=+(q.get('hour')??14),row=q.has('row')
 const dist=+(q.get('dist')??(row?14:view==='wheel'?2.1:6.2))
 const speed=+(q.get('speed')??0)/3.6
 // Middle of each `shape` band in movingCars.ts, one per traffic model.
-const shapes=[.11,.345,.54,.695,.825,.9,.95,.99]
+const shapes=[.075,.24,.385,.55,.695,.75,.93,.995]
 
 const canvas=document.querySelector('canvas')!
 const renderer=new T.WebGLRenderer({canvas,antialias:true})

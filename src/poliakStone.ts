@@ -140,7 +140,14 @@ export function balcony(f:Face,x:number,y:number,w:number,style:Balcony,lod:Lod)
     const l=x+s*a,r=x+s*b
     const wall=(a:Vertex,b:Vertex,c:Vertex,e:Vertex,col:number)=>s>0?f.poly(a,b,c,e,col,.82):f.poly(b,a,e,c,col,.82)
     wall([l,y,1.034],[l,y,0],[r,y+sill,0],[r,y+sill,d],tint)
-    wall([r,y+sill,d],[r,y+sill,0],[r,y+2.74,0],[r,y+2.74,d],0x647079)
+    // The return is a sash like the front, not a painted sheet.
+    const glazed:Vertex[]=[[r,y+sill,d],[r,y+sill,0],[r,y+2.74,0],[r,y+2.74,d]]
+    const [p0,p1,p2,p3]=s>0?glazed:[glazed[1],glazed[0],glazed[3],glazed[2]]
+    const pane=f.batches.glass,u=(metal?2:3)/4,v=1-(metal?1:2)/4
+    f.vertex(pane,p0,glass,u+.0025,v+.0025,.82);f.vertex(pane,p1,glass,u+.2475,v+.0025,.82)
+    f.vertex(pane,p2,glass,u+.2475,v+.2475,.82);f.vertex(pane,p3,glass,u+.0025,v+.2475,.82)
+    pane.quad()
+    pane.rooms?.balcony(pane.positions.length/3,0,0)
     f.panel(r,y+sill,.075,2.75-sill,d+.025,tint)
   }
   if(lod===2)return

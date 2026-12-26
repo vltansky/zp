@@ -22,6 +22,21 @@ export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number){
   }
 }
 
+// A camera balances its white for the sun, so buff and grey plaster in full
+// sun reads b* 3 to 10 in the August 2016 panoramas and read 7 to 16 here.
+// Take half of the sun's tint off walls and trim, as the asphalt does. A low
+// orange sun, cloud and the lamps below keep their own colour.
+const wallBalance=`
+    #if NUM_DIR_LIGHTS > 0
+    {
+      vec3 key=max(directionalLights[0].color,vec3(.0001));
+      float balance=.55*smoothstep(.8,2.6,key.g)*smoothstep(.2,.36,key.b/key.r);
+      vec3 neutral=mix(vec3(1.),dot(key,vec3(.2126,.7152,.0722))/key,balance);
+      reflectedLight.directDiffuse*=neutral;
+      reflectedLight.directSpecular*=neutral;
+    }
+    #endif`
+
 type Program=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0]
 // The ground has baked pools and no sampler to spare, so it skips the wash.
 export function porchShader(s:Program,lens=false,wash=true){
@@ -33,6 +48,7 @@ export function porchShader(s:Program,lens=false,wash=true){
     ${wash?'uniform sampler2D lampWash;uniform vec2 lampCorner;uniform float lampPower;':''}
   `+s.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
+    ${wash?wallBalance:''}
     vec3 porchPosition=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
     vec3 porchNormal=transpose(mat3(viewMatrix))*normal;
     ${wash?lampWash:''}

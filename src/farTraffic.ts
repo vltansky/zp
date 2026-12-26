@@ -168,7 +168,7 @@ const place=`
   }`
 
 // Same street mix as the simulated cars, without the per-model wear.
-const paints=[0xd9d7cf,0xd9d7cf,0x9fa3a6,0x9fa3a6,0x4a4d52,0x1d1e21,0x3b2437,0x6e1a22,0x1f2f4a,0x2b5a63,0xc9b991,0x5d84a3].map(n=>new T.Color(n))
+const paints=[0xeeede8,0xeeede8,0xeeede8,0x9fa3a6,0x9fa3a6,0x4a4d52,0x1d1e21,0x1d1e21,0x6e1a22,0x1f2f4a,0xc9b991,0x5d84a3].map(n=>new T.Color(n))
 
 export function* farTraffic(world:World,lanes:Lane[],capacity:number){
   const roads=yield* farRoads(world,lanes)

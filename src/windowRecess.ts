@@ -8,6 +8,7 @@ export const recessedGlass=`
   float recessShade=1.;
   vec3 lining=vec3(0.);
   vec2 pixel=fwidth(vMapUv)*4.;
+  float sunReveal=1.;
   if(roomCode.w>.5){
     vec3 view=cameraPosition-sitePos;
     float reach=1.-smoothstep(32.,64.,length(view));
@@ -36,6 +37,22 @@ export const recessedGlass=`
     // a seam at the edge of a jamb leaks bright neighbouring windows.
     glassUv=(floor(vMapUv*4.)+.01+.98*clamp(end,0.,1.))*.25;
   }
+  #if NUM_DIR_LIGHTS > 0
+  // The lintel and the jamb on the sun's side shade the pane. The shadow map
+  // is too coarse for a reveal of a hand's width, so trace it to the opening.
+  if(roomCode.x>0.){
+    vec3 face=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
+    vec3 key=transformDirectionByInverseViewMatrix(directionalLights[0].direction,viewMatrix);
+    float facing=dot(key,face),near=1.-smoothstep(70.,130.,length(cameraPosition-sitePos));
+    if(facing>.02&&near>0.){
+      vec2 dim=.025*roomCode.xy;
+      vec2 at=(fract(glassUv*4.)-.01)/.98*dim+vec2(dot(key,vec3(face.z,0.,-face.x)),key.y)/facing*(roomCode.w>.5?.15:.1);
+      vec2 soft=vec2(.012)+pixel*dim;
+      vec2 lit=smoothstep(-soft,soft,min(at,dim-at));
+      sunReveal=mix(1.,lit.x*lit.y,near*paneCoverage);
+    }
+  }
+  #endif
   vec4 surface=textureGrad(map,glassUv,dFdx(vMapUv),dFdy(vMapUv));
   vec4 lightsAtGlass=textureGrad(emissiveMap,glassUv,dFdx(vMapUv),dFdy(vMapUv));
   ${dressedSurface}
@@ -45,4 +62,10 @@ export const recessedGlass=`
 
 export const recessedLights=`
   totalEmissiveRadiance*=lightsAtGlass.rgb*paneCoverage*recessShade;
+`
+
+export const recessedSun=`
+  reflectedLight.directDiffuse*=sunReveal;
+  reflectedLight.directSpecular*=sunReveal;
+  #include <lights_fragment_end>
 `

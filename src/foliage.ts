@@ -150,7 +150,7 @@ const paleLeaf='{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffus
 // stands next to a fresh one, so the range is wide.
 const crownTone='(hue>0.?mix(vec3(1.),vec3(1.11,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
 // Light passing through a leaf comes out green, not yellow.
-const throughLeaf='vec3(.72,.9,.4)'
+const throughLeaf='vec3(.58,.88,.3)'
 
 // The outline of a crown, for the shoots and for the detailed leaves, so that a
 // tree keeps its shape on the way to the player. The instance names its species

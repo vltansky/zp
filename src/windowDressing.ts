@@ -90,9 +90,11 @@ export const dressedSurface=`
         float shelf=sin(along*4.3+sitePos.y*.7)*sin(along*1.7+sitePos.y*2.1);
         dim=mix(vec3(.05,.056,.065),vec3(.19,.185,.178),smoothstep(.1,.5,shelf)*(1.-smoothstep(.55,.9,sash.y)));
       }else if(roomCode.w<-.5){
-        // The quad's colour tints solar glass. The cloth keeps its own.
-        dim=hallCurtain(along,sash.y,seed)/max(vColor.rgb,vec3(.1));
+        dim=hallCurtain(along,sash.y,seed);
       }
+      // The quad's colour tints solar glass. What stands behind keeps its own:
+      // a dark tint multiplied into a dim stairwell left it black at noon.
+      dim/=max(vColor.rgb,vec3(.1));
       behind=mix(behind,dim,daylight);
     }else behind=dressedPane(sash,seed,pixel,home,daylight);
     // Old painted timber next to replaced white plastic.

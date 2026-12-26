@@ -1,6 +1,6 @@
 import {porchShader} from './porchShader.ts'
 import {glow} from './lampGlow.ts'
-import {recessedGlass,recessedLights} from './windowRecess.ts'
+import {recessedGlass,recessedLights,recessedSun} from './windowRecess.ts'
 import {roomProjection} from './roomLight.ts'
 import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
@@ -69,6 +69,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       ${roomProjection}
     `+s.fragmentShader.replace('#include <map_fragment>',recessedGlass)
       .replace('#include <emissivemap_fragment>',recessedLights)
+      .replace('#include <lights_fragment_end>',recessedSun)
       .replace('#include <opaque_fragment>',windowLight)
     porchShader(s)
   }
@@ -86,16 +87,18 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     `+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition);
       vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+      // Tinted panes: dark when looked into, a mirror of the street along
+      // the side.
       float grazing=pow(1.-max(0.,dot(eye,normal)),3.);
       float distant=smoothstep(22.,35.,length(vViewPosition));
       if(gl_FrontFacing&&streetReady>.5){
         vec3 pos=carWorld();
         vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,.9),1.3).rgb;
         if(streetMix<1.)reflected=mix(textureLod(lastSky,boxRay(pos,ray,lastCenter,lastBox,.9),1.3).rgb,reflected,streetMix);
-        outgoingLight=mix(outgoingLight,reflected,(.24+.39*grazing)*(1.-distant));
+        outgoingLight=mix(outgoingLight,reflected,(.13+.72*grazing)*(1.-distant));
       }
       float side=1.-smoothstep(.09,.32,abs(transformDirectionByInverseViewMatrix(normal,viewMatrix).y));
-      diffuseColor.a=mix(.54+.12*side+.31*grazing,1.,distant);
+      diffuseColor.a=mix(.62+.08*side+.3*grazing,1.,distant);
       if(!gl_FrontFacing){
         outgoingLight*=.32;
         diffuseColor.a=.67;

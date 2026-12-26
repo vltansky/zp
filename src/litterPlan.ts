@@ -59,7 +59,7 @@ export function* planLitter(w:World,c:Cell){
     let tree=0
     for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.crowns)){
       if(++tree%12===0)yield
-      if(h>5)around(x,z,3,d*.42,[11,12])
+      if(h>5)around(x,z,7,d*.52,[11,12,12])
     }
   }
   yield
@@ -76,10 +76,37 @@ export function* planLitter(w:World,c:Cell){
     if(!isDrive(e.r)||e.r.bridge||e.r.w<5.4)continue
     yield
     const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
-    for(const side of [-1,1])for(let s=rnd()*15;s<e.len;s+=5+rnd()*17){
+    for(const side of [-1,1])for(let s=rnd()*15;s<e.len;s+=(5+rnd()*17)*(device.mobile?1:.45)){
       const o=side*(e.r.w/2-.1-rnd()*.3)
       if(c.edges.some(q=>q!==e&&isDrive(q.r)&&off(q,e.a[0]+u*s-v*o,e.a[1]+v*s+u*o)<q.r.w/2-.5))continue
       drop(e.a[0]+u*s-v*o,e.a[1]+v*s+u*o,pick(rnd()<.6?[11,12,11,13]:street),true)
+    }
+  }
+  // A leaf or a scrap here and there on open squares and lawns.
+  if(!device.mobile)for(let i=0;i<280;i++){
+    if(i%40===0)yield
+    drop(x0+rnd()*size,z0+rnd()*size,pick(rnd()<.62?[11,12,12]:street))
+  }
+  // Leaves and scraps drift to the rims of footways and to the foot of walls.
+  if(!device.mobile){
+    for(const e of c.edges){
+      if(isDrive(e.r)||e.r.bridge||!['footway','path','pedestrian'].includes(e.r.type))continue
+      yield
+      const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
+      for(let s=rnd()*6;s<e.len;s+=2+rnd()*7){
+        const o=(rnd()<.5?-1:1)*(e.r.w/2-.15+rnd()*.7)
+        drop(e.a[0]+u*s-v*o,e.a[1]+v*s+u*o,pick(rnd()<.72?[11,12,12]:street))
+      }
+    }
+    for(const b of c.buildings){
+      yield
+      for(let i=0;i<b.p.length;i++){
+        const [ax,az]=b.p[i],[bx,bz]=b.p[(i+1)%b.p.length],len=Math.hypot(bx-ax,bz-az)
+        for(let s=rnd()*7;s<len;s+=3+rnd()*8){
+          const o=(rnd()<.5?-1:1)*(.3+rnd()*.5)
+          drop(ax+((bx-ax)*s-(bz-az)*o)/len,az+((bz-az)*s+(bx-ax)*o)/len,pick(rnd()<.6?[11,12]:yard))
+        }
+      }
     }
   }
   plans.set(c,Float32Array.from(out))

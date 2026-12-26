@@ -32,7 +32,7 @@ const functions=`
     if(fade<=.001)return;
     vec2 cell=floor(p);
     float grain=blockSeed(cell+vec2(29.,.5));
-    vec2 halfWidth=stone?vec2(.0074,.014):ceramic?vec2(.008,.009):vec2(.0023,.006);
+    vec2 halfWidth=stone?vec2(.0074,.014):ceramic?vec2(.008,.009):vec2(.0052,.011);
     // Patchy sealant follows the seam, without moving the panel grid.
     float wear=0.;
     if(ceramic){
@@ -87,7 +87,9 @@ const functions=`
       colour*=1.-.59*wear*wear;
       rough-=.105*close;
     }
-    colour*=1.-seam*(stone?.46:ceramic?.5:.33);
+    // Seams were resealed one by one: some are a pale line, some black mastic.
+    float mastic=stone||ceramic?1.:.75+.75*blockSeed(floor(p+.5)+vec2(vBond.w,5.));
+    colour*=1.-seam*(stone?.46:ceramic?.5:.33*mastic);
     rough=mix(rough,.97,seam);
     // Perturb toward the inside of the bevel. Work in the same view
     // frame as Three's light evaluation and the courtyard lamps.

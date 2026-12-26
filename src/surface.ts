@@ -30,7 +30,7 @@ import dirt from '../assets/dirt_road_diffuse.png'
 import pavers from '../assets/herringbone_diffuse.png'
 import {aerial} from './aerial.ts'
 import {aerialSampling} from './aerialSampling.ts'
-import {lawnTone,lawnDetail,lawnRelief} from './lawnShader.ts'
+import {lawnTone,lawnDetail,lawnRelief,lawnRim} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {damp} from './wetness.ts'
@@ -69,6 +69,47 @@ float groundNoise(vec2 p){
   return mix(mix(groundHash(i),groundHash(i+vec2(1.,0.)),f.x),mix(groundHash(i+vec2(0.,1.)),groundHash(i+1.),f.x),f.y);
 }
 `
+// One scan block differs from the next in hue, hardly in lightness, and paving
+// loses its hue below. The red to green ratio is constant within a block: read
+// it as the block's own tone. The mean is 1, and mipmaps fade it far away.
+const paverTone=`
+vec3 paverTone(vec3 c){return c*mix(1.3,.72,smoothstep(1.77,2.23,c.r/(c.g+.001)));}
+`
+// Asphalt laid in different years: strips along the avenue grid, each with its
+// own tone and some with a tarred joint. Within a few steps of the camera grit
+// and butts lie on it, each with a sunless side. Phones keep only the scan.
+const pavingYears=device.mobile?`
+ float _years=1.,_gap=0.;vec4 _speck=vec4(0.);`:`
+ float _years=1.,_gap=0.;vec4 _speck=vec4(0.);
+ if(m.g>.3){
+   vec2 lot=(camber+.22*(macro-.5))/vec2(23.,6.6);
+   lot.x+=groundHash(vec2(floor(lot.y),3.))*7.;
+   vec2 lotId=floor(lot),lotRim=(.5-abs(fract(lot)-.5))*vec2(23.,6.6);
+   float year=groundHash(lotId+11.),joint=min(lotRim.x,lotRim.y);
+   float jointPixel=.5*(length(stDx)+length(stDy));
+   _years=mix(.84,1.17,year);
+   // Some joints were poured with tar, others opened and filled with dust.
+   float poured=(1.-smoothstep(.018,.034+jointPixel,joint))*smoothstep(.25,.6,groundNoise(st*.8+21.)+.7*(tar.r-.5));
+   // The slabs of the old square have parted. Straw stands in the widest gaps.
+   _gap=oldSquare*(1.-smoothstep(.0,.05+.15*groundNoise(st*1.9),joint+.05*(tar.r-.4)))*smoothstep(.25,.5,groundNoise(st*.45+9.));
+   // Spilt water and oil leave ragged dark blots, never two alike.
+   float blot=groundNoise(st*vec2(.62,.47)+40.)*.62+groundNoise(st*2.6)*.26+groundNoise(st*8.)*.12;
+   _years*=1.-(.32+.08*oldSquare)*smoothstep(.62,.74,blot+.14*(tar.r-.5));
+   _years*=1.-.5*poured*step(.42,fract(year*7.3))*min(1.,.05/(.02+jointPixel));
+   if(camDist<17.){
+     vec2 g=st*2.7,cellId=floor(g);
+     float a=groundHash(cellId),b=groundHash(cellId+17.);
+     vec2 d=fract(g)-.2-.6*vec2(a,b);
+     float r=mix(.012,.036,fract(b*9.1)),px=1.35*(length(stDx)+length(stDy));
+     // One in seven is a butt: long, thin and pale.
+     if(b>.86){d=vec2(d.x*a+d.y*sqrt(1.-a*a),d.y*a-d.x*sqrt(1.-a*a))*vec2(.36,1.5);r=.021;}
+     float seen=step(.38,a)*(1.-smoothstep(11.,17.,camDist));
+     float body=(1.-smoothstep(r-px,r+px,length(d)))*min(1.,r*r/(px*px));
+     float under=(1.-smoothstep(r-px,r+px+.012,length(d-vec2(.022,.016))))*min(1.,r*r/(px*px));
+     vec3 ink=b>.86?vec3(.42,.36,.27):mix(vec3(.05),vec3(.2,.19,.175),step(.3,fract(b*5.7)));
+     _speck=vec4(mix(vec3(.022),ink,body),max(body,.6*under)*seen);
+   }
+ }`
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   const rock=!!cell.stone
@@ -187,6 +228,7 @@ uniform float clockSec;
 ${windCoordinates}
 uniform float nightPower;
 ${groundNoise}
+${paverTone}
 ${puddleFunctions}
 ${aerialSampling}
 ${aprilBlockAxis+aprilRoadFinish}
@@ -226,6 +268,7 @@ ${riverWater}
  // showed grass and paving through the asphalt.
  m.rb-=paint;
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
+${lawnRim}
  vec3 noiseVal=texture2D(soil,st*.065).rgb;
  // Every surface below is weighted by its own mask channel. Read the grass
  // and paving scans only where that channel is present.
@@ -245,21 +288,25 @@ ${riverWater}
  // there. Drawn evenly, the lines looked like ink. At a distance the grain
  // averages out.
  if(tar.g>.01)tar.g*=mix(.3,1.35,smoothstep(.38,.62,tar.r))*(.45+.7*groundNoise(st*1.7));
- float cracked=tar.g*(.25+.75*smoothstep(.66,.34,macro));
+ float cracked=tar.g*(.65+.35*smoothstep(.68,.4,macro));
  // Nobody has resurfaced the circus square: cracks run all over it, and the
  // wide read supplies the long poured seams of the 2016 panorama.
  float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
- cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.5*tarWide.g*smoothstep(.3,.6,tar.r))));
- float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.6*cracked);
+ cracked=max(cracked,oldSquare*min(1.,1.8*max(tar.g,.4*tarWide.g*smoothstep(.3,.6,tar.r))));
+ // The scan keeps a faint rim along its cracks: a lip crumbled to dry grit.
+ float crumble=smoothstep(.012,.045,tar.g)*(1.-smoothstep(.06,.25,tar.g))*smoothstep(.75,.35,macro);
+ float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,1.+.3*oldSquare)*mix(1.,2.*tarWide.b,.7)*(1.-.7*cracked);
  vec3 road=vec3(.0753);
 
  vec3 foot=vec3(0.),tile=vec3(0.);
+ vec2 _slabRelief=vec2(0.);
  vec2 camber=vec2(.78*st.x+.626*st.y,-.626*st.x+.78*st.y);
  vec2 camberDx=vec2(.78*stDx.x+.626*stDx.y,-.626*stDx.x+.78*stDx.y);
  vec2 camberDy=vec2(.78*stDy.x+.626*stDy.y,-.626*stDy.x+.78*stDy.y);
+${pavingYears}
  if(walkway){
    foot=textureGrad(paver,st*.26,stDx*.26,stDy*.26).rgb*.88;
-   tile=textureGrad(stonePath,camber/4.,camberDx/4.,camberDy/4.).rgb;
+   tile=paverTone(textureGrad(stonePath,camber/4.,camberDx/4.,camberDy/4.).rgb);
  }
  vec2 address=aerialUV(st);
  vec4 sceneColor=texture2D(aerial,address);
@@ -322,8 +369,21 @@ ${riverWater}
  float dampEdge=1.-smoothstep(4.34,5.33,splash+(noiseVal.r-.28)*.56);
  foot=mix(foot,slab*slabGrain*1.23*(1.-.36*dampEdge),poliak*.91);
  if(microFade>0.){
-   vec2 joint=abs(fract(camber/.64)-.5);
-   foot*=1.-.24*microFade*smoothstep(.466,.5,max(joint.x,joint.y));
+   vec2 joint=fract(camber/.64)-.5;
+   vec2 seam=smoothstep(.452,.5,abs(joint));
+   foot*=1.-.24*microFade*smoothstep(.466,.5,max(abs(joint.x),abs(joint.y)));
+   // No two slabs left the mould alike or settled level.
+   float slabNear=walkway?1.-smoothstep(.12,.4,max(length(stDx),length(stDy))):0.;
+   if(slabNear>0.){
+     vec2 slabId=floor(camber/.64);
+     float mould=groundHash(slabId),tip=groundHash(slabId+37.);
+     foot*=1.+slabNear*.3*(mould-.5);
+     // Sand and soot fill the seams, more in some places than in others.
+     float dirt=max(seam.x,seam.y)*smoothstep(.3,.65,groundNoise(st*1.9));
+     foot=mix(foot,vec3(.062,.056,.044),slabNear*.6*dirt);
+     vec2 slope=.34*seam*sign(joint)+.07*(vec2(mould,tip)-.5);
+     _slabRelief=slabNear*vec2(.78*slope.x-.626*slope.y,.626*slope.x+.78*slope.y);
+   }
  }
 
  vec2 walk=camber-vec2(300.23,-383.7);
@@ -430,7 +490,8 @@ ${riverWater}
  road*=tarTone;
  // Trodden paving carries the same stains and hairlines, only fainter.
  foot*=mix(1.,tarTone,.5)*vec3(.9,.92,1.);
- road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide);
+ road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide)*_years;
+ road*=1.+.3*crumble*(1.-damp);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
  vec3 _aprilLayers=vec3(0.);
@@ -461,17 +522,22 @@ ${riverWater}
  // and a trace of their colour. The tint of the sun is balanced
  // where the light is added up.
  road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.95,1.,1.03),vec3(.97,1.,1.03),cloudLight);
+ // Nobody sweeps the old square: fine warm dust lies over the binder.
+ road*=mix(vec3(1.),vec3(1.05,.99,.88),oldSquare*(1.-.6*damp));
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
- if(oldSquare*cracked>.01){
-   float tuft=smoothstep(.62,.8,groundNoise(st*4.3))*smoothstep(.45,.6,macro);
-   road=mix(road,mix(vec3(.05,.047,.04),vec3(.045,.075,.022),tuft),oldSquare*cracked*mix(.45,.9,tuft));
+ float rooted=max(_gap,max(oldSquare,.7*smoothstep(.52,.4,macro))*max(cracked,.6*crumble));
+ if(rooted>.01){
+   float tuft=smoothstep(.6,.78,groundNoise(st*4.3))*smoothstep(.45,.6,groundNoise(st*.31+5.));
+   vec3 straw=mix(vec3(.052,.072,.024),vec3(.15,.12,.058),smoothstep(.4,.62,tar.r));
+   road=mix(road,mix(vec3(.05,.047,.04),straw,tuft),rooted*mix(.4,.92,tuft));
  }
+ road=mix(road,_speck.rgb,_speck.a);
  // Dust, sand and a damp line gather along the kerb. The wear map already
  // holds the edge band in green. Red marks holes and tyre tracks.
  float gutter=_wear.g*(1.-_wear.r)*_fade*smoothstep(.5,.9,m.g)*(1.-customBlock);
  if(gutter>0.){
-   float silt=smoothstep(.12,.62,gutter+(macro-.5)*.7+(tar.r-.5)*1.1+(_earth.g-.115)*3.);
+   float silt=smoothstep(.1,.58,gutter+(macro-.5)*.9+(tar.r-.5)*1.1+(_earth.g-.115)*3.);
    road=mix(road,vec3(.146,.13,.106)*clamp(.45+_earth.g*4.8,.5,1.5),silt*(.7-.45*damp));
    road*=1.-.45*smoothstep(.5,.68,gutter)*smoothstep(.3,.6,macroWide+(tar.r-.5)*.5);
  }
@@ -479,7 +545,7 @@ ${riverWater}
  // over every street. Hard surfaces have their own stains.
  shade=mix(shade,.66,smoothstep(.3,.8,m.g)*(1.-customBlock));
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
- surf=mix(surf,vec3(.56,.55,.51)*mix(1.,tarTone,.45),marking*.9*(1.-.8*cracked));
+ surf=mix(surf,vec3(.56,.55,.51)*mix(1.,tarTone,.45),marking*.9*(1.-.8*cracked)*mix(.72,1.,macro));
  float _shallow=0.;
  if(uGroundA.w>.5){
    // Sample the same banks as the collision mask. Restrict the silt band to
@@ -568,7 +634,8 @@ ${riverWater}
  // as much sky as the asphalt beside it. With less, a bright mirrored sky
  // matched the bare paint and the lane marks vanished.
  float film=damp*(1.-water)*max(asphaltMask*polish,.4*m.b*pavedCover);
- float dryTar=clamp(.92-.22*polish-.19*trackSheen+.09*spall,.44,.96);
+ // Dry bitumen shines only faintly: a wide glare read as a wet road.
+ float dryTar=clamp(.96-.13*polish-.11*trackSheen+.07*spall,.66,.97);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
@@ -597,7 +664,7 @@ ${riverWater}
    ${lawnRelief}
    grain+=_courtRelief;
  }
- grain+=_padRelief;
+ grain+=_padRelief+_slabRelief*m.b*(1.-max(_wear.r,_wear.b));
  if(uGroundA.y>.5){
    float beachWeight=_beachWeight;
    vec2 beachUV=_beachUV;

@@ -28,7 +28,7 @@ export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
       busPosition=position;
       stripe=busBand;
     `)
-    s.fragmentShader=vars+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader=vars+(trim?'':'float lined=0.;\n')+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float h=busPosition.y;
       float edge=clamp(fwidth(h),0.001,0.08);
@@ -51,6 +51,15 @@ export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
         #endif
       `}
       diffuseColor.rgb=mix(diffuseColor.rgb,stripe.rgb,mask);
+      ${trim?'':`
+        // The shell is painted on both sides. Seen through a window its inner
+        // side is the grey lining of the saloon, not white enamel.
+        vec3 toEye=transpose(carAxes)*vViewPosition,skin=cross(dFdx(busPosition),dFdy(busPosition));
+        skin=normalize(skin*(dot(skin,toEye)<0.?-1.:1.));
+        vec3 out3=(busPosition-vec3(0.,1.35,0.))*vec3(.1,.75,1.);
+        lined=1.-smoothstep(-.35,-.1,dot(skin,normalize(out3)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,busPosition.y>2.1?vec3(.2,.195,.18):vec3(.075,.077,.08),lined);
+      `}
     `).replace('#include <lights_fragment_end>',`
       #include <lights_fragment_end>
       // The donor's two rear doors lie in one plane, but their normals lean
@@ -62,6 +71,11 @@ export function bodyFinish(material:T.MeshStandardMaterial,trim:boolean){
         reflectedLight.directDiffuse*=grazing;
         reflectedLight.directSpecular*=grazing;
       #endif
+      ${trim?'':`
+        reflectedLight.directSpecular*=1.-lined;
+        reflectedLight.indirectSpecular*=1.-.85*lined;
+        reflectedLight.indirectDiffuse*=1.-.45*lined;
+      `}
     `)
   }})
 }

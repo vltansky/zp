@@ -37,7 +37,16 @@ export function skyLighting(shader:Parameters<Material['onBeforeCompile']>[0]){
     #include <aomap_fragment>
     reflectedLight.indirectDiffuse*=vSkyLight.rgb;
     #ifdef USE_AOMAP
-      if(vSkyLight.a>.001)reflectedLight.directDiffuse*=daylightContact(ambientOcclusion);
+      if(vSkyLight.a>.001){
+        reflectedLight.directDiffuse*=daylightContact(ambientOcclusion);
+        #if NUM_DIR_LIGHTS > 0
+          // Sills, belts and eaves are thinner than a texel of the shadow map.
+          // Under a high sun their shade hangs right below them, where the
+          // baked mask is darkest.
+          float overhead=smoothstep(.25,.8,dot(directionalLights[0].direction,viewMatrix[1].xyz));
+          reflectedLight.directDiffuse*=1.-.5*overhead*vSkyLight.a*smoothstep(.12,.5,1.-ambientOcclusion);
+        #endif
+      }
     #endif
   `)
 }

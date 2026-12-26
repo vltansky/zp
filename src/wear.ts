@@ -183,11 +183,13 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
     g.lineCap='round'
   }
   if(!drive||finish==='plates'||finish==='pavers')return
-  if(lod===0)for(const shift of wheelOffsets(r)){
+  if(lod===0)for(const [i,shift] of wheelOffsets(r).entries()){
     path(g,r.p,shift)
     // Retain the material channels under the worn bands.
     line(.87,(soft?'#72':'#48')+core.slice(3))
     line(.42,(soft?'#fb':'#ca')+core.slice(3))
+    // Engines drip along the middle of the lane, between its two tracks.
+    if(i%2&&finish==='asphalt'){path(g,r.p,shift-.77);line(.36,'#66'+core.slice(3))}
   }
   if(finish==='asphalt'){
     if(r.type==='service'&&w>=3&&w<5.4){
