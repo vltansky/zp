@@ -38,7 +38,7 @@ await withBrowser(async browser=>{
     assert.match(here.button,says)
     assert.equal(here.injected,false,'the link is text')
     assert.deepEqual(asked,[],'nothing opens on its own')
-    await page.keyboard.press('KeyY')
+    await page.keyboard.press('KeyE')
     await page.waitForFunction(()=>document.title==='there',undefined,{timeout:60_000})
     const url=new URL(asked[0]),home=new URL(from)
     assert.equal(url.host,home.host)

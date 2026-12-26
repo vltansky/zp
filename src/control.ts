@@ -42,6 +42,7 @@ import {swimSound} from './swimSound.ts'
 import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
+import {hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,stepTab,tabs,type Tab} from './pauseMenu.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
@@ -236,7 +237,7 @@ export class Controls{
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
-    <div id="hint"><kbd>W A S D</kbd> <span class="moreKeys">/ <kbd>↑ ↓ ← →</kbd></span> Рух <span class="moreKeys"><kbd>Миша</kbd> Огляд <kbd>V</kbd> Транспорт <kbd>O</kbd> Закурити</span><kbd>M</kbd> 3D-мапа <span class="moreKeys"><kbd>/</kbd> Пошук <kbd>I</kbd> Зміни</span><kbd>R</kbd> Радіо <kbd>J</kbd> Завдання <kbd>Esc</kbd> Меню</div>
+    <div id="hint"></div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${pedals()}</div>
@@ -304,6 +305,7 @@ export class Controls{
       }
     }
     document.body.classList.toggle('compactHud',!this.touch&&!fullHud.checked)
+    this.hints=keyHints(el('hint'),this.touch)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
@@ -634,7 +636,7 @@ export class Controls{
     const choose=()=>{
       if(this.paused||this.photo.active)return
       if(player.clubAction){this.toast(player.inClub?'Спершу вийдіть з ігротеки':'Спустіться сходами до алеї');return}
-      if(player.trip||player.ride||player.craft?.active){this.toast('Спершу вийдіть: Y або E');return}
+      if(player.trip||player.ride||player.craft?.active){this.toast('Спершу вийдіть: F');return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
       const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
@@ -851,7 +853,7 @@ export class Controls{
       if(this.paused||this.photo.active||this.operator||!this.smoke)return
       const why=noSmoking(player)
       if(why)this.toast(why)
-      else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?'Закурюємо':'Закурюємо · O — затяжка, U — викинути')
+      else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?'Закурюємо':'Закурюємо · O — затяжка, тримайте O — викинути')
       this.last=0
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
@@ -957,6 +959,7 @@ export class Controls{
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
       if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
+      if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(this.paused)return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
@@ -981,11 +984,17 @@ export class Controls{
       if(!e.repeat){
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
-        if(e.code==='KeyY'){el('ride').click();return}
-        if(e.code==='KeyB'){el('sit').click();return}
-        if(e.code==='KeyO'){el('puff').click();return}
-        if(e.code==='KeyU'){el('stub').click();return}
-        if(e.code==='KeyK'&&player.seat){el('cheer').click();return}
+        // Y and B were separate keys once. They still work, nothing names them.
+        if(e.code==='KeyE'||e.code==='KeyY'||e.code==='KeyB'){this.act();return}
+        if(e.code==='KeyF'){el('mode').click();return}
+        if(e.code==='KeyO'){
+          // A press takes a drag, a long one throws the cigarette away.
+          clearTimeout(this.tossing)
+          if(this.smoke?.lit)this.tossing=window.setTimeout(()=>el('stub').click(),650)
+          el('puff').click()
+          return
+        }
+        if(e.code==='KeyG'&&player.seat){el('cheer').click();return}
         if(e.code==='Space'&&player.seat){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyG'&&this.vessels?.call())return
@@ -993,14 +1002,13 @@ export class Controls{
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
         if(e.code==='KeyZ'&&player.drive){el('cabinSeat').click();return}
-        if(e.code==='KeyE')el('mode').click()
-        if(e.code==='KeyF')el('full').click()
         if(e.code==='KeyH')document.body.classList.toggle('clean')
       }
       this.keyDown(e)
     })
     window.addEventListener('keyup',e=>{
       if(e.code==='Tab')roomList.hidden=true
+      if(e.code==='KeyO')clearTimeout(this.tossing)
       this.lift(e.code)
     })
     // Lifting a finger outside the page, a system gesture or a hidden tab
@@ -1094,7 +1102,7 @@ export class Controls{
         if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
         else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
-        else if(action==='ride')el(el('ride').hidden&&(!el('sit').hidden||this.player.seat)?'sit':'ride').click()
+        else if(action==='ride')this.act(false)
         else if(action==='horn')el('horn').click()
         else if(action==='smoke')el('puff').click()
         else if(action==='map')open(places)
@@ -1122,9 +1130,19 @@ export class Controls{
   private taught=false
   private paddle?:ReturnType<typeof swimSound>
   private clubAction?:string
+  private tossing=0
+  // What the action key does now. The prompt on the screen names the same.
+  private near?:'ride'|'sit'
+  private hints!:ReturnType<typeof keyHints>
+  // One key for whatever is beside the player. With nothing there it is the
+  // car key, so getting out works with either.
+  private act(car=true){
+    if(this.near)el(this.near).click()
+    else if(car||this.player.swim||this.player.clubAction||this.player.ride||this.player.craft?.active)el('mode').click()
+  }
   mode(){
-    el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>E</kbd>':icon('car')+'Сісти в авто <kbd>E</kbd>'
-    if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>E</kbd>'
+    el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>F</kbd>':icon('car')+'Сісти в авто <kbd>F</kbd>'
+    if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>F</kbd>'
     const craft=this.vessels?.active
     if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+'Стати людиною <kbd>E</kbd>':icon('down')+'Сісти <kbd>E</kbd>':icon(craft)+'Вийти <kbd>E</kbd>'
     document.body.classList.toggle('sailing',!!craft)
@@ -1175,6 +1193,7 @@ export class Controls{
   }
   release(){
     el('roomList').hidden=true
+    clearTimeout(this.tossing)
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }
@@ -1229,7 +1248,6 @@ export class Controls{
       if(p.seat&&(f||s))el('sit').click()
       if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
       this.sipHeld=pad.brake
-      if((f||s)&&!document.body.classList.contains('compactHud'))el('hint').hidden=true
       if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
@@ -1302,11 +1320,11 @@ export class Controls{
       const line=service.line.stops.length?' '+service.line.ref:''
       const action=p.trip?p.trip.requested?'Вихід замовлено':'Вийти':name+line
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
-      this.shown.html('ride',ride.hidden?'':action+' <kbd>Y</kbd>')
+      this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>')
     }
     const offer=this.vessels?.offer
     const said=this.rides?.label??offer??(car?undefined:this.talk?.offer)
-    if(said){ride.hidden=false;this.shown.html('ride',said+' <kbd>Y</kbd>')}
+    if(said){ride.hidden=false;this.shown.html('ride',said+' <kbd>E</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -1315,17 +1333,24 @@ export class Controls{
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()
     el('sit').hidden=!seat&&!stone&&!host&&!hungry
-    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>B</kbd>':stone?'Залишити монету <kbd>B</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>B</kbd>':!seat?'':p.seat?'Встати <kbd>B</kbd>':'Сісти за столик <kbd>B</kbd>')
+    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    // A table or a coin takes a closer step than a talk does, so it goes first.
+    const talk=!!said&&!car&&!offer&&!this.rides?.label
+    this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:'ride'
+    // One key cannot offer two things. Fingers can press either button.
+    if(!this.touch){ride.hidden=this.near!=='ride';el('sit').hidden=this.near!=='sit'}
+    // Behind the arrival questions nobody reads it yet.
+    if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'))
     el('sip').hidden=!p.seat
     el('cheer').hidden=!p.seat
-    this.shown.html('cheer',p.seat?'Будьмо! <kbd>K</kbd>':'')
+    this.shown.html('cheer',p.seat?'Будьмо! <kbd>G</kbd>':'')
     this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':this.drink?.cake.left===0?'Ковток кави':'Кава й торт «Іній»')+' <kbd>Пробіл</kbd>')
     const lit=!!this.smoke?.lit
     // The round button already takes the drags on a phone.
     el('puff').hidden=!lit||this.touch
     el('stub').hidden=!lit
     this.shown.html('puff',lit?'Затяжка <kbd>O</kbd>':'')
-    this.shown.html('stub',lit?'Викинути <kbd>U</kbd>':'')
+    this.shown.html('stub',lit?'Викинути <kbd>тримайте O</kbd>':'')
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30

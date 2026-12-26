@@ -27,7 +27,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(craft.active==='stork'){
       const high=p.y
       if(craft.leave(p)==='air')ui.toast('Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»',3200)
-      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — L':high-p.y>2.5?'Ви знову людина, вже внизу на землі':'Ви знову людина')}
+      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — V, «Лелека»':high-p.y>2.5?'Ви знову людина, вже внизу на землі':'Ви знову людина')}
       ui.mode()
       return true
     }
@@ -55,7 +55,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(ui.paused)return
     if(craft.active==='stork'){leave();return}
     ui.rides?.leave(true)
-    if(craft.active){ui.toast('Спершу вийдіть: Y або E');return}
+    if(craft.active){ui.toast('Спершу вийдіть: F');return}
     if(p.trip||p.inClub||p.passage||p.belowStreet||document.body.classList.contains('gaming')){
       ui.toast(document.body.classList.contains('gaming')?'Спершу завершіть завдання':'Вийдіть надвір, щоб злетіти');return
     }
@@ -120,7 +120,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
       since=performance.now()
       shown=seat
       el('craftHeight').hidden=active==='boat'
-      el('craftKeys').innerHTML=craft.led?keys(['E','Вийти'],['L','Злетіти лелекою']):active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
+      el('craftKeys').innerHTML=craft.led?keys(['E','Вийти']):active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
         keys(['A D','Поворот'],['Пробіл','Вище'],['Q','Піке'],['W S','Швидше · гальмо'],['E','Сісти']):
         keys(['Пробіл','Вище'],['Q','Нижче'],['W S','Вперед · назад'],['A D','Поворот'],['E','Вийти'])
     }

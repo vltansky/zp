@@ -10,9 +10,9 @@ import type {Drive} from './joystick.ts'
 //                       climb and descend in the helicopter
 //   RB / R1 (5), B (1)  handbrake       LB / L1 (4)   rear view
 //   A / Cross (0)       jump on foot (again in the air), nitro in the car (Shift)
-//   B / Circle (1)      bus on foot (Y)
+//   B / Circle (1)      action beside the player (E)
 //   LB / L1 (4)         light a cigarette, take a drag on foot (O)
-//   Y / Triangle (3)    car, exit (E)   X / Square (2)  transport (V)
+//   Y / Triangle (3)    car, exit (F)   X / Square (2)  transport (V)
 //   L3 (10)             run on foot, horn in the car (G)
 //   R3 (11)             change request on foot and in the car (I)
 //   Back / Share (8)    map (M)         Start / Options (9)  pause menu

@@ -39,7 +39,7 @@ await withBrowser(async browser=>{
    console.log(id,'initial',JSON.stringify(prompt))
    await shot(id+'-stop')
    assert.ok(prompt.visible&&prompt.free,String(id))
-   await press('y');await frames(5)
+   await press('e');await frames(5)
    const cabin=await read()
    assert.ok(cabin.trip,String(id))
    await page.evaluate(()=>{
@@ -48,7 +48,8 @@ await withBrowser(async browser=>{
    })
    await frames(9)
    assert.ok(await page.evaluate(()=>sim.player.trip.car.metres>5),String(id))
-   await press('y')
+   // On a last stop the button is hidden and E goes back, so press the button.
+   await page.evaluate(()=>document.querySelector('#ride').click())
    await page.waitForFunction(()=>document.querySelector('#ride').hidden||document.querySelector('#ride').innerText.includes('Вихід замовлено'))
    await frames(7)
    const moving=await read()
@@ -67,7 +68,7 @@ await withBrowser(async browser=>{
     await frames(6)
    }
    const arrived=await read()
-   if(arrived.trip)await press('e')
+   if(arrived.trip)await press('f')
    await frames(8)
    const end=await read()
    console.log(id,'end',JSON.stringify(end))
@@ -77,7 +78,7 @@ await withBrowser(async browser=>{
   assert.deepEqual(errors,[])
   assert.equal(results.length,4)
   for(const {id,prompt,cabin,moving,arrived,end,start} of results){
-   assert.match(prompt.action,/Y/)
+   assert.match(prompt.action,/E/)
    assert.equal(cabin.at,id)
    assert.equal(cabin.coach,id===13909941498||id===4281115356)
    assert.ok(moving.trip)
@@ -86,8 +87,8 @@ await withBrowser(async browser=>{
     assert.ok(moving.asked&&moving.visible&&!arrived.trip)
     assert.ok(Math.hypot(end.pos[0]-start[0],end.pos[1]-start[1])>200)
    }else{
-    assert.ok(!moving.asked&&!moving.visible&&!moving.action.includes('Y'))
-    assert.match(moving.mode,/E/)
+    assert.ok(!moving.asked&&!moving.visible&&!moving.action.includes('E'))
+    assert.match(moving.mode,/F/)
     assert.ok(Math.hypot(end.pos[0]-start[0],end.pos[1]-start[1])<1)
    }
   }
