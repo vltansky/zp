@@ -36,7 +36,8 @@ await mkdir(out,{recursive:true})
 if(shots)await mkdir(shots,{recursive:true})
 // Use Chrome's default backend for parity with the interactive/offline probes
 // on Macs where forcing ANGLE SwiftShader can stall the first frame.
-const backend=args.includes('--default-gl')?[]:['--use-angle=swiftshader']
+const native=args.includes('--default-gl')||(process.platform==='darwin'&&!args.includes('--swiftshader'))
+const backend=native?[]:['--use-angle=swiftshader']
 // launch() adds SwiftShader and both background-throttling switches.
 const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
