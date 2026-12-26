@@ -104,7 +104,7 @@ try{
         assert.equal(await page.evaluate(()=>sim.ui.keys.has('Nitro')),false)
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
-        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','Space'],'walking shows stick and jump')
+        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','cigarette','Space'],'walking shows the stick, cigarette and jump controls')
         await page.screenshot({path:`${dir}/${name}.jpg`,type:'jpeg',quality:82})
       }
       if(part('move')){

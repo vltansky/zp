@@ -1,3 +1,4 @@
+import {lockFloor} from '../src/lockPlan.ts'
 import {World,isDrive,isRail,key,size,inside,nearest} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {street,type Blocker} from '../src/street.ts'
@@ -275,7 +276,8 @@ export class Robot{
     if(w.damCrossings.has(road.id))return
     for(const s of this.stations(road.p).filter((_,i)=>i%12===6)){
       const u=Math.cos(s.yaw),v=Math.sin(s.yaw),half=road.w/2+9
-      const [x,z]=[s.x-u*half,s.z-v*half],low=w.height(x,z)
+      // At the locks the terrain is the bottom of the chamber, even under solid quays.
+      const [x,z]=[s.x-u*half,s.z-v*half],low=lockFloor(x,z)??w.height(x,z)
       this.fresh(false)
       Object.assign(p,{x,z,y:low,yaw:s.yaw+Math.PI/2})
       const deck=w.ground(s.x,s.z)

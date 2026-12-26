@@ -279,8 +279,9 @@ await withBrowser(async browser=>{
     // Leave the bay across the cones: they fall, and the fall is counted.
     await press(page,'Ще раз')
     const fell=await page.evaluate(()=>{
-      const g=sim.games.desk.play.play.probe(),{bay}=g.yard,s=Math.sin(bay.yaw),c=Math.cos(bay.yaw)
-      Object.assign(sim.player,{x:bay.x-c*.75,z:bay.z-s*.75,yaw:bay.yaw})
+      const g=sim.games.desk.play.play.probe(),{bay,cones}=g.yard
+      const [x,z]=cones[1]
+      Object.assign(sim.player,{x,z,yaw:bay.yaw})
       sim.player.y=sim.world.ground(sim.player.x,sim.player.z);play(.2,{idle:true})
       return [g.down.size,g.contacts]
     })
@@ -326,7 +327,12 @@ await withBrowser(async browser=>{
     const up=await spot('#gameKeys [data-key=up]'),base=await spot('#base'),from=await page.evaluate(()=>{const g=sim.games.desk.play.play.probe();return [g.hook,g.phi]})
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...up,id:1},{...base,id:2}]})
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...up,id:1},{x:base.x+45,y:base.y,id:2}]})
-    await page.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame)})
+    // At high refresh rates eight frames can be too short to accelerate.
+    // Wait for both independent axes while the two real touches are held.
+    await page.waitForFunction(([hook,phi])=>{
+      const g=sim.games.desk.play.play.probe()
+      return g.hook>hook+.2&&g.phi<phi-.005
+    },from,{timeout:10000})
     const to=await page.evaluate(()=>{const g=sim.games.desk.play.play.probe();return [g.hook,g.phi]})
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     assert.ok(to[0]>from[0]+.2&&to[1]<from[1]-.005,'touch moved nothing: '+from+' -> '+to)

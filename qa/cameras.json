@@ -329,5 +329,19 @@
     "source": "https://commons.wikimedia.org/wiki/Category:Slavutych-Arena",
     "credit": "Alexey Novik, V&A Dudush, Wikimedia Commons",
     "check": "Compare the west stand: glazed boxes, stepped roof, cream and orange seats, yellow aisles."
+  },
+  {
+    "id": "oak",
+    "x": -8282.72,
+    "z": -2341.26,
+    "yaw": -0.13749,
+    "pitch": 0.29,
+    "hour": 14,
+    "fov": 66,
+    "width": 1280,
+    "height": 800,
+    "source": "https://commons.wikimedia.org/wiki/Category:Zaporizhian_Oak",
+    "credit": "Wikimedia Commons, Zaporizhian Oak, south view",
+    "check": "Compare the trunk, three support masts and ring fence from the southern path."
   }
 ]

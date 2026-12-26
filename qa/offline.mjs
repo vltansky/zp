@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import cameras from './cameras.json' with {type:'json'}
 import {launch,freshStandalone} from './harness.mjs'
 
 // Rebuild before hashing, so the digest guards the exact file under test.
@@ -89,7 +90,8 @@ try{
   assert.match(await text('#mode'),/Сісти в авто/)
   await tap('#radar')
   result.destinations=await page.locator('#list button').count()
-  assert.equal(result.destinations,23)
+  assert.equal(result.destinations,cameras.length)
+  assert.equal(await page.locator('#list button').filter({hasText:'Запорізький дуб'}).count(),1)
   const atlas=page.locator('#atlas')
   const pixels=()=>atlas.evaluate(c=>c.toDataURL('image/png'))
   const streets=await pixels()

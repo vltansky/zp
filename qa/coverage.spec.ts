@@ -113,7 +113,7 @@ test('avenue and Dnipro bridge approaches join continuously at driving speed',()
 
 test('map and photo jumps agree on the cascade, palace and six sculpture approaches',()=>{
   const cameras=JSON.parse(readFileSync(new URL('cameras.json',import.meta.url),'utf8'))
-  assert.deepEqual(cameras.map((v:{id:string})=>v.id).sort(),[...places.keys()].sort())
+  assert.deepEqual(cameras.map((v:{id:string})=>v.id).sort(),world.city.places.map(p=>p.id).sort())
   for(const id of ['rainbow','dk','prince','steel','industry','plane','bucket','cross']){
     const {p,target,way}=places.get(id)!
     const {x,z,yaw,arrival}=cameras.find((v:{id:string})=>v.id===id)

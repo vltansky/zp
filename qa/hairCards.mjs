@@ -18,6 +18,11 @@ await withBrowser(async browser=>{
     }})
   }}})
   const result=await page.evaluate(()=>{
+    // Rocketbox pedestrians have hair in their scans. A scripted outfit
+    // uses the separate hair cards whose decode failure this test injects.
+    const {foot,cam,passers}=sim
+    for(const person of foot.people)person.garb=0
+    passers.update(foot,cam)
     const meshes=window.sim?.passers.group.children.filter(m=>m.visible)??[]
     const count=part=>meshes.filter(m=>m.material.name.endsWith(part)).reduce((n,m)=>n+m.count,0)
     return {failed:window.failedCuts,heads:count('.body'),hair:count('short01')}
