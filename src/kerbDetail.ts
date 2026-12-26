@@ -78,7 +78,7 @@ export function drawKerb(batch:Batch,material:T.Material,height:Elevation,run:Ru
     let tone=(aged?.8:1.28)*(.95+.14*grain)
     // Bare stones between the painted ones are worn and dark.
     if(paint===false)tone*=.55
-    const tint=paint?new T.Color(2.9,3.05,3.5):new T.Color(tone*.8,tone,tone*1.33)
+    const tint=paint?new T.Color(2.9,3.05,3.5):new T.Color(tone*.8,tone,tone*1.2)
     const gap=Math.min(span*.1,.0045+.0015*grain)
     batch.stamp(kerbShape(lowA,lowB),material,x,(a+b)/2,z,Math.hypot(span,b-a)-gap,aged?.7:1,1,q,tint)
     if(near&&!lowA&&!lowB)batch.shadow(x,(a+b)/2,z,span*1.85,.53,angle)

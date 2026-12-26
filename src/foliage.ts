@@ -148,9 +148,9 @@ const paleLeaf='{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffus
 // One tone per tree, from its place: `hue` runs from cool -1 to dusty 1. Cards
 // and shoots of a tree share it. In August a chestnut browned by leaf miner
 // stands next to a fresh one, so the range is wide.
-const crownTone='(hue>0.?mix(vec3(1.),vec3(1.16,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
+const crownTone='(hue>0.?mix(vec3(1.),vec3(1.11,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
 // Light passing through a leaf comes out green, not yellow.
-const throughLeaf='vec3(.78,.9,.4)'
+const throughLeaf='vec3(.72,.9,.4)'
 
 // The outline of a crown, for the shoots and for the detailed leaves, so that a
 // tree keeps its shape on the way to the player. The instance names its species
@@ -279,7 +279,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       ${summerLeaf}
       // The street crowns carry the same August correction, see unifiedLeaves.
-      ${i===4?'':'diffuseColor.rgb*=vec3(1.62,1.18,1.4);'+paleLeaf}
+      ${i===4?'':'diffuseColor.rgb*=vec3(1.46,1.18,1.33);'+paleLeaf}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -467,7 +467,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     ${summerLeaf}
     // Measured against August 2016 street photographs, where the same road is as
     // light as here: crowns were eleven L* too dark and four a* too green.
-    diffuseColor.rgb*=vec3(2.2,1.52,1.95);
+    diffuseColor.rgb*=vec3(1.98,1.52,1.85);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     vec3 viewDir=normalize(vViewPosition);${bodyNormal}
@@ -707,7 +707,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     ${summerLeaf}
     // The shoots of the same tree carry the same correction.
     if(speciesLayer!=4.){
-      diffuseColor.rgb*=vec3(1.86,1.27,1.6);
+      diffuseColor.rgb*=vec3(1.68,1.27,1.52);
       ${paleLeaf}
     }else diffuseColor.rgb*=vec3(1.17,1.,1.12);
     if(rimFade!=0.){

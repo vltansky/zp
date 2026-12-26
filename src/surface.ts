@@ -250,7 +250,7 @@ ${riverWater}
  // wide read supplies the long poured seams of the 2016 panorama.
  float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
  cracked=max(cracked,oldSquare*min(1.,1.7*max(tar.g,.5*tarWide.g*smoothstep(.3,.6,tar.r))));
- float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.45*cracked);
+ float tarTone=mix(1.,2.*tar.r,.85)*mix(1.,2.*tar.b,.45+.55*smoothstep(.3,.7,macroWide))*mix(1.,2.*tarWide.b,.7)*(1.-.6*cracked);
  vec3 road=vec3(.0753);
 
  vec3 foot=vec3(0.),tile=vec3(0.);
@@ -460,7 +460,7 @@ ${riverWater}
  // packed earth. Bitumen and granite chips are neutral: keep the scans' relief
  // and a trace of their colour. The tint of the sun is balanced
  // where the light is added up.
- road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.94,1.,1.06),vec3(.97,1.,1.03),cloudLight);
+ road=mix(vec3(dot(road,vec3(.2126,.7152,.0722))),road,.12)*mix(vec3(.95,1.,1.03),vec3(.97,1.,1.03),cloudLight);
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
  if(oldSquare*cracked>.01){
@@ -537,7 +537,7 @@ ${riverWater}
  // 4 and 7 here. Balance most of the sun's tint on asphalt and paving alone,
  // so grass, walls and people stay warm. A low orange sun keeps its colour.
  vec3 key=max(directionalLights[0].color,vec3(.0001));
- float balance=.75*sunny*smoothstep(.2,.36,key.b/key.r)*(1.-water)*smoothstep(.2,.8,m.g+m.b);
+ float balance=.52*sunny*smoothstep(.2,.36,key.b/key.r)*(1.-water)*smoothstep(.2,.8,m.g+m.b);
  vec3 grey=mix(vec3(1.),dot(key,vec3(.2126,.7152,.0722))/key,balance);
  reflectedLight.directDiffuse*=grey;
  reflectedLight.directSpecular*=grey;

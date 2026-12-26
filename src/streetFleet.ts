@@ -379,7 +379,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   const hubs=wheelList.map(w=>w.hub.z)
   const wheelbase=Math.max(...hubs)-Math.min(...hubs)
   const steer=new T.Matrix4()
-  const proxy=shadowProxy(pool,shadowHull(hull))
+  const proxy=shadowProxy(pool,shadowHull(hull,8,8,.03,.19))
   // Far tiers share the vertex buffers and use the detailed mesh until the
   // simplifier has compiled. A model made for the player's close look gives
   // `near`, the error in metres that is enough beside it in the next lane.

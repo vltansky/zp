@@ -381,7 +381,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // clouds, so they stand out white against blue as in the 2016 pictures.
       float air=smoothstep(.38,.6,(color.b-color.r)/max(color.b,.001));
       float bleached=smoothstep(.1,.42,dot(color,vec3(.2126,.7152,.0722)));
-      color*=mix(vec3(1.),vec3(.36,.55,.84),air*bleached*disc*(1.-night)*(1.-glow));
+      color*=mix(vec3(1.),vec3(.52,.63,.78),air*bleached*disc*(1.-night)*(1.-glow));
       vec3 hazed=mix(color,atm.rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)},atm.a);
       // The sun itself: a hot disc with a wide warm corona. Blue sky shows
       // it fully; the white cloud texture only lets the corona through.

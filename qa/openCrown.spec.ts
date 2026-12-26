@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {openCrown} from '../src/openCrown.ts'
+import {openCrown} from '../src/crownPlacement.ts'
 import type {Edge} from '../src/geography.ts'
 
 const road=(z:number)=>({a:[-50,z],b:[50,z],r:{type:'primary',w:12}}) as unknown as Edge

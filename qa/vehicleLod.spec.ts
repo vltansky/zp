@@ -93,6 +93,13 @@ test('a hull is closed, outward, inside its source and within budget',()=>{
 })
 
 const fleet:[string,number][]=[['nexia',4.24],['octavia',4.49],['vaz2104',4.12],['vaz2101',4.07],['lada2107',4.16],['tavria',3.71],['samara',4.06]]
+test('a car hull keeps its underside above the shadow bias',()=>{
+  const box=new T.BoxGeometry(4.4,1.4,1.7,24,12,12).translate(0,.7,0)
+  const g=shadowHull([{geometry:box,matrix:new T.Matrix4()}],8,8,.03,.19)
+  g.computeBoundingBox()
+  assert.ok(Math.abs(g.boundingBox!.min.y-.19)<1e-6&&g.boundingBox!.max.y>1.3)
+})
+
 test('real vehicle hulls stay under 130 triangles and cover the footprint',()=>{
   for(const [name,length] of fleet){
     const parts=glb(name,length)

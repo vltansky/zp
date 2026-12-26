@@ -14,7 +14,10 @@ export type HullPart={geometry:T.BufferGeometry;matrix:T.Matrix4}
 // is the cross-section's extreme vertex in each of `sides` directions, taken
 // from a window along the length (X). The vertices are real surface points,
 // pulled `inset` metres inward so the hull never shades the painted body.
-export function shadowHull(parts:HullPart[],rings=8,sides=8,inset=.03){
+// The map keeps the underside. Mudflaps drew it down to the road, where the
+// bias swallowed it: sun lay under the car and its shadow began half a metre
+// behind the bumper. `floor` holds the underside above that bias.
+export function shadowHull(parts:HullPart[],rings=8,sides=8,inset=.03,floor=-Infinity){
   let total=0
   for(const {geometry} of parts)total+=geometry.attributes.position.count
   if(!total)throw new Error('Shadow hull without vertices')
@@ -47,7 +50,7 @@ export function shadowHull(parts:HullPart[],rings=8,sides=8,inset=.03){
         if(s>best){best=s;y=ys[i];z=zs[i]}
       }
       const len=Math.hypot(y-cy,z-cz),keep=len>inset?1-inset/len:0
-      out.push([cy+(y-cy)*keep,cz+(z-cz)*keep])
+      out.push([Math.max(floor,cy+(y-cy)*keep),cz+(z-cz)*keep])
     }
     ring.push(out);at.push(x)
   }
