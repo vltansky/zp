@@ -2,7 +2,7 @@ import {apartmentPane} from './distantWindows.ts'
 import {residentialWear} from './residentialWear.ts'
 import {streetEntries} from './stalevarivApproaches.ts'
 import {streetElevation} from './stalevarivStreet.ts'
-import {avenueStone} from './avenueHeritage.ts'
+import {avenueStone,groundCoat,paintedPlinth} from './avenueHeritage.ts'
 import type {WallScope} from './wallScope.ts'
 import {quarter16Entries,sobornyi169,sobornyi173} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
@@ -123,7 +123,7 @@ import {visibleFronts,prospectFill,shopfronts} from './storefronts.ts'
 import {classical,storefront,steps,streetDisplay,stalevarivBlocks,balconyBay,balconyFinish} from './facades.ts'
 import {batches,Face,hash} from './masonry.ts'
 import {ridgedRoof} from './roofline.ts'
-import {blockRoof,blockWindow,cooled,denseColumns,flatPatch,meanWidth,pipeBays,sashFor} from './blockFittings.ts'
+import {blockRoof,blockWindow,cooled,denseColumns,flatPatch,meanWidth,pipeBays,sashFor,paintGroundFloor} from './blockFittings.ts'
 
 // Painted or bare render at the foot of the ordinary blocks, grey to black.
 const blockShades=[0x6f6e6a,0x5c5c5b,0x7d7a74,0x8a867d,0x6b6460]
@@ -174,6 +174,7 @@ export function facadeWalls(s:WallScope){
     const surveyEdge=ring===p?edge:p.indexOf(end)
     const block=stalevarivBlocks.get(id),streetRow=block&&p[block.edge]===a?block:undefined
     const stone=avenueStone(id,surveyEdge),mat=stone?b.basement:s.mat
+    const coat=groundCoat(id,surveyEdge)
     const tint=stone?.wall??tier?.tone??buildingTint
     if(id===medvedieva7&&surveyEdge===damYards13Stair.edge){
       damYards13Wall(f,y,bottom,top,rise,levels,elevation,lod,tread,riser)
@@ -298,7 +299,7 @@ export function facadeWalls(s:WallScope){
         const first=skin.positions.length/3
         f.panel(x,y+base,span,top-y-base,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
         if((blocks||steel||clockFace||ashlar||stone)&&shade)(skin.bond??=new Bond()).ashlar(first,span,top-y-base)
-        f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:stone?.base??pick(shades,id+69),mat,3,.33)
+        f.panel(x,bottom,span,y+base-bottom,.01,steel?0x91594d:stone?.base??paintedPlinth(id,surveyEdge)??pick(shades,id+69),mat,3,.33)
         if(faces)f.box(x,y+base-.046,span,.092,.056,.07,0xa59a8b)
       }
       for(const m of cuts??[gate])f.panel(m.x,m.ceiling,m.half*2,top-m.ceiling,0,tone,skin,3.64,clockFace?.89:blocks||steel?.95:.67)
@@ -325,7 +326,8 @@ export function facadeWalls(s:WallScope){
       residenceWall(f,id,p.indexOf(end),y,rise,top,bottom,h,lod,elevation)
       continue
     }
-    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??(home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(fabric?blockShades:shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:fabric?b.stucco:mat,3,survey||id===52500958?.59:.33)
+    if(!gate&&!insideHome&&!rear&&!section)f.panel(w/2,bottom,w,y+h-bottom,.01,stone?.base??block?.base??paintedPlinth(id,surveyEdge)??(home?0xcbd9e2:id===118587485?0x843f30:college?0xb45839:id===156580012?0x574f46:metalurhiv22Rear?0x625d55:lobanovskohoRear?.base??quarter03Plinth(id,surveyEdge)??survey?.[1]??finish?.base??(id===52500958?0x68804b:pick(fabric?blockShades:shades,id+69))),home||stone?b.basement:survey||id===52500958?b.paint:fabric?b.stucco:mat,3,survey||id===52500958?.59:.33)
+    if(coat)paintGroundFloor(f,coat,gate?.spans??[[w/2,w]],y,h,rise,!!shade,faces)
     if(faces&&!section){
       f.box(w/2,top-.17,w+.12,.21,.32,.38,home?0x484344:roof)
       if(home){
@@ -491,7 +493,7 @@ export function facadeWalls(s:WallScope){
     // Keep cut walls, surveyed openings and sloping foundations on the
     // geometry path. The grid assumes full rows above a level plinth.
     const raised=raisedYard(id)&&entrances.length>0
-    const regularGrid=!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
+    const regularGrid=!coat&&!raised&&!passport?.length&&!metalurhiv22Rear&&measuredPorch===undefined&&!archiveRear&&!archive232&&!dovzhenkoRear&&!mapped&&!raisedCellar&&id!==117092395&&apartment&&!gate&&!blocks&&!tower&&!shops&&!shopfronts.get(building)?.has(a)&&
       levels>=3&&rise>=2.8&&Math.max(...heights)-y<=rise*.33-.36
     if(mat.windows&&regularGrid){
       mat.windows.wall(faceStart,col,levels,rise,h,(meanWidth+(ornate?.12:0))/pitch,seed)

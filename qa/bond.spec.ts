@@ -28,6 +28,13 @@ test('a single stone wall carries the full bond, preserving block dimensions in 
   assert.ok(Math.abs(values[8]*.819-145.54)<1e-4)
   assert.ok(Math.abs(values[9]*.392-18.69)<1e-4)
 })
+test('grooved render counts whole half-metre courses and keeps its own mode',()=>{
+  const layout=new Bond()
+  layout.courses(0,59,2.62)
+  const values=layout.pack(4)
+  assert.equal(values[2],4)
+  assert.equal(values[9],5)
+})
 test('only mapped concrete 9-storey apartments use the tiled stair treatment',()=>{
   const b={type:'apartments',levels:9,material:'concrete'}
   assert.equal(precast(b),true)

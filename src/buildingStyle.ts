@@ -69,7 +69,7 @@ const blockTones:Record<BlockWall,number[]>={
   panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
-const wallTones=new Map([[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
+const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
 const photographedWall=new Map<number,BlockWall>([
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
   [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],
@@ -77,6 +77,8 @@ const photographedWall=new Map<number,BlockWall>([
   [88676130,'brick'],[60908585,'brick'],[60908485,'brick'],[60908468,'brick'],[112577453,'brick'],[60908578,'brick'],
   [115537703,'brick'],[164372379,'brick'],[118587476,'brick'],[138219143,'brick'],[184437844,'brick'],
   [164362731,'brick'],[90815175,'brick'],
+  // Painted panels on Peremohy 49 and 55, cream render on Honcharenka 27.
+  [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
   [91234924,'brick'],[91234927,'panel']
 ])

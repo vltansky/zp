@@ -8,7 +8,7 @@ export function stairBands(rise:number):[[number,number],[number,number]]{
   return [[rise*.171,rise*.279],[rise*.557,rise*.254]]
 }
 
-type Course=[first:number,across:number,bottom:number,top:number,kind:1|2|3]
+type Course=[first:number,across:number,bottom:number,top:number,kind:1|2|3|4]
 export class Bond{
   private walls:Course[]=[]
 
@@ -19,6 +19,10 @@ export class Bond{
   }
   ashlar(first:number,width:number,height:number){
     this.walls.push([first,width/.819,0,height/.392,3])
+  }
+  // Continuous grooves about half a metre apart, without upright joints.
+  courses(first:number,width:number,height:number){
+    this.walls.push([first,width/.96,0,Math.round(height/.48),4])
   }
   pack(count:number){
     const out=new Float32Array(4*count)

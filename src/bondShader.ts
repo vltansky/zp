@@ -23,16 +23,18 @@ const functions=`
     vec2 p=vBond.xy;
     vec2 pixel=fwidth(p);
     if(vBond.z<.5)return;
+    bool banded=vBond.z>3.5;
     bool stone=vBond.z>2.5;
     bool ceramic=!stone&&vBond.z>1.5;
     vec2 start=p;
-    if(stone)p.x+=.5*mod(floor(p.y),2.);
+    if(banded)p.x=.5;
+    else if(stone)p.x+=.5*mod(floor(p.y),2.);
     float distFade=1.-smoothstep(140.,190.,dist);
     float fade=(1.-smoothstep(.26,.82,max(pixel.x,pixel.y)))*distFade;
     if(fade<=.001)return;
     vec2 cell=floor(p);
     float grain=blockSeed(cell+vec2(29.,.5));
-    vec2 halfWidth=stone?vec2(.0074,.014):ceramic?vec2(.008,.009):vec2(.0052,.011);
+    vec2 halfWidth=banded?vec2(.0001,.042):stone?vec2(.0074,.014):ceramic?vec2(.008,.009):vec2(.0052,.011);
     // Patchy sealant follows the seam, without moving the panel grid.
     float wear=0.;
     if(ceramic){
@@ -50,6 +52,10 @@ const functions=`
       halfWidth*=.93+.62*wear;
     }
     vec2 amount=recess(p,halfWidth,pixel);
+    if(banded){
+      amount.x=0.;
+      if(p.y<.5)amount.y=0.;
+    }
     if(!stone){
       if(start.x<.25||start.x>vBond.w-.25)amount.x=0.;
       if(start.y<.5)amount.y=0.;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildingStyle,windowCount} from '../src/buildingStyle.ts'
 import {denseColumns,meanWidth} from '../src/blockFittings.ts'
+import {groundCoat,groundCoats,paintedPlinth} from '../src/groundCoats.ts'
 import type {City} from '../src/types.ts'
 
 const {buildings}:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
@@ -38,4 +39,22 @@ test('the center’s low blocks are brick even where the map only says building=
   assert.ok(low.filter(({s})=>s.block==='brick').length/low.length>.85)
   // Named offices, schools and clinics are not guessed. The works at Rekordna 26-А was seen.
   for(const {b} of low)assert.ok(!b.name&&(b.number||b.id===91234924))
+})
+
+test('painted ground floors sit on street walls of bare brick blocks, never on the yard side',()=>{
+  assert.equal(groundCoats.size,11)
+  for(const [id,coat] of groundCoats){
+    const b=buildings.find(b=>b.id===id)!
+    assert.equal(buildingStyle(b).block,'brick',String(id))
+    const length=(i:number)=>Math.hypot(...b.p[i].map((v,k)=>v-b.p[(i+1)%b.p.length][k]) as [number,number])
+    for(const edge of coat.edges)assert.ok(length(edge)>4,`${id} edge ${edge}`)
+    // At least one long wall, the yard, keeps its brick.
+    assert.ok(b.p.some((_,i)=>length(i)>20&&!groundCoat(id,i)),String(id))
+  }
+  assert.equal(groundCoat(60908485,1),undefined)
+  assert.equal(paintedPlinth(162939759,3),0x6e514b)
+  assert.equal(paintedPlinth(1,0),undefined)
+})
+test('Peremohy 49 and 55 are painted panels, not brick',()=>{
+  for(const id of [122371491,47497174])assert.equal(buildingStyle(buildings.find(b=>b.id===id)!).block,'panel')
 })

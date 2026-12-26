@@ -65,6 +65,7 @@ const streetStone=new Map<number,{edge:number;base:number;wall?:number}>([
   [60908517,{edge:1,base:0x674741,wall:0xb78d7e}], // 141
   [167771403,{edge:1,base:0x514452,wall:0x94808b}], // 139
 ])
+export {groundCoat,paintedPlinth} from './groundCoats.ts'
 export function avenueStone(id:number,edge:number){
   const stone=streetStone.get(id)
   return stone?.edge===edge?stone:undefined

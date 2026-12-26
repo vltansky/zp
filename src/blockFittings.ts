@@ -1,4 +1,6 @@
 import {hash} from './buildingStyle.ts'
+import {Bond} from './bond.ts'
+import type {GroundCoat} from './groundCoats.ts'
 import type {Face} from './masonry.ts'
 import {occupied} from './distantWindows.ts'
 
@@ -35,6 +37,18 @@ const patchTones=[0xc6c3b9,0xbfb399,0xaeb6aa,0xbab5a8,0xb3a58c]
 export function flatPatch(wall:number,pair:number,floor:number){
   const seed=wall*17+pair*389+floor*53
   return hash(seed)>.955?patchTones[Math.floor(hash(seed+3)*patchTones.length)]:undefined
+}
+
+// One storey of painted render over the brick, closed by a narrow belt under the
+// next row of sills. A passage leaves its opening out through the spans.
+export function paintGroundFloor(f:Face,coat:GroundCoat,spans:readonly (readonly number[])[],floor:number,plinth:number,rise:number,bonded:boolean,fine:boolean){
+  const {stucco}=f.batches,height=rise-plinth+.22
+  for(const [x,span] of spans){
+    const first=stucco.positions.length/3
+    f.panel(x,floor+plinth,span,height,.02,coat.tone,stucco,3.64,.8)
+    if(bonded&&coat.grooved)(stucco.bond??=new Bond()).courses(first,span,height)
+    if(fine)f.box(x,floor+rise+.18,span,.1,.07,.09,coat.tone)
+  }
 }
 
 // Rain pipes stand every nineteen metres or so, each on the joint between two

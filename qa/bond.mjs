@@ -72,7 +72,8 @@ await withBrowser(async browser=>{
             // slab edges into sections, so a strip may span part of one edge.
             // Stone courses also project: steelFront (sobornyi190.ts, 99cb86c)
             // at .224 m and clockWing masonry (c55116a) up to .364 m.
-            const reach=mode===3?.37:.015
+            // Painted ground floors (mode 4, src/groundCoats.ts) lie .02 m out.
+            const reach=mode===3?.37:mode===4?.03:.015
             const on=(a,c,n)=>{
               const u=c[0]-a[0],w=c[1]-a[1],l=Math.hypot(u,w),x=position.getX(n)-a[0],z=position.getZ(n)-a[1]
               const along=(x*u+z*w)/l
