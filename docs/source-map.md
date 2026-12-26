@@ -81,6 +81,7 @@
 | `mobileModels.mjs` | Облегчённые модели для телефона |
 | `inlineWorker.mjs` | Workers внутри автономного файла |
 | `assetCache.mjs` | Список файлов для кеша браузера |
+| `shaderComments.mjs` | Убирает из сборки комментарии внутри шейдеров |
 | `browserTarget.mjs` | Самые старые поддерживаемые браузеры |
 | `changelog.mjs` | `pnpm change` и страница журнала |
 

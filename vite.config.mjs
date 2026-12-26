@@ -10,6 +10,7 @@ import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
 import {indexedPayload} from './indexedPayload.mjs'
 import {assetCache} from './assetCache.mjs'
+import {shaderComments} from './shaderComments.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -93,8 +94,8 @@ let maps
 export default {
   base: '/zp/',
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [workerTextures] },
-  plugins: [changelog, assetCache, streetTextures, {
+  worker: { plugins: () => [workerTextures, shaderComments] },
+  plugins: [changelog, assetCache, shaderComments, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',
