@@ -32,7 +32,6 @@ const legacyUnkeyedObc=new Set([
   'src/lawns.ts',
   'src/masonry.ts',
   'src/openingVehicle.ts',
-  'src/outcrops.ts',
   'src/pintaBasin.ts',
   'src/poliakBridge.ts',
   'src/rendering.ts',

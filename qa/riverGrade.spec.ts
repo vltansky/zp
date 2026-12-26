@@ -308,3 +308,31 @@ test('granite at the mouth of Sovutyna includes both submerged ledges and uprigh
   assert.ok(rocks.some(s=>s.height/s.r<.24),'missing low shelves')
   assert.ok(rocks.every(s=>s.height<=.44&&s.height>0))
 })
+
+test('offshore granite has low shelves and opposing joint faces within the same outcrop',()=>{
+  const groups=new Map<number,typeof w.formations>()
+  for(const rock of w.formations){
+    if(!rock.formation)continue
+    assert.ok(rock.height>.44&&rock.height<=rock.r*1.95,'avoid submerged blockers and narrow spires')
+    if(!groups.has(rock.formation))groups.set(rock.formation,[])
+    groups.get(rock.formation)!.push(rock)
+  }
+  for(const [id,rocks] of groups){
+    if(rocks.length<15)continue
+    assert.ok(rocks.some(a=>rocks.some(b=>Math.cos(a.angle-b.angle)<-.6)),String(id))
+  }
+})
+
+test('granite facets stay above the horizon skirt within the former 80 triangles per rock',async()=>{
+  const {graniteRidge}=await import('../src/graniteRidge.ts')
+  const rocks=w.formations.filter(a=>a.formation)
+  const g=graniteRidge(rocks)
+  const p=g.getAttribute('position')
+  assert.ok(p.count>0&&p.count<=rocks.length*80*3)
+  assert.equal(g.getAttribute('color').count,p.count)
+  assert.ok(p.array.every(Number.isFinite))
+  for(let i=0;i<p.count;i++)assert.ok(p.getY(i)>=14.47)
+  g.computeBoundingSphere()
+  assert.ok(Number.isFinite(g.boundingSphere?.radius))
+  g.dispose()
+})

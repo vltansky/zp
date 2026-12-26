@@ -1,3 +1,4 @@
+import {graniteRidge} from './graniteRidge.ts'
 import {coinPile,ledge} from './coins.ts'
 import {carvedStone} from './stoneFigure.ts'
 import * as T from 'three'
@@ -30,6 +31,12 @@ granite.onBeforeCompile=s=>{
     normal=normalize(normal+mat3(viewMatrix)*(vec3(0.,a.yx)*plane.x+
       vec3(b.x,0.,b.y)*plane.y+vec3(c,0.)*plane.z)*1.52);`)
 }
+
+granite.customProgramCacheKey=()=>'granite'
+const ridgeMaterial=granite.clone()
+ridgeMaterial.vertexColors=true
+ridgeMaterial.onBeforeCompile=granite.onBeforeCompile
+ridgeMaterial.customProgramCacheKey=granite.customProgramCacheKey
 
 function broken(detail:number,split=false){
   const g=new T.IcosahedronGeometry(1,detail)
@@ -176,13 +183,11 @@ export function permanentGranite(w:World){
   const vertices=crown.getAttribute('position')
   for(let i=0;i<vertices.count;i++)vertices.setY(i,Math.max(-.01,vertices.getY(i)))
   crown.computeVertexNormals()
-  // Batch each island separately so the frustum can reject whole groups.
-  const groups=new Map<number,Batch>()
+  const groups=new Map<number,typeof w.formations>()
   const result=new T.Group()
-  for(const {x,y,z,r,height,angle,shade,formation,figure} of w.formations){
-    const id=formation??0
-    let batch=groups.get(id)
-    if(!batch)groups.set(id,batch=new Batch())
+  const batch=new Batch()
+  for(const rock of w.formations){
+    const {x,y,z,figure,formation}=rock
     if(figure){
       batch.stamp(carvedStone(),granite,x,y+.24,z,1,1,1,new T.Quaternion(),new T.Color(1.72,1.56,1.27))
       for(let i=0;i<9;i++){
@@ -198,10 +203,16 @@ export function permanentGranite(w:World){
       batch.block(x-.91,y+.45,z+.55,.32,.21,.035,0x72503b,-.22)
       continue
     }
-    const q=new T.Quaternion().setFromEuler(new T.Euler(0,angle,0,'YXZ'))
-    batch.stamp(crown,granite,x,y,z,r,height,r*1.24,q,new T.Color(shade,shade,shade))
+    if(formation){
+      if(!groups.has(formation))groups.set(formation,[])
+      groups.get(formation)!.push(rock)
+    }
   }
-  for(const batch of groups.values())result.add(batch.finish(true))
+  // The granite shader projects textures in world space via instanceMatrix.
+  for(const rocks of groups.values()){
+    batch.stamp(graniteRidge(rocks),ridgeMaterial,0,0,0,1,1,1,new T.Quaternion(),0xffffff)
+  }
+  result.add(batch.finish(true))
   return result
 }
 

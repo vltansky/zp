@@ -15,6 +15,9 @@ export function riverGranite(w:World,emit:(b:Boulder)=>void){
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
     const step=Math.min(5,(right-left)/3,(bottom-top)/3)
     const rng=random(id)
+    // A shared strike links adjacent slabs. Keep this independent of the
+    // footprint RNG so collision centres and clear passages stay unchanged.
+    const strike=random(id^92837)()*Math.PI
     const candidates:Boulder[]=[]
     let peak=0
     for(let a=left+step/2;a<right;a+=step)for(let b=top+step/2;b<bottom;b+=step){
@@ -29,8 +32,11 @@ export function riverGranite(w:World,emit:(b:Boulder)=>void){
         d=Math.min(d,Math.hypot(x-u,z-v))
       }
       const r=Math.min(step*(.77+.27*rng()),d+step*.32)
-      const height=Math.min(11,1+d*.65)*(.74+rng()*.52)
-      candidates.push({x,y,z,r,height,angle:rng()*.65,shade:.74+rng()*.68,formation:id})
+      const seam=Math.sin(.22*x+.12*z+strike)+.54*Math.cos(.32*z-.16*x)
+      const rise=(.68+d*.53)*(.86+.19*seam+.22*rng())
+      const height=Math.max(.5,Math.min(r*1.95,rise))
+      const angle=strike+(rng()-.5)*.75+(seam<0?Math.PI:0)
+      candidates.push({x,y,z,r,height,angle,shade:.68+rng()*.4,formation:id})
     }
     // Larger islands already have relief and vegetation of their own.
     if(peak<=14.6)for(const rock of candidates)emit(rock)
