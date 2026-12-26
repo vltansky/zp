@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {archRailPaint,railPaint} from '../src/bridgePlan.ts'
-import {damSilhouette} from '../src/damSilhouette.ts'
+import {modernPlans,modernSilhouette} from '../src/modernSpanPlan.ts'
+import {damSilhouette,spillwayFace} from '../src/damSilhouette.ts'
 import {spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
-import {spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
+import {skylineVisible,spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
@@ -192,13 +193,50 @@ test('the far dam follows all 47 surveyed bays across the camera clipping distan
   const run=w.damCrossings.get(spillwayWay)!
   const sections=spillwaySections(run)
   const parts=damSilhouette(w)
-  const gates=parts.filter(b=>b.color===0x333c40)
+  const gates=spillwayFace(w)
   assert.equal(gates.length,47)
   assert.ok(parts.every(({p,q,h,width})=>[...p,...q,h,width].every(Number.isFinite)&&h>0&&width>0))
-  for(const [i,{p,q}] of gates.entries()){
-    assert.deepEqual(p,run.pos(sections[i].s,-4,46-run.top(sections[i].s)))
-    assert.deepEqual(q,run.pos(sections[i+1].s,-4,46-run.top(sections[i+1].s)))
+  for(const [i,{left,right}] of gates.entries()){
+    assert.deepEqual(left[3],run.pos(sections[i].s,-2.8,42.25-run.top(sections[i].s)))
+    assert.deepEqual(right[3],run.pos(sections[i+1].s,-2.8,42.25-run.top(sections[i+1].s)))
   }
-  const reach=gates.map(({p})=>Math.hypot(p[0]+2377,p[2]+576))
+  const reach=gates.map(({left})=>Math.hypot(left[3][0]+2377,left[3][2]+576))
   assert.ok(Math.min(...reach)<1580&&Math.max(...reach)>1580)
+})
+
+test('the horizon covers both beam decks and the cable span without a second street deck',()=>{
+  const plans=modernPlans(w)
+  assert.equal(plans.length,3)
+  for(const {spine,cable} of plans){
+    const [x,z]=cable?[-2377,-576]:[-3578,2385.1]
+    assert.equal(spanDetail(spine.distTo(x,z).d),'silhouette')
+    const parts=modernSilhouette(spine,cable,w.height)
+    assert.ok(parts.every(({p,q,h,width})=>[...p,...q,h,width].every(Number.isFinite)&&h>0&&width>0))
+    assert.ok(parts.some(({p})=>p[1]<14.5))
+    assert.ok(parts.some(({q})=>q[1]>160)===cable)
+    for(const {start,end} of spine.segments){
+      const [a,,b]=spine.pos(start,0),[u,,v]=spine.pos(end,0)
+      assert.ok(parts.some(({p,q})=>p[0]===a&&p[2]===b&&q[0]===u&&q[2]===v))
+    }
+  }
+})
+
+test('far spillway has a continuous face from the wet apron to the road and seven lifted gates',()=>{
+  const rows=spillwayFace(w)
+  assert.equal(rows.length,47)
+  assert.equal(rows.filter(b=>b.flow).length,7)
+  for(const [i,row] of rows.entries()){
+    if(i)assert.deepEqual(row.left,rows[i-1].right)
+    for(const side of [row.left,row.right]){
+      assert.ok(side[0][1]<14.5&&side.at(-1)![1]>49)
+      for(let j=1;j<side.length;j++)assert.ok(side[j][1]>side[j-1][1])
+    }
+  }
+})
+
+test('the skyline supports the far end of a crossing before its centre changes level',()=>{
+  assert.equal(skylineVisible(890,530),true,'spillway at the northern rocks')
+  assert.equal(skylineVisible(430,390),true,'only the far end needs the skyline')
+  assert.equal(skylineVisible(240,300),false,'the street owns the entire span')
+  assert.equal(skylineVisible(3900,200),false)
 })

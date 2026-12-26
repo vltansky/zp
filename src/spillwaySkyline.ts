@@ -1,0 +1,64 @@
+import * as T from 'three'
+import type {World} from './geography.ts'
+import {spillwayFace} from './damSilhouette.ts'
+import {project} from './horizonShader.ts'
+
+// At 1.5 km several metres can quantize to the same depth. Paint the gate,
+// concrete pier and lifted water on one surface, with pixel-width filtering.
+export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmosphere:string){
+  const vertices:number[]=[],coords:number[]=[],indices:number[]=[]
+  for(const {left,right,flow} of spillwayFace(w)){
+    for(let i=0;i<left.length;i++){
+      const j=vertices.length/3
+      vertices.push(...left[i],...right[i])
+      coords.push(0,i,Number(flow),1,i,Number(flow))
+      if(i>0)indices.push(j-2,j-1,j,j,j-1,j+1)
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geometry.setAttribute('station',new T.Float32BufferAttribute(coords,3))
+  geometry.setIndex(indices)
+  const material=new T.ShaderMaterial({
+    uniforms,transparent:true,side:T.DoubleSide,
+    vertexShader:project+`
+      attribute vec3 station;
+      varying vec3 bay,location;
+      void main(){
+        bay=station;
+        location=position;
+        gl_Position=projectBank(location,length(location.xz-cameraPosition.xz));
+      }`,
+    fragmentShader:atmosphere+`
+      uniform float seconds;
+      varying vec3 bay;
+      void main(){
+        float across=abs(bay.x-.5)*2.;
+        float aa=clamp(fwidth(bay.x),.012,.45);
+        float pier=smoothstep(.79-aa,.79+aa,across);
+        float underside=3.52+.54*(1.-across*across);
+        float dy=max(.01,fwidth(bay.y)*.5);
+        float recess=smoothstep(3.-dy,3.+dy,bay.y)*(1.-smoothstep(underside-dy,underside+dy,bay.y));
+        vec3 concrete=mix(vec3(.19,.17,.16),vec3(.49,.44,.38),smoothstep(.1,1.32,bay.y));
+        float shade=smoothstep(.32-aa,.32+aa,bay.x);
+        vec3 color=mix(concrete*(.66+.31*shade),vec3(.044,.057,.063),recess);
+        color*=1.-.27*smoothstep(2.55,3.,bay.y);
+        float water=bay.z*(1.-smoothstep(3.13-dy,3.13+dy,bay.y));
+        float fine=1.-smoothstep(.07,.2,aa);
+        float fall=bay.y*8.+seconds*3.8;
+        float spray=.71+.12*fine*sin(fall+sin(bay.x*31.))*sin(43.*bay.x);
+        spray+=.42*(1.-smoothstep(.4,1.54,bay.y));
+        water*=1.-smoothstep(.53-aa,.8+aa,across);
+        color=mix(color,vec3(.84,.94,1.)*spray,water);
+        color=mix(color,concrete*1.46,pier);
+        gl_FragColor=crossingAir(color*.26);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+  material.forceSinglePass=true
+  const face=new T.Mesh(geometry,material)
+  face.name='distant-gates'
+  face.renderOrder=-197
+  return face
+}

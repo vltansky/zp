@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {World} from './geography.ts'
-import type {Point,Road} from './types.ts'
+import {modernPlans,pierStations,pylonProfile,stayStations,type Spine} from './modernSpanPlan.ts'
+import {spanDetail} from './spanSilhouette.ts'
 import type {XYZ} from './bridgePlan.ts'
 import {Batch} from './street.ts'
 import {lens} from './lampGlow.ts'
@@ -9,55 +10,12 @@ import {bridgePalette} from './bridgeMaterials.ts'
 const box=new T.BoxGeometry()
 const sides=[-1,1]
 type Material=T.MeshStandardMaterial
-type Seg={a:Point;u:number;v:number;start:number;len:number;end:number}
 
 function beam(batch:Batch,p:XYZ,q:XYZ,h:number,w:number,color:number,m:Material,lap=.02){
   const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],len=Math.hypot(dx,dy,dz)
   if(len<.001)return
   const rot=new T.Quaternion().setFromEuler(new T.Euler(0,-Math.atan2(dz,dx),Math.asin(Math.max(-1,Math.min(1,dy/len))),'YXZ'))
   batch.stamp(box,m,(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,len+lap,h,w,rot,color)
-}
-
-class Spine{
-  segments:Seg[]=[]
-  length=0
-  road:Road
-  ends:Point
-  constructor(road:Road,ends:Point){
-    this.road=road;this.ends=ends
-    for(let i=1;i<road.p.length;i++){
-      const a=road.p[i-1],b=road.p[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
-      if(len<.01)continue
-      this.segments.push({a,u:dx/len,v:dz/len,len,start:this.length,end:this.length+len})
-      this.length+=len
-    }
-  }
-  top(s:number){return this.ends[0]+(this.ends[1]-this.ends[0])*Math.max(0,Math.min(1,s/this.length))+.15}
-  segAt(s:number){
-    const i=this.segments.findIndex(e=>s<=e.end)
-    return i<0?this.segments.length-1:i
-  }
-  yaw(s:number){
-    const e=this.segments[this.segAt(s)]
-    return -Math.atan2(e.v,e.u)
-  }
-  pos(s:number,t:number,h=0):XYZ{
-    const cs=Math.max(0,Math.min(this.length,s))
-    const i=this.segAt(cs),e=this.segments[i],d=cs-e.start
-    const shift=(o?:Seg)=>o?Math.max(-.45,Math.min(.45,(e.v*o.u-e.u*o.v)/(1+e.u*o.u+e.v*o.v))):0
-    const a=shift(this.segments[i-1]),b=shift(this.segments[i+1])
-    const along=d+t*(a+(b-a)*d/e.len)
-    return [e.a[0]+along*e.u-t*e.v,this.top(cs)+h,e.a[1]+along*e.v+t*e.u]
-  }
-  distTo(x:number,z:number){
-    let best=Infinity,bestS=0,bestT=0
-    for(const e of this.segments){
-      const dx=x-e.a[0],dz=z-e.a[1],a=dx*e.u+dz*e.v,b=dz*e.u-dx*e.v
-      const d=b*b+Math.max(-a,0,a-e.len)**2
-      if(d<best){best=d;bestS=e.start+Math.max(0,Math.min(e.len,a));bestT=b}
-    }
-    return {d:Math.sqrt(best),s:bestS,t:bestT}
-  }
 }
 
 function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
@@ -192,15 +150,8 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
 
   // 4. ICONIC 166 m CABLE-STAYED PYLON & STAY CABLE FANS (ВАНТОВИЙ МІСТ)
   if(cableStayed){
-    const pylonS=225
-    const deckY=sp.top(pylonS)
-    const waterBase=14.5-deckY
+    const {pylonS,waterBase,pylonTop,footT,legT}=pylonProfile(sp)
     const floor=groundAt(pylonS,0)
-    // Real pylon rises ~166 m above riverbed / ~136 m above deck (water at 14.5 -> summit ~179 m)
-    const pylonTop=136
-    const footT=half+2.8
-    const summitT=5.4
-
     // Massive granite-and-concrete river caisson foundation with pointed icebreakers
     post(main,pylonS,0,floor,waterBase+3.8,14.5,footT*2+9.5,graniteBase,granite)
     post(main,pylonS,0,waterBase+3.8,waterBase+4.8,15.2,footT*2+10.2,0xa29c90,granite)
@@ -215,12 +166,6 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
 
     // Twin inclined white architectural concrete pylon legs (segmented for authentic taper & curve)
     const legSteps=12
-    const legT=(h:number)=>{
-      if(h<=0)return footT+(h/waterBase)*.9
-      const u=Math.max(0,Math.min(1,h/pylonTop))
-      // Graceful inward lean above deck, converging toward an A/H-portal crown
-      return footT-(footT-summitT)*(u*u*(3-2*u)*.82+u*.18)
-    }
     for(let i=0;i<legSteps;i++){
       const h0=waterBase+3.6+(pylonTop-(waterBase+3.6))*i/legSteps
       const h1=waterBase+3.6+(pylonTop-(waterBase+3.6))*(i+1)/legSteps
@@ -250,14 +195,8 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
     }
 
     // Dual semi-fan planes of high-tensile steel stay cables (16 cables × 2 spans × 2 sides = 64 stays)
-    const pairs=16
-    for(let i=0;i<pairs;i++){
-      const f=i/(pairs-1)
-      const anchorH=76+f*52
+    for(const {anchorH,eastS,westS} of stayStations()){
       const anchorT=legT(anchorH)
-      // East main navigation span (toward Left Bank) & West back-span (toward Khortytsia)
-      const eastS=pylonS+36+f*218
-      const westS=pylonS-30-f*172
       for(const sign of sides){
         const deckT=sign*(guardOff+.22)
         const topPt=pos(pylonS,sign*anchorT,anchorH)
@@ -277,18 +216,9 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
       }
     }
 
-    // Approach river & bank piers outside the cable-stayed main span
-    for(const ps of [10,65,120,495,555,612,sp.length-8]){
-      addPier(ps,ps===495||ps===10)
-    }
-  }else{
-    // Балковий міст: massive twin steel-concrete viaduct piers across Old Dnipro
-    // (~89 m river spans leave clear navigation channel & unobstructed shore views).
-    const pierCount=Math.max(4,Math.round(sp.length/89))
-    for(let i=0;i<=pierCount;i++){
-      const s=i===0?8:i===pierCount?sp.length-8:i*sp.length/pierCount
-      addPier(s,i>=3&&i<=pierCount-3)
-    }
+  }
+  for(const {s,heavy} of pierStations(sp,cableStayed))addPier(s,heavy)
+  if(!cableStayed){
     // Concrete bank abutments & wing walls at both ends of Beam Bridge
     for(const [endS,dir] of [[0,-1],[sp.length,1]] as const){
       const floor=groundAt(endS,0)
@@ -312,26 +242,15 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
 }
 
 export function modernBridges(w:World,scene:T.Scene){
-  const specs=[
-    {id:890160610,cable:true,range:2800},
-    {id:102420750,cable:false,range:1800},
-    {id:102420751,cable:false,range:1800},
-  ]
-  const models=specs.map(spec=>{
-    const road=w.city.roads.find(r=>r.id===spec.id&&r.bridge)
-    const ends=road&&w.bridges.get(road)
-    if(!road||!ends)return undefined
-    return {spec,spine:new Spine(road,ends),group:undefined as ReturnType<typeof buildModernSpan>|undefined}
-  }).filter((m):m is NonNullable<typeof m>=>!!m)
-
-  // The 166 m cable-stayed pylon is a major Dnipro skyline landmark; keep it
-  // loaded out to 2.8 km so views from Preobrazhensky and waterfront never pop.
+  const models=modernPlans(w).map(plan=>({...plan,group:undefined as ReturnType<typeof buildModernSpan>|undefined}))
+  // The river horizon takes over all spans at the same threshold. Keeping
+  // these detailed decks beyond it makes their unlit undersides clip the arches.
   return (x:number,z:number,quality:number)=>{
     for(const model of models){
       const {d,s,t}=model.spine.distTo(x,z)
-      const vis=d<model.spec.range
+      const vis=spanDetail(d)==='full'
       if(!model.group&&vis){
-        model.group=buildModernSpan(model.spine,w,model.spec.cable)
+        model.group=buildModernSpan(model.spine,w,model.cable)
         scene.add(model.group.outer,...model.group.fine)
       }
       if(!model.group)continue

@@ -1,7 +1,12 @@
 import type {RiverBridge,XYZ} from './bridgePlan.ts'
 
-// At 1.33 km from Turplyazh the road is a thin line but the whole arch is
-// still visible. The horizon shader fades the final 500 metres before culling.
+// With the 6.5 cm street near plane, distant water can win the depth
+// test from 710 m on. Allow both models in the transition. Street depth
+// keeps the near portion solid while the horizon carries the opposite end.
+export const crossingOverlap=710
+export const skylineVisible=(range:number,radius:number)=>
+  range+radius>crossingOverlap&&range-radius<3400
+
 export const spanDetail=(distance:number)=>distance<1050?'full':distance<3400?'silhouette':'hidden'
 
 // Both renderers use the same springings and crown. Steel follows a circular
@@ -21,7 +26,7 @@ export type Beam={p:XYZ;q:XYZ;h:number;width:number;color:number}
 export function spanSilhouette(c:RiverBridge,height:(x:number,z:number)=>number){
   const {first,count,span,half}=c.profile
   const beams:Beam[]=[]
-  const frame=c.steel?0x8c4736:0xc7b9a2
+  const frame=c.steel?0x8c4736:0xa59c8e
   const bays=c.steel?16:span===140?12:20
   const post=(s:number,low:number,high:number,size:number,color=frame)=>{
     if(high>low)beams.push({p:c.pos(s,0,low),q:c.pos(s,0,high),h:size,width:size,color})
@@ -34,6 +39,7 @@ export function spanSilhouette(c:RiverBridge,height:(x:number,z:number)=>number)
     const s=first+k*span,toe=(c.steel?19.6:19.1)-c.top(s)
     post(s,13-c.top(s),toe,c.steel?6:10,0x91887c)
     post(s,toe,c.steel?0:12.72,c.steel?1.4:4.7)
+    if(!c.steel)post(s,11.82,12.82,6.1,0xc3baa7)
     if(k===count)break
     let p=c.pos(s,0,toe)
     for(let j=1;j<=bays;j++){
