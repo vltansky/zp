@@ -806,3 +806,14 @@ body:has(dialog[open],.loadTrack button,#cityProgress button) #rotate{display:no
   #welcome .garage small{display:none}
   #welcome .garage button{padding:3px}
 }
+.nick{font-size:16px;min-height:42px;max-width:65%;width:230px;border-radius:9px;background:#0003;border:1px solid var(--line);padding:0 12px;user-select:text}
+#welcome label{display:flex;justify-content:space-between;align-items:center}
+#welcome .preferred{border-color:var(--accent)}
+#welcome footer{justify-content:space-between}
+#welcome .next{width:auto;flex:1;padding:0 8px}
+#welcome footer button:not(.next):only-child{color:var(--accent)}
+#ui:has(#welcome[open]) #settings .rail :is([role=tablist],.extras){display:none}
+@media(max-height:440px){
+  #welcome:has(.nick) p{display:none}
+  #welcome:has(.nick) section{margin-top:6px;gap:5px}
+}

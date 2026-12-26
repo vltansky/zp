@@ -38,14 +38,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
+  // Never replace the protocol ID used for ownership, muting or seat codes.
+  function display(name:string){
+    const nick=name===self?ui.nick:bodies.get(name)?.nick
+    return nick?nick+' · '+name:name
+  }
   // Names of other players seated at the local table.
   ui.company=()=>{
     const me=ui.player.seat
     if(!me)return []
-    return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>name)
+    return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>display(name))
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
-  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({name,x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
+  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let timedOut=false
@@ -129,8 +134,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function show(next:Link=link){
     link=next
-    const view=hud(link,peers.size,self)
-    ui.room={...view,names:[...peers.keys()]}
+    const view=hud(link,peers.size,display(self))
+    ui.room={...view,names:[...peers.keys()].map(display)}
     chat.status(view,link==='online'?chatOn:view.online)
   }
   function post(ws:WebSocket,raw:string){
@@ -146,7 +151,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
       chat.finish()
-      chat.append(self,text,true)
+      chat.append(self,text,true,display(self))
       return
     }
     if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish('Немає зв’язку')
@@ -169,6 +174,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else connect()
   }
   const chat=cityChat(ui,send,toggle)
+  ui.onNick=()=>show()
   function stop(next:Link,reconnecting=false){
     clearTimeout(retry)
     clearTimeout(ack)
@@ -257,7 +263,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         }else contested=true
       }
       actors.receive(event.name,pose)
+      const renamed=bodies.get(event.name)?.nick!==pose.nick
       bodies.set(event.name,pose)
+      if(renamed)show()
       rides.receive(event.name,pose)
       if(origin)settle()
     }else if(event.type==='npc'){
@@ -273,7 +281,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
-        chat.append(event.name,event.text,event.name===self)
+        chat.append(event.name,event.text,event.name===self,display(event.name))
       }
     }
   }
@@ -353,7 +361,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
-        const state={x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
+        const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
@@ -378,7 +386,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         else if(socket&&ready(performance.now()))post(socket,JSON.stringify(npc))
       }
       const {craft}=p,active=craft?.active
-      actors.frame(dt,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver)
+      actors.frame(dt,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

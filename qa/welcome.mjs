@@ -17,7 +17,24 @@ const source=`
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,source,{hasTouch:true,viewport:{width:390,height:844}})
   assert.deepEqual(errors,[])
+  const first=`import {firstVisit,openingId} from './src/menu.ts';window.entry=[firstVisit,openingId]`
+  for(const returning of [false,true]){
+    const trial=await mount(browser,first,{query:'',init:returning?()=>{
+      localStorage.setItem('zp-played','1')
+      localStorage.setItem('zp-start','home')
+    }:undefined})
+    assert.deepEqual(await trial.page.evaluate(()=>window.entry),returning?[false,'home']:[true,'april'])
+    await trial.page.close()
+  }
   const click=selector=>page.locator('#welcome '+selector).first().click()
+  await page.fill('#welcome input','Мрія')
+  await click('footer button')
+  assert.equal(await page.inputValue('#nickname'),'Мрія')
+  await page.fill('#nickname','Мрія 7')
+  await page.click('#resume')
+  assert.equal(await page.inputValue('#welcome input'),'Мрія 7')
+  assert.equal(await page.evaluate(()=>uiTest.paused),true)
+  await click('section button')
   await click('section div:nth-child(3) button')
   await page.fill('#searchInput','Соборний 152')
   await page.locator('#searchList[data-state=hits] li').first().click()
@@ -43,6 +60,7 @@ await withBrowser(async browser=>{
     return [...start,work,trip.current()?.action]
   }),[true,3,true,'Школа «Алеф»','Робота','sip'])
   await page.evaluate(()=>uiTest.welcome())
+  await click('section button')
   // An abandoned flight must not move the player once its models arrive.
   await page.evaluate(()=>{
     uiTest.prepareFlight=()=>new Promise(resolve=>{window.finishFlight=resolve})
@@ -54,9 +72,16 @@ await withBrowser(async browser=>{
   await page.evaluate(()=>finishFlight())
   assert.equal(await page.evaluate(()=>uiTest.trip.current()?.action),'sip')
   await page.evaluate(()=>uiTest.welcome())
+  await click('section button:last-child')
   await click('.next')
   await click('section button:nth-child(3)')
   assert.equal(await page.evaluate(()=>uiTest.player.drive),false)
+  assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('zp-start'),localStorage.getItem('zp-nick')]),['april','Мрія 7'])
+  assert.ok(await page.evaluate(()=>{
+    const {player}=uiTest
+    const [x,z]=player.world.city.places.find(p=>p.id==='april').p
+    return Math.hypot(player.x-x,player.z-z)<70
+  }))
   await page.waitForFunction(()=>!uiTest.paused)
   assert.deepEqual(errors,[])
   console.log('First trip: search, phone layouts, garage, route, kiosk and dismissal passed')

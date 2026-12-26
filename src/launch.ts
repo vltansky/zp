@@ -9,7 +9,7 @@ import satellite from '../assets/satellite.jpg'
 import rooms from '../assets/window_rooms.webp'
 import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
-import {directStart} from './menu.ts'
+import {directStart,openingId} from './menu.ts'
 import {startup,progress,failed,openingInput} from './startup.ts'
 import {landscapeOnFirstTap,landscapePrompt} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
@@ -68,7 +68,7 @@ async function launch(){
   // The aerial view hands off to the full city on every device. Landing on a
   // starter street zoomed phones into a bare block long before the map loaded.
   // Without the flight (reduced motion) the starter is still playable at once.
-  const street=linked??(device.mobile&&directStart&&!window.zpArrival?opening:undefined)
+  const street=linked??(device.mobile&&directStart&&openingId==='april'&&!window.zpArrival?opening:undefined)
   // These images gate the first terrain draw. Discover them before module
   // evaluation starts the optional facade and vegetation downloads.
   if(linked)for(const url of [satellite,rooms]){

@@ -119,6 +119,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
+      if(!this.chat)delete event.nick
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=true

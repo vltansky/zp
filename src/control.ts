@@ -50,6 +50,7 @@ import {fullscreenLabel,inFullscreen,platform,shortcutHint,showFullscreenButton,
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
+import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
 import {firstTrip,itinerary} from './firstTrip.ts'
 import {arrivalSpot} from './arrivalSpot.ts'
@@ -89,6 +90,13 @@ const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(M
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
   private readonly shown=hudText(el)
+  nick=savedNick()
+  onNick?:()=>void
+  setNick=(name:string)=>{
+    this.nick=name
+    for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
+    this.onNick?.()
+  }
   private roomView={...hud('solo'),names:[] as string[]}
   set room(view:Hud & {names:string[]}){
     this.roomView=view
@@ -97,7 +105,7 @@ export class Controls{
   private renderRoom(){
     const {status,tone,names,name}=this.roomView
     const title=el('roomTitle')
-    title.textContent=status
+    title.textContent=!names.length&&this.nick?status+' · '+this.nick:status
     title.dataset.tone=tone
     const list=el('roomNames'),scroll=list.scrollTop
     list.replaceChildren(...names.map(player=>{
@@ -269,6 +277,7 @@ export class Controls{
     <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
+    <label>Нік у грі<input class="nick" id="nickname" maxlength="20" placeholder="Гість" autocomplete="off"></label>
     <h4>Графіка</h4>
     <label>Якість і тіні<select id="quality"><option>Низька</option><option selected>Середня</option><option>Висока</option></select></label>
     <label id="hudOption">Повний інтерфейс<input id="fullHud" type="checkbox"></label>
@@ -355,20 +364,26 @@ export class Controls{
     }
     this.trip=firstTrip(atlas,text=>this.toast(text,3500))
     const origin=atlas.city.places[0],school=atlas.city.places.find(p=>p.id==='alef')??origin
-    const intro=welcome(models,this.touch,origin,school,()=>open(search.dialog),(locations,mode)=>{
+    const april=atlas.city.places.find(p=>p.id==='april')??origin
+    nameField(el<HTMLInputElement>('nickname'),this.nick,this.setNick)
+    const ui=this
+    const intro=welcome(models,this.touch,origin,school,april,{
+      get nick(){return ui.nick},setNick:this.setNick,settings:()=>pause('settings')
+    },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
       intro.status(flight?'Готуємо політ…':'Будуємо маршрут…')
-      const home=locations.home??{label:origin.name,detail:origin.current,target:origin.p}
+      const home=from==='april'?{label:april.name,detail:april.current,target:april.p}:locations.home??{label:origin.name,detail:origin.current,target:origin.p}
       afterDestination(home.target,intro.dialog,()=>{
         const drive=typeof mode==='number'
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
         if(!spot){intro.status('Немає вільного місця поруч. Обери інший старт.');return}
+        saveStart(from)
         if(drive)player.model=model.selectedIndex=mode
         intro.dialog.close()
         this.paused=false
         this.mode()
         if(mode==='stork')wing()
-        else this.toast(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Рушай за стрілкою · натисни на неї, щоб завершити маршрут',4200)
+        else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Рушай за стрілкою · натисни на неї, щоб завершити маршрут'),4200)
         const booths=new Set(shawarmaKiosks.values())
         const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,school.p)-distance(b.p,school.p))[0]
         const seat=cafeSeats(player.world).find(s=>s.venue==='Думка')
@@ -385,7 +400,7 @@ export class Controls{
     this.welcome=()=>{
       if(this.operator||document.body.classList.contains('gaming')){this.toast('Спершу завершіть завдання');return}
       if(settings.open)resume(false)
-      intro.addresses()
+      intro.begin()
       open(intro.dialog)
     }
     el('firstTrip').onclick=this.welcome
@@ -419,7 +434,7 @@ export class Controls{
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
       settings.close()
-      this.paused=menu.open||places.open;this.last=0
+      this.paused=menu.open||places.open||intro.dialog.open;this.last=0
       if(lock&&!this.paused)capture()
     }
     const capture=()=>{
@@ -898,6 +913,10 @@ export class Controls{
     },{passive:false})
     window.addEventListener('keydown',e=>{
       if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
+      if(intro.dialog.open){
+        if(settings.open&&e.code==='Escape'){e.preventDefault();resume(false)}
+        return
+      }
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()

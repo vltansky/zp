@@ -114,16 +114,17 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!failure)input.value=''
     notice.value=failure
   }
-  function append(name:string,text:string,self:boolean){
+  function append(name:string,text:string,self:boolean,label=name){
     if(silent||muted.has(name))return
     const row=document.createElement('div'),sender=document.createElement('button')
-    sender.textContent=name
+    row.dataset.sender=name
+    sender.textContent=label
     sender.disabled=self
     sender.title=self?'Ви':'Вимкнути повідомлення'
     sender.onclick=()=>{
       muted.add(name)
       clearLine(name)
-      for(const item of log.querySelectorAll('div'))if(item.firstChild?.textContent===name)item.remove()
+      for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
       ui.toast(name+' · повідомлення вимкнено')
     }
     const message=document.createElement('bdi')

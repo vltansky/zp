@@ -21,7 +21,7 @@ import {tyreTracks} from './tyreTracks.ts'
 import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
-import {directStart,firstVisit,menu,menuReady} from './menu.ts'
+import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,ProMotionPacer} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
@@ -233,7 +233,7 @@ async function start(){
   const heading=(p:Place)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const destination=flying&&city.places.find(p=>p.id==='april')
+  const destination=flying&&city.places.find(p=>p.id===openingId)
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
@@ -334,7 +334,7 @@ async function start(){
   const opening=!key&&!arrivalPlace&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening||arrivalPlace?'april':nearby))??city.places[0]
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'april':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
     arrivalPlace??(view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the

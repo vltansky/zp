@@ -1,3 +1,4 @@
+import {savedStart} from './playerProfile.ts'
 import {playLandscape} from './landscape.ts'
 import {titleMusic} from './radio.ts'
 import {visiting} from './portal/gates.ts'
@@ -39,6 +40,7 @@ export const directStart=!location.hash&&!visiting&&!params.has('qa')&&!params.h
 export const firstVisit=directStart&&(()=>{
   try{return !localStorage.getItem('zp-played')}catch{return true}
 })()
+export const openingId=directStart&&!firstVisit?savedStart():'april'
 if(!location.hash&&!visiting&&!params.has('qa')&&params.has('menu'))menu.showModal()
 const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)

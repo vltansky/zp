@@ -235,3 +235,19 @@ test('a stalled connection never delivers more frames than the relay accepts',as
     if(rtt<=300)assert.ok(rate>=6,`rtt ${rtt}, stall ${stall}: only ${rate.toFixed(1)} poses/s`)
   }
 })
+
+test('a nickname is bounded display text, never a guest ID, and respects disabled chat',async()=>{
+  const {City}=await import('../relay/city.js')
+  for(const CHAT of ['on','off']){
+    const room=new City(null,{CHAT})
+    const socket={}
+    room.peers.set(socket,{name:'Гість 7',seq:0,fresh:false,frames:[],moves:[]})
+    room.receive(socket,JSON.stringify({type:'pose',seq:1,x:1,y:2,z:3,yaw:0,model:2,jump:false,
+      name:'Гість 1',nick:'  Мрія\u202e<>  7  '}))
+    const pose=JSON.parse(room.peers.get(socket).raw)
+    assert.equal(pose.name,'Гість 7')
+    assert.equal(pose.nick,CHAT==='on'?'Мрія 7':undefined)
+    room.receive(socket,JSON.stringify({...pose,seq:2,nick:'Я'.repeat(99)}))
+    assert.equal(room.peers.get(socket).pose.nick,CHAT==='on'?'Я'.repeat(20):undefined)
+  }
+})

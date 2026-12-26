@@ -76,6 +76,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
       pitch:p.hull?.pitch??0,roll:p.hull?.roll??0,power:p.hull?.power??0})
   }
+  let display=(name:string)=>name
   const point=new T.Vector3()
   // Names of passengers stack in rows above the driver's.
   function label(name:string,pos:T.Vector3,height:number,line?:string,row=0,reach=35){
@@ -85,10 +86,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       tag.className='cityTag'
       const bubble=document.createElement('span')
       bubble.dir='auto'
-      tag.append(bubble,document.createTextNode(name))
+      tag.append(bubble,document.createTextNode(''))
       document.getElementById('ui')!.append(tag)
       labels.set(name,tag)
     }
+    const text=display(name)
+    if(tag.lastChild!.textContent!==text)tag.lastChild!.textContent=text
     const bubble=tag.firstElementChild as HTMLElement
     if(bubble.textContent!==(line??''))bubble.textContent=line??''
     point.copy(pos)
@@ -114,7 +117,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const vessels:PeerCraft[]=[],empty:readonly number[]=[]
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
-  function frame(dt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string){
+  function frame(dt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string){
+    if(showName)display=showName
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
     if(self&&shown&&lines.has(self))label(self,me,height,lines.get(self))
