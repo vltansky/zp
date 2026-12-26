@@ -61,6 +61,7 @@ export const slabs=broken(3)
 const grit=broken(0),chips=broken(1),fractured=broken(1,true),spray=new T.PlaneGeometry()
 export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   if(lod<2)drift(w,cell,batch,lod)
+  if(cell.rockShelves)rockLip(cell,batch,lod)
   const shore=random(key(cell.i,cell.j)^1844)
   if(lod<2&&cell.stone){
     for(let k=0;k<1024;k++){
@@ -284,6 +285,26 @@ function drift(w:World,c:Cell,batch:Batch,lod:number){
         const value=.48+rng()*.68
         batch.stamp(r>.21?chips:grit,granite,px,y,pz,r*1.26,r*.65,r,q,new T.Color(value,value*.93,value*.82))
       }
+    }
+  }
+}
+
+// The refined arc also owns the broken stone lip. The first and last
+// vertices are shared anchors, never emit twice on neighbouring cells.
+function rockLip(cell:Cell,batch:Batch,lod:number){
+  for(const p of cell.rockShelves??[]){
+    for(let i=1;i<p.length-1;i++){
+      const [x,z]=p[i]
+      if(Math.floor(x/128)!==cell.i||Math.floor(z/128)!==cell.j)continue
+      const [a,b]=p[i-1],[u,v]=p[i+1]
+      const dip=Math.sin(.8*x+.32*z)+.6*Math.cos(.58*z-.24*x)
+      const weight=.5+.5*Math.sin(8*x-5*z)
+      if(dip<-.47||lod>0&&weight<.38)continue
+      const q=new T.Quaternion().setFromEuler(new T.Euler(.085*dip,Math.atan2(b-v,u-a)+.19*dip,.11*dip,'YXZ'))
+      const tint=.52+.38*weight
+      // Stay within the decorative step height even on the largest shelf.
+      batch.stamp(dip>.45?fractured:chips,granite,x,14.46,z,.39+.5*weight,.11+.19*weight,.28+.24*weight,
+        q,new T.Color(tint,tint*.98,tint*.94))
     }
   }
 }

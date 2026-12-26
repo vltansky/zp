@@ -1,4 +1,3 @@
-import survey from '../data/outcrops.json' with {type:'json'}
 import {inside,nearest,random,type World} from './geography.ts'
 import type {Boulder} from './talus.ts'
 import type {Point} from './types.ts'
@@ -8,9 +7,7 @@ export const figure:Point=[-2984,-1414]
 // The 4 m river grid flattens small rocky islands to the tailwater.
 // Keep surveyed outlines and estimate relief from distance to the rim.
 export function riverGranite(w:World,emit:(b:Boulder)=>void){
-  for(const {type,p:points,id} of survey){
-    if(type!=='rock')continue
-    const p=points as Point[]
+  for(const {p,id} of w.city.river?.rocks??[]){
     const xs=p.map(a=>a[0]),zs=p.map(a=>a[1])
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
     const step=Math.min(5,(right-left)/3,(bottom-top)/3)

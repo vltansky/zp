@@ -1,6 +1,6 @@
 import {lighthouse} from './khortytsia/plans/belvederes.ts'
 import {figure} from './riverGranite.ts'
-import type {World,Cell} from './geography.ts'
+import {inside,type World,type Cell} from './geography.ts'
 
 export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;figure?:boolean;face?:boolean}
 
@@ -8,6 +8,9 @@ export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:num
 // are estimates. Use the same candidates in each LOD and in both workers.
 export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void){
   const mask=cell.stone!
+  // Keep the original wet samples for the placement RNG. Consuming even
+  // one extra draw on a new shelf would move every later cliff in this tile.
+  const pool=(x:number,z:number)=>w.wet(x,z)||cell.rockShelves?.some(p=>inside(x,z,p))
   for(let k=0;k<1024;k++){
     const i=k%32,j=k>>5
     if(mask[j*33+i]<150)continue
@@ -15,7 +18,7 @@ export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void
     const dx=w.height(x+1,z)-w.height(x-1,z),dz=w.height(x,z+1)-w.height(x,z-1)
     const rise=Math.hypot(dx,dz)/2
     if(w.pierAt(x,z))continue
-    if(w.wet(x,z)){
+    if(pool(x,z)){
       // The eastern bench carries joints several metres past the waterline.
       // Use spatial noise, not the talus RNG. Inland blockers must stay put.
       if(x> -2480&&x< -2180&&z> -965&&z<565&&Math.hypot(x-lighthouse.p[0],z-lighthouse.p[1])>7){
@@ -29,7 +32,7 @@ export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void
       }
       continue
     }
-    const ledge=rise>.48,edge=w.wet(x+4,z)||w.wet(x-4,z)||w.wet(x,z+4)||w.wet(x,z-4)
+    const ledge=rise>.48,edge=pool(x+4,z)||pool(x-4,z)||pool(x,z+4)||pool(x,z-4)
     if(!ledge&&!edge&&random()>.12)continue
     const r=ledge?.30+random()*.85:edge?.14+random()**2*.74:.11+random()*.34
     const {edge:road,d}=w.street(x,z)

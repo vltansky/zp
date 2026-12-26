@@ -1,7 +1,7 @@
-import type {Elevation} from './types.ts'
+import type {Elevation,Point} from './types.ts'
 
 type Page=[number,number,string|number]
-export type RiverGrade={levels:[number,number];pages:Page[];stone:Page[]}
+export type RiverGrade={levels:[number,number];pages:Page[];stone:Page[];rocks?:{id:number;p:Point[]}[]}
 const stride=33
 
 // Січові Ворота. The two cliff lines meet at the river, so the DEM

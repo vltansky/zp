@@ -123,6 +123,9 @@ export function cityPayload(resolveCrowns=true,includeFill=true){
   city.scenery=read('edgeScenery')
   if(city.bounds.some((v,i)=>v!==city.scenery.bounds[i]))throw Error('Rebuild edgeScenery.json for current bounds')
   city.river=read('riverGrade')
+  // Pack only the island polygons once. Importing the full cliff survey
+  // at runtime duplicates it in both the terrain worker and browser code.
+  city.river.rocks=read('outcrops').filter(f=>f.type==='rock').map(({id,p})=>({id,p}))
   city.shore=read('shore')
   city.signals=read('signals')
   city.green2016=readFileSync(new URL('./data/green-2016.bin',import.meta.url)).toString('base64')

@@ -3,7 +3,7 @@ import type {Area,City,Point} from '../types.ts'
 export interface IslandBanks{
   sand:Point[]
   strands:(Point[]|null)[]
-  rim:[Point,Point,Point[]][]
+  rim:[Point,Point,Point[],'rock'?][]
 }
 
 // Keep the original OSM areas in the payload. The two workers resolve
@@ -28,5 +28,8 @@ export function withIslandBanks(city:City):City{
     const strand=beaches.get(a.p[0].join(','))
     return strand===undefined?a:{...a,woodedShore:true,p:strand??a.p}
   })
-  return {...city,islandBanks:undefined,areas}
+  // Keep the strip between each mapped chord and its low rock lip.
+  // Only the original bank controls the stable inland talus sequence.
+  const rockShelves=rim.flatMap(([a,b,arc,kind])=>kind==='rock'?[[a,...arc,b]]:[])
+  return {...city,islandBanks:undefined,areas,rockShelves}
 }

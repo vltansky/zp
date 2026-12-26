@@ -336,3 +336,40 @@ test('granite facets stay above the horizon skirt within the former 80 triangles
   assert.ok(Number.isFinite(g.boundingSphere?.radius))
   g.dispose()
 })
+
+test('the Lazni shelf breaks the long straight water chord without moving its endpoints',()=>{
+  const a:Point=[-3407.33,-1272.74],b:Point=[-3457.39,-1242.23]
+  const ring=w.city.areas.filter(s=>s.type==='water').flatMap(s=>[s.p,...s.holes??[]])
+    .find(p=>p.some(([x,z])=>x===a[0]&&z===a[1]))!
+  const index=([u,v]:Point)=>ring.findIndex(([x,z])=>x===u&&z===v)
+  const shelf=ring.slice(index(a)+1,index(b))
+  assert.ok(shelf.length>=30)
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
+  const offsets=shelf.map(([x,z])=>((z-a[1])*dx-(x-a[0])*dz)/length)
+  assert.ok(Math.max(...offsets)-Math.min(...offsets)>.7)
+  for(const [x,z] of shelf){
+    assert.ok(w.wet(x-.18,z-.30))
+    assert.ok(!w.wet(x+.18,z+.30))
+    assert.equal(w.height(x,z),14.5)
+  }
+})
+
+test('every new rock shelf is on the flat pool and dry on exactly one side',()=>{
+  const shelves=w.city.rockShelves!
+  assert.ok(shelves.length>0)
+  for(const p of shelves){
+    const [x,z]=p[0],[u,v]=p.at(-1)!
+    const d=Math.hypot(x-u,z-v),nx=(z-v)/d,nz=(u-x)/d
+    for(const [a,b] of p.slice(1,-1)){
+      assert.ok(w.near(a,b).rockShelves?.includes(p))
+      assert.ok(Math.abs((a-x)*nx+(b-z)*nz)<1.6)
+      assert.ok(Math.abs(w.height(a,b)-14.5)<.01&&!w.pierAt(a,b))
+      assert.notEqual(w.wet(a+.12*nx,b+.12*nz),w.wet(a-.12*nx,b-.12*nz))
+    }
+  }
+})
+
+test('the compressed river survey carries all and only rock outlines in source order',()=>{
+  const survey=JSON.parse(readFileSync(new URL('../data/outcrops.json',import.meta.url),'utf8')) as {id:number;type:string;p:Point[]}[]
+  assert.deepEqual(city.river?.rocks,survey.filter(r=>r.type==='rock').map(({id,p})=>({id,p})))
+})

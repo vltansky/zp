@@ -80,3 +80,48 @@ def shared_rim(areas, sand, strands):
             strands[i] = points
             inserts.extend(changes)
     return inserts
+
+
+def rocky_rim(city, coast, water, cliffs, piers, rim):
+    """Infer low shelves below the northern bluffs, always on the river side."""
+    from math import ceil, hypot, pi
+    from shapely import LineString, Polygon, prepare
+
+    # Only the surveyed bluffs on the two arms by the Sich. The farther
+    # floodplain, separate islands and opposite banks have different profiles.
+    ids = {554614170, 554614172, 554614173, 554614174, 554614175, 277890824, 554575739}
+    faces = union_all([LineString(f['p']) for f in cliffs if f['id'] in ids]).buffer(10)
+    keep = [Polygon(a['p']).buffer(.6) for a in city['areas'] if a['type']=='sand']
+    keep.extend(Polygon(p['p']).buffer(3) for p in piers)
+    keep.extend(LineString(r['p']).buffer(r['w']/2+4) for r in city['roads'] if r.get('bridge'))
+    exposed = faces.difference(union_all(keep))
+    prepare(exposed)
+    prepare(water)
+    shared = {(tuple(a),tuple(b)) for a,b,_ in rim}
+    for area in city['areas']:
+        if area['type']!='water': continue
+        for ring in [area['p'],*area.get('holes',[])]:
+            for a,b in zip(ring,ring[1:]+ring[:1]):
+                x,z = a
+                dx,dz = b[0]-x,b[1]-z
+                length = hypot(dx,dz)
+                if length<6 or (tuple(a),tuple(b)) in shared: continue
+                mid = Point(x+dx/2,z+dz/2)
+                if not exposed.contains(mid) or coast.distance(mid)>.01: continue
+                nx,nz = -dz/length,dx/length
+                if not water.contains(Point(mid.x+nx*.1,mid.y+nz*.1)):
+                    nx,nz = -nx,-nz
+                arc = []
+                n = ceil(length/1.12)
+                for j in range(1,n):
+                    t = j/n
+                    u,v = x+t*dx,z+t*dz
+                    # World-space joints produce broad runs of rock cut by short
+                    # slots. Taper to the original OSM anchors at both ends.
+                    band = .63+.36*sin(u*.71+v*.25)+.24*cos(v*1.16-u*.44)
+                    cut = .32*sin(u*2.5-v*1.09)
+                    d = max(.04,band+cut)*min(1,sin(pi*t)*length/9)
+                    arc.append([round(u+nx*d,2),round(v+nz*d,2)])
+                shelf = Polygon([a,*arc,b])
+                if shelf.is_valid and exposed.covers(shelf) and water.covers(shelf):
+                    rim.append([a,b,arc,'rock'])
