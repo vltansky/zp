@@ -1,3 +1,4 @@
+import {hillPaving} from './places/entrances/labourPark.ts'
 import * as T from 'three'
 import type {Site} from './landmarks.ts'
 import type {World} from './geography.ts'
@@ -67,6 +68,7 @@ function merlons(s:Site,length:number,y:number,depth:number,seed:number){
 }
 
 export function drawFortress(w:World,s:Site){
+  hillPaving(s,w.height)
   let seed=0
   for(const [a,b] of wallRuns()){
     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),yaw=Math.atan2(-(b[1]-a[1]),b[0]-a[0])

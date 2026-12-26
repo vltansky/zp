@@ -100,3 +100,22 @@ test('no tree is planted under the Il-18',()=>{
   for(let v=-18;v<=18;v++)assert.ok(clearParkPlanting(...at(0,v)),'wing '+v)
   assert.ok(!planeClear(ilyushin.p[0],ilyushin.p[1]-40))
 })
+
+test('west hill approach has level paving at every step and a continuous walk through the arch',()=>{
+  const path=world.city.roads.find(r=>r.id===1158144379)!
+  const [a,b]=path.p,d=Math.hypot(b[0]-a[0],b[1]-a[1])
+  const u=(b[0]-a[0])/d,v=(b[1]-a[1])/d
+  const sample=(t:number,side=0)=>world.ground(b[0]-t*u+side*v,b[1]-t*v-side*u)
+  let changes=0,flat=0,last=sample(10)
+  for(let i=1;i<=200;i++){
+    const t=10-i*.05,h=sample(t)
+    assert.ok(Math.abs(h-last)<.23,'large drop at '+t)
+    if(t>2&&t<9){
+      if(h===last)flat++
+      if(h-last>.04)changes++
+      assert.ok(Math.abs(sample(t,.62)-sample(t,-.62))<.012,'uneven step at '+t)
+    }
+    last=h
+  }
+  assert.ok(changes>=7&&flat>100,'missing steps on the western spur')
+})

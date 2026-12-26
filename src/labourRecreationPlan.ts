@@ -1,6 +1,8 @@
 import type {Area,Point} from './types.ts'
 
-export const panelCentre:Point=[549,551]
+// ZP JAM 16 at 0:48, looking along the tyre row. The red cheeks stand
+// behind the blue frames beside the cross path. Spacing is estimated.
+export const panelCentre:Point=[551,564]
 
 // Width and depth describe the solid core, leaving gaps between groups.
 export const equipment=[
@@ -8,8 +10,8 @@ export const equipment=[
   // separates it from the striped vaults and painted frames on rubber.
   ['rings',554,555,3.6,.22],
   ['bars',549,557,3.6,.22],['rails',559.5,556,1.5,3],
-  ['ladder',557,562,3.4,1.35],['bars',549,563,3.6,.22],
-  ['bars',549,569,3.6,.22],['ladder',558,569,3.4,1.35],
+  ['bars',549,550,3.6,.22],['rails',559,563,1.5,3],
+  ['ladder',546,569,3.4,1.35],['ladder',559,569,3.4,1.35],
   ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
   ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
   ['tyres',560,586,.8,7.2],

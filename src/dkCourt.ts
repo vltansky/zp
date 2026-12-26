@@ -55,6 +55,13 @@ export function dkYard(height:Elevation,local:Local,part:Part,blocks:Blocker[],l
     }
   }
   sheets([404,134],[446,163])
+  // The service enclosure turns away from the path at the circular bed.
+  // Follow the estimated tree line only up to the end of the visible run.
+  sheets([446,163],[445,149])
+  sheets([445,149],[460,135])
+  sheets([460,135],[477,125])
+  sheets([477,125],[483,119])
+  sheets([483,119],[484,103])
   sheets([416,105],[410,116])
   // A covered service porch runs along the western face of the booth.
   const base=porchHeight(height)-.22

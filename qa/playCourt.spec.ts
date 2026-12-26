@@ -170,6 +170,7 @@ test('the red climbing panel shares the pale north pad with workout frames and l
       assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.5,'path '+e.r.id)
   }
   for(const [x,z] of [[470,793],[466.5,792],[473.6,792.2],[470,797]])assert.ok(!w.wall(x,z,.32))
-  assert.ok(w.wall(549,551,.25))
-  assert.ok(!w.wall(549,556.25,.32))
+  assert.ok(!w.wall(549,551,.25))
+  assert.ok(w.wall(551,564,.25))
+  assert.ok(!w.wall(551,570.75,.32))
 })

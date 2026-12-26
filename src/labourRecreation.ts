@@ -55,8 +55,12 @@ function sports(s:Site,kind:Equipment){
   }else if(kind==='vault'){
     // Opening photo 8870: dark and yellow diagonals on the two concrete faces.
     s.put(0,.59,0,1.18,1.42,2.76,0x91887e)
+    // The May 2016 film shows painted concentric circles on the ends,
+    // striped side faces and short red landing mats at their feet.
     for(const d of sides){
       s.put(d*.595,.75,0,.016,1.08,2.76,0x413e41)
+      for(const [i,size] of [.94,.75,.55,.36,.19].entries())
+        s.put(.03,.82,d*(1.409+i*.006),size,.014,size,[0x4f8032,0xa39ec8,0x373691,0x41a99e,0x334281][i],disk,undefined,0,turn(Math.PI/2))
       for(let i=-4;i<=4;i++)s.put(d*.608,.75,i*.27,.014,1.17,.12,0xeabd59,undefined,undefined,0,stripe)
     }
   }else if(kind==='table'){
@@ -72,20 +76,25 @@ function sports(s:Site,kind:Equipment){
 // in alternating rows. The last half tiles follow the diagonal exit path.
 function rubber(group:T.Group,w:World){
   const points:number[]=[],colors:number[]=[],indices:number[]=[]
-  const west=540,north=576,cols=6
+  const west=540,north=576,cols=8
   const heights=Array.from({length:(cols+1)*9},(_,i)=>
     w.height(west+i%(cols+1)*terrainStep,north+Math.floor(i/(cols+1))*terrainStep))
   const y=(i:number)=>heights[i]
-  for(let x=542;x<560;x+=2)for(let z=578;z<604;z+=2){
-    if(x+z>=1152)continue
-    const color=new T.Color(x<550?0xbe904e:(x+z)%3?0xa74640:0xa0433e)
-    const base=points.length/3
-    for(const dz of [z===578?1.004:.004,1.996])for(const dx of [x===542?1.004:.004,1.996]){
+  function tile(x:number,z:number,size:number,tint:number,half=false){
+    const color=new T.Color(tint),base=points.length/3
+    for(const dz of [z===578?1.004:.004,size-.004])for(const dx of [x===542?1.004:.004,size-.004]){
       points.push(x+dx,terrainY(x+dx-west,z+dz-north,cols,y)+.024,z+dz)
       colors.push(color.r,color.g,color.b)
     }
     indices.push(base,base+2,base+1)
-    if(x+z<1150)indices.push(base+1,base+2,base+3)
+    if(!half)indices.push(base+1,base+2,base+3)
+  }
+  for(let x=542;x<560;x+=2)for(let z=578;z<604;z+=2){
+    if(x+z<1152)tile(x,z,2,x<550?0xbe904e:(x+z)%3?0xa74640:0xa0433e,x+z===1150)
+  }
+  // Smaller tiles keep both sides of each landing flush with the slope.
+  for(const [kind,x,z] of equipment)if(kind==='vault'){
+    for(let i=-2;i<2;i++)for(let j=-1;j<1;j++)tile(x+i,z+j,1,0x993937)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))

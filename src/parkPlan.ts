@@ -1,3 +1,4 @@
+import {hillFloor} from './places/entrances/labourPark.ts'
 import {balkaGround,nearBalka,promenadeBarriers} from './labourParkPlan.ts'
 import type {Point} from './types.ts'
 
@@ -47,6 +48,7 @@ export function cascadeLevels(height:Height){
 }
 export const stepTop=(side:number,j:number,h:Height)=>h(...terrace(side*15,j*tread-bay/2))+.012
 export function parkGround(x:number,z:number,y:number,h:Height){
+  if(x>543&&x<553&&z>340&&z<344)return hillFloor(x,z,y,h)
   if(nearBalka(x,z,16))return balkaGround(x,z,y,h)
   if(x<440||x>550||z<1580||z>1690)return y
   const u=(x-x0)*c-(z-z0)*s,v=(x-x0)*s+(z-z0)*c

@@ -61,3 +61,20 @@ test('the principal stair carries walkers and stops cars near both ends of the g
     assert.ok(!a.blocked(x,z,.32))
   }
 })
+
+test('the yard turns behind the circular bed without cutting the two paths',()=>{
+  for(const lod of [0,1,2]){
+    const blocks:Blocker[]=[]
+    for(const z of [118,151])enclosures(world,world.near(468,z),lod,blocks)
+    const blocked=(x:number,z:number,pad=.3)=>blocks.some(([u,v,r])=>Math.hypot(u-x,v-z)<r+pad)
+    for(const [x,z] of [[446,163],[445.5,156],[445,149],[452.5,142],[460,135],[477,125],[483,119],[484,103]])
+      assert.ok(blocked(x,z),'return '+[x,z,lod])
+    for(const id of [556890873,556890874,556890875,87175749]){
+      const path=world.city.roads.find(r=>r.id===id)!.p
+      for(let i=1;i<path.length;i++){
+        const [a,b]=path[i-1],[u,v]=path[i]
+        for(let j=0;j<=100;j++)assert.ok(!blocked(a+(u-a)*j/100,b+(v-b)*j/100,id===556890873?1:3),'path '+id)
+      }
+    }
+  }
+})
