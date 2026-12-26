@@ -68,6 +68,7 @@
 
 | Файл | Зачем |
 | --- | --- |
+| `public/` | Манифест веб-приложения для запуска с домашнего экрана |
 | `vite.config.mjs` | Веб-версия, `pnpm dev` |
 | `build.mjs` | Автономный `dist/Zaporizhzhia.html` |
 | `cityPayload.mjs` | Упаковка карты |

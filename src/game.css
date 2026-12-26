@@ -660,7 +660,9 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
   .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
   .touchUi #chooser .cards{max-height:100%;overflow-y:auto;touch-action:pan-y}
-  .touchUi #chooser button{width:108px;min-height:78px;padding:7px 4px}
+  /* Fit five cards between cutouts before wrapping. Short screens keep vertical scrolling. */
+  .touchUi #chooser button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}
+  .touchUi #chooser button svg{width:24px;height:24px;margin-bottom:0}
   .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
 }
 
@@ -693,10 +695,10 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .touchUi .actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .touchUi .actions button{flex-direction:column;gap:5px;min-height:70px;padding:9px 6px;font-size:.88rem;line-height:1.2}
 .touchUi :is(#presets,#forecasts){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.touchUi :is(#presets,#forecasts) button{flex-direction:column;gap:2px;min-height:54px;padding:6px 2px;border-radius:12px;font-size:clamp(.78rem,3.3vw,.9rem);line-height:1.25}
+.touchUi :is(#presets,#forecasts) button{flex-direction:column;gap:2px;min-height:54px;padding:6px 2px;border-radius:12px;font-size:clamp(.78rem,2.2vw,.9rem);line-height:1.25}
 .touchUi #presets small{font-size:.76rem}
 .touchUi .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.touchUi .grid button{min-height:48px;line-height:1.25}
+.touchUi .grid button{min-height:48px;line-height:1.25;overflow-wrap:anywhere}
 .gestures{color:var(--ink)}
 .gestures p{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;margin:0;padding:12px 0;color:oklch(.88 .01 165);font-size:.92rem}
 .gestures p+p{border-top:1px solid oklch(1 0 0/.08)}
