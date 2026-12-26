@@ -58,7 +58,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,shopHour,roomStrip:{value:rooms}
     })
     s.vertexShader='attribute vec3 aperture;varying vec4 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nfloat inset=step(144.,aperture.y)*step(1.,aperture.x);roomCode=vec4(aperture.x,aperture.y-144.*inset,aperture.z,inset);sitePos=(modelMatrix * vec4(position,1.)).xyz;')
+      '#include <begin_vertex>\nfloat inset=step(144.,aperture.y)*step(1.,aperture.x);float hall=step(.5,aperture.x)*step(aperture.x,1.5);roomCode=vec4(aperture.x*(1.-hall),aperture.y-144.*inset,aperture.z,inset-hall);sitePos=(modelMatrix * vec4(position,1.)).xyz;')
     s.fragmentShader=`
       varying vec3 sitePos;
       uniform samplerCube laneSky, yardSky, frontSky, streetSky, lastSky;

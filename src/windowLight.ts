@@ -84,8 +84,13 @@ export const windowLight=`
     float brightness=clamp(dot(unlit,vec3(.2126,.7152,.0722)),.005,.33);
     float day=1.-smoothstep(.01,1.1,emissive.r);
     float seed=floor(roomCode.z+.5);
+    // Net curtain and window sill in front of the projected room, by day only.
+    vec2 netUv=fract(glassUv*4.);
+    float weave=1.+.13*sin(netUv.x*roomCode.x*.9+seed)*(1.-smoothstep(12.,30.,rangeToGlass));
+    vec3 daily=mix(insideRoom,vec3(.4,.44,.48)*weave,netCurtain(seed)*.62);
+    daily=mix(daily,vec3(.07,.1,.045),sillLife(netUv,seed)*.8);
     vec3 lamp=bulb*1.15*(.13+insideRoom*2.1);
-    vec3 ambient=insideRoom*(.01+.153*day+brightness*.56);
+    vec3 ambient=mix(insideRoom*(.01+brightness*.56),daily*(.215+brightness*.56),day);
     float clear=.63+.32*fract(seed*.241)-.27*smoothstep(.15,.6,-normalize(viewDelta).y);
     totalEmissiveRadiance*=mix(bulb,lamp,weight);
     outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;

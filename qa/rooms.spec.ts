@@ -55,3 +55,15 @@ test('public glass gets a variant without a room, housing windows and balconies 
   assert.equal(code(4)[0],56)
   assert.deepEqual(code(5),[0,128,255])
 })
+
+test('wide and tall public glazing is hung with tulle, while stairs, doors and slivers stay bare',()=>{
+  const codes=new RoomCodes(),bare=(k:Uint8Array)=>k[0]===0&&k[1]===0&&k[2]>0&&k[2]<32,hall=(k:Uint8Array)=>k[0]===1&&k[1]===0&&k[2]>0&&k[2]<32
+  const quads=[[6,3,false,hall],[1.3,8,false,hall],[6,3,true,bare],[.5,8,false,bare],[1.4,1.8,true,bare]] as const
+  for(let seed=0;seed<40;seed++)for(const [i,[w,h,stair]] of quads.entries())
+    codes.sash(4*(seed*quads.length+i+1),3,w,h,12+seed*1.7,70+i,-182,stair)
+  const packed=codes.pack(4*40*quads.length)
+  for(let seed=0;seed<40;seed++)for(const [i,q] of quads.entries()){
+    const at=12*(seed*quads.length+i)
+    assert.ok(q[3](packed.slice(at,at+3)))
+  }
+})

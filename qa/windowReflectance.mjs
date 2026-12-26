@@ -3,10 +3,10 @@ import {importSource} from './mount.mjs'
 import {hoursShader} from '../src/shopHours.ts'
 import assert from 'node:assert/strict'
 // A white cube isolates the reflection weight from lighting and scenery.
-const {windowLight,projection}=await importSource(`export {windowLight,projection} from './src/windowLight.ts'`)
+const {windowLight,projection,windowDressing}=await importSource(`export {windowLight,projection} from './src/windowLight.ts';export {windowDressing} from './src/windowDressing.ts'`)
 await withBrowser(async browser=>{
   const page=await browser.newPage()
-  const values=await page.evaluate(({windowLight,projection,hoursShader})=>{
+  const values=await page.evaluate(({windowLight,projection,windowDressing,hoursShader})=>{
     const gl=document.createElement('canvas').getContext('webgl2')
     const p=gl.createProgram()
     for(const [kind,text] of [[gl.VERTEX_SHADER,'void main(){gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.;}'],
@@ -24,6 +24,7 @@ await withBrowser(async browser=>{
       vec3 throughShop(vec2 uv,vec3 delta,vec3 n,float lod){return vec3(0.);}
       ${hoursShader}
       ${projection}
+      ${windowDressing}
       out vec4 result;
       void main(){
       vec3 outgoingLight=vec3(light),totalEmissiveRadiance=vec3(light);
@@ -55,7 +56,7 @@ await withBrowser(async browser=>{
       return [...rgba]
     }
     return {angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1)}
-  },{windowLight,projection,hoursShader})
+  },{windowLight,projection,windowDressing,hoursShader})
   console.log(values)
   assert.equal(values.frame[1],0)
   assert.ok(Math.abs(values.emission[1]-values.angle[0][1]-64)<2)

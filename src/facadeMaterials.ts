@@ -55,7 +55,8 @@ const weatherNoise=`
 `
 const facadeDetailFade=[140,190] as const
 function weather(s:Program,kind:MasonryKind){
-  const strength=kind==='brick'?.6:1
+  // The August 2016 panorama of 173 Sobornyi varies by L* 5 across its brick.
+  const strength=kind==='brick'?.42:1
   // Porous render darkens most when soaked; fired brick and dense stone less.
   const soak=kind==='plaster'?.36:kind==='brick'?.3:.24
   const [fadeStart,fadeEnd]=facadeDetailFade

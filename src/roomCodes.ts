@@ -33,13 +33,15 @@ export class RoomCodes{
   }
   // Halls, offices and stairs have no projected room, only a variant that also
   // picks the lamp in src/windowLight.ts, and the look in
-  // src/windowDressing.ts. Below 32 it stays bare (stairs, doors, curtain
-  // walls), above it may carry blinds or curtains. Later codes override.
+  // src/windowDressing.ts. Below 32 it stays bare (stairs, doors)
+  // or hangs tulle in a curtain wall, above it may carry blinds or curtains. Later codes override.
   sash(end:number,idx:number,w:number,h:number,x:number,y:number,z:number,bare:boolean){
     if(idx<0||idx>=12)return
     const seed=openingSeed(x,y,z)
-    const plain=bare||w<.77||w>3.6||h<.94||h>3.25
-    this.cells.push(end,0,0,plain?1+seed%31:32+seed%224)
+    // Width 1 (no real room is 25 mm wide) marks glazed halls: wider or taller
+    // than one sash, hung with tulle by day. The variant still picks the lamp.
+    const small=bare||w<.77||h<.94,hall=!small&&(w>3.6||h>3.25)
+    this.cells.push(end,Number(hall),0,small||hall?1+seed%31:32+seed%224)
   }
   // Shop glass keeps both room bytes at zero and stores its opening hours
   // in the third one (src/shopHours.ts).
