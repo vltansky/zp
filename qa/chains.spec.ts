@@ -1,4 +1,5 @@
 import {wrapSlices} from '../src/anglerMural.ts'
+import {fileURLToPath} from 'node:url'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {cell,chainFor,chainRows,prints,printCell} from '../src/chains.ts'
@@ -62,21 +63,43 @@ test('additional chains are restricted to matching trades and observed spellings
   assert.equal(retailStyle(shop('Економ Продукти','yes'),1).kind,'market')
 })
 
+const order=['atb','apelmon','eva','privat','leaf','mavra','lviv','kyivstar','allo','life','vodafone',
+  'dnipro','oschad','ukrsib','pumb','blago','capital','anc','opt','econom','gold','silpo','station']
+
 test('all retail marks occupy distinct padded atlas cells above civic plates',()=>{
   const cells=new Set<string>()
   for(const [name,tag] of [['EVA','chemist'],['ПриватБанк','bank'],['Апельмон','supermarket'],['Мавра Піца','restaurant'],
-    ['Подорожник','pharmacy'],['АТБ','supermarket'],['Lviv Croissants','bakery'],...additional]){
-    const {l,t}=cell(chainFor(shop(name,tag))!)
+    ['Сільпо','supermarket'],['Подорожник','pharmacy'],['АТБ','supermarket'],['Lviv Croissants','bakery'],...additional]){
+    const chain=chainFor(shop(name,tag))!
+    const {l,t}=cell(chain)
+    assert.equal(order[((t-4)/128+chainRows)*2+(l-6)/512],chain.id)
     assert.ok(t>=-128*chainRows+4&&t+120<=-4&&l>0&&l+500<1024)
     for(const slice of wrapSlices)assert.ok(slice.l!==l||slice.t!==t,'chain overlaps fishing scene '+name)
     cells.add(l+','+t)
   }
-  assert.equal(cells.size,7+additional.length)
-  assert.ok(chainRows<=13)
+  assert.equal(cells.size,8+additional.length)
+  assert.ok(chainRows<=14)
   for(const print of prints){
     const {l,t}=printCell(print)
     assert.ok(!cells.has((l<512?6:518)+','+t))
     for(const slice of wrapSlices)assert.ok(slice.l!==518||slice.t!==t,'poster overlaps fishing scene')
     assert.ok(l+76<1024&&t+120<0)
+  }
+})
+
+test('retailMarks.png slots match the brands used on the street',async()=>{
+  const sharp=(await import('sharp')).default
+  const {data,info}=await sharp(fileURLToPath(new URL('../assets/retailMarks.png',import.meta.url)))
+    .extractChannel('alpha').raw().toBuffer({resolveWithObject:true})
+  assert.equal(info.width,4*400)
+  assert.equal(info.height,Math.ceil(order.length/4)*100)
+  for(const [i,id] of order.entries()){
+    const start=Math.floor(i/4)*100*info.width+i%4*400
+    let ink=0
+    for(let y=0;y<100;y++){
+      const row=start+y*info.width
+      for(const alpha of data.subarray(row,row+400))if(alpha>110)ink++
+    }
+    assert.ok(ink>1000,id+' has no legible mark')
   }
 })

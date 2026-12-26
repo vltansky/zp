@@ -8,7 +8,7 @@
 
 ## Фото и границы реконструкции
 
-Ссылки открывают карточки Google Maps. Даты относятся к данным на снимках в карточках. Кадры для сравнения лежат локально в `references/chains/chainimgN.png`, номер указан в первом столбце. Права на фото у авторов, на марки у правообладателей. В игру входят нарисованные кодом приближения. Ни фотографий, ни рекламных макетов в сборке нет.
+Ссылки открывают карточки Google Maps. Даты относятся к данным на снимках в карточках. Кадры для сравнения лежат локально в `references/chains/chainimgN.png`, номер указан в первом столбце. Права на фото у авторов, на марки у правообладателей. Фасады собраны из геометрии по снимкам. В сборке нет самих фотографий. Источники новых знаков перечислены в конце страницы.
 
 | Кадр | Сеть и витрины | Ориентир | Что повторяется |
 | --- | --- | --- | --- |
@@ -46,3 +46,18 @@
 [Корпус 300802201](https://www.openstreetmap.org/way/300802201) сохраняет дугу по контуру OSM. [Вид сверху на Привокзальную](https://www.google.com/maps/@47.7943695,35.1860963,260m/data=!3m1!1e3) и [площадь Металлистов](https://www.google.com/maps/@47.8031301,35.1836765,260m/data=!3m1!1e3), Google Maps, даты съёмки неизвестны. Фотографии остались вне сборки. Высота, размеры панелей и боковые вывески оценочные. Виды для сверки — `#city-atbPortal`, `#city-atbNight`, `#city-atbRing`, `#city-atbArc`, `#city-atbNorth`, `#city-atbUnion`.
 
 Для 19 отдельных зданий супермаркетов с типом yes или retail, без высоты и не выше одного указанного этажа применена облицовка торгового зала. При отсутствии этажности один ярус принят условно. Магазины внутри жилых домов и измеренные здания сохраняют исходную высоту. У входов приоритет остаётся у отдельных витрин. Проверка `node qa/shopCoverage.mjs` просмотрела 619 позиций на 307 участках при двух уровнях детализации.
+
+## Знаки на витринах
+
+В [листе знаков](../assets/retailMarks.png) 22 сети и отдельная красная надпись АТБ для вокзала. Источники ниже идут в порядке ячеек слева направо, по четыре в строке. Каждая ячейка занимает 400 × 100 пикселей. Пропорции восстанавливаются при выводе на стену. Марки принадлежат их правообладателям.
+
+Проверка 26 декабря 2026 года. Дата размещения магазина и версия графики проверялись отдельно. Для круглого АТБ источник указывает 2002 год, для lifecell — 2016 год. Для «Сільпо» на Кияшко [панорама августа 2016 года](places/silpo-kyiashka.md) определяет положение овального короба. Рисунок на нём взят с нынешнего сайта. Для остальных филиалов совпадение логотипа с 2015 годом не подтверждено. В том числе Vodafone использует версию 2017 года, Lviv Croissants — файл 2026 года. Поздние адреса по-прежнему проходят проверку арендаторов.
+
+- [АТБ](https://i.logos-download.com/113996/29735-s1280-afd66d1808d1e88c68efed97a2b56f48.png/ATB_Market_Logo_2002-s1280.png) · [Апельмон](https://apelmon.ua/home/core_themes/item_1/logo/logo.png) · [EVA](https://upload.wikimedia.org/wikipedia/commons/6/65/Eva_logo.svg) · [ПриватБанк](https://upload.wikimedia.org/wikipedia/commons/7/73/%D0%9F%D1%80%D0%B8%D0%B2%D0%B0%D1%82%D0%91%D0%B0%D0%BD%D0%BA.png)
+- [Подорожник](https://fastly.mwm-storage.mwmcdn.com/raw_files/e07bedaa-8ff9-40a9-9c32-3ddd896acd79?format=webp&height=640) · [Mavra Pizza](https://mavrapizza.com/wp-content/themes/mavkapizza/imgs/mavra-pizza.png) · [Lviv Croissants](https://lvivcroissants.com/wp-content/uploads/2026/05/lc_logo_new_dvohpoverhove-2.svg) · [Київстар](https://kyivstar.ua/assets/cms/uploads/kyivstar_logo_full_d905270219.svg)
+- [Алло](https://i.allo.ua/media/theme/default/logo_Allo_slogan_red_80x40_3.svg) · [lifecell](https://upload.wikimedia.org/wikipedia/commons/8/86/Lifecell_2016_logo_-_Wordmark.svg) · [Vodafone](https://upload.wikimedia.org/wikipedia/en/c/cc/Vodafone_2017_logo.svg) · [Dnipro-M](https://upload.wikimedia.org/wikipedia/commons/5/58/Dnipro-M_logo.svg)
+- [Ощадбанк](https://upload.wikimedia.org/wikipedia/commons/d/da/Oschadbank_%28uk%29.png) · [УкрСиббанк](https://upload.wikimedia.org/wikipedia/commons/4/4c/UKRSIBBANK_logo_new.jpg) · [ПУМБ](https://upload.wikimedia.org/wikipedia/commons/a/af/Pumb_logo.svg) · [Благо](https://assets.work.ua/employer_design/135406/company_logo_v8.png)
+- [Капітал](https://lombard-capital.com.ua/fonts/icomoon/icomoon.svg?9pcvvc) · [АНЦ](https://seeklogo.com/images/A/apteka-anc-logo-C518876986-seeklogo.com.png) · [Аптека оптових цін](https://aptekaoptovyhcen.ua/images/logo-ua.svg) · [Економ](https://allretail.ua/static/files/originals/5/8b/362b89137b67779b8ddc392df65ee8b5.svg)
+- [Золотий Вік](https://zolotiyvik.ua/media/logo/websites/1/head.svg) · [Сільпо](https://staticv2.silpo.ua/apps/sf-shop-silpo-green/release-2-117-4/assets/images/logo-new.svg) · [АТБ вокзал](https://upload.wikimedia.org/wikipedia/uk/5/54/Logo_%D0%90%D0%A2%D0%91.svg)
+
+Для «Капітал» использован знак e91a из шрифта сети, для «Подорожника» — эмблема приложения с наборными подписями по бокам. На тёмных и цветных коробах Алло, Київстар, Lviv Croissants и Капітал знаки сделаны белыми. У Ощадбанка и Алло опущены слоганы. Светлая подложка EVA, размеры стоек, раскладка на стекле и размеры плакатов оценочные. Сведения о цвете обрамления «Апельмона» приведены выше, об аптечных стойках и плакатах — в [обзоре филиалов](outlets.md).

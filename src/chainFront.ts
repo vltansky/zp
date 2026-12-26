@@ -1,4 +1,4 @@
-import {cell,printCell,type Print,type Chain} from './chains.ts'
+import {shopMark,cell,printCell,type Print,type Chain} from './chains.ts'
 import {Face} from './masonry.ts'
 
 export function poster(f:Face,id:Print,x:number,y:number,w:number,h:number){
@@ -12,6 +12,12 @@ export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number
   if(accent){
     for(const side of [-1,1])f.box(door+side*.666,y+.18,.061,lintel-.18,.364,.06,accent)
     f.panel(door,y+lintel-.09,1.38,.068,.371,accent)
+  }
+  // The red Apelmon surround continues down both sides of the entrance.
+  // Opt's white uprights meet the green band above the transom.
+  if(id==='apelmon'||id==='opt'){
+    for(const side of [-1,1])f.box(door+side*.667,y+.18,.09,lintel-.18,.384,.072,chain.metal)
+    f.panel(door,y+lintel-.11,1.42,.1,.386,chain.metal)
   }
   const print=id==='anc'?'pharmacy':id==='allo'?'allo':id==='blago'?'pawn':id==='kyivstar'?'star':undefined
   if(print){
@@ -45,7 +51,7 @@ function blade(f:Face,id:Chain['id'],x:number,y:number,d:number){
   }
   if(id==='allo'){
     front.box(0,y-.22,.44,.44,.05,.1,0xd81235)
-    for(const plane of [front,back])plane.text('а',0,y-.15,.32,.054)
+    for(const plane of [front,back])shopMark(plane,'allo',0,y-.1,.41,.2,.054)
     return
   }
   // The bank uses a round projecting lightbox with a darker metal rim.
@@ -53,9 +59,9 @@ function blade(f:Face,id:Chain['id'],x:number,y:number,d:number){
     const a=i*Math.PI/8,b=a+Math.PI/8
     const l=.25*Math.cos(a),u=y+.25*Math.sin(a),r=.25*Math.cos(b),v=y+.25*Math.sin(b)
     front.poly([l,u,-.05],[r,v,-.05],[r,v,.05],[l,u,.05],0x992436)
-    for(const plane of [front,back])plane.poly([0,y,.05],[l,u,.05],[r,v,.05],[0,y,.05],0xdb1235)
+    for(const plane of [front,back])plane.poly([0,y,.05],[l,u,.05],[r,v,.05],[0,y,.05],0xfaf8ed)
   }
-  for(const plane of [front,back])plane.text('ПУМБ',0,y-.08,.16,.054)
+  for(const plane of [front,back])shopMark(plane,'pumb',0,y-.08,.39,.16,.054)
 }
 
 export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
@@ -68,6 +74,9 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
     return
   }
   const id=chain.id
+  if(id==='opt'||id==='apelmon'){
+    for(const side of [-1,1])f.panel(x+side*(w/2-.05),y,.1,h,d+.008,chain.metal)
+  }
   if(id==='oschad'||id==='ukrsib'){
     const accent=id==='oschad'?0xf3d423:0x00815b
     f.box(x,y+.018,id==='oschad'?w*.76:w,.045,d+.065,.072,accent)
@@ -85,7 +94,7 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
 function fasciaMark(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
   const {l,t}=cell(chain)
   const height=Math.min(h*(chain.id==='atb'?1.54:chain.id==='lviv'?.71:.96),(w-.23)/chain.ratio)
-  const stretch=chain.id==='opt'||chain.id==='econom'||chain.id==='blago'
+  const stretch=chain.id==='opt'
   const width=stretch?Math.min(w-.19,Math.max(w*.55,height*chain.ratio),height*chain.ratio*1.36):height*chain.ratio
   const bottom=y+(h-height)/2
   if(chain.id==='atb'){

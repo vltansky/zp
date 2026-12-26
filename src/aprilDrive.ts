@@ -1,3 +1,4 @@
+import {retailReady} from './retailMarks.ts'
 import {updateLampGrid} from './lampGrid.ts'
 import * as T from 'three'
 import {urgent} from './streamPolicy.ts'
@@ -31,6 +32,7 @@ export function placeWalker(p:Player,place:Place){
 // Use the gameplay page builder, collision geometry and shaders. The complete
 // survey later takes over the same canvas and its uploaded texture arrays.
 export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,ground:GroundQueue,cover:string){
+  await retailReady
   const renderer=new T.WebGLRenderer({canvas:document.querySelector<HTMLCanvasElement>('#game')!,
     powerPreference:'high-performance'})
   cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)

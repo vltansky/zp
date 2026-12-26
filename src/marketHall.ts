@@ -1,3 +1,4 @@
+import {shopMark} from './chains.ts'
 import type {Face} from './masonry.ts'
 import type {Frontage} from './storefronts.ts'
 import type {Building,Elevation} from './types.ts'
@@ -27,9 +28,9 @@ export function marketHall(f:Face,b:Building,top:number,bottom:number,lod:number
     f.box(x,y+3.42,w,4.86,.36,1.83,0x373a3d,true)
     f.box(x,y+3.33,w+.18,.19,1.52,1.6,0x222529,true)
     f.box(x,y+8.26,w+.2,.18,.51,2.13,0x717478,true)
-    f.text('АТБ',x,y+4.82,1.98,.41,0xf73b32,true)
+    shopMark(f,'station',x,y+4.82,w,1.98,.41)
     f.text('00–24',x,y+4.02,.67,.41,0xff4c40,true)
   }else if(station&&f.u>.65&&f.v>.25){
-    f.text('АТБ',x,base+.14,1.27,.18,0xff392e,true)
+    shopMark(f,'station',x,base+.14,w,1.27,.18)
   }
 }

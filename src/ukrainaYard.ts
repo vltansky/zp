@@ -1,3 +1,4 @@
+import {shopMark} from './chains.ts'
 import type {Face} from './masonry.ts'
 import type {Elevation} from './types.ts'
 
@@ -16,7 +17,7 @@ function parkingEntrance(f:Face,x:number,base:number,low:number,lod:number){
   f.box(x,base+3.36,13.2,.29,2.1,2.17,metal,true)
   f.box(x,base+3.64,12.9,1.62,.27,.32,0x284764)
   f.panel(x,base+3.68,12.92,.13,.29,0xeb812f)
-  f.text('СІЛЬПО',x,base+3.86,1.33,.31,0xffae54,true)
+  shopMark(f,'silpo',x,base+3.86,4,1.33,.31)
   for(const s of [-1,1]){
     f.text('ВХІД',x+s*4.71,base+4.09,.61,.32,0xfff5dc,true)
     for(let j=0;j<3;j++){

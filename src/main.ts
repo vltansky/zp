@@ -1,3 +1,4 @@
+import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
@@ -155,7 +156,7 @@ async function start(){
     deferTraffic?undefined:track(walker(world.height,gentle,walkerModel)),
     track(roomTexture),
     track(riverHorizon(world,gentle,horizonImage)),track(localColor.ready),track(localNormal.ready),
-    track(leafArraysReady),
+    track(leafArraysReady),retailReady,
     track(prepareAerial(green2016,aerialImage)),track(skyReady)
   ])
   const garageFleet=(starterFleet??fullGarage)!

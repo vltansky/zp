@@ -1,3 +1,4 @@
+import {shopMark} from '../chains.ts'
 import {bed,flightDepth,lower,plazaApron,ramp,silpoId,stairDepth,stairEnds,stairLength,stairPoint,stairShare,upper} from '../kyiashkaPlaza.ts'
 import {silpoDoors} from './entrances/silpoKyiashka.ts'
 import {floorAboveStairToe,riser,tread} from '../entrances.ts'
@@ -85,12 +86,12 @@ function signs(f:Face,y:number,top:number,lod:number){
   const w=f.length,base=y+3.9
   // «Сільпо» is an oval board across the cornice.
   const x=w-6.2,cy=top-.35
-  for(const [scale,d,col] of [[1,.62,0xf2efe8],[.94,.66,0xd43d5b]] as const){
+  for(const [scale,d,col] of [[1,.62,0x252c6a],[.97,.66,0xf9f8ef]] as const){
     const at=(i:number):Vertex=>{const a=i*Math.PI/12
       return [x+3.35*scale*Math.cos(a),cy+1.12*scale*Math.sin(a)+.16*Math.cos(a),d]}
     for(let i=1;i<23;i+=2)f.poly(at(0),at(i),at(i+1),at(Math.min(24,i+2)),col)
   }
-  f.text('Сільпо',x,cy-.72,1.5,.7,0xffffff,true)
+  shopMark(f,'silpo',x,cy-1.08,5.6,2.16,.7)
   letters(f,w-23,top-2.05,11.6,2.5,'МЕБЛІ СОВА',1.95,0xf0cf2f,0xc7332c,.62)
   for(const [s,a,h,col,ink] of [[8,6.2,2.9,0x8cc6e6,0xe4603f],[18,4.4,2.5,0x6f8a3a,0xf1e6b0],
     [27.5,5,2.7,0xcfe2ec,0x3c6ea0],[36,4.2,2.3,0x7c9a42,0xc23f34]] as const){
