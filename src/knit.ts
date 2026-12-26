@@ -1,7 +1,7 @@
 import type {MeshStandardMaterial,WebGLProgramParametersWithUniforms} from 'three'
 
 export function knit(m:MeshStandardMaterial){
-  m.roughness=.87
+  m.roughness=.94
   // GLTFLoader flips the tangent-space Y scale for some UV layouts.
   // Retain that orientation and the grain when the tint changes.
   if(m.normalMap)m.normalScale.multiplyScalar(1.55)
@@ -40,7 +40,15 @@ export function drape(s:WebGLProgramParametersWithUniforms,source:string){
       float det=dot(u,across);
       vec3 grad=(dFdx(h)*across+dFdy(h)*down)*sign(det)/max(abs(det),.0000001);
       normal=normalize(normal-grad/(1.+length(grad)));
-      diffuseColor.rgb*=1.+fade*(.068*strain-.145*ridge);
+      diffuseColor.rgb*=1.+fade*(.105*strain-.145*ridge);
+      // Uneven yarn: short slubs along the rows, gone before they can shimmer.
+      float near=1.-smoothstep(.0012,.0045,width);
+      if(near>0.){
+        vec2 q=vec2(p.x+p.z,p.y)*vec2(190.,620.),c=floor(q);
+        float slub=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);
+        float row=.5+.5*cos(6.2832*q.y);
+        diffuseColor.rgb*=1.+near*(.13*(slub-.5)+.07*(row-.5));
+      }
     }
   `)
 }

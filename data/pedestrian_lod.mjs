@@ -13,7 +13,7 @@ function read(ref){
   return new T(glb.buffer,glb.byteOffset+end+8+(v.byteOffset??0)+(a.byteOffset??0),a.count*(a.type==='VEC3'?3:1))
 }
 await meshopt.ready
-const budgets=new Map([[0,[192,192]],[3,[172,172]],[4,[2408,640]],[5,[1712,320]],
+const budgets=new Map([[0,[192,192]],[3,[172,172]],[4,[2408,640]],[5,[1712,640]],
   [6,[280,60]],[9,[4000,1390]],[10,[1100,135]],[11,[1600,230]]])
 const {wrist}=JSON.parse(await readFile(new URL('./forearms.json',import.meta.url)))
 const parts=[]
@@ -57,6 +57,16 @@ for(const {primitives} of g.meshes)for(const p of primitives){
         if(face.every(j=>Math.abs(pos[3*j])<.105||Math.abs(pos[3*j])>.3))exposed.push(...face)
       }
       return Array.from(meshopt.simplifyWithAttributes(new Uint32Array(exposed),pos,3,new Float32Array(),0,[],lock,3*target,.065,['Permissive'])[0])
+    }
+    if(p.material===5&&i){
+      // src/figure.ts opens these legs into skirts, which needs a ring of
+      // vertices near every possible hem. Straight shins cost nothing to
+      // collapse, so give each height a value of its own.
+      const n=pos.length/3,rings=new Float32Array(n*2)
+      for(let j=0;j<n;j++){
+        rings[j*2]=Math.sin(pos[3*j+1]*70);rings[j*2+1]=Math.cos(pos[3*j+1]*70)
+      }
+      return Array.from(meshopt.simplifyWithAttributes(indices,pos,3,rings,2,[.05,.05],null,3*target,.2,['Permissive'])[0])
     }
     return Array.from(meshopt.simplify(indices,pos,3,Math.min(3*target,indices.length),i?.14:.012,['Permissive'])[0])
   })

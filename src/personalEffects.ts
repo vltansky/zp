@@ -1,4 +1,5 @@
 import {haircut} from './portrait.ts'
+import {figurePoint} from './figure.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -122,12 +123,33 @@ function rucksack(){
   return batch(pieces)
 }
 
+// A soft shopper or handbag in the right hand, in world axes below the grip.
+function carrier(){
+  const cloth=new RoundedBoxGeometry(.105,.3,.33,3,.03).translate(0,-.36,0),p=cloth.attributes.position
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),low=T.MathUtils.smoothstep(-y,.2,.5),z=p.getZ(i)
+    // Pinched at the mouth, sagging and dented lower down.
+    p.setXYZ(i,p.getX(i)*(.6+.6*low)+.008*Math.sin(z*31+y*17),y-.02*Math.cos(z*9),z*(.86+.16*low))
+  }
+  cloth.computeVertexNormals()
+  const pieces:Piece[]=[[cloth,0xffffff]]
+  for(const side of [-1,1])
+    pieces.push(cord([[side*.013,-.22,-.085],[side*.011,-.08,-.05],[0,-.012,0],[side*.011,-.08,.05],[side*.013,-.22,.085]],.0055,0xcfc9bf,12))
+  return batch(pieces)
+}
+
+type Posture={frame:number;stoop:number;right:number;bag:number}
+const plain:Posture={frame:1,stoop:0,right:1,bag:0}
+
 // Accessories use the same interpolated pose as the clothes. Attaching
 // them to the instance root instead would leave them behind during a step.
 export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,material:T.MeshBasicMaterial){
   const poses=rig.bones.length*16
-  const capMesh=cap(),packMesh=rucksack(),frames=spectacles()
+  const capMesh=cap(),packMesh=rucksack(),frames=spectacles(),bagMesh=carrier()
   const head=rig.bones.indexOf(rig.getBoneByName('head')!)*16
+  const grip=rig.bones.indexOf(rig.getBoneByName('middle_01_r')!)*16
+  // Plastic carriers, canvas shoppers and leather handbags.
+  const bags=[0xe9e7e2,0x2b2928,0x6b4a35,0xb8433a,0x33486b,0xd8c7a4,0x8a8a88].map(c=>new T.Color(c))
   const back=rig.bones.indexOf(rig.getBoneByName('spine_03')!)*16
   const cloth=[0x414956,0x674336,0x333235,0x586354,0x355877,0x844039,0xb1a48f].map(c=>new T.Color(c))
   // Caps in summer cotton and straw. Rucksacks keep the darker cloth.
@@ -136,15 +158,24 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
   const sizing=new T.Matrix4(),axes=new T.Vector3()
-  group.add(capMesh,packMesh,shade.shadows,frames)
-  function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root){
+  group.add(capMesh,packMesh,shade.shadows,frames,bagMesh)
+  function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root,posture=plain){
     const row=Math.floor(t),next=row+1,r=Math.floor(restRow)
-    function sample(bone:number){
+    function sample(bone:number,shape=true){
+      const walk=bone===grip?blend*posture.right:blend
       for(let i=0;i<16;i++){
         const k=i+bone
         const a=data[row*poses+k],b=data[next*poses+k]
         const start=data[r*poses+k],rest=start+(data[(r+1)*poses+k]-start)*(restRow-r)
-        pose.elements[i]=rest+blend*(a+(b-a)*(t-row)-rest)
+        pose.elements[i]=rest+walk*(a+(b-a)*(t-row)-rest)
+      }
+      if(shape){
+        // Follow the shader's figure at the height where this one is worn.
+        const e=pose.elements,y=bone===head?1.5:bone===back?1.3:0
+        const p=[0,0,0,0,0,0,0,0,0,0,0,0,e[12]+e[4]*y+e[8]*.03,e[13]+e[5]*y+e[9]*.03,e[14]+e[6]*y+e[10]*.03]
+        const x=p[12],h=p[13],z=p[14]
+        figurePoint(p,posture.frame,posture.stoop,false)
+        e[12]+=p[12]-x;e[13]+=p[13]-h;e[14]+=p[14]-z
       }
       return pose
     }
@@ -162,8 +193,8 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     }
     if(grounded&&!run)shade.body(support)
     if(grounded&&distance<18){
-      shade.foot(support,sample(left),1,run,heading)
-      shade.foot(support,sample(right),-1,run,heading)
+      shade.foot(support,sample(left,false),1,run,heading)
+      shade.foot(support,sample(right,false),-1,run,heading)
     }
     // Hair stays with the visible body beyond the accessory cutoff.
     if(hair)hair.copy(atHead())
@@ -171,14 +202,25 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     if(distance<11&&(seed>>>13)%5===0)attach(frames,head,seed>>>17)
     if(haircut(seed)==='cap')attach(capMesh,head,seed>>>8)
     if((seed>>>6)%6===0)attach(packMesh,back,seed>>>12)
+    if(posture.bag){
+      // The grip in bind space sits inside the curled fingers. The bag hangs
+      // straight down from there, whatever the wrist does.
+      const e=sample(grip,false).elements,x=-.557,y=1.0,z=.297
+      const at=[0,0,0,0,0,0,0,0,0,0,0,0,e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]
+      figurePoint(at,posture.frame,posture.stoop,true)
+      const small=posture.bag===2,s=(small?.7:1)*(.9+(seed>>>18)%8*.03)
+      pose.makeScale(small?1.05:s,s,s).setPosition(at[12],at[13],at[14]).premultiply(root)
+      bagMesh.setMatrixAt(bagMesh.count,pose)
+      bagMesh.setColorAt(bagMesh.count++,bags[(seed>>>20)%bags.length])
+    }
   }
   function finish(){
     shade.finish()
-    for(const mesh of [capMesh,packMesh,frames]){
+    for(const mesh of [capMesh,packMesh,frames,bagMesh]){
       mesh.visible=mesh.count>0
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     }
   }
-  return {start(){shade.start();capMesh.count=packMesh.count=frames.count=0},fit,finish}
+  return {start(){shade.start();capMesh.count=packMesh.count=frames.count=bagMesh.count=0},fit,finish}
 }

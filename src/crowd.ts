@@ -5,7 +5,8 @@ import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
 import {complexions} from './complexions.ts'
 import type {hairCards} from './hairCards.ts'
-import {tailor,summerTop,forearms} from './outfit.ts'
+import {tailor,summerTop,forearms,tan} from './outfit.ts'
+import {figure,figureShader,skirtHang} from './figure.ts'
 import {firstStepSample} from './pivot.ts'
 import {pivotRows,pivotStrips} from './pivotStrips.ts'
 import {stairRows,stairStrips} from './stairStrips.ts'
@@ -37,25 +38,13 @@ const models=new Map(Object.entries(shapes).map(([part,bytes])=>
 
 // Summer cottons. games/kioskScene.ts picks shirts by index.
 const tops=[0x33456b,0xf0eee8,0xb0352f,0x7fa9cc,0xc98a4b,0x2b2d31,0xdfe0dc,0x7d8a63,0xe3cd9f]
+// Skirts and dresses. Every third one is dark.
+const robes=[0x2a2f45,0xc4574f,0xe9e2d3,0x2b2a2d,0x4f86a3,0xd9a7a0,0x5a3345,0x6f8f6a,0xb8b2a6].map(v=>new T.Color(v))
 const pants=[0x6d6f73,0x2d3b55,0xb7a98c,0x2a2b2e,0x5b7698]
-const shoes=[0xd8d5cd,0x46413e,0x72452d,0x232120,0xbdbaac,0x382b24,0x453a32]
-const hair=[0x613c25,0x4a3024,0xbeb4a2,0x292224,0x9b764c]
+const shoes=[0xd8d5cd,0x46413e,0x72452d,0x232120,0xe6e3dc,0x382b24,0xa58a68]
+const hair=[0x4b3324,0x33251e,0x9f988c,0x1f1b1c,0x8a6a47]
 const palette=(values:number[])=>values.map(v=>new T.Color(v))
 
-function write2(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number){
-  const a=attribute.array,i=index*2
-  const fx=Math.fround(x),fy=Math.fround(y)
-  if(a[i]===fx&&a[i+1]===fy)return false
-  a[i]=fx;a[i+1]=fy
-  return true
-}
-function write3(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number){
-  const a=attribute.array,i=index*3
-  const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z)
-  if(a[i]===fx&&a[i+1]===fy&&a[i+2]===fz)return false
-  a[i]=fx;a[i+1]=fy;a[i+2]=fz
-  return true
-}
 function write4(attribute:T.InstancedBufferAttribute,index:number,x:number,y:number,z:number,w:number){
   const a=attribute.array,i=index*4
   const fx=Math.fround(x),fy=Math.fround(y),fz=Math.fround(z),fw=Math.fround(w)
@@ -140,55 +129,98 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   return {texture,data,stairs,turns}
 }
 
-function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTexture,dyed:boolean,part='',garment='',atlas?:ReturnType<typeof complexions>){
+function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTexture,dyed:boolean,part='',garment='',atlas?:ReturnType<typeof complexions>,legs=garment==='pants'){
   const isDepth=m instanceof T.MeshDepthMaterial
   m.customProgramCacheKey=()=>isDepth?'pedestrian-depth':'pedestrian-'+part+'-'+garment+'-'+dyed
   m.onBeforeCompile=s=>{
     s.uniforms.poses={value:texture}
     s.vertexShader=`
+      ${isDepth?'':'#define FIGURE_LIT'}
       #define USE_SKINNING
       attribute vec4 skinIndex;
       attribute vec4 skinWeight;
-      attribute vec3 stepPhase;
-      attribute vec2 walkSlope;
+      attribute vec4 stepPhase;
+      // Slope under both feet, then the build with the complexion, and the stoop.
+      attribute vec4 walkSlope;
       uniform highp sampler2D poses;
       const mat4 bindMatrix=mat4(1.);
       const mat4 bindMatrixInverse=mat4(1.);
-      vec4 joint(int x){
+      vec4 joint(int x,float walk){
         float t=stepPhase.x;
         int y=int(t);
         vec4 v=vec4(0.);
-        if(stepPhase.y>0.)v=mix(texelFetch(poses,ivec2(x,y),0),texelFetch(poses,ivec2(x,y+1),0),fract(t));
-        if(stepPhase.y<1.){
+        if(walk>0.)v=mix(texelFetch(poses,ivec2(x,y),0),texelFetch(poses,ivec2(x,y+1),0),fract(t));
+        if(walk<1.){
           int r=int(stepPhase.z);
           vec4 rest=mix(texelFetch(poses,ivec2(x,r),0),texelFetch(poses,ivec2(x,r+1),0),fract(stepPhase.z));
-          v=mix(rest,v,stepPhase.y);
+          v=mix(rest,v,walk);
         }
         return v;
       }
       mat4 getBoneMatrix(float index){
         int x=int(index)*4;
-        return mat4(joint(x),joint(x+1),joint(x+2),joint(x+3));
+        // Upper arm to fingertips: people swing their arms unequally, and
+        // one with a bag hardly at all.
+        float walk=stepPhase.y;
+        if(index>9.5&&index<28.5)walk*=floor(stepPhase.w)/32.;
+        else if(index>29.5&&index<49.5)walk*=fract(stepPhase.w)*32./31.;
+        return mat4(joint(x,walk),joint(x+1,walk),joint(x+2,walk),joint(x+3,walk));
       }
     `+s.vertexShader.replace('#include <skinning_pars_vertex>','')
     // Both distance levels and the depth pass fit the sole after skinning.
     // Fade up the shin to keep the hips and attached accessories upright.
     s.vertexShader=s.vertexShader.replace('#include <skinning_vertex>',`
       #include <skinning_vertex>
-      transformed.y+=dot(walkSlope,transformed.xz)*(1.-smoothstep(.18,.62,transformed.y));
+      ${legs&&(garment||!isDepth)?skirtHang:''}
+      ${figureShader}
+      transformed.y+=dot(walkSlope.xy,transformed.xz)*(1.-smoothstep(.18,.62,transformed.y));
     `)
     // All dyed instances share one compiled program. Keep material-specific
     // exposure in a uniform so draw order cannot recolour other garments.
     if(garment)tailor(s,garment)
     if(garment==='top'&&dyed)drape(s,'fabric')
     portraitShader(s,part,atlas)
+    if(part==='skin'&&!isDepth){
+      const tone='flat varying float complexionTone;\n'
+      s.vertexShader=tone+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncomplexionTone=fract(walkSlope.z);')
+      s.fragmentShader=tone+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\ndiffuseColor.rgb*=${tan};`)
+    }
+    if(part===''&&!garment&&!isDepth&&dyed){
+      const varying='varying vec3 shoeAt; flat varying float shoeKind;\n'
+      s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshoeAt=vec3(abs(position.x)-.201,position.yz);shoeKind=fract(walkSlope.z*13.);')
+      // One pair of lasts: canvas shoes with a pale sole, sandals, or Sam's own.
+      s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float px=clamp(length(fwidth(shoeAt)),.0004,.01);
+        if(shoeKind<.34){
+          float strap=min(min(abs(shoeAt.z-.12),abs(shoeAt.z-.07)),max(abs(shoeAt.y-.062),shoeAt.z-.02))-.011;
+          float open=smoothstep(-px,px,strap)*smoothstep(.019-px,.019+px,shoeAt.y);
+          float tone=fract(shoeKind*76.9);
+          diffuseColor.rgb=mix(diffuseColor.rgb*.8,vec3(.5,.285,.155)*mix(1.12,.72,tone),open);
+        }else if(shoeKind<.78){
+          float sole=1.-smoothstep(.023-px,.023+px,shoeAt.y+.02*smoothstep(.1,.2,shoeAt.z));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.61,.57),sole);
+          float lace=step(abs(shoeAt.x),.021)*step(.05,shoeAt.z)*step(shoeAt.z,.125)*step(.04,shoeAt.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6),lace*.8*smoothstep(-.1,.3,sin(shoeAt.z*520.))*(1.-smoothstep(.001,.004,px)));
+        }
+      `)
+    }
     if(dyed){
       const exposure=m.name.endsWith('bottom')?12:m.name.endsWith('short01')?21:m.name.endsWith('shoes01')?3.6:6
       s.uniforms.clothExposure={value:exposure}
       s.fragmentShader='uniform float clothExposure;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-        diffuseColor.rgb=vec3(clamp(value*clothExposure,.075,1.4));
+        diffuseColor.rgb=vec3(clamp(value*clothExposure,.075,${garment==='top'?'1.06':'1.4'}));
+        ${garment==='pants'?`
+          // The scan's stains read as dirt on light cotton and on skirts.
+          // Keep them for denim, with the thighs washed out.
+          float blue=smoothstep(.03,.12,vColor.b-vColor.r);
+          diffuseColor.rgb=mix(vec3(.62),diffuseColor.rgb,mix(.34,1.,blue)*(1.-.8*robed));
+          float thigh=exp(-pow((trouser.x-.66)/.16,2.));
+          diffuseColor.rgb*=1.+.42*blue*(1.-robed)*thigh;
+          diffuseColor.rgb*=1.-.27*robed;
+        `:''}
         ${garment==='top'?'diffuseColor.rgb=mix(vec3(.64),diffuseColor.rgb,mix(.62,.39,smoothstep(.14,.195,abs(fabric.x))*step(2.5,fabric.w)));':''}
       `)
     }
@@ -213,12 +245,14 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     const matrices=new T.InstancedBufferAttribute(new Float32Array(16*pedestrianLimit),16).setUsage(T.DynamicDrawUsage)
     const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
     const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
-    const slopes=new T.InstancedBufferAttribute(new Float32Array(2*pedestrianLimit),2).setUsage(T.DynamicDrawUsage)
-    const phases=new T.InstancedBufferAttribute(new Float32Array(3*pedestrianLimit),3).setUsage(T.DynamicDrawUsage)
+    const slopes=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+    const phases=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
     const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
     let hasPortrait=false,hasStyle=false
     const batches=skins.flatMap((o,i)=>{
       const part=parts[i]
+      // No cuff is short enough to show the inner lining.
+      if(part.name==='Original dark ankle lining')return []
       if(o.material.name!==part.name||o.geometry.index?.count!==part.count)throw Error('Regenerate pedestrian LODs')
       const profile=portraitPart(part.name),arm=summer&&profile==='skin'
       const garment=arm?'arms':part.name.endsWith('top')?'top':part.name.endsWith('bottom')?'pants':''
@@ -256,12 +290,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         g.setAttribute('expression',expressions)
         hasPortrait=true
       }
+      if(profile==='skin')m.roughness=.68
       if(profile==='eyes')m.roughness=.29
       if(profile==='brows')m.alphaTest=.16
       animated(m,texture,!!dye,profile,garment,atlas)
       // Eyes, eyebrows and inner ankle linings are enclosed by the head/legs
       // and never contribute a shadow pixel; skip casting and depth shaders.
-      const castsShadow=profile!=='eyes'&&profile!=='brows'&&name!=='Original dark ankle lining'
+      const castsShadow=profile!=='eyes'&&profile!=='brows'
       const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
       // All parts of one level share identical instance transforms; one upload feeds every batch.
       mesh.instanceMatrix=matrices
@@ -293,7 +328,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       slopesStart:Infinity,slopesEnd:0,facesStart:Infinity,facesEnd:0,stylesStart:Infinity,stylesEnd:0
     }
   })
-  const background=farCrowd(m=>animated(m,texture,false))
+  const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true))
   group.add(background.mesh)
   // All crowd children are identity InstancedMeshes; transforms live in instanceMatrix.
   group.matrixAutoUpdate=false
@@ -303,6 +338,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     child.matrixWorldAutoUpdate=false
   }
   const grade=new T.Vector2(),support=new T.Matrix4()
+  const pose={frame:1,stoop:0,right:1,bag:0,hair:0}
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
@@ -375,21 +411,33 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       }
       r=Math.fround(r)
       const style=w.garb??garb(w.seed),hem=hemline(w.seed,style,f.tile)
-      const legs=Math.floor(trouserDye(w.seed)*pants.length)
+      // A game may dictate the clothes; then nothing else is added to them.
+      const look=figure(w.seed),own=w.garb===undefined
+      const robe=own&&look.skirt>0,print=own?look.print:0
+      const dyeAt=trouserDye(w.seed)
+      const shirt=shirts[w.jersey??(w.seed>>>3)%shirts.length]
+      const legDye=robe?look.dress?shirt:robes[Math.floor(dyeAt*robes.length)]:trousers[Math.floor(dyeAt*trousers.length)]
+      const cutStyle=own&&look.sleeveless&&w.jersey===undefined?8:style
+      // Bound to a bench, a step or a stumble, the body keeps Sam's posture.
+      const free=!w.ride&&!w.seated&&!run&&!w.reaction
+      const stoop=free?look.stoop:0
+      const left=free?look.left:1,right=free?look.right:1
+      const swing=Math.round(left*32)+Math.round(right*31)/32
+      const build=Math.floor(look.frame*64)+Math.min(.98,look.tone)
+      pose.frame=Math.floor(look.frame*64)/64;pose.stoop=stoop;pose.right=Math.round(right*31)/31;pose.bag=own&&free?look.bag:0;pose.hair=look.hair
       if(distance>farWalker){
-        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support)
-        background.add(mat,t,blend,r,grade,shirts[w.jersey??(w.seed>>>3)%shirts.length],style>=3,
-          trousers[legs],hem,tint[(w.seed>>>3)%tint.length])
+        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
+        background.add(mat,t,blend,r,grade,build,stoop,swing,shirt,cutStyle>7.5?2:style>=3?1:0,
+          legDye,robe?1+look.hem:hem,tint[(w.seed>>>3)%tint.length])
         continue
       }
       const lead=w.lead??0
       const yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
       const lid=blink(w.seed,flow.seconds),sin=Math.sin(yaw),cos=Math.cos(yaw)
       const original=!cuts.loaded.has(f.cut)
-      effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head,support)
-      if(!original)cuts.place(f.cut,distant,head,tint[(w.seed>>>3)%tint.length])
+      effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,f.width,f.jaw,yaw,run,w.heading,original?undefined:head,support,pose)
+      if(!original)cuts.place(f.cut,distant,head,tint[(w.seed>>>3)%tint.length],look.hair)
       // Keep outfit, build and colour stable across waiting, boarding and LOD.
-      const fit=((w.seed>>>11)%101)/50-1
       const outfit=(distant?6:4)+(style>=3?1:0)
       for(let pass=original?-1:0;pass<(distant?2:3);pass++){
         const body=distant?1:pass===1?0:distance<3.1?3:2
@@ -407,15 +455,15 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
             level.eEnd=id+1
           }
         }
-        if(level.hasStyle&&write4(level.styles,id,pass===0?style:hem,fit,f.frame,f.tile<4?1:0)){
+        if(level.hasStyle&&write4(level.styles,id,pass===0?cutStyle+10*print:robe?1+look.hem+10*(look.dress?print:0):hem,look.fit,f.frame,f.tile<4?1:0)){
           if(id<level.stylesStart)level.stylesStart=id
           level.stylesEnd=id+1
         }
-        if(write2(level.slopes,id,grade.x,grade.y)){
+        if(write4(level.slopes,id,grade.x,grade.y,build,stoop)){
           if(id<level.slopesStart)level.slopesStart=id
           level.slopesEnd=id+1
         }
-        if(write3(level.phases,id,t,blend,r)){
+        if(write4(level.phases,id,t,blend,r,swing)){
           if(id<level.pStart)level.pStart=id
           level.pEnd=id+1
         }
@@ -425,8 +473,8 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         }
         for(const batch of level.batches){
           if(batch.colors){
-            const colorIndex=batch.legs?legs:batch.jersey&&w.jersey!==undefined?w.jersey:(w.seed>>>3)%batch.colors.length
-            if(recolor(batch.mesh.instanceColor!,id,batch.colors[colorIndex])){
+            const dye=batch.legs?legDye:batch.jersey?shirt:batch.colors[(w.seed>>>3)%batch.colors.length]
+            if(recolor(batch.mesh.instanceColor!,id,dye)){
               if(id<batch.colorStart)batch.colorStart=id
               batch.colorEnd=id+1
             }
@@ -441,9 +489,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const {batches,matrices,slopes,phases,styles,faces,expressions,n}=level
       if(n){
         if(level.mEnd)uploadSlice(matrices,level.mStart*16,level.mEnd*16)
-        if(level.pEnd)uploadSlice(phases,level.pStart*3,level.pEnd*3)
+        if(level.pEnd)uploadSlice(phases,level.pStart*4,level.pEnd*4)
         if(level.eEnd)uploadSlice(expressions,level.eStart*4,level.eEnd*4)
-        if(level.slopesEnd)uploadSlice(slopes,level.slopesStart*2,level.slopesEnd*2)
+        if(level.slopesEnd)uploadSlice(slopes,level.slopesStart*4,level.slopesEnd*4)
         if(level.facesEnd)uploadSlice(faces,level.facesStart*4,level.facesEnd*4)
         if(level.stylesEnd)uploadSlice(styles,level.stylesStart*4,level.stylesEnd*4)
       }

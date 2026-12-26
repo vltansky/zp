@@ -47,7 +47,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
     const tint=m.name.endsWith('top')?0x354762:m.name.endsWith('bottom')?0x364659:m.name.endsWith('shoes01')?0x4e4039:0
     if(!tint)return
     m.color.setHex(tint)
-    m.roughness=.88
+    m.roughness=.94
     const shirt=m.name.endsWith('top')
     if(shirt)knit(m)
     m.customProgramCacheKey=()=>shirt?'player-polo':'player-jeans'

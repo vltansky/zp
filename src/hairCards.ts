@@ -37,6 +37,15 @@ export function hairCards(){
       material.name='Hair | '+cut.name
       material.customProgramCacheKey=()=>'hair-card'
       material.onBeforeCompile=s=>{
+        // Let the loose ends down over the shoulder blades.
+        s.vertexShader='attribute float longer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          float drop=max(0.,1.63-position.y)*longer;
+          float nape=1.-smoothstep(.02,.09,position.z);
+          transformed.y-=drop*(.6+1.3*nape);
+          transformed.z-=drop*nape*.62;
+          transformed.x*=1.-.9*drop;
+        `)
         s.uniforms.gain={value:255/middle}
         s.fragmentShader='uniform float gain;\n'+s.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
@@ -47,9 +56,11 @@ export function hairCards(){
       const position=new T.Float32BufferAttribute(cut.position.map(x=>x/10000),3)
       const uv=new T.Float32BufferAttribute(cut.uv.map(x=>x/10000),2)
       const levels=[cut.tri,cut.far].map(index=>{
+        const longer=new T.InstancedBufferAttribute(new Float32Array(pedestrianLimit),1).setUsage(T.DynamicDrawUsage)
         const g=new T.BufferGeometry()
         g.setAttribute('position',position)
         g.setAttribute('uv',uv)
+        g.setAttribute('longer',longer)
         g.setIndex(index)
         g.computeVertexNormals()
         const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
@@ -77,8 +88,13 @@ export function hairCards(){
       if(all.length)group.add(...all)
     },
     start(){for(const mesh of all)mesh.count=0},
-    place(name:string,distant:boolean,head:T.Matrix4,color:T.Color){
+    place(name:string,distant:boolean,head:T.Matrix4,color:T.Color,longer=0){
       const mesh=batches.get(name)![Number(distant)]
+      const length=mesh.geometry.attributes.longer
+      if(length.getX(mesh.count)!==longer){
+        length.setX(mesh.count,longer)
+        length.needsUpdate=true
+      }
       mesh.setMatrixAt(mesh.count,head)
       mesh.setColorAt(mesh.count++,color)
     },

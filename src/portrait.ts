@@ -17,11 +17,11 @@ export function portraitIndex(g:BufferGeometry){
 // their persistent identity, never from the current draw order.
 export function haircut(seed:number){
   const k=(Math.imul(seed^(seed>>>13),0x27d4eb2d)>>>0)%16
-  if(k<2)return 'cap'
-  if(k<5)return 'short01'
-  if(k<8)return 'short04'
-  if(k<11)return 'short03'
-  if(k<14)return 'bob02'
+  if(k<1)return 'cap'
+  if(k<4)return 'short01'
+  if(k<6)return 'short04'
+  if(k<8)return 'short03'
+  if(k<12)return 'bob02'
   return 'ponytail01'
 }
 
