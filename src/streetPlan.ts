@@ -32,7 +32,14 @@ export function streetLimits(c:Cell,w:World,shops=shopPlots(w,c)){
     if(across<depth/2+pad.front+.15)return true
     return across<8.15&&along<width*.48+.15&&across<kerbGap(w,d,depth)+.15
   })
-  return {onWalk,onPlatform,exits,shops}
+  // Test the same three discs as the parked car collider, including
+  // the clearance for a pedestrian walking along a shop approach.
+  const blocksShop=(x:number,z:number,dx:number,dz:number)=>shops.some(({link})=>link&&
+    [-1.37,0,1.37].some(k=>{
+      const u=x+dx*k,v=z+dz*k
+      return distance([u,v],nearest(u,v,link.from,link.to))<.92+.32+.05
+    }))
+  return {onWalk,onPlatform,blocksShop,exits,shops}
 }
 
 const strips=new WeakMap<Cell,Strip[]>()

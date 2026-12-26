@@ -240,14 +240,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
-  // Test the same three discs as the parked car collider, including
-  // the clearance for a pedestrian walking along a shop approach.
-  const blocksShop=(x:number,z:number,dx:number,dz:number)=>plan.shops.some(({link})=>link&&
-    [-1.37,0,1.37].some(k=>{
-      const u=x+dx*k,v=z+dz*k
-      return distance([u,v],nearest(u,v,link.from,link.to))<.92+.32+.05
-    }))
-  const {onWalk,onPlatform}=streetLimits(c,w,plan.shops)
+  const {onWalk,onPlatform,blocksShop}=streetLimits(c,w,plan.shops)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0,yard=false)=>{
     if(restaurantCourt(x,z))return
     // A canopy peak can overhang a surfaced walk just as it can a
