@@ -69,15 +69,36 @@ const blockTones:Record<BlockWall,number[]>={
   panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
-const wallTones=new Map([[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
+const wallTones=new Map([[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
 const photographedWall=new Map<number,BlockWall>([
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
-  [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel']
+  [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],
+  // The center, three to five storeys: every block below shows its brick.
+  [88676130,'brick'],[60908585,'brick'],[60908485,'brick'],[60908468,'brick'],[112577453,'brick'],[60908578,'brick'],
+  [115537703,'brick'],[164372379,'brick'],[118587476,'brick'],[138219143,'brick'],[184437844,'brick'],
+  [164362731,'brick'],[90815175,'brick'],
+  // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
+  [91234924,'brick'],[91234927,'panel']
 ])
-function blockWall(id:number,levels:number):BlockWall|undefined{
+// Metres around the middle of the streets that were looked at: from Aliuminiieva
+// to Peremohy and from Metalurhiv to Rekordna. No claim is made beyond them.
+const seenCenter={x:500,z:250,reach:1300}
+// Most of the center is mapped as building=yes, so its blocks never reached the
+// rule for apartments and stayed painted. A house number and no name of its own
+// tells a block of flats from a works or an institution.
+function centralBlock(b:Building,type:string,levels:number){
+  if(levels<3||levels>5||!b.p.length||b.name||b.amenity||!b.number&&type==='yes')return false
+  if(type!=='yes'&&type!=='apartments'&&type!=='residential')return false
+  const [x,z]=b.p[0]
+  return Math.hypot(x-seenCenter.x,z-seenCenter.z)<seenCenter.reach
+}
+function blockWall(id:number,levels:number,central:boolean,plain=false):BlockWall|undefined{
   const known=photographedWall.get(id)
-  if(known||levels<5)return known
+  if(known)return known
   const draw=hash(id+56)
+  // Fourteen of the fifteen that trees leave visible are bare brick.
+  if(plain||central&&levels<5)return draw<.93?'brick':'render'
+  if(levels<5)return
   return levels>=9?(draw<.65?'panel':'brick'):draw<.75?'brick':draw<.88?'panel':'render'
 }
 const publicUses=new Set(['hospital','school','university','college','kindergarten','public','civic',
@@ -143,9 +164,10 @@ export function buildingStyle(building:Building){
   const wing=building.height||building.levels?undefined:id===1328912591?4:id===430218952?3:undefined
   const compact=!profile&&!market&&!heritage&&!survey&&type===building.type&&compactDwelling(building)
   const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:school?3:compact?1:guess??(type==='apartments'?5:2))
+  const central=centralBlock(building,type,levels)
   // Fitted paint keeps its own wall. Everything else follows the 2016 count.
   const block=profile||heritage||survey||seen||building.material||building.colour||street||academy||school||finish||
-    avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'||renderZone(building)?undefined:blockWall(id,levels)
+    avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(id,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
   const centre=centres.get(id)

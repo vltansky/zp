@@ -14,7 +14,7 @@ test('residential weathering stays inside mapped and register-backed housing acr
   for(const b of city.buildings){
     const style=buildingStyle(b)
     const kind=residentialWear(b,style)
-    const listed=['apartments','dormitory','residential'].includes(b.type)||b.type==='yes'&&readings.has(b.id)
+    const listed=['apartments','dormitory','residential'].includes(b.type)||b.type==='yes'&&(readings.has(b.id)||!!style.block&&style.domesticBalconies)
     // Stone heritage fronts and the photographed pilot have their own finish.
     if(!listed||style.levels<2||style.publicHall||style.heritage?.[4]==='stone'||b.id===138150860){
       assert.equal(kind,undefined,String(b.id))

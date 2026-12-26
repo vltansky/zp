@@ -12,7 +12,7 @@ const housing=new Set(['apartments','residential','dormitory'])
 export function residentialWear(b:Building,s:Style):Finish|undefined{
   // The photographed house owns its calibrated plaster and plinth.
   if(b.id===HOME||s.levels<2||!s.domesticBalconies)return
-  if(!housing.has(s.type)&&!(s.type==='yes'&&s.estimated!=null))return
+  if(!housing.has(s.type)&&!(s.type==='yes'&&(s.estimated!=null||s.block)))return
   return s.brick?'brick':s.tiled||s.block==='panel'||b.material==='concrete'?'panel':'render'
 }
 

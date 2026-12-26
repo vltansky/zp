@@ -101,6 +101,9 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // Shevchenka 23 keeps the institutional shell; the panoramas only give its wall material.
+  assert.ok(institutions.get(byId.get(115537703)!))
+  assert.ok(literals.delete(115537703))
   // These two Stalevariv details share the existing public shell. Keep
   // the original school courtyard door and the hospital street risalit.
   for(const [id,kind,vertex] of [[164367176,'school',13],[47497163,'hospital',3]] as const){

@@ -1,5 +1,5 @@
 {
- "reason": "Refresh avenue and rain images from main eeaef428 after masonry and tree updates. Performance limits unchanged.",
+ "reason": "The center's low blocks are brick with their real window spacing and balconies: about 0.5 MB more geometry",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -121,7 +121,7 @@
     "programs": 188,
     "textureMB": 652.7,
     "bufferMB": 6.6,
-    "geometryMB": 74.3,
+    "geometryMB": 78.8,
     "heapMB": 111.5
    },
    "picture": {

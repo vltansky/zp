@@ -26,8 +26,16 @@ test('the blocks looked up on the street keep the wall they have there',()=>{
   assert.equal(wall(60908551),'brick')
   assert.equal(wall(163559971),'render')
   assert.equal(wall(335257865),'panel')
+  for(const id of [88676130,60908585,115537703,164372379,138219143,184437844])assert.equal(wall(id),'brick')
 })
 test('windows stand closer than the walking graph counts, and leave wall between them',()=>{
   for(const w of [12,30,60])assert.ok(denseColumns(w)>=windowCount('apartments',5,w))
   assert.ok(meanWidth<2)
+})
+test('the center’s low blocks are brick even where the map only says building=yes',()=>{
+  const low=blocks.filter(({b,s})=>b.type==='yes'&&s.levels>=3&&s.levels<=5)
+  assert.ok(low.length>60,`only ${low.length} blocks`)
+  assert.ok(low.filter(({s})=>s.block==='brick').length/low.length>.85)
+  // Named offices, schools and clinics are not guessed. The works at Rekordna 26-А was seen.
+  for(const {b} of low)assert.ok(!b.name&&(b.number||b.id===91234924))
 })
