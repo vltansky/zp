@@ -1,3 +1,4 @@
+import {cliffFaces} from './cliffFaces.ts'
 import {graniteRidge} from './graniteRidge.ts'
 import {coinPile,ledge} from './coins.ts'
 import {carvedStone} from './stoneFigure.ts'
@@ -140,17 +141,35 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       const ribs=x< -3500&&z< -850
       const stairs=x> -3517&&x< -3200&&z< -1100
       const quarry=x> -2420&&x< -2300&&z> -500&&z< -310
-      // Overlapping blocks follow the cliff normal and retain their skyline at every LOD.
+      // Face the recessed side downhill. The high ribs at Chorna and the
+      // low, tilted quarry shelves use the same collision centres at all LODs.
+      const phase=Math.floor(Math.abs(x*17+z*11))%cliffFaces.length
+      const dip=Math.sin(.42*x+.21*z)
       for(let i=0;i<3;i++){
-        const a=(ribs?-.84:quarry?1.38:angle)+.1*Math.sin(x+i),offset=(i-1)*r*.63
-        // Fractures share a strike, with a smaller irregular bedding angle
-        // within each outcrop. Offsets stay rooted in the same collider.
+        const offset=(i-1)*r*(ribs?.54:.63)
         const joint=Math.sin(x*1.72+z*.87+i*2.4)
-        const q=new T.Quaternion().setFromEuler(new T.Euler(-.095+.15*joint,a+.19*joint,.06*i-.04+.18*Math.cos(z+i*3),'YXZ'))
-        const tint=shade*(quarry?.76:1)*(.81+.25*Math.cos(z*4+i))
-        batch.stamp(slabs,granite,x+Math.cos(a)*offset,y-height*(stairs?.15+.16*i:.24),z-Math.sin(a)*offset,
-          r*(ribs?.48:.66+.12*joint),height*(ribs?1.36:quarry?1.18+.18*joint:stairs?.57:.86+.21*Math.sin(x*3+i)),r*(stairs?1.55:1.18),q,new T.Color(tint*.88,tint*.94,tint))
+        const pitch=ribs?.13:quarry?-.21:-.16
+        const roll=(ribs?.09:.29)*dip+.14*Math.cos(z+i*3)
+        // Turn some joints across the bedding. Swap the scales as well so
+        // the cross-cut does not turn a tall rib into a wide overhang.
+        const across=joint>(ribs?-.16:stairs?.73:.43)
+        const turn=across?Math.PI/2:0
+        const q=new T.Quaternion().setFromEuler(new T.Euler(pitch+.09*joint,angle+.17*joint,roll+turn,'YXZ'))
+        const width=r*(ribs?.47:.69+.08*joint)
+        const tint=shade*(ribs?.96:1.14)*(.94+.16*Math.cos(z*4+i))
+        const h=height*(ribs?1.04:quarry?.66:stairs?.53:.73)
+        const level=y-h*(.18+.13*joint)+(stairs?(1-i)*.21*h:offset*roll)
+        batch.stamp(cliffFaces[(i+phase)%cliffFaces.length],ridgeMaterial,
+          x+Math.cos(angle)*offset,level,z-Math.sin(angle)*offset,
+          across?h:width,across?width:h,r*(stairs?1.22:1.04),q,new T.Color(tint,tint*.96,tint*.99))
       }
+      // A lower tilted plate ties the projecting ledges back to the slope.
+      // Stay inside the original spread of the three ribs at path height.
+      const q=new T.Quaternion().setFromEuler(new T.Euler(-.38,angle+.24*dip,-.18*dip,'YXZ'))
+      const foot=r*(.22+.09*dip)
+      batch.stamp(cliffFaces[(phase+1)%cliffFaces.length],ridgeMaterial,
+        x-Math.sin(angle)*foot,y-height*(ribs?.43:.31),z-Math.cos(angle)*foot,
+        r*1.08,height*.39,r*.88,q,new T.Color(shade*.93,shade*.9,shade*.88))
       continue
     }
     if(lod>0&&r<.3)continue
