@@ -4,7 +4,7 @@ import {fleetPlates} from './regPlates.ts'
 
 const name='ЗАЗ-965 Запорожець'
 // The yellow of the postcards. The exact factory shade is not known.
-const enamel=0xf8cf0e
+const enamel=0xfdc900
 // Axles as in `tracks` of vehiclePose.ts.
 const radius=.29,FRONT=-1.155,REAR=.868
 

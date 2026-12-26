@@ -729,7 +729,9 @@ async function start(){
     // Driving can keep the queue busy for the whole trip. Count those
     // frames, but discard menu time before the early return below.
     const prevScale=budget.scale,prevReduced=budget.reduced
+    budget.pace(pacer.locked)
     if(budget.sample(elapsed,active)){
+      if(prevScale>1&&budget.scale<=1)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
       if(budget.scale!==prevScale||budget.reduced!==prevReduced)resize()
     }

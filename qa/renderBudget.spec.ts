@@ -85,7 +85,11 @@ test('steady fast frames earn a sharper picture and slower ones give it back',()
   play(b,6,.0167,0)
   assert.equal(b.scale,1.27)
   assert.ok(!b.reduced)
-  // The first slower window returns the normal size before effects go.
+  // One slower window is a street being built. Two return the normal size
+  // before effects go.
+  feed(b,60,.0167)
+  feed(b,30,.0215)
+  assert.equal(b.scale,1.27)
   feed(b,30,.0215)
   assert.equal(b.scale,1)
   assert.ok(!b.reduced)
@@ -231,8 +235,45 @@ test('a fast screen that cannot show every pixel keeps half of the extra ones',(
   }
   assert.deepEqual([...seen],[1,1.77,1.39])
   assert.equal(+b.scale.toFixed(2),1.39)
-  assert.ok(longest<2,'the slow size leaves within two seconds')
+  assert.ok(longest<2.5,'the slow size leaves within two and a half seconds')
   assert.equal(b.reduced,false)
+})
+
+test('the stall of the switch itself does not end the sharper picture',()=>{
+  const b=new FrameBudget(1.77)
+  while(b.scale===1)b.sample(1/120)
+  for(let i=0;i<6;i++)b.sample(.06)
+  feed(b,120*60,1/120)
+  assert.equal(b.scale,1.77)
+})
+
+test('a card far too weak for the pixels gives them back in about a second',()=>{
+  const b=new FrameBudget(1.77)
+  while(b.scale===1)b.sample(1/60)
+  let time=0
+  while(b.scale>1&&time<9){b.sample(.05);time+=.05}
+  assert.ok(time<1.3,`${time.toFixed(1)} s`)
+  assert.equal(b.reduced,false)
+})
+
+test('the lock to 60 on a 120 Hz screen keeps the sharper picture',()=>{
+  const b=new FrameBudget(1.77),run=(seconds:number,dt:number,locked:boolean)=>{
+    for(let t=0;t<seconds;t+=dt){b.pace(locked);b.sample(dt)}
+  }
+  run(12,1/120,false)
+  assert.equal(b.scale,1.77)
+  // A busy street locks. A try at 120 that ends in the lock changes nothing.
+  run(30,1/60,true)
+  assert.equal(b.scale,1.77)
+  run(1.5,1/110,false)
+  run(30,1/60,true)
+  assert.equal(b.scale,1.77)
+  // When 120 would hold without the extra pixels, frames win over sharpness.
+  run(5,1/90,false)
+  assert.ok(b.scale<1.77)
+  // The lock is a fresh start for a picture that was refused at 120 Hz.
+  run(8,1/60,true)
+  assert.equal(b.scale,1.77)
 })
 
 test('a reduced start recovers resolution with stable fast frames',()=>{

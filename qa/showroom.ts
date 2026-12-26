@@ -3,6 +3,7 @@ import {garage} from '../src/garage.ts'
 import {walker} from '../src/walker.ts'
 import {movingCars} from '../src/movingCars.ts'
 import {fitDriver} from '../src/driverSeat.ts'
+import {buildDash,cockpits,dashParts} from '../src/cabinDash.ts'
 import {reflectCars} from '../src/carFinish.ts'
 import {cars,type Parked} from '../src/vehicle.ts'
 import {Atmosphere,skyReady} from '../src/light.ts'
@@ -19,6 +20,7 @@ import type {Player} from '../src/motion.ts'
 //   ?mode=traffic|parked|player&model=0&variant=.5&view=front|rear|side|top|wheel
 //   &hour=14&dist=6.2&row=1
 //   &speed=60 rolls the cars in place at that many km/h (traffic and player)
+//   &cabin looks from the driver's seat (player)
 //   &page adds the street page's own contact decals under parked rows
 const q=new URLSearchParams(location.search)
 const mode=q.get('mode')??'traffic',model=+(q.get('model')??0)
@@ -117,6 +119,19 @@ if(mode!=='player'){
 }
 // As in main.ts: seat the driver only after traffic has snapshotted the fleet.
 fitDriver(fleet.choices,people.riders)
+// &cabin sits the camera behind the wheel, with the dashboard of that model.
+if(mode==='player'&&q.has('cabin')){
+  const c=cockpits[model],car=fleet.choices[model]
+  const sky={value:new T.CubeTexture()},parts=dashParts({streetSky:sky,lastSky:sky,streetMix:{value:0},streetReady:{value:0}} as unknown as Parameters<typeof dashParts>[0],c)
+  car.add(buildDash(c,parts).group)
+  car.traverse(o=>{
+    if(o.name==='Seated driver'||o.name==='Plain dash')o.visible=false
+    if(o instanceof T.Mesh&&o.renderOrder===1&&o.material.opacity<1)o.material.opacity=.1
+  })
+  // The car faces +X here.
+  const [x,y,z]=c.eye
+  Object.assign(window,{showroomEye:[-z,y,x,-z+5,y-.7,x,71]})
+}
 
 sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
 let frames=0

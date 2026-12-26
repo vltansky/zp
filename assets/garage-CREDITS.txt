@@ -59,3 +59,6 @@ data/repaintPlates.mjs. The rest of those images is only re-encoded.
 
 ZAZ-1102 Tavria: our own model, built by data/tavria.py from published
 dimensions, see docs/car-tavria.md.
+
+ZAZ-965 Zaporozhets: our own model, built by data/zaz965.py from published
+dimensions, see docs/car-zaz965.md.

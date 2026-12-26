@@ -15,6 +15,11 @@ const firstWait=8,longestWait=160
 const worthIt=.8
 // Extra sharpness needs a steady 60 Hz, and leaves as soon as frames grow.
 const sharpSeconds=6,sharpMean=.0185,sharpLimit=.0205,sharpGrowth=1.1
+// New buffers stall a frame or two. Wait that many windows, then compare over
+// the next few. Judging the stall itself took every sharp picture back.
+const settling=2,trialEnds=8
+// The shortest frame of the fastest screens we lock, see ProMotionPacer.
+const fastFrame=1/120
 // Less than this is not worth a new size of every buffer.
 const smallestGain=1.12
 
@@ -44,6 +49,10 @@ export class FrameBudget{
   private calm=0
   private normal=0
   private sharpWait=sharpSeconds
+  private slow=0
+  private locked=false
+  // Frame time to return to when a try at 120 Hz ends in the lock again.
+  private paced=0
   // `ceiling` above one allows a larger picture while frames stay short.
   private ceiling:number
   private readonly most:number
@@ -70,6 +79,8 @@ export class FrameBudget{
     this.wait=firstWait
     this.sharp=false
     this.sharpWait=sharpSeconds
+    this.slow=this.paced=0
+    this.locked=false
     this.pause()
   }
   // Back to every pixel, with the reduced effects kept.
@@ -81,14 +92,46 @@ export class FrameBudget{
     this.fast=this.trial=this.settled=this.stuck=0
     this.wait=Math.min(longestWait,this.wait*2)
   }
+  // The pacer halves or doubles the frame rate by itself. Frames of another
+  // length say nothing about the picture, so compare from the new rate on.
+  pace(locked:boolean){
+    if(locked===this.locked)return
+    this.locked=locked
+    this.clearWindow()
+    this.calm=0
+    if(!this.sharp){
+      if(locked){this.ceiling=this.most;this.sharpWait=sharpSeconds}
+      return
+    }
+    if(!locked){
+      this.paced=this.normal
+      this.normal=fastFrame
+      this.settled=this.slow=0
+    }else if(this.paced){
+      this.normal=this.paced
+      this.paced=0
+      this.settled=trialEnds
+    }else if(this.settled>=trialEnds)this.normal=2*fastFrame
+  }
   // Fast steady frames earn the ceiling. Vsync hides the spare time, so the
   // only way to find out is to try, compare and take it back.
   private sharpen(mean:number,span:number){
     if(this.sharp){
       this.settled++
-      if(mean<=sharpLimit&&(this.settled<2||this.settled>6||mean<=this.normal*sharpGrowth))return false
+      // Only a card far too weak for the pixels is told so at once.
+      if(this.settled<=settling&&!(this.settled===settling&&mean>2*this.normal&&mean>.035))return false
+      if(this.settled<=settling)this.slow=1
+      const trial=this.settled<=trialEnds
+      this.slow=mean>(trial?Math.min(sharpLimit,this.normal*sharpGrowth):sharpLimit)?this.slow+1:0
+      if(!trial)this.paced=0
+      // One bad window is a street being built, not the price of the pixels.
+      if(this.slow<2)return false
       this.sharp=false
-      this.calm=0
+      this.calm=this.slow=this.paced=0
+      if(!trial){
+        this.sharpWait=Math.min(480,2*this.sharpWait)
+        return true
+      }
       // Too much at once. A screen that shows its frames at 120 Hz may still
       // afford half of the extra sharpness.
       const less=1+(this.ceiling-1)/2
@@ -100,7 +143,7 @@ export class FrameBudget{
     if(this.ceiling<=1||this.calm<this.sharpWait)return false
     this.sharp=true
     this.normal=mean
-    this.settled=0
+    this.settled=this.slow=0
     return true
   }
   sample(seconds:number,active=true){
@@ -223,6 +266,13 @@ export class ProMotionPacer{
 
   get highRefresh(){return this._highRefresh}
   get locked(){return this._locked}
+
+  // The picture that made frames heavy is gone, so its lock goes too.
+  release(){
+    this._locked=false
+    this.heavyMs=this.lightMs=this.freeMs=0
+    this.work=this.span=-1
+  }
 
   pause(){
     this.lastRaf=-1
