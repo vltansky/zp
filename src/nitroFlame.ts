@@ -11,7 +11,8 @@ export const tailpipes=[
   [.47,.25,1.95],
   [-.42,.25,1.84],
   [.5,.26,2.05],
-  [-.34,.29,1.86]
+  [-.34,.29,1.86],
+  [-.235,.245,1.62]
 ] as const
 
 function ramp(stops:[number,string][],w:number,h:number,radial=false){

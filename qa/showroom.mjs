@@ -15,7 +15,7 @@ shots.push(['traffic-row-mid','mode=traffic&row&view=front&dist=48&fov=30'])
 shots.push(['traffic-row-far','mode=traffic&row&view=front&dist=100&fov=18'])
 shots.push(['traffic-row-night','mode=traffic&row&view=front&dist=20&hour=21.5'])
 shots.push(['traffic-row-brake','mode=traffic&row&view=rear&dist=20&hour=19&brake'])
-for(let k=0;k<5;k++)for(const view of ['front','rear'])shots.push([`player${k}-${view}`,`mode=player&model=${k}&view=${view}`])
+for(let k=0;k<6;k++)for(const view of ['front','rear'])shots.push([`player${k}-${view}`,`mode=player&model=${k}&view=${view}`])
 // One variant inside each model's share in vehicle.ts.
 for(const [name,variant] of [['2107',.1],['2109',.3],['tavria',.44],['nexia',.55],['2104',.68],['2101',.82],['zaz968',.96]])for(const view of ['front','rear'])
   shots.push([`parked-${name}-${view}`,`mode=parked&variant=${variant}&view=${view}`])

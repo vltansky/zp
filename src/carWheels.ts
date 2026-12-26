@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Fittings,fittingMaterial,type FinishName} from './carFittings.ts'
 
-export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'van'|'coach'
+export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'zaz965'|'van'|'coach'
 type Spec={radius:number;width:number;rim:number;disc:FinishName;holes:number;hole:[number,number];ring:number;dish:number;nuts:number;nutRing:number}
 const specs:Record<WheelStyle,Spec>={
   classic:{radius:.3,width:.172,rim:.18,disc:'silver',holes:12,hole:[.0135,.019],ring:.127,dish:.022,nuts:4,nutRing:.052},
@@ -9,6 +9,7 @@ const specs:Record<WheelStyle,Spec>={
   samara:{radius:.28,width:.17,rim:.178,disc:'silver',holes:8,hole:[.021,.014],ring:.124,dish:.024,nuts:4,nutRing:.05},
   tavria:{radius:.265,width:.155,rim:.17,disc:'silver',holes:0,hole:[0,0],ring:0,dish:.02,nuts:0,nutRing:0},
   zaz:{radius:.287,width:.168,rim:.17,disc:'silver',holes:8,hole:[.013,.018],ring:.128,dish:.02,nuts:0,nutRing:0},
+  zaz965:{radius:.29,width:.135,rim:.181,disc:'ivory',holes:0,hole:[0,0],ring:0,dish:.02,nuts:5,nutRing:.135},
   van:{radius:.355,width:.215,rim:.205,disc:'silver',holes:10,hole:[.017,.022],ring:.145,dish:.036,nuts:6,nutRing:.084},
   coach:{radius:.43,width:.255,rim:.232,disc:'silver',holes:10,hole:[.022,.028],ring:.168,dish:-.03,nuts:10,nutRing:.108}
 }
@@ -49,6 +50,7 @@ function build(style:WheelStyle,R:number,W:number){
   const face=h*.62
   parts.turn(s.disc,[[rim*.93,face-.055],[rim*.945,face-.012],[rim*.965,face+.012],[rim*1.0,face+.021],[rim*1.035,face+.02],[rim*1.045,face+.008],[rim*1.02,face-.004]].reverse() as [number,number][],id,48)
   if(style==='tavria')threeBolt(parts,k,rim,face)
+  else if(style==='zaz965')wideBolts(parts,s,k,rim,face)
   else drilled(parts,s,style,k,rim,face)
   // Close the back, or daylight shows through the wheel from the kerb side.
   parts.turn('void',[[0,-h*.5],[rim,-h*.68]],id,24)
@@ -57,6 +59,7 @@ function build(style:WheelStyle,R:number,W:number){
   const turn=(look:FinishName,p:[number,number][])=>parts.turn(look,p.map(([r,d])=>[r*k,d*k+middle] as const).reverse(),id,36)
   if(style==='dome'||style==='zaz')
     turn('chrome',[[0,.034],[.03,.033],[.055,.028],[.076,.017],[.088,.006],[.094,.004],[.099,.001],[.1,-.012]])
+  else if(style==='zaz965')turn('chrome',[[0,.043],[.016,.0425],[.030,.039],[.060,.028],[.088,.016],[.101,.010],[.107,.004],[.108,-.012]])
   else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
   else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
   else if(style==='tavria')turn('plastic',[[0,.022],[.021,.021],[.027,.016],[.029,-.004]])
@@ -88,6 +91,16 @@ function drilled(parts:Fittings,s:Spec,style:WheelStyle,k:number,rim:number,face
   for(let i=0;i<s.nuts;i++){
     const a=(i+.5)*2*Math.PI/s.nuts,r=s.nutRing*k,n=style==='coach'||style==='van'?.0125:.0095
     parts.add(new T.CylinderGeometry(n*.86,n,.016,6).rotateX(Math.PI/2).translate(Math.cos(a)*r,Math.sin(a)*r,depth(r)+.007),'steel')
+  }
+}
+
+// Five bolts far out on the drum and a wide cone of a hub cap between them.
+function wideBolts(parts:Fittings,s:Spec,k:number,rim:number,face:number){
+  const id=new T.Matrix4()
+  parts.turn(s.disc,[[.09,-.030],[.112,-.030],[.120,-.027],[.128,-.0245],[.144,-.0245],[.150,-.027],[.157,-.036],[.164,-.044],[rim/k*.94,-.046]].map(([r,d])=>[r*k,face+d*k] as const).reverse(),id,48)
+  for(let i=0;i<s.nuts;i++){
+    const a=Math.PI/2+i*2*Math.PI/s.nuts,x=Math.cos(a)*s.nutRing*k,y=Math.sin(a)*s.nutRing*k
+    parts.add(new T.CylinderGeometry(.0085,.0095,.012,6).rotateX(Math.PI/2).translate(x,y,face-.0195),'steel')
   }
 }
 

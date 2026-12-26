@@ -45,7 +45,7 @@ export function occludeCars(cars:T.Object3D[]){
       parts.push({position:flat(position),normal:g.attributes.normal?flat(g.attributes.normal):null,index:g.index?g.index.array:null,
         matrix:new T.Matrix4().multiplyMatrices(frame,o.matrixWorld).toArray(),wheel,
         twoSided:([] as T.Material[]).concat(o.material).some(m=>m.side===T.DoubleSide),
-        occluder:!([] as T.Material[]).concat(o.material).every(clear)})
+        occluder:!o.userData.thin&&!([] as T.Material[]).concat(o.material).every(clear)})
       geometries.push(g)
       const count=position.count
       occlusionStats.vertices+=count

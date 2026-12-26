@@ -83,7 +83,7 @@ try{
   await page.mouse.move(710,400,{steps:4})
   assert.ok(await page.evaluate(v=>Math.abs(sim.player.view-v)>.2,view),'mouse looks without a button')
   // V opens the transport chooser. Card n + 2 drives garage model n.
-  for(const [card,name] of [['4','ЗАЗ-1102 Таврія'],['5','Daewoo Nexia'],['6','ЗАЗ-968М Запорожець'],['2','VAZ-2107'],['3','ВАЗ-2109']]){
+  for(const [card,name] of [['4','ЗАЗ-1102 Таврія'],['5','Daewoo Nexia'],['6','ЗАЗ-968М Запорожець'],['7','ЗАЗ-965 Запорожець'],['2','VAZ-2107'],['3','ВАЗ-2109']]){
     await press('v')
     assert.ok(await page.evaluate(()=>!document.querySelector('#chooser').hidden),'V opens the transport chooser')
     await press(card)

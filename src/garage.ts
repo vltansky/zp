@@ -16,6 +16,8 @@ import {loadModel} from './models.ts'
 import {tavriaCar} from './tavria.ts'
 import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
+import hunchback from '../assets/zaz965.glb'
+import {zaz965Car} from './zaz965.ts'
 import nexia from '../assets/nexia.glb'
 import {lada2107} from './lada2107.ts'
 import {restOf} from './restPose.ts'
@@ -201,31 +203,31 @@ export async function starterGarage(background=false){
   if(background)await resumeLater()
   occludeCars([zaz.car,compact.car])
   const placeholder=(name:string)=>{const g=new T.Group();g.name=name;return g}
-  const choices=[placeholder('VAZ-2107'),placeholder('ВАЗ-2109'),zaz.car,placeholder('Daewoo Nexia'),compact.car]
-  const slots:(LoadedCar|undefined)[]=[undefined,zaz,undefined,compact]
+  const choices=[placeholder('VAZ-2107'),placeholder('ВАЗ-2109'),zaz.car,placeholder('Daewoo Nexia'),compact.car,placeholder('ЗАЗ-965 Запорожець')]
+  const slots:(LoadedCar|undefined)[]=[undefined,zaz,undefined,compact,undefined]
   let classic:Awaited<ReturnType<typeof lada2107>>|undefined
   let nine:LoadedCar|undefined
   const ctrl=createGarageController(choices,slots,2,()=>classic,()=>nine)
   let rest:Promise<GarageRest>|undefined
   function loadRest(gentle=true){
     return rest??=(async()=>{
-      const [c,n,d,street,transit,tramcar]=await Promise.all([
+      const [c,n,d,old,street,transit,tramcar]=await Promise.all([
         lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
-        importCar('Daewoo Nexia',nexia,4.24,true),streetFleet(),loadModel(buses),loadModel(tram)
+        importCar('Daewoo Nexia',nexia,4.24,true),zaz965Car(hunchback),streetFleet(),loadModel(buses),loadModel(tram)
       ])
       c.car.traverse(o=>{
         if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
       })
       if(gentle)await resumeLater()
-      const loaded=[c.car,n.car,d.car,...street]
+      const loaded=[c.car,n.car,d.car,...street,old.car]
       for(const model of loaded){
         coachwork(model);dropLampBacking(model);fitFinish(model)
         if(gentle)await resumeLater()
       }
       occludeCars(loaded)
       classic=c;nine=n
-      choices[0]=c.car;choices[1]=n.car;choices[3]=d.car
-      slots[0]=n;slots[2]=d
+      choices[0]=c.car;choices[1]=n.car;choices[3]=d.car;choices[5]=old.car
+      slots[0]=n;slots[2]=d;slots[4]=old
       return {classic:c.car,models:[n.car,zaz.car,d.car,...street,compact.car],buses:transit.scene,tram:tramcar.scene}
     })()
   }
@@ -234,17 +236,17 @@ export async function starterGarage(background=false){
 
 export async function garage(background=false,onAsset?:()=>void){
   const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
-  const [classic,nine,zaz,daewoo,street,transit,tramcar]=await Promise.all([
+  const [classic,nine,zaz,daewoo,old,street,transit,tramcar]=await Promise.all([
     done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
     done(tavriaCar(tavria)),
-    done(importCar('Daewoo Nexia',nexia,4.24,true)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
+    done(importCar('Daewoo Nexia',nexia,4.24,true)),done(zaz965Car(hunchback)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
   })
   if(background)await resumeLater()
   const compact=zaporozhets()
-  const models=[nine,zaz,daewoo,compact]
+  const models=[nine,zaz,daewoo,compact,old]
   const choices=[classic.car,...models.map(model=>model.car)]
   for(const model of [...choices,...street]){coachwork(model);dropLampBacking(model);fitFinish(model)}
   if(background)await resumeLater()

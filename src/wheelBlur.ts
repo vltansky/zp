@@ -93,7 +93,7 @@ export function playerDiscs(){
   }
   function update(car:T.Object3D,speed:number){
     const b=blurAmount(speed)
-    mesh.visible=b>.01&&car.visible
+    mesh.visible=b>.01&&car.visible&&!car.userData.plainRims
     if(!mesh.visible)return
     const {wheels,local}=fit(car)
     car.updateMatrixWorld(true)

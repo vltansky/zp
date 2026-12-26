@@ -7,7 +7,7 @@ import {decode,type Pose} from '../src/cityWire.ts'
 import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import {aboard,code,follow,hullFields,nearestLift,places,readRide,seatFields,type Hull,type Rider,type Seat} from '../src/sharedRide.ts'
+import {aboard,carFields,code,follow,hullFields,nearestLift,places,readRide,seatFields,type Hull,type Rider,type Seat} from '../src/sharedRide.ts'
 
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const foot:Pose={type:'pose',seq:1,x:0,y:80,z:0,yaw:0,model:-1,jump:false}
@@ -36,6 +36,15 @@ test('a stork is seen by others, carries nobody and is told from every boat',()=
   assert.equal(relayed({...foot,...hullFields({...hull,landed:true})}).hull!.landed,true)
   assert.equal(nearestLift(new Map([['Гість 1',{...seen,hull:{...back,landed:true}}]]),{x:0,y:80,z:0},()=>0),undefined)
   assert.ok(createCraft(w).markers().every(m=>m.index<128))
+})
+test('the ZAZ-965 passes a relay that knows five cars, and others stay what they are',()=>{
+  for(const y of [80,79.99959,12.3456789,-3.0001,151.7])for(const model of [0,1,2,3,4,5]){
+    const sent=carFields(model,y),back=relayed({...foot,...sent})
+    assert.ok(sent.model<=4,'an older game has a car to draw')
+    assert.equal(back.model,model)
+    assert.ok(Math.abs(back.y-y)<.001)
+  }
+  assert.deepEqual(carFields(-1,80.1234567),{model:-1,y:80.1234567})
 })
 test('an older game takes neither for a chair, and real chairs and cars stay what they were',()=>{
   const chairs=wireSeats(cafeSeats(w))

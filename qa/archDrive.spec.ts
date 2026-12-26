@@ -70,7 +70,7 @@ test('every car drives cleanly through each open passage in both directions',()=
     // Sweep off the axis while keeping the full car body inside the jambs.
     // Every car on the axis, then the Tavria and the Nexia along either jamb.
     const offset=a.half-.93-.03
-    const cases=[0,1,2,3,4].map(model=>[model,0]).concat([2,3].flatMap(model=>[[model,offset],[model,-offset]]))
+    const cases=[0,1,2,3,4,5].map(model=>[model,0]).concat([2,3].flatMap(model=>[[model,offset],[model,-offset]]))
     for(const [model,shift] of cases)for(const dir of [1,-1] as const){
       const r=run(a,model,dir,shift),label=`${id} model ${model} dir ${dir} shift ${shift.toFixed(2)}`
       assert.ok(r.start>=1,label+' starts outside')

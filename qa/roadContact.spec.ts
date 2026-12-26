@@ -73,7 +73,7 @@ function traverse(m:typeof large,speed:number,hz:number,offset=.69,model=2){
 }
 
 test('both axles respond to a single-wheel strike and settle at rest',()=>{
-  for(const model of [0,1,2,3,4])for(const speed of [8,-8]){
+  for(const model of [0,1,2,3,4,5])for(const speed of [8,-8]){
     const {c,heave,roll,pitch,hub}=traverse(large,speed,60,.69,model)
     assert.equal(c.joints,2)
     assert.ok(c.kick<0)

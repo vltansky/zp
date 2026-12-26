@@ -2,7 +2,7 @@ import type {windowProbes} from './reflections.ts'
 import {device} from './deviceProfile.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // An invented, period-typical dashboard: black grained plastic, white dials,
 // a cassette radio and a beige headliner. It copies no particular trim level.
@@ -14,7 +14,7 @@ type Street=ReturnType<typeof windowProbes>['road']
 function cluster(style:string,lip:number,trim:number,radius:number,rim:number,spokes:number){
   const dials:readonly [number,number,number,number]=style==='zaz'?[302,115,500,65]:
     style==='samara'?[440,106,196,106]:style==='tavria'?[230,117,464,83]:
-    style==='nexia'?[397,103,182,84]:[196,112,444,112]
+    style==='nexia'?[397,103,182,84]:style==='metal'?[320,117,560,0]:[196,112,444,112]
   return {dials,style,lip,faceZ:lip+.031,trim,radius,rim,spokes}
 }
 export type Cockpit={
@@ -32,7 +32,9 @@ export const cockpits:readonly Cockpit[]=[
   {cluster:cluster('samara',-.48,0x615d58,.017,.177,3),eye:[-.33,1.06,.13],sill:[.88,-.8],brow:[1.235,-.3],half:[.6,.52],bow:0,roof:1.262,side:.6},
   {cluster:cluster('tavria',-.52,0x605850,.026,.174,2),eye:[-.33,1.145,.13],sill:[.925,-.785],brow:[1.325,-.232],half:[.66,.52],bow:.24,roof:1.378,side:.655},
   {cluster:cluster('nexia',-.59,0x5d6165,.035,.18,4),eye:[-.33,1.08,.065],sill:[.905,-.93],brow:[1.265,-.3],half:[.64,.5],bow:.42,roof:1.262,side:.66,fitted:true},
-  {cluster:cluster('zaz',-.50,0x987247,.012,.193,2),eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63}
+  {cluster:cluster('zaz',-.50,0x987247,.012,.193,2),eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63},
+  // Lines of the ZAZ-965 come from data/zaz965.py itself.
+  {cluster:cluster('metal',-.52,0xb9bab4,.03,.196,2),eye:[-.33,1.12,.1],sill:[1.0,-.815],brow:[1.325,-.61],half:[.55,.47],bow:.24,roof:1.432,side:.60}
 ]
 // Seen from the street. The cabin view clears the same panes.
 export const paneTint=.48
@@ -76,13 +78,23 @@ function sheet({dials:[speed,rSpeed,rev,rRev],style}:Cockpit['cluster']){
   const g=canvas.getContext('2d')!
   g.fillStyle='#121213';g.fillRect(0,0,sheetWidth,sheetHeight)
   // Cluster, 0..640 x 0..256.
-  g.fillStyle='#070708';g.fillRect(6,6,628,244)
+  g.fillStyle=style==='metal'?'#cdbf9c':'#070708';g.fillRect(6,6,628,244)
   dial(g,speed,130,rSpeed,160,20,'км/год')
-  dial(g,rev,130,rRev,8,1,'×1000 об/хв')
-  for(const [x,color] of [[300,'#2f8f45'],[320,'#b8431f'],[340,'#2c5fae']] as const){
+  if(style==='metal'){
+    // One round speedometer and two small windows, as in the 965. The figures
+    // follow the needle of this game, not the original scale.
+    for(const x of [104,536]){
+      g.fillStyle='#17181a';g.beginPath();g.roundRect(x-62,62,124,60,10);g.fill()
+      g.strokeStyle='#9d9072';g.lineWidth=4;g.stroke()
+    }
+    g.fillStyle='#d9d5c8';g.font='600 22px Arial, sans-serif';g.textAlign='center'
+    g.fillText('0   П   1',104,98);g.fillText('МАСЛО',536,98)
+    for(const [x,color] of [[74,'#2f8f45'],[104,'#b8431f'],[134,'#2c5fae']] as const){g.fillStyle=color;g.beginPath();g.arc(x,170,9,0,7);g.fill()}
+  }else dial(g,rev,130,rRev,8,1,'×1000 об/хв')
+  if(style!=='metal')for(const [x,color] of [[300,'#2f8f45'],[320,'#b8431f'],[340,'#2c5fae']] as const){
     g.fillStyle=color;g.globalAlpha=.55;g.beginPath();g.arc(x,style==='zaz'?15:230,6,0,7);g.fill();g.globalAlpha=1
   }
-  for(const [x,mark] of [[50,'П'],[590,'t°']] as const){
+  if(style!=='metal')for(const [x,mark] of [[50,'П'],[590,'t°']] as const){
     g.fillStyle='#d9d5c8';g.font='22px Arial, sans-serif';g.textAlign='center';g.fillText(mark,x,190)
     g.strokeStyle='#d9d5c8';g.lineWidth=4;g.beginPath();g.arc(x,150,30,Math.PI*1.1,Math.PI*1.9);g.stroke()
     g.strokeStyle='#d8571f';g.lineWidth=4;g.beginPath();g.moveTo(x,152);g.lineTo(x+(x<300?14:-9),126);g.stroke()
@@ -165,8 +177,10 @@ export function dashParts(street:Street,c:Cockpit){
 
   const fir=new T.MeshStandardMaterial({color:0x2c5230,roughness:.9,side:T.DoubleSide})
   const accent=new T.MeshStandardMaterial({color:c.cluster.trim,roughness:.57})
-  const all=[plastic,trim,lining,face,needle,mirror,fir,accent]
-  return {plastic,trim,lining,face,needle,mirror,fir,accent,
+  // Cream plastic of the sixties: the wheel, the pod and the knobs.
+  const cream=new T.MeshStandardMaterial({color:0xd3c5a0,roughness:.42})
+  const all=[plastic,trim,lining,face,needle,mirror,fir,accent,cream]
+  return {cream,plastic,trim,lining,face,needle,mirror,fir,accent,
     night(power:number){face.emissiveIntensity=.32+.5*power;needle.emissiveIntensity=.12+.7*power},
     dispose(){texture.dispose();map.dispose();all.forEach(m=>m.dispose())}}
 }
@@ -188,25 +202,35 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
   const section:[number,number][]=[[sz-.03,sy-.03],[sz+.1,top+.012],[lip-.08,top+.004],[lip-.02,top-.012],[lip,top-.05],[lip-.05,top-.14],[lip-.03,top-.34],[lip-.2,top-.4],[sz,top-.4]]
   const cx=ex
   const accent=m.accent
-  const classic=style==='classic'||style==='zaz'
-  if(!c.fitted){
+  const classic=style==='classic'||style==='zaz',metal=style==='metal'
+  if(metal){
+    // A plain sheet of painted steel, rolled over at the top, with a cream
+    // pod of instruments, a row of switches and an open shelf below.
+    const face:[number,number][]=[[sz-.03,sy-.03],[sz+.1,top+.014],[lip-.12,top+.008],[lip-.08,top],[lip-.045,top-.014],[lip-.02,top-.036],[lip-.006,top-.066],[lip,top-.10],[lip-.002,top-.15],[lip-.012,top-.172],[lip-.03,top-.18],[lip-.05,top-.172],[sz,top-.15]]
+    add([toCreasedNormals(profile(face,width),.6)],accent)
+    add([box(width-.02,.012,.2,0,top-.33,lip-.09,.005),box(width,.30,.02,0,top-.31,sz+.02),box(width,.025,.91,0,.37,-.29)],m.plastic)
+    add([box(.40,.168,.12,cx,top+.004,faceZ-.062,.034,-.3),
+      ...[.02,.27].map(x=>new T.CylinderGeometry(.0085,.0065,.028,14).rotateX(Math.PI/2).translate(x,top-.10,lip+.016))],m.cream)
+    add([...[-.05,.09,.16].flatMap(x=>[new T.CylinderGeometry(.0095,.0095,.005,6).rotateX(Math.PI/2).translate(x,top-.10,lip+.003),new T.CylinderGeometry(.0028,.0038,.022,8).rotateX(1.1).translate(x,top-.097,lip+.014)]),
+      box(.02,.012,.02,.38,top-.155,lip+.006,.004)],m.trim)
+  }else if(!c.fitted){
     add([box(width-.03,classic?.068:.024,.021,0,top-.057,lip+.003,.006),
       box(.28,.014,.02,.36,top-.113,lip,.004)],accent)
     add([profile(section,width),box(width,.025,.91,0,.37,-.29)],m.plastic)
   }
-  add([
+  if(!metal)add([
     // Binnacle hood over the dials and its cheeks.
     box(.423,.192,.119,cx,top+.018,faceZ-.069,radius,-.3),
     box(.417,.019,.139,cx,top+.113,faceZ-.045,.009,.10),
     ...[-1,1].map(side=>box(.017,.171,.1,cx+side*.198,top+.019,faceZ-.035,.008,-.3))],m.plastic)
   if(!c.fitted){
-    add([box(.11,.1,.21,cx,top-.195,lip+.057,.03,wheelTilt*.6),
+    add([metal?new T.CylinderGeometry(.026,.03,.26,16).rotateX(Math.PI/2+wheelTilt*.6).translate(cx,top-.20,lip+.05):box(.11,.1,.21,cx,top-.195,lip+.057,.03,wheelTilt*.6),
       ...[-1,1].map(side=>box(.14,.014,.015,cx+side*.137,top-.144,lip+.07,.006))],m.plastic)
-    add([box(width-.02,.008,.014,0,top-.092,lip+.014,.003),
+    add([...(metal?[]:[box(width-.02,.008,.014,0,top-.092,lip+.014,.003)]),
     // Door cards with a padded rail and a window winder on each side.
     ...[-1,1].flatMap(s=>[box(.035,.34,1.25,s*(c.side+.005),sy-.36,.1,.015),box(.06,.05,1.1,s*(c.side-.012),sy-.17,.1,.02),
       box(.02,.02,.12,s*(c.side-.04),sy-.3,-.16,.008),box(.045,.02,.02,s*(c.side-.06),sy-.3,-.1,.008)])],m.trim)
-    add([
+    if(!metal)add([
     card(.27,.33,[640,0,384,512],.045,top-.21,lip+.012,-.06),
     card(Math.max(.3,c.side-.24),.2,[0,256,640,256],c.side/2+.1,top-.19,lip+.012,-.06)],m.face)
   }
@@ -218,7 +242,8 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
     if(classic)add([new T.TorusGeometry(r,.0025,8,48).rotateX(-.3).translate(cx+x,top+.017,faceZ+.004)],accent)
     const pivot=new T.Group()
     pivot.position.set(cx+x,top+.0166,faceZ+.005);pivot.rotation.order='XYZ';pivot.rotation.x=-.3
-    pivot.add(new T.Mesh(new T.BoxGeometry(.003,r*.82,.002).translate(0,r*.36,0),m.needle),new T.Mesh(new T.CylinderGeometry(.007,.007,.005,14).rotateX(Math.PI/2),m.plastic))
+    // Cars without a second dial keep its axis for the caller.
+    if(size)pivot.add(new T.Mesh(new T.BoxGeometry(.003,r*.82,.002).translate(0,r*.36,0),m.needle),new T.Mesh(new T.CylinderGeometry(.007,.007,.005,14).rotateX(Math.PI/2),m.plastic))
     group.add(pivot)
     return pivot
   })
@@ -236,12 +261,19 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
   const wheel=new T.Group()
   wheel.position.set(cx,top-.205,lip+.16);wheel.rotation.x=wheelTilt
   const turn=new T.Group();wheel.add(turn);group.add(wheel)
-  const rimParts=[new T.TorusGeometry(rim,classic?.011:.015,12,56),
+  if(metal){
+    turn.add(new T.Mesh(mergeGeometries([new T.TorusGeometry(rim,.0105,14,64),
+      ...[-1,1].map(side=>new T.CylinderGeometry(.0095,.0125,rim-.05,12).rotateZ(-side*Math.PI/2).translate(side*(rim+.05)/2,0,-.012))].map(g=>g.toNonIndexed())),m.cream))
+    turn.add(new T.Mesh(mergeGeometries([new T.CylinderGeometry(.040,.046,.03,28).rotateX(Math.PI/2).translate(0,0,-.010),
+      new T.TorusGeometry(.036,.004,8,32).translate(0,0,.006),
+      ...[-1,1].map(side=>new T.CylinderGeometry(.0145,.0165,.024,14).rotateZ(-side*Math.PI/2).translate(side*.054,0,-.012))].map(g=>g.toNonIndexed())),accent))
+    turn.add(new T.Mesh(new T.SphereGeometry(.031,24,8,0,Math.PI*2,0,Math.PI/2).scale(1,.3,1).rotateX(Math.PI/2).translate(0,0,.005),m.needle))
+  }
+  const rimParts=metal?[]:[new T.TorusGeometry(rim,classic?.011:.015,12,56),
     ...[-1,1].map(side=>box(rim*.73,.037,.022,side*rim*.56,-.016,-.014,.009).rotateZ(side*.17)),
     box(style==='zaz'?.085:.139,classic?.06:.09,.04,0,-.014,-.012,.017)]
   if(spokes===3)rimParts.push(box(.048,rim,.023,0,-rim*.5,-.012,.011))
-  turn.add(new T.Mesh(mergeGeometries(rimParts.map(g=>g.index?g.toNonIndexed():g)),m.plastic))
-  turn.add(new T.Mesh(box(.058,.009,.004,0,-.013,.009,.002),accent))
+  if(!metal)turn.add(new T.Mesh(mergeGeometries(rimParts.map(g=>g.index?g.toNonIndexed():g)),m.plastic),new T.Mesh(box(.058,.009,.004,0,-.013,.009,.002),accent))
   // Headliner under the painted roof, two folded visors, mirror on its stalk.
   const [by,bz]=c.brow,ceiling=c.roof-.012
   const lining=new T.PlaneGeometry(c.half[1]*2+.16,.95-bz,8,8).rotateX(Math.PI/2).translate(0,ceiling,(.95+bz)/2+.02)
