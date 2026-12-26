@@ -19,7 +19,7 @@ export function fineTrees(group:T.Object3D){
   return trees
 }
 
-const bark=new T.Color(0xbca892)
+const bark=new T.Color(0xd6c8b2)
 
 export class FineCrowns{
   readonly group=new T.Group()

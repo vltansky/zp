@@ -142,11 +142,15 @@ export const leafShadow=(m:T.Material)=>shadows.get(m)
 // near 80 to 95. Take the red out here, so every leaf material agrees and the
 // sun can keep its colour. Amber evenings still come from the light.
 const summerLeaf='diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.9)*vec3(.6,.85,.82);'
+// The palest texels are washed-out highlights of the source pictures. In low sun
+// they turned crown tops cream, so hold them to a sunlit olive.
+const paleLeaf='{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));diffuseColor.rgb=mix(diffuseColor.rgb,pale*vec3(.98,1.04,.42),.75*smoothstep(.06,.2,pale))/(1.+2.4*pale);}'
 // One tone per tree, from its place: `hue` runs from cool -1 to dusty 1. Cards
-// and shoots of a tree share it.
-const crownTone='(hue>0.?mix(vec3(1.),vec3(1.09,1.02,.76),hue):mix(vec3(1.),vec3(.87,.97,1.05),-hue))'
+// and shoots of a tree share it. In August a chestnut browned by leaf miner
+// stands next to a fresh one, so the range is wide.
+const crownTone='(hue>0.?mix(vec3(1.),vec3(1.16,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
 // Light passing through a leaf comes out green, not yellow.
-const throughLeaf='vec3(.62,.9,.36)'
+const throughLeaf='vec3(.78,.9,.4)'
 
 // The outline of a crown, for the shoots and for the detailed leaves, so that a
 // tree keeps its shape on the way to the player. The instance names its species
@@ -154,8 +158,8 @@ const throughLeaf='vec3(.62,.9,.36)'
 // Per species: width at the foot, width at the top, how uneven, how open.
 const crownShape=`
   const vec4 habit[12]=vec4[12](
-    vec4(1.05,.9,.8,.14),vec4(1.14,.62,.8,.18),vec4(1.16,.66,.8,.18),vec4(1.1,.8,.8,.14),
-    vec4(1.),vec4(1.16,.74,1.,.22),vec4(.86,1.08,1.5,.36),vec4(1.06,.84,1.,.22),
+    vec4(1.05,.9,.8,.14),vec4(1.14,.8,.8,.12),vec4(1.16,.82,.8,.12),vec4(1.1,.8,.8,.14),
+    vec4(1.),vec4(1.16,.88,.9,.14),vec4(.86,1.08,1.5,.36),vec4(1.06,.84,1.,.22),
     vec4(.92,1.04,1.3,.28),vec4(1.08,.68,.5,.1),vec4(.98,.62,1.1,.32),vec4(1.1,.9,1.1,.2));
   vec4 crownHabit;
   int crownKind;
@@ -177,7 +181,8 @@ const crownShape=`
     if(crownClear>=0.&&p.y<.15){
       // The hem is wavy, or the leaves would end in one level sheet.
       float hem=.5+.25*sin(b*3.+crownOwn*1.3)+.25*sin(b*7.+crownOwn*4.1);
-      float limit=2.35+hem+.5*smoothstep(.12,.36,length(p.xz))-crownClear;
+      // Farther out it rises: buses pass under the rim.
+      float limit=2.2+.8*hem+1.1*smoothstep(1.5,3.4,length(p.xz)*length(instanceMatrix[0].xyz))-crownClear;
       float bottom=min(-.48+max(.03,limit/length(instanceMatrix[1].xyz)),-.24)+hang;
       p.y=max(bottom-.02,.15-(.15-p.y)*(.15-bottom)/(.15-foot));
     }
@@ -212,7 +217,7 @@ const bodyNormal=`
 // texture knows which is which, so let it steer the sunlight as well.
 // A clump of leaves faces every way, so it has no common sheen: a low sun used
 // to turn whole patches of a crown beige.
-const leafSpeckle='reflectedLight.directSpecular*=.22;reflectedLight.directDiffuse*=mix(.55,1.8,smoothstep(.015,.15,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
+const leafSpeckle='reflectedLight.directSpecular*=.22;reflectedLight.directDiffuse*=mix(.62,1.55,smoothstep(.024,.24,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));'
 
 // Order matches Species in treeSurvey.ts and canopyCards.
 export const leaves=diffuseSrcs.map((src,i)=>{
@@ -273,6 +278,8 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       float detailFade=1.-smoothstep(45.,110.,viewDist);
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       ${summerLeaf}
+      // The street crowns carry the same August correction, see unifiedLeaves.
+      ${i===4?'':'diffuseColor.rgb*=vec3(1.62,1.18,1.4);'+paleLeaf}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed
@@ -458,8 +465,9 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     diffuseColor.a*=coverage*smoothstep(.16,.46,facing);
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.68);
     ${summerLeaf}
-    // Measured against August 2016 street photographs: hue 70, not 85.
-    diffuseColor.rgb*=vec3(1.45,1.27,1.42);
+    // Measured against August 2016 street photographs, where the same road is as
+    // light as here: crowns were eleven L* too dark and four a* too green.
+    diffuseColor.rgb*=vec3(2.2,1.52,1.95);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
     vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
     vec3 viewDir=normalize(vViewPosition);${bodyNormal}
@@ -698,7 +706,10 @@ unifiedLeaves.onBeforeCompile=s=>{
     else diffuseColor.rgb*=1.3;
     ${summerLeaf}
     // The shoots of the same tree carry the same correction.
-    diffuseColor.rgb*=vec3(1.17,1.,1.12);
+    if(speciesLayer!=4.){
+      diffuseColor.rgb*=vec3(1.86,1.27,1.6);
+      ${paleLeaf}
+    }else diffuseColor.rgb*=vec3(1.17,1.,1.12);
     if(rimFade!=0.){
       float hue=crownHue*2.-1.;
       diffuseColor.rgb*=${crownTone};
@@ -749,7 +760,7 @@ ${bodyNormal}
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
       // Leaves pass light on to each other, so the shaded side of a real crown
       // is deep green, not black.
-      reflectedLight.indirectDiffuse*=mix(1.35,2.05,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
+      reflectedLight.indirectDiffuse*=mix(1.95,2.3,crownAO)*mix(vec3(.88,.98,1.),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
       reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
       ${leafSpeckle}

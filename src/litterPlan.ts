@@ -1,4 +1,6 @@
 import {bazaarAisles} from './bazaars.ts'
+import {device} from './deviceProfile.ts'
+import {decodeCrowns} from './treeSurvey.ts'
 import {curbTrade} from './curbPlan.ts'
 import {isDrive,random,key,size,type Cell,type World} from './geography.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
@@ -50,6 +52,16 @@ export function* planLitter(w:World,c:Cell){
     else if(d.kind==='waste_disposal')around(x,z,14,2.7,yard)
   }
   for(const item of c.items)if(item.type==='bench')around(...item.p,4,1.5,drinker)
+  yield
+  // The first dry leaves of August lie under the crowns. A handheld keeps its
+  // short list for the rubbish that people drop.
+  if(c.crowns&&!device.mobile){
+    let tree=0
+    for(const [x,z,h,d] of decodeCrowns(c.i,c.j,c.crowns)){
+      if(++tree%12===0)yield
+      if(h>5)around(x,z,3,d*.42,[11,12])
+    }
+  }
   yield
   for(const s of curbTrade(w,c).stalls)around(s.x,s.z,4,1.6,[11,13,1,14,10])
   for(const line of bazaarAisles(w,[x0+size/2,z0+size/2],size*.75))for(let i=1;i<line.length;i++){

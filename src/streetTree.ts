@@ -42,7 +42,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     const q=new T.Quaternion().setFromAxisAngle(up,a)
     // Poplars and slim white birches keep one straight stem in the crown.
     batch.stamp(column||species===4||narrow||birch?flaredTrunk:crownStem,birch?birchBark:wood,x,y+trunk*.44,z,girth,trunk,girth,
-      q,birch?0xffffff:0xd4c8ae)
+      q,birch?0xffffff:0xf2ead8)
     if(!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
     blocks.push([x,z,h*.014])
     rootSoil(batch,w.height,x,z,h*.03,a)
@@ -65,7 +65,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     if(i===2&&detailed&&species===Species.fir){
       spruceTips(batch,x,y+clearance,z,span,diameter,q)
     }else if(i===2&&detailed){
-      batch.stamp(crownWood,limbBark,x,y+clearance+span*.48,z,diameter,span,diameter*encodeShoots(species,clearance),q,0xbca892)
+      batch.stamp(crownWood,limbBark,x,y+clearance+span*.48,z,diameter,span,diameter*encodeShoots(species,clearance),q,0xd6c8b2)
       batch.stamp(narrow||column?columnSprays:crownSprays,shootLeaves,x,y+clearance+span*.48,z,diameter,span,
         diameter*encodeShoots(species,clearance),q,tint)
     }else{

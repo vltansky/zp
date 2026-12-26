@@ -63,6 +63,7 @@ import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import type {Seat} from './types.ts'
 import {stampTree} from './streetTree.ts'
+import {openCrown} from './openCrown.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {isParkWalk,parkWalks,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
@@ -218,7 +219,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const style=random(Math.round(x*1319+z*3137))
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
     const tint=new T.Color(brightness,brightness*.95,brightness*(.72+style()*.23))
-    if(diameter&&clearance)tint.multiplyScalar(.73)
     if(species===3)tint.multiply(new T.Color(.48+style()*.21,.52+style()*.13,.94))
     const spread=.79+style()*.21
     const crown=h-clearance
@@ -230,11 +230,14 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       stems.push([x,z,h,width])
       if(c.stone||c.areas.some(r=>r.type==='wood'&&inArea(x,z,r))
         ||c.water.some(hit=>hit(x+16,z)||hit(x-16,z)||hit(x,z+16)||hit(x,z-16))){
-        const light=.48+style()*.31
+        const light=.72+style()*.28
         tint.multiply(new T.Color(light*.82,light,light*1.09))
       }
     }
-    stampTree(batch,w,blocks,lod,{x,y,z,h,a,clearance,column,diameter,scenery,species,tint,width,spread})
+    // The shoots fill about .37 of the nominal width on each side, so a row
+    // surveyed as touching stood apart. Open kerbside crowns up to the survey.
+    const open=diameter&&clearance&&!column&&!narrow&&species!==Species.fir&&!scenery
+    stampTree(batch,w,blocks,lod,{x,y,z,h,a,clearance,column,diameter,scenery,species,tint,width:open?openCrown(w,c.edges,x,z,width):width,spread})
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
@@ -488,8 +491,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   avenueStreet(w,c,batch,blocks,lod,tree,bench)
   yield
   for(const [x,z,h,d,species] of plantedTrees(key(c.i,c.j))){
-    // Lower limbs are cut for the footway; a spruce keeps its skirt.
-    plant(x,z,h,species,species===Species.fir?0:Math.min(3.2,h*.3),d)
+    // Lower limbs are cut just above heads, as in the street views of August
+    // 2016. The rim over the road rises, see crownShape. A spruce keeps its skirt.
+    plant(x,z,h,species,species===Species.fir?0:Math.min(2,h*.2),d)
   }
   yield
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
