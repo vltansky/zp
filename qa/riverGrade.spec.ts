@@ -489,3 +489,35 @@ test('opposing granite ribs rise from the sides of the cleft, not its bed',()=>{
     }
   }
 })
+
+test('Sovutyna quarry ribs connect the steep bank to the rim without blocking the two descents',()=>{
+  const ribs=[...w.cells.values()].flatMap(c=>c.rocks??[]).filter(s=>s.quarryBase!==undefined)
+  assert.ok(ribs.length>=14)
+  for(const s of ribs){
+    const {x,z,r,y,height}=s
+    const {edge,d}=w.street(x,z)
+    assert.ok(!w.wet(x,z)&&(!edge||d>edge.r.w/2+r+1))
+    assert.ok(s.quarryBase!<w.height(x+1.6,z)&&y+height>w.height(x-1,z))
+    assert.ok(y+height<w.height(x-7,z)+1)
+    assert.ok(w.near(x,z).boulders?.includes(s))
+  }
+  for(const z of [-455,-451,-446,-441,-436,-431,-427,-423,-418,-413,-409,-404,-399,-394,-390,-368,-361,-355]){
+    assert.ok(ribs.some(s=>Math.abs(s.z-z)<s.r+1),'gap at '+z)
+  }
+})
+
+test('a walker can follow the dry shelf below the quarry across the tile seam both ways',()=>{
+  for(const dir of [1,-1]){
+    const walker=new Player(w)
+    walker.x=-2338
+    walker.z=dir>0?-404:-375
+    walker.y=w.ground(walker.x,walker.z)
+    walker.yaw=dir>0?Math.PI:0
+    const end=dir>0?-375:-404
+    for(let i=0;i<960&&(end-walker.z)*dir>0;i++){
+      walker.tick(.02,1,0,false,false,false)
+      assert.ok(!w.wet(walker.x,walker.z)&&walker.free(walker.x,walker.z,false))
+    }
+    assert.ok(Math.abs(walker.z-end)<.09)
+  }
+})

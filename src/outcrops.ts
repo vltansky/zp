@@ -3,7 +3,7 @@ import {shoreFinish,shoreUV} from './bedrock.ts'
 import {bowlStone} from './khortytsia/threeStacks.ts'
 import {bowlWater} from './khortytsia/bowlWater.ts'
 import {lipStones} from './khortytsia/rockLip.ts'
-import {cliffFaces} from './cliffFaces.ts'
+import {cliffFaces,quarryFaces} from './cliffFaces.ts'
 import {graniteRidge} from './graniteRidge.ts'
 import {coinPile,ledge} from './coins.ts'
 import {carvedStone} from './stoneFigure.ts'
@@ -166,7 +166,18 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase,quarryBase} of cell.rocks??[]){
+    if(quarryBase!==undefined){
+      const phase=Math.floor(Math.abs(x*17+z*11))%quarryFaces.length
+      const h=(y+height-quarryBase)/1.86
+      // Short, tilted shoulders flank the broad central cut. Vary the
+      // depth independently of width so the joints break up in profile.
+      const rake=.06+.15*Math.cos(z*1.7)
+      const q=new T.Quaternion().setFromEuler(new T.Euler(rake,angle,.16*Math.sin(z),'YXZ'))
+      batch.stamp(quarryFaces[phase],ridgeMaterial,x,quarryBase+h,z,r*(1.39+.22*Math.cos(x)),h,r*(.8+.21*Math.sin(z*2)),
+        q,new T.Color(shade,shade*.97,shade*.93))
+      continue
+    }
     if(gateBase!==undefined){
       // The recessed front of each tier faces the bed. The backs step
       // into the terrain and overlap so the joints stay closed from below.

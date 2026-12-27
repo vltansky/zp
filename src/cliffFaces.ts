@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Cross sections run around the block, with the exposed side at negative Z.
 // The seam cuts into the same solid so it stays closed from above and below.
-function splitFace(dip:number,split:number,lean:number){
+function splitFace(dip:number,split:number,lean:number,quarried=false){
   const rim:[number,number][]=[
     [.96,.28],[.62,.82],[-.64,.78],[-1,.24],[-.88,-.56],
     [-.53,-.95],[.12,-.84],[.28,-.97],[.75,-.86],[.98,-.47]
@@ -15,6 +15,24 @@ function splitFace(dip:number,split:number,lean:number){
     const recess=.86-.18*aperture
     const front=Math.min(0,z)
     const cut=.15+.11*Math.sin(i*5+dip*7)
+    if(quarried){
+      // The cut exposes a near-vertical face. Keep the central fracture
+      // recessed as it crosses the bedding, with a broken lip at the rim.
+      const groove=i===6&&lean<0
+      const depth=groove?-.64:i===6?-.94:z
+      const shade=groove?.37:1
+      return [
+        [x,-1,depth,.61*shade],
+        [x*1.04,-.68+.09*x,depth*1.04,.81*shade],
+        [x,vein-.018*aperture,depth,shade],
+        [x*.95,vein-.008*aperture,depth*(lean<0?.85:.925),.32*shade],
+        [x*.95,vein+.01*aperture,depth*(lean<0?.85:.925),.27*shade],
+        [x,vein+.021*aperture,depth*.98,.84*shade],
+        [x+lean*.4,.59+.09*x,depth*.96,shade],
+        [x*.96+lean,top-.06,depth*.87+cut*.42,shade],
+        [x*.87+lean,top,depth*.79+cut*.63,1.09]
+      ]
+    }
     return [
       [x*.73,-1,z*.71,.69],
       [x,-.5+.09*x,z,.91],
@@ -52,3 +70,4 @@ function splitFace(dip:number,split:number,lean:number){
 
 // Share a small set of instanced profiles across tiles and detail levels.
 export const cliffFaces=[splitFace(.23,.08,.21),splitFace(-.24,-.06,-.14),splitFace(-.11,.21,.09)]
+export const quarryFaces=[splitFace(.13,-.21,.08,true),splitFace(-.09,.25,-.11,true),splitFace(-.16,.04,.04,true)]

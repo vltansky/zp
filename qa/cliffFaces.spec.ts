@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {cliffFaces} from '../src/cliffFaces.ts'
+import {cliffFaces,quarryFaces} from '../src/cliffFaces.ts'
 
 test('each cliff profile has a recessed dark joint between two exposed faces',()=>{
-  for(const g of cliffFaces){
+  for(const g of [...cliffFaces,...quarryFaces]){
     const p=g.getAttribute('position'),color=g.getAttribute('color')
     assert.ok(p.count<=320*3)
     assert.ok(p.array.every(Number.isFinite))
@@ -22,7 +22,7 @@ test('each cliff profile has a recessed dark joint between two exposed faces',()
 })
 
 test('split plates stay closed from above and below at the old three-block triangle budget',()=>{
-  for(const g of cliffFaces){
+  for(const g of [...cliffFaces,...quarryFaces]){
     const p=g.getAttribute('position')
     assert.ok(4*p.count/3<=3*320)
     const edges=new Map<string,number>()

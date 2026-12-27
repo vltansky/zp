@@ -1,16 +1,18 @@
+import {quarryWalls} from './khortytsia/sovutynaQuarry.ts'
 import {gateWalls,inGateBed} from './khortytsia/sichGorge.ts'
 import {lazniFoot} from './khortytsia/lazni.ts'
 import {lighthouse} from './khortytsia/plans/belvederes.ts'
 import {figure} from './riverGranite.ts'
 import {inside,type World,type Cell} from './geography.ts'
 
-export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;slab?:boolean;figure?:boolean;face?:boolean;toe?:boolean;gateBase?:number}
+export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;slab?:boolean;figure?:boolean;face?:boolean;toe?:boolean;gateBase?:number;quarryBase?:number}
 
 // The geological survey identifies the faces. Loose stones and fractures
 // are estimates. Use the same candidates in each LOD and in both workers.
 export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void){
   if(cell.rockShelves)lazniFoot(w,cell,emit)
   gateWalls(w,cell,emit)
+  quarryWalls(w,cell,emit)
   const mask=cell.stone!
   // Keep the original wet samples for the placement RNG. Consuming even
   // one extra draw on a new shelf would move every later cliff in this tile.
