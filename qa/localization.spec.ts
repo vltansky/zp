@@ -11,7 +11,7 @@ const uiFiles=[
   'index.html','changelog.mjs',
   'src/addressPanel.ts','src/atlasMarkets.ts','src/atlasPois.ts','src/blockLayout.ts',
   'src/changeRequestPanel.ts','src/changeRequests.ts','src/cityChat.ts',
-  'src/cityTabs.ts','src/control.ts','src/summer.ts','src/summerTrip.ts','src/fullscreen.ts','src/main.ts',
+  'src/cityTabs.ts','src/control.ts','src/fullscreen.ts','src/main.ts',
   'src/map.ts','src/menu.ts','src/multiplayer.ts','src/pauseMenu.ts','src/photo.ts',
   'src/radio.ts','src/requestFlow.ts','src/transport.ts',
   'src/voiceRecorder.ts','src/wixRequests.ts'

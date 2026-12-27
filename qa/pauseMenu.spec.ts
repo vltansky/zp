@@ -15,7 +15,7 @@ test('escape closes the topmost layer before opening the pause menu',()=>{
 })
 
 test('world, places and transport are top-level tabs, not settings',()=>{
-  assert.deepEqual(tabs.map(t=>t.id),['world','places','transport','summer','controls','settings'])
+  assert.deepEqual(tabs.map(t=>t.id),['world','places','transport','controls','settings'])
   assert.equal(new Set(tabs.map(t=>t.label)).size,tabs.length)
 })
 

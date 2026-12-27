@@ -1,4 +1,3 @@
-import {summer} from './summer.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
@@ -139,9 +138,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     link=next
     const view=hud(link,peers.size,display(self))
     ui.room={...view,names:[...peers.keys()].map(display)}
-    const enabled=link==='online'?chatOn:view.online
-    chat.status(view,enabled)
-    outing.status(enabled)
+    chat.status(view,link==='online'?chatOn:view.online)
   }
   function post(ws:WebSocket,raw:string){
     ws.send(raw)
@@ -179,19 +176,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else connect()
   }
   const chat=cityChat(ui,send,toggle)
-  const outing=summer(ui,args[0],peers,()=>self,display,name=>bodies.get(name),chat.allowed,text=>{
-    if(waiting)return 0
-    const id=++request
-    if(tabs){
-      if(!tabs.chat(id,text))return 0
-      queueMicrotask(()=>outing.receipt(id,true))
-    }else{
-      if(!socket||!ready(performance.now()))return 0
-      post(socket,JSON.stringify({type:'chat',id,text}))
-      window.setTimeout(()=>outing.receipt(id,false),6000)
-    }
-    return id
-  })
   ui.onNick=()=>show()
   function stop(next:Link,reconnecting=false){
     clearTimeout(retry)
@@ -297,7 +281,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
-      if(event.type==='reject'||event.name===self)outing.receipt(event.id,event.type==='chat')
       if(event.id===waiting&&(event.type==='reject'||event.name===self)){
         clearTimeout(ack)
         waiting=0
@@ -305,7 +288,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
-        if(outing.receive(event.name,event.text))return
         chat.append(event.name,event.text,event.name===self,display(event.name))
       }
     }
@@ -381,7 +363,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       settled()
       const p=ui.player
       rides.frame(dt,now)
-      outing.frame(now)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||ready(performance.now()))){
         const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink

@@ -13,7 +13,6 @@ const source=`
   import {PerspectiveCamera} from 'three'
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
-  import {summer} from './src/summer.ts'
   import {menuReady} from './src/menu.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   import {createDesk} from './src/games/index.ts'
@@ -24,7 +23,6 @@ const source=`
   const models=['ВАЗ-2109','Daewoo Nexia','ЗАЗ-1102 Таврія','ВАЗ-2107','ЗАЗ-968М','Daewoo Lanos','ВАЗ-2106','Москвич-2140']
   window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],models,new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
-  summer(controls,null,new Map([['Гість',0],['Друг',0]]),()=>'Гість',name=>name,()=>undefined,()=>true,()=>0).status(true)
   changeRequestPanel(controls,models)
   const desk=createDesk({root:document.getElementById('ui'),hold(){},restoreWeather(){},player,world})
   controls.openGames=()=>desk.open()
@@ -39,7 +37,7 @@ const phones=[
   {name:'390x844',width:390,height:844,insets:{top:47,bottom:34}},
   {name:'320x568',width:320,height:568}
 ]
-const tabs=['world','places','transport','summer','controls','settings']
+const tabs=['world','places','transport','controls','settings']
 
 // Everything wrong with the open section. `insets` are the cutouts.
 const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
@@ -103,8 +101,6 @@ await withBrowser(async browser=>{
       assert.equal(await page.locator('#tab-'+tab).getAttribute('aria-selected'),'true')
       await still()
       assert.deepEqual(await faults(page,insets),[],name+' '+tab)
-      assert.equal(await page.locator('#summerCard').isVisible(),tab==='summer')
-      if(tab==='summer')await page.locator('#summerCard button').first().waitFor()
       await shot(page,dir,name+'-'+tab)
     }
     // A section opens at its heading, even after a long one was scrolled.

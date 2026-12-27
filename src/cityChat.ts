@@ -138,7 +138,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     lines.set(name,text)
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
   }
-  return {lines,append,finish,clearLine,allowed:(name:string)=>!muted.has(name),get writing(){return !form.hidden},
+  return {lines,append,finish,clearLine,get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
       muted.clear()
