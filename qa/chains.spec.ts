@@ -37,7 +37,7 @@ test('period pharmacy boards take precedence over the current logo',()=>{
     assert.equal(chainFor({...pharmacy,fascia:{width:9,tone:0x285987}}),undefined)
   }
   assert.equal(chainFor(shop('Мед-Сервіс','pharmacy'))?.id,'med')
-  assert.equal(chainFor(shop('МТС','mobile_phone'))?.id,'mts')
+  assert.equal(chainFor(shop('МТС','mobile_phone')),undefined)
   assert.equal(chainFor(shop('Апельмон','chocolate')),undefined)
   assert.equal(chainFor({id:300567274,p:[],type:'retail',name:'Апельмон'})?.id,'apelmon')
 })
@@ -87,7 +87,7 @@ test('additional chains are restricted to matching trades and observed spellings
 
 const order=['atb','apelmon','eva','privat','leaf','mavra','lviv','kyivstar','allo','life','vodafone',
   'dnipro','oschad','ukrsib','pumb','blago','capital','anc','opt','econom','gold','silpo','station'] as const
-const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus','mts','med','coffeeLife','chocolate'] as const
+const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus','med','coffeeLife','chocolate'] as const
 
 test('all retail marks occupy distinct padded atlas cells above civic plates',()=>{
   const cells=new Set<string>()

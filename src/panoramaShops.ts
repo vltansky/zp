@@ -90,8 +90,7 @@ export const panoramaPins=new Map<number,ShopPin>([
   [13432089268,['AVEN TOUR',4.8,0x2f7fb0,{building:113812710,from:9,to:10,at:26.2}]],
   [13472915784,['Humana',5.4,0xe0bb33,{building:92417267,from:4,to:5,at:39.8}]],
   [14197265811,['JOOP!',11.2,0x24211f,{building:164362728,from:1,to:2,at:57.6}]],
-  // 30 October 2015, before the Vodafone fascia in the August 2016 panorama.
-  [14197265802,['МТС',9.4,0xd71826,{building:164367169,from:1,to:2,at:33}]],
+  [14197265802,['Vodafone',9.4,0xcf2630,{building:164367169,from:1,to:2,at:33}]],
   [14316498796,['Супер Печенюшка',4,0xe3bd35,{building:164367169,from:1,to:2,at:17.8}]],
   [13208100577,['Оптика',4.4,0xb92b2b,{building:60908461,from:1,to:2,at:44.2}]],
   [9430357505,['Eva',20,0xf77921,{building:112577443,from:4,to:0,at:14}]],

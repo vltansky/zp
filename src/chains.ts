@@ -42,11 +42,10 @@ const mallSigns=[
   {id:'auchan',ratio:3.64,beside:'econom'},
   {id:'colins',ratio:3.91,beside:'gold',names:["Colin's",'Colin’s'],tags:['clothes'],tone:0x24211f,metal:0x373638},
   {id:'varus',ratio:4.95,beside:'silpo',names:['Varus'],tags:['supermarket'],tone:0xfffcf4,metal:0x504d48},
-  {id:'mts',ratio:3.97,beside:'life',names:['МТС'],tags:['mobile_phone'],tone:0xd71826,metal:0x494549},
   {id:'med',ratio:1,beside:'blago',names:['Мед-Сервіс'],tags:['pharmacy'],tone:0x2b5fa8,metal:0xe5e7df},
   {id:'coffeeLife',ratio:1,beside:'vodafone'},
   {id:'chocolate',ratio:1.18,beside:'allo'},
-  // Painted in the atlas, after the twelve images.
+  // Painted in the atlas, after the eleven images.
   {id:'kinto',ratio:3.45,beside:'ukrsib'}
 ] as const
 type MallSign=typeof mallSigns[number]

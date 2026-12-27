@@ -4,6 +4,7 @@ import {build} from 'esbuild'
 import * as T from 'three'
 import {readFileSync} from 'node:fs'
 import {boulevardRoofs} from '../src/shevchenkoPlan.ts'
+import {markCell} from '../src/chains.ts'
 import {cafes,cafeKey} from '../src/cafes.ts'
 import type {City} from '../src/types.ts'
 import type {Batches} from '../src/masonry.ts'
@@ -40,15 +41,34 @@ test('all dated café fascias survive bespoke building overrides at both shop di
       shop=>shop.source.node===cafeKey(venue)))
     assert.ok(host,venue.id)
     for(const lod of [0,1]){
-      const words:string[]=[],original=Face.prototype.text
+      const words:string[]=[],original=Face.prototype.text,imprint=Face.prototype.imprint
+      const mark=venue.mark&&markCell(venue.mark)
+      let painted=false
       try{
         Face.prototype.text=function(...args:unknown[]){
           if(args[6])words.push(String(args[0]))
           return original.apply(this,args)
         }
+        // A logo is a textured rectangle. Match its own atlas cell, since
+        // several cafés can share the same building and sign batch.
+        Face.prototype.imprint=function(...args:number[]){
+          const [,,width,height,,l,t,du,dv]=args
+          if(mark&&l===1024+mark.l&&t===mark.t&&du===mark.w&&dv===120&&width>0&&height>0)painted=true
+          return imprint.apply(this,args)
+        }
         buildBuildings([host],world.height,lod,world.doors)
-      }finally{Face.prototype.text=original}
-      assert.ok(words.includes(venue.name),venue.id+' lod '+lod)
+      }finally{
+        Face.prototype.text=original
+        Face.prototype.imprint=imprint
+      }
+      const label=venue.id+' lod '+lod
+      if(mark)assert.ok(painted,label+' logo')
+      // KINTO uses its wordmark alone. Both coffee houses also spell out their names.
+      if(venue.mark!=='kinto'){
+        const lines=venue.mark==='chocolate'?['ЛЬВІВСЬКА','МАЙСТЕРНЯ ШОКОЛАДУ']:
+          venue.mark==='coffeeLife'?['COFFEE LIFE']:[venue.name]
+        for(const line of lines)assert.ok(words.includes(line),label+' '+line)
+      }
       assert.equal(words.filter(w=>w==='cafe').length,venue.id==='teplo'?2:0)
     }
   }

@@ -7,11 +7,12 @@ import {test} from 'node:test'
 const root=new URL('../',import.meta.url)
 const read=(file:string)=>readFileSync(new URL(file,root),'utf8')
 const word=(list:string)=>new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})`,'iu')
+const telecomAndAirlines=word('мтс(?!\\p{L})|mts(?!\\p{L})|билайн|beeline|мегафон|megafon|а[эе]рофлот|aeroflot|трансаэро')
 const tied=[
   word('москв|московс|moscow|росси|росій|русск|russia|кремл|ссср|срср|ussr|погибшим вов'),
   word('санкт-петербург|петербург|новосибирск|екатеринбург|ростов|белгород|краснодар|сочи(?!\\p{L})'),
   word('сбер|sber|втб(?!\\p{L})|vtb|альфа-?банк|газпром|gazprom|лукойл|lukoil|роснефт|rosneft|тнк(?!\\p{L})'),
-  word('мтс(?!\\p{L})|mts(?!\\p{L})|билайн|beeline|мегафон|megafon|а[эе]рофлот|aeroflot|трансаэро'),
+  telecomAndAirlines,
   word('яндекс|yandex|вконтакте|vkontakte|vk\\.com|одноклассник|mail\\.ru|касперск|kaspersky|навител'),
   word('faberlic|спортмастер|sportmaster|глория джинс|gloria jeans|балтика|baltika|русское радио|первый канал'),
   word('оппозиционный блок|опозиційний блок|партия регионов|единая россия|путин|крым|новоросси'),
@@ -78,5 +79,15 @@ test('advertising is in Ukrainian',()=>{
   const found:string[]=[]
   for(const file of ['src/sobornyiPrints.ts','src/roadsidePrints.ts','src/transportPrints.ts','src/stopPrints.ts','src/avenuePosters.ts','src/metalistivPrint.ts'])
     for(const s of literals(read(file)))if(/[ыэёъ]/i.test(s))found.push(`${file}: ${s}`)
+  assert.deepEqual(found,[])
+})
+
+test('changelog entries do not reintroduce excluded operators or airlines',()=>{
+  const found:string[]=[]
+  for(const file of readdirSync(new URL('changes/',root))){
+    if(!file.endsWith('.md'))continue
+    const text=read('changes/'+file)
+    if(telecomAndAirlines.test(text))found.push(file)
+  }
   assert.deepEqual(found,[])
 })
