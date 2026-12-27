@@ -1,7 +1,7 @@
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
-import {planeApron,planeClear,playClearing,playSites,playTrees} from './labourParkMemory.ts'
+import {giraffeCentre,planeApron,planeClear,playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {centreClear} from './centre/plan.ts'
 import {railClear} from './childRail/plan.ts'
@@ -34,6 +34,7 @@ const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
 export function clearParkPlanting(x:number,z:number){
   if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
+    (Math.abs(x-giraffeCentre[0])<2.3&&Math.abs(z-giraffeCentre[1])<2.3)||
     (x>526&&x<556&&z>450&&z<519)||
     eastVerge(x,z)||
     (x>550&&x<555&&z>=519&&z<546)||

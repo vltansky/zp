@@ -1,3 +1,5 @@
+import {giraffes} from './labourGiraffes.ts'
+import {giraffeCentre} from './labourParkMemory.ts'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {fall,flaking,forged} from './parkFinish.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
@@ -260,6 +262,11 @@ function draw(s:Site,kind:Equipment,x:number){
 }
 
 export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
+  add('labour-giraffes',[giraffeCentre],4,group=>{
+    const s=make()
+    giraffes(s,w)
+    s.finish(group)
+  })
   // Separate the clusters so the downhill courts can be culled independently.
   const clusters=new Map<number,(typeof equipment)[number][]>()
   for(const piece of equipment){

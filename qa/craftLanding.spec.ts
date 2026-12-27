@@ -76,6 +76,12 @@ test('what stands or moves below keeps the helicopter hovering or sends it aside
   busy.busy=(x:number,z:number,r:number)=>Math.hypot(x-pad.x,z-pad.z-1)<r+1
   assert.equal(busy.landing(pad.x,pad.z,0,y),undefined)
 })
+test('the raised café sign and dish at Peremohy 49-А exclude roof landings',()=>{
+  const cafe=w.city.buildings.find((b:Building)=>b.id===1354162209)
+  assert.ok(cafe)
+  assert.equal(deckOf(cafe),undefined)
+})
+
 test('every roof the rule calls flat is drawn as a clear slab at that height',()=>{
   const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
   const decks=w.city.buildings.filter((b:Building)=>deckOf(b)!==undefined&&middle(b,2.6))

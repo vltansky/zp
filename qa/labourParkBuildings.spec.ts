@@ -137,3 +137,25 @@ test('the club memory can only be entered upstairs and leaves the ruins intact',
   p.place(city.places[0])
   assert.ok(!p.inClub&&!p.clubAction)
 })
+
+test('the Peremohy café has a low roof and a sign toward the street, separate from the ruins',()=>{
+  const id=1354162209,building=find(id)
+  assert.ok(hooked.has(id))
+  const draw=places.labourPark.buildings.find(([key]:[number])=>key===id)[1].replace
+  assert.ok(world.wall(...centre(building.p),.3))
+  const counts=[0,1,2].map(lod=>{
+    const b=batches()
+    assert.ok(draw({building,b,elevation:()=>0,lod,cap}))
+    const sign:number[]=b.sign.positions
+    if(lod<2){
+      assert.ok(sign.length>0)
+      for(let i=0;i<sign.length;i+=3){
+        assert.ok(sign[i+2]>765&&sign[i+1]>3&&sign[i+1]<6)
+      }
+    }
+    const ys=b.plain.positions.filter((_:number,i:number)=>i%3===1)
+    assert.ok(Math.max(...ys)>5&&Math.max(...ys)<8)
+    return b.plain.positions.length
+  })
+  assert.ok(counts[0]>counts[1]&&counts[1]>counts[2])
+})

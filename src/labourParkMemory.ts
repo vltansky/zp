@@ -74,8 +74,16 @@ export const boothRail:Point[]=Array.from({length:19},(_,i)=>{
 export const playClearing:Point[]=[
   [528,452],[543,452],[546,455],[546,473],[529,473],[526.7,464],
 ]
+// The November video shows the two animals on worn grass at the fork.
+// Their position within the clearing is inferred from the footpaths.
+export const giraffeCentre:Point=[548.1,430.3]
+export const giraffeYaw=-.94
+
 export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   equipmentBarriers(line)
+  const [gx,gz]=giraffeCentre
+  const dx=.36*Math.sin(giraffeYaw),dz=.36*Math.cos(giraffeYaw)
+  line([gx-dx,gz-dz],[gx+dx,gz+dz],.72)
   const {tracks,tower,swings,roundabout,pipe,ship,tunnel}=playSites
   const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
   rail(tracks,0,-.64,.64,.85)
