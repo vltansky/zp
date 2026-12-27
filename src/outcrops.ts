@@ -1,3 +1,4 @@
+import {chornaFaces} from './khortytsia/chornaFaces.ts'
 import {coveBank,coveStones} from './khortytsia/sovutynaShallows.ts'
 import {shoreFinish,shoreUV} from './bedrock.ts'
 import {bowlStone} from './khortytsia/threeStacks.ts'
@@ -166,7 +167,13 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase,quarryBase} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase,quarryBase,chorna} of cell.rocks??[]){
+    if(chorna!==undefined){
+      const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle)
+      batch.stamp(chornaFaces[chorna],ridgeMaterial,x,14.32,z,r*1.26,y+height-14.32,r*.89,
+        q,new T.Color(shade,shade*.97,shade*.92))
+      continue
+    }
     if(quarryBase!==undefined){
       const phase=Math.floor(Math.abs(x*17+z*11))%quarryFaces.length
       const h=(y+height-quarryBase)/1.86
@@ -214,6 +221,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
     }
     if(face){
       const ribs=x< -3500&&z< -850
+      const highBank=ribs&&x> -3830&&x< -3550&&z< -1040
       const stairs=x> -3517&&x< -3200&&z< -1100
       const quarry=x> -2420&&x< -2300&&z> -500&&z< -310
       // Face the recessed side downhill. The high ribs at Chorna and the
@@ -230,9 +238,9 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
         const across=joint>(ribs?-.16:stairs?.73:.43)
         const turn=across?Math.PI/2:0
         const q=new T.Quaternion().setFromEuler(new T.Euler(pitch+.09*joint,angle+.17*joint,roll+turn,'YXZ'))
-        const width=r*(ribs?.47:.69+.08*joint)
+        const width=r*(highBank?.62:ribs?.47:.69+.08*joint)
         const tint=shade*(ribs?.96:1.14)*(.94+.16*Math.cos(z*4+i))
-        const h=height*(ribs?1.04:quarry?.66:stairs?.53:.73)
+        const h=height*(highBank?.72:ribs?1.04:quarry?.66:stairs?.53:.73)
         const level=y-h*(.18+.13*joint)+(stairs?(1-i)*.21*h:offset*roll)
         batch.stamp(cliffFaces[(i+phase)%cliffFaces.length],ridgeMaterial,
           x+Math.cos(angle)*offset,level,z-Math.sin(angle)*offset,

@@ -1,3 +1,4 @@
+import {chornaFaces} from '../src/khortytsia/chornaFaces.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {cliffFaces,quarryFaces} from '../src/cliffFaces.ts'
@@ -21,10 +22,13 @@ test('each cliff profile has a recessed dark joint between two exposed faces',()
   }
 })
 
-test('split plates stay closed from above and below at the old three-block triangle budget',()=>{
-  for(const g of [...cliffFaces,...quarryFaces]){
+test('cliff meshes stay closed within the triangle budget per formation',()=>{
+  for(const g of [...cliffFaces,...quarryFaces,...chornaFaces]){
     const p=g.getAttribute('position')
-    assert.ok(4*p.count/3<=3*320)
+    // A Chorna buttress uses one mesh. Each older assembly uses four.
+    const triangles=p.count/3
+    if(chornaFaces.includes(g))assert.ok(triangles<=320)
+    else assert.ok(4*triangles<=3*320)
     const edges=new Map<string,number>()
     const key=(i:number)=>[p.getX(i),p.getY(i),p.getZ(i)].join(',')
     for(let i=0;i<p.count;i+=3){
