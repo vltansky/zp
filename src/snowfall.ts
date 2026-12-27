@@ -20,13 +20,13 @@ export class Snowfall{
   group=new T.Group()
   private uniforms={
     snowRule,snowRooms,
-    shift:{value:new T.Vector3()},box:{value:box},streak:{value:new T.Vector3()},pixel:{value:.0015},
+    shift:{value:new T.Vector3()},spread:{value:new T.Vector3()},box:{value:box},streak:{value:new T.Vector3()},height:{value:720},
     tint:{value:new T.Color()},body:{value:.8},clock:{value:0},storm:{value:0},
     shell:{value:new T.Vector4(1,0,0,0)},shellAt:{value:new T.Vector3()},
     lampAt:{value:Array.from({length:4},()=>new T.Vector3())},lampPower:{value:[0,0,0,0]},
     beamAt:{value:new T.Vector3()},beamDir:headBeam.aim,beam:{value:0}
   }
-  private flakes=new T.InstancedBufferGeometry()
+  private flakes=new T.BufferGeometry()
   private speed=new T.Vector3()
   private velocity=new T.Vector3()
   private travel=new T.Vector3()
@@ -34,66 +34,86 @@ export class Snowfall{
   private offset=new T.Vector3()
   constructor(random:()=>number=Math.random){
     const g=this.flakes
-    g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
-    g.setIndex([0,1,2,2,1,3])
     const seeds=new Float32Array(flakes[2]*4)
     for(let i=0;i<seeds.length;i++)seeds[i]=random()
-    g.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
-    g.instanceCount=0
-    const material=new T.ShaderMaterial({...rainBlend,side:T.DoubleSide,uniforms:this.uniforms,vertexShader:`
-      attribute vec4 seed;
-      uniform vec3 shift,box,streak,tint,shellAt;
+    const data=new T.InterleavedBuffer(seeds,4)
+    g.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0))
+    g.setAttribute('flakeSeed',new T.InterleavedBufferAttribute(data,1,3))
+    g.setDrawRange(0,0)
+    const material=new T.ShaderMaterial({...rainBlend,uniforms:this.uniforms,vertexShader:`
+      attribute float flakeSeed;
+      uniform vec3 shift,spread,box,streak,tint,shellAt;
       uniform vec4 shell;
-      uniform float pixel,body,clock,storm;
-      varying vec2 st;
+      uniform float height,body,clock,storm;
+      varying vec4 axis;
       varying vec4 tone;
       ${lampLight}
       ${snowShelter}
       void main(){
-        float wide=seed.w<.34?${deep}.:1.;
+        // Reject the entire sprite before the shelter and lighting loops.
+        gl_Position=vec4(2.,2.,2.,1.);
+        gl_PointSize=1.;
+        float wide=flakeSeed<.34?${deep}.:1.;
         vec3 room=vec3(box.x*wide,box.y*mix(1.,1.7,step(1.5,wide)),box.z*wide);
-        vec3 p=mod(seed.xyz*room+shift,room)-.5*room;
+        // Three fall rates share the same integrated wind, even as it changes.
+        float band=floor(fract(flakeSeed*17.)*3.)-1.;
+        vec3 p=mod(position*room+shift+spread*band,room)-.5*room;
         p.y+=1.6*wide;
         // No two flakes rock alike on the way down.
-        float a=clock*(.7+fract(seed.w*37.)*1.1)+seed.x*41.;
-        p.xz+=vec2(sin(a),cos(a*.83+seed.z*19.))*(.24+.2*storm);
+        float a=clock*(.7+fract(flakeSeed*37.)*1.1)+position.x*41.;
+        p.xz+=vec2(sin(a),cos(a*.83+position.z*19.))*(.24+.2*storm);
         // Flutter changes the descent without losing the world-space wrap.
-        float flutter=sin(a*1.37+seed.y*31.);
+        float flutter=sin(a*1.37+position.y*31.);
         p.y+=.19*flutter;
+        vec3 eye=mat3(viewMatrix)*p;
+        if(eye.z>=0.)return;
+        vec4 clip=projectionMatrix*vec4(eye,1.);
+        if(any(greaterThan(abs(clip.xy),vec2(clip.w))))return;
         float reach=length(p);
+        float fade=smoothstep(.35,1.1,reach)*(1.-smoothstep(.36,.5,length(p.xz)/room.x));
+        if(fade<=0.)return;
         // Loose clumps of a centimetre among single crystals.
-        float size=mix(.0052,.0165,pow(fract(seed.w*91.7),2.));
+        float size=mix(.0052,.0165,pow(fract(flakeSeed*91.7),2.));
         // Tumbling clumps show a changing profile. Keep distant crystals soft.
         size*=.91+.13*flutter;
-        float shown=max(size,pixel*reach*.76);
-        float fade=smoothstep(.35,1.1,reach)*(1.-smoothstep(.36,.5,length(p.xz)/room.x));
+        float pixel=2.*clip.w/(height*abs(projectionMatrix[1][1]));
+        float shown=max(size,pixel*.76);
         vec3 inside=p-shellAt;
         vec2 local=abs(vec2(inside.x*shell.x+inside.z*shell.y,inside.z*shell.x-inside.x*shell.y));
-        if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)fade=0.;
-        if(underRoof(cameraPosition+p))fade=0.;
+        if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)return;
+        if(underRoof(cameraPosition+p))return;
         vec3 lit=nearLight(cameraPosition+p);
         float glow=max(lit.r,lit.b);
         tone=vec4(tint+lit*1.15,fade*min(1.,1.5*size/shown+.16)*clamp(body+glow*.4,0.,1.));
-        vec3 eye=mat3(viewMatrix)*p,run=mat3(viewMatrix)*streak;
+        vec3 run=mat3(viewMatrix)*streak;
         // The shutter smears it along its way past the camera.
-        run+=mat3(viewMatrix)*vec3(cos(a),0.,-.83*sin(a*.83+seed.z*19.))*.005;
+        run+=mat3(viewMatrix)*vec3(cos(a),0.,-.83*sin(a*.83+position.z*19.))*.005;
         float along=min(length(run.xy),shown*mix(2.6,5.,storm));
-        tone.a*=mix(.76,1.,seed.y)*(1.-.36*smoothstep(10.,26.,reach));
-        vec2 dir=along>1e-5?normalize(run.xy):vec2(0.,1.),side=vec2(-dir.y,dir.x);
-        st=position.xy;
-        eye.xy+=side*position.x*shown+dir*position.y*(shown+.5*along);
-        gl_Position=fade>0.?projectionMatrix*vec4(eye,1.):vec4(2.,2.,2.,1.);
+        tone.a*=mix(.76,1.,position.y)*(1.-.36*smoothstep(10.,26.,reach));
+        // Rotate an ellipse inside one point. Its major axis follows
+        // projected motion, while its width stays at least a pixel.
+        vec2 dir=along>1e-5?normalize(run.xy):vec2(0.,1.);
+        // Keep a fractional diameter inside an integer raster footprint.
+        // Otherwise small flakes blink between one and two pixels.
+        float diameter=min(48.,(2.*shown+along)/pixel);
+        gl_PointSize=ceil(diameter);
+        axis=vec4(dir,1.+.5*along/shown,gl_PointSize/diameter);
+        gl_Position=clip;
       }`,fragmentShader:`
-      varying vec2 st;
+      varying vec4 axis;
       varying vec4 tone;
       void main(){
+        vec2 q=(gl_PointCoord-.5)*vec2(2.,-2.)*axis.w;
+        vec2 st=vec2(dot(q,axis.xy),dot(q,vec2(-axis.y,axis.x))*axis.z);
         float edge=max(0.,1.-dot(st,st));
         gl_FragColor=vec4(tone.rgb,tone.a*smoothstep(0.,.88,edge));
         if(gl_FragColor.a<.01)discard;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`})
-    const veil=new T.Mesh(g,material)
+    const veil=new T.Points(g,material),viewport=new T.Vector4()
+    // Adaptive resolution and the phone render target can differ from CSS pixels.
+    veil.onBeforeRender=renderer=>{this.uniforms.height.value=renderer.getCurrentViewport(viewport).w}
     veil.name='Falling snow'
     // It follows the camera; its buffer holds no usable bounds.
     veil.frustumCulled=false;veil.renderOrder=3
@@ -101,7 +121,7 @@ export class Snowfall{
   }
   // The same call as Rain.frame, so light.ts drives either.
   frame(eye:T.Vector3,clock:number,dt:number,quality:number,storm:number,tint:T.Color,body:number,
-    lamps:readonly T.PointLight[],sheltered:boolean,fov:number,shell:Shell|undefined){
+    lamps:readonly T.PointLight[],sheltered:boolean,_fov:number,shell:Shell|undefined){
     const amount=sheltered?0:snowfall.value
     this.group.visible=amount>.01
     this.travel.subVectors(eye,this.last)
@@ -110,16 +130,21 @@ export class Snowfall{
     if(!this.group.visible)return
     const u=this.uniforms
     this.velocity.lerpVectors(fall,stormFall,storm)
+    // A shared gust carries whole groups; flutter stays local to each flake.
+    const gust=(.32+storm*1.2)*Math.sin(clock*.83)*Math.cos(clock*.37)
+    this.velocity.x+=gust
+    this.velocity.z+=.65*gust
     if(dt>0)this.speed.lerp(this.travel.divideScalar(dt).clampLength(0,38),1-Math.exp(-dt*9))
     this.offset.addScaledVector(this.velocity,dt)
     // Taller far volume: 1.7 of the near one, so 17 box heights hold both.
     for(const k of ['x','y','z'] as const){
       const span=box[k]*(k==='y'?17:deep)
-      this.offset[k]%=span
+      // Wrap after five common periods so the ±20% bands also meet.
+      this.offset[k]%=5*span
+      u.spread.value[k]=this.offset[k]*.2
       u.shift.value[k]=((this.offset[k]-eye[k])%span+span)%span
     }
     u.streak.value.copy(this.velocity).addScaledVector(this.speed,-.6).multiplyScalar(.014)
-    u.pixel.value=2*Math.tan(fov*Math.PI/360)/Math.max(320,globalThis.innerHeight||720)
     u.tint.value.copy(tint);u.body.value=Math.min(1,.55+body);u.clock.value=clock%6283;u.storm.value=storm
     for(let i=0;i<4;i++){
       const lamp=lamps[i]
@@ -132,6 +157,6 @@ export class Snowfall{
       u.shell.value.set(Math.cos(shell.yaw),Math.sin(shell.yaw),shell.half,shell.length)
       u.shellAt.value.set(shell.x-eye.x,shell.y-eye.y,shell.z-eye.z)
     }else u.shell.value.set(1,0,0,0)
-    this.flakes.instanceCount=Math.round(flakes[quality]*Math.min(1,amount*.85))
+    this.flakes.setDrawRange(0,Math.round(flakes[quality]*Math.min(1,amount*.85)))
   }
 }

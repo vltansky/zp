@@ -62,14 +62,24 @@ export const groundSnow=`
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;
    if(near>0.){
      float deep=mix(mix(1.,.55+.5*trod,hardWalk),.35+.9*pile,carriage);
-     vec2 e=vec2(.09,0.);
-     #define SNOW_H(p) (.34*groundNoise((p)*.9)+.12*groundNoise((p)*3.7+5.)+.035*groundNoise((p)*13.))
-     float h0=SNOW_H(st);
-     snowSlope=vec2(h0-SNOW_H(st+e),h0-SNOW_H(st+e.yx))*(4.4*deep*near);
-     // A few crystals per square metre flash towards the eye.
-     vec2 grid=st*95.,cellId=floor(grid);
-     float flash=step(.9962,groundHash(cellId+floor(dot(normalize(cameraPosition-terrainPosition),vec3(37.,11.,53.)))));
-     diffuseColor.rgb+=flash*(1.-smoothstep(5.,14.,camDist))*(1.-carriage*.8)*.55;
+     // Frequency-scaled derivatives. Roll off the finest relief before
+     // a pixel covers a significant fraction of a clump.
+     float footprint=max(length(stDx),length(stDy));
+     float fine=1.-smoothstep(.018,.055,footprint);
+     snowSlope=-(.12*snowGradient(st*.9)+.16*snowGradient(st*3.7+5.)
+                  +.075*fine*snowGradient(st*13.))*deep*near;
+     // A crystal stays in its cell as the eye turns. Its glint follows
+     // the half-vector and fades out before the cell becomes subpixel.
+     if(riverSun.w>0.&&footprint<.024){
+       vec2 grid=st*38.;
+       float seed=groundHash(floor(grid));
+       vec3 halfDir=normalize(riverSun.xyz+normalize(cameraPosition-terrainPosition));
+       float alignment=dot(halfDir.xz,vec2(.8,.6));
+       float flash=smoothstep(.987,1.,seed)*(1.-smoothstep(.015,.12,abs(alignment-(seed-.9935)*110.)));
+       vec2 q=fract(grid)-.5;
+       flash*=1.-smoothstep(.015,.25,dot(q,q));
+       diffuseColor.rgb+=flash*(1.-smoothstep(.006,.024,footprint))*riverSun.w*(1.-carriage*.8)*snowLay;
+     }
    }
  }
 `

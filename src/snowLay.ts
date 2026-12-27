@@ -33,6 +33,14 @@ const lay=(rough:string)=>`
 const helpers=`
 ${snowShelter}
 float snowHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// Derivative of the same cubic value noise. Each octave needs four corner
+// hashes for both slopes, instead of resampling at two offset positions.
+vec2 snowGradient(vec2 p){
+  vec2 i=floor(p),f=fract(p),w=f*f*(3.-2.*f);
+  float a=snowHash(i),b=snowHash(i+vec2(1.,0.));
+  float c=snowHash(i+vec2(0.,1.)),d=snowHash(i+1.);
+  return 6.*f*(1.-f)*vec2(mix(b-a,d-c,w.y),mix(c-a,d-b,w.x));
+}
 float snowNoise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(snowHash(i),snowHash(i+vec2(1.,0.)),f.x),mix(snowHash(i+vec2(0.,1.)),snowHash(i+1.),f.x),f.y);

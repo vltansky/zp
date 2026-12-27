@@ -62,10 +62,10 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       {
         float close=1.-smoothstep(14.,45.,length(vViewPosition));
         if(close>0.){
-          vec2 p=driftAt.xz+driftAt.y*vec2(.7,.4),e=vec2(.07,0.);
-          #define CLOD(q) (.6*snowNoise((q)*2.7)+.28*snowNoise((q)*7.9)+.1*snowNoise((q)*21.))
-          float h=CLOD(p);
-          normal=normalize(normal+mat3(viewMatrix)*vec3(h-CLOD(p+e),0.,h-CLOD(p+e.yx))*(1.9*close));
+          vec2 p=driftAt.xz+driftAt.y*vec2(.7,.4);
+          vec2 slope=.21*snowGradient(p*2.7)+.22*snowGradient(p*7.9);
+          slope+=.085*snowGradient(p*21.)*close;
+          normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y)*close);
         }
       }`)
   }
