@@ -29,6 +29,7 @@ export class Handling{
   speed=0;model=defaultModel;steer=0;side=0
   grade=0
   get acceleration(){return this.dive/pitchPerAcceleration}
+  get compression(){return this.sport?Math.max(0,this.dive)*.48:0}
   get wheelbase(){return cars[this.model].wheelbase}
   private axles=new Axles()
   downshift=false
@@ -43,6 +44,8 @@ export class Handling{
   dive=0
   lean=0
   tank=new NitroTank()
+  private kickTime=0
+  private lastGas=0
   private steerRate=0
   private steeringHold=0
   private slideDirection=0
@@ -50,6 +53,7 @@ export class Handling{
   // Counts completed slides across physics substeps for the race HUD.
   driftExits=0
   protected resetHandling(){
+    this.kickTime=this.lastGas=0
     this.grade=0
     this.steeringHold=0
     this.cancelSlide()
@@ -68,7 +72,7 @@ export class Handling{
     if(speed<2){this.gear=1;this.shiftTime=0}
     if(!this.shiftTime)this.downshift=false
     if(!this.shiftTime&&this.speed>0){
-      if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
+      if(speed>shiftAt[this.gear]+(this.kickTime>0?2:0)){this.gear++;this.shiftTime=.13}
       else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=this.sport?.11:.09;this.downshift=true}
     }
   }
@@ -84,11 +88,16 @@ export class Handling{
       this.slideDirection=Math.sign(s)
       this.slideTime=0
     }
+    // A committed turn can start a powered slide without the handbrake.
+    if(this.sport&&!brake&&paved&&this.speed>10&&s*lateral<-.135&&f>.35&&!burn){
+      this.slideDirection=Math.sign(s)
+    }
     const holding=this.slideDirection*s>.16&&f>.2&&this.speed>7&&paved&&!burn
     if(!brake&&!holding)this.slideDirection=0
     const counter=s*lateral>.015
-    const drift=brake?clamp((speed-3)/7,0,1):holding?.65+.15*f:powerSlide
-    const recovery=counter?10:6
+    const sustain=this.sport?.14+.42*f:.65+.15*f
+    const drift=brake?clamp((speed-3)/7,0,1):holding?sustain:powerSlide
+    const recovery=counter?(this.sport?16:10):6
     this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:recovery)*grip))
     if(!paved||this.speed<7||burn||this.braking)this.slideTime=0
     else if(holding&&!brake&&Math.abs(lateral)>.12)this.slideTime+=dt
@@ -109,7 +118,15 @@ export class Handling{
     // Only holding the opposite pedal requests a gear change. Resuming
     // the previous direction after a stop must respond on the next tick.
     if(f*this.shiftDirection<=0)this.shiftDelay=0
+    // A fresh squeeze near the bottom of a gear pulls out of a corner.
+    // Hold the lower gear briefly, with room below redline.
+    this.kickTime=Math.max(0,this.kickTime-dt)
     this.selectGear(speed)
+    if(this.sport&&paved&&!brake&&!this.shiftTime&&!this.kickTime&&this.gear>1&&
+      this.speed>0&&f>.8&&this.lastGas<.45&&speed<shiftAt[this.gear-1]-.5){
+      this.gear--;this.downshift=true;this.shiftTime=.11;this.kickTime=.65
+    }
+    this.lastGas=f
     this.braking=brake||stopping
     this.handbrake=brake
     // Nitro burns only while rolling or pulling forward, never on a pedal.
@@ -131,7 +148,7 @@ export class Handling{
       const pull=paved?clamp((speed-9)/7,0,1)*clamp((36-speed)/10,0,1):0
       const race=this.sport&&paved
       const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
-      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra)*car.power*(this.shiftTime?(race?.55:.28):1)
+      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*car.power*(this.shiftTime?(race?.55:.28):1)
       this.speed+=dt*(f*torque*Math.sqrt(grip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
@@ -149,7 +166,7 @@ export class Handling{
     const target=clamp(s*lock*tap+correction,-.62,.62)
     // Unwind faster through centre, then resume the normal turn-in spring.
     // Bound inherited velocity so a small opposite thumb input cannot overshoot.
-    const k=this.sport?(!s?52:s*this.steer<0?42:28-7*pace):(!s?40:s*this.steer<0?30:19)
+    const k=this.sport?(!s?52:s*this.steer<0?48:30-9*pace):(!s?40:s*this.steer<0?30:19)
     const delta=this.steer-target,limit=k*Math.abs(delta)
     const rate=clamp(this.steerRate,-limit,limit),v=rate+k*delta,decay=Math.exp(-k*dt)
     this.steer=target+(delta+v*dt)*decay
@@ -174,6 +191,11 @@ export class Handling{
       yawRate+=(axle.yaw-yawRate)*blend
       lateralForce=axle.force
     }else this.axles.yaw=yawRate
+    // At city speeds the tyres still have spare grip. Carry some
+    // sideways velocity through a tight bend before the axles take over.
+    const rotation=this.sport&&paved&&this.speed>0?
+      clamp((speed-7)/4,0,1)*clamp((Math.abs(yawRate)-.68)/.52,0,1)*(1-blend):0
+    const carry=Math.max(this.slip,rotation*(.50+.12*(1-pedal)+.15*(1-grip)))
     const loss=2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
     this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*loss)
 
@@ -181,7 +203,8 @@ export class Handling{
     this.dive+=(clamp((this.speed-prior)/dt*pitchPerAcceleration,-.038,.024)-this.dive)*follow
     this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
     const rubber=brake?1:stopping?.84*pressure:0
-    this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,scrub*.8,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
-    return {turn:yawRate*dt,grip,blend,lateralForce}
+    const slideNoise=this.sport?clamp((Math.abs(this.side)-.55)/Math.max(1.5,speed*.15),0,1):0
+    this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,slideNoise,scrub*.8,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
+    return {turn:yawRate*dt,grip,blend,lateralForce,carry}
   }
 }

@@ -65,7 +65,18 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   // through a stopped car or launch it backwards with an oncoming bus.
   // Bias a slide outward by the angular probe error. Otherwise rounding
   // can reject the remaining tangent for several consecutive frames.
-  const bounce=hit>3?Math.min(2,hit*.14):Math.abs(vx*nz-vz*nx)*.002
+  // On a shallow wall scrape let the nose follow the free tangent.
+  // Check the full footprint before rotating and preserve world velocity.
+  const scrape=p.sport&&!target&&p.speed>5&&normal>0&&normal<p.speed*.48
+  if(scrape){
+    const cross=nx*Math.cos(p.yaw)+nz*Math.sin(p.yaw)
+    const into=nx*Math.sin(p.yaw)-nz*Math.cos(p.yaw)
+    if(into>0){
+      const yaw=p.yaw-Math.sign(cross)*Math.min(.07,into*.6)
+      if(p.clear(p.x,p.z,yaw))p.yaw=yaw
+    }
+  }
+  const bounce=scrape?Math.min(.38,normal*.09):hit>3?Math.min(2,hit*.14):Math.abs(vx*nz-vz*nx)*.002
   const impulse=normal+bounce
   const x=vx-nx*impulse,z=vz-nz*impulse
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)

@@ -62,9 +62,9 @@ export function nitroFlame(){
     nozzle.position.set(x,y-p.dive*z,z)
     const flicker=.82+.1*Math.sin(time*53)+.08*Math.sin(time*97+1.7)
     const pace=Math.min(1,Math.abs(p.speed)/40)
-    outer.scale.set(.9+.12*Math.sin(time*71),.9+.12*Math.sin(time*67+.6),b*(.95+.75*pace)*flicker)
+    outer.scale.set(.9+.12*Math.sin(time*71),.9+.12*Math.sin(time*67+.6),b*(1.05+1.03*pace)*flicker)
     core.scale.set(1,1,b*(.9+.4*pace+.2*Math.sin(time*89+2.2)))
-    glow.scale.setScalar(.4+.28*b*flicker)
+    glow.scale.setScalar(.4+.42*b*flicker)
     for(const o of [outer,core,glow])o.material.opacity=Math.min(1,b*1.15)
   }}
 }

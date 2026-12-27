@@ -67,7 +67,7 @@ vec3 expose(vec3 p,float depth){
   vec2 velocity=(st+jitterUV-old.xy)*size;
   float travel=length(velocity)*shutterFraction;
   float edge=smoothstep(.18,.48,abs(st.x-.5))*smoothstep(3.,12.,travel);
-  float pixels=min(travel*(1.+.45*edge),8.+6.*edge);
+  float pixels=min(travel*(1.+.6*edge),8.+8.*edge);
   if(pixels<.6)return center.rgb;
   vec2 spread=normalize(velocity)*pixels/size;
   vec3 sum=center.rgb*2.;

@@ -198,3 +198,9 @@ test('fifth gear settles at cruise and automatic downshifts blip before engageme
   assert.ok(blip.rpm>mix(fourth).rpm&&blip.intake>mix(fourth).intake)
   assert.equal(mix({...fourth,downshift:true}).rpm,mix(fourth).rpm)
 })
+
+test('lateral slip raises tyre pitch at equal skid, high revs open the intake',()=>{
+  const turn={gear:3,speed:22,skid:.7}
+  assert.ok(mix({...turn,side:-5}).squealBand>mix(turn).squealBand)
+  assert.ok(mix({...turn,throttle:1}).intake>mix({...turn,speed:17,throttle:1}).intake)
+})

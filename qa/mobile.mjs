@@ -79,10 +79,10 @@ try{
         const ui=await layout(page)
         report.layout=ui
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
-        assert.deepEqual(ui.mine.map(m=>m.s),['base','Space','Nitro'],'stick hit area and two pedals')
+        assert.deepEqual(ui.mine.map(m=>m.s),['base','Space','Nitro','FootBrake','Gas'],'stick and four driving buttons')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])
         assert.ok(ui.mine.every(b=>b.r-b.l>=44&&b.b-b.t>=44),'touch targets fit a thumb')
-        assert.ok(ui.mine.find(b=>b.s==='Nitro').b>viewport.height-50,'nitro is at the lower edge')
+        assert.ok(ui.mine.find(b=>b.s==='Gas').b>viewport.height-50,'gas is at the lower edge')
         assert.equal(await page.locator('#find,#transport,#speed #nitro').filter({visible:true}).count(),0)
         await page.screenshot({path:`${dir}/${name}-drive.jpg`,type:'jpeg',quality:82})
         // A fresh launch sits in the car: the stick is throttle and wheel.

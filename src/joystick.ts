@@ -65,9 +65,17 @@ export class Thumb{
   constructor(sensitivity=1){this.sensitivity=sensitivity}
   get wheel(){return wheel(this.travel[0],this.sensitivity)}
   walk(keys:Drive){return steer(keys,this.value)}
-  // The nitro pedal holds full gas, so the stick only steers.
-  drive(keys:Drive,pedal:boolean,speed:number){
-    return steer(keys,{x:this.wheel*calm(speed),y:throttle(this.travel[1]),power:0},pedal)
+  // Keep a quiet centre at speed. The outer thumb travel still reaches
+  // the same tyre limit as a keyboard, including when catching a slide.
+  drive(keys:Drive,pedal:boolean,speed:number,sport=false,side=0,buttons?:ReadonlySet<string>){
+    const x=this.wheel
+    const catchSlide=x*side>0?past(Math.abs(side),.6,2):0
+    const reach=sport?Math.max(past(Math.abs(x),.28),catchSlide):0
+    const lock=calm(speed)
+    const wheel=x*(lock+(1-lock)*reach)
+    const result=steer(keys,{x:wheel,y:throttle(this.travel[1]),power:0},pedal||buttons?.has('Gas'))
+    if(buttons?.has('FootBrake'))result.f=-1
+    return result
   }
   down(id:number,x:number,y:number){
     if(this.id!==undefined)return false

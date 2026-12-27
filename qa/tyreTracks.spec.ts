@@ -55,3 +55,21 @@ test('braking and drifting follow both rendered tyre edges across cambers, crest
     }
   }
 })
+
+test('dry sliding emits a bounded trail, wet roads suppress it and reduced motion clears it',async()=>{
+  const {driveEffects}=await import('../src/driveEffects.ts')
+  const fx=driveEffects()
+  const p={drive:true,model:2,x:0,y:0,z:0,yaw:0,skid:1,side:6,speed:22,poseVersion:0} as Player
+  fx.update(p,.1,true,true)
+  assert.ok(!fx.mesh.visible)
+  for(let i=0;i<60;i++)fx.update(p,.05,true,false)
+  const n=fx.mesh.geometry.drawRange.count
+  assert.ok(fx.mesh.visible&&n>0&&n<=48)
+  fx.update(p,.01,false,false)
+  assert.ok(!fx.mesh.visible)
+  p.impact={strength:6,kind:'car',x:1,z:0}
+  fx.update(p,.01,true,true)
+  assert.equal(fx.mesh.geometry.drawRange.count,9)
+  for(let i=0;i<12;i++)fx.update(p,.05,true,true)
+  assert.ok(!fx.mesh.visible)
+})

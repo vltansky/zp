@@ -3,7 +3,7 @@
 // a lazy context like the horn, so a silent session never creates one.
 export function nitroMix(boost:number,audible:boolean){
   const b=audible?Math.min(1,Math.max(0,boost)):0
-  return {hiss:.075*b,rumble:.05*b,band:900+1900*b,pitch:46+34*b}
+  return {hiss:.075*b,rumble:.068*b,band:900+1900*b,pitch:42+29*b}
 }
 
 export function nitroSound(){

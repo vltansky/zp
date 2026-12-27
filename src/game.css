@@ -838,3 +838,20 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 
 #myruStart{position:absolute;top:22%;left:50%;transform:translateX(-50%);padding:10px 16px;background:#123740ee;color:#acfaff;border:1px solid #54e4ee99;border-radius:10px;font-weight:600}
 body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
+
+/* Driving only. Keep the two lower pedals within one thumb's reach. */
+.touchUi #pad.pedals{
+  --size:max(48px,min(var(--pedal),15vw,16vh));
+  width:calc(2 * var(--size) + 8px);flex-wrap:wrap;
+}
+.touchUi #pad.pedals button{
+  width:var(--size);height:var(--size);margin:0;gap:0;
+  font:650 clamp(11px,2.9vw,13px)/1 system-ui;
+  background:#10232cd9;border:1px solid #ffffff78;color:white;
+}
+.touchUi #pad.pedals #Nitro{width:var(--size);height:var(--size);margin:0;gap:0;color:#89f7e4;border-color:#71e4d6}
+.touchUi #pad #Nitro svg{width:22px;height:22px}
+.touchUi #pad #Gas,.touchUi #pad #FootBrake{border-radius:16px;border-bottom-width:4px}
+.touchUi #pad #Gas{background:#76f1cd;color:#082f2a;border-color:#3eae98;font-size:16px}
+.touchUi #pad #FootBrake{background:#522d30e6;border-color:#ff9788}
+.touchUi #pad.pedals button:is(.pressed,.on){filter:brightness(1.35);transform:scale(.94)}

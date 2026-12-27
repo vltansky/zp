@@ -201,3 +201,14 @@ test('the sensitivity choice starts at 1 and survives a reload',()=>{
     else Reflect.deleteProperty(globalThis,'localStorage')
   }
 })
+
+test('a racing thumb has full lock, extra countersteer and independent pedals',()=>{
+  const t=thumb(60,60),buttons=new Set(['Gas'])
+  assert.equal(t.drive(still,false,24,true,0,buttons).s,1)
+  assert.equal(t.drive(still,false,24,true,0,buttons).f,1)
+  buttons.add('FootBrake')
+  assert.equal(t.drive(still,true,24,true,0,buttons).f,-1)
+  const mid=thumb(29,0)
+  assert.ok(mid.drive(still,false,24,true,3).s>mid.drive(still,false,24,true,0).s)
+  assert.equal(thumb(5,0).drive(still,false,24,true,3).s,0)
+})

@@ -8,7 +8,7 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
-  downshift?:boolean
+  downshift?:boolean;side?:number
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
@@ -33,7 +33,7 @@ const profiles=[
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,downshift,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
+export function engineMix({speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
@@ -42,6 +42,8 @@ export function engineMix({speed,gear,throttle,shifting,downshift,skid,drive,aud
   const turning=Math.abs(speed)*(rpmPerSpeed[gear]??rpmPerSpeed[1])*(blip?1.09:shifting?.97:1)
   const rpm=clamp(Math.max(idleRpm+load*650,turning),idleRpm,redline)
   const firing=rpm/30
+  const high=clamp((rpm-3000)/1500,0,1)
+  const slip=clamp(Math.abs(side)/Math.max(4,Math.abs(speed))/.36,0,1)
   // While engaged, road speed fixes crank pitch. Grade and the smoothed
   // longitudinal acceleration from handling alter cylinder load instead.
   const pull=clamp(Math.sign(speed)*(grade*2.4+.022*acceleration),-.43,.43)
@@ -55,8 +57,8 @@ export function engineMix({speed,gear,throttle,shifting,downshift,skid,drive,aud
     // Older dashboards resonate at idle, then settle above 1400 rpm.
     rattle:on?roughness*.089*clamp((1400-rpm)/550,0,1):0,
     level:on?.041+.014*coast+.064*effort+.014*(rpm-idleRpm)/(redline-idleRpm):0,
-    cutoff:580+firing*(3+10*effort),
-    intake:on?.012+.118*effort*Math.min(1,rpm/3000):0,
+    cutoff:580+firing*(3+(10+3*high)*effort),
+    intake:on?.012+(.118+.028*high)*effort*Math.min(1,rpm/3000):0,
     roll:level*Math.sqrt(moving),
     rollBand:band+moving*370,
     spray:.024*spray*moving*(wet?1:clamp(wetness,0,1)),
@@ -67,7 +69,7 @@ export function engineMix({speed,gear,throttle,shifting,downshift,skid,drive,aud
     brake:handbrake?.095*Math.sqrt(clamp(moving*2,0,1)):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
     squeal:on?.052*clamp(skid,0,1)**1.35:0,
-    squealBand:830+1320*clamp(skid,0,1)
+    squealBand:830+1020*clamp(skid,0,1)+430*slip
   }
 }
 

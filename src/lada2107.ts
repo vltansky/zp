@@ -45,7 +45,7 @@ export async function lada2107(){
       for(const [index,wheel] of wheels.entries()){
         const {x,y,z}=axles[index]
         restOf(wheel)
-        wheel.position.z=y+p.roadContact.suspension.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
+        wheel.position.z=y+p.roadContact.suspension.hub(x,z)+(p.compression??0)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         wheel.rotation.set(index<2?roll:rearRoll,0,index<2?-p.steer:0,'ZXY')
       }
     }

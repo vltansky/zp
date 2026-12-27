@@ -1,5 +1,5 @@
 import {hud,type Hud} from './cityHud.ts'
-import {icon,button,pedals} from './controlIcons.ts'
+import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -131,6 +131,7 @@ export class Controls{
   private stickRadius=0
   private readStickRadius(){return this.stickRadius=el('base').offsetWidth/2}
   private press(source:string|number,code:string){
+    if(typeof source==='number')el(code).classList.add('pressed')
     this.held.set(source,code)
     this.keys.add(code)
   }
@@ -167,6 +168,7 @@ export class Controls{
     if(!code)return
     this.held.delete(source)
     for(const active of this.held.values())if(active===code)return
+    if(typeof source==='number')el(code).classList.remove('pressed')
     this.keys.delete(code)
   }
   atlas:Atlas
@@ -215,6 +217,7 @@ export class Controls{
   }
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
+  private gripping=true
   private haptics=savedHaptics()
   private feel!:(strength:number)=>void
   private deck!:ReturnType<typeof deckTremor>
@@ -305,7 +308,7 @@ export class Controls{
     <h4>Чутливість і мова</h4>
     <label>Чутливість ${this.touch?'огляду':'миші'}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
     <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
-    <label>Вібрація при зіткненнях і на мостах<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
+    <label>Вібрація в заносах, при зіткненнях і на мостах<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></div>
@@ -1172,6 +1175,11 @@ export class Controls{
       b.onpointerdown=e=>{
         b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)
       }
+      b.onpointermove=e=>{
+        if(!this.player.drive||this.paused)return
+        const next=slidePedal(e,this.held.get(e.pointerId))
+        if(next){this.lift(e.pointerId);this.press(e.pointerId,next)}
+      }
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
     }
     window.addEventListener('resize',()=>{this.stickRadius=base.offsetWidth/2;if(places.open)atlas.render();this.last=0})
@@ -1285,7 +1293,8 @@ export class Controls{
     }
     action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
     el('KeyQ').hidden=!photo
-    el('Nitro').hidden=!drive||photo
+    el('pad').classList.toggle('pedals',drive&&!photo)
+    el('Gas').hidden=el('FootBrake').hidden=el('Nitro').hidden=!drive||photo
     el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
@@ -1314,6 +1323,7 @@ export class Controls{
   release(){
     el('roomList').hidden=true
     clearTimeout(this.tossing)
+    for(const [id,key] of this.held)if(typeof id==='number')el(key).classList.remove('pressed')
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }
@@ -1352,7 +1362,7 @@ export class Controls{
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
     const keys=keyDrive(this.keys,!this.photo.active&&!this.operator),driving=p.drive&&!this.photo.active&&!this.operator
-    const {f,s,fast}=withPad(driving?this.thumb.drive(keys,this.keys.has('Nitro'),p.speed):this.thumb.walk(keys),pad.drive)
+    const {f,s,fast}=withPad(driving?this.thumb.drive(keys,this.keys.has('Nitro'),p.speed,p.sport,p.side,this.keys):this.thumb.walk(keys),pad.drive)
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
@@ -1412,7 +1422,15 @@ export class Controls{
       this.toast(this.touch?'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'Тут не вилізти. Пливіть уздовж або натисніть E',4200)
     const hit=this.hits(p.impact)
     if(hit&&this.haptics)this.feel(hit.strength)
-    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,skid:p.skid,
+    const slip=Math.abs(p.side)/Math.max(5,p.speed)
+    if(!driving||slip<.055)this.gripping=true
+    else if(this.gripping&&slip>.14&&p.speed>9&&p.skid>.35&&!p.impactDelay){
+      this.gripping=false
+      if(this.touch&&this.haptics&&!this.paused&&navigator.userActivation?.hasBeenActive!==false){
+        try{navigator.vibrate?.(14)}catch{/* Vibration can be disabled by the host. */}
+      }
+    }
+    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),

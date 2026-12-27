@@ -95,6 +95,8 @@ export function engineSound(audio:AudioContext,world?:World){
     g.gain.setTargetAtTime(level,t,.001)
     g.gain.setTargetAtTime(0,t+.004,part==='suspension'?.021:part==='metal'?.017:.006)
   })
+  const exhaust=loop(180,1.2)
+  let loaded=false,nextPop=0
   let sliding=false
   const chirp=loop(1600,6)
   let wetness=0,nextProbe=0
@@ -125,6 +127,15 @@ export function engineSound(audio:AudioContext,world?:World){
         echo(room(x,z,y).reflection)
         nextProbe=t+.12
       }
+      // One soft exhaust pulse on a real lift, never during a shift.
+      if(loaded&&active&&input.drive&&!input.shifting&&input.throttle<.15&&m.rpm>3000&&t>nextPop){
+        exhaust.f.frequency.setValueAtTime(m.pipe*1.7,t)
+        exhaust.f.frequency.exponentialRampToValueAtTime(m.pipe*.8,t+.065)
+        exhaust.g.gain.setTargetAtTime(.17,t,.002)
+        exhaust.g.gain.setTargetAtTime(0,t+.011,.019)
+        nextPop=t+.45
+      }
+      loaded=active&&input.drive&&!input.shifting&&input.throttle>.65
       events(input,dt,m.knock)
       const hit=hits(input.impact)
       if(hit&&active)crash(hit)

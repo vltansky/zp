@@ -11,7 +11,7 @@ import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
-import {button,pedals} from './controlIcons.ts'
+import {button,pedals,slidePedal} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
@@ -98,13 +98,14 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
-    <div id="pad">${walking?button('Space','jump','Стрибок'):pedals()}</div>
+    <div id="pad" class="${walking?'':'pedals'}">${walking?button('Space','jump','Стрибок'):pedals()}</div>
     <output></output>`
   const shared=area||device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas),!!area):undefined
   if(!shared)hud.prepend(canvas)
   const meter=document.createElement('div')
   meter.id='cityProgress'
   const nitro=hud.querySelector('#Nitro')!
+  const buttons=hud.querySelectorAll('button')
   const speed=hud.querySelector('output')!,stick=hud.querySelector<HTMLElement>('#stick')!
   const base=stick.querySelector<HTMLElement>('#base')!,knob=stick.querySelector<HTMLElement>('#knob')!
   speed.hidden=walking
@@ -129,6 +130,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     hud.setPointerCapture(e.pointerId)
   }
   hud.onpointermove=e=>{
+    const next=player.drive&&slidePedal(e,held.get(e.pointerId))
+    if(next)held.set(e.pointerId,next)
     if(look?.pointerId===e.pointerId){
       player.yaw+=(e.clientX-look.clientX)*.005
       player.pitch=Math.max(-1.37,Math.min(1.41,player.pitch+(e.clientY-look.clientY)*.005))
@@ -176,8 +179,9 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       const keyboard=keyDrive(keys),pedal=active.has('Nitro'),boost=pedal||keyboard.fast
       p.rear=keys.has('KeyQ')
       nitro?.classList.toggle('on',boost)
-      const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed):thumb.walk(keyboard)
-      const n=Math.ceil(dt/.02)
+      for(const b of buttons)b.classList.toggle('pressed',active.has(b.id))
+      const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed,p.sport,p.side,active):thumb.walk(keyboard)
+      const n=Math.ceil(dt/.01)
       for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
     }
     if(area&&!area.available()){
@@ -205,7 +209,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     }
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
     const ride=p.roadContact.suspension
-    vehicle.position.set(p.x,p.y+.17+ride.height,p.z)
+    vehicle.position.set(p.x,p.y+.17+ride.height-p.compression,p.z)
     const slope=Math.atan((world.height(p.x+dx,p.z+dz)-world.height(p.x-dx,p.z-dz))/2)
     vehicle.rotation.set(slope,-p.yaw,0,'YXZ')
     chassis.rotation.set(.007+p.dive+ride.pitch,-.023,-.032+p.lean+ride.roll)

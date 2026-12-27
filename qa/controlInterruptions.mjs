@@ -92,7 +92,7 @@ await withBrowser(async browser=>{
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})
     const blocked=await page.evaluate(()=>{
-      const ids=['base','Nitro','Space','radar','menuBtn','gamesBtn','requestHud','speed']
+      const ids=['base','Nitro','Gas','FootBrake','Space','radar','menuBtn','gamesBtn','requestHud','speed']
       const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
       return ids.filter((id,i)=>{
         const b=boxes[i]
@@ -105,7 +105,7 @@ await withBrowser(async browser=>{
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
     assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['Nitro','Space','fullBtn','gamesBtn','menuBtn','radar','requestHud'])
+    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['FootBrake','Gas','Nitro','Space','fullBtn','gamesBtn','menuBtn','radar','requestHud'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)
@@ -120,6 +120,16 @@ await withBrowser(async browser=>{
     return {x:b.x+b.width/2,y:b.y+b.height/2}
   }
   const stick={id:1,...await centre('base')},nitro={id:2,...await centre('pad #Nitro')}
+  const gas={id:2,...await centre('Gas')}
+  await touch('touchStart',[stick,gas])
+  for(const id of ['Gas','Space','Gas','FootBrake','Nitro']){
+    await touch('touchMove',[{...stick,x:stick.x+60},{id:2,...await centre('pad #'+id)}])
+    await page.waitForFunction(id=>controls.keys.has(id),id,{timeout:2000})
+    assert.deepEqual(await keys(),[id])
+    assert.equal(await page.evaluate(()=>controls.thumb.wheel),1)
+  }
+  await touch('touchCancel')
+  assert.deepEqual(await keys(),[])
   await touch('touchStart',[stick,nitro])
   await touch('touchMove',[{...stick,x:stick.x+60,y:stick.y-80},nitro])
   await page.waitForFunction(()=>controls.thumb.wheel===1)

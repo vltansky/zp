@@ -80,7 +80,7 @@ export function tyreTracks(road:Surface){
       }
     }
     previous=p.model;x=p.x;z=p.z
-    const mark=winter?.5+.45*p.skid:p.skid
+    const mark=winter?.5+.45*p.skid:Math.min(1,p.skid*1.2)
     if(!join)return
     const length=travel/steps,begun=cursor
     for(let step=steps;step>0;step--){

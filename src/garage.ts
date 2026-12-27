@@ -188,7 +188,7 @@ function createGarageController(
       const ride=p.roadContact.suspension
       const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)+ride.pitch
       const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
-      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)
       const {twist}=support
       if(driven)lights.frame(p,pitch,bank)
       lights.group.position.y=height
@@ -204,7 +204,7 @@ function createGarageController(
       // Keep tyre contact while the sprung body pitches and rolls.
       for(const wheel of body.children)if(wheel instanceof T.Group){
         const {x,y,z}=restOf(wheel)
-        wheel.position.y=y+ride.hub(x,z)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
+        wheel.position.y=y+ride.hub(x,z)+(p.compression??0)+p.dive*z-p.lean*x+Math.sign(x*z)*twist
         const front=wheel.name.startsWith('WheelFront')
         wheel.rotation.set(front?roll:rearRoll,front?-p.steer:0,-p.lean-ride.roll,'ZYX')
       }

@@ -1,0 +1,90 @@
+import * as T from 'three'
+import {impacts} from './impact.ts'
+import type {Player} from './motion.ts'
+import {playerFleet,tracks} from './vehiclePose.ts'
+
+// A single bounded pool. Smoke expands behind the rear contact patches,
+// sparks leave the struck side and fall under gravity.
+export function driveEffects(){
+  const capacity=48
+  const geometry=new T.BufferGeometry()
+  const position=new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
+  const style=new T.BufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('position',position)
+  geometry.setAttribute('style',style)
+  const mesh=new T.Points(geometry,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec2 style;
+      varying vec2 particle;
+      void main(){
+        particle=style;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=clamp((style.y<0.?20.:120.+410.*(1.-style.x))/max(1.,gl_Position.w),2.,90.);
+      }`,
+    fragmentShader:`
+      varying vec2 particle;
+      void main(){
+        float r=length(gl_PointCoord-.5);
+        float alpha=particle.x*(1.-smoothstep(.05,.5,r));
+        gl_FragColor=particle.y<0.?vec4(1.,.53+.36*particle.x,.12,alpha):vec4(.65,.68,.7,alpha*particle.y);
+        #include <colorspace_fragment>
+      }`
+  }))
+  mesh.visible=false
+  const pool=Array.from({length:capacity},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,life:0,tint:0}))
+  const read=impacts()
+  let cursor=0,credit=0,version=-1
+  function emit(x:number,y:number,z:number,vx:number,vy:number,vz:number,tint:number){
+    const a=pool[cursor]
+    mesh.visible=true
+    cursor=(cursor+1)%capacity
+    a.x=x;a.y=y;a.z=z;a.vx=vx;a.vy=vy;a.vz=vz;a.life=1;a.tint=tint
+  }
+  function update(p:Player,dt:number,enabled:boolean,wet:boolean){
+    const hit=read(p.impact)
+    if(!enabled||!p.drive||version!==p.poseVersion){
+      if(mesh.visible)for(const a of pool)a.life=0
+      mesh.visible=false;version=p.poseVersion;credit=0
+      if(!enabled||!p.drive)return
+    }
+    if(dt<=0)return
+    const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
+    const slip=Math.min(1,Math.abs(p.side)/Math.max(2,Math.abs(p.speed)*.23))
+    if(!wet&&p.skid>.32&&slip>.3&&p.speed>6){
+      const [,rear,width]=tracks[playerFleet[p.model]]
+      credit+=dt*22*slip
+      while(credit>=1){
+        credit--
+        for(const side of [-width,width]){
+          emit(p.x-rear*sin+side*cos,p.y+.14,p.z+rear*cos+side*sin,
+            sin*1.7+side,.6+Math.random()*.5,-cos*1.7,.24*slip)
+        }
+      }
+    }else credit=0
+    if(hit&&p.speed>7&&hit.strength>3&&hit.kind!=='prop'){
+      for(let i=0;i<9;i++){
+        const pace=Math.random()*6
+        emit(p.x+hit.x*.93,p.y+.25,p.z+hit.z*.93,sin*pace-hit.x,Math.random()*2,-cos*pace-hit.z,-1)
+      }
+    }
+    if(!mesh.visible)return
+    let count=0
+    for(const a of pool){
+      if(a.life<=0)continue
+      if(a.tint<0)a.vy-=9.81*dt
+      a.x+=a.vx*dt;a.y+=a.vy*dt;a.z+=a.vz*dt
+      a.life=Math.max(0,a.life-dt*(a.tint<0?3.6:1.35))
+      position.setXYZ(count,a.x,a.y,a.z)
+      style.setXY(count++,a.life,a.tint)
+    }
+    mesh.visible=count>0
+    if(!count){cursor=0;return}
+    geometry.setDrawRange(0,count)
+    position.needsUpdate=style.needsUpdate=true
+    geometry.boundingSphere??=new T.Sphere()
+    geometry.boundingSphere.center.set(p.x,p.y,p.z)
+    geometry.boundingSphere.radius=55
+  }
+  return {mesh,update}
+}

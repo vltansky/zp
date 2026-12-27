@@ -364,3 +364,28 @@ test('five automatic gears engage in order, hold near thresholds and rev match o
   assert.deepEqual(gears,[1,2,3,4,5,4,3,2,1])
   assert.equal(p.speed,0)
 })
+
+test('urban corners rotate at 40 km/h and sustained throttle carries the slide',()=>{
+  const slow=bend(1,0,false,false,100,11)
+  assert.ok(angle(slow)>3&&angle(slow)<9)
+  const p=bend(),coast=bend()
+  for(let i=0;i<80;i++){
+    p.tick(.01,1,1,false,false,false)
+    coast.tick(.01,0,0,false,false,false)
+  }
+  assert.ok(angle(p)>13&&angle(p)<23&&Math.abs(angle(coast))<1)
+  for(let i=0;i<90;i++)p.tick(.01,1,-1,false,false,false)
+  assert.ok(angle(p)<-2&&angle(p)>-25)
+})
+
+test('reapplying throttle on exit kicks down once and holds the lower gear',()=>{
+  const p=track()
+  p.sport=true;p.speed=25;p.gear=4
+  p.tick(.01,0,0,false,false,false)
+  p.tick(.01,1,0,false,false,false)
+  assert.ok(p.downshift&&p.gear===3)
+  for(let i=0;i<30;i++)p.tick(.01,1,0,false,false,false)
+  assert.ok(p.speed>26&&p.gear===3)
+  for(let i=0;i<100;i++)p.tick(.01,1,0,false,false,false)
+  assert.equal(p.gear,4)
+})

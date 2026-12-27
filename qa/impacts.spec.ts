@@ -115,3 +115,14 @@ test('a movable car takes the impulse: a light one is pushed ahead, a bus throws
   assert.equal(away.pushes.length,0)
   assert.ok(away.speed>11.9,String(away.speed))
 })
+
+test('a racing scrape steers parallel to a wall without tunnelling or losing the run',()=>{
+  const p=drive(24,.32)
+  p.sport=true
+  p.obstacle=(x,z,r)=>x+r>1.9
+  for(let i=0;i<60;i++){
+    p.tick(.01,0,0,false,false,false)
+    assert.ok(p.free(p.x,p.z))
+  }
+  assert.ok(Math.abs(p.yaw)<.15&&p.speed>19,JSON.stringify([p.yaw,p.speed]))
+})

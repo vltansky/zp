@@ -33,5 +33,16 @@ export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" ti
 
 // Both driving scenes keep the handbrake and nitro under the same thumb.
 export function pedals(){
-  return `${button('Space','brake','Ручник')}<button id="Nitro" aria-label="Нітро">${icon('nitro')}<span>Нітро</span></button>`
+  return `${button('Space','brake','Ручник')}<button id="Nitro" aria-label="Нітро">${icon('nitro')}<span>Нітро</span></button>
+    <button id="FootBrake" aria-label="Гальмо й задній хід"><span>Гальмо</span></button>
+    <button id="Gas" aria-label="Газ"><span>Газ</span></button>`
+}
+
+// Pointer capture keeps one thumb on the pad. Crossing a gap retains the
+// last pedal so rolling from gas to nitro never drops the throttle.
+const pedalIds=new Set(['Gas','Nitro','Space','FootBrake'])
+export function slidePedal(e:PointerEvent,current?:string){
+  if(!current||!pedalIds.has(current))return
+  const id=document.elementFromPoint(e.clientX,e.clientY)?.closest('#pad button')?.id
+  if(id&&id!==current&&pedalIds.has(id))return id
 }

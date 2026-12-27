@@ -417,13 +417,13 @@ export class Player extends Handling {
       const paved=!!road||!!cell?.pavedLots?.some(a=>inArea(this.x,this.z,a))
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
       // In the car the fast input is the nitro request, on foot it runs.
-      const {turn,grip,blend,lateralForce}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast)
+      const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast)
       // Retain part of the old velocity across a turn. Rear grip recovers
       // gradually so releasing the handbrake doesn't snap the car straight.
       const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0
       this.yaw+=rotation
       const limit=Math.abs(this.speed)*.68
-      const legacy=(this.side-this.speed*rotation*(.16+.84*this.slip))*Math.exp(-dt*grip*(13-11*this.slip))
+      const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(13-11*carry))
       const dynamic=this.side+dt*lateralForce-this.speed*rotation
       this.side=clamp(legacy+(dynamic-legacy)*blend,-limit,limit)
       if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
