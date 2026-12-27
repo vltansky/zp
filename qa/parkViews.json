@@ -20,6 +20,7 @@
  {"id":"sport","x":544,"z":574,"yaw":0.47,"pitch":-0.07,"fov":64,"hour":14},
  {"id":"bars","x":552,"z":598,"yaw":-0.22,"pitch":-0.09,"fov":66,"hour":14},
  {"id":"klitschko","x":551,"z":570.75,"yaw":-0.145,"pitch":-0.06,"fov":72,"hour":14},
+ {"id":"valley","x":568,"z":573,"yaw":-1.02,"pitch":-0.08,"fov":57,"hour":14},
  {"id":"playground","x":540,"z":470,"yaw":0.14,"pitch":-0.12,"fov":68,"hour":14},
  {"id":"playSwings","x":546,"z":463,"yaw":0,"pitch":-0.1,"fov":62,"hour":14},
  {"id":"balka","x":474,"z":732,"yaw":-1.04,"pitch":-0.12,"fov":60,"hour":14},

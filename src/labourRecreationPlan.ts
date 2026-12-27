@@ -3,6 +3,8 @@ import type {Area,Point} from './types.ts'
 // ZP JAM 16 at 0:48, looking along the tyre row. The red cheeks stand
 // behind the blue frames beside the cross path. Spacing is estimated.
 export const panelCentre:Point=[551,564]
+// The downhill posts need extra length below the centre anchor on the east slope.
+export const frameEmbed=.24
 
 // Width and depth describe the solid core, leaving gaps between groups.
 export const equipment=[

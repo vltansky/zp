@@ -5,7 +5,7 @@ import {painted,sandMaterial} from './playMaterials.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {RegisterLandmark,Site} from './landmarks.ts'
-import {equipment,type Equipment} from './labourRecreationPlan.ts'
+import {equipment,frameEmbed,type Equipment} from './labourRecreationPlan.ts'
 
 const red=0xd9382e,blue=0x275cba,yellow=0xffc934,green=0x189360,ink=0x263642,white=0xfff6df
 const steel=0x647579,sea=0x37b5ce
@@ -39,7 +39,7 @@ function sports(s:Site,kind:Equipment){
       for(const d of sides){
         const x=d*1.62,z=side*.6
         if(high)s.bar(x,-.24,z,x,2.26,z,.089,blue)
-        else for(let i=0;i<7;i++)s.bar(x,i*.36-.1,z,x,(i+1)*.36-.1,z,.086,[blue,red,white][i%3])
+        else for(let i=0;i<7;i++)s.bar(x,i?i*.36-.1:-frameEmbed,z,x,(i+1)*.36-.1,z,.086,[blue,red,white][i%3])
       }
       s.bar(-1.62,2.24,side*.6,1.62,2.24,side*.6,.075,blue)
     }
@@ -47,7 +47,7 @@ function sports(s:Site,kind:Equipment){
     for(let i=1;i<8;i++)s.bar(-1.62,i*.28,-.6,-1.62,i*.28,.6,.045,high?blue:red)
   }else if(kind==='rings'){
     for(const d of sides){
-      s.bar(d*1.7,-.1,0,d*1.7,2.85,0,.085,blue)
+      s.bar(d*1.7,-frameEmbed,0,d*1.7,2.85,0,.085,blue)
       s.bar(d*.32,2.06,0,d*.32,2.83,0,.026,ink)
       s.put(d*.32,1.95,0,.64,.64,.64,0xe2bc80,basketHoop,undefined,0,turn(-Math.PI/2))
     }

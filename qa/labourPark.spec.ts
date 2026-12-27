@@ -1,5 +1,5 @@
 import {parkContacts} from '../src/parkPaving.ts'
-import {equipment} from '../src/labourRecreationPlan.ts'
+import {equipment,frameEmbed} from '../src/labourRecreationPlan.ts'
 import {playTrees} from '../src/labourParkMemory.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -227,4 +227,29 @@ test('one sports complex uses the two surveyed pitches, away from the flower bed
   assert.ok(!world.city.areas.some(a=>a.type==='playground'&&inArea(551,562,a)))
   const blocked=buildLandmarkObstacles(world.city)
   for(let x=529;x<580;x+=.5)assert.equal(blocked(x,575,.36),false)
+})
+
+test('the valley follows both height surveys without a lip on either slope',()=>{
+  // Median Copernicus and SRTM samples bracket the reconstructed floor.
+  for(const [x,z,lo,hi] of [[550,450,51.7,52.4],[520,565,48.7,49.3],[550,565,49.7,49.9],[510,640,48,48.6]]){
+    const y=world.height(x,z)
+    assert.ok(y>=lo&&y<=hi,[x,z,y].join(','))
+  }
+  for(const [x,z,y] of [[440,565,54.972],[590,565,53.188],[462,725,50.9576],[470,815,49.884]])
+    assert.ok(Math.abs(world.height(x,z)-y)<.01)
+  for(let z=380;z<=698;z+=2)for(let x=435;x<=595;x+=2){
+    const h=world.height(x,z)
+    assert.ok(Math.hypot(h-world.height(x+1,z),h-world.height(x,z+1))<.15,[x,z].join(','))
+  }
+})
+
+test('downhill legs of the rings and painted frames reach below the pad',()=>{
+  for(const [kind,x,z] of equipment){
+    if(kind!=='rings'&&kind!=='frame')continue
+    const base=world.ground(x,z)
+    for(const dx of [-1,1])for(const dz of [-1,1]){
+      const floor=world.height(x+dx*(kind==='rings'?1.7:1.62),z+dz*(kind==='rings'?0:.6))
+      assert.ok(base-frameEmbed<floor-.02,[kind,x,z].join(','))
+    }
+  }
 })

@@ -43,12 +43,27 @@ export function nearBalka(x:number,z:number,r=14){
   return (x-balkaCentre[0])**2+(z-balkaCentre[1])**2<r*r
 }
 
+// The two survey grids agree on a narrow low strip below the fortress.
+// Interpolate its centre and depth between the three sections in balka-raduga.md.
+function blend(t:number){return t*t*(3-2*t)}
+function valleyCut(x:number,z:number){
+  if(x<=440||x>=590||z<=380||z>=698)return 0
+  const north=blend(Math.max(0,Math.min(1,(565-z)/115)))
+  const south=blend(Math.max(0,Math.min(1,(z-565)/75)))
+  const axis=530+20*north-20*south
+  const drop=1.55-.45*north-.2*south
+  // Meet the road and the western slope with zero added gradient. Stop
+  // before the level fountain pad and the stairs on the fortress hill.
+  const across=x<axis?(x-440)/(axis-440):(590-x)/(590-axis)
+  return drop*blend(across)*blend(Math.min(1,(z-380)/70,(698-z)/58))
+}
+
 // The 25 m height grid cuts through the concrete floor. Level only the
 // bowl and feather the surrounding bank into the existing terrain.
 export function balkaGrade(surface:(x:number,z:number)=>number){
   const y=surface(...balkaCentre)
   return (x:number,z:number)=>{
-    if(!nearBalka(x,z,27))return 0
+    if(!nearBalka(x,z,27))return -valleyCut(x,z)
     const d=Math.hypot(x-balkaCentre[0],z-balkaCentre[1])
     const t=Math.min(1,(27-d)/12)
     return (y-surface(x,z))*t*t*(3-2*t)
