@@ -1,7 +1,10 @@
+import {disc} from './fittings.ts'
+import {ryno} from './ryno.ts'
+import {tyrlo} from './tyrlo.ts'
 import {prospectCafe} from './prospectCafes.ts'
 export {streetBlocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
 import {flyFlag} from './flagCloth.ts'
-import {twelve,weekend,dining} from './stalevarivWindows.ts'
+import {twelve,weekend,korova,dining} from './stalevarivWindows.ts'
 export {streetDisplay} from './stalevariv.ts'
 import {laRose,dentalFront} from './stalevarivPhotos.ts'
 import {espressio,tavern} from './stalevarivCafes.ts'
@@ -211,6 +214,9 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const {chain,kind,index}=front.unsigned?{chain:undefined,kind:'general',index:0}:style
   if(front.portal)return twelve(f,front,y,near)
   if(cafe?.id==='meet-street'||cafe?.id==='ohara')return prospectCafe(f,front,y,index,near,cafe.id==='ohara')
+  if(cafe?.id==='ryno')return ryno(f,front,y,index,near)
+  if(cafe?.id==='tyrlo')return tyrlo(f,front,y,near)
+  if(cafe?.id==='korova')return korova(f,front,y,index,near,cafe.fascia!)
   if(cafe?.id==='weekend')return weekend(f,front,y,near)
   if(cafe?.id==='asia'||cafe?.id==='boroda')return dining(f,front,y,near,cafe.id==='asia')
   if(cafe?.id==='la-rose')return laRose(f,front,y,index,near)
@@ -292,8 +298,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
       }
       return true
     }
-    const sides=venue.id==='teplo'
-    const size=Math.min(.83*h,(w-.32)/(.56*(name.length+(sides?5:0))))
+    if(venue.id==='teplo')return true // The name is on the outer beam.
+    const size=Math.min(.83*h,(w-.32)/(.56*name.length))
     const ink=venue.ink??0xfff2d9
     function word(label:string,at:number,height:number){
       const bottom=y+lintel+(h-height)/2
@@ -301,7 +307,6 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
       f.text(label,at,bottom,height,d+.02,ink,true)
     }
     word(name,x,size)
-    if(sides)for(const side of [-1,1])word('cafe',x+side*(name.length+2.8)*.28*size,size*.52)
     return true
   }
   // A room width is packed in 8 bits at decimetre precision. Divide
@@ -316,7 +321,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     else pharmacy149(f,x,y+lintel,w,h,d,near,design==='discount149')
   }
   // Under low balconies only the fitted terrace roofs clear the fascia.
-  const awning=wood&&!chain&&venue?.id!=='tyrlo'&&venue?.id!=='villaggio'&&venue?.id!=='surprise'&&venue?.id!=='vulkan'&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki'||venue?.id==='khutorok')
+  const boulevardRoof=venue?.id==='loft'||venue?.id==='shelest'||venue?.id==='fiesta'
+  const awning=wood&&!chain&&!boulevardRoof&&venue?.id!=='villaggio'&&venue?.id!=='surprise'&&venue?.id!=='vulkan'&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki'||venue?.id==='khutorok')
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.
@@ -333,7 +339,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
       const size=Math.min(h*.92,(w-.31)/(name.length*.56))
       f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
     }
-    if(awning)cafeAwning(f,name,left,right,y,colors,false,venue?.id,lintel)
+    if(awning)cafeAwning(f,name,left,right,y,colors,false,venue?.id,lintel,shopDoor(front))
     return
   }
   const trim=0xb3aea3
@@ -432,8 +438,28 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     litCross(f,dress,cx,cy,d+.024)
   }
   if(wood){
+    if(venue?.id==='dobra-kava'){
+      // 061.ua, April 2016. Panelled double door below a dark half-round hood.
+      const brown=0x69381c,gold=0xd9aa5d,base=y+2.02
+      f.box(door,y+.095,1.23,1.93,.45,.12,brown,true)
+      for(const side of [-1,1]){
+        const x=door+side*.305
+        for(let j=0;j<5;j++){
+          f.panel(x,y+.16+j*.36,.54,.305,.455,0x46271b)
+          f.panel(x,y+.19+j*.36,.48,.246,.46,0x86512b)
+        }
+        f.box(door+side*.083,y+.94,.034,.16,.515,.06,gold,true)
+      }
+      const arc=(i:number,r:number):[number,number,number]=>[door-r*Math.cos(i*Math.PI/12),base+r*Math.sin(i*Math.PI/12),.55]
+      for(let i=0;i<12;i++){
+        f.poly(arc(i,0),arc(i+1,.69),arc(i,.69),arc(i,0),0x392929)
+        f.poly(arc(i,.69),arc(i+1,.69),arc(i+1,.76),arc(i,.76),brown)
+      }
+      for(const [radius,color,d] of [[.225,gold,.565],[.202,0x322325,.569],[.104,gold,.573]])
+        disc(f,door-.52,base+.13,radius,color,d)
+    }
     cafeWindow(f,door,right,y,transom,venue?.id)
-    if(awning)cafeAwning(f,name,left,right,y,colors,true,venue?.id,lintel)
-    if(w>3.6&&venue?.id!=='villaggio'&&venue?.id!=='surprise')cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,venue?.id==='dobra-kava'?[colors[1],colors[0]]:colors,venue?.mark==='kinto'?undefined:venue?.mark)
+    if(awning)cafeAwning(f,name,left,right,y,colors,true,venue?.id,lintel,shopDoor(front))
+    if(w>3.6&&venue?.id!=='dobra-kava'&&venue?.id!=='villaggio'&&venue?.id!=='surprise')cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,colors,venue?.mark==='kinto'?undefined:venue?.mark)
   }
 }

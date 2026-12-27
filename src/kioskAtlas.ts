@@ -8,7 +8,7 @@ import type {BoardLabel} from './shopBoardPlan.ts'
 // window displays below. Each tile has its own plane geometry so all kiosks
 // of a page share one instanced mesh per tile. Lettering and colours are
 // generic. No trademarks or photographs are copied into the build.
-export type Sign='ice'|'grass'|'services'|'mak'|'mall'|'pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
+export type Sign='ice'|'grass'|'services'|'mayak'|'mall'|'pressa'|'presa'|'produkty'|'produkty-ua'|'tobacco'|'cigarettes'|'tsvety'|'kvity'|
   'bistro'|'shawarma'|'shawarma-dog'|'coffee'|'chebureki'|'beer'|'icecream'|'red'|'blue'|'meat'|'sausage'|'lavazza'|'takeaway'|'doner'|'grill'|'grey'
 export type Display='drinks'|'tobacco'|'press'|'snacks'|'flowers'|'kitchen'|'shutter'|'posters'|'cup'|'cola'|'balls'|'menu'|'green-menu'|'yellow-menu'|'wrap'|'prep'
 const signs:[Sign,string,string,string][]=[
@@ -25,7 +25,7 @@ const signs:[Sign,string,string,string][]=[
   ['meat','М’ЯСО · КОВБАСИ','#4a2a1b','#ffffff'],['sausage','КОВБАСНІ ВИРОБИ','#efe4c6','#7a1a24'],
   ['doner','ДОНЕР-КЕБАБ','#ffd037','#ac1913'],['grill','ШАУРМА  •  ШАШЛЫК','#235834','#fff6d7'],
   ['grass','Grass club','#37683b','#faf4db'],['services','Принтер • Обмін валют • Ремонт годин','#184882','#fff4ce'],
-  ['mak','Мак…','#b42820','#ffe0a4'],['mall','УНІВЕРМАГ «УКРАЇНА»','#e5b63d','#573420'],
+  ['mayak','Маяк','#394443','#fa372d'],['mall','УНІВЕРМАГ «УКРАЇНА»','#e5b63d','#573420'],
   ['lavazza','LAVAZZA','#26275c','#ffffff'],['takeaway','COFFEE SHOP','#26275c','#ffffff'],
   ['ice','АЙС','#1c4086','#ffdb39']
 ]
@@ -70,6 +70,10 @@ function paint(){
       g.beginPath();g.moveTo(x+332,y+22);g.lineTo(x+358,y+9);g.lineTo(x+376,y+15)
       g.lineTo(x+396,y+5);g.lineTo(x+439,y+17);g.lineTo(x+455,y+11);g.lineTo(x+475,y+22)
       g.strokeStyle='#eee6ef';g.lineWidth=6;g.stroke();g.strokeStyle='#7c418d';g.lineWidth=4;g.stroke()
+    }else if(name==='mayak'){
+      g.textAlign='center';g.textBaseline='middle';g.font='bold 55px Georgia, serif'
+      g.save();g.translate(x+signW/2,y+signH/2);g.scale(2.22,1)
+      g.fillText(text,0,1);g.restore()
     }else if(text){
       g.font='bold 44px Arial';g.textAlign='center';g.textBaseline='middle'
       g.fillText(text,x+signW/2,y+signH/2+2,signW-40)

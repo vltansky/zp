@@ -215,9 +215,9 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   // does not identify a food chain or the 2026 tenant.
   const parasol=r.id===snackCounter||r.id==='sobornyi/151/drinks'
   if(parasol)Object.assign(L,{sign:'red',display:['drinks','snacks'],extra:'parasol',hatch:true,sill:.72})
-  const brow=r.id===grassClub||r.id===snackAwning
+  const mayak=r.id===snackAwning,brow=r.id===grassClub||mayak
   if(brow||r.id===serviceBooth||mall){
-    L.sign=mall?'mall':r.id===grassClub?'grass':r.id===snackAwning?'mak':'services'
+    L.sign=mall?'mall':r.id===grassClub?'grass':mayak?'mayak':'services'
     L.display=mall?['drinks','snacks']:brow?['menu','drinks']:['posters']
     L.hatch=true
     L.extra=undefined
@@ -237,8 +237,27 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   if(L.hip)block([0,H+.08+L.hip/2,0],w+.34,L.hip,d+.34,0xa8261f,0,hip)
   const span=w-2*c-.16,glazed=glassTop-L.sill
   block([0,(L.sill+glassTop)/2,v+.006],span,glazed,.02,L.display[0]==='shutter'?0xb9bcb8:0x6a6660)
-  if(brow){
-    const reach=r.id===grassClub?1.62:1.01
+  if(mayak){
+    // The red name is on the upper pitch. The lower canvas projects over
+    // the counter, leaving the existing walk between the kiosks unobstructed.
+    const width=w+.25,run=v+.14,rise=run*Math.tan(.39),tint=0x394443
+    for(const s of [-1,1])
+      block([0,H+.09+rise/2,s*run/2],width,run,run/Math.cos(.39),tint,s<0?Math.PI:0,slant)
+    block([0,H+.11+rise,0],width,.044,.08,steel)
+    block([0,H+.09,run],width,.092,.08,0xbcc3bb)
+    block([0,H+.365,run-.12],2.21,.493,.06,tint)
+    const atlas=kioskAtlas()
+    face(0,H+.365,run-.082,2.21,.493,atlas.material,0xffffff,0,atlas.sign.get('mayak')!)
+    block([0,top+.31,v+.48],width,.78,1.09,tint,0,slant)
+    block([0,top+.094,v+.98],width,.145,.055,tint)
+    block([0,top+.173,v+.98],width,.045,.067,0xbcc3bb)
+    if(lod<2)for(let i=0;i<=6;i++){
+      const u=width*(i/6-.5)
+      rod([u,H+.13,run],[u,H+.13+rise,0],.023,0x9ea8a2)
+      if(i%2===0)rod([u,top+.51,v],[u,top+.18,v+.98],.027,steel)
+    }
+  }else if(brow){
+    const reach=1.62
     block([0,top-.05,v+reach/2],w+.18,.1,reach,signColor(L.sign))
     block([0,top-.119,v+reach],w+.18,.11,.044,0xf5eddb)
     if(lod<2)for(const side of [-1,1]){
@@ -274,7 +293,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
       face(s*(w/2+.05),stock,mid,flank-.18,glazed,glass,0x9ec0c8,s*Math.PI/2)
     }else if(s===(h>.5?1:-1)&&L.display[0]!=='shutter')
       face(s*(w/2+.01),1.25,-.05*d,Math.min(1.3,d*.6),.95,atlas.material,0xffffff,s*Math.PI/2,atlas.display.get('posters')!)
-    if(r.id!==iceBooth)face(s*(w/2+.045),top+L.fascia/2,0,d+.08,L.fascia-.04,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get(L.sign)!)
+    if(r.id!==iceBooth&&!mayak)face(s*(w/2+.045),top+L.fascia/2,0,d+.08,L.fascia-.04,atlas.material,0xffffff,s*Math.PI/2,atlas.sign.get(L.sign)!)
     if(c){
       // Diagonal facets carry the same panel, stock and glass as the front.
       const u=s*(w/2-c/2+.012),vv=v-c/2+.012,turn=s*Math.PI/4,width=c*Math.SQRT2
@@ -286,7 +305,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   }
   face(0,(foot+L.sill)/2,v+.004,w-2*c,L.sill-foot,coat,L.lower??L.body)
   if(L.sticker&&L.sill>.6)front(-span/2+.3,(foot+L.sill)/2+.04,.34,.34,atlas.display.get('balls')!,v+.012)
-  face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,atlas.material,0xffffff,0,atlas.sign.get(L.sign)!)
+  if(!mayak)face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,atlas.material,0xffffff,0,atlas.sign.get(L.sign)!)
   // Front glazing in bays of about a metre, one optionally a glazed door.
   const bays=Math.max(1,Math.round(span/(r.id===patriotychnaKiosk?1.3:1.05))),bay=span/bays
   const doorBay=L.door?bays-1:-1

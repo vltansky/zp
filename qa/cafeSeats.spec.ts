@@ -14,6 +14,9 @@ import {Player} from '../src/motion.ts'
 const {city,world}=surveyWorld
 const tables=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='table')
 const seats=cafeSeats(world)
+const tentSeats=seats.filter(s=>s.venue==='Sir Lancelot')
+const added=seats.filter(s=>s.venue==='Sir Lancelot'||s.venue==='TRIBUNA')
+const tribuna=seats.filter(s=>s.venue==='TRIBUNA')
 const blocks:Blocker[]=[]
 const batch={block(){},stamp(){},shadow(){}} as unknown as Batch
 for(const [id,page] of avenueLayout(world)){
@@ -25,7 +28,7 @@ for(const [id,page] of avenueLayout(world)){
 
 test('every terrace table in the city offers all its drawn chairs',()=>{
   assert.ok(tables.length>=50,`${tables.length} tables`)
-  assert.equal(seats.length,tables.length*2+16)
+  assert.equal(seats.length,tables.length*2+16+added.length)
   for(const t of tables){
     const own=seats.filter(s=>s.table===t.p)
     assert.equal(own.length,t.outdoor===dumkaVenue?4:2,String(t.p))
@@ -178,13 +181,13 @@ test('every toast closes without crossing and each rim touches a neighbour',()=>
 
 test('seats2 keeps ordinary chair IDs and ignores stale terrace positions',()=>{
   const wire=wireSeats(seats)
-  assert.equal(wire.length,164+seats.filter(s=>s.venue==='Уик-энд').length)
+  assert.equal(wire.length,164+seats.filter(s=>s.venue==='Уик-энд').length+added.length)
   for(let i=52;i<88;i++)assert.equal(wire[i],undefined)
   for(const chair of seats){
     const id=wire.indexOf(chair)
     assert.ok(id>=0)
     assert.equal(id>=132&&id<164,chair.venue==='Думка')
-    assert.equal(id>=164,chair.venue==='Уик-энд')
+    assert.equal(id>=164,chair.venue==='Уик-энд'||added.includes(chair))
     assert.equal(seatAtPose(wire,{...chair,seat:id}),chair)
     assert.equal(seatAtPose(wire,{...chair,seat:id,x:chair.x+.25}),undefined)
     assert.equal(seatAtPose(wire,{...chair,seat:52}),undefined)
@@ -195,11 +198,100 @@ test('Weekend serves beer outside without renumbering established cafe seats',()
   const weekend=seats.filter(s=>s.venue==='Уик-энд')
   assert.ok(weekend.length>=2)
   const wire=wireSeats(seats)
-  const prior=wireSeats(seats.filter(s=>s.venue!=='Уик-энд'))
+  const prior=wireSeats(seats.filter(s=>s.venue!=='Уик-энд'&&!added.includes(s)))
   for(const [i,s] of prior.entries())assert.equal(wire[i],s)
   for(const seat of weekend){
     assert.equal(seat.drink,'beer')
     assert.ok(Math.hypot(seat.x-699.5,seat.z-984.71)<9)
     assert.equal(seatAtPose(wire,{...seat,seat:wire.indexOf(seat)}),seat)
   }
+})
+
+test('TRIBUNA has an accessible raised deck and appends four chairs after the existing terraces',()=>{
+  const deck=world.approaches.find(a=>a.buildingId===164041875)!
+  const {x,z,u,v,floor}=deck
+  const point=(a:number,d:number):[number,number]=>[x+a*u-d*v,z+a*v+d*u]
+  const visitor=new Player(world)
+  for(let d=7.6;d>1.72;d-=.08){
+    const p=point(0,d)
+    assert.ok(visitor.free(...p),String(p))
+    assert.ok(Math.abs(world.ground(...p)-world.ground(...point(0,d+.08)))<.17)
+  }
+  for(const s of [-1,1]){
+    assert.ok(!visitor.free(...point(s*1.9,5.8)))
+    assert.ok(!visitor.free(...point(s*2.4,3.8)))
+    assert.ok(!visitor.free(...point(s*1.35,3.75)))
+    // Keep the approaches to the neighbouring shop and double doors open.
+    for(let d=.5;d<=7;d+=.1)assert.ok(visitor.free(...point(s*3.23,d)))
+  }
+  for(let a=-5;a<5;a+=.1)assert.ok(visitor.free(...point(a,7.5)))
+  assert.equal(tribuna.length,4)
+  assert.deepEqual(wireSeats(seats).slice(-added.length),added)
+  assert.deepEqual(wireSeats(seats).slice(0,-added.length),wireSeats(seats.filter(s=>!added.includes(s))))
+  for(const seat of tribuna){
+    // Approach from the front, slightly inboard of the chair next to the rail.
+    const offset=(seat.x-x)*u+(seat.z-z)*v
+    const p=point(offset*.91,4.75)
+    assert.ok(Math.abs(offset)+.23<2.4-.07)
+    for(const other of tribuna)if(other!==seat)assert.ok(Math.hypot(seat.x-other.x,seat.z-other.z)>1.3)
+    assert.ok(visitor.free(...p))
+    assert.equal(nearestSeat(world,p),seat)
+    assert.equal(world.ground(...p),floor)
+    assert.equal(seat.y,floor+cushion)
+    assert.equal(seat.cup[1],floor+coasterTop)
+  }
+})
+
+test('photographed terrace rails stay beside the intended tables, with solid ends at every distance',()=>{
+  const profiles=new Map([['lattice','Вулкан'],['balusters','Фиеста'],['canvas','Шелест'],['timber','Loft'],['flowers','Уик-энд'],['cream','Добра Кава'],['panel','Teplo']])
+  const covered=new Set<string>()
+  const pages=avenueLayout(world)
+  for(const [id,page] of pages)for(const rail of page){
+    if(rail.kind!=='terrace-rail'||!rail.rail)continue
+    const {angle,p:[x,z]}=rail
+    const name=profiles.get(rail.rail)
+    const side=rail.rail==='flowers'
+    const table=tables.find(t=>t.venue===name&&Math.hypot(x-t.p[0],z-t.p[1])<1.25)
+    assert.ok(table,rail.rail)
+    assert.ok(Math.abs(angle-table.angle-(side?Math.PI/2:0))<1e-6)
+    covered.add(rail.rail)
+    pages.set(id,[rail])
+    try{
+      for(const lod of [0,1,2]){
+        const hits:Blocker[]=[]
+        avenueStreet(world,world.cells.get(id)!,{...batch,rod(){}} as Batch,hits,lod,()=>{})
+        for(let i=-2;i<=2;i++){
+          const a=x+i*.5*Math.cos(angle),b=z+i*.5*Math.sin(angle)
+          assert.ok(hits.some(([u,v,r])=>Math.hypot(u-a,v-b)<r))
+          assert.ok(!world.wall(a,b,.32))
+          const {d,edge}=world.street(a,b,false,true)
+          assert.ok(edge&&d>edge.r.w/2+.5)
+        }
+      }
+    }finally{pages.set(id,page)}
+  }
+  assert.deepEqual(covered,new Set(profiles.keys()))
+})
+
+test('Sir Lancelot stays clear of the cross path and the long footway',()=>{
+  const tent=world.approaches.find(a=>a.buildingId===1498754240&&a.solids.length===13)!
+  assert.ok(tent)
+  for(const id of [162944461,360998644]){
+    const p=city.roads.find(r=>r.id===id)!.p
+    for(let i=1;i<p.length;i++){
+      const [x,z]=p[i-1],[u,v]=p[i]
+      for(let j=0;j<=100;j++)assert.ok(!tent.blocked(x+(u-x)*j/100,z+(v-z)*j/100,.9))
+    }
+  }
+  assert.equal(tentSeats.length,8)
+  const visitor=new Player(world)
+  for(const seat of tentSeats){
+    const p:[number,number]=[seat.x-tent.v,seat.z+tent.u]
+    assert.ok(visitor.free(...p),String(p))
+    assert.equal(nearestSeat(world,p),seat)
+    assert.ok(world.wall(...seat.table,.3))
+  }
+  const [a,d]=tent.solids[0],{x,z,u,v}=tent
+  assert.ok(world.wall(x+a*u-d*v,z+a*v+d*u,.3))
+  assert.ok(!world.wall(x+a*u-(d-3)*v,z+a*v+(d-3)*u,.3))
 })

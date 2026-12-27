@@ -53,7 +53,7 @@
 | KoriZZa | coffee | бульвар Шевченка, 14 | bulvar | [2016-01-08](https://ru.foursquare.com/v/%D0%BA%D0%BErizza/4f084730e4b000dd753a3206) | medium |
 | Loft | pub | бульвар Шевченка, 12 | bulvar | [2016-07-30](https://www.tripadvisor.ru/ShowUserReviews-g298049-d9744042-r422431999-Sport_Bar_LOFT_Gastropub-Zaporizhzhia.html) | medium |
 | Пані Локшина | cafe | вул. Зелінського, 6 | sobornyi | [2016-05-14](https://www.openstreetmap.org/api/0.6/node/4185750603/history) | medium |
-| Вірний | pub | пр. Металургів, 17-А | metallurgov | [2016-09-11](https://www.openstreetmap.org/api/0.6/node/4395673889/history) | high |
+| Вірний | pub | пр. Металургів, 17-А | metallurgov | [2015-10-04](https://photos.wikimapia.org/p/00/05/11/59/96_big.jpg) | high |
 | СушиЯ | restaurant | Соборний (Леніна), 230 | metallurgov | [2016-09-18](https://www.openstreetmap.org/api/0.6/node/4407407391/history) | high |
 | Jays Coffee | coffee | пр. Металургів, 15 | metallurgov | [2016-09-13](https://zp.vgorode.ua/news/obzory/305848-kakao-y-venskye-vafly-s-fruktamy-piat-luchshykh-k) | medium |
 | Вулкан | pub | пр. Металургів, 15 | metallurgov | [2016-08-27](https://zabor.zp.ua/cafe/Podrobno/vulkan.htm) | low |
@@ -102,7 +102,7 @@
 Сверено 20.12.2026. [Прямые и косые виды с тротуара](../qa/stalevarivCafeViews.json). Чужие изображения в сборку не переносились. Для трёх мест оформление вывесок, размеры и разбивка проёмов реконструированы, фото фасадов 2015 года для обмера нет.
 
 - №15. [MyZP](https://myzp.info/catalog/galaktika.html) указывает угол Жаботинского, 29, [городской справочник](https://misto.zp.ua/business/firm_short_4784.html) подтверждает интернет-салон «Галактика». Год от игрока. [Единственный вход со стороны Жаботинского](places/galaxy.md) установлен приблизительно.
-- №30. [Адрес «Коровы» и отзывы с 2013 года](https://stejka.com/rus/zaporojskaja/zaporoje/kafe/korova/), [обзор прессы о летней площадке](https://www.zabor.zp.ua/oposum/obzor.htm). Привязка к [безымянному кафе](https://www.openstreetmap.org/node/622289891) предположительная. Цвет маркизы, ширина и расстановка столов оценочные.
+- №30. [Адрес «Коровы» и отзывы с 2013 года](https://stejka.com/rus/zaporojskaja/zaporoje/kafe/korova/), [обзор прессы о летней площадке](https://www.zabor.zp.ua/oposum/obzor.htm). Привязка к [безымянному кафе](https://www.openstreetmap.org/node/622289891) предположительная. Вход и арка букв по [архивным снимкам](places/terraces-boulevard.md). Ширина и расстановка столов оценочные.
 - №32. [Гид Кафе](https://guide-cafe.in.ua/item/red-room/) датирует Red Room ноябрём 2015 года и описывает две красные комнаты в подвале. [Точку кафе](https://www.openstreetmap.org/node/622289895) использовали для входа. Показан только внешний тамбур. Это один из кандидатов на упомянутую игроком кальянную. Другой вариант — [бывшая «Антика» у Победы](https://zabor.zp.ua/cafe/Podrobno/antika.htm). Без подтверждения не перенесено название на второй адрес.
 
 ### Другие заведения на Сталеваров
@@ -135,8 +135,8 @@
 
 ## Навесы Соборного
 
-- **Добра Кава, 155.** Светлый округлый навес со стороны Гончаренко взят из описания панорамы 17 августа 2016 года в каталоге. [061.ua, 1 апреля 2016](https://www.061.ua/news/1175670/test-drajv-zaporozskih-obsepitov-dobra-kava) подтверждает кафе, [Vgorode, 21 сентября 2016](https://zp.vgorode.ua/news/dosuh_y_eda/306658-prokhodia-nad-stolykom-luibymoi-kafeshky-5-nahlykh-kafe-kotorye-zanialy-mesto-na-trotuare) описывает летнюю площадку. Размер, кант и надпись на ткани условны.
-- **Teplo, 166/168.** Надпись «cafe Teplo cafe» и шторы отмечены в описании той же панорамы. Тёмные балки, салатовые складки и подхваты воспроизведены по [фотографиям кафе на Соборном, 166 от 18 июля 2017](https://www.061.ua/news/1729078/test-drajv-zaporozskih-obsepitov-kafe-teplo). Глубина сокращена до выноса козырька.
+- **Добра Кава, 155.** [Вид со стороны Гончаренко 15 августа 2016](places/terraces-central.md). Общая округлая крыша без надписи, светлое ограждение и ящики с зеленью.
+- **Teplo, 166/168.** [Панорама 17 августа 2016](places/terraces-central.md). На передней балке тёмной крыши надпись «cafe Teplo cafe». У столиков светлые шторы и тёмные панели.
 - **Токи, 186-А.** Отзывы 2015–2016 годов приведены в каталоге, площадку на проспекте описывает Vgorode. Красный диск с птицей на полосатом фоне и повтор знака на белой ткани реконструированы по [снимку 061.ua от 9 августа 2017](https://www.061.ua/news/1753834/test-drajv-zaporozskih-obsepitov-restoran-toki) с Александровской, 65. Это образец оформления сети. Расстановка слов и форма навеса на проспекте приблизительны.
 
 ## Вывески у плотины и на Шевченко
@@ -155,7 +155,7 @@
 
 - «Сюрприз», Лермонтова, 10 (сейчас Вячеслава Зайцева). Дату подтверждает [выпуск «Ревизора» от 28.09.2015](https://revizor.novy.tv/ru/videos/episode/chastina-2-za-shho-kafe-syurpriz-otrimalo-chornu-mitku-revizor-u-zaporizhzhi/), адрес — [справочник](https://www.zabor.zp.ua/cafe/Podrobno/surpriz.htm). Красный переплёт, две створки и светлая надпись взяты с [фото](https://zprz.city/uploads/news/redactor/9n7dg9xper8rrvne.png) в [публикации 11.04.2025](https://zprz.city/news/view/u-kvitni-1977-roku-u-zaporizhzhi-vidkrilos-populyarne-todi-kafe-pratsyue-dosi-foto). Боковая пристройка в модель не вошла.
 - Café Villaggio, №151. У [фото входа](https://tomato.ua/image/resize/storage/restaurants/585da78ce24e9b001974d319/1482532748585da78cd3886_d7a89117dd4eb4514f8e901e0dc7b1a0.jpg) из [карточки](https://tomato.ua/zaporizhia/restaurants/villaggio-zp) отметка файла декабря 2016 года. Взяты графитовый короб, белые буквы в две строки, тёмное дерево и надпись на стекле. Ширина окон оценена.
-- «Вулкан», Металлургов, 15. [Фото из справочника](http://zabor.zp.ua/gallery/data/media/1379/vulkan-13.jpg), [страница обновлена 31.05.2018](https://www.zabor.zp.ua/cafe/Podrobno/vulkan.htm). Жёлтый щит с часами и решётка летней площадки переданы на фризе и стекле. Отдельный сруб и спуск в подвал не моделировались.
+- [«Вулкан», Металлургов, 15 и «Рино», Трегубенко, 16](places/terraces-metalurhiv.md). В августовских копиях справочника 2016 года нашлись решётчатый павильон и вход с круглой вывеской. Там же разобрано расхождение адресов «Вірного».
 - Jays Coffee на Металлургов, 15. Бордовый верх, красный навес, светлые стойки и круг с птицей повторяют [киоск этой сети у №151 на Соборном](https://tomato.ua/zaporizhia/restaurants/jayscoffee151). [Файл](https://tomato.ua/image/resize/storage/restaurants/595a07fc90f9145a7f5a4ff2/1499072509595a07fd35f53_595a07e06d36c5.90676210.jpeg) датируется июлем 2017 года. Форма киоска на Металлургов неизвестна, оставлена встроенная витрина.
 
 Указанные даты файлов и публикаций не устанавливают день съёмки.
@@ -164,7 +164,7 @@
 
 - Meet Street, 167. [Обзор](https://guide-cafe.in.ua/item/meet-street/) называет дату открытия 20.09.2015. На [фотографии](https://guide-cafe.in.ua/wp-content/uploads/meet-street.jpg) видны дверь справа, белые буквы, жёлтая полоса и ромб MS. Снимок без даты. Размеры простенков сжаты до игрового пролёта.
 - O’Hara, Южноукраинская, 7. Первое подтверждение в каталоге относится к ноябрю 2016. Зелёная стена, арочные окна, бордовая дверь по центру и чёрная табличка с золотой каймой взяты с [фото](https://tomato.ua/image/resize/storage/restaurants/5e08f23eae7852004966426f/15776446065e08f23ed3232_5e08f20d65ac62.68919649.jpeg) из [карточки паба](https://tomato.ua/zaporizhia/restaurants/ohara). Метка файла относится к декабрю 2019. Размеры условные.
-- «Тырло», 186-А. [Обзор 29.04.2016](https://www.061.ua/news/1209113/test-drajv-zaporozskih-obsepitov-gastropab-tyrlo) описывает большие тёмные буквы прямо на стене. Убран полосатый навес, оттенок штукатурки оценочный.
+- «Тырло», 186-А. [Фотографии мая и панорама августа 2016](places/terraces-central.md). Красный козырёк, ряд ламп над надписью и таксофон на ограждении.
 - «Франс.уа», 190. Дверь и доска с круассанами и хот-догами по описанию панорамы августа 2016 в каталоге. Мельница и курсив по [знаку сети](https://frans.ua/wp-content/uploads/2025/03/cropped-Logo-Frans.ua_.png), каталог файлов марта 2025. Для читаемости использована горизонтальная компоновка со светлой надписью. На панораме название не разобрать.
 - №153, боковая стена. [Узел 622289926](https://www.openstreetmap.org/node/622289926/history) был безымянным с 2010 года, название добавлено в 2026. [Справочник](https://afisha.zp.ua/horeca/randevu_329.html) относит «Рандеву» к Сталеваров, 15. Сохранена дверь с родовой подписью «Кафе».
 - «Форум», 158. На [фото входа Presto](https://tomato.ua/image/resize/storage/restaurants/585da6a2e24e9b001974d297/1482532514585da6a2255ce_b23b433602f905ed868864a239a51c7d.jpg) видны оранжевая пропись, тёмный козырёк с черепицей и белая рама. [Карточка](https://tomato.ua/zaporizhia/restaurants/resto) относится к №158. Временная метка файла соответствует декабрю 2016, день съёмки неизвестен. [История OSM](https://www.openstreetmap.org/node/4045566297/history) даёт ресторан без имени весной 2016, Presto в марте 2017 и Mavra Pizza в апреле 2023. Использован ближайший подтверждённый вариант. Ширина остекления и место входа внутри пролёта оценочные.

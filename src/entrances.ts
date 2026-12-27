@@ -1,7 +1,7 @@
 import {damYards13Bay,medvedieva7} from './damYards13Court.ts'
 import {quarter16Entries} from './quarter16Entries.ts'
 import {academy226} from './academy226Plan.ts'
-import {metal17a} from './quarter12.ts'
+import {metal17a,virnyiWidth,virnyiScreen} from './quarter12.ts'
 import {fanatska14a,fanatska14aRail,glinkaId,glinkaServiceFlight,glinkaServiceLanding,glinkaServiceRoom} from './quarter07.ts'
 import {clinic7,clinic7ColumnDepth,clinic7Columns} from './quarter22ClinicPlan.ts'
 import {sonechkoBuilding,sonechkoRail,sonechkoStair} from './sonechkoPlan.ts'
@@ -165,10 +165,11 @@ class Approach {
     if(b.id===academy226&&this.steps)for(const k of [-1,1])add(k*4.71,.96,.07,1.26)
     if(b.id===metal17a&&this.steps){
       const s=this.steps
+      add(w*(1-s.center)-.09,virnyiScreen/2,.1,virnyiScreen)
       // The landing rails flank the flight. Keep the open stair axis
       // walkable and reserve the rail spans even at the distant LOD.
       for(const side of [-1,1]){
-        const end=side>0?w*(1-s.center)-.5:w*s.center-.5
+        const end=side>0?w*(1-s.center)-virnyiWidth:w*s.center-.5
         const start=s.width/2+.06
         add(side*(end+start)*.5,s.landing,end-start,.095)
       }

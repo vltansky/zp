@@ -1,3 +1,4 @@
+import {terraceCenters} from './cafeTable.ts'
 import {shopMark} from './chains.ts'
 import type {Batches,Face} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -14,8 +15,19 @@ export const cloth=(seed:number,colors?:readonly [number,number])=>colors??cloth
 // A striped drop awning over the whole frontage with a plain valance
 // carrying the name, so the venue still reads under the fascia from the
 // pavement. Same plain batch as the rest of the front: no extra material.
-export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,colors:readonly [number,number],near:boolean,id?:string,lintel=2.39){
-  const top=y+lintel+.02,low=y+(id==='teplo'?Math.min(2.16,lintel-.13):2.16),hem=y+1.97,back=.44,out=1.42
+export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,colors:readonly [number,number],near:boolean,id?:string,lintel=2.39,door=left+.816){
+  const canopy=id==='teplo'||id==='dobra-kava'
+  const out=canopy?3.62:1.42,back=.44
+  const top=y+lintel+.02,low=y+2.16,hem=y+1.97
+  if(canopy){
+    const [a,b]=terraceCenters((left+right)/2,door)
+    left=a-1.22
+    right=b+1.22
+    // The pavement rises across both fronts. Start each support inside
+    // its own opaque rail panel, above the table and aligned to its post.
+    for(const table of [a,b])for(const side of [-1,1])
+      f.box(table+side*1.07,y+.54,.072,1.78,3.466,.072,0x432e22,true)
+  }
   const mid=(left+right)/2,width=right-left
   if(id==='khutorok'){
     // Shallow barrel canopy below the projecting lintel at 208.
@@ -36,9 +48,9 @@ export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,
   if(id==='dobra-kava'){
     // Quarter ellipse over the display. Keep the same hem at both distances.
     const steps=near?7:3
-    let height=top,depth=back
+    let height=y+2.82,depth=back
     for(let i=1;i<=steps;i++){
-      const t=i*Math.PI/(2*steps),h=low+(top-low)*Math.cos(t),d=back+(out-back)*Math.sin(t)
+      const t=i*Math.PI/(2*steps),h=low+.66*Math.cos(t),d=back+(out-back)*Math.sin(t)
       f.poly([left,height,depth],[left,h,d],[right,h,d],[right,height,depth],colors[0])
       if(near){
         f.poly([right,height,depth],[right,h,d],[left,h,d],[left,height,depth],colors[0],.68)
@@ -51,28 +63,30 @@ export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,
       height=h;depth=d
     }
     f.panel(mid,hem,width,low-hem,out,colors[0])
-    if(near){
-      f.panel(mid,hem,width,.018,out+.004,colors[1])
-      f.text(name,mid,hem+.038,.13,out+.01,colors[1])
-    }
+    if(near)f.panel(mid,hem,width,.019,out+.004,0xc7a87d)
     return
   }
   if(id==='teplo'){
     const beam=0x40271f
-    f.box(mid,low,width,.095,out,out-.2,beam)
-    if(near)for(let i=0;i<=5;i++)f.box(left+.05+i*(width-.1)/5,low-.055,.056,.06,out-.01,out-back,0x684333)
+    const size=.48
+    f.text(name,mid,low+.11,size,out+.018,0xf3e8da,true)
+    for(const side of [-1,1])f.text('cafe',mid+side*1.23,low+.23,.236,out+.018,0xf3e8da,true)
+    f.box(mid,low,width,.115,out,out-.2,beam)
+    f.box(mid,low+.105,width,.49,out,.16,0x3a2619,true)
+    f.panel(mid,low,width,.052,out+.005,0xe6ddc6)
+    if(near)for(let i=0;i<=8;i++)f.box(left+.05+i*(width-.1)/8,low-.055,.056,.06,out-.01,out-back,0x684333)
     // Gather the fabric at each edge, keeping the entrance clear.
     const folds=near?6:1
-    for(const side of [-1,1]){
-      const x=mid+side*(width/2-.03)
+    for(const side of [-1,1])for(const offset of [.15,2.29]){
+      const x=mid+side*(width/2-offset)
       for(let i=0;i<folds;i++){
-        const a=i/folds,b=(i+1)/folds,c=i%2?0x90a956:0xc7da83
+        const a=i/folds,b=(i+1)/folds,c=i%2?0xa89783:0xe9dfc8
         const l=side<0?a:b,r=side<0?b:a
         const u=(v:number,w:number)=>x-side*v*w
         f.poly([u(l,.1),y+1.36,out],[u(r,.1),y+1.36,out],[u(r,.47),low,out],[u(l,.47),low,out],c)
         f.poly([u(l,.16),y+.23,out],[u(r,.16),y+.23,out],[u(r,.1),y+1.36,out],[u(l,.1),y+1.36,out],c)
       }
-      if(near)f.box(x-side*.05,y+1.32,.13,.06,out+.014,.03,0xece1b9)
+      if(near)f.box(x-side*.05,y+1.32,.13,.06,out+.014,.03,0x74513d)
     }
     return
   }

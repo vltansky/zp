@@ -1,3 +1,5 @@
+import {cafeRail,fiestaParasol,terraceRoof} from './terraceFurniture.ts'
+import {cafeFor} from './cafes.ts'
 import {avenueAdvertising} from './avenueAdvertising.ts'
 import {tavernTable} from './tavernFurniture.ts'
 import {tableSurface,herbPot} from './cafeFurniture.ts'
@@ -32,7 +34,7 @@ backrest.computeVertexNormals()
 const coaster=new T.CylinderGeometry(.5,.5,1,24)
 const rounded=new RoundedBoxGeometry(1,1,1,1,.12)
 
-function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:number,height:Elevation,lod:number,seed:number,beer:boolean){
+function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:number,height:Elevation,lod:number,seed:number,beer:boolean,wicker:boolean){
   const frame=detailFrame(batch,p,angle,height),{block,shadow,ground}=frame
   const tavern=plan.style==='tavern'
   const wood=tavern?0x794222:seed%2?oak:0x995735
@@ -44,7 +46,8 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
     block([u,.39,0],.078,.76,.078,steel,0,round)
     if(lod<2)block([u,.045,0],.41,.093,.41,steel,0,round)
   }
-  tableSurface(batch,p,height(...p),angle,plan,wood)
+  if(wicker)block([0,tableTop-.032,0],.83,.064,1.04,0xe4cfaa)
+  else tableSurface(batch,p,height(...p),angle,plan,wood)
   if(tavern)tavernTable(batch,p,height(...p),angle,frame,lod)
   for(const {u,v,y,yaw,napkin:[a,b],cup:[cu,cv]} of plan.chairs){
     solid(u,v,.32)
@@ -52,8 +55,13 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
     const at=(side:number,up:number,back:number):[number,number,number]=>
       [u+dx*side-dz*back,h+up,v+dz*side+dx*back]
     if(!tavern){
-      block(at(0,y-.035,0),.45,.07,.44,wood,-yaw,rounded)
-      block(at(0,.716,.214),.46,.28,.055,wood,-yaw,backrest)
+      block(at(0,y-.035,0),.45,.07,.44,wicker?0xefe0bb:wood,-yaw,rounded)
+      block(at(0,.716,.214),.46,.28,.055,wicker?0x755331:wood,-yaw,backrest)
+      if(wicker)for(const side of [-1,1]){
+        block(at(.223*side,.642,.034),.04,.057,.4,0x8b6442,-yaw,rounded)
+        block(at(.223*side,.55,-.15),.033,.19,.033,0x745334,-yaw,round)
+        if(!lod)for(let i=0;i<3;i++)block(at(.223*side,.51+i*.04,.02),.026,.025,.34,0x745334,-yaw)
+      }
       if(!lod){
         block(at(0,.398,0),.406,.04,.396,steel,-yaw,rounded)
         for(const side of [-.17,.17]){
@@ -170,9 +178,19 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
         for(let i=-1;i<2;i++)block([i*.27,.52,(i%2)*.04],.36,.3+(i===0?.12:0),.32,i?0x4d6b2c:0x3c5a25,0,dome)
       }
     }else if(kind==='terrace-rail'){
-      blocks.push([x,z,.28])
+      if(item.rail)cafeRail(batch,blocks,p,angle,world.height,lod,item.rail)
+      else blocks.push([x,z,.28])
     }else if(kind==='table'){
-      terrace(batch,blocks,item.plan,p,angle,world.height,lod,seed,drinkFor(world,outdoor)==='beer')
+      const id=outdoor?cafeFor({node:outdoor})?.id:undefined
+      terrace(batch,blocks,item.plan,p,angle,world.height,lod,seed,drinkFor(world,outdoor)==='beer',id==='shelest')
+      // At Tyrlo the tables stand clear of the red cellar hood.
+      if(id==='tyrlo'||id==='korova'||id==='ryno')continue
+      // These houses carry a continuous roof across both tables.
+      if(id==='teplo'||id==='dobra-kava'||id==='vulkan')continue
+      if(id==='loft'||id==='shelest'){
+        terraceRoof(batch,p,angle,world.height,id==='shelest')
+        continue
+      }
       if(outdoor&&outdoor!==dumkaVenue){
         const {block}=detailFrame(batch,p,angle,world.height)
         const tone=seed%2?0x265449:0x965131
@@ -181,6 +199,10 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
         if(!lod&&venue&&typeof document!=='undefined')for(const side of [-1,1]){
           const a=angle+(side<0?Math.PI:0)
           poster(batch,`cafe:${venue}`,x-Math.sin(a)*.89,world.height(x,z)+2.17,z+Math.cos(a)*.89,a,1.43,.31)
+        }
+        if(id==='fiesta'){
+          fiestaParasol(batch,p,angle,world.height)
+          continue
         }
         block([0,1.61,0],.046,2.09,.046,steel)
         block([0,2.36,0],2.25,.13,2.25,tone,0,round)

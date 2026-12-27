@@ -1,7 +1,8 @@
+import type {TerraceRail} from './terraceFurniture.ts'
 import {sobornyiAds2015,type Display} from './sobornyiAds2015.ts'
 import {roadsideAds,type Roadside} from './roadsideAds.ts'
 import {avenueAds,type Ad} from './avenueAds.ts'
-import {pair,type TablePlan} from './cafeTable.ts'
+import {pair,terraceCenters,type TablePlan} from './cafeTable.ts'
 import {nearAvenueTree} from './avenueTrees.ts'
 import {nearStem} from './stemClearance.ts'
 import {distance,inArea,inside,isDrive,isRail,key,nearest,size,type World} from './geography.ts'
@@ -17,7 +18,8 @@ export type Artwork='ukrtelecom'|'travel'|'optics'
 type Feature={p:Point;angle:number;seed:number;outdoor?:number;venue?:string}&(
   {kind:'advert';ad:Ad|Display|Roadside}|
   {kind:'table';plan:TablePlan}|
-  {kind:'citylight'|'bench'|'board'|'planter'|'terrace-rail'|Artwork}
+  {kind:'terrace-rail';rail?:TerraceRail}|
+  {kind:'citylight'|'bench'|'board'|'planter'|Artwork}
 )
 // OSM outdoor_seating=yes plus Dumka, matched by business node in the city
 // snapshot. Furniture counts and spacing are inferred, never survey points.
@@ -142,10 +144,17 @@ function plan(world:World){
         if(!('node' in source)||!source.node||!outdoor.has(source.node))continue
         // Reserve room beside the asymmetric door for the tables and chairs.
         const door=shopDoor(shop)
-        const left=Math.min(center-2.18,door-1.74)
-        const right=Math.max(center+2.18,door+1.74)
+        const [left,right]=terraceCenters(center,door)
         const leftSeated=place(left,2.51,source.node)
         const rightSeated=place(right,2.51,source.node)
+        // Only the left-hand run is visible beside the steps on Stalevariv.
+        const id=cafeFor(source)?.id
+        if(id==='weekend'&&leftSeated)add({kind:'terrace-rail',rail:'flowers',p:at(left+1.14,2.7),angle:angle+Math.PI/2,seed:0})
+        const rail=id==='vulkan'?'lattice':id==='teplo'?'panel':id==='dobra-kava'?'cream':id==='fiesta'?'balusters':id==='loft'?'timber':id==='shelest'?'canvas':undefined
+        if(rail){
+          if(leftSeated)add({kind:'terrace-rail',rail,p:at(left,3.43),angle,seed:0})
+          if(rightSeated)add({kind:'terrace-rail',rail,p:at(right,3.43),angle,seed:0})
+        }
         // Planters close both ends only when both tables fit.
         if(leftSeated&&rightSeated){
           prop(at(left-1.57,2.51),angle,'planter',source.node-1,.42)
@@ -156,8 +165,10 @@ function plan(world:World){
       for(const {center,width,source} of venues?.get(a)??[]){
         const {kind}=retailStyle(source,0)
         if(kind!=='cafe'&&kind!=='bake')continue
+        const id=cafeFor(source)?.id
+        if(id==='tyrlo'||id==='ryno')continue // Clear the cellar railing and the central steps.
         // Leave the photographed stairs on the right of Espressio unobstructed.
-        const u=center+(cafeFor(source)?.id==='espressio'?-1:1)*(width/2-.55)
+        const u=center+(id==='espressio'?-1:1)*(width/2-.55)
         if(u>1&&u<length-1)prop(at(u,.98),angle,'board',Math.round(u*7)+b.id,.36)
       }
     }

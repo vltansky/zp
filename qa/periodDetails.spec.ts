@@ -42,17 +42,23 @@ test('all dated café fascias survive bespoke building overrides at both shop di
     assert.ok(host,venue.id)
     for(const lod of [0,1]){
       const words:string[]=[],original=Face.prototype.text,imprint=Face.prototype.imprint
+      const arched:{letter:string;x:number;y:number}[]=[]
       const mark=venue.mark&&markCell(venue.mark)
       let painted=false
       const poly=Face.prototype.poly
-      let cloth=0
-      const fabric=venue.id==='teplo'?0xc7da83:venue.awning?.[0]
+      let cloth=0,reach=0,dial=0
+      const fabric=venue.id==='teplo'?0xe9dfc8:venue.awning?.[0]
       try{
         Face.prototype.poly=function(...args:Parameters<typeof poly>){
-          if(args[4]===fabric)cloth++
+          if(args[4]===fabric){
+            cloth++
+            reach=Math.max(reach,args[0][2],args[1][2])
+          }
+          if(args[4]===0x5e5954)dial++
           return poly.apply(this,args)
         }
         Face.prototype.text=function(...args:unknown[]){
+          if(venue.id==='korova'&&args[5]===0x211f26)arched.push({letter:String(args[0]),x:Number(args[1]),y:Number(args[2])})
           if(args[6])words.push(String(args[0]))
           return original.apply(this,args)
         }
@@ -72,9 +78,15 @@ test('all dated café fascias survive bespoke building overrides at both shop di
       const label=venue.id+' lod '+lod
       if(venue.id==='dobra-kava'||venue.id==='khutorok')assert.ok(cloth>=3,label+' curved canopy')
       if(venue.id==='teplo'||venue.id==='toki')assert.ok(cloth>0,label+' canopy')
+      if(venue.id==='dobra-kava'||venue.id==='teplo')assert.ok(reach>3.43,label+' cloth reaches the front rail')
+      if(venue.id==='tyrlo')assert.equal(dial,lod===0?10:0,label+' payphone dial')
       if(mark)assert.ok(painted,label+' logo')
       // KINTO uses its wordmark alone. Both coffee houses also spell out their names.
-      if(venue.mark!=='kinto'){
+      if(venue.id==='korova'){
+        assert.equal(arched.map(a=>a.letter).join(''),venue.name.toUpperCase(),label)
+        for(let i=1;i<arched.length;i++)assert.ok(arched[i].x>arched[i-1].x,label)
+        assert.ok(arched[2].y>arched[0].y&&arched[3].y>arched[5].y,label+' raised middle letters')
+      }else if(venue.mark!=='kinto'){
         const lines=venue.id==='sushiya'?['Суши','Я']:venue.mark==='chocolate'?['ЛЬВІВСЬКА','МАЙСТЕРНЯ ШОКОЛАДУ']:
           venue.mark==='coffeeLife'?['COFFEE LIFE']:venue.mark==='toki'?[venue.name,'СУШИ-БАР']:[venue.name]
         for(const line of lines)assert.ok(words.includes(line),label+' '+line)

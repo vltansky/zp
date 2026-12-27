@@ -60,3 +60,13 @@ test('the fitted links reach their existing yard lanes with clearance across the
   assert.equal(walks.length,4)
   for(const {id,p,w} of walks)clearWay(p,[-w*.3,0,w*.3],.4,id)
 })
+
+test('the Virnyi doors remain at street level to the right of the OVAL rails',()=>{
+  const door=world.approaches.find(a=>a.buildingId===488736974)!
+  const at=(u:number,d:number):Point=>[door.x+u*door.u-d*door.v,door.z+u*door.v+d*door.u]
+  for(const d of [.7,1,1.5,2,3,4]){
+    assert.ok(!world.wall(...at(4.93,d),.4))
+    if(d<3.6)assert.ok(world.wall(...at(7,d),.25))
+  }
+  assert.ok(world.wall(...at(2.32,1.02),.22))
+})

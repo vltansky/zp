@@ -16,7 +16,7 @@ export function isFlagman(source:Frontage['source']):boolean {
 
 export function shopDoor(shop:Frontage):number {
   const venue=cafeFor(shop.source)?.id
-  if(venue==='ohara'||venue==='presto')return shop.center
+  if(venue==='ohara'||venue==='presto'||venue==='ryno'||venue==='virnyi')return shop.center
   if(venue==='meet-street')return shop.center+shop.width/2-.94
   if(shop.portal||venue==='weekend')return shop.center
   // The paving and terrace generator need the same right-hand entrance as the steps.

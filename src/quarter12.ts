@@ -4,6 +4,7 @@ import type {Area,Building,City,Point,Road} from './types.ts'
 
 export const sobornyi175=163559970
 export const metal17a=488736974
+export const virnyiWidth=4.3,virnyiScreen=3.68
 export const metal15a=163559987
 export const metal17aStair:Staircase={edge:0,center:.52,width:3.18,landing:1.02,count:3,rise:0,flare:0}
 type Door=Staircase&{head:'segment'|'round'|'square';tint:number}

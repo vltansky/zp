@@ -269,7 +269,7 @@ test('August 2016 Sobornyi shops keep one footprint, a clear counter and their o
   const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
   const fronts=[
-    ['ts/1100','grass'],['sobornyi/mayakovskoho/services','services'],['sobornyi/151/awning','mak'],
+    ['ts/1100','grass'],['sobornyi/mayakovskoho/services','services'],['sobornyi/151/awning','mayak'],
     ['osm/n4287997928','mall'],['sobornyi/147/circus','mall'],
     ['sobornyi/147/west','mall'],['sobornyi/147/east','mall']
   ] as const
@@ -279,14 +279,17 @@ test('August 2016 Sobornyi shops keep one footprint, a clear counter and their o
     const [{d,c}]=row,at=frame(d)
     const depth=kioskSize(d).depth
     assert.ok(!w.wall(...at(0,depth/2+.5),.29),id)
-    for(const lod of [0,1]){
-      let signs=0
-      const batch={block(){},rod(){},shadow(){},stamp(geo:unknown){
-        if(geo===kioskAtlas().sign.get(sign))signs++
+    for(const lod of sign==='mayak'?[0,1,2]:[0,1]){
+      let signs=0,letterHeight=0
+      const batch={block(){},rod(){},shadow(){},stamp(geo:unknown,_mat:unknown,_x:number,y:number){
+        if(geo===kioskAtlas().sign.get(sign)){signs++;letterHeight=y-w.height(...d.p[0])}
       }} as unknown as Batch
       const extras:Blocker[]=[]
       drawKiosk(batch,d,w,c,lod,extras)
-      assert.equal(signs,3,id+' front and two returns')
+      if(sign==='mayak'){
+        assert.equal(signs,1,'one sign on the street-facing pitch')
+        assert.ok(letterHeight>2.8&&letterHeight<3.3)
+      }else assert.equal(signs,3,id+' front and two returns')
       assert.deepEqual(extras,[],id)
     }
   }

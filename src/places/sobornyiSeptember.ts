@@ -1,3 +1,6 @@
+import {tower,axis,span,near,far,columns,rows} from './entrances/lancelot.ts'
+import {pair,tableTop} from '../cafeTable.ts'
+import type {Elevation} from '../types.ts'
 import {academy226} from '../academy226Plan.ts'
 import {disc,strip} from '../fittings.ts'
 import {Face} from '../masonry.ts'
@@ -6,11 +9,11 @@ import type {BuildingHooks,Place} from './place.ts'
 
 // September 2015 walk. Use the existing ground-floor renderer for doors
 // and glass. These enamel plates and window posters have no separate POIs.
-type Decorate=(f:Face,grade:(x:number)=>number,previous:()=>Face)=>void
+type Decorate=(f:Face,grade:(x:number)=>number,previous:()=>Face,elevation:Elevation)=>void
 function wall(from:number,to:number,draw:Decorate):BuildingHooks{
   return {facade:({b,building,elevation})=>{
     const f=new Face(building.p[from],building.p[to],b)
-    draw(f,x=>elevation(f.x+x*f.u,f.z+x*f.v),()=>new Face(building.p[(from+1)%building.p.length],building.p[from],b))
+    draw(f,x=>elevation(f.x+x*f.u,f.z+x*f.v),()=>new Face(building.p[(from+1)%building.p.length],building.p[from],b),elevation)
     return false
   }}
 }
@@ -165,7 +168,8 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.text('АТЕЛЬЕ МОД',58.29,h+1.097,.335,.36,red)
   })],
   // 81. The branch is on the same glass frontage as Unex.
-  [1498754240,wall(8,7,(f,grade)=>{
+  [tower,wall(8,7,(f,grade,_previous,elevation)=>{
+    lancelot(f,grade(axis),elevation)
     atm(f,188,grade(188)+2.76)
     const y=grade(193)+.55
     f.box(193,y,1.08,1.38,.42,.13,0x211d21)
@@ -276,3 +280,60 @@ export const place:Place={name:'sobornyi-september',buildings:[
     strip(f,u+.06,h+.02,u+.19,h+.151,.549,.049,gold)
   })]
 ]}
+
+// The avenue end of Sir Lancelot has a pale curved crown above a printed
+// screen. The view from the south-east shows an open side behind the rail.
+function lancelot(f:Face,y:number,height:Elevation){
+  const cloth=0xead5ac,wood=0x663e2c,r=span/2,mid=(near+far)/2
+  const eave=y+2.02
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/12,b=(i+1)*Math.PI/12
+    const l=axis-r*Math.cos(a),h=eave+1.15*Math.sin(a)
+    const u=axis-r*Math.cos(b),t=eave+1.15*Math.sin(b)
+    f.poly([l,h,far],[u,t,far],[u,t,near],[l,h,near],cloth)
+    f.poly([l,h,near],[u,t,near],[u,t,far],[l,h,far],0xb29571)
+    f.poly([l,eave,far],[u,eave,far],[u,t,far],[l,h,far],cloth)
+  }
+  f.box(axis,eave-.42,span,.42,far,.09,cloth,true)
+  f.text('Sir Lancelot',axis,eave+.06,.52,far+.012,0xa32522)
+  f.box(axis,y-1.75,span,3.33,far-.05,.052,0xb09973,true)
+  f.box(axis,y-.41,span,.17,far,.12,wood,true)
+  for(const s of [-1,1]){
+    const x=axis+s*r
+    for(const d of [near,mid,far])f.box(x,y-1.75,.13,3.82,d+.065,.13,wood,true)
+    f.box(x,eave-.16,.154,.16,far,far-near,cloth,true)
+    for(let j=0;j<11;j++){
+      const point=(i:number,h:number):[number,number,number]=>[x+s*.076,eave-.16-h,near+(j+i)*(far-near)/11]
+      const a=point(0,0),b=point(.5,.13),c=point(1,0)
+      if(s>0)f.poly(c,b,a,a,cloth)
+      else f.poly(a,b,c,c,cloth)
+    }
+    for(const d of [mid,far]){
+      f.box(x+s*.14,eave-.64,.15,.29,d+.08,.16,0x322621,true)
+      f.box(x+s*.14,eave-.6,.16,.19,d+.085,.17,0xeace90,true)
+    }
+    // Braced side rail facing the approach in the June 2016 photograph.
+    for(let i=0;i<3;i++){
+      const l=mid+(far-mid)*i/3,h=l+(far-mid)/3
+      f.box(x,y-1.35,.11,1.13,h,.11,wood,true)
+      for(const t of [-1,1]){
+        const a=y-.77+.39*t,b=y-.77-.39*t
+        const u=x+s*.05
+        f.poly([u,a,l],[u,b,h],[u,b+.096,h],[u,a+.096,l],wood)
+        f.poly([u,a+.096,l],[u,b+.096,h],[u,b,h],[u,a,l],wood)
+      }
+    }
+    f.box(x,y-.22,.163,.09,far,far-mid,wood,true)
+  }
+  for(const d of rows)for(const offset of columns){
+    const x=axis+offset,base=height(f.x+x*f.u-d*f.v,f.z+x*f.v+d*f.u)
+    f.box(x,base-.26,.13,tableTop+.26,d+.065,.13,wood,true)
+    f.box(x,base+tableTop-.06,pair.width,.06,d+pair.depth/2,pair.depth,0x775134,true)
+    for(const {u,y:h} of pair.chairs){
+      const dark=0x30292a
+      f.box(x+u,base+h-.06,.45,.06,d+.23,.46,dark,true)
+      f.box(x+u+Math.sign(u)*.2,base+h,.05,.44,d+.23,.46,dark,true)
+      for(const side of [-1,1])for(const end of [-1,1])f.box(x+u+side*.19,base-.24,.032,h+.24,d+end*.19,.032,dark,true)
+    }
+  }
+}

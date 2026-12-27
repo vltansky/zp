@@ -17,3 +17,8 @@ export const pair:TablePlan={
     cup:[side*.21,-side*.14],napkin:[side*.22,side*.08],outward:[side,0]
   }))
 }
+
+// Keep continuous canopies over both table positions and the door aisle.
+export function terraceCenters(center:number,door:number){
+  return [Math.min(center-2.18,door-1.74),Math.max(center+2.18,door+1.74)] as const
+}
