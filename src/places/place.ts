@@ -40,6 +40,8 @@ export interface Place {
 // Convex footprint. A gable rises from edges 0 and 2 towards the ridge.
 export type Shelter={corners:Point[];floor:number;roof:number;slope?:number}
 export interface Interior {
+  /** Rectangle inside the shell removed from the street surface for a cellar. */
+  groundOpening?:{center:Point;u:number;v:number;width:number;depth:number}
   shelters?:Shelter[]
   floor:(x:number,z:number,previous?:number)=>number|undefined
   ceiling:(x:number,z:number,y:number)=>number|undefined

@@ -194,11 +194,19 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   // Cut both sides of page seams from the same survey frame. Keep the
   // road above the tunnel opaque. Only the covered stair wells are open.
   const wells=cell.covers.filter(d=>d.portal)
-  const cutCap=Math.max(4,4*Math.ceil(wells.length/4))
   const cutRows=wells.flatMap(d=>{
     const [x,z]=d.p[0],a=d.angle!
     return [x,z,Math.cos(a),Math.sin(a),d.portal!.length/2-.06,d.portal!.depth/2-.135,0,0]
   })
+  // Each wall belongs to all pages its footprint touches.
+  for(const b of cell.walls){
+    const opening=w.rooms.get(b)?.groundOpening
+    if(!opening)continue
+    const {center,u,v,width,depth}=opening
+    cutRows.push(...center,u,v,width/2,depth/2,0,0)
+  }
+  const cutCount=cutRows.length/8
+  const cutCap=Math.max(4,4*Math.ceil(cutCount/4))
   const cuts=`
     if(cutCount>0){
       for(int k=0;k<${cutCap};k++){
@@ -227,11 +235,11 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.padCount={value:pads.length}
     shader.uniforms.padRows={value:padData}
     let cutData=emptyCuts
-    if(wells.length){
+    if(cutCount){
       cutData=new Float32Array(cutCap*8)
       cutData.set(cutRows)
     }
-    shader.uniforms.cutCount={value:wells.length}
+    shader.uniforms.cutCount={value:cutCount}
     shader.uniforms.cutRows={value:cutData}
     shader.uniforms.streetWear={value:wear??blankWear}
     shader.uniforms.scans=localColor

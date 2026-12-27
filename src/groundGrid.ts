@@ -443,6 +443,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   }
   for(const b of cell.walls){
     g.beginPath();pointPath(g,b.p,true)
+    // A shader opening hides the soil, but grass placement reads this mask.
+    if(w.rooms.get(b)?.groundOpening){g.fillStyle='#0000c0';g.fill()}
     line(2.25,'#000082');line(1.7,'#0000c0')
     // Connect the reconstructed stair pair to the same mapped lane as the
     // neighbouring entrances. Other branches of the road repaint their own edges.

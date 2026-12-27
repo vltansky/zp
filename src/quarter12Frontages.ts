@@ -1,3 +1,4 @@
+import {virnyiInterior} from './virnyiInterior.ts'
 import {cafeFor} from './cafes.ts'
 import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import type {Face} from './masonry.ts'
@@ -9,12 +10,17 @@ export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lo
   const w=f.length,x=w*stair.center
   const floor=floorAboveStairToe(f.x+x*f.u,f.z+x*f.v,f.u,f.v,grade,stair)
   const wGlass=w-2.46,ribbon=floor+(top-floor)*.63,blue=0x244478
-  f.panel(w/2,bottom,w,top-bottom,0,0xc3bdad,f.batches.stucco,3,.8)
-  f.panel(w/2,floor+.055,wGlass,top-floor-.61,.022,0x435a62)
+  const pub=shops.find(shop=>cafeFor(shop.source)?.id==='virnyi')
+  const cut=pub&&lod<2?virnyiWidth:0
+  f.panel((w-cut)/2,bottom,w-cut,top-bottom,0,0xc3bdad,f.batches.stucco,3,.8)
+  if(cut)f.panel(w-cut/2,floor+2.12,cut,top-floor-2.12,0,0xc3bdad,f.batches.stucco,3,.8)
+  const omit=cut?wGlass/6:0
+  f.panel((w-omit)/2,floor+.055,wGlass-omit,top-floor-.61,.022,0x435a62)
+  if(omit)f.panel(w-wGlass/12-1.23,floor+2.12,omit,top-floor-2.675,.022,0x435a62)
   const cols=6,bay=wGlass/cols,split=(top-floor-3.15)/4
   for(let i=0;i<cols;i++){
     const u=(w-wGlass)/2+(i+.5)*bay
-    if(Math.abs(u-x)>1.22)f.pane(u,floor+.22,bay-.059,2.34,.044,i%12,0x91a5aa)
+    if(Math.abs(u-x)>1.22&&(!cut||i<5))f.pane(u,floor+.22,bay-.059,2.34,.044,i%12,0x91a5aa)
     for(let j=0;j<4;j++){
       f.pane(u,floor+2.73+j*split,bay-.059,split-.058,.046,(i+j+4)%12,0x91b3c0)
     }
@@ -22,7 +28,6 @@ export function metal17aFront(f:Face,bottom:number,top:number,grade:Elevation,lo
   f.box(w/2,ribbon,wGlass,.67,.068,.068,blue)
   f.box(w/2,floor+2.62,wGlass+.48,.22,.59,.62,0x264b7a,true)
   if(lod<2)f.text('O V A L',w*.52,ribbon+.02,.61,.083,0xf2efdf)
-  const pub=shops.find(shop=>cafeFor(shop.source)?.id==='virnyi')
   if(pub){
     const u=w-virnyiWidth/2
     virnyi(f,grade(f.x+u*f.u-.45*f.v,f.z+u*f.v+.45*f.u),lod,pub.name)
@@ -71,13 +76,22 @@ export function metal15aFront(f:Face,y:number,bottom:number,top:number,lod:numbe
 // at the right end of OVAL, outside its raised landing.
 function virnyi(f:Face,y:number,lod:number,name:string){
   const x=f.length-virnyiWidth/2,white=0xf2efdc,wine=0x602936,gold=0xf5cf81
-  f.box(x,y-.46,virnyiWidth,3.24,.185,.21,0xd3d7cd)
+  if(lod<2){
+    const panel=(virnyiWidth-1.56)/2
+    for(const s of [-1,1]){
+      f.box(x+s*(.78+panel/2),y-.46,panel,3.24,.185,.21,0xd3d7cd,true)
+      f.box(x+s*.735,y+.07,.09,2.16,.227,.4,white,true)
+      f.box(x+s*.67,y+.07,.04,2.09,.17,.68,0x839492,true)
+      for(const h of [.08,.58,2.09])f.box(x+s*.67,y+h,.064,.063,.18,.7,white,true)
+    }
+    f.box(x,y+2.16,1.56,.12,.227,.4,white,true)
+    virnyiInterior(f,x,y+.07,lod)
+  }else f.box(x,y-.46,virnyiWidth,3.24,.185,.21,0xd3d7cd)
   f.box(x,y-.23,virnyiWidth,.3,.51,.52,wine)
-  f.box(x,y+.07,1.56,2.16,.227,.12,white)
-  for(const s of [-1,1]){
+  if(lod===2)f.box(x,y+.07,1.56,2.16,.227,.12,white)
+  if(lod===2)for(const s of [-1,1]){
     f.pane(x+s*.354,y+.2,.62,1.86,.243,5,0x839492)
     f.box(x+s*.354,y+.58,.67,.063,.274,.045,white)
-    if(!lod)f.box(x+s*.086,y+.88,.027,.32,.31,.067,0xc7bb94)
   }
   f.box(x,y+2.19,virnyiWidth+.06,.65,.5,.52,white)
   f.panel(x,y+2.24,virnyiWidth,.112,.508,wine)
