@@ -63,7 +63,7 @@ pnpm dev
 
 1. Прочитайте [правила проекта](AGENTS.md). Они одинаковы для людей и агентов.
 2. Найдите код по [карте кода](docs/source-map.md), а историю места — в [заметках по местам](docs/places/README.md) или [указателе](docs/README.md).
-3. Запустите `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, затем `pnpm qa --affected`. Остальные команды — в [списке проверок](docs/checks.md).
+3. Запустите `pnpm typecheck && pnpm lint && pnpm test:affected && pnpm build`, затем `pnpm qa --affected`. Остальные команды — в [списке проверок](docs/checks.md).
 4. Если изменение заметно игроку, добавьте запись: `pnpm change "Коротко українською, що змінилося для гравця."`
 
 Что ещё не сделано — в [открытых вопросах](docs/places.md). Push в `main` [публикует сайт](docs/deploy.md).

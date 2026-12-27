@@ -7,13 +7,13 @@ description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, 
 
 ## Быстрый цикл
 
-1. Проверьте `git status -sb`, `git log -3 --oneline` и наличие нужной правки. В новом дереве выполните `pnpm install --frozen-lockfile`. Для сравнения обновите `git fetch origin main` и сохраните `base=$(git rev-parse origin/main)`. Посмотрите план через `pnpm qa --affected "$base" --dry`. Пустой план не доказывает работоспособность. Подберите профильную проверку по [карте](../../.vs/verify-map/README.md) и `qa/scripts.json`.
+1. Проверьте `git status -sb`, `git log -3 --oneline` и наличие нужной правки. В новом дереве выполните `pnpm install --frozen-lockfile`. Для сравнения обновите `git fetch origin main` и сохраните `base=$(git rev-parse origin/main)`. Посмотрите оба плана через `pnpm test:affected "$base" --dry` и `pnpm qa --affected "$base" --dry`. Если выбор не учитывает вычисленные пути или косвенные зависимости, запустите полный `pnpm test`. Пустой план не доказывает работоспособность. Подберите профильную проверку по [карте](../../.vs/verify-map/README.md) и `qa/scripts.json`.
 2. Для геометрии и данных начните с профильного `node --test qa/<имя>.spec.ts`. Для интерактивной пробы выполните `pnpm qa:live start`, затем `pnpm qa:live status`. Сверьте URL дерева, mobile, stale=false и errorCount=0. После правки выполните `pnpm qa:live reload`, при смене профиля остановите сеанс и запустите с `--mobile`.
 3. Перед сборкой выполните `pnpm qa:live stop` для своего сеанса. Сохраните нужные логи, кадры и отчёты вне dist. Дождитесь завершения читателей dist. Не запускайте сборку одновременно с QA в этом дереве.
 
 ## Проверить кандидата
 
-Выполните [обязательные проверки](../../AGENTS.md#проверки) последовательно на одной ревизии. После `pnpm typecheck && pnpm lint && pnpm test && pnpm build` выполните `pnpm qa --affected "$base"`. Для игры нужен отдельный полный `pnpm guard`. Для графики, управления, памяти и интерфейса добавьте `pnpm mobile`. Проверьте обычный вход без ?qa, машины и прохожих. Запишите SHA, незакоммиченные изменения, коды выхода и пропуски.
+Выполните [обязательные проверки](../../AGENTS.md#проверки) последовательно на одной ревизии. После `pnpm typecheck && pnpm lint && pnpm test:affected "$base" && pnpm build` выполните `pnpm qa --affected "$base"`. Для игры нужен отдельный полный `pnpm guard`. Для графики, управления, памяти и интерфейса добавьте `pnpm mobile`. Проверьте обычный вход без ?qa, машины и прохожих. Запишите SHA, незакоммиченные изменения, коды выхода и пропуски.
 
 ## Если остановилось
 
