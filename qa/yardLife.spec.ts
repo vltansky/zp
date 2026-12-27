@@ -1,14 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {yardPlan} from '../src/yardPlan.ts'
 import {garageFronts} from '../src/garageFronts.ts'
 import {yardTree} from '../src/doorPlan.ts'
 
 test('garden fixtures keep walks and service lanes open after page rebuilds',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   const sites=[]
   for(const c of [...w.cells.values()]){
     const plan=yardPlan(w,c)

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {shopPaving,shopPlots,onShopPlot} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const w=new World(packedCity())
 function atDoor(node:number){
   for(const b of w.city.buildings){
     const fronts=shopfronts.get(b)

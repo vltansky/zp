@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {execFileSync} from 'node:child_process'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 
 const dir = new URL('./', import.meta.url)
@@ -15,7 +16,7 @@ test('every Chrome script is listed in qa/scripts.json for pnpm qa', () => {
 
 test('qa/scripts.json names only existing files with known fields', () => {
   for (const name of listed) assert.ok(existsSync(new URL(name + '.mjs', dir)), name + '.mjs is missing')
-  const fields = new Set(['args', 'timing', 'smoke', 'manual', 'known'])
+  const fields = new Set(['args', 'timing', 'smoke', 'manual', 'known', 'long'])
   for (const [name, entry] of Object.entries(manifest.scripts)) {
     for (const key of Object.keys(entry as object)) assert.ok(fields.has(key), `${name}: unknown field ${key}`)
     if('known' in (entry as object)){
@@ -25,4 +26,12 @@ test('qa/scripts.json names only existing files with known fields', () => {
     }
     assert.ok(![...manifest.modules, ...manifest.tools].includes(name), name + ' is listed twice')
   }
+})
+
+test('parallel QA starts long surveys first and keeps timed checks last',()=>{
+  const plan=(jobs:string)=>execFileSync(process.execPath,[
+    'qa/run.mjs','streaming','roads','retailSurvey','gate','--jobs',jobs,'--dry',
+  ],{encoding:'utf8'}).trim().split('\n').map(line=>line.trim().split(/\s+/)[0])
+  assert.deepEqual(plan('1'),['roads','retailSurvey','gate','streaming'])
+  assert.deepEqual(plan('2'),['retailSurvey','roads','gate','streaming'])
 })

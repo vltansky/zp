@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World, inArea, nearest} from '../src/geography.ts'
 
-const world = new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(), 'base64')).toString()))
+const world = new World(packedCity())
 
 test('the 2016 report at Sobornyi 170 corresponds to separate play and exercise areas', () => {
   const details = world.city.details!

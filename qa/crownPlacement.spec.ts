@@ -2,8 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {crownOffsets} from '../src/crownPlacement.ts'
 import {World,distance,nearest} from '../src/geography.ts'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 
 test('sample the interior of the measured crown without crossing page seams',()=>{
@@ -18,7 +17,7 @@ test('sample the interior of the measured crown without crossing page seams',()=
 
 test('tall verge crowns can fit beside walls without shrinking short trees or crossing entrances',async()=>{
   const {columnWidth}=await import('../src/crownPlacement.ts')
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+  const w=new World(packedCity())
   const x=-652.65,z=-2.25
   assert.ok(w.wall(x,z,15*.22))
   const width=columnWidth(w,x,z,15)
@@ -30,7 +29,7 @@ test('tall verge crowns can fit beside walls without shrinking short trees or cr
 
 test('clipped crowns can reach the grass between the service road and the college walk',async()=>{
   const {crownSites}=await import('../src/crownPlacement.ts')
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+  const w=new World(packedCity())
   for(const [x,z,d] of [[1007.25,120.25,10],[999.25,129.75,9],[5137.25,2839.25,8]]){
     const c=w.near(x,z)
     const points=[...crownSites(w,c,x,z,d,[])]

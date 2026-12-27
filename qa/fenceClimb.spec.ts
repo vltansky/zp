@@ -1,15 +1,14 @@
 import {inGlade} from '../src/oakGlade/plan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {climbReach,type Climb} from '../src/fenceClimb.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 import type {Cell} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const city:City=packedCity()
 const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sichStockade,campusFences,rails,theatre}=await importSource(`
   export {World} from './src/geography.ts'
   export {Player} from './src/motion.ts'

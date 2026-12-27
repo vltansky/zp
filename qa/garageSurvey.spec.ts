@@ -1,8 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {clockwise} from '../src/storefronts.ts'
@@ -13,7 +12,7 @@ test('the complete garage layer has collision, usable gates and finite meshes at
   const {World,buildBuildings}=await importSource(`
     export {World} from './src/geography.ts'
     export {buildBuildings} from './src/buildings.ts'`)
-  const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+  const city:City=packedCity()
   const world=new World(city)
   const blocked=(x:number,z:number,r:number)=>world.wall(x,z,r)
   const rows=(world.city as City).buildings.filter(b=>b.type==='garage'||b.type==='garages')

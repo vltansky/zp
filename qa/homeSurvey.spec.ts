@@ -1,8 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {surveyedHome} from '../src/surveyedHome.ts'
@@ -10,7 +9,7 @@ import {lotBeds,lotBlocked,lots} from '../src/lotFence.ts'
 import type {Cell} from '../src/geography.ts'
 import type {Building,City,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const city:City=packedCity()
 const homes=city.buildings.filter(b=>surveyedHome(b.id))
 const {World,buildBuildings,random,decodeCrowns,yardStem}=await importSource(`
   export {World,random} from './src/geography.ts'

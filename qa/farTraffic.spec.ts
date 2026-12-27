@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {hits,most,Traffic} from '../src/traffic.ts'
@@ -11,7 +10,7 @@ import {finish,runFor} from '../src/startupWork.ts'
 import {nightPower} from '../src/lampGlow.ts'
 
 // The published map: raised decks and signals are not in data/city.json.
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const world=new World(packedCity())
 const traffic=new Traffic(world)
 const roads=finish(farRoads(world,traffic.lanes)),cars=farCars(roads)
 const sobornyi=[2448,1407] as const

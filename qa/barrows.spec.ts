@@ -1,6 +1,5 @@
 import {World,distance,nearest} from '../src/geography.ts'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {barrows,sichBarrows,barrowRise,barrowGrade,stoneCircles,exhibits,uprightStones,circleStones} from '../src/barrows.ts'
@@ -19,7 +18,7 @@ test('nine museum mounds and three beside the Sich taper into the surrounding te
 })
 
 test('stone groups leave the lapidarium spokes and the path beside the cromlech open',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   assert.equal(exhibits.length,12)
   for(const {x,z} of [...exhibits,...uprightStones,...circleStones]){
     for(const e of w.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+.65,String([x,z]))
@@ -29,7 +28,7 @@ test('stone groups leave the lapidarium spokes and the path beside the cromlech 
 })
 
 test('the rebuilt Sich mounds stand clear of the paths and the stockade',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   const stockade=w.city.areas.find(a=>a.type==='palisade')!.p
   for(const {x,z,r} of sichBarrows){
     assert.ok(barrowGrade(x,z)>.5,String([x,z]))

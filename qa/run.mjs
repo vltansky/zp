@@ -9,6 +9,7 @@
 import {execFileSync,spawn} from 'node:child_process'
 import {createWriteStream} from 'node:fs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {availableParallelism,totalmem} from 'node:os'
 import {dirname,join,relative,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
@@ -25,7 +26,10 @@ const dash=argv.indexOf('--')
 const flags=dash<0?argv:argv.slice(0,dash)
 const extra=dash<0?undefined:argv.slice(dash+1)
 const option=name=>{const i=flags.indexOf(name);return i<0?undefined:flags[i+1]&&!flags[i+1].startsWith('--')?flags[i+1]:true}
-const jobs=Number(option('--jobs')??1)
+// Two Chrome instances can overlap long surveys with short checks. Keep
+// smaller hosts and explicitly selected scripts serial unless requested.
+const parallel=option('--affected')&&availableParallelism()>=8&&totalmem()>=16*2**30
+const jobs=Number(option('--jobs')??(parallel?2:1))
 const dry=flags.includes('--dry')
 const named=flags.filter((f,i)=>!f.startsWith('--')&&!['--jobs','--affected'].includes(flags[i-1]))
 
@@ -131,15 +135,19 @@ else{list();process.exit(0)}
 const unknown=[...plan.keys()].filter(n=>!scripts.has(n))
 if(unknown.length){console.error('Not in qa/scripts.json:',unknown.join(', '),'\nRun pnpm qa to list scripts.');process.exit(2)}
 if(!plan.size){console.log('Nothing to run.');process.exit(0)}
-for(const [n,why] of plan)console.log(`  ${n.padEnd(22)} ${why}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
+// Start the longest surveys first so other workers can finish the short
+// checks alongside them. Stable ties retain the requested order.
+const regular=[...plan.keys()].filter(n=>!scripts.get(n).timing)
+const timed=[...plan.keys()].filter(n=>scripts.get(n).timing)
+if(jobs>1)regular.sort((a,b)=>Number(!!scripts.get(b).long)-Number(!!scripts.get(a).long))
+for(const n of [...regular,...timed])console.log(`  ${n.padEnd(22)} ${plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
 if(dry)process.exit(0)
 
 await mkdir(logs,{recursive:true})
 await freshStandalone()
-const names=[...plan.keys()]
 const results=[
-  ...await pool(names.filter(n=>!scripts.get(n).timing),jobs),
-  ...await pool(names.filter(n=>scripts.get(n).timing),1),
+  ...await pool(regular,jobs),
+  ...await pool(timed,1),
 ]
 await writeFile(join(logs,'summary.json'),JSON.stringify({at:new Date().toISOString(),results},null,1))
 const failed=results.filter(r=>r.status==='FAIL')

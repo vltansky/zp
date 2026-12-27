@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,hits} from '../src/traffic.ts'
@@ -9,7 +8,7 @@ import {Chase,away,blocked,bump,close,patience,pursuits} from '../src/games/chas
 import type {Point} from '../src/types.ts'
 import {roadPilot} from './gamePilots.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const world=new World(packedCity())
 
 test('a chase ends in a catch, a loss or a timeout',()=>{
   const r=pursuits[0]

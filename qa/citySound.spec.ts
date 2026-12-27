@@ -35,9 +35,8 @@ test('daylight bird calls follow trees, quiet in rain, at night and after leavin
 test('all roads and destinations resolve to a footfall, benches and stops carry voices, and water crosses a tile seam',async()=>{
   const {soundSources}=await import('../src/soundScene.ts')
   const {World}=await import('../src/geography.ts')
-  const {cityPayload}=await import('../cityPayload.mjs')
-  const {gunzipSync}=await import('node:zlib')
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const {packedCity}=await import('./packedCity.ts')
+  const w=new World(packedCity())
   const sources=soundSources(w,[])
   const chirp=sparrowCalls(w)
   for(const {id,p:[x,z]} of w.city.places){
@@ -233,9 +232,8 @@ test('city sound unlocks on an activation gesture and resumes before its first a
   assert.ok(audioGestures.includes('touchend')&&audioGestures.includes('pointerup')&&audioGestures.includes('keydown'))
   assert.ok(!audioGestures.includes('pointerdown' as never))
   const {World}=await import('../src/geography.ts')
-  const {cityPayload}=await import('../cityPayload.mjs')
-  const {gunzipSync}=await import('node:zlib')
-  const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const {packedCity}=await import('./packedCity.ts')
+  const world=new World(packedCity())
   const calls:string[]=[]
   const g=globalThis as {AudioContext?:unknown}
   const saved=g.AudioContext

@@ -124,7 +124,7 @@
   "realism": {},
   "recessWalk": {},
   "renderBudget": {"timing":true},
-  "retailSurvey": {},
+  "retailSurvey": {"long":true},
   "riverAccess": {},
   "riverWalk": {},
   "roadBlocks": {},

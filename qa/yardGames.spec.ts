@@ -1,13 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {entranceSeats} from '../src/entranceSeats.ts'
 import {yardGames} from '../src/yardGames.ts'
 
 test('courtyard equipment has a clear walk to the door path and never displaces seats',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   const cells=[...w.cells.values()],seats=cells.flatMap(c=>entranceSeats(w,c))
   const counts=new Map<string,number>(),seen=new Set<string>()
   for(const c of cells)for(const site of yardGames(w,c)){

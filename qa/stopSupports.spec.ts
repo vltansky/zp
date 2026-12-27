@@ -1,14 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {clearFootway} from '../src/stopWalks.ts'
 import {boardingPoint,waitingPlaces} from '../src/platformAccess.ts'
 import {footPaths} from '../src/footPaths.ts'
 
 test('every trolley mast leaves the continuous exit from a stop clear, including short connectors',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+  const w=new World(packedCity())
   const cells=[...w.cells.values()]
   const edges=[...new Set(cells.flatMap(c=>c.edges))]
   const poles=edges.flatMap(e=>e.wires?.flatMap(s=>s.poles)??[])

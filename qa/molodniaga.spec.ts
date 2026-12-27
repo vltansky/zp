@@ -1,13 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,nearest} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {poplarGrove} from '../src/khortytsia/molodniaga.ts'
 
 test('four white poplars replace crown peaks on one dry clearing without blocking the beach path',()=>{
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   const c=w.near(-2456,30),grove=poplarGrove(c.i,c.j)!
   assert.equal(grove.trees.length,4)
   assert.equal(poplarGrove(c.i+1,c.j),undefined)

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World} from '../src/geography.ts'
 import {bustle} from '../src/bustle.ts'
 import {bazaars} from '../src/bazaarGrounds.ts'
@@ -9,7 +8,7 @@ import {curbTrade} from '../src/curbPlan.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
 import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const world=new World(packedCity())
 const crowd=([x,z]:Point)=>{
   const f=new FootTraffic(world)
   f.reset({x,z,drive:false,yaw:0})

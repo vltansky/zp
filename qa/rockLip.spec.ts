@@ -1,12 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import type {City} from '../src/types.ts'
 import {lipStones} from '../src/khortytsia/rockLip.ts'
 
 test('low granite projects in separate groups with the same main slabs at distance',()=>{
-  const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+  const city:City=packedCity()
   const arcs=city.islandBanks!.rim.flatMap(([a,b,p,k])=>k==='rock'?[[a,...p,b]]:[])
   assert.ok(arcs.length>60)
   const close=arcs.flatMap(p=>lipStones(p,0))

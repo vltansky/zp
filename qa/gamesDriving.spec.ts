@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {rounds,Trip} from '../src/games/delivery.ts'
@@ -15,7 +14,7 @@ import {barge,quay} from '../src/games/crane.ts'
 import {booth,boothPoint} from '../src/games/kioskScene.ts'
 import {parkPilot,planPark,roadPilot,yardFree} from './gamePilots.ts'
 
-const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const city=packedCity()
 const world=new World(city)
 
 test('every delivery point is a free kerb on a mapped road and the legs are joined legally',()=>{

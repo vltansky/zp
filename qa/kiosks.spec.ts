@@ -6,15 +6,14 @@ import {round} from '../src/detailPlay.ts'
 import {hospitalWalk,kioskPlans} from '../src/kioskPlans.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {drawKiosk,kioskSetting} from '../src/kiosk.ts'
 import {kioskType,shawarmaKiosks,type KioskType} from '../src/kioskTypes.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const w=new World(packedCity())
 const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.kind==='kiosk').map(d=>({c,d})))
 
 test('kiosk trades follow size, stops and rows and stay stable',()=>{

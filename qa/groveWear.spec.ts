@@ -1,3 +1,4 @@
+import {packedCity} from './packedCity.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -9,7 +10,7 @@ import {groveWear} from '../src/groveWear.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const world=new World(packedCity())
 
 // Class: surveyed yard crowns by typed avenue homes (docs/places/grove-wear.md).
 // Closed-canopy trees wear the grass to earth; open ones get a lighter scuff.

@@ -1,14 +1,13 @@
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {coveStones} from '../src/khortytsia/sovutynaShallows.ts'
 import {Player} from '../src/motion.ts'
 import {World} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+const city:City=packedCity()
 const w=new World(city)
 
 test('the river stays level at both banks, including under the floating arm',()=>{

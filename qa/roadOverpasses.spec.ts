@@ -1,7 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,distance,isDrive,nearest,type Edge} from '../src/geography.ts'
 import {velycharaBanks} from '../src/places/terrain/velychara.ts'
 import {Player} from '../src/motion.ts'
@@ -9,7 +8,7 @@ import {Traffic,type Motorist} from '../src/traffic.ts'
 import {roadCrossings,roadClear,roadSlab,walkSlab} from '../src/roadOverpasses.ts'
 import type {Point,Road} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const w=new World(packedCity())
 const edges=new Map<Road,Edge[]>()
 for(const c of w.cells.values())for(const e of c.edges)if(e.r.bridge){
   const list=edges.get(e.r)??edges.set(e.r,[]).get(e.r)!

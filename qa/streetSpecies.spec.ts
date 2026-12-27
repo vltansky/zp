@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {World,isDrive,nearest} from '../src/geography.ts'
 import {roadsideSpecies,viewedStreets} from '../src/streetSpecies.ts'
 import streetCrowns from '../data/streetCrowns.json' with {type:'json'}
@@ -73,7 +72,7 @@ test('added street trees stand on a viewed verge, apart and off the carriageway'
 })
 test('added street trees leave pavements, stops and the Poliak walk passable',()=>{
   // The shipped map: its splits and additions decide where pavements run.
-  const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const w=new World(packedCity())
   const clear=(p:Point,a:Point,b:Point)=>{
     const q=nearest(...p,a,b)
     return Math.hypot(p[0]-q[0],p[1]-q[1])>=1
