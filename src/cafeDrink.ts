@@ -85,6 +85,12 @@ export function cafeDrink(){
       for(const m of materials)m.dispose()
     },
     stand(){seat=undefined;t=0;c=0;poured=0;group.visible=false;cake.clear()},
+    round(){
+      if(!seat)return
+      // Pour when the glasses come back down, even if a sip is in progress.
+      poured=Math.max(cheerTime,t?sipTime-t+.1:0)
+      cake.serve(seat)
+    },
     sip():Sip{
       if(!seat)return 'busy'
       if(t>0||c>0||poured>0)return 'busy'

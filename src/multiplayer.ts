@@ -1,3 +1,5 @@
+import type {Point} from './types.ts'
+import {pinMessage,readPin,toastPair} from './together.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
 import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
@@ -51,7 +53,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>display(name))
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
-  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
+  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
   let timedOut=false
@@ -176,10 +178,68 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else connect()
   }
   const chat=cityChat(ui,send,toggle)
+  // Use the existing ordered transport without touching the pending chat draft.
+  let offered:{from:string;point:Point;until:number}|undefined
+  let pendingPin=0,pinTimeout=0
+  function companion(name:string){
+    const b=bodies.get(name),p=ui.player
+    if(!b||!chat.allows(name))return false
+    if(p.seat)return seatAtPose(seats,b)?.table===p.seat.table
+    if(rides.driver)return name===rides.driver||b.ride?.code===code(rides.driver)
+    return (p.drive||!!p.craft?.active)&&b.ride?.code===code(self)
+  }
+  function finishPin(ok:boolean){
+    clearTimeout(pinTimeout)
+    pendingPin=0
+    ui.toast(ok?'Точку надіслано · друзі можуть прийняти її на мапі':'Точку не доставлено. Спробуйте ще раз.')
+  }
+  const available=()=>!!(tabs||chatOn&&socket)&&[...bodies.keys()].some(companion)
+  ui.crew={
+    available,
+    share(point){
+      if(!available()||waiting||pendingPin)return false
+      const text=pinMessage(point)
+      if(!readPin(text,ui.atlas.city.bounds))return false
+      if(tabs){
+        if(!tabs.chat(++request,text))return false
+        finishPin(true)
+      }else{
+        if(!socket||!ready(performance.now()))return false
+        pendingPin=++request
+        try{post(socket,JSON.stringify({type:'chat',text,id:pendingPin}))}
+        catch{pendingPin=0;return false}
+        pinTimeout=window.setTimeout(()=>finishPin(false),6000)
+      }
+      return true
+    },
+    offered(take=false){
+      const pin=offered
+      if(!pin)return
+      const valid=performance.now()<pin.until&&companion(pin.from)
+      if(!valid||take)offered=undefined
+      if(valid)return {name:display(pin.from),point:pin.point}
+    }
+  }
+  let pair=toastPair()
+  function raise(name:string){
+    const seat=ui.player.seat
+    if(!seat||!ui.drink||name&&!companion(name))return false
+    const friend=pair(seat,name,performance.now())
+    if(!friend||!companion(friend))return false
+    ui.drink.round()
+    actors.round(friend)
+    ui.toast('Будьмо разом · '+display(friend)+(seat.drink==='coffee'?' · ще кава й торт!':' · ще по келиху!'))
+    return true
+  }
+  ui.toastTogether=()=>raise('')
   ui.onNick=()=>show()
   function stop(next:Link,reconnecting=false){
     clearTimeout(retry)
     clearTimeout(ack)
+    clearTimeout(pinTimeout)
+    pendingPin=0
+    offered=undefined
+    pair=toastPair()
     rides.lost()
     retry=waiting=0
     const old=socket
@@ -244,6 +304,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='leave'){
       roster(peers,event,self)
       moor(event.name)
+      if(offered?.from===event.name)offered=undefined
       bodies.delete(event.name)
       hosts.delete(event.name)
       crowd.forget(event.name)
@@ -255,9 +316,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
       const pose:Rider=readRide(event)
-      const me=ui.player.seat,cheered=bodies.get(event.name)?.cheer,them=seatAtPose(seats,pose)
+      const me=ui.player.seat,prev=bodies.get(event.name),them=seatAtPose(seats,pose)
+      const cheered=prev&&prev.seat===pose.seat?prev.cheer:undefined
       if(me&&them&&event.cheer!==undefined&&cheered!==undefined&&event.cheer!==cheered&&me.table===them.table){
-        ui.toast(event.name+': Будьмо!')
+        if(!raise(event.name))ui.toast(event.name+': Будьмо!')
         clink(ui.audio,sound.muted)
       }
       if(!pose.hull)moor(event.name)
@@ -281,6 +343,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
+      if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
       if(event.id===waiting&&(event.type==='reject'||event.name===self)){
         clearTimeout(ack)
         waiting=0
@@ -288,6 +351,16 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
+        if(event.text.startsWith('📍 Маршрут ')){
+          const point=readPin(event.text,ui.atlas.city.bounds)
+          if(point){
+            if(companion(event.name)){
+              offered={from:event.name,point,until:performance.now()+90000}
+              ui.toast(display(event.name)+' пропонує маршрут · відкрийте мапу',4200)
+            }
+            return
+          }
+        }
         chat.append(event.name,event.text,event.name===self,display(event.name))
       }
     }

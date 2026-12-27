@@ -32,7 +32,7 @@ const source=`
     const player={x:seat.x,y:world.height(seat.x,seat.z),z:seat.z,yaw:seat.yaw,drive:false,model:0,world,seat}
     drink.sit(seat)
     cam.position.set(seat.x,seat.y+1,seat.z)
-    window.ui={player,drink,traffic:false,paused:false,release(){},toast(t){toasts.push(t)},company:()=>[]}
+    window.ui={player,drink,atlas:{city},traffic:false,paused:false,release(){},toast(t){toasts.push(t)},company:()=>[]}
     window.scene=new T.Scene()
     window.session=multiplayer(ui,crowd,scene,cam,[new T.Group()],body,clips,()=>false)
     let now=0
@@ -62,6 +62,14 @@ await withBrowser(async browser=>{
     },{others,count:tab===next?0:2},{timeout:10000})
   }
   const [host,...guests]=friends
+  const point=[Math.round(host.seat.x),Math.round(host.seat.z)]
+  assert.equal(await host.page.evaluate(p=>ui.crew.share(p),point),true)
+  for(const {page} of guests){
+    await page.waitForFunction(()=>!!ui.crew.offered())
+    assert.deepEqual(await page.evaluate(()=>ui.crew.offered(true).point),point)
+    assert.equal(await page.evaluate(()=>ui.crew.offered()),undefined)
+  }
+  assert.equal(await next.page.evaluate(()=>ui.crew.offered()),undefined)
   await host.page.evaluate(()=>{ui.drink.sip();tick()})
   for(const {page} of guests){
     await page.waitForFunction(()=>{
@@ -70,10 +78,20 @@ await withBrowser(async browser=>{
     },null,{timeout:5000})
   }
   for(const {page} of all)await page.evaluate(()=>{for(let i=0;i<12;i++)tick()})
-  await host.page.evaluate(()=>{ui.drink.cheer();tick()})
+  await host.page.evaluate(()=>{ui.drink.cheer();ui.toastTogether();tick()})
   for(const {page} of guests){
     await page.waitForFunction(()=>{tick();return toasts.some(t=>t.endsWith(': Будьмо!'))},null,{timeout:5000})
   }
+  // Answer the existing toast. Only these two receive the refill.
+  assert.equal(await guests[0].page.evaluate(()=>{
+    if(!ui.drink.cheer())return false
+    const matched=ui.toastTogether()
+    tick()
+    return matched
+  }),true)
+  await host.page.waitForFunction(()=>{tick();return toasts.some(t=>t.startsWith('Будьмо разом'))})
+  assert.equal(await host.page.evaluate(()=>{for(let i=0;i<10;i++)tick();return ui.drink.level}),1)
+  await guests[1].page.waitForFunction(()=>toasts.filter(t=>t.endsWith(': Будьмо!')).length===2)
   await host.page.evaluate(()=>{ui.player.seat=undefined;ui.player.x+=1;tick()})
   for(const {page} of [...guests,next]){
     await page.waitForFunction(()=>{
@@ -83,7 +101,7 @@ await withBrowser(async browser=>{
     assert.equal(await page.evaluate(()=>ui.company().length),page===next.page?0:1)
     // The maps mark everyone, wherever they are.
     assert.deepEqual(await page.evaluate(()=>ui.others().map(o=>[typeof o.name,Number.isFinite(o.x+o.y+o.z+o.yaw),o.drive])),Array(3).fill(['string',true,false]))
-    assert.equal(await page.evaluate(()=>toasts.filter(t=>t.endsWith(': Будьмо!')).length),page===next.page?0:1)
+    assert.equal(await page.evaluate(()=>toasts.filter(t=>t.endsWith(': Будьмо!')).length),page===next.page?0:page===guests[1].page?2:1)
   }
   assert.deepEqual(all.flatMap(t=>t.errors),[])
   console.log('PASS three at Dumka and a neighbouring table: poses, sip, toast, company, stand up')

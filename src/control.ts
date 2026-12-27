@@ -24,6 +24,7 @@ import {damArrival} from './damba.ts'
 import {walkGuide,polyakWalk} from './polyakWalk.ts'
 import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
+import {convoy} from './together.ts'
 import {Atlas} from './map.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
@@ -190,6 +191,14 @@ export class Controls{
   smoke?:Smoking
   // Other players seated at the same or the next table, from multiplayer.
   company:()=>string[]=()=>[]
+  toastTogether?:()=>boolean
+  crew?:{
+    available:()=>boolean
+    share:(point:Point)=>boolean
+    offered:(take?:boolean)=>{name:string;point:Point}|undefined
+  }
+  private convoy=convoy()
+  private findPeer=(id:string)=>this.others().find(o=>o.peer===id)
   // Other players anywhere in the city, from multiplayer.
   others:()=>readonly MapPerson[]=()=>[]
   private stopNames?:Map<number,string>
@@ -245,7 +254,7 @@ export class Controls{
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><select id="mapGroup" aria-label="Категорія місць"><option value="main">Основні місця</option><option value="culture">Пам’ятки й розваги</option><option value="food">Кафе та їжа</option><option value="market">Ринки</option></select><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
-    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
+    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="followPeer" hidden>Слідувати за гравцем</button><button id="sharePin" hidden>Поділитися точкою</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
     <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" data-short="'+t.short+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
@@ -277,6 +286,7 @@ export class Controls{
     <label>Станція<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
+    <p><b>Разом у місті.</b> На мапі виберіть гравця, щоб їхати чи летіти за ним. У транспорті й за столиком можна поділитися точкою. Натисніть «Будьмо!» з різницею до 3 секунд, щоб обом долили напої.</p>
     <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
@@ -363,6 +373,7 @@ export class Controls{
       telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
+        this.mapCompany()
         atlas.fit();atlas.render()
         // The selected destination may be below the fold on a deep link.
         el('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
@@ -526,7 +537,11 @@ export class Controls{
     for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,fullBtn)
     window.addEventListener('resize',fullBtn)
     const group=el<HTMLSelectElement>('mapGroup')
-    const select=(p:Place)=>{
+    let leader:string|undefined
+    const select=(p:Place,peer?:string)=>{
+      leader=peer
+      el('followPeer').hidden=!leader
+      el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
       if(group.value!=='main'&&atlas.city.places.includes(p)){
         group.value='main'
@@ -624,12 +639,33 @@ export class Controls{
         this.mode();places.close();menu.close()
       })
     }
-    el('mark').onclick=()=>{
-      telemetry?.used('goal','set')
+    const destination=():Point=>{
       const p=atlas.selection
       const spot=p.id.startsWith('poi/')?arrivalSpot(player.world,p.target,false):undefined
-      atlas.goal=spot?[spot.x,spot.z]:p.p
+      return spot?[spot.x,spot.z]:p.p
+    }
+    const mark=(point:Point)=>{
+      telemetry?.used('goal','set')
+      atlas.goal=point
       places.close();settings.close();menu.close()
+    }
+    el('mark').onclick=()=>mark(destination())
+    el('followPeer').onclick=()=>{
+      if(!leader)return
+      const who=this.findPeer(leader)
+      if(!who){el('note').textContent='Гравець уже вийшов із міста.';return}
+      const point:Point=[who.x,who.z]
+      this.convoy.start(leader,point)
+      mark(point)
+    }
+    el('sharePin').onclick=()=>{
+      const point=destination()
+      if(this.crew?.share(point))mark(point)
+      else el('note').textContent='Не вдалося надіслати точку. Спробуйте ще раз.'
+    }
+    el('takePin').onclick=()=>{
+      const pin=this.crew?.offered(true)
+      if(pin)mark(pin.point)
     }
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Вулиці':'Супутник';atlas.render()}
@@ -653,6 +689,10 @@ export class Controls{
       if(this.memoryTap){this.memoryTap(tap);return}
       const place=atlas.hit(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
+      if(who?.peer){
+        select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:'Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.'},who.peer)
+        return
+      }
       if(place){select(place);return}
       if(caller){
         const [x,z]=caller.p
@@ -660,7 +700,12 @@ export class Controls{
         return
       }
       const [l,t,r,b]=atlas.city.bounds
-      if(p[0]<l||p[0]>r||p[1]<t||p[1]>b||player.world.wall(...p,.4)||player.world.wet(...p)){
+      const inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
+      if(inside&&player.craft?.active&&player.world.wet(...p)){
+        select({id:'water',name:'На воді',current:'На воді',p,target:[p[0],p[1]-12],note:'Точка для навігації на воді.'})
+        return
+      }
+      if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
         el('note').textContent='Виберіть вільне місце на суші. Попередня точка залишається вибраною.';return
       }
       const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
@@ -909,7 +954,7 @@ export class Controls{
       if(this.paused||!player.seat||!this.drink?.cheer())return
       const names=this.company()
       telemetry?.used('cafe',names.length?'cheer-together':'cheer')
-      this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
+      if(!this.toastTogether?.())this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
       // The glass across the table rings only with someone sitting there.
       if(names.length)clink(this.audio,sound.muted)
     }
@@ -1289,6 +1334,13 @@ export class Controls{
     this.sky.hour=next
     this.showHour()
   }
+  private mapCompany(){
+    const pin=this.crew?.offered(),take=el('takePin')
+    const share=el('sharePin'),hide=!this.crew?.available()
+    if(share.hidden!==hide)share.hidden=hide
+    if(take.hidden===!!pin)take.hidden=!pin
+    if(pin)this.shown.text('takePin','Прийняти точку · '+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
+  }
   toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
     this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},ms)
@@ -1296,7 +1348,7 @@ export class Controls{
   frame(dt:number,now:number,cars:Motorist[]=[],trams:readonly Vehicle[]=[]){
     const p=this.player,atlas=this.atlas
     const has=(key:string)=>Number(this.keys.has(key))
-    if(el<HTMLDialogElement>('places').open)atlas.showPeople(now)
+    if(el<HTMLDialogElement>('places').open){atlas.showPeople(now);this.mapCompany()}
     if(this.paused&&!this.photo.active&&this.thumb.id!==undefined)this.release()
     const pad=this.gamepad(dt)
     const keys=keyDrive(this.keys,!this.photo.active&&!this.operator),driving=p.drive&&!this.photo.active&&!this.operator
@@ -1480,6 +1532,7 @@ export class Controls{
     const gaming=document.body.classList.contains('gaming')
     // A pin set at the wheel gets a road route. On foot it stays a straight
     // line, and a game brings its own.
+    const following=this.convoy.update(atlas,now,this.findPeer)
     let way=p.drive&&atlas.goal&&!atlas.walk&&!gaming?this.gps.frame(pos,p.yaw,atlas.goal,now):undefined
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     else if(!gaming){
@@ -1497,7 +1550,7 @@ export class Controls{
       const previous=atlas.goal!
       this.trip.visit(!!way?.arrived,distance(pos,previous))
       if(previous!==atlas.goal)way=undefined
-    }else if(!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
+    }else if(!following&&!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
       telemetry?.used('goal','reached')
       this.toast('Ви на місці'+(way&&way.walk>25?' · далі пішки '+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
@@ -1512,6 +1565,7 @@ export class Controls{
         pose='rotate('+(Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view)+'rad)'
       }
       this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>ще '+left+'</small>')+
+        (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
         (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
       el('goal').querySelector('svg')!.style.transform=pose
     }

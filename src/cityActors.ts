@@ -229,7 +229,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const m=actors.get(name)?.motion
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
-  return {group,receive,frame,leave,pace,swimmers,vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
+  return {group,receive,frame,leave,pace,swimmers,
+    round(name:string){actors.get(name)?.drink?.round()},
+    vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
     for(const key of actors.keys())leave(key)
     vessels.length=0
     for(const tag of labels.values())tag.remove()
