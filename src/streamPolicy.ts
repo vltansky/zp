@@ -90,8 +90,8 @@ export const streetReach=(mobile:boolean,quality:number,scale:number)=>
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
-// nearLimit caps the full-detail band, as on handheld devices.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1,limit=Infinity){
+// nearLimit caps the circular detail band outside the driving corridor.
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1,limit=Infinity,driving=false){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const s=MathUtils.clamp(reachScale,.5,1)
@@ -105,19 +105,32 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
   const close=low?closeFacades(world,x,z):none
   // A promoted frontage keeps full architecture until we are clearly past it.
   const wide=low?closeFacades(world,x,z,hold):none
-  const detail=Math.min([130,168,194][quality],nearLimit),edge=reach+hold
+  const detail=Math.min([130,168,194][quality],nearLimit)
+  // The ordinary view ends at radius + 52. Build actual street pages
+  // beyond it along the road, including when the driver looks sideways.
+  const handheld=Number.isFinite(nearLimit)
+  const lead=driving&&!altitude?size*(handheld?1:1.5)*s:0
+  const roadEnd=radius+52+lead
+  const edge=Math.max(reach,lead?roadEnd:0)+hold
   for(let i=Math.floor((x-edge)/size);i<=(x+edge)/size;i++)for(let j=Math.floor((z-edge)/size);j<=(z+edge)/size;j++){
     const dx=(i+.5)*size-x,dz=(j+.5)*size-z,d=Math.hypot(dx,dz)
     const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/(d||1)
     const k=key(i,j),prev=pages.get(k)
     if(d>limit+(prev&&limit?hold:0))continue
     const near=close.has(k)||prev?.architecture===0&&prev.lod>0&&wide.has(k)
-    if(!near&&rectDistance(x,z,i,j)>=anchor&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
-    const lod=lodAt(altitude?Math.hypot(d,altitude):d,detail,prev?.lod)
-    // A passenger looking sideways still needs the next strip along
-    // the bus route. Only worker prefetch uses the travel direction.
-    const forward=(dx*east-dz*north)/(d||1)
-    if(lod===1&&forward>.45&&d-detail<stride*1.5*forward){
+    const along=dx*east-dz*north
+    const lateral=Math.abs(dx*north+dz*east)
+    const road=lead>0&&along>0
+    const margin=prev?hold:0
+    const aheadOfCar=road&&lateral<size+margin&&d<=roadEnd+margin
+    if(!aheadOfCar&&!near&&rectDistance(x,z,i,j)>=anchor&&!wanted(d,facing,across(x+dx,z+dz),radius,reach,!!prev))continue
+    // The nearest corner can be 91 m closer than the centre. Allow for
+    // that and a 20 m planning stride before shoots become visible at 120 m.
+    const onRoute=road&&lateral<size*Math.SQRT1_2+(prev?.lod===0?hold:0)
+    const full=onRoute?Math.max(detail,handheld?220:240):detail
+    const lod=lodAt(altitude?Math.hypot(d,altitude):d,full,prev?.lod)
+    const forward=along/(d||1)
+    if(lod===1&&forward>.45&&d-full<stride*1.5*forward){
       ahead.push({i,j,lod:0,architecture:0,priority:d})
     }
     keep.add(k)
@@ -125,7 +138,10 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     // street furniture keep the original budget on remote owner tiles.
     const architecture=near?0:lod
     if(!prev||prev.lod!==lod||prev.architecture!==architecture){
-      queue.push({i,j,lod,architecture,priority:priority(x,z,i,j,yaw,near,!!prev)})
+      // Don't put a full-detail upgrade on the road behind distant scenery
+      // just because the tile already has a coarse representation.
+      const rank=priority(x,z,i,j,yaw,near,!!prev)
+      queue.push({i,j,lod,architecture,priority:aheadOfCar?Math.min(rank,Math.max(anchor,d*.6)):rank})
     }
   }
   return {keep,queue,ahead}

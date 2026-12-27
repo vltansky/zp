@@ -798,7 +798,9 @@ async function start(){
       district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying,overlook.landingCandidate)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
-      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,p.trip?p.yaw:undefined,vessels.altitude,device.mobile?budget.reach:1,vessels.flying)
+      const driving=p.drive&&!vessels.active
+      const travel=driving?p.yaw+(p.speed<-.15?Math.PI:0):p.trip?p.yaw:undefined
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,device.mobile?budget.reach:1,vessels.flying,driving)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
         const car=p.trip?.car
         district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)

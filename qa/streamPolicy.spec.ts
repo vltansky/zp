@@ -278,3 +278,45 @@ test('mobile medium streams fewer distant pages while retaining the nearby stree
   assert.equal(streetReach(true,2,1),1)
   assert.equal(streetReach(true,1,.62),.62)
 })
+
+test('driving builds distant crowns along the road even while looking backwards',()=>{
+  const drive=(heading:number)=>select(world,new Map(),64,64,Math.PI,1,heading,Infinity,0,1,Infinity,true)
+  const walk=select(world,new Map(),64,64,0,1)
+  const forward=drive(0),reverse=drive(Math.PI)
+  assert.ok(!walk.keep.has(key(0,-5)))
+  assert.equal(forward.queue.find(r=>r.i===0&&r.j===-5)?.lod,2)
+  assert.ok(!forward.keep.has(key(0,-6)))
+  assert.ok(!forward.keep.has(key(5,0)))
+  assert.ok(reverse.keep.has(key(0,5)))
+  assert.ok(!reverse.keep.has(key(0,-5)))
+  const flight=select(world,new Map(),64,64,0,1,0,Infinity,80)
+  assert.deepEqual(select(world,new Map(),64,64,0,1,0,Infinity,80,1,Infinity,true),flight)
+})
+
+test('drive prefetch leads full crown upgrades and never outranks collision anchors',()=>{
+  const pages=new Map([[key(0,-2),{lod:1 as const,architecture:1 as const}]])
+  for(const cap of [130,Infinity]){
+    const at=(z:number)=>select(world,pages,64,z,0,1,0,cap,0,1,Infinity,true)
+    const edge=(cap===130?220:240)-192
+    assert.ok(at(edge+10).ahead.some(r=>r.i===0&&r.j===-2))
+    const upgrade=at(edge-10).queue.find(r=>r.i===0&&r.j===-2)!
+    assert.equal(upgrade.lod,0)
+    assert.ok(upgrade.priority>=anchor&&upgrade.priority<urgent)
+    assert.ok(!select(world,pages,64,edge-10,0,1,0,cap).queue.some(r=>r.i===0&&r.j===-2))
+  }
+})
+
+test('a diagonal drive keeps the extra pages confined to the road on phones and desktop',()=>{
+  for(const cap of [130,Infinity])for(const scale of [.62,1]){
+    const yaw=Math.PI/4
+    const walk=select(world,new Map(),0,0,yaw,1,yaw,cap,0,scale)
+    const drive=select(world,new Map(),0,0,yaw,1,yaw,cap,0,scale,Infinity,true)
+    const extra=drive.queue.filter(r=>!walk.keep.has(key(r.i,r.j)))
+    assert.ok(extra.length>0&&extra.length<=6)
+    for(const {i,j} of extra){
+      assert.ok(i>j)
+      assert.ok(Math.abs(i+j+1)*Math.SQRT1_2<1)
+    }
+    for(const k of walk.keep)assert.ok(drive.keep.has(k))
+  }
+})

@@ -211,16 +211,16 @@ export class District{
     this.airborne=up
     return up
   }
-  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false){
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false,driving=false){
     const up=this.fly(x,z,travel,altitude,flying)
     if(!up)reachScale=streetReach(device.mobile,quality,reachScale)
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*4),quality,Math.round(altitude/(up?16:32)),up,Math.round(reachScale*100)].join(',')
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*(driving?10:4)),quality,Math.round(altitude/(up?16:32)),up,driving,Math.round(reachScale*100)].join(',')
     if(this.last===id)return
     this.last=id
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying))
     if(this.map&&!up)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
@@ -469,8 +469,8 @@ export class District{
   // The opening car may snap to a different lane and heading. Prepare
   // the actual driving queue before the chase and overhead GPU draws.
   // Leave any unfinished generator in place for the first live frame.
-  async warmStart(p:{x:number;z:number;yaw:number},quality:number){
-    this.update(p.x,p.z,p.yaw,quality)
+  async warmStart(p:{x:number;z:number;yaw:number;drive?:boolean},quality:number){
+    this.update(p.x,p.z,p.yaw,quality,p.yaw,0,1,false,p.drive)
     const deadline=performance.now()+3000
     while(this.queue.length&&performance.now()<deadline){
       // Use the startup worker deadline without limiting warmup to urgent pages.
@@ -482,10 +482,10 @@ export class District{
   // buildings. Recheck the pose after each yield, including shader warmup.
   // Cap total wait so continuous driving or a failed district pack cannot
   // livelock handoff progress.
-  async follow(p:{x:number;z:number;yaw:number},quality:number){
+  async follow(p:{x:number;z:number;yaw:number;drive?:boolean},quality:number){
     const deadline=performance.now()+4000
     while(performance.now()<deadline){
-      this.update(p.x,p.z,p.yaw,quality)
+      this.update(p.x,p.z,p.yaw,quality,p.yaw,0,1,false,p.drive)
       if(!this.queue.length||this.queue[0].priority>urgent)return
       const waiting=this.packs.request(this.queue[0])
       if(waiting){
