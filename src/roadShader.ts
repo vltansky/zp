@@ -74,7 +74,11 @@ export const roadShader=`
    bandWear=wear.r*gritVar*(1.-smoothstep(23.,38.,camDist));
    bitumen=mix(road*1.19,aggregate,.51);
    bitumen=mix(bitumen,exposed,.18+.25*roughPatch);
-   bitumen*=1.-.24*bandWear-.32*gritEdge;
+   // Keep aggregate visible between polished wheel tracks and collect
+   // loose fines at the shoulder without another texture lookup.
+   float fines=clamp((aggregate.g-.12)*1.9,-.13,.16);
+   bitumen*=1.-.36*bandWear-.4*gritEdge+fines*(1.-.65*bandWear);
+   bitumen+=vec3(.066,.046,.024)*gritEdge*(1.-damp);
    // Dark broken cores and exposed stone at the lip share the existing grit mask.
    spall=smoothstep(.71,.89,wear.g+clamp(aggregate.g,-.08,.08))*(1.-smoothstep(22.,38.,camDist));
    bitumen=mix(bitumen,bitumen*.48+exposed*.12,spall);

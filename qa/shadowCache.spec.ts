@@ -114,3 +114,23 @@ test('a step along the street spreads the distant shadow over frames and swaps i
   at(4824,true)
   assert.equal(frame()[0].names.length,11)
 })
+
+test('weaving across a cell boundary keeps the far map until a committed turn',()=>{
+  const {cascade,dir,far,frame}=stage()
+  const at=(x:number,revision=1,whole=false)=>cascade.frame(new T.Vector3(x,0,0),dir,revision,true,whole)
+  at(0)
+  frame()
+  for(const x of [11,13,11,13,-11,-13]){
+    at(x)
+    assert.equal(far.light.shadow.needsUpdate,false)
+  }
+  at(16)
+  assert.ok(far.gradual)
+  for(const _ of far.slices)frame()
+  at(11)
+  assert.equal(far.light.shadow.needsUpdate,false)
+  at(11,2)
+  assert.ok(far.light.shadow.needsUpdate,'new geometry still invalidates the map')
+  at(11,2,true)
+  assert.equal(far.light.target.position.x,0,'reference captures snap exactly')
+})

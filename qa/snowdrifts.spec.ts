@@ -2,7 +2,7 @@ import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {Mesh} from 'three'
-import {crest,snowdrifts} from '../src/snowdrifts.ts'
+import {crest,ploughHeight,snowdrifts} from '../src/snowdrifts.ts'
 import {distance,isDrive,nearest,type World} from '../src/geography.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
@@ -10,6 +10,18 @@ import {Player} from '../src/motion.ts'
 const {world}=surveyWorld
 const drifts=snowdrifts(world,()=>false)
 const lay=(x:number,z:number)=>{do drifts.frame({x,z},50);while(drifts.busy)}
+
+test('road banks alternate low sightlines and ploughed heaps on both road sizes',()=>{
+  for(const z of [-448,0,500]){
+    const profile=Array.from({length:150},(_,x)=>ploughHeight(x,z,true))
+    assert.ok(profile.filter(h=>h<.35).length>=20)
+    assert.ok(profile.some(h=>h>1))
+    for(const [x,h] of profile.entries()){
+      assert.ok(h>0&&h<1.5)
+      assert.ok(ploughHeight(x,z,false)<h)
+    }
+  }
+})
 
 test('a bank fades out before a gap and never stands in it',()=>{
   const free=[...Array(12).fill(true),false,...Array(12).fill(true)]

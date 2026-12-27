@@ -47,6 +47,14 @@ export function crest(free:readonly boolean[],high:(i:number)=>number,openStart=
   return gap.map((g,i)=>i>0&&i<n-1&&g>0?high(i)*smooth((g-.5)/2.6):0)
 }
 
+// A plough leaves low stretches between heaps. Sample at the kerb, so
+// both interaction depth and every mesh LOD follow the same crest.
+export function ploughHeight(x:number,z:number,big:boolean){
+  const pile=lump(x*.11+19,z*.11)
+  const broken=lump(x*.34,z*.34+8)
+  return (big?1.15:.86)*(.12+.88*smooth((pile-.22)*1.8))*(.65+.55*broken)
+}
+
 export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boolean){
   const group=new T.Group(),tiles=new Map<number,Tile>(),eyeAt={value:new T.Vector2()}
   group.name='Snowdrifts'
@@ -231,7 +239,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         if(road){
           const big=e.r.w>=6.5,{a,b}=kerbRun(e,side)
           yield* bank(a,b,side,-.32,big?[1.25,.9,.6]:[.85,.55],
-            (x,z)=>big?.72+.85*lump(x*.16,z*.16):.55+.6*lump(x*.2+40,z*.2),1,clear,!first,!final)
+            (x,z)=>ploughHeight(x,z,big),1,clear,!first,!final)
         }else{
           const w=Math.min(e.r.w,6)/2,ux=(e.b[0]-e.a[0])/e.len,uz=(e.b[1]-e.a[1])/e.len
           const move=(p:Point):Point=>[p[0]-uz*side*w,p[1]+ux*side*w]

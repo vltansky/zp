@@ -67,6 +67,11 @@ function casterDiameter(mesh:T.Mesh){
   if(d>0)diameters.set(mesh,d)
   return d
 }
+// Keep a small overlap between adjacent cells. Steering across a boundary
+// should not restart six slices. Exact captures and map views stay grid-aligned.
+function follow(value:number,centre:number,grid:number,hold:boolean){
+  return hold&&Math.abs(value-centre)<=grid*.625?centre:Math.round(value/grid)*grid
+}
 // One redraw is several hundred draw calls. While driving, ShadowCache draws
 // it in this many shares, one per frame. Each share has a layer of its own.
 const farSlices=6
@@ -209,11 +214,11 @@ export function sunCascade(scene:T.Scene){
         state.gradual=state.building=false
         shadow.needsUpdate=true
       }
-      // Mobile snaps the 384 m far cascade to 48 m horizontally (camera stays within
-      // 24 m of center, leaving >=168 m coverage past the 130 m near-page radius) and
-      // 24 m vertically, halving far-shadow slice rebuilds while driving.
+      // At 48 m spacing even the held phone view stays within 30 m per axis,
+      // leaving the 130 m near pages inside the 192 m far projection.
       const grid=wide?reach/6:device.mobile?48:24,rise=wide||device.mobile?24:12
-      const x=Math.round(p.x/grid)*grid,y=Math.round(p.y/rise)*rise,z=Math.round(p.z/grid)*grid
+      const hold=!whole&&!wide&&!shadow.needsUpdate&&revision===streamRevision
+      const x=follow(p.x,target.x,grid,hold),y=follow(p.y,target.y,rise,hold),z=follow(p.z,target.z,grid,hold)
       const now=performance.now()
       if(wide){settled=now-refreshed>refreshInterval}
       // Cache the distant streets through actor animation. Refresh once the

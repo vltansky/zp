@@ -34,8 +34,10 @@ export const lawnDetail=`
  // it, because lawnRelief reads the slope of 'living' across neighbours.
  if(fwidth(cover)>0.||cover>0.||campusGrass>0.){
  float density=float(textureSize(map,0).x)/130.;
- vec3 nearby=textureLod(map,vMapUv,log2(density)+.86).rgb;
- float edge=smoothstep(.06,.51,max(nearby.g,nearby.b));
+ vec3 nearby=textureLod(map,vMapUv,log2(density)+1.32).rgb;
+ // A 2.5 m footprint includes bare soil at the shore. Exclude water
+ // (red plus blue) and let clumps interrupt the worn fringe below.
+ float edge=smoothstep(.025,.46,1.-nearby.r);
  vec3 clods=textureGrad(soil,st*mat2(.353,-.24,.24,.353),stDx*mat2(.353,-.24,.24,.353),stDy*mat2(.353,-.24,.24,.353)).rgb;
  float sodMix=(noiseVal.g-.068)*8.6+(clods.r-.088)*3.3+(earth.g-.112)*.91;
  living=smoothstep(.23,.76,.59+greenIndex*.4+sodMix-edge*.31);
@@ -53,8 +55,8 @@ export const lawnDetail=`
  vec3 grassTint=mix(fresh,straw,stressed);
  grassTint*=clamp(.50+.55*growth+.36*thatch,.56,1.38);
  ground=mix(ground,grassTint,cover*.86);
- float soilRim=smoothstep(.23,.86,edge+.48*(thatch-.55));
- ground=mix(ground,dust*vec3(.83,.78,.71),cover*soilRim*(.71-.24*verdure));
+ float soilRim=smoothstep(.08,.72,edge+edge*(.6-growth)+.48*(thatch-.55));
+ ground=mix(ground,dust*vec3(.83,.78,.71),cover*soilRim*(.86-.24*verdure));
  // The mixes above average three scans into one even tone. The grain of the
  // wear scan, already read twice at 5 and 20 cm, stands in for tufts and the
  // gaps between them. Bring back the leaf scan's own contrast, straw where the turf dried

@@ -62,7 +62,10 @@ export const groundSnow=(powder:boolean)=>`
    vec3 pressed=mix(powder*.96,vec3(.52,.565,.635)*(.86+.28*snowRough),.62*trod);
    // Two bands per lane from the wear map, then the slush thrown to the kerb.
    float worn=_wear.r*(1.-_wear.b)*_fade;
-   float band=smoothstep(.12,.7,worn+(snowFine-.5)*.5+(snowBroad-.5)*.35);
+   // Break the rut lips with the same granular field that perturbs the
+   // normal. Filter it before the clods shrink below a screen pixel.
+   float rutGrain=(snowRough-.5)*(1.-smoothstep(.025,.105,max(length(stDx),length(stDy))));
+   float band=smoothstep(.22,.62,worn+(snowFine-.5)*.68+(snowBroad-.5)*.38+rutGrain*.65);
    float pile=smoothstep(.12,.5,_wear.g*(1.-_wear.r)*_fade+(snowFine-.5)*.3);
    vec3 ice=mix(vec3(.49,.525,.58),vec3(.36,.375,.4),smoothstep(.35,.75,snowBroad*.6+snowRough*.4));
    vec3 lane=mix(ice,mix(vec3(.17,.17,.175),diffuseColor.rgb*.8,.6),band*(.55+.3*snowRough));
@@ -70,9 +73,9 @@ export const groundSnow=(powder:boolean)=>`
    lane=mix(lane,mix(ice,powder,.3),1.-_fade);
    // Sand collects on both lips of a rut. The bottom stays dark and wet.
    float slush=smoothstep(.15,.55,band)*(1.-smoothstep(.55,.95,band));
-   lane=mix(lane,vec3(.34,.31,.275)*(.68+.58*snowRough),slush*.62+pile*.13);
+   lane=mix(lane,vec3(.34,.31,.275)*(.68+.58*snowRough),slush*.78+pile*.13);
    snowWet=carriage*band*(1.-pile)*(.55+.45*snowFine);
-   lane*=1.-.34*snowWet;
+   lane*=1.-.34*snowWet+rutGrain*(.32+.86*slush)*_fade;
    vec3 cover=mix(powder,pressed,hardWalk);
    cover=mix(cover,lane,carriage);
    snowLay=${powder?'protectedGround':'underRoof(terrainPosition)'}?0.:1.-smoothstep(.02,.4,water);
@@ -80,7 +83,7 @@ export const groundSnow=(powder:boolean)=>`
    // Soft hollows of a metre and less. They fade before they could shimmer.
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;
    if(near>0.){
-     float deep=mix(mix(1.,.72-.39*trod,hardWalk),.24+.78*pile,carriage);
+     float deep=mix(mix(1.,.72-.39*trod,hardWalk),.24+.78*pile+.47*slush,carriage);
      // A cool occluded side and a pale crest keep the relief legible
      // even when the diffuse sky supplies nearly all the light.
      float crest=smoothstep(.16,.84,bank*.66+snowFine*.24+snowRough*.1);
