@@ -1,4 +1,4 @@
-// Nitro without DOM or Three access. The supply is unlimited: holding the
+// Nitro without DOM or Three access. Outside races the supply is unlimited: holding the
 // button burns for as long as the car can use it.
 export const nitro={
   // Extra push in m/s² and the speed limits in m/s (169 and 130 km/h).
@@ -8,13 +8,15 @@ export const nitro={
 } as const
 
 export class NitroTank{
-  // Always full; kept so the HUD gauge has a fill to show.
-  readonly level=1
+  // A five-second tank in races. Recovery must not refill it.
+  limited=false
+  level=1
   active=false
   // Smoothed 0..1 intensity for the plume, camera and sound.
   boost=0
   step(dt:number,want:boolean,canBurn:boolean){
-    this.active=want&&canBurn
+    this.active=want&&canBurn&&this.level>0
+    if(this.limited&&this.active)this.level=Math.max(0,this.level-dt/5)
     this.boost+=(Number(this.active)-this.boost)*(1-Math.exp(-dt*(this.active?9:3.5)))
     if(this.boost<1e-3)this.boost=0
     return this.active
@@ -36,5 +38,5 @@ export function thrust(active:boolean,speed:number,grip:number){
 
 // Gauge state for the HUD: fill fraction and the state classes.
 export function gauge(t:Pick<NitroTank,'level'|'active'>){
-  return {fill:Math.round(t.level*100)/100,on:t.active,low:false,charging:false}
+  return {fill:Math.round(t.level*100)/100,on:t.active,low:t.level<.2,charging:false}
 }

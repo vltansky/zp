@@ -125,4 +125,19 @@ export const style=`
   .gaming #ui #goal{top:calc(var(--pad) + 84px)}
 }
 @media(prefers-reduced-motion:reduce){#gameDesk .big .on{animation:none}}
+#gameDesk li button:has(.track){grid-template-columns:46px 1fr auto;min-height:74px}
+#gameDesk li .track{width:46px;height:46px;stroke-width:3}
+#gameDesk li .next .track{color:#caff59}
+#gameDesk .cup{display:flex;width:calc(100% - 32px);margin:14px auto 0;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px 14px 44px;border-radius:10px;color:#102024;background:linear-gradient(110deg,#caff59,#62e8c9);position:relative;overflow:hidden}
+#gameDesk .cup::before{content:"";position:absolute;inset:0 auto 0 -8px;width:38px;transform:skew(-15deg);background:repeating-conic-gradient(#102024 0 25%,transparent 0 50%) 0 0/20px 20px}
+#gameDesk .cup b{font-size:1.14rem;font-style:italic}
+#gameDesk .cup span{font-weight:650}
+#gameDesk .cup:hover{filter:brightness(1.1)}
+.racing #gameHud{--accent:#caff59;background:#101826ed;border-top:3px solid var(--accent);font-variant-numeric:tabular-nums}
+.racing #gameHud .meters>div:first-child b{color:var(--accent)}
+.racing #gameHud .line{font-size:1.1em}
+.racing #gameTip{display:none}
+#raceSignal{position:absolute;top:30%;left:50%;transform:translateX(-50%) skew(-9deg);font-size:clamp(20px,4vw,54px);white-space:nowrap;font-weight:900;background:#caff59;color:#111927;padding:0 .48em;box-shadow:5px 5px #111927}
+#raceSignal:empty{display:none}
+@media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}.racing #ui #goal{top:calc(var(--pad) + 114px)}}
 `

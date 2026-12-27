@@ -426,6 +426,7 @@ export class Player extends Handling {
       this.side=clamp(this.side*Math.exp(-dt*grip*(13-11*this.slip)),-limit,limit)
       if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
       advance(this,dt)
+      if(this.impactDelay>0)this.cancelSlide()
       if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
       this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,{
         yaw:this.yaw,world:w,dt,model:this.model,turn:this.yaw-yaw0

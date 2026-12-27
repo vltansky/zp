@@ -114,8 +114,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
-  let reach=1,lastRear=false
-  // The nitro kick is added to whatever lens is set and removed again,
+  let reach=1,lastRear=false,lookTurn=0,speedLens=0
+  // The speed and nitro kick is added to whatever lens is set and removed again,
   // so reference and photo lenses are never overwritten.
   // A teleport that sets a new lens drops the stale kick with it.
   let kick=0,time=0,applied=camera.fov
@@ -164,7 +164,18 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
 
     const {boost,shake}=nitroCamera(p.tank.boost,pace)
     time+=dt
-    lens(boost)
+    // Widen on long straights, retaining headroom for a distinct nitro
+    // kick. Use the same lens offset accounting when entering photo mode.
+    const chase=!still&&!minibus&&!p.rear
+    const fast=clamp((p.speed-8)/27,0,1)
+    const field=chase?5*fast*fast*(3-2*fast):0
+    speedLens=reset||!chase?field:T.MathUtils.damp(speedLens,field,5,dt)
+    lens(still?0:speedLens+boost*(1-speedLens/12))
+    // Look through the turn while the boom trails the chassis. Fade out
+    // on manual look and in a slide, when the front wheels can point back.
+    const preview=clamp(p.speed*Math.tan(p.steer)/p.wheelbase,-1.2,1.2)
+    const look=preview*clamp((p.speed-4)/9,0,1)*(1-p.slip)*clamp(1-Math.abs(p.view)*2,0,1)
+    lookTurn=reset||!chase?0:T.MathUtils.damp(lookTurn,look,8,dt)
     const boom=(minibus?9.2:6.2)+pace*1.38+p.tank.boost*.85
     const elevation=clamp(.265-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
@@ -199,9 +210,12 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     camera.position.copy(anchor).addScaledVector(offset,clear)
     const lookAhead=2.65+pace*2.4
     target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
+    const across=lookTurn*clear*.92
+    target.x-=forwardZ*across
+    target.z+=forwardX*across
     camera.lookAt(target)
     if(lean)camera.rotateZ(lean*.26*clear*Math.cos(yaw-p.yaw))
-    if(shake){
+    if(shake&&!still){
       camera.position.x+=Math.sin(time*37.1)*shake;camera.position.y+=Math.sin(time*43.7+1.3)*shake*.6
       camera.position.z+=Math.sin(time*31.3+2.1)*shake
     }

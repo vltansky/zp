@@ -4,7 +4,7 @@ import type {Mission,Result} from './types.ts'
 // partial write or a replay can never make them disagree.
 export const storageKey='zp-games'
 const version=1
-interface Best{stars:number;pay:number;plays:number}
+interface Best{seconds?:number;stars:number;pay:number;plays:number}
 export type Record1={v:1;best:{[id:string]:Best}}
 type Store=Pick<Storage,'getItem'|'setItem'>
 
@@ -24,8 +24,9 @@ export function parse(text:string|null|undefined):Record1{
   if(v!==version||!best||typeof best!=='object')return empty
   for(const [id,b] of Object.entries(best as {[id:string]:unknown})){
     if(!b||typeof b!=='object'||id==='__proto__')continue
-    const {stars,pay,plays}=b as {[k:string]:unknown}
+    const {stars,pay,plays,seconds}=b as {[k:string]:unknown}
     empty.best[id]={stars:count(stars,3),pay:count(pay,1e5),plays:count(plays,1e6)}
+    if(typeof seconds==='number'&&seconds>0&&Number.isFinite(seconds))empty.best[id].seconds=seconds
   }
   return empty
 }
@@ -52,12 +53,14 @@ export class Progress{
   private store?:Store
   private data:Record1
   private missions:readonly Mission[]
-  constructor(missions:readonly Mission[],store?:()=>Store|undefined){
+  private key:string
+  constructor(missions:readonly Mission[],store?:()=>Store|undefined,key=storageKey){
+    this.key=key
     this.missions=missions
     let text:string|null=null
     // Private windows and blocked cookies throw on access or on read. The
     // campaign then lives until the page closes.
-    try{this.store=store?.();text=this.store?.getItem(storageKey)??null}catch{this.store=undefined}
+    try{this.store=store?.();text=this.store?.getItem(key)??null}catch{this.store=undefined}
     if(newer(text))this.store=undefined
     this.data=parse(text)
   }
@@ -83,7 +86,8 @@ export class Progress{
     const stars=starsOf(r),pay=payOf(m,stars),old=this.best(m.id)
     const improved=stars>(old?.stars??0)
     this.data.best[m.id]={stars:Math.max(stars,old?.stars??0),pay:Math.max(pay,old?.pay??0),plays:(old?.plays??0)+1}
-    try{this.store?.setItem(storageKey,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
+    if(r.seconds||old?.seconds)this.data.best[m.id].seconds=Math.min(r.seconds??Infinity,old?.seconds??Infinity)
+    try{this.store?.setItem(this.key,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
     return {stars,pay,improved,first:!!stars&&!old?.stars}
   }
   get saved(){return !!this.store}

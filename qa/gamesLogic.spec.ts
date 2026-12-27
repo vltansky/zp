@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {Crane,barge,box,crane,shifts} from '../src/games/crane.ts'
 import {Kiosk,days,menu,people,type Food} from '../src/games/kiosk.ts'
 import {Cargo,Trip,rounds} from '../src/games/delivery.ts'
+import {courses,races} from '../src/games/race.ts'
 import {missions} from '../src/games/missions.ts'
 import {Progress,parse,payOf,starsOf,storageKey} from '../src/games/progress.ts'
 import {gameHost} from '../src/games/host.ts'
@@ -242,14 +243,14 @@ test('a shift counts the passengers and ends served, late or with an empty saloo
 })
 
 test('every step of the campaign points at a playable level with its own text',async()=>{
-  const games:{[k in Kind]:{game:Game}}={delivery:await import('../src/games/deliveryRun.ts'),valet:await import('../src/games/valetRun.ts'),
+  const games:{[k in Kind]:{game:Game}}={race:await import('../src/games/raceRun.ts'),delivery:await import('../src/games/deliveryRun.ts'),valet:await import('../src/games/valetRun.ts'),
     crane:await import('../src/games/craneRun.ts'),kiosk:await import('../src/games/kioskRun.ts'),
     chase:await import('../src/games/chaseRun.ts'),shift:await import('../src/games/shiftRun.ts')}
-  const levels={delivery:rounds,valet:yards,crane:shifts,kiosk:days,chase:pursuits,shift:runs}
+  const levels={race:courses,delivery:rounds,valet:yards,crane:shifts,kiosk:days,chase:pursuits,shift:runs}
   assert.equal(new Set(missions.map(m=>m.id)).size,missions.length)
-  assert.equal(missions.length,Object.values(levels).reduce((s,l)=>s+l.length,0))
+  assert.equal(missions.length+races.length,Object.values(levels).reduce((s,l)=>s+l.length,0))
   assert.equal(new Set(missions.map(m=>m.kind+m.level)).size,missions.length)
-  for(const m of missions){
+  for(const m of [...missions,...races]){
     assert.ok(levels[m.kind][m.level],m.id)
     const {game}=games[m.kind],goals=game.goals(m.level)
     assert.equal(new Set(goals).size,3)

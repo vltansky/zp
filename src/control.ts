@@ -232,7 +232,7 @@ export class Controls{
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
-    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Завдання" aria-label="Завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
+    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Перегони й завдання" aria-label="Перегони й завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
     <button id="requestHud" title="${this.touch?'Написати нам':'Написати нам (I)'}">${icon('pencil')}<kbd>I</kbd><span>Є ідея<i> чи зауваження</i>?</span></button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
@@ -250,7 +250,7 @@ export class Controls{
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
     <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" data-short="'+t.short+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras"><button id="chatMenu" data-short="Чат" aria-label="Чат і гравці" hidden>${icon('chat')}<span>Чат і гравці</span></button>
-    <button id="gamesMenu" data-short="Завдання">${icon('star')}<span>Завдання</span><kbd>J</kbd></button>
+    <button id="gamesMenu" data-short="Перегони">${icon('star')}<span>Перегони й завдання</span><kbd>J</kbd></button>
     <button id="requestBtn" data-short="Зміни" aria-label="Запросити зміни">${icon('pencil')}<span>Запросити зміни</span><kbd>I</kbd></button></div></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>

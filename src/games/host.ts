@@ -69,6 +69,12 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     },
     weather(hour,name){saved??={hour:ui.sky.hour,weather:ui.sky.weather};weather(hour,name)},
     restoreWeather(){if(saved)weather(saved.hour,saved.weather);saved=undefined},
+    closedRoads(){
+      const previous=ui.traffic
+      alone(true)
+      ui.traffic=false
+      return ()=>{ui.traffic=previous;alone(false)}
+    },
     moving(on){
       alone(on)
       if(on){quiet=!ui.traffic;ui.traffic=true}else if(quiet){quiet=false;ui.traffic=false}

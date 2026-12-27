@@ -8,7 +8,7 @@ import type {Place,Point} from '../types.ts'
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
 export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
 
-export type Kind='delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'
+export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'
 
 // One frame of input for a game that takes the controls away from the
 // player. x is right, y is forward, both -1..1. `act` is true only on the
@@ -38,6 +38,7 @@ export interface Stage{
   restoreWeather:()=>void
   // Switches street traffic on for a game that needs it, then back.
   moving:(on:boolean)=>void
+  closedRoads:()=>()=>void
   // Draws this vehicle over the player's own car, or gives the car back.
   wear:(vehicle:Motorist|undefined)=>void
   // Stops the city behind a dialog, or lets it run again.
@@ -57,7 +58,7 @@ export interface Hud{
 }
 // Three stars, three plain rules. The first one is also the pass mark.
 export type Goals=[string,string,string]
-export interface Result{met:[boolean,boolean,boolean];rows:[string,string][]}
+export interface Result{seconds?:number;met:[boolean,boolean,boolean];rows:[string,string][]}
 export interface TouchKey{id:'up'|'down'|'act';label:string;text:string}
 
 export interface Run{

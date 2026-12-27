@@ -244,3 +244,51 @@ test('off the road a car still reaches a brisk top speed below its paved one',()
   assert.ok(rough>15&&rough<20,`off-road top ${rough}`)
   assert.ok(paved>rough*1.5,`paved top ${paved}`)
 })
+
+test('a short highway tap changes lane gently, lifting tightens a committed bend',()=>{
+  const tap=track()
+  tap.speed=30
+  for(let i=0;i<53;i++)tap.tick(.01,1,i<8?1:0,false,false,false)
+  assert.ok(tap.x>.22&&tap.x<.40)
+  const bend=(f:number)=>{
+    const p=track()
+    p.speed=27
+    for(let i=0;i<60;i++)p.tick(.01,f,1,false,false,false)
+    return p
+  }
+  const power=bend(1),lift=bend(0)
+  assert.ok(lift.yaw>power.yaw*1.10)
+  assert.ok(power.skid>lift.skid&&lift.skid>0)
+  assert.ok(bend(-.3).speed>bend(-1).speed+2)
+})
+
+test('a tapped handbrake sustains a powered slide and pays only on a clean exit',()=>{
+  for(const sign of [-1,1])for(const hz of [100,144]){
+    const p=track()
+    p.speed=20
+    const run=(t:number,s:number,brake=false)=>{
+      for(let i=0;i<Math.round(t*hz);i++)p.tick(1/hz,1,s*sign,false,brake,false)
+    }
+    run(.22,1,true)
+    run(.5,.75)
+    assert.ok(p.side*sign< -3&&p.slip>.65)
+    assert.equal(p.driftExits,0)
+    run(.15,-.6)
+    run(.6,0)
+    assert.ok(Math.abs(p.side)<.1&&p.slip<.05)
+    assert.equal(p.driftExits,1)
+    run(.22,1,true)
+    run(.5,.75)
+    p.impactDelay=.2
+    run(.7,0)
+    assert.equal(p.driftExits,1)
+  }
+})
+
+test('paved acceleration reaches 100 km/h in about six seconds without boost',()=>{
+  const p=track()
+  p.speed=0
+  let ticks=0
+  while(p.speed<100/3.6&&ticks<800){p.tick(.01,1,0,false,false,false);ticks++}
+  assert.ok(ticks>=550&&ticks<650)
+})

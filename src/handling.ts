@@ -38,12 +38,22 @@ export class Handling{
   lean=0
   tank=new NitroTank()
   private steerRate=0
+  private steeringHold=0
+  private slideDirection=0
+  private slideTime=0
+  // Counts completed slides across physics substeps for the race HUD.
+  driftExits=0
   protected resetHandling(){
     this.grade=0
+    this.steeringHold=0
+    this.cancelSlide()
     this.gear=1
     this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
     this.tank.reset()
+  }
+  protected cancelSlide(){
+    this.slideTime=this.slideDirection=0
   }
   // Different downshift and upshift thresholds prevent hunting at cruise.
   protected selectGear(speed:number){
@@ -52,6 +62,32 @@ export class Handling{
       if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
       else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=.09}
     }
+  }
+  // Return the small automatic countersteer used when catching a slide.
+  private rearGrip(dt:number,speed:number,f:number,s:number,wet:boolean,paved:boolean,grip:number){
+    const brake=this.handbrake,burn=this.tank.active
+    const load=clamp((speed-5)/10,0,1)*Math.abs(s)
+    const powerSlide=cars[this.model].rearDrive&&f>0?load*(wet?slide:.48):winter&&f>0?load*.3:0
+    // A handbrake tap sets a slide. Feed in throttle and keep turning
+    // to hold it. Lift, unwind or countersteer to bring the rear back.
+    const lateral=Math.atan2(this.side,Math.max(4,speed))
+    if(brake&&paved&&this.speed>8&&Math.abs(s)>.3&&s*lateral<-.04){
+      this.slideDirection=Math.sign(s)
+      this.slideTime=0
+    }
+    const holding=this.slideDirection*s>.16&&f>.2&&this.speed>7&&paved&&!burn
+    if(!brake&&!holding)this.slideDirection=0
+    const counter=s*lateral>.015
+    const drift=brake?clamp((speed-3)/7,0,1):holding?.65+.15*f:powerSlide
+    const recovery=counter?10:6
+    this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:recovery)*grip))
+    if(!paved||this.speed<7||burn||this.braking)this.slideTime=0
+    else if(holding&&!brake&&Math.abs(lateral)>.12)this.slideTime+=dt
+    else if(!brake&&!holding&&Math.abs(lateral)<.05){
+      if(this.slideTime>=.32)this.driftExits++
+      this.slideTime=0
+    }
+    return this.speed>0&&!brake&&!holding&&s*lateral>=0?lateral*this.slip*.34:0
   }
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
     this.grade=grade
@@ -70,14 +106,21 @@ export class Handling{
     // Nitro burns only while rolling or pulling forward, never on a pedal.
     const burn=this.tank.step(dt,boost,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
     const prior=this.speed
+    const pace=clamp((speed-10)/17,0,1)
+    // A light trigger pull trims speed. Keep the familiar low-speed stop
+    // and full pressure on digital brakes.
+    const pressure=1-pace*(1-Math.abs(f))*.78
     if(this.braking){
-      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13)*grip+drag))
+      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13*pressure)*grip+drag))
       if(!this.speed&&stopping){
         this.shiftDirection=Math.sign(f)
         this.shiftDelay=.18
       }
     }else if(!this.shiftDelay){
-      const torque=f<0?4:(7.6-.083*speed)*car.power*(this.shiftTime?.28:1)
+      // Stronger midrange between shifts. Preserve manoeuvring torque,
+      // loose-ground top speed and the same speed ceiling for each car.
+      const pull=paved?clamp((speed-9)/7,0,1)*clamp((36-speed)/10,0,1):0
+      const torque=f<0?4:(7.6-.083*speed+1.85*pull)*car.power*(this.shiftTime?.28:1)
       this.speed+=dt*(f*torque*Math.sqrt(grip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
@@ -85,14 +128,14 @@ export class Handling{
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
     this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt))
-    const load=clamp((speed-5)/10,0,1)*Math.abs(s)
-    const powerSlide=car.rearDrive&&f>0?load*(wet?slide:.48):winter&&f>0?load*.3:0
-    const drift=brake?clamp((speed-3)/7,0,1):powerSlide
-    this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:6)*grip))
-    const lateral=Math.atan2(this.side,Math.max(4,speed))
-    const correction=this.speed>0&&!brake&&s*lateral>=0?lateral*this.slip*.45:0
+    const correction=this.rearGrip(dt,speed,f,s,wet,paved,grip)
+    // At speed, a quick digital tap is a lane adjustment. A sustained
+    // press still gets full lock. Never delay a correction during a slide.
+    if(this.steeringHold*s<=0)this.steeringHold=0
+    this.steeringHold=clamp(this.steeringHold+s*dt/.18,-1,1)
+    const tap=brake||this.slip>.2?1:1-.34*pace*Math.abs(s)*(1-Math.abs(this.steeringHold))
     const lock=.57*car.steering/(1+.009*speed**2/grip)
-    const target=clamp(s*lock+correction,-.62,.62)
+    const target=clamp(s*lock*tap+correction,-.62,.62)
     // Unwind faster through centre, then resume the normal turn-in spring.
     // Bound inherited velocity so a small opposite thumb input cannot overshoot.
     const k=!s?40:s*this.steer<0?30:19
@@ -100,12 +143,24 @@ export class Handling{
     const rate=clamp(this.steerRate,-limit,limit),v=rate+k*delta,decay=Math.exp(-k*dt)
     this.steer=target+(delta+v*dt)*decay
     this.steerRate=(rate-k*v*dt)*decay
-    const yawRate=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)*(1+.85*this.slip)
+    // Front tyres share their grip between steering and pedal forces.
+    // Coasting or trailing a little brake into a bend loads the front.
+    // Past the grip limit, scrub speed and push wide progressively.
+    const demand=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)
+    const pedal=stopping?pressure:Math.max(0,f)
+    const capacity=(20-4*pedal**2-(burn?2:0))*grip
+    const loadRatio=Math.abs(demand)*speed/capacity
+    const excess=Math.max(0,loadRatio-.85)*pace*(1-this.slip)
+    const scrub=clamp(excess,0,1)
+    const yawRate=demand*(1+.85*this.slip)/(1+excess*.76)
+    const loss=2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
+    this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*loss)
+
     const follow=1-Math.exp(-dt*9)
     this.dive+=(clamp((this.speed-prior)/dt*pitchPerAcceleration,-.038,.024)-this.dive)*follow
     this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
-    const rubber=brake?1:stopping?.84:0
-    this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
+    const rubber=brake?1:stopping?.84*pressure:0
+    this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,scrub*.8,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
     return {turn:yawRate*dt,grip}
   }
 }

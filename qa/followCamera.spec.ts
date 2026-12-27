@@ -212,3 +212,19 @@ test('pothole jolts remain distinct by speed and depth with a steady camera opti
   assert.ok(peak(-3.4,3)<shallow)
   assert.equal(peak(-3.4,10,true),0)
 })
+
+test('a fast chase widens the lens and aims through bends without changing fixed views',()=>{
+  for(const still of [false,true]){
+    const {cam,p,follow}=rig(still),base=cam.fov
+    p.speed=35;p.steer=.06
+    for(let i=0;i<60;i++)follow(p,false,1/60)
+    assert.equal(cam.fov,base+(still?0:5))
+    const view=cam.getWorldDirection(cam.position.clone())
+    assert.ok(still?Math.abs(view.x)<.001:view.x>.035)
+    p.tank.boost=1
+    follow(p,false)
+    assert.ok(still?cam.fov===base:cam.fov>base+9)
+    follow(p,true)
+    assert.equal(cam.fov,base)
+  }
+})
