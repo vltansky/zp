@@ -56,13 +56,17 @@ test('bare crowns are full trees that fit their picture',()=>{
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 test('every New Year tree stands clear of walls, water and carriageways',()=>{
   const world=new World(city)
-  assert.ok(sites.length>=7)
-  for(const {name,at:[x,z],...tree} of sites){
-    const reach=girth(tree,.05)
+  assert.ok(sites.length>=11)
+  for(const {id,name,at:[x,z],out=0,...tree} of sites){
+    const reach=Math.max(girth(tree,.05),out)
+    // Two trees stood on drained basins that winter.
+    const basin=id==='fair'||id==='boulevard'
     for(let a=0;a<16;a++){
       const u=x+Math.cos(a*Math.PI/8)*reach,v=z+Math.sin(a*Math.PI/8)*reach
-      assert.ok(!world.wet(u,v),`${name}: water`)
+      assert.ok(basin||!world.wet(u,v),`${name}: water`)
       assert.ok(!world.wall(u,v,.2),`${name}: wall`)
+      const walk=world.street(u,v)
+      assert.ok(!walk.edge||walk.d>.5,`${name}: footway`)
       const {edge,d}=world.street(u,v,false,true)
       assert.ok(!edge||d>edge.r.w/2,`${name}: carriageway`)
     }

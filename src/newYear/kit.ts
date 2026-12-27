@@ -29,6 +29,7 @@ export class Kit{
   rod(a:number,b:number,h:number,colour:number,x:number,y:number,z:number,yaw=0,pitch=0,roll=0,sides=12){
     return this.put(new T.CylinderGeometry(a,b,h,sides),colour,x,y,z,yaw,pitch,roll)
   }
+  get size(){return this.parts.length}
   geometry(){return mergeGeometries(this.parts)}
   mesh(name:string){
     const m=new T.Mesh(this.geometry(),paint)

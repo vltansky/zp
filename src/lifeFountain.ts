@@ -1,5 +1,6 @@
 import type {Site} from './landmarks.ts'
 import {carvings,lifeBasin} from './lifePlan.ts'
+import {winter} from './season.ts'
 import {lifeJets} from './sprayPlan.ts'
 import {curtain,film,polishedGranite,rollingGranite,roughGranite,sheet} from './fountainWater.ts'
 import {BoxGeometry,type BufferGeometry,CylinderGeometry,Euler,ExtrudeGeometry,IcosahedronGeometry,LatheGeometry,Quaternion,Shape,SphereGeometry,Vector2,type Material} from 'three'
@@ -27,20 +28,23 @@ export function lifeFountain(s:Site,water:Material){
   s.put(0,-.34,0,d,1.18,d,0xa29e98,ring,polishedGranite)
   s.put(0,0,0,1,1,1,0xb4b0aa,coping,polishedGranite)
   s.put(0,lifeLevel-.02,0,d-.92,.04,d-.92,0x3d6c72,ring,water)
-  // Rose-red drum with a black granite cap holding a shallow dish of
-  // water. The cushion under the sphere spills over the cap edge.
-  s.put(0,.86,0,3.26,1.08,3.26,0x9a6458,ring,polishedGranite)
-  s.put(0,1.49,0,2.73,.19,2.73,0x34302e,ring,polishedGranite)
-  s.put(0,1.575,0,2.5,.03,2.5,0x3d6c72,ring,water)
-  s.put(0,1.49,0,2.78,.2,2.78,0xffffff,curtain,sheet)
-  // Polished sphere, 1.3 m across (plaque), turning on its water cushion
-  // under a thin film fed by the crown jets.
-  s.put(0,1.63,0,.9,.1,.9,0x3f3633,block,polishedGranite)
-  s.put(0,2.33,0,1.3,1.3,1.3,0x5e3631,ball,rollingGranite)
-  s.put(0,2.33,0,1.33,1.33,1.33,0x6a6a6a,film,sheet)
-  // Bronze nozzles for the rim arcs and uprights. The crown issues from
-  // the sphere's own cushion and has no visible fitting.
-  for(const j of lifeJets())if(j.height<1)s.put(j.x,lifeLevel+j.height-.04,j.z,.075,.09,.075,0x6e5238,nozzle,polishedGranite)
+  // In December 2015 the city's tree stood on the bowl, so the middle is empty.
+  if(!winter){
+    // Rose-red drum with a black granite cap holding a shallow dish of
+    // water. The cushion under the sphere spills over the cap edge.
+    s.put(0,.86,0,3.26,1.08,3.26,0x9a6458,ring,polishedGranite)
+    s.put(0,1.49,0,2.73,.19,2.73,0x34302e,ring,polishedGranite)
+    s.put(0,1.575,0,2.5,.03,2.5,0x3d6c72,ring,water)
+    s.put(0,1.49,0,2.78,.2,2.78,0xffffff,curtain,sheet)
+    // Polished sphere, 1.3 m across (plaque), turning on its water cushion
+    // under a thin film fed by the crown jets.
+    s.put(0,1.63,0,.9,.1,.9,0x3f3633,block,polishedGranite)
+    s.put(0,2.33,0,1.3,1.3,1.3,0x5e3631,ball,rollingGranite)
+    s.put(0,2.33,0,1.33,1.33,1.33,0x6a6a6a,film,sheet)
+    // Bronze nozzles for the rim arcs and uprights. The crown issues from
+    // the sphere's own cushion and has no visible fitting.
+    for(const j of lifeJets())if(j.height<1)s.put(j.x,lifeLevel+j.height-.04,j.z,.075,.09,.075,0x6e5238,nozzle,polishedGranite)
+  }
   // Eight compositions on the plaque's themes: Chornobyl (the main one),
   // Cossack Mamai, the chumaks, Berehynia, the Scythians, the hunter,
   // Kamiana Mohyla and the steppe. Rough grey granite on low polished plinths: split
