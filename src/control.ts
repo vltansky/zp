@@ -29,7 +29,7 @@ import {Atlas} from './map.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
-import {Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
+import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
@@ -253,7 +253,7 @@ export class Controls{
     <div id="hint"></div>
     <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${pedals()}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${button('Space','jump','Стрибок')}${pedals()}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><select id="mapGroup" aria-label="Категорія місць"><option value="main">Основні місця</option><option value="culture">Пам’ятки й розваги</option><option value="food">Кафе та їжа</option><option value="market">Ринки</option></select><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
@@ -1286,15 +1286,15 @@ export class Controls{
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
     const drive=this.player.drive,photo=this.photo.active||craft==='heli'||craft==='stork'
-    el('Space').hidden=(craft==='boat'||this.swimming)&&!photo
+    el('Space').hidden=(drive||craft==='boat'||this.swimming)&&!photo
     const action=(id:string,symbol:string,label:string)=>{
       const key=el(id)
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
     }
-    action('Space',photo?'up':drive?'brake':'jump',photo?'Вище':drive?'Ручник':'Стрибок')
+    action('Space',photo?'up':'jump',photo?'Вище':'Стрибок')
     el('KeyQ').hidden=!photo
     el('pad').classList.toggle('pedals',drive&&!photo)
-    el('Gas').hidden=el('FootBrake').hidden=el('Nitro').hidden=!drive||photo
+    el('FootBrake').hidden=el('Nitro').hidden=!drive||photo
     el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
@@ -1388,7 +1388,7 @@ export class Controls{
       if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
       const n=Math.ceil(dt*100)
       for(let i=0;i<n;i++){
-        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake,slippery(this.sky.weather))==='rescued'){
+        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake||driving&&driftBrake(this.keys,p.speed,s),slippery(this.sky.weather))==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
           this.toast('Авто затонуло. Вас повернуто на берег')

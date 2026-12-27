@@ -15,7 +15,7 @@ import {button,pedals,slidePedal} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
-import {Thumb,keyDrive,touchMode} from './joystick.ts'
+import {driftBrake,Thumb,keyDrive,touchMode} from './joystick.ts'
 import {savedSteering} from './steeringSensitivity.ts'
 import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
@@ -182,7 +182,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       for(const b of buttons)b.classList.toggle('pressed',active.has(b.id))
       const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed,p.sport,p.side,active):thumb.walk(keyboard)
       const n=Math.ceil(dt/.01)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space'),false)
+      for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space')||p.drive&&driftBrake(active,p.speed,s),false)
     }
     if(area&&!area.available()){
       if(!walking)speed.value=String(Math.round(Math.abs(p.speed)*3.6))

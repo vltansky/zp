@@ -31,16 +31,15 @@ const icons=new Map([
 export const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
 
-// Both driving scenes keep the handbrake and nitro under the same thumb.
+// The opening street and full city share the same two touch controls.
 export function pedals(){
-  return `${button('Space','brake','Ручник')}<button id="Nitro" aria-label="Нітро">${icon('nitro')}<span>Нітро</span></button>
-    <button id="FootBrake" aria-label="Гальмо й задній хід"><span>Гальмо</span></button>
-    <button id="Gas" aria-label="Газ"><span>Газ</span></button>`
+  return `<button id="FootBrake" aria-label="Гальмо й задній хід"><span>Гальмо</span></button>
+    <button id="Nitro" aria-label="Нітро">${icon('nitro')}<span>Нітро</span></button>`
 }
 
 // Pointer capture keeps one thumb on the pad. Crossing a gap retains the
-// last pedal so rolling from gas to nitro never drops the throttle.
-const pedalIds=new Set(['Gas','Nitro','Space','FootBrake'])
+// last pedal so sliding across the pad takes just one finger.
+const pedalIds=new Set(['Nitro','FootBrake'])
 export function slidePedal(e:PointerEvent,current?:string){
   if(!current||!pedalIds.has(current))return
   const id=document.elementFromPoint(e.clientX,e.clientY)?.closest('#pad button')?.id

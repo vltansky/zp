@@ -18,19 +18,18 @@ export function knob(dx:number,dy:number,radius:number):[number,number]{
   const d=Math.hypot(dx,dy),k=d>radius?radius/d:1
   return [dx*k,dy*k]
 }
-// In a car each axis of the stick has its own job, so sideways drift with the
-// gas held stays straight and a hard turn never falls into the brake. All
-// zones are shares of the stick radius.
-const wheelZone=.1,wheelCurve=1.5,gasZone=deadzone,fullGas=.7,brakeZone=.38
+// Steering follows horizontal displacement even at full throttle.
+const wheelZone=.1,wheelCurve=1.5
 const past=(v:number,from:number,to=1)=>clamp((v-from)/(to-from),0,1)
 // A higher sensitivity flattens the curve. The rim is full lock at any value.
 function wheel(x:number,sensitivity=1){
   return Math.sign(x)*past(Math.abs(x),wheelZone)**(wheelCurve/sensitivity)
 }
-// Up is gas, a deliberate pull down is brake and reverse, between them the car coasts.
-function throttle(up:number){
-  return up>0?past(up,gasZone,fullGas):-past(-up,brakeZone)
-}
+// A firm turn and brake together loosen the rear. Below cornering
+// speed the same pedal stops the car and can engage reverse.
+export const driftBrake=(buttons:ReadonlySet<string>,speed:number,steering:number)=>
+  buttons.has('FootBrake')&&speed>9&&Math.abs(steering)>.42
+
 // A thumb needs less lock at speed than handling allows. This equals raising
 // its speed coefficient from .009 to .018 without touching keys or gamepads.
 export const calm=(speed:number)=>(1+.009*speed**2)/(1+.018*speed**2)
@@ -59,11 +58,10 @@ export class Thumb{
   origin:[number,number]=[0,0]
   offset:[number,number]=[0,0]
   value=rest
-  // Travel right and up as shares of the radius, past the ring as well.
-  private travel:[number,number]=[0,0]
+  private travel=0
   sensitivity:number
   constructor(sensitivity=1){this.sensitivity=sensitivity}
-  get wheel(){return wheel(this.travel[0],this.sensitivity)}
+  get wheel(){return wheel(this.travel,this.sensitivity)}
   walk(keys:Drive){return steer(keys,this.value)}
   // Keep a quiet centre at speed. The outer thumb travel still reaches
   // the same tyre limit as a keyboard, including when catching a slide.
@@ -73,7 +71,10 @@ export class Thumb{
     const reach=sport?Math.max(past(Math.abs(x),.28),catchSlide):0
     const lock=calm(speed)
     const wheel=x*(lock+(1-lock)*reach)
-    const result=steer(keys,{x:wheel,y:throttle(this.travel[1]),power:0},pedal||buttons?.has('Gas'))
+    // Hold the centre to accelerate straight. Precision missions still
+    // scale throttle with travel so a light nudge can park the car.
+    const gas=sport?Number(this.id!==undefined):this.value.power
+    const result=steer(keys,{x:wheel,y:gas,power:0},pedal)
     if(buttons?.has('FootBrake'))result.f=-1
     return result
   }
@@ -86,7 +87,7 @@ export class Thumb{
   move(id:number,x:number,y:number,radius:number){
     if(id!==this.id)return false
     const dx=x-this.origin[0],dy=y-this.origin[1]
-    this.travel=radius>0?[dx/radius,-dy/radius]:[0,0]
+    this.travel=radius>0?dx/radius:0
     this.offset=knob(dx,dy,radius);this.value=stick(dx,dy,radius)
     return true
   }
@@ -95,5 +96,5 @@ export class Thumb{
     this.reset()
     return true
   }
-  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.travel=[0,0]}
+  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.travel=0}
 }

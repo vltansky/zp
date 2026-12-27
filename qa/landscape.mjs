@@ -97,7 +97,7 @@ await withBrowser(async browser=>{
     await p.setViewportSize({width,height})
     await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:inset,right:inset,bottom:inset&&21}})
     const report=await p.evaluate(inset=>{
-      const ids=['base','Space','Nitro','Gas','FootBrake','radar','menuBtn','fullBtn','speed','place','goal','toast','action']
+      const ids=['base','FootBrake','Nitro','radar','menuBtn','fullBtn','speed','place','goal','toast','action']
       const boxes=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]).filter(([,e])=>e.checkVisibility()).map(([id,e])=>{
         const {left:l,top:t,right:r,bottom:b}=e.getBoundingClientRect();return [id,{l,t,r,b}]
       }))
@@ -107,12 +107,12 @@ await withBrowser(async browser=>{
         overlaps:all.flatMap(([a,x],i)=>all.slice(i+1).filter(([,y])=>hit(x,y)).map(([b])=>a+'/'+b)),
         clipped:all.filter(([,b])=>b.l<inset||b.t<0||b.r>innerWidth-inset||b.b>innerHeight-(inset&&21)).map(([id])=>id),
         middle:all.filter(([,b])=>hit(b,middle)).map(([id])=>id),
-        small:['base','Space','Nitro','Gas','FootBrake','menuBtn','fullBtn','radar'].filter(id=>boxes[id]&&Math.min(boxes[id].r-boxes[id].l,boxes[id].b-boxes[id].t)<48)}
+        small:['base','FootBrake','Nitro','menuBtn','fullBtn','radar'].filter(id=>boxes[id]&&Math.min(boxes[id].r-boxes[id].l,boxes[id].b-boxes[id].t)<48)}
     },inset)
     const {boxes,...faults}=report,at=`${width}x${height} inset ${inset} `+JSON.stringify(boxes)
     await shot(p,dir,`hud-${width}-${inset}`)
     assert.deepEqual(faults,{overlaps:[],clipped:[],middle:[],small:[]},at)
-    assert.ok(boxes.fullBtn&&boxes.base.r<width*.42&&boxes.Space.l>width*.6,'thumb zones '+at)
+    assert.ok(boxes.fullBtn&&boxes.base.r<width*.42&&boxes.FootBrake.l>width*.6,'thumb zones '+at)
   }
   // The chat opens only from the menu, so its button has to be in view.
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})

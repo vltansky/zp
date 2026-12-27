@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Thumb,calm,deadzone,knob,sprint,steer,stick,touchMode} from '../src/joystick.ts'
+import {driftBrake,Thumb,calm,deadzone,knob,sprint,steer,stick,touchMode} from '../src/joystick.ts'
 import {savedSteering,saveSteering,steering,steeringScale} from '../src/steeringSensitivity.ts'
 import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
@@ -73,16 +73,6 @@ test('stick output drives the walker with analog speed and runs at the rim',()=>
   const side=walk(stick(60,0,60)).p
   assert.ok(side.x>1&&Math.abs(side.z)<1e-6,'sideways travel strafes right')
 })
-test('in a car the same axes are throttle and wheel',()=>{
-  const p=new Player(flat),{f,s}=steer(still,stick(45,-45,60))
-  p.drive=true
-  for(let i=0;i<100;i++)p.tick(.01,f,s,false,false,false)
-  assert.ok(p.speed>1&&p.yaw>0,'forward-right accelerates and turns right')
-  const {f:back}=steer(still,stick(0,60,60))
-  for(let i=0;i<300;i++)p.tick(.01,back,0,false,false,false)
-  assert.ok(p.speed<1,'pulling back brakes')
-})
-
 test('touch pedal holds full throttle at full lock and ignores vertical drift',()=>{
   for(const x of [-60,60]){
     const turn=stick(x,5,60)
@@ -101,7 +91,7 @@ test('pedal steering ignores vertical thumb travel and small lateral drift',()=>
     t.move(1,160,200+dy,60)
     assert.equal(t.drive(still,true,0).s,1)
   }
-  assert.ok(t.drive(still,false,0).f<0)
+  assert.equal(t.drive(still,false,0,true).f,1)
   t.up(1)
   assert.equal(t.drive(still,true,0).s,0)
 })
@@ -143,23 +133,43 @@ test('sideways drift with the gas held keeps the car straight and the edge gives
     assert.ok(s>last,'steering grows with every pixel');last=s
   }
 })
-test('gas is full from 70% of the way up and only a deliberate pull brakes',()=>{
-  assert.equal(input(0,-radius*.701).f,1)
-  const half=input(0,-radius*.43).f
-  assert.ok(half>.4&&half<.6,'half gas stays reachable')
-  for(const dy of [-5,0,5,radius*.35])for(const dx of [0,radius])assert.equal(input(dx,dy).f,0,'the car coasts')
-  assert.ok(input(0,radius*.4).f<0)
-  assert.equal(input(0,radius).f,-1,'full reverse at the edge')
-})
-test('a hard turn with the thumb 5 px low coasts instead of braking',()=>{
-  const p=new Player(flat)
-  p.drive=true;p.speed=60/3.6
-  for(let i=0;i<100;i++){
-    const {f,s}=input(radius,5,p.speed)
-    p.tick(.01,f,s,false,false,false)
-    assert.equal(p.braking,false)
+test('holding the stick drives straight or turns, lifting coasts and brake overrides nitro',()=>{
+  const t=new Thumb()
+  const buttons=new Set<string>()
+  const drive=()=>t.drive(still,buttons.has('Nitro'),20,true,0,buttons)
+  assert.deepEqual(drive(),still)
+  t.down(7,0,0)
+  assert.equal(drive().f,1)
+  for(const dy of [-60,0,60]){
+    t.move(7,60,dy,60)
+    assert.deepEqual(drive(),{f:1,s:1,fast:false})
   }
-  assert.ok(p.speed*3.6>50,`still rolling at ${p.speed*3.6} km/h`)
+  buttons.add('FootBrake')
+  assert.equal(drive().f,-1)
+  buttons.add('Nitro')
+  assert.equal(drive().f,-1)
+  t.up(7)
+  buttons.clear()
+  assert.deepEqual(drive(),still)
+  assert.ok(input(0,-30).f>0&&input(0,-30).f<1,'parking keeps fine throttle')
+})
+
+test('one brake button drifts at speed, stops the car and reverses even with a steering finger down',()=>{
+  const p=new Player(flat),t=thumb(60,0),buttons=new Set(['FootBrake'])
+  p.drive=p.sport=true;p.speed=19
+  assert.ok(!driftBrake(buttons,19,.15)&&!driftBrake(buttons,7,1))
+  function step(){
+    const {f,s}=t.drive(still,false,p.speed,true,p.side,buttons)
+    p.tick(.01,f,s,false,driftBrake(buttons,p.speed,s),false)
+  }
+  for(let i=0;i<25;i++)step()
+  assert.ok(p.handbrake&&p.side<-1)
+  buttons.clear()
+  for(let i=0;i<25;i++)step()
+  assert.ok(!p.handbrake&&p.slip>.3&&p.side<-2)
+  buttons.add('FootBrake')
+  for(let i=0;i<350;i++)step()
+  assert.ok(p.speed<0&&!p.handbrake)
 })
 test('touch lock shrinks with speed while keys keep theirs',()=>{
   assert.equal(calm(0),1)
@@ -202,8 +212,8 @@ test('the sensitivity choice starts at 1 and survives a reload',()=>{
   }
 })
 
-test('a racing thumb has full lock, extra countersteer and independent pedals',()=>{
-  const t=thumb(60,60),buttons=new Set(['Gas'])
+test('a racing thumb has full lock and extra countersteer',()=>{
+  const t=thumb(60,60),buttons=new Set<string>()
   assert.equal(t.drive(still,false,24,true,0,buttons).s,1)
   assert.equal(t.drive(still,false,24,true,0,buttons).f,1)
   buttons.add('FootBrake')
