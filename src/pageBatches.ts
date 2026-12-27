@@ -1,3 +1,4 @@
+import {pools} from './damageParts.ts'
 import * as T from 'three'
 
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
@@ -127,6 +128,7 @@ export class PageBatches{
       const n=source.count
       const slots:number[]=new Array(n)
       const entry:Entry={source,slots}
+      pools.set(source,{mesh,slots})
       matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
       colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
       for(let k=0;k<n;k++){
@@ -158,6 +160,7 @@ export class PageBatches{
       const n=source.count
       const slots:number[]=new Array(n)
       const entry:Entry={source,slots}
+      pools.set(source,{mesh:pool.mesh,slots})
       matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
       colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
       for(let k=0;k<n;k++){
@@ -184,6 +187,7 @@ export class PageBatches{
   private removeFromPool(cluster:Cluster,pool:Pool,source:T.InstancedMesh){
     const entry=pool.entries.get(source)
     if(!entry)return
+    pools.delete(source)
     pool.entries.delete(source)
     cluster.pooled.delete(source)
     source.visible=true

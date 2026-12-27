@@ -10,7 +10,7 @@ try{await withBrowser(async browser=>{
   await page.goto(new URL('/zp/src/cityWire.ts',servers.dev.url).href)
   const result=await page.evaluate(async ([revision,relay])=>{
     function connect(){
-      const socket=new WebSocket(relay+'/?v='+revision)
+      const socket=new WebSocket(relay+'/?damage=1&v='+revision)
       const events=[]
       socket.onmessage=e=>events.push(JSON.parse(e.data))
       const wait=async type=>{
@@ -29,6 +29,14 @@ try{await withBrowser(async browser=>{
     a.socket.send(JSON.stringify({type:'pose',seq:1,x:0,y:1,z:2,model:0,jump:false,yaw:1}))
     const batch=await b.wait('poses')
     if(batch.list.length!==1||batch.list[0].name!==first.name)throw Error('pose batch '+JSON.stringify(batch))
+    const hit={type:'strike',kind:'sign',x:1,z:2,angle:1,power:7}
+    a.socket.send(JSON.stringify(hit))
+    if((await b.wait('strike')).kind!=='sign')throw Error('missing sign')
+    const c=connect()
+    if((await c.wait('welcome')).damage?.[0]?.x!==1)throw Error('late join lost sign')
+    c.socket.close()
+    b.socket.send(JSON.stringify({...hit,x:500}))
+    if((await b.wait('repair')).key!=='sign/50000/200')throw Error('remote damage allowed')
     const npc={type:'npc',seq:1,time:3,cars:[Array(13).fill(1)],people:[Array(16).fill(2)]}
     a.socket.send(JSON.stringify(npc))
     a.socket.send(JSON.stringify(npc))
@@ -43,5 +51,5 @@ try{await withBrowser(async browser=>{
   },[revision,servers.relay.url])
   assert.equal(result.messages.length,3)
   assert.ok(result.messages.every(e=>e.name===result.name&&e.text==='Привіт'))
-  console.log('Two sockets passed: pose, npc, chat, rate limit, leave')
+  console.log('Three sockets passed: damage, late join, rejection, pose, npc, chat, rate limit, leave')
 })}finally{await servers.stop()}

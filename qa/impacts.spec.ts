@@ -126,3 +126,20 @@ test('a racing scrape steers parallel to a wall without tunnelling or losing the
   }
   assert.ok(Math.abs(p.yaw)<.15&&p.speed>19,JSON.stringify([p.yaw,p.speed]))
 })
+
+test('normal momentum breaks a light post once, with speed left over',()=>{
+  for(const [speed,model,breaks] of [[12,1,true],[8,3,true],[8,5,false],[2,1,false]] as const){
+    const p=drive(speed)
+    p.model=model
+    let down=false,hits=0
+    p.obstacle=(_,z,r)=>!down&&z-r< -2.2
+    p.vehicleTarget=()=>({mass:.1,strike:power=>{hits++;return down=power>=7}})
+    p.tick(.08,0,0,false,false,false)
+    assert.equal(down,breaks)
+    if(breaks){
+      assert.equal(hits,1)
+      assert.equal(p.impact?.kind,'prop')
+      assert.ok(p.speed>speed*.7&&p.speed<speed)
+    }else assert.ok(p.speed<1)
+  }
+})

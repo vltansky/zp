@@ -61,6 +61,8 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   blocked:Blocked,seat:Seat={},id=0){
   if(blocked(...p,.52))return
   const [x,z]=p,y=w.ground(x,z),c=Math.cos(a),s=Math.sin(a)
+  const start=blocks.length
+  batch.beginProp?.('bench',x,y,z)
   const {length,arms,back,forged}=seatShape(seat)
   const {block,rod,shadow,ground}=detailFrame(batch,p,-a,w.ground)
   const near=lod===0,post=length/2-(forged?.065:.16)
@@ -69,6 +71,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   const hue=new T.Color(seat.iron?0x24272a:forged?0x744635:hues[seed%hues.length])
   const rotation=new T.Quaternion().setFromAxisAngle(yAxis,a)
   const plank=(h:number,d:number,tilt:number,n:number)=>{
+    batch.plank=n
     const col=hue.clone().multiplyScalar(.83+((seed+n*19)%7)*.048)
     if(!near){
       block([0,h,d],length,tilt?.092:.044,tilt?.044:.094,col.getHex())
@@ -83,6 +86,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
   }
   for(let i=0;i<5;i++)plank(.462,(i-2)*.102,0,i)
   if(back)for(let i=0;i<3;i++)plank(.61+.111*i,-.244-i*.02,1.39,i+5)
+  batch.plank=undefined
   for(const u of [-post,post]){
     if(forged&&near){
       batch.stamp(scroll,iron,x+u*c,y,z-u*s,1,1,1,rotation,patina)
@@ -106,6 +110,8 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
     if(near)for(const d of [-.246,.238])shadow(u,d,.38,.27)
   }
   shadow(0,0,length+.69,1.16)
+  blocks.push(...seatBlocks(p,a,length))
+  batch.endProp?.(blocks,start)
   // Husks are millimetres thick, so they sit on the drawn 4 m terrain
   // triangles where those rise above the smooth ground, as on a lawn.
   if(near)for(const [u,v,turn,tone] of husks(seed,length)){
@@ -114,7 +120,6 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
     const mesh=terrainY(hx-i,hz-j,1,k=>w.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
     block([u,Math.max(w.ground(hx,hz),mesh)-y+.0013,v],.0105,.0024,.0058,tone,turn)
   }
-  blocks.push(...seatBlocks(p,a,length))
   if(!seat.bin||w.city.details?.some(r=>r.kind==='waste_basket'&&Math.hypot(r.p[0][0]-x,r.p[0][1]-z)<2.2))return
   // bin=yes asserts presence, not which end. Only use a clear end, and
   // leave individually surveyed baskets to the details layer.
@@ -123,6 +128,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
     const [u,v]=spot
     if(blocked(u,v,.28)||w.wall(u,v,.28)||w.wet(u,v)||onShopPlot(shopPlots(w,w.near(u,v)),u,v))continue
     if(blocks.some(([bx,bz,r])=>Math.hypot(u-bx,v-bz)<r+.24))continue
+    batch.beginProp?.('bin',u,w.ground(u,v),v)
     if(forged){
       const bin=detailFrame(batch,spot,-a,w.ground)
       bin.block([0,.47,0],.36,.38,.335,0x737979)
@@ -136,6 +142,7 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
       bin.shadow(0,0,.73)
     }else drawProp(batch,{id:'seat/'+seed,kind:'waste_basket',angle:-a,p:[spot]},w.ground,lod)
     blocks.push([u,v,.24,.08])
+    batch.endProp?.(blocks,blocks.length-1)
     break
   }
 }

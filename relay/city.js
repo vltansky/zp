@@ -1,3 +1,4 @@
+import {damageKey,mode,repairs} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
@@ -26,6 +27,11 @@ const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 export class City {
   peers=new Map()
   joins=new Map()
+  damage=new Map()
+  damageEvent(event){
+    const raw=JSON.stringify(event)
+    for(const [socket,p] of this.peers)if(p.damage)this.send(socket,raw)
+  }
   // Fixed one-second window. A shifting array would cost O(n) per frame at 100 seats.
   room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
@@ -45,10 +51,10 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const name='Гість '+(++this.serial),peer={name,last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const name='Гість '+(++this.serial),peer={name,damage:new URL(request.url).searchParams.get('damage')==='1',hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
       // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit)}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -65,7 +71,7 @@ export class City {
     this.peers.delete(socket)
     try{socket.close(4004,reason)}catch{/* Already closed by the browser. */}
     this.broadcast({type:'leave',name:peer.name})
-    if(!this.peers.size){clearInterval(this.timer);this.timer=undefined}
+    if(!this.peers.size){this.damage.clear();clearInterval(this.timer);this.timer=undefined}
   }
   send(socket,raw){
     try{socket.send(raw)}catch{this.drop(socket,dropReason.send_error)}
@@ -78,6 +84,13 @@ export class City {
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
+    if(wide&&this.damage.size){
+      const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
+      for(const [key,s] of this.damage)if(repairs(s.hit,now-s.start,players)){
+        this.damage.delete(key)
+        this.damageEvent({type:'repair',key})
+      }
+    }
     const moved=[]
     for(const p of this.peers.values()){
       if(p.fresh)moved.push(p)
@@ -120,9 +133,29 @@ export class City {
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
       if(!this.chat)delete event.nick
+      // Bound the claimed normal impulse by recent displacement. Never use
+      // the jump to a map destination as evidence of driving speed.
+      if(p.pose&&!event.jump&&now-p.sample<1500){
+        const speed=Math.hypot(event.x-p.pose.x,event.z-p.pose.z)*1000/Math.max(50,now-p.sample)
+        p.speed=Math.max(speed,(p.speed||0)*.65)
+      }else p.speed=0
+      p.sample=now
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=true
+    }else if(event.type==='strike'){
+      const key=damageKey(event),old=this.damage.get(key)
+      if(!p.damage||!allow(p.hits,8)||!p.pose||p.pose.model<0||now-p.sample>1200||
+        !close(p.pose,event,14)||event.power>Math.min(80,8+1.65*p.speed)||
+        mode(event.kind,event.power)==='shake'||(old?old.hit.power>=event.power:this.damage.size>=384)){
+        // Correct only the predicting driver. Replay the accepted state
+        // after a race between two drivers hitting the same object.
+        this.send(socket,JSON.stringify({type:'repair',key}))
+        if(old)this.send(socket,JSON.stringify(old.hit))
+        return
+      }
+      this.damage.set(key,{hit:event,start:now})
+      this.damageEvent(event)
     }else if(event.type==='npc'){
       // Only the host's followers use these. Drop excess rather than the socket.
       if(event.seq<=p.npc||!allow(p.crowds,6))return

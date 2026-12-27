@@ -1,3 +1,4 @@
+import {rebind} from './damageParts.ts'
 import * as T from 'three'
 import {noWireShadow,spanStart} from './thinWires.ts'
 
@@ -70,6 +71,7 @@ export function coalesceInstanced(root:T.Group):number{
     const copy=(src:T.InstancedMesh,from:number,to:number)=>{
       dstMat.set((src.instanceMatrix.array as Float32Array).subarray(from*16,to*16),offset*16)
       if(dstCol)dstCol.set((src.instanceColor!.array as Float32Array).subarray(from*3,to*3),offset*3)
+      rebind(src,merged,from,to,offset)
       offset+=to-from
     }
     // Overhead wires stay at the end, where the sun's pass leaves them out.

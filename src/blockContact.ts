@@ -1,3 +1,4 @@
+import {owners} from './damageParts.ts'
 import {key,size} from './geography.ts'
 import type {Blocker} from './street.ts'
 import {climbs,type Climb} from './fenceClimb.ts'
@@ -36,7 +37,7 @@ function blockIn(blocks:Blocker[],x:number,z:number,r:number,climb?:Climb){
       if(n>=first)break
       const [a,b,d,,car,fence]=blocks[n]
       // A parked car's blocks go with it once it is pushed loose.
-      if((x-a)**2+(z-b)**2<(r+d)**2&&!(car&&isReleased(car[0],car[2]))&&!climbs(climb,fence))first=n
+      if((x-a)**2+(z-b)**2<(r+d)**2&&!(car&&isReleased(car[0],car[2]))&&!climbs(climb,fence)&&!owners.get(blocks[n])?.down)first=n
     }
   }
   return first<blocks.length?blocks[first]:undefined

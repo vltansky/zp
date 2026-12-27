@@ -1,3 +1,4 @@
+import type {DamageScene} from './damageScene.ts'
 import {leads} from './arrivalSpot.ts'
 import {club,clubClear} from './rossiyaPlan.ts'
 import {advance,type Impact,type Target} from './impact.ts'
@@ -62,6 +63,7 @@ export class Player extends Handling {
   impact?:Impact
   contacts=0
   touching=false
+  damage?:DamageScene
   vehicleTarget?:(x:number,z:number,r:number)=>Contact|undefined
   pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
   clear(x:number,z:number,yaw=this.yaw){

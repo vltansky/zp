@@ -68,14 +68,22 @@ export function bayMarks(scene:T.Scene,world:World,bay:Bay,cones:Point[]){
     group.add(mesh)
     return mesh
   })
+  const falling=new Map<number,{yaw:number,travel:number,t:number}>()
   group.name='Parking marks'
   scene.add(group)
   return {
-    frame(ok:boolean){paint.color.setHex(ok?0x57f0a8:amber)},
-    fall(i:number,yaw:number){
-      const cone=bodies[i]
-      cone.rotation.set(0,-yaw,0);cone.rotateX(-1.45);cone.position.y+=.13
-      cone.position.x+=Math.sin(yaw)*.35;cone.position.z-=Math.cos(yaw)*.35
+    frame(ok:boolean,dt:number){
+      paint.color.setHex(ok?0x57f0a8:amber)
+      for(const [i,f] of falling){
+        const t=f.t=Math.min(1,f.t+dt*1.6),d=f.travel*t*(2-t)
+        const cone=bodies[i],x=cones[i][0]+Math.sin(f.yaw)*d,z=cones[i][1]-Math.cos(f.yaw)*d
+        cone.rotation.set(0,-f.yaw,0);cone.rotateX(-1.45*t)
+        cone.position.set(x,world.ground(x,z)+.14*t+.48*Math.abs(Math.sin(6.28*t))*(1-t),z)
+        if(t===1)falling.delete(i)
+      }
+    },
+    fall(i:number,yaw:number,speed:number){
+      falling.set(i,{yaw:yaw+(speed<0?Math.PI:0),travel:Math.min(3,.35+.2*Math.abs(speed)),t:0})
     },
     dispose(){discard(group)}
   }

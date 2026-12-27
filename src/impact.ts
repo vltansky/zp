@@ -2,7 +2,7 @@ import type {Player} from './motion.ts'
 
 // One hit that was hard enough to notice. `strength` is the speed in m/s the
 // car lost along the contact, `x` and `z` point from it into the obstacle.
-export type Impact={readonly strength:number;readonly x:number;readonly z:number;readonly kind:'wall'|'car'|'bus'|'tram'|'prop'}
+export type Impact={readonly strength:number;readonly x:number;readonly z:number;readonly metal?:boolean;readonly kind:'wall'|'car'|'bus'|'tram'|'prop'}
 // Every hit is a new object. The camera, the sound and the haptics each keep
 // their own reader. Whatever happened before the first look is old news.
 export function impacts(){
@@ -16,7 +16,7 @@ export function impacts(){
 
 // `push` hands a velocity change to a body that can be moved, at the
 // probe disc that touched it.
-export type Target={mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number)=>void}
+export type Target={strike?:(power:number,nx:number,nz:number)=>boolean,metal?:boolean,mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number)=>void}
 
 // A body held to a line, a tram on its rails, only gives way along `axis`.
 // Seen along a contact normal its mass grows as 1/cos² of the angle between
@@ -39,6 +39,23 @@ const restitution=.25
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
   const normal=Math.max(0,vx*nx+vz*nz)
   const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)
+  if(target?.strike){
+    const down=target.strike(closing*mass[p.model],nx,nz)
+    if(down){
+      // Feedback follows the contact speed while only the prop's momentum
+      // comes out of the car. Keep the tangent for glancing blows.
+      const loss=closing*target.mass/(mass[p.model]+target.mass)
+      if(!p.impactDelay){
+        p.impactDelay=.16
+        p.impact={strength:Math.min(13,closing*.55),x:nx,z:nz,kind:'prop',metal:target.metal}
+      }
+      const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+      p.speed=(vx-nx*loss)*s-(vz-nz*loss)*c
+      p.side=(vx-nx*loss)*c+(vz-nz*loss)*s
+      return true
+    }
+    target=undefined
+  }
   const weight=target?railMass(target,nx,nz):Infinity
   const share=Number.isFinite(weight)?weight/(mass[p.model]+weight):1
   const hit=closing*share

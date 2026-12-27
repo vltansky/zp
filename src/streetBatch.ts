@@ -1,3 +1,5 @@
+import {bind,owners,pageProps,type Prop,type Panel} from './damageParts.ts'
+import type {Kind} from './streetDamage.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {earth} from './rootSoil.ts'
@@ -33,12 +35,34 @@ export class Batch {
   readonly overhead:boolean=false
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   group=new T.Group()
+  plank?:number
+  private boards=new WeakMap<T.Matrix4,number>()
+  private active?:Prop
+  private marked=new WeakMap<T.Matrix4,Prop>()
+  beginProp(kind:Kind,x:number,y:number,z:number,panel?:Panel){
+    if(this.overhead)return
+    this.active={kind,x,y,z,parts:[],panel}
+  }
+  endProp(blocks:Blocker[]=[],start=0,light?:T.Vector3){
+    const prop=this.active
+    if(!prop)return
+    this.active=undefined
+    prop.light=light
+    for(let i=start;i<blocks.length;i++)owners.set(blocks[i],prop)
+    let list=pageProps.get(this.group)
+    if(!list)pageProps.set(this.group,list=[])
+    list.push(prop)
+  }
   stamp(geo:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,q:T.Quaternion,color:T.ColorRepresentation){
     if(!this.bins.has(m))this.bins.set(m,new Map())
     const bin=this.bins.get(m)!
     if(!bin.has(geo))bin.set(geo,[])
     const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
     bin.get(geo)!.push([matrix,new T.Color(color)])
+    if(this.active){
+      this.marked.set(matrix,this.active)
+      if(this.plank!==undefined)this.boards.set(matrix,this.plank)
+    }
     return matrix
   }
   block(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number,a=0,geo:T.BufferGeometry=box){
@@ -71,7 +95,11 @@ export class Batch {
       const lines=cull&&m===metal&&geo===box
       const mesh=new T.InstancedMesh(geo,lines?wired:m,stamps.length)
       if(lines)mesh.renderOrder=1
-      ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)})
+      ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{
+        mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)
+        const prop=this.marked.get(matrix)
+        if(prop)bind(prop,mesh,i,m===ao||m===glow,this.boards.get(matrix))
+      })
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin

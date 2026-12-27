@@ -11,6 +11,7 @@ export function drawShopBoards(batch:Batch,w:World,c:Cell,lod:number,blocks:Bloc
   for(const {p,angle:wall,label,tone} of shopBoards(w,c)){
     // Both leaves face people walking along the wall.
     const angle=wall+Math.PI/2
+    batch.beginProp?.('board',p[0],w.height(...p),p[1])
     blocks.push([...p,boardRadius])
     const {block,rod,shadow}=detailFrame(batch,p,angle,w.height),atlas=kioskAtlas()
     shadow(0,0,.8)
@@ -23,5 +24,6 @@ export function drawShopBoards(batch:Batch,w:World,c:Cell,lod:number,blocks:Bloc
       batch.stamp(atlas.label.get(label)!,atlas.material,p[0]-Math.sin(angle)*lift,y+.62,p[1]+Math.cos(angle)*lift,.48,.3,1,turn,0xffffff)
     }
     block([0,1.02,0],.56,.03,.08,0x8d9295)
+    batch.endProp?.(blocks,blocks.length-1)
   }
 }

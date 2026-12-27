@@ -1,3 +1,4 @@
+import {damageKey,type Repair,type Strike} from './streetDamage.ts'
 import type {Point} from './types.ts'
 import {pinMessage,readPin,toastPair} from './together.ts'
 import {cityTabs,tabRoute} from './cityTabs.ts'
@@ -23,7 +24,8 @@ import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
-  |{type:'welcome',name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number}
+  |Strike|Repair
+  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number}
@@ -71,6 +73,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
   let parked=origin
   const bodies=new Map<string,Rider>()
+  const damage=ui.player.damage
+  if(damage){
+    damage.neighbours=()=>bodies.values()
+    damage.publish=hit=>{
+      if(tabs)tabs.strike(hit)
+      else if(damage.managed){
+        if(socket&&ready(performance.now()))post(socket,JSON.stringify(hit))
+        else damage.repair(damageKey(hit))
+      }
+    }
+  }
   const guests:Guest[]=[]
   const serial=(name:string)=>Number(/^Гість (\d+)$/.exec(name)?.[1]??NaN)
   // Guest numbers order relay players. Tabs and private peers have no number
@@ -248,6 +261,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     old?.close()
     tabs?.close()
     tabs=undefined
+    damage?.reset()
     self=previous=''
     jump=true
     actors.clear()
@@ -277,7 +291,16 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
+    if(event.type==='strike')return void damage?.apply(event)
+    if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
+      if(damage){
+        damage.reset()
+        // The old relay rejects unknown messages. Only publish after the
+        // room has advertised support with an initial damage snapshot.
+        damage.managed=!!event.damage
+        for(const hit of event.damage??[])damage.apply(hit,true)
+      }
       // Keep history across transport loss only if guest numbers still identify the same people.
       if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
       roomId=event.roomId
@@ -374,7 +397,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           if(event.type==='pose'&&!peers.has(event.name))peers.set(event.name,0)
           receive(event)
           if(before!==peers.size)show('tabs')
-        })
+        },()=>damage?.snapshot()??[])
         self=tabs.name
         interval=fast
         peers.set(self,0)
@@ -384,6 +407,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
+    url.searchParams.set('damage','1')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     timedOut=false

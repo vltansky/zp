@@ -388,6 +388,7 @@ async function start(){
   const showDam=dniproHes(world,scene)
   progress(82)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
+  player.damage=district.damage
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
@@ -904,6 +905,7 @@ async function start(){
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     tracks.update(p,ui.paused?0:dt)
+    district.damage.frame(p)
     effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
     newYear?.frame(now*.001,cam.position,district.heads)
     drifts?.frame(cam.position)

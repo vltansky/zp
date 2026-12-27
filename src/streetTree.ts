@@ -57,6 +57,9 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   const solid=near&&!scenery&&(h>4||diameter&&h===4)
   const trunk=h*.35+clearance*.79
   const birch=species===Species.birch,girth=tree.stem?tree.stem.circumference/Math.PI:(birch?.021:.03)*h
+  const young=lod<2&&!scenery&&h>=4&&h<=5.5&&girth<=.17&&!column
+  const start=blocks.length
+  if(young)batch.beginProp?.('tree',x,y,z)
   if(solid){
     const q=new T.Quaternion().setFromAxisAngle(up,a)
     if(dx||dz)q.premultiply(new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize()))
@@ -100,6 +103,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   if(batch.overhead&&h>=2)batch.stamp(narrow||column?overheadColumn:overheadSprays,shootLeaves,
     cx,y+clearance+crown*.48,cz,width,crown,width,new T.Quaternion().setFromAxisAngle(up,a+.7),tint)
   if(lod<2)batch.shadow(x,y,z,width*.96)
+  if(young)batch.endProp?.(blocks,start)
 }
 
 // Replace the survey peaks in the same pass that owns their drawn trunks

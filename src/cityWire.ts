@@ -1,3 +1,4 @@
+import {readStrike,type Strike} from './streetDamage.ts'
 import {nickname} from './playerProfile.ts'
 
 // Bump when coordinates, seat indices or garage ordering change between builds.
@@ -30,7 +31,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -44,6 +45,7 @@ export function decode(raw:string):Pose|Chat|Npc|null{
     return null
   }
   if(raw.length>2048||size(raw)>2048)return null
+  if(type==='strike')return readStrike(data)??null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()
     if(text&&[...text].length<=140&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(data.text))

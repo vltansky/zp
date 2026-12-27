@@ -1,3 +1,5 @@
+import {DamageScene} from './damageScene.ts'
+import {pageProps} from './damageParts.ts'
 import {DistrictPacks,region} from './districtPacks.ts'
 import {landingCollisionReach,landingPackRadius,landingPacks,predictedTile} from './districtTravel.ts'
 import {pageSky} from './skyTransfer.ts'
@@ -29,7 +31,7 @@ import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
 import {markCullBox} from './sceneCull.ts'
-interface Page {leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
+interface Page {furniture:T.Group;leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
 function release({group,leave}:Page){
   leave?.()
   group.removeFromParent()
@@ -58,6 +60,7 @@ const pagesBelow=135,pagesReach=190
 // blocks together all the way up would make the opening the slowest part.
 const handover=70
 export class District{
+  readonly damage=new DamageScene(()=>{this.shadowRevision++;this.refreshLights()})
   readonly crownArrivals=new CrownArrivals()
   lamps:T.Vector3[]=[]
   // Every lit head in the loaded pages, as lampGrid.ts reads them.
@@ -322,9 +325,18 @@ export class District{
     heads.length=0
     crowns.length=0
     for(const p of this.pages.values()){
-      for(let i=0;i<p.lamps.length;i++)this.lamps.push(p.lamps[i])
-      for(let i=0;i<p.heads.length;i++)heads.push(p.heads[i])
-      for(let i=0;i<p.crowns.length;i++)crowns.push(p.crowns[i])
+      const props=this.damage.active?pageProps.get(p.furniture):undefined
+      const dark=props?.filter(a=>a.down&&a.light)
+      for(let i=0;i<p.lamps.length;i++)if(!dark?.length||!dark.some(a=>a.light===p.lamps[i]))this.lamps.push(p.lamps[i])
+      for(let i=0;i<p.heads.length;i+=4){
+        if(dark?.length&&dark.some(a=>Math.hypot(a.light!.x-p.heads[i],a.light!.z-p.heads[i+2])<.1))continue
+        heads.push(p.heads[i],p.heads[i+1],p.heads[i+2],p.heads[i+3])
+      }
+      const fallen=props?.filter(a=>a.down&&a.kind==='tree')
+      for(const tree of p.crowns){
+        const m=tree.matrix.elements
+        if(!fallen?.length||!fallen.some(a=>Math.hypot(a.x-m[12],a.z-m[14])<1))crowns.push(tree)
+      }
       for(let i=0;i<p.porches.length;i++)this.porches.push(p.porches[i])
     }
     this.heads=heads
@@ -382,7 +394,7 @@ export class District{
     const apart=architecture>=1?this.skyline?.join(i,j,buildings):undefined
     const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
     const leave=()=>{apart?.();alone?.()}
-    return {leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}
+    return {furniture,leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}
   }
   private commit(request:Request,page:Page,animate=false){
     const k=key(request.i,request.j),old=this.pages.get(k)
@@ -391,6 +403,8 @@ export class District{
       if(!old&&page.lod>0)this.crownArrivals.start(page.group,true)
     }
     if(old)release(old)
+    const unmount=this.damage.mount(page.furniture),leave=page.leave
+    page.leave=()=>{unmount();leave?.()}
     this.pages.set(k,page)
     this.scene.add(page.group)
     this.shadowRevision++

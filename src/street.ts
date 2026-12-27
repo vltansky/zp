@@ -89,7 +89,7 @@ import {courtLights,islandSeats,island,vergeTrees,yard} from './islandCourt.ts'
 import {poolSeats,collegeSeat,campusSeats,courtSeats} from './siteSeats.ts'
 import {avenueLight,drawOverhead} from './trolleyStreet.ts'
 import {inCrossing} from './crossings.ts'
-import {pedestrianSign,signSites} from './crossingSigns.ts'
+import {drawCrossingSigns} from './crossingSigns.ts'
 import {decodeCrowns,streetCrown,treeForm,Species,type Setting} from './treeSurvey.ts'
 import {drawDetails,streetLife} from "./detailStreet.ts"
 import {forecourt} from './culturePlan.ts'
@@ -499,10 +499,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield
   marketWalk(w,c,batch,blocks,lamps,lod,tree)
   yield* drawBazaars(w,c,batch,blocks,lod)
-  const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false)=>{
+  const lamp=(x:number,z:number,dx:number,dz:number,h=7.7,avenue=false,grey=false,wired=false)=>{
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
     const y=w.ground(x,z)
+    if(!avenue&&!wired)batch.beginProp?.('lamp',x,y,z)
     const curved=avenue&&squareMast(x,z)
     if(near&&!curved){
       batch.stamp(footings[Number(avenue)],paintedPost,x,y,z,1,1,1,uprightPost,grey?0xb0b6b9:0xffffff)
@@ -523,8 +524,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // One light per standard keeps the nearest-light budget unchanged.
     if(near)lamps.push(new T.Vector3(x+dx*1.64,y+h,z+dz*1.64))
     blocks.push([x,z,.13])
+    if(!avenue&&!wired)batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
     return true
   }
+  // A contact-line support may look identical to a freestanding lamp.
+  // Wire ownership, even off the avenue, keeps that mast fixed.
+  const wiredLamp:Parameters<typeof drawOverhead>[5]=(...args)=>lamp(...args,true)
   if(courtyard||c.i===1&&c.j===-3){
     for(const [x,z] of vergeTrees)if(inside(x,z))tree(x,z,7.8,1,2.4,5.3)
     if(lod<2){
@@ -675,15 +680,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   yield* thickets(batch,w,c,lod,stems,avenue,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
     &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
     &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
-  if(lod<2&&c.crossings.length)for(const {x,z,yaw} of signSites(c,w)){
-    if(tended(x,z)||avoid(x,z,1)||blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.44))continue
-    const y=w.height(x,z),dx=Math.sin(yaw),dz=Math.cos(yaw)
-    batch.block(x,y+1.46,z,.074,2.96,.074,0x858780,0,pole)
-    batch.block(x,y+.14,z,.15,.3,.15,0x6e6e65,0,pole)
-    batch.block(x+.06*dx,y+2.62,z+.06*dz,.787,.787,.04,0x727a78,yaw)
-    batch.stamp(plane,pedestrianSign(),x+.084*dx,y+2.62,z+.084*dz,.78,.78,1,new T.Quaternion().setFromAxisAngle(up,yaw),0xffffff)
-    blocks.push([x,z,.085])
-  }
+  if(lod<2&&c.crossings.length)drawCrossingSigns(batch,c,w,blocks,pole,plane,(x,z)=>tended(x,z)||avoid(x,z,1))
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
   streetFurniture(w,c,batch,blocks,lod,castStone,roadway)
   if(lod<2)drawHumps(w,c,batch,kerbConcrete)
@@ -694,7 +691,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
     const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
     if(w.riverBridges.has(r.id)||ownsDeck(r.id)||r.name===damName||r.bridge&&Math.abs(across(...a))<18&&along(...a)>219&&along(...a)<650)continue
-    if(e.wires)drawOverhead(batch,w,e,lod,inside,lamp)
+    if(e.wires)drawOverhead(batch,w,e,lod,inside,wiredLamp)
     // Trolley spans keep their existing wire network. The dam owns the
     // road and rails only along its three dedicated deck models.
     const hydro=w.damCrossings.get(r.id)
@@ -720,8 +717,11 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         const [x,z]=at(Math.min(len,7),r.w*.5+1.15)
         if(inside(x,z)&&!onPlatform(x,z)&&!roadway(x,z,.46)&&!avoid(x,z,2)){
           const y=w.ground(x,z)
+          batch.beginProp?.('sign',x,y,z)
           batch.block(x,y+1.48,z,.062,3.1,.062,0x666765,0,pole)
           for(const side of [1,-1])batch.stamp(plane,sign(r.name),x-dz*side*.03,y+2.78,z+dx*side*.03,2.05,.48,1,new T.Quaternion().setFromAxisAngle(up,ang+(side<0?Math.PI:0)),0xffffff)
+          blocks.push([x,z,.075])
+          batch.endProp?.(blocks,blocks.length-1)
         }
       }
     }

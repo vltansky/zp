@@ -19,8 +19,8 @@ function create(stage:Stage,level:number):Run{
       const event=park.frame(dt,p,p.drive?p.speed:9,touch)
       if(event==='hit')stage.toast('Дотик! Сусіди все бачили')
       if(event==='cone')stage.toast('Конус лежить. Дядько вже йде')
-      if(park.down.size>down)for(const i of [...park.down].slice(down)){marks.fall(i,p.yaw);down++}
-      marks.frame(p.drive&&parked(bay,p))
+      if(park.down.size>down)for(const i of [...park.down].slice(down)){marks.fall(i,p.yaw,p.speed);down++}
+      marks.frame(p.drive&&parked(bay,p),dt)
       stage.guide([x,z],[[x,z],[bay.x,bay.z]])
       if(event==='done'||event==='late')return park.result()
     },

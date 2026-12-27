@@ -1,3 +1,5 @@
+import {DamageScene} from '../src/damageScene.ts'
+import {pageProps} from '../src/damageParts.ts'
 import {lockFloor} from '../src/lockPlan.ts'
 import {World,isDrive,isRail,key,size,inside,nearest} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -32,6 +34,8 @@ export class Robot{
   player:Player
   faults:Fault[]=[]
   metres={drive:0,walk:0}
+  private damage=new DamageScene(()=>{})
+  private unmount:(()=>void)[]=[]
   private pages=new Map<number,{blocks:Blocker[]}>()
   private sources=new WeakMap<Blocker,Source>()
   private landmark:ReturnType<typeof buildLandmarkObstacles>
@@ -39,7 +43,7 @@ export class Robot{
   constructor(city:City){
     const w=this.world=new World(city),p=this.player=new Player(w)
     this.landmark=buildLandmarkObstacles(w.city)
-    const district={pages:this.pages} as unknown as District
+    const district={pages:this.pages,damage:this.damage} as unknown as District
     const fixed=(x:number,z:number,r:number)=>this.block(x,z,r)||this.landmark(x,z,r,w.ground(x,z))
     this.loose=new LooseCars(w,fixed,(x,z,r,except)=>targetAt(w,district,[],x,z,r,movers,except))
     const movers={shove:()=>{},loose:this.loose}
@@ -58,7 +62,15 @@ export class Robot{
       build()
       for(let b=n;b<blocks.length;b++)this.sources.set(blocks[b],source)
     }
-    tag('street',()=>{for(const _ of street(this.world,cell,0,blocks,[])){/* drain */}})
+    tag('street',()=>{
+      const build=street(this.world,cell,0,blocks,[])
+      let step=build.next()
+      while(!step.done)step=build.next()
+      // Keep the playable collision and panel ownership, but a headless
+      // survey must not retain every instance buffer along the route.
+      for(const prop of pageProps.get(step.value)??[])prop.parts.length=0
+      this.unmount.push(this.damage.mount(step.value))
+    })
     tag('enclosures',()=>enclosures(this.world,cell,0,blocks))
     tag('courtyard',()=>courtyard(this.world,cell,0,blocks))
   }
@@ -351,7 +363,12 @@ export class Robot{
       else this.stand(p.x,p.z,'stepping out',p.y)
     }
   }
-  forget(){this.pages.clear()}
+  forget(){
+    for(const leave of this.unmount)leave()
+    this.unmount.length=0
+    this.damage.reset()
+    this.pages.clear()
+  }
 }
 
 const seeded=(seed:number)=>()=>{

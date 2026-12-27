@@ -1,3 +1,4 @@
+import type {Strike} from './streetDamage.ts'
 import {decode,revision,type Npc,type Pose} from './cityWire.ts'
 
 export function tabRoute(url:URL,host:string){
@@ -6,7 +7,7 @@ export function tabRoute(url:URL,host:string){
 }
 
 type TabEvent={type:'leave',name:string}|(NonNullable<ReturnType<typeof decode>>&{name:string})
-export function cityTabs(receive:(event:TabEvent)=>void){
+export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   // A new channel and identity belong to one page lifetime, never shared storage.
   const bytes=crypto.getRandomValues(new Uint32Array(1))
   const name='Вкладка '+bytes[0].toString(16).padStart(8,'0')
@@ -23,7 +24,10 @@ export function cityTabs(receive:(event:TabEvent)=>void){
     if(raw==='bye')return leave(peer)
     // Background tabs may have stopped rendering. Answer a late join from the last sample.
     if(raw==='hello'){
-      if(latest)post(JSON.stringify(latest))
+      if(latest){
+        post(JSON.stringify(latest))
+        for(const hit of snapshot?.()??[])post(JSON.stringify(hit))
+      }
       return
     }
     const event=decode(raw)
@@ -46,6 +50,7 @@ export function cityTabs(receive:(event:TabEvent)=>void){
   discover()
   return {name,
     pose(p:Pose){latest=p;post(JSON.stringify(p))},
+    strike(hit:Strike){post(JSON.stringify(hit))},
     npc(n:Npc){post(JSON.stringify(n))},
     chat(id:number,text:string){
       if(!seen.size)return false

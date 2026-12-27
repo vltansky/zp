@@ -1,3 +1,6 @@
+import {owners,type Prop} from './damageParts.ts'
+import {panelAt} from './damagePanels.ts'
+import {resistance} from './streetDamage.ts'
 import {carBlocked,type ParkedCar} from './parking.ts'
 import {hits,velocity,weight,type Motorist} from './traffic.ts'
 import type {World} from './geography.ts'
@@ -19,7 +22,15 @@ export function targetAt(world:World,district:District,cars:Motorist[],x:number,
     movers.loose.shove('pose' in body?body:movers.loose.release(body),ix,iz,px,pz)
   }}
   const block=blockAt(district.pages,x,z,r)
+  const propTarget=(p:Prop):Contact=>({mass:resistance(p.kind),metal:p.kind!=='tree'&&p.kind!=='hedge',
+    strike:(power,nx,nz)=>district.damage.strike(p,power,nx,nz)})
+  const prop=block&&owners.get(block)
+  if(prop)return propTarget(prop)
   if(block)return block[3]?{mass:block[3],...block[4]&&free(block[4])}:undefined
+  for(const record of world.near(x,z).solids??[]){
+    const panel=panelAt(record,x,z,r)
+    if(panel)return propTarget(panel)
+  }
   const parked=world.near(x,z).parked.find(c=>carBlocked(c,x,z,r)&&!isReleased(c.x,c.z))
   if(parked)return {mass:1,...free(parked)}
   const car=cars.find(c=>hits(c,x,z,r))

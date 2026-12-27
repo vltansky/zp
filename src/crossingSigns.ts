@@ -1,3 +1,4 @@
+import type {Batch,Blocker} from './streetBatch.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {distance,nearest,isDrive,isRail,type Cell,type World} from './geography.ts'
@@ -43,7 +44,7 @@ export function signSites(cell:Cell,w:World){
 
 let enamel:T.MeshStandardMaterial|undefined
 // All tiles share the same enamel and pictogram, including after streaming.
-export function pedestrianSign(){
+function pedestrianSign(){
   if(enamel)return enamel
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=256
@@ -67,4 +68,20 @@ export function pedestrianSign(){
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   enamel=new T.MeshStandardMaterial({map,roughness:.39})
   return enamel
+}
+
+const up=new T.Vector3(0,1,0)
+export function drawCrossingSigns(batch:Batch,c:Cell,w:World,blocks:Blocker[],pole:T.BufferGeometry,
+  plane:T.BufferGeometry,reserved:(x:number,z:number)=>boolean){
+  for(const {x,z,yaw} of signSites(c,w)){
+    if(reserved(x,z)||blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.44))continue
+    const y=w.height(x,z),dx=Math.sin(yaw),dz=Math.cos(yaw)
+    batch.beginProp?.('sign',x,y,z)
+    batch.block(x,y+1.46,z,.074,2.96,.074,0x858780,0,pole)
+    batch.block(x,y+.14,z,.15,.3,.15,0x6e6e65,0,pole)
+    batch.block(x+.06*dx,y+2.62,z+.06*dz,.787,.787,.04,0x727a78,yaw)
+    batch.stamp(plane,pedestrianSign(),x+.084*dx,y+2.62,z+.084*dz,.78,.78,1,new T.Quaternion().setFromAxisAngle(up,yaw),0xffffff)
+    blocks.push([x,z,.085])
+    batch.endProp?.(blocks,blocks.length-1)
+  }
 }

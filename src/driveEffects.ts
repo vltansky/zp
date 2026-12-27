@@ -62,7 +62,7 @@ export function driveEffects(){
         }
       }
     }else credit=0
-    if(hit&&p.speed>7&&hit.strength>3&&hit.kind!=='prop'){
+    if(hit&&p.speed>7&&hit.strength>3&&(hit.kind!=='prop'||hit.metal)){
       for(let i=0;i<9;i++){
         const pace=Math.random()*6
         emit(p.x+hit.x*.93,p.y+.25,p.z+hit.z*.93,sin*pace-hit.x,Math.random()*2,-cos*pace-hit.z,-1)
