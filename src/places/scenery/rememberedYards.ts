@@ -55,11 +55,12 @@ export function rememberedYards(city:City){
     {kind:'roundabout',x:86.8,z:-307.2,angle:0,length:2.5,width:2.5},
     {kind:'ladder',x:88.6,z:-300,angle:-.935,length:2.2,width:.9}
   ]))
-  // #123 and the family photos describe one clearing. The northern group
-  // already supplies a carousel and one swing frame.
-  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',540,481,6,5,[
-    {kind:'swing',x:537,z:479,angle:.17,length:3.6,width:2},
-    {kind:'sandpit',x:543,z:483,angle:.17,length:3,width:2.6}
+  // 2DluqKg6tjc, 1:54. The short slide and sandpit behind the drums
+  // belong to a second swing frame, uphill from the flower tower.
+  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',537,465,6,4,[
+    {kind:'swing',x:541,z:465,angle:0,length:3.6,width:2},
+    {kind:'slide',x:537,z:465,angle:1.57,length:3.15,width:.7},
+    {kind:'sandpit',x:533,z:465,angle:0,length:3,width:2.6}
   ]))
   // The curved red panel and white posts appear behind the workout bars
   // in ReporterUA 8726/8728. Attribution to the foundation is probable.

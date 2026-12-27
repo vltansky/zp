@@ -7,14 +7,11 @@ import type {World} from './geography.ts'
 import type {RegisterLandmark,Site} from './landmarks.ts'
 import {equipment,frameEmbed,type Equipment} from './labourRecreationPlan.ts'
 
-const red=0xd9382e,blue=0x275cba,yellow=0xffc934,green=0x189360,ink=0x263642,white=0xfff6df
-const steel=0x647579,sea=0x37b5ce
+const red=0xd9382e,blue=0x275cba,green=0x189360,ink=0x263642,white=0xfff6df
+const steel=0x647579
 const sides=[-1,1],tau=Math.PI*2
 const globe=new T.SphereGeometry(.5,12,8)
 const disk=new T.CylinderGeometry(.5,.5,1,24)
-const ring=new T.TorusGeometry(.5,.031,6,32).rotateX(Math.PI/2)
-const tube=new T.CylinderGeometry(.5,.5,1,24,1,true).rotateZ(Math.PI/2)
-const hollow=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.62})
 const turn=(angle:number)=>new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),angle)
 
 const tyre=new T.TorusGeometry(.265,.082,8,18,Math.PI+.4).rotateZ(-.2)
@@ -25,13 +22,13 @@ function sports(s:Site,kind:Equipment){
     for(let i=-1;i<=1;i++){
       const h=i===1?1.74:2.32
       s.bar(i*1.73,-.22,0,i*1.73,h,0,.092,blue)
-      if(i)s.bar(0,h-.08,0,i*1.73,h-.08,0,.045,yellow)
+      if(i)s.bar(0,h-.08,0,i*1.73,h-.08,0,.045,blue)
     }
   }else if(kind==='rails'){
     for(const side of sides){
       const x=side*.41
       for(const d of sides)s.bar(x,-.15,d*1.18,x,1.21,d*1.18,.074,blue)
-      s.bar(x,1.21,-1.45,x,1.21,1.45,.062,yellow)
+      s.bar(x,1.21,-1.45,x,1.21,1.45,.062,blue)
     }
   }else if(kind==='ladder'||kind==='frame'){
     const high=kind==='ladder'
@@ -46,12 +43,17 @@ function sports(s:Site,kind:Equipment){
     for(let i=-5;i<=5;i++)s.bar(i*.32,2.24,-.6,i*.32,2.24,.6,.042,high?red:blue)
     for(let i=1;i<8;i++)s.bar(-1.62,i*.28,-.6,-1.62,i*.28,.6,.045,high?blue:red)
   }else if(kind==='rings'){
+    // ReporterUA 8728 shows the straps between two blue climbing walls.
     for(const d of sides){
-      s.bar(d*1.7,-frameEmbed,0,d*1.7,2.85,0,.085,blue)
-      s.bar(d*.32,2.06,0,d*.32,2.83,0,.026,ink)
-      s.put(d*.32,1.95,0,.64,.64,.64,0xe2bc80,basketHoop,undefined,0,turn(-Math.PI/2))
+      const x=d*1.12
+      for(const z of [-.54,.54])s.bar(x,-frameEmbed,z,x,2.52,z,.077,blue)
+      for(let i=1;i<=9;i++)s.bar(x,i*.278,-.54,x,i*.278,.54,.038,blue)
+      s.bar(x,2.49,0,d*1.7,2.49,0,.048,blue)
+      s.bar(d*1.7,-frameEmbed,0,d*1.7,2.5,0,.077,blue)
+      s.bar(d*.28,1.56,0,d*.28,2.49,0,.029,ink)
+      s.put(d*.28,1.45,0,.62,.62,.62,0xe2bc80,basketHoop,undefined,0,turn(-Math.PI/2))
     }
-    s.bar(-1.7,2.82,0,1.7,2.82,0,.07,blue)
+    s.bar(-1.12,2.49,0,1.12,2.49,0,.05,blue)
   }else if(kind==='vault'){
     // Opening photo 8870: dark and yellow diagonals on the two concrete faces.
     s.put(0,.59,0,1.18,1.42,2.76,0x91887e)
@@ -145,20 +147,7 @@ function parkBasket(s:Site){
 }
 
 function lower(s:Site,kind:Equipment,x:number){
-  if(kind==='tunnel'){
-    s.put(0,.76,0,2.25,.99,.99,sea,tube,hollow)
-    for(const d of sides){
-      const x=d*1.07,c=d<0?green:yellow
-      for(const z of sides)s.bar(x,-.12,z*.59,x,.82,z*.59,.092,c)
-      for(let i=0;i<12;i++){
-        const a=i*tau/24,b=(i+1)*tau/24
-        s.bar(x,.82+.59*Math.sin(a),.59*Math.cos(a),x,.82+.59*Math.sin(b),.59*Math.cos(b),.09,c)
-      }
-    }
-  }else if(kind==='fence'){
-    for(let i=-8;i<=8;i++)s.bar(i*.37,-.12,0,i*.37,.67,0,.032,0x304839)
-    for(const h of [.16,.64])s.bar(-3,h,0,3,h,0,.042,0x304839)
-  }else if(kind==='light'){
+  if(kind==='light'){
     s.bar(0,-.09,0,0,3.88,0,.104,white)
     s.put(0,3.88,0,.55,.1,.53,white)
     s.put(0,4.26,0,.41,.69,.41,0xe9edda)
@@ -215,7 +204,7 @@ export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
     s.coating=painted
     if(cluster.some(([kind])=>kind==='tyres'))rubber(group,w)
     for(const [kind,x,z] of cluster){
-      s.at(x,w.ground(x,z),z,kind==='bench'&&x>510?Math.PI:0)
+      s.at(x,w.ground(x,z),z,kind==='ladder'?Math.PI/2:kind==='bench'&&x>510?Math.PI:0)
       draw(s,kind,x)
       if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
     }

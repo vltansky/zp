@@ -27,7 +27,9 @@ const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
 export function clearParkPlanting(x:number,z:number){
   if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
-    (x>531&&x<551&&z>450&&z<467&&inArea(x,z,{type:'playground',p:playClearing}))||
+    (x>526&&x<556&&z>450&&z<519)||
+    (x>550&&x<555&&z>=519&&z<546)||
+    (x>555&&x<599&&z>487&&z<503)||
     (x>=542&&x<=563&&z>=546&&z<=573)||
     (x>=538&&x<=578&&z>=576&&x+z<1156)
 }

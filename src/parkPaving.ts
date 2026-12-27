@@ -64,10 +64,10 @@ function playSoil(g:CanvasRenderingContext2D){
   }
   for(const [x,z] of Object.values(playSites))spot(x,z,3,3,'#100029')
   for(const side of [-1,1]){
-    spot(sx+side*.79,sz,.52,1.69,'#030046')
+    spot(sx,sz+side*.79,1.69,.52,'#030046')
     spot(tx,tz+side*1.44,1.04,1.4,'#080035')
   }
-  spot(hx,hz+2,.98,1.19,'#080035')
+  spot(hx,hz-2,.98,1.19,'#080035')
   g.globalCompositeOperation='destination-out'
   for(const [x,z] of playTrees){
     spot(x,z,4.5,4.3,'#00000053')
@@ -79,12 +79,12 @@ function playSoil(g:CanvasRenderingContext2D){
   spot(tx,tz,1.65,2.1,'#000000c0')
   spot(rx,rz,1.84,1.84,'#000000a8')
   spot(hx,hz,1.68,1.7,'#0000009c')
-  spot(hx,hz+1.19,.95,1.43,'#00000089')
+  spot(hx,hz-1.19,.95,1.43,'#00000089')
   for(const side of [-1,1]){
     spot(tx+side*.68,tz,.42,1.48,'#000000db')
-    spot(sx+side*.79,sz,.63,.72,'#00000068')
+    spot(sx,sz+side*.79,.72,.63,'#00000068')
     for(const end of [-1,1]){
-      spot(sx+side*1.69,sz+end*.88,.32,.32,'#000000c5')
+      spot(sx+end*.88,sz+side*1.69,.32,.32,'#000000c5')
       spot(hx+side*.52,hz+end*.52,.32,.32,'#000000c5')
     }
   }
@@ -122,7 +122,9 @@ export function parkContacts(g:CanvasRenderingContext2D,c:Cell){
 // after that fill but before the roads so that worn patches survive.
 export function paintParkSoil(g:CanvasRenderingContext2D,c:Cell){
   if(c.i>=3&&c.i<=4&&c.j>=1&&c.j<=6)paintRecreation(g,c.areas)
-  if(c.areas.some(a=>a.p===playClearing))playSoil(g)
+  // The southern swing crosses the page seam. Paint both pages, while
+  // only the northern page owns the clearing's perimeter trees.
+  if(c.areas.some(a=>a.p===playClearing)||c.i===4&&c.j===4)playSoil(g)
 }
 
 export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){

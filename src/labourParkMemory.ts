@@ -40,39 +40,43 @@ export function withLabourParkMemory(city:City):City{
   return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
+    {type:'pedestrian',surface:'asphalt',p:[[535,474],[547,474],[546,493],[535,493]]},
+    {type:'pedestrian',surface:'asphalt',p:[[550,496],[554,496],[554,504],[549,504]]},
     {type:'pedestrian',surface:'asphalt',p:planeApron},
     // Inferred edge of the restaurant apron adjoining the promenade.
     {type:'pedestrian',surface:'asphalt',p:[[426,249],[426,231],[461,231],[477,237],[486,237],[486,250]]}]}
 }
 
-// Four family photographs, 2010. Looking through the machine towards
-// the tower puts the swings on the right. Compass bearing is inferred.
-// #175 rules out the aircraft apron. The opening photos put workout bars
-// on the pale court, with the older play area uphill between it and the fort.
-// The relative spacing comes from family photos, the exact clearing is estimated.
-export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout',Point>={
-  tracks:[540,463],tower:[541,457],swings:[546,458],roundabout:[535,459],
+// 2016 panorama from Pivdennoukrainska at 47.845554 and 2DluqKg6tjc at
+// 0:24.8. The crosswalk splits the pipe from the tractor. The camera looks
+// south towards the red sports panel. Distances are estimated.
+export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel',Point>={
+  tracks:[551,500],tower:[550.6,510],swings:[548.5,514],
+  pipe:[545,489],ship:[540,479],tunnel:[537,471],roundabout:[531,456],
 }
 export const playClearing:Point[]=[
-  [532,451.5],[534,450.5],[545,450.5],[549,454],[550.5,458],[550.8,464.5],
-  [549,466.5],[535,466.5],[532.8,464],
+  [528,452],[543,452],[546,455],[546,473],[529,473],[527,465],
 ]
 export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   equipmentBarriers(line)
-  const {tracks,tower,swings,roundabout}=playSites
+  const {tracks,tower,swings,roundabout,pipe,ship,tunnel}=playSites
   const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
-  rail(tracks,0,-.64,.64,.79)
-  rail(tower,0,-.16,1.62,.54)
-  rail(tower,-.88,-.38,.43,.22)
+  rail(tracks,0,-.64,.64,.85)
+  rail(tower,0,-1.62,.16,.54)
+  rail(tower,.88,-.43,.38,.22)
   for(const side of [-1,1]){
-    rail(swings,side*1.69,-.88,.88,.055)
-    rail(swings,side*.79,-.05,.13,.31)
+    const [x,z]=swings
+    line([x-.88,z+side*1.69],[x+.88,z+side*1.69],.055)
+    line([x-.05,z+side*.79],[x+.13,z+side*.79],.31)
   }
-  line(roundabout,roundabout,1.12)
+  line(roundabout,roundabout,1.55)
+  rail(pipe,0,-2.25,2.25,.63)
+  rail(ship,0,-1.85,1.85,1)
+  line([tunnel[0]-1.98,tunnel[1]],[tunnel[0]+1.98,tunnel[1]],.53)
 }
 
-// Inferred positions on the edge of the family clearing.
+// Keep all shade anchors in the clearing's terrain cell.
 export const playTrees:Point[]=[
-  [528,454],[528.4,462],[527.6,470],[535,443.6],
-  [541,443.2],[547.4,446],[558,457],[557.8,465],
+  [525,454],[524,466],[526,479],[529,488],
+  [541,448],[548,457],[561,481],[563,508],
 ]

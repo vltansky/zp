@@ -144,8 +144,8 @@ test('the wooded Trehubenka court keeps trunks clear of play equipment and circu
 test('recalled play areas keep adjacent drives clear and add a solid rail beside the courtyard',()=>{
   assert.deepEqual(site('krut/3-swings').play?.map(p=>p.kind),['swing','slide','sandpit','roundabout','ladder'])
   const clearing=site('labour/clearing')
-  assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','sandpit'])
-  assert.ok(clearing.p.every(([x,z])=>x>525&&x<550&&z>470&&z<494))
+  assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','slide','sandpit'])
+  assert.ok(clearing.p.every(([x,z])=>x>525&&x<550&&z>458&&z<470))
   assert.deepEqual(site('labour/rocket').play?.map(p=>p.kind),['rocket','slide'])
   const fence=w.city.details!.find(d=>d.id==='krut/173-wall')!
   assert.ok(w.wall(34.4,-363.7,.15))

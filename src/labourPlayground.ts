@@ -106,7 +106,7 @@ function tower(s:Site){
 }
 
 function machine(s:Site){
-  const enamel=0x387744,rubber=0x222420
+  const enamel=0x3274a3,rubber=0x222420
   const panel=(x:number,y:number,width:number,thickness:number,angle:number)=>{
     s.put(x,y,0,width,thickness,2.32,enamel,lining,metal,0,
       new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle))
@@ -114,20 +114,16 @@ function machine(s:Site){
   panel(0,.21,.98,.12,0)
   panel(0,1.19,1.02,.07,Math.PI)
   s.put(0,.24,1.17,1.13,.19,.095,enamel,plank,finish)
-  s.put(0,1.09,1.13,.94,.18,.05,0xe1b731,plank,finish)
-  s.put(0,1.239,-.35,.87,.043,.76,0x497d4b,plank,finish)
+  s.put(0,1.18,1.135,1.02,.092,.065,enamel,plank,finish)
+  s.put(0,1.234,.54,.91,.041,1.15,enamel,plank,finish)
+  // The walk around the tractor shows exposed track shoes, a flat step
+  // and an open slatted seat instead of the earlier green side rails.
   for(const side of [-1,1]){
     panel(.48*side,.71,.91,.063,side*tau/4)
-    s.put(.64*side,.81,0,.29,.055,1.32,0xbca33b,plank,finish)
-    for(const z of [-.65,.65]){
-      s.bar(side*.77,.58,z,side*1.01,.58,z,.026,enamel)
-      s.bar(side*1.01,.58,z,side*.79,1.21,z,.026,enamel)
-    }
-    for(const y of [.24,1.09]){
-      s.put(side*.41,y,1.163+(y<1?.06:0),.043,.043,.02,0x987c3a,bolt)
-    }
-    s.bar(side*.79,1.21,-.65,side*.79,1.21,.65,.026,enamel)
-    s.bar(side*.79,1.21,0,side*.49,1.18,0,.026,enamel)
+    s.put(.64*side,.81,-.31,.32,.055,1.45,0xb8a076,plank,finish)
+    s.bar(.46*side,1.16,-1,.46*side,1.75,-1,.048,enamel)
+    s.bar(.46*side,1.43,-1,.46*side,1.25,-.43,.045,enamel)
+    for(const y of [.24,1.18])s.put(side*.41,y,1.19,.043,.043,.02,0x987c3a,bolt)
     const x=.68*side
     // Recessed running gear between two continuous track bands.
     s.put(x,.37,0,.245,.55,1.65,rubber)
@@ -155,12 +151,14 @@ function machine(s:Site){
       }
     }
   }
+  for(let i=0;i<3;i++)s.put(0,1.42+i*.14,-1,.94,.101,.062,enamel,plank,finish)
+  s.put(0,1.27,-.71,.94,.071,.56,0x666452,plank,finish)
 }
 
 function swings(s:Site){
   s.bar(-1.76,2.39,0,1.76,2.39,0,.08,red)
   for(const sign of [-1,1]){
-    for(const end of [-1,1])s.bar(sign*1.69,-.08,end*.88,sign*1.6,2.5,0,.063,red)
+    for(const end of [-1,1])s.bar(sign*1.69,-.17,end*.88,sign*1.6,2.5,0,.063,red)
     s.put(sign*1.6,2.49,0,.115,.104,.117,red,bolt)
     s.put(sign*1.76,2.39,0,.034,.08,.08,yellow,bolt)
     const x=.79*sign
@@ -189,43 +187,93 @@ function swings(s:Site){
 }
 
 // The roundabout is remembered, but its model is not visible in the photos.
+// The old ride in the 2:34 sequence has open foot loops and no deck.
 function roundabout(s:Site){
-  s.put(0,.21,0,2.22,.14,2.22,blue,disk)
-  s.put(0,.29,0,2.19,.035,2.19,blue,disk)
-  s.put(0,.3,0,2.12,.043,2.12,0xe1be88,disk,finish)
-  s.put(0,.09,0,.38,.18,.38,0x3b4746,disk)
-  s.bar(0,.02,0,0,1.05,0,.12,red)
-  s.put(0,1.055,0,.156,.079,.156,yellow,bolt)
-  // Follow the chord at each seam, inside the rolled steel lip.
-  for(let i=-5;i<5;i++){
-    const z=(i+.5)*.184
-    const half=Math.sqrt(1.045**2-z*z)
-    s.put(0,.322,z,2*half,.003,.008,0x876444)
-    for(const end of [-1,1])s.put((half-.05)*end,.322,z-.024,.025,.012,.025,0x77654a,bolt)
-  }
-  for(let i=0;i<4;i++){
-    const a=i*tau/4,x=Math.cos(a),z=Math.sin(a)
-    s.put(x*.83,.34,z*.83,.109,.04,.109,red,disk)
-    s.bar(x*.83,.29,z*.83,x*.83,1,z*.83,.05,red)
-    s.put(x*.83,1,z*.83,.062,.062,.062,yellow,bolt)
-    s.bar(x*.83,1,z*.83,0,1,0,.05,yellow)
-    s.put(.59*(x-z),.54,.59*(z+x),.53,.07,.26,red,plank,finish,-a+tau/8)
-    s.bar(.59*(x-z),.29,.59*(z+x),.59*(x-z),.54,.59*(z+x),.083,blue)
+  const grey=0x577068
+  s.put(0,.1,0,.47,.38,.47,grey,disk)
+  s.bar(0,0,0,0,1.13,0,.16,grey)
+  for(let i=0;i<6;i++){
+    const a=i*tau/6,c=Math.cos(a),d=Math.sin(a)
+    const point=(r:number,h:number,t:number):[number,number,number]=>[c*r-d*t,h,d*r+c*t]
+    const color=i%2?0x963f36:0x496d78
+    s.bar(0,.27,0,...point(1,.8,0),.045,grey)
+    s.bar(0,.86,0,...point(1.45,.86,0),.052,grey)
+    for(const t of [-.31,.31]){
+      s.bar(...point(1.45,1.17,t),...point(1.33,.26,t),.04,color)
+      s.bar(...point(.83,.86,t),...point(1.33,.26,t),.037,grey)
+      s.bar(...point(.83,.86,t),...point(1.45,.86,t),.039,color)
+    }
+    for(const [r,h] of [[1.45,1.17],[1.45,.86],[1.33,.26],[.83,.86]])
+      s.bar(...point(r,h,-.31),...point(r,h,.31),.04,color)
   }
 }
 
+const openTube=new T.CylinderGeometry(.5,.5,1,28,1,true)
+const inner=new T.MeshStandardMaterial({side:T.BackSide,roughness:.88})
+const rim=new T.TorusGeometry(.5,.018,6,28)
+const fadedBlue=0x316691,ochre=0xc2953b
+function pipe(s:Site){
+  // Positive Z is downhill towards the tractor. The raised mouth and
+  // paired yellow hubs are visible from the east sidewalk.
+  const a=1.14,q=new T.Quaternion().setFromAxisAngle(crossAxis,a)
+  s.put(0,1.26,0,.94,5.15,.94,0x99736c,openTube,painted,0,q)
+  s.put(0,1.26,0,.91,5.15,.91,0x423338,openTube,inner,0,q)
+  for(const side of [-1,1]){
+    s.put(0,1.26+side*1.075,side*2.34,.94,.94,.94,0x6f5351,rim,painted,0,
+      new T.Quaternion().setFromAxisAngle(crossAxis,a-Math.PI/2))
+    s.bar(.43*side,.53,0,.77*side,.53,0,1.09,0x302e28)
+    s.bar(.77*side,.53,0,.8*side,.53,0,.82,ochre)
+    s.bar(.8*side,.53,0,.85*side,.53,0,.33,0x755439)
+    s.put(.47*side,.98,0,.088,.9,1.41,ochre,plank,painted,0,
+      new T.Quaternion().setFromAxisAngle(crossAxis,-.43))
+  }
+}
+
+function tunnel(s:Site){
+  const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2)
+  for(const [i,color] of [0x748781,0xccc0ad,ochre,0x8c9ba3,0xb7988b].entries()){
+    const x=i-2
+    s.put(x,.39,0,1.04,.98,1.04,color,openTube,painted,0,q)
+    s.put(x,.39,0,1,.98,1,0x514c43,openTube,inner,0,q)
+    s.put(x-.49,.39,0,1.04,1.04,1.04,0x776a57,rim,painted,Math.PI/2)
+  }
+}
+
+function ship(s:Site){
+  // The curved blue hull, portholes and yellow tubes are visible at 1:00–1:32.
+  const hull=0x245c85
+  for(let i=-6;i<=6;i++){
+    const z=i*.4,width=1.05-.66*(i/6)**4
+    s.put(0,.12,z,width*2,.29,.41,0x74665b)
+    for(const side of [-1,1]){
+      s.put(side*width,.29,z,.065,.7,.46,hull,undefined,painted,side*(-.3*(i/4)**3))
+      if(i%2===0)s.bar(side*width,.38,z,side*(width+.055),.38,z,.18,ochre)
+    }
+  }
+  for(const d of [-1,1]){
+    s.put(0,.3,d*2.61,.82,.68,.07,hull)
+    s.bar(0,.83,d*1.72,0,.83,d*2.52,.078,ochre)
+    for(const x of [-.25,0,.25])s.bar(x,.78,d*1.64,x,.94,d*2.67,.174,ochre)
+    s.bar(-.34,.21,d*1.78,.34,.21,d*1.78,.085,hull)
+    s.bar(0,.21,d*1.78,0,.84,d*1.78,.12,ochre)
+    s.bar(d*.75,.16,.3,d*.75,2.3,.3,.071,ochre)
+  }
+  s.put(0,1.18,0,1.06,1.98,1.1,fadedBlue,disk)
+  s.put(0,2.19,0,1.19,.12,1.23,hull,disk)
+  for(const side of [-1,1])s.put(side*.524,1.56,0,.04,.27,.43,0x252d33)
+}
 export function drawPlayground(w:World,s:Site,group:T.Group){
   // The overview casts distant shadows too. Keep small play equipment
   // within the same range as the rail district props.
   s.range=420
   s.coating=painted
-  const parts={tracks:machine,tower,swings,roundabout}
+  const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
     const [x,z]=playSites[key]
-    s.at(x,w.ground(x,z),z)
+    s.at(x,w.ground(x,z),z,key==='swings'?Math.PI/2:key==='tracks'||key==='tower'?Math.PI:0)
     parts[key](s)
   }
   for(const [x,z] of playTrees)fall(s,w,x,z,2.6,2.6,45)
-  fall(s,w,540,464,1.8,1.7,34)
+  fall(s,w,...playSites.tracks,1.8,1.7,34)
   s.finish(group)
 }

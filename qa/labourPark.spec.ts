@@ -1,6 +1,6 @@
 import {parkContacts} from '../src/parkPaving.ts'
 import {equipment,frameEmbed} from '../src/labourRecreationPlan.ts'
-import {playTrees} from '../src/labourParkMemory.ts'
+import {playTrees,playSites} from '../src/labourParkMemory.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
@@ -116,19 +116,20 @@ test('the 2012 art promenade leaves both lanes and each cross path walkable',()=
   }
 })
 
-test('the family playground lies between the fortress and the workout pad, with a clear approach',()=>{
+test('the 2016 street panorama and the southward tractor view share a clear crossing',()=>{
   const blocked=buildLandmarkObstacles(world.city)
-  const grounds=world.city.areas.filter(a=>a.type==='playground'&&inArea(540,463,a))
-  assert.equal(grounds.length,1)
-  for(const [x,z] of [[540,463],[541,457],[541,458.6],[545.21,458],[546.79,458],[535,459]]){
-    assert.ok(inArea(x,z,grounds[0]))
-    assert.ok(blocked(x,z,.25),String([x,z]))
+  const {tracks,tower,swings,roundabout,ship,pipe,tunnel}=playSites
+  assert.ok(roundabout[1]<tunnel[1]&&tunnel[1]<ship[1]&&ship[1]<pipe[1]&&pipe[1]<493)
+  assert.ok(tracks[1]>496&&tracks[1]<504&&tower[1]>tracks[1]&&swings[1]>tracks[1])
+  assert.ok(swings[0]<tower[0]&&tower[0]>tracks[0]-3)
+  for(const p of Object.values(playSites)){
+    const [x,z]=p
+    assert.ok(blocked(x,p===swings?z+.79:z,.25),String([x,z]))
+    for(const e of world.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.6,String([x,z]))
   }
-  for(let x=534;x<=551;x+=.25)assert.equal(blocked(x,460.5,.34),false,String(x))
-  for(let z=456;z<=469;z+=.25)assert.equal(blocked(543,z,.34),false,String(z))
-  for(const p of grounds[0].p){
-    for(const e of world.near(...p).edges)assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.32)
-  }
+  for(let x=523;x<=590;x+=.25)assert.equal(blocked(x,494.7,.34),false,String(x))
+  for(let z=452;z<=520;z+=.25)assert.equal(blocked(559,z,.34),false,String(z))
+  for(const [x,z] of [[540,463],[535,459],[551,505],[553,494.8]])assert.ok(!blocked(x,z,.32))
   // #175: nothing of the group remains by the Il-18, and no basketball posts.
   for(const [x,z] of [[473,796],[474,790],[478.21,791],[468,792],[476,788],[553,570]]){
     assert.equal(blocked(x,z,.25),false,String([x,z]))
@@ -144,8 +145,8 @@ test('playground shade stays on the perimeter without closing the photo sightlin
   for(const [x,z] of playTrees){
     assert.equal(fixtures.filter(f=>f.kind==='tree'&&f.shade&&f.x===x&&f.z===z).length,1)
     assert.ok(!inArea(x,z,ground)&&!world.wall(x,z,.4))
-    for(const target of [[541,457],[546,458],[535,459]] as Point[]){
-      assert.ok(distance([x,z],nearest(x,z,[540,466.4],target))>1)
+    for(const target of Object.values(playSites)){
+      assert.ok(distance([x,z],nearest(x,z,[553,494.8],target))>1)
     }
   }
 })
@@ -216,7 +217,7 @@ test('one sports complex uses the two surveyed pitches, away from the flower bed
   assert.ok(north&&south&&north!==south)
   const kinds=new Set<string>()
   for(const [kind,x,z,w,d] of equipment){
-    if(['bench','bin','light','tunnel','fence'].includes(kind))continue
+    if(['bench','bin','light'].includes(kind))continue
     kinds.add(kind)
     const pad=['vault','tyres','frame','table'].includes(kind)?south:north
     for(const dx of [-w/2,w/2])for(const dz of [-d/2,d/2])
@@ -250,6 +251,27 @@ test('downhill legs of the rings and painted frames reach below the pad',()=>{
     for(const dx of [-1,1])for(const dz of [-1,1]){
       const floor=world.height(x+dx*(kind==='rings'?1.7:1.62),z+dz*(kind==='rings'?0:.6))
       assert.ok(base-frameEmbed<floor-.02,[kind,x,z].join(','))
+    }
+  }
+})
+
+test('the rings share a bay with wall ladders behind the two long overhead ladders',()=>{
+  const bay=equipment.find(([kind])=>kind==='rings')!
+  assert.ok(bay[4]>=1.1&&bay[2]>564)
+  const ends=equipment.filter(([kind])=>kind==='ladder')
+  assert.equal(ends.length,2)
+  assert.ok(ends.every(([,,z,w,d])=>z>564&&d>w))
+  assert.ok(ends[0][1]<bay[1]&&ends[1][1]>bay[1])
+})
+
+test('the swing feet and rotated workout ladders meet the sloping ground',()=>{
+  const feet:Point[]=[playSites.swings,...equipment.filter(([kind])=>kind==='ladder').map(([,x,z]):Point=>[x,z])]
+  for(const p of feet){
+    const [x,z]=p,swing=p===playSites.swings
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const u=x+i*(swing?.88:.6),v=z+j*(swing?1.69:1.62)
+      assert.ok(world.ground(x,z)-(swing?.17:frameEmbed)<world.height(u,v)-.01,String([u,v]))
+      for(const e of world.near(u,v).edges)assert.ok(distance([u,v],nearest(u,v,e.a,e.b))>e.r.w/2+.35)
     }
   }
 })

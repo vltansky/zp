@@ -10,17 +10,17 @@ export const frameEmbed=.24
 export const equipment=[
   // ReporterUA 10.10.2015: blue steel on the north pad. The cross path
   // separates it from the striped vaults and painted frames on rubber.
-  ['rings',554,555,3.6,.22],
+  ['rings',552.5,568,3.6,1.2],
   ['bars',549,557,3.6,.22],['rails',559.5,556,1.5,3],
   ['bars',549,550,3.6,.22],['rails',559,563,1.5,3],
-  ['ladder',546,569,3.4,1.35],['ladder',559,569,3.4,1.35],
+  ['ladder',546,568,1.35,3.4],['ladder',559,568,1.35,3.4],
   ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
   ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
   ['tyres',560,586,.8,7.2],
   ['table',545,589,1.45,3.2],['table',545,595,1.45,3.2],
   ['bench',507,404,.65,2.15],['bin',507,405.7,.54,.54],
   ['bench',517,417,.65,2.15],['bin',517,415,.54,.54],
-  ['tunnel',544.4,453.6,2.55,1.2],['fence',540,448.9,6,.1],['light',549,467.6,.19,.19],
+  ['light',549,467.6,.19,.19],
 ] as const
 export type Equipment=typeof equipment[number][0]
 
