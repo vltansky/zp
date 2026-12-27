@@ -57,10 +57,10 @@ export function rememberedYards(city:City){
   ]))
   // 2DluqKg6tjc, 1:54. The short slide and sandpit behind the drums
   // belong to a second swing frame, uphill from the flower tower.
-  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',537,465,6,4,[
-    {kind:'swing',x:541,z:465,angle:0,length:3.6,width:2},
-    {kind:'slide',x:537,z:465,angle:1.57,length:3.15,width:.7},
-    {kind:'sandpit',x:533,z:465,angle:0,length:3,width:2.6}
+  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',541,465,5,4,[
+    {kind:'swing',x:538.5,z:465,angle:0,length:3.6,width:2},
+    {kind:'slide',x:542,z:465,angle:1.57,length:3.15,width:.7},
+    {kind:'sandpit',x:544.5,z:465,angle:0,length:3,width:2.6}
   ]))
   // The curved red panel and white posts appear behind the workout bars
   // in ReporterUA 8726/8728. Attribution to the foundation is probable.

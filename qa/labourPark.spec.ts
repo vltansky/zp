@@ -124,7 +124,7 @@ test('the 2016 street panorama and the southward tractor view share a clear cros
   assert.ok(swings[0]<tower[0]&&tower[0]>tracks[0]-3)
   for(const p of Object.values(playSites)){
     const [x,z]=p
-    assert.ok(blocked(x,p===swings?z+.79:z,.25),String([x,z]))
+    assert.ok(blocked(p===swings?x+.79:x,z,.25),String([x,z]))
     for(const e of world.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.6,String([x,z]))
   }
   for(let x=523;x<=590;x+=.25)assert.equal(blocked(x,494.7,.34),false,String(x))
@@ -269,9 +269,27 @@ test('the swing feet and rotated workout ladders meet the sloping ground',()=>{
   for(const p of feet){
     const [x,z]=p,swing=p===playSites.swings
     for(const i of [-1,1])for(const j of [-1,1]){
-      const u=x+i*(swing?.88:.6),v=z+j*(swing?1.69:1.62)
+      const u=x+i*(swing?1.69:.6),v=z+j*(swing?.88:1.62)
       assert.ok(world.ground(x,z)-(swing?.17:frameEmbed)<world.height(u,v)-.01,String([u,v]))
       for(const e of world.near(u,v).edges)assert.ok(distance([u,v],nearest(u,v,e.a,e.b))>e.r.w/2+.35)
     }
   }
+})
+
+test('the adjacent panoramas bracket the red swings, and both rides share the tunnel view',()=>{
+  const {swings,tracks,roundabout,carousel,tunnel,booth}=playSites
+  assert.ok(swings[1]-tracks[1]>=5&&swings[1]-tracks[1]<10)
+  assert.ok(roundabout[0]<carousel[0]&&carousel[0]<tunnel[0])
+  for(const [x,z] of [roundabout,carousel]){
+    assert.ok(z<tunnel[1]&&tunnel[1]-z<9)
+    assert.ok(!world.wall(x,z,1.45))
+  }
+  // The two sightlines meet at the yellow fascia behind the blue rail.
+  for(const [x,z,angle] of [[602.44,494.31,321],[601.73,538.89,340]]){
+    const bearing=360+Math.atan2(booth[0]-x,z-booth[1])*180/Math.PI
+    assert.ok(Math.abs(angle-bearing)<3,String(bearing))
+  }
+  const blocked=buildLandmarkObstacles(world.city)
+  assert.ok(blocked(booth[0]-4.5,booth[1],.32))
+  assert.ok(!blocked(booth[0]-2.6,booth[1],.32))
 })

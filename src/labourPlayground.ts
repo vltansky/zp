@@ -4,7 +4,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {random,type World} from './geography.ts'
 import type {Site} from './landmarks.ts'
-import {playSites,playTrees} from './labourParkMemory.ts'
+import {boothRail,playSites,playTrees} from './labourParkMemory.ts'
 
 const red=0xcd3225,blue=0x164dac,yellow=0xffcf23,green=0x178658,wood=0xf1d69c
 const disk=new T.CylinderGeometry(.5,.5,1,24)
@@ -186,7 +186,6 @@ function swings(s:Site){
   }
 }
 
-// The roundabout is remembered, but its model is not visible in the photos.
 // The old ride in the 2:34 sequence has open foot loops and no deck.
 function roundabout(s:Site){
   const grey=0x577068
@@ -262,17 +261,97 @@ function ship(s:Site){
   s.put(0,2.19,0,1.19,.12,1.23,hull,disk)
   for(const side of [-1,1])s.put(side*.524,1.56,0,.04,.27,.43,0x252d33)
 }
+// At 1:56 both rides are visible together. At 2:40 the second one
+// has a low steel deck, four slatted seats and bent blue guard rails.
+function carousel(s:Site){
+  const paint=0x243e81
+  s.put(0,.16,0,2.08,.095,2.08,0x79685f,disk)
+  s.bar(0,-.08,0,0,.93,0,.146,paint)
+  s.put(0,.94,0,.128,.058,.128,ochre,bolt)
+  for(let i=0;i<4;i++){
+    const a=i*tau/4,c=Math.cos(a),d=Math.sin(a)
+    const at=(r:number,h:number,t:number):[number,number,number]=>[r*c-t*d,h,r*d+t*c]
+    s.bar(...at(.08,.213,0),...at(1.02,.213,0),.009,0x453a32)
+    for(const r of [.68,.825])s.put(...at(r,.49,0),.125,.05,.54,red,plank,finish,-a)
+    for(const t of [-.25,.25]){
+      s.bar(...at(.74,.21,t),...at(.74,.47,t),.032,paint)
+      s.bar(...at(.56,.47,t),...at(.97,.47,t),.033,paint)
+      s.bar(...at(.97,.47,t),...at(1,.72,t),.033,paint)
+    }
+    s.bar(...at(1,.72,-.25),...at(1,.72,.25),.035,paint)
+    const x=(c-d)*.79,z=(c+d)*.79
+    s.bar(0,.84,0,x,.77,z,.04,paint)
+    s.bar(x,.77,z,x,.21,z,.04,paint)
+    s.bar(x,.21,z,.84*x,.21,.84*z,.04,paint)
+  }
+}
+
+function seesaw(s:Site){
+  for(const side of [-1,1]){
+    for(const d of [-1,1])s.bar(side*.15,-.1,d*.41,side*.15,.55,0,.045,blue)
+    const y=.56+side*.43
+    s.bar(0,.56,0,0,y,side*1.33,.083,blue)
+    s.put(0,y+.056,side*1.23,.42,.064,.32,red,plank,finish,0,new T.Quaternion().setFromAxisAngle(crossAxis,-.31))
+    s.bar(0,y-.08,side*.99,0,y+.27,side*.99,.036,blue)
+    s.bar(-.23,y+.27,side*.99,.23,y+.27,side*.99,.041,red)
+  }
+}
+
+function singleSwing(s:Site){
+  const sky=0x6daacf,steel=0x49423b
+  s.bar(-.79,2.35,0,.79,2.35,0,.065,sky)
+  for(const side of [-1,1]){
+    for(const d of [-1,1])s.bar(side*.74,-.16,d*.71,side*.74,2.35,0,.055,sky)
+    s.bar(side*.25,.42,0,side*.25,2.35,0,.029,steel)
+  }
+  s.put(0,.43,0,.55,.061,.29,steel)
+}
+
+// Closed yellow shutters behind a raised blue edge, 2:44. No readable
+// sign identifies its operator or what was sold here.
+function booth(s:Site){
+  const gold=0xd4a74c,shadow=0x4e4736
+  s.put(0,.05,0,2.75,.54,3.58,0x887f6e)
+  s.put(0,1.39,0,2.63,2.25,3.43,0x817148)
+  for(const side of [-1,1]){
+    s.put(0,1.42,side*1.72,2.61,2.08,.045,0xb29252)
+    for(let i=-6;i<=6;i++)s.put(i*.2,1.42,side*1.75,.018,2.04,.018,0x927143)
+    s.put(side*1.33,1.4,0,.06,2.16,3.44,shadow)
+    for(let i=-1;i<=1;i++){
+      s.put(side*1.38,1.55,i*1.05,.046,1.52,1.015,gold)
+      s.put(side*1.415,.83,i*1.05,.05,.043,.99,0x997439)
+    }
+    s.put(side*1.44,.74,0,.24,.075,3.33,0x524939)
+  }
+  s.put(0,2.65,0,3.19,.54,3.98,0xbc8e3d)
+  s.put(0,2.95,0,3.35,.08,4.09,0x797059)
+  for(const d of [-1,1])for(let i=-12;i<=12;i++)
+    s.bar(d*1.6,2.39,i*.157,d*1.66,2.91,i*.157,.028,0xe2b556)
+}
+
+function blueRail(w:World,s:Site){
+  s.at(0,0,0)
+  for(let i=1;i<boothRail.length;i++){
+    const [x,z]=boothRail[i-1],[u,v]=boothRail[i]
+    const h=w.height(x,z),end=w.height(u,v)
+    s.bar(x,h-.12,z,x,h+.72,z,.064,0x50656a)
+    s.bar(x,h+.3,z,u,end+.3,v,.25,0x9a907a)
+    s.bar(x,h+.67,z,u,end+.67,v,.156,0x4b94b4)
+  }
+}
+
 export function drawPlayground(w:World,s:Site,group:T.Group){
   // The overview casts distant shadows too. Keep small play equipment
   // within the same range as the rail district props.
   s.range=420
   s.coating=painted
-  const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel}
+  const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel,carousel,seesaw,singleSwing,booth}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
     const [x,z]=playSites[key]
-    s.at(x,w.ground(x,z),z,key==='swings'?Math.PI/2:key==='tracks'||key==='tower'?Math.PI:0)
+    s.at(x,w.ground(x,z),z,key==='tracks'||key==='tower'?Math.PI:0)
     parts[key](s)
   }
+  blueRail(w,s)
   for(const [x,z] of playTrees)fall(s,w,x,z,2.6,2.6,45)
   fall(s,w,...playSites.tracks,1.8,1.7,34)
   s.finish(group)

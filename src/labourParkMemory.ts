@@ -50,10 +50,18 @@ export function withLabourParkMemory(city:City):City{
 // 2016 panorama from Pivdennoukrainska at 47.845554 and 2DluqKg6tjc at
 // 0:24.8. The crosswalk splits the pipe from the tractor. The camera looks
 // south towards the red sports panel. Distances are estimated.
-export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel',Point>={
-  tracks:[551,500],tower:[550.6,510],swings:[548.5,514],
-  pipe:[545,489],ship:[540,479],tunnel:[537,471],roundabout:[531,456],
+export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel'|
+  'carousel'|'seesaw'|'singleSwing'|'booth',Point>={
+  tracks:[551,500],tower:[551.6,513],swings:[550.1,507],seesaw:[549,510.2],
+  pipe:[545,489],ship:[540,479],tunnel:[537,471],singleSwing:[545,484],
+  roundabout:[530.5,465],carousel:[534,465],booth:[573,459],
 }
+
+// Both the low rail and its collision must turn together on the slope.
+export const boothRail:Point[]=Array.from({length:19},(_,i)=>{
+  const a=(i-9)*.21
+  return [playSites.booth[0]-4.5*Math.cos(a),playSites.booth[1]+6*Math.sin(a)]
+})
 export const playClearing:Point[]=[
   [528,452],[543,452],[546,455],[546,473],[529,473],[527,465],
 ]
@@ -65,11 +73,17 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   rail(tower,0,-1.62,.16,.54)
   rail(tower,.88,-.43,.38,.22)
   for(const side of [-1,1]){
-    const [x,z]=swings
-    line([x-.88,z+side*1.69],[x+.88,z+side*1.69],.055)
-    line([x-.05,z+side*.79],[x+.13,z+side*.79],.31)
+    rail(swings,side*1.69,-.88,.88,.055)
+    rail(swings,side*.79,-.05,.13,.31)
   }
   line(roundabout,roundabout,1.55)
+  const {carousel,seesaw,singleSwing,booth}=playSites
+  line(carousel,carousel,1.17)
+  rail(seesaw,0,-1.13,1.13,.26)
+  rail(singleSwing,0,-.69,.69,.26)
+  for(const side of [-1,1])rail(singleSwing,side*.73,-.64,.64,.058)
+  rail(booth,0,-.48,.48,1.33)
+  for(let i=1;i<boothRail.length;i++)line(boothRail[i-1],boothRail[i],.13)
   rail(pipe,0,-2.25,2.25,.63)
   rail(ship,0,-1.85,1.85,1)
   line([tunnel[0]-1.98,tunnel[1]],[tunnel[0]+1.98,tunnel[1]],.53)
@@ -78,5 +92,6 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
 // Keep all shade anchors in the clearing's terrain cell.
 export const playTrees:Point[]=[
   [525,454],[524,466],[526,479],[529,488],
-  [541,448],[548,457],[561,481],[563,508],
+  [541,448],[548,457],[564,481],[563,508],
+  [567,453],[575,469],[580,462],[580,454],
 ]

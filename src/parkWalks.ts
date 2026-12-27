@@ -28,6 +28,7 @@ export function clearParkPlanting(x:number,z:number){
   if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (x>526&&x<556&&z>450&&z<519)||
+    (x>566&&x<577&&z>451&&z<467)||
     (x>550&&x<555&&z>=519&&z<546)||
     (x>555&&x<599&&z>487&&z<503)||
     (x>=542&&x<=563&&z>=546&&z<=573)||
