@@ -1,3 +1,4 @@
+import {inner,outer} from '../src/shevchenkoPlan.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -217,4 +218,18 @@ test('Sobornyi 155 has one Dobra Kava terrace and no superseded Prospekt sign',(
   assert.equal(names.filter(n=>n==='Добра Кава').length,1)
   assert.ok(!names.includes('Проспект'))
   assert.ok([...avenueLayout(world).values()].flat().some(f=>f.kind==='table'&&f.outdoor===4862290821))
+})
+
+test('Bellini and Toki fit between the square columns of Sobornyi 186-A',()=>{
+  const b=world.city.buildings.find(b=>b.id===1383635459)!
+  const middle=distance(b.p[0],b.p[1])/2
+  for(const id of ['bellini','toki']){
+    const {front,a,b:building}=fronts.get(cafeKey(cafes.find(c=>c.id===id)!))!
+    assert.equal(building,b.id)
+    assert.equal(a,b.p[1])
+    // Allow for the 1.1 m wide pilasters behind the shafts.
+    const x=front.center-middle
+    assert.ok(x-front.width/2>(id==='bellini'?-inner:inner)+.55,id+' left jamb')
+    assert.ok(x+front.width/2<(id==='bellini'?inner:outer)-.55,id+' right jamb')
+  }
 })
