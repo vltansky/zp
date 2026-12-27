@@ -6,7 +6,7 @@ import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {curbTrade} from '../src/curbPlan.ts'
 import {boards,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
   tallWingId,toyCars,toyTent} from '../src/centre/plan.ts'
-import {banners,beds,buses,dealerId,fuelShopId,portals,priceBoards,ruinWalls,switchgear,transformers} from '../src/centre/worksPlan.ts'
+import {banners,beds,buses,dealerId,fuelShopId,priceBoards,ruinWalls} from '../src/centre/worksPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
 const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
@@ -61,11 +61,6 @@ test('the second ring keeps the lanes, the tram and the walks free',()=>{
     ...details.filter(r=>own.test(r.id)).flatMap(r=>r.p)]
   assert.deepEqual(points.filter(p=>gap(p)<.35).map(p=>[...p,gap(p)]),[])
   assert.deepEqual(buses.filter(b=>gap(b.p)<1.4||world.wall(...b.p,1.3)),[])
-  const wall=details.find(r=>r.id.startsWith('osm/w164041969'))!.p
-  for(const [x,z] of [...portals.map(([x,z]):Point=>[x,z]),...transformers,...switchgear]){
-    assert.ok(inArea(x,z,{type:'yard',p:wall}),`outside the substation wall ${x},${z}`)
-    assert.ok(!world.wall(x,z,.6),`inside a building ${x},${z}`)
-  }
 })
 
 test('every new ground lies clear of buildings and carriageways',()=>{

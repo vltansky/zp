@@ -4,7 +4,7 @@ import type {Site} from '../landmarks.ts'
 import {Batch} from '../streetBatch.ts'
 import {stampTree} from '../streetTree.ts'
 import {Species} from '../treeSurvey.ts'
-import {banners,beds,buses,island,portals,priceBoards,ruinWalls,spruces,switchgear,transformers,yard} from './worksPlan.ts'
+import {banners,beds,buses,island,priceBoards,ruinWalls,spruces,yard} from './worksPlan.ts'
 
 const round=new T.CylinderGeometry(.5,.5,1,10),bush=new T.IcosahedronGeometry(.5,1)
 const axle=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,0))
@@ -103,52 +103,6 @@ export function busStation(w:World,s:Site){
   for(const b of buses){
     s.at(b.p[0],w.ground(...b.p),b.p[1],b.yaw)
     bus(s,b.kind)
-  }
-  s.at(0,0,0)
-}
-
-export function substation(w:World,s:Site){
-  const wires:number[][]=[]
-  for(const [x,z,yaw,span,h] of portals){
-    const y=w.ground(x,z)
-    s.at(x,y,z,yaw)
-    for(const d of [-1,1]){
-      const e=d*span/2
-      s.put(e,h/2,0,.3,h,.3,0xa3a19a,round);s.put(e,.1,0,.8,.3,.8,0x9a978f)
-    }
-    // Lattice crossbeam: two chords and the zigzag between them.
-    for(const v of [-.18,.18]){s.put(0,h,v,span+.5,.07,.07,steel);s.put(0,h-.45,v,span+.5,.07,.07,steel)}
-    const n=Math.round(span/.9)
-    for(let i=0;i<n;i++){
-      const a=-span/2+i*span/n,b=a+span/n
-      s.bar(a,i%2?h:h-.45,.18,b,i%2?h-.45:h,.18,.05,steel);s.bar(a,i%2?h:h-.45,-.18,b,i%2?h-.45:h,-.18,.05,steel)
-    }
-    for(const t of [-.32,0,.32]){
-      s.put(t*span,h-.95,0,.17,.9,.17,ceramic,round)
-      const c=Math.cos(yaw),q=Math.sin(yaw)
-      wires.push([x+t*span*c,y+h-1.4,z-t*span*q])
-    }
-  }
-  s.at(0,0,0)
-  // Conductors to the next portal in the same row.
-  for(let i=0;i+3<wires.length;i++){
-    const a=wires[i],b=wires[i+3],l=Math.hypot(a[0]-b[0],a[2]-b[2])
-    if(l>26)continue
-    const m=[(a[0]+b[0])/2,(a[1]+b[1])/2-l*.03,(a[2]+b[2])/2]
-    s.bar(a[0],a[1],a[2],m[0],m[1],m[2],.035,0x3c3f40);s.bar(m[0],m[1],m[2],b[0],b[1],b[2],.035,0x3c3f40)
-  }
-  for(const [x,z] of transformers){
-    s.at(x,w.ground(x,z),z,.8)
-    s.put(0,.15,0,6.4,.4,4.4,0x96938b);s.put(0,1.9,0,3.9,3,1.9,0x73807f)
-    for(const d of [-1,1])for(let i=0;i<7;i++)s.put(-1.65+i*.55,1.8,d*1.4,.12,2.4,.75,0x66726f)
-    s.put(.2,3.95,0,3.2,.75,.75,0x7d8a88,round,undefined,0,new T.Quaternion().setFromEuler(new T.Euler(0,0,Math.PI/2)))
-    for(const i of [-1,0,1])s.put(i*1.05,4.3,.55,.2,1.5,.2,ceramic,round)
-  }
-  for(const [i,[x,z]] of switchgear.entries()){
-    s.at(x,w.ground(x,z),z,i<21?0:.8)
-    for(const d of [-.8,.8])s.put(d,.95,0,.12,1.9,.12,steel)
-    s.put(0,1.95,0,2.1,.14,.3,steel)
-    for(const d of [-.75,0,.75])s.put(d,2.55,0,.19,1.1,.19,i%4?ceramic:0xc9c4b8,round)
   }
   s.at(0,0,0)
 }

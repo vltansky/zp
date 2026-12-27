@@ -31,18 +31,6 @@ export const buses:readonly {p:Point;yaw:number;kind:'white'|'yellow'|'coach'}[]
   {p:yard(12,-19.6),yaw:0,kind:'white'},{p:yard(23,-19.6),yaw:0,kind:'yellow'},{p:yard(8,-24.5),yaw:0,kind:'yellow'},
   {p:[1640,67.5],yaw:0,kind:'coach'}].map(b=>({...b,yaw:Math.atan2(-.643,.766)}) as {p:Point;yaw:number;kind:'white'|'yellow'|'coach'})
 
-// ---- Substation on проспект Маяковського, behind its mapped wall ----
-/** Steel portals: middle of the crossbeam, direction of the beam, span and height. */
-export const portals:readonly [x:number,z:number,yaw:number,span:number,height:number][]=[
-  ...([[2355,381,8],[2368,391,8],[2380,375,9.5],[2342,396,9.5],[2386,404,11],[2371,420,11],[2358,362,8],[2345,372,8]] as const)
-    .map(([x,z,w]):[number,number,number,number,number]=>[x,z,.8,w,w>9?11:8]),
-  ...([[2397.5,396],[2409.5,396],[2399.5,421],[2411,421]] as const).map(([x,z]):[number,number,number,number,number]=>[x,z,0,6.5,8]),
-  ...([[2373,440],[2384,440],[2410,441],[2373,451],[2384,451],[2410,452],[2410,466]] as const)
-    .map(([x,z]):[number,number,number,number,number]=>[x,z,0,4,5])]
-export const transformers:readonly Point[]=[[2384.5,402],[2373,419]]
-export const switchgear:readonly Point[]=[...Array.from({length:21},(_,i):Point=>[2378+i%7*5,434+Math.floor(i/7)*5.2]),
-  ...Array.from({length:12},(_,i):Point=>{const s=i%4*3.4,t=Math.floor(i/4)*4.2;return [2350+s*.7+t*.7,399-s*.7+t*.7]})]
-
 // ---- «Строитель» stadium, a ruin since the nineties ----
 export const ruinWalls:readonly [a:Point,b:Point,height:number][]=[
   [[2181,308],[2187,302.5],1.7],[[2176.5,322.5],[2185.2,331.6],2.1],[[2172,317],[2176.5,322.5],1.1],[[2183,314],[2189,320],.7],
@@ -83,8 +71,7 @@ export function withWorks(city:City):City{
   const lot=[dealer(42,3),dealer(45,3),dealer(54,13.5),dealer(54,19.8),dealer(43,19.8)]
   const [n,e,s,w]=dynamo,gate=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
   return {...city,
-    // The two houses inside the substation wall are its control rooms.
-    buildings:[...city.buildings.map(b=>b.id===475669954||b.id===475669952?{...b,type:'industrial',levels:b.id===475669952?2:1}:b),box(dealerId,0,18.4,8,7.4,2),box(fuelShopId,18.4,37,6.5,4.1,1)],
+    buildings:[...city.buildings,box(dealerId,0,18.4,8,7.4,2),box(fuelShopId,18.4,37,6.5,4.1,1)],
     areas:[...city.areas,
       paved([dealer(-2,-1),dealer(1,31),dealer(14,34),dealer(40,33.5),dealer(56,32),dealer(54.5,12),dealer(43,0),dealer(38,-1)]),
       paved([[1552,83],[1569,63],[1590,74],[1613,55],[1633,58],[1648,72],[1645,84],[1628,97],[1612,113],[1590,136],[1579,139],[1589,124.8],[1557.8,98.5],[1547,110],[1541.6,97]]),
@@ -111,7 +98,6 @@ export function worksBarriers(city:City,line:Barrier){
     const l=(kind==='coach'?11.4:7)/2-1.2,c=Math.cos(yaw)*l,s=-Math.sin(yaw)*l
     line([x-c,z-s],[x+c,z+s],1.25)
   }
-  for(const p of transformers)line(p,p,1.7)
   for(const s of [7,15,23,31])line(yard(s-2,-6.2),yard(s+2,-6.2),.06,1)
   for(const [a,b,h] of ruinWalls)line(a,b,.3,h<1.2?h:undefined)
 }
@@ -120,12 +106,11 @@ const middle=(p:readonly Point[]):Point=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.r
 export const worksRegions=[
   {id:'navigator',points:[dealer(0,0),dealer(52,30)],margin:4},
   {id:'bus-station',points:[yard(0,0),yard(34,-25),[1640,67.5]],margin:8},
-  {id:'substation',points:[[2340,360],[2414,470]],margin:8},
   {id:'budivelnyk-ruins',points:ruinWalls.flatMap(([a,b])=>[a,b]),margin:4}] as const satisfies readonly Region[]
 
 const discs:Disc[]=[...[4,12,20,28,36].map((s):Disc=>[...dealer(s,6),9]),[...dealer(27,14),11],[...dealer(48,13),8],
   ...buses.map(({p}):Disc=>[...p,6]),...[4,14,24,34].map((s):Disc=>[...yard(s,-12),10]),
-  ...portals.map(([x,z]):Disc=>[x,z,6.5]),...transformers.map((p):Disc=>[...p,6]),[2392,440,20],[2355,376,14],[2335,398,14],[2362,405,16],[2400,405,18],[2385,385,14],...spruces.map((p):Disc=>[...p,4]),
+  ...spruces.map((p):Disc=>[...p,4]),
   [...middle(dynamo),30],[1380,1385,24],[1380,1445,24]]
 /** No surveyed or inferred tree may stand here. */
 export function worksClear(x:number,z:number){

@@ -143,7 +143,7 @@ def private(p):
 rows = []
 for i, p, ring in homes:
     size = p.area
-    # A lone small roof between apartment blocks is a substation or a store.
+    # A lone small roof between apartment blocks is a service hut or a store.
     alone = len(centres.query(p.centroid, "dwithin", distance=80)) < 4
     use = 0 if size < 42 or alone and size < 260 else 1 if size < 260 or size < 450 and private(p) else 2
     rows.append([i, use, *ring])

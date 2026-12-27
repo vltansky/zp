@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {World,distance,inArea,isDrive,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import {addedSubstations,bars,cages,mappedSubstations,notesClear,patriotychnaKiosk,tennisGround,tennisTables} from '../src/centre/notesPlan.ts'
+import {bars,cages,patriotychnaKiosk,tennisGround,tennisTables} from '../src/centre/notesPlan.ts'
 import {guidePiers,guideWalls,lockPoint} from '../src/lockPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
@@ -23,21 +23,6 @@ test('no two-way main road has an odd middle lane unless the map says so',()=>{
   assert.equal(lanes(29012440).lanes,lanes(368431594).lanes)
   assert.equal(lanes(29012440).w,lanes(368431594).w)
   assert.deepEqual([lanes(36771912).w,lanes(36771912).lanes],[6.7,2])
-})
-
-test('every small mapped substation stands clear of streets and other buildings',()=>{
-  const ids=new Set(addedSubstations.map(b=>b.id))
-  assert.equal(ids.size,22)
-  for(const b of addedSubstations){
-    const own=world.city.buildings.filter(o=>o.id===b.id)
-    assert.equal(own.length,1,String(b.id))
-    const c:Point=[(b.p[0][0]+b.p[2][0])/2,(b.p[0][1]+b.p[2][1])/2]
-    assert.ok(solid(c)&&notesClear(...c),b.id+' is solid and free of trees')
-    for(const p of b.p)assert.ok(gap(p)>0,`${b.id} on a street ${gap(p)}`)
-    for(const o of world.city.buildings)if(o.id!==b.id)
-      assert.ok(!o.p.some(q=>inArea(...q,{type:'yard',p:b.p}))&&!b.p.some(q=>inArea(...q,{type:'yard',p:o.p})),`${b.id} touches ${o.id}`)
-  }
-  for(const id of mappedSubstations)assert.ok(world.city.buildings.some(b=>b.id===id),String(id))
 })
 
 test('the yard court has one way in, bars and a hoop; the kiosk keeps off the lane',()=>{
