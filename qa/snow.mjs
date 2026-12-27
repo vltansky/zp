@@ -25,9 +25,9 @@ await withBrowser(async browser=>{
         scene.add(snow.group)
         const roof={corners:[[-40,-40],[-40,40],[40,40],[40,-40]],floor:-40,roof:40}
         const rooms=new Map([[1,{shelters:[roof]}]])
-        function render(weather,quality,inside=false){
+        function render(weather,quality,inside=false,reduced=false){
           settleWetness(weather)
-          layoutSnow(false,false,inside?nearbyRoofs(rooms,0,0):0)
+          layoutSnow(false,false,inside?nearbyRoofs(rooms,0,0):0,reduced)
           snow.frame(camera.position,12,1/60,quality,Number(weather==='Storm'),new T.Color(1,1,1),.5,lamps,false,62)
           renderer.render(scene,camera)
           gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
@@ -59,7 +59,7 @@ await withBrowser(async browser=>{
           gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
           return pixels.some((v,i)=>i%4===0&&v>0)
         }
-        return [render('Rain',0),render('Storm',2),render('Storm',2,true),render('Clear',2),dust(false),dust(true),relief(false),relief(true)]
+        return [render('Rain',0),render('Storm',2),render('Storm',2,false,true),render('Storm',2),render('Storm',2,true),render('Clear',2),dust(false),dust(true),relief(false),relief(true)]
       }
     `,{query:'qa&season=winter&mobile='+Number(mobile)})
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
@@ -68,6 +68,8 @@ await withBrowser(async browser=>{
     const max=mobile?7600:20000
     assert.deepEqual(result,[
       {calls:1,points:mobile?2040:4250,lit:true},
+      {calls:1,points:max,lit:true},
+      {calls:1,points:mobile?2400:5000,lit:true},
       {calls:1,points:max,lit:true},
       {calls:1,points:max,lit:false},
       {calls:0,points:0,lit:false},true,false,true,false

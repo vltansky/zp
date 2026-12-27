@@ -163,6 +163,9 @@ export class Snowfall{
       u.shell.value.set(Math.cos(shell.yaw),Math.sin(shell.yaw),shell.half,shell.length)
       u.shellAt.value.set(shell.x-eye.x,shell.y-eye.y,shell.z-eye.z)
     }else u.shell.value.set(1,0,0,0)
-    this.flakes.setDrawRange(0,Math.round(flakes[quality]*Math.min(1,amount*.85)))
+    // Use a prefix of the same seeds during frame-budget pressure. Wind
+    // keeps advancing, so restoring detail never resets the storm.
+    const count=snowRule.value[3]?flakes[0]:flakes[quality]
+    this.flakes.setDrawRange(0,Math.round(count*Math.min(1,amount*.85)))
   }
 }

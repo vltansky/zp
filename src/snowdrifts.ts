@@ -2,7 +2,7 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {inCrossing} from './crossings.ts'
 import {footPaths,publicPath,type FootEdge} from './footPaths.ts'
-import {distance,isDrive,isRail,key,nearest,size,type Edge,type World} from './geography.ts'
+import {distance,distSegSq,isDrive,isRail,key,size,type Edge,type World} from './geography.ts'
 import {kerbRun} from './kerbRun.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
 import {frame,kioskSize} from './mapDetail.ts'
@@ -14,11 +14,11 @@ import type {Point} from './types.ts'
 // ones beside a shovelled path and heaps in the yards. The places follow the
 // mapped streets and paths. Heights are invented, see docs/winter.md.
 // Everything is soft: a walker wades and a car is slowed, nobody gets stuck.
-const pitch=1,ribs=device.mobile?[-1,-.62,-.08,.55,1]:[-1,-.72,-.4,-.05,.32,.68,1]
-const reach=device.mobile?70:112
+const pitch=1.2,ribs=device.mobile?[-1,-.62,-.08,.55,1]:[-1,-.72,-.4,-.05,.32,.68,1]
+const reach=device.mobile?56:88
 // Beyond `sharp` a patch draws every second station and rib of the same
 // vertices, a quarter of the triangles. Nothing gets lower, only plainer.
-const patch=16,sharp=device.mobile?24:40
+const patch=16,sharp=device.mobile?18:30
 type Patch={x:number;z:number;fine:number[];plain:number[]}
 type Bank={x:number;z:number;half:number;high:number}
 type Tile={id:number;x:number;z:number;mesh?:T.Mesh<T.BufferGeometry>;patches:Patch[];look:string;grid:Map<number,Bank[]>}
@@ -39,10 +39,12 @@ const smooth=(v:number)=>{const t=Math.min(1,Math.max(0,v));return t*t*(3-2*t)}
 export function crest(free:readonly boolean[],high:(i:number)=>number,openStart=false,openEnd=false){
   const n=free.length,gap=new Array<number>(n)
   let d=openStart?Infinity:0
-  for(let i=0;i<n;i++)gap[i]=d=free[i]?d+pitch:0
+  for(let i=0;i<n;i++)gap[i]=d=free[i]?d+1:0
   d=openEnd?Infinity:0
-  for(let i=n-1;i>=0;i--){d=free[i]?d+pitch:0;gap[i]=Math.min(gap[i],d)}
-  return gap.map((g,i)=>g>0?high(i)*smooth((g-pitch*.5)/2.6):0)
+  for(let i=n-1;i>=0;i--){d=free[i]?d+1:0;gap[i]=Math.min(gap[i],d)}
+  // A way can continue across a tile, a bend or a blocked stretch without
+  // a matching mesh. Ground both ends even when the next station stays tall.
+  return gap.map((g,i)=>i>0&&i<n-1&&g>0?high(i)*smooth((g-.5)/2.6):0)
 }
 
 export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boolean){
@@ -62,7 +64,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       if(underRoof(driftAt))discard;
       {
         float close=1.-smoothstep(14.,45.,length(vViewPosition));
-        if(close>0.){
+        if(close>0.&&snowRule.w<.5){
           vec2 p=driftAt.xz+driftAt.y*vec2(.7,.4);
           vec2 slope=.21*snowGradient(p*2.7)+.22*snowGradient(p*7.9);
           slope+=.085*snowGradient(p*21.)*close;
@@ -70,35 +72,39 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         }
       }`)
   }
-  const floor=(x:number,z:number)=>{
-    // The drawn ground is a 4 m mesh. Stand on whichever of the two is higher.
+  const floor=(x:number,z:number,hem=false)=>{
+    // Sink the perimeter into the drawn terrain even if collision is higher.
     const i=Math.floor(x/terrainStep)*terrainStep,j=Math.floor(z/terrainStep)*terrainStep
-    return Math.max(world.ground(x,z),terrainY(x-i,z-j,1,k=>world.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep)))
+    const drawn=terrainY(x-i,z-j,1,k=>world.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
+    return hem?drawn:Math.max(world.ground(x,z),drawn)
   }
 
   // What must stay free: doors, crossings, stops, kiosks, benches, other roads
   // and the middle of every path that people of the game walk on.
   function clearance(mid:Point,far:number,own:Edge|undefined,nearby=footPaths(world,mid,far)):Clear{
-    const paths=nearby.filter(e=>e!==own&&!(own&&(e as FootEdge).chain?.includes(own as FootEdge)))
+    // A tile shares one path query. Prune that list once per run, then
+    // reject blocked widths before the more expensive wall and water tests.
+    const paths=nearby.filter(e=>e!==own&&!(own&&e.chain?.includes(own as FootEdge))&&
+      distSegSq(mid[0],mid[1],e.a,e.b)<(far+16)**2)
     return (x,z,half)=>{
-      if(world.wall(x,z,half*.6)||world.wet(x,z)||taken(x,z,half+.6))return false
+      for(const e of paths)if(distSegSq(x,z,e.a,e.b)<=(Math.min(.95,e.r.w/2)+half)**2)return false
       const c=world.near(x,z)
       for(const e of c.edges){
         if(e===own||own&&e.r===own.r)continue
         if(!isDrive(e.r)&&!isRail(e.r))continue
-        if(distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+half+(e.r.bridge?1.5:.2))return false
+        if(distSegSq(x,z,e.a,e.b)<(e.r.w/2+half+(e.r.bridge?1.5:.2))**2)return false
       }
       for(const d of c.walks){
-        if(distance([x,z],d.p)<2.1+half)return false
-        if(d.to&&distance([x,z],nearest(x,z,d.p,d.to))<.9+half)return false
+        if((x-d.p[0])**2+(z-d.p[1])**2<(2.1+half)**2)return false
+        if(d.to&&distSegSq(x,z,d.p,d.to)<(.9+half)**2)return false
       }
-      for(const k of c.crossings)if(inCrossing(k,x,z,half+.5)||distance([x,z],k.center)<k.half+3.4+half&&Math.abs((x-k.center[0])*k.dx+(z-k.center[1])*k.dz)<2.4+half)return false
+      for(const k of c.crossings)if(inCrossing(k,x,z,half+.5)||(x-k.center[0])**2+(z-k.center[1])**2<(k.half+3.4+half)**2&&Math.abs((x-k.center[0])*k.dx+(z-k.center[1])*k.dz)<2.4+half)return false
       for(const d of c.covers){
         const room=d.kind==='kiosk'?kioskSize(d).width/2+1.4:d.kind==='bus_stop'||d.kind==='shelter'?6:1.2
-        if(d.p.some(p=>distance([x,z],p)<room+half))return false
+        for(const p of d.p)if((x-p[0])**2+(z-p[1])**2<(room+half)**2)return false
       }
-      if(c.items.some(i=>i.type!=='shop'&&distance(i.p,[x,z])<1.1+half))return false
-      return paths.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>Math.min(.95,e.r.w/2)+half)
+      for(const i of c.items)if(i.type!=='shop'&&(i.p[0]-x)**2+(i.p[1]-z)**2<(1.1+half)**2)return false
+      return !world.wall(x,z,half*.6)&&!world.wet(x,z)&&!taken(x,z,half+.6)
     }
   }
 
@@ -150,20 +156,34 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         if(!(tops[i]>0||tops[i-1]>0||tops[i+1]>0)){finish();continue}
         const {x,z}=spots[i],h=wide[i]*(.74+.36*lump(x*.38+5,z*.38)),base=at.length/3
         const swing=(lump(x*.45+9,z*.45)-.5)*.55*h,ragged=(lump(x*.8+31,z*.8)-.3)*.22
-        const ground=[-1,0,1].map(u=>floor(x+vx*(offset+h+u*h),z+vz*(offset+h+u*h)))
+        const start=offset+ragged,end=offset+2*h
+        const left=floor(x+vx*start,z+vz*start,true),right=floor(x+vx*end,z+vz*end,true)
+        const centre=floor(x+vx*(offset+h),z+vz*(offset+h))
         for(const u of ribs){
           const o=offset+h+u*h+swing*(1-u*u)+(u<0?ragged*-u:0),px=x+vx*o,pz=z+vz*o
-          const y=u<0?ground[1]+(ground[0]-ground[1])*-u:ground[1]+(ground[2]-ground[1])*u
+          const y=centre+((u<0?left:right)-centre)*Math.abs(u)
           // Steeper towards the road, where the blade cut it.
           const shape=(1-Math.abs(u)**2.4)*(1-.16*u)
           const up=tops[i]*shape*(.56+.55*lump(px*1.15,pz*1.15)+.3*lump(px*2.7+7,pz*2.7))
-          const edge=Math.abs(u)===1
-          vertex(px,y+(edge?-.06:up),pz,edge?0:up+.06,soot*smooth((.35-u)*.8)*(.45+.55*lump(px*2.1,pz*2.1)))
+          const edge=Math.abs(u)===1||!tops[i]
+          const baseY=!tops[i]&&Math.abs(u)<1?floor(px,pz,true):y
+          vertex(px,baseY+(edge?-.08:up),pz,edge?0:up+.08,soot*smooth((.35-u)*.8)*(.45+.55*lump(px*2.1,pz*2.1)))
         }
         if(last<0){pair=base;into=patchAt(x,z)}
         else{
           quads(into.fine,last,base,1)
-          if(last!==pair){quads(into.plain,pair,base,2);pair=base;into=patchAt(x,z)}
+          if(last!==pair){
+            quads(into.plain,pair,base,2)
+            const next=patchAt(x,z)
+            // At a patch boundary one side may skip every other rib.
+            // Put the shared intermediate vertices on the coarse edges.
+            if(next!==into)for(let k=1;k<ribs.length;k+=2){
+              const v=base+k
+              for(let j=v*3;j<v*3+3;j++)at[j]=(at[j-3]+at[j+3])*.5
+              rise[v]=(rise[v-1]+rise[v+1])*.5
+            }
+            pair=base;into=next
+          }
         }
         last=base
         if(tops[i]>.12)remember({x:x+vx*(offset+h),z:z+vz*(offset+h),half:h,high:tops[i]})
@@ -178,7 +198,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
         const across=Math.cos(a)*r*t*wob,along=Math.sin(a)*r*t*wob
         const px=x+(shallow?.86*across+.24*along:across),pz=z+(shallow?-.51*across+.41*along:along),edge=t===1
         const up=high*(1-t**1.7)*(.6+.5*lump(px*1.2,pz*1.2)+.34*lump(px*2.8+7,pz*2.8))
-        vertex(px,(t>.5?floor(px,pz):y0)+(edge?-.06:up),pz,edge?0:up+.06,.12*lump(px*2,pz*2))
+        vertex(px,(t>.5?floor(px,pz,edge):y0)+(edge?-.06:up),pz,edge?0:up+.06,.12*lump(px*2,pz*2))
       }
       const into=patchAt(x,z),cover=(out:number[],show:readonly number[],step:number)=>{
         for(let k=0;k<around;k+=step){
@@ -203,7 +223,9 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       if(e.r.bridge||!mine(mx,mz)||isRail(e.r))continue
       const road=isDrive(e.r),mid:Point=[mx,mz]
       if(!road&&!(publicPath(e.r)&&e.len>4))continue
-      const clear=clearance(mid,e.len/2+7,e),first=e.start<.05,final=e.start+e.len>e.total-.05
+      const far=e.len/2+7
+      const local=distance(mid,middle)+far<=size*.75
+      const clear=clearance(mid,far,e,local?paths:undefined),first=e.start<.05,final=e.start+e.len>e.total-.05
       yield
       for(const side of [-1,1]){
         if(road){

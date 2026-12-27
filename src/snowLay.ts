@@ -20,15 +20,20 @@ const lay=(rough:string)=>`
       // Needles and stems: it catches on the upper side of each spray.
       snowLay=.62*smoothstep(.2,.85,snowFace)*smoothstep(.25,.7,snowNoise(snowAt.xz*2.3+snowAt.y*1.9));
     #else
-      float snowRag=(snowNoise(snowAt.xz*3.1+snowAt.y)-.5)*.34+(snowNoise(snowAt.xz*13.+snowAt.y*5.)-.5)*.16;
-      snowLay=smoothstep(.5,.74,snowFace+snowRag);
+      // Only sloping faces need the irregular boundary. The noise
+      // cannot move a horizontal cap or a steep wall into the blend.
+      snowLay=step(.74,snowFace);
+      if(snowFace>.25&&snowFace<.99){
+        float snowRag=(snowNoise(snowAt.xz*3.1+snowAt.y)-.5)*.34+(snowNoise(snowAt.xz*13.+snowAt.y*5.)-.5)*.16;
+        snowLay=smoothstep(.5,.74,snowFace+snowRag);
+      }
     #endif
     snowLay*=underRoof(snowAt)?0.:snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
-    float mound=snowNoise(snowAt.xz*1.8);
-    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.83+.19*mound),snowLay);
+    vec3 mound=snowSample(snowAt.xz*1.8);
+    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.83+.19*mound.x),snowLay);
     #if !defined(USE_CLEARCOAT) && !defined(ALPHA_TO_COVERAGE)
-      if(snowLay>0.&&length(vViewPosition)<24.){
-        vec2 slope=snowGradient(snowAt.xz*1.8)*(.18*snowLay*(1.-smoothstep(9.,24.,length(vViewPosition))));
+      if(snowRule.w<.5&&snowLay>0.&&length(vViewPosition)<24.){
+        vec2 slope=mound.yz*(.18*snowLay*(1.-smoothstep(9.,24.,length(vViewPosition))));
         normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
       }
     #endif
@@ -42,16 +47,15 @@ ${snowShelter}
 float snowHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // Derivative of the same cubic value noise. Each octave needs four corner
 // hashes for both slopes, instead of resampling at two offset positions.
-vec2 snowGradient(vec2 p){
+vec3 snowSample(vec2 p){
   vec2 i=floor(p),f=fract(p),w=f*f*(3.-2.*f);
   float a=snowHash(i),b=snowHash(i+vec2(1.,0.));
   float c=snowHash(i+vec2(0.,1.)),d=snowHash(i+1.);
-  return 6.*f*(1.-f)*vec2(mix(b-a,d-c,w.y),mix(c-a,d-b,w.x));
+  vec2 slope=6.*f*(1.-f)*vec2(mix(b-a,d-c,w.y),mix(c-a,d-b,w.x));
+  return vec3(mix(mix(a,b,w.x),mix(c,d,w.x),w.y),slope);
 }
-float snowNoise(vec2 p){
-  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(snowHash(i),snowHash(i+vec2(1.,0.)),f.x),mix(snowHash(i+vec2(0.,1.)),snowHash(i+1.),f.x),f.y);
-}
+float snowNoise(vec2 p){return snowSample(p).x;}
+vec2 snowGradient(vec2 p){return snowSample(p).yz;}
 `
 if(winter){
   const chunks=T.ShaderChunk as Record<string,string>

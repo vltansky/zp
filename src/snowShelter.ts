@@ -65,7 +65,7 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,wor
     roofs=Array.from(rooms.values()).flatMap(room=>room.shelters??[])
   }else if(loose===released.size&&Math.abs(lastX-x)<6&&Math.abs(lastZ-z)<6)return active
   loose=released.size;lastX=x;lastZ=z
-  let count=0
+  let count=0,minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
   const selected:Cover[]=world?[...roofs,...streetRoofs(world,x,z)]:roofs
   for(const {corners,floor,roof,slope=0,grade} of selected){
     const [cx,cz]=corners[0]
@@ -73,12 +73,18 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,wor
     const start=count++*stride
     for(let i=0;i<4;i++){
       const [a,b]=corners[i],[c,d]=corners[(i+1)%4],[u,v]=corners[(i+2)%4]
+      minX=Math.min(minX,a);minZ=Math.min(minZ,b);maxX=Math.max(maxX,a);maxZ=Math.max(maxZ,b)
       const scale=Math.sign((b-d)*(u-a)+(c-a)*(v-b))/Math.hypot(c-a,d-b)
       const nx=(b-d)*scale,nz=(c-a)*scale,k=start+4*i
       planes[k]=nx;planes[k+1]=nz;planes[k+2]=-nx*a-nz*b
     }
     planes[start+16]=floor-.25;planes[start+17]=roof-.025;planes[start+18]=slope;planes[start+19]=grade??0
     if(count===capacity)break
+  }
+  // Reuse unused components of the first four edge equations. Most
+  // fragments lie outside the entire cluster of roofs, even on a busy street.
+  if(count){
+    planes[3]=minX-.05;planes[7]=minZ-.05;planes[11]=maxX+.05;planes[15]=maxZ+.05
   }
   active=count
   return count
@@ -88,10 +94,12 @@ export const snowShelter=`
 uniform vec4 snowRule;
 uniform vec4 snowRooms[${capacity*5}];
 bool underRoof(vec3 p){
+  if(snowRule.z<.5||p.x<snowRooms[0].w||p.z<snowRooms[1].w||
+     p.x>snowRooms[2].w||p.z>snowRooms[3].w)return false;
   for(int i=0;i<int(snowRule.z);i++){
     int k=5*i;
     vec4 limits=snowRooms[k+4];
-    if(p.y<limits.x)continue;
+    if(p.y<limits.x||(p.y>=limits.y&&limits.z==0.&&limits.w==0.))continue;
     vec3 q=vec3(p.xz,1.);
     float side=min(dot(q,snowRooms[k].xyz),dot(q,snowRooms[k+2].xyz));
     float along=dot(q,snowRooms[k+3].xyz);

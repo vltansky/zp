@@ -12,10 +12,11 @@ const rule=new Float32Array([1,.55,0,0])
 export const snowRule={value:rule}
 
 /** Indoors nothing lies on the floor, and in a cabin nothing on the wheel. */
-export function layoutSnow(indoors:boolean,cabin:boolean,rooms:number){
+export function layoutSnow(indoors:boolean,cabin:boolean,rooms:number,reduced=false){
   rule[0]=indoors?0:1
   rule[1]=cabin?1.9:.55
   rule[2]=rooms
+  rule[3]=Number(reduced) // The frame budget can recover without recompiling shaders.
 }
 
 export const snowPowder='vec3(.80,.845,.91)'
@@ -45,13 +46,14 @@ export const groundSnow=`
    vec2 wind=vec2(.86,.51);
    mat2 grainFrame=mat2(wind.x,-wind.y,wind.y,wind.x);
    vec2 ridgeUV=(grainFrame*st)*vec2(.72,1.85);
-   float bank=groundNoise(ridgeUV);
+   vec3 ridgeSample=snowSample(ridgeUV);
+   float bank=ridgeSample.x;
    float loose=1.-smoothstep(.12,.84,m.g+m.b+paint);
    float depthScale=mix(.018,.065,loose)*(1.-smoothstep(8.,24.,camDist));
    vec3 ray=cameraPosition-terrainPosition;
    vec2 powderAt=st+ray.xz/max(abs(ray.y),.28*camDist+.01)*(bank-.5)*depthScale;
-   float snowBroad=groundNoise(st*.19+3.),snowFine=groundNoise(powderAt*1.7);
-   float snowRough=groundNoise(powderAt*7.3);
+   vec3 fineSample=snowSample(powderAt*1.7),roughSample=snowSample(powderAt*7.3);
+   float snowBroad=groundNoise(st*.19+3.),snowFine=fineSample.x,snowRough=roughSample.x;
    vec3 powder=${snowPowder}*(.93+.1*snowBroad);
    float broken=(snowRough-.5)*.28+(snowFine-.5)*.35;
    float hardWalk=smoothstep(.16,1.,m.b+broken*2.1+(bank-.5)*.55),carriage=smoothstep(.24,.85,m.g+paint+broken*.42);
@@ -93,15 +95,16 @@ export const groundSnow=`
      // Filter in world units, before the grain drops below two pixels.
      float macroGrain=smoothstep(.22,.76,snowRough*.72+snowFine*.28);
      float crystals=1.-smoothstep(.009,.024,footprint);
-     float crust=groundNoise(powderAt*31.+snowRough*.45);
+     float crust=.5;
+     if(crystals>0.&&snowRule.w<.5)crust=groundNoise(powderAt*31.+snowRough*.45);
      diffuseColor.rgb*=1.+near*(.48+.52*deep)*(
        .36*(macroGrain-.5)*fine+.46*(crust-.5)*crystals);
-     vec2 ridge=snowGradient(ridgeUV)*vec2(.12,.30)*grainFrame;
-     snowSlope=-(ridge+.20*snowGradient(powderAt*1.7)
-                  +.28*fine*snowGradient(powderAt*7.3))*deep*near;
+     vec2 ridge=ridgeSample.yz*vec2(.12,.30)*grainFrame;
+     snowSlope=-(ridge+.20*fineSample.yz
+                  +.28*fine*roughSample.yz)*deep*near;
      // A crystal stays in its cell as the eye turns. Its glint follows
      // the half-vector and fades out before the cell becomes subpixel.
-     if(riverSun.w>0.&&footprint<.024){
+     if(snowRule.w<.5&&riverSun.w>0.&&footprint<.024){
        vec2 grid=st*38.;
        float seed=groundHash(floor(grid));
        vec3 halfDir=normalize(riverSun.xyz+normalize(cameraPosition-terrainPosition));

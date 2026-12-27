@@ -141,7 +141,7 @@ export function nearest(x:number,z:number,a:Point,b:Point):Point {
   const u=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
   return [a[0]+dx*u,a[1]+dz*u]
 }
-function distSegSq(x:number,z:number,a:Point,b:Point){
+export function distSegSq(x:number,z:number,a:Point,b:Point){
   const ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az
   const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
   const ox=x-ax-dx*u,oz=z-az-dz*u

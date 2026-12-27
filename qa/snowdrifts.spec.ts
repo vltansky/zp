@@ -17,7 +17,10 @@ test('a bank fades out before a gap and never stands in it',()=>{
   assert.equal(tops[12],0)
   assert.ok(tops[11]<.1&&tops[13]<.1&&tops[0]<.1&&tops[24]<.1)
   assert.ok(tops[6]>.8)
-  assert.ok(crest(free,()=>1,true)[0]>.9)
+  const through=crest(free,()=>1,true,true)
+  assert.equal(through[0],0)
+  assert.equal(through.at(-1),0)
+  assert.ok(through[1]>.9&&through.at(-2)!>.9)
 })
 
 test('drifts are tall and leave carriageways, doors and the middle of paths free',()=>{
@@ -62,5 +65,30 @@ test('a drift slows a walker and a car but stops neither',()=>{
     const clear=go(drive,0),deep=go(drive,1)
     assert.ok(deep<clear*.8,`${drive}: ${deep} of ${clear}`)
     assert.ok(deep>clear*.2,`${drive}: ${deep} of ${clear}`)
+  }
+})
+
+test('both detail levels bury every boundary of an isolated middle section',()=>{
+  // Neither neighbour was built, although the way continues in both directions.
+  const edge={a:[1080,1086],b:[1080,1074],r:{type:'footway',w:2},len:12,start:10,total:32}
+  const cell={edges:[edge],items:[],details:[],walks:[],crossings:[],covers:[]}
+  const flat={city:{bounds:[1025,1025,1151,1151]},at:()=>cell,near:()=>cell,
+    wall:()=>false,wet:()=>false,ground:()=>.15,height:()=>0} as unknown as World
+  const banks=snowdrifts(flat,(_x,_z,r)=>r>2.1)
+  for(const x of [1080,1130]){
+    do banks.frame({x,z:1080},50);while(banks.busy)
+    const g=(banks.group.children[0] as Mesh).geometry
+    const vertices=g.getAttribute('position'),indices=g.index!,edges=new Set<number>()
+    let peak=0
+    for(let i=0;i<g.drawRange.count;i++){
+      const a=indices.getX(i),b=indices.getX(i%3===2?i-2:i+1)
+      peak=Math.max(peak,vertices.getY(a))
+      const id=Math.min(a,b)*vertices.count+Math.max(a,b)
+      if(!edges.delete(id))edges.add(id)
+    }
+    assert.ok(peak>.35&&edges.size>0)
+    for(const id of edges){
+      assert.ok(vertices.getY(Math.floor(id/vertices.count))<0&&vertices.getY(id%vertices.count)<0)
+    }
   }
 })
