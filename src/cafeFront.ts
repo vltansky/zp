@@ -14,8 +14,62 @@ export const cloth=(seed:number,colors?:readonly [number,number])=>colors??cloth
 // A striped drop awning over the whole frontage with a plain valance
 // carrying the name, so the venue still reads under the fascia from the
 // pavement. Same plain batch as the rest of the front: no extra material.
-export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,colors:readonly [number,number],near:boolean){
-  const top=y+2.41,low=y+2.16,hem=y+1.97,back=.44,out=1.42
+export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,colors:readonly [number,number],near:boolean,id?:string,lintel=2.39){
+  const top=y+lintel+.02,low=y+(id==='teplo'?Math.min(2.16,lintel-.13):2.16),hem=y+1.97,back=.44,out=1.42
+  const mid=(left+right)/2,width=right-left
+  if(id==='dobra-kava'){
+    // Quarter ellipse over the display. Keep the same hem at both distances.
+    const steps=near?7:3
+    let height=top,depth=back
+    for(let i=1;i<=steps;i++){
+      const t=i*Math.PI/(2*steps),h=low+(top-low)*Math.cos(t),d=back+(out-back)*Math.sin(t)
+      f.poly([left,height,depth],[left,h,d],[right,h,d],[right,height,depth],colors[0])
+      if(near){
+        f.poly([right,height,depth],[right,h,d],[left,h,d],[left,height,depth],colors[0],.68)
+        for(const x of [left,right]){
+          const a=[x,low,depth] as const,b=[x,low,d] as const
+          if(x===left)f.poly([...a],[...b],[x,h,d],[x,height,depth],colors[0],.85)
+          else f.poly([...b],[...a],[x,height,depth],[x,h,d],colors[0],.85)
+        }
+      }
+      height=h;depth=d
+    }
+    f.panel(mid,hem,width,low-hem,out,colors[0])
+    if(near){
+      f.panel(mid,hem,width,.018,out+.004,colors[1])
+      f.text(name,mid,hem+.038,.13,out+.01,colors[1])
+    }
+    return
+  }
+  if(id==='teplo'){
+    const beam=0x40271f
+    f.box(mid,low,width,.095,out,out-.2,beam)
+    if(near)for(let i=0;i<=5;i++)f.box(left+.05+i*(width-.1)/5,low-.055,.056,.06,out-.01,out-back,0x684333)
+    // Gather the fabric at each edge, keeping the entrance clear.
+    const folds=near?6:1
+    for(const side of [-1,1]){
+      const x=mid+side*(width/2-.03)
+      for(let i=0;i<folds;i++){
+        const a=i/folds,b=(i+1)/folds,c=i%2?0x90a956:0xc7da83
+        const l=side<0?a:b,r=side<0?b:a
+        const u=(v:number,w:number)=>x-side*v*w
+        f.poly([u(l,.1),y+1.36,out],[u(r,.1),y+1.36,out],[u(r,.47),low,out],[u(l,.47),low,out],c)
+        f.poly([u(l,.16),y+.23,out],[u(r,.16),y+.23,out],[u(r,.1),y+1.36,out],[u(l,.1),y+1.36,out],c)
+      }
+      if(near)f.box(x-side*.05,y+1.32,.13,.06,out+.014,.03,0xece1b9)
+    }
+    return
+  }
+  if(id==='toki'){
+    f.poly([left,top,back],[left,low,out],[right,low,out],[right,top,back],colors[0])
+    f.panel(mid,hem,width,low-hem,out,colors[0])
+    if(near){
+      f.poly([right,top,back],[right,low,out],[left,low,out],[left,top,back],colors[0],.68)
+      f.panel(mid,hem,width,.02,out+.005,colors[1])
+      for(let i=-2;i<=2;i++)shopMark(f,'toki',mid+i*width/5,hem+.035,.14,.14,out+.012)
+    }
+    return
+  }
   if(!near){
     f.poly([left,top,back],[left,low,out],[right,low,out],[right,top,back],colors[0])
     f.panel((left+right)/2,hem,right-left,low-hem,out,colors[0])
@@ -37,14 +91,14 @@ export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,
 
 // A perpendicular board at the far end of the fascia, readable while
 // walking along the pavement. Lit lettering joins the night sign pass.
-export function cafeBlade(f:Face,name:string,x:number,y:number,d:number,colors:readonly [number,number],mark?:'coffeeLife'|'chocolate'){
+export function cafeBlade(f:Face,name:string,x:number,y:number,d:number,colors:readonly [number,number],mark?:'coffeeLife'|'chocolate'|'toki'){
   const mid=d+.51
   const Side=f.constructor as Plane
   const front=new Side([f.x+x*f.u-mid*f.v,f.z+x*f.v+mid*f.u],[f.x+x*f.u-(mid+1)*f.v,f.z+x*f.v+(mid+1)*f.u],f.batches)
   const back=new Side([front.x,front.z],[front.x-front.u,front.z-front.v],f.batches)
   f.box(x,y+.46,.05,.04,mid+.43,.94,0x2b2a28)
   if(mark){
-    const w=mark==='coffeeLife'?.5:.59
+    const w=mark==='chocolate'?.59:.5
     front.box(0,y-.04,w+.06,.56,.045,.09,colors[0])
     for(const plane of [front,back])shopMark(plane,mark,0,y-.01,w,.5,.052)
     return

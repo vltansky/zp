@@ -124,9 +124,9 @@ await withBrowser(async browser=>{
   // Check the actual dated branches too, since the total includes off-avenue extensions.
   for(const [id,name] of [[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'Vodafone']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  for(const [id,name] of [[49046997,'KINTO'],[92417267,'Coffee Life'],[92417267,'Львівська майстерня шоколаду']])
+  for(const [id,name] of [[1383635459,'Токи'],[49046997,'KINTO'],[92417267,'Coffee Life'],[92417267,'Львівська майстерня шоколаду']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,116)
+  assert.equal(report.brands,117)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])

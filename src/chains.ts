@@ -46,7 +46,8 @@ const mallSigns=[
   {id:'coffeeLife',ratio:1,beside:'vodafone'},
   {id:'chocolate',ratio:1.18,beside:'allo'},
   // Painted in the atlas, after the eleven images.
-  {id:'kinto',ratio:3.45,beside:'ukrsib'}
+  {id:'kinto',ratio:3.45,beside:'ukrsib'},
+  {id:'toki',ratio:1,beside:'life'}
 ] as const
 type MallSign=typeof mallSigns[number]
 export type Chain=typeof profiles[number]|Extract<MallSign,{names:readonly string[]}>
@@ -190,7 +191,20 @@ export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
     c.save()
     c.translate(l,plates+t)
     c.scale(w/500,1)
-    if(id==='kinto'){
+    if(id==='toki'){
+      // Bird against the striped sun on the 061.ua photograph (August 2017).
+      c.scale(500/120,1)
+      c.beginPath()
+      c.arc(60,60,57,0,Math.PI*2)
+      c.fillStyle='#cd3936';c.fill()
+      c.lineWidth=3;c.strokeStyle='#fff7db';c.stroke()
+      for(let y=15;y<=105;y+=7){
+        const span=Math.sqrt(51**2-(60-y)**2)
+        c.fillStyle='#ffd761';c.fillRect(60-span,y,2*span,2.5)
+      }
+      const bird=new Path2D('M20 77Q27 63 45 64Q54 59 53 43Q51 22 70 11L74 47Q86 44 86 59L72 62Q70 70 61 78L52 103Q39 96 44 80Q48 74 45 71Q35 69 20 77Z')
+      c.stroke(bird);c.fillStyle='#cd3936';c.fill(bird)
+    }else if(id==='kinto'){
       // Rounded capitals, cream hairline and curled terminals on the board at 208.
       c.scale(1.25,1)
       const letters=new Path2D(

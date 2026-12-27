@@ -5,7 +5,6 @@ import * as T from 'three'
 import {readFileSync} from 'node:fs'
 import {boulevardRoofs} from '../src/shevchenkoPlan.ts'
 import {markCell} from '../src/chains.ts'
-import {cafes,cafeKey} from '../src/cafes.ts'
 import type {City} from '../src/types.ts'
 import type {Batches} from '../src/masonry.ts'
 
@@ -14,10 +13,11 @@ const bundle=await build({stdin:{contents:`
   export {hipRoof} from './src/hipRoof.ts'
   export {Face,batches} from './src/masonry.ts'
   export {World} from './src/geography.ts'
+  export {cafes,cafeKey} from './src/cafes.ts'
   export {shopfronts} from './src/storefronts.ts'
   export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},
   bundle:true,write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,hipRoof,World,shopfronts,buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {Face,batches,hipRoof,World,cafes,cafeKey,shopfronts,buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 
 test('every boulevard stack keeps its cap centre and height at skyline distance',()=>{
   for(const id of boulevardRoofs){
@@ -36,15 +36,22 @@ test('every boulevard stack keeps its cap centre and height at skyline distance'
 
 test('all dated café fascias survive bespoke building overrides at both shop distances',()=>{
   const world=new World(city)
-  for(const venue of cafes.filter(c=>c.fascia)){
-    const host=city.buildings.find(b=>[...shopfronts.get(b)?.values()??[]].flat().some(
+  for(const venue of (cafes as typeof import('../src/cafes.ts').cafes).filter(c=>c.fascia)){
+    const host=(world.city as City).buildings.find(b=>[...shopfronts.get(b)?.values()??[]].flat().some(
       shop=>shop.source.node===cafeKey(venue)))
     assert.ok(host,venue.id)
     for(const lod of [0,1]){
       const words:string[]=[],original=Face.prototype.text,imprint=Face.prototype.imprint
       const mark=venue.mark&&markCell(venue.mark)
       let painted=false
+      const poly=Face.prototype.poly
+      let cloth=0
+      const fabric=venue.id==='teplo'?0xc7da83:venue.awning?.[0]
       try{
+        Face.prototype.poly=function(...args:Parameters<typeof poly>){
+          if(args[4]===fabric)cloth++
+          return poly.apply(this,args)
+        }
         Face.prototype.text=function(...args:unknown[]){
           if(args[6])words.push(String(args[0]))
           return original.apply(this,args)
@@ -58,15 +65,18 @@ test('all dated café fascias survive bespoke building overrides at both shop di
         }
         buildBuildings([host],world.height,lod,world.doors)
       }finally{
+        Face.prototype.poly=poly
         Face.prototype.text=original
         Face.prototype.imprint=imprint
       }
       const label=venue.id+' lod '+lod
+      if(venue.id==='dobra-kava')assert.ok(cloth>=3,label+' curved canopy')
+      if(venue.id==='teplo'||venue.id==='toki')assert.ok(cloth>0,label+' canopy')
       if(mark)assert.ok(painted,label+' logo')
       // KINTO uses its wordmark alone. Both coffee houses also spell out their names.
       if(venue.mark!=='kinto'){
         const lines=venue.mark==='chocolate'?['ЛЬВІВСЬКА','МАЙСТЕРНЯ ШОКОЛАДУ']:
-          venue.mark==='coffeeLife'?['COFFEE LIFE']:[venue.name]
+          venue.mark==='coffeeLife'?['COFFEE LIFE']:venue.mark==='toki'?[venue.name,'СУШИ-БАР']:[venue.name]
         for(const line of lines)assert.ok(words.includes(line),label+' '+line)
       }
       assert.equal(words.filter(w=>w==='cafe').length,venue.id==='teplo'?2:0)
