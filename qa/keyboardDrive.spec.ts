@@ -84,3 +84,23 @@ test('digital steering holds a powered slide, catches it and can transition both
     assert.ok(transition.side*sign>3&&transition.slip>.4)
   }
 })
+
+test('six keyboard profiles vary turn-in but preserve countersteer, low speed precision and full lock',()=>{
+  const turns:number[]=[],slides:number[]=[]
+  for(let model=0;model<6;model++){
+    const {player:p,input,keys}=rig()
+    p.model=model;keys.add('KeyD')
+    let steering=0
+    const step=()=>input.frame(p,keys,0,.01,(_,f,s)=>{steering=s})
+    step();turns.push(steering)
+    for(let i=0;i<25;i++)step()
+    assert.equal(steering,1)
+    p.side=-8;p.slip=.65;step();slides.push(steering)
+    p.side=8;step();assert.equal(steering,.56)
+    p.speed=4;step();assert.equal(steering,1)
+    p.speed=20;p.sport=false;step();assert.equal(steering,1)
+  }
+  assert.equal(new Set(turns).size,6)
+  assert.equal(new Set(slides).size,6)
+  assert.ok(turns[2]>turns[3]&&slides[0]>slides[1])
+})

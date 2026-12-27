@@ -287,3 +287,32 @@ test('desktop surge settles, braking closes the gap and walls still win',()=>{
   stable.follow(stable.p,false,1/60,false,true)
   assert.equal(stable.cam.fov,original)
 })
+
+test('desktop camera looks into sustained bends without shifting the car boom or fighting manual look',()=>{
+  for(const sign of [1,-1]){
+    const {p,cam,follow}=rig()
+    const control=rig()
+    p.yaw=control.p.yaw=sign*(Math.PI-.05)
+    p.speed=control.p.speed=20
+    p.steer=.1*sign
+    const step=()=>{
+      p.yaw=Math.atan2(Math.sin(p.yaw+.01*sign),Math.cos(p.yaw+.01*sign))
+      control.p.yaw=p.yaw
+      follow(p,false,1/60,false,true)
+      control.follow(control.p,false,1/60,false,true)
+      assert.ok(cam.position.distanceTo(control.cam.position)<1e-8)
+      const a=cam.getWorldDirection(cam.position.clone()),b=control.cam.getWorldDirection(cam.position.clone())
+      return (a.z*b.x-a.x*b.z)*sign
+    }
+    assert.ok(Math.abs(step())<1e-6)
+    for(let i=0;i<35;i++)step()
+    assert.ok(step()>.05)
+    p.steer*=-1
+    for(let i=0;i<25;i++)step()
+    assert.ok(Math.abs(step())<.005)
+    p.steer*=-1
+    for(let i=0;i<15;i++)step()
+    p.view=control.p.view=.3
+    assert.ok(Math.abs(step())<1e-6)
+  }
+})

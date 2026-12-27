@@ -131,7 +131,7 @@ export function advance(p:Player,dt:number){
     const dx=(p.speed*s+p.side*c)*dt/steps,dz=(p.side*s-p.speed*c)*dt/steps
     if(!dx&&!dz)break
     if(p.clear(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz}
-    else resolve(p,dx,dz,dt/steps)
+    else{p.contacts++;resolve(p,dx,dz,dt/steps)}
     p.touch()
   }
 }

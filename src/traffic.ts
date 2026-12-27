@@ -530,7 +530,7 @@ export class Traffic {
     }
     return false
   }
-  private apart(c:Pick<Motorist,'x'|'z'|'lane'>,y:number|undefined){
+  apart(c:Pick<Motorist,'x'|'z'|'lane'>,y:number|undefined){
     if(y===undefined)return false
     // Mirrored cars have no lane. Match vehiclePose by placing them on the top surface.
     const at=!c.lane||c.lane.road.bridge?this.world.ground(c.x,c.z,undefined,true):this.world.height(c.x,c.z)

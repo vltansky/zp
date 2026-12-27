@@ -853,3 +853,24 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 .touchUi #pad #FootBrake{background:#482427a8;border:2px solid #ff9788cc;color:white}
 .touchUi #pad.pedals button:is(.pressed,.on){filter:brightness(1.35);transform:scale(.94)}
 .touchUi.driving #base:not(.held),.touchUi #driveStart #base:not(.held){opacity:.44}
+
+/* Only shown during a desktop free-drive skill chain. */
+#drivingSkills{
+  position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 58px);
+  display:flex;align-items:center;gap:10px;white-space:nowrap;overflow:hidden;
+  padding:9px 15px 11px;border-radius:12px;background:#0c1a20eb;color:#fff;
+  box-shadow:0 3px 16px #00171942;font:600 14px/1.15 system-ui;font-variant-numeric:tabular-nums
+}
+#drivingSkills span{color:var(--accent)}
+#drivingSkills strong{font-size:21px}
+#drivingSkills b{color:#16212b;background:#ffd167;border-radius:6px;padding:3px 6px}
+#drivingSkills small{color:#c1d0d7;font-weight:500}
+#drivingSkills :is(strong,b,small):empty{display:none}
+#drivingSkills i{position:absolute;inset:auto 0 0;height:3px;background:var(--accent);transform-origin:left}
+@media(max-width:640px){#drivingSkills small{display:none}}
+@media(max-width:840px){
+  #drivingSkills{left:auto;right:var(--pad);transform:none}
+}
+@media(max-width:600px){
+  #drivingSkills{top:calc(var(--top) + 106px);font-size:12px;gap:6px;padding:7px 10px 9px}
+}

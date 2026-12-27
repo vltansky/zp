@@ -185,7 +185,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     reach=clear;lastRear=p.rear
     camera.position.copy(anchor).addScaledVector(offset,clear)
     const lookAhead=4.4
-    target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
+    target.set(anchor.x+forwardX*lookAhead-forwardZ*speedView.aim,
+      anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead+forwardX*speedView.aim)
     camera.lookAt(target)
     if(crash)jolt(camera,crash*.25,time,struck)
     return length*clear<2.15

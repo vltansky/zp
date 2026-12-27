@@ -60,6 +60,7 @@ export class Player extends Handling {
   impactDelay=0
   // The latest hard hit, see impacts() for reading it once.
   impact?:Impact
+  contacts=0
   touching=false
   vehicleTarget?:(x:number,z:number,r:number)=>Contact|undefined
   pedestrianContact?:(x:number,z:number,r:number,y:number)=>boolean
@@ -82,7 +83,7 @@ export class Player extends Handling {
     for(const d of [0,1.17,-1.17]){
       if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),.93,this.y))contact=true
     }
-    if(contact&&!this.touching){this.speed*=.92;this.side*=.92}
+    if(contact&&!this.touching){this.contacts++;this.speed*=.92;this.side*=.92}
     this.touching=contact
   }
   poseVersion=0

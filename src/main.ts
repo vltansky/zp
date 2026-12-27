@@ -1,3 +1,4 @@
+import {drivingHud} from './drivingSkills.ts'
 import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
@@ -600,6 +601,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
+  const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
@@ -861,6 +863,8 @@ async function start(){
       const n=Math.ceil(dt/.04)
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
     }
+    skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
+      ui.paused||document.hidden)
     if(p.trip&&!ui.paused){
       followService(p)
       ui.checkExit()

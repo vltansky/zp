@@ -20,6 +20,8 @@ export class SpeedView{
   private applied?:number
   private lens=60
   private load=0
+  private yaw=0
+  aim=0
   pull=0
   frame(camera:PerspectiveCamera,p:Player,dt:number,enabled:boolean,reset=false){
     if(!enabled){
@@ -29,10 +31,23 @@ export class SpeedView{
         camera.updateProjectionMatrix()
       }
       this.applied=undefined
-      this.pull=0
+      this.pull=this.aim=0
       return
     }
     const snap=reset||this.applied===undefined
+    // Aim into a sustained bend without moving the collision-tested boom.
+    // Use actual rotation across the angle wrap. A slide correction should
+    // not point at the opposite pavement while the body is still rotating.
+    const delta=p.yaw-this.yaw
+    this.yaw=p.yaw
+    if(snap||Math.abs(p.view)>.01||p.speed<=0)this.aim=0
+    else if(dt>0){
+      const rate=Math.atan2(Math.sin(delta),Math.cos(delta))/dt
+      const turning=rate*p.steer>0&&p.steer*p.side<=0&&p.impactDelay<=0
+      const pace=Math.min(1,Math.max(0,(p.speed-5)/10))
+      const target=turning?Math.max(-1.15,Math.min(1.15,rate*1.6))*pace:0
+      this.aim+=(target-this.aim)*(1-Math.exp(-dt*(turning?5:10)))
+    }
     const boost=p.tank.boost
     this.lens+=(roadLens(p.speed)-this.lens)*(snap?1:1-Math.exp(-dt*6))
     // Load transfer is already damped by handling. Subtract the sustained

@@ -50,6 +50,7 @@ export class Handling{
   private steeringHold=0
   private slideDirection=0
   private slideTime=0
+  get driftingFor(){return this.slideTime}
   // Counts completed slides across physics substeps for the race HUD.
   driftExits=0
   protected resetHandling(){
