@@ -98,6 +98,7 @@ const plain=s=>(s??'').toLowerCase().replace(/[^0-9a-zа-яіїєґ]/g,'')
 // A sign is confirmed by a dated catalogue entry, a dated photograph or a name
 // in OSM at the end of 2016. A trade without a name is only an estimate.
 export function evidence(front,then){
+  if(front.id===428980449&&front.name==="McDonald's")return ['подтверждено','[фотопрогулка декабря 2015](mcdonalds.md)']
   if(front.node===705716127&&front.name==='Народная аптека')return ['подтверждено','[отчёт фонда 2015, знак сети](chains.md)']
   if(front.node===940534987&&front.name==='Копійка')return ['подтверждено','[открытие 19.06.2014, образец другой точки](chains.md)']
   if(front.node===705716122)return ['оценено','[протокол 2007, знак сети 2016](chains.md), точное место двери оценено']

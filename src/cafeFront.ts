@@ -76,13 +76,13 @@ export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,
     }
     return
   }
-  if(id==='toki'){
+  if(id==='toki'||id==='jays-metalurhiv'){
     f.poly([left,top,back],[left,low,out],[right,low,out],[right,top,back],colors[0])
     f.panel(mid,hem,width,low-hem,out,colors[0])
     if(near){
       f.poly([right,top,back],[right,low,out],[left,low,out],[left,top,back],colors[0],.68)
       f.panel(mid,hem,width,.02,out+.005,colors[1])
-      for(let i=-2;i<=2;i++)shopMark(f,'toki',mid+i*width/5,hem+.035,.14,.14,out+.012)
+      if(id==='toki')for(let i=-2;i<=2;i++)shopMark(f,'toki',mid+i*width/5,hem+.035,.14,.14,out+.012)
     }
     return
   }
@@ -140,6 +140,26 @@ export function cafeWindow(f:Face,door:number,right:number,y:number,transom:numb
     f.panel(x,y+.976,.168,.168,.41,0x5e321a)
     return
   }
+  if(id==='vulkan'){
+    // Timber lattice and yellow summer-terrace sign, Metalurhiv 15.
+    const l=door+.83,w=right-l-.17,x=l+w/2
+    for(let i=0;i<6;i++)for(const side of [-1,1]){
+      const a=l+w*i/6,b=a+w/6
+      const lo=y+.48,hi=y+1.64
+      const u=side<0?a:b,v=side<0?b:a
+      f.poly([u,lo,.38],[u+.024,lo,.38],[v+.024,hi,.38],[v,hi,.38],0x835130)
+    }
+    f.panel(x,y+.72,w*.78,.54,.395,0xe7b442)
+    f.text('ЛЕТНЯЯ',x,y+.99,.16,.401,0x352319)
+    f.text('ПЛОЩАДКА',x,y+.81,.14,.401,0x352319)
+    return
+  }
+  if(id==='surprise'||id==='villaggio'){
+    f.box(door,y+.26,.058,transom-.27,.367,.05,id==='surprise'?0xb72721:0x593328)
+    if(id==='surprise')f.box((door+.71+right)/2,y+1.13,right-door-.83,.072,.37,.055,0xbb2a23)
+    else f.text('Villaggio',door+.29,y+1.45,.085,.379,0xf3ece3)
+    return
+  }
   if(id==='retro'){
     f.panel(door+1.12,y+.55,.61,.85,.38,0xe5d4b6)
     for(const [str,height,size] of [['АРТ-КАФЕ',1.22,.098],['РЕТРО',1,.174],['ЖИВАЯ МУЗЫКА',.84,.071],['КОКТЕЙЛЬ БАР',.72,.071]] as const)
@@ -157,4 +177,18 @@ export function cafeWindow(f:Face,door:number,right:number,y:number,transom:numb
   f.panel(door+1.12,y+.62,.46,.62,.3,0x24302b)
   for(let i=0;i<5;i++)f.panel(door+1.12,y+.74+i*.1,.3-(i%2)*.08,.016,.302,0xe9e2cf)
   f.lightStrip((door+.8+right)/2,y+transom-.06,right-door-1.1,.035,.33,0xffb35e)
+}
+
+// Red bird in the white medallion of the former Jays Coffee kiosks.
+export function jaysBadge(f:Face,x:number,y:number,r:number,d:number){
+  const red=0xc12929
+  const at=(a:number):[number,number,number]=>[x+r*Math.cos(a),y+r*Math.sin(a),d]
+  for(let i=0;i<8;i++){
+    const t=i*Math.PI/4
+    f.poly([x,y,d],at(t),at(t+Math.PI/8),at(t+Math.PI/4),0xfff8ea)
+  }
+  const point=(u:number,v:number):[number,number,number]=>[x+u*r,y+v*r,d+.006]
+  f.poly(point(-.83,-.21),point(.04,-.38),point(.47,-.14),point(.73,.22),red)
+  f.poly(point(-.21,-.21),point(.27,-.15),point(.77,.46),point(.19,.3),red)
+  f.panel(x,y-.54*r,1.2*r,.062*r,d+.009,red)
 }

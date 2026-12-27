@@ -150,3 +150,12 @@
 ### Пролёты №186-А
 
 На [снимке 30.10.2015](places/sobornyi-pavilions.md) деревья закрывают часть первого этажа. Положение дверей Bellini и «Токи» оценено по архитектуре дома. Прежняя точка Bellini попадала на левую колонну центрального пролёта, а край «Токи» на соседнюю опору. У Bellini вход теперь в центральном пролёте, у «Токи» справа от него, между пилястрами. Ширина проёма «Токи» в модели 2,62 м. Проверка в `qa/cafes.spec.ts` учитывает ширину обеих опор.
+
+### Входы на Зайцева, Металлургов и у Сталеваров
+
+- «Сюрприз», Лермонтова, 10 (сейчас Вячеслава Зайцева). Дату подтверждает [выпуск «Ревизора» от 28.09.2015](https://revizor.novy.tv/ru/videos/episode/chastina-2-za-shho-kafe-syurpriz-otrimalo-chornu-mitku-revizor-u-zaporizhzhi/), адрес — [справочник](https://www.zabor.zp.ua/cafe/Podrobno/surpriz.htm). Красный переплёт, две створки и светлая надпись взяты с [фото](https://zprz.city/uploads/news/redactor/9n7dg9xper8rrvne.png) в [публикации 11.04.2025](https://zprz.city/news/view/u-kvitni-1977-roku-u-zaporizhzhi-vidkrilos-populyarne-todi-kafe-pratsyue-dosi-foto). Боковая пристройка в модель не вошла.
+- Café Villaggio, №151. У [фото входа](https://tomato.ua/image/resize/storage/restaurants/585da78ce24e9b001974d319/1482532748585da78cd3886_d7a89117dd4eb4514f8e901e0dc7b1a0.jpg) из [карточки](https://tomato.ua/zaporizhia/restaurants/villaggio-zp) отметка файла декабря 2016 года. Взяты графитовый короб, белые буквы в две строки, тёмное дерево и надпись на стекле. Ширина окон оценена.
+- «Вулкан», Металлургов, 15. [Фото из справочника](http://zabor.zp.ua/gallery/data/media/1379/vulkan-13.jpg), [страница обновлена 31.05.2018](https://www.zabor.zp.ua/cafe/Podrobno/vulkan.htm). Жёлтый щит с часами и решётка летней площадки переданы на фризе и стекле. Отдельный сруб и спуск в подвал не моделировались.
+- Jays Coffee на Металлургов, 15. Бордовый верх, красный навес, светлые стойки и круг с птицей повторяют [киоск этой сети у №151 на Соборном](https://tomato.ua/zaporizhia/restaurants/jayscoffee151). [Файл](https://tomato.ua/image/resize/storage/restaurants/595a07fc90f9145a7f5a4ff2/1499072509595a07fd35f53_595a07e06d36c5.90676210.jpeg) датируется июлем 2017 года. Форма киоска на Металлургов неизвестна, оставлена встроенная витрина.
+
+Указанные даты файлов и публикаций не устанавливают день съёмки.
