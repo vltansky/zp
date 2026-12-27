@@ -1,8 +1,9 @@
-import {Face} from './masonry.ts'
-import {bar,booths,cellar,drop,end,runs,stools} from './virnyiPlan.ts'
+import {lounge} from './virnyiLounge.ts'
+import {Face,type Vertex} from './masonry.ts'
+import {bar,booths,cellar,drop,end,passage,runs,stools} from './virnyiPlan.ts'
 import type {Point} from './types.ts'
 
-const oak=0x542d20,red=0x902b28,leather=0x372127,iron=0x262322,cream=0xe5cb98,brass=0xba8653
+const oak=0x542d20,red=0x902b28,leather=0x372127,iron=0x262322,cream=0xe2bb70,brass=0xba8653
 const {left,right,front,back,roof,start,steps,tread,rise,landing,half}=cellar
 
 // 061.ua, 10 June 2016, DSC_5974–5985 and DSC_6007. Construct in the
@@ -18,7 +19,7 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   f.box(right+.05,base,.1,roof,-front,back-front,stone)
   f.box(mid,base+roof,span,.12,-end,back-end,oak)
   f.box((left-half)/2,base+roof,-half-left,.12,-front,end-front,oak)
-  f.box((left-half)/2,base,-half-left,roof,-front,3.12-front,stone,true)
+  lounge(f,g,at,base,lod)
   f.box(0,sill+2.09,2*half,.12,-front,end-front,oak)
   f.box(0,base+roof,2*half,sill+2.1-base-roof,-end,.1,oak)
   for(const side of [-1,1]){
@@ -55,13 +56,16 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   lining(left,front,back,roof)
   lining(right,back,end,roof)
   f.panel(mid,base,span,roof,-back+.005,0x986548,f.batches.brick,2.4,.7)
-  g.panel((half-left)/2,base,-half-left,roof,3.125,0xb08765,g.batches.basement,1.8,.65)
   if(lod)return
   for(let i=0;i<23;i++){
     const d=3.27+i*.37
     const edge=d<end? -half:right
     f.box((left+edge)/2,base+roof-.024,edge-left,.024,-d,.027,0x311619)
+    for(const s of [-7.32,-4.8,-2.28])f.box(s,base+roof-.03,.028,.008,-d,.03,brass)
   }
+  // Hairline joints run through the dark diamond inlays along the aisle.
+  for(let j=0;j<7;j++)f.box(-4.68,base+.001,10.2,.002,-5.83-j*.49,.009,0x9c7349)
+  for(let i=0;i<18;i++)f.box(-9.53+i*.57,base+.001,.009,.002,-5.83,2.95,0x9c7349)
   for(let j=0;j<7;j++)for(let i=0;i<18;i++){
     const s=-9.53+i*.57,d=5.83+j*.49,h=base+.005
     f.poly([s-.081,h,-d],[s,h,.081-d],[s+.081,h,-d],[s,h,-d-.081],iron)
@@ -70,8 +74,20 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
     for(const s of [-7.32,-4.8,-2.28]){
       f.box(s,base+roof-.101,.23,.1,-d,.23,brass,true)
       f.box(s,base+roof-.148,.15,.047,-d-.04,.15,cream,true)
+      const h=base+roof-.15
+      f.glow([s-.078,h,-d-.196],[s+.078,h,-d-.196],[s+.078,h,-d-.04],[s-.078,h,-d-.04],0xffdf96)
     }
   }
+  // The far end in IMG_2466 has green panes and a gold diamond grille.
+  const screen=new Face(at(left,5.76),at(left,8.85),wall.batches)
+  screen.panel(1.55,base+.13,2.96,2.31,.035,0x184437)
+  for(let i=0;i<=6;i++)screen.panel(.08+i*.49,base+.13,.038,2.32,.05,oak)
+  for(let j=0;j<4;j++)for(let i=0;i<6;i++){
+    const a=.325+i*.49,h=base+.41+j*.57
+    for(const [r,d,tone] of [[.239,.056,brass],[.206,.061,0x163429]])
+      screen.poly([a-r,h,d],[a,h-r*1.14,d],[a+r,h,d],[a,h+r*1.14,d],tone)
+  }
+  duct(g,base)
   counter(f,base)
   for(const s of booths)booth(g,-s,base)
 }
@@ -92,6 +108,17 @@ function counter(f:Face,y:number){
   }
   // Serving case, register, twin taps, refrigerator bays and hanging boards.
   f.box(x,y,2.76,1.26,-10.11,.5,iron,true)
+  // Cool strips separate the glass racks from the wooden back bar.
+  for(const a of [x-1.1,x+1.1]){
+    f.box(a,y+1.18,1.44,.052,-10.22,.41,brass,true)
+    f.lightStrip(a,y+1.232,1.44,.048,-10.214,0xc9f7ff)
+    for(let i=0;i<11;i++){
+      const u=a+(i-5)*.121
+      f.panel(u,y+1.285,.089,.135,-10.2,0x93bfd2)
+      f.panel(u-.022,y+1.297,.014,.117,-10.191,0xe4faff)
+      f.panel(u,y+1.415,.1,.012,-10.19,cream)
+    }
+  }
   for(let j=0;j<12;j++){
     const h=y+1.26,s=x-.63+j*.108
     f.box(s,h,.072,.13,-10.23,.074,0x7799aa,true)
@@ -113,6 +140,22 @@ function counter(f:Face,y:number){
       for(let j=-3;j<=3;j++)f.panel(s+j*.116,y+.25+i*.36,.08,.24,-11.18,[0x85402b,cream,0x35412e][(j+i+3)%3])
     }
   }
+  // Open shelving on the return behind the case. Use coloured silhouettes
+  // instead of reproducing any of the printed bottle labels.
+  for(const x of [-3.09,-1.74]){
+    f.box(x,y+.63,1.35,1.57,-11.34,.36,oak,true)
+    f.panel(x,y+.69,1.27,1.45,-11.33,0x362527)
+    for(let i=0;i<3;i++){
+      const h=y+.72+i*.46
+      f.lightStrip(x,h,1.27,.032,-11.29,0x9ae8ff)
+      for(let j=0;j<9;j++){
+        const u=x+(j-4)*.133,tint=[0x266553,0xb96522,0x8aa7af,0x643326][(j+3*i)%4]
+        f.panel(u,h+.034,.096,.24,-11.3,tint)
+        f.panel(u,h+.27,.042,.094,-11.3,tint)
+        f.panel(u,h+.075,.092,.093,-11.28,j%2?cream:0xf0e5d4)
+      }
+    }
+  }
   for(const s of [-4.93,-6.8]){
     f.box(s,y+1.87,1.08,.61,-9.43,.09,iron,true)
     f.panel(s,y+1.91,1,.52,-9.42,0x41535c)
@@ -126,37 +169,87 @@ function counter(f:Face,y:number){
   }
 }
 
+// March 2015 VCube photo. Circular vents above the lamps, a continuous
+// steel duct and cylindrical glassware in the illuminated service recess.
+function duct(g:Face,y:number){
+  const h=y+roof-.19
+  const point=(x:number,a:number):Vertex=>[x,h+.155*Math.sin(a),4.06+.155*Math.cos(a)]
+  const l=-passage.x-passage.r,r=-passage.x+passage.r
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6,b=a+Math.PI/6
+    for(const [start,end] of [[1,l],[r,9.7]]){
+      g.poly(point(start,a),point(end,a),point(end,b),point(start,b),j%2?0x7a5c44:0x684d3c)
+      const x=start===1?end:start,c:Vertex=[x,h,4.06]
+      g.poly(c,point(x,start===1?b:a),point(x,start===1?a:b),c,iron)
+    }
+  }
+  for(let i=0;i<14;i++){
+    const x=1.36+i*.61
+    if(x>l-.11&&x<r+.11)continue
+    for(let j=0;j<10;j++){
+      const a=j*Math.PI/5,b=a+Math.PI/5
+      const rim=(t:number,r:number,d:number):Vertex=>[x+r*Math.cos(t),h+r*Math.sin(t),d]
+      g.poly(rim(a,.093,4.23),rim(a,.106,4.23),rim(b,.106,4.23),rim(b,.093,4.23),brass)
+      g.poly(rim(a,0,4.228),rim(a,.093,4.228),rim(b,.093,4.228),rim(b,0,4.228),iron)
+    }
+  }
+}
+
 function booth(g:Face,x:number,y:number){
+  const green=0x1c4934
   for(const side of [-1,1]){
     const s=x+side*.87
     g.box(s,y,.59,.46,5.58,2.36,leather,true)
     g.box(s+side*.224,y+.46,.16,.85,5.59,2.36,leather,true)
-    g.box(s+side*.328,y,.071,1.46,5.7,2.52,red,true)
+    g.box(s+side*.328,y,.071,1.46,5.7,2.52,oak,true)
     g.box(s+side*.328,y+1.44,.104,.075,5.72,2.52,brass,true)
-    g.box(s+side*.328,y,.094,roof,5.73,.1,red,true)
-    for(let j=1;j<=9;j++)g.panel(s+side*.328,y+j*.26,.026,.026,5.731,cream)
     g.box(s,y+1.74,.17,.25,3.36,.19,iron,true)
     g.lightStrip(s,y+1.77,.14,.17,3.37,0xffecd1)
+    // Short rails along each bench leave the centre of the table visible.
+    const u=x+side*.84
+    for(const h of [.23,1.02])g.box(u,y+h,.69,.046,5.724,.052,green,true)
+    for(let j=-2;j<=2;j++){
+      const a=u+j*.16
+      g.box(a,y+.04,.035,1.07,5.72,.037,green,true)
+      g.box(a,y+1.086,.066,.069,5.735,.067,brass,true)
+      for(const h of [.35,.86])g.box(a,y+h,.055,.056,5.731,.058,0x83663b,true)
+    }
+    for(let j=0;j<4;j++){
+      const a=u+(j-1.5)*.16
+      const h=y+.612
+      const tip=(i:number,r:number):Vertex=>[a+.082*r*Math.cos(i*Math.PI/2),h+.186*r*Math.sin(i*Math.PI/2),5.746]
+      for(let i=0;i<4;i++)g.poly(tip(i,1),tip(i+1,1),tip(i+1,.79),tip(i,.79),green)
+    }
+    g.box(s,y+.46,.54,.042,5.597,2.34,0x542b1d,true)
   }
+  const post=x+.54
+  g.box(post,y,.036,1.91,5.68,.036,green,true)
   g.box(x,y+.73,.84,.073,5.49,1.82,oak,true)
   g.box(x,y,.19,.73,4.68,.24,iron,true)
-  g.box(x,y+2.21,.022,.42,4.57,.024,iron,true)
-  for(let j=0;j<8;j++){
-    const a=j*Math.PI/4,b=a+Math.PI/4
-    g.poly([x+.31*Math.sin(a),y+1.78,4.57+.31*Math.cos(a)],
-      [x+.31*Math.sin(b),y+1.78,4.57+.31*Math.cos(b)],
-      [x+.13*Math.sin(b),y+2.23,4.57+.13*Math.cos(b)],
-      [x+.13*Math.sin(a),y+2.23,4.57+.13*Math.cos(a)],j%2?0xc72b22:0xa71d20)
+  for(const side of [-1,1]){
+    const d=4.58+side*.54
+    g.box(x,y+.804,.86,.005,d+.167,.334,0xb5783e)
+    for(let j=-5;j<=5;j++){
+      const a=x+j*.073
+      g.box(a,y+.809,.032,.002,d+.163,.326,0x63351c)
+      g.box(a,y+.812,.062,.002,d+.027,.054,0xe8ad58)
+    }
   }
-  g.lightStrip(x,y+1.72,.084,.12,4.57,0xffb763)
+  for(let j=0;j<16;j++){
+    const a=j*Math.PI/8,b=a+Math.PI/8
+    const shade=(angle:number,r:number,h:number):Vertex=>[post+r*Math.sin(angle),y+h,5.62+r*Math.cos(angle)]
+    g.poly(shade(a,.29,1.7),shade(b,.29,1.7),shade(b,.134,2.18),shade(a,.134,2.18),j%2?0xc72b22:0x94141a)
+    g.poly(shade(a,.3,1.67),shade(b,.3,1.67),shade(b,.29,1.7),shade(a,.29,1.7),0x63131b)
+  }
+  g.lightStrip(post,y+1.62,.094,.088,5.69,0xffb763)
   g.panel(x,y+1.14,1.03,1.12,3.14,brass)
   for(let j=0;j<6;j++)for(let i=0;i<5;i++)
     g.panel(x+(i-2)*.19,y+1.19+j*.17,.181,.16,3.15,[cream,0x64777a,oak,0xb08065][(i*j+j+i*i)%4])
-  // Red and black tile work alongside the framed photo mosaics.
-  g.panel(x+1.1,y+.88,.42,1.61,3.14,cream)
-  for(let j=0;j<12;j++){
-    const s=x+1.1,h=y+.96+j*.128
-    g.poly([s-.07,h,3.15],[s,h-.06,3.15],[s+.07,h,3.15],[s,h+.06,3.15],j%3?red:iron)
-    for(const a of [-.147,.147])g.panel(s+a,h-.046,.054,.092,3.15,j%2?iron:red)
+  // A repeating red and black cross-stitch pattern on the tiled panels.
+  const c=x+.85
+  g.panel(c,y+.91,.71,1.49,3.14,0xffefd2)
+  for(let j=0;j<17;j++)for(let i=-3;i<=3;i++){
+    const k=Math.abs(i),a=Math.abs(j%8-4)
+    if(k===a||k+a===4||k===3)g.panel(c+i*.091,y+.96+j*.082,.076,.071,3.15,k===3||a===0?iron:red)
   }
 }

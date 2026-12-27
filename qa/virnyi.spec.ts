@@ -35,6 +35,16 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   assert.ok(blocked(-5.25,5))
   assert.ok(blocked(-9.6,7.6))
 
+  // Follow the narrow decorated passage, then turn behind the booths.
+  for(let i=0;i<=55;i++){
+    const d=7.6-i*.1
+    assert.ok(!blocked(-6.53,d),'passage '+d)
+    assert.equal(w.ground(...at(-6.53,d)),y)
+  }
+  for(let i=0;i<51;i++)assert.ok(!blocked(-6.53+i*.1,2.1),'lounge '+i)
+  for(const [s,d] of [[-7.2,3.2],[-5.9,3.2],[-8.6,1.3],[-3.62,1],[-4,5.7],[-6.53,.25]])
+    assert.ok(blocked(s,d),String([s,d]))
+
   const player=new Player(w)
   const origin=at(0,-.93),goal=at(0,7.6)
   player.place({...w.city.places[0],p:origin,target:goal})
@@ -45,6 +55,17 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   walk(1)
   assert.ok(Math.hypot(player.x-goal[0],player.z-goal[1])<.05)
   assert.ok(Math.abs(player.y-y)<.01)
+  const heading=player.yaw
+  for(const [s,d] of [[-6.53,7.6],[-6.53,2.1],[-2,2.1],[-6.53,2.1],[-6.53,7.6],[0,7.6]]){
+    const [x,z]=at(s,d)
+    player.yaw=Math.atan2(x-player.x,player.z-z)
+    for(let i=0;i<300&&Math.hypot(x-player.x,z-player.z)>.12;i++)
+      player.tick(1/60,1,0,false,false,false)
+    for(let i=0;i<60;i++)player.tick(1/60,0,0,false,false,false)
+    assert.ok(Math.hypot(x-player.x,z-player.z)<.25,'turn at '+[s,d])
+    assert.ok(Math.abs(player.y-y)<.01)
+  }
+  player.yaw=heading
   walk(-1)
   assert.ok(Math.hypot(player.x-origin[0],player.z-origin[1])<.05)
   assert.ok(Math.abs(player.y-w.ground(...origin))<.01)
