@@ -27,8 +27,8 @@ export class NitroTank{
 
 // The speed limit for this step. A burn lifts it to the nitro top, then it
 // falls back to cruise no slower than the bleed rate.
-export function speedCap(active:boolean,prior:number,dt:number){
-  return active?nitro.top:Math.max(nitro.cruise,Math.min(nitro.top,prior-dt*nitro.bleed))
+export function speedCap(active:boolean,prior:number,dt:number,cruise:number=nitro.cruise){
+  return active?nitro.top:Math.max(cruise,Math.min(nitro.top,prior-dt*nitro.bleed))
 }
 
 // The push tapers over the last 3 m/s so the car settles on the top speed.

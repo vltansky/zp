@@ -50,6 +50,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   progress(75)
   let world=new World(city)
   const packs=openingPacks(city),player=new Player(world),place=world.city.places[0]
+  player.sport=true
   const view=local?.walking?local.placeWalker(player,place):undefined
   if(!walking){
     player.place(place)

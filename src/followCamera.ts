@@ -10,12 +10,6 @@ import {impacts,type Impact} from './impact.ts'
 // Transit rides and fixed reference views also stay at eye level.
 export const firstPerson=(p:Pick<Player,'drive'|'trip'>,fixed=false)=>fixed||!!p.trip||!p.drive
 
-// Degrees added to the chase lens and the shake amplitude in metres.
-export function nitroCamera(boost:number,pace:number){
-  const b=clamp(boost,0,1)
-  return {boost:b*9,shake:b*(.012+.018*clamp(pace,0,1.5))}
-}
-
 // Hits add up to at most one and drain within about half a second. The
 // shake is the square, so a nudge is barely seen and a crash is not.
 export function crashTrauma(){
@@ -114,26 +108,17 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
   let heading=0,following=false,lastX=0,lastZ=0
-  let reach=1,lastRear=false,lookTurn=0,speedLens=0
-  // The speed and nitro kick is added to whatever lens is set and removed again,
-  // so reference and photo lenses are never overwritten.
-  // A teleport that sets a new lens drops the stale kick with it.
-  let kick=0,time=0,applied=camera.fov
-  const lens=(next:number)=>{
-    if(camera.fov!==applied)kick=0
-    if(Math.abs(next-kick)>=.01||!next&&kick){camera.fov+=next-kick;kick=next;camera.updateProjectionMatrix()}
-    applied=camera.fov
-  }
+  let reach=1,lastRear=false,time=0,lastReset=-1
   // A minibus is a metre taller than a car and longer behind the wheel.
   return (p:Player,fixed:boolean,dt=1/60,minibus=false)=>{
     const framed=firstPerson(p,fixed)
-    const pace=Math.min(1,Math.abs(p.speed)/32)
     // Smooth the chassis heading only. Mouse look, rear view, and
     // teleports stay immediate and the wall test runs on the final ray.
-    const reset=!following||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
+    const reset=lastReset!==p.poseVersion||!following||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
+    lastReset=p.poseVersion
     if(reset)heading=p.yaw
     else{
-      const drift=p.speed>3?Math.atan2(p.side,p.speed)*.46:0
+      const drift=p.speed>3?Math.atan2(p.side,p.speed)*.18:0
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
@@ -145,7 +130,6 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     if(!framed)strolling=false
     const yaw=heading+(p.drive&&p.rear?Math.PI:p.view),forwardX=Math.sin(yaw),forwardZ=-Math.cos(yaw)
     if(framed){
-      lens(0)
       // Reference views, rides and stairs keep a steady eye. On foot the
       // bob follows the distance actually covered since the last frame.
       // Getting out of a car or landing from a jump moves the player
@@ -162,21 +146,10 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       return true
     }
 
-    const {boost,shake}=nitroCamera(p.tank.boost,pace)
+    // Keep the horizon, lens and boom steady through acceleration, nitro
+    // and steering. Still retract for walls and follow manual camera input.
     time+=dt
-    // Widen on long straights, retaining headroom for a distinct nitro
-    // kick. Use the same lens offset accounting when entering photo mode.
-    const chase=!still&&!minibus&&!p.rear
-    const fast=clamp((p.speed-8)/27,0,1)
-    const field=chase?5*fast*fast*(3-2*fast):0
-    speedLens=reset||!chase?field:T.MathUtils.damp(speedLens,field,5,dt)
-    lens(still?0:speedLens+boost*(1-speedLens/12))
-    // Look through the turn while the boom trails the chassis. Fade out
-    // on manual look and in a slide, when the front wheels can point back.
-    const preview=clamp(p.speed*Math.tan(p.steer)/p.wheelbase,-1.2,1.2)
-    const look=preview*clamp((p.speed-4)/9,0,1)*(1-p.slip)*clamp(1-Math.abs(p.view)*2,0,1)
-    lookTurn=reset||!chase?0:T.MathUtils.damp(lookTurn,look,8,dt)
-    const boom=(minibus?9.2:6.2)+pace*1.38+p.tank.boost*.85
+    const boom=minibus?9.2:6.85
     const elevation=clamp(.265-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
     offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
@@ -186,9 +159,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const dive=still?0:clamp(p.dive+suspension.pitch,-.048,.03)
     const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)
     const u=Math.sin(p.yaw),v=Math.cos(p.yaw)
-    offset.x-=dive*5*u+lean*3*v
-    offset.z+=dive*5*v-lean*3*u
-    offset.y+=dive*1.45+(still?0:suspension.height+ride(p.roadContact,dt,reset))
+    offset.x-=dive*1.2*u+lean*.7*v
+    offset.z+=dive*1.2*v-lean*.7*u
+    offset.y+=dive*.4+(still?0:.32*(suspension.height+ride(p.roadContact,dt,reset)))
     const length=offset.length()
 
     // Shorten the boom at the first wall or rise so it cannot cross into a
@@ -208,18 +181,10 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     }
     reach=clear;lastRear=p.rear
     camera.position.copy(anchor).addScaledVector(offset,clear)
-    const lookAhead=2.65+pace*2.4
+    const lookAhead=4.4
     target.set(anchor.x+forwardX*lookAhead,anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
-    const across=lookTurn*clear*.92
-    target.x-=forwardZ*across
-    target.z+=forwardX*across
     camera.lookAt(target)
-    if(lean)camera.rotateZ(lean*.26*clear*Math.cos(yaw-p.yaw))
-    if(shake&&!still){
-      camera.position.x+=Math.sin(time*37.1)*shake;camera.position.y+=Math.sin(time*43.7+1.3)*shake*.6
-      camera.position.z+=Math.sin(time*31.3+2.1)*shake
-    }
-    if(crash)jolt(camera,crash,time,struck)
+    if(crash)jolt(camera,crash*.25,time,struck)
     return length*clear<2.15
   }
 }

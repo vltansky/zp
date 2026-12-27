@@ -844,3 +844,6 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 #summerCard button:first-of-type{background:var(--accent);color:var(--bg);font-weight:700}
 #summerCard button:disabled{opacity:.58}
 .touchUi #summerCard button{min-height:44px}
+
+#myruStart{position:absolute;top:22%;left:50%;transform:translateX(-50%);padding:10px 16px;background:#123740ee;color:#acfaff;border:1px solid #54e4ee99;border-radius:10px;font-weight:600}
+body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}

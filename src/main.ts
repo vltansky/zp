@@ -182,6 +182,7 @@ async function start(){
   const shaders=programReady(renderer,scene)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  player.sport=true
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   const bounce=new BounceLight(groundQueue)
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -684,7 +685,8 @@ async function start(){
   }
   function startRevealWork(){
     portals.reveal()
-    if(firstVisit){
+    if(params.has('trial')&&directStart)void games.startTrial()
+    else if(firstVisit){
       // Opening a modal clears held controls. A player already moving on
       // the starter street has chosen to play, even on the first visit.
       if(!drive||(!ui.keys.size&&drive.thumb.id===undefined&&Math.abs(player.speed)<.01))ui.welcome()
@@ -745,7 +747,7 @@ async function start(){
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
-    games.frame(dt)
+    games.frame(dt,Math.max(0,elapsed))
     portals.frame(dt,referenceCapture?0:now*.001,1-sky.light)
     // A game and a set walk mark their own way.
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
@@ -859,7 +861,7 @@ async function start(){
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
-    if(!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
+    if(!games.trial&&!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
     const breeze=(!ui.paused||!!overlook)&&!referenceCapture&&!params.has('reference')
     if(breeze)advanceWind(dt,raining(sky.weather))
     if(world.signals){
@@ -871,7 +873,7 @@ async function start(){
       swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn)))
     const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
     if(!overlook){
-      if(photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
+      if(games.trial||photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
       // First warm the chase view behind the flight, then draw the matching
       // overhead view. Keep the descent clock stopped until both are ready.
       else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<opens?0:dt)

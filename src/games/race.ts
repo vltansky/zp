@@ -1,3 +1,4 @@
+import {myruStart as block} from './drive.ts'
 import type {Point} from '../types.ts'
 import type {Mission,Result} from './types.ts'
 
@@ -15,7 +16,7 @@ export const races:readonly Mission[]=[
     win:'Кубок Запоріжжя твій!',lose:'На мокрій дорозі вмикай нітро, коли вирівняєш кермо.'}
 ]
 interface Course{path:Point[];laps:number;pace:number;gold:number;hour:number;weather:string}
-const block:Point=[920,213.4],avenue:Point=[457,-178]
+const avenue:Point=[457,-178]
 export const courses:Course[]=[
   {path:[[510,-116],[730,61],[995,272],[1344,557],[1519,698]],laps:1,pace:34,gold:38,hour:14,weather:'Clear'},
   {path:[block,[995,272],[826,474],[724,391],[888,187],block],laps:2,pace:17,gold:92,hour:18,weather:'Clear'},
@@ -26,7 +27,7 @@ export const time=(seconds:number)=>{
   return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0')
 }
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
-function gates(course:Course){
+export function gates(course:Course){
   const points:Point[]=[course.path[0]]
   for(let lap=0;lap<course.laps;lap++){
     for(const [x,z] of course.path.slice(1)){

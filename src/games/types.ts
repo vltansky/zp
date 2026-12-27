@@ -64,6 +64,7 @@ export interface TouchKey{id:'up'|'down'|'act';label:string;text:string}
 export interface Run{
   // True takes movement, the camera and the action keys from the player.
   readonly captures:boolean
+  restart?():void
   readonly keys?:TouchKey[]
   // Extra controls of the game, shown inside the HUD.
   readonly panel?:HTMLElement

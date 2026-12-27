@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
+import {Lap,loop,grid,Records,sampleAt} from '../src/games/timeTrial.ts'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Race,races,time} from '../src/games/race.ts'
@@ -43,14 +43,14 @@ test('cup records retain the fastest finish and stay separate from the story',()
 })
 
 test('the real car can follow all three courses on the mapped roads',()=>{
-  const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+  const world=new World(packedCity())
   for(const {level} of races){
     const race=new Race(level),p=new Player(world),dt=1/60,g=race.gate
     const {path,laps,weather}=race.course
     p.place({id:'game',name:'',current:'',note:'',p:path[0],target:path[1]})
     assert.ok(p.free(g.a,g.b,true,g.yaw))
     Object.assign(p,{x:g.a,z:g.b,yaw:g.yaw,drive:true})
-    p.tank.limited=true
+    p.sport=true;p.tank.limited=true
     const pilot=roadPilot(world,laps===1?path:[...path,...path.slice(1)],6,level?30:44)
     race.elapsed=0
     while(race.gate&&race.elapsed<race.limit){
@@ -62,4 +62,63 @@ test('the real car can follow all three courses on the mapped roads',()=>{
     assert.deepEqual(race.result().met,[true,true,true],races[level].title+' '+time(race.elapsed))
     assert.equal(race.lapTimes.length,laps)
   }
+})
+
+test('Myru time trial uses ordered crossings, elapsed time and distance-based splits',()=>{
+  const drive=(hz:number,speed:number,best?:Lap,stall=false)=>{
+    const lap=new Lap()
+    for(const g of loop){
+      const n=Math.ceil(g.len*hz/speed)
+      for(let i=1;i<=n&&lap.gate;i++){
+        const f=i/n
+        lap.step(g.len/speed/n+(stall&&i===2&&g===loop[0]?.45:0),
+          {x:i===n?g.x:g.a+g.u*g.len*f,z:i===n?g.z:g.b+g.v*g.len*f,yaw:g.yaw},best?.samples)
+      }
+    }
+    assert.equal(lap.invalid,'')
+    assert.equal(lap.passed,loop.length)
+    return lap
+  }
+  const best=drive(60,15)
+  for(const hz of [30,60,120]){
+    const run=drive(hz,15,best,true)
+    assert.ok(Math.abs(run.elapsed-best.elapsed-.45)<.0001)
+    assert.ok(Math.abs(run.delta!-.45)<.0001)
+    assert.ok(drive(hz,16,best).delta!<0)
+  }
+  const g=loop[0],lap=new Lap()
+  lap.step(.1,{...grid,x:grid.x+g.u,z:grid.z+g.v},best.samples)
+  assert.ok(lap.delta!>0)
+  lap.step(.1,grid,best.samples)
+  assert.equal(lap.delta,undefined)
+  lap.step(.1,loop[3])
+  assert.ok(lap.invalid)
+  let data=''
+  const store=()=>({getItem:()=>data,setItem:(_:string,s:string)=>{data=s}} as Storage)
+  const records=new Records(store)
+  assert.ok(records.save(best.samples))
+  assert.equal(records.save(drive(30,12).samples),false)
+  assert.deepEqual(new Records(store).best,best.samples)
+  assert.ok(new Records(()=>{throw Error('disabled')}).save(best.samples))
+  data='[null,null]'
+  assert.equal(new Records(store).best,undefined)
+  const angle=sampleAt([{...grid,d:0,t:0,yaw:3.1},{...grid,d:1,t:1,yaw:-3.1}],'t',.5)
+  assert.ok(Math.abs(angle.yaw-Math.PI)<.001)
+})
+
+test('the quicker Tavria completes a clean Myru lap on the real streets',()=>{
+  const p=new Player(new World(packedCity())),lap=new Lap(),dt=1/60
+  Object.assign(p,grid,{drive:true,sport:true,y:p.world.ground(grid.x,grid.z,undefined,true)})
+  p.tank.limited=true
+  const pilot=roadPilot(p.world,[[grid.x,grid.z],...loop.map(g=>[g.x,g.z] as [number,number]),
+    [grid.x+20*loop[0].u,grid.z+20*loop[0].v]],5,24)
+  while(lap.gate&&!lap.invalid&&lap.elapsed<100){
+    const {s,f}=pilot(p,dt)
+    p.tick(dt,f,s,false,false,false)
+    assert.equal(p.impactDelay,0)
+    lap.step(dt,p)
+  }
+  assert.equal(lap.invalid,'','gate '+lap.passed+' at '+p.x+','+p.z)
+  assert.equal(lap.passed,loop.length)
+  console.log('Myru lap',lap.elapsed)
 })

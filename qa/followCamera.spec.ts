@@ -24,14 +24,14 @@ test('load transfer pulls the boom forward on braking and outside turns before c
   const rest=cam.position.clone()
   p.dive=-.036
   follow(p,false)
-  assert.ok(cam.position.z<rest.z-.15&&cam.position.y<rest.y)
+  assert.ok(cam.position.z<rest.z-.03&&cam.position.z>rest.z-.06&&cam.position.y<rest.y)
   p.dive=.022
   p.lean=.04
   follow(p,false)
-  assert.ok(cam.position.z>rest.z+.1&&cam.position.x<-.1)
+  assert.ok(cam.position.z>rest.z+.01&&cam.position.x<-.02&&cam.position.x>-.04)
   p.lean=-.04
   follow(p,false)
-  assert.ok(cam.position.x>.1)
+  assert.ok(cam.position.x>.02)
   wall(rest.z+.01)
   follow(p,false)
   assert.ok(cam.position.z<=rest.z+.01)
@@ -57,7 +57,7 @@ test('the same distance feels rougher on gravel, joint kicks settle and pause wi
     }
     assert.ok(peak('asphalt')<=.005)
     const gravel=peak('gravel')
-    assert.ok(gravel>.015&&gravel<=.041)
+    assert.ok(gravel>.004&&gravel<=.014)
     contact.surface='concrete'
     for(let k=0;k<60;k++)follow(p,false,1/60)
     assert.ok(Math.abs(cam.position.y-y)<1e-6,'settled at rest')
@@ -65,7 +65,7 @@ test('the same distance feels rougher on gravel, joint kicks settle and pause wi
     contact.distance+=steps[0]*10
     follow(p,false,steps[0])
     const hit=cam.position.y
-    assert.ok(hit-y>.007&&hit-y<.045)
+    assert.ok(hit-y>.002&&hit-y<.015)
     follow(p,false,0)
     assert.equal(cam.position.y,hit)
     for(let k=0;k<60;k++)follow(p,false,1/60)
@@ -159,7 +159,7 @@ test('open-road heading and distance retain the chase response through turns, re
       heading+=(p.yaw-heading)*(1-Math.exp(-7.5*dt))
       follow(p,false,dt)
       assert.ok(Math.abs(Math.atan2(-cam.position.x,cam.position.z)-heading-p.view)<1e-7)
-      assert.ok(Math.abs(boom(cam,p)-6.2-Math.abs(speed)*1.38/32)<1e-7)
+      assert.ok(Math.abs(boom(cam,p)-6.85)<1e-7)
     }
   }
 })
@@ -208,22 +208,26 @@ test('pothole jolts remain distinct by speed and depth with a steady camera opti
     return dip
   }
   const shallow=peak(-1.6,10),deep=peak(-3.4,10)
-  assert.ok(shallow>.04&&deep>.09&&deep<.14)
+  assert.ok(shallow>.012&&deep>.028&&deep<.045)
   assert.ok(peak(-3.4,3)<shallow)
   assert.equal(peak(-3.4,10,true),0)
 })
 
-test('a fast chase widens the lens and aims through bends without changing fixed views',()=>{
+test('steering, speed and nitro keep a fixed chase lens, distance and horizon',()=>{
   for(const still of [false,true]){
-    const {cam,p,follow}=rig(still),base=cam.fov
-    p.speed=35;p.steer=.06
-    for(let i=0;i<60;i++)follow(p,false,1/60)
-    assert.equal(cam.fov,base+(still?0:5))
-    const view=cam.getWorldDirection(cam.position.clone())
-    assert.ok(still?Math.abs(view.x)<.001:view.x>.035)
-    p.tank.boost=1
+    const {p,cam,follow}=rig(still),base=cam.fov
     follow(p,false)
-    assert.ok(still?cam.fov===base:cam.fov>base+9)
+    const eye=cam.position.clone(),orientation=cam.quaternion.clone()
+    p.speed=42;p.steer=.12;p.tank.boost=1
+    for(let i=0;i<60;i++)follow(p,false,1/60)
+    assert.equal(cam.fov,base)
+    assert.deepEqual(cam.position,eye)
+    assert.ok(cam.quaternion.equals(orientation))
+    p.lean=.04
+    follow(p,false)
+    cam.updateMatrix()
+    // The camera right vector is horizontal, even with pitch and yaw.
+    assert.ok(Math.abs(cam.matrix.elements[1])<1e-9)
     follow(p,true)
     assert.equal(cam.fov,base)
   }

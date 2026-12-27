@@ -85,7 +85,9 @@ export class Player extends Handling {
     if(contact&&!this.touching){this.speed*=.92;this.side*=.92}
     this.touching=contact
   }
+  poseVersion=0
   protected override resetHandling(){
+    this.poseVersion++
     super.resetHandling()
     this.roadContact.suspension.reset()
     this.bank=undefined;this.sinking=0

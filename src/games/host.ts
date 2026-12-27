@@ -1,4 +1,5 @@
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
+import {myruStart} from './drive.ts'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
@@ -87,6 +88,11 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       }else{ui.paused=!!document.querySelector('dialog[open]');ui.last=0;ask()}
     },
     operate(on){
+      ui.mode()
+      const locked=document.body.classList.contains('trial')
+      for(const control of document.querySelectorAll<HTMLInputElement>('#pane-world button,#pane-world input,#model,#traffic'))control.disabled=locked
+      ;(document.getElementById('model') as HTMLSelectElement).selectedIndex=ui.player.model
+      field('traffic').checked=ui.traffic
       ui.operator=on?operator:undefined
       input.x=input.y=input.lift=0;input.act=down=false
       ui.atlas.goal=undefined
@@ -102,6 +108,12 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   try{saved0=parse(localStorage.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
   ask()
   ui.atlas.callers=()=>callers
+  const invitation=document.createElement('button')
+  invitation.id='myruStart'
+  invitation.hidden=true
+  invitation.textContent='Коло на час · Квартал Миру'+(ui.touch?'':' · Shift + J')
+  invitation.onclick=()=>void open(undefined,true)
+  stage.root.append(invitation)
   const mark=giverMark(scene,world,stage.calm,compile)
   const listen=()=>{
     const p=ui.player,at=(g:Giver)=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)
@@ -116,13 +128,14 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     get offer(){return near&&!desk?.running?'Поговорити · '+near.who:undefined},
     use(){if(near)void open(near)}
   }
-  const open=async(who?:Giver)=>{
+  const open=async(who?:Giver,trial=false)=>{
     if(loading)return
     loading=true
     try{
       desk??=(await import('./index.ts')).createDesk(stage)
       telemetry?.used('games',who?'person':'menu')
-      if(who&&!desk.running)desk.meet(who.who,who.host)
+      if(trial&&!desk.running){invitation.hidden=true;await desk.trialStart()}
+      else if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
     catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast('Завдання не завантажилися. Перевірте з’єднання')}
@@ -130,23 +143,32 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   }
   ui.openGames=()=>void open()
   addEventListener('keydown',e=>{
-    if(e.code!=='KeyJ'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||ui.paused||document.querySelector('dialog[open]'))return
+    if((e.code!=='KeyJ'&&!(e.code==='Backspace'&&desk?.trial))||e.ctrlKey||e.metaKey||e.altKey||ui.paused||document.querySelector('dialog[open]'))return
     const target=e.target as HTMLElement|null
     if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-    void open()
+    if(e.code==='Backspace'){
+      e.preventDefault()
+      if(!e.repeat)desk?.restart()
+    }else if(!e.repeat)void open(undefined,e.shiftKey)
   })
   return {
     open:()=>open(),
+    startTrial:()=>open(undefined,true),
+    get trial(){return !!desk?.trial},
     get desk(){return desk},
     get running(){return !!desk?.running},
-    frame(dt:number){
+    frame(dt:number,elapsed=dt){
       if(!ui.paused){
+        if(since+dt>.2){
+          const p=ui.player
+          invitation.hidden=!!desk?.running||!p.drive||!!p.ride||Math.abs(p.speed)>8||Math.hypot(p.x-myruStart[0],p.z-myruStart[1])>26
+        }
         since+=dt
         if(since>.2){since=0;if(desk?.running){near=undefined;mark.at(undefined)}else listen()}
         mark.frame(dt,camera)
       }
       if(!desk?.running||ui.paused)return
-      desk.frame(dt,input)
+      desk.frame(dt,input,elapsed)
       input.act=false
     },
     // A game may move the camera the follow rig has just placed. Returns

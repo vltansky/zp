@@ -4,7 +4,7 @@ import {seat} from './drive.ts'
 import {discard,Kit} from './kit.ts'
 import type {Game,Run,Stage} from './types.ts'
 
-function arch(finish:boolean){
+export function arch(finish:boolean){
   const kit=new Kit(),accent=finish?0xffc54e:0x39ffdb,ink=0x102639
   for(const side of [-1,1]){
     kit.box([side*7,2.6,0],[.29,5.2,.32],ink)
@@ -21,7 +21,7 @@ function arch(finish:boolean){
 }
 
 // Non-contact silhouettes. All body parts and the marker share one draw.
-function ghost(paint:number){
+export function ghost(paint:number){
   const kit=new Kit(),dark=0x102132
   kit.box([0,.59,0],[1.78,.65,4.15],paint)
     .box([0,1.02,.18],[1.58,.58,2.1],dark)

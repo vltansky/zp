@@ -1,6 +1,8 @@
 import type {Pose} from './valet.ts'
 import type {Stage} from './types.ts'
 
+export const myruStart:[number,number]=[920,213.4]
+
 // Put the player behind the wheel at a chosen pose. Without `exact` the car
 // takes the nearest lane, as it does when the player gets in on foot.
 export function seat(stage:Stage,{x,z,yaw}:Pose,exact:boolean){

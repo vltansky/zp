@@ -7,12 +7,20 @@ const put=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 
 // The strip above the road. Text changes at most ten times a second and
 // only where it differs, so it never competes with the frame.
-export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:()=>void){
+export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:()=>void,restart?:()=>void){
   const box=make('section'),top=make('div','top'),line=make('div','line'),time=make('div','clock'),leave=make('button','quit'),meters=make('div','meters')
   box.id='gameHud';box.setAttribute('aria-label','Завдання')
   line.setAttribute('role','status');time.setAttribute('role','timer')
   leave.type='button';leave.innerHTML=icon('star');leave.title='Завдання (J)';leave.setAttribute('aria-label','Меню завдання (J)');leave.onclick=quit
-  top.append(line,time,leave);box.append(top,meters)
+  top.append(line,time)
+  if(restart){
+    const retry=make('button','quit restart')
+    retry.type='button';retry.textContent=touch?'↻':'↻  Backspace'
+    retry.title='З початку';retry.setAttribute('aria-label','З початку')
+    retry.onclick=()=>{retry.blur();restart()}
+    top.append(retry)
+  }
+  top.append(leave);box.append(top,meters)
   const help=make('p');help.id='gameTip';help.textContent=tip
   const held=new Map<number,TouchKey['id']>()
   let keys:HTMLElement|undefined,pressed=false,since=1,age=0

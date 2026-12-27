@@ -5,7 +5,6 @@ import {defaultModel} from '../src/handling.ts'
 import {Player} from '../src/motion.ts'
 import {GamepadInput,type PadState} from '../src/gamepad.ts'
 import {keyDrive} from '../src/joystick.ts'
-import {nitroCamera} from '../src/followCamera.ts'
 import {nitroMix} from '../src/nitroSound.ts'
 import {tailpipes} from '../src/nitroFlame.ts'
 import {bindings} from '../src/pauseMenu.ts'
@@ -150,12 +149,7 @@ test('the HUD gauge stays full and lights during a burn',()=>{
   run(t,1,false)
   assert.deepEqual(gauge(t),{fill:1,on:false,low:false,charging:false})
 })
-test('the camera, sound and plume scale with the burn',()=>{
-  assert.deepEqual(nitroCamera(0,1),{boost:0,shake:0})
-  const full=nitroCamera(1,1)
-  assert.ok(full.boost>5&&full.boost<=10,'a noticeable but gentle lens kick')
-  assert.ok(full.shake>0&&full.shake<.05,'shake stays a few centimetres')
-  assert.deepEqual(nitroCamera(3,9),nitroCamera(1,1.5),'inputs clamp')
+test('sound and plume scale with the burn',()=>{
   const quiet=nitroMix(1,false)
   assert.equal(quiet.hiss,0);assert.equal(quiet.rumble,0)
   const loud=nitroMix(1,true),soft=nitroMix(.3,true)

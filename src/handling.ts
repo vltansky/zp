@@ -22,6 +22,9 @@ const shiftAt=[0,9,17,26,Infinity]
 export const defaultModel=2
 
 export class Handling{
+  // Free driving and racing use the quicker tune. Passenger and delivery
+  // missions retain their original throttle and steering calibration.
+  sport=false
   speed=0;model=defaultModel;steer=0;side=0
   grade=0
   get acceleration(){return this.dive/pitchPerAcceleration}
@@ -120,14 +123,16 @@ export class Handling{
       // Stronger midrange between shifts. Preserve manoeuvring torque,
       // loose-ground top speed and the same speed ceiling for each car.
       const pull=paved?clamp((speed-9)/7,0,1)*clamp((36-speed)/10,0,1):0
-      const torque=f<0?4:(7.6-.083*speed+1.85*pull)*car.power*(this.shiftTime?.28:1)
+      const race=this.sport&&paved
+      const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
+      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra)*car.power*(this.shiftTime?(race?.55:.28):1)
       this.speed+=dt*(f*torque*Math.sqrt(grip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
       if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
-    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt))
+    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,this.sport&&paved?42:undefined))
     const correction=this.rearGrip(dt,speed,f,s,wet,paved,grip)
     // At speed, a quick digital tap is a lane adjustment. A sustained
     // press still gets full lock. Never delay a correction during a slide.
@@ -138,7 +143,7 @@ export class Handling{
     const target=clamp(s*lock*tap+correction,-.62,.62)
     // Unwind faster through centre, then resume the normal turn-in spring.
     // Bound inherited velocity so a small opposite thumb input cannot overshoot.
-    const k=!s?40:s*this.steer<0?30:19
+    const k=this.sport?(!s?52:s*this.steer<0?42:28-7*pace):(!s?40:s*this.steer<0?30:19)
     const delta=this.steer-target,limit=k*Math.abs(delta)
     const rate=clamp(this.steerRate,-limit,limit),v=rate+k*delta,decay=Math.exp(-k*dt)
     this.steer=target+(delta+v*dt)*decay

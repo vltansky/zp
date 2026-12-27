@@ -292,3 +292,20 @@ test('paved acceleration reaches 100 km/h in about six seconds without boost',()
   while(p.speed<100/3.6&&ticks<800){p.tick(.01,1,0,false,false,false);ticks++}
   assert.ok(ticks>=550&&ticks<650)
 })
+
+test('free driving accelerates and turns in quicker while preserving low-speed precision',()=>{
+  const city=track(),sport=track()
+  sport.sport=true
+  city.speed=sport.speed=0
+  for(const p of [city,sport]){
+    for(let i=0;i<380;i++)p.tick(.01,1,0,false,false,false)
+  }
+  assert.ok(sport.speed>=100/3.6&&sport.speed>city.speed+5)
+  for(const p of [city,sport]){
+    p.speed=14
+    for(let i=0;i<8;i++)p.tick(.01,0,1,false,false,false)
+  }
+  assert.ok(sport.yaw>city.yaw*1.25)
+  for(let i=0;i<1800;i++)sport.tick(.01,1,0,false,false,false)
+  assert.ok(sport.speed>40&&sport.speed<=42)
+})
