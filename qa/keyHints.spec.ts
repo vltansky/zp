@@ -9,7 +9,9 @@ test('the key line follows what the player is doing',()=>{
   assert.equal(hintMode({drive:true}),'car')
   assert.equal(hintMode({...foot,swim:{}}),'swim')
   assert.equal(hintMode({...foot,trip:{}}),'guest')
-  assert.equal(hintMode({drive:true,ride:{}}),'guest')
+  assert.equal(hintMode({drive:true,ride:{}}),'passenger')
+  assert.equal(hintRows('passenger',true)[0][0],'F')
+  assert.equal(hintRows('guest',true)[0][0],'E')
   // These have their own prompts or panel.
   for(const own of [{seat:{}},{clubAction:'Увійти'},{craft:{active:'heli'}}])assert.equal(hintMode({...foot,...own}),'none')
 })
@@ -20,7 +22,7 @@ test('the line shrinks to the key that opens the full list',()=>{
 })
 test('every key on the line is in the full list',()=>{
   const listed=new Set(bindings.filter(([name])=>name!=='Геймпад').flatMap(([,rows])=>rows.flatMap(([k])=>k.split(/ · | /))))
-  for(const mode of ['foot','car','swim','guest'] as const)
+  for(const mode of ['foot','car','swim','guest','passenger'] as const)
     for(const key of hintRows(mode,true).flatMap(([k])=>k.split(' ')))assert.ok(listed.has(key),mode+' '+key)
 })
 test('one action key: the list no longer teaches Y, B, U, L or N',()=>{

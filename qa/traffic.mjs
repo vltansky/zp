@@ -31,7 +31,7 @@ await withBrowser(async b=>{
   const drove=await snap()
   console.log('driving',drove.x-start.x,drove.z-start.z,drove.free,drove.lost)
   assert.ok(Math.hypot(start.x-drove.x,start.z-drove.z)>.4&&drove.free&&!drove.lost)
-  await p.keyboard.press('e');await p.waitForFunction(()=>!sim.player.drive)
+  await p.keyboard.press('f');await p.waitForFunction(()=>!sim.player.drive)
   await p.keyboard.down('w');await wait((await snap()).f+10);await p.keyboard.up('w')
   const walked=await snap()
   assert.ok(Math.hypot(walked.x-drove.x,walked.z-drove.z)>.05&&walked.free&&!walked.lost)

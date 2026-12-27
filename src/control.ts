@@ -716,7 +716,7 @@ export class Controls{
       if(t.kind==='stork'){wing();return}
       if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast('Ще мить: місто завантажується');return}
       // Every model shares one collision footprint, so a swap on the road
-      // keeps position, heading and speed. From foot, E finds a free lane.
+      // keeps position, heading and speed. From foot, F finds a free lane.
       const was=player.model
       player.model=model.selectedIndex=t.model!
       if(!player.drive)el('mode').click()
@@ -922,8 +922,7 @@ export class Controls{
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
     el('mode').onclick=()=>{
-      // By a car this button calls the player's own one. By a boat or a
-      // helicopter it takes the free seat, like it takes an empty vessel.
+      // Enter and explicit model choices still select our own car.
       if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
       if(player.swim){
         if(player.ashore()){
@@ -1054,7 +1053,11 @@ export class Controls{
         if(e.code==='KeyP'){this.photo.toggle();return}
         // Y and B were separate keys once. They still work, nothing names them.
         if(e.code==='KeyE'||e.code==='KeyY'||e.code==='KeyB'){this.act();return}
-        if(e.code==='KeyF'){el('mode').click();return}
+        if(e.code==='KeyF'){
+          if(this.rides?.offered==='car')this.rides.board()
+          else el('mode').click()
+          return
+        }
         // Many players reach for Enter at the door of a car (#225).
         if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar)&&!target?.closest?.('button,a')){el('mode').click();return}
         if(e.code==='KeyO'){
@@ -1172,7 +1175,7 @@ export class Controls{
         if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
         else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
-        else if(action==='ride')this.act(false)
+        else if(action==='ride')this.act(true)
         else if(action==='horn')el('horn').click()
         else if(action==='smoke')el('puff').click()
         else if(action==='map')open(places)
@@ -1203,13 +1206,14 @@ export class Controls{
   private shownWaiting=false
   private tossing=0
   // What the action key does now. The prompt on the screen names the same.
-  private near?:'ride'|'sit'
+  private near?:'ride'|'sit'|'car'
   private hints!:ReturnType<typeof keyHints>
-  // One key for whatever is beside the player. With nothing there it is the
-  // car key, so getting out works with either.
-  private act(car=true){
+  // The gamepad shares the touch prompt. On the keyboard cars use F.
+  private act(pad=false){
+    const p=this.player
+    if(this.near==='car'){if(pad)el('ride').click();return}
     if(this.near)el(this.near).click()
-    else if(car||this.player.swim||this.player.clubAction||this.player.ride||this.player.craft?.active)el('mode').click()
+    else if(p.trip||p.swim||p.clubAction||p.craft?.active||pad&&p.ride)el('mode').click()
   }
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>F</kbd>':icon('car')+'Сісти в авто <kbd>F</kbd>'
@@ -1224,7 +1228,7 @@ export class Controls{
     if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
     el('modeMenu').innerHTML=el('mode').innerHTML
     const {ride}=this.player
-    if(ride)el('mode').innerHTML=icon('walk')+'Вийти <kbd>E</kbd>'
+    if(ride&&!this.player.drive)el('mode').innerHTML=icon('walk')+'Вийти <kbd>E</kbd>'
     el('horn').hidden=el('recover').hidden=!this.player.drive||!!ride
     el('speed').hidden=!this.player.drive;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
@@ -1394,9 +1398,11 @@ export class Controls{
       this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>')
     }
     const offer=this.vessels?.offer
-    const said=this.rides?.label??offer??(car?undefined:this.talk?.offer)
+    const lift=this.rides?.prompt
+    const said=lift?.label??offer??(car?undefined:this.talk?.offer)
     const own=!said&&!car&&p.byCar
-    if(said||own){ride.hidden=false;this.shown.html('ride',said?said+' <kbd>E</kbd>':'Сісти в авто <kbd>F</kbd>')}
+    const carKey=own||lift?.kind==='car'
+    if(said||own){ride.hidden=false;this.shown.html('ride',(said??'Сісти в авто')+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -1407,10 +1413,10 @@ export class Controls{
     el('sit').hidden=!seat&&!stone&&!host&&!hungry
     this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
-    const talk=!!said&&!car&&!offer&&!this.rides?.label
-    this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:'ride'
+    const talk=!!said&&!car&&!offer&&!lift
+    this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
     // One key cannot offer two things. Fingers can press either button.
-    if(!this.touch){ride.hidden=this.near!=='ride';el('sit').hidden=this.near!=='sit'}
+    if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
     // Behind the arrival questions nobody reads it yet.
     if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'))
     el('sip').hidden=!p.seat

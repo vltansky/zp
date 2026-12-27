@@ -28,7 +28,7 @@ try{
   // residential turns. Check the new opening independently above.
   await visitPlace(page)
   await page.waitForFunction(()=>!sim.player.drive&&!sim.district.queue.length)
-  await page.keyboard.press('e')
+  await page.keyboard.press('f')
   await page.waitForFunction(()=>sim.player.drive&&Math.hypot(sim.player.x-36,sim.player.z+166.5)<4)
   const route=await page.evaluate(async(scan)=>{
     const {player:p,city,district,world,sky,stats}=window.sim

@@ -93,6 +93,8 @@ try{
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('WheelFrontLeft')?.visible))
   }
+  await press('e')
+  assert.ok((await status()).drive,'E leaves the driver at the wheel')
   await press('f')
   assert.ok(await page.evaluate(()=>sim.player.byCar&&sim.car.visible&&!sim.walker.body.visible
     &&sim.car.getObjectByName('Seated driver')?.visible===false),'F leaves the empty car visible in first person')
@@ -161,7 +163,9 @@ try{
   log('Walk into home',wall)
   assert.ok(wall.free&&wall.z< -150)
   await shot('wall')
-  await visitPlace(page);await press('e');await settle()
+  await visitPlace(page);await press('e')
+  assert.ok(!(await status()).drive,'E does not summon a car')
+  await press('f');await settle()
   const a=await status()
   log('Drive mode',a);assert.ok(a.drive)
   assert.ok(await cameraOffset()>2.15,'driving camera frames the car from outside')
@@ -176,7 +180,7 @@ try{
   const c=await status()
   log('Drive',b);log('Brake',c)
   assert.ok(Math.hypot(b.x-a.x,b.z-a.z)>2&&b.free&&Math.abs(c.speed)<Math.abs(b.speed))
-  await press('e');assert.equal((await status()).drive,false)
+  await press('f');assert.equal((await status()).drive,false)
   await visitPlace(page);await press('c');await shot('settings')
   // The menu is localized. Graphics levels are indexed in the same
   // order as Atmosphere. Weather options have explicit string values.

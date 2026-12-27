@@ -50,7 +50,7 @@ try{await withBrowser(async browser=>{
   },[at,side])
   const pose=page=>page.evaluate(()=>{const {x,y,z,yaw}=sim.player;return {x,y,z,yaw}})
   const board=async page=>{
-    await page.waitForFunction(()=>sim.ui.rides.label?.startsWith('Сісти до'))
+    await page.waitForFunction(()=>sim.ui.rides.prompt?.label.startsWith('Сісти до'))
     await page.evaluate(()=>document.querySelector('#ride').click())
     await page.waitForFunction(()=>sim.player.ride)
   }
@@ -109,7 +109,12 @@ try{await withBrowser(async browser=>{
     const at=await pose(a)
     await beside(b,at);await beside(c,at,-2.1)
     await Promise.all([b.waitForFunction(()=>!sim.player.drive),c.waitForFunction(()=>!sim.player.drive)])
-    await board(b);await board(c)
+    await b.waitForFunction(()=>sim.ui.rides.offered==='car'&&document.querySelector('#ride kbd')?.textContent==='F')
+    await b.keyboard.press('e')
+    assert.equal(await b.evaluate(()=>sim.player.drive),false)
+    await b.keyboard.press('f')
+    await b.waitForFunction(()=>sim.player.ride)
+    await board(c)
     s=await state(b)
     assert.deepEqual([s.drive,s.model,s.driver,s.place],[true,3,a.guest,1])
     assert.equal((await state(c)).place,2)
@@ -122,7 +127,9 @@ try{await withBrowser(async browser=>{
     await picture(b,'car-passenger')
     await picture(a,'car-driver')
     // Out of a moving car.
-    await c.evaluate(()=>document.querySelector('#mode').click())
+    await c.keyboard.press('e')
+    assert.ok(await c.evaluate(()=>!!sim.player.ride))
+    await c.keyboard.press('f')
     s=await state(c)
     assert.deepEqual([s.drive,s.driver],[false,undefined])
     await a.waitForFunction(()=>sim.ui.rides.places.length===1)

@@ -175,7 +175,7 @@ try{
       // The opening spawns in a car, where the speedometer replaces the
       // key hint. On foot the hint returns.
       if(!expect){
-        if(await page.evaluate(()=>sim.player.drive))await page.keyboard.press('KeyE');await frames(page,2)
+        if(await page.evaluate(()=>sim.player.drive))await page.keyboard.press('KeyF');await frames(page,2)
         assert.equal((await layout(page)).hint,1,'desktop keeps the key hint on foot')
       }
     }finally{await context.close()}

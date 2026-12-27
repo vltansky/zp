@@ -70,7 +70,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     p.ride={step,end}
     telemetry?.used('ride','with-'+lift.kind)
     ui.release();ui.mode()
-    ui.toast('Ви пасажир · за кермом '+lift.name+(ui.touch?'':'. Вийти — E'),3600)
+    ui.toast('Ви пасажир · за кермом '+lift.name+(ui.touch?'':lift.kind==='car'?'. Вийти — F':'. Вийти — E'),3600)
     return true
   }
   // Leaves the seat. `anyway` is for a wish that does not need the ground.
@@ -119,9 +119,9 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     get active(){return !!seat},
     get driver(){return seat?.name},
     get seat(){return seat},
-    get label(){
+    get prompt(){
       const lift=offer()
-      return lift&&(lift.place?'Сісти до: '+lift.name:'Місць немає: '+lift.name)
+      return lift&&{kind:lift.kind,label:(lift.place?'Сісти до: ':'Місць немає: ')+lift.name}
     },
     get offered(){return offer()?.kind},
     board,leave,

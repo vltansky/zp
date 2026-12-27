@@ -67,7 +67,7 @@ try{
   console.log('message',await b.locator('#cityLog').innerText())
   await b.screenshot({path:output+'/zp-chat-after.png',timeout:90000})
   await b.evaluate(()=>sim.player.yaw+=.35)
-  await a.keyboard.press('e')
+  await a.keyboard.press('f')
   await a.waitForFunction(()=>!sim.player.drive)
   await a.keyboard.press('t')
   await a.keyboard.insertText('Зустрінемось тут')
