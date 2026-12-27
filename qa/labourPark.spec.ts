@@ -301,7 +301,7 @@ test('2016 crossing lines up with both street cameras and leaves a continuous wa
     [swings,601.69,538.89,306],[pipe,602.44,494.31,280],[singleSwing,602.44,494.31,284],
   ] as const){
     const actual=360+Math.atan2(point[0]-x,z-point[1])*180/Math.PI
-    assert.ok(Math.abs(actual-bearing)<2.1,String([bearing,actual]))
+    assert.ok(Math.abs(actual-bearing)<1.0,String([bearing,actual]))
   }
   const east=road(1158144125),west=road(1158144126)
   assert.deepEqual(east.p[1],west.p[0])

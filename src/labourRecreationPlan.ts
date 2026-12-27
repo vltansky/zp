@@ -17,14 +17,14 @@ export const equipment=[
   // ReporterUA 10.10.2015: blue steel on the north pad. The cross path
   // separates it from the striped vaults and painted frames on rubber.
   ['wallBars',552.5,568,3.6,1.2],
-  ['bars',549,557,3.6,.22],['rails',559.5,556,1.5,3],
+  ['lowRails',546.9,553.8,1.2,2.86],['rails',559.5,556,1.5,3],
   ['bars',549,550,3.6,.22],['rails',559,563,1.5,3],
   ['ladder',546,568,1.35,3.4],['ladder',559,568,1.35,3.4],
   // On the north edge a white press with a red back sits beyond the
   // lower blue station. The green bench faces the street on the east.
-  ['press',552.6,547.85,1.52,1.94],['dip',555.1,546.95,1.42,1.06],
-  ['incline',556.25,554.4,1.24,3.46],
-  ['bench',551,545.03,.48,1.72],...loopSeats,
+  ['press',552.6,547.85,1.52,2.26],['dip',555.62,547.15,1.42,1.06],
+  ['incline',556.25,554.95,1.24,3.46],
+  ['bench',551,544.53,.48,1.72],...loopSeats,
   ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
   ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
   ['tyres',560,586,.8,7.2],

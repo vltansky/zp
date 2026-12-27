@@ -45,6 +45,10 @@ export function withLabourParkMemory(city:City):City{
   return {...city,details:[...city.details??[],...parkHedges],roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
+    // Pale worn ground connects the turntables, swings and tube at 1:52.
+    // Leave irregular grass margins against the bushes and approach.
+    {type:'sand',p:[[527,464],[529,462],[534,463],[538,461],[543,462],[544,465],[542,469],
+      [541,472.6],[537,472.2],[534,472.8],[532,469],[531,466.6],[528,466]]},
     {type:'pedestrian',surface:'asphalt',p:[[535,473],[547,474],[554,482],[555,492],[535,493]],holes:[pocket]},
     {type:'pedestrian',surface:'asphalt',p:[[545,491],[556,490],[556,505],[551,504],[545,500]]},
     {type:'pedestrian',surface:'asphalt',p:planeApron},
@@ -57,9 +61,9 @@ export function withLabourParkMemory(city:City):City{
 // south towards the red sports panel. Distances are estimated.
 export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel'|
   'carousel'|'seesaw'|'singleSwing'|'booth',Point>={
-  tracks:[551.1,495.85],tower:[551.6,511.5],swings:[550,503.55],seesaw:[548.7,507.2],
+  tracks:[551.1,495.55],tower:[552.05,511.5],swings:[551.65,503.16],seesaw:[548.7,507.2],
   pipe:[545,485],ship:[540,479],tunnel:[537,471],singleSwing:[554.25,482.6],
-  roundabout:[530.5,465],carousel:[534,465],booth:[573,459],
+  roundabout:[528.6,464.4],carousel:[532,465.15],booth:[573,459],
 }
 
 // Both the low rail and its collision must turn together on the slope.
@@ -68,7 +72,7 @@ export const boothRail:Point[]=Array.from({length:19},(_,i)=>{
   return [playSites.booth[0]-4.5*Math.cos(a),playSites.booth[1]+6*Math.sin(a)]
 })
 export const playClearing:Point[]=[
-  [528,452],[543,452],[546,455],[546,473],[529,473],[527,465],
+  [528,452],[543,452],[546,455],[546,473],[529,473],[526.7,464],
 ]
 export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   equipmentBarriers(line)
@@ -101,6 +105,12 @@ export const playTrees:Point[]=[
   [541,448],[548,457],[564,481],[563,508],
   [567,453],[575,469],[580,462],[580,454],
   // 273° from the street. Three trunks line the left edge of the path.
-  [583,496.7],[574,496.3],[565,496.65],
+  [581.1,496.53],[574,496.3],[565,495.99],
   [586,475],[580,482],[570,483.7],[559,477],[558,465],[586,504],
+  // The 260° pair flanks the seesaw. Beyond the hard surface, the
+  // second row shades the tractor and pipe without closing the crossing.
+  [565.5,502.1],[568.6,500.4],[559.7,501.7],[562.1,486.4],
+  [523.7,485.5],[533.4,483.7],[532.6,489.4],[523.4,497.5],
+  [529.3,499.1],[534,496.9],[538.5,500.6],[543.6,498.3],
+  [532.5,508.2],[541.2,507.7],[543.6,510.8],
 ]

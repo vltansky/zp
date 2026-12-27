@@ -57,11 +57,11 @@ export function rememberedYards(city:City){
   ]))
   // 2DluqKg6tjc, 1:52.4. Seen over the concrete rings, the chute slopes
   // left and the sandpit sits behind the red seat with blue loop ends.
-  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',541,465,5,4,[
-    {kind:'swing',ref:'red-frame',x:538.5,z:465,angle:0,length:3.6,width:2},
-    {kind:'slide',ref:'green-hood',x:542.25,z:465,angle:2.91,length:3.15,width:.8},
-    {kind:'sandpit',ref:'striped-rim',x:544,z:462.6,angle:0,length:3,width:2.6},
-    {kind:'bench',ref:'loop-seat',x:545.25,z:465.75,angle:1.57,length:1.86,width:.6}
+  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',539.25,465,5.25,4,[
+    {kind:'swing',ref:'red-frame',x:536.15,z:467,angle:.09,length:2.68,width:2},
+    {kind:'slide',ref:'green-hood',x:539.45,z:466.6,angle:2.84,length:3.15,width:.8},
+    {kind:'sandpit',ref:'striped-rim',x:541.25,z:463,angle:.045,length:3,width:2.6},
+    {kind:'bench',ref:'loop-seat',x:542.95,z:465.8,angle:1.49,length:1.86,width:.6}
   ]))
   // The curved red panel and white posts appear behind the workout bars
   // in ReporterUA 8726/8728. Attribution to the foundation is probable.

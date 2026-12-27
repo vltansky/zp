@@ -31,10 +31,14 @@ function sports(s:Site,kind:Equipment){
       s.bar(0,2.23,z,0,2.23,0,.091,blue)
       s.bar(0,.08,z,d*.65,.08,z,.076,white)
       s.bar(0,1.91,z,0,2.19,z*.6,.052,blue)
-      s.bar(.12,2.21,z*.31,-.32,2.06,z*.39,.046,white)
-      s.bar(-.32,2.06,z*.39,-.45,1.89,z*.39,.048,white)
-      s.bar(-.45,1.89,z*.39,-.45,1.68,z*.39,.045,blue)
-      s.bar(-.45,1.68,z*.39,0,1.51,z*.39,.048,white)
+      // The 261° side view shows an arched white lever beyond the upright.
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/12,b=(i+1)*Math.PI/12
+        s.bar(.08,1.84+.4*Math.cos(a),z+d*.43*Math.sin(a),
+          .08,1.84+.4*Math.cos(b),z+d*.43*Math.sin(b),.052,white)
+      }
+      s.bar(.08,1.84,z+d*.43,.08,1.56,z,.052,white)
+      s.bar(.08,1.84,z+d*.43,.34,1.84,z+d*.43,.042,blue)
     }
     s.bar(0,-.16,0,0,1.54,0,.093,white)
     s.bar(0,.48,0,.46,.48,0,.09,white)
@@ -52,6 +56,13 @@ function sports(s:Site,kind:Equipment){
     }
     s.bar(-.36,1.1,-.33,-.36,1.1,.33,.065,blue)
     s.put(-.31,1.41,0,.08,.46,.48,blue,slat)
+  }else if(kind==='lowRails'){
+    for(const d of sides){
+      const x=.48*d
+      s.bar(x,-.18,-1.34,x,1.51,-1.34,.05,blue)
+      s.bar(x,-.18,1.34,x,.96,1.34,.05,red)
+      s.bar(x,.94,1.34,x,1.48,-1.34,.048,red)
+    }
   }else if(kind==='incline'){
     for(const d of sides){
       const x=d*.53
@@ -242,7 +253,7 @@ function lower(s:Site,kind:Equipment,x:number){
 
 function draw(s:Site,kind:Equipment,x:number){
   switch(kind){
-    case 'press':case 'dip':case 'incline':
+    case 'press':case 'dip':case 'incline':case 'lowRails':
     case 'wallBars':case 'frame':case 'table':case 'tyres':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
     default:return lower(s,kind,x)
   }

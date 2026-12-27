@@ -1,4 +1,5 @@
-import {sportsTrees} from './labourPlanting.ts'
+import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
+import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
 import {planeApron,planeClear,playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
@@ -45,15 +46,35 @@ export function isParkWalk(x:number,z:number){
   return v>0&&v<635&&Math.abs((x-474.32)*c-(z+111.44)*s)<12
 }
 
-interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;shrub?:number;species?:number;row?:boolean;rail?:boolean}
+interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;grove?:boolean;shrub?:number;species?:number;row?:boolean;rail?:boolean}
 // Odd stations have the same parity along a way. Seed shade species by
 // position so neighbouring street trees do not all become firs.
-export function parkTreeForm({x,z,seed,shade,species,shrub}:Fixture):[number,number,number,number?]{
+export function parkTreeForm({x,z,seed,shade,species,shrub,grove}:Fixture):[number,number,number,number?]{
   if(shrub)return [shrub,Species.linden,0,shrub*1.25]
   const h=7+seed%5
   if(!shade)return [h,seed%2?1:4,2.5]
   const variety=random(Math.round(x*733+z*1543))
+  if(grove)return [h,species??Math.floor(variety()*3),1.45+.4*variety(),h*(.88+.24*variety())]
   return [h,species??Math.floor(variety()*3),2.5,h*(.62+.22*variety())]
+}
+
+// Split the panorama rows at cell boundaries so the two pages can
+// stream in either order without duplicating or losing crowns.
+const groves=new Map<number,Fixture[]>()
+function plant(f:Fixture){
+  const owner=key(Math.floor(f.x/size),Math.floor(f.z/size))
+  const row=groves.get(owner)
+  if(row)row.push(f)
+  else groves.set(owner,[f])
+}
+for(const trees of [sportsTrees,tractorTrees,tunnelTrees]){
+  for(const [i,[x,z]] of trees.entries()){
+    const birch=trees===sportsTrees&&(x>=594.7||x===584&&z===536)
+    plant({kind:'tree',x,z,a:0,seed:31+i%4,shade:true,grove:true,species:birch?Species.birch:undefined})
+  }
+}
+for(const shrubs of [sportsShrubs,tractorShrubs,tunnelShrubs]){
+  for(const [i,[x,z,shrub]] of shrubs.entries())plant({kind:'tree',x,z,shrub,a:0,seed:261+i})
 }
 
 const excluded=new Set(['parking','water','pitch','playground','flowerbed','sand'])
@@ -234,21 +255,11 @@ export function parkWalks(w:World,cell:Cell){
     const [u,v]=playSites.pipe
     result.push({kind:'tree',x:u+.94,z:v+.64,a:0,seed:17,shrub:1.64})
     for(const [i,[x,z]] of playTrees.entries()){
-      result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true})
+      result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true,grove:true})
     }
   }
-  // The sports pad owns its row independently of the playground to the
-  // north. Otherwise streaming the northern page first duplicates trees.
-  if(cell.i===4&&cell.j===4&&cell.roads.some(r=>r.id===1158144123)){
-    // Low foliage frames the gap in the benches without a collision trunk.
-    result.push({kind:'tree',x:585.1,z:538.9,a:0,seed:261,shrub:2.94},
-      {kind:'tree',x:585.7,z:537.1,a:0,seed:262,shrub:1.37},
-      {kind:'tree',x:585.3,z:535.85,a:0,seed:273,shrub:1.96})
-    for(const [i,[x,z]] of sportsTrees.entries()){
-      result.push({kind:'tree',x,z,a:0,seed:31+i%4,shade:true,
-        species:x===584&&z===536?Species.birch:undefined})
-    }
-  }
+  const planting=groves.get(key(cell.i,cell.j))
+  if(planting&&w.near(...playSites.tunnel).areas.some(a=>a.p===playClearing))result.push(...planting)
   result.push(...railFixtures(w,cell))
   for(const f of gardenSeats(w,cell,result)){
     if(cell.i===3&&cell.j===1&&artFrames.some(([x,z])=>Math.hypot(x-f.x,z-f.z)<2.7))continue

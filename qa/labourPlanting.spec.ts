@@ -46,3 +46,22 @@ test('each tall park planting clears the same obstacles as the canopy survey',()
     assert.ok(!w.wall(t.x,t.z,.4)&&!w.wet(t.x,t.z),String([t.x,t.z]))
   }
 })
+
+test('the 273° crossing keeps three projected trunks to the left of the tractor and dense cover behind it',()=>{
+  const trees=fixtures.filter(t=>t.kind==='tree'&&t.shade)
+  // Horizontal field is 30.102404° in the street capture. Check fractions
+  // rather than pixel offsets so the source can be viewed at any size.
+  const projection=(x:number,z:number)=>{
+    const a=Math.atan2(x-602.4392,494.30628-z)+87*Math.PI/180
+    return .5+Math.tan(a)/(2*Math.tan(15.051202*Math.PI/180))
+  }
+  const edge=trees.filter(t=>t.z>495&&t.z<498&&t.x>560&&t.x<586)
+    .sort((a,b)=>b.x-a.x)
+  assert.equal(edge.length,3)
+  for(const [i,t] of edge.entries()){
+    const u=projection(t.x,t.z)
+    assert.ok(Math.abs(u-[.20,.27,.33][i])<.03,String(u))
+  }
+  assert.ok(trees.filter(t=>t.x>522&&t.x<546&&t.z>477&&t.z<512).length>=9)
+  assert.ok(trees.filter(t=>t.x>532&&t.x<551&&t.z>=512&&t.z<530).length>=4)
+})

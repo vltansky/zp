@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
 import {World,distance,inArea,nearest} from '../src/geography.ts'
+import {tunnelTrees,tunnelShrubs} from '../src/labourGrove.ts'
 import {playApproach} from '../src/playSoil.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 
@@ -146,7 +147,18 @@ test('recalled play areas keep adjacent drives clear and add a solid rail beside
   const clearing=site('labour/clearing')
   assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','slide','sandpit','bench'])
   const [swing,slide,sand,seat]=clearing.play!
+  // In the 1:52 view the front A-frame is nearer than the slide,
+  // while the sandpit rim remains visible beyond the separate bench.
   assert.ok(swing.x<slide.x&&Math.cos(slide.angle)<-.8)
+  assert.ok(swing.z>slide.z&&swing.length<3&&swing.angle>0)
+  assert.ok(slide.z-sand.z>3&&slide.x-swing.x>3)
+  assert.ok(Math.sin(seat.angle)>.94&&seat.z-sand.z>2)
+  assert.ok(swing.x-swing.length/2>clearing.p[0][0])
+  for(const [x,z] of [...tunnelTrees,...tunnelShrubs]){
+    assert.ok(!w.wall(x,z,.45)&&!w.wet(x,z),String([x,z]))
+    for(const e of w.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+.45)
+    for(const p of clearing.play!)assert.ok(Math.hypot(x-p.x,z-p.z)>Math.hypot(p.length,p.width)/2+.45)
+  }
   assert.ok(sand.z<slide.z&&seat.x>sand.x&&seat.z>sand.z)
   assert.deepEqual(clearing.play!.map(p=>p.ref),['red-frame','green-hood','striped-rim','loop-seat'])
   assert.ok(clearing.p.every(([x,z])=>x>525&&x<550&&z>458&&z<470))

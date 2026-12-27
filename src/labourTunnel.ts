@@ -4,7 +4,7 @@ import type {Site} from './landmarks.ts'
 
 // 2DluqKg6tjc, 1:49–1:57. Viewed from the tractor, the chipped blue
 // segment sits between the side window and the pink and yellow rings.
-const coats=[0xc9827b,0x738da0,0x426bb1,0xdb989a,0xe0ac54,0xc99f99,0x668385]
+const coats=[0xca818c,0x667b98,0x4760a9,0xda9ba4,0xe5b05e,0xc699a6,0x61797c]
 const tileW=80,tileH=144,columns=4
 const width=tileW*columns,height=tileH*2
 
@@ -19,9 +19,15 @@ function wornConcrete(){
       const worn=scale+streak+3.1*rnd()+((i===2||i===4) ? .85 : 0)>3.9
       const edge=Math.min(x,tileW-1-x)
       const color=edge<2+rnd()*2?0x827570:worn?(i===2?0xdab776:i===4?0x606a95:0xc8b9ae):coat
-      const gain=.88+.19*rnd()+.035*scale-.32*Math.max(0,-up)
+      // Top surfaces are almost chalk-white. Pigment survives at the
+      // base, below the band worn by climbing feet and the weather.
+      const chalk=i===7?0:Math.max(0,up*.61+.13*scale+.09*streak-.06)
+      const gain=.89+.19*rnd()+.035*scale-.48*Math.max(0,.1-up)
       const offset=((v+y)*width+u+x)*4
-      for(let c=0;c<3;c++)data[offset+c]=Math.min(255,((color>>(16-c*8))&255)*gain)
+      for(let c=0;c<3;c++){
+        const pigment=(color>>(16-c*8))&255
+        data[offset+c]=Math.min(255,(pigment+(240-pigment)*chalk)*gain)
+      }
       data[offset+3]=255
     }
   }
