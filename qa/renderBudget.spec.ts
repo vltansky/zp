@@ -313,3 +313,16 @@ test('a cpu-bound stall steps draw reach down and recovers it when frames become
   b.reset()
   assert.equal(b.reach,1)
 })
+
+test('high DPI waits for steady 60 Hz and backs off if the trial halves FPS',()=>{
+  const b=new FrameBudget(1.77)
+  feed(b,55*20,1/55)
+  assert.equal(b.scale,1)
+  for(let i=0;i<480&&b.scale===1;i++)b.sample(1/60)
+  assert.ok(b.scale>1)
+  feed(b,33,1/30)
+  assert.equal(b.scale,1)
+  assert.equal(b.reduced,false)
+  feed(b,60*140,1/60)
+  assert.equal(b.scale,1.77)
+})

@@ -11,6 +11,7 @@ import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
 import {sendBudget} from './sendBudget.ts'
 import {heartbeat} from './heartbeat.ts'
+import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
@@ -68,6 +69,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
   let parked=origin
   const bodies=new Map<string,Rider>()
+  const guests:Guest[]=[]
   const serial=(name:string)=>Number(/^Гість (\d+)$/.exec(name)?.[1]??NaN)
   // Guest numbers order relay players. Tabs and private peers have no number
   // but distinct names, which both sides sort the same way.
@@ -383,7 +385,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         }
       }
       role(now)
-      crowd.guests([...bodies.values()].filter(b=>!b.ride&&!b.hull).map(b=>({x:b.x,y:b.y,z:b.z,yaw:b.yaw,drive:b.model>=0})))
+      let count=0
+      for(const b of bodies.values()){
+        if(b.ride||b.hull)continue
+        const g=guests[count++]??={x:0,y:0,z:0,yaw:0,drive:false}
+        g.x=b.x;g.y=b.y;g.z=b.z;g.yaw=b.yaw;g.drive=b.model>=0
+      }
+      guests.length=count
+      crowd.guests(guests)
       if(hosting&&now-lastNpc>=200){
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)

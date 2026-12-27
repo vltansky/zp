@@ -16,7 +16,10 @@ await withBrowser(async browser=>{
       import {settleWetness} from './src/wetness.ts'
       import {random} from './src/geography.ts'
 
-      window.probe=()=>{
+      import {terrain} from './src/surface.ts'
+      import {terrainMesh} from './src/groundGrid.ts'
+
+      window.probe=async()=>{
         const renderer=new T.WebGLRenderer(),scene=new T.Scene()
         const camera=new T.PerspectiveCamera(62,1,.05,50)
         renderer.setSize(256,256)
@@ -59,7 +62,30 @@ await withBrowser(async browser=>{
           gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
           return pixels.some((v,i)=>i%4===0&&v>0)
         }
-        return [render('Rain',0),render('Storm',2),render('Storm',2,false,true),render('Storm',2),render('Storm',2,true),render('Clear',2),dust(false),dust(true),relief(false),relief(true)]
+        // Both terrain programs must coexist and honour the same roof mask.
+        const canvas=document.createElement('canvas')
+        canvas.getContext('2d').fillRect(0,0,canvas.width,canvas.height)
+        const n=terrainMesh().getAttribute('uv').count
+        async function ground(areas){
+          const mesh=terrain({}, {i:8,j:8,areas,covers:[],water:[],walls:[]},2,{
+            mask:await createImageBitmap(canvas),position:new Float32Array(n*3),
+            normal:new Float32Array(n*3),pool:new Float32Array(n)})
+          mesh.geometry=new T.PlaneGeometry(128,128).rotateX(-Math.PI/2).translate(1088,0,1088)
+          mesh.geometry.setAttribute('pool',new T.BufferAttribute(new Float32Array(4),1))
+          scene.clear()
+          scene.fog=new T.FogExp2(0x99aacc,.001)
+          scene.add(mesh,new T.AmbientLight(0xffffff,1),new T.DirectionalLight())
+          function sample(inside){
+            layoutSnow(false,false,inside?nearbyRoofs(tile,1088,1088):0)
+            renderer.render(scene,above)
+            gl.readPixels(128,128,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+            return pixels[0]
+          }
+          const open=sample(false)
+          return [mesh.material.customProgramCacheKey(),open>0&&open!==sample(true)]
+        }
+        return [render('Rain',0),render('Storm',2),render('Storm',2,false,true),render('Storm',2),render('Storm',2,true),render('Clear',2),dust(false),dust(true),relief(false),relief(true),
+          await ground([]),await ground([{type:'water'}])]
       }
     `,{query:'qa&season=winter&mobile='+Number(mobile)})
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
@@ -72,7 +98,8 @@ await withBrowser(async browser=>{
       {calls:1,points:mobile?2400:5000,lit:true},
       {calls:1,points:max,lit:true},
       {calls:1,points:max,lit:false},
-      {calls:0,points:0,lit:false},true,false,true,false
+      {calls:0,points:0,lit:false},true,false,true,false,
+      ['ground-snow',true],['ground',true]
     ])
     await page.close()
   }

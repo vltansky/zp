@@ -113,6 +113,32 @@ const pavingYears=device.mobile?`
      _speck=vec4(mix(vec3(.022),ink,body),max(body,.6*under)*seen);
    }
  }`
+// Only ruts and sheltered ground expose the substrate on inland winter
+// pages. Keep the survey mask, wear and contact shadows in the same UVs.
+// Take gradients before the branches so the edges filter like the centres.
+const snowBase=`
+ float paint=min(min(m.r,m.g),m.b);
+ m.rb-=paint;
+ float water=0.;
+ ${lawnRim}
+ vec2 mapDx=dFdx(vMapUv),mapDy=dFdy(vMapUv);
+ float _fade=uGroundB.y>.5?microFade:0.;
+ vec3 _wear=vec3(0.);
+ if(_fade>0.)_wear=textureGrad(streetWear,vMapUv,mapDx,mapDy).rgb;
+ bool protectedGround=underRoof(terrainPosition);
+ vec3 base=vec3(.0753);
+ if(protectedGround||(_fade>0.&&m.g+paint>.1)){
+   vec3 tar=textureGrad(asphalt,st*.104,stDx*.104,stDy*.104).rgb;
+   base*=clamp(2.*tar.r*(1.-.65*tar.g),.4,1.6);
+ }
+ if(protectedGround){
+   vec3 path=textureGrad(paver,st*.26,stDx*.26,stDy*.26).rgb*.88;
+   vec3 soilColor=textureGrad(soil,st*.42,stDx*.42,stDy*.42).rgb;
+   base=mix(mix(soilColor,base,m.g),path,m.b);
+   base=mix(base,vec3(.56,.55,.51),paint);
+ }
+ diffuseColor.rgb=base;
+`
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   const rock=!!cell.stone
@@ -157,9 +183,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   // Generated wear masks follow their page. The blank and scans stay shared.
   const wear=data?workerWear(cell,lod,data.wear):roadWear(w,cell,lod)
   if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
-  // All terrain tiles share one uniform-driven ubershader (within WebGL2's
-  // 16-sampler budget) so driving across biomes, stops, stairwells, river
-  // banks and LOD transitions triggers zero mid-drive shader compilations.
+  // Keep the shader independent of page LOD, weather intensity and camera
+  // position. Winter land can omit the layers hidden beneath the snow.
   const pads=wear?landingRows(w,cell):[]
   // Default array capacities cover every ordinary tile; denser future imports
   // scale up automatically instead of silently dropping platforms or portals.
@@ -187,7 +212,11 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
   const aprilFinish=aprilBlockTile(cell.i,cell.j)
-  m.customProgramCacheKey=()=>padCap===18&&cutCap===4?'ground':`ground-${padCap}-${cutCap}`
+  // Keep the full substrate where water or an interior can expose it.
+  const powder=winter&&!rock&&!river&&!beach&&!cell.areas.some(a=>a.type==='water')
+    &&!cell.walls?.some(b=>w.rooms.has(b))
+  const key=powder?'ground-snow':'ground'
+  m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     let padData=emptyPads
@@ -245,6 +274,7 @@ ${riverWater}
  ${cuts}
  float camDist=length(cameraPosition.xz-st);
  float microFade=1.-smoothstep(65.,95.,camDist);
+ ${powder?snowBase:`
  // A painted line is little more than one mask texel wide. Magnified, its
  // filtered slope looked like a soft glow, so cut it at half coverage and keep
  // one pixel of antialiasing. Paint alone pays for a cubic read, without which
@@ -601,7 +631,8 @@ ${pavingYears}
  if(uGroundA.x>.5){
    ${stoneWash}
  }
- ${winter?groundSnow:''}
+ `}
+ ${winter?groundSnow(powder):''}
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
  float exposure=mix(groundMask.a,1.,water);
@@ -639,6 +670,7 @@ ${pavingYears}
  // The image lighting is a clear sky. Under rain a wet street mirrors cloud.
  if(damp>0.)reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(dot(reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722))),.9*damp);
  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ ${powder?'float film=0.;roughnessFactor=mix(.95,.82,m.b);':`
  // The cyan sand mask contains both paving channels. Keep it porous,
  // along with soil and grass, even in rain. Paint overrides the road.
  float pavedCover=1.-_beachWeight;
@@ -662,6 +694,7 @@ ${pavingYears}
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
  roughnessFactor=mix(mix(pavingFinish,.64-.12*damp,marking),.12,water);
  ${puddleSurface(true)}
+ `}
  ${winter?'roughnessFactor=mix(roughnessFactor,mix(.93,.6-.39*snowWet,smoothstep(.3,.75,m.g+paint)*(1.-.5*snowLay*_wear.g)),snowLay);':''}`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
@@ -673,6 +706,7 @@ ${pavingYears}
  if(microFade>0.){
    grain=(textureGrad(grit,st*.21,stDx*.21,stDy*.21).rg-.5)*.39*microFade;
  }
+ ${powder?'vec2 bump=grain;':`
  if(uGroundB.x>.5&&_nearBlock>0.&&microFade>0.){
    vec2 nTar=textureGrad(normals,vec3(_nearRuv,0.),camberDx/3.24,camberDy/3.24).rg-.5;
    vec2 nPath=textureGrad(normals,vec3(camber/3.94,1.),camberDx/3.94,camberDy/3.94).rg-.5;
@@ -733,21 +767,22 @@ ${pavingYears}
    // Still water hides the aggregate completely.
    bump=mix(bump,ripple*.012,pool);
  }${puddleNormal}
+ `}
  ${winter?'bump=mix(bump,bump*.18+snowSlope,snowLay);':''}
  normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y));
- if(uGroundA.x>.5){
+ ${powder?'':`if(uGroundA.x>.5){
    vec3 faceNormal=_rFN,weightsRock=_rW,rp=_rRP;
    float mineral=_rMin;
    ${bedrockNormal}
- }`)
-      .replace('#include <tonemapping_fragment>',`
+ }`}`)
+      .replace('#include <tonemapping_fragment>',powder?'#include <tonemapping_fragment>':`
  float _riverOverlap=0.;
  if(uGroundA.z>.5){
    ${blendRiver.replace('#include <tonemapping_fragment>','')}
    _riverOverlap=overlap;
  }
  #include <tonemapping_fragment>`)
-      .replace('#include <fog_fragment>',`
+      .replace('#include <fog_fragment>',powder?'#include <fog_fragment>':`
  vec3 clearWater=gl_FragColor.rgb;
  #include <fog_fragment>
  if(uGroundA.z>.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,_riverOverlap);`)

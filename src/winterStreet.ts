@@ -15,6 +15,9 @@ export function winterStreet(ground:Surface){
   group.add(prints.mesh,breath.group)
   const own:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'breath',pace:3},pipe:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'exhaust',pace:.16}
   const other:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'breath',pace:3.2}
+  // The generator pauses at each car until Breath has decided whether to emit.
+  let car:Car
+  const exhaust:Mouth={...pipe,pace:.45,sampleY:()=>ground(car.x,car.z,exhaust.y)+.3}
   const dust:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'spray',pace:.1}
   const drift:Mouth={...dust,key:{},warm:'drift',pace:.72},branch:Mouth={...dust,key:{},warm:'branch',pace:2.8}
   let gust=0
@@ -63,9 +66,10 @@ export function winterStreet(ground:Surface){
     }
     for(const c of cars){
       if(Math.abs(c.x-p.x)>2*hear||Math.abs(c.z-p.z)>2*hear)continue
-      other.x=c.x-c.u*2;other.z=c.z-c.v*2;other.y=ground(c.x,c.z,p.y)+.3;other.yaw=Math.atan2(c.u,-c.v)
-      other.key=c;other.warm='exhaust';other.pace=.45
-      yield other
+      car=c
+      exhaust.x=c.x-c.u*2;exhaust.z=c.z-c.v*2;exhaust.y=p.y;exhaust.yaw=Math.atan2(c.u,-c.v)
+      exhaust.key=c
+      yield exhaust
     }
   }
   return {group,

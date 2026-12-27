@@ -6,7 +6,7 @@ import {rainBlend} from './rain.ts'
 // Frost makes breath and exhaust visible. One small ring of soft puffs serves
 // the player, the people around and the cars; nothing is allocated per puff.
 const slots=96
-export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch';pace:number;track?:number}
+export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch';pace:number;track?:number;sampleY?:()=>number}
 
 export class Breath{
   readonly group=new T.Group()
@@ -81,6 +81,7 @@ export class Breath{
       if(due===undefined){this.next.set(m.key,this.seconds+Math.random()*m.pace);continue}
       if(this.seconds<due)continue
       this.next.set(m.key,this.seconds+m.pace*(.85+.3*Math.random()))
+      const y=m.sampleY?m.sampleY():m.y
       const s=Math.sin(m.yaw),c=-Math.cos(m.yaw),back=m.warm==='exhaust'
       const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch'
       for(let k=0;k<(spray?2:back||drift||branch?1:3);k++){
@@ -88,13 +89,13 @@ export class Breath{
         this.powder.setX(i,drift?2:spray||branch?1:0)
         if(spray||drift||branch){
           const side=spray?(k?1:-1):0
-          this.from.setXYZW(i,m.x-c*(m.track??.7)*side,m.y,m.z+s*(m.track??.7)*side,this.seconds)
+          this.from.setXYZW(i,m.x-c*(m.track??.7)*side,y,m.z+s*(m.track??.7)*side,this.seconds)
           if(spray)this.push.setXYZW(i,-s*.78-c*.48*side,.36,-c*.78+s*.48*side,.64)
           else if(branch)this.push.setXYZW(i,-.8,-2.3,.48,1.3)
           else this.push.setXYZW(i,-4.2,.08,2.5,1.85)
           continue
         }
-        this.from.setXYZW(i,m.x,m.y,m.z,this.seconds+(back?0:k*.09))
+        this.from.setXYZW(i,m.x,y,m.z,this.seconds+(back?0:k*.09))
         this.push.setXYZW(i,s*speed+(Math.random()-.5)*.12,(Math.random()-.4)*.12,c*speed+(Math.random()-.5)*.12,back?2.3:1.35)
       }
       wrote=true

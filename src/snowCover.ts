@@ -36,7 +36,7 @@ export function untilSpring<M extends T.Material>(m:M):M{
 // The ground knows what it is made of. Lawns are deep in untouched powder,
 // pavements are trodden, and on the carriageway tyres have pressed the snow to
 // grey ice and opened the asphalt in two bands. Reads the names of surface.ts.
-export const groundSnow=`
+export const groundSnow=(powder:boolean)=>`
  float snowLay=0.;
  vec2 snowSlope=vec2(0.);
  float snowWet=0.;
@@ -75,7 +75,7 @@ export const groundSnow=`
    lane*=1.-.34*snowWet;
    vec3 cover=mix(powder,pressed,hardWalk);
    cover=mix(cover,lane,carriage);
-   snowLay=underRoof(terrainPosition)?0.:1.-smoothstep(.02,.4,water);
+   snowLay=${powder?'protectedGround':'underRoof(terrainPosition)'}?0.:1.-smoothstep(.02,.4,water);
    diffuseColor.rgb=mix(diffuseColor.rgb,cover,snowLay);
    // Soft hollows of a metre and less. They fade before they could shimmer.
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;

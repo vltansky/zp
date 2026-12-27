@@ -14,7 +14,7 @@ const firstWait=8,longestWait=160
 // faster. A held picture is judged anew when the load changes by as much.
 const worthIt=.8
 // Extra sharpness needs a steady 60 Hz, and leaves as soon as frames grow.
-const sharpSeconds=6,sharpMean=.0185,sharpLimit=.0205,sharpGrowth=1.1
+const sharpSeconds=6,sharpMean=.0175,sharpLimit=.0205,sharpGrowth=1.1
 // New buffers stall a frame or two. Wait that many windows, then compare over
 // the next few. Judging the stall itself took every sharp picture back.
 const settling=2,trialEnds=8
@@ -126,7 +126,7 @@ export class FrameBudget{
     if(this.sharp){
       this.settled++
       // Only a card far too weak for the pixels is told so at once.
-      if(this.settled<=settling&&!(this.settled===settling&&mean>2*this.normal&&mean>.035))return false
+      if(this.settled<=settling&&!(this.settled===settling&&mean>1.75*this.normal&&mean>.03))return false
       if(this.settled<=settling)this.slow=1
       const trial=this.settled<=trialEnds
       this.slow=mean>(trial?Math.min(sharpLimit,this.normal*sharpGrowth):sharpLimit)?this.slow+1:0

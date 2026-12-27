@@ -138,3 +138,13 @@ test('passing pedestrians leave alternating prints that fill in only in falling 
   assert.ok(mesh.material.uniforms.deposit.value>.4)
   settleWetness('Clear')
 })
+
+test('passing cars sample ground only when exhaust is emitted',async()=>{
+  const {winterStreet}=await import('../src/winterStreet.ts')
+  let samples=0
+  const street=winterStreet((x,z)=>{assert.equal(x,2);assert.equal(z,3);samples++;return 0})
+  const player={x:0,y:0,z:0,world:{rooms:new Map()},inClub:true,vertical:0} as unknown as import('../src/motion.ts').Player
+  const cars=[{x:2,z:3,u:1,v:0}]
+  for(let i=0;i<600;i++)street.frame(player,1/60,0,0,1,true,[],cars)
+  assert.ok(samples>=18&&samples<=27,String(samples))
+})
