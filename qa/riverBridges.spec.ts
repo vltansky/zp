@@ -1,3 +1,4 @@
+import {spillwaySkyline} from '../src/spillwaySkyline.ts'
 import {packedWorld} from './packedWorld.ts'
 import {appendHalls} from '../src/powerhouseSkyline.ts'
 import {test} from 'node:test'
@@ -291,4 +292,23 @@ test('both halls keep uninterrupted glass from sill to lintel with a separate co
     }
     assert.ok(bays>=20)
   }
+})
+
+test('each distant bay receives light from its downstream side along the curve',()=>{
+  const mesh=spillwaySkyline(w,{},'')
+  const facing=mesh.geometry.getAttribute('downstream')
+  assert.ok(facing)
+  assert.equal(facing.count,mesh.geometry.getAttribute('position').count)
+  let vertex=0
+  for(const {left,right} of spillwayFace(w)){
+    const x=facing.getX(vertex),z=facing.getY(vertex)
+    assert.ok(Math.abs(Math.hypot(x,z)-1)<1e-6)
+    assert.ok(Math.abs(x*(right[3][0]-left[3][0])+z*(right[3][2]-left[3][2]))<1e-5)
+    assert.ok(x*(left[0][0]-left[3][0])+z*(left[0][2]-left[3][2])>0)
+    for(let i=0;i<2*left.length;i++,vertex++){
+      assert.equal(facing.getX(vertex),x)
+      assert.equal(facing.getY(vertex),z)
+    }
+  }
+  assert.ok(facing.getX(0)<-.9&&facing.getY(vertex-1)>.9)
 })

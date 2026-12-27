@@ -8,8 +8,15 @@ import {project} from './horizonShader.ts'
 // concrete pier and lifted water on one surface, with pixel-width filtering.
 export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmosphere:string){
   const vertices:number[]=[],coords:number[]=[],indices:number[]=[]
+  const downstream:number[]=[]
   for(const {left,right,flow} of spillwayFace(w)){
+    // Use the crest direction through the whole profile. The apron and
+    // overhang would otherwise reverse the pier shadow at the folds.
+    const dx=right[3][0]-left[3][0],dz=right[3][2]-left[3][2]
+    const length=Math.hypot(dx,dz)
+    const x=dz/length,z=-dx/length
     for(let i=0;i<left.length;i++){
+      downstream.push(x,z,x,z)
       const j=vertices.length/3
       vertices.push(...left[i],...right[i])
       coords.push(0,i,Number(flow),1,i,Number(flow))
@@ -17,23 +24,31 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
     }
   }
   appendHalls(w,vertices,coords,indices)
+  // Halls share the draw but use their own glazing shader.
+  while(downstream.length<vertices.length/3*2)downstream.push(0,0)
   const geometry=new T.BufferGeometry()
+  geometry.setAttribute('downstream',new T.Float32BufferAttribute(downstream,2))
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geometry.setAttribute('station',new T.Float32BufferAttribute(coords,3))
   geometry.setIndex(indices)
   const material=new T.ShaderMaterial({
     uniforms,transparent:true,side:T.DoubleSide,
     vertexShader:project+`
+      uniform vec3 sunVector;
       attribute vec3 station;
+      attribute vec2 downstream;
+      varying vec2 exposure;
       varying vec3 bay,location;
       void main(){
         bay=station;
+        exposure=vec2(dot(downstream,sunVector.xz),dot(vec2(-downstream.y,downstream.x),sunVector.xz));
         location=position;
         gl_Position=projectBank(location,length(location.xz-cameraPosition.xz));
       }`,
     fragmentShader:atmosphere+hallGlazing+`
       uniform float seconds;
       varying vec3 bay;
+      varying vec2 exposure;
       vec3 gateColor(){
         float across=abs(bay.x-.5)*2.;
         float aa=clamp(fwidth(bay.x),.012,.45);
@@ -42,9 +57,15 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         float dy=max(.01,fwidth(bay.y)*.5);
         float recess=smoothstep(3.-dy,3.+dy,bay.y)*(1.-smoothstep(underside-dy,underside+dy,bay.y));
         vec3 concrete=mix(vec3(.19,.17,.16),vec3(.49,.44,.38),smoothstep(.1,1.32,bay.y));
-        float shade=smoothstep(.32-aa,.32+aa,bay.x);
-        vec3 color=mix(concrete*(.66+.31*shade),vec3(.044,.057,.063),recess);
-        color*=1.-.27*smoothstep(2.55,3.,bay.y);
+        float side=exposure.y>0.?1.-bay.x:bay.x;
+        float reach=.1+.62*abs(exposure.y);
+        float shade=1.-smoothstep(reach-aa,reach+aa,side);
+        float sun=max(0.,exposure.x)*(1.-rain);
+        vec3 ambient=mix(vec3(.21,.26,.34),vec3(.68),rain);
+        vec3 light=ambient+vec3(1.48,1.34,1.17)*sun;
+        vec3 color=concrete*(ambient+(light-ambient)*(1.-.86*shade));
+        color*=1.-.52*smoothstep(2.4,3.,bay.y);
+        color=mix(color,vec3(.028,.041,.058),recess);
         float water=bay.z*(1.-smoothstep(3.13-dy,3.13+dy,bay.y));
         float fine=1.-smoothstep(.07,.2,aa);
         float fall=bay.y*8.+seconds*3.8;
@@ -52,7 +73,7 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         spray+=.42*(1.-smoothstep(.4,1.54,bay.y));
         water*=1.-smoothstep(.53-aa,.8+aa,across);
         color=mix(color,vec3(.84,.94,1.)*spray,water);
-        color=mix(color,concrete*1.46,pier);
+        color=mix(color,concrete*(light+.42*abs(exposure.y)*(1.-rain))*1.45,pier);
         return color*.26;
       }
       void main(){
