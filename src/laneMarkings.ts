@@ -1,7 +1,9 @@
+import {lanePath} from './kerbRun.ts'
 import type {Cell,Edge} from './geography.ts'
 import {isDrive} from './geography.ts'
 import {unlined} from './paths.ts'
-import {looseRoad} from './roadFinish.ts'
+import {avenuePaint,paintBusEntry,sobornyiSection} from './places/terrain/sobornyiRoad.ts'
+import {asphaltProfile,looseRoad} from './roadFinish.ts'
 import type {Point,Road} from './types.ts'
 
 type Interval=[number,number]
@@ -71,27 +73,42 @@ function strokeRange(g:CanvasRenderingContext2D,points:Point[],distances:number[
   g.moveTo(...pointAt(points,distances,from))
   for(let i=1;i<points.length;i++)if(distances[i]>from&&distances[i]<to)g.lineTo(...points[i])
   g.lineTo(...pointAt(points,distances,to))
-  if(dashed)g.lineDashOffset=from%9
+  if(dashed){
+    // Cuts use centreline metres. The dash pattern runs along the actual
+    // stripe, which travels further around the outside of a turn.
+    let phase=0
+    for(let i=1;i<points.length&&distances[i-1]<from;i++){
+      const span=distances[i]-distances[i-1]
+      if(span>0)phase+=Math.min(1,(from-distances[i-1])/span)*Math.hypot(
+        points[i][0]-points[i-1][0],points[i][1]-points[i-1][1])
+    }
+    g.lineDashOffset=phase%9
+  }
   g.stroke()
 }
 function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[],width:number){
   if(unlined.has(r.id)||r.bridge||!isDrive(r)||r.w<5.7||r.type==='service'||looseRoad(r))return
+  const profile=asphaltProfile(r)
+  if(profile==='local'&&r.type==='residential'&&!r.lanes&&r.w<6)return
+  const section=profile==='avenue'?sobornyiSection(r):undefined
   const distances=[0]
   for(let i=1;i<r.p.length;i++)distances.push(distances[i-1]+Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]))
   const total=distances.at(-1)??0
   const lanes=r.lanes||Math.max(2,Math.round(r.w/3.4))
   const cuts=laneIntervals(r,edges)
+  const ink=avenuePaint(g,section)
   for(let lane=1;lane<lanes;lane++){
-    const offset=r.w*(lane/lanes-.5),points:Point[]=[]
-    for(let i=0;i<r.p.length;i++){
-      const [x,z]=r.p[i],[bx,bz]=r.p[Math.min(i+1,r.p.length-1)],[cx,cz]=r.p[Math.max(0,i-1)]
-      const scale=offset/(Math.hypot(bx-cx,bz-cz)||1)
-      points.push([x+(bz-cz)*scale,z-(bx-cx)*scale])
-    }
+    const offset=r.w*(lane/lanes-.5),points=lanePath(r,offset)
     const dashed=!!offset||r.oneway||r.w<=10
     g.setLineDash(dashed?[3,6]:[]);g.lineDashOffset=0
-    g.lineCap='butt';g.strokeStyle='#e2ffe2';g.lineWidth=width
+    g.lineCap='butt'
+    g.strokeStyle=ink
+    g.lineWidth=width
     let start=0
+    if(section==='approach'&&lane===1&&distances[1]>=35){
+      paintBusEntry(g,r,points[1])
+      start=distances[1]
+    }
     for(const [from,to] of [...cuts,[total,total]]){
       if(from>start)strokeRange(g,points,distances,start,from,dashed)
       start=Math.max(start,to)

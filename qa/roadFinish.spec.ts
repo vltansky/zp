@@ -3,7 +3,7 @@ import {avenueWear,bowls,depression,yardMarks} from '../src/yardWear.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {asphaltRepairs,finishFor,looseRoad,wheelOffsets} from '../src/roadFinish.ts'
+import {asphaltProfile,pavementInk,asphaltRepairs,finishFor,looseRoad,wheelOffsets} from '../src/roadFinish.ts'
 import type {Road} from '../src/types.ts'
 
 const roads:Road[]=JSON.parse(readFileSync('data/city.json','utf8')).roads
@@ -79,10 +79,11 @@ test('repairs replay across pages and fit the asphalt even at bends and short se
 })
 
 test('yard wear stays on narrow asphalt drives and only broken cores catch a tyre',()=>{
-  let small=0,large=0,patched=0
+  let small=0,large=0,patched=0,damaged=0
   for(const r of roads){
     const marks=yardMarks(r)
     if(!marks.length)continue
+    if(marks.some(m=>m.depth))damaged++
     assert.equal(r.type,'service')
     assert.ok(!r.footway&&r.w>=3&&r.w<5.4&&finishFor(r)==='asphalt')
     for(const {depth,rim,cracks} of marks){
@@ -99,7 +100,7 @@ test('yard wear stays on narrow asphalt drives and only broken cores catch a tyr
       }
     }
   }
-  assert.deepEqual([small,large,patched],[11993,20611,10338])
+  assert.deepEqual([small,large,patched,damaged],[4737,8240,4078,1848])
   const lane={...byId(529213725),p:[[0,0],[200,0]] as Road['p']}
   const profile=bowls(lane)
   for(const {x,z,rim,depth} of yardMarks(lane)){
@@ -109,6 +110,20 @@ test('yard wear stays on narrow asphalt drives and only broken cores catch a tyr
       assert.ok(depression(profile,x+a/2,z+b/2)>depth*.9)
     }
   }
+})
+
+test('neighbouring yard ways include intact, lightly worn and rough drives',()=>{
+  const lane={...byId(529213725),p:[[0,0],[200,0]] as Road['p']}
+  const counts=Array.from({length:100},(_,i)=>{
+    const r={...lane,id:516076200+i}
+    const marks=yardMarks(r)
+    assert.deepEqual(yardMarks({...r}),marks)
+    assert.equal(bowls(r).length,marks.filter(m=>m.depth).length)
+    return bowls(r).length
+  })
+  assert.ok(counts.some(n=>n===0))
+  assert.ok(counts.some(n=>n>0&&n<8))
+  assert.ok(counts.some(n=>n>=10))
 })
 
 test('each Sobornyi transverse repair reaches both axles from both directions',()=>{
@@ -159,4 +174,26 @@ test('Sobornyi holes stay sparse on existing wheel patches and catch one side of
     }
   }
   assert.equal(count,52)
+})
+
+test('street treatments stay on asphalt and respect surveyed exceptions citywide',()=>{
+  const counts={avenue:0,arterial:0,local:0,yard:0}
+  for(const r of roads){
+    const profile=asphaltProfile(r)
+    if(!profile)continue
+    assert.equal(finishFor(r),'asphalt')
+    assert.ok(!r.bridge&&!r.footway)
+    counts[profile]++
+    if(profile==='yard')assert.ok(r.type==='service'&&r.w<5.4)
+    if(profile==='avenue')assert.ok(r.name?.includes('Соборний'))
+  }
+  assert.deepEqual(counts,{avenue:63,arterial:479,local:2012,yard:2971})
+  const samples=[163288101,36826483,36577573,516076220].map(byId)
+  assert.deepEqual(samples.map(r=>asphaltProfile(r)),Object.keys(counts))
+  assert.equal(new Set(samples.map(pavementInk)).size,4)
+  for(const r of samples){
+    assert.equal(asphaltProfile({...r,surface:'gravel'}),undefined)
+    assert.equal(asphaltProfile({...r,bridge:true}),undefined)
+  }
+  assert.equal(asphaltProfile(byId(528866314)),undefined)
 })

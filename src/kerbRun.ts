@@ -36,6 +36,16 @@ function joints(r:Road){
   return map
 }
 
+// Paint and tyre masks use positive offsets to the left of travel.
+export function lanePath(r:Road,offset:number):Point[]{
+  if(!offset)return r.p
+  const map=joints(r),k=-offset/(r.w/2+.11)
+  return r.p.map(p=>{
+    const [x,z]=map.get(p)!
+    return [p[0]+k*x,p[1]+k*z]
+  })
+}
+
 export function kerbRun(e:Edge,side:number){
   const map=joints(e.r)
   function point(p:Point):Point{

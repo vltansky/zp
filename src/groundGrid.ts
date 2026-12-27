@@ -1,3 +1,4 @@
+import {lanePath} from './kerbRun.ts'
 import {islandTrail,paintTrail,paintStrand} from './khortytsia/trails.ts'
 import {rainbowApron,rainbowFoot} from './parkPlan.ts'
 import {hospitalWalk,hospitalWalkCell} from './kioskPlans.ts'
@@ -58,7 +59,7 @@ import {institutePaving} from './institutePlan.ts'
 import {poolGrid} from './lampField.ts'
 import {festivalXY,gardenType} from './plantingPlan.ts'
 import {onPaving,paintBands,pavement} from './pavement.ts'
-import {looseRoad,pavementInk} from './roadFinish.ts'
+import {asphaltProfile,looseRoad,pavementInk} from './roadFinish.ts'
 import {summit,deckRadius,displays} from './unityPlan.ts'
 import {paintRailEdges} from './railPlatforms.ts'
 import {paintLanes} from './laneMarkings.ts'
@@ -542,6 +543,15 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
         pointPath(g,blockSidewalk(r,dir))
         line(2.19,'#460011');line(1.56,'#0a00a7')
       }
+    }else if(asphaltProfile(r)==='yard'){
+      // Dirt pushed out past the asphalt in short pull-offs. Paint before
+      // all vehicle cores so it cannot run across a joining carriageway.
+      const verge=random(Math.imul(r.id,0x85ebca6b))
+      line(width+.36,'#430e00')
+      g.setLineDash([.8+verge()*3,2+verge()*6,1+verge()*5,4+verge()*8])
+      g.lineDashOffset=verge()*17
+      line(width+.66+verge()*.46,'#510b00')
+      g.setLineDash([]);g.lineDashOffset=0
     }else if(width>4&&r.type!=='service'&&!looseRoad(r)){
       line(width+.56,'#000077');line(width+.35,'#0000f8')
     }
@@ -626,6 +636,21 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     if(closeRoads.has(r.id)){
       line(r.w+.32,'#00272b');line(r.w+.09,'#00690d')
       line(r.w-.12,unlined.has(r.id)?'#00ee00':'#008145')
+      continue
+    }
+    if(asphaltProfile(r)==='yard'){
+      // Narrow gravel fringe, with interrupted stretches of intact asphalt.
+      // Start from the same end on every tile so the breaks stay in phase.
+      const edge=random(Math.imul(r.id,0xc2b2ae35))
+      line(r.w+.08,'#007500')
+      line(Math.max(.32,r.w-.44),pavementInk(r))
+      for(const side of [-1,1]){
+        g.beginPath();pointPath(g,lanePath(r,side*(r.w/2-.16)))
+        g.setLineDash(Array.from({length:12},(_,i)=>i%2?.35+edge()*2.3:.7+edge()*4.6))
+        g.lineDashOffset=13*edge()
+        line(.32,pavementInk(r))
+      }
+      g.setLineDash([]);g.lineDashOffset=0
       continue
     }
     if(looseRoad(r))line(r.w+.38,'#3e0000')

@@ -1,3 +1,4 @@
+import {lanePath} from './kerbRun.ts'
 import {avenueWear,yardMarks} from './yardWear.ts'
 import {device} from './deviceProfile.ts'
 import {paintMemorialCourts} from './memorialCourtsPlan.ts'
@@ -9,21 +10,13 @@ import {stopWalks} from './stopWalks.ts'
 import {paintBands,pavement} from './pavement.ts'
 import * as T from 'three'
 import {random,isDrive,isRail,size,type World,type Cell} from './geography.ts'
-import {asphaltRepairs,finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
+import {asphaltProfile,asphaltRepairs,finishFor,looseRoad,wheelOffsets} from './roadFinish.ts'
 import type {Area,Point,Road} from './types.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
-// Offsets are sampled at the same vertices as the lane dividers. Use the
-// full polyline so paths meet at bends and across neighbouring tile edges.
-function path(g:CanvasRenderingContext2D,p:Point[],offset=0){
+function path(g:CanvasRenderingContext2D,p:Point[]){
   g.beginPath()
-  for(let i=0;i<p.length;i++){
-    const [x,z]=p[i],[a,b]=p[Math.max(0,i-1)],[c,d]=p[Math.min(p.length-1,i+1)]
-    const k=offset/(Math.hypot(a-c,b-d)||1)
-    const u=x+k*(d-b),v=z-k*(c-a)
-    if(i===0)g.moveTo(u,v)
-    else g.lineTo(u,v)
-  }
+  for(const point of p)g.lineTo(...point)
 }
 
 function paintMarks(g:CanvasRenderingContext2D,marks:ReturnType<typeof yardMarks>){
@@ -61,12 +54,13 @@ function paintMarks(g:CanvasRenderingContext2D,marks:ReturnType<typeof yardMarks
 
 // Inside asphalt the blue finish channel carries the age of the binder.
 // Keep it separate from the green grit channel, which can lighten the lip.
-function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell){
+function streetRepairs(g:CanvasRenderingContext2D,r:Road,cell:Cell,opacity:number){
   asphaltRepairs(r,({kind,x,z,angle,length,width,seed})=>{
     const radius=Math.hypot(length,width)/2+1.2
     if(Math.abs(x-(cell.i+.5)*size)>size/2+radius||Math.abs(z-(cell.j+.5)*size)>size/2+radius)return
     const roll=random(seed)
     g.save()
+    g.globalAlpha=opacity
     g.translate(x,z)
     g.rotate(angle)
     g.beginPath()
@@ -151,6 +145,15 @@ function squareRepairs(g:CanvasRenderingContext2D,a:Area){
   g.restore()
 }
 
+// Paint the same longitudinal pattern through bends. Widths are metres,
+// red is tyre polish. A quiet street has neither a steady oil stripe nor
+// the broad, overlapping bands left by steady traffic on a main route.
+const treatments={
+  avenue:{outer:1.22,inner:.54,band:'55',track:'ba',oil:'39',repair:.52},
+  arterial:{outer:1,inner:.48,band:'49',track:'aa',oil:'45',repair:.77},
+  local:{outer:.82,inner:.38,band:'22',track:'64',oil:'',repair:1},
+  yard:{outer:.94,inner:.46,band:'12',track:'34',oil:'',repair:0}
+}
 const gutter=[[.55,'#008a00'],[1.05,'#005c00'],[1.65,'#002e00']] as const
 function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cell){
   const finish=finishFor(r),w=r.w,drive=isDrive(r),soft=looseRoad(r)
@@ -170,11 +173,19 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
     line(w-.1,curb?'#00ae00':'#005400')
     return
   }
+  const profile=asphaltProfile(r,finish)
+  const style=profile&&treatments[profile]
   const core=finish==='sand'||finish==='pavers'?'#0000ff':
     finish==='gravel'?'#00ed00':finish==='compacted'?'#004600':'#000000'
   // Sand and damp collect against a kerb and thin out over the first metre.
   if(curb&&core==='#000000')for(const [inset,ink] of gutter)line(w-inset,ink)
-  line(Math.max(.32,w-(curb?core==='#000000'?2.3:.82:.38)),core)
+  if(profile==='yard'){
+    // Shallow exposed aggregate along both shoulders, feathered by the
+    // grit scan. Low green keeps the edges out of the pothole range.
+    line(w-.16,'#007b00')
+    line(w-.54,'#003b00')
+    line(Math.max(.32,w-1.04),core)
+  }else line(Math.max(.32,w-(curb?core==='#000000'?2.3:.82:.38)),core)
   if(finish==='plates'){
     g.lineCap='butt'
     g.setLineDash([.22,2.16])
@@ -184,18 +195,30 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
   }
   if(!drive||finish==='plates'||finish==='pavers')return
   if(lod===0)for(const [i,shift] of wheelOffsets(r).entries()){
-    path(g,r.p,shift)
+    path(g,lanePath(r,shift))
     // Retain the material channels under the worn bands.
-    line(.87,(soft?'#72':'#48')+core.slice(3))
-    line(.42,(soft?'#fb':'#ca')+core.slice(3))
-    // Engines drip along the middle of the lane, between its two tracks.
-    if(i%2&&finish==='asphalt'){path(g,r.p,shift-.77);line(.36,'#66'+core.slice(3))}
+    if(style){
+      line(style.outer,'#'+style.band+'0000')
+      line(style.inner,'#'+style.track+'0000')
+      if(i%2&&style.oil){path(g,lanePath(r,shift-.77));line(.35,'#'+style.oil+'0000')}
+    }else{
+      line(.87,(soft?'#72':'#48')+core.slice(3))
+      line(.42,(soft?'#fb':'#ca')+core.slice(3))
+    }
   }
-  if(finish==='asphalt'){
-    if(r.type==='service'&&w>=3&&w<5.4){
-      if(lod===0)paintMarks(g,yardMarks(r))
-    }else streetRepairs(g,r,cell)
+  // Adjacent paving passes leave a darker binder joint. Keep it slightly
+  // off the stripe, underneath subsequent repairs and away from end caps.
+  if(!lod&&(profile==='avenue'||profile==='arterial')){
+    const lanes=wheelOffsets(r).length/2
+    g.save()
+    g.lineCap='butt'
+    for(let i=1;i<lanes;i++){
+      path(g,lanePath(r,w*(i/lanes-.5)+.23))
+      line(.19,'rgba(0,0,189,.38)')
+    }
+    g.restore()
   }
+  if(style&&profile!=='yard')streetRepairs(g,r,cell,style.repair)
 }
 
 // Pages without roads can still meet a street page inside the near field.
@@ -282,6 +305,7 @@ export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|
     // Paint broken patches after overlapping carriageways at junctions.
     // Otherwise a later road can erase the mark while the wheel still hits it.
     if(drive&&lod===0)for(const r of roads){
+      if(r.type==='service')paintMarks(g,yardMarks(r))
       const avenue=avenueWear(r)
       if(avenue)paintMarks(g,avenue.holes)
     }

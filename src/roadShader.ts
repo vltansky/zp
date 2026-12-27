@@ -83,7 +83,7 @@ export const roadShader=`
    // lines and at paver/soil transitions. A continuous response keeps thin
    // repairs visible through filtered mobile masks without a bright grit rim.
    resurfaced=wear.b*smoothstep(.51,.88,m.g-max(m.r,m.b));
-   bitumen*=1.-resurfaced*(1.-.17*roughPatch)*vec3(.63,.58,.54);
+   bitumen*=1.-resurfaced*(1.-.17*roughPatch)*vec3(.42,.39,.36);
    // The shared red and green mask survives minification. Blue separates
    // the recessed core from chipped aggregate along the perimeter.
    float broken=smoothstep(.49,.75,min(wear.r,wear.g))*(1.-smoothstep(22.,38.,camDist));
@@ -137,9 +137,12 @@ export const roadShader=`
    float tyreWear=wear.r*fade;
    float missing=clamp(.12+(1.-fleck)*(.46+.34*tyreWear)+roughPatch*.14,0.,.88);
    // Paint leaves in chips: bare aggregate shows through where it is highest.
-   missing=clamp(missing*.55+.5*smoothstep(.56,.68,tar.r)+.45*smoothstep(.44,.36,tar.r),0.,.9);
-   float scuff=missing*fade*(1.-customBlock)*marking;
-   m=mix(m,vec3(0.,1.,0.),scuff);
+   missing=clamp(missing*.55+.5*smoothstep(.56,.68,tar.r)+.45*(1.-smoothstep(.36,.44,tar.r)),0.,.9);
+   // Tyres lift flakes on crossings. Apply opacity only once, including
+   // on thin, filtered edges where a second factor leaves a bright outline.
+   float flakes=smoothstep(.42,.70,missing+.18*tyreWear);
+   float scuff=mix(missing,flakes,.62*(1.-smoothstep(.025,.13,roadPixel)))*fade*(1.-customBlock);
+   m=mix(m,vec3(0.,1.,0.),scuff*marking);
    marking*=1.-scuff;
  }
 `

@@ -77,27 +77,28 @@ float groundNoise(vec2 p){
 const paverTone=`
 vec3 paverTone(vec3 c){return c*mix(1.3,.72,smoothstep(1.77,2.23,c.r/(c.g+.001)));}
 `
-// Asphalt laid in different years: strips along the avenue grid, each with its
-// own tone and some with a tarred joint. Within a few steps of the camera grit
-// and butts lie on it, each with a sunless side. Phones keep only the scan.
+// Only the old square has a fixed grid of joints. Street seams follow
+// their own carriageways in the wear mask.
 const pavingYears=device.mobile?`
  float _years=1.,_gap=0.;vec4 _speck=vec4(0.);`:`
  float _years=1.,_gap=0.;vec4 _speck=vec4(0.);
  if(m.g>.3){
-   vec2 lot=(camber+.22*(macro-.5))/vec2(23.,6.6);
-   lot.x+=groundHash(vec2(floor(lot.y),3.))*7.;
-   vec2 lotId=floor(lot),lotRim=(.5-abs(fract(lot)-.5))*vec2(23.,6.6);
-   float year=groundHash(lotId+11.),joint=min(lotRim.x,lotRim.y);
-   float jointPixel=.5*(length(stDx)+length(stDy));
-   _years=mix(.84,1.17,year);
-   // Some joints were poured with tar, others opened and filled with dust.
-   float poured=(1.-smoothstep(.018,.034+jointPixel,joint))*smoothstep(.25,.6,groundNoise(st*.8+21.)+.7*(tar.r-.5));
-   // The slabs of the old square have parted. Straw stands in the widest gaps.
-   _gap=oldSquare*(1.-smoothstep(.0,.05+.15*groundNoise(st*1.9),joint+.05*(tar.r-.4)))*smoothstep(.25,.5,groundNoise(st*.45+9.));
+   if(oldSquare>0.){
+     vec2 lot=(camber+.22*(macro-.5))/vec2(23.,6.6);
+     lot.x+=groundHash(vec2(floor(lot.y),3.))*7.;
+     vec2 lotId=floor(lot),lotRim=(.5-abs(fract(lot)-.5))*vec2(23.,6.6);
+     float year=groundHash(lotId+11.),joint=min(lotRim.x,lotRim.y);
+     float jointPixel=.5*(length(stDx)+length(stDy));
+     _years=mix(1.,mix(.92,1.08,year),oldSquare);
+     // Some joints were poured with tar, others opened and filled with dust.
+     float poured=(1.-smoothstep(.018,.034+jointPixel,joint))*smoothstep(.25,.6,groundNoise(st*.8+21.)+.7*(tar.r-.5));
+     // The slabs of the old square have parted. Straw stands in the widest gaps.
+     _gap=oldSquare*(1.-smoothstep(.0,.05+.15*groundNoise(st*1.9),joint+.05*(tar.r-.4)))*smoothstep(.25,.5,groundNoise(st*.45+9.));
+     _years*=1.-.5*oldSquare*poured*step(.42,fract(year*7.3))*min(1.,.05/(.02+jointPixel));
+   }
    // Spilt water and oil leave ragged dark blots, never two alike.
    float blot=groundNoise(st*vec2(.62,.47)+40.)*.62+groundNoise(st*2.6)*.26+groundNoise(st*8.)*.12;
-   _years*=1.-(.32+.08*oldSquare)*smoothstep(.62,.74,blot+.14*(tar.r-.5));
-   _years*=1.-.5*poured*step(.42,fract(year*7.3))*min(1.,.05/(.02+jointPixel));
+   _years*=1.-(.16+.24*oldSquare)*smoothstep(.62,.74,blot+.14*(tar.r-.5));
    if(camDist<17.){
      vec2 g=st*2.7,cellId=floor(g);
      float a=groundHash(cellId),b=groundHash(cellId+17.);
@@ -261,13 +262,16 @@ ${riverWater}
    vec2 s0=w0+w1,s1=w2+w3,p0=(q-1.+w1/s0)/maskSide,p1=(q+1.+w3/s1)/maskSide;
    vec3 ink=s0.y*(s0.x*textureGrad(map,p0,paintDx,paintDy).rgb+s1.x*textureGrad(map,vec2(p1.x,p0.y),paintDx,paintDy).rgb)
      +s1.y*(s0.x*textureGrad(map,vec2(p0.x,p1.y),paintDx,paintDy).rgb+s1.x*textureGrad(map,p1,paintDx,paintDy).rgb);
-   // A phone's mask holds a line in two thirds of a texel, so its edge wavers.
-   // A wider rim hides that and still beats the old glow.
-   float cut=maskSide>1000.?.42:.32,rim=.7*paintStep+(maskSide>1000.?.01:.05);
+   // A phone stores a stripe in 2/3 of a texel. Keep a soft transition
+   // across that range, including where a diagonal splits two texels.
+   float cut=maskSide>1000.?.42:.24,rim=.7*paintStep+(maskSide>1000.?.01:.079);
    marking=mix(smoothstep(cut-rim,cut+rim,min(min(ink.r,ink.g),ink.b)),marking,soft);
  }
  // White ink raises all three weights. Without this the rim of every line
  // showed grass and paving through the asphalt.
+ // Once the footprint spans a stripe, preserve fractional coverage.
+ float roadPixel=max(length(stDx),length(stDy));
+ marking=mix(marking,paint,smoothstep(.09,.32,roadPixel));
  m.rb-=paint;
  float water=smoothstep(.42,.85,min(m.r,m.b)-m.g);
 ${lawnRim}
@@ -290,14 +294,17 @@ ${lawnRim}
  // there. Drawn evenly, the lines looked like ink. At a distance the grain
  // averages out.
  if(tar.g>.01)tar.g*=mix(.3,1.35,smoothstep(.38,.62,tar.r))*(.45+.7*groundNoise(st*1.7));
- float cracked=tar.g*(.65+.35*smoothstep(.68,.4,macro));
+ // Stagger the two crack scales by local wear. The wide scan magnifies
+ // every hairline fourfold, so keep it faint outside the old forecourt.
+ float wearLevel=1.-smoothstep(.28,.66,macro);
+ float cracked=tar.g*mix(.18,.74,wearLevel);
  // Nobody has resurfaced the circus square: cracks run all over it, and the
  // wide read supplies the long poured seams of the 2016 panorama.
  float oldSquare=1.-smoothstep(70.,95.,length(st-vec2(1850.,490.)));
  cracked=max(cracked,oldSquare*min(1.,1.8*max(tar.g,.4*tarWide.g*smoothstep(.3,.6,tar.r))));
  // Carriageways carry a few long seams from the wide read and stay mottled:
  // bitumen worn grey, soot and old spills run into each other.
- cracked=max(cracked,(1.-oldSquare)*min(1.,1.7*tarWide.g)*smoothstep(.3,.5,tar.r));
+ cracked=max(cracked,(1.-oldSquare)*min(1.,1.7*tarWide.g)*smoothstep(.35,.57,tar.r)*(.08+.24*wearLevel));
  float mottle=groundNoise(st*.83+31.)*.34+groundNoise(st*2.9+5.)*.36+groundNoise(st*7.3)*.12+tar.r*.18;
  // The scan keeps a faint rim along its cracks: a lip crumbled to dry grit.
  float crumble=smoothstep(.012,.045,tar.g)*(1.-smoothstep(.06,.25,tar.g))*smoothstep(.75,.35,macro);
@@ -493,11 +500,16 @@ ${pavingYears}
  }
  // Tens of metres of uneven ageing on every page and at any distance, so
  // asphalt, paving and sod stop repeating once the close-up wear fades out.
- road*=tarTone;
+ // Keep the deliberately weathered circus square. On ordinary asphalt
+ // the scan sits over separate wheel bands, oil stains and repair masks.
+ // The upper end of the asphalt weight represents denser binder.
+ // Keep the fine aggregate but suppress the grid of unrelated patch years.
+ float sealed=smoothstep(.935,.998,m.g-max(m.r,m.b))*(1.-oldSquare);
+ road*=mix(1.,tarTone,mix(.70-.30*sealed,1.,oldSquare));
  // Trodden paving carries the same stains and hairlines, only fainter.
  foot*=mix(1.,tarTone,.5)*vec3(.9,.92,1.);
- road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide)*_years;
- road*=1.+.3*crumble*(1.-damp);
+ road*=mix(.74,1.17,macro)*mix(.87,1.1,macroWide)*mix(_years,1.,.84*sealed);
+ road*=1.+.3*crumble*(1.-damp)*(1.-.8*sealed);
  foot*=mix(.87,1.08,macro);
  ground*=mix(vec3(1.08,1.03,.86),vec3(.9,.98,1.03),.55*macroWide+.45*macro);
  vec3 _aprilLayers=vec3(0.);
@@ -532,7 +544,7 @@ ${pavingYears}
  road*=mix(vec3(1.),vec3(1.05,.99,.88),oldSquare*(1.-.6*damp));
  // Dust fills the seams of the old square, and weeds root in tufts here and
  // there. One even green along a whole seam read as olive paint.
- float rooted=max(_gap,max(oldSquare,.7*smoothstep(.52,.4,macro))*max(cracked,.6*crumble));
+ float rooted=max(_gap,oldSquare*max(cracked,.6*crumble));
  if(rooted>.01){
    float tuft=smoothstep(.6,.78,groundNoise(st*4.3))*smoothstep(.45,.6,groundNoise(st*.31+5.));
    vec3 straw=mix(vec3(.052,.072,.024),vec3(.15,.12,.058),smoothstep(.4,.62,tar.r));
@@ -679,6 +691,17 @@ ${pavingYears}
    float beachWeight=_beachWeight;
    vec2 beachUV=_beachUV;
    ${beachRelief}
+ }
+ // Reconstruct shallow relief in metres from existing masks. Convert the
+ // screen gradient to world XZ so rotating the camera cannot flip the lip.
+ float pitMask=smoothstep(.49,.75,min(_wear.r,_wear.g))*smoothstep(.10,.54,_wear.b);
+ float relief=(.009*_resurfaced-.012*_spall-.045*pitMask-.003*cracked+.0015*marking)
+   *smoothstep(.54,.92,m.g)*(1.-customBlock)*_fade;
+ vec2 rise=vec2(dFdx(relief),dFdy(relief));
+ float areaXZ=stDx.x*stDy.y-stDx.y*stDy.x;
+ if(abs(areaXZ)>1.e-9){
+   vec2 slope=(rise.x*vec2(stDy.y,-stDy.x)+rise.y*vec2(-stDx.y,stDx.x))/areaXZ;
+   grain-=clamp(slope,vec2(-.16),vec2(.16))*(1.-smoothstep(.07,.28,roadPixel));
  }
  grain*=1.-.33*_aprilLayers.x-.52*_aprilLayers.y+.18*_aprilLayers.z;
  // Shallow films smooth asphalt grain at grazing angles. Keep the

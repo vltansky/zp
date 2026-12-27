@@ -1,3 +1,4 @@
+import {sobornyiSection} from './places/terrain/sobornyiRoad.ts'
 import {quarter19Turnouts} from './quarter19.ts'
 import {isDrive,isRail,random} from './geography.ts'
 import {closeRoads} from './paths.ts'
@@ -26,6 +27,16 @@ export function finishFor(r:Road){
 
 const soft=new Set(['earth','compacted','gravel','sand'])
 export const looseRoad=(r:Road)=>soft.has(finishFor(r))
+
+// Select a treatment only after checking the mapped material. Never turn a
+// surveyed footway, bridge, gravel track or hand-built street into a road.
+export function asphaltProfile(r:Road,finish=finishFor(r)){
+  if(finish!=='asphalt'||r.footway||!isDrive(r))return
+  if(sobornyiSection(r))return 'avenue'
+  if(r.type==='service'&&r.w<5.4)return 'yard'
+  if(r.type==='trunk'||r.type==='primary'||r.type==='secondary')return 'arterial'
+  return 'local'
+}
 
 export function wheelOffsets(r:Road){
   if(!isDrive(r)||r.bridge||r.w<2.6)return []
@@ -79,7 +90,12 @@ export function pavementInk(r:Road){
     case 'concrete':
     case 'plates':
     case 'pavers':return '#0000eb'
-    case 'asphalt':return '#00ee00'
+    case 'asphalt':{
+      // Denser binder leaves less exposed soil in the ground mix. The
+      // shader also uses this continuous weight to soften generic stains.
+      const profile=asphaltProfile(r,'asphalt')
+      return profile==='avenue'?'#00ff00':profile==='arterial'?'#00f700':profile==='yard'?'#00d700':'#00ee00'
+    }
     default:return '#0000cf'
   }
 }

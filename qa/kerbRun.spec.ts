@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {distance,isDrive,type Edge} from '../src/geography.ts'
 import type {City,Point,Road} from '../src/types.ts'
-import {looseRoad} from '../src/roadFinish.ts'
-import {kerbRun,kerbStones} from '../src/kerbRun.ts'
+import {looseRoad,wheelOffsets} from '../src/roadFinish.ts'
+import {kerbRun,kerbStones,lanePath} from '../src/kerbRun.ts'
 
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 function edges(r:Road){
@@ -63,4 +63,36 @@ test('the full width of a kerb stays outside the lane even on long approaches to
       assert.ok(metres>=2*e.len-4*r.w,'approach missing on '+r.id)
     }
   }
+})
+
+test('lane and tyre offsets follow both banks through unequal legs and repeated nodes',()=>{
+  const r:Road={id:4,type:'primary',w:10,p:[[0,0],[90,0],[90,0],[90,15]]}
+  for(const k of [-2,.77,2]){
+    assert.deepEqual(lanePath(r,k),[[0,-k],[90+k,-k],[90+k,-k],[90+k,15]])
+  }
+  const loop:Road={...r,p:[[0,0],[35,0],[35,20],[0,20],[0,0]]}
+  const stripe=lanePath(loop,2)
+  assert.deepEqual(stripe[0],stripe.at(-1))
+  assert.deepEqual(stripe[0],[-2,-2])
+})
+
+test('wheel paths stay forward and hold lateral clearance through city bends',()=>{
+  let vertices=0,clipped=0
+  for(const r of city.roads)for(const shift of wheelOffsets(r)){
+    const path=lanePath(r,shift)
+    for(let i=1;i<path.length;i++){
+      const a=r.p[i-1],b=r.p[i],c=r.p[i+1],len=distance(a,b)
+      if(len<.01)continue
+      const dx=b[0]-a[0],dz=b[1]-a[1]
+      const along=(path[i][0]-path[i-1][0])*dx+(path[i][1]-path[i-1][1])*dz
+      assert.ok(along>=0,`reversed or invalid wheel path on ${r.id}`)
+      if(!c||distance(b,c)<.01)continue
+      const across=(dz*(path[i][0]-b[0])-dx*(path[i][1]-b[1]))/len
+      vertices++
+      if(Math.abs(across-shift)>.10)clipped++
+    }
+  }
+  // Tight corners deliberately narrow instead of folding back. On the
+  // current map 274 of 69,160 samples exceed 10 cm, down from 3,234.
+  assert.ok(clipped/vertices<.005,`${clipped} of ${vertices} tyre offsets clipped`)
 })

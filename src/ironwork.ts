@@ -32,7 +32,15 @@ function casting(lid:boolean,pair:boolean,slant:boolean){
     const scale=(.96+.04*rng())/(lid?1:Math.pow(c**8+s**8,.125))
     g.lineTo(c*w*scale,s*h*scale)
   }
-  g.closePath();g.fillStyle='#46413c';g.fill()
+  g.closePath();g.fillStyle='#393736';g.fill()
+  // Fine crushed stone around the casting, kept outside the metal face.
+  g.save();g.clip()
+  const chips=random(301+Number(pair))
+  for(let i=0;i<canvas.width*9;i++){
+    g.fillStyle=i%2?'#16181a7c':'#8a847955'
+    g.fillRect((chips()-.5)*canvas.width,chips()*320-160,1+chips()*5,1+chips()*4)
+  }
+  g.restore()
   if(lid){
     for(const [r,ink] of [[124,'#292523'],[118,'#8a7965'],[114,'#514942'],[103,'#171717'],[98,'#9a8772'],[94,'#504d48']] as const)circle(0,0,r,ink)
     g.save();g.beginPath();g.arc(0,0,90,0,Math.PI*2);g.clip()
@@ -64,7 +72,7 @@ function casting(lid:boolean,pair:boolean,slant:boolean){
   }
   g.globalCompositeOperation='source-atop'
   for(let i=0;i<canvas.width*31;i++){
-    g.fillStyle=['#d09c674f','#0f101153','#c1bcaf44','#8545226b'][i%4]
+    g.fillStyle=['#b680503c','#0f101153','#c1bcaf35','#85452246'][i%4]
     g.fillRect((rng()-.5)*canvas.width,rng()*320-160,1+rng()*3,1+rng()*3)
   }
   return canvas
@@ -79,7 +87,22 @@ function ironAtlas(){
   const map=uploadOnce(new T.CanvasTexture(sheet))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
   const material=new T.MeshStandardMaterial({map,alphaTest:.48,roughness:.79,metalness:.23,polygonOffset:true,polygonOffsetFactor:-1})
+  material.customProgramCacheKey=()=>'street-iron-relief'
   material.onBeforeCompile=shader=>{
+    // Bright ridges are polished by wheels. Use the existing print as a
+    // shallow height field and let the slots remain dark at grazing angles.
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        float ridge=smoothstep(.035,.24,diffuseColor.g);
+        roughnessFactor=mix(.91,.45,ridge);
+      `)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+        vec3 axisX=cross(sy,normal),axisY=cross(normal,sx);
+        float detIron=dot(sx,axisX);
+        vec3 tiltIron=dFdx(ridge)*axisX+dFdy(ridge)*axisY;
+        normal=normalize(normal-.0025*sign(detIron)*tiltIron/max(abs(detIron),1.e-6));
+      `)
     shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
       #include <color_vertex>
       #ifdef USE_INSTANCING_COLOR

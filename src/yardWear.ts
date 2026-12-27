@@ -9,6 +9,10 @@ type Mark={depth:number;x:number;z:number;u:number;v:number;rim:Point[];cracks:P
 export function yardMarks(r:Road){
   const marks:Mark[]=[]
   if(r.type!=='service'||r.w<3||r.w>=5.4||r.footway||!isDrive(r)||finishFor(r)!=='asphalt')return marks
+  // Neighbouring OSM ids often differ by one. Mix the id before the first
+  // draw so adjacent drives don't all start with the same state of repair.
+  const keep=random(Math.imul(r.id,0x9e3779b1)),age=keep()
+  if(age<.30)return marks
   // Separate streams preserve the location and outline of every old patch.
   const roll=random(r.id),small=random(r.id^0x3ac1562d),depth=random(r.id^0x726fab31)
   let next=2+roll()*7
@@ -42,7 +46,9 @@ export function yardMarks(r:Road){
     }
     next-=len
   }
-  return marks
+  // Keep clusters on rough drives and isolated defects on the rest. Filter
+  // after replay so the ground mask and suspension retain identical outlines.
+  return age<.75?marks.filter(()=>keep()<.32):marks
 }
 
 // Cache only the broken rims for driven roads. Sample the same star-shaped
