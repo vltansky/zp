@@ -12,6 +12,8 @@ import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
+import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
+import {withSerikova} from './places/scenery/serikovaPlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCentre} from './centre/plan.ts'
 import {inGlade,withOakGlade} from './oakGlade/plan.ts'
@@ -289,7 +291,7 @@ export class World {
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
     city=withIslandBanks(withLanes(city))
-    city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(city)))))))))))))
+    city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)

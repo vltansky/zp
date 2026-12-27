@@ -250,7 +250,7 @@ async function start(){
     const top=world.height(x,z)
     return y<top-.1&&world.wet(x,z,y)?top:undefined
   }
-  const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)
+  const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)||player.carSolid(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   if(gentle)await resumeLater()
@@ -263,7 +263,7 @@ async function start(){
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
   if(gentle)await resumeLater()
-  const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r)||stands.length>0&&parked(x,z,r))
+  const trams=new Trams(world,(x,z,r)=>traffic.obstacle(x,z,r)||foot.obstacle(x,z,r)||loose.obstacle(x,z,r)||player.carSolid(x,z,r)||stands.length>0&&parked(x,z,r))
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
   // anything: a follower's traffic is the host's poses.
@@ -390,7 +390,7 @@ async function start(){
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
   if(drifts)player.drift=drifts.depth
-  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||player.carSolid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -497,7 +497,7 @@ async function start(){
     player.drive=moving.drive;player.pitch=moving.pitch;player.yaw=moving.yaw
     player.x=moving.x;player.z=moving.z;player.y=moving.y
     if(player.free(player.x,player.z)){
-      if(!moving.drive)player.resumeWalk(moving)
+      if(!moving.drive){player.resumeWalk(moving);player.keepCar(moving)}
       player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
     }else if(!moving.drive){
       jump(boot,view)

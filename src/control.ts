@@ -869,6 +869,7 @@ export class Controls{
       }else{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
+        if(!car&&player.byCar){el('mode').click();return}
         if(!car||!boardPlayer(player,car)){this.toast('Підійдіть до відчинених дверей на зупинці');return}
         telemetry?.used('ride','bus')
         atlas.goal=undefined;this.release()
@@ -946,6 +947,10 @@ export class Controls{
       }else if(!player.toggle())this.toast('Щоб сісти в авто, знайдіть просторіше місце')
       // A second toggle can restore the original mode before another frame.
       else if(atlas.walk)atlas.goal=undefined
+      if(player.waiting&&!this.shownWaiting){
+        this.shownWaiting=true
+        this.toast('Авто чекає тут. '+(this.touch?'Підійдіть до нього, щоб сісти':'F або Enter біля нього — сісти, здалеку F викликає авто'),4200)
+      }
       this.mode()
     }
     this.mode()
@@ -1050,6 +1055,8 @@ export class Controls{
         // Y and B were separate keys once. They still work, nothing names them.
         if(e.code==='KeyE'||e.code==='KeyY'||e.code==='KeyB'){this.act();return}
         if(e.code==='KeyF'){el('mode').click();return}
+        // Many players reach for Enter at the door of a car (#225).
+        if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar)&&!target?.closest?.('button,a')){el('mode').click();return}
         if(e.code==='KeyO'){
           // A press takes a drag, a long one throws the cigarette away.
           clearTimeout(this.tossing)
@@ -1193,6 +1200,7 @@ export class Controls{
   private taught=false
   private paddle?:ReturnType<typeof swimSound>
   private clubAction?:string
+  private shownWaiting=false
   private tossing=0
   // What the action key does now. The prompt on the screen names the same.
   private near?:'ride'|'sit'
@@ -1387,7 +1395,8 @@ export class Controls{
     }
     const offer=this.vessels?.offer
     const said=this.rides?.label??offer??(car?undefined:this.talk?.offer)
-    if(said){ride.hidden=false;this.shown.html('ride',said+' <kbd>E</kbd>')}
+    const own=!said&&!car&&p.byCar
+    if(said||own){ride.hidden=false;this.shown.html('ride',said?said+' <kbd>E</kbd>':'Сісти в авто <kbd>F</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()

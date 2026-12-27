@@ -12,7 +12,7 @@ import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from '.
 import {sendBudget} from './sendBudget.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {npcSync} from './npcSync.ts'
-import {hud,roster,type Link} from './cityHud.ts'
+import {hud,players,roster,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
@@ -100,7 +100,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Last snapshot time per broadcasting player, on the performance clock.
   const hosts=new Map<string,number>()
-  let hosting=false,npcSeq=0,lastNpc=0
+  let hosting=false,npcSeq=0,lastNpc=0,greeted=false
   // The earliest nearby player who is already broadcasting leads. Anyone with
   // a later player nearby and no leader broadcasts. A bus ride keeps its own
   // simulation because the trip follows a local vehicle.
@@ -231,6 +231,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       interval=typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
       show('online')
       settle()
+      if(!greeted){
+        greeted=true
+        const others=peers.size-1,keys=ui.touch?'':' Tab — хто в місті, T — чат.'
+        ui.toast((others?'Ви у спільному місті, зараз '+players(peers.size)+'.':'Це спільне місто: інші гравці з’являться тут самі.')+keys,6500)
+      }
     }else if(event.type==='join'){
       roster(peers,event,self)
       if(socket)show()

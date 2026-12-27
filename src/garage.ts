@@ -149,16 +149,33 @@ function createGarageController(
   const discs=playerDiscs()
   car.add(choices[active],shade,lights.group,flame.group,discs.mesh)
   let lamps:ReturnType<typeof driverLamps>|undefined
+  // The parked car reads everything but its own standing pose from the player.
+  let place:Player['waiting'],still:Player|undefined
+  const parked=(p:Player)=>{
+    const at=p.waiting
+    if(!at)return
+    if(at!==place||!still)still=Object.assign(Object.create(p) as object,{...at,drive:true,speed:0,side:0,steer:0,dive:0,lean:0,braking:false,handbrake:true}) as Player
+    place=at
+    return still
+  }
+  const show=(seat:boolean)=>{
+    lights.group.visible=seat
+    const driver=choices[active].children.find(o=>o.name==='Seated driver')
+    if(driver)driver.visible=seat
+  }
+  let driven:boolean|undefined
   return {car,
-    frame(p:Player,visible:boolean,dt:number,road:Surface){
+    frame(player:Player,visible:boolean,dt:number,road:Surface){
+      const p=player.drive?player:parked(player)??player
       const classic=getClassic()
       const target=p.model===0?(classic?0:active):(slots[p.model-1]?p.model:active)
       if(active!==target){
         // Keep inactive models out of the reflection and shadow passes.
-        car.remove(choices[active],shade,lights.group,flame.group);active=target;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0
+        car.remove(choices[active],shade,lights.group,flame.group);active=target;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0;driven=undefined
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
+      if(driven!==player.drive){driven=player.drive;show(driven)}
       // Blurred rims cover the capped spin at speed (wheelBlur.ts).
       const spin=spinSpeed(p.speed)
       const nine=getNine()
@@ -173,7 +190,7 @@ function createGarageController(
       const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
       const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height
       const {twist}=support
-      lights.frame(p,pitch,bank)
+      if(driven)lights.frame(p,pitch,bank)
       lights.group.position.y=height
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
       flame.frame(p,dt)

@@ -1,5 +1,5 @@
 {
- "reason": "The center's low blocks are brick with their real window spacing and balconies: about 0.5 MB more geometry",
+ "reason": "Winter scenery, people and the Naholenka and mill buildings add code; the last of it is 47 KB",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -49,9 +49,9 @@
   },
   "files": {
    "numbers": {
-    "code": 12.8,
-    "map": 18.8,
-    "media": 11,
+    "code": 13.2,
+    "map": 19,
+    "media": 11.3,
     "model": 26.5
    }
   },

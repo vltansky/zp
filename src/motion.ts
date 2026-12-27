@@ -26,6 +26,8 @@ export const jumpFeel={coyote:.12,buffer:.14,release:2.1,hang:.9,hangGravity:.55
 // Rise over run that feet still follow downhill, about 60°. A kerb or a wall
 // drops away faster and is a fall.
 const steepest=1.7
+// Metres from the player at which a car left standing is forgotten.
+const leftBehind=300
 // A vehicle target whose push also takes the touching probe point.
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
@@ -127,6 +129,29 @@ export class Player extends Handling {
     this.y=this.world.ground(x,z,this.y)
     this.pitch=0
     return true
+  }
+  // The car waits where the player got out of it (#225). A jump or a long walk
+  // leaves it behind, and then the car key brings it again.
+  private left?:{x:number;y:number;z:number;yaw:number}
+  get waiting(){
+    const c=this.left
+    if(this.drive||!c)return
+    if(Math.hypot(c.x-this.x,c.z-this.z)>leftBehind)this.left=undefined
+    return this.left
+  }
+  /** Take over the car another player object left, during the early drive. */
+  keepCar(from:Player){this.left=from.waiting}
+  get byCar(){
+    const c=this.waiting
+    if(!c||this.inClub||this.passage||this.trip||this.ride||this.swim||this.roof||this.craft?.active)return false
+    return Math.abs(c.y-this.y)<1.6&&this.carSolid(this.x,this.z,1.5)
+  }
+  carSolid(x:number,z:number,r:number){
+    const c=this.waiting
+    if(!c)return false
+    const s=Math.sin(c.yaw),o=Math.cos(c.yaw),dx=x-c.x,dz=z-c.z
+    const t=clamp(dx*s-dz*o,-1.3,1.3)
+    return Math.hypot(dx-t*s,dz+t*o)<.86+r
   }
   passage?:Walkway
   belowStreet=false
@@ -233,6 +258,8 @@ export class Player extends Handling {
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
+      const {x,y,z,yaw}=this
+      this.left=undefined
       this.drive=false
       // The doors first, then the tailgate and the bonnet. A door against a
       // fence or a wall may open onto a gap with no way out.
@@ -242,7 +269,15 @@ export class Player extends Handling {
       // The seat itself is last. The car got here, so its driver can walk back.
       const spot=free.find(([x,z])=>leads((a,b)=>this.free(a,b,false,0,true),x,z))??free.at(-1)
       if(spot)[this.x,this.z]=spot
+      if(this.x!==x||this.z!==z)this.left={x,y,z,yaw}
     }else{
+      const own=this.byCar?this.left:undefined
+      this.left=undefined
+      if(own&&this.free(own.x,own.z,true,own.yaw)){
+        this.x=own.x;this.z=own.z;this.yaw=own.yaw;this.drive=true
+        this.y=this.world.ground(own.x,own.z,own.y,true);this.pitch=-.035
+        return true
+      }
       const loc:Point=[this.x,this.z]
       const {edge,d,q}=this.world.street(...loc,false,true)
       let a=this.yaw

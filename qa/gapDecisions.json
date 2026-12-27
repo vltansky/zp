@@ -84,6 +84,8 @@
   {"id": 27317907, "name": "Площадка школы № 25", "p": [2332, 1827], "status": "drawn", "why": "docs/places/centre-gaps.md"},
   {"id": 11803405, "name": "Стадион «Строитель»", "p": [2265, 265], "status": "drawn", "why": "docs/places/centre-gaps.md"},
   {"id": 10029653, "name": "Подстанция «ЛБ-2»", "p": [2355, 400], "status": "drawn", "why": "docs/places/centre-gaps.md"},
-  {"id": 5996347, "name": "Станция «174 км»", "p": [330, -595], "status": "drawn", "why": "docs/places/centre-gaps.md"}
+  {"id": 5996347, "name": "Станция «174 км»", "p": [330, -595], "status": "drawn", "why": "docs/places/centre-gaps.md"},
+  {"id": 161907453, "name": "Подземный переход у Базарной", "p": [5584, 4442], "status": "open", "why": "магазины над ним нарисованы, спуск внутри них на снимках не виден, docs/places/anholenko.md"},
+  {"id": 379448270, "name": "Живая изгородь, балюстрада и сад у особняка Коопа", "p": [5785, 5395], "status": "open", "why": "видны на панораме 2016 года, docs/places/serikova.md"}
  ]
 }

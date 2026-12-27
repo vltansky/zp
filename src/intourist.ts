@@ -1,4 +1,5 @@
 import {Face,hash,type Batches,type Vertex} from './masonry.ts'
+import {glassSheet as sheet} from './glassSheet.ts'
 import type {Elevation,Point} from './types.ts'
 
 // The hotel on Festival Square as the August 2016 panoramas show it: yellow
@@ -9,13 +10,6 @@ const floors=9,storey=2.89,stone=0xe3cf93,pier=0x8b6952,green=0x93c7a0,steel=0x1
 const towerLift=30
 const tower=floors*storey
 
-/** Reflective blue sheet. Samples a clear patch of the shared glass atlas. */
-function sheet(f:Face,x:number,y:number,w:number,h:number,d:number,tint:number){
-  const buf=f.batches.glass,u=2.18/4,v=1-2.6/4,s=.04
-  f.vertex(buf,[x-w/2,y,d],tint,u,v);f.vertex(buf,[x+w/2,y,d],tint,u+s,v)
-  f.vertex(buf,[x+w/2,y+h,d],tint,u+s,v+s);f.vertex(buf,[x-w/2,y+h,d],tint,u,v+s)
-  buf.quad()
-}
 /** Curtain wall of the podium, about 2.4 m wide panes in six rows. */
 function glazing(f:Face,bottom:number,base:number,lod:number){
   const w=f.length,m=w/2,n=Math.max(2,Math.round(w/2.4)),bay=w/n,foot=base-8.3,row=(base-foot)/6
