@@ -93,8 +93,9 @@ try{
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('Seated driver')?.visible))
     assert.ok(await page.evaluate(()=>sim.car.getObjectByName('WheelFrontLeft')?.visible))
   }
-  await press('e')
-  assert.ok(await page.evaluate(()=>!sim.player.drive&&!sim.car.visible&&!sim.walker.body.visible),'E exits the car on launch into first person')
+  await press('f')
+  assert.ok(await page.evaluate(()=>sim.player.byCar&&sim.car.visible&&!sim.walker.body.visible
+    &&sim.car.getObjectByName('Seated driver')?.visible===false),'F leaves the empty car visible in first person')
   await visitPlace(page)
   const start=await status()
   assert.ok(start.free&&await page.evaluate(()=>Math.hypot(sim.city.places[0].p[0]-sim.player.x,sim.city.places[0].p[1]-sim.player.z)<.05),'The Places menu returns to the walkable home position')

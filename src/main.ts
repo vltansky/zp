@@ -450,7 +450,7 @@ async function start(){
     // Match it before warming the visible materials and reflections.
     if(!moving.drive){cam.fov=drive.shared?.lens()??62;cam.updateProjectionMatrix()}
     const obscured=frameCamera(moving,false,0)
-    garageFleet.frame(moving,!obscured,0,road)
+    garageFleet.frame(moving,!moving.drive||!obscured,0,road)
     cam.updateMatrixWorld()
     showSpans(moving.x,moving.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
@@ -889,7 +889,8 @@ async function start(){
     drifts?.frame(cam.position)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
-    garageFleet.frame(p,!traffic.worn&&(seated||!obscured),ui.paused?0:dt,road)
+    // First person hides the walker, but the parked car stays in the world.
+    garageFleet.frame(p,!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook,ui.rides?.seat?.place)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)

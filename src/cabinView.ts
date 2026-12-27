@@ -43,12 +43,12 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     }
     return set
   }
-  const seat=(set:Fit|undefined,inside:boolean)=>{
+  const seat=(set:Fit|undefined,inside:boolean,occupied=true)=>{
     if(!set)return
     if(set.floor)set.floor.mesh.geometry=inside?set.floor.inside:set.floor.outside
     if(set.dash)set.dash.group.visible=inside
     set.screen.glass.visible=inside
-    for(const o of set.hidden)o.visible=!inside
+    for(const o of set.hidden)o.visible=!inside&&(occupied||o.name!=='Seated driver')
     // The tint that hides the cabin from the street would dim it from within.
     for(const m of set.panes)m.opacity=inside?.1:paneTint
   }
@@ -68,7 +68,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       applied=0
     }
     if(!inside&&!wiping){
-      if(shown){seat(shown,false);shown.screen.frame.visible=false;shown=undefined}
+      if(shown){seat(shown,false,p.drive);shown.screen.frame.visible=false;shown=undefined}
       return
     }
     const set=fit(p.model,inside)
