@@ -54,6 +54,18 @@ test('every model is finite, stays near its ground plan and gets lighter with di
     for(const lod of [0,1,2]){
       const b=batches()
       assert.equal(shell({b,building,ring,top,y:0,bottom:-1,lod,cap,elevation:()=>0}),true)
+      if(id===plan.pavilionIds[0]){
+        // This pavilion has no generic shop room. Require the full
+        // sign and both full-height door panes in its own shell.
+        assert.equal(b.sign.positions.length,'МЕБЛІЙОН'.length*4*3)
+        const p=b.glass.positions
+        let doors=0
+        for(let k=0;k<p.length;k+=12){
+          const width=Math.hypot(p[k+3]-p[k],p[k+5]-p[k+2])
+          if(Math.abs(width-.84)<.01&&Math.abs(p[k+7]-p[k+1]-2.3)<.01)doors++
+        }
+        assert.ok(doors>=2,'double glass doors at detail '+lod)
+      }
       let triangles=0
       for(const batch of Object.values(b) as {positions:number[];indices:number[]}[]){
         triangles+=batch.indices.length/3

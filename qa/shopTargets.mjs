@@ -42,11 +42,12 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 //   MyBay: sobornyi153Courtyard.ts redraws the yard wall of 153 from the 2013 photos (4f454cc).
 //   Сільпо: places/silpoKyiashka.ts signs its portals, the ground floor has painted fruit panels (81fdfaa).
 //   Корчма: khortytsia/horseTheatre log tavern behind the palisade.
+//   МЕБЛІЙОН: anholenko.ts draws glass sheets and the sign over its double doors (d01be965).
 // The two beach cafes use the pavilion shell and its own glazed bays (centralBeach.ts).
 const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
   [129558894,129558894],[4695440090,163559971],[4178302799,164367202],
-  [102131678,102131678],[431675257,431675257]])
+  [102131678,102131678],[431675257,431675257],[300567272,300567272]])
 // easternBlock and metal17aFront own these two signs. Synthetic node
 // numbers shift with catalogue order, so match the venue and its building.
 const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
