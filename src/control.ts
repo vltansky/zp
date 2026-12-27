@@ -276,6 +276,9 @@ export class Controls{
     <h4>Радіо</h4>
     <label>Станція<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
+    <section role="tabpanel" id="pane-summer" aria-labelledby="tab-summer"><h3>Літо з друзями</h3>
+      <div id="summerCard"></div>
+    </section>
     <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
     <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>

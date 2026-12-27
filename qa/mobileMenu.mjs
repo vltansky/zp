@@ -39,7 +39,7 @@ const phones=[
   {name:'390x844',width:390,height:844,insets:{top:47,bottom:34}},
   {name:'320x568',width:320,height:568}
 ]
-const tabs=['world','places','transport','controls','settings']
+const tabs=['world','places','transport','summer','controls','settings']
 
 // Everything wrong with the open section. `insets` are the cutouts.
 const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
@@ -103,6 +103,8 @@ await withBrowser(async browser=>{
       assert.equal(await page.locator('#tab-'+tab).getAttribute('aria-selected'),'true')
       await still()
       assert.deepEqual(await faults(page,insets),[],name+' '+tab)
+      assert.equal(await page.locator('#summerCard').isVisible(),tab==='summer')
+      if(tab==='summer')await page.locator('#summerCard button').first().waitFor()
       await shot(page,dir,name+'-'+tab)
     }
     // A section opens at its heading, even after a long one was scrolled.

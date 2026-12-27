@@ -5,6 +5,7 @@ export const tabs=[
   {id:'world',icon:'sun',label:'Погода і час',short:'Погода'},
   {id:'places',icon:'map',label:'Місця',short:'Місця'},
   {id:'transport',icon:'car',label:'Транспорт і камера',short:'Транспорт'},
+  {id:'summer',icon:'friends',label:'Літо з друзями',short:'Друзі'},
   {id:'controls',icon:'keys',label:'Керування',short:'Керування'},
   {id:'settings',icon:'settings',label:'Налаштування',short:'Налаштування'}
 ] as const

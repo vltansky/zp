@@ -16,13 +16,10 @@ const storage='zp-summer-memories'
 export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=>string,display:(name:string)=>string,
   position:(name:string)=>Rider|undefined,allowed:(name:string)=>boolean,send:(text:string)=>number){
   const menu=document.querySelector<HTMLDialogElement>('#settings')
-  const entry=document.createElement('button'),card=document.createElement('section')
-  entry.id='summer'
-  entry.setAttribute('aria-controls','summerCard')
-  card.id='summerCard'
-  card.hidden=true
-  menu?.querySelector('#seasons')?.after(entry,card)
-  let game:Pair|undefined,online=false,open=false,timeout=0,clock=0,flight=0
+  const entry=menu?.querySelector<HTMLButtonElement>('#tab-summer')
+  const pane=menu?.querySelector<HTMLElement>('#pane-summer')
+  const card=pane?.querySelector<HTMLElement>('#summerCard')??document.createElement('div')
+  let game:Pair|undefined,online=false,timeout=0,clock=0,flight=0
   let pending:{id:number,peer:string,done:()=>void}|undefined
   let day=trip(),props:ReturnType<typeof picnic>|undefined
   let memories=0
@@ -92,7 +89,6 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     props=undefined
     pending=undefined
     game=next
-    if(!next||next.phase==='invite')open=false
     flight=0
     day=trip()
     if(next?.phase==='together'){
@@ -110,11 +106,13 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
   }
   function draw(){
     clearInterval(clock)
-    entry.hidden=!online
-    card.hidden=!online||!open
-    entry.setAttribute('aria-expanded',String(!card.hidden))
-    card.replaceChildren()
     const g=game
+    const invited=g?.phase==='invite'
+    entry?.classList.toggle('invited',invited)
+    entry?.setAttribute('aria-label',invited?'Літо з друзями · Запрошення':'Літо з друзями')
+    if(entry)entry.dataset.short=invited?'Запрошення':'Друзі'
+    card.replaceChildren()
+    if(!menu?.open||!pane||pane.hidden)return
     function button(label:string,fn:()=>void){
       const b=document.createElement('button')
       b.textContent=label
@@ -129,8 +127,10 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
       card.append(el)
       return el
     }
-    entry.textContent='☀ Літо з друзями'+(g?.phase==='invite'?' · Запрошення':'')+(open?'  ▴':'  ▾')
-    if(card.hidden)return
+    if(!online){
+      line('Щоб запросити друга, приєднайтеся до спільного міста.')
+      return
+    }
     if(!g){
       line('Пікнік на Дніпрі','strong')
       line('Заробіть на продукти, приготуйте вечерю й відкладіть на море. Або просто покидайте м’яч.')
@@ -193,7 +193,7 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     const tip=line('','small')
     const step=n<7?button(tasks[side][n],()=>{if(!reason())signal(g,'step'+n)}):undefined
     const tickets=done&&!day.packed?button('Два квитки до моря · 40 ₴',()=>{if(ticketOffice())signal(g,'tickets')}):undefined
-    if(!day.packed)button('Маршрут',()=>{if(route(target)){open=false;draw()}})
+    if(!day.packed)button('Маршрут',()=>{if(route(target))menu.close()})
     if(day.packed)line('✓ Запоріжжя I   →   Море   ·   2 місця','strong')
     if(done&&day.packed)line('Квитки в альбомі. Залишайтеся на пляжі або вирушайте у місто.')
     const pass=side===day.passes%2?button('Передати м’яч',()=>{if(canPass())signal(g,'pass'+day.passes)}):undefined
@@ -228,8 +228,11 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     }
     update();clock=window.setInterval(update,350)
   }
-  entry.onclick=()=>{entry.blur();open=!open;draw()}
-  menu?.addEventListener('close',()=>{open=false;draw()})
+  if(menu&&pane){
+    const visibility=new MutationObserver(draw)
+    visibility.observe(menu,{attributes:true,attributeFilter:['open']})
+    visibility.observe(pane,{attributes:true,attributeFilter:['hidden']})
+  }
   return {
     status(enabled:boolean){
       online=enabled
