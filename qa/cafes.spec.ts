@@ -233,3 +233,12 @@ test('Bellini and Toki fit between the square columns of Sobornyi 186-A',()=>{
     assert.ok(x+front.width/2<(id==='bellini'?inner:outer)-.55,id+' right jamb')
   }
 })
+
+test('photo entrances remain aligned with the doors used by pavement planning',()=>{
+  for(const id of ['ohara','meet-street','presto']){
+    const {front}=fronts.get(cafeKey(cafes.find(c=>c.id===id)!))!
+    assert.equal(shopDoor(front),id==='meet-street'?front.center+front.width/2-.94:front.center,id)
+  }
+  assert.equal(fronts.get(622289926)?.front.name,'Кафе')
+  assert.equal(fronts.get(4045566297)?.front.name,'Presto')
+})

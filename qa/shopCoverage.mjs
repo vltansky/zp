@@ -126,7 +126,7 @@ await withBrowser(async browser=>{
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
   for(const [id,name] of [[1383635459,'Токи'],[49046997,'KINTO'],[92417267,'Coffee Life'],[92417267,'Львівська майстерня шоколаду']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,126)
+  assert.equal(report.brands,127)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])

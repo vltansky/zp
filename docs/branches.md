@@ -108,11 +108,11 @@ JS
 | проспект Моторобудівників | — | [355061477](https://www.openstreetmap.org/way/355061477) · [узел 9430357514](https://www.openstreetmap.org/node/9430357514) | 6404.8 / 3402.6 | Перенос | — |
 | проспект Металургів | — | [1464310031](https://www.openstreetmap.org/way/1464310031) · [узел 11169822311](https://www.openstreetmap.org/node/11169822311) | -396.5 / -898.9 | Перенос | — |
 
-## MAVRA PIZZA · 1
+## Presto · 1
 
 | Ближайшая дорога | № дома | Карта | X / Z, м | Основание | Камера |
 | --- | --- | --- | --- | --- | --- |
-| Соборний проспект | 158 | [6368086](https://www.openstreetmap.org/way/6368086) · [узел 4045566297](https://www.openstreetmap.org/node/4045566297) | 2467.3 / 1398.5 | Перенос с №147, фото 6 | `branch512` |
+| Соборний проспект | 158 | [6368086](https://www.openstreetmap.org/way/6368086) · [узел 4045566297](https://www.openstreetmap.org/node/4045566297) | 2467.3 / 1398.5 | [Вход, декабрь 2016](cafes.md) | `branch512` |
 
 ## Lviv Croissants · 1
 

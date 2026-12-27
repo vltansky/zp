@@ -1,3 +1,4 @@
+import {prospectCafe} from './prospectCafes.ts'
 export {streetBlocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
 import {flyFlag} from './flagCloth.ts'
 import {twelve,weekend,dining} from './stalevarivWindows.ts'
@@ -209,6 +210,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=front.unsigned?{chain:undefined,kind:'general',index:0}:style
   if(front.portal)return twelve(f,front,y,near)
+  if(cafe?.id==='meet-street'||cafe?.id==='ohara')return prospectCafe(f,front,y,index,near,cafe.id==='ohara')
   if(cafe?.id==='weekend')return weekend(f,front,y,near)
   if(cafe?.id==='asia'||cafe?.id==='boroda')return dining(f,front,y,near,cafe.id==='asia')
   if(cafe?.id==='la-rose')return laRose(f,front,y,index,near)
@@ -314,7 +316,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     else pharmacy149(f,x,y+lintel,w,h,d,near,design==='discount149')
   }
   // Under low balconies only the fitted terrace roofs clear the fascia.
-  const awning=wood&&!chain&&venue?.id!=='villaggio'&&venue?.id!=='surprise'&&venue?.id!=='vulkan'&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki'||venue?.id==='khutorok')
+  const awning=wood&&!chain&&venue?.id!=='tyrlo'&&venue?.id!=='villaggio'&&venue?.id!=='surprise'&&venue?.id!=='vulkan'&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki'||venue?.id==='khutorok')
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.

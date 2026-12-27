@@ -33,6 +33,11 @@ function windowBay(f:Face,unit:Unit,y:number,seed:number,lod:number){
   if(unit.sign==='ЦЕНТР'){
     f.text(unit.sign,x,y+h+.206,.41,d+.052,0xffffff)
     f.text('міжнародних перевезень та туризму',x,y+h+.026,.177,d+.052,0xffffff)
+  }else if(style?.chain?.id==='presto'){
+    chainFront(f,style.chain,x,y+h,w-.02,.64,d,!lod)
+    // Narrow tiled canopy below the orange lettering in the entrance photo.
+    f.box(x,y+h-.14,3.47,.14,d+.31,.35,0x813e31)
+    if(!lod)for(let i=-10;i<=10;i++)f.box(x+i*.16,y+h-.14,.04,.14,d+.33,.035,0xaa6654)
   }else if(style?.chain){
     chainFront(f,style.chain,x,y+h,w-.02,.64,d,!lod)
   }else if(caption){
@@ -41,7 +46,7 @@ function windowBay(f:Face,unit:Unit,y:number,seed:number,lod:number){
     f.text(caption,x,y+h+((lobby?.89:.64)-size)/2,size,d+.052,ink,ink===0xfff6dc)
   }
   f.lightStrip(x,y+h-.068,w-.08,.043,d+.042,cafe||coffee?0xffac59:ice)
-  if((cafe||coffee)&&style?.chain?.id!=='mavra'){
+  if((cafe||coffee)&&style?.chain?.id!=='presto'){
     const fabric=cafe?0x41542d:seed%2?0x984332:0x146564
     const count=lod===2?1:Math.ceil(w/.39)|1
     for(let i=0;i<count;i++){

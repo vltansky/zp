@@ -15,10 +15,13 @@ export function isFlagman(source:Frontage['source']):boolean {
 }
 
 export function shopDoor(shop:Frontage):number {
-  if(shop.portal||cafeFor(shop.source)?.id==='weekend')return shop.center
+  const venue=cafeFor(shop.source)?.id
+  if(venue==='ohara'||venue==='presto')return shop.center
+  if(venue==='meet-street')return shop.center+shop.width/2-.94
+  if(shop.portal||venue==='weekend')return shop.center
   // The paving and terrace generator need the same right-hand entrance as the steps.
-  if(cafeFor(shop.source)?.id==='la-rose')return shop.center+shop.width*.23
-  if(cafeFor(shop.source)?.id==='espressio')return shop.center+shop.width/2-1.12
+  if(venue==='la-rose')return shop.center+shop.width*.23
+  if(venue==='espressio')return shop.center+shop.width/2-1.12
   if('node' in shop.source&&shop.source.node===bookshop.node)return shop.center-shop.width/2+bookshop.door
   if('node' in shop.source&&shop.source.node===pliatskyNode)return pliatskyDoor(shop.center,shop.width)
   if('node' in shop.source&&shop.source.node===towerRetail.allo.node)return towerRetail.allo.door

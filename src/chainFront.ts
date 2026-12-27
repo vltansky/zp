@@ -8,6 +8,14 @@ export function poster(f:Face,id:Print,x:number,y:number,w:number,h:number,depth
 
 export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number,span:number){
   const id=chain.id
+  if(id==='francua'){
+    const at=door+1.23
+    f.panel(at,y+.43,.7,.93,.394,0x8a5832)
+    f.panel(at,y+.465,.63,.86,.397,0x283430)
+    f.text('КРУАСАНИ',at,y+1.08,.12,.405,0xfff3cc)
+    f.text('ХОТ-ДОГИ',at,y+.9,.12,.405,0xfff3cc)
+    for(let i=0;i<3;i++)f.panel(at,y+.6+i*.078,.4-i*.07,.013,.404,0xfff3cc)
+  }
   const accent=id==='anc'||id==='capital'?0xfcd02f:id==='dnipro'?0xff5824:id==='gold'?0x782a39:undefined
   if(accent){
     for(const side of [-1,1])f.box(door+side*.666,y+.18,.061,lintel-.18,.364,.06,accent)

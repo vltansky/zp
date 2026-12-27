@@ -74,7 +74,7 @@ function plan(world:World){
       }
       const row=units(b.id,length,shopfronts.get(b)?.get(a)??[])
       for(const [i,unit] of row.entries()){
-        const seed=b.id+i,coffee=cafeBay(unit,seed),pizza=unit.name==='Мавра Піца'
+        const seed=b.id+i,coffee=cafeBay(unit,seed),pizza=unit.name==='Presto'
         if(coffee||pizza){
           if(unit.w>5)for(const side of [-1,1]){
             const p=at(unit.x+side*unit.w*.32,2.41)

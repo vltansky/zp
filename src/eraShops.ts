@@ -192,6 +192,9 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    // The side entrance at 153 was an unnamed cafe in the period.
+    // Рандеву was added in 2026 and the directory puts it at Stalevariv 15.
+    if(i.node===622289926&&i.retail==='cafe')return {...i,name:'Кафе',fascia:{width:3.85,tone:0x483327}}
     // The 2015 donation ledger identifies the branch. Keep the mapped
     // entrance and the original anonymous bay width at Sobornyi 228.
     if(i.node===705716127&&i.retail==='pharmacy')return {...i,name:'Народная аптека',fascia:{width:3.46,tone:0xfffdf4}}

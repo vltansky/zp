@@ -50,6 +50,8 @@ const mallSigns=[
   {id:'toki',ratio:1,beside:'life'},
   {id:'narodna',ratio:.91,beside:'capital',names:['Народная аптека','Народна аптека'],tags:['pharmacy'],tone:0xfffdf4,metal:0x257e48},
   {id:'water',ratio:1.11,beside:'oschad',names:['Аптека Жива Вода','Жива Вода'],tags:['pharmacy'],tone:0xffffff,metal:0x1c6592},
+  {id:'presto',ratio:3.39,beside:'kyivstar',names:['Presto'],tags:['restaurant'],tone:0x483b33,metal:0xe9e7da},
+  {id:'francua',ratio:4.45,beside:'dnipro',names:['Франс.уа'],tags:['bakery'],tone:0x492f22,metal:0x352820},
   {id:'kopiyka',ratio:2.65,beside:'anc',names:['Копійка'],tags:['pharmacy'],tone:0x289538,metal:0x247135}
 ] as const
 type MallSign=typeof mallSigns[number]
@@ -194,7 +196,30 @@ export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
     c.save()
     c.translate(l,plates+t)
     c.scale(w/500,1)
-    if(id==='narodna'){
+    if(id==='presto'){
+      // Gold cursive and the extended loop of the capital P at Sobornyi 158.
+      c.scale(1.25,1)
+      const word=new Path2D(
+        'M10 61C-7 39 103 -14 115 26Q127 63 44 71M84 10Q51 46 26 109L53 103'+
+        'M95 95L128 54L117 79Q140 39 159 57L150 65'+
+        'M155 78Q207 68 191 55C172 39 123 100 165 95Q186 93 204 75'+
+        'M247 62C251 41 203 53 215 66C234 79 240 95 203 96Q192 93 201 86'+
+        'M300 23Q240 100 265 94L292 77M253 56L314 53'+
+        'M336 55C288 48 279 107 319 93C346 86 352 49 331 56Q351 73 389 82')
+      c.lineCap='round';c.lineJoin='round'
+      for(const [width,ink] of [[15,'#512911'],[11,'#ed8710'],[3,'#ffe790']] as const){
+        c.lineWidth=width;c.strokeStyle=ink;c.stroke(word)
+      }
+    }else if(id==='francua'){
+      // Windmill over the hand-lettered bakery name.
+      c.fillStyle=c.strokeStyle='#fff2ce'
+      c.lineWidth=6
+      const mill=new Path2D('M13 102L60 26L108 102L60 78Z')
+      c.fill(mill)
+      c.beginPath();c.moveTo(15,10);c.lineTo(103,73);c.moveTo(103,10);c.lineTo(15,73);c.stroke()
+      c.font='italic bold 96px serif';c.textAlign='center'
+      c.fillText('Франс.уа',308,88,371)
+    }else if(id==='narodna'){
       // 2015 Medcentre artwork. A hand forms the right side of the heart.
       c.scale(5,1)
       c.fillStyle='#f5cc23'
