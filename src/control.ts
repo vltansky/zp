@@ -941,7 +941,16 @@ export class Controls{
       if(this.paused)return
       if(this.trip.eat(this.hungry()))return
       const d=this.drink
-      if(player.seat){player.stand();d?.stand();this.mode();return}
+      if(player.seat){
+        if(!player.stand()){this.toast('Немає вільного місця поруч');return}
+        this.release();d?.stand();this.mode();return
+      }
+      const swing=player.offeredSwing()
+      if(swing&&player.sit(swing)){
+        this.release();this.mode()
+        if(!this.touch)this.toast('Для розгону тримайте W або S')
+        return
+      }
       if(byFigure(player)){
         const n=leaveCoin()
         this.toast(n===1?'Ви залишили монету':'Ви залишили монету · тут уже '+n)
@@ -961,13 +970,13 @@ export class Controls{
       this.mode()
     }
     el('sip').onclick=()=>{
-      if(this.paused||!player.seat)return
+      if(this.paused||!player.cafe)return
       const result=this.drink?.sip()
-      if(result==='sip')this.trip.sip(player.seat.venue)
-      if(result==='empty')this.toast(player.seat.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
+      if(result==='sip')this.trip.sip(player.cafe.venue)
+      if(result==='empty')this.toast(player.cafe.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
     }
     el('cheer').onclick=()=>{
-      if(this.paused||!player.seat||!this.drink?.cheer())return
+      if(this.paused||!player.cafe||!this.drink?.cheer())return
       const names=this.company()
       telemetry?.used('cafe',names.length?'cheer-together':'cheer')
       if(!this.toastTogether?.())this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
@@ -1128,8 +1137,8 @@ export class Controls{
           el('puff').click()
           return
         }
-        if(e.code==='KeyG'&&player.seat){el('cheer').click();return}
-        if(e.code==='Space'&&player.seat){el('sip').click();return}
+        if(e.code==='KeyG'&&player.cafe){el('cheer').click();return}
+        if(e.code==='Space'&&player.cafe){el('sip').click();return}
         if(e.code==='KeyG'&&player.drive)el('horn').click()
         if(e.code==='KeyG'&&this.vessels?.call())return
         if(e.code==='KeyL'){wing();return}
@@ -1241,7 +1250,7 @@ export class Controls{
         if(this.paused||!chooser.hidden)break
         if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
-        else if(action==='chooser'){if(this.player.seat)el('cheer').click();else choose()}
+        else if(action==='chooser'){if(this.player.cafe)el('cheer').click();else choose()}
         else if(action==='ride')this.act(true)
         else if(action==='horn')el('horn').click()
         else if(action==='smoke')el('puff').click()
@@ -1400,8 +1409,8 @@ export class Controls{
       }
       p.rear=p.drive&&(!!has('KeyQ')||pad.rear)
       // Any step gets up from the table. Pad A sips like Space.
-      if(p.seat&&(f||s))el('sit').click()
-      if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
+      if(p.cafe&&(f||s))el('sit').click()
+      if(p.cafe&&pad.brake&&!this.sipHeld)el('sip').click()
       this.sipHeld=pad.brake
       if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
       const wet=slippery(this.sky.weather)
@@ -1431,6 +1440,7 @@ export class Controls{
           if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break
         }
       }
+      p.swing?.rig.draw()
     }
     // Pushing against something without moving: name the way out once.
     const pinned=p.drive&&!!f&&!this.paused&&Math.hypot(p.x-startX,p.z-startZ)<.002
@@ -1502,12 +1512,12 @@ export class Controls{
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
-    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??nearestSeat(p.world,[p.x,p.z])
+    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??p.offeredSwing()??nearestSeat(p.world,[p.x,p.z])
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()
     el('sit').hidden=!seat&&!stone&&!host&&!hungry
-    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
@@ -1515,10 +1525,10 @@ export class Controls{
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
     // Behind the arrival questions nobody reads it yet.
     if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'))
-    el('sip').hidden=!p.seat
-    el('cheer').hidden=!p.seat
-    this.shown.html('cheer',p.seat?'Будьмо! <kbd>G</kbd>':'')
-    this.shown.html('sip',!p.seat?'':(p.seat.drink==='beer'?'Ковток пива':this.drink?.cake.left===0?'Ковток кави':'Кава й торт «Іній»')+' <kbd>Пробіл</kbd>')
+    el('sip').hidden=!p.cafe
+    el('cheer').hidden=!p.cafe
+    this.shown.html('cheer',p.cafe?'Будьмо! <kbd>G</kbd>':'')
+    this.shown.html('sip',!p.cafe?'':(p.cafe.drink==='beer'?'Ковток пива':this.drink?.cake.left===0?'Ковток кави':'Кава й торт «Іній»')+' <kbd>Пробіл</kbd>')
     const lit=!!this.smoke?.lit
     // The round button already takes the drags on a phone.
     el('puff').hidden=!lit||this.touch
@@ -1556,7 +1566,10 @@ export class Controls{
       title='Вплав'
       detail='Запоріжжя'
     }
-    if(p.seat){
+    if(p.swing){
+      title='Гойдалка'
+      detail=this.touch?'Розгін — джойстик уперед':street??'Запоріжжя'
+    }else if(p.seat){
       title=p.seat.venue??'Тераса кафе'
       detail=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
     }

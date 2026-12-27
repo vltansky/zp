@@ -124,8 +124,8 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       if(body.visible){look(dt);dress()}
       arms.visible=!!p.seat&&!visible&&!!drink?.seat
       if(p.seat){
-        // Seated at a terrace table: hips over the cushion, facing the
-        // table, the idle clip breathing underneath the fixed pose.
+        // The seat controls the hips and heading while the camera can turn
+        // independently. Keep the breathing clip beneath the seated pose.
         steps.reset()
         continuous=false
         heading=p.seat.yaw
@@ -133,7 +133,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
         body.position.set(p.seat.x,p.y,p.seat.z)
         blendGait(actions,'Idle',dt,()=>1)
         mixer.update(dt)
-        chair.apply(dt,drink,arms.visible)
+        chair.apply(dt,drink,arms.visible,!!p.swing)
         return
       }
       if(p.drive){

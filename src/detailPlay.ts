@@ -1,3 +1,4 @@
+import {Swing} from './swing.ts'
 import {courtPaint} from './courtPaint.ts'
 import {playStructure} from './playStructures.ts'
 import {BoxGeometry, type BufferGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
@@ -50,7 +51,7 @@ export function detailFrame(batch:Batch,point:Point,angle:number,height:Elevatio
       .multiply(new Quaternion().setFromAxisAngle(cross,Math.atan2(dy,Math.hypot(du,dv))))
     batch.stamp(paintStrip,paintMaterial,(x(u,v)+x(u2,v2))/2,y0+(y+y2)/2,(z(u,v)+z(u2,v2))/2,length+.011,1,width,rotation,color)
   }
-  return {block,rod,shadow,ground,stripe}
+  return {block,rod,shadow,ground,stripe,batch,x,z,y0,angle}
 }
 
 function footprint(p:Point[],aspect:number,maxLength:number){
@@ -122,8 +123,11 @@ function swings(frame:ReturnType<typeof detailFrame>,lod:number){
   rod([-1.46,beam,0],[1.46,beam,0],.086,0x657663)
   for(const u of [-.65,.65]){
     const seat=ground(u,0)+.56
+    const {batch,x,z,y0,angle}=frame
+    batch.swing=new Swing(x(u,0),y0+beam-.032,z(u,0),angle).seat(x(u,0),y0+seat+.0275,z(u,0),angle)
     for(const side of [-1,1])rod([u+.15*side,beam-.032,0],[u+.19*side,seat,0],.016,0x7c8078)
     block([u,seat,0],.42,.055,.25,0x655144)
+    batch.swing=undefined
   }
   shadow(0,0,3.2,1.65)
 }

@@ -1,4 +1,6 @@
 import type {DamageScene} from './damageScene.ts'
+import {nearbySwing,swingExit,type SwingSeat} from './swing.ts'
+import {cushion} from './cafeTable.ts'
 import {leads} from './arrivalSpot.ts'
 import {club,clubClear} from './rossiyaPlan.ts'
 import {advance,type Impact,type Target} from './impact.ts'
@@ -109,16 +111,26 @@ export class Player extends Handling {
   // The flat roof the player stepped out on. Its edge holds like a railing,
   // and the only ways down are the helicopter and a jump on the map.
   roof?:Deck
-  // A terrace chair the player sits on, and the free spot to stand up to.
-  seat?:CafeSeat
+  seat?:CafeSeat|SwingSeat
+  get swing(){return this.seat&&'rig' in this.seat?this.seat:undefined}
+  get cafe(){return this.seat&&'table' in this.seat?this.seat:undefined}
+  offeredSwing(){
+    if(this.drive||this.seat||this.swim||this.trip||this.ride||this.passage||this.roof||this.craft?.active||
+      this.inClub||this.belowStreet||this.vault||Math.abs(this.vertical)>.05)return
+    return nearbySwing(this.x,this.y,this.z)
+  }
   private rise?:Point
-  sit(seat:CafeSeat){
+  sit(seat:CafeSeat|SwingSeat){
     if(this.drive||this.trip||this.passage||this.seat||this.roof||this.swim||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]
     this.seat=seat
     this.speed=this.side=this.vertical=this.view=0
     this.x=seat.x;this.z=seat.z;this.pitch=-.4
+    if('rig' in seat){
+      this.yaw=seat.yaw;this.pitch=-.12;this.y=seat.y-cushion
+      return true
+    }
     // End places look slightly inwards so both the setting and toast fit
     // the first-person lens. The body stays square to the long edge.
     const across=(seat.table[0]-seat.x)*Math.cos(seat.yaw)+(seat.table[1]-seat.z)*Math.sin(seat.yaw)
@@ -128,8 +140,16 @@ export class Player extends Handling {
   }
   stand(){
     if(!this.seat)return false
+    let spot:Point=this.rise??[this.x,this.z]
+    if(this.swing){
+      const floor=this.world.ground(...spot)
+      const exit=swingExit(this.swing,spot,(x,z)=>Math.abs(this.world.ground(x,z)-floor)<.45&&this.free(x,z))
+      if(!exit)return false
+      this.swing.rig.reset()
+      spot=exit
+    }
     this.seat=undefined
-    const [x,z]=this.rise??[this.x,this.z]
+    const [x,z]=spot
     this.x=x;this.z=z;this.rise=undefined
     this.y=this.world.ground(x,z,this.y)
     this.pitch=0
@@ -229,6 +249,7 @@ export class Player extends Handling {
     this.craft?.abandon()
     this.roof=undefined
     releaseSeat(this)
+    this.swing?.rig.reset()
     this.seat=this.rise=undefined
     this.resetHandling()
     this.passage=undefined;this.belowStreet=false
@@ -259,7 +280,7 @@ export class Player extends Handling {
   }
   toggle(start?:'opening') {
     if(this.inClub||this.passage||this.trip||this.ride||this.bank||this.swim||this.roof||this.craft?.active)return false
-    this.stand()
+    if(this.seat&&!this.stand())return false
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
@@ -388,6 +409,12 @@ export class Player extends Handling {
     if(this.inClub)brake=false
     const press=brake&&!this.jumpHeld
     this.jumpHeld=brake
+    const swing=this.swing
+    if(swing){
+      swing.rig.step(dt,f)
+      this.x=swing.x;this.z=swing.z;this.y=swing.y-cushion
+      return
+    }
     if(this.trip||this.seat)return
     if(this.vault&&!this.drive){this.climbOver(this.vault,dt);return}
     const w=this.world

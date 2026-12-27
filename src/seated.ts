@@ -159,9 +159,9 @@ export function seatPose(body:T.Object3D){
       for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
       applied=false
     },
-    apply(dt:number,drink?:ReturnType<typeof cafeDrink>,firstPerson=false){
+    apply(dt:number,drink?:ReturnType<typeof cafeDrink>,firstPerson=false,swing=false){
       const seat=drink?.seat
-      weight=T.MathUtils.clamp(weight+(seat?dt:-dt)/.28,0,1)
+      weight=T.MathUtils.clamp(weight+(seat||swing?dt:-dt)/.28,0,1)
       if(!weight||!body.visible&&!firstPerson)return
       const blend=T.MathUtils.smoothstep(weight,0,1)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}

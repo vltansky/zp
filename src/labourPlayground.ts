@@ -1,5 +1,6 @@
 import {climber,pyramid,notice} from './labourBackRow.ts'
 import {tunnel,shortTunnel} from './labourTunnel.ts'
+import {Swing} from './swing.ts'
 import {fall} from './parkFinish.ts'
 import {painted} from './playMaterials.ts'
 import * as T from 'three'
@@ -176,13 +177,17 @@ function swings(s:Site){
     s.put(sign*1.6,2.49,0,.115,.104,.117,red,bolt)
     s.put(sign*1.76,2.39,0,.034,.08,.08,yellow,bolt)
     const x=.79*sign
+    const [cx,cy,cz]=s.local.elements.slice(12)
+    const rig=new Swing(cx+x,cy+2.29,cz,0).seat(cx+x,cy+.536,cz,Math.PI)
     for(const side of [-1,1]){
       const u=x+.29*side
+      s.swing=undefined
       s.bar(u-.047,2.39,0,u+.047,2.39,0,.115,yellow)
       for(const dx of [-.049,.049]){
         s.bar(u+dx,2.39,0,u+dx,2.29,0,.024,red)
       }
       s.bar(u-.065,2.29,0,u+.065,2.29,0,.037,0x77746a)
+      s.swing=rig
       s.bar(u,2.29,0,u,.49,.17,.035,blue)
       s.bar(u,.49,.17,u,.49,-.2,.036,blue)
       s.bar(u,.49,-.2,u,.94,-.26,.036,blue)
@@ -197,6 +202,7 @@ function swings(s:Site){
       s.put(x,.598+i*.097,-.199-i*.013,.55,.088,.045,red,plank,finish)
       for(const side of [-1,1])s.put(x+side*.251,.598+i*.097,-.173-i*.013,.032,.032,.019,yellow,bolt)
     }
+    s.swing=undefined
   }
 }
 
@@ -299,13 +305,17 @@ function carousel(s:Site){
 }
 
 function seesaw(s:Site){
+  const [x,y0,z]=s.local.elements.slice(12)
+  const rig=new Swing(x,y0+.56,z,0,true)
   for(const side of [-1,1]){
     for(const d of [-1,1])s.bar(side*.15,-.1,d*.41,side*.15,.55,0,.045,blue)
     const y=.56+side*.43
+    s.swing=rig.seat(x,y0+y+.088,z+side*1.23,side<0?Math.PI:0)
     s.bar(0,.56,0,0,y,side*1.33,.083,blue)
     s.put(0,y+.056,side*1.23,.42,.064,.32,red,plank,finish,0,new T.Quaternion().setFromAxisAngle(crossAxis,-.31))
     s.bar(0,y-.08,side*.99,0,y+.27,side*.99,.036,blue)
     s.bar(-.23,y+.27,side*.99,.23,y+.27,side*.99,.041,red)
+    s.swing=undefined
   }
 }
 
@@ -314,9 +324,14 @@ function singleSwing(s:Site){
   s.bar(-.79,2.35,0,.79,2.35,0,.065,sky)
   for(const side of [-1,1]){
     for(const d of [-1,1])s.bar(side*.74,-.16,d*.71,side*.74,2.35,0,.055,sky)
+  }
+  const [x,y,z]=s.local.elements.slice(12)
+  s.swing=new Swing(x,y+2.35,z,-Math.PI/2).seat(x,y+.4605,z,-Math.PI/2)
+  for(const side of [-1,1]){
     s.bar(side*.25,.42,0,side*.25,2.35,0,.029,steel)
   }
   s.put(0,.43,0,.55,.061,.29,steel)
+  s.swing=undefined
 }
 
 // Closed yellow shutters behind a raised blue edge, 2:44. No readable

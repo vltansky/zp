@@ -1,3 +1,4 @@
+import {Swing} from './swing.ts'
 import {yard149Play} from './yard149Plan.ts'
 import {painted,sand,sandMaterial} from './playMaterials.ts'
 import {BoxGeometry,ConeGeometry,CylinderGeometry,TorusGeometry,Quaternion,Vector3} from 'three'
@@ -238,9 +239,13 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       tube([-l,h,0],[l,h,0],.104,edge)
       for(const x of l>1.12?[-l*.426,l*.426]:[0]){
         const y=ground(x,0)+.49
+        const sx=p.x+c*x,sz=p.z+s*x
+        const rig=new Swing(sx,base+h-.085,sz,p.angle).seat(sx,base+y+.0325,sz,p.angle)
         for(const side of [-1,1]){
           const a=x+.225*side
+          batch.swing=undefined
           tube([a,h-.088,0],[a,h+.078,0],.095,iron)
+          batch.swing=rig
           tube([a,h-.085,0],[a,y+.25,0],rigid?.036:.021,rigid?trim:steel)
           for(const v of [-.145,.145])tube([a,y+.26,0],[a,y,v],.018,iron)
         }
@@ -260,6 +265,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
           tube([a,y+.25,0],[a,y+.64,0],.036,trim)
           for(const k of [.68,.76,.84])tube([a,y+k,0],[a,y+k+.033,0],.033,iron)
         }
+        batch.swing=undefined
         shadow(x,0,.96,1.9)
       }
       break
@@ -349,20 +355,24 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       shadow(0,0,l*2+1,w*2+1)
       break
     }
-    case 'seesaw':
+    case 'seesaw':{
       for(const v of [-.18,.18])leg(0,v,.63,.111,edge)
       tube([0,.55,-.244],[0,.55,.244],.113,iron)
+      const rig=batch.swing=new Swing(p.x,base+.55,p.z,p.angle-Math.PI/2,true)
       beam([-l,.38,0],[l,.72,0],.089,post,.18)
       for(const s of [-1,1]){
-        const y=.59+s*.146
+        const y=.59+s*.146,u=s*(l-.22)
+        rig.seat(frame.x(u,0),base+y+.037,frame.z(u,0),p.angle-s*Math.PI/2)
         block([s*(l-.22),y,0],.44,.074,.34,trim)
         tube([s*.95,y,0],[s*.95,y+.32,0],.048,edge)
         tube([s*.95,y+.32,-.23],[s*.95,y+.32,.23],.055,edge)
         if(near)for(const v of [-1,1])tube([s*.95,y+.32,v*.09],[s*.95,y+.32,v*.2],.057,0x866d58)
       }
+      batch.swing=undefined
       shadow(0,0,p.length+.52,1)
       if(near)for(const x of [-l+.28,l-.28])shadow(x,0,.81)
       break
+    }
     case 'rope':
       for(const x of [-4.3,4.3]){
         leg(x,0,4.23,.29,0x786044)

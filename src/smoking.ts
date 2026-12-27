@@ -21,6 +21,7 @@ export function noSmoking(p:Pick<Player,'drive'|'trip'|'seat'|'inClub'|'craft'|'
   if(p.drive)return 'Спершу вийдіть з авто'
   if(p.trip)return 'У салоні не курять'
   if(p.craft?.active)return 'Зараз руки зайняті'
+  if(p.seat&&'rig' in p.seat)return 'Спершу злізьте з гойдалки'
   if(p.seat)return 'Спершу встаньте з-за столика'
   if(p.inClub)return 'В ігротеці не курять'
 }

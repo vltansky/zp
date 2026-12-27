@@ -1,5 +1,6 @@
 import {bind,owners,pageProps,type Prop,type Panel} from './damageParts.ts'
 import type {Kind} from './streetDamage.ts'
+import type {Swing} from './swing.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {earth} from './rootSoil.ts'
@@ -33,6 +34,8 @@ export class Batch {
   constructor(private ground?:World['height']){}
   // The map camera looks down on crowns, so its batch asks for fuller tops.
   readonly overhead:boolean=false
+  swing?:Swing
+  private moving?:Map<T.Matrix4,Swing>
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   group=new T.Group()
   plank?:number
@@ -58,6 +61,7 @@ export class Batch {
     const bin=this.bins.get(m)!
     if(!bin.has(geo))bin.set(geo,[])
     const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
+    if(this.swing)(this.moving??=new Map()).set(matrix,this.swing)
     bin.get(geo)!.push([matrix,new T.Color(color)])
     if(this.active){
       this.marked.set(matrix,this.active)
@@ -97,6 +101,7 @@ export class Batch {
       if(lines)mesh.renderOrder=1
       ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{
         mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)
+        this.moving?.get(matrix)?.bind(mesh,i,matrix)
         const prop=this.marked.get(matrix)
         if(prop)bind(prop,mesh,i,m===ao||m===glow,this.boards.get(matrix))
       })

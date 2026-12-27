@@ -1,3 +1,4 @@
+import type {Swing} from './swing.ts'
 import {flagCloth,flagDepth} from './flagCloth.ts'
 import {recreationSites} from './labourRecreation.ts'
 import {device} from './deviceProfile.ts'
@@ -121,6 +122,8 @@ function mergeInstanced(a:T.InstancedMesh,b:T.InstancedMesh){
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
+  swing?:Swing
+  private moving?:Map<T.Matrix4,Swing>
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
@@ -138,6 +141,7 @@ export class Site {
     if(!this.bins.has(m))this.bins.set(m,new Map())
     const bin=this.bins.get(m)!
     if(!bin.has(geo))bin.set(geo,[])
+    if(this.swing)(this.moving??=new Map()).set(tr,this.swing)
     bin.get(geo)!.push([tr,new T.Color(tint)])
   }
   bar(x:number,y:number,z:number,x2:number,y2:number,z2:number,d:number,color:number,geo:T.BufferGeometry=rod){
@@ -165,7 +169,7 @@ export class Site {
       }
       for(const part of parts.values()){
         const mesh=new T.InstancedMesh(g,m,part.length)
-        part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+        part.forEach(([matrix,color],i)=>{this.moving?.get(matrix)?.bind(mesh,i,matrix);mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
         mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface&&!m.userData.noShadow
         mesh.receiveShadow=true
         if(m===flagCloth){
@@ -513,7 +517,7 @@ export function landmarks(w:World){
     }
     collect(root)
     for(const mesh of candidates){
-      if(!mesh.visible||!mesh.count||Array.isArray(mesh.material)||!isIdentityTransform(mesh))continue
+      if(mesh.name==='swing'||!mesh.visible||!mesh.count||Array.isArray(mesh.material)||!isIdentityTransform(mesh))continue
       if(mesh.onBeforeRender!==defaultBeforeRender||mesh.geometry.userData?.sway)continue
       if(!mesh.boundingSphere)mesh.computeBoundingSphere()
       const bs=mesh.boundingSphere

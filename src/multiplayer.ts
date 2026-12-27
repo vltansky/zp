@@ -50,7 +50,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Names of other players seated at the local table.
   ui.company=()=>{
-    const me=ui.player.seat
+    const me=ui.player.cafe
     if(!me)return []
     return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>display(name))
   }
@@ -197,7 +197,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function companion(name:string){
     const b=bodies.get(name),p=ui.player
     if(!b||!chat.allows(name))return false
-    if(p.seat)return seatAtPose(seats,b)?.table===p.seat.table
+    if(p.cafe)return seatAtPose(seats,b)?.table===p.cafe.table
     if(rides.driver)return name===rides.driver||b.ride?.code===code(rides.driver)
     return (p.drive||!!p.craft?.active)&&b.ride?.code===code(self)
   }
@@ -235,7 +235,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   let pair=toastPair()
   function raise(name:string){
-    const seat=ui.player.seat
+    const seat=ui.player.cafe
     if(!seat||!ui.drink||name&&!companion(name))return false
     const friend=pair(seat,name,performance.now())
     if(!friend||!companion(friend))return false
@@ -339,7 +339,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
       const pose:Rider=readRide(event)
-      const me=ui.player.seat,prev=bodies.get(event.name),them=seatAtPose(seats,pose)
+      const me=ui.player.cafe,prev=bodies.get(event.name),them=seatAtPose(seats,pose)
       const cheered=prev&&prev.seat===pose.seat?prev.cheer:undefined
       if(me&&them&&event.cheer!==undefined&&cheered!==undefined&&event.cheer!==cheered&&me.table===them.table){
         if(!raise(event.name))ui.toast(event.name+': Будьмо!')
@@ -462,7 +462,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       rides.frame(dt,now)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       if(now-last>=interval&&(tabs||ready(performance.now()))){
-        const chair=p.seat?seats.indexOf(p.seat):-1,d=ui.drink
+        const chair=p.cafe?seats.indexOf(p.cafe):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),

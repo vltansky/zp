@@ -29,7 +29,7 @@ const source=`
   window.toasts=[]
   window.join=index=>{
     const seat=dumka[index],drink=cafeDrink()
-    const player={x:seat.x,y:world.height(seat.x,seat.z),z:seat.z,yaw:seat.yaw,drive:false,model:0,world,seat}
+    const player={x:seat.x,y:world.height(seat.x,seat.z),z:seat.z,yaw:seat.yaw,drive:false,model:0,world,seat,cafe:seat}
     drink.sit(seat)
     cam.position.set(seat.x,seat.y+1,seat.z)
     window.ui={player,drink,atlas:{city},traffic:false,paused:false,release(){},toast(t){toasts.push(t)},company:()=>[]}
