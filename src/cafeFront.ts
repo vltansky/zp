@@ -17,6 +17,22 @@ export const cloth=(seed:number,colors?:readonly [number,number])=>colors??cloth
 export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,colors:readonly [number,number],near:boolean,id?:string,lintel=2.39){
   const top=y+lintel+.02,low=y+(id==='teplo'?Math.min(2.16,lintel-.13):2.16),hem=y+1.97,back=.44,out=1.42
   const mid=(left+right)/2,width=right-left
+  if(id==='khutorok'){
+    // Shallow barrel canopy below the projecting lintel at 208.
+    const steps=near?7:3
+    for(let i=0;i<steps;i++){
+      const a=i*Math.PI/(2*steps),b=(i+1)*Math.PI/(2*steps)
+      const strip=(l:number,r:number,c:number)=>{
+        const at=(x:number,t:number):[number,number,number]=>[x,hem+.24*Math.cos(t),1.26+.69*Math.sin(t)]
+        f.poly(at(l,a),at(l,b),at(r,b),at(r,a),c)
+        if(near)f.poly(at(r,a),at(r,b),at(l,b),at(l,a),c,.74)
+      }
+      strip(left,left+.17,colors[1])
+      strip(left+.17,right-.17,colors[0])
+      strip(right-.17,right,colors[1])
+    }
+    return
+  }
   if(id==='dobra-kava'){
     // Quarter ellipse over the display. Keep the same hem at both distances.
     const steps=near?7:3
@@ -110,7 +126,34 @@ export function cafeBlade(f:Face,name:string,x:number,y:number,d:number,colors:r
 
 // Chalk menu stood behind the glass by the door and a warm strip along
 // the transom: the window reads as a lit dining room at dusk.
-export function cafeWindow(f:Face,door:number,right:number,y:number,transom:number){
+export function cafeWindow(f:Face,door:number,right:number,y:number,transom:number,id?:string){
+  if(id==='khutorok'){
+    // Woven fence and sunflower on the window, clear of the entrance.
+    const l=door+.84,w=right-l-.16,x=l+w*.63
+    for(let i=0;i<7;i++)f.panel(l+w/2,y+.29+i*.067,w,.065,.385,i%2?0xaf6533:0xcb8745)
+    for(let i=0;i<4;i++)f.panel(l+i*w/3,y+.28,.048,.56,.389,0x78401e)
+    f.panel(x,y+.65,.038,.42,.392,0x637432)
+    for(let i=0;i<12;i++){
+      const petal=(j:number,r:number):[number,number,number]=>[x+r*Math.cos(j*Math.PI/6),y+1.06+r*Math.sin(j*Math.PI/6),.405]
+      f.poly(petal(i,.083),petal(i+.5,.235),petal(i+1,.083),petal(i+.5,.065),0xffba13)
+    }
+    f.panel(x,y+.976,.168,.168,.41,0x5e321a)
+    return
+  }
+  if(id==='retro'){
+    f.panel(door+1.12,y+.55,.61,.85,.38,0xe5d4b6)
+    for(const [str,height,size] of [['АРТ-КАФЕ',1.22,.098],['РЕТРО',1,.174],['ЖИВАЯ МУЗЫКА',.84,.071],['КОКТЕЙЛЬ БАР',.72,.071]] as const)
+      f.text(str,door+1.12,y+height,size,.387,0x41241c)
+    return
+  }
+  if(id==='sushiya'){
+    for(let i=0;i<3;i++){
+      const x=door+1+(right-door-1.37)*i/2
+      f.box(x,y+transom-.38,.21,.32,.37,.085,0xe64512)
+      f.lightStrip(x,y+transom-.36,.18,.27,.377,0xff7522)
+    }
+    return
+  }
   f.panel(door+1.12,y+.62,.46,.62,.3,0x24302b)
   for(let i=0;i<5;i++)f.panel(door+1.12,y+.74+i*.1,.3-(i%2)*.08,.016,.302,0xe9e2cf)
   f.lightStrip((door+.8+right)/2,y+transom-.06,right-door-1.1,.035,.33,0xffb35e)

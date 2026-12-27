@@ -70,12 +70,12 @@ test('all dated café fascias survive bespoke building overrides at both shop di
         Face.prototype.imprint=imprint
       }
       const label=venue.id+' lod '+lod
-      if(venue.id==='dobra-kava')assert.ok(cloth>=3,label+' curved canopy')
+      if(venue.id==='dobra-kava'||venue.id==='khutorok')assert.ok(cloth>=3,label+' curved canopy')
       if(venue.id==='teplo'||venue.id==='toki')assert.ok(cloth>0,label+' canopy')
       if(mark)assert.ok(painted,label+' logo')
       // KINTO uses its wordmark alone. Both coffee houses also spell out their names.
       if(venue.mark!=='kinto'){
-        const lines=venue.mark==='chocolate'?['ЛЬВІВСЬКА','МАЙСТЕРНЯ ШОКОЛАДУ']:
+        const lines=venue.id==='sushiya'?['Суши','Я']:venue.mark==='chocolate'?['ЛЬВІВСЬКА','МАЙСТЕРНЯ ШОКОЛАДУ']:
           venue.mark==='coffeeLife'?['COFFEE LIFE']:venue.mark==='toki'?[venue.name,'СУШИ-БАР']:[venue.name]
         for(const line of lines)assert.ok(words.includes(line),label+' '+line)
       }

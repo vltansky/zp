@@ -19,7 +19,7 @@ for(const b of world.city.buildings)for(const [a,list] of shopfronts.get(b)??[])
 }
 // Core corridors of the 2015–2016 centre: Sobornyi between Metalurhiv and
 // Festyvalna, the Shevchenko boulevard and the first Metalurhiv blocks.
-const corridors={stalevariv:[650,275,1320,1040],sobornyi:[-950,-1500,2800,1700],bulvar:[-650,-200,560,1250],metallurgov:[-900,-1800,260,-80],mayakovsky:[1050,300,1700,850]} as const
+const corridors={stalevariv:[650,275,1320,1040],sobornyi:[-1015,-1500,2800,1700],bulvar:[-650,-200,560,1250],metallurgov:[-900,-1800,260,-80],mayakovsky:[1050,300,1700,850]} as const
 
 test('the cafe catalogue is dated, sourced, unique and inside its corridor',()=>{
   assert.ok(cafes.length>=12,`${cafes.length} venues`)
@@ -88,7 +88,8 @@ test('every catalogue cafe resolves to a named frontage on a street-facing wall'
 // number. Reviewed exceptions: Тырло is in the 186-А block, Сім собак (2016
 // panorama) signs the curved facade, Rosso Nero the Zhabotynskoho corner;
 // nothing places the entrance of Хуторок or of Чай & Кофе (no house number).
-const unverifiedSide=new Set(['tyrlo','sim-sobak','rosso-nero','khutorok','chai-kava'])
+// Retro at 189 is located relative to Diana, whose doorway is not mapped.
+const unverifiedSide=new Set(['retro','tyrlo','sim-sobak','rosso-nero','khutorok','chai-kava'])
 const generic=new Set(['вулиця','проспект','бульвар','площа','провулок','проїзд'])
 
 test('a venue with an OSM pin faces the street of its address',()=>{

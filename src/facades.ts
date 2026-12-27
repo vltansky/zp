@@ -230,6 +230,18 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   // fascia only. Side lettering size and offsets are estimates.
   function cafeSign(){
     if(!venue?.fascia)return false
+    if(venue.id==='sushiya'){
+      const size=.87*h,base=y+lintel+(h-size)/2
+      f.text('Суши',x-.28*size,base,size,d+.02,0xffffff,true)
+      f.text('Я',x+1.12*size,base,size,d+.02,0xff5924,true)
+      return true
+    }
+    if(venue.id==='retro'){
+      for(const side of [-1,1]){
+        const at=x+side*w*.42
+        for(const offset of [.29,.68])f.panel(at,y+lintel+offset*h,w*.105,.017,d+.019,0x663821)
+      }
+    }
     if(venue.mark==='toki'){
       const base=y+lintel,span=(w-h)/2
       for(const edge of [base,base+h-.036])f.panel(x,edge,w,.036,d+.01,0xb62b24)
@@ -283,7 +295,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     else pharmacy149(f,x,y+lintel,w,h,d,near,design==='discount149')
   }
   // Under low balconies only the fitted terrace roofs clear the fascia.
-  const awning=wood&&!chain&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki')
+  const awning=wood&&!chain&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki'||venue?.id==='khutorok')
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
     // room, door frame and text fit in two existing geometry batches plus glass.
@@ -399,7 +411,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     litCross(f,dress,cx,cy,d+.024)
   }
   if(wood){
-    cafeWindow(f,door,right,y,transom)
+    cafeWindow(f,door,right,y,transom,venue?.id)
     if(awning)cafeAwning(f,name,left,right,y,colors,true,venue?.id,lintel)
     if(w>3.6)cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,venue?.id==='dobra-kava'?[colors[1],colors[0]]:colors,venue?.mark==='kinto'?undefined:venue?.mark)
   }
