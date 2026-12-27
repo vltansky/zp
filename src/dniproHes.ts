@@ -154,10 +154,11 @@ function buildDeck(
   }
   // 3. Structural concrete fascia, beveled granite curbstone face, galvanized
   // curb-edge crash barrier, storm grates and Constructivist balustrade.
+  let panel=0
   for(const e of run.segments){
     const divisions=Math.max(1,Math.ceil(e.len/8.08))
     const ds=e.len/divisions
-    for(let i=0;i<divisions;i++){
+    for(let i=0;i<divisions;i++,panel++){
       const s=e.start+i*ds,u=s+ds
       const detail=details[Math.min(details.length-1,Math.floor(s/detailLength))]
       const face=(a:number,h:number,b:number,k:number,color:number)=>
@@ -180,12 +181,12 @@ function buildDeck(
           stampBox(detail,mats.galv,gx,gy,gz,.07,.44,.07,yaw,0x6e757a)
         }
         // Subtle roadside reflector tab on guardrail every ~16 m.
-        if(i%2===0){
+        if(panel%2===0){
           const [rx,ry,rz]=run.pos(s,side*(curb+.03),.58)
           stampBox(detail,mats.lampGlass,rx,ry,rz,.08,.07,.04,yaw,side>0?0xffd28a:0xff6644)
         }
         // Recessed cast-iron storm drain grate in the asphalt curb gutter every ~16 m.
-        if(i%2===0){
+        if(panel%2===0){
           const [dx,dy,dz]=run.pos(s+ds*.5,side*(curb-.22),.012)
           stampBox(detail,mats.darkSteel,dx,dy,dz,.72,.024,.34,yaw,0x2a2e30)
         }
@@ -199,7 +200,7 @@ function buildDeck(
         // Intermediate concrete balustrade post every ~8 m; heavier Constructivist pier
         // pedestal every ~16 m aligned with structural bays.
         // The painted lengths are plain welded bars between slim steel posts.
-        const heavy=i%2===0
+        const heavy=panel%2===0
         const [px,py,pz]=run.pos(s,edge,heavy?.78:.70)
         if(paint)stampBox(fixtures,mats.iron,px,run.top(s)+.68,pz,.09,1.08,.09,yaw,paint)
         else stampBox(fixtures,mats.concrete,px,py,pz,heavy?.64:.24,heavy?1.26:1.08,heavy?.38:.24,yaw,heavy?0xc6beb0:0xb9b1a3)

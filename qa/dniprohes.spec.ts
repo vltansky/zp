@@ -20,7 +20,7 @@ test('the three DniproHES decks carry both lanes and pavements in both direction
     assert.ok(run)
     for(const e of run.segments){
       const heading=Math.atan2(e.u,-e.v)
-      for(let s=e.start+3;s<e.end-3;s+=9){
+      for(let s=e.start+Math.min(3,e.len/2);s<e.end;s+=9){
         for(const [side,yaw] of [[-1,heading],[1,heading+Math.PI]]){
           const [x,y,z]=run.pos(s,side*2.6)
           player.y=y
@@ -135,7 +135,7 @@ test('all four land joins stay drivable and the deck walk aligns with its collis
 test('crowd routes on each deck follow both rendered sidewalks',()=>{
   for(const run of w.damCrossings.values()){
     const [x,,z]=run.pos(run.length/2,0)
-    const edges=footPaths(w,[x,z],60).filter(e=>e.chain?.some(p=>p.len>20))
+    const edges=footPaths(w,[x,z],60).filter(e=>e.source==='verge'&&e.total>200)
     const sides=new Set<number>()
     for(const e of edges){
       const p=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2] as const
@@ -162,7 +162,7 @@ test('both dam railings carry the blue and yellow lengths of the 2016 street vie
     assert.equal(damRailPaint(run,side,s+2),high,`${run.road.id} ${side} above ${s}`)
   }
   // The western stele keeps the order of the July 2015 photograph.
-  const bend=forebay.segments[0].end
+  const bend=forebay.locate(-2029.78,-2237.66).s
   assert.equal(damRailPaint(spillway,1,845),yellow)
   assert.deepEqual([.1,.5,.9].map(k=>damRailPaint(forebay,1,bend*k)),[blue,yellow,blue])
   for(const id of ways){
@@ -173,5 +173,36 @@ test('both dam railings carry the blue and yellow lengths of the 2016 street vie
       const [x,,z]=run.walk(s,side),[a,,b]=run.pos(s,side*(run.profile.half-.09))
       assert.ok(player.free(x,z,false)&&!player.free(a,b,false),`${id} ${side} ${s}`)
     }
+  }
+})
+
+
+test('the crest, forebay and lock turn smoothly through the surveyed points',()=>{
+  const crest=w.damCrossings.get(spillwayWay)!
+  for(const id of ways){
+    const run=w.damCrossings.get(id)!
+    let last=id===forebayWay?crest.segments.at(-1):undefined
+    for(const e of run.segments){
+      if(last)assert.ok(last.u*e.u+last.v*e.v>Math.cos(Math.PI/30),`bend over 6 degrees on ${id} at ${e.start}`)
+      last=e
+    }
+  }
+})
+
+test('forebay opens gradually without narrowing either sidewalk',()=>{
+  const run=w.damCrossings.get(forebayWay)!
+  for(const side of [-1,1]){
+    let previous=5.5
+    for(let s=0;s<=34;s++){
+      const [x,,z]=run.pos(s,0),[u,,v]=run.pos(s,side*run.profile.curb)
+      const [a,,b]=run.pos(s,side*run.profile.half)
+      const width=Math.hypot(x-u,z-v)
+      assert.ok(Math.abs(width-previous)<.08)
+      assert.ok(Math.abs(Math.hypot(a-u,b-v)-1.65)<.01)
+      const [px,py,pz]=run.walk(s,side)
+      assert.ok(Math.abs(w.ground(px,pz)-py)<.02)
+      previous=width
+    }
+    assert.ok(Math.abs(previous-6.7)<.01)
   }
 })

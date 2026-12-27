@@ -10,6 +10,52 @@ export const lockWay=368431593
 const crossings=[spillwayWay,forebayWay,lockWay]
 export const damWalks=new Set([797316763,797316765])
 
+// The survey gives chords up to 180 m long. Interpolate the measured points
+// once, before indexing lanes, overhead lines, deck meshes and collisions.
+// Keep a common tangent at the width change between crest and forebay.
+export function curveDamRoads(roads:Road[]){
+  const crest=roads.find(r=>r.id===spillwayWay),forebay=roads.find(r=>r.id===forebayWay)
+  const unit=([x,z]:Point,[u,v]:Point):Point=>{
+    const len=Math.hypot(u-x,v-z)||1
+    return [(u-x)/len,(v-z)/len]
+  }
+  const tangent=(a:Point,b:Point,c:Point):Point=>{
+    const u=unit(a,b),v=unit(b,c)
+    return unit([0,0],[u[0]+v[0],u[1]+v[1]])
+  }
+  for(const [index,r] of roads.entries()){
+    if(!r.bridge||!crossings.includes(r.id)||r.p.length<2)continue
+    const knots:Point[]=[r.p[0]]
+    for(let i=1;i<r.p.length;i++){
+      const a=r.p[i-1],b=r.p[i]
+      // End the transition before the long straight on the right bank.
+      if(Math.hypot(b[0]-a[0],b[1]-a[1])>100){
+        const [u,v]=unit(a,b)
+        knots.push([a[0]+40*u,a[1]+40*v])
+      }
+      knots.push(b)
+    }
+    const directions=knots.map((b,i)=>{
+      const a=knots[i-1]??(r===forebay?crest?.p.at(-2):undefined)
+      const c=knots[i+1]??(r===crest?forebay?.p[1]:undefined)
+      return a&&c?tangent(a,b,c):a?unit(a,b):unit(b,c!)
+    })
+    const p:Point[]=[knots[0]]
+    for(let i=1;i<knots.length;i++){
+      const a=knots[i-1],b=knots[i],u=directions[i-1],v=directions[i]
+      const len=Math.hypot(b[0]-a[0],b[1]-a[1])
+      const n=Math.ceil(len/7.8)
+      for(let j=1;j<n;j++){
+        const t=j/n,k=t*t*(3-2*t),l=len*t*(1-t)
+        const coord=(d:number)=>a[d]+(b[d]-a[d])*k+l*((1-t)*u[d]-t*v[d])
+        p.push([coord(0),coord(1)])
+      }
+      p.push(b)
+    }
+    roads[index]={...r,p}
+  }
+}
+
 const spillwayStart=75,spillwayEnd=835,spillwayBays=47
 
 export const damWalkRise=.145
@@ -42,7 +88,7 @@ export function damRailPaint(run:DamCrossing,side:number,station:number){
     const bay=Math.floor((station-spillwayStart)/(spillwayEnd-spillwayStart)*spillwayBays)
     return bay&1?blue:yellow
   }
-  const bend=run.segments[0].end
+  const bend=run.locate(-2029.78,-2237.66).s
   if(side>0&&station<bend+7){
     if(station<bend/3)return blue
     if(station<2*bend/3)return yellow
@@ -53,6 +99,29 @@ export function damRailPaint(run:DamCrossing,side:number,station:number){
 
 export class DamCrossing extends RiverBridge {
   jointOverhang=0
+  narrowing=0
+
+  // Blend the 11 m crest into the 13.4 m forebay over the first 32 m.
+  // Scale only the lanes. Keep both walks and the clearance to the rail
+  // in metres, and undo the transform for the contact and collision queries.
+  private inset(s:number){
+    const u=Math.min(1,Math.max(0,s/32))
+    return this.narrowing*(1-u*u*(3-2*u))
+  }
+
+  override pos(s:number,t:number,h=0):XYZ{
+    if(this.narrowing&&s<32)t-=this.inset(s)*Math.max(-1,Math.min(1,t/this.profile.curb))
+    return super.pos(s,t,h)
+  }
+
+  override locate(x:number,z:number){
+    const point=super.locate(x,z)
+    if(this.narrowing&&point.s<32){
+      const d=this.inset(point.s)
+      point.t+=d*Math.max(-1,Math.min(1,point.t/(this.profile.curb-d)))
+    }
+    return point
+  }
 
   containsStation(s:number){
     const start=this.road.id===forebayWay?-this.jointOverhang:0
@@ -104,6 +173,7 @@ export function indexDamCrossings(roads:Road[],ground:Elevation){
   }
   const spillway=runs.get(spillwayWay),forebay=runs.get(forebayWay)
   if(spillway&&forebay){
+    forebay.narrowing=forebay.profile.curb-spillway.profile.curb
     const a=spillway.segments.at(-1)!,b=forebay.segments[0]
     // The rendered joint closes the angled gap between the two caps.
     // Extend collision support by the miter of the wider cross-section.
