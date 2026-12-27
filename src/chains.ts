@@ -21,7 +21,7 @@ const profiles=[
   {id:'pumb',names:['ПУМБ'],tags:['bank'],tone:0xe8e6df,metal:0xdddcd9,ratio:2.54},
   {id:'blago',names:['Благо'],tags:['pawnbroker'],tone:0xca1430,metal:0x393338,ratio:3.23},
   {id:'capital',names:['Капітал'],tags:['pawnbroker'],tone:0x655951,metal:0xd5b452,ratio:3.75},
-  {id:'anc',names:['АНЦ','Аптека АНЦ'],tags:['pharmacy'],tone:0xffffff,metal:0x493c35,ratio:3.86},
+  {id:'anc',names:['АНЦ','Аптека АНЦ','Аптека низьких цін','Аптека низких цен'],tags:['pharmacy'],tone:0xffffff,metal:0x493c35,ratio:3.86},
   {id:'opt',names:['Аптека оптових цін'],tags:['pharmacy'],tone:0x249745,metal:0xf0f0ed,ratio:10},
   {id:'econom',names:['Економ Продукти'],tags:['supermarket','convenience','mall','yes'],tone:0xea531a,metal:0xf1efe8,ratio:2.24},
   {id:'gold',names:['Золотий Вік'],tags:['jewelry'],tone:0x493433,metal:0x593a36,ratio:2.5},
@@ -41,7 +41,9 @@ const mallSigns=[
   {id:'jysk',ratio:2.16,beside:'pumb'},
   {id:'auchan',ratio:3.64,beside:'econom'},
   {id:'colins',ratio:3.91,beside:'gold',names:["Colin's",'Colin’s'],tags:['clothes'],tone:0x24211f,metal:0x373638},
-  {id:'varus',ratio:4.95,beside:'silpo',names:['Varus'],tags:['supermarket'],tone:0xfffcf4,metal:0x504d48}
+  {id:'varus',ratio:4.95,beside:'silpo',names:['Varus'],tags:['supermarket'],tone:0xfffcf4,metal:0x504d48},
+  {id:'mts',ratio:3.97,beside:'life',names:['МТС'],tags:['mobile_phone'],tone:0xd71826,metal:0x494549},
+  {id:'med',ratio:1,beside:'blago',names:['Мед-Сервіс'],tags:['pharmacy'],tone:0x2b5fa8,metal:0xe5e7df}
 ] as const
 type MallSign=typeof mallSigns[number]
 export type Chain=typeof profiles[number]|Extract<MallSign,{names:readonly string[]}>
@@ -56,8 +58,10 @@ for(const chain of [...profiles,...mallSigns]){
 export const tenantTag=(source:Building|Item)=>'id' in source?source.shop??source.amenity??(source.tourism==='hotel'?'hotel':undefined):source.retail
 
 export function chainFor(source:Building|Item){
-  const tag=tenantTag(source)
+  const tag=tenantTag(source)??('id' in source&&source.id===300567274?'supermarket':undefined)
   const chain=source.name&&byName.get(normalize(source.name))
+  // The two documented long pharmacy signs predate the short АНЦ logo.
+  if(chain&&chain.id==='anc'&&'fascia' in source&&source.fascia)return
   if(chain&&chain.tags.some(t=>t===tag))return chain
 }
 

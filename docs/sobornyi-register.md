@@ -163,7 +163,7 @@
 | 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | Кулинария | **подтверждено** | датированное фото, `src/eraShops.ts` |
 | 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | Супер Печенюшка | **подтверждено** | панорама августа 2016, [перечень](places/sobornyi-shopfronts.md) |
 | 192 · [112577396](https://www.openstreetmap.org/way/112577396) | СВ | Demos | **подтверждено** | OSM 2015-11-30 |
-| 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | Vodafone | **подтверждено** | панорама августа 2016, [перечень](places/sobornyi-shopfronts.md) |
+| 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | МТС | **подтверждено** | [фото 30.10.2015](places/sobornyi-153.md) |
 | 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | Аптека низьких цін | **подтверждено** | датированное фото, `src/eraShops.ts` |
 | 153 · [164367169](https://www.openstreetmap.org/way/164367169) | ЮЗ | Рандеву | **оценено** | OSM 2010-01-29: вид торговли без названия |
 | 151 · [60908481](https://www.openstreetmap.org/way/60908481) | ЮЗ | Кафе | **оценено** | OSM 2010-01-29: вид торговли без названия |

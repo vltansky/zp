@@ -1,5 +1,5 @@
-import mall from '../assets/mallMarks.png'
-import sheet from '../assets/retailMarks.png'
+import mall from '../assets/mallMarks.webp'
+import sheet from '../assets/retailMarks.webp'
 import {loadMarks} from './chains.ts'
 
 // Both the opening district and the full city can create the first sign atlas.

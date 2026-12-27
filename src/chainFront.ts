@@ -19,6 +19,14 @@ export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number
     for(const side of [-1,1])f.box(door+side*.667,y+.18,.09,lintel-.18,.384,.072,chain.metal)
     f.panel(door,y+lintel-.11,1.42,.1,.386,chain.metal)
   }
+  if(id==='apelmon'){
+    // Bordeaux glazing bars and a small repeat on the fixed pane, clear of the handle.
+    const mid=door+.684+span/2
+    f.panel(mid,y+.83,span-.08,.084,.289,chain.metal)
+    const w=Math.min(1.03,span-.13)
+    f.panel(mid,y+1.21,w,.33,.289,chain.tone)
+    shopMark(f,id,mid,y+1.24,w-.05,.27,.294)
+  }
   const print=id==='anc'?'pharmacy':id==='allo'?'allo':id==='blago'?'pawn':id==='kyivstar'?'star':undefined
   if(print){
     const w=Math.min(span*.62,id==='blago'?.83:.58)
@@ -34,7 +42,7 @@ export function windowTrim(f:Face,chain:Chain,door:number,y:number,lintel:number
 // A perpendicular blade reads on approach from either end of the pavement.
 // The bracket starts at the fascia, entirely above the walkable doorway.
 function blade(f:Face,id:Chain['id'],x:number,y:number,d:number){
-  const cross=id==='anc'||id==='opt'
+  const cross=id==='anc'||id==='opt'||id==='med'
   const frame=0x272b29,arm=.165
   f.box(x,y-.038,.073,.076,d+.31,.33,frame)
   const front=new Face([f.x+x*f.u-(d+.49)*f.v,f.z+x*f.v+(d+.49)*f.u],
@@ -82,11 +90,17 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
     f.box(x,y+.018,id==='oschad'?w*.76:w,.045,d+.065,.072,accent)
     if(id==='ukrsib')f.panel(x,y+h-.034,w,.033,d+.007,accent)
   }
-  if(near&&(id==='anc'||id==='opt'||id==='allo'||id==='pumb')){
+  if(near&&(id==='anc'||id==='med'||id==='opt'||id==='allo'||id==='pumb')){
     blade(f,id,x+(id==='allo'?-1:1)*(w/2-.026),y+h*.52,d)
   }
   if(id==='blago'||id==='econom'){
     f.box(x,y-.014,Math.min(w,h*chain.ratio+.09),h+.028,d+.07,.087,chain.tone)
+  }
+  if(id==='med'){
+    const size=Math.min(h*.8,(w-.65)/7)
+    shopMark(f,id,x-size*3.04,y+.04,size,h-.08,d+.034)
+    f.text('МЕД-СЕРВІС',x+size*.56,y+(h-size)/2,size,d+.028,0xffffff,true)
+    return
   }
   fasciaMark(f,chain,x,y,w,h,d,near)
 }

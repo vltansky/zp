@@ -121,7 +121,10 @@ await withBrowser(async browser=>{
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
   // Two Сільпо storefronts share the chain atlas. The other two have dedicated facades.
   assert.deepEqual(targets.filter(t=>t.name==='Сільпо'&&t.mark).map(t=>t.id).sort((a,b)=>a-b),[92417267,162870687])
-  assert.equal(report.brands,102)
+  // Check the actual dated branches too, since the total includes off-avenue extensions.
+  for(const [id,name] of [[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'МТС']])
+    assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
+  assert.equal(report.brands,113)
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])

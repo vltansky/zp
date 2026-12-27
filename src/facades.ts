@@ -157,6 +157,32 @@ function unsignedDisplay(f:Face,x:number,y:number,w:number,lintel:number,h:numbe
   f.panel(cx,y+.98,width*.7,.065,.286,ground)
 }
 
+// Соборний 153, 30 October 2015. Separate lettering over the entrance
+// and over the windows. Keep the stripe aligned across the projecting box.
+function lowPrices153(f:Face,x:number,y:number,w:number,h:number,d:number,near:boolean){
+  const split=x-w*.19,step=d+.32
+  f.box(x-w*.345,y,w*.31,h,step,.34,0xebaf19)
+  for(const [at,width,depth] of [[x-w*.345,w*.31,step],[x+w*.155,w*.69,d]]){
+    f.lightStrip(at,y+.069,width-.035,.018,depth+.012,0xff2519)
+  }
+  const size=Math.min(.74*h,w*.037)
+  for(const [word,offset] of [['АПТЕКА',-.345],['АПТЕКА',-.03],['НИЗЬКИХ',.19],['ЦІН',.405]] as const){
+    const center=x+w*offset,z=center<split?step:d
+    if(near)f.text(word,center+.018,y+.083,size,z+.024,0x564027)
+    f.text(word,center,y+.105,size,z+.042,0x194cbd,true)
+  }
+  if(!near)return
+  const cy=y+h*.52
+  f.box(split,cy-.032,.056,.064,step+.36,.4,0x394538)
+  f.box(split,cy-.105,.51,.21,step+.44,.12,0xd7ddcc)
+  f.box(split,cy-.255,.21,.51,step+.44,.12,0xd7ddcc)
+  f.lightStrip(split,cy-.075,.45,.15,step+.447,0x189c49)
+  f.lightStrip(split,cy-.225,.15,.45,step+.448,0x189c49)
+  const left=x-w/2
+  for(const at of [left+.17,left+1.5,split])f.panel(at,y-2.18,.114,2.18,.364,0xeeb52b)
+  f.panel(left+.804,y-.29,1.14,.24,.312,0x175ba1)
+}
+
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
   if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
@@ -204,6 +230,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film,undefined,dress.hours)
   }
   // A low balcony keeps the fascia on the canopy front; there is no room for cloth.
+  const historicPharmacy='fascia' in front.source&&front.source.fascia?.design==='lowPrices153'
   const awning=wood&&!chain&&d<.7
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
@@ -214,6 +241,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,false)
+    if(historicPharmacy)return lowPrices153(f,x,y+lintel,w,h,d,false)
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
     shopGlow(f,dress,x,y+lintel,w,h,d,tone)
     if(!cafeSign()){
@@ -284,6 +312,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(x,y+lintel,w+.062,h,d,.164,venue?.fascia??tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
   if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,true)
+  if(historicPharmacy)return lowPrices153(f,x,y+lintel,w,h,d,true)
   if(chain){
     windowTrim(f,chain,door,y,lintel,span)
     if(chain.id==='leaf'||chain.id==='anc'){

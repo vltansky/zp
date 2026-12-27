@@ -30,6 +30,18 @@ test('street branches reuse mall signs only for the matching trade',()=>{
   assert.equal(chainFor(shop('BILLA','supermarket')),undefined)
 })
 
+test('period pharmacy boards take precedence over the current logo',()=>{
+  for(const name of ['Аптека низьких цін','Аптека Низких Цен']){
+    const pharmacy=shop(name,'pharmacy')
+    assert.equal(chainFor(pharmacy)?.id,'anc')
+    assert.equal(chainFor({...pharmacy,fascia:{width:9,tone:0x285987}}),undefined)
+  }
+  assert.equal(chainFor(shop('Мед-Сервіс','pharmacy'))?.id,'med')
+  assert.equal(chainFor(shop('МТС','mobile_phone'))?.id,'mts')
+  assert.equal(chainFor(shop('Апельмон','chocolate')),undefined)
+  assert.equal(chainFor({id:300567274,p:[],type:'retail',name:'Апельмон'})?.id,'apelmon')
+})
+
 test('two Citrus pins at 190 share one fascia without taking over other shops',()=>{
   const pin=(node:number,name:string,retail:string,center:number)=>({
     center,width:3.46,name,source:{...shop(name,retail),node}
@@ -75,7 +87,7 @@ test('additional chains are restricted to matching trades and observed spellings
 
 const order=['atb','apelmon','eva','privat','leaf','mavra','lviv','kyivstar','allo','life','vodafone',
   'dnipro','oschad','ukrsib','pumb','blago','capital','anc','opt','econom','gold','silpo','station'] as const
-const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus'] as const
+const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus','mts','med'] as const
 
 test('all retail marks occupy distinct padded atlas cells above civic plates',()=>{
   const cells=new Set<string>()
@@ -107,9 +119,9 @@ test('all retail marks occupy distinct padded atlas cells above civic plates',()
 })
 
 for(const [file,brands] of [['retailMarks',order],['mallMarks',malls]] as const)
-test(file+'.png slots match the brands used on the street',async()=>{
+test(file+'.webp slots match the brands used on the street',async()=>{
   const sharp=(await import('sharp')).default
-  const {data,info}=await sharp(fileURLToPath(new URL('../assets/'+file+'.png',import.meta.url)))
+  const {data,info}=await sharp(fileURLToPath(new URL('../assets/'+file+'.webp',import.meta.url)))
     .extractChannel('alpha').raw().toBuffer({resolveWithObject:true})
   const width=file==='mallMarks'?240:400
   assert.equal(info.width,4*width)

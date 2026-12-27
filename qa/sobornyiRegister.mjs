@@ -101,6 +101,7 @@ export function evidence(front,then){
   if(cafe)return cafe.confidence==='low'?['оценено',`каталог кафе, ${cafe.date}, низкая уверенность`]:['подтверждено',`каталог кафе, ${cafe.date}`]
   if(front.period||covered.has(front.id)&&front.surveyed)return ['оценено','вывеска скрыта моделью фасада 2015 года']
   if(surveyed.has(front.node))return ['подтверждено','фото фасада, [перечень](avenue-even.md)']
+  if(front.node===14197265802)return ['подтверждено','[фото 30.10.2015](places/sobornyi-153.md)']
   if(panoramaPins.has(front.node))return ['подтверждено','панорама августа 2016, [перечень](places/sobornyi-shopfronts.md)']
   if(renamed.has(front.node))return ['подтверждено','прежний арендатор, [источники](sobornyi-tenants.md)']
   if(front.photo)return ['подтверждено','датированное фото, `src/eraShops.ts`']

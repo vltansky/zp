@@ -63,7 +63,7 @@ City Mall, Varus на Яценко и «Аврора» уже были в инд
 
 ## Вывески торговых центров
 
-Проверка 26 декабря 2026 года. В [листе логотипов](../assets/mallMarks.png) две строки по четыре места. Размер ячейки 240 × 100, исходные пропорции восстанавливаются на фасаде.
+Проверка 26 декабря 2026 года. В [листе логотипов](../assets/mallMarks.webp) три строки по четыре места. Размер ячейки 240 × 100, исходные пропорции восстанавливаются на фасаде.
 
 - [«Амстор»](https://upload.wikimedia.org/wikipedia/commons/archive/1/1c/20160317141602%21Logoamstor.png) из [истории файла](https://commons.wikimedia.org/wiki/File:Logoamstor.png) от 1 октября 2015 года, без нижнего слогана. Рядом [«Фокстрот»](https://upload.wikimedia.org/wikipedia/commons/c/c0/Foxtrot_logo.svg) в версии 2021 года. Над витринами размещены [«Будинок іграшок»](https://bi.ua/img/Logo.svg) и [COMFY](https://comfy.ua/skin/frontend/enterprise/comfy_3/modules/common/img/logo_main2.svg).
 - [JYSK](https://jysk.ua/themes/custom/jysk_bootstrap/icons/static/jysk-logo.svg) на синем щите «Амстора». На City Mall использованы [«Ашан»](https://upload.wikimedia.org/wikipedia/uk/e/e2/%D0%9B%D0%BE%D0%B3%D0%BE%D1%82%D0%B8%D0%BF_%C2%AB%D0%90%D1%88%D0%B0%D0%BD%C2%BB.png) из украинской Википедии от 18 мая 2016 года без белого фона и [COLIN’S](https://cdn-colinsua.mncdn.com/Themes/Ukraine/Content/images/logo.png) белым по тёмным панелям. На «Авроре» размещён [VARUS](https://upload.wikimedia.org/wikipedia/commons/7/71/Varus_logo_500%D1%85100.png) 2026 года без окончания .UA.
