@@ -417,7 +417,10 @@ async function start(){
   reflectCars(glazing.road)
   const showFineCrowns=(dt=1)=>{
     district.crownArrivals.update(dt)
-    fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced,dt)
+    // At road speed the 11 m crossfade can last only three frames. Keep
+    // the layered shoots and branches through the entire drive instead of
+    // trading the silhouette for individual leaf clusters at each kerb.
+    fineCrowns?.update(district.crowns,cam.position,!player.drive&&sky.quality>0&&!sky.reduced,dt)
   }
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
   optic.begin(sky.quality)
@@ -793,12 +796,12 @@ async function start(){
     // looking around, riding transit or looking behind the car. Photo mode
     // streams around its own free camera.
     const photo=ui.photo,overlook=ui.overlook.active?ui.overlook:undefined
+    const driving=p.drive&&!vessels.active&&!overlook&&!photo.active
     if(overlook){
       overlook.prepare(dt)
       district.updateOverlook(overlook.view,overlook.viewFocus,[p.x,p.z],sky.quality,overlook.flying,overlook.landingCandidate)
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
-      const driving=p.drive&&!vessels.active
       const travel=driving?p.yaw+(p.speed<-.15?Math.PI:0):p.trip?p.yaw:undefined
       district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,device.mobile?budget.reach:1,vessels.flying,driving)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
@@ -808,7 +811,10 @@ async function start(){
     }
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
-    if(!handoff||frames>0)district.load(overlook?5:1.2)
+    if(!handoff||frames>0){
+      if(driving)district.loadDrive(p.speed,dt)
+      else district.load(overlook?5:1.2)
+    }
     const sight=overlook?.view??cam,origin=overlook||photo.active?sight.position:p
     const landmarkReady=landmarkStream.load(origin.x,origin.z,landmarkReach(sight.fov,sight.aspect),overlook?3:1.6,frames?250:0)
     freezeLandmarks()

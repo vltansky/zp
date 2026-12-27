@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {entryAltitude,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
 import {key,size} from '../src/geography.ts'
-import {anchor,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,streetReach,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
+import {anchor,drivingBudget,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,streetReach,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
 
 const detail=168
@@ -319,4 +319,23 @@ test('a diagonal drive keeps the extra pages confined to the road on phones and 
     }
     for(const k of walk.keep)assert.ok(drive.keep.has(k))
   }
+})
+
+test('road assembly gets the same time per metre at speed despite fewer frames',()=>{
+  assert.equal(drivingBudget(0,.1),1.2)
+  assert.equal(drivingBudget(0,.1,true),16)
+  assert.equal(drivingBudget(0,.02,true),4)
+  assert.equal(drivingBudget(42,.1),16)
+  assert.equal(drivingBudget(-10,.05),drivingBudget(10,.05))
+  for(const hz of [10,20,30,60,90]){
+    assert.ok(Math.abs(hz*drivingBudget(36,1/hz)-144)<.001)
+  }
+})
+
+test('an empty road ahead is built before an upgrade beside the driver',()=>{
+  const pages=new Map([[key(1,-1),{lod:1 as const,architecture:1 as const}]])
+  const {queue}=select(world,pages,64,32,0,1,0,Infinity,0,1,Infinity,true)
+  const priorityAt=(i:number,j:number)=>queue.find(r=>r.i===i&&r.j===j)!.priority
+  assert.ok(priorityAt(0,0)<priorityAt(0,-2))
+  assert.ok(priorityAt(0,-2)<priorityAt(1,-1))
 })

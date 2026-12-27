@@ -11,7 +11,7 @@ import {discard,type GroundQueue} from './groundQueue.ts'
 import {overlapsBlock} from './blockContact.ts'
 import type {Climb} from './fenceClimb.ts'
 import {stride} from './frontageLod.ts'
-import {inView,rectDistance,select,streetReach,flightPages,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
+import {drivingBudget,inView,rectDistance,select,streetReach,flightPages,selectOverlook,urgent,type Lod,type Request} from './streamPolicy.ts'
 import {device} from './deviceProfile.ts'
 import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
@@ -395,6 +395,14 @@ export class District{
     this.scene.add(page.group)
     this.shadowRevision++
     this.queue.splice(this.queue.indexOf(request),1)
+  }
+  // Fill the route while stopped too. Otherwise pulling away immediately
+  // after entering the car exposes the edges of the walking view.
+  loadDrive(speed:number,dt:number,opening=false){
+    const first=this.queue[0]
+    const urgentRoad=!!first&&first.priority<=urgent
+    const budget=first?drivingBudget(speed,dt,urgentRoad):1.2
+    this.load(opening?Math.max(2,budget):budget,false,opening)
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room
   // for the last indivisible step, eviction and buffer uploads.

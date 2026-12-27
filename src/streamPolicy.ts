@@ -88,6 +88,15 @@ export const flightPages=(altitude:number)=>altitude<45?Infinity:Math.max(0,360*
 export const streetReach=(mobile:boolean,quality:number,scale:number)=>
   mobile&&quality===1?Math.min(.78,scale):scale
 
+// The car can cover 4.2 m per simulation step on a slow display. A fixed
+// time slice per frame gives the loader less time per metre just when it
+// needs more. Cap catch-up work at 16 ms, even after a long suspension.
+export function drivingBudget(speed:number,dt:number,urgentRoad=false){
+  // Reserve up to a fifth of the step for the first street around the
+  // car. Once it is covered the skyline only needs to keep pace with travel.
+  return MathUtils.clamp(Math.max(urgentRoad?200:0,Math.abs(speed)*4)*dt,1.2,16)
+}
+
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the circular detail band outside the driving corridor.
@@ -141,7 +150,10 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
       // Don't put a full-detail upgrade on the road behind distant scenery
       // just because the tile already has a coarse representation.
       const rank=priority(x,z,i,j,yaw,near,!!prev)
-      queue.push({i,j,lod,architecture,priority:aheadOfCar?Math.min(rank,Math.max(anchor,d*.6)):rank})
+      // A missing road surface has to beat a detail upgrade, including
+      // when its centre is farther away but its corner is directly ahead.
+      const gap=onRoute&&!prev?anchor+rectDistance(x,z,i,j)*.35:Infinity
+      queue.push({i,j,lod,architecture,priority:aheadOfCar?Math.min(rank,gap,Math.max(anchor,d*.6)):rank})
     }
   }
   return {keep,queue,ahead}

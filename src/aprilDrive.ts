@@ -131,10 +131,11 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
     submitted(){pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)},
     frame(dt:number,playing:boolean,elapsed:number){
       if(playing){
-        district.update(p.x,p.z,p.yaw,sky.quality)
+        district.update(p.x,p.z,p.yaw,sky.quality,p.yaw+(p.drive&&p.speed<-.15?Math.PI:0),0,1,false,p.drive)
         // The full renderer streams the skyline. Restrict this short-lived
         // queue to the occupied street and the next visible blocks.
-        district.load(2,false,p.drive)
+        if(p.drive)district.loadDrive(p.speed,dt,true)
+        else district.load(2)
       }
       follow(p,false,playing?dt:0)
       if(p.drive)shot.frame(camera,p,playing?elapsed:0)
