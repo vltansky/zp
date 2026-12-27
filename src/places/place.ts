@@ -37,7 +37,10 @@ export interface Place {
 // Entrance data stays in its own list (src/places/entrances/index.ts) because
 // geography -> entrances must load in plain node for qa/gapAudit.mjs. Building
 // renderers pull in masonry, which plain node cannot strip.
+// Convex footprint. A gable rises from edges 0 and 2 towards the ridge.
+export type Shelter={corners:Point[];floor:number;roof:number;slope?:number}
 export interface Interior {
+  shelters?:Shelter[]
   floor:(x:number,z:number,previous?:number)=>number|undefined
   ceiling:(x:number,z:number,y:number)=>number|undefined
   // Undefined leaves the original building polygon in charge.

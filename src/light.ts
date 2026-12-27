@@ -23,6 +23,7 @@ import {falls,settleWetness,soak} from './wetness.ts'
 import {Rain,type Shell} from './rain.ts'
 import {winter} from './season.ts'
 import {Snowfall} from './snowfall.ts'
+import {nearbyRoofs} from './snowShelter.ts'
 import {layoutSnow} from './snowCover.ts'
 import './snowLay.ts'
 import {Lightning} from './storm.ts'
@@ -394,8 +395,8 @@ export class Atmosphere {
     const {struck}=this.lightning
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
-    if(winter)layoutSnow(!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage),!this.photo&&(!!driver.trip||inCabin(driver,false)))
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
+    if(winter)layoutSnow(sheltered,!this.photo&&(!!driver.trip||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z))
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)

@@ -12,9 +12,10 @@ const rule=new Float32Array([1,.55,0,0])
 export const snowRule={value:rule}
 
 /** Indoors nothing lies on the floor, and in a cabin nothing on the wheel. */
-export function layoutSnow(indoors:boolean,cabin:boolean){
+export function layoutSnow(indoors:boolean,cabin:boolean,rooms:number){
   rule[0]=indoors?0:1
   rule[1]=cabin?1.9:.55
+  rule[2]=rooms
 }
 
 export const snowPowder='vec3(.80,.845,.91)'
@@ -55,7 +56,7 @@ export const groundSnow=`
    lane=mix(lane,mix(ice,powder,.3),1.-_fade);
    vec3 cover=mix(powder,pressed,hardWalk);
    cover=mix(cover,lane,carriage);
-   snowLay=1.-smoothstep(.02,.4,water);
+   snowLay=underRoof(terrainPosition)?0.:1.-smoothstep(.02,.4,water);
    diffuseColor.rgb=mix(diffuseColor.rgb,cover,snowLay);
    // Soft hollows of a metre and less. They fade before they could shimmer.
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;

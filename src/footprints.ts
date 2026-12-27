@@ -57,6 +57,10 @@ export function footprints(ground:Surface){
     if(!step(moved,dt))return
     side=-side
     const c=Math.cos(heading),s=Math.sin(heading),x=p.x+c*.105*side,z=p.z+s*.105*side
+    for(const room of p.world.rooms.values()){
+      const roof=room.ceiling(x,z,p.y)
+      if(roof!==undefined&&p.y<roof)return
+    }
     const i=cursor++%prints
     at.setXYZW(i,x,ground(x,z,p.y)+lift,z,side*(10+((heading%(2*Math.PI))+2*Math.PI)%(2*Math.PI)))
     at.addUpdateRange(i*4,4);at.needsUpdate=true

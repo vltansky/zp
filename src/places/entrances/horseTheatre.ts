@@ -13,7 +13,10 @@ function hall(_:Building,height:Elevation):Interior{
     const [s,t]=hangarLocal(x,z)
     return s>-r&&s<length+r&&Math.abs(t)<width/2+r
   }
+  const h=width/2
   return {
+    shelters:[{corners:[inHangar(0,-h),inHangar(length,-h),inHangar(length,h),inHangar(0,h)],
+      floor:y,roof:y+eave-.12,slope:(hangar.ridge-eave+.12)/(h+.35)}],
     floor:(x,z)=>within(x,z,0)?y:undefined,
     ceiling:(x,z)=>within(x,z,0)?y+eave-.5:undefined,
     // The slab stands above the falling ground, so cars stay outside.

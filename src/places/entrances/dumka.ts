@@ -1,5 +1,5 @@
 import {rows} from '../../passageRows.ts'
-import type {Building,Elevation} from '../../types.ts'
+import type {Building,Elevation,Point} from '../../types.ts'
 import type {EntrancePlace,Interior} from '../place.ts'
 
 // All dimensions in the frame of the right door, positive depth into the café.
@@ -52,7 +52,14 @@ function plan(b:Building,height:Elevation):Interior|undefined{
   const radius=Math.hypot(rear,right)
   const inParty=(s:number,d:number)=>s<party.right&&d>party.front&&d<party.back
   const limit=(y?:number)=>high(y)?back:rear
+  const point=(s:number,d:number):Point=>[x0+s*u+d*v,z0+s*v-d*u]
+  const corners=(l:number,r:number,a:number,b:number)=>[point(l,a),point(r,a),point(r,b),point(l,b)]
   return {
+    shelters:[
+      {corners:corners(left,right,0,back),floor:base,roof:base+hall.roof},
+      {corners:corners(left,right,back,rear),floor:base,roof:base+upper},
+      {corners:corners(right,party.right,party.front,party.back),floor:base+upper,roof:base+hall.roof}
+    ],
     floor(x,z,previous){
       if(Math.abs(x-x0)>radius||Math.abs(z-z0)>radius)return
       const s=along(x,z),d=depth(x,z)

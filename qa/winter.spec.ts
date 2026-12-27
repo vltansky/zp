@@ -72,3 +72,28 @@ test('every New Year tree stands clear of walls, water and carriageways',()=>{
     }
   }
 })
+
+test('the snow shader protects both café floors, the covered terrace and the pitched hangar',async()=>{
+  const {nearbyRoofs,snowRooms}=await import('../src/snowShelter.ts')
+  const {inHangar}=await import('../src/khortytsia/plans/horseTheatre.ts')
+  const world=new World(city)
+  // Evaluate the uploaded half-planes at surveyed points, including the open
+  // driveway below the party room and the air above each roof.
+  function covered(x:number,z:number,y:number){
+    const count=nearbyRoofs(world.rooms,x,z),p=snowRooms.value
+    const gap=(i:number)=>x*p[i]+z*p[i+1]+p[i+2]
+    for(let k=0;k<count*20;k+=20){
+      const side=Math.min(gap(k),gap(k+8))
+      if(Math.min(side,gap(k+4),gap(k+12))>=0&&y>=p[k+16]&&y<p[k+17]+side*p[k+18])return true
+    }
+    return false
+  }
+  const cafe=(s:number,d:number,y:number)=>covered(280.149+.7795*s+.6264*d,-349.63+.6264*s-.7795*d,y)
+  assert.ok(cafe(0,2,69.63)&&cafe(1,6,74)&&cafe(1,11,71))
+  assert.ok(!cafe(0,-.2,71)&&!cafe(1,6,76))
+  assert.ok(cafe(8,3,74)&&!cafe(8,3,71))
+  assert.ok(covered(-830,1373,18)&&!covered(-830,1373,20))
+  assert.ok(covered(...inHangar(20,0),42)&&!covered(...inHangar(20,9),42))
+  assert.ok(!covered(...inHangar(-1,0),37))
+  assert.equal(nearbyRoofs(world.rooms,0,0),0)
+})

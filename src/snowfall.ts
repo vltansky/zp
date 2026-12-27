@@ -2,6 +2,8 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {headBeam} from './lampGlow.ts'
 import {lampLight,rainBlend,type Shell} from './rain.ts'
+import {snowRooms,snowShelter} from './snowShelter.ts'
+import {snowRule} from './snowCover.ts'
 import {snowfall} from './wetness.ts'
 
 // Heavy snow in still frost. Like rain.ts, one static buffer wraps around the
@@ -17,6 +19,7 @@ const flakes=device.mobile?[2400,5200,7600]:[5000,13500,20000]
 export class Snowfall{
   group=new T.Group()
   private uniforms={
+    snowRule,snowRooms,
     shift:{value:new T.Vector3()},box:{value:box},streak:{value:new T.Vector3()},pixel:{value:.0015},
     tint:{value:new T.Color()},body:{value:.8},clock:{value:0},storm:{value:0},
     shell:{value:new T.Vector4(1,0,0,0)},shellAt:{value:new T.Vector3()},
@@ -45,6 +48,7 @@ export class Snowfall{
       varying vec2 st;
       varying vec4 tone;
       ${lampLight}
+      ${snowShelter}
       void main(){
         float wide=seed.w<.34?${deep}.:1.;
         vec3 room=vec3(box.x*wide,box.y*mix(1.,1.7,step(1.5,wide)),box.z*wide);
@@ -53,21 +57,29 @@ export class Snowfall{
         // No two flakes rock alike on the way down.
         float a=clock*(.7+fract(seed.w*37.)*1.1)+seed.x*41.;
         p.xz+=vec2(sin(a),cos(a*.83+seed.z*19.))*(.24+.2*storm);
+        // Flutter changes the descent without losing the world-space wrap.
+        float flutter=sin(a*1.37+seed.y*31.);
+        p.y+=.19*flutter;
         float reach=length(p);
         // Loose clumps of a centimetre among single crystals.
         float size=mix(.0052,.0165,pow(fract(seed.w*91.7),2.));
-        float shown=max(size,pixel*reach*.62);
+        // Tumbling clumps show a changing profile. Keep distant crystals soft.
+        size*=.91+.13*flutter;
+        float shown=max(size,pixel*reach*.76);
         float fade=smoothstep(.35,1.1,reach)*(1.-smoothstep(.36,.5,length(p.xz)/room.x));
         vec3 inside=p-shellAt;
         vec2 local=abs(vec2(inside.x*shell.x+inside.z*shell.y,inside.z*shell.x-inside.x*shell.y));
         if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)fade=0.;
+        if(underRoof(cameraPosition+p))fade=0.;
         vec3 lit=nearLight(cameraPosition+p);
         float glow=max(lit.r,lit.b);
         tone=vec4(tint+lit*1.15,fade*min(1.,1.5*size/shown+.16)*clamp(body+glow*.4,0.,1.));
         vec3 eye=mat3(viewMatrix)*p,run=mat3(viewMatrix)*streak;
         // The shutter smears it along its way past the camera.
-        float along=length(run.xy);
-        vec2 dir=along>1e-5?run.xy/along:vec2(0.,1.),side=vec2(-dir.y,dir.x);
+        run+=mat3(viewMatrix)*vec3(cos(a),0.,-.83*sin(a*.83+seed.z*19.))*.005;
+        float along=min(length(run.xy),shown*mix(2.6,5.,storm));
+        tone.a*=mix(.76,1.,seed.y)*(1.-.36*smoothstep(10.,26.,reach));
+        vec2 dir=along>1e-5?normalize(run.xy):vec2(0.,1.),side=vec2(-dir.y,dir.x);
         st=position.xy;
         eye.xy+=side*position.x*shown+dir*position.y*(shown+.5*along);
         gl_Position=fade>0.?projectionMatrix*vec4(eye,1.):vec4(2.,2.,2.,1.);
@@ -76,7 +88,7 @@ export class Snowfall{
       varying vec4 tone;
       void main(){
         float edge=max(0.,1.-dot(st,st));
-        gl_FragColor=vec4(tone.rgb,tone.a*min(1.,edge*1.7));
+        gl_FragColor=vec4(tone.rgb,tone.a*smoothstep(0.,.88,edge));
         if(gl_FragColor.a<.01)discard;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {snowRooms,snowShelter} from './snowShelter.ts'
 import {winter} from './season.ts'
 import {snowPowder,snowRule} from './snowCover.ts'
 
@@ -22,7 +23,7 @@ const lay=(rough:string)=>`
       float snowRag=(snowNoise(snowAt.xz*3.1+snowAt.y)-.5)*.34+(snowNoise(snowAt.xz*13.+snowAt.y*5.)-.5)*.16;
       snowLay=smoothstep(.5,.74,snowFace+snowRag);
     #endif
-    snowLay*=snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
+    snowLay*=underRoof(snowAt)?0.:snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
     diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.92+.1*snowNoise(snowAt.xz*.7)),snowLay);
     ${rough}
   }
@@ -30,7 +31,7 @@ const lay=(rough:string)=>`
 #endif
 `
 const helpers=`
-uniform vec4 snowRule;
+${snowShelter}
 float snowHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float snowNoise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -45,5 +46,5 @@ if(winter){
   }
   patch('physical','roughnessFactor=mix(roughnessFactor,.94,snowLay);metalnessFactor*=1.-snowLay;')
   patch('lambert','')
-  for(const name of ['physical','standard','lambert'] as const)T.ShaderLib[name].uniforms.snowRule=snowRule
+  for(const name of ['physical','standard','lambert'] as const)Object.assign(T.ShaderLib[name].uniforms,{snowRule,snowRooms})
 }
