@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {walls,shopfronts,pavedFronts} from '../src/storefronts.ts'
-import {World} from '../src/geography.ts'
 import {clockBanks} from '../src/clockPlan.ts'
 import {fanlight} from '../src/fanlight.ts'
 import {occupied} from '../src/distantWindows.ts'
 
-const city=new World(JSON.parse(readFileSync('data/city.json','utf8'))).city
+const city=surveyWorld.world.city
 const clock=city.buildings.find(b=>b.id===92417267)!
 
 test('the two shop wings stop at the clock portal, tower and courtyard',()=>{

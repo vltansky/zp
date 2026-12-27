@@ -3,9 +3,8 @@ import {mkdtempSync,readFileSync,rmdirSync,unlinkSync,writeFileSync} from 'node:
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
-import {gunzipSync} from 'node:zlib'
 import {build} from 'esbuild'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedCity} from './packedCity.ts'
 import {inlineWorker} from '../inlineWorker.mjs'
 import {areaType,itemType} from './gapAudit.mjs'
 
@@ -44,7 +43,7 @@ export async function runtime(){
   writeFileSync(file,result.outputFiles[0].contents)
   try{
     const {collect}=await import(pathToFileURL(file))
-    return collect(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+    return collect(packedCity())
   }finally{
     // Keep stack traces readable without leaving a generated bundle behind.
     unlinkSync(file)

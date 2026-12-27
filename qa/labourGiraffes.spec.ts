@@ -1,13 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {giraffeCentre,giraffeYaw} from '../src/labourParkMemory.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 
 test('the running drums stand on the grass inside the fork, clear of the paths and their trees',()=>{
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   const blocked=buildLandmarkObstacles(w.city)
   const [x,z]=giraffeCentre
   const c=Math.cos(giraffeYaw),s=Math.sin(giraffeYaw)

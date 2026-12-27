@@ -1,12 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {schools} from '../src/schoolSites.ts'
 import type {Point} from '../src/types.ts'
 
 test('school approaches lead from a single rendered door to a mapped walk or service lane',()=>{
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   const linked:number[]=[]
   for(const b of w.city.buildings){
     const n=schools.get(b.id)

@@ -1,12 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {entranceSeats} from '../src/entranceSeats.ts'
 import {yardGames} from '../src/yardGames.ts'
 
 test('courtyard equipment has a clear walk to the door path and never displaces seats',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const cells=[...w.cells.values()],seats=cells.flatMap(c=>entranceSeats(w,c))
   const counts=new Map<string,number>(),seen=new Set<string>()
   for(const c of cells)for(const site of yardGames(w,c)){

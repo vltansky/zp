@@ -1,11 +1,10 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import {monuments} from '../src/monumentPlan.ts'
-import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 
-const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const {city,world}=surveyWorld
 const blocked=buildLandmarkObstacles(city)
 test('Pedestals stop walkers and vehicles but leave space around the sculpture',()=>{
   for(const [x,z] of [[5513.74,4433.99],[5488.88,4403.44],[-465.94,-862.21],[577.91,1846.13],[19.28,454.73],[-68.07,-646.51],[141.38,-1609.36],[2198.21,1380.18],[5288.4,3562.74]]){
@@ -17,7 +16,6 @@ test('Pedestals stop walkers and vehicles but leave space around the sculpture',
 })
 
 test('Monuments have unique source anchors and dry ground clear of buildings',()=>{
-  const world=new World(city)
   assert.equal(new Set(monuments.map(m=>m.node)).size,monuments.length)
   for(const {node,p,depth,form} of monuments){
     if(node==='maps:11f333p1l0')assert.deepEqual(p,[576.94,-12.14])
@@ -59,7 +57,6 @@ test('The University Square tank has a solid centre and the Metalurhiv ring path
 
 test('Inferred trees keep the entrance to the University Square plinth visible',async()=>{
   const {parkWalks}=await import('../src/parkWalks.ts')
-  const world=new World(city)
   const trees=parkWalks(world,world.near(5002.45,3560.54)).filter(t=>t.kind==='tree')
   assert.ok(!trees.some(t=>Math.hypot(t.x-4998.94,t.z-3567.36)<.1))
   assert.ok(trees.some(t=>Math.hypot(t.x-4996.65,t.z-3556.2)<.1))
@@ -77,7 +74,6 @@ test('Voli and Enerhetykiv keep separate memorial footprints and a clear axial a
 
 test('The central line of a bust stays clear beyond the edge of the first six metres',async()=>{
   const {parkWalks}=await import('../src/parkWalks.ts')
-  const world=new World(city)
   const trees=parkWalks(world,world.near(-2410.79,-2612.76)).filter(t=>t.kind==='tree')
   for(const t of trees){
     const dx=t.x+2415.45,dz=t.z+2618.96
@@ -111,7 +107,6 @@ test('The 2014 Defenders Alley frames occupy the verge and keep the mapped bend 
   for(const u of [-1.08,0,1.08]){
     for(const radius of [.32,.95])assert.ok(blocked(x+u*Math.cos(frames.yaw),z-u*Math.sin(frames.yaw),radius))
   }
-  const world=new World(city)
   const path=world.city.roads.find(r=>r.type==='footway'&&r.p.some(([a,b])=>a===-1257.28&&b===-1195.95))
   assert.ok(path)
   for(let i=1;i<path.p.length;i++){

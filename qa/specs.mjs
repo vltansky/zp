@@ -1,7 +1,9 @@
 import {globSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {spawnSync} from 'node:child_process'
+import {run} from 'node:test'
+import {spec} from 'node:test/reporters'
+import {pipeline} from 'node:stream/promises'
 
 // Only explicit fixture consumers share a process. A new spec stays isolated by default.
 const groups=new Map([['survey',[]],['packed',[]]])
@@ -19,20 +21,23 @@ export async function suite(name){
 }
 
 if(import.meta.main){
+  // The CLI sorts globs alphabetically, leaving traffic and transit running
+  // after other workers finish. The programmatic runner honors this file order.
+  const long=new Set(['qa/traffic.spec.ts','qa/transit.spec.ts','qa/curbTrade.spec.ts','qa/coverageRuntime.spec.ts'])
   const suites=[...groups.keys()].map(name=>'qa/'+name+'.suite.mjs')
+  const files=[...isolated.filter(f=>long.has(f)),...suites,...isolated.filter(f=>!long.has(f))]
   // Node invalidates compiled modules when source or runtime changes. Workers still get fresh state.
   process.env.NODE_COMPILE_CACHE??='node_modules/.cache/node-tests'
   // Pack once per invocation. A private directory keeps simultaneous worktrees
-  // independent and the synchronous runner waits for all readers before cleanup.
+  // independent and the reporter waits for all readers before cleanup.
   const {packedJson}=await import('./packedCity.ts')
   const dir=mkdtempSync(join(tmpdir(),'zp-specs-'))
   try{
     const path=join(dir,'city.json')
     writeFileSync(path,packedJson(),{mode:0o400})
-    const result=spawnSync(process.execPath,['--test','--test-concurrency=4',...suites,...isolated],{
-      stdio:'inherit',env:{...process.env,ZP_TEST_PACKED_JSON:path},
-    })
-    if(result.error)throw result.error
-    process.exitCode=result.status??1
+    process.env.ZP_TEST_PACKED_JSON=path
+    const tests=run({files,concurrency:4})
+    tests.on('test:fail',()=>{process.exitCode=1})
+    await pipeline(tests,new spec(),process.stdout,{end:false})
   }finally{rmSync(dir,{recursive:true,force:true})}
 }

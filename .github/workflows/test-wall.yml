@@ -1,0 +1,27 @@
+name: Compare full test wall time
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Prepare two clean checkouts on the same runner
+        run: |
+          npm install --global pnpm@9.15.3
+          git worktree add --detach "$RUNNER_TEMP/before" HEAD^
+          pnpm --dir "$RUNNER_TEMP/before" install --frozen-lockfile
+          pnpm install --frozen-lockfile
+      - name: Measure both complete suites
+        run: node qa/testWall.cjs "$RUNNER_TEMP/before" .

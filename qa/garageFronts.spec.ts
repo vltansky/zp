@@ -1,10 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {garageFronts} from '../src/garageFronts.ts'
 import {clockwise} from '../src/storefronts.ts'
-import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
 test('a 2.1 m steel box opens on its narrow end',()=>{
   const box:Point[]=[[0,0],[0,5.5],[2.1,5.5],[2.1,0]]
@@ -26,8 +25,8 @@ test('a deep garage between rows can open on the exposed end',()=>{
 
 // Issue #25 class check, including garages in the expanded northern strip.
 test('every mapped garage and garage row draws a door facade',()=>{
-  const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-  const world=new World(city)
+  const city=surveyWorld.city
+  const world=surveyWorld.world
   const garages=city.buildings.filter(b=>b.type==='garage'||b.type==='garages')
   assert.equal(garages.length,450)
   const blank=garages.filter(b=>!garageFronts(clockwise(b.p),(x,z,r)=>world.wall(x,z,r)).size).map(b=>b.id)

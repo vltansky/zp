@@ -1,6 +1,6 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
@@ -165,7 +165,7 @@ test('open-road heading and distance retain the chase response through turns, re
 })
 
 test('looking sideways out of every drivable arch keeps the camera clear without jumping outward',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   // Some buildings have multiple separate drives. A single facade lookup misses the other exits.
   const plans=new Set(world.city.buildings.flatMap(b=>rows.get(b)??[courtArches.get(b)]))
   let sampled=0

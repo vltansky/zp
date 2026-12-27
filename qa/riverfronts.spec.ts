@@ -1,13 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import {skylineWalls} from '../src/riverSkyline.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
-import {World} from '../src/geography.ts'
 import {atriumPoint,palaceId,palaceParts,palacePoint,palaceDoor,palaceGrade,fixtures} from '../src/palacePlan.ts'
-import type {Building,City} from '../src/types.ts'
+import type {Building} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const {city,world:w}=surveyWorld
 const hotel=city.buildings.find(b=>b.id===91234451)!
 
 test('a sloping site has one window origin, complete bays and a separate parapet',()=>{
@@ -42,7 +41,7 @@ test('documented twin towers have a real void above the podium, an upper crossin
 })
 
 test('all supported skyline buildings stay within the existing single mesh budget',()=>{
-  const s=skylineWalls(new World(city).city.buildings,()=>9)
+  const s=skylineWalls(w.city.buildings,()=>9)
   assert.ok(s.indices.length/3<14000)
   assert.ok(s.positions.every(Number.isFinite)&&s.grid.every(Number.isFinite))
   assert.equal(s.positions.length/3*4,s.grid.length)
@@ -59,7 +58,6 @@ test('the hotel entry has three treads, a clear approach and solid columns',()=>
 })
 
 test('the palace entrance shares terrain and obstacles with the walking world',()=>{
-  const w=new World(city)
   const base=w.height(...atriumPoint(0,7.31))
   const rise=[7.1,6.67,6.3].map(r=>Math.round((w.ground(...atriumPoint(0,r))-base)*100))
   assert.deepEqual(rise,[12,24,36])

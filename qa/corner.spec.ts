@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {enclosures} from '../src/enclosures.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 import type {Blocker} from '../src/street.ts'
 import {paths} from '../src/paths.ts'
-const survey:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(survey)
+const {city:survey,world}=surveyWorld
 
 test('set the kiosk back from the road and leave the gap beside it open',()=>{
   for(const lod of [0,1]){

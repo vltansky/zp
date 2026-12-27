@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
-import {distance, isDrive, nearest, World} from '../src/geography.ts'
-import type {City, Point} from '../src/types.ts'
+import {distance, isDrive, nearest} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const {city,world}=surveyWorld
 const intersection:Point=[2573.99,-4562.65]
 
 test('the Lassalia courtyard and the mapped roads on both sides of the old boundary are playable',()=>{
-  const world=new World(city)
   const target=city.buildings.find(b=>b.id===311086361)
   assert.equal(target?.number,'63')
   assert.equal(target.levels,5)
@@ -41,7 +40,6 @@ test('the Lassalia courtyard and the mapped roads on both sides of the old bound
 })
 
 test('a car can enter the reconstructed yard and both door walks approach the courtyard face',()=>{
-  const world=new World(city)
   const drive=world.city.roads.find(r=>r.id===-311086361)!
   assert.ok(drive&&isDrive(drive))
   assert.ok(world.city.roads.find(r=>r.id===83903327)?.p.includes(drive.p[0]))

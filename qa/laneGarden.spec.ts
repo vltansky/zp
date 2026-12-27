@@ -1,13 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {laneGarden,edgePoints} from '../src/laneGardenPlan.ts'
 import {nearStem} from '../src/stemClearance.ts'
 
 test('the planted seating pocket leaves the mapped service way and walk unobstructed',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   assert.equal(laneGarden.filter(g=>g.kind==='seat').length,1)
   for(const item of laneGarden)for(const p of edgePoints(item)){
     const c=w.near(...p)

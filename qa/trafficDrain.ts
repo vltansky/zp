@@ -10,9 +10,12 @@ import {Player} from '../src/motion.ts'
 // opposing cars still stopped beside each other after the longest red.
 const {views,seconds,limit}=workerData as {views:[number,number,number][];seconds:number;limit:number}
 const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+// Keep the lane graph and start bins local to this worker. reset() reseeds
+// the fleet, clock and waves for each independent view after setting its lights.
+const t=new Traffic(world)
 const locks:string[]=[]
 for(const [x,z,time] of views){
-  const p=new Player(world),t=new Traffic(world)
+  const p=new Player(world)
   p.x=x;p.z=z;p.belowStreet=true
   if(world.signals)world.signals.time=time
   t.reset(p)

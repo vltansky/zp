@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
 
 test('the bakery at no. 186 occupies three arcade bays with a raised, clear approach',()=>{
-  const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')) as City)
+  const world=surveyWorld.world
   const building=world.city.buildings.find(b=>b.id===112577435)!
   const [edge,fronts]=[...shopfronts.get(building)!].find(([,list])=>list.some(s=>s.name==='ПЛЯЦКИ'))!
   const shop=fronts.find(s=>s.name==='ПЛЯЦКИ')!

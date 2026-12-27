@@ -1,3 +1,4 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -64,10 +65,9 @@ test('husks lie in a small drift in front of two thirds of the city benches, the
 })
 
 test('no bench is placed to stare at a house (#194)',async()=>{
-  const {World}=await import('../src/geography.ts')
   const {streetFittings}=await import('../src/streetFittings.ts')
   const {facesHouse,offset}=await import('../src/benchPlan.ts')
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   const wall=(x:number,z:number,r:number)=>w.wall(x,z,r,undefined,false,undefined,false)
   for(const c of [...w.cells.values()])for(const f of streetFittings(w,c))
     if(f.kind==='seat'&&f.yardWalk!==undefined)assert.ok(!facesHouse(wall,f.x,f.z,-f.angle),`${f.x},${f.z}`)

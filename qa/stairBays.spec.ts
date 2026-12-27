@@ -1,11 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import {clearThreshold,entryOffsets,entryParity,facadeEntry,stairBays} from '../src/stairBays.ts'
 import {windowCount} from '../src/buildingStyle.ts'
 import {clockwise} from '../src/storefronts.ts'
-import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
 test('a centred stair on an even grid keeps windows, balcony slabs and belts clear on both sides',()=>{
   for(const width of [16.98,22.9,24.38]){
@@ -70,8 +69,7 @@ test('fallback stair doors follow the long walls, whichever vertex the ring star
 // their long walls sit on odd OSM edges. Every unplanned numbered slab with a
 // wall long enough for a door now gets one in the renderer's fallback bays.
 test('every unplanned numbered apartment slab with a door-length wall draws a fallback door',()=>{
-  const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-  const world=new World(city)
+  const {city,world}=surveyWorld
   const missing:number[]=[]
   let checked=0
   for(const b of city.buildings){
@@ -88,8 +86,7 @@ test('every unplanned numbered apartment slab with a door-length wall draws a fa
 })
 
 test('an inferred entrance near the pier needs dry clearance beyond its last step',()=>{
-  const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-  const world=new World(city)
+  const {city,world}=surveyWorld
   const b=city.buildings.find(b=>b.id===1434634359)!
   const ring=clockwise(b.p),edge=ring.indexOf(b.p[0])
   const [x,z]=ring[edge],[endX,endZ]=ring[(edge+1)%ring.length]

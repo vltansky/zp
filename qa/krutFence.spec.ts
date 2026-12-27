@@ -1,3 +1,4 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -43,10 +44,9 @@ test('both access lanes, the wheelchair approach and the walk to the stop stay o
 })
 
 test('abutting mapped runs share one solid post at their joints on both meshes',async()=>{
-  const {World}=await import('../src/geography.ts')
   const {enclosures}=await import('../src/enclosures.ts')
   const {InstancedMesh,Matrix4}=await import('three')
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   const starts=new Set(frontages.map(r=>r.p[0].join(',')))
   const joints=frontages.map(r=>r.p.at(-1)!).filter(p=>starts.has(p.join(',')))
   assert.ok(joints.length>=3)

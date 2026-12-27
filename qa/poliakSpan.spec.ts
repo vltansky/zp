@@ -1,14 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {onPoliakSpan,pierSites,spanPoint} from '../src/poliakSpan.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city=surveyWorld.city
 const bridges=city.roads.filter(r=>r.bridge)
-const world=new World(city)
+const world=surveyWorld.world
 const hit=buildLandmarkObstacles(world.city)
 const east:Point=[36.06,-512.9],west:Point=[-15.565,-554.335]
 const length=distance(east,west),u=(east[0]-west[0])/length,v=(east[1]-west[1])/length

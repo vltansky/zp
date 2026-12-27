@@ -1,13 +1,12 @@
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {World,nearest,distance,isDrive} from '../src/geography.ts'
+import {nearest,distance,isDrive} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {nearAvenueTree} from '../src/avenueTrees.ts'
 import {polyakWalk} from '../src/polyakWalk.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8')),w=new World(city)
+const {city,world:w}=surveyWorld
 
 test('the two high street posters leave the return walk, the boarding point and the carriageway clear',async()=>{
   const {plazaBoards}=await import('../src/aprilPlan.ts')

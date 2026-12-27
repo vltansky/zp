@@ -1,9 +1,9 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World, inArea, nearest} from '../src/geography.ts'
+import { inArea, nearest} from '../src/geography.ts'
 
-const world = new World(packedCity())
+const world = packedWorld.world
 
 test('the 2016 report at Sobornyi 170 corresponds to separate play and exercise areas', () => {
   const details = world.city.details!

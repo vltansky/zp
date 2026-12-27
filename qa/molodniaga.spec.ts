@@ -1,12 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,nearest} from '../src/geography.ts'
+import {nearest} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {poplarGrove} from '../src/khortytsia/molodniaga.ts'
 
 test('four white poplars replace crown peaks on one dry clearing without blocking the beach path',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const c=w.near(-2456,30),grove=poplarGrove(c.i,c.j)!
   assert.equal(grove.trees.length,4)
   assert.equal(poplarGrove(c.i+1,c.j),undefined)

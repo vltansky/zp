@@ -1,13 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {beds,plantings,pavedAtPoliak} from '../src/aprilPlan.ts'
 import {squareSeats,seatBin} from '../src/siteSeats.ts'
-import {World,inside,distance,nearest} from '../src/geography.ts'
+import {inside,distance,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const raw:City=JSON.parse(readFileSync('data/city.json','utf8')),w=new World(raw)
+const {city:raw,world:w}=surveyWorld
 const basins=raw.items.filter(a=>a.type==='fountain')
 const square=basins.filter(({p:[x,z]})=>x>0&&x<205&&z> -520&&z< -350)
 

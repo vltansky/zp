@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {packedCity} from './packedCity.ts'
-import {World} from '../src/geography.ts'
 import {bowlWater} from '../src/khortytsia/bowlWater.ts'
 import {bowlStone} from '../src/khortytsia/threeStacks.ts'
 import {graniteRidge} from '../src/graniteRidge.ts'
 
 test('the named bowl is cut into a single continuous granite lip above the lower pool',()=>{
-  const world=new World(packedCity())
+  const world=packedWorld.world
   const stones=world.formations.filter(a=>a.formation===154912323)
   const g=graniteRidge(stones)
   const mesh=new T.Mesh(g,new T.MeshBasicMaterial())

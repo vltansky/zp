@@ -1,13 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {yardPlan} from '../src/yardPlan.ts'
 import {garageFronts} from '../src/garageFronts.ts'
 import {yardTree} from '../src/doorPlan.ts'
 
 test('garden fixtures keep walks and service lanes open after page rebuilds',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const sites=[]
   for(const c of [...w.cells.values()]){
     const plan=yardPlan(w,c)

@@ -1,7 +1,7 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {entranceSeats} from '../src/entranceSeats.ts'
 import {offset} from '../src/benchPlan.ts'
 import {yardPlan} from '../src/yardPlan.ts'
@@ -9,7 +9,7 @@ import {insideWalk} from '../src/paths.ts'
 import {HOME} from '../src/profiles.ts'
 
 test('yard seats face the entrance walk and preserve the mapped furniture',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const mapped=w.city.items.filter(i=>i.type==='bench')
   const seats=[...w.cells.values()].flatMap(c=>{
     const list=entranceSeats(w,c)

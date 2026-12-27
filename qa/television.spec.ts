@@ -1,8 +1,7 @@
+import {packedWorld} from './packedWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {flatWindows,flats,soundSources,soundVoices,televisionHours,type Scene} from '../src/soundScene.ts'
-import {World} from '../src/geography.ts'
-import {packedCity} from './packedCity.ts'
 
 const evening:Scene={hour:20,rain:false,open:.2,traffic:.2,height:0,inside:false,roof:false,gust:.4}
 const wall=[{type:'flat',p:[6,0]},{type:'flat',p:[12,0]},{type:'flat',p:[-30,0]}] as const
@@ -20,7 +19,7 @@ test('one muffled television plays from the nearest flat window on a dry evening
 })
 
 test('every block of flats in the city offers windows along its long walls',()=>{
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const blocks=w.city.buildings.filter(flats)
   assert.ok(blocks.length>1100,String(blocks.length))
   let silent=0

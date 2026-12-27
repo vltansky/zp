@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
 
 test('the dated bookstore at 58 has one avenue frontage and a free approach',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+  const world=surveyWorld.world
   const building=world.city.buildings.find(b=>b.id===1317965994)!
   const avenue=walls(building).find(w=>w.a===building.p[0]&&w.end===building.p[13])!
   const list=shopfronts.get(building)?.get(avenue.a)??[]

@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance,nearest,inArea} from '../src/geography.ts'
+import {distance,nearest,inArea} from '../src/geography.ts'
 import {detailBlocked} from '../src/mapDetail.ts'
-import type {City} from '../src/types.ts'
 
-const raw:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(raw)
+const {city:raw,world:w}=surveyWorld
 const access=new Set([114432035,114432051,304050940,515668635])
 const plot=()=>w.city.details?.find(d=>d.id==='yard/sobornyi149')
 

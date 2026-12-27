@@ -1,13 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {frontages} from '../src/enclosure-data.ts'
 import {enclosures} from '../src/enclosures.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import type {Blocker} from '../src/street.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city=surveyWorld.city
 
 test('only the reported parking frontage is fenced and parked cars clear its posts',()=>{
   const lots=city.areas.filter(a=>a.parking)
@@ -25,7 +25,7 @@ test('only the reported parking frontage is fenced and parked cars clear its pos
 })
 
 test('the stadium lot rail blocks the full street edge at both visible levels',()=>{
-  const world=new World(city)
+  const world=surveyWorld.world
   const [a,b]=city.areas.find(a=>a.parking?.id===1441597770)!.p.slice(2)
   for(const lod of [0,1]){
     const blocks:Blocker[]=[]

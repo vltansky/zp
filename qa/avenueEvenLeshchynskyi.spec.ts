@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
 
 test('the three photographed shops at 52 occupy distinct bays on the two streets',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+  const world=surveyWorld.world
   const building=world.city.buildings.find(b=>b.id===163935769)!
   const fronts=shopfronts.get(building)
   for(const [vertex,name] of [[0,'Jersey'],[0,'Оптика Зір'],[7,'Магазинчикъ']] as const){

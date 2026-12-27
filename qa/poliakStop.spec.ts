@@ -1,14 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {frame} from '../src/mapDetail.ts'
 import {stopFixtures} from '../src/stopFixtures.ts'
 import {stopSign} from '../src/stopSign.ts'
-import type {City} from '../src/types.ts'
 
-const raw:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(raw)
+const {city:raw,world}=surveyWorld
 const nodes=raw.items.filter(i=>i.type==='bus_stop')
 const rendered=new Map([...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='bus_stop').map(r=>[r.id,r]))
 const stop=rendered.get('stop/1738581416')!

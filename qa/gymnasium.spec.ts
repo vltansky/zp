@@ -1,6 +1,6 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {Face} from '../src/masonry.ts'
 import type {Site} from '../src/landmarks.ts'
 import {gymnasiumBuilding} from '../src/gymnasium.ts'
@@ -11,9 +11,9 @@ import {civicLabels,schools} from '../src/schoolSites.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {paved} from '../src/groundGrid.ts'
 import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city=surveyWorld.city
 const school=city.buildings.find(b=>b.id===gymnasiumId)!
 const blocked=buildLandmarkObstacles(city)
 
@@ -95,7 +95,7 @@ test('the street fence, gates, risalits and portal piers block, the walk to the 
 })
 
 test('asphalt yard and gate walk, trees on the grounds clear of fence and walls',()=>{
-  const world=new World(city)
+  const world=surveyWorld.world
   assert.ok(paved(...at(50,-30))&&paved(...at(middle,15))&&paved(...at(middle,4)))
   assert.ok(!paved(...at(20,10))&&!paved(...at(70,15)))
   assert.ok(!world.wall(...at(middle,portal.out+1),.32))

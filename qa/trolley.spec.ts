@@ -1,18 +1,16 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {Traffic,hits} from '../src/traffic.ts'
 import {pickup} from '../src/trolleyBus.ts'
 import {wiredLane} from '../src/trolley.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,type Edge} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
+import {type Edge} from '../src/geography.ts'
 import {drawOverhead,wireHeight} from '../src/trolleyStreet.ts'
 import type {Batch} from '../src/street.ts'
 import {damName,axis,midline,roadLevel} from '../src/damba.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const edges=[...new Set([...world.cells.values()].flatMap(c=>c.edges))]
 const first=(id:number)=>edges.find(e=>e.r.id===id&&e.start===0)!
 
