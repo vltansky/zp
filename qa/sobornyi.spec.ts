@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {retailWall,units,avenuePaving} from '../src/sobornyiPlan.ts'
-import {World} from '../src/geography.ts'
 import {pavedFronts,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 
 test('the retail row at 156 face the avenue, clear of the side wing',()=>{
   const b=world.near(2550,1492).walls.find(b=>b.id===112577443)!

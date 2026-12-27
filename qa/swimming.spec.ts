@@ -1,14 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {createCraft} from '../src/craft.ts'
 import {boatRoutes} from '../src/boatRoutes.ts'
 import {afloat,haulReach,swimPace} from '../src/swimming.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const levels=w.city.river!.levels
 const wet=(p:Player)=>w.wet(p.x,p.z,p.y)&&!w.pierStep(p.x,p.z)
 function walker(x:number,z:number,yaw=0){

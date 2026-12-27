@@ -1,11 +1,10 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,nearest,distance} from '../src/geography.ts'
+import {nearest,distance} from '../src/geography.ts'
 import {sites,flagField,towerFeet} from '../src/memorySites.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('mapped sites preserve their anchors and leave the walk through the memorial park open',()=>{
   assert.equal(sites.length,5)
   for(const {x,z,r} of sites){

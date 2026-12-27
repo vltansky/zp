@@ -1,11 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const contours=[162825890,163557404,1191973439,139902938,163557398,163557379,163557380]
 const drives=[379544422,529064387,529064388]
 function clearWay(p:Point[],offsets:number[],radius:number,id:number){

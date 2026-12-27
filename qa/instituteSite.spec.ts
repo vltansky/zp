@@ -1,14 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {inside,World} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import * as plan from '../src/institutePlan.ts'
 import {civicLabels} from '../src/schoolSites.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const campus=city.campuses!.find(c=>c.id==='w996855988')!
 const place=city.places.find(p=>p.id==='zieit')!
 const building=city.buildings.find(b=>b.id===place.way)!

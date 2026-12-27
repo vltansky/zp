@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {enclosures} from '../src/enclosures.ts'
 import type {Blocker} from '../src/street.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 test('only the surveyed culture centre gets the Parkova service yard',()=>{
   const halls=city.buildings.filter(b=>/палац культури|будинок культури/i.test(b.name??''))
   assert.deepEqual(halls.map(b=>b.id).sort(),[163560005,165373102,167623494,311086246,52501586])

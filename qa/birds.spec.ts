@@ -1,15 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import {Matrix4,PerspectiveCamera,Vector3,type InstancedMesh} from 'three'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {birdShape,shapes,type Species} from '../src/birdModel.ts'
 import {birdPlan,footing,houseAt} from '../src/birdPlan.ts'
 import {Flock,personReach,Soarers} from '../src/birdFlight.ts'
 import {Birds} from '../src/birds.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const plan=birdPlan(w),all=[...w.cells.values()].flatMap(c=>plan.perchesIn(c.i,c.j))
 const step=1/30
 const sample=<T>(list:T[],n:number)=>list.filter((_,i)=>i%Math.ceil(list.length/n)===0)

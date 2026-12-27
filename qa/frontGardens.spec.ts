@@ -1,13 +1,10 @@
+import {packedWorld} from './packedWorld.ts'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {World,distance,nearest} from '../src/geography.ts'
-import {cityPayload} from '../cityPayload.mjs'
-import {gunzipSync} from 'node:zlib'
-import type {City} from '../src/types.ts'
+import {distance,nearest} from '../src/geography.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const w=new World(city)
+const {city,world:w}=packedWorld
 
 test('garden samples retain a single plant owner and a soil halo across streaming seams',()=>{
   const samples=city.trees?.gardens??[]

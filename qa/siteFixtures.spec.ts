@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {siteFixtures} from './siteFixtures.ts'
 import {walkGaps} from './walkGaps.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const points=siteFixtures(w)
 test('the promenade is not an empty 68 m stretch past the paired lamps and seats',()=>{
   const clock=w.city.items.find(i=>i.type==='clock')!.p

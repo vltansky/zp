@@ -1,15 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import type {PorchLamp} from '../src/porchLights.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import type {City} from '../src/types.ts'
 import type {Face,Vertex} from '../src/masonry.ts'
 import {slabEntries} from '../src/slab.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const p=city.buildings.find(b=>b.id===164372305)!.p
 const base=p.reduce((total,point)=>total+world.height(...point),0)/p.length
 

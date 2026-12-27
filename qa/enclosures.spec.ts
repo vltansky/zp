@@ -1,14 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,isDrive,distance,nearest} from '../src/geography.ts'
+import {isDrive,distance,nearest} from '../src/geography.ts'
 import {enclosures} from '../src/enclosures.ts'
 import {bins} from '../src/enclosure-data.ts'
 import type {Blocker} from '../src/street.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 
 test('street furniture preserves driving and walking space along mapped paths',()=>{
   let count=0

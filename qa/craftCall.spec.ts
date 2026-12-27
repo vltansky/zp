@@ -1,15 +1,14 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {carriageway} from '../src/craftCall.ts'
 import {findSpots} from '../src/craftSpots.ts'
 import {finish} from '../src/startupWork.ts'
-import {isDrive,World,type Point} from '../src/geography.ts'
+import {isDrive,type Point} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const spots=finish(findSpots(w))
 function standing([x,z]:Point,yaw=0){
   const craft=createCraft(w,{spots}),p=new Player(w)

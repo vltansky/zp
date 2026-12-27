@@ -1,16 +1,15 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import crossings from '../data/railCrossings.json' with {type:'json'}
-import {cityPayload} from '../cityPayload.mjs'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {kerbStones} from '../src/kerbRun.ts'
 import {kerbSections} from '../src/kerbDetail.ts'
 import {railCrossingCut} from '../src/railCrossings.ts'
 import {looseRoad} from '../src/roadFinish.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 
 test('conventional road and rail crossings lower the kerbs beside both rails at the same LOD boundaries',()=>{
   const visible=new Set<number>()

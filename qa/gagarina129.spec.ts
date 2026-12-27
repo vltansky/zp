@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const scope=[60908461,157613082,60908535,60908515,60908590]
 
 test('the fitted walks stay outside all walls including the gap between No. 129 and No. 6',()=>{

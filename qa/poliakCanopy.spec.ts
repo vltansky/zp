@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,inside,nearest,distance,isDrive} from '../src/geography.ts'
+import {inside,nearest,distance,isDrive} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {beds} from '../src/aprilPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 const hit=buildLandmarkObstacles(city)
 function clear(p:Point){
   const [x,z]=p

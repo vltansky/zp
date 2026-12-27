@@ -1,11 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const district=[163559970,163559972,163559967,163559989,163559990,163559974,163559980,163559982,163559953,
   163559987,163559984,488736974,163559951,163559977,163559985,163559979,163559995,901653412,139902924,139902928,139902931]
 const drives=[113812715,379542220,379542268,379542385,529064374,529064375]

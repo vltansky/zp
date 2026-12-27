@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {tread} from '../src/entrances.ts'
 import {passportEntries} from '../src/metalYardPassportPlan.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 
 test('the surveyed openings use their own walking levels and reject vehicle hulls',()=>{
   for(const [id,doors] of passportEntries){

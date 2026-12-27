@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {inArea,World} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {bed,silpoId,stairDepth,stairLength,stairPoint} from '../src/kyiashkaPlaza.ts'
 import {silpoDoors} from '../src/places/entrances/silpoKyiashka.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 const shop=world.city.buildings.find(b=>b.id===silpoId)!
 const [,,ne,se]=shop.p,length=Math.hypot(se[0]-ne[0],se[1]-ne[1])
 const u=(ne[0]-se[0])/length,v=(ne[1]-se[1])/length

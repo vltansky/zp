@@ -1,13 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import type {Point} from '../src/types.ts'
 import {settings,settingWalls,bronzeRing,bristle,cromlechRings,egg,eggHalf,greatRing,karakaika,menhir,mokosh,passage,scythian,smallRing} from '../src/khortytsia/plans/sanctuaryStones.ts'
 import {hull,idols,mast,ship,shipWalls,simargl,stern} from '../src/khortytsia/plans/tryhlav.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const walls:[Point,Point,number][]=[]
 const wall=(a:Point,b:Point,r:number)=>{walls.push([a,b,r])}
 settingWalls(wall);shipWalls(wall)

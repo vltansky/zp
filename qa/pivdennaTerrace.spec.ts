@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {pivdennaTerrace} from '../src/pivdennaTerrace.ts'
 import type {Batch,Blocker} from '../src/street.ts'
-import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const batch={rod(){},block(){},stamp(){},shadow(){}} as unknown as Batch
 const blocks:Blocker[]=[]
 for(const c of world.cells.values())pivdennaTerrace(world,c,batch,blocks,0)

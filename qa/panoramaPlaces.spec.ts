@@ -1,14 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {distance,inside,isDrive,nearest,World} from '../src/geography.ts'
+import {distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {buffer,laneGate,siding,worksGate} from '../src/institutePlan.ts'
 import {domovychokId,pavilionPoint} from '../src/places/scenery/panoramaCorners.ts'
 import {boothId,fenceRuns,groundsPoint,schoolId,wicket} from '../src/places/scenery/sportsSchoolPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 const parked=[...new Set([...world.cells.values()].flatMap(c=>c.parked))]
 const detail=(id:string)=>world.city.details!.filter(d=>d.id.startsWith(id))
 

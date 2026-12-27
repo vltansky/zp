@@ -1,20 +1,19 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {deckLoad,deckPitch,deckRing,deckTremor,deckUnder} from '../src/deckTremor.ts'
 import {deckHaptics} from '../src/haptics.ts'
 import {deckRumble} from '../src/soundScene.ts'
 import {followCamera} from '../src/followCamera.ts'
-import {isDrive,World} from '../src/geography.ts'
+import {isDrive} from '../src/geography.ts'
 import {damName} from '../src/damba.ts'
 import {Player} from '../src/motion.ts'
 import {spillwayWay} from '../src/dniproHesPlan.ts'
-import type {City,Point,Road} from '../src/types.ts'
+import type {Point,Road} from '../src/types.ts'
 import type {Vehicle} from '../src/soundScene.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const length=(r:Road)=>r.p.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-r.p[i][0],p[1]-r.p[i][1]),0)
 function middle(r:Road){
   let left=length(r)/2

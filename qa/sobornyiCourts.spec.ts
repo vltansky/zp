@@ -1,13 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {distance,inside,nearest,World} from '../src/geography.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {shopPaving} from '../src/shopPaving.ts'
 import {addSobornyiCourts,sobornyiCourts} from '../src/sobornyiCourts.ts'
 import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world}=packedWorld
 const {city}=world
 
 test('courtyard additions belong to existing houses and are indexed once',()=>{

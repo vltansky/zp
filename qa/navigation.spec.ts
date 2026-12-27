@@ -1,12 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {route} from '../src/games/route.ts'
 import {along,gps,metres,navigation} from '../src/navigation.ts'
 import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world}=surveyWorld
 const heading=(a:Point,b:Point)=>Math.atan2(b[0]-a[0],a[1]-b[1])
 const start:Point=[69,-478]
 // Counts searches over the real streets, or over a fixed line.

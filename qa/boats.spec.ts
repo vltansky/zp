@@ -1,8 +1,6 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {damExclusion,damGap,Waterway} from '../src/waterway.ts'
 import {boatRoutes,current,hulls,obstruction,period,station} from '../src/boatRoutes.ts'
 import {Boats,follow,onDuty,swell} from '../src/boats.ts'
@@ -10,7 +8,7 @@ import {boatShape} from '../src/boatModel.ts'
 import {Motorboat} from '../src/boating.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const water=new Waterway(w),routes=boatRoutes()
 
 test('every hull on every route stays afloat, clear of banks, piers, bridges and the dam',()=>{

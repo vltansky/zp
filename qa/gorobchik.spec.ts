@@ -1,14 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-import {World,inside} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import {institutions,onCampusPaving} from '../src/institutionPlan.ts'
 import {gorobchikWalk} from '../src/gorobchikPlan.ts'
 import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 const bundle=await build({stdin:{contents:`
   export {World} from './src/geography.ts'
   export {buildBuildings} from './src/buildings.ts'

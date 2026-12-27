@@ -1,18 +1,16 @@
+import {packedWorld} from './packedWorld.ts'
 import {appendHalls} from '../src/powerhouseSkyline.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import {archRailPaint,railPaint} from '../src/bridgePlan.ts'
 import {modernPlans,modernSilhouette} from '../src/modernSpanPlan.ts'
 import {damSilhouette,spillwayFace} from '../src/damSilhouette.ts'
 import {spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {skylineVisible,spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const player=new Player(w)
 const deck=(d:number):Point=>[-3578.78+26.30*.5-.9654*d,-1385.08+97.42*.5+.2606*d]
 

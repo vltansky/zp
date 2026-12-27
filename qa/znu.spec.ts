@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {boulevardCanopy} from '../src/boulevardCanopy.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 test('four storeys at ZNU block two leave the separate sports hall at two',()=>{
   const levels=(id:number)=>buildingStyle(city.buildings.find(b=>b.id===id)!).levels
   assert.equal(levels(60905887),4)

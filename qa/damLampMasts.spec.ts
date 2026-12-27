@@ -1,14 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {addCraneRunway,addLampMast,type HesMaterials} from '../src/dniproHesDetails.ts'
 import {damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import type {Batch} from '../src/street.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const mat=new T.MeshStandardMaterial()
 const mats=new Proxy({},{get:()=>mat}) as HesMaterials
 

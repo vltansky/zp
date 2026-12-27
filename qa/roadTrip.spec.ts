@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {descent,duration} from '../src/itinerary.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {along,roadLevel} from '../src/damba.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world}=surveyWorld
 test('Damba route stays on the upper carriageway with room for the whole car',()=>{
   const p=new Player(world)
   p.drive=true;p.yaw=Math.atan2(.804,-.595);p.y=roadLevel(34)

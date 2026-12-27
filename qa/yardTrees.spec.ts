@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {besideAvenue,nearAvenueTree} from '../src/avenueTrees.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest,key} from '../src/geography.ts'
+import {distance,nearest,key} from '../src/geography.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const seen=(x:number,z:number)=>{
   const c=world.near(x,z)
   return [...decodeCrowns(c.i,c.j,c.crowns??'')].filter(([a,b])=>x===a&&z===b)

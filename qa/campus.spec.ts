@@ -1,12 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
 import {civicFront, collegeBays, stationPiers} from '../src/campus.ts'
-import {World} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 test('dedicated frontages replace only the public elevation and not the tracks',()=>{
  const building=(id:number)=>city.buildings.find(q=>q.id===id)!
  for(const [id,edges] of [[156580012,[17,18,19,20,21,22,23,24,25]],[5674898,[7,9,11]]] as const){

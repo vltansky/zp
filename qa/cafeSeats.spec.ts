@@ -1,20 +1,17 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 import {cushion,coasterTop} from '../src/cafeTable.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {dumkaRailDepth,dumkaTerraces,dumkaVenue} from '../src/dumkaTerraces.ts'
 import {cafeSeats,drinkFor,nearestSeat,wireSeats,seatAtPose} from '../src/cafeSeats.ts'
 import {cafeDrink,cheerTime,drained,lift,sipTime} from '../src/cafeDrink.ts'
 import {decode} from '../src/cityWire.ts'
 import {Player} from '../src/motion.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const tables=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='table')
 const seats=cafeSeats(world)
 const blocks:Blocker[]=[]

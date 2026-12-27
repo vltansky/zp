@@ -1,9 +1,7 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import {PerspectiveCamera,Vector3} from 'three'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Waterway} from '../src/waterway.ts'
 import {Airspace,ceiling,type Stick} from '../src/flight.ts'
@@ -13,7 +11,7 @@ import {Patch,Sight} from '../src/relief.ts'
 import {storkGeometry,storkRig} from '../src/storkModel.ts'
 import {plumageTexels} from '../src/plumage.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const air=new Airspace(new Waterway(w)),still={f:0,s:0,up:0}
 // The avenue by the opening spot.
 const [hx,hz]=[80,-472]

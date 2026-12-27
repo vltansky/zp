@@ -1,9 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {academy226,academyCampus} from '../src/academy226Plan.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import type {Face} from '../src/masonry.ts'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {paved} from '../src/groundGrid.ts'
 import {osnovaCampus,osnovaId} from '../src/edu/osnovaPlan.ts'
@@ -14,10 +14,9 @@ import {gymnasiumId} from '../src/gymnasiumPlan.ts'
 import {institutionFront} from '../src/institution.ts'
 import {fascia,institutionKind,institutions,periodName,plaque,typology,walkRing,type Institution} from '../src/institutionPlan.ts'
 import {REGISTRIES} from './gapAudit.mjs'
-import type {Building,City,Point} from '../src/types.ts'
+import type {Building,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const byId=new Map(world.city.buildings.map(b=>[b.id,b]))
 const claimed=world.city.buildings.filter(b=>institutions.has(b))
 const inside=(x:number,z:number,p:Point[])=>{

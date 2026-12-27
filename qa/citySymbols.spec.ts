@@ -1,8 +1,7 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,inside} from '../src/geography.ts'
+import {distance,inside} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {atWorks,chimneyIds,chimneys,coolers,furnaces,workBarriers,workHalls,workTops} from '../src/works/plan.ts'
 import {advance,along,consist,gate,hidden,inbound,laid,mouths,outbound,places,plinth,railClear,runRound,stand,turnBack,type Phase} from '../src/childRail/plan.ts'
@@ -11,7 +10,7 @@ import {oval} from '../src/khortytsia/cossacks.ts'
 import {cafeCake} from '../src/cafeCake.ts'
 import type {CafeSeat} from '../src/cafeSeats.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const landmark=buildLandmarkObstacles(w.city)
 const byId=new Map(w.city.buildings.map(b=>[b.id,b]))
 

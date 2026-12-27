@@ -1,11 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {distance, isDrive, nearest, World} from '../src/geography.ts'
-import type {City, Point} from '../src/types.ts'
+import {distance, isDrive, nearest} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const [left,top]=city.bounds
 
 test('the playable map reaches the Borodinskyi market and the whole of Shchaslyva street',()=>{

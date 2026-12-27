@@ -1,14 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import type {City} from '../src/types.ts'
 import {quarter19Aprons,quarter19Links} from '../src/quarter19.ts'
 import {onPaving} from '../src/pavement.ts'
-import {World,nearest,distance} from '../src/geography.ts'
+import {nearest,distance} from '../src/geography.ts'
 import {finishFor} from '../src/roadFinish.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('both mapped quarter 19 turnouts use the fitted compacted surface, preserving the through lane',()=>{
   for(const [id,finish] of [[162939764,'asphalt'],[518587600,'compacted'],[518587601,'compacted']] as const){

@@ -1,6 +1,5 @@
-import {World,distance,inside,nearest} from '../src/geography.ts'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {packedWorld} from './packedWorld.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
@@ -8,7 +7,7 @@ import type {Point} from '../src/types.ts'
 import {arenaRing,at,atMill,carts,gate,hangar,hangarId,hangarLocal,hulls,huts,inHangar,local,mill,millId,palisade,rails,
   show,stable,stalls,stands,tavern,tavernId,theatreId,tower,wicket,yardRing} from '../src/khortytsia/plans/horseTheatre.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const landmark=buildLandmarkObstacles(w.city)
 const outline=(id:number)=>w.city.buildings.find(b=>b.id===id)!.p
 const walker=.32

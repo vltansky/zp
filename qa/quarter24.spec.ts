@@ -1,11 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {World,distance,inside,nearest} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the service shelter occupies the archival roof line without crossing the driveway',()=>{
   const point:Point=[1486,586]

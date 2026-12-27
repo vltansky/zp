@@ -1,7 +1,7 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest,inside} from '../src/geography.ts'
+import {distance,nearest,inside} from '../src/geography.ts'
 import {indexShops,pavedFronts,shopfronts,snapReach} from '../src/storefronts.ts'
 import {buildingTenant,eraItems} from '../src/eraShops.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
@@ -10,8 +10,7 @@ import {retailStyle} from '../src/retail.ts'
 import {atCutoff} from '../data/eraTenants.mjs'
 import type {Building,City,Item,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('Storefronts use mapped names once per building and respect non-commercial landmarks',()=>{
   let poiCount=0

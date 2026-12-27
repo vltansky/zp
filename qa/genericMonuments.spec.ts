@@ -1,15 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
 import {monuments} from '../src/monumentPlan.ts'
 import {genericMonuments,excludedMonuments,classify,formOf,footprint,genericBarriers} from '../src/genericMonumentPlan.ts'
-import {World,nearest,distance} from '../src/geography.ts'
+import {nearest,distance} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {sites} from '../src/memorySites.ts'
 import type {Point} from '../src/types.ts'
 
-const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const blocked=buildLandmarkObstacles(city)
 const items:{p:Point;name?:string}[]=city.items.filter((i:{type:string})=>i.type==='monument')
 const toWorld=({p:[x,z],yaw}:{p:Point;yaw:number},u:number,v:number):Point=>

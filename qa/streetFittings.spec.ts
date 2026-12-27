@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {crossesIron} from '../src/cabinSound.ts'
 import {streetFittings} from '../src/streetFittings.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('fittings stay on their own page and off crossing and entrance axes',()=>{
   const seen=new Set<string>(),counts=new Map<string,number>()
   for(const c of [...w.cells.values()])for(const f of streetFittings(w,c)){

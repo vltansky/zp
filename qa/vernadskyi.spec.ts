@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {shopfronts,walls} from '../src/storefronts.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const {world:w}=packedWorld
 const block=(id:number)=>w.city.buildings.find(b=>b.id===id)!
 test('the Vernadskyi office block rises above its shops and retains its pedestrian passage',()=>{
   assert.equal(buildingStyle(block(60905886)).levels,5)

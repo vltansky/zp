@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import type {City} from '../src/types.ts'
-import {World} from '../src/geography.ts'
 import {approachGrid,barrierBoxes,gridRadius} from '../src/collisionIndex.ts'
 import {detailBlocked} from '../src/mapDetail.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 // A fixed sequence, so a failing point can be found again.
 let seed=7
 const random=()=>(seed=(seed*16807)%2147483647)/2147483647

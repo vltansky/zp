@@ -1,15 +1,14 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {bandura,board,church,glade,horse,inGlade,masts,oak,oakPlace,stones,table,withOakGlade} from '../src/oakGlade/plan.ts'
 import {oakWood} from '../src/oakGlade/tree.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const landmark=buildLandmarkObstacles(w.city)
 const at=({x,z}:{x:number;z:number}):Point=>[oak[0]+x,oak[1]+z]
 const open=(x:number,z:number,r=.32)=>!w.wall(x,z,r)&&!landmark(x,z,r)

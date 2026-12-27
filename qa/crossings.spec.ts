@@ -1,13 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {signSites} from '../src/crossingSigns.ts'
 import {crossing,inCrossing} from '../src/crossings.ts'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
+import {distance,isDrive,nearest} from '../src/geography.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const nodes=city.items.filter(i=>i.type==='crossing')
 
 test('city retains explicit negatives even at signalized crossings',()=>{

@@ -1,11 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World, distance, inArea, isDrive, nearest} from '../src/geography.ts'
-import type {City, Point} from '../src/types.ts'
+import {distance, inArea, isDrive, nearest} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const places=new Map(city.places.map(p=>[p.id,p]))
 const buildings=new Map(city.buildings.map(b=>[b.id,b]))
 

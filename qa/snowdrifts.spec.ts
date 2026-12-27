@@ -1,13 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {Mesh} from 'three'
 import {crest,snowdrifts} from '../src/snowdrifts.ts'
-import {distance,isDrive,nearest,World} from '../src/geography.ts'
+import {distance,isDrive,nearest,type World} from '../src/geography.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
 
-const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
+const {world}=surveyWorld
 const drifts=snowdrifts(world,()=>false)
 const lay=(x:number,z:number)=>{do drifts.frame({x,z},50);while(drifts.busy)}
 

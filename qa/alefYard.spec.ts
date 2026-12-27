@@ -1,11 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {inArea,size,World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import {inArea,size} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 const areaAt=(type:string,p:Point)=>world.at(Math.floor(p[0]/size),Math.floor(p[1]/size)).areas.some(a=>a.type===type&&inArea(...p,a))
 
 test('Alef rear grounds keep the planted arc and open sports field separate from the approaches',()=>{

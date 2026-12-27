@@ -1,12 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
 import {poolGrid} from '../src/lampField.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {world:w}=surveyWorld
 test('baked street lighting follows actual lamp heads and is identical across tile seams',()=>{
   const grids=new Map<number,Float32Array>()
   const grid=(i:number,j:number)=>{

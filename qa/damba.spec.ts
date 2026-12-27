@@ -1,10 +1,8 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+import type {Point} from '../src/types.ts'
+const {city,world}=surveyWorld
 const pt=(u:number,d=0):Point=>[2614.73+.804*u-.595*d,1581.45+.595*u+.804*d]
 test('avenue grade follows the city spot heights on both halves of the embankment',()=>{
  for(const [u,h] of [[0,67],[210,57],[320,51.1],[412,46.4],[540,40.5],[632,37.2],[742,36.3],[808,35.8]]){

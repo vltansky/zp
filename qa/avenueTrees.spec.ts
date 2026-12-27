@@ -1,14 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,isDrive,key,nearest,size} from '../src/geography.ts'
+import {distance,isDrive,key,nearest,size} from '../src/geography.ts'
 import {avenueTrees,besideAvenue,nearAvenueTree,onAvenue} from '../src/avenueTrees.ts'
 import {Species} from '../src/treeSurvey.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const w=new World(city)
+const {city,world:w}=packedWorld
 const trees=[...avenueTrees.values()].flat()
 
 test('every avenue stem has one owner, a free footprint and room beside its neighbours',()=>{

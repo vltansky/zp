@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,size} from '../src/geography.ts'
+import {size} from '../src/geography.ts'
 import {frame} from '../src/mapDetail.ts'
 import {platform} from '../src/platforms.ts'
 import {earthShoulder} from '../src/stopPlan.ts'
 import {landing,landingRows} from '../src/platformFinish.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world}=packedWorld
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{

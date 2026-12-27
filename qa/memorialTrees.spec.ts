@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 import {dedication,memorialTrees} from '../src/memorialTrees.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const all=[...w.cells.values()].flatMap(c=>memorialTrees(w,c))
 
 test('Tarasov rowans belong to a single page each and leave the transverse walks open',()=>{

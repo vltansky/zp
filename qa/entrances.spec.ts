@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 function approach(id:number,edge:number,k=.5){
   const b=world.city.buildings.find(b=>b.id===id)!
   const [x,z]=b.p[edge+1],[bx,bz]=b.p[edge],length=Math.hypot(bx-x,bz-z)

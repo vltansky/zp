@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,inside,nearest} from '../src/geography.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import * as p from '../src/khortytsia/plans/museumGreen.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const props:[string,readonly p.Prop[],number][]=[
   ['cart',p.carts,1.3],['cannon',p.cannons,.6],['barrel',p.barrels,.3],['log seat',p.logSeats,.2],['souvenirs',p.souvenirTables,.4],
   ['lantern',p.lanterns,.1],['millstones',[p.millstones],.6],['tavern table',p.tavernTables,.7],['rail',p.hitchRails,.1],

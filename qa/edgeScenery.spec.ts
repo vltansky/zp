@@ -1,12 +1,10 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
-import type {City,Road} from '../src/types.ts'
+import {distance,isDrive,nearest} from '../src/geography.ts'
+import type {Road} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {city,world}=packedWorld
 test('Synenka continues past the last driveable metre without creating a new route',()=>{
   const end=city.roads.find(r=>r.id===56234242)!.p.at(-1)!
   assert.deepEqual(end,[-4714,-1978.39])

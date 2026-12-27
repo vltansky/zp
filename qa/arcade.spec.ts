@@ -1,13 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city),blocked=buildLandmarkObstacles(city)
+const {city,world}=surveyWorld,blocked=buildLandmarkObstacles(city)
 const point=(u:number,d:number):Point=>[1436.09+.773841*u-.63338*d,594.12+.63338*u+.773841*d]
 
 test('the postal arcade opens onto paving along Sobornyi 186 even where footway has no subtype',()=>{

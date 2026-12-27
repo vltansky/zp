@@ -1,14 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {paved} from '../src/groundGrid.ts'
-import {World} from '../src/geography.ts'
 import {balkaCentre,dishes,fountainAngle,radius,depth} from '../src/labourParkPlan.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {bay,bridgeLength,bridgePoint,cascadeLevels,catchDepth,parkFountain,terrace,tread,stepCount} from '../src/parkPlan.ts'
-import type {City,Point} from '../src/types.ts'
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city),blocked=buildLandmarkObstacles(city)
+import type {Point} from '../src/types.ts'
+const {city,world}=surveyWorld,blocked=buildLandmarkObstacles(city)
 test('six pools and two pond jets replace exactly eight generic fountains',()=>{
   const fountains=city.items.filter(o=>o.type==='fountain')
   const jets=fountains.filter(o=>parkFountain(...o.p)==='pond')

@@ -1,17 +1,16 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {across,along,axis,midline,outside,roadLevel} from '../src/damba.ts'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {descent,descentFrom} from '../src/itinerary.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {Player} from '../src/motion.ts'
 import {walkGuide} from '../src/polyakWalk.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const guide=(p:Point,y=world.ground(...p))=>walkGuide(p,descentFrom(p,y))
 
 test('all three uphill lanes point up the Damba and every downhill lane keeps its original guide',()=>{

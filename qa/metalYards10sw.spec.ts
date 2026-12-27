@@ -1,16 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {metalurhiv22Apron,metalurhiv22FarTrees} from '../src/gagarinYardsSector10Plan.ts'
 import {metalYards10swTrees,metalYards10swTreesAt} from '../src/metalYards10swTrees.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {nearStem} from '../src/stemClearance.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {world}=packedWorld
 
 test('archive canopy gaps have one owner and keep the block approaches clear',()=>{
   for(const [index,tree] of metalYards10swTrees.entries()){

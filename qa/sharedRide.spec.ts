@@ -1,15 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import {cafeSeats,seatAtPose,wireSeats} from '../src/cafeSeats.ts'
 import {decode,type Pose} from '../src/cityWire.ts'
 import {createCraft,type PeerCraft} from '../src/craft.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {aboard,carFields,code,follow,hullFields,nearestLift,places,readRide,seatFields,type Hull,type Rider,type Seat} from '../src/sharedRide.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const foot:Pose={type:'pose',seq:1,x:0,y:80,z:0,yaw:0,model:-1,jump:false}
 // The relay re-reads every pose with this function and drops what it does not know.
 const relayed=(p:Pose)=>readRide(decode(JSON.stringify(p)) as Pose)

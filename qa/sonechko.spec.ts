@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,inside} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import {institutions,onCampusPaving} from '../src/institutionPlan.ts'
 import {sonechkoWalk} from '../src/sonechkoPlan.ts'
-import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+const {world}=surveyWorld
 const b=world.city.buildings.find(b=>b.id===469215982)!
 const front=institutions.get(b)!.front!
 

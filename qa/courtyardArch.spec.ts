@@ -1,15 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {pinnedWays,rows} from '../src/passageRows.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {archBase,courtArches} from '../src/courtyardArchPlan.ts'
 import {Player} from '../src/motion.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city),player=new Player(world)
+const {city,world}=surveyWorld,player=new Player(world)
 player.obstacle=buildLandmarkObstacles(city)
 for(const [number,id] of [[149,1353938034],[151,1353938030],[186,1353938033],[190,1353938032]]){
   test('Sobornyi '+number+' has a continuous drive between solid walls',()=>{

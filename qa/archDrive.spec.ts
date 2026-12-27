@@ -1,17 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {archBase,courtArches,inCourtArch,type CourtArch} from '../src/courtyardArchPlan.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {rows} from '../src/passageRows.ts'
 import {Player} from '../src/motion.ts'
 import {defaultModel} from '../src/handling.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city),obstacle=buildLandmarkObstacles(world.city)
+const {world}=surveyWorld,obstacle=buildLandmarkObstacles(world.city)
 const arches:{id:number,a:CourtArch}[]=[]
 // Passage plans use object identity. Finish overrides can replace a building before the world registers it.
 for(const b of world.city.buildings)for(const a of rows.get(b)??[courtArches.get(b)])if(a)arches.push({id:b.id,a})

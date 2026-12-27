@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,inArea,nearest} from '../src/geography.ts'
+import {distance,inArea,nearest} from '../src/geography.ts'
 import {typed} from '../src/doorPlan.ts'
 import {desirePlan} from '../src/desirePaths.ts'
-import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const {paths,candidates}=desirePlan(world)
 const homes=new Map([...world.walkPlans.keys()].map(b=>[b.id,b]))
 

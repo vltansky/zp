@@ -1,13 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {guidePiers} from '../src/lockPlan.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const player=new Player(w)
 
 test('Central Beach footway continues over water, turns at the T and stops at its edge',()=>{

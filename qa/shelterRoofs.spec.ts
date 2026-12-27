@@ -1,8 +1,6 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {frame,shelterPostWidth} from '../src/mapDetail.ts'
 import {drawShelterRoof} from '../src/shelterRoof.ts'
 import type {Batch} from '../src/street.ts'
@@ -20,7 +18,7 @@ const gaps=new Map([
   [357792339,6876236185],
   [362148228,6876246187],
 ])
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const {world}=packedWorld
 const cells=[...world.cells.values()]
 const details=cells.flatMap(c=>c.details)
 const byId=new Map(details.map(d=>[d.id,d]))

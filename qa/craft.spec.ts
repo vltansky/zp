@@ -1,11 +1,9 @@
+import {packedWorld} from './packedWorld.ts'
 import {craftMix} from '../src/craftSound.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {Mesh,PerspectiveCamera,Vector3} from 'three'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Waterway} from '../src/waterway.ts'
 import {Airspace,ceiling,Helicopter,type Stick} from '../src/flight.ts'
@@ -17,7 +15,7 @@ import {boatShape,outboard} from '../src/boatModel.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {patches} from '../src/woodland.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const water=new Waterway(w),air=new Airspace(water)
 const still={f:0,s:0,up:0},noon={hour:13,weather:'Clear',light:1}
 const markers=createCraft(w).markers()

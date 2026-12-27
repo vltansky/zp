@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {approachPiers,lockWay} from '../src/dniproHesPlan.ts'
 import {Player} from '../src/motion.ts'
 import {archStation,chamberHalf,control,lockChannel,lockClear,lockPoint,locks,lowerRoad,newLock,oldLock,oldTowers,portal,quayHalf} from '../src/lockPlan.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const player=new Player(w)
 
 test('both locks are cut to their floors between level quays',()=>{

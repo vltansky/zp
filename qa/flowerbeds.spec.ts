@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import type {Area,City} from '../src/types.ts'
-import {distance,inArea,nearest,World} from '../src/geography.ts'
+import type {Area} from '../src/types.ts'
+import {distance,inArea,nearest} from '../src/geography.ts'
 import {gardenType,plants,festivalXY,blocksTufts} from '../src/plantingPlan.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 const beds=city.areas.filter(a=>gardenType(a)==='flowers')
 test('all mapped beds including the two rows opposite the administration survive import',()=>{
   assert.equal(beds.length,37)

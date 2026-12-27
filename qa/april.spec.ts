@@ -1,12 +1,11 @@
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {distance,inside,nearest,World} from '../src/geography.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {avenueTower,plaza,plantings,pavedAtPoliak} from '../src/aprilPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 const building=(id:number)=>city.buildings.find(b=>b.id===id)!
 
 test('the eight-storey pair stands on opposite sides of Sobornyi at the downhill end of the square',()=>{

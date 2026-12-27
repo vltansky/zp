@@ -1,14 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopfronts} from '../src/storefronts.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 import {alleyEnds,overlap} from '../src/alleyPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {world:w}=surveyWorld
 test('a close parallel return covers most of an end wall from outside',()=>{
   const face={a:[0,0] as Point,end:[12,0] as Point,length:12}
   assert.equal(overlap(face,[13,4],[-1,4]),4)

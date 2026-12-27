@@ -1,11 +1,9 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('the library and theatre have distinct heights, accessible landings and protected columns',()=>{
   for(const [id,levels] of [[60905925,6],[127596501,3]]){
     const b=w.city.buildings.find(b=>b.id===id)!

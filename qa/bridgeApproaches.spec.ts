@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,isDrive} from '../src/geography.ts'
+import {isDrive} from '../src/geography.ts'
 import {bridgeShoulder} from '../src/tramPlan.ts'
 import {modernBridgeIds,preobWestStubs} from '../src/bridgePlan.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 
 test('cable-stayed bridge and all four approach viaducts share elevated joints above water and terrain',()=>{
   const byId=new Map(w.city.roads.map(r=>[r.id,r]))

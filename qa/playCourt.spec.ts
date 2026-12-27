@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,inArea,nearest} from '../src/geography.ts'
+import {distance,inArea,nearest} from '../src/geography.ts'
 import {tunnelTrees,tunnelShrubs} from '../src/labourGrove.ts'
 import {playApproach} from '../src/playSoil.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const plots=w.city.details!.filter(r=>r.kind==='playground')
 function site(id:string){
   const r=plots.find(r=>r.id===id)

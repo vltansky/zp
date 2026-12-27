@@ -1,16 +1,14 @@
+import {packedWorld} from './packedWorld.ts'
 import {gameClubs} from '../src/gameClubs.ts'
 import {arrivalSpot} from '../src/arrivalSpot.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import evidence from '../data/atlasPois.json' with {type:'json'}
 import {atlasPois, destinations, layoutPois} from '../src/atlasPois.ts'
-import {World} from '../src/geography.ts'
 import {bazaars,within} from '../src/bazaarGrounds.ts'
-import type {City, Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const pois=atlasPois(world)
 const labels=(width:number,height:number,centre:Point,zoom:number,marks:Point[]=[])=>
   layoutPois(pois,width,height,centre,zoom,marks, label=>label.length*6.5)

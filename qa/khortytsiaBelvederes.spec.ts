@@ -1,13 +1,12 @@
-import {gunzipSync} from 'node:zlib'
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import type {Point} from '../src/types.ts'
 import {cliff,cliffColumns,cliffLevels,lighthouse,mamay,oak,place,plan,pysanka,ring,ringLevel,steppe,steppeLevel} from '../src/khortytsia/plans/belvederes.ts'
 import {at,axis,cheek,columns,legs,platforms,stairs,steps} from '../src/khortytsia/plans/belvederesStairs.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const walls:[Point,Point,number][]=[]
 plan.barriers!((a,b,r)=>{walls.push([a,b,r])},w.city)
 const gap=([x,z]:Point)=>Math.min(...walls.map(([a,b,r])=>distance([x,z],nearest(x,z,a,b))-r))

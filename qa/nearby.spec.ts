@@ -1,15 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {distance,nearest,World} from '../src/geography.ts'
-import type {City,Point} from '../src/types.ts'
+import {distance,nearest} from '../src/geography.ts'
+import type {Point} from '../src/types.ts'
 import {Player} from '../src/motion.ts'
 import {paths} from '../src/paths.ts'
 import type {Face,Vertex} from '../src/masonry.ts'
 import {schoolCorner} from '../src/nearby.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const road=(id:number)=>world.city.roads.find(r=>r.id===id)!
 const ring=(id:number)=>world.city.buildings.find(b=>b.id===id)!.p
 const gap=(p:Point,path:Point[])=>Math.min(...path.slice(1).map((b,i)=>distance(p,nearest(...p,path[i],b))))

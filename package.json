@@ -8,7 +8,7 @@
     "build": "vite build && node build.mjs",
     "standalone": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test qa/gapAudit.bench.ts && node --test --test-concurrency=4 qa/*.spec.ts",
+    "test": "node --test qa/gapAudit.bench.ts && node qa/specs.mjs",
     "lint": "knip",
     "verify": "node qa/browser.mjs destinations",
     "play": "node --import ./qa/timing.mjs qa/play.mjs validation",

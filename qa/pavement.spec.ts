@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,nearest,type Edge} from '../src/geography.ts'
+import {nearest,type Edge} from '../src/geography.ts'
 import {crossingCut,pavement,onPaving,curbSides,stripAt,walkWidth} from '../src/pavement.ts'
-import type {City,Road} from '../src/types.ts'
+import type {Road} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 const edge=(id:number)=>[...w.cells.values()].flatMap(cell=>cell.edges).find(e=>e.r.id===id)!
 const path=(r:Partial<Road>):Road=>({id:1,type:'footway',p:[[0,0],[10,0]],w:1.8,...r})
 

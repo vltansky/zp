@@ -1,7 +1,7 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,isDrive,isRail,nearest} from '../src/geography.ts'
+import {distance,isDrive,isRail,nearest} from '../src/geography.ts'
 import {inCrossing} from '../src/crossings.ts'
 import {shopDoor,shopfronts,walls,type Frontage} from '../src/storefronts.ts'
 import {cafes,cafeKey,cafeItems,terraceKeys} from '../src/cafes.ts'
@@ -9,10 +9,9 @@ import {lateFood,unnamedFood} from '../src/cafeCatalogue.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import {cafeAwning,cafeBlade,cafeWindow,cloth} from '../src/cafeFront.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const fronts=new Map<number,{b:number;front:Frontage;a:Point}>()
 for(const b of world.city.buildings)for(const [a,list] of shopfronts.get(b)??[])for(const front of list){
   const s=front.source

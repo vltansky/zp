@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
 import {frontCourt,circusId,festivalId} from '../src/civicPlan.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the two open forecourts face their mapped entrances and leave side vegetation intact',()=>{
   for(const [id,i] of [[circusId,21],[festivalId,3]]){

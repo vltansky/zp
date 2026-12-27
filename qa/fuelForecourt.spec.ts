@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')) as City
-const world=new World(city)
+const {city,world}=surveyWorld
 const stationId=1366547400
 const service=city.roads.find(r=>r.id===1366547401)!
 

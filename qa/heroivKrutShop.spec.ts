@@ -1,13 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {eraItems} from '../src/eraShops.ts'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 // The world corrects some outlines, so the wall vertices refer to its rings.
 const additions=eraItems([],world.city.buildings).filter(i=>i.type==='shop'&&i.node===undefined)
 

@@ -1,15 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
 import {buildBuildings} from './passageGeometry.mjs'
-import {cityPayload} from '../cityPayload.mjs'
-import {inArea,isDrive,World} from '../src/geography.ts'
+import {inArea,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {streetPlan} from '../src/streetPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {city,world}=packedWorld
 const player=new Player(world)
 
 test('the Praktik forecourt joins the park paths and keeps the avenue-side lawn',()=>{

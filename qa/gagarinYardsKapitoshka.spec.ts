@@ -1,12 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {institutions} from '../src/institutionPlan.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the kindergarten roof at Novytskoho 4-A is one solid footprint without a fence around its walls',()=>{
   const buildings=city.buildings.filter(b=>b.id===112577446)

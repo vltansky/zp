@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {inArea,World} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {workstreams} from '../src/edu/index.ts'
 import {osnovaAreas,osnovaBars,osnovaHoop,osnovaTrees} from '../src/edu/osnovaPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {world}=surveyWorld
 const id=60908580
 const site=world.city.campuses.find(c=>c.id==='w167619815')!
 

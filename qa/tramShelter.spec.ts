@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest,isRail} from '../src/geography.ts'
+import {distance,nearest,isRail} from '../src/geography.ts'
 import {detailBlocked,frame} from '../src/mapDetail.ts'
 import {underCanopy} from '../src/platforms.ts'
 
-const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {city,world}=packedWorld
 
 test('Park Peremohy has its own tram shelter with a clear approach and rail clearance',()=>{
   const stop=world.near(2926.63,2120.23).details.find(d=>d.id==='tram-platform/628637947')

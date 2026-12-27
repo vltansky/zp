@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {World} from '../src/geography.ts'
 import {partyWall,pavedFronts,walls} from '../src/storefronts.ts'
-import {cityPayload} from '../cityPayload.mjs'
 import type {Building} from '../src/types.ts'
 
 // The browser payload, not city.json: edge scenery only exists there.
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world}=packedWorld
 const signs=(b:Building)=>[...pavedFronts(b)??[]].flatMap(([a,list])=>{
   const wall=walls(b).find(w=>w.a===a)!
   return list.map(f=>{

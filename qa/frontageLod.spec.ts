@@ -1,11 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,size,key} from '../src/geography.ts'
+import {size,key} from '../src/geography.ts'
 import {closeFacades} from '../src/frontageLod.ts'
-import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+const {world}=surveyWorld
 
 test('low quality retains the entrance of no. 44 across the page boundary',()=>{
   const [x,z]=[4192.7,3617.1]

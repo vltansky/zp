@@ -1,14 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {limed,typed} from '../src/doorPlan.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {flaredTrunk,limeBand} from '../src/rootFlare.ts'
-import type {City} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const homes=world.city.buildings.filter(b=>typed(world,b))
 const gap=(x:number,z:number)=>Math.min(...homes.map(b=>Math.min(...b.p.map((a,i)=>distance([x,z],nearest(x,z,a,b.p[(i+1)%b.p.length]))))))
 

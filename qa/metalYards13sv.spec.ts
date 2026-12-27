@@ -1,13 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {city,world}=packedWorld
 const player=new Player(world)
 
 test('short surfaced joins connect the two surveyed campus walks to the existing aprons',()=>{

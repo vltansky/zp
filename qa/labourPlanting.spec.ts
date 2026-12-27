@@ -1,13 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest,inArea} from '../src/geography.ts'
+import {distance,nearest,inArea} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 import {parkHedges} from '../src/labourPlanting.ts'
 import {equipment} from '../src/labourRecreationPlan.ts'
 import type {Point} from '../src/types.ts'
 
-const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world:w}=surveyWorld
 const cells=[w.at(4,3),w.at(4,4)]
 const fixtures=cells.flatMap(c=>parkWalks(w,c))
 test('both clipped verges leave entrances to the playground and the courts',()=>{

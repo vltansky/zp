@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {World} from '../src/geography.ts'
 import {pavedFronts,walls,shopfronts} from '../src/storefronts.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const house=city.buildings.find(b=>b.id===52501585)!
 const wall=walls(house).find(w=>w.a===house.p[2])!
 const at=(u:number,d:number):Point=>{

@@ -1,13 +1,10 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
 import {typed} from '../src/doorPlan.ts'
-import type {City} from '../src/types.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const homes=new Map(world.city.buildings.map(b=>[String(b.id),b]))
 const returns=new Map<string,MapDetail>()
 for(const c of world.cells.values())for(const d of c.solids)if(d.id.startsWith('return/'))returns.set(d.id,d)

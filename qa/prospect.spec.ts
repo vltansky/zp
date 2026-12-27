@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {streetFittings} from '../src/streetFittings.ts'
 import {cafes,cafeKey} from '../src/cafes.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('Sobornyi 220 and school 71 retain their own profiles',()=>{
   for(const [id,floors] of [[163553722,7],[164367166,4]]){
     assert.equal(buildingStyle(w.city.buildings.find(b=>b.id===id)!).levels,floors)

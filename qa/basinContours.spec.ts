@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,inside} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city),blocked=buildLandmarkObstacles(city)
+const {city,world:w}=surveyWorld,blocked=buildLandmarkObstacles(city)
 const fountains=city.items.filter(i=>i.type==='fountain')
 test('area fountains retain all mapped rings, including each terrace of the shared relation',()=>{
   const polygons=fountains.filter(i=>i.basin)

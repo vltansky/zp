@@ -1,18 +1,15 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {distance,inside,inArea,isDrive,nearest,World} from '../src/geography.ts'
+import {distance,inside,inArea,isDrive,nearest} from '../src/geography.ts'
 import {metalYards15svDivider,metalYards15svShade} from '../src/metalYards15sv.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {nearStem} from '../src/stemClearance.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {Player} from '../src/motion.ts'
-import type {City,Point,Road} from '../src/types.ts'
+import type {Point,Road} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const world=new World(city)
+const {city,world}=packedWorld
 const player=new Player(world)
 const node:[number,number]=[465.28,-336.94]
 

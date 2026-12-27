@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-import {World} from '../src/geography.ts'
 import {avenueTower} from '../src/aprilPlan.ts'
 import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world}=surveyWorld
 const elevation=(x:number,z:number)=>world.height(x,z)
 const built=await build({entryPoints:['src/buildings.ts'],bundle:true,write:false,format:'esm',platform:'node',
   loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})

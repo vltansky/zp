@@ -1,10 +1,9 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {vinterId} from '../src/places/scenery/vinterPlan.ts'
 
-const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world:w}=surveyWorld
 
 test('the block on площа Енергетиків keeps the height read from the 2016 views',()=>{
   const found=w.city.buildings.filter(b=>b.id===vinterId)

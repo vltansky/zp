@@ -1,13 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {pavement,onPaving} from '../src/pavement.ts'
 import {boulevardCanopy} from '../src/boulevardCanopy.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world}=packedWorld
 test('both boulevards have planted verges clear of streets and paths',()=>{
   const all=[...world.cells.values()].flatMap(c=>parkWalks(world,c).filter(t=>t.kind==='tree'))
   const extra=[...world.cells.values()].flatMap(c=>{

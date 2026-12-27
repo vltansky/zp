@@ -1,13 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {distance,inside,nearest,World} from '../src/geography.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {entranceSeats} from '../src/entranceSeats.ts'
 import {court179,court179Shrubs,metalurhiv22Apron,metalurhiv22Beds,metalurhiv22Door,metalurhiv22FarTrees} from '../src/gagarinYardsSector10Plan.ts'
-import type {City} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('Sobornyi 179 retains a green island in the documented clearing beside its existing outbuilding',()=>{
   const [clearing,island]=court179

@@ -1,18 +1,17 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {parkContacts} from '../src/parkPaving.ts'
 import {equipment,frameEmbed} from '../src/labourRecreationPlan.ts'
 import {playTrees,playSites} from '../src/labourParkMemory.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,nearest,distance,inArea} from '../src/geography.ts'
+import {nearest,distance,inArea} from '../src/geography.ts'
 import {parkWalks,clearParkPlanting} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {jumpingJets} from '../src/sprayPlan.ts'
 import {artFrames,medians,medianX,jumpingCentre,grateWidth,grateDepth,roundGarden,upperCourt,labourParkSouth} from '../src/labourParkPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const road=(id:number)=>world.city.roads.find(r=>r.id===id)!
 
 test('Labour Glory retains the historical axis and the network of southern approaches',()=>{

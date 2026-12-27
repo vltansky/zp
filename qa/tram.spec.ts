@@ -1,12 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,nearest,type Edge} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
+import {nearest,type Edge} from '../src/geography.ts'
 import {trackBed,railOffset,tramAt,bridgeShoulder} from '../src/tramPlan.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const tracks=[...new Set([...world.cells.values()].flatMap(c=>c.edges))].filter(e=>e.r.type==='tram')
 const piece=(id:number)=>tracks.find(e=>e.r.id===id&&e.len>20)!
 const center=({a,b}:Edge):[number,number]=>[(a[0]+b[0])/2,(a[1]+b[1])/2]

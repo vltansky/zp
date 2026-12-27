@@ -1,10 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {polyakBorder} from '../src/polyakBorder.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world}=surveyWorld
 const page=world.near(90,-332)
 
 test('the planted verge by 3-А belongs to its own page and leaves the route and wall apron clear',()=>{

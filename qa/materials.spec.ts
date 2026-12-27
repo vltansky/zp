@@ -1,11 +1,10 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
-import {World, nearest, distance} from '../src/geography.ts'
+import {nearest, distance} from '../src/geography.ts'
 import {paths} from '../src/paths.ts'
-import type {City,Point} from '../src/types.ts'
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+import type {Point} from '../src/types.ts'
+const {city,world}=surveyWorld
 test('each modelled door has a continuous spur from the exact landing to the courtyard drive',()=>{
   const roads=city.roads.filter(r=>r.id===528866314)
   const walks:Point[][]=[]

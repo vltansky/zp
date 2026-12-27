@@ -1,14 +1,13 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,nearest,distance} from '../src/geography.ts'
+import {nearest,distance} from '../src/geography.ts'
 import {profiles} from '../src/profiles.ts'
 import {quarter22Paved,quarter22Walks} from '../src/quarter22.ts'
 import {clinic7} from '../src/quarter22ClinicPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the recessed clinic stair joins the recessed entrance to its paved forecourt',()=>{
   const b=city.buildings.find(b=>b.id===clinic7)!

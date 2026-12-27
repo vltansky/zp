@@ -1,15 +1,14 @@
+import {packedWorld} from './packedWorld.ts'
 import {guardBlocked} from '../src/bridgeGuards.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,isDrive,type Edge} from '../src/geography.ts'
+import {isDrive,type Edge} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {bridgeShoulder} from '../src/tramPlan.ts'
 import {onPoliakSpan} from '../src/poliakSpan.ts'
 import {damName,across,along} from '../src/damba.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const p=new Player(w)
 const roads=w.city.roads.filter(r=>r.bridge&&isDrive(r))
 const edges=new Set<Edge>()

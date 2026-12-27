@@ -1,13 +1,12 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopfronts,walls} from '../src/storefronts.ts'
 import {prospectBays} from '../src/prospectBays.ts'
 import {shopRows} from '../src/shopRows.ts'
 import type {Building} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
+const {world}=surveyWorld
 const find=(id:number)=>world.city.buildings.find((b:Building)=>b.id===id)!
 
 test('every surveyed row still has its wall and is mostly shop fronts',()=>{

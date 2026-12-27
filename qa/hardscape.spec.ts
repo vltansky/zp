@@ -1,17 +1,15 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
 import {footPaths,sample} from '../src/footPaths.ts'
 import {marketFronts,alleyBeds} from '../src/hardscape.ts'
 import {walls,shopfronts} from '../src/storefronts.ts'
-import {World,inArea,distance,inside,nearest} from '../src/geography.ts'
+import {inArea,distance,inside,nearest} from '../src/geography.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import type {City,Point} from '../src/types.ts'
 
-const city:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
-const w=new World(city)
+const {city,world:w}=packedWorld
 test('OSM paved polygons reach both city builds without replacing the original areas',()=>{
   const base:City=JSON.parse(readFileSync('data/city.json','utf8'))
   assert.deepEqual(city.areas.slice(0,base.areas.length),base.areas)

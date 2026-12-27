@@ -1,16 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
 import {Group,Matrix4,Vector3,type BufferGeometry} from 'three'
 import {unityHill,updateUnityFlag} from '../src/unityHill.ts'
 import type {Site} from '../src/landmarks.ts'
-import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {monuments} from '../src/monumentPlan.ts'
 import {displays,redoubtCentre} from '../src/unityPlan.ts'
 
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const blocked=buildLandmarkObstacles(city)
 test('Unity Hill adds a level summit without burying the museum entrance',()=>{
   const top=world.ground(-2904,-1219)

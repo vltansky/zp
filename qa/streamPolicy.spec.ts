@@ -1,12 +1,11 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Vector3} from 'three'
 import {entryAltitude,mapTilt,maxAltitude} from '../src/overlookZoom.ts'
-import {World,key,size} from '../src/geography.ts'
+import {key,size} from '../src/geography.ts'
 import {anchor,flightPages,hold,inView,lodAt,offscreen,priority,rectDistance,select,streetReach,selectOverlook,urgent,wanted,type Lod} from '../src/streamPolicy.ts'
 import {deviceBudget} from '../src/deviceProfile.ts'
-import type {City} from '../src/types.ts'
 
 const detail=168
 
@@ -101,7 +100,7 @@ test('visible cells queue before offscreen ones at the same distance',()=>{
   assert.ok(priority(x,z,0,2,yaw,false,false)>urgent)
 })
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+const {world}=surveyWorld
 
 test('the overhead frustum streams full-detail blocks around its focus and retains the parked street',()=>{
   const parked=world.city.places[0].p

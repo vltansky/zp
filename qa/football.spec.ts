@@ -1,11 +1,8 @@
+import {surveyWorld} from './surveyWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City} from '../src/types.ts'
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const blocked=buildLandmarkObstacles(city)
 test('the training pitch matches the 74 m plan and admits players through the side gate',()=>{
   const at=(u:number,v:number):[number,number]=>[-161.885+.79*u-.613*v,-255.585+.613*u+.79*v]

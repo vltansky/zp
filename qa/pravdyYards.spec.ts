@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {distance,isDrive,nearest} from '../src/geography.ts'
 import {bedAt,doorEnd,garden,planted,rememberedGames,summerhouse} from '../src/places/scenery/pravdyYards.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City)
+const {world}=packedWorld
 const line=(a:Point,b:Point,visit:(x:number,z:number)=>void)=>{
   const n=Math.ceil(distance(a,b)*3)
   for(let i=0;i<=n;i++)visit(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)

@@ -1,14 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,inArea,inside} from '../src/geography.ts'
+import {distance,inArea,inside} from '../src/geography.ts'
 import {hallId,onTerrace,planters,quayTrees,ship,shipPoint,square,terraceDeck,terracePoint,terraceTables,withEmbankment} from '../src/places/shore/plan.ts'
 import type {City,Point} from '../src/types.ts'
 
-const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()) as City
-const world=new World(city)
+const {city,world}=packedWorld
 const radius=.3
 
 test('the ship «Весёлый Роджер» stands on land, clear of the pier approach',()=>{

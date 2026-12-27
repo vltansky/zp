@@ -1,12 +1,11 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,inArea,distance,nearest} from '../src/geography.ts'
+import {inArea,distance,nearest} from '../src/geography.ts'
 import {parkPockets,unionLawns} from '../src/parkPaving.ts'
 import {insideGardenBed} from '../src/civicGardenPlan.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const {world:w}=packedWorld
 const points=[...w.cells.values()].flatMap(c=>parkPockets(w,c))
 test('a pedestrian overlay leaves measured crowns in the garden beside the trade union square',()=>{
   const garden=points.filter(([x,z])=>Math.hypot(x-2450,z-939)<65)

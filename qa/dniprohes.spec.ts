@@ -1,14 +1,13 @@
+import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {railPaint} from '../src/bridgePlan.ts'
 import {damRailPaint,damWalkRise,forebayWay,lockWay,spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {Player} from '../src/motion.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 const player=new Player(w)
 const ways=[spillwayWay,forebayWay,lockWay]
 

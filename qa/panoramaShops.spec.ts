@@ -1,13 +1,14 @@
+import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {panoramaPins,panoramaShops} from '../src/panoramaShops.ts'
 import {shopfronts} from '../src/storefronts.ts'
 import {evidence,fronts} from './sobornyiRegister.mjs'
 import type {Point} from '../src/types.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const {world}=surveyWorld
 const byId=new Map(world.city.buildings.map(b=>[b.id,b]))
 
 test('every sign read on the 2016 panoramas stands within two metres of its measured place',()=>{

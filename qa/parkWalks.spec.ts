@@ -1,15 +1,14 @@
+import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest,inArea} from '../src/geography.ts'
+import {distance,nearest,inArea} from '../src/geography.ts'
 import {parkWalks,isParkWalk} from '../src/parkWalks.ts'
 import {lifeBasket} from '../src/lifePlan.ts'
 import {promenade} from '../src/boulevard.ts'
 import {nearStem} from '../src/stemClearance.ts'
 import {offset} from '../src/benchPlan.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('park walks keep pedestrian and vehicle lanes clear and have one owner per fixture',()=>{
   const seen=new Set<string>()
   const counts=new Map<string,number>()

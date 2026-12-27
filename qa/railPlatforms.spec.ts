@@ -1,13 +1,12 @@
+import {packedWorld} from './packedWorld.ts'
 import {paintRailEdges} from '../src/railPlatforms.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World,distance,nearest,inArea} from '../src/geography.ts'
+import {distance,nearest,inArea} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const {world:w}=packedWorld
 test('historic single-storey station and neighbouring glazed hall keep separate profiles',()=>{
   const style=(id:number)=>buildingStyle(w.city.buildings.find(b=>b.id===id)!)
   assert.equal(style(199547954).levels,1)
