@@ -50,8 +50,6 @@ export function streetCrown(f:Face,id:number,y:number,rise:number,top:number,nea
     fan(f,c,top+1.27,.97,.53,.39)
     if(id===279454652){
       f.box(c,y+rise*3+.19,w,.21,.31,.34,trim)
-      const pitch=w/Math.floor(w/3.44)
-      for(let i=2;i*pitch<w-1;i+=4)f.box(i*pitch,y+.3,.46,top-y-.62,.23,.25,trim)
     }
   }
   if(id===47497954||id===353766693||id===353766682){

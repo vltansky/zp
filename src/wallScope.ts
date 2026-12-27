@@ -14,6 +14,7 @@ import type {BlockWall} from './buildingStyle.ts'
 // Everything the per-edge wall pass reads from one building's massing.
 // buildBuildings owns massing and roofs; this module owns every wall face.
 export interface WallScope {
+  upperBay?:import('./places/place.ts').BuildingHooks['upperBay']
   academy:boolean
   b:Batches
   wet?: (x:number,z:number)=>boolean

@@ -14,6 +14,8 @@ interface Shell extends Base {ring:Point[]; y:number; bottom:number; top:number;
 // A hook returns true when it drew the building. False falls through to the
 // next engine stage exactly as if no place owned the id.
 export interface BuildingHooks {
+  /** Suppress stock upper windows only where a place supplies the complete bay. */
+  upperBay?:(edge:number,column:number)=>boolean
   /** Before generic styling. Replaces the footprint at every distance. */
   replace?:(c:Base)=>boolean
   /** After grade and ring are known, before roof caps. */

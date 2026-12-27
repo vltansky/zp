@@ -613,6 +613,8 @@ export function facadeWalls(s:WallScope){
         landingFinish(f,entryX,y,rise,levels,tiled,id)
       }
       for(let j=0;j<levels;j++){
+        // The photographed bays own only upstairs windows. Keep the playable shop row.
+        if(j>0&&s.upperBay?.(surveyEdge,i))continue
         if(j===0&&mayakovskyDoor!==undefined&&Math.abs(x-mayakovskyDoor)<1.87)continue
         if(j===0&&hotelBay!==undefined&&Math.abs(x-hotelBay)<2.05)continue
         if(j===0&&sportyBay!==undefined&&Math.abs(x-sportyBay)<1.25)continue
