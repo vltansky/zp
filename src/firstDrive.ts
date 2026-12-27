@@ -1,3 +1,4 @@
+import {KeyboardDrive} from './keyboardDrive.ts'
 import {SpeedView,steadyChase} from './speedView.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {arrivalFraming} from './arrivalFraming.ts'
@@ -116,7 +117,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const speedView=new SpeedView()
   const dynamicChase=!touch&&!walking&&!steadyChase()&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
-  const {keys}=early
+  const {keys}=early,timing=new KeyboardDrive()
   const thumb=new Thumb(savedSteering()),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
   const clear=()=>{look=undefined;held.clear();thumb.reset();base.style.left=base.style.bottom=''}
@@ -184,8 +185,12 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       nitro?.classList.toggle('on',boost)
       for(const b of buttons)b.classList.toggle('pressed',active.has(b.id))
       const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed,p.sport,p.side,active):thumb.walk(keyboard)
-      const n=Math.ceil(dt/.01)
-      for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space')||p.drive&&driftBrake(active,p.speed,s),false)
+      if(!touch&&p.drive){
+        timing.frame(p,keys,now,dt,(step,gas,turn,fast,brake)=>{p.tick(step,gas,turn,fast,brake,false)})
+      }else{
+        const n=Math.ceil(dt/.01)
+        for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space')||p.drive&&driftBrake(active,p.speed,s),false)
+      }
     }
     if(area&&!area.available()){
       if(!walking)speed.value=String(Math.round(Math.abs(p.speed)*3.6))
@@ -312,7 +317,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   document.body.append(hud)
   menuReady(true)
   startup.stage='city'
-  startup.drive={shot,player,thumb,held,keys,stop,finish,shared}
+  if(!touch&&player.drive)early.track(timing)
+  startup.drive={shot,player,thumb,held,keys,timing,stop,finish,shared}
   progress(1)
   last=lastCamera=performance.now()
   frame=requestAnimationFrame(render)

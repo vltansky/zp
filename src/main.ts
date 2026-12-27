@@ -581,7 +581,7 @@ async function start(){
   const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport},district.prefetch)
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
-    ui.receiveDrive(drive.thumb,drive.held,drive.keys)
+    ui.receiveDrive(drive.thumb,drive.held,drive.keys,drive.timing)
     // Leave the last street frame in place until the full renderer draws.
     // Removing it here would expose an empty canvas during shader compilation.
     drive.stop()

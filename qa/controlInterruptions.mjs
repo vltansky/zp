@@ -20,6 +20,23 @@ await withBrowser(async browser=>{
   const desktop=await mount(browser,source,{viewport:{width:1280,height:720}})
   const pc=desktop.page
   await pc.evaluate(()=>{controls.mode();document.getElementById('kmh').textContent='188'})
+  // A complete handbrake tap between renders still reaches the car.
+  const brakeTime=await pc.evaluate(()=>{
+    const emit=(type,timeStamp)=>{
+      const e=new KeyboardEvent(type,{code:'Space',key:' ',cancelable:true})
+      Object.defineProperty(e,'timeStamp',{value:timeStamp})
+      window.dispatchEvent(e)
+    }
+    emit('keydown',5);emit('keyup',19)
+    let total=0
+    const tick=(dt,f,s,fast,brake)=>{if(brake)total+=dt}
+    controls.timing.frame(controls.player,controls.keys,30,.03,tick)
+    emit('keydown',31)
+    window.dispatchEvent(new Event('blur'))
+    controls.timing.frame(controls.player,controls.keys,60,.03,tick)
+    return total
+  })
+  assert.ok(Math.abs(brakeTime-.014)<1e-9)
   for(const width of [540,1024,1280,1920]){
     await pc.setViewportSize({width,height:720})
     const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()

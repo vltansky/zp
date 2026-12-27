@@ -1,10 +1,11 @@
+import type {KeyboardDrive} from './keyboardDrive.ts'
 import type {arrivalCamera} from './arrivalCamera.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 import {telemetry} from './telemetry.ts'
 
-type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
+type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
 export const startup:{
   stage?:'street'|'city'
@@ -100,19 +101,22 @@ export function canSkipArrival(){
 export function openingInput(){
   const controller=new AbortController(),{signal}=controller
   const keys=new Set<string>()
+  let timing:KeyboardDrive|undefined
   let skipped=false
   const skip=()=>{if(canSkipArrival()){skipped=true;window.zpArrival?.skip()}}
   window.addEventListener('pointerdown',()=>{if(canSkipArrival())skip()},{signal})
   window.addEventListener('keydown',e=>{
     if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Key[WASDQ]|Arrow(Left|Right|Up|Down)|Space|Shift(Left|Right))$/.test(e.code)){
+      timing?.change(keys,e,true)
       keys.add(e.code)
       skip()
     }
   },{signal})
-  window.addEventListener('keyup',e=>keys.delete(e.code),{signal})
-  window.addEventListener('blur',()=>keys.clear(),{signal})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear()},{signal})
-  return {keys,get skipped(){return skipped},stop:()=>controller.abort()}
+  const clear=()=>{keys.clear();timing?.clear()}
+  window.addEventListener('keyup',e=>{timing?.change(keys,e,false);keys.delete(e.code)},{signal})
+  window.addEventListener('blur',clear,{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()},{signal})
+  return {keys,track:(input:KeyboardDrive)=>{timing=input},get skipped(){return skipped},stop:()=>controller.abort()}
 }
 
 export async function land(){

@@ -1,3 +1,4 @@
+import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
 import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
@@ -126,6 +127,7 @@ export class Controls{
     list.scrollTop=scroll
   }
   keys=new Set<string>()
+  private timing=new KeyboardDrive()
   // A key and several fingers can hold the same action. A stale release
   // must only affect its own press, including after a focus change.
   private held=new Map<string|number,string>()
@@ -138,7 +140,8 @@ export class Controls{
   }
   // Pointer capture dies with the starter HUD. Keep the held inputs until
   // the original fingers lift, even if their last position misses the new HUD.
-  receiveDrive(thumb:Thumb,held:Map<number,string>,keys:Set<string>){
+  receiveDrive(thumb:Thumb,held:Map<number,string>,keys:Set<string>,timing:KeyboardDrive){
+    this.timing=timing
     for(const code of keys)this.press(code,code)
     const pending=new Set(held.keys())
     if(thumb.id!==undefined)pending.add(thumb.id)
@@ -162,7 +165,9 @@ export class Controls{
   }
   private keyDown(e:KeyboardEvent){
     // A repeat after focus loss or a chat edit must not start movement.
-    if(!e.repeat)this.press(e.code,e.code)
+    if(e.repeat)return
+    if(!this.touch&&this.player.drive)this.timing.change(this.keys,e,true)
+    this.press(e.code,e.code)
   }
   private lift(source:string|number){
     const code=this.held.get(source)
@@ -1101,7 +1106,7 @@ export class Controls{
         roomNames.scrollTop+=(e.code==='PageUp'?-1:1)*roomNames.clientHeight
         return
       }
-      if(e.code==='Space'&&e.target!==document.body&&(e.target as HTMLElement)?.matches('button:focus-visible'))return
+      if(e.code==='Space'&&e.target instanceof Element&&e.target.matches('button:focus-visible'))return
       if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
       if(this.operator){this.keyDown(e);return}
       if(!e.repeat){
@@ -1138,6 +1143,7 @@ export class Controls{
     window.addEventListener('keyup',e=>{
       if(e.code==='Tab')roomList.hidden=true
       if(e.code==='KeyO')clearTimeout(this.tossing)
+      if(!this.touch&&this.player.drive)this.timing.change(this.keys,e,false)
       this.lift(e.code)
     })
     // Lifting a finger outside the page, a system gesture or a hidden tab
@@ -1332,6 +1338,7 @@ export class Controls{
     el('roomList').hidden=true
     clearTimeout(this.tossing)
     for(const [id,key] of this.held)if(typeof id==='number')el(key).classList.remove('pressed')
+    this.timing.clear()
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
     this.thumb.reset();this.stick()
   }
@@ -1371,6 +1378,9 @@ export class Controls{
     const pad=this.gamepad(dt)
     const keys=keyDrive(this.keys,!this.photo.active&&!this.operator),driving=p.drive&&!this.photo.active&&!this.operator
     const {f,s,fast}=withPad(driving?this.thumb.drive(keys,this.keys.has('Nitro'),p.speed,p.sport,p.side,this.keys):this.thumb.walk(keys),pad.drive)
+    const keyboard=driving&&!this.paused&&!this.touch&&this.thumb.id===undefined&&
+      !pad.drive.f&&!pad.drive.s&&!pad.drive.fast&&!pad.brake
+    if(!keyboard)this.timing.clear()
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
@@ -1394,23 +1404,31 @@ export class Controls{
       if(p.seat&&pad.brake&&!this.sipHeld)el('sip').click()
       this.sipHeld=pad.brake
       if(p.craft?.active)p.lift=clamp(has('Space')+Number(pad.brake)-Math.max(has('KeyQ'),has('ShiftLeft'),has('ShiftRight'))+pad.lift,-1,1)
-      const n=Math.ceil(dt*100)
-      for(let i=0;i<n;i++){
-        if(p.tick(dt/n,f,s,p.drive?boost:fast,!!has('Space')||pad.brake||driving&&driftBrake(this.keys,p.speed,s),slippery(this.sky.weather))==='rescued'){
+      const wet=slippery(this.sky.weather)
+      const move=(step:number,gas:number,turn:number,sprint:boolean,brake:boolean)=>{
+        if(p.tick(step,gas,turn,sprint,brake,wet)==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
           this.toast('Авто затонуло. Вас повернуто на берег')
-          break
+          return false
         }
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){
-          atlas.timed.elapsed+=dt/n
+          atlas.timed.elapsed+=step
           if(atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
             this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
             telemetry?.used('route','finished-'+atlas.timed.route)
             atlas.goal=undefined;this.last=0
           }
+        }
+      }
+      if(keyboard)this.timing.frame(p,this.keys,now,dt,move)
+      else{
+        const n=Math.ceil(dt*100)
+        for(let i=0;i<n;i++){
+          const brake=!!has('Space')||pad.brake||driving&&driftBrake(this.keys,p.speed,s)
+          if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break
         }
       }
     }
