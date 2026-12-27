@@ -1,3 +1,4 @@
+import {flyFlag,stateFlag} from './flagCloth.ts'
 import type {Face} from './masonry.ts'
 import {gymnasiumId,rise,crown,ends,centre,middle,portal,palette,plaque,wingBays,local} from './gymnasiumPlan.ts'
 import type {Building,Elevation,Point} from './types.ts'
@@ -94,8 +95,7 @@ function centreBlock(f:Face,x:number,y:number,top:number,w:number,lod:Lod,o:numb
   // The national flag hangs from a short pole at the balcony rail.
   const px=x-1.6
   f.box(px,floor+1.1,.045,1.9,out-.1,.045,0x6e6e6a)
-  f.box(px+.5,floor+2.1,.95,.32,out-.1,.012,0xf4c400)
-  f.box(px+.5,floor+2.42,.95,.32,out-.1,.012,0x1d5bb0)
+  flyFlag(f,px,floor+2.74,out-.12,.95,.64,stateFlag,lod,{wall:true})
 }
 
 function entrance(f:Face,x:number,ground:number,lod:Lod){

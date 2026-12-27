@@ -3,12 +3,15 @@ import type {Batch} from '../../streetBatch.ts'
 import type {World,Cell} from '../../geography.ts'
 import {deckAngle} from '../../quayPlan.ts'
 import {shades} from './plan.ts'
+import {windYaw} from '../../breeze.ts'
+import {flagCloth,flagGeometry} from '../../flagCloth.ts'
 
 const ring=new T.TorusGeometry(.415,.085,8,18)
 const egg=new T.SphereGeometry(.5,12,9)
 const neck=new T.TubeGeometry(new T.CatmullRomCurve3([
   new T.Vector3(.31,.14,0),new T.Vector3(.43,.34,0),new T.Vector3(.36,.62,0),new T.Vector3(.5,.72,0)
 ]),12,.051,7,false)
+const stern=flagGeometry(1.29,.84,[0x0869b6,0xffcd27],8)
 const white=0xf3efe4
 export const huts=[[-674,1348],[-658,1358]]
 export const flock=[[-670,1353,.2],[-668,1355,-.73],[-660,1362,2.3],[-656,1364,1.8],[-652,1367,2]]
@@ -49,8 +52,7 @@ function boat(b:Batch,x:number,z:number,a:number,lod:number){
     part(-12,side*1.79,1.94,.78,.78,.78,0xe45721,ring)
   }
   part(-13.64,0,2.95,.068,.068,3,white)
-  part(-14.28,0,4.17,1.29,.035,.42,0x0869b6)
-  part(-14.28,0,3.75,1.29,.035,.42,0xffcd27)
+  b.stamp(stern,flagCloth,x-13.64*u,h+4.38,z-13.64*v,1,1,1,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),windYaw),0xffffff)
   part(4,0,4.93,3.25,4.11,2,white)
   part(4,0,5.15,3.29,4.15,.93,0x244154)
   part(4,0,6,3.78,4.53,.19,white)

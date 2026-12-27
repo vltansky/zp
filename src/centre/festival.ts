@@ -1,3 +1,4 @@
+import {hoistFlag} from '../flagCloth.ts'
 import * as T from 'three'
 import type {World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
@@ -49,28 +50,15 @@ export function emptyFountain(w:World,s:Site){
   for(let i=0;i<5;i++)s.put(0,.16,(i-2)*2.6,.09,.24,.09,0x6f4a35,round)
 }
 
-function cloth(){
-  const g=new T.PlaneGeometry(1,1,12,3).translate(.5,0,0),p=g.attributes.position
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i)
-    p.setZ(i,Math.sin(x*8+p.getY(i))*.05*x);p.setY(i,p.getY(i)-x*x*.12)
-  }
-  g.computeVertexNormals()
-  return g
-}
-const fabric=new T.MeshStandardMaterial({roughness:.8,side:T.DoubleSide})
-
 export function flags(w:World,s:Site){
-  const wave=cloth()
   for(const {p:[x,z],height,flag} of flagpoles){
     s.at(x,w.ground(x,z),z,-.5)
     s.put(0,.2,0,1.1,.4,1.1,0x9a9a96)
     s.put(0,height/2,0,.3,height,.3,0xdfe1e2,taper)
     s.put(0,height+.1,0,.22,.22,.22,0xc9a63f,round)
     if(flag==='state'){
-      s.put(.08,height-.95,0,4.2,1.4,3.4,0x2f6fc4,wave,fabric)
-      s.put(.08,height-2.35,0,4.2,1.4,3.4,0xf0cd2e,wave,fabric)
-    }else s.put(.08,height-1.6,0,4,2.6,3.2,0xb2203a,wave,fabric)
+      hoistFlag(s,0,height-.25,0,4.2,2.8,[0x2f6fc4,0xf0cd2e])
+    }else hoistFlag(s,0,height-.3,0,4,2.6,[0xb2203a],1)
   }
   s.at(0,0,0)
 }

@@ -1,3 +1,4 @@
+import {flyFlag} from '../flagCloth.ts'
 import {Face} from '../masonry.ts'
 import {intourist,podium,portal} from '../intourist.ts'
 import {hotelId,podiumId} from '../outlines.ts'
@@ -28,21 +29,10 @@ const wall=(x:number,z:number)=>Math.hypot(x-2062.6,z-1180.69)<.2||Math.hypot(x-
 // flags: the colour pairs follow it left to right, emblems are left out.
 const cloth=[[0x1f3f8f,0x1f3f8f],[0xc23a34,0xe9e7e0],[0xe9e7e0,0x3f73b8],[0xe9e7e0,0x3f73b8],[0xd03a36,0xd03a36],[0xc8342f,0xc8342f],[0xb8332c,0x3b3532],[0xd23b34,0xd9b23a],[0x2f6b3c,0xc23a34],[0xffcf24,0x176db7]]
 function flags(f:Face,x:number,y:number,lod:number){
-  const steps=lod===0?5:2
   for(const [i,pair] of cloth.entries()){
     const u=x+(i-(cloth.length-1)/2)*.95
     f.box(u,y-.12,.05,2.9,-.4,.06,0xdad9c9,true)
-    for(let j=0;j<steps;j++){
-      const point=(k:number,v:number):[number,number,number]=>{
-        const t=k/steps,phase=5*t+i*1.73
-        return [u+t*.82,y+1.75+v+t*.092*Math.sin(phase),-.4+t*(.12+.11*Math.cos(phase))]
-      }
-      for(const [row,color] of pair.entries()){
-        const h=row*.45
-        f.poly(point(j,h),point(j+1,h),point(j+1,h+.45),point(j,h+.45),color)
-        f.poly(point(j+1,h),point(j,h),point(j,h+.45),point(j+1,h+.45),color,.9)
-      }
-    }
+    flyFlag(f,u,y+2.65,-.43,.82,.9,[pair[1],pair[0]],lod,{wall:true})
   }
 }
 

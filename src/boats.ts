@@ -1,3 +1,4 @@
+import {flagCloth} from './flagCloth.ts'
 import {raining} from './wetness.ts'
 import * as T from 'three'
 import {boatRoutes,hulls,station,type Craft,type Route} from './boatRoutes.ts'
@@ -71,7 +72,7 @@ export class Boats{
   readonly boats:Afloat[]
   private water:Waterway
   private mobile:boolean
-  private pools=new Map<string,{paint:T.InstancedMesh;trim:T.InstancedMesh;glass?:T.InstancedMesh}>()
+  private pools=new Map<string,{paint:T.InstancedMesh;trim:T.InstancedMesh;glass?:T.InstancedMesh;flag?:T.InstancedMesh}>()
   private wakes:ReturnType<typeof boatWakes>
   private lamps:T.InstancedMesh
   private eye={x:NaN,z:NaN}
@@ -96,11 +97,12 @@ export class Boats{
         return mesh
       }
       const paint=make(shape.paint),trim=make(shape.trim),glass=shape.glass&&make(shape.glass,clear)
+      const flag=shape.flag&&make(shape.flag,flagCloth)
       if(glass)glass.renderOrder=2
       // Allocate the colours up front: adding them later would recompile.
       const white=new T.Color(1,1,1)
       for(let i=0;i<count(kind);i++){paint.setColorAt(i,white);trim.setColorAt(i,white)}
-      this.pools.set(kind+far,{paint,trim,glass})
+      this.pools.set(kind+far,{paint,trim,glass,flag})
     }
     this.wakes=boatWakes(this.boats.length)
     this.lamps=navLamps(this.boats.length*4)
@@ -125,9 +127,10 @@ export class Boats{
   }
   frame(eye:{x:number;z:number},seconds:number,sky:Weather){
     this.update(eye.x,eye.z,seconds,sky)
-    for(const {paint,trim,glass} of this.pools.values()){
+    for(const {paint,trim,glass,flag} of this.pools.values()){
       paint.count=trim.count=0
       if(glass)glass.count=0
+      if(flag)flag.count=0
     }
     this.wakes.begin(seconds);this.lamps.count=0
     const night=nightPower.value>.001,limit=this.mobile?120:nearby
@@ -135,12 +138,13 @@ export class Boats{
       if(!b.shown)continue
       const {kind}=b.route,d=Math.hypot(b.x-eye.x,b.z-eye.z),{length,beam}=hulls[kind]
       if(d>(kind==='motorboat'?1500:horizon))continue
-      const {paint,trim,glass}=this.pools.get(kind+(d>limit+(kind==='motorboat'?0:120)))!
+      const {paint,trim,glass,flag}=this.pools.get(kind+(d>limit+(kind==='motorboat'?0:120)))!
       this.pose3(b,seconds,sky)
       const i=paint.count++
       trim.count++
       paint.setMatrixAt(i,this.pose);trim.setMatrixAt(i,this.pose)
       if(glass){glass.setMatrixAt(i,this.pose);glass.count=paint.count}
+      if(flag){flag.setMatrixAt(i,this.pose);flag.count=paint.count}
       paint.setColorAt(i,tint.set(paints[kind][b.seed%paints[kind].length]))
       if(d<900)this.wakes.add(this.spot.makeRotationY(Math.PI/2-b.yaw).setPosition(b.x,b.y,b.z),b.speed,b.curve,beam,length)
       if(night)for(const [x,y,z,size,red,green,blue] of lights[kind]){
@@ -149,8 +153,9 @@ export class Boats{
         this.lamps.setColorAt(n,tint.setRGB(red,green,blue))
       }
     }
-    for(const {paint,trim,glass} of this.pools.values())if(paint.count){
+    for(const {paint,trim,glass,flag} of this.pools.values())if(paint.count){
       if(glass)glass.instanceMatrix.needsUpdate=true
+      if(flag)flag.instanceMatrix.needsUpdate=true
       paint.instanceMatrix.needsUpdate=trim.instanceMatrix.needsUpdate=true
       paint.instanceColor!.needsUpdate=true
     }
@@ -178,8 +183,12 @@ export class Boats{
     }
   }
   dispose(){
-    for(const {paint,trim,glass} of this.pools.values())for(const m of [paint,trim,glass])if(m){
-      m.geometry.dispose();m.dispose();(m.material as T.Material).dispose()
+    for(const {paint,trim,glass,flag} of this.pools.values()){
+      // Every flag of the city shares the cloth material, so it stays.
+      flag?.geometry.dispose();flag?.dispose()
+      for(const m of [paint,trim,glass])if(m){
+        m.geometry.dispose();m.dispose();(m.material as T.Material).dispose()
+      }
     }
     this.wakes.dispose()
     ;(this.lamps.material as T.Material).dispose();this.lamps.dispose()

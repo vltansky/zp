@@ -1,3 +1,4 @@
+import {flyFlag} from './flagCloth.ts'
 import type {Elevation} from './types.ts'
 import {strip} from './fittings.ts'
 import {downspout} from './downspout.ts'
@@ -83,12 +84,7 @@ function canopy(f:Face,c:number,b:number,s:Staircase,near:boolean){
   if(near){
     // A small two-colour pennant hangs off the truss on the council photograph.
     roundSection(f,[[c,b+2.725,edge-.034],[c+.163,b+3.547,edge+.086]],.014,0x6b5437,5)
-    for(let j=0;j<2;j++){
-      const p=(t:number,k:number):Vertex=>[c+.163-t*.176-k*.183,b+3.538-t*.441-k*.173,edge+.097+t*.076-k*.025]
-      const a=p(0,j),d=p(1,j),e=p(1,j+1),g=p(0,j+1),color=j?0xe1bd48:0x284b7a
-      f.poly(a,d,e,g,color)
-      f.poly(g,e,d,a,color)
-    }
+    flyFlag(f,c+.163,b+3.538,edge+.097,.47,.38,[0x284b7a,0xe1bd48],0,{wall:true,lean:-.2})
   }
 }
 

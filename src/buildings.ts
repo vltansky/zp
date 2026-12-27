@@ -213,6 +213,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   }
   if(porches)porches.push(...b.plain.porches)
   const maps=shade&&wallMaps(shade)
-  for(const batch of Object.values(b))batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass,maps)
+  for(const batch of Object.values(b))batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass&&batch!==b.flag,maps)
   return group
 }

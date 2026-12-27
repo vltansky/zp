@@ -1,3 +1,4 @@
+import {flyFlag,stateFlag} from './flagCloth.ts'
 import {universityDoors,universityTrim} from './edu/universityDoors.ts'
 import {sonechkoEntrance} from './sonechko.ts'
 import {sonechkoCampus} from './sonechkoPlan.ts'
@@ -97,7 +98,6 @@ export function institutionFront(f:Face,i:Institution,y:number,rise:number,level
   // National flag on a short pole at the canopy corner.
   const px=x-cw/2+.25
   f.box(px,head+.3,.05,2.2,lip-.2,.05,0x6e6e6a)
-  f.box(px+.5,head+1.85,.95,.3,lip-.2,.012,0xf4c400)
-  f.box(px+.5,head+2.15,.95,.3,lip-.2,.012,0x1d5bb0)
+  flyFlag(f,px,head+2.45,lip-.225,.95,.6,stateFlag,lod,{wall:true})
   return {x,half:w/2+.2}
 }

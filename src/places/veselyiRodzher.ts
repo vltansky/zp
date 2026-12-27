@@ -1,3 +1,4 @@
+import {flyFlag} from '../flagCloth.ts'
 import {Face,type Batches,type Vertex} from '../masonry.ts'
 import type {Elevation,Point} from '../types.ts'
 import type {Place} from './place.ts'
@@ -95,12 +96,10 @@ function rigging(c:Craft,lod:number){
   c.spar(at(a,0,tops[0]-.4),at(b,0,tops[1]-.4),.022,.022,rope,3)
   c.spar(at(b,0,tops[1]-.4),tip,.022,.022,rope,3);c.spar(at(b,0,quay+11),at(24,0,quay+5.6),.022,.022,rope,3)
   c.spar(at(a,0,tops[0]-.4),at(.1,0,quay+5.9),.022,.022,rope,3)
-  const y=tops[0]-1.15,flag=(s:number,v:number,h:number,side=0)=>at(s,v+side,y+h)
-  c.sheet(flag(a,.1,0),flag(a+.2,1.5,-.12),flag(a+.2,1.5,.83),flag(a,.1,.95),0x17171a,1)
-  if(lod<2)for(const side of [-.04,.04]){
-    const f=(v:number,h:number)=>flag(a+.11+side,v,h)
-    c.sheet(f(.62,.42),f(.98,.38),f(.98,.68),f(.62,.7),0xe8e6df,1);c.sheet(f(.45,.2),f(1.12,.3),f(1.12,.36),f(.45,.28),0xe8e6df,1)
-  }
+  // Skull and bones, reduced to two pale patches on either side.
+  const pale=0xe8e6df,[x,top,z]=at(a,0,tops[0]-.2)
+  const marks=lod<2?[-.02,.02].flatMap(out=>[{from:.37,to:.63,top:.25,bottom:.55,color:pale,out},{from:.25,to:.73,top:.65,bottom:.73,color:pale,out}]):[]
+  flyFlag(new Face([x,z],[x+1,z],c.b),0,top,0,1.4,.95,[0x17171a],lod,{marks})
 }
 
 // A cream ribbed roof shaped like a scallop shell spread towards the square.

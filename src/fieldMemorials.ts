@@ -1,3 +1,5 @@
+import {flagCloth,flagGeometry} from './flagCloth.ts'
+import {windYaw} from './breeze.ts'
 import {slope} from './groundShade.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
@@ -8,7 +10,7 @@ import {beacon} from './beacon.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
 const plane=new T.PlaneGeometry()
-const flags=flagField()
+const flags=flagField(),small=flagGeometry(.19,.142,[0x1263b6,0xf2c632],5)
 const axis=new T.Vector3(0,1,0)
 const finishes=new Map<string,T.MeshStandardMaterial>()
 function surface(kind:'bed'|'wall'){
@@ -74,7 +76,7 @@ export function fieldMemorials(batch:Batch,w:World,c:Cell,near:boolean,blocks:Bl
         if(!near&&i%3)continue
         const base=w.height(f.x,f.z)+.065
         batch.block(f.x,base+f.h*.5,f.z,.016,f.h,.016,0x8d714c)
-        for(const s of [-1,1])batch.block(f.x+.097*Math.cos(f.a),base+f.h-.07+.035*s,f.z-.097*Math.sin(f.a),.19,.071,.01,s>0?0x1263b6:0xf2c632,f.a)
+        batch.stamp(small,flagCloth,f.x,base+f.h,f.z,1,1,1,new T.Quaternion().setFromAxisAngle(axis,windYaw+f.a*.4),0xffffff)
         if(near)blocks.push([f.x,f.z,.025])
       }
       continue

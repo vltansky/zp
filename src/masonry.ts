@@ -1,3 +1,4 @@
+import {flagCloth} from './flagCloth.ts'
 import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
 import {chainRows,chainAtlas} from './chains.ts'
@@ -377,14 +378,14 @@ function wovenLinen(){
   return fabric
 }
 
-let palette: {linen:T.Material;timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material} | undefined
+let palette: {linen:T.Material;timber:T.MeshStandardMaterial;steel:T.Material;leaves:T.Material;rain:T.Material;tags:T.Material;basement:T.Material;plaster:T.Material;brick:T.Material;paint:T.Material;glass:T.Material;sign:T.Material;ivy:T.Material;flag:T.Material} | undefined
 export function* preparePalette(){
   // Worker batches need distinct material identities for vertex layouts,
   // but only the renderer can create the shared canvas and image textures.
   if(!palette&&typeof document==='undefined'){
     const slot=()=>new T.MeshStandardMaterial()
     palette={linen:slot(),timber:slot(),steel:slot(),leaves:slot(),rain:slot(),tags:slot(),basement:slot(),plaster:slot(),
-      brick:slot(),paint:slot(),glass:glassMaterial,sign:slot(),ivy:slot()}
+      brick:slot(),paint:slot(),glass:glassMaterial,sign:slot(),ivy:slot(),flag:slot()}
     plain.name='plain'
     for(const [key,m] of Object.entries(palette))m.name=key==='plaster'?'stucco':key
   }
@@ -399,7 +400,7 @@ export function* preparePalette(){
     yield
     const sign=yield* signAtlas()
     yield
-    palette={linen:wovenLinen(),timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial()}
+    palette={linen:wovenLinen(),timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial(),flag:flagCloth}
     lightWall(plain,true)
     for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
       if(material instanceof T.MeshStandardMaterial)lightWall(material)
@@ -411,7 +412,7 @@ export function* preparePalette(){
 export function batches(){
   const materials=palette??complete(preparePalette())
   return {linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
-    paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy)}
+    paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy),flag:new Batch(materials.flag)}
 }
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]

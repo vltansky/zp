@@ -1,3 +1,4 @@
+import {flyFlag} from '../flagCloth.ts'
 import {boothId,boothSize,flagpoles,gatePosts,groundsPoint,lowRails,railDepth,schoolId} from './scenery/sportsSchoolPlan.ts'
 import {Face,type Batches} from '../masonry.ts'
 import type {Building,Elevation,Point} from '../types.ts'
@@ -106,9 +107,8 @@ function gateAndYard(b:Batches,elevation:Elevation,lod:number){
     const f=new Face(p,groundsPoint(-18+i*3.5+1,10),b),y=elevation(...p)
     f.box(0,y-.2,.09,9.4,.045,.09,0xd8dad8,true)
     if(lod===2)continue
-    const x=.75,top=y+9
-    if(i===2){f.box(x,top-.5,1.4,.5,.01,.02,0x2f66b5,true);f.box(x,top-1,1.4,.5,.01,.02,0xe4bf33,true)}
-    else f.box(x,top-1,1.4,1,.01,.02,0xa3183a,true)
+    const top=y+9
+    flyFlag(f,0,top,0,1.4,1,i===2?[0x2f66b5,0xe4bf33]:[0xa3183a],lod)
   }
   if(lod===2)return
   for(const [a,z] of lowRails){

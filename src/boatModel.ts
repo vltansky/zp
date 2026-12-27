@@ -1,3 +1,4 @@
+import {flagGeometry} from './flagCloth.ts'
 import * as T from 'three'
 import {Parts,rider,skin,type V3} from './craftParts.ts'
 import {finish} from './startupWork.ts'
@@ -214,12 +215,8 @@ function tyreFender(p:Parts,x:number,y:number,z:number,r=.32){
   p.as('rubber').ring(0x18191a,x,y,z,'z',r,.115,16,7)
   p.as('steel').rod(0x5a5148,[x,y+r,z],[x,y+r+.42,z-Math.sign(z)*.06],.014,4)
 }
-// A flag of two bands with a wave that grows outward.
-function flag(p:Parts,x:number,y:number,w:number,h:number){
-  p.as('cloth')
-  for(const [k,color] of [[0,0x0f5aa8],[1,0xf2c21c]])p.add(skin(Array.from({length:9},(_,i)=>[0,.5,1].map((v):V3=>
-    [x-w*i/8,y-h*(k+v)/2-.05*w*(i/8)**2,.09*(i/8)*Math.sin(i*1.25+v*.5+k*.5)]))),color)
-}
+// The flag of a boat under way streams aft. It is a draw of its own.
+const flag=(x:number,y:number,w:number,h:number)=>flagGeometry(w,h,[0x0f5aa8,0xf2c21c],8).rotateY(Math.PI).translate(x,y,0)
 function bench(p:Parts,x:number,y:number,z:number,w:number){
   p.as('wood')
   for(let i=0;i<4;i++)p.box(0x9a6636,x-.2+i*.125,y+.42,z,.105,.03,w)
@@ -305,10 +302,9 @@ function *launch():Generator<void,BoatShape>{
   yield
   // The national flag at the stern, as on the moored launch.
   trim.as('paint').rod(white,[-12.7,1.45,0],[-13.1,3.75,0],.032,7,.022)
-  flag(trim,-13.08,3.68,1.15,.74)
   for(const [x,z,c,h,t] of [[-7.45,1.1,0xb63e35,0x3a2d22,0x34414f],[-5.7,-1.2,0x4d7fa6,0x15110f,0x6d6252],[-3.95,1.2,0xd9bb50,0x7c6242,0x2f3a48],[-2.2,-.9,0x5a7d59,0x9b9489,0x3b3a3a],[-.45,-1.1,0xdcd8cc,0x3a2d22,0x34414f]] as const)rider(trim,x,4.02,z,c,h,t)
   yield
-  return {paint:paint.merge(),trim:trim.merge()}
+  return {paint:paint.merge(),trim:trim.merge(),flag:flag(-13.08,3.68,1.15,.74)}
 }
 
 const bargeHull:Section[]=[
@@ -378,8 +374,8 @@ function *barge():Generator<void,BoatShape>{
   railing(trim,white,-22.2,-14.3,1.72,outline(fine,.22),.9,1.6)
   railing(trim,white,17.2,21.6,2.05,outline(fine,.25),.9,1.45)
   trim.as('steel').rod(steel,[21.2,2.6,0],[21.2,4.7,0],.05,7,.035)
-  flag(trim,-23.05,4.2,1.3,.84);trim.as('paint').rod(white,[-22.7,2.1,0],[-23.03,4.3,0],.035,7,.025)
-  return {paint:paint.merge(),trim:trim.merge()}
+  trim.as('paint').rod(white,[-22.7,2.1,0],[-23.03,4.3,0],.035,7,.025)
+  return {paint:paint.merge(),trim:trim.merge(),flag:flag(-23.02,4.2,1.3,.84)}
 }
 
 // Silhouettes beyond a couple of hundred metres: the hull and main volumes.
@@ -406,7 +402,7 @@ function distant(kind:Craft):BoatShape{
 }
 
 // Clear glazing is a separate transparent draw, close up only.
-export type BoatShape={paint:T.BufferGeometry;trim:T.BufferGeometry;glass?:T.BufferGeometry}
+export type BoatShape={paint:T.BufferGeometry;trim:T.BufferGeometry;glass?:T.BufferGeometry;flag?:T.BufferGeometry}
 const detailed=(kind:Craft,crew:boolean)=>kind==='launch'?launch():kind==='barge'?barge():motorboat(crew)
 // Shapes built ahead in idle slices. The first fleet takes them over.
 const ready=new Map<string,BoatShape>()

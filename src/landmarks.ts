@@ -1,3 +1,4 @@
+import {flagCloth,flagDepth} from './flagCloth.ts'
 import {recreationSites} from './labourRecreation.ts'
 import {device} from './deviceProfile.ts'
 import {handGeometry,boulevardHands} from './clockHands.ts'
@@ -167,6 +168,11 @@ export class Site {
         part.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
         mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface&&!m.userData.noShadow
         mesh.receiveShadow=true
+        if(m===flagCloth){
+          // The shadow trails the cloth by a tick, so it must not fall on it.
+          mesh.customDepthMaterial=flagDepth
+          mesh.receiveShadow=false
+        }
         mesh.computeBoundingSphere()
         // Drop small parts once they shrink below about two pixels. The
         // largest instance sets the range; Three's LOD switches by distance.

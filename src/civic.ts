@@ -1,3 +1,4 @@
+import {flyFlag} from './flagCloth.ts'
 import {councilDoors} from './council.ts'
 import {Face,hash,type Vertex,type Batches} from './masonry.ts'
 import {strip} from './fittings.ts'
@@ -156,12 +157,5 @@ export function festival(b:Batches,p:Point[],ground:Elevation,lod:number){
   councilDoors(f,y,ground,lod)
   badge(f,m,y+23.31)
   f.box(m,y+29.72,.082,9.18,0,.095,0x695e56,true)
-  for(let i=0;i<13;i++){
-    const x=m+i*.24,d=(u:number)=>Math.sin(u*.51)*.34
-    for(const [h,tint] of [[36.78,0xfdd124],[37.78,0x187ad6]]){
-      const v=(u:number,up:number):Vertex=>[u,y+h+up+Math.cos(u)*.13,d(u)]
-      const l=v(x,0),r=v(x+.24,0),t=v(x+.24,1),q=v(x,1)
-      f.poly(l,r,t,q,tint);f.poly(q,t,r,l,tint)
-    }
-  }
+  flyFlag(f,m,y+38.78,-.05,3.12,2,[0x187ad6,0xfdd124],lod)
 }

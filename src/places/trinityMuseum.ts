@@ -1,3 +1,4 @@
+import {flyFlag} from '../flagCloth.ts'
 import {Face,type Batches} from '../masonry.ts'
 import type {Point} from '../types.ts'
 import type {Place} from './place.ts'
@@ -138,12 +139,11 @@ function domeCap(b:Batches,y:number,lod:number){
   }
 }
 
-function flag(b:Batches,y:number){
+function flag(b:Batches,y:number,lod:number){
   const f=new Face([centre[0]-.1,centre[1]],[centre[0]+.1,centre[1]],b)
   const t=y+H.attic+H.rise
   f.box(.1,t-.2,.12,5,.06,.12,0x3c3f42,true)
-  f.panel(.1+1.1,t+3.6,2.2,.7,.01,0xf2c230)
-  f.panel(.1+1.1,t+4.3,2.2,.7,.01,0x2f5fa8)
+  flyFlag(f,.1,t+4.75,0,2.2,1.4,[0x2f5fa8,0xf2c230],lod)
 }
 
 export const place:Place={name:'trinity-museum',buildings:[[id,{shell:({b,ring,y,bottom,lod,cap})=>{
@@ -157,6 +157,6 @@ export const place:Place={name:'trinity-museum',buildings:[[id,{shell:({b,ring,y
   }
   cap(b,ring,y+H.wing,0x7f7d78)
   domeCap(b,y,lod)
-  if(lod<2)flag(b,y)
+  if(lod<2)flag(b,y,lod)
   return true
 }}]]}

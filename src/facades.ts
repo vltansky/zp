@@ -1,4 +1,5 @@
 export {streetBlocks as stalevarivBlocks,balconyBay,balconyFinish} from './stalevarivBlocks.ts'
+import {flyFlag} from './flagCloth.ts'
 import {twelve,weekend,dining} from './stalevarivWindows.ts'
 export {streetDisplay} from './stalevariv.ts'
 import {laRose,dentalFront} from './stalevarivPhotos.ts'
@@ -93,8 +94,7 @@ function college(f:Face,y:number,top:number) {
   }
   for(let j=0;j<67;j++)f.box(.1+j*w/66,top-.09,.167,.237,3.49,.36,0xefe4cb)
   f.box(m-8.13,h,.059,6.97,3.84,.06,0x9a947e,true)
-  f.panel(m-7.15,h+6.29,2,.64,3.83,0x3272c6)
-  f.panel(m-7.15,h+5.65,2,.64,3.83,0xf7da43)
+  flyFlag(f,m-8.13,h+6.93,3.81,2,1.28,[0x3272c6,0xf7da43],1,{wall:true})
 }
 export function landmark(id:number,b:Batches,p:Point[],y:number,top:number,lod:number) {
   if(id===5674898){

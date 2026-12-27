@@ -1,3 +1,4 @@
+import {flyFlag} from '../flagCloth.ts'
 import {vinterId} from './scenery/vinterPlan.ts'
 import {Face,type Batches} from '../masonry.ts'
 import type {Point} from '../types.ts'
@@ -94,8 +95,7 @@ function turret(b:Batches,[x,z]:Point,base:number,lod:number,cap:Cap){
   if(lod===2)return
   const f=new Face([x-1,z],[x+1,z],b)
   f.box(1,base+22,.07,3,0,.07,0xc9c9c4)
-  f.box(1.62,base+24.35,1.15,.32,0,.02,0x2f6fc0,true)
-  f.box(1.62,base+24.03,1.15,.32,0,.02,0xf0c92e,true)
+  flyFlag(f,1,base+24.67,-.035,1.15,.64,[0x2f6fc0,0xf0c92e],lod)
 }
 
 export const place:Place={name:'vinter10',buildings:[[vinterId,{

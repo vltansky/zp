@@ -1,3 +1,4 @@
+import {windYaw} from './breeze.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
@@ -24,6 +25,8 @@ function stripe(){
   return geometry
 }
 const yellow=stripe(),blue=stripe()
+// These stripes fly along -x.
+const downwind=windYaw+Math.PI
 
 export function updateUnityFlag(seconds:number){
   // One phase for both stripes keeps their seam closed and their hoists fixed.
@@ -48,8 +51,8 @@ function flag(s:Site){
   s.put(0,20,0,1,40,1,0xc5c7c1,new T.CylinderGeometry(.083,.24,1,16))
   s.put(0,40.06,0,.27,.27,.27,0xcdb769,globe)
   for(const h of [1,8,17,26,35])s.put(0,h,0,.56-h*.008,.1,.56-h*.008,iron,disc)
-  s.put(0,36.4,0,1,1,1,0x156ac7,blue,cloth,.45)
-  s.put(0,36.4,0,1,1,1,0xffd532,yellow,cloth,.45)
+  s.put(0,36.4,0,1,1,1,0x156ac7,blue,cloth,downwind)
+  s.put(0,36.4,0,1,1,1,0xffd532,yellow,cloth,downwind)
 }
 
 function unityRing(s:Site){

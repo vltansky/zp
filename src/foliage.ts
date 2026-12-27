@@ -1,3 +1,4 @@
+import {windTime} from './breeze.ts'
 import {leafSpray} from './leafSpray.ts'
 import {crownLamps} from './lampGrid.ts'
 import {device} from './deviceProfile.ts'
@@ -105,7 +106,6 @@ const clumpSeedCode=`
 // own phase; the stem and fork stay put because the sway grows with height
 // above the crown foot. Colour and shadow passes share this code and clock.
 // ?reference captures keep the shader without sway so frames stay comparable.
-const windTime={value:0}
 // Advance once before shadow rendering. A per-material clock can move a
 // branch between the sun's depth pass and the player's colour pass.
 export function advanceWind(dt:number,rain:boolean){

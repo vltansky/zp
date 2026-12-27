@@ -1,3 +1,4 @@
+import {flyFlag} from './flagCloth.ts'
 import * as T from 'three'
 import {loveWall,portico} from './culturePlan.ts'
 import {leaf} from './climbers.ts'
@@ -173,16 +174,7 @@ function hallRoof(f:Face,y:number,l:number,r:number,depth:number,rise:number,lod
     }
   }
   f.box(m,peak,.044,2.94,-1.16,.054,0xc7c7bc,true)
-  for(let i=0;i<16;i++){
-    const a=m+2.1*i/16,c=m+2.1*(i+1)/16
-    const u=peak+2.8+Math.sin(i*.6)*.077-i*.009,v=peak+2.8+Math.sin((i+1)*.6)*.077-(i+1)*.009
-    const d=-1.16+Math.sin(i*.65)*.115,e=-1.16+Math.sin((i+1)*.65)*.115
-    for(const [offset,col] of [[0,0x2769ab],[.46,0xf0ce4c]]){
-      const p:Vertex=[a,u-offset-.46,d],q:Vertex=[c,v-offset-.46,e],r:Vertex=[c,v-offset,e],s:Vertex=[a,u-offset,d]
-      f.poly(p,q,r,s,col)
-      f.poly(q,p,s,r,col,.86)
-    }
-  }
+  flyFlag(f,m,peak+2.8,-1.187,2.1,.92,[0x2769ab,0xf0ce4c],lod)
 }
 
 function hall(b:Batches,building:Building,ground:Elevation,lod:number,cap:RoofCap){

@@ -28,8 +28,11 @@ test('the launch and shelters retain their silhouette across page detail transit
   const w={height:()=>14.5,near:()=>cell} as unknown as World
   for(const lod of [0,1,2]){
     const shapes:number[][]=[]
-    const b={block:(...p:number[])=>shapes.push(p.slice(0,6)),lean:()=>{},rod:()=>{},shadow:()=>{}} as unknown as Batch
+    let flags=0
+    const b={block:(...p:number[])=>shapes.push(p.slice(0,6)),lean:()=>{},rod:()=>{},shadow:()=>{},
+      stamp:(_g:unknown,m:{name:string},...p:number[])=>{if(m.name==='flag')flags++;shapes.push(p.slice(0,6))}} as unknown as Batch
     waterfront(w,cell,b,lod)
+    assert.equal(flags,1)
     assert.ok(shapes.every(p=>p.every(Number.isFinite)))
     for(const [x,z] of [launch])assert.ok(shapes.some(([u,,v])=>x===u&&z===v))
     for(const [x,z] of huts)assert.ok(shapes.some(([u,,v])=>x===u&&z===v))

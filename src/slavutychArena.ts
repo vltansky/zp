@@ -1,3 +1,4 @@
+import {hoistFlag} from './flagCloth.ts'
 import * as T from 'three'
 import {aisle,aisles,arenaCentre,arenaFence,arenaLevel,arenaTilt,boxes,columnGap,flight,flightLength,galleries,galleryPosts,
   masts,office,rise,rowsEnd,seatTop,shelters,standPoint,stands,tread,walkway,type Stand} from './arenaPlan.ts'
@@ -360,8 +361,7 @@ export function slavutychArena(w:World,site:Site,out:T.Group){
   for(const [i,c] of [0x2b63b7,0xb8232f,0x2f9462].entries()){
     const v=-9+i*9.5
     site.bar(-85.5,0,v,-85.5,11.5,v,.1,0xd8dbdc)
-    site.put(-85.5,10.3,v+.95,.03,1.2,1.8,c)
-    if(!i)site.put(-85.5,10,v+.95,.04,.6,1.8,0xf0c419)
+    hoistFlag(site,-85.5,11.3,v,1.8,1.2,i?[c]:[c,0xf0c419],i)
   }
 
   // Team shelters beside the tunnel.

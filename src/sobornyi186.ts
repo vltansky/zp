@@ -1,3 +1,4 @@
+import {flyFlag} from './flagCloth.ts'
 import {pliatskyBays,pliatskyNode} from './avenueEvenPlan.ts'
 import {pliatskyBay} from './avenueEvenFront.ts'
 import type {Mouth} from './courtyardArch.ts'
@@ -192,10 +193,7 @@ function portal(f:Face,x:number,y:number,grade:number,post:boolean){
     const u=x+2.14
     f.box(u,y+3.44,.129,.191,.376,.41,0x474440)
     strip(f,u,y+3.57,u-.372,y+4.91,.364,.031,0x413c33)
-    for(let j=0;j<2;j++)for(let i=0;i<8;i++){
-      const at=(k:number,part:number):Vertex=>[u-.357+k*.129+part*.13,y+4.86-part*.347-.16*Math.sin(k*.31),.39+.072*Math.sin(k*1.1)]
-      f.poly(at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j),j?0xedc943:0x245ea4)
-    }
+    flyFlag(f,u-.372,y+4.86,.364,1.03,.69,[0x245ea4,0xedc943],0,{wall:true,lean:.278})
   }
 }
 

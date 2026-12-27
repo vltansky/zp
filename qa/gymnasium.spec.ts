@@ -23,7 +23,7 @@ function recorder(){
   const add=(batch:string,n:number)=>tris.set(batch,(tris.get(batch)??0)+n)
   const face=(a:Point,b:Point)=>{
     const length=Math.hypot(b[0]-a[0],b[1]-a[1])
-    return {x:a[0],z:a[1],u:(b[0]-a[0])/length,v:(b[1]-a[1])/length,length,batches:{stucco:'stucco',plain:'plain'},
+    return {x:a[0],z:a[1],u:(b[0]-a[0])/length,v:(b[1]-a[1])/length,length,batches:{stucco:'stucco',plain:'plain',flag:{vertex(){},quad:()=>add('flag',2)}},
       panel:(...args:unknown[])=>add(String(args[6]??'plain'),2),box:()=>add('plain',10),poly:()=>add('plain',2),
       pane:(...a:number[])=>{add('glass',2);windows.push(a)},roomWindow:(...a:number[])=>{add('glass',2);windows.push(a)},
       text:(str:string,x:number,y:number,_h:number,d:number)=>{add('sign',2*str.replace(/ /g,'').length);texts.push({str,x,y,d})}
@@ -75,7 +75,7 @@ test('three storeys of windows sit under the cornice on every LOD within a small
     const {windows,top,total,tris}=draw(lod)
     assert.ok(total<budget[lod],`lod ${lod}: ${total} triangles`)
     // Only the shared facade batches; no per-building materials.
-    assert.ok([...tris.keys()].every(k=>['stucco','plain','glass','sign'].includes(k)))
+    assert.ok([...tris.keys()].every(k=>['stucco','plain','glass','sign','flag'].includes(k)))
     const rows=new Set(windows.filter(([,,w])=>w>1).map(([,y])=>Math.round(y-75)))
     assert.ok(rows.size>=3)
     assert.ok(windows.every(([,y,,h])=>y+h<top-1))

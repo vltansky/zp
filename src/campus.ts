@@ -1,3 +1,4 @@
+import {flyFlag} from './flagCloth.ts'
 import type {Face, Vertex} from './masonry.ts'
 
 // Building rings may be reversed when the street-facing wall is built.
@@ -90,8 +91,7 @@ function pavilion(f:Face,base:number,top:number){
   f.sign(m,roof+1.798,f.length,1.44,3.12,f.z<6091?2:3)
   f.panel(m,base+1.76,.89,.52,.134,0x4b4945)
   f.box(m,base+4.82,.063,1.65,.45,.082,0x433f33,true)
-  for(const [y,c] of [[5.77,0x2559b0],[5.44,0xefc648]])f.poly(
-    [m-1.07,base+y-.1,.941],[m,base+y,.47],[m,base+y+.34,.47],[m-1.07,base+y+.24,.941],c)
+  flyFlag(f,m,base+6.11,.41,1.17,.67,[0x2559b0,0xefc648],1,{wall:'porch'})
 }
 
 function crown(f:Face,x:number,y:number){
