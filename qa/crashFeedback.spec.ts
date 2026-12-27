@@ -73,7 +73,10 @@ test('the chase camera shakes within its cap, settles, and stays still under red
     p.impact=hit(strength)
     for(let i=0;i<60;i++){
       follow(p,false,1/60)
-      peak=Math.max(peak,cam.position.distanceTo(rest));tilt=Math.max(tilt,cam.quaternion.angleTo(turn))
+      peak=Math.max(peak,cam.position.distanceTo(rest))
+      // angleTo can round above zero even for identical quaternions.
+      if(still)assert.ok(cam.quaternion.equals(turn),'reduced motion must preserve the exact rotation')
+      else tilt=Math.max(tilt,cam.quaternion.angleTo(turn))
     }
     assert.ok(cam.position.distanceTo(rest)<1e-9,'settled')
     return {peak,tilt}
@@ -81,7 +84,7 @@ test('the chase camera shakes within its cap, settles, and stays still under red
   const light=run(4),hard=run(18),absurd=run(1e6)
   assert.ok(light.peak>.002&&hard.peak>light.peak*2,JSON.stringify([light,hard]))
   assert.ok(absurd.peak<.16&&absurd.tilt<.03,JSON.stringify(absurd))
-  assert.deepEqual(run(30,true),{peak:0,tilt:0})
+  assert.equal(run(30,true).peak,0)
 })
 
 test('the thud grows with the hit, stays below clipping and differs by target',()=>{
