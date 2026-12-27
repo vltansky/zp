@@ -13,6 +13,7 @@ const source=`
   import {PerspectiveCamera} from 'three'
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
+  import {summer} from './src/summer.ts'
   import {menuReady} from './src/menu.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   import {createDesk} from './src/games/index.ts'
@@ -23,6 +24,7 @@ const source=`
   const models=['ВАЗ-2109','Daewoo Nexia','ЗАЗ-1102 Таврія','ВАЗ-2107','ЗАЗ-968М','Daewoo Lanos','ВАЗ-2106','Москвич-2140']
   window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],models,new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
+  summer(controls,null,new Map([['Гість',0],['Друг',0]]),()=>'Гість',name=>name,()=>undefined,()=>true,()=>0).status(true)
   changeRequestPanel(controls,models)
   const desk=createDesk({root:document.getElementById('ui'),hold(){},restoreWeather(){},player,world})
   controls.openGames=()=>desk.open()

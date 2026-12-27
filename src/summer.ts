@@ -15,13 +15,13 @@ const storage='zp-summer-memories'
 // the sender, never a nickname. The scrapbook is local and contains no names.
 export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=>string,display:(name:string)=>string,
   position:(name:string)=>Rider|undefined,allowed:(name:string)=>boolean,send:(text:string)=>number){
-  const panel=document.getElementById('cityChat')!
+  const menu=document.querySelector<HTMLDialogElement>('#settings')
   const entry=document.createElement('button'),card=document.createElement('section')
   entry.id='summer'
-  entry.title='Літо з друзями · U'
+  entry.setAttribute('aria-controls','summerCard')
   card.id='summerCard'
   card.hidden=true
-  panel.querySelector('.cityBar')!.after(entry,card)
+  menu?.querySelector('#seasons')?.after(entry,card)
   let game:Pair|undefined,online=false,open=false,timeout=0,clock=0,flight=0
   let pending:{id:number,peer:string,done:()=>void}|undefined
   let day=trip(),props:ReturnType<typeof picnic>|undefined
@@ -92,18 +92,17 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     props=undefined
     pending=undefined
     game=next
-    open=!!next
+    if(!next||next.phase==='invite')open=false
     flight=0
     day=trip()
     if(next?.phase==='together'){
       props=picnic(scene,(x,z)=>p.world?.ground(x,z)??0)
-      ui.toast('Ви разом! Відкрийте «Літо з друзями» для спільних справ.')
     }else if(next)timeout=window.setTimeout(()=>reset('Час запрошення минув'),60000)
     draw()
   }
   function reset(message=''){
     set()
-    if(message)ui.toast(message)
+    if(message&&menu?.open)ui.toast(message)
   }
   function invite(peer:string){
     const id=crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0')
@@ -114,7 +113,6 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     entry.hidden=!online
     card.hidden=!online||!open
     entry.setAttribute('aria-expanded',String(!card.hidden))
-    const scroll=card.hidden?0:card.scrollTop
     card.replaceChildren()
     const g=game
     function button(label:string,fn:()=>void){
@@ -131,13 +129,9 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
       card.append(el)
       return el
     }
-    function caption(text:string){
-      if(entry.textContent!==text)entry.textContent=text
-    }
-    caption('☀ Літо з друзями'+(open?'  ▴':g?.phase==='invite'?' · Запрошення':'  ▾'))
-    if(!online)return
+    entry.textContent='☀ Літо з друзями'+(g?.phase==='invite'?' · Запрошення':'')+(open?'  ▴':'  ▾')
+    if(card.hidden)return
     if(!g){
-      if(!open)return
       line('Пікнік на Дніпрі','strong')
       line('Заробіть на продукти, приготуйте вечерю й відкладіть на море. Або просто покидайте м’яч.')
       if(winter)button('Перейти в літо ↗',()=>switchSeason('summer',{x:p.x,z:p.z,yaw:p.yaw})).title='Гра перезавантажиться'
@@ -148,7 +142,6 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
       return
     }
     if(g.phase!=='together'){
-      if(!open)return
       line(display(g.peer),'strong')
       if(g.phase==='invite'){
         line('На пікнік удвох? Разом можна змінювати час доби й погоду.')
@@ -193,11 +186,6 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
     function heading(){
       return day.packed?'Два квитки до моря':target.name+' · '+bearing(p,target)
     }
-    if(!open){
-      const mini=()=>caption('☀ '+heading()+'  ▾')
-      mini();clock=window.setInterval(mini,450)
-      return
-    }
     line(display(g.peer)+'  ·  Разом '+purse(day)+' ₴','small')
     const title=line(heading(),'strong')
     if(day.trunk)line(day.trunk===1?'У багажнику · два ящики':'У багажнику · мангал і продукти')
@@ -239,23 +227,9 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
       swim.hidden=day.swim[side]||!p.swim?.floating
     }
     update();clock=window.setInterval(update,350)
-    card.scrollTop=scroll
   }
   entry.onclick=()=>{entry.blur();open=!open;draw()}
-  window.addEventListener('keydown',e=>{
-    if(e.code!=='KeyU'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||entry.hidden||ui.paused||
-      (e.target as HTMLElement)?.matches?.('input,textarea,select,[contenteditable]')||
-      document.querySelector('dialog[open],#loading,#cityChat.writing')||ui.photo?.active)return
-    e.preventDefault()
-    ui.release()
-    if(document.pointerLockElement){
-      panel.classList.add('unlocking')
-      document.addEventListener('pointerlockchange',()=>panel.classList.remove('unlocking'),{once:true})
-      document.exitPointerLock()
-    }
-    open=true
-    draw()
-  })
+  menu?.addEventListener('close',()=>{open=false;draw()})
   return {
     status(enabled:boolean){
       online=enabled
@@ -281,7 +255,6 @@ export function summer(ui:Controls,scene:Scene,peers:Map<string,number>,self:()=
       if(to!==self()||peer===self()||!online)return true
       if(event==='invite'&&allowed(peer)&&!pending&&!game){
         set({peer,id,phase:'invite',side:1})
-        ui.toast(display(peer)+' кличе на пікнік · '+(ui.touch?'Чат і гравці':'U'))
       }else if(game&&game.peer===peer&&game.id===id){
         if(event==='bye')reset('Друг завершив прогулянку')
         else if(game.phase==='waiting'&&event==='join')set({...game,phase:'together'})
