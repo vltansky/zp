@@ -14,6 +14,7 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {promisify} from 'node:util'
 import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,listRequests} from './fetch.mjs'
+import {sensitive} from './sensitive.mjs'
 
 export const label='player-request'
 const mediaApi='https://www.wixapis.com/site-media/v1'
@@ -146,6 +147,7 @@ async function ensureLabel(repo,{token,send}){
 export async function syncOne(r,{repo,token,key,send=fetch,transcode,dryRun=false,filed=new Map()}){
   // Filed before but the CMS write failed: finish it now instead of filing again.
   if(filed.has(r.id))return markReviewed(r.id,filed.get(r.id),{key,send},'already filed')
+  if(sensitive(r.text))return hold(r.id,{key,send,dryRun})
   const media=dryRun?{}:await uploadAll(r,{},{key,send,transcode})
   const issue={title:issueTitle(r),body:issueBody(r,media),labels:[label]}
   if(dryRun)return {id:r.id,issue}
@@ -186,6 +188,14 @@ export async function repairOne(issue,{repo,token,key,send=fetch,transcode}){
   return {id:issue.id,url:issue.url,repaired:!still,...(still?{warning:'media still not uploaded: '+still}:{})}
 }
 
+// Kept out of the public repository: no issue, no upload. The run log is public too, so it names only the id.
+async function hold(id,{key,send,dryRun}){
+  if(dryRun)return {id,held:true}
+  try{await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,{status:'archived',resolution:'not published: owner to review'}))}
+  catch(e){return {id,held:true,warning:'CMS not updated: '+e.message}}
+  return {id,held:true}
+}
+
 async function markReviewed(id,url,{key,send},skipped){
   try{await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,{status:'reviewed',resolution:url}))}
   catch(e){return {id,url,skipped,warning:'CMS not updated: '+e.message}}
@@ -219,7 +229,7 @@ async function main(argv){
   const results=await sync(o)
   for(const r of results){
     if(r.issue)console.log(`--- ${r.id}\n# ${r.issue.title}\n${r.issue.body}\n`)
-    else console.log(`${r.id}: ${r.url??''}${r.repaired?' media repaired':''}${r.skipped?' skipped, '+r.skipped:''}${r.warning?' WARNING '+r.warning:''}${r.error?' ERROR '+r.error:''}`)
+    else console.log(`${r.id}: ${r.url??''}${r.repaired?' media repaired':''}${r.skipped?' skipped, '+r.skipped:''}${r.held?'not published, waits for the owner in the CMS':''}${r.warning?' WARNING '+r.warning:''}${r.error?' ERROR '+r.error:''}`)
   }
   const repaired=results.filter(r=>'repaired' in r||r.warning?.startsWith('repair')).length
   console.log(`${results.length-repaired} new request(s)${repaired?', '+repaired+' issue(s) retried for media':''}${o.dryRun?' (dry run)':''}`)

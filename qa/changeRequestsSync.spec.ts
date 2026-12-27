@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {code,fenced,filedIds,issueBody,issueTitle,label,marker,needsRepair,parseArgs,repairOne,sync,syncOne,toMp3,uploadMedia}
   from '../skills/zp-change-requests/sync.mjs'
+import {sensitive} from '../skills/zp-change-requests/sensitive.mjs'
 
 const dataUrl=(mime:string)=>'data:'+mime+';base64,'+Buffer.from('abc').toString('base64')
 const request={id:'a1b2',createdDate:'2026-12-19T10:00:00Z',status:'new',text:'Тут бракує кіоску\nбіля зупинки',placeLabel:'Соборний проспект · Олександрівський',
@@ -184,4 +185,16 @@ test('sync retries failed media on filed issues and reports what is still missin
   assert.equal(retry.repaired,false)
   assert.match(retry.warning,/UNSUPPORTED_FILE_FORMAT/)
   assert.ok(!results.some(r=>r.error))
+})
+
+test('a note about infrastructure, the city today or the war is not published',async()=>{
+  for(const text of ['Тут не хватает подстанции','где тут укрытие?','здание разрушено после обстрела','у 2023 тут інакше','под\u00adстанция'])assert.ok(sensitive(text),text)
+  for(const text of ['Тут бракує кіоску','сейчас скамейка смотрит на здание','тут был двор в 2015','космічна перед мостом'])assert.ok(!sensitive(text),text)
+  const {send,calls}=server(c=>c.method==='PATCH'?[200,{}]:undefined)
+  const io={repo:'o/r',token:'t',key:'k',send,transcode:fakeMp3},secret={...request,text:'Тут стоїть підстанція'}
+  assert.deepEqual(await syncOne(secret,io),{id:'a1b2',held:true})
+  assert.equal(calls.length,1)
+  assert.ok(calls[0].url.includes('wixapis.com')&&!JSON.stringify(calls[0].body).includes('підстанція'))
+  assert.deepEqual(await syncOne(secret,{...io,dryRun:true}),{id:'a1b2',held:true})
+  assert.equal(calls.length,1)
 })

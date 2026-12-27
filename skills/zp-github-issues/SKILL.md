@@ -40,7 +40,7 @@ Do the review before you open links, look for code or plan the fix. Read:
 
 The language of a note is not a signal. Many people in Zaporizhzhia speak Russian, and most good notes are in Russian. Judge what is asked.
 
-**Harm to real people.** Where the army, air defence, checkpoints, shelters or power equipment are now, what a strike hit, or a question about those: never add, confirm or discuss it. The game shows summer 2015–2016 and nothing later. The same goes for private people: names, flats, cars, phones, accusations against a business.
+**Harm to real people.** Where the army, air defence, checkpoints, shelters or power equipment are now, what a strike hit, or a question about those: never add, confirm, publish or discuss it. This covers any infrastructure and the city as it is today. `sync.mjs` keeps such text out of public issues, but it cannot hear a voice note: if a transcript has it, do not run `--apply`. If it is already public, stop, tell the owner in your chat which issue to delete, and do not quote it. The game shows summer 2015–2016 and nothing later. The same goes for private people: names, flats, cars, phones, accusations against a business.
 
 **Trolling.** Insults, obscene shapes or texts, an invented "famous" object, a joke place name, a request to delete something real, many similar notes to look like many people.
 
