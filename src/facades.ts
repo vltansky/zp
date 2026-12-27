@@ -158,6 +158,24 @@ function unsignedDisplay(f:Face,x:number,y:number,w:number,lintel:number,h:numbe
   f.panel(cx,y+.98,width*.7,.065,.286,ground)
 }
 
+// At No. 149 the long yellow band stops before FLEX. The second
+// pharmacy has a separate discount panel, further along the same wall.
+function pharmacy149(f:Face,x:number,y:number,w:number,h:number,d:number,near:boolean,discount:boolean){
+  const cy=y+h/2,split=x-w*.40
+  const ink=discount?0xfff9df:0x194cbd
+  if(discount){
+    f.panel(x+w*.277,y+.03,w*.43,h-.06,d+.008,0xfff9df)
+    f.text('ЗНИЖКИ',x+w*.277,y+h*.1,h*.8,d+.036,0x226348,true)
+  }else f.lightStrip(x,y+.038,w-.05,.024,d+.012,0xff2519)
+  const label=discount?'АПТЕКА':'АПТЕКА НИЗЬКИХ ЦІН'
+  const at=x+w*(discount?-.13:.079),size=Math.min(h*.78,w*(discount?.36:.79)/(.56*label.length))
+  if(near)f.text(label,at+.017,cy-size/2-.017,size,d+.018,0x443528)
+  f.text(label,at,cy-size/2,size,d+.032,ink,true)
+  f.panel(split,cy-.17,.44,.34,d+.022,0xfff9df)
+  f.lightStrip(split,cy-.055,.31,.11,d+.03,0x198d4c)
+  f.lightStrip(split,cy-.15,.11,.3,d+.031,0x198d4c)
+}
+
 // Соборний 153, 30 October 2015. Separate lettering over the entrance
 // and over the windows. Keep the stripe aligned across the projecting box.
 function lowPrices153(f:Face,x:number,y:number,w:number,h:number,d:number,near:boolean){
@@ -259,8 +277,12 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     const count=w-.26>25.5?3:1,span=(w-.26)/count
     for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film,undefined,dress.hours)
   }
+  const design='fascia' in front.source?front.source.fascia?.design:undefined
+  function pharmacySign(){
+    if(design==='lowPrices153')lowPrices153(f,x,y+lintel,w,h,d,near)
+    else pharmacy149(f,x,y+lintel,w,h,d,near,design==='discount149')
+  }
   // Under low balconies only the fitted terrace roofs clear the fascia.
-  const historicPharmacy='fascia' in front.source&&front.source.fascia?.design==='lowPrices153'
   const awning=wood&&!chain&&(d<.7||venue?.id==='teplo'||venue?.id==='dobra-kava'||venue?.id==='toki')
   if(!near){
     // Keep the row visible over a page transition. The canopy silhouette,
@@ -271,7 +293,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.panel(x,y+lintel-.37,w-.24,.09,.32,metal)
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,false)
-    if(historicPharmacy)return lowPrices153(f,x,y+lintel,w,h,d,false)
+    if(design)return pharmacySign()
     if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
     shopGlow(f,dress,x,y+lintel,w,h,d,tone)
     if(!cafeSign()){
@@ -296,9 +318,11 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   // view into a transom, fixed panes and a separate recessed entrance.
   const jamb=left+1.5
   for(const u of [left+.17,jamb,right-.17])f.box(u,y+.16,.089,lintel-.16,.345,.094,metal)
-  f.box(x,y+transom,w-.28,.068,.342,.08,metal)
+  const arched=chain?.id==='apelmon'&&'node' in front.source&&front.source.node===4314573490
+  if(arched)f.box(door,y+transom,1.34,.068,.342,.08,metal)
+  else f.box(x,y+transom,w-.28,.068,.342,.08,metal)
   f.box(x,y+lintel-.08,w-.26,.08,.345,.085,metal)
-  const bays=Math.max(1,Math.round((w-1.67)/1.49)),span=(w-1.67)/bays
+  const bays=arched?1:Math.max(1,Math.round((w-1.67)/1.49)),span=(w-1.67)/bays
   for(let i=1;i<bays;i++){
     const u=jamb+span*i
     f.box(u,y+.35,.059,lintel-.39,.331,.078,metal)
@@ -342,8 +366,19 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   f.box(x,y+lintel,w+.062,h,d,.164,venue?.fascia??tone)
   f.box(x,y+lintel+h,w+.144,.057,d+.051,d+.076,0x857f73)
   if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,true)
-  if(historicPharmacy)return lowPrices153(f,x,y+lintel,w,h,d,true)
+  if(design)return pharmacySign()
   if(chain){
+    if(arched){
+      // No. 208 only. Stone spandrels above the burgundy window frame.
+      const radius=(w-1.67)/2,top=y+lintel-.065
+      for(let i=0;i<16;i++){
+        const a=Math.PI*i/16,b=Math.PI*(i+1)/16
+        const l=win-radius*Math.cos(a),r=win-radius*Math.cos(b)
+        const u=top-.65+.63*Math.sin(a),v=top-.65+.63*Math.sin(b)
+        f.poly([l,u,.355],[r,v,.355],[r,top,.355],[l,top,.355],0x927662)
+        f.poly([l,u-.073,.36],[r,v-.073,.36],[r,v,.36],[l,u,.36],metal)
+      }
+    }
     windowTrim(f,chain,door,y,lintel,span)
     if(chain.id==='leaf'||chain.id==='anc'){
       for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]])f.panel(door,y+level,width,.031,depth+.004,0xffd62d)

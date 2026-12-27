@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {markCell} from '../src/chains.ts'
 import {importSource} from './mount.mjs'
 
 const {Face,batches,matorinFront,storefront}=await importSource(`
@@ -70,7 +71,7 @@ test('the September signs keep their column bays and projecting faces at all dis
         const ctx={b:batches(),building,elevation:()=>0,lod,y:0,top:17}
         assert.equal(buildingHooks.get(id).facade(ctx),false)
         for(const label of labels)assert.ok(words.includes(label),id+' '+label)
-        if(id===164362728)assert.equal(words.join(''),'АПТЕКА')
+        if(id===164362728)assert.equal(words.join(''),'АПТЕКААПТЕКА')
         if(id===52500705)assert.equal(words.filter(w=>w==='ADRENALINE').length,2)
       }
       words.length=0
@@ -78,4 +79,36 @@ test('the September signs keep their column bays and projecting faces at all dis
       for(const label of ['КНИГОМАНИЯ','CDMA','ВАНДА'])assert.ok(words.includes(label))
     }
   }finally{Face.prototype.text=original}
+})
+
+test('No. 149 keeps two distinct long pharmacy fascias at both shop distances',()=>{
+  for(const near of [false,true])for(const clearance of [2.9,4]){
+    for(const [design,width,name,expected] of [
+      ['lowPrices149',9,'Аптека низьких цін',['АПТЕКА НИЗЬКИХ ЦІН']],
+      ['discount149',10.2,'Аптека Знижки',['ЗНИЖКИ','АПТЕКА']]
+    ] as const){
+      const f=new Face([0,0],[25,0],batches()),words:string[]=[]
+      f.text=(word:string,x:number,_y:number,h:number,_d:number,_color:number,lit:boolean)=>{
+        if(!lit)return
+        assert.ok(Math.abs(x-12)+word.length*.28*h<width/2)
+        words.push(word)
+      }
+      storefront(f,{name,source:{name,type:'shop',retail:'pharmacy',p:[12,0],fascia:{design,width,tone:0xebaf19}},center:12,width},0,1,clearance,near)
+      assert.deepEqual(words,expected)
+    }
+  }
+})
+
+test('only the Apelmon at 208 has a single arched display with a centred logo',()=>{
+  for(const node of [4314573490,1013320888]){
+    const f=new Face([0,0],[20,0],batches()),logos:number[]=[]
+    const name='Апельмон'
+    const cell=markCell('apelmon')
+    f.imprint=(x:number,y:number,_w:number,_h:number,_d:number,l:number,t:number)=>{
+      if(l===1024+cell.l&&t===cell.t&&y<2)logos.push(x)
+    }
+    storefront(f,{name,source:{name,type:'shop',retail:'convenience',p:[10,0],node},center:10,width:4.24},0,1,4,true)
+    assert.equal(logos.length,1)
+    assert.equal(Math.abs(logos[0]-(10+(1.5-.17)/2))<.01,node===4314573490)
+  }
 })

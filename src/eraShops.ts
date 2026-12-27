@@ -139,10 +139,10 @@ const photographed:PhotographedShop[]=[
   {building:60908481,from:2,to:1,at:25.95,name:'Лексика',retail:'books',fascia:{width:30.5,tone:0x47382c}},
   {building:60908481,from:2,to:1,at:116,name:'Лотерея Золотий кубок',retail:'lottery',fascia:{width:10,tone:0x224682}},
   {building:60908477,from:4,to:3,at:3.1,name:'IdeaBank',retail:'bank',fascia:{width:5.4,tone:0x204986}},
-  {building:60908477,from:4,to:3,at:10.6,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:9,tone:0x285987}},
+  {building:60908477,from:4,to:3,at:10.6,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:9,tone:0xebaf19,design:'lowPrices149'}},
   {building:60908477,from:4,to:3,at:22.1,name:'FLEX',retail:'clothes',fascia:{width:13.4,tone:0x6e2623}},
   {building:60908477,from:4,to:3,at:35.8,name:'Люксоптика',retail:'optician',fascia:{width:13.4,tone:0x327047}},
-  {building:60908477,from:4,to:3,at:48,name:'Аптека Знижки',retail:'pharmacy',fascia:{width:10.2,tone:0x388149}},
+  {building:60908477,from:4,to:3,at:48,name:'Аптека Знижки',retail:'pharmacy',fascia:{width:10.2,tone:0x388149,design:'discount149'}},
   {building:60908477,from:4,to:3,at:59.4,name:'Art Service',retail:'yes',fascia:{width:5.6,tone:0x263e70}},
   {building:60908477,from:4,to:3,at:70.3,name:'ARISTA',retail:'jewelry',fascia:{width:5,tone:0x23201e}},
   {building:60908477,from:4,to:3,at:80.8,name:'Штори Розпродаж',retail:'curtain',fascia:{width:11.4,tone:0x962e26}}

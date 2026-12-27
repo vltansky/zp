@@ -10,6 +10,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
+import {interiors} from '../src/retail.ts'
 import {targets} from './shopTargets.mjs'
 import {cafeFor} from '../src/cafes.ts'
 import {towerRetail} from '../src/avenueEvenPlan.ts'
@@ -138,10 +139,18 @@ async function main(){
   const way=id=>`[${id}](https://www.openstreetmap.org/way/${id})`
   const rows=yards.map(y=>`| ${y.id} | ${y.place} | ${y.buildings.length} | ${y.docs.map(d=>`[${d.split('/').at(-1).replace('.md','')}](${d})`).join(', ')} | **${y.status}** | ${y.source} | ${y.estimated} | ${y.missing} |`)
   const count={}
+  const priority={pharmacy:0,apelmon:0,food:0}
   const shops=list.map(r=>{
+    const group=interiors[r.cell]==='pharmacy'?'pharmacy':r.name==='Апельмон'?'apelmon':
+      cafeFor({node:r.node})||interiors[r.cell]==='cafe'?'food':undefined
+    if(group)priority[group]++
     const [status,why]=evidence(r,past[r.node])
     count[status]=(count[status]??0)+1
-    return `| ${address.get(r.id)??''} · ${way(r.id)} | ${r.side} | ${r.name} | **${status}** | ${why} |`
+    const reference=r.node===1013328535?'[кадр 147, сентябрь 2015](places/sobornyi-september.md)':
+      r.node===4314573490?'[фото 2021, форма арки оценочная](chains.md)':
+      r.id===60908477&&group==='pharmacy'?'[панорама 2016, детали оценочные](chains.md)':''
+    const review=group?' · проверить'+(reference?' · '+reference:''):''
+    return `| ${address.get(r.id)??''} · ${way(r.id)} | ${r.side} | ${r.name} | **${status}** | ${why}${review} |`
   })
   const file=new URL('../docs/sobornyi-register.md',import.meta.url)
   const text=readFileSync(file,'utf8')
@@ -149,6 +158,6 @@ async function main(){
   const table=(head,body)=>[`| ${head.join(' | ')} |`,`|${' --- |'.repeat(head.length)}`,...body].join('\n')
   writeFileSync(file,fill(fill(text,'yards',table(['№','Дома','Корпусов','Где описан','Статус','Источник и дата','Что оценено','Чего не хватает'],rows)),
     'shops',table(['Дом · контур','Сторона','Вывеска в игре','Статус','Основание'],shops)))
-  console.log(yards.length,'yards;',list.length,'signs',count)
+  console.log(yards.length,'yards;',list.length,'signs',count,'priority',priority)
 }
 if(import.meta.main)await main()
