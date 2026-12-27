@@ -1,3 +1,18 @@
+// Project the same coarse scan across terrain and separate boulders.
+// The oblique projection stretches stains down the faces while keeping
+// their water marks fixed through detail switches.
+export const shoreUV='bankPoint.xz*mat2(.086,.051,-.051,.086)+bankPoint.y*vec2(.032,-.047)'
+export const shoreFinish=`
+ float stain=smoothstep(.083,.17,rockFleck.g);
+ float crust=smoothstep(.158,.24,rockFleck.g);
+ float dryEdge=smoothstep(14.54,14.96,bankPoint.y+.36*(stain-.74)+.14*crust);
+ float bankGrey=dot(bankColor,vec3(.25,.63,.12));
+ vec3 washed=mix(bankColor,vec3(bankGrey),.76)*vec3(.79,.89,.94);
+ bankColor=mix(washed,bankColor,.78*dryEdge*stain);
+ bankColor*=mix(vec3(.57,.62,.59),vec3(1.),stain)+.19*crust;
+ bankColor*=mix(.43,1.,dryEdge);
+`
+
 // Project along the steepest axis instead of stretching a flat UV grid
 // up the banks. All three projections share the same world origin.
 export const bedrockColor=`
@@ -19,12 +34,13 @@ export const bedrockColor=`
  mineral=max(mineral,northIsland*graniteFace*.91);
  mineral*=smoothstep(.15,.54,m.r)*(1.-smoothstep(.09,.47,max(m.g,m.b)));
  float lum=dot(rawRock,vec3(.25,.63,.12));
- vec3 rockFleck=texture(scans,vec3(rp.xy*.62+rp.z*vec2(.32,-.27),5.)).rgb;
+ vec3 bankPoint=terrainPosition;
+ vec3 rockFleck=texture(scans,vec3(${shoreUV},5.)).rgb;
  float banding=(.39+.69*smoothstep(.033,.23,noiseVal.g+rawRock.g*.78))
-    *(.68+.54*smoothstep(.025,.19,rockFleck.g));
- banding*=.61+.39*smoothstep(14.53,15.3,terrainPosition.y);
- vec3 granite=mix(rawRock,vec3(lum),.59)*vec3(1.14,1.04,1.13)*banding;
- surf=mix(surf,granite,mineral);
+    *1.17;
+ vec3 bankColor=mix(rawRock,vec3(lum),.59)*vec3(1.14,1.04,1.13)*banding;
+ ${shoreFinish}
+ surf=mix(surf,bankColor,mineral);
  shade=mix(shade,1.,mineral);
 `
 

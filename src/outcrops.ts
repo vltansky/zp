@@ -1,3 +1,4 @@
+import {shoreFinish,shoreUV} from './bedrock.ts'
 import {bowlStone} from './khortytsia/threeStacks.ts'
 import {bowlWater} from './khortytsia/bowlWater.ts'
 import {lipStones} from './khortytsia/rockLip.ts'
@@ -26,8 +27,15 @@ granite.onBeforeCompile=s=>{
     plane/=dot(plane,vec3(1.));
     vec3 stone=texture(cliffMap,vec3(p.zy,5.)).rgb*plane.x+
       texture(cliffMap,vec3(p.xz,5.)).rgb*plane.y+texture(cliffMap,vec3(p.xy,5.)).rgb*plane.z;
-    diffuseColor.rgb*=mix(stone,vec3(dot(stone,vec3(.25,.63,.12))),.57)*.91;
-    diffuseColor.rgb*=.61+.39*smoothstep(14.52,15.09,stonePosition.y);`)
+    vec3 bankColor=mix(stone,vec3(dot(stone,vec3(.25,.63,.12))),.57)*.91;
+    #ifdef SHORE_ROCK
+      vec3 bankPoint=stonePosition;
+      vec3 rockFleck=texture(cliffMap,vec3(${shoreUV},5.)).rgb;
+      ${shoreFinish}
+    #else
+      bankColor*=.61+.39*smoothstep(14.52,15.09,stonePosition.y);
+    #endif
+    diffuseColor.rgb*=bankColor;`)
     .replace('#include <normal_fragment_maps>',`
     vec2 a=texture(fractures,vec3(p.zy,3.)).rg-.5;
     vec2 b=texture(fractures,vec3(p.xz,3.)).rg-.5;
@@ -37,10 +45,17 @@ granite.onBeforeCompile=s=>{
 }
 
 granite.customProgramCacheKey=()=>'granite'
-const ridgeMaterial=granite.clone()
+// Only natural rock gets river staining. The memorials share the base scan.
+const riverStone=granite.clone()
+riverStone.onBeforeCompile=(shader,renderer)=>{
+  granite.onBeforeCompile(shader,renderer)
+  shader.fragmentShader='#define SHORE_ROCK\n'+shader.fragmentShader
+}
+riverStone.customProgramCacheKey=()=>'river-stone'
+const ridgeMaterial=riverStone.clone()
 ridgeMaterial.vertexColors=true
-ridgeMaterial.onBeforeCompile=granite.onBeforeCompile
-ridgeMaterial.customProgramCacheKey=granite.customProgramCacheKey
+ridgeMaterial.onBeforeCompile=riverStone.onBeforeCompile
+ridgeMaterial.customProgramCacheKey=riverStone.customProgramCacheKey
 
 function broken(detail:number,split=false){
   const g=new T.IcosahedronGeometry(1,detail)
@@ -92,7 +107,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
             const {d,edge}=w.street(x,z)
             if(edge&&d<edge.r.w/2+r+.6)continue
             const q=new T.Quaternion().setFromEuler(new T.Euler(.24*Math.sin(phi),.48+.66*Math.sin(n*7+v),.24*Math.cos(n),'YXZ'))
-            batch.stamp(n%3?fractured:chips,granite,x,y-h*.1,z,r,h,r*.94,q,new T.Color(tint*.9,tint*.94,tint))
+            batch.stamp(n%3?fractured:chips,riverStone,x,y-h*.1,z,r,h,r*.94,q,new T.Color(tint*.9,tint*.94,tint))
             if(lod===0&&!w.wet(x,z))batch.shadow(x,y,z,r*2.9,r*2.25,phi)
           }
         }
@@ -106,7 +121,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
         const y=w.height(x,z)
         if(y>14.9||Math.abs(w.height(x+1,z)-y)>.5)continue
         const q=new T.Quaternion().setFromEuler(new T.Euler(.3,angle,.14,'YXZ'))
-        batch.stamp(r>.18?chips:grit,granite,x,y-r*.12,z,r*1.24,r*.82,r,q,new T.Color(shade,shade,shade))
+        batch.stamp(r>.18?chips:grit,riverStone,x,y-r*.12,z,r*1.24,r*.82,r,q,new T.Color(shade,shade,shade))
         if(lod===0&&!w.wet(x,z)&&r>.16)batch.shadow(x,y,z,r*3.6,r*2.5,angle)
       }
     }
@@ -127,7 +142,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       if(edge&&gap<edge.r.w*.5+.47)continue
       const q=new T.Quaternion().setFromEuler(new T.Euler(.3,phi,.16,'YXZ'))
       const tint=shade*(.77+rng()*.51)
-      batch.stamp(grit,granite,a,y,b,radius,radius*.72,radius,q,new T.Color(tint,tint,tint))
+      batch.stamp(grit,riverStone,a,y,b,radius,radius*.72,radius,q,new T.Color(tint,tint,tint))
       if(radius>.13)batch.shadow(a,y,b,radius*3.34,radius*2.57,phi)
       if(i||rng()>.42||y<14.56)continue
       const size=.53+rng()**2*1.32
@@ -188,13 +203,13 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
         const h=height*(side?.63:1)
         const tint=shade*(side?.84:1)
         const q=new T.Quaternion().setFromEuler(new T.Euler(.16*strike,angle+.21*side,.17*strike-.1*side,'YXZ'))
-        batch.stamp(side||strike>0?fractured:lod===0&&r>.51?slabs:chips,granite,x+along*offset,y-.06*h,z-across*offset,
+        batch.stamp(side||strike>0?fractured:lod===0&&r>.51?slabs:chips,riverStone,x+along*offset,y-.06*h,z-across*offset,
           width,h,r*(side?.72:1.04+.24*strike),q,new T.Color(tint*.89,tint*.94,tint))
       }
       continue
     }
     const q=new T.Quaternion().setFromEuler(new T.Euler(-.22,angle,.09,'YXZ'))
-    batch.stamp(lod===0&&r>.31?slabs:chips,granite,x,y-.23*height,z,r*1.22,height,r,q,new T.Color(shade,shade,shade))
+    batch.stamp(lod===0&&r>.31?slabs:chips,riverStone,x,y-.23*height,z,r*1.22,height,r,q,new T.Color(shade,shade,shade))
     if(lod===0&&r>.28)batch.shadow(x,y,z,r*3.45,r*2.73,angle)
   }
 }
@@ -288,7 +303,7 @@ function drift(w:World,c:Cell,batch:Batch,lod:number){
         if(y>15)continue
         const q=new T.Quaternion().setFromEuler(new T.Euler(.13,rng()*6.28,.16,'YXZ'))
         const value=.48+rng()*.68
-        batch.stamp(r>.21?chips:grit,granite,px,y,pz,r*1.26,r*.65,r,q,new T.Color(value,value*.93,value*.82))
+        batch.stamp(r>.21?chips:grit,riverStone,px,y,pz,r*1.26,r*.65,r,q,new T.Color(value,value*.93,value*.82))
       }
     }
   }
@@ -300,7 +315,7 @@ function rockLip(cell:Cell,batch:Batch,lod:number){
       // Assign ownership after displacement, within the shelf index margin.
       if(Math.floor(x/128)!==cell.i||Math.floor(z/128)!==cell.j)continue
       const q=new T.Quaternion().setFromEuler(new T.Euler(.045*Math.sin(z),yaw,-.055,'YXZ'))
-      batch.stamp(major||length>.56?fractured:chips,granite,x,14.48,z,length,height,width,
+      batch.stamp(major||length>.56?fractured:chips,riverStone,x,14.48,z,length,height,width,
         q,new T.Color(tint,tint*.98,tint*.94))
     }
   }

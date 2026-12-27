@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {bedrockColor,stoneWash} from '../src/bedrock.ts'
+import {bedrockColor,shoreFinish,shoreUV,stoneWash} from '../src/bedrock.ts'
 import {roadShader} from '../src/roadShader.ts'
 
 test('rocky tiles with worn roads share a single fragment scope',()=>{
@@ -8,4 +8,12 @@ test('rocky tiles with worn roads share a single fragment scope',()=>{
   const road=names(roadShader)
   assert.ok(road.size)
   assert.deepEqual([...names(bedrockColor+stoneWash)].filter(name=>road.has(name)),[])
+})
+
+test('bank and loose granite share a world-space wet edge without another terrain sample',()=>{
+  assert.ok(bedrockColor.includes(shoreUV))
+  assert.ok(bedrockColor.includes(shoreFinish))
+  assert.equal(bedrockColor.match(/texture\(scans/g)?.length,4)
+  assert.match(shoreFinish,/bankPoint\.y/)
+  assert.doesNotMatch(shoreUV+shoreFinish,/cameraPosition|gl_FragCoord|clockSec/)
 })
