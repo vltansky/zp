@@ -1,3 +1,4 @@
+import {lipStones} from './khortytsia/rockLip.ts'
 import {cliffFaces} from './cliffFaces.ts'
 import {graniteRidge} from './graniteRidge.ts'
 import {coinPile,ledge} from './coins.ts'
@@ -289,21 +290,13 @@ function drift(w:World,c:Cell,batch:Batch,lod:number){
   }
 }
 
-// The refined arc also owns the broken stone lip. The first and last
-// vertices are shared anchors, never emit twice on neighbouring cells.
 function rockLip(cell:Cell,batch:Batch,lod:number){
   for(const p of cell.rockShelves??[]){
-    for(let i=1;i<p.length-1;i++){
-      const [x,z]=p[i]
+    for(const {x,z,yaw,length,width,height,tint,major} of lipStones(p,lod)){
+      // Assign ownership after displacement, within the shelf index margin.
       if(Math.floor(x/128)!==cell.i||Math.floor(z/128)!==cell.j)continue
-      const [a,b]=p[i-1],[u,v]=p[i+1]
-      const dip=Math.sin(.8*x+.32*z)+.6*Math.cos(.58*z-.24*x)
-      const weight=.5+.5*Math.sin(8*x-5*z)
-      if(dip<-.47||lod>0&&weight<.38)continue
-      const q=new T.Quaternion().setFromEuler(new T.Euler(.085*dip,Math.atan2(b-v,u-a)+.19*dip,.11*dip,'YXZ'))
-      const tint=.52+.38*weight
-      // Stay within the decorative step height even on the largest shelf.
-      batch.stamp(dip>.45?fractured:chips,granite,x,14.46,z,.39+.5*weight,.11+.19*weight,.28+.24*weight,
+      const q=new T.Quaternion().setFromEuler(new T.Euler(.045*Math.sin(z),yaw,-.055,'YXZ'))
+      batch.stamp(major||length>.56?fractured:chips,granite,x,14.48,z,length,height,width,
         q,new T.Color(tint,tint*.98,tint*.94))
     }
   }
