@@ -72,7 +72,7 @@ function blade(f:Face,id:Chain['id'],x:number,y:number,d:number){
   for(const plane of [front,back])shopMark(plane,'pumb',0,y-.08,.39,.16,.054)
 }
 
-export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean){
+export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:number,d:number,near:boolean,name:string=chain.names[0]){
   if(chain.id==='lviv'){
     for(const side of [-1,1]){
       const center=x+side*w*.25
@@ -95,6 +95,20 @@ export function chainFront(f:Face,chain:Chain,x:number,y:number,w:number,h:numbe
   }
   if(id==='blago'||id==='econom'){
     f.box(x,y-.014,Math.min(w,h*chain.ratio+.09),h+.028,d+.07,.087,chain.tone)
+  }
+  if(id==='narodna'||id==='water'){
+    const water=id==='water'
+    const label=water?'ЖИВАЯ ВОДА':name.toUpperCase()
+    const size=Math.min(h*.79,(w-h-.24)/(.56*label.length+(water?3.9:0)))
+    const left=x-size*(.28*label.length+(water?1.95:0))
+    shopMark(f,id,left,y,h*1.11,h,d+.042)
+    const center=x+h*.57
+    if(water)f.text('АПТЕКА',center-size*2.88,y+(h-size)/2,size,d+.032,0xd81917,true)
+    f.text(label,center+(water?size*1.94:0),y+(h-size)/2,size,d+.032,water?0x07589e:0x208849,true)
+    return
+  }
+  if(id==='kopiyka'){
+    for(let i=1;i<=5;i++)f.panel(x,y+h*i/6,w,.017,d+.009,0xc1e629)
   }
   if(id==='med'){
     const size=Math.min(h*.8,(w-.65)/7)

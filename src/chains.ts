@@ -47,7 +47,10 @@ const mallSigns=[
   {id:'chocolate',ratio:1.18,beside:'allo'},
   // Painted in the atlas, after the eleven images.
   {id:'kinto',ratio:3.45,beside:'ukrsib'},
-  {id:'toki',ratio:1,beside:'life'}
+  {id:'toki',ratio:1,beside:'life'},
+  {id:'narodna',ratio:.91,beside:'capital',names:['Народная аптека','Народна аптека'],tags:['pharmacy'],tone:0xfffdf4,metal:0x257e48},
+  {id:'water',ratio:1.11,beside:'oschad',names:['Аптека Жива Вода','Жива Вода'],tags:['pharmacy'],tone:0xffffff,metal:0x1c6592},
+  {id:'kopiyka',ratio:2.65,beside:'anc',names:['Копійка'],tags:['pharmacy'],tone:0x289538,metal:0x247135}
 ] as const
 type MallSign=typeof mallSigns[number]
 export type Chain=typeof profiles[number]|Extract<MallSign,{names:readonly string[]}>
@@ -191,7 +194,45 @@ export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
     c.save()
     c.translate(l,plates+t)
     c.scale(w/500,1)
-    if(id==='toki'){
+    if(id==='narodna'){
+      // 2015 Medcentre artwork. A hand forms the right side of the heart.
+      c.scale(5,1)
+      c.fillStyle='#f5cc23'
+      c.fill(new Path2D('M5 18Q19 -12 43 15Q21 2 5 18'))
+      c.fillStyle='#188349'
+      c.fill(new Path2D('M4 27Q21 0 44 25Q20 11 4 27M3 37Q23 7 48 35Q22 19 3 37M3 52Q20 76 53 96V103Q20 82 3 52M5 67Q17 85 52 108V117Q20 94 5 67'))
+      c.fill(new Path2D('M46 48L58 23C73 -2 111 18 96 47L87 63L56 47Z'))
+      c.strokeStyle='#188349';c.lineWidth=6;c.lineCap='round'
+      for(const [x,y,to] of [[60,29,51],[64,43,75],[72,46,86],[80,49,87],[88,52,81]]){
+        c.beginPath();c.moveTo(x,y);c.lineTo(x-(to-y)*.51,to);c.stroke()
+      }
+      c.fillStyle='#fff';c.fillRect(63,31,26,8);c.fillRect(72,22,8,26)
+    }else if(id==='water'){
+      // The arms are waves too. Shorter rows make the upright of the cross.
+      c.scale(500/132,1)
+      c.strokeStyle='#008937';c.lineWidth=5;c.lineCap='round'
+      for(let row=0;row<12;row++){
+        const y=6+row*9.8,start=row>=4&&row<8?3:46.5
+        c.beginPath();c.moveTo(start,y)
+        for(let x=start;x<132-start-2;x+=19.5)c.bezierCurveTo(x+9,y+8,x+10,y-8,x+19.5,y)
+        c.stroke()
+      }
+    }else if(id==='kopiyka'){
+      // Oval coin, straight upper word and arched name on the Afina photo.
+      c.scale(2,1)
+      c.beginPath();c.ellipse(125,60,92,55,0,0,Math.PI*2)
+      c.fillStyle='#bbbeb8';c.fill();c.strokeStyle='#f7fbda';c.lineWidth=5;c.stroke()
+      c.fillStyle='#3d5424';c.textAlign='center';c.font='900 50px Arial'
+      c.fillText('АПТЕКА',126,63,245)
+      c.fillStyle='#fff128';c.fillText('АПТЕКА',125,60,245)
+      c.font='bold 31px Arial'
+      for(const [i,char] of [...'КОПІЙКА'].entries()){
+        const n=i-3
+        c.save();c.translate(125+21*n,101-1.9*n*n);c.rotate(-n*.15)
+        c.fillStyle='#536522';c.fillText(char,1,2)
+        c.fillStyle='#ddee25';c.fillText(char,0,0);c.restore()
+      }
+    }else if(id==='toki'){
       // Bird against the striped sun on the 061.ua photograph (August 2017).
       c.scale(500/120,1)
       c.beginPath()

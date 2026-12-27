@@ -98,6 +98,9 @@ const plain=s=>(s??'').toLowerCase().replace(/[^0-9a-zа-яіїєґ]/g,'')
 // A sign is confirmed by a dated catalogue entry, a dated photograph or a name
 // in OSM at the end of 2016. A trade without a name is only an estimate.
 export function evidence(front,then){
+  if(front.node===705716127&&front.name==='Народная аптека')return ['подтверждено','[отчёт фонда 2015, знак сети](chains.md)']
+  if(front.node===940534987&&front.name==='Копійка')return ['подтверждено','[открытие 19.06.2014, образец другой точки](chains.md)']
+  if(front.node===705716122)return ['оценено','[протокол 2007, знак сети 2016](chains.md), точное место двери оценено']
   const cafe=cafeFor({node:front.node})
   if(cafe)return cafe.confidence==='low'?['оценено',`каталог кафе, ${cafe.date}, низкая уверенность`]:['подтверждено',`каталог кафе, ${cafe.date}`]
   if(front.period||covered.has(front.id)&&front.surveyed)return ['оценено','вывеска скрыта моделью фасада 2015 года']
@@ -124,6 +127,15 @@ async function history(node){
   throw Error(`node ${node}: OSM API unavailable`)
 }
 
+// Use a mapped node where possible. Synthetic cafés use negative indices
+// that can change when the catalogue is reordered, so key them like wall bays.
+export const reviewKey=r=>r.id+'/'+(r.node>0?r.node:r.x.toFixed(1)+','+r.z.toFixed(1))
+export function priorityGroup(r){
+  if(interiors[r.cell]==='pharmacy')return 'pharmacy'
+  if(r.name==='Апельмон')return 'apelmon'
+  if(cafeFor({node:r.node})||interiors[r.cell]==='cafe')return 'food'
+}
+
 async function main(){
   const list=fronts()
   let past=json('sobornyiTenants2016.json')
@@ -140,20 +152,27 @@ async function main(){
   const rows=yards.map(y=>`| ${y.id} | ${y.place} | ${y.buildings.length} | ${y.docs.map(d=>`[${d.split('/').at(-1).replace('.md','')}](${d})`).join(', ')} | **${y.status}** | ${y.source} | ${y.estimated} | ${y.missing} |`)
   const count={}
   const priority={pharmacy:0,apelmon:0,food:0}
+  const reviews=json('sobornyiReviews.json')
+  let accepted=0,first=0
   const shops=list.map(r=>{
-    const group=interiors[r.cell]==='pharmacy'?'pharmacy':r.name==='Апельмон'?'apelmon':
-      cafeFor({node:r.node})||interiors[r.cell]==='cafe'?'food':undefined
+    const group=priorityGroup(r)
     if(group)priority[group]++
     const [status,why]=evidence(r,past[r.node])
     count[status]=(count[status]??0)+1
     const reference=r.node===1013328535?'[кадр 147, сентябрь 2015](places/sobornyi-september.md)':
       r.node===4314573490?'[фото 2021, форма арки оценочная](chains.md)':
       r.id===60908477&&group==='pharmacy'?'[панорама 2016, детали оценочные](chains.md)':''
-    const review=group?' · проверить'+(reference?' · '+reference:''):''
+    const record=reviews[reviewKey(r)]
+    if(record&&record.name!==r.name)throw Error('Review tenant changed: '+reviewKey(r))
+    if(record?.accepted){accepted++;if(group)first++}
+    const label=record?.accepted?'принято':group?'проверить':'в очереди'
+    const review=' · '+label+(reference?' · '+reference:'')+(record?' · '+record.note:'')
     return `| ${address.get(r.id)??''} · ${way(r.id)} | ${r.side} | ${r.name} | **${status}** | ${why}${review} |`
   })
   const file=new URL('../docs/sobornyi-register.md',import.meta.url)
-  const text=readFileSync(file,'utf8')
+  const total=priority.pharmacy+priority.apelmon+priority.food
+  const text=readFileSync(file,'utf8').replace(/^Принято .+$/m,
+    `Принято ${first} из ${total} приоритетных витрин, всего ${accepted} из ${list.length}.`)
   const fill=(s,name,body)=>s.replace(new RegExp(`(<!-- ${name} -->)[^]*?(<!-- /${name} -->)`),(_,a,b)=>`${a}\n${body}\n${b}`)
   const table=(head,body)=>[`| ${head.join(' | ')} |`,`|${' --- |'.repeat(head.length)}`,...body].join('\n')
   writeFileSync(file,fill(fill(text,'yards',table(['№','Дома','Корпусов','Где описан','Статус','Источник и дата','Что оценено','Чего не хватает'],rows)),

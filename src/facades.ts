@@ -294,7 +294,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     f.box(x,y+lintel,w,h,d,.18,venue?.fascia??tone)
     if(front.unsigned)return unsignedDisplay(f,x,y,w,lintel,h,d,seed,false)
     if(design)return pharmacySign()
-    if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false)
+    if(chain)return chainFront(f,chain,x,y+lintel,w,h,d,false,name)
     shopGlow(f,dress,x,y+lintel,w,h,d,tone)
     if(!cafeSign()){
       const size=Math.min(h*.92,(w-.31)/(name.length*.56))
@@ -383,7 +383,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     if(chain.id==='leaf'||chain.id==='anc'){
       for(const [depth,width,level] of [[1.34,1.8,.072],[1.05,1.61,.179]])f.panel(door,y+level,width,.031,depth+.004,0xffd62d)
     }
-    return chainFront(f,chain,x,y+lintel,w,h,d,true)
+    return chainFront(f,chain,x,y+lintel,w,h,d,true,name)
   }
   shopGlow(f,dress,x,y+lintel,w,h,d,tone)
   const cross=kind==='pharmacy'

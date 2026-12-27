@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
-import {blocks,evidence} from './sobornyiRegister.mjs'
+import {blocks,evidence,fronts,priorityGroup,reviewKey} from './sobornyiRegister.mjs'
 
 const yards:{id:string;docs:string[];status:string;buildings:number[]}[]=
   JSON.parse(readFileSync(new URL('sobornyiYards.json',import.meta.url),'utf8'))
@@ -26,4 +26,20 @@ test('a point mapped after 2016 is never evidence for a 2014–2016 sign',()=>{
   assert.equal(evidence({node:13432089252,name:'Рідні'},null)[0],'нет источника')
   assert.equal(evidence({node:1,name:'Eva'},{seen:'2016-12-04',name:''})[0],'оценено')
   assert.equal(evidence({node:1,name:'Eva'},{seen:'2016-12-04',name:'Eva'})[0],'подтверждено')
+})
+
+test('each of the 178 bays has a distinct key, including all 48 priority shops',()=>{
+  const list=fronts()
+  const keys=new Map(list.map(r=>[reviewKey(r),r]))
+  assert.equal(keys.size,list.length)
+  assert.equal(list.length,178)
+  for(const [group,n] of [['pharmacy',12],['apelmon',1],['food',35]] as const)
+    assert.equal(list.filter(r=>priorityGroup(r)===group).length,n,group)
+  const reviews:Record<string,{name:string;note:string;accepted?:boolean}>=JSON.parse(
+    readFileSync(new URL('sobornyiReviews.json',import.meta.url),'utf8'))
+  for(const [key,review] of Object.entries(reviews)){
+    assert.equal(keys.get(key)?.name,review.name,key)
+    assert.ok(review.note.trim(),key)
+    if(review.accepted!==undefined)assert.equal(typeof review.accepted,'boolean')
+  }
 })

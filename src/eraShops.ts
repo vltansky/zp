@@ -192,6 +192,9 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
   // Catalogue cafes carry their own dated evidence; anonymous cafes keep no sign.
   const era=(i:Item):Item=>{
     if(i.type!=='shop'||i.node===undefined||cafeFor(i)||unnamedFood.has(i.node)||modelled.has(i.node))return i
+    // The 2015 donation ledger identifies the branch. Keep the mapped
+    // entrance and the original anonymous bay width at Sobornyi 228.
+    if(i.node===705716127&&i.retail==='pharmacy')return {...i,name:'Народная аптека',fascia:{width:3.46,tone:0xfffdf4}}
     const pin=datedPins.get(i.node)
     if(pin){
       const [name,width,tone,wall,retail=i.retail]=pin
