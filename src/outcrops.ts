@@ -1,3 +1,5 @@
+import {bowlStone} from './khortytsia/threeStacks.ts'
+import {bowlWater} from './khortytsia/bowlWater.ts'
 import {lipStones} from './khortytsia/rockLip.ts'
 import {cliffFaces} from './cliffFaces.ts'
 import {graniteRidge} from './graniteRidge.ts'
@@ -231,6 +233,8 @@ export function permanentGranite(w:World){
   }
   // The granite shader projects textures in world space via instanceMatrix.
   for(const rocks of groups.values()){
+    const bowl=bowlStone(rocks)
+    if(bowl)result.add(bowlWater(bowl))
     batch.stamp(graniteRidge(rocks),ridgeMaterial,0,0,0,1,1,1,new T.Quaternion(),0xffffff)
   }
   result.add(batch.finish(true))

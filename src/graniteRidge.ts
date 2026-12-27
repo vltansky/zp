@@ -1,3 +1,4 @@
+import {bowlStone,carveBowl,stackProfile} from './khortytsia/threeStacks.ts'
 import * as T from 'three'
 import {random} from './geography.ts'
 import type {Boulder} from './talus.ts'
@@ -7,15 +8,19 @@ import type {Boulder} from './talus.ts'
 export function graniteRidge(rocks:Boulder[]){
   const position:number[]=[],color:number[]=[]
   type Vertex=[number,number,number,number]
-  for(const {x,y,z,r,height,angle,shade,slab} of rocks){
+  const bowl=bowlStone(rocks)
+  for(const rock of rocks){
+    if(rock===bowl){carveBowl(rock,position,color);continue}
+    const {x,y,z,r,height,angle,shade,slab}=rock
+    const profile=stackProfile(rock)
     const rng=random(Math.round(x*100)*7385609^Math.round(z*100)*1934963)
     const c=Math.cos(angle),s=Math.sin(angle)
     // Tall blocks need a broader cap or the same dip reads as a spire.
     const relief=Math.min(1,height/r)
     const tilt=(.19+.36*rng())/(1+.75*relief)*(slab?.42:1)
-    const width=slab?.59+.19*rng():.31+.39*rng()+.08*relief,lean=rng()*.4-.14
+    const width=profile?profile.width+.13*rng():slab?.59+.19*rng():.31+.39*rng()+.08*relief,lean=rng()*.4-.14
     function point(u:number,v:number,h:number,tone:number):Vertex{
-      return [x+r*(u*c+v*s),y+h,z+r*(v*c-u*s),tone*shade]
+      return [x+r*(u*c+v*s),y+h,z+r*(v*c-u*s),tone*shade*(profile?.tone??1)]
     }
     function triangle(...vertices:Vertex[]){
       for(const [a,b,d,t] of vertices){
@@ -32,7 +37,9 @@ export function graniteRidge(rocks:Boulder[]){
       const u=edge(Math.cos(a)),v=edge(Math.sin(a))
       const foot=.91+rng()*.16,notch=i===split
       const shoulder=notch?.52:.68+rng()*.33
-      const top=height*(.86+tilt*u*.79-.13*rng()-(notch?.22:0))
+      const dip=profile?.dip===undefined?u:u*Math.cos(angle-profile.dip)+v*Math.sin(angle-profile.dip)
+      const top=profile?height*(.9+profile.tilt*dip-.07*rng()-(notch?.1:0)):
+        height*(.86+tilt*u*.79-.13*rng()-(notch?.22:0))
       // Only a shallow skirt may extend through the distant water plane.
       columns.push([
         point(u*foot,v*foot,-.025,.56),
@@ -42,7 +49,7 @@ export function graniteRidge(rocks:Boulder[]){
       ])
     }
     // Broken-off wedges lean against the foot and share its waterline.
-    if(r>1.4){
+    if(r>1.4&&!bowl){
       const side=rng()<.5?-1:1
       const h=Math.min(height*.49,r*.36)*(.6+.6*rng())
       const lip:Vertex[]=[],base:Vertex[]=[]
