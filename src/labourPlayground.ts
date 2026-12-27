@@ -1,4 +1,5 @@
-import {tunnel} from './labourTunnel.ts'
+import {climber,pyramid,notice} from './labourBackRow.ts'
+import {tunnel,shortTunnel} from './labourTunnel.ts'
 import {fall} from './parkFinish.ts'
 import {painted} from './playMaterials.ts'
 import * as T from 'three'
@@ -356,7 +357,7 @@ export function drawPlayground(w:World,s:Site,group:T.Group){
   // within the same range as the rail district props.
   s.range=420
   s.coating=painted
-  const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel,carousel,seesaw,singleSwing,booth}
+  const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel,carousel,seesaw,singleSwing,booth,climber,pyramid,shortTunnel,notice}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
     const [x,z]=playSites[key]
     s.at(x,w.ground(x,z),z,key==='tracks'||key==='tower'?Math.PI:key==='singleSwing'?Math.PI/2:0)

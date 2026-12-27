@@ -1,3 +1,4 @@
+import {playSites} from '../src/labourParkMemory.ts'
 import {packedWorld} from './packedWorld.ts'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
@@ -144,7 +145,7 @@ test('the wooded Trehubenka court keeps trunks clear of play equipment and circu
 test('recalled play areas keep adjacent drives clear and add a solid rail beside the courtyard',()=>{
   assert.deepEqual(site('krut/3-swings').play?.map(p=>p.kind),['swing','slide','sandpit','roundabout','ladder'])
   const clearing=site('labour/clearing')
-  assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','slide','sandpit','bench'])
+  assert.deepEqual(clearing.play?.map(p=>p.kind),['swing','slide','sandpit','bench','bench'])
   const [swing,slide,sand,seat]=clearing.play!
   // In the 1:52 view the front A-frame is nearer than the slide,
   // while the sandpit rim remains visible beyond the separate bench.
@@ -159,7 +160,9 @@ test('recalled play areas keep adjacent drives clear and add a solid rail beside
     for(const p of clearing.play!)assert.ok(Math.hypot(x-p.x,z-p.z)>Math.hypot(p.length,p.width)/2+.45)
   }
   assert.ok(sand.z<slide.z&&seat.x>sand.x&&seat.z>sand.z)
-  assert.deepEqual(clearing.play!.map(p=>p.ref),['red-frame','green-hood','striped-rim','loop-seat'])
+  assert.deepEqual(clearing.play!.map(p=>p.ref),['red-frame','green-hood','striped-rim','loop-seat','loop-seat'])
+  const other=clearing.play![4]
+  assert.ok(other.x<sand.x-2&&other.z<slide.z&&Math.sin(other.angle)<-.94)
   assert.ok(clearing.p.every(([x,z])=>x>525&&x<550&&z>458&&z<470))
   assert.deepEqual(site('labour/rocket').play?.map(p=>p.kind),['rocket','slide'])
   const fence=w.city.details!.find(d=>d.id==='krut/173-wall')!
@@ -188,4 +191,17 @@ test('the red climbing panel shares the pale north pad with workout frames and l
   assert.ok(!w.wall(549,551,.25))
   assert.ok(w.wall(551,564,.25))
   assert.ok(!w.wall(551,570.75,.32))
+})
+
+test('back row bearings match the 301 degree street panorama and stay clear of trunks',()=>{
+  const frame=site('labour/north-swings').play![0]
+  assert.equal(frame.ref,'red-frame')
+  const {pyramid,climber,shortTunnel}=playSites
+  const row=[pyramid,climber,shortTunnel,[frame.x,frame.z]]
+  for(const [i,[x,z]] of row.entries()){
+    const heading=360+Math.atan2(x-602.4392,494.30628-z)*180/Math.PI
+    assert.ok(Math.abs(heading-[301,304,305,311.6][i])<1.6,String(heading))
+    for(const [a,b] of tunnelTrees)assert.ok(Math.hypot(a-x,b-z)>[1.5,1.4,1.8,2][i])
+  }
+  assert.ok(shortTunnel[1]<climber[1])
 })

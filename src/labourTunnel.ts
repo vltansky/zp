@@ -40,13 +40,14 @@ function wornConcrete(){
   return new T.MeshStandardMaterial({map,roughness:.96,vertexColors:true})
 }
 
-function shell(){
+function shell(short=false){
+  const count=short?2:coats.length
   const positions:number[]=[],uv:number[]=[],colors:number[]=[],indices:number[]=[]
   const r=.59,bore=.515,half=.6,step=Math.PI/24
-  for(let i=0;i<coats.length;i++){
+  for(let i=0;i<count;i++){
     // The side aperture goes through both walls, the upper one only
     // through the sunlit face. Index 12 points toward the tractor.
-    const holes=i===1?[12,36]:i===4?[18]:[]
+    const holes=short?[]:i===1?[12,36]:i===4?[18]:[]
     for(const sign of [-1,1]){
       let last=-1,reveal=-1
       function row(k:number,opening=0,inside=k,cut=false){
@@ -55,7 +56,7 @@ function shell(){
         const base=positions.length/3
         function vertex(u:number,radius:number,shade:number,raw=false){
           const t=radius===r?k:inside,a=(t-12)*step,tile=raw?7:i
-          positions.push((i-3)*1.25+u,Math.sin(a)*radius,Math.cos(a)*radius)
+          positions.push((i-(count-1)/2)*1.25+u,Math.sin(a)*radius,Math.cos(a)*radius)
           uv.push((tile%columns*tileW+2+(.5+u/(2*half))*(tileW-4))/width,
             (Math.floor(tile/columns)*tileH+2+t/48*(tileH-4))/height)
           colors.push(shade,shade,shade)
@@ -103,4 +104,9 @@ function shell(){
 const rings=shell(),material=wornConcrete()
 export function tunnel(s:Site){
   s.put(0,.5,0,1,1,1,0xffffff,rings,material)
+}
+
+const pair=shell(true)
+export function shortTunnel(s:Site){
+  s.put(0,.5,0,1,1,1,0xffffff,pair,material,-.35)
 }

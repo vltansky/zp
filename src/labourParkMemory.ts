@@ -63,7 +63,10 @@ export function withLabourParkMemory(city:City):City{
 // 0:24.8. The crosswalk splits the pipe from the tractor. The camera looks
 // south towards the red sports panel. Distances are estimated.
 export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel'|
-  'carousel'|'seesaw'|'singleSwing'|'booth',Point>={
+  'carousel'|'seesaw'|'singleSwing'|'booth'|'pyramid'|'climber'|'shortTunnel'|'notice',Point>={
+  // Bearings from Pivdennoukrainska fix the order. Depth is estimated from the video.
+  pyramid:[524.8,449.6],climber:[531.1,446.1],shortTunnel:[530.2,444.3],
+  notice:[530.6,470.4],
   tracks:[551.1,495.55],tower:[552.05,511.5],swings:[551.65,503.16],seesaw:[548.7,507.2],
   pipe:[545,485],ship:[550.4,464.4],tunnel:[537,471],singleSwing:[554.25,482.6],
   roundabout:[528.6,464.4],carousel:[532,465.15],booth:[573,459],
@@ -89,6 +92,12 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   line([gx-dx,gz-dz],[gx+dx,gz+dz],.72)
   const {tracks,tower,swings,roundabout,pipe,ship,tunnel}=playSites
   const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
+  const {pyramid,climber,shortTunnel,notice}=playSites
+  line(pyramid,pyramid,1.04)
+  line(climber,climber,.84)
+  line(notice,notice,.13)
+  const [tx,tz]=shortTunnel
+  line([tx-.92,tz-.34],[tx+.92,tz+.34],.59)
   rail(tracks,0,-.64,.64,.85)
   rail(tower,0,-1.62,.16,.54)
   rail(tower,.88,-.43,.38,.22)

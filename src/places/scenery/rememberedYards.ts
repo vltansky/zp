@@ -61,7 +61,11 @@ export function rememberedYards(city:City){
     {kind:'swing',ref:'red-frame',x:536.15,z:467,angle:.09,length:2.68,width:2},
     {kind:'slide',ref:'green-hood',x:539.45,z:466.6,angle:2.84,length:3.15,width:.8},
     {kind:'sandpit',ref:'striped-rim',x:541.25,z:463,angle:.045,length:3,width:2.6},
-    {kind:'bench',ref:'loop-seat',x:542.95,z:465.8,angle:1.49,length:1.86,width:.6}
+    {kind:'bench',ref:'loop-seat',x:542.95,z:465.8,angle:1.49,length:1.86,width:.6},
+    {kind:'bench',ref:'loop-seat',x:538.46,z:462.65,angle:-1.53,length:1.86,width:.6}
+  ]))
+  if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/north-swings',543.3,441.8,1.95,1.95,[
+    {kind:'swing',ref:'red-frame',x:543.3,z:441.8,angle:.87,length:2.68,width:2}
   ]))
   // The curved red panel and white posts appear behind the workout bars
   // in ReporterUA 8726/8728. Attribution to the foundation is probable.
