@@ -1,3 +1,4 @@
+import {Axles} from './axles.ts'
 import {clamp} from './geography.ts'
 import {winter} from './season.ts'
 import {NitroTank,speedCap,thrust} from './nitro.ts'
@@ -17,7 +18,7 @@ export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
 // far worse, and nobody would enjoy it on a keyboard.
 const slick=winter?.58:.78,slide=winter?.92:.69
 const pitchPerAcceleration=.0027
-const shiftAt=[0,9,17,26,Infinity]
+const shiftAt=[0,9,17,26,38,Infinity]
 // The player starts in the ЗАЗ-1102 Таврія, third in garage order.
 export const defaultModel=2
 
@@ -29,6 +30,8 @@ export class Handling{
   grade=0
   get acceleration(){return this.dive/pitchPerAcceleration}
   get wheelbase(){return cars[this.model].wheelbase}
+  private axles=new Axles()
+  downshift=false
   gear=1
   shiftTime=0
   shiftDelay=0
@@ -50,20 +53,23 @@ export class Handling{
     this.grade=0
     this.steeringHold=0
     this.cancelSlide()
+    this.downshift=false
     this.gear=1
     this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
     this.tank.reset()
   }
   protected cancelSlide(){
+    this.axles.yaw=0
     this.slideTime=this.slideDirection=0
   }
   // Different downshift and upshift thresholds prevent hunting at cruise.
   protected selectGear(speed:number){
-    if(speed<2)this.gear=1
-    else if(!this.shiftTime&&this.speed>0){
+    if(speed<2){this.gear=1;this.shiftTime=0}
+    if(!this.shiftTime)this.downshift=false
+    if(!this.shiftTime&&this.speed>0){
       if(speed>shiftAt[this.gear]){this.gear++;this.shiftTime=.13}
-      else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=.09}
+      else if(speed<shiftAt[this.gear-1]-2){this.gear--;this.shiftTime=this.sport?.11:.09;this.downshift=true}
     }
   }
   // Return the small automatic countersteer used when catching a slide.
@@ -157,7 +163,17 @@ export class Handling{
     const loadRatio=Math.abs(demand)*speed/capacity
     const excess=Math.max(0,loadRatio-.85)*pace*(1-this.slip)
     const scrub=clamp(excess,0,1)
-    const yawRate=demand*(1+.85*this.slip)/(1+excess*.76)
+    let yawRate=demand*(1+.85*this.slip)/(1+excess*.76)
+    // Fade in above parking speed. Only the free drive / race path
+    // integrates tyre forces, so mission steering and reverse stay intact.
+    const blend=this.sport?clamp((this.speed-13)/4,0,1):0
+    let lateralForce=0
+    if(blend){
+      const axle=this.axles.step(dt,this.speed,this.side,this.steer,car.wheelbase,grip,
+        this.acceleration,pedal,this.slip,yawRate)
+      yawRate+=(axle.yaw-yawRate)*blend
+      lateralForce=axle.force
+    }else this.axles.yaw=yawRate
     const loss=2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
     this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*loss)
 
@@ -166,6 +182,6 @@ export class Handling{
     this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
     const rubber=brake?1:stopping?.84*pressure:0
     this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,scrub*.8,clamp((Math.abs(this.side)-1.3)/3,0,1)):0
-    return {turn:yawRate*dt,grip}
+    return {turn:yawRate*dt,grip,blend,lateralForce}
   }
 }

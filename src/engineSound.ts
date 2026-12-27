@@ -95,6 +95,8 @@ export function engineSound(audio:AudioContext,world?:World){
     g.gain.setTargetAtTime(level,t,.001)
     g.gain.setTargetAtTime(0,t+.004,part==='suspension'?.021:part==='metal'?.017:.006)
   })
+  let sliding=false
+  const chirp=loop(1600,6)
   let wetness=0,nextProbe=0
   let wobble=0,lastJoints:number|undefined
   return {
@@ -130,26 +132,36 @@ export function engineSound(audio:AudioContext,world?:World){
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
       spray.g.gain.setTargetAtTime(m.spray,t,.07)
-      wind.g.gain.setTargetAtTime(.035*m.wind,t,.19)
+      wind.g.gain.setTargetAtTime(.049*m.wind,t,.12)
       wind.f.frequency.setTargetAtTime(620+700*m.wind,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)
       rattle.gain.setTargetAtTime(m.rattle*catchUp,t,.075)
       wobble+=dt*7.3
-      const response=input.shifting?.095:.065
+      const response=input.shifting?.038:.045
       layers.forEach(({source,gain,rpm},i)=>{
         source.playbackRate.setTargetAtTime(m.rpm/rpm,t,response)
         const blend=m.coast*1.19
         const weight=i===recordings.length?Math.sin(blend):bandGain(i,m.rpm)*Math.cos(blend)
         gain.gain.setTargetAtTime(weight,t,response)
       })
-      pipe.gain.setTargetAtTime(2+18*m.roughness,t,.05)
+      pipe.gain.setTargetAtTime(2+18*m.roughness+2*m.coast,t,.05)
       pipe.frequency.setTargetAtTime(m.pipe,t,.05)
       low.frequency.setTargetAtTime(m.cutoff,t,.06)
       note.gain.setTargetAtTime(m.level*catchUp,t,.045)
-      breath.gain.setTargetAtTime(m.intake*catchUp,t,.045)
+      breath.gain.setTargetAtTime(m.intake*catchUp,t,.025)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       brake.g.gain.setTargetAtTime(m.brake,t,.025)
       brake.f.frequency.setTargetAtTime(620+450*Math.min(Math.abs(input.speed)/16,1),t,.04)
+      // Hysteresis separates grip recovery from small fluctuations in scrub.
+      if(!active||!input.drive||input.handbrake||Math.abs(input.speed)<6)sliding=false
+      else if(input.skid>.65)sliding=true
+      else if(sliding&&input.skid<.21){
+        sliding=false
+        chirp.f.frequency.setValueAtTime(1880,t)
+        chirp.f.frequency.exponentialRampToValueAtTime(920,t+.075)
+        chirp.g.gain.setTargetAtTime(.04,t,.004)
+        chirp.g.gain.setTargetAtTime(0,t+.018,.018)
+      }
       squeal.g.gain.setTargetAtTime(m.squeal,t,.04)
       squeal.f.frequency.setTargetAtTime(m.squealBand*(1+.04*Math.sin(wobble)),t,.03)
     }

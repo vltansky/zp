@@ -37,12 +37,13 @@ test('history and shutter reset on camera cuts, lost frames, resize and deactiva
   const enter=(expected:boolean,style=frame)=>{
     const target=taa.begin(size,style)
     assert.equal(taa.uniforms.historyValid.value,expected)
-    assert.equal(taa.uniforms.shutterFraction.value>0,expected&&style.blur)
+    assert.equal(taa.uniforms.shutterFraction.value>0,expected&&style.blur&&!style.reduced)
     taa.end()
     return target
   }
   enter(false)
   enter(true,{...frame,blur:false})
+  enter(true,{...frame,reduced:true})
   enter(false,{...frame,key:'teleport'})
   enter(false)
   enter(false,{...frame,seconds:.15})

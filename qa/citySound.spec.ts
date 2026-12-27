@@ -559,3 +559,11 @@ test('dry pavement softens heel impact without hiding the surface texture',()=>{
     assert.ok(step[shot.level]<1.3*step[shotStride+shot.level])
   }
 })
+
+test('oncoming traffic produces a stronger spatial rush than matching speed',()=>{
+  const pass=(v:number,x:number)=>soundVoices({...listener,speed:20},[],[{x,z:0,v,speed:20}],city0)
+    .find(voice=>voice.layer==='tyres')!.row
+  assert.ok(pass(1,3).noise!>pass(-1,3).noise!)
+  assert.equal(pass(1,20).noise,pass(-1,20).noise)
+  assert.equal(pass(1,-3).x,-3)
+})

@@ -1,0 +1,33 @@
+import {clamp} from './geography.ts'
+
+// Normalised lateral force. Smooth peak followed by a gradual fall to
+// sliding friction, with no discontinuity when a tyre grips again.
+function tyre(angle:number,peak:number){
+  const x=Math.abs(angle)/peak
+  return Math.sign(angle)*(x<1?x*(2-x):.76+.24/(1+(x-1)**2))
+}
+
+export class Axles{
+  yaw=0
+  step(dt:number,speed:number,side:number,steer:number,base:number,grip:number,
+    acceleration:number,pedal:number,slide:number,target:number){
+    const front=.45*base,rear=.55*base
+    const transfer=clamp(acceleration*.005,-.09,.07)
+    const lateral=Math.atan2(side,speed)
+    const catchAngle=clamp(lateral*.45,-.09,.09)
+    const frontSlip=steer+catchAngle-Math.atan2(side+front*this.yaw,speed)
+    const rearSlip=-Math.atan2(side-rear*this.yaw,speed)
+    const capacity=21*grip
+    const a=capacity*(.55-transfer)*tyre(frontSlip,.105)*(1-.16*pedal**2)
+    const corner=clamp((Math.abs(steer)*speed*speed/base/capacity-.55)*1.35,0,1)
+    const b=capacity*(.45+transfer)*tyre(rearSlip,.085)*(1-.55*slide)*(1-.32*corner)
+    // Torque per unit mass divided by squared radius of gyration.
+    // Assist tracks the driver's intended arc and damps excess rotation.
+    const torque=(front*a-rear*b)/(.26*base**2)
+    const excess=lateral-clamp(lateral,-.2,.2)
+    const catchRate=(lateral+2*excess)*(1.6+speed*.025)*(1-.3*slide)
+    const assisted=target*(1+corner*(.54+.07*pedal+.76*(1-grip))-.56*slide)+catchRate
+    this.yaw=clamp(this.yaw+dt*(torque+16*(assisted-this.yaw)),-1.75,1.75)
+    return {yaw:this.yaw,force:a+b}
+  }
+}

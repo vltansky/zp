@@ -309,3 +309,58 @@ test('free driving accelerates and turns in quicker while preserving low-speed p
   for(let i=0;i<1800;i++)sport.tick(.01,1,0,false,false,false)
   assert.ok(sport.speed>40&&sport.speed<=42)
 })
+
+function bend(steer=1,throttle=1,wet=false,handbrake=false,hz=100,speed=22){
+  const p=track()
+  Object.assign(p,{sport:true,speed,gear:speed>26?4:3})
+  for(let i=0;i<.6*hz;i++)p.tick(1/hz,throttle,steer,false,handbrake&&i<.2*hz,wet)
+  return p
+}
+const angle=(p:Player)=>Math.atan2(-p.side,p.speed)*180/Math.PI
+
+test('the Tavria rotates progressively on ordinary corners and catches on countersteer',()=>{
+  const p=bend(),dry=angle(p)
+  assert.ok(dry>6&&dry<9)
+  assert.ok(Math.abs(angle(bend(-1))+dry)<.01)
+  assert.ok(Math.abs(angle(bend(.25)))<1)
+  assert.ok(angle(bend(1,0))>dry+2)
+  assert.ok(angle(bend(1,1,true))>dry+.4)
+  assert.ok(angle(bend(1,1,false,true))>dry+5)
+  assert.ok(angle(bend(1,1,false,false,100,32))>4)
+  for(let i=0;i<60;i++)p.tick(.01,1,i<12?-.55:0,false,false,false)
+  assert.ok(Math.abs(angle(p))<1)
+})
+
+test('free driving keeps turn-in consistent across physics frequencies and short taps stay small',()=>{
+  const a=bend(1,1,false,false,100),b=bend(1,1,false,false,150)
+  assert.ok(Math.abs(angle(a)-angle(b))<.5&&Math.abs(a.speed-b.speed)<.1&&Math.abs(a.yaw-b.yaw)<.02)
+  const tap=track()
+  tap.sport=true;tap.speed=34;tap.gear=4
+  for(let i=0;i<60;i++)tap.tick(.01,1,i<8?1:0,false,false,false)
+  assert.ok(tap.yaw>0&&tap.yaw<.08&&Math.abs(angle(tap))<1)
+})
+
+test('five automatic gears engage in order, hold near thresholds and rev match on braking',()=>{
+  const p=track()
+  p.sport=true;p.speed=0
+  const gears=[p.gear]
+  for(let i=0;i<1400;i++){
+    p.tick(.01,1,0,false,false,false)
+    if(p.gear!==gears.at(-1))gears.push(p.gear)
+  }
+  assert.deepEqual(gears,[1,2,3,4,5])
+  for(let i=0;i<80;i++){
+    p.speed=i%2?37.5:38.5
+    p.tick(.01,0,0,false,false,false)
+    assert.equal(p.gear,5)
+  }
+  for(let i=0;i<400&&p.speed>0;i++){
+    p.tick(.01,-1,0,false,false,false)
+    if(p.gear!==gears.at(-1)){
+      assert.ok(p.downshift&&p.shiftTime>0)
+      gears.push(p.gear)
+    }
+  }
+  assert.deepEqual(gears,[1,2,3,4,5,4,3,2,1])
+  assert.equal(p.speed,0)
+})

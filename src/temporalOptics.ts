@@ -65,7 +65,9 @@ vec3 expose(vec3 p,float depth){
   vec3 old=reproject(p,sky);
   if(old.z<=0.)return center.rgb;
   vec2 velocity=(st+jitterUV-old.xy)*size;
-  float pixels=min(length(velocity)*shutterFraction,8.);
+  float travel=length(velocity)*shutterFraction;
+  float edge=smoothstep(.18,.48,abs(st.x-.5))*smoothstep(3.,12.,travel);
+  float pixels=min(travel*(1.+.45*edge),8.+6.*edge);
   if(pixels<.6)return center.rgb;
   vec2 spread=normalize(velocity)*pixels/size;
   vec3 sum=center.rgb*2.;
@@ -161,7 +163,7 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     cam.projectionMatrix.elements[8]+=2*jitterUV.x
     cam.projectionMatrix.elements[9]+=2*jitterUV.y
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
-    shutterFraction.value=historyValid.value&&frame.blur?Math.min(.65,1/(120*frame.seconds)):0
+    shutterFraction.value=historyValid.value&&frame.blur&&!frame.reduced?Math.min(.65,1/(120*frame.seconds)):0
     history.value=read.texture
     resolved.value=write.texture
     return write

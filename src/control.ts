@@ -1412,7 +1412,7 @@ export class Controls{
       this.toast(this.touch?'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'Тут не вилізти. Пливіть уздовж або натисніть E',4200)
     const hit=this.hits(p.impact)
     if(hit&&this.haptics)this.feel(hit.strength)
-    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,skid:p.skid,
+    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),

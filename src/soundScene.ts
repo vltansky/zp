@@ -10,7 +10,7 @@ import type {Motorist} from './traffic.ts'
 import {estimatedFloors} from './residential.ts'
 import type {Building,Point} from './types.ts'
 
-type Listener={x:number;z:number;yaw:number}
+type Listener={x:number;z:number;yaw:number;speed?:number}
 type Source={type:string;p:readonly [number,number]}
 type Channel={gain:number;pan:number;p?:Point}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
@@ -241,10 +241,16 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     const level=tram?.41*roll:diesel?.14+.22*moving:trolley?.34*roll:.16*roll+.14*moving
     const playback=(.94+.12*hash(seed,1))*(tram||trolley?
       .52+.051*Math.min(speed,17):.75+.024*Math.min(speed,21))
+    // Add passing air to the existing spatial voice, strongest alongside
+    // oncoming traffic. Matching its speed produces no extra rush.
+    const vx=(car.u??0)*car.speed,vz=(car.v??0)*car.speed
+    const pace=listener.speed??0
+    const relative=Math.hypot(vx-pace*Math.sin(listener.yaw),vz+pace*Math.cos(listener.yaw))
+    const rush=Math.max(0,1-d/14)*Math.min(1,Math.max(0,(relative-10)/25))
     const heard=placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
-      vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed,clip,playback,
+      vx,vz,clip,playback,
       motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
-      noise:tram?0:(.32+.38*(scene.wet??Number(scene.rain)))*moving})
+      noise:tram?0:.29*rush+(.32+.38*(scene.wet??Number(scene.rain)))*moving})
     strongest=Math.max(strongest,heard)
     power+=heard*heard
   }

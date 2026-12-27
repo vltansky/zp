@@ -4,6 +4,28 @@ import {seat} from './drive.ts'
 import {discard,Kit} from './kit.ts'
 import type {Game,Run,Stage} from './types.ts'
 
+// One merged mesh per event. Only place the first lap of a repeated
+// route. Count down the last three posts before each sharp turn.
+export function reflectors(world:Stage['world'],gates:Race['gates']){
+  const kit=new Kit()
+  for(const g of gates){
+    const count=Math.round(g.len/8)
+    for(let i=1;i<=count;i++){
+      const back=g.len*(i-.5)/count
+      const bands=Math.abs(g.turn)>.5&&i<=3?i:0
+      for(const side of [-6,6]){
+        const x=g.x-g.u*back-g.v*side,z=g.z-g.v*back+g.u*side
+        const y=world.ground(x,z,undefined,true)
+        kit.box([x,y+.44,z],[.14,.88,.14],0x173447)
+        for(let j=0;j<(bands||1);j++){
+          kit.box([x,y+.81-j*.19,z],[.17,.12,.17],bands?0xffb731:0x39ffdb)
+        }
+      }
+    }
+  }
+  return kit.mesh(new T.MeshBasicMaterial({vertexColors:true}))
+}
+
 export function arch(finish:boolean){
   const kit=new Kit(),accent=finish?0xffc54e:0x39ffdb,ink=0x102639
   for(const side of [-1,1]){
@@ -46,7 +68,7 @@ function create(stage:Stage,level:number):Run{
   p.tank.limited=true;p.tank.level=1
   const group=new T.Group(),normal=arch(false),finish=arch(true)
   const cars=[0xff5478,0xffbc34,0x739aff].map(ghost)
-  group.add(normal,finish,...cars)
+  group.add(normal,finish,reflectors(world,race.gates.slice(0,race.perLap)),...cars)
   stage.scene.add(group)
   const signal=document.createElement('strong')
   signal.id='raceSignal'

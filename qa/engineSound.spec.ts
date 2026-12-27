@@ -189,3 +189,12 @@ test('the deeper wheel strike sounds stronger without replay on the next frame',
   assert.ok(engineMix(deep,0).knock>engineMix({...run,wheelImpact:1},0).knock)
   assert.equal(engineMix(deep,1).knock,0)
 })
+
+test('fifth gear settles at cruise and automatic downshifts blip before engagement',()=>{
+  const fifth=mix({gear:5,speed:38})
+  assert.equal(fifth.rpm,38*91)
+  const fourth={gear:4,speed:35}
+  const blip=mix({...fourth,shifting:true,downshift:true})
+  assert.ok(blip.rpm>mix(fourth).rpm&&blip.intake>mix(fourth).intake)
+  assert.equal(mix({...fourth,downshift:true}).rpm,mix(fourth).rpm)
+})

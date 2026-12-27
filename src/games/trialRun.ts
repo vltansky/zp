@@ -2,7 +2,7 @@ import * as T from 'three'
 import {defaultModel} from '../handling.ts'
 import {seat} from './drive.ts'
 import {discard} from './kit.ts'
-import {arch,ghost} from './raceRun.ts'
+import {arch,ghost,reflectors} from './raceRun.ts'
 import {time} from './race.ts'
 import {Lap,Records,grid,loop,sampleAt} from './timeTrial.ts'
 import type {Game,Mission,Run,Stage} from './types.ts'
@@ -18,7 +18,7 @@ function create(stage:Stage):Run{
   p.model=defaultModel
   seat(stage,grid,true)
   const group=new T.Group(),gate=arch(false),finish=arch(true),car=ghost(0x50f1ff)
-  group.add(gate,finish,car)
+  group.add(gate,finish,car,reflectors(world,loop))
   stage.scene.add(group)
   document.body.classList.add('racing','trial')
   let lap:Lap,version=0,since=1

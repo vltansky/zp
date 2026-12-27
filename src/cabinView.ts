@@ -121,7 +121,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     if(wheel)wheel.rotation.z=-p.steer*5.2
     needles[0].rotation.z=-dialAngle(Math.abs(p.speed)*3.6/160)
     // Match the gearing and shift drop of the audible engine, even on mute.
-    const revs=engineMix({speed:p.speed,gear:p.gear,throttle:0,shifting:p.shiftTime>0,skid:0,drive:true,audible:false}).rpm/1000
+    const revs=engineMix({speed:p.speed,gear:p.gear,throttle:0,shifting:p.shiftTime>0,downshift:p.downshift,skid:0,drive:true,audible:false}).rpm/1000
     rpm+=(revs-rpm)*(1-Math.exp(-dt*6))
     needles[1].rotation.z=-dialAngle(rpm/8)
     if(!swing)return
