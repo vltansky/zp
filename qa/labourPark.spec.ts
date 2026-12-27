@@ -228,15 +228,37 @@ test('one sports complex uses the two surveyed pitches, away from the flower bed
   for(let x=529;x<580;x+=.5)assert.equal(blocked(x,575,.36),false)
 })
 
+test('the DK walk loses height after the existing landing, down to the circle and fountain',()=>{
+  const h=world.height
+  const loss=h(412,146)-h(442,168)
+  assert.ok(loss>2.6&&loss<3.4,String(loss))
+  assert.ok(h(487,174)>53.2&&h(487,174)<53.9)
+  for(let i=0;i<45;i++){
+    const z=146+i*.66
+    assert.ok(h(412+i,z)>h(413+i,z+.66))
+  }
+})
+
+test('the low strip continues from the court to the dry fountain without the old uphill lip',()=>{
+  const h=world.height
+  for(const z of [640,660,680,696,710,725]){
+    const floor=Math.min(...Array.from({length:91},(_,i)=>h(460+i,z)))
+    assert.ok(floor>47.9&&floor<48.7,String([z,floor]))
+  }
+  assert.ok(h(500,725)-h(500,640)<.45)
+  assert.ok(h(590,565)-h(565,565)>2.55)
+  assert.ok(h(590,696)-h(565,696)>2.55)
+})
+
 test('the valley follows both height surveys without a lip on either slope',()=>{
-  // Median Copernicus and SRTM samples bracket the reconstructed floor.
-  for(const [x,z,lo,hi] of [[550,450,51.7,52.4],[520,565,48.7,49.3],[550,565,49.7,49.9],[510,640,48,48.6]]){
+  // Ranges cover the estimated low strip between the FABDEM and Skadi sections.
+  for(const [x,z,lo,hi] of [[550,450,51.2,51.8],[550,496,50.45,51.05],[520,565,48.7,49.3],[550,565,49.25,49.8],[510,640,48,48.6]]){
     const y=world.height(x,z)
     assert.ok(y>=lo&&y<=hi,[x,z,y].join(','))
   }
-  for(const [x,z,y] of [[440,565,54.972],[590,565,53.188],[462,725,50.9576],[470,815,49.884]])
+  for(const [x,z,y] of [[440,565,54.972],[590,565,53.188],[462,725,49.6076],[470,815,49.884]])
     assert.ok(Math.abs(world.height(x,z)-y)<.01)
-  for(let z=380;z<=698;z+=2)for(let x=435;x<=595;x+=2){
+  for(let z=365;z<=805;z+=2)for(let x=375;x<=595;x+=2){
     const h=world.height(x,z)
     assert.ok(Math.hypot(h-world.height(x+1,z),h-world.height(x,z+1))<.15,[x,z].join(','))
   }

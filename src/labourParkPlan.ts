@@ -49,30 +49,45 @@ export function nearBalka(x:number,z:number,r=14){
   return (x-balkaCentre[0])**2+(z-balkaCentre[1])**2<r*r
 }
 
-// The two survey grids agree on a narrow low strip below the fortress.
-// Interpolate its centre and depth between the three sections in balka-raduga.md.
-function blend(t:number){return t*t*(3-2*t)}
+// Smooth transitions leave the adjoining streets and level landings intact.
+// Control sections and the survey spread are in docs/places/balka-raduga.md.
+function blend(t:number){return t<=0?0:t>=1?1:t*t*(3-2*t)}
 function valleyCut(x:number,z:number){
-  if(x<=440||x>=590||z<=380||z>=698)return 0
-  const north=blend(Math.max(0,Math.min(1,(565-z)/115)))
-  const south=blend(Math.max(0,Math.min(1,(z-565)/75)))
-  const axis=530+20*north-20*south
-  const drop=1.55-.45*north-.2*south
-  // Meet the road and the western slope with zero added gradient. Stop
-  // before the level fountain pad and the stairs on the fortress hill.
-  const across=x<axis?(x-440)/(axis-440):(590-x)/(590-axis)
-  return drop*blend(across)*blend(Math.min(1,(z-380)/70,(698-z)/58))
+  if(x<=385||x>=590||z<=100||z>=805)return 0
+  let upper=0
+  if(z<450){
+    // The fence walk starts below the service yard. Beyond the round bed
+    // narrow the cut to the alley, clear of the terrace and fortress mound.
+    const alley=blend((z-178)/54)
+    const west=414+61*alley
+    const east=580-44*blend((z-245)/65)
+    upper=1.3*blend((x-west)/(38-14*alley))*blend((east-x)/(65-38*alley))*blend((z-100)/48)
+    if(z<=365)return upper
+  }
+  // The eastern bank rises in the last 37 m beside the street. Keep
+  // the bottom broad through the sports court and into the southern fork.
+  const north=blend((565-z)/75),south=blend((z-565)/75),bend=blend((z-640)/60)
+  const west=440-55*bend
+  const floor=530+12*north-20*south-72*bend
+  const depth=1.55+.34*north-.2*south
+  const lower=depth*blend((x-west)/(floor-west))*blend((590-x)/37)*
+    blend((805-z)/75)
+  return upper+(lower-upper)*blend((z-365)/85)
 }
 
-// The 25 m height grid cuts through the concrete floor. Level only the
-// bowl and feather the surrounding bank into the existing terrain.
+// Level the concrete bowl on the lowered grade, then ease its edge back
+// into the same surface as the adjacent footpaths and collision floor.
 export function balkaGrade(surface:(x:number,z:number)=>number){
-  const y=surface(...balkaCentre)
+  const y=surface(...balkaCentre)-valleyCut(...balkaCentre)
   return (x:number,z:number)=>{
-    if(!nearBalka(x,z,27))return -valleyCut(x,z)
-    const d=Math.hypot(x-balkaCentre[0],z-balkaCentre[1])
-    const t=Math.min(1,(27-d)/12)
-    return (y-surface(x,z))*t*t*(3-2*t)
+    const cut=valleyCut(x,z)
+    if(!nearBalka(x,z,85))return -cut
+    const run=Math.hypot(x-balkaCentre[0],z-balkaCentre[1])-15
+    const delta=surface(x,z)-cut-y
+    // On the uphill bank a fixed-width blend formed a steep lip. Let
+    // the bank meet the natural slope at most 13.5 cm higher per metre.
+    const rise=delta<0?delta*blend(run/12):Math.min(delta,.135*Math.max(0,run))
+    return rise-delta-cut
   }
 }
 
