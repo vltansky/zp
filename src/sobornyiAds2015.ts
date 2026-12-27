@@ -39,13 +39,13 @@ median([4420,2992.74],-.68,'night','lease')
 median([4400,2968.39],-.68,'flights')
 
 // 92, 94. The road turns at the last yellow cloth before the incline.
-span([3586.62,2175.82],[3577.03,2148.64],'bmw')
-span([3549.44,2164.03],[3539.85,2136.87],'comedy')
-span([3512.27,2152.23],[3502.67,2125.1],'gold')
-span([3475.09,2140.44],[3465.49,2113.33],'red')
-span([3437.68,2129.41],[3428.3,2101.56],'white')
-span([3364.06,2103.53],[3356.09,2074.58],'gold')
-span([3326.88,2091.74],[3319,2062.5],'school')
+span([3586.67,2175.84],[3577.03,2148.64],'bmw')
+span([3549.5,2164.05],[3539.85,2136.87],'comedy')
+span([3512.33,2152.25],[3502.67,2125.1],'gold')
+span([3475.15,2140.46],[3465.49,2113.33],'red')
+span([3437.74,2129.43],[3428.3,2101.56],'white')
+span([3364.11,2103.55],[3356.09,2074.58],'gold')
+span([3326.94,2091.75],[3319,2062.5],'school')
 
 // 95. The large panels overhang the kerb from existing lamp standards.
 // Looking uphill, the positive transverse side is on the left.

@@ -87,9 +87,11 @@ test('every mapped dispatch can board, depart and either request a downstream st
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
   const conflicts=new Set<number>()
+  const covered=new Set<number>()
   let lanes=0
   for(const lane of world.signals!.lanes){
     if(!roads.has(lane.road.id))continue
+    covered.add(lane.road.id)
     lanes++
     for(let j=0;j<=Math.ceil(lane.len*2);j++){
       const at=Math.min(lane.len,j*.5),side=busOffset(lane,at)
@@ -97,7 +99,10 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
       if(world.wall(x,z,1.17))conflicts.add(lane.road.id)
     }
   }
-  assert.equal(lanes,1853)
+  // Rounded bends split one way into several lanes. Check coverage separately so
+  // extra segments cannot mask a road disappearing from the live network.
+  assert.equal(covered.size,331)
+  assert.equal(lanes,2805)
   assert.deepEqual([...conflicts],[])
 })
 
