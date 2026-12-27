@@ -118,7 +118,7 @@ test('the 2012 art promenade leaves both lanes and each cross path walkable',()=
 test('the 2016 street panorama and the southward tractor view share a clear crossing',()=>{
   const blocked=buildLandmarkObstacles(world.city)
   const {tracks,tower,swings,roundabout,ship,pipe,tunnel}=playSites
-  assert.ok(roundabout[1]<tunnel[1]&&tunnel[1]<ship[1]&&ship[1]<pipe[1]&&pipe[1]<493)
+  assert.ok(roundabout[1]<tunnel[1]&&tunnel[0]<ship[0]&&ship[1]<pipe[1]&&pipe[1]<493)
   assert.ok(tracks[1]>494&&tracks[1]<498&&tower[1]>tracks[1]&&swings[1]>tracks[1])
   assert.ok(swings[0]<tower[0]&&tower[0]>tracks[0]-3)
   for(const p of Object.values(playSites)){
@@ -334,4 +334,28 @@ test('2016 crossing lines up with both street cameras and leaves a continuous wa
       assert.ok(!blocked(x,z,.5),String([x,z]))
     }
   }
+})
+
+test('the blue hull appears on the 301 degree turn, beyond the cannon view',()=>{
+  const [x,z]=playSites.ship
+  const bearing=360+Math.atan2(x-602.4392,494.30628-z)*180/Math.PI
+  assert.ok(Math.abs(bearing-300)<1.5,String(bearing))
+  assert.ok(distance(playSites.ship,playSites.pipe)>16)
+})
+
+test('the north tyre is visible on the two 2016 street bearings',()=>{
+  const row=equipment.find(([kind])=>kind==='tyres')!
+  for(const [x,z,bearing] of [[601.69,538.89,226],[600.79,590.37,285.4]]){
+    const actual=360+Math.atan2(row[1]-x,z-(row[2]-3.2))*180/Math.PI
+    assert.ok(Math.abs(actual-bearing)<1.3,String([actual,bearing]))
+  }
+})
+
+test('the near end of the tractor walk stays right of the camera axis at 273 degrees',()=>{
+  const [,bend,end]=road(1158144125).p
+  const trail=road(1354158880).p.at(-1)!
+  assert.ok(distance(trail,nearest(...trail,bend,end))<.15)
+  const z=end[1]+(bend[1]-end[1])*(580-end[0])/(bend[0]-end[0])
+  const angle=360+Math.atan2(580-602.44,494.31-z)*180/Math.PI
+  assert.ok(angle>273&&angle<277,String(angle))
 })

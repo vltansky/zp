@@ -65,3 +65,13 @@ test('the 273° crossing keeps three projected trunks to the left of the tractor
   assert.ok(trees.filter(t=>t.x>522&&t.x<546&&t.z>477&&t.z<512).length>=9)
   assert.ok(trees.filter(t=>t.x>532&&t.x<551&&t.z>=512&&t.z<530).length>=4)
 })
+
+test('the 236 degree view reaches the north tyre through the break in both hedges',()=>{
+  const [,x,z]=equipment.find(([kind])=>kind==='tyres')!
+  const eye:Point=[601.69,538.89],target:Point=[x,z-3.2]
+  for(const {id,p} of parkHedges){
+    const t=(eye[0]-p[0][0])/(eye[0]-target[0])
+    const depth=eye[1]+t*(target[1]-eye[1])
+    assert.ok(depth<p[0][1]-.6||depth>p[1][1]+.6,id)
+  }
+})

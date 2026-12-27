@@ -45,6 +45,9 @@ export function withLabourParkMemory(city:City):City{
   return {...city,details:[...city.details??[],...parkHedges],roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
+    // At 0:59 the hull sits on hard ground beside the grass. The margin
+    // is estimated along the 301 degree view, separate from the cannon.
+    {type:'pedestrian',surface:'asphalt',p:[[547.3,474.3],[549.15,466],[549,461.4],[552.9,461.4],[552,470],[549,476.4]]},
     // Pale worn ground connects the turntables, swings and tube at 1:52.
     // Leave irregular grass margins against the bushes and approach.
     {type:'sand',p:[[527,464],[529,462],[534,463],[538,461],[543,462],[544,465],[542,469],
@@ -62,7 +65,7 @@ export function withLabourParkMemory(city:City):City{
 export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel'|
   'carousel'|'seesaw'|'singleSwing'|'booth',Point>={
   tracks:[551.1,495.55],tower:[552.05,511.5],swings:[551.65,503.16],seesaw:[548.7,507.2],
-  pipe:[545,485],ship:[540,479],tunnel:[537,471],singleSwing:[554.25,482.6],
+  pipe:[545,485],ship:[550.4,464.4],tunnel:[537,471],singleSwing:[554.25,482.6],
   roundabout:[528.6,464.4],carousel:[532,465.15],booth:[573,459],
 }
 

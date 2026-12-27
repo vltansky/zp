@@ -7,7 +7,7 @@ export const labourAxis=87175745
 const earthTrails=new Set([
   556890860,556890862,556890863,
   556890868,556890869,556890870,556890871,1354158900,
-  1354158875,1354158876,1354158877,1354158878,1354158879,1354158880,1354158882,
+  1354158875,1354158876,1354158877,1354158878,1354158879,1354158882,
   1354158886,1354158887,1354162207,1354162208,1496951647,1496951648,
 ])
 
@@ -16,10 +16,17 @@ const hillWalks=new Set([556890867,1158144379,1158144380,1158144381])
 
 export function labourParkRoad(road:Road):Road{
   if(road.surface||road.widthTagged)return road
+  // The diagonal dirt shortcut previously ended on the old east approach.
+  // Extend it to the realigned paving to avoid a gap at the junction.
+  if(road.id===1354158880)return {...road,p:[...road.p.slice(0,-1),[587.76,492.82]],surface:'ground'}
   if(road.id===1158144125||road.id===1158144126){
     // The 273° sightline runs between tractor and pipe. Move both ends
     // of the shared junction together so routing and paving still meet.
-    const p=road.p.map(([x,z]):Point=>[x,x===556.2&&z===494.88?491.45:z])
+    const p=road.p.map(([x,z]):Point=>{
+      if(x===556.2&&z===494.88)return [x,491.45]
+      if(x===590.79&&z===495.27)return [x,492.95]
+      return [x,z]
+    })
     return {...road,p,w:3.6,surface:'paving_stones'}
   }
   if(road.id===87175749)return {...road,surface:'paving_stones',w:6}

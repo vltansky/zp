@@ -27,7 +27,8 @@ export const equipment=[
   ['bench',551,544.53,.48,1.72],...loopSeats,
   ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
   ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
-  ['tyres',560,586,.8,7.2],
+  // The two panorama bearings meet at the north tyre, 3.2 m from the centre.
+  ['tyres',560,582.4,.8,7.2],
   ['table',545,589,1.45,3.2],['table',545,595,1.45,3.2],
   ['bench',507,404,.65,2.15],['bin',507,405.7,.54,.54],
   ['bench',517,417,.65,2.15],['bin',517,415,.54,.54],
