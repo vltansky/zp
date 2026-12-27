@@ -101,7 +101,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       side=-side
       field.fire(footfall(kind,metres/dt,side,p.passage?0:damp.value,Math.random))
     },
-    frame(p:Player,cars:readonly Vehicle[],hour:number,rain:boolean,enabled:boolean){
+    frame(p:Player,cars:readonly Vehicle[],hour:number,rain:boolean,enabled:boolean,drivingRush=false){
       if(!enabled||document.hidden){if(playing)silent();return}
       const t=audio.currentTime,dt=Math.min(.5,last?t-last:.1)
       last=t
@@ -118,7 +118,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
       wet=roadWetness(wet,rain?1:damp.value,dt)
       const canopy=rainfall.value>0&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))
-      const voices=soundVoices(p,items,cars,{hour,rain,rainfall:rainfall.value,open,traffic,height,
+      const voices=soundVoices(p,items,cars,{drivingRush,hour,rain,rainfall:rainfall.value,open,traffic,height,
         inside:p.drive||!!p.trip,roof:p.drive||!!p.trip,gust:wind,wet,time:t,covered:room.covered,canopy})
       if(local)voices.push(...local.voices)
       voices.push(...deckRumble(p.tremor))

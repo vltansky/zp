@@ -164,3 +164,9 @@ test('the controls reference lists nitro for keyboard and pad',()=>{
   assert.equal(rows['Рух']['Shift'],'Біг')
   assert.equal(rows['Геймпад']['A в авто'],'Нітро')
 })
+
+test('desktop burn adds low end and air only while audible',()=>{
+  const normal=nitroMix(1,true),desktop=nitroMix(1,true,true)
+  assert.ok(desktop.rumble>normal.rumble&&desktop.hiss>normal.hiss)
+  assert.equal(nitroMix(1,false,true).rumble+nitroMix(1,false,true).hiss,0)
+})

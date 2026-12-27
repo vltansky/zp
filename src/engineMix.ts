@@ -8,7 +8,7 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
-  downshift?:boolean;side?:number
+  desktop?:boolean;downshift?:boolean;side?:number
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
@@ -33,7 +33,7 @@ const profiles=[
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
+export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
@@ -49,16 +49,19 @@ export function engineMix({speed,gear,throttle,shifting,downshift,side=0,skid,dr
   const pull=clamp(Math.sign(speed)*(grade*2.4+.022*acceleration),-.43,.43)
   const effort=blip?.52:shifting?.08:load*(1+pull)
   const coast=shifting?0:(1-load)**2*clamp((rpm-1050)/850,0,1)
-  const wind=on?clamp(Math.abs(speed)/36,0,1)**2:0
+  // Keep the rush growing past motorway speed. Give full throttle more
+  // presence while leaving idle and the torque cut between gears alone.
+  const wind=on?(desktop?1.85*clamp(Math.abs(speed)/46,0,1)**1.45:clamp(Math.abs(speed)/36,0,1)**2):0
+  const punch=desktop&&!shifting?1+.24*load:1
   const moving=on?clamp(Math.abs(speed)/20,0,1):0
   const [level,band,spray]=tread.get(surface??'')??asphalt
   return {
     rpm,firing,pipe,air,roughness,coast,wind,
     // Older dashboards resonate at idle, then settle above 1400 rpm.
     rattle:on?roughness*.089*clamp((1400-rpm)/550,0,1):0,
-    level:on?.041+.014*coast+.064*effort+.014*(rpm-idleRpm)/(redline-idleRpm):0,
+    level:on?.041+.014*coast+.064*effort*punch+.014*(rpm-idleRpm)/(redline-idleRpm):0,
     cutoff:580+firing*(3+(10+3*high)*effort),
-    intake:on?.012+(.118+.028*high)*effort*Math.min(1,rpm/3000):0,
+    intake:on?.012+(.118+.028*high)*effort*punch*Math.min(1,rpm/3000):0,
     roll:level*Math.sqrt(moving),
     rollBand:band+moving*370,
     spray:.024*spray*moving*(wet?1:clamp(wetness,0,1)),

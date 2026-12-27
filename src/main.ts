@@ -880,9 +880,10 @@ async function start(){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
     }
+    const dynamicChase=!ui.touch&&!ui.steady&&!still&&!inCabin(p,false)
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
-      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn)))
+      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,dynamicChase)))
     const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
     if(!overlook){
       if(games.trial||photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
@@ -905,7 +906,7 @@ async function start(){
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     // First person hides the walker, but the parked car stays in the world.
-    garageFleet.frame(p,!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road)
+    garageFleet.frame(p,!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road,dynamicChase)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook,ui.rides?.seat?.place)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)

@@ -19,7 +19,7 @@ export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.
 export type Voice={key:unknown;layer:string;priority:number;row:Row}
-export type Scene={hour:number;rain:boolean;rainfall?:number;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
+export type Scene={drivingRush?:boolean;hour:number;rain:boolean;rainfall?:number;open:number;traffic:number;height:number;inside:boolean;roof:boolean;gust:number;wet?:number;covered?:boolean;canopy?:boolean;time?:number}
 
 // Limit each layer to its strongest nearby source. A queue of buses or
 // a whole avenue of fountains must not sum to an uncontrolled level.
@@ -250,7 +250,7 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     const heard=placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
       vx,vz,clip,playback,
       motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
-      noise:tram?0:.29*rush+(.32+.38*(scene.wet??Number(scene.rain)))*moving})
+      noise:tram?0:(scene.drivingRush?.55:.29)*rush+(.32+.38*(scene.wet??Number(scene.rain)))*moving})
     strongest=Math.max(strongest,heard)
     power+=heard*heard
   }

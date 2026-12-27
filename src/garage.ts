@@ -165,7 +165,7 @@ function createGarageController(
   }
   let driven:boolean|undefined
   return {car,
-    frame(player:Player,visible:boolean,dt:number,road:Surface){
+    frame(player:Player,visible:boolean,dt:number,road:Surface,dynamic=false){
       const p=player.drive?player:parked(player)??player
       const classic=getClassic()
       const target=p.model===0?(classic?0:active):(slots[p.model-1]?p.model:active)
@@ -193,7 +193,7 @@ function createGarageController(
       if(driven)lights.frame(p,pitch,bank)
       lights.group.position.y=height
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
-      flame.frame(p,dt)
+      flame.frame(p,dt,dynamic)
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
       if(!active&&classic){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
       const {car:body,radius}=slots[active-1]!

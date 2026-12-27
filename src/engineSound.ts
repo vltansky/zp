@@ -148,7 +148,7 @@ export function engineSound(audio:AudioContext,world?:World){
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)
       rattle.gain.setTargetAtTime(m.rattle*catchUp,t,.075)
       wobble+=dt*7.3
-      const response=input.shifting?.038:.045
+      const response=input.desktop?(input.shifting?.022:.032):(input.shifting?.038:.045)
       layers.forEach(({source,gain,rpm},i)=>{
         source.playbackRate.setTargetAtTime(m.rpm/rpm,t,response)
         const blend=m.coast*1.19

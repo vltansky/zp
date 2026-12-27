@@ -1,3 +1,4 @@
+import {steadyChase,saveSteadyChase} from './speedView.ts'
 import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
@@ -185,6 +186,7 @@ export class Controls{
   talk?:{readonly offer:string|undefined;use():void}
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
+  steady=steadyChase()
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   thumb=new Thumb(savedSteering())
   look?:{id:number;at:Point}
@@ -296,6 +298,7 @@ export class Controls{
     <label>Нік у грі<input class="nick" id="nickname" maxlength="20" placeholder="Гість" autocomplete="off"></label>
     <h4>Графіка</h4>
     <label>Якість і тіні<select id="quality"><option>Низька</option><option selected>Середня</option><option>Висока</option></select></label>
+    ${this.touch?'':'<label>Стабільна камера за авто<input type="checkbox" id="steadyChase"></label>'}
     <label id="hudOption">Повний інтерфейс<input id="fullHud" type="checkbox"></label>
     <label id="fullOption">Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
     <details id="homeScreen" hidden><summary>Грати без панелі Safari</summary>
@@ -806,6 +809,11 @@ export class Controls{
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
     const look=el<HTMLInputElement>('sensitivity')
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
+    if(!this.touch){
+      const steady=el<HTMLInputElement>('steadyChase')
+      steady.checked=this.steady
+      steady.onchange=()=>saveSteadyChase(this.steady=steady.checked)
+    }
     const wheel=el<HTMLInputElement>('steering')
     wheel.oninput=()=>saveSteering(this.thumb.sensitivity=steeringScale(wheel.valueAsNumber))
     const haptics=el<HTMLInputElement>('haptics')
@@ -1430,13 +1438,13 @@ export class Controls{
         try{navigator.vibrate?.(14)}catch{/* Vibration can be disabled by the host. */}
       }
     }
-    this.engine?.frame({model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
+    this.engine?.frame({desktop:!this.touch,model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),
       drive:p.drive,audible:!this.paused&&!this.photo.active&&!sound.muted},dt)
     this.whoosh??=p.tank.active?nitroSound():undefined
-    this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted)
+    this.whoosh?.frame(p.drive?p.tank.boost:0,p.tank.active&&p.drive,!this.paused&&!this.photo.active&&!sound.muted,!this.touch)
     if(this.photo.active){
       this.ambience?.frame(p,[],this.sky.hour,false,false)
       this.photo.frame(p,dt,f,s,fast);return
@@ -1455,7 +1463,7 @@ export class Controls{
     if(this.clubAction!==p.clubAction||this.swimming!==!!p.swim)this.mode()
     this.last=now
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
-      audible)
+      audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars)
     ride.hidden=!car

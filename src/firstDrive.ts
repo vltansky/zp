@@ -1,3 +1,4 @@
+import {SpeedView,steadyChase} from './speedView.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {arrivalFraming} from './arrivalFraming.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
@@ -112,6 +113,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   let look:PointerEvent|undefined
   let lens=view?.fov??62
   const touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
+  const speedView=new SpeedView()
+  const dynamicChase=!touch&&!walking&&!steadyChase()&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
   const {keys}=early
   const thumb=new Thumb(savedSteering()),held=new Map<number,string>()
@@ -219,7 +222,10 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     }
     else if(textures){
       const direction=p.rear?-1:1
-      camera.position.set(p.x-6*dx*direction,p.y+3,p.z-6*dz*direction)
+      const chase=dynamicChase&&!p.rear&&p.drive
+      speedView.frame(camera,p,dt,chase)
+      const distance=(6+speedView.pull)*direction
+      camera.position.set(p.x-distance*dx,p.y+(chase?2.6:3),p.z-distance*dz)
       camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
       shot.frame(camera,p,revealed?dt:0)
       // Keep leaf cards edge-on to the camera out of the overhead view.

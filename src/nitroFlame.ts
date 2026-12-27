@@ -52,7 +52,7 @@ export function nitroFlame(){
   nozzle.add(outer,core,glow)
   group.add(nozzle)
   let time=0
-  return {group,frame(p:Player,dt:number){
+  return {group,frame(p:Player,dt:number,dynamic=false){
     const b=p.drive?p.tank.boost:0
     group.visible=b>.02
     if(!group.visible)return
@@ -60,6 +60,7 @@ export function nitroFlame(){
     const [x,y,z]=tailpipes[p.model]??tailpipes[2]
     // The body sways with dive, the plume follows the bumper with it.
     nozzle.position.set(x,y-p.dive*z,z)
+    nozzle.scale.setScalar(dynamic?1+.3*b:1)
     const flicker=.82+.1*Math.sin(time*53)+.08*Math.sin(time*97+1.7)
     const pace=Math.min(1,Math.abs(p.speed)/40)
     outer.scale.set(.9+.12*Math.sin(time*71),.9+.12*Math.sin(time*67+.6),b*(1.05+1.03*pace)*flicker)

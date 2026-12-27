@@ -232,3 +232,58 @@ test('steering, speed and nitro keep a fixed chase lens, distance and horizon',(
     assert.equal(cam.fov,base)
   }
 })
+
+test('desktop chase widens with road speed and boost, then yields to other lenses',()=>{
+  const {p,cam,follow}=rig()
+  cam.fov=62
+  const drive=()=>follow(p,false,1/60,false,true)
+  p.speed=0
+  drive()
+  const rest=cam.position.clone()
+  assert.equal(cam.fov,60)
+  assert.ok(rest.y<2.7)
+  for(const [kmh,lens] of [[50,63],[100,68],[150,73]]){
+    p.speed=kmh/3.6
+    for(let i=0;i<100;i++)drive()
+    assert.ok(Math.abs(cam.fov-lens)<.01)
+  }
+  p.tank.boost=1
+  drive()
+  assert.equal(cam.fov,78)
+  assert.ok(cam.position.z>rest.z+.4)
+  p.rear=true
+  drive()
+  assert.equal(cam.fov,62)
+  p.rear=false
+  drive()
+  cam.fov=44
+  follow(p,true)
+  assert.equal(cam.fov,44)
+})
+
+test('desktop surge settles, braking closes the gap and walls still win',()=>{
+  const {p,cam,follow,wall}=rig()
+  const drive=()=>follow(p,false,1/60,false,true)
+  drive()
+  const rest=boom(cam,p)
+  p.dive=.022
+  drive()
+  const tug=boom(cam,p)
+  for(let i=0;i<90;i++)drive()
+  assert.ok(tug>boom(cam,p)+.25&&boom(cam,p)>rest)
+  p.dive=-.03
+  drive()
+  assert.ok(boom(cam,p)<rest-.3)
+  wall(3)
+  p.tank.boost=1
+  drive()
+  assert.ok(cam.position.z<=3)
+  wall(Infinity)
+  follow(p,false,1/60,false,false)
+  assert.equal(cam.fov,62)
+  const stable=rig(true)
+  stable.p.tank.boost=1
+  const original=stable.cam.fov
+  stable.follow(stable.p,false,1/60,false,true)
+  assert.equal(stable.cam.fov,original)
+})

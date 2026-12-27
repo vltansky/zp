@@ -204,3 +204,15 @@ test('lateral slip raises tyre pitch at equal skid, high revs open the intake',(
   assert.ok(mix({...turn,side:-5}).squealBand>mix(turn).squealBand)
   assert.ok(mix({...turn,throttle:1}).intake>mix({...turn,speed:17,throttle:1}).intake)
 })
+
+test('desktop motor emphasises throttle, shift cuts and high speed air without lifting idle',()=>{
+  const run={speed:30,gear:4,throttle:1}
+  const desktop=mix({...run,desktop:true}),normal=mix(run)
+  assert.equal(mix({desktop:true}).level,mix({}).level)
+  assert.equal(desktop.rpm,normal.rpm)
+  assert.ok(desktop.level>normal.level&&desktop.intake>normal.intake)
+  assert.ok(desktop.wind>normal.wind&&mix({desktop:true,speed:45}).wind>desktop.wind)
+  assert.equal(mix({...run,desktop:true,shifting:true}).level,mix({...run,shifting:true}).level)
+  const muted=mix({...run,desktop:true,audible:false})
+  assert.equal(muted.wind+muted.level+muted.intake,0)
+})

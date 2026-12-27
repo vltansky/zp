@@ -1,3 +1,4 @@
+import {SpeedView} from './speedView.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clamp} from './geography.ts'
@@ -103,6 +104,7 @@ function roadRide(){
 }
 
 export function followCamera(camera:T.PerspectiveCamera,still=false){
+  const speedView=new SpeedView()
   const bob=gait(),dip=landingDip(),ride=roadRide(),hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
   let strolling=false,sitting=0
@@ -110,7 +112,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false,time=0,lastReset=-1
   // A minibus is a metre taller than a car and longer behind the wheel.
-  return (p:Player,fixed:boolean,dt=1/60,minibus=false)=>{
+  return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false)=>{
     const framed=firstPerson(p,fixed)
     // Smooth the chassis heading only. Mouse look, rear view, and
     // teleports stay immediate and the wall test runs on the final ray.
@@ -122,6 +124,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
+    const chase=dynamic&&!still&&!framed&&!minibus&&!p.rear
+    speedView.frame(camera,p,dt,chase,reset)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
     const hit=hits(p.impact)
     if(hit)struck=hit
@@ -146,11 +150,10 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       return true
     }
 
-    // Keep the horizon, lens and boom steady through acceleration, nitro
-    // and steering. Still retract for walls and follow manual camera input.
+    // Apply the lower chase position before the wall and road sweep.
     time+=dt
-    const boom=minibus?9.2:6.85
-    const elevation=clamp(.265-p.pitch*.68,.12,1.12)
+    const boom=minibus?9.2:6.85+speedView.pull
+    const elevation=clamp((chase?.205:.265)-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
     offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
     // Handling already smooths load transfer. Keep the lag along the car
