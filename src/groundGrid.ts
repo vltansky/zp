@@ -417,7 +417,10 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     g.fillStyle=asphalt?'#00d810':'#003cae';g.fillRect(-width/2-pad.end,-depth/2-pad.back,width+2*pad.end,depth+pad.back+pad.front)
     const gap=kerbGap(w,r,depth)
     if(gap){
-      g.fillStyle=asphalt?'#00d810':'#0028c1';g.fillRect(-width*.48,0,width*.96,gap)
+      // At one metre per texel the outer waiting slot can fall in a grass
+      // pixel. Keep the apron’s full paved width up to the kerb at this LOD.
+      const half=lod===2&&r.kind==='bus_stop'?width/2+pad.end:width*.48
+      g.fillStyle=asphalt?'#00d810':'#0028c1';g.fillRect(-half,0,2*half,gap)
     }
     g.restore()
   }
@@ -465,6 +468,18 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       line(r.w+.28,'#390020')
     }
   })
+  // Paint loose shoulders before shop paths so dirt cannot sever the last
+  // metre to a service road. The asphalt pass still owns the carriageway.
+  for(const r of cell.roads){
+    if(r.bridge||r.footway||!isDrive(r)||closeRoads.has(r.id)||asphaltProfile(r)!=='yard')continue
+    g.beginPath();pointPath(g,r.p)
+    const verge=random(Math.imul(r.id,0x85ebca6b))
+    line(r.w+.36,'#430e00')
+    g.setLineDash([.8+verge()*3,2+verge()*6,1+verge()*5,4+verge()*8])
+    g.lineDashOffset=verge()*17
+    line(r.w+.66+verge()*.46,'#510b00')
+    g.setLineDash([]);g.lineDashOffset=0
+  }
   paintShops(g,w,cell,lod)
   // Include adjacent owners so terrace paving crosses the texture gutter.
   const layout=avenueLayout(w)
@@ -543,16 +558,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
         pointPath(g,blockSidewalk(r,dir))
         line(2.19,'#460011');line(1.56,'#0a00a7')
       }
-    }else if(asphaltProfile(r)==='yard'){
-      // Dirt pushed out past the asphalt in short pull-offs. Paint before
-      // all vehicle cores so it cannot run across a joining carriageway.
-      const verge=random(Math.imul(r.id,0x85ebca6b))
-      line(width+.36,'#430e00')
-      g.setLineDash([.8+verge()*3,2+verge()*6,1+verge()*5,4+verge()*8])
-      g.lineDashOffset=verge()*17
-      line(width+.66+verge()*.46,'#510b00')
-      g.setLineDash([]);g.lineDashOffset=0
-    }else if(width>4&&r.type!=='service'&&!looseRoad(r)){
+    }else if(width>4&&r.type!=='service'&&asphaltProfile(r)!=='yard'&&!looseRoad(r)){
       line(width+.56,'#000077');line(width+.35,'#0000f8')
     }
   }
