@@ -1,7 +1,7 @@
 import {chornaFaces} from '../src/khortytsia/chornaFaces.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {cliffFaces,quarryFaces} from '../src/cliffFaces.ts'
+import {bankFaces,cliffFaces,quarryFaces} from '../src/cliffFaces.ts'
 
 test('each cliff profile has a recessed dark joint between two exposed faces',()=>{
   for(const g of [...cliffFaces,...quarryFaces]){
@@ -23,7 +23,7 @@ test('each cliff profile has a recessed dark joint between two exposed faces',()
 })
 
 test('cliff meshes stay closed within the triangle budget per formation',()=>{
-  for(const g of [...cliffFaces,...quarryFaces,...chornaFaces]){
+  for(const g of [...cliffFaces,...quarryFaces,...bankFaces,...chornaFaces]){
     const p=g.getAttribute('position')
     // A Chorna buttress uses one mesh. Each older assembly uses four.
     const triangles=p.count/3
@@ -42,6 +42,27 @@ test('cliff meshes stay closed within the triangle budget per formation',()=>{
     for(const [edge,count] of edges){
       assert.equal(count,1)
       assert.equal(edges.get(edge.split('|').reverse().join('|')),1)
+    }
+  }
+})
+
+test('beach blocks have a finer, lighter joint than the high cliff profiles',()=>{
+  for(const geometry of bankFaces){
+    const positions=geometry.getAttribute('position')
+    const tones=geometry.getAttribute('color')
+    const seam=new Map<string,Set<number>>()
+    for(let i=0;i<positions.count;i++){
+      assert.ok(tones.getX(i)>.4)
+      if(tones.getX(i)>.6)continue
+      const key=positions.getX(i)+','+positions.getZ(i)
+      const heights=seam.get(key)??new Set<number>()
+      heights.add(positions.getY(i))
+      seam.set(key,heights)
+    }
+    assert.ok(seam.size>0)
+    for(const heights of seam.values()){
+      assert.equal(heights.size,2)
+      assert.ok(Math.max(...heights)-Math.min(...heights)<.013)
     }
   }
 })

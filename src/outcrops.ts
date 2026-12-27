@@ -4,7 +4,7 @@ import {shoreFinish,shoreUV} from './bedrock.ts'
 import {bowlStone} from './khortytsia/threeStacks.ts'
 import {bowlWater} from './khortytsia/bowlWater.ts'
 import {lipStones} from './khortytsia/rockLip.ts'
-import {cliffFaces,quarryFaces} from './cliffFaces.ts'
+import {bankFaces,cliffFaces,quarryFaces} from './cliffFaces.ts'
 import {graniteRidge} from './graniteRidge.ts'
 import {coinPile,ledge} from './coins.ts'
 import {carvedStone} from './stoneFigure.ts'
@@ -167,7 +167,18 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase,quarryBase,chorna} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase,quarryBase,chorna,bankDip} of cell.rocks??[]){
+    if(bankDip!==undefined){
+      // Keep the direction of fall across dry blocks and submerged tips.
+      // The upper pieces have a cross joint visible from the beach.
+      const high=height>1.25
+      const q=new T.Quaternion().setFromEuler(new T.Euler(-.14,angle,bankDip,'YXZ'))
+      const shape=high?bankFaces[Math.floor(Math.abs(x*7+z*13))%bankFaces.length]:r>1?slabs:fractured
+      batch.stamp(shape,high?ridgeMaterial:riverStone,x,y-height*.06,z,r,height,r*.89,q,
+        new T.Color(shade*1.05,shade*.96,shade*.91))
+      if(lod===0&&!w.wet(x,z))batch.shadow(x,y,z,r*2.85,r*2.25,angle)
+      continue
+    }
     if(chorna!==undefined){
       const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle)
       batch.stamp(chornaFaces[chorna],ridgeMaterial,x,14.32,z,r*1.26,y+height-14.32,r*.89,
