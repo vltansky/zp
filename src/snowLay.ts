@@ -24,7 +24,14 @@ const lay=(rough:string)=>`
       snowLay=smoothstep(.5,.74,snowFace+snowRag);
     #endif
     snowLay*=underRoof(snowAt)?0.:snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
-    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.92+.1*snowNoise(snowAt.xz*.7)),snowLay);
+    float mound=snowNoise(snowAt.xz*1.8);
+    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.83+.19*mound),snowLay);
+    #if !defined(USE_CLEARCOAT) && !defined(ALPHA_TO_COVERAGE)
+      if(snowLay>0.&&length(vViewPosition)<24.){
+        vec2 slope=snowGradient(snowAt.xz*1.8)*(.18*snowLay*(1.-smoothstep(9.,24.,length(vViewPosition))));
+        normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
+      }
+    #endif
     ${rough}
   }
 }

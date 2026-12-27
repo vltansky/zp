@@ -38,11 +38,23 @@ export function untilSpring<M extends T.Material>(m:M):M{
 export const groundSnow=`
  float snowLay=0.;
  vec2 snowSlope=vec2(0.);
+ float snowWet=0.;
  {
-   float snowBroad=groundNoise(st*.19+3.),snowFine=groundNoise(st*1.7);
-   float snowRough=groundNoise(st*7.3);
+   // A shallow wind-packed surface. Offset only the powder together with
+   // its normal detail, keeping kerbs, road markings and water registered.
+   vec2 wind=vec2(.86,.51);
+   mat2 grainFrame=mat2(wind.x,-wind.y,wind.y,wind.x);
+   vec2 ridgeUV=(grainFrame*st)*vec2(.72,1.85);
+   float bank=groundNoise(ridgeUV);
+   float loose=1.-smoothstep(.12,.84,m.g+m.b+paint);
+   float depthScale=mix(.018,.065,loose)*(1.-smoothstep(8.,24.,camDist));
+   vec3 ray=cameraPosition-terrainPosition;
+   vec2 powderAt=st+ray.xz/max(abs(ray.y),.28*camDist+.01)*(bank-.5)*depthScale;
+   float snowBroad=groundNoise(st*.19+3.),snowFine=groundNoise(powderAt*1.7);
+   float snowRough=groundNoise(powderAt*7.3);
    vec3 powder=${snowPowder}*(.93+.1*snowBroad);
-   float hardWalk=smoothstep(.3,.75,m.b),carriage=smoothstep(.3,.75,m.g+paint);
+   float broken=(snowRough-.5)*.28+(snowFine-.5)*.35;
+   float hardWalk=smoothstep(.16,1.,m.b+broken*2.1+(bank-.5)*.55),carriage=smoothstep(.24,.85,m.g+paint+broken*.42);
    // Feet pack a pavement in wandering patches and leave the rest soft.
    float trod=smoothstep(.36,.66,groundNoise(st*.42+11.)*.55+snowFine*.3+snowRough*.15);
    vec3 pressed=mix(powder*.96,vec3(.52,.565,.635)*(.86+.28*snowRough),.62*trod);
@@ -54,6 +66,11 @@ export const groundSnow=`
    vec3 lane=mix(ice,mix(vec3(.17,.17,.175),diffuseColor.rgb*.8,.6),band*(.55+.3*snowRough));
    lane=mix(lane,powder*mix(.8,.97,snowRough),pile*.9);
    lane=mix(lane,mix(ice,powder,.3),1.-_fade);
+   // Sand collects on both lips of a rut. The bottom stays dark and wet.
+   float slush=smoothstep(.15,.55,band)*(1.-smoothstep(.55,.95,band));
+   lane=mix(lane,vec3(.34,.31,.275)*(.68+.58*snowRough),slush*.62+pile*.13);
+   snowWet=carriage*band*(1.-pile)*(.55+.45*snowFine);
+   lane*=1.-.34*snowWet;
    vec3 cover=mix(powder,pressed,hardWalk);
    cover=mix(cover,lane,carriage);
    snowLay=underRoof(terrainPosition)?0.:1.-smoothstep(.02,.4,water);
@@ -61,13 +78,27 @@ export const groundSnow=`
    // Soft hollows of a metre and less. They fade before they could shimmer.
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;
    if(near>0.){
-     float deep=mix(mix(1.,.55+.5*trod,hardWalk),.35+.9*pile,carriage);
+     float deep=mix(mix(1.,.72-.39*trod,hardWalk),.24+.78*pile,carriage);
+     // A cool occluded side and a pale crest keep the relief legible
+     // even when the diffuse sky supplies nearly all the light.
+     float crest=smoothstep(.16,.84,bank*.66+snowFine*.24+snowRough*.1);
+     vec3 relief=mix(vec3(.64,.71,.81),vec3(1.12,1.11,1.08),crest);
+     float contact=smoothstep(.25,1.,groundMask.a);
+     diffuseColor.rgb*=mix(vec3(1.),relief,deep*near)*mix(1.-.21*near,1.,contact);
      // Frequency-scaled derivatives. Roll off the finest relief before
      // a pixel covers a significant fraction of a clump.
      float footprint=max(length(stDx),length(stDy));
      float fine=1.-smoothstep(.018,.055,footprint);
-     snowSlope=-(.12*snowGradient(st*.9)+.16*snowGradient(st*3.7+5.)
-                  +.075*fine*snowGradient(st*13.))*deep*near;
+     // Granular crust breaks into clods along compressed paths.
+     // Filter in world units, before the grain drops below two pixels.
+     float macroGrain=smoothstep(.22,.76,snowRough*.72+snowFine*.28);
+     float crystals=1.-smoothstep(.009,.024,footprint);
+     float crust=groundNoise(powderAt*31.+snowRough*.45);
+     diffuseColor.rgb*=1.+near*(.48+.52*deep)*(
+       .36*(macroGrain-.5)*fine+.46*(crust-.5)*crystals);
+     vec2 ridge=snowGradient(ridgeUV)*vec2(.12,.30)*grainFrame;
+     snowSlope=-(ridge+.20*snowGradient(powderAt*1.7)
+                  +.28*fine*snowGradient(powderAt*7.3))*deep*near;
      // A crystal stays in its cell as the eye turns. Its glint follows
      // the half-vector and fades out before the cell becomes subpixel.
      if(riverSun.w>0.&&footprint<.024){

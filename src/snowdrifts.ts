@@ -59,6 +59,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       driftAt=position;`)
     s.fragmentShader='varying vec3 driftAt;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
+      if(underRoof(driftAt))discard;
       {
         float close=1.-smoothstep(14.,45.,length(vViewPosition));
         if(close>0.){
@@ -77,8 +78,8 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
 
   // What must stay free: doors, crossings, stops, kiosks, benches, other roads
   // and the middle of every path that people of the game walk on.
-  function clearance(mid:Point,far:number,own:Edge|undefined):Clear{
-    const paths=footPaths(world,mid,far).filter(e=>e!==own&&!(own&&(e as FootEdge).chain?.includes(own as FootEdge)))
+  function clearance(mid:Point,far:number,own:Edge|undefined,nearby=footPaths(world,mid,far)):Clear{
+    const paths=nearby.filter(e=>e!==own&&!(own&&(e as FootEdge).chain?.includes(own as FootEdge)))
     return (x,z,half)=>{
       if(world.wall(x,z,half*.6)||world.wet(x,z)||taken(x,z,half+.6))return false
       const c=world.near(x,z)
@@ -171,10 +172,11 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       finish()
     }
     function heap(x:number,z:number,r:number,high:number){
-      const rings=[0,.2,.4,.6,.8,1],around=16,base=at.length/3,y0=floor(x,z)
+      const shallow=high<.2,rings=shallow?[0,.48,1]:[0,.2,.4,.6,.8,1],around=shallow?8:16,base=at.length/3,y0=floor(x,z)
       for(const t of rings)for(let k=0;k<(t?around:1);k++){
         const a=k/around*2*Math.PI,wob=t?.7+.55*lump(x+Math.cos(a)*1.7,z+Math.sin(a)*1.7):1
-        const px=x+Math.cos(a)*r*t*wob,pz=z+Math.sin(a)*r*t*wob,edge=t===1
+        const across=Math.cos(a)*r*t*wob,along=Math.sin(a)*r*t*wob
+        const px=x+(shallow?.86*across+.24*along:across),pz=z+(shallow?-.51*across+.41*along:along),edge=t===1
         const up=high*(1-t**1.7)*(.6+.5*lump(px*1.2,pz*1.2)+.34*lump(px*2.8+7,pz*2.8))
         vertex(px,(t>.5?floor(px,pz):y0)+(edge?-.06:up),pz,edge?0:up+.06,.12*lump(px*2,pz*2))
       }
@@ -188,11 +190,13 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
           }
         }
       }
+      if(shallow){cover(into.fine,[1,2],1);cover(into.plain,[2],2);return}
       cover(into.fine,[1,2,3,4,5],1);cover(into.plain,[2,4,5],2)
       remember({x,z,half:r*.8,high})
     }
     // Most outer streets have no mapped pavement, only the strip people walk on.
-    const strips=footPaths(world,[tile.x+size/2,tile.z+size/2],size*.75).filter(e=>e.source==='verge'||e.source==='block')
+    const middle:Point=[tile.x+size/2,tile.z+size/2],paths=footPaths(world,middle,size*.75)
+    const strips=paths.filter(e=>e.source==='verge'||e.source==='block')
     yield
     for(const e of [...cell.edges,...strips]){
       const mx=(e.a[0]+e.b[0])/2,mz=(e.a[1]+e.b[1])/2
@@ -226,6 +230,15 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     for(const d of cell.details)if(d.kind==='waste_disposal'&&mine(...d.p[0])){
       const place=frame(d),[x,z]=place(4.6,0)
       if(clearance([x,z],6,undefined)(x,z,1.7))heap(x,z,1.9,1.25)
+    }
+    // Low wind lips break up open ground. Keep them out of travel lanes
+    // and below wading depth. Reuse the tile's path search and LOD mesh.
+    const free=clearance(middle,size*.75,undefined,paths)
+    for(let i=0;i<(device.mobile?32:64);i++){
+      const x=tile.x+4+(size-8)*lattice(tile.x+i,tile.z+41),z=tile.z+4+(size-8)*lattice(tile.x-17,tile.z+i)
+      const r=1.25+lump(x,z)*1.4
+      if(free(x,z,r*1.26))heap(x,z,r,.07+.12*lump(x+5,z))
+      if(i%4===3)yield
     }
     if(!at.length)return
     tile.patches=[...patches.values()]

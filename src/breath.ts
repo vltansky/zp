@@ -1,17 +1,20 @@
 import * as T from 'three'
+import {snowRooms,snowShelter} from './snowShelter.ts'
+import {snowRule} from './snowCover.ts'
 import {rainBlend} from './rain.ts'
 
 // Frost makes breath and exhaust visible. One small ring of soft puffs serves
 // the player, the people around and the cars; nothing is allocated per puff.
-const slots=72
-export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust';pace:number}
+const slots=96
+export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch';pace:number;track?:number}
 
 export class Breath{
   readonly group=new T.Group()
   private geometry=new T.InstancedBufferGeometry()
   private from=new T.InstancedBufferAttribute(new Float32Array(slots*4).fill(-99),4).setUsage(T.DynamicDrawUsage)
   private push=new T.InstancedBufferAttribute(new Float32Array(slots*4),4).setUsage(T.DynamicDrawUsage)
-  private uniforms={clock:{value:0},tint:{value:new T.Color()}}
+  private powder=new T.InstancedBufferAttribute(new Float32Array(slots),1).setUsage(T.DynamicDrawUsage)
+  private uniforms={snowRooms,snowRule,clock:{value:0},tint:{value:new T.Color()}}
   private next=new WeakMap<object,number>()
   private cursor=0
   private seconds=0
@@ -20,21 +23,35 @@ export class Breath{
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
     g.setIndex([0,1,2,2,1,3])
     g.setAttribute('from',this.from);g.setAttribute('push',this.push)
+    g.setAttribute('powder',this.powder)
     g.instanceCount=slots
     const m=new T.ShaderMaterial({...rainBlend,uniforms:this.uniforms,vertexShader:`
+      ${snowShelter}
+      attribute float powder;
       attribute vec4 from,push;
       uniform float clock;
       varying vec2 st;varying float thin;
       void main(){
         // push.w is the life in seconds; exhaust lives and spreads longer.
+        gl_Position=vec4(2.,2.,2.,1.);
+        if(push.w<=0.)return;
         float age=(clock-from.w)/push.w;
+        if(age<0.||age>=1.)return;
         st=position.xy;
         vec3 at=from.xyz+push.xyz*(1.-exp(-2.6*age))+vec3(-.12,.16,.08)*age*push.w;
         float size=mix(.035,.17,sqrt(max(age,0.)))*push.w/1.5;
         thin=(1.-age)*(1.-age)*smoothstep(0.,.08,age)*smoothstep(.25,.7,length(cameraPosition-at));
+        vec2 radius=vec2(size);
+        if(powder>0.){
+          at=from.xyz+push.xyz*age;
+          if(underRoof(at)||underRoof(from.xyz))return;
+          bool low=powder==2.;
+          radius=(low?vec2(2.4,.22):vec2(.58,.38))*(.5+age);
+          thin=(low?.38:.88)*smoothstep(0.,.16,age)*(1.-smoothstep(.18,1.,age))*smoothstep(.6,2.,length(cameraPosition-at));
+        }
         vec4 eye=viewMatrix*vec4(at,1.);
-        eye.xy+=position.xy*size;
-        gl_Position=age>=0.&&age<1.?projectionMatrix*eye:vec4(2.,2.,2.,1.);
+        eye.xy+=position.xy*radius;
+        gl_Position=projectionMatrix*eye;
       }`,fragmentShader:`
       uniform vec3 tint;
       varying vec2 st;varying float thin;
@@ -65,13 +82,23 @@ export class Breath{
       if(this.seconds<due)continue
       this.next.set(m.key,this.seconds+m.pace*(.85+.3*Math.random()))
       const s=Math.sin(m.yaw),c=-Math.cos(m.yaw),back=m.warm==='exhaust'
-      for(let k=0;k<(back?1:3);k++){
+      const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch'
+      for(let k=0;k<(spray?2:back||drift||branch?1:3);k++){
         const i=this.cursor++%slots,speed=(back?-.7:.42)*(.8+.4*Math.random())
+        this.powder.setX(i,drift?2:spray||branch?1:0)
+        if(spray||drift||branch){
+          const side=spray?(k?1:-1):0
+          this.from.setXYZW(i,m.x-c*(m.track??.7)*side,m.y,m.z+s*(m.track??.7)*side,this.seconds)
+          if(spray)this.push.setXYZW(i,-s*.78-c*.48*side,.36,-c*.78+s*.48*side,.64)
+          else if(branch)this.push.setXYZW(i,-.8,-2.3,.48,1.3)
+          else this.push.setXYZW(i,-4.2,.08,2.5,1.85)
+          continue
+        }
         this.from.setXYZW(i,m.x,m.y,m.z,this.seconds+(back?0:k*.09))
         this.push.setXYZW(i,s*speed+(Math.random()-.5)*.12,(Math.random()-.4)*.12,c*speed+(Math.random()-.5)*.12,back?2.3:1.35)
       }
       wrote=true
     }
-    if(wrote)this.from.needsUpdate=this.push.needsUpdate=true
+    if(wrote)this.powder.needsUpdate=this.from.needsUpdate=this.push.needsUpdate=true
   }
 }

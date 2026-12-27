@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {markLift,playerFleet,tracks,type Surface} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
+import {snowfall} from './wetness.ts'
 import {winter} from './season.ts'
 
 // The two rear contact patches share one fixed-size ring. Each entry
@@ -56,7 +57,7 @@ export function tyreTracks(road:Surface){
   const ends=Array.from({length:4},()=>new T.Vector3())
   const targets=Array.from({length:4},()=>new T.Vector3())
   function update(p:Player,dt:number){
-    age.value+=dt
+    age.value+=dt*(winter?1+2*snowfall.value:1)
     if(age.value-last>fade[1]&&count){count=cursor=0;mesh.visible=false;geometry.setDrawRange(0,0)}
     if(!p.drive||!(winter||p.skid)){previous=-1;return}
     const travel=Math.hypot(p.x-x,p.z-z)

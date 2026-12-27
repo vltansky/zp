@@ -15,7 +15,7 @@ export const clearHaze=(quality:number,day:number)=>1+(clearAir[quality]-1)*day
 
 export function weatherFogDensity(quality:number,weather:string,hazeScale:number){
   // Falling snow hides more of a street than rain does.
-  if(winter&&falls(weather))return weather==='Storm'?.0185:.0082
+  if(winter&&falls(weather))return weather==='Storm'?.021:.009
   return weather==='Mist'?.013:weather==='Storm'?.0072:raining(weather)?.0063:hazeByQuality[quality]*hazeScale
 }
 

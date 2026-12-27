@@ -97,3 +97,44 @@ test('the snow shader protects both café floors, the covered terrace and the pi
   assert.ok(!covered(...inHangar(-1,0),37))
   assert.equal(nearbyRoofs(world.rooms,0,0),0)
 })
+
+test('street shelter planes follow a rising deck and leave the roof and car bonnet exposed',async()=>{
+  const {nearbyRoofs,snowRooms}=await import('../src/snowShelter.ts')
+  const r={bridge:true,w:6},edge={a:[0,0],b:[20,0],len:20,r}
+  const stop={p:[[5,9]],shelterRoof:{length:4,depth:2}}
+  const cell={edges:[edge],details:[stop],parked:[{x:5,z:5,dx:1,dz:0}]}
+  const w={rooms:new Map(),cells:new Map([[0,cell],[-1,cell]]),height:()=>0,
+    bridges:new Map([[r,[5,9]]]),deck:(_:unknown,t:number)=>5+t*4} as unknown as InstanceType<typeof World>
+  assert.equal(nearbyRoofs(w.rooms,5,1),0)
+  const count=nearbyRoofs(w.rooms,5,1,w),p=snowRooms.value
+  assert.equal(count,3)
+  function covered(x:number,z:number,y:number){
+    const gap=(i:number)=>x*p[i]+z*p[i+1]+p[i+2]
+    for(let k=0;k<20*count;k+=20){
+      if(Math.min(gap(k),gap(k+4),gap(k+8),gap(k+12))>=0&&y>=p[k+16]&&y<p[k+17]+gap(k+12)*p[k+19])return true
+    }
+    return false
+  }
+  assert.ok(covered(18,1,7)&&!covered(2,1,7)&&!covered(18,1,8.6))
+  assert.ok(covered(5,9,1)&&!covered(5,9,2.3)&&!covered(5,10.1,1))
+  assert.ok(covered(5,5,0)&&!covered(5,5,.6))
+})
+
+test('passing pedestrians leave alternating prints that fill in only in falling snow',async()=>{
+  const {footprints}=await import('../src/footprints.ts')
+  const p={world:{rooms:new Map()},x:0,y:0,z:0,vertical:0} as import('../src/motion.ts').Player
+  const w={x:0,y:0,z:0,scale:1,heading:0} as import('../src/footTraffic.ts').Person
+  const {mesh,update}=footprints(()=>0)
+  settleWetness('Clear')
+  const tick=()=>update(p,0,1,.4,[w])
+  tick();w.z=-.7;tick();w.z=-1.4;tick()
+  w.z=-7;tick();w.seated=true;w.z=-8;tick()
+  assert.equal(mesh.geometry.instanceCount,2)
+  const at=mesh.geometry.getAttribute('at')
+  assert.ok(at.getX(0)*at.getX(1)<0)
+  assert.equal(mesh.material.uniforms.deposit.value,0)
+  settleWetness('Storm')
+  tick()
+  assert.ok(mesh.material.uniforms.deposit.value>.4)
+  settleWetness('Clear')
+})

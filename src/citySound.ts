@@ -4,7 +4,7 @@ import {audioGestures} from './audioGestures.ts'
 export {audioGestures}
 import {roadWetness} from './engineMix.ts'
 import {winter} from './season.ts'
-import {damp,rainfall} from './wetness.ts'
+import {damp,rainfall,snowfall} from './wetness.ts'
 import {streetLife,wings} from './streetLife.ts'
 import {takeoffs} from './localBirds.ts'
 import {cadence,stepSurface} from './stepSound.ts'
@@ -92,7 +92,12 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       if(!playing||document.hidden||p.trip||p.drive||p.vertical!==0||!metres){step(0,0);return}
       const stairs=p.passage?.run(p.x,p.z)
       if(!step(metres,dt,stairs&&stairs.f.tread*stairSkip(metres/dt,stairs.f.tread)))return
-      const kind=stairs?'stair':p.passage?'stone':stepSurface(world,p.x,p.z)
+      let indoor=!!p.passage||winter&&!!p.inClub
+      if(winter)for(const room of world.rooms.values()){
+        const roof=room.ceiling(p.x,p.z,p.y)
+        if(roof!==undefined&&p.y<roof){indoor=true;break}
+      }
+      const kind=stairs?'stair':indoor?'stone':stepSurface(world,p.x,p.z)
       side=-side
       field.fire(footfall(kind,metres/dt,side,p.passage?0:damp.value,Math.random))
     },
@@ -109,7 +114,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       const height=Math.max(0,Math.min(1,(p.y-35)/50))
       const room=space(p.x,p.z,p.y)
       echo(p.belowStreet?1:room.reflection*(winter?.35:1))
-      const wind=gust(t,dt)
+      const wind=gust(t,dt)*(winter?room.covered?.32:1+.25*snowfall.value:1)
       const local=p.belowStreet?undefined:district.tick(t,p,items,hour,rain,wind)
       wet=roadWetness(wet,rain?1:damp.value,dt)
       const canopy=rainfall.value>0&&world.near(p.x,p.z).details.some(o=>underCanopy(o,p.x,p.z))

@@ -1,4 +1,8 @@
-import type {World} from './geography.ts'
+import {isReleased,released} from './looseCars.ts'
+import {key,size} from './grid.ts'
+import {bayWidth,platform,shelterSize} from './platforms.ts'
+import type {Point} from './types.ts'
+import type {Cell,Edge,World} from './geography.ts'
 import type {Shelter} from './places/place.ts'
 
 // Four inward-facing edge equations and the vertical limits of each room.
@@ -6,21 +10,66 @@ import type {Shelter} from './places/place.ts'
 const capacity=8,stride=20
 const planes=new Float32Array(capacity*stride)
 export const snowRooms={value:planes}
-let source:World['rooms']|undefined,known=-1
-let roofs:Shelter[]=[]
+let source:World['rooms']|undefined,known=-1,loose=0
+let roofs:Shelter[]=[],map:World|undefined
 let lastX=Infinity,lastZ=Infinity,active=0
 
-export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number){
+// Reuse the streamed map footprints instead of rendering a second depth pass.
+// The fixed uniform budget goes to interiors first, then nearby roofs.
+type Cover=Shelter&{grade?:number}
+function streetRoofs(w:World,x:number,z:number){
+  const list:(Cover&{distance:number})[]=[],seen=new Set<Edge>(),details=new Set<Cell['details'][number]>()
+  function add(cx:number,cz:number,u:number,v:number,l:number,d:number,floor:number,roof:number,grade=0){
+    const distance=Math.hypot(Math.max(0,Math.abs((x-cx)*u+(z-cz)*v)-l),Math.max(0,Math.abs((z-cz)*u-(x-cx)*v)-d))
+    if(distance>46)return
+    const corner=(a:number,b:number):Point=>[cx+a*u-b*v,cz+a*v+b*u]
+    list.push({distance,floor,roof,grade,corners:[corner(-l,-d),corner(l,-d),corner(l,d),corner(-l,d)]})
+  }
+  for(let i=Math.floor((x-56)/size);i<=Math.floor((x+56)/size);i++){
+    for(let j=Math.floor((z-56)/size);j<=Math.floor((z+56)/size);j++){
+      const cell=w.cells.get(key(i,j))
+      if(!cell)continue
+      for(const r of cell.details){
+        if(details.has(r))continue
+        if(!r.portal&&!r.shelterRoof&&r.kind!=='shelter'&&!(r.kind==='bus_stop'&&r.stop?.shelter))continue
+        details.add(r)
+        const [cx,cz]=r.p[0],a=r.angle??0,u=Math.cos(a),v=Math.sin(a)
+        const spec=platform(r.id),offset=spec||r.portal||r.shelterRoof?0:.08
+        const roof=r.portal??r.shelterRoof??(spec?{length:bayWidth*spec.bays,depth:2.16}:shelterSize(r))
+        const y=w.height(cx,cz)
+        add(cx-v*offset,cz+u*offset,u,v,roof.length/2,roof.depth/2,y-.4,y+2.25)
+      }
+      for(const e of cell.edges){
+        if(!e.r.bridge||!e.len||seen.has(e)||!w.bridges.has(e.r)&&!w.deckProfiles.has(e.r))continue
+        seen.add(e)
+        const [ax,az]=e.a,[bx,bz]=e.b,a=w.deck(e,0),b=w.deck(e,1)
+        add((ax+bx)/2,(az+bz)/2,(bx-ax)/e.len,(bz-az)/e.len,e.len/2,e.r.w/2,Math.min(a,b)-80,a-.18,(b-a)/e.len)
+      }
+    }
+  }
+
+  // A car shields the ground, but its bonnet and roof still collect powder.
+  const cars=w.cells.get(key(Math.floor(x/size),Math.floor(z/size)))?.parked??[]
+  for(const car of cars){
+    if(Math.hypot(car.x-x,car.z-z)>14||isReleased(car.x,car.z))continue
+    const y=w.height(car.x,car.z)
+    add(car.x,car.z,car.dx,car.dz,1.86,.79,y-.35,y+.41)
+  }
+  return list.sort((a,b)=>a.distance-b.distance)
+}
+
+export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,world?:World){
   if(!rooms)return 0
-  if(source!==rooms||known!==rooms.size){
-    source=rooms;known=rooms.size
+  if(map!==world||source!==rooms||known!==rooms.size){
+    map=world;source=rooms;known=rooms.size
     roofs=Array.from(rooms.values()).flatMap(room=>room.shelters??[])
-  }else if(Math.abs(lastX-x)<32&&Math.abs(lastZ-z)<32)return active
-  lastX=x;lastZ=z
+  }else if(loose===released.size&&Math.abs(lastX-x)<6&&Math.abs(lastZ-z)<6)return active
+  loose=released.size;lastX=x;lastZ=z
   let count=0
-  for(const {corners,floor,roof,slope=0} of roofs){
+  const selected:Cover[]=world?[...roofs,...streetRoofs(world,x,z)]:roofs
+  for(const {corners,floor,roof,slope=0,grade} of selected){
     const [cx,cz]=corners[0]
-    if(Math.abs(cx-x)>220||Math.abs(cz-z)>220)continue
+    if(grade===undefined&&(Math.abs(cx-x)>220||Math.abs(cz-z)>220))continue
     const start=count++*stride
     for(let i=0;i<4;i++){
       const [a,b]=corners[i],[c,d]=corners[(i+1)%4],[u,v]=corners[(i+2)%4]
@@ -28,7 +77,7 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number){
       const nx=(b-d)*scale,nz=(c-a)*scale,k=start+4*i
       planes[k]=nx;planes[k+1]=nz;planes[k+2]=-nx*a-nz*b
     }
-    planes[start+16]=floor-.25;planes[start+17]=roof-.025;planes[start+18]=slope
+    planes[start+16]=floor-.25;planes[start+17]=roof-.025;planes[start+18]=slope;planes[start+19]=grade??0
     if(count===capacity)break
   }
   active=count
@@ -41,11 +90,13 @@ uniform vec4 snowRooms[${capacity*5}];
 bool underRoof(vec3 p){
   for(int i=0;i<int(snowRule.z);i++){
     int k=5*i;
-    vec3 limits=snowRooms[k+4].xyz;
+    vec4 limits=snowRooms[k+4];
+    if(p.y<limits.x)continue;
     vec3 q=vec3(p.xz,1.);
     float side=min(dot(q,snowRooms[k].xyz),dot(q,snowRooms[k+2].xyz));
-    float endGap=min(dot(q,snowRooms[k+1].xyz),dot(q,snowRooms[k+3].xyz));
-    if(min(side,endGap)>=-.015 && p.y>=limits.x && p.y<limits.y+side*limits.z)return true;
+    float along=dot(q,snowRooms[k+3].xyz);
+    float endGap=min(dot(q,snowRooms[k+1].xyz),along);
+    if(min(side,endGap)>=-.015 && p.y<limits.y+side*limits.z+along*limits.w)return true;
   }
   return false;
 }

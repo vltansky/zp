@@ -3,7 +3,8 @@ import {Breath,type Mouth} from './breath.ts'
 import {footprints} from './footprints.ts'
 import type {Person} from './footTraffic.ts'
 import type {Player} from './motion.ts'
-import type {Surface} from './vehiclePose.ts'
+import {snowfall} from './wetness.ts'
+import {playerFleet,tracks,type Surface} from './vehiclePose.ts'
 
 type Car={x:number;z:number;u:number;v:number}
 const hear=15
@@ -14,16 +15,45 @@ export function winterStreet(ground:Surface){
   group.add(prints.mesh,breath.group)
   const own:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'breath',pace:3},pipe:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'exhaust',pace:.16}
   const other:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'breath',pace:3.2}
+  const dust:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'spray',pace:.1}
+  const drift:Mouth={...dust,key:{},warm:'drift',pace:.72},branch:Mouth={...dust,key:{},warm:'branch',pace:2.8}
+  let gust=0
   function* mouths(p:Player,moved:number,heading:number,seen:boolean,people:readonly Person[],cars:readonly Car[]):Generator<Mouth>{
     if(p.drive){
       const s=Math.sin(p.yaw),c=-Math.cos(p.yaw)
       pipe.x=p.x-s*1.95+c*.45;pipe.z=p.z-c*1.95-s*.45;pipe.y=p.y+.3;pipe.yaw=p.yaw
       yield pipe
+      if(p.speed>3&&!p.belowStreet){
+        const [,rear,track]=tracks[playerFleet[p.model]]
+        dust.track=track
+        dust.x=p.x-s*rear;dust.z=p.z-c*rear;dust.y=p.y+.12;dust.yaw=p.yaw
+        dust.pace=Math.max(.075,.65/p.speed)
+        yield dust
+      }
     }else if(!p.trip&&!p.inClub&&!p.passage&&!p.swim&&!p.craft?.active){
       const yaw=seen?heading:p.yaw,ahead=seen?.16:.34
       own.x=p.x+Math.sin(yaw)*ahead;own.z=p.z-Math.cos(yaw)*ahead;own.y=p.y+(seen?1.6:1.52)
       own.yaw=yaw;own.pace=moved>.05?1.5:3
       yield own
+    }
+    if(snowfall.value>.2&&!p.belowStreet&&!p.inClub&&!p.passage&&!p.swim&&!p.craft?.active){
+      // Sample terrain and nearby trees only once per gust.
+      if(gust<=0){
+        gust=1.35/snowfall.value
+        drift.x=p.x+Math.random()*20-8;drift.z=p.z+Math.random()*20-11
+        drift.y=ground(drift.x,drift.z,p.y)+.14
+        // Don't blow a flat ribbon out over a drop or through a wall.
+        const end=ground(drift.x-4.2,drift.z+2.5,p.y)
+        if(Math.abs(end+.14-drift.y)>.25||p.world.wall(drift.x-2.1,drift.z+1.25,2.5)||p.world.wet(drift.x,drift.z))drift.y=-Infinity
+        const tree=p.world.near(p.x,p.z).items.find(t=>t.type==='tree'&&Math.hypot(t.p[0]-p.x,t.p[1]-p.z)<13)
+        branch.y=-Infinity
+        if(tree){
+          branch.x=tree.p[0]+.65;branch.z=tree.p[1]
+          branch.y=ground(branch.x,branch.z,p.y)+3.2
+        }
+      }
+      if(Number.isFinite(drift.y))yield drift
+      if(Number.isFinite(branch.y))yield branch
     }
     for(const w of people){
       if(Math.abs(w.x-p.x)>hear||Math.abs(w.z-p.z)>hear)continue
@@ -40,7 +70,8 @@ export function winterStreet(ground:Surface){
   }
   return {group,
     frame(p:Player,dt:number,moved:number,heading:number,light:number,seen:boolean,people:readonly Person[],cars:readonly Car[]){
-      prints.update(p,moved,seen?heading:p.yaw,dt)
+      gust-=dt
+      prints.update(p,moved,seen?heading:p.yaw,dt,people)
       breath.frame(dt,light,mouths(p,moved,heading,seen,people,cars))
     }}
 }

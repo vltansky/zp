@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {snowfall} from './wetness.ts'
 import type {Batch} from './street.ts'
 
 // Low fixtures reuse a slot in the four-light pool at a lower intensity.
@@ -31,7 +32,7 @@ const facing=new T.Quaternion()
 // a pixel floor so a distant lens does not blink out between samples.
 export const glow=new T.ShaderMaterial({
   transparent:true,depthWrite:false,...lightBlend,
-  uniforms:{nightPower},
+  uniforms:{nightPower,snowfall},
   vertexShader:`
     varying vec2 disk;
     varying float attenuation;
@@ -46,13 +47,13 @@ export const glow=new T.ShaderMaterial({
       gl_Position=projectionMatrix*p;
     }`,
   fragmentShader:`
-    uniform float nightPower;
+    uniform float nightPower,snowfall;
     varying vec2 disk;
     varying float attenuation;
     void main(){
       float r=dot(disk,disk);
       if(r>1.)discard;
-      vec3 halo=vec3(1.,.34,.064)*(.045*exp(-4.*r)+.37*exp(-26.*r));
+      vec3 halo=vec3(1.,.34,.064)*((.045+.062*snowfall)*exp(-4.*r)+.37*exp(-26.*r));
       vec3 lamp=vec3(1.,.76,.36)*5.*exp(-195.*r);
       gl_FragColor=vec4((lamp+halo)*nightPower*attenuation,1.);
       #include <colorspace_fragment>

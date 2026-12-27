@@ -662,7 +662,7 @@ ${pavingYears}
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
  roughnessFactor=mix(mix(pavingFinish,.64-.12*damp,marking),.12,water);
  ${puddleSurface(true)}
- ${winter?'roughnessFactor=mix(roughnessFactor,mix(.93,.62,smoothstep(.3,.75,m.g+paint)*(1.-.5*snowLay*_wear.g)),snowLay);':''}`)
+ ${winter?'roughnessFactor=mix(roughnessFactor,mix(.93,.6-.39*snowWet,smoothstep(.3,.75,m.g+paint)*(1.-.5*snowLay*_wear.g)),snowLay);':''}`)
       .replace('#include <opaque_fragment>',`#include <opaque_fragment>
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.

@@ -64,7 +64,11 @@ export class Snowfall{
         p.xz+=vec2(sin(a),cos(a*.83+position.z*19.))*(.24+.2*storm);
         // Flutter changes the descent without losing the world-space wrap.
         float flutter=sin(a*1.37+position.y*31.);
-        p.y+=.19*flutter;
+        // Neighbouring flakes turn in the same eddy. Anchor the phase
+        // to the street so a turn of the camera never steers the wind.
+        float eddy=sin(dot(cameraPosition.xz+p.xz,vec2(.39,.62))+clock*.85);
+        p.xz+=vec2(.32,.51)*eddy*(.36+storm);
+        p.y+=.19*flutter+eddy*(.07+.21*storm);
         vec3 eye=mat3(viewMatrix)*p;
         if(eye.z>=0.)return;
         vec4 clip=projectionMatrix*vec4(eye,1.);
@@ -77,14 +81,16 @@ export class Snowfall{
         // Tumbling clumps show a changing profile. Keep distant crystals soft.
         size*=.91+.13*flutter;
         float pixel=2.*clip.w/(height*abs(projectionMatrix[1][1]));
-        float shown=max(size,pixel*.76);
+        float focus=smoothstep(.4,1.9,reach);
+        float shown=max(size*mix(1.8,1.,focus),pixel*.76);
+        fade*=mix(.48,1.,focus)*(.87+.13*eddy);
         vec3 inside=p-shellAt;
         vec2 local=abs(vec2(inside.x*shell.x+inside.z*shell.y,inside.z*shell.x-inside.x*shell.y));
         if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)return;
         if(underRoof(cameraPosition+p))return;
         vec3 lit=nearLight(cameraPosition+p);
         float glow=max(lit.r,lit.b);
-        tone=vec4(tint+lit*1.15,fade*min(1.,1.5*size/shown+.16)*clamp(body+glow*.4,0.,1.));
+        tone=vec4(tint+lit*1.48,fade*min(1.,1.5*size/shown+.16)*clamp(body+glow*.4,0.,1.));
         vec3 run=mat3(viewMatrix)*streak;
         // The shutter smears it along its way past the camera.
         run+=mat3(viewMatrix)*vec3(cos(a),0.,-.83*sin(a*.83+position.z*19.))*.005;

@@ -29,8 +29,11 @@ export function roadStep(r:Road){
 }
 
 export function stepSurface(w:World,x:number,z:number){
-  if(winter)return 'snow'
   const {edge,d}=w.street(x,z)
+  if(winter){
+    if(edge&&d<=edge.r.w/2)return roadStep(edge.r)==='asphalt'?'slush':'packed'
+    return paved(x,z)||onPaving(pavement(w,w.near(x,z)).walks,x,z)?'packed':'snow'
+  }
   if(edge&&d<=edge.r.w/2)return roadStep(edge.r)
   const cell=w.near(x,z)
   if(paved(x,z)||onPaving(pavement(w,cell).walks,x,z)||
@@ -43,5 +46,5 @@ export function stepSurface(w:World,x:number,z:number){
 // These are synthesized impressions, not recordings of particular sites.
 export const scuff={
   grass:[2800,.038,.18],soil:[790,.058,.14],gravel:[3600,.071,.15],
-  stone:[1650,.084,.093],snow:[2350,.062,.17],stair:[1120,.106,.15],metal:[3100,.085,.13],asphalt:[930,.085,.11]
+  stone:[1650,.084,.093],snow:[2350,.062,.17],packed:[2950,.054,.1],slush:[1080,.076,.145],stair:[1120,.106,.15],metal:[3100,.085,.13],asphalt:[930,.085,.11]
 } as const
