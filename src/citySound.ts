@@ -40,7 +40,7 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
   const sources=soundSources(world,trees),around=surroundings(world)
   let field
   try{field=await soundField(audio)}catch(error){void audio.close();throw error}
-  const loudness=winter?.64:.82
+  const loudness=winter?.32:.41
   const master=audio.createGain()
   master.gain.value=0
   if(winter){

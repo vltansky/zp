@@ -519,3 +519,11 @@ test('footfalls alternate subtly, compress on a run and add wet contact on hard 
     assert.ok(balance>.7&&balance<1.43)
   }
 })
+
+test('even running on wet stairs keeps a soft onset and subdued contacts',()=>{
+  for(const kind of ['stair','metal','stone','asphalt','snow','gravel','packed','grass','soil','slush'] as const){
+    const steps=footfall(kind,4.5,1,1,()=>1)
+    for(let i=0;i<steps.length;i+=shotStride)assert.ok(steps[i+shot.level]<.16,kind)
+    assert.ok(steps[shot.attack]>=.01&&steps[shotStride+shot.attack]>=.01,kind)
+  }
+})

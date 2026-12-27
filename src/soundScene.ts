@@ -413,7 +413,7 @@ export const brakeHiss=(car:Vehicle,random:Random=Math.random)=>
 export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:number,random:Random){
   const [frequency,gain,length]=scuff[kind]
   const run=Math.max(0,Math.min(1,(speed-1.7)/2.6))
-  const weight=gain*(.72+.28*Math.min(1,speed/1.7)+.32*run)*(.93+.14*random())
+  const weight=.35*gain*(.72+.28*Math.min(1,speed/1.7)+.32*run)*(.93+.14*random())
   const pitch=.91+.18*random(),angle=side*.16
   const soft=kind==='grass'||kind==='soil'||kind==='snow'||kind==='slush'
   const heel=(soft?112:kind==='stair'?190:158)*pitch
@@ -423,8 +423,8 @@ export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:nu
   const contact=(delay:number,level:number,from:number,to:number,span:number,q=1,attack=.005)=>
     ({...hiss(delay,angle,1,weight*level,from,to,span,q,attack),mode:mode.head,street:0})
   const list=[
-    contact(0,soft?2:2.85,heel,heel*.63,.125-.025*run,1,soft?.014:.005),
-    contact(toe*.2,1.65,frequency*pitch,frequency*.6,length,kind==='metal'?6:1,soft?.018:.004),
+    contact(0,soft?2:2.85,heel,heel*.63,.125-.025*run,1,.014),
+    contact(toe*.2,1.65,frequency*pitch,frequency*.6,length,kind==='metal'?6:1,soft?.018:.012),
     contact(toe,soft?1.55:1.12,frequency*.74*pitch,frequency*.38,length*1.15,.85,.012)
   ]
   if(kind==='slush'){
