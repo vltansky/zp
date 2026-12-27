@@ -390,3 +390,45 @@ test('Dubovyi rises toward its north end, with dry breaks in the low southern sh
     assert.ok(!w.wet(x,z)&&!w.wall(x,z,.32),'open southern incline at '+[x,z])
   }
 })
+
+function lazniShelves(){
+  return w.city.rockShelves!.filter(([[x,z]])=>x>=-3484&&x<=-3400&&z< -1200)
+}
+
+test('Lazni has solid broken steps between the high face and the low water lip',()=>{
+  const reach=lazniShelves()
+  assert.equal(reach.length,3)
+  for(const arc of reach){
+    const stones=new Set(arc.flatMap(([x,z])=>w.near(x,z).rocks??[]))
+    const steps=[...stones].filter(s=>s.toe&&arc.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<5))
+    assert.ok(steps.some(s=>s.height>1.6),'missing upper blocks at '+arc[0])
+    assert.ok(steps.some(s=>s.height<1.2),'missing treads at '+arc[0])
+    for(const s of steps){
+      assert.ok(!w.wet(s.x,s.z)&&!w.pierAt(s.x,s.z))
+      assert.ok(w.near(s.x,s.z).boulders?.includes(s))
+      assert.ok(w.wall(s.x,s.z,.25))
+      assert.ok(s.y<=w.height(s.x,s.z)&&s.y+s.height>w.height(s.x,s.z)+.4)
+      assert.ok(arc.every(([x,z])=>Math.hypot(s.x-x,s.z-z)>.76*s.r+.55))
+    }
+  }
+})
+
+test('a walker can round the loose boulder and stay on dry granite at Lazni',()=>{
+  const walker=new Player(w)
+  walker.y=14.5
+  const arcs=lazniShelves()
+  for(const p of arcs){
+    const [x,z]=p[0],[u,v]=p.at(-1)!
+    const yaw=Math.atan2(v-z,x-u)
+    for(let i=1;i<p.length;i++){
+      const [a,b]=p[i-1],[c,d]=p[i]
+      for(let k=0;k<12;k++){
+        const east=a+(c-a)*k/12,north=b+(d-b)*k/12
+        // Step inland around the existing loose stone at the bend.
+        const offset=.28+Math.max(0,2.6-.65*Math.abs(east+3450.18))
+        const px=east+offset*Math.sin(yaw),pz=north+offset*Math.cos(yaw)
+        assert.ok(walker.free(px,pz,false),`dry route blocked at ${px}, ${pz}`)
+      }
+    }
+  }
+})

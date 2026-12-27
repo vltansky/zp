@@ -1,10 +1,15 @@
 // Project the same coarse scan across terrain and separate boulders.
 // The oblique projection stretches stains down the faces while keeping
 // their water marks fixed through detail switches.
-export const shoreUV='bankPoint.xz*mat2(.086,.051,-.051,.086)+bankPoint.y*vec2(.032,-.047)'
+const u='vec3(.086,.032,.051)',v='vec3(-.051,-.047,.086)'
+export const shoreUV=`vec2(dot(bankPoint,${u}),dot(bankPoint,${v}))`
 export const shoreFinish=`
- float stain=smoothstep(.083,.17,rockFleck.g);
- float crust=smoothstep(.158,.24,rockFleck.g);
+ // When a face lies along the projection ray, a single scan line
+ // stretches across it. The existing triplanar sample has no blind axis.
+ float incidence=abs(dot(bankNormal,normalize(cross(${u},${v}))));
+ float vein=mix(bankGrain,rockFleck.g,smoothstep(.08,.38,incidence));
+ float stain=smoothstep(.083,.17,vein);
+ float crust=smoothstep(.158,.24,vein);
  float dryEdge=smoothstep(14.54,14.96,bankPoint.y+.36*(stain-.74)+.14*crust);
  float bankGrey=dot(bankColor,vec3(.25,.63,.12));
  vec3 washed=mix(bankColor,vec3(bankGrey),.76)*vec3(.79,.89,.94);
@@ -35,6 +40,8 @@ export const bedrockColor=`
  mineral*=smoothstep(.15,.54,m.r)*(1.-smoothstep(.09,.47,max(m.g,m.b)));
  float lum=dot(rawRock,vec3(.25,.63,.12));
  vec3 bankPoint=terrainPosition;
+ vec3 bankNormal=faceNormal;
+ float bankGrain=rawRock.g;
  vec3 rockFleck=texture(scans,vec3(${shoreUV},5.)).rgb;
  float banding=(.39+.69*smoothstep(.033,.23,noiseVal.g+rawRock.g*.78))
     *1.17;

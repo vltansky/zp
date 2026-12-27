@@ -30,6 +30,8 @@ granite.onBeforeCompile=s=>{
     vec3 bankColor=mix(stone,vec3(dot(stone,vec3(.25,.63,.12))),.57)*.91;
     #ifdef SHORE_ROCK
       vec3 bankPoint=stonePosition;
+      vec3 bankNormal=n;
+      float bankGrain=stone.g;
       vec3 rockFleck=texture(cliffMap,vec3(${shoreUV},5.)).rgb;
       ${shoreFinish}
     #else
@@ -155,7 +157,18 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade,face} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face,toe} of cell.rocks??[]){
+    if(toe){
+      // Sink the lower section through the bench. The upper lip tips
+      // toward the river, with cross joints alternating along the ledge.
+      const phase=Math.floor(Math.abs(x*17+z*11))%cliffFaces.length
+      const roll=.36*Math.sin(x*1.7+z*.6)
+      const q=new T.Quaternion().setFromEuler(new T.Euler(-.22+roll*.46,angle,roll,'YXZ'))
+      batch.stamp(cliffFaces[phase],ridgeMaterial,x,y+height*.24,z,r,height*.89,r*.94,
+        q,new T.Color(shade,shade*.91,shade*.85))
+      if(lod===0)batch.shadow(x,y,z,r*3.1,r*2.62,angle)
+      continue
+    }
     if(face){
       const ribs=x< -3500&&z< -850
       const stairs=x> -3517&&x< -3200&&z< -1100

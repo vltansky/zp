@@ -17,3 +17,8 @@ test('bank and loose granite share a world-space wet edge without another terrai
   assert.match(shoreFinish,/bankPoint\.y/)
   assert.doesNotMatch(shoreUV+shoreFinish,/cameraPosition|gl_FragCoord|clockSec/)
 })
+
+test('edge-on shore projections fade back to the triplanar grain',()=>{
+  assert.match(shoreFinish,/abs\(dot\(bankNormal,/)
+  assert.match(shoreFinish,/mix\(bankGrain,rockFleck.g,/)
+})
