@@ -122,7 +122,7 @@ test('every continuous source class maps to a bounded voice, and beds follow wea
   const level=(scene:Scene,layer:string)=>soundVoices(listener,items,[],scene).find(v=>v.layer===layer)!.row.level!
   assert.ok(level({...city0,open:1},'wind')>level({...city0,open:0},'wind'))
   assert.ok(level({...city0,height:1},'wind')>level(city0,'wind'))
-  assert.ok(level({...city0,traffic:1},'rumble')>level({...city0,traffic:0},'rumble'))
+  assert.ok(level({...city0,traffic:1},'rumble')>level({...city0,traffic:.1},'rumble'))
   // Parked private cars are silent; a waiting bus idles.
   const parked=soundVoices(listener,items,[{x:5,z:0,speed:0},{x:6,z:0,speed:0,service:{coach:true}}] as never,city0)
   assert.deepEqual(parked.filter(v=>v.layer==='tyres'||v.layer==='transit').map(v=>v.layer),['transit'])
@@ -525,5 +525,37 @@ test('even running on wet stairs keeps a soft onset and subdued contacts',()=>{
     const steps=footfall(kind,4.5,1,1,()=>1)
     for(let i=0;i<steps.length;i+=shotStride)assert.ok(steps[i+shot.level]<.16,kind)
     assert.ok(steps[shot.attack]>=.01&&steps[shotStride+shot.attack]>=.01,kind)
+  }
+})
+
+test('calm streets lose the traffic floor and strong gusts retain their range',()=>{
+  const level=(gust:number,traffic:number,layer:string)=>soundVoices(listener,[],[],{...city0,gust,traffic})
+    .find(v=>v.layer===layer)?.row.level??0
+  assert.equal(level(.2,0,'rumble'),0)
+  assert.ok(level(.2,.1,'rumble')<.1*level(.2,1,'rumble'))
+  assert.ok(level(.2,0,'wind')<.3*level(1,0,'wind'))
+  assert.ok(level(1,0,'wind')>.14)
+})
+
+test('a passing vehicle masks road wash and quieter engines without losing its own direction',()=>{
+  const near={x:3,z:0,speed:11}
+  const queue=Array.from({length:10},(_,i)=>({x:8+i,z:0,speed:11}))
+  const mix=(cars:typeof queue)=>soundVoices(listener,[],cars,city0)
+  const wash=(cars:typeof queue)=>mix(cars).find(v=>v.layer==='rumble')!.row.level!
+  assert.ok(wash([near])<wash([]))
+  assert.equal(wash([{...near,speed:0}]),wash([]))
+  const group=mix([near,...queue])
+  const level=(voices:typeof group,car:typeof near)=>voices.find(v=>v.key===car)!.row.level!
+  assert.equal(level(group,near),level(mix([near]),near))
+  assert.ok(level(group,queue[0])<level(mix([queue[0]]),queue[0]))
+  const jam=mix(Array.from({length:12},()=>({...near}))).filter(v=>v.layer==='tyres')
+  assert.ok(Math.hypot(...jam.map(v=>v.priority))<=.451)
+  assert.deepEqual(mix([...queue,near]).find(v=>v.key===near),group.find(v=>v.key===near))
+})
+
+test('dry pavement softens heel impact without hiding the surface texture',()=>{
+  for(const kind of ['asphalt','stone'] as const){
+    const step=footfall(kind,1.7,1,0,()=>.5)
+    assert.ok(step[shot.level]<1.3*step[shotStride+shot.level])
   }
 })

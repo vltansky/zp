@@ -194,8 +194,11 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   const out:Voice[]=[]
   const near=(x:number,z:number)=>Math.hypot(x-listener.x,z-listener.z)
   const audible=(level:number,d:number)=>level*Math.min(1,3/Math.max(d,.5))
-  const placed=(key:unknown,layer:string,x:number,z:number,level:number,row:Row)=>
-    out.push({key,layer,priority:audible(level,near(x,z)),row:{x,z,mode:mode.world,level,...row}})
+  const placed=(key:unknown,layer:string,x:number,z:number,level:number,row:Row)=>{
+    const priority=audible(level,near(x,z))
+    out.push({key,layer,priority,row:{x,z,mode:mode.world,level,...row}})
+    return priority
+  }
   const trees:Source[]=[]
   for(const item of items){
     const [x,z]=item.p,d=near(x,z)
@@ -224,6 +227,8 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
       placed('cricket:'+x+','+z,'crickets',x,z,.035,{tone:4100+900*h,toneLevel:1,noise:0,pulse:1.4+2.2*h,trill:34+22*hash(z,x)})
     }
   }
+  const firstVehicle=out.length
+  let strongest=0,power=0
   for(const car of cars){
     const d=near(car.x,car.z),speed=Math.abs(car.speed),moving=Math.min(1,speed/11)
     const trolley=car.service?.trolleybus||car.service?.trolley
@@ -236,10 +241,21 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
     const level=tram?.41*roll:diesel?.14+.22*moving:trolley?.34*roll:.16*roll+.14*moving
     const playback=(.94+.12*hash(seed,1))*(tram||trolley?
       .52+.051*Math.min(speed,17):.75+.024*Math.min(speed,21))
-    placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
+    const heard=placed(car,car.service||tram?'transit':'tyres',car.x,car.z,level*fade,{
       vx:(car.u??0)*car.speed,vz:(car.v??0)*car.speed,clip,playback,
       motor:car.braking&&!tram?.7:1,colour:colour.pink,filter:filter.band,freq:480+55*speed,q:.55,
       noise:tram?0:(.32+.38*(scene.wet??Number(scene.rain)))*moving})
+    strongest=Math.max(strongest,heard)
+    power+=heard*heard
+  }
+  // Use distance-adjusted levels before seat selection. A smooth difference
+  // avoids swapping the lead abruptly when two passing cars cross.
+  // Leave headroom for a lone tram (.41) while bounding a whole queue.
+  const crowd=Math.max(1,Math.sqrt(power)/.45)
+  for(let i=firstVehicle;i<out.length;i++){
+    const v=out[i],scale=1/(crowd+3*(strongest-v.priority))
+    v.row.level!*=scale
+    v.priority*=scale
   }
   // Head-locked beds come in pairs at mirrored angles with independent noise,
   // which reads as a wide field rather than a point.
@@ -249,10 +265,13 @@ export function soundVoices(listener:Listener,items:readonly Source[],cars:reado
   // The forecast switches instantly, but the visible shower builds and fades over seconds.
   const rain=scene.rainfall??Number(scene.rain),intensity=Math.sqrt(rain)
   const gust=scene.gust
-  bed('wind',2,3,Math.min(.5,(.065+.16*scene.open+.2*scene.height)*(.3+.7*gust)*(1+.3*intensity)),
+  bed('wind',2,3,Math.min(.5,(.065+.16*scene.open+.2*scene.height)*(.12+.88*gust**1.5)*(1+.3*intensity)),
     {colour:colour.brown,filter:filter.low,freq:260+520*gust,q:.9,noise:1})
   const night=scene.hour<5||scene.hour>=23?.45:1
-  bed('rumble',.8,3,(.012+.11*scene.traffic)*night,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
+  // Distant traffic fills gaps between individual vehicles. Roadless
+  // areas have no traffic floor and a close pass masks the distant bed.
+  const rumble=.12*scene.traffic**1.4*night/(1+2*strongest)
+  if(rumble>0)bed('rumble',.8,3,rumble,{colour:colour.brown,filter:filter.band,freq:260,q:.65,noise:1})
   if(rain>0){
     const leaves=trees.find(item=>item.type==='tree'&&near(...item.p)<4)
     const sheltered=scene.covered||scene.canopy
@@ -422,8 +441,10 @@ export function footfall(kind:keyof typeof scuff,speed:number,side:number,wet:nu
   const toe=(.092+.026*random())*(1-.54*run)
   const contact=(delay:number,level:number,from:number,to:number,span:number,q=1,attack=.005)=>
     ({...hiss(delay,angle,1,weight*level,from,to,span,q,attack),mode:mode.head,street:0})
+  const pavement=kind==='asphalt'||kind==='stone'
+  const impact=soft?2:pavement?2.05:2.85
   const list=[
-    contact(0,soft?2:2.85,heel,heel*.63,.125-.025*run,1,.014),
+    contact(0,impact,heel,heel*.63,.125-.025*run,1,.014),
     contact(toe*.2,1.65,frequency*pitch,frequency*.6,length,kind==='metal'?6:1,soft?.018:.012),
     contact(toe,soft?1.55:1.12,frequency*.74*pitch,frequency*.38,length*1.15,.85,.012)
   ]
