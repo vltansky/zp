@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import {withBrowser,openGame,settle,jumpTo} from './harness.mjs'
+
+await withBrowser(async browser=>{
+  const {page,errors}=await openGame(browser,{query:'qa&reference&season=summer',hash:'home'})
+  await jumpTo(page,{x:-34,z:-30,yaw:2.24,pitch:-.24,fov:56})
+  const state=await page.evaluate(()=>{
+    const {fluff,renderer,player,cam,sky}=sim
+    const [banks,seeds]=fluff.group.children
+    // Production Three.js may suppress shader errors. Check the linked programs
+    // directly, since an empty gutter otherwise passes the page-error check.
+    const gl=renderer.getContext()
+    const linked=[banks,seeds].map(mesh=>{
+      const program=renderer.properties.get(mesh.material).currentProgram?.program
+      return !!program&&gl.getProgramParameter(program,gl.LINK_STATUS)
+    })
+    const m=banks.instanceMatrix.array
+    let i=0
+    while(i<banks.count&&Math.hypot(m[i*16+12]-player.x,m[i*16+14]-player.z)>6)i++
+    if(i===banks.count)throw Error('No deposits along Patriotychna')
+    const u=Math.sin(player.yaw),v=-Math.cos(player.yaw)
+    const car={x:m[i*16+12]+2*u,z:m[i*16+14]+2*v,u,v,speed:9,lane:{road:{}}}
+    // Reference mode holds the wind clock. Step just the wake past one bank
+    // and let the entire pool settle before trying the other vehicle owner.
+    function frame(drive=false,cars=[]){
+      fluff.frame(cam.position,{...player,...car,drive,yaw:player.yaw},cars,.05,true,sky.light,sky.dir,renderer.domElement.height)
+      return seeds.geometry.drawRange.count
+    }
+    const idle=frame(),traffic=frame(false,[car])
+    for(let n=0;n<125;n++)frame()
+    return {linked,idle,traffic,settled:frame(),own:frame(true)}
+  })
+  assert.deepEqual(state.linked,[true,true])
+  assert.ok(state.traffic>state.idle&&state.own>state.idle)
+  assert.equal(state.settled,state.idle)
+  for(const weather of ['Rain','Clear']){
+    await page.evaluate(w=>{sim.sky.weather=w;sim.sky.set()},weather)
+    await settle(page)
+    assert.equal(await page.evaluate(()=>sim.fluff.group.visible),weather==='Clear')
+  }
+  await page.keyboard.press('Escape')
+  await page.locator('#tab-settings').click()
+  await page.locator('#poplarFluff').uncheck()
+  await page.keyboard.press('Escape')
+  await settle(page)
+  assert.equal(await page.evaluate(()=>sim.fluff.group.visible),false)
+  await page.reload()
+  await page.waitForFunction(()=>window.sim?.stats.frames>5)
+  assert.equal(await page.locator('#poplarFluff').isChecked(),false)
+  assert.equal(await page.evaluate(()=>sim.fluff.group.visible),false)
+  assert.deepEqual(errors,[])
+})

@@ -46,3 +46,9 @@ mv /tmp/streetCrowns.json data/streetCrowns.json
 ```
 
 Проверка: `node --test qa/streetSpecies.spec.ts`. Проспект описан [отдельно](avenue-trees.md).
+
+## Тополиный пух
+
+[25 мая 2012 года](https://zabor.zp.ua/www/content/v-zaporozhe-iz-devochek-sdelayut-malchikov) в Запорожье обсуждали пух на городских улицах. Панорамы показывают форму крон, но по ним нельзя установить пол деревьев. Например, [пирамидальный тополь Italica](https://landscapeplants.oregonstate.edu/plants/populus-nigra-italica) семян не даёт. Поэтому в летнем режиме ветер приносит пух извне. Плотность, скопления у препятствий и след за автомобилем смоделированы. Замеров для лета 2015–2016 нет.
+
+На Патріотичній проверяем вид вдоль улицы и в обратную сторону у бордюра. Позы в метрах и радианах — `(-34, -30, 2.24, -0.24)` и `(-27, -24, -0.98, -0.63)`, вертикальный угол 56°. Проверки — `node --test qa/poplarFluff.spec.ts` и `pnpm qa poplarFluff`.

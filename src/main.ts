@@ -1,4 +1,5 @@
 import {drivingHud} from './drivingSkills.ts'
+import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
@@ -407,6 +408,8 @@ async function start(){
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
   const frameCamera=followCamera(cam,still),swimCamera=swimView(calm)
   const tracks=tyreTracks(road),effects=driveEffects(),frost=winter?winterStreet(road):undefined
+  const fluff=winter?undefined:poplarFluff(world)
+  if(fluff)scene.add(fluff.group)
   if(frost)scene.add(frost.group)
   const club=clubMemory(scene)
   const drink=cafeDrink()
@@ -415,7 +418,7 @@ async function start(){
   // Phones and the low preset keep the plain crowns at every distance.
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
-  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,effects.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
   reflectCars(glazing.road)
   const showFineCrowns=(dt=1)=>{
@@ -613,7 +616,7 @@ async function start(){
     busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
-    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
+    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   const swimmers=swimScene(vessels.group,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
@@ -909,6 +912,7 @@ async function start(){
     effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
     newYear?.frame(now*.001,cam.position,district.heads)
     drifts?.frame(cam.position)
+    fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     // First person hides the walker, but the parked car stays in the world.
@@ -1044,7 +1048,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,frost,drifts,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,fluff,frost,drifts,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

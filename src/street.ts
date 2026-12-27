@@ -1,3 +1,4 @@
+import {poplarPlan} from './poplarPlan.ts'
 import {trailVerges} from './khortytsia/verges.ts'
 import {onDkCourt} from './groundGrid.ts'
 import {academyFurniture} from './academy226Furniture.ts'
@@ -52,8 +53,7 @@ import {streetFurniture} from './yardFurniture.ts'
 import {drawHumps} from './roadHumps.ts'
 import {marketWalk} from './marketWalk.ts'
 import {drawBazaars} from './bazaars.ts'
-import {drawKerb} from './kerbDetail.ts'
-import {kerbStones} from './kerbRun.ts'
+import {drawKerbRun} from './kerbDetail.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
@@ -200,7 +200,7 @@ function sign(text:string){
   return signs.get(text)!
 }
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod),batch=new Batch(w.height)) {
-  const near=lod===0
+  const near=lod===0,fluff=poplarPlan(c,near)
   const x0=c.i*size,z0=c.j*size
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
@@ -559,6 +559,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   drawLobanovCourtyards(batch,w,lod,inside)
   academyFurniture(batch,w,lod,inside,bench)
   function bench(x:number,z:number,a:number,seat?:Seat,id?:number){
+    if(fluff&&!roadway(x,z,.52))fluff.bench(x,z,a)
     drawBench(batch,w,lod,blocks,[x,z],a,roadway,seat,id)
   }
 
@@ -730,13 +731,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       const major=r.w>7,curb=r.w/2+.11,parkable=allowsKerbParking(r)
       const blocked=(x:number,z:number)=>!inside(x,z)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(x,z,o.a,o.b),[x,z])<o.r.w*.5+.55)
       const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)||railCrossingCut(c,r,x,z)
-      for(const stone of kerbStones(e)){
-        const {x,z,n}=stone
-        if(n%6===0)yield
-        if(blocked(x,z)||tramAt(c,x,z))continue
-        const aged=blockRoad&&Math.hypot(x,z+156)<155
-        drawKerb(batch,kerbConcrete,w.height,stone,near,aged,cut)
-      }
+      yield* drawKerbRun(batch,kerbConcrete,w.height,e,near,blockRoad,(x,z)=>blocked(x,z)||tramAt(c,x,z),cut,fluff)
       // Keep the original centreline spacing for planting and parking. Their
       // seeded positions must not change when a bend gains or loses a stone.
       for(let n=Math.ceil(start/2.5);n*2.5<start+len;n++){
@@ -804,5 +799,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   docks(w,c,batch,lod,lamps)
   if(c.rocks||c.rockShelves||c.areas.some(a=>a.woodedShore))outcrops(w,c,batch,lod)
   beach(w,c,batch,lod)
+  fluff?.finish()
   return batch.finish(near,true,lod<2)
 }

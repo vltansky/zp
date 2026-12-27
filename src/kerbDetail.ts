@@ -1,3 +1,6 @@
+import {kerbStones} from './kerbRun.ts'
+import type {Edge} from './geography.ts'
+import type {poplarPlan} from './poplarPlan.ts'
 import * as T from 'three'
 import {whiteKerb} from './sobornyiMedian.ts'
 import type {Batch} from './street.ts'
@@ -82,5 +85,17 @@ export function drawKerb(batch:Batch,material:T.Material,height:Elevation,run:Ru
     const gap=Math.min(span*.1,.0045+.0015*grain)
     batch.stamp(kerbShape(lowA,lowB),material,x,(a+b)/2,z,Math.hypot(span,b-a)-gap,aged?.7:1,1,q,tint)
     if(near&&!lowA&&!lowB)batch.shadow(x,(a+b)/2,z,span*1.85,.53,angle)
+  }
+}
+
+export function* drawKerbRun(batch:Batch,material:T.Material,height:Elevation,e:Edge,near:boolean,
+  blockRoad:boolean,blocked:Cut,cut:Cut,fluff:ReturnType<typeof poplarPlan>){
+  for(const stone of kerbStones(e)){
+    const {x,z,n}=stone
+    if(n%6===0)yield
+    if(blocked(x,z))continue
+    const aged=blockRoad&&Math.hypot(x,z+156)<155
+    if(fluff&&!cut(x,z))fluff.kerb(x,z,stone.dx,stone.dz,e.a[0],e.a[1])
+    drawKerb(batch,material,height,stone,near,aged,cut)
   }
 }

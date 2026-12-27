@@ -1,0 +1,212 @@
+import * as T from 'three'
+import {wind,windTime} from './breeze.ts'
+import {device} from './deviceProfile.ts'
+import {key,random,size,type World} from './geography.ts'
+import type {Player} from './motion.ts'
+import {banksOf,wake,type Bank} from './poplarPlan.ts'
+import {poplarTexture} from './poplarTexture.ts'
+import type {Motorist} from './traffic.ts'
+import {damp,rainfall} from './wetness.ts'
+
+const reach=device.mobile?13:21,capacity=device.mobile?64:160
+const foreground=device.mobile?190:470,floating=device.mobile?1650:4300,bursts=device.mobile?48:120
+
+function deposits(map:T.Texture){
+  // The gutter follows the terrain in both axes. Shadows come from the same
+  // sun and trees as the road, so the piles stay shaded under the canopy.
+  const shape=new T.PlaneGeometry().rotateX(-Math.PI/2)
+  const seedPile=new T.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage)
+  shape.setAttribute('seedPile',seedPile)
+  const material=new T.MeshLambertMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+  material.customProgramCacheKey=()=>'poplar-banks'
+  material.onBeforeCompile=s=>{
+    s.vertexShader='attribute vec2 seedPile; varying float cover;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv=vec2(.5*mod(seedPile.x,2.),.4375-.25*floor(seedPile.x*.5))+uv*vec2(.5,.25);
+      cover=seedPile.y*(1.-smoothstep(${reach-5}.,${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
+    `)
+    s.fragmentShader='varying float cover;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=cover;')
+  }
+  const mesh=new T.InstancedMesh(shape,material,capacity)
+  mesh.name='Poplar banks'
+  mesh.receiveShadow=true
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.count=0
+  return {mesh,seedPile}
+}
+
+function airborne(map:T.Texture){
+  const shape=new T.BufferGeometry(),roll=random(19453)
+  const position=new T.BufferAttribute(new Float32Array((floating+bursts)*3),3).setUsage(T.DynamicDrawUsage)
+  const style=new T.BufferAttribute(new Float32Array((floating+bursts)*2),2).setUsage(T.DynamicDrawUsage)
+  for(let i=0;i<floating;i++){
+    // Preserve the foreground sequence. Tiny seeds occupy a deeper volume,
+    // fading in beyond arm’s reach instead of enlarging into nearby flakes.
+    const fine=i>=foreground,span=fine?38:24
+    position.setXYZ(i,roll()*span,roll()*(fine?15:9),roll()*span)
+    style.setXY(i,roll(),fine?-2:-1)
+  }
+  shape.setAttribute('position',position);shape.setAttribute('style',style)
+  const uniforms={atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1}}
+  const mesh=new T.Points(shape,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float clock,pixels,light,density;
+      uniform vec2 wind;
+      uniform vec3 sun;
+      attribute vec2 style;
+      varying vec4 tint;
+      varying vec3 spin;
+      void main(){
+        float seed=style.x,phase=seed*121.,t=clock;
+        vec3 p=position;
+        float alpha=style.y;
+        bool fine=alpha< -1.5;
+        if(alpha<0.){
+          // Wrap in world space so walking past a seed never drags it along.
+          float gust=sin(t*.83+position.z*.25)+.42*sin(t*2.1+position.x*.3);
+          p.xz+=wind*(t*(.48+.49*seed)+.63*gust)+.41*vec2(sin(phase+t),cos(phase+t*.74));
+          p.y+=.37*sin(phase+t*1.3)+.23*gust-t*(.09+.14*seed);
+          vec3 box=fine?vec3(38.,15.,38.):vec3(24.,9.,24.);
+          vec3 delta=mod(p-cameraPosition+box*.5,box)-box*.5;
+          p=cameraPosition+delta;
+          if(fine){
+            float depth=length(delta);
+            float plume=sin(dot(p.xz,vec2(.53,.31))+t*.38)+.5*sin(p.y*1.4-p.z*.62+t*.59);
+            alpha=smoothstep(1.3,3.8,depth)*(1.-smoothstep(13.,18.8,depth))
+              *(1.-smoothstep(5.,7.45,abs(delta.y)))*(.36+.64*smoothstep(-1.,.85,plume));
+          }else alpha=(1.-smoothstep(7.,11.8,length(delta)))*(1.-smoothstep(3.,4.45,abs(delta.y)));
+        }
+        vec3 ray=p-cameraPosition;
+        float d=max(.001,length(ray)),rim=pow(max(0.,dot(ray/d,sun)),6.);
+        float a=phase+sin(t*1.41+phase)+t*(seed-.5);
+        spin=vec3(cos(a),sin(a),floor(seed*4.));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        float diameter=pixels*abs(projectionMatrix[1][1])*(.019+.028*seed)/max(.3,gl_Position.w);
+        if(fine)diameter*=.48;
+        gl_PointSize=clamp(diameter,fine?1.55:2.2,64.);
+        tint=vec4(mix(vec3(.73,.79,.88),vec3(1.,.97,.86),light)*(.075+light*(.85+rim*1.35)),
+          density*alpha*smoothstep(.28,.9,d)*min(1.,diameter*(fine?.95:.45))*(.78+.21*sin(phase+t)));
+      }`,
+    fragmentShader:`
+      uniform sampler2D atlas;
+      varying vec4 tint;
+      varying vec3 spin;
+      void main(){
+        vec2 p=mat2(spin.x,spin.y,-spin.y,spin.x)*(gl_PointCoord-.5)+.5;
+        if(any(lessThan(p,vec2(0.)))||any(greaterThan(p,vec2(1.))))discard;
+        vec4 fibre=texture2D(atlas,(vec2(spin.z,3.)+p)*.25);
+        gl_FragColor=vec4(fibre.rgb*tint.rgb,min(1.,fibre.a*1.65)*tint.a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }))
+  mesh.name='Poplar seeds'
+  shape.boundingSphere=new T.Sphere(new T.Vector3(),reach+8)
+  return {mesh,position,style,uniforms}
+}
+
+export function poplarFluff(world:World){
+  const group=new T.Group(),map=poplarTexture(),ground=deposits(map),air=airborne(map)
+  group.add(ground.mesh,air.mesh)
+  const nearby:Bank[]=[],heights:number[]=[],matrix=new T.Matrix4(),roll=random(91237)
+  const pool=Array.from({length:bursts},()=>({x:0,y:0,z:0,u:0,v:0,side:0,power:0,seed:0,age:5}))
+  const lifted=new WeakMap<Bank,number>()
+  const own={x:0,z:0,u:0,v:0,speed:0}
+  let cx=Infinity,cz=Infinity,clock=0,cursor=0
+  const pages: (Bank[]|undefined)[]=[]
+  function gather(eye:T.Vector3){
+    const x=Math.round(eye.x/3)*3,z=Math.round(eye.z/3)*3,far=reach+3
+    let changed=x!==cx||z!==cz,n=0
+    for(let i=Math.floor((x-far)/size);i<=Math.floor((x+far)/size);i++)
+      for(let j=Math.floor((z-far)/size);j<=Math.floor((z+far)/size);j++){
+        const cell=world.cells.get(key(i,j)),plan=cell&&banksOf(cell)
+        if(pages[n]!==plan)changed=true
+        pages[n++]=plan
+      }
+    if(!changed&&pages.length===n)return
+    pages.length=n;cx=x;cz=z
+    nearby.length=0
+    for(const plan of pages)if(plan)for(const b of plan){
+      if((b.x-x)**2+(b.z-z)**2>far*far)continue
+      nearby.push(b)
+    }
+    if(nearby.length>capacity){
+      const dist=(b:Bank)=>(b.x-x)**2+(b.z-z)**2
+      nearby.sort((a,b)=>dist(a)-dist(b));nearby.length=capacity
+    }
+    for(let i=0;i<nearby.length;i++){
+      const {x,z,dx,dz,width}=nearby[i],k=width/Math.hypot(dx,dz)
+      const h=world.height,y=heights[i]=h(x,z)+.017
+      const slope=h(x+dx*.5,z+dz*.5)-h(x-dx*.5,z-dz*.5)
+      const cross=h(x-dz*k*.5,z+dx*k*.5)-h(x+dz*k*.5,z-dx*k*.5)
+      matrix.set(dx,0,-dz*k,x,slope,1,cross,y,dz,0,dx*k,z,0,0,0,1)
+      ground.mesh.setMatrixAt(i,matrix)
+    }
+    ground.mesh.count=nearby.length
+    ground.mesh.instanceMatrix.needsUpdate=true
+    ground.mesh.boundingSphere=null
+  }
+  function disturb(car:typeof own){
+    if(Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
+    for(let i=0;i<nearby.length;i++){
+      const b=nearby[i]
+      if(!b.road||clock-(lifted.get(b)??-10)<3)continue
+      const side=wake(b,car)
+      if(Math.abs(side)<.1)continue
+      lifted.set(b,clock)
+      for(let j=0;j<3+10*Math.abs(side);j++){
+        const s=pool[cursor++%bursts],offset=(roll()-.5)*.65
+        s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=heights[i]
+        s.u=car.u*Math.sign(car.speed);s.v=car.v*Math.sign(car.speed)
+        s.seed=roll();s.power=Math.abs(side)*(.6+roll());s.side=Math.sign(side*car.speed);s.age=0
+      }
+    }
+  }
+  function frame(eye:T.Vector3,p:Player,cars:Motorist[],dt:number,enabled:boolean,light:number,sun:T.Vector3,height:number){
+    group.visible=enabled&&damp.value<1&&!p.inClub&&!p.passage&&!p.belowStreet&&!p.swim&&!p.craft?.active&&eye.y-world.height(eye.x,eye.z)<14
+    if(!group.visible){
+      if(air.mesh.visible){for(const s of pool)s.age=5;air.mesh.visible=false}
+      return
+    }
+    gather(eye)
+    clock+=dt
+    const dry=1-damp.value,density=dry*Math.max(0,1-rainfall.value)
+    if(dt&&density>.4){
+      if(p.drive){
+        own.x=p.x;own.z=p.z;own.u=Math.sin(p.yaw);own.v=-Math.cos(p.yaw);own.speed=p.speed
+        disturb(own)
+      }
+      for(const car of cars)if(!car.lane.road.bridge)disturb(car)
+    }
+    for(let i=0;i<nearby.length;i++){
+      const b=nearby[i],age=clock-(lifted.get(b)??-10)
+      ground.seedPile.setXY(i,Math.floor(b.seed*4),(.65+.33*b.seed)*(1-.57*Math.max(0,1-age/6)))
+    }
+    ground.seedPile.needsUpdate=true
+    ground.mesh.material.opacity=dry
+    air.mesh.visible=density>0
+    const {uniforms,mesh,position,style}=air
+    uniforms.light.value=light;uniforms.sun.value.copy(sun);uniforms.pixels.value=height;uniforms.density.value=density
+    mesh.geometry.boundingSphere!.center.copy(eye)
+    let n=floating
+    for(const s of pool){
+      if(s.age>=3)continue
+      s.age+=dt
+      const t=s.age/(1.65+1.3*s.seed)
+      if(t>=1)continue
+      const arc=Math.sin(t*Math.PI),turn=t*(6+s.seed*5),lift=s.power*arc
+      const along=s.power*(1-Math.exp(-5*t))*3,curl=s.side*lift*(.9-Math.cos(turn))
+      position.setXYZ(n,s.x+s.u*along-s.v*curl+wind[0]*t,s.y+.04+lift*(1.45+.48*Math.sin(turn)),s.z+s.v*along+s.u*curl+wind[1]*t)
+      style.setXY(n++,s.seed,Math.min(1,(1-t)*3))
+    }
+    mesh.geometry.setDrawRange(0,n)
+    if(n>floating){
+      // The airborne seeds are immutable. Stream only the short wake tail.
+      position.addUpdateRange(floating*3,(n-floating)*3)
+      style.addUpdateRange(floating*2,(n-floating)*2)
+      position.needsUpdate=style.needsUpdate=true
+    }
+  }
+  return {group,frame}
+}
