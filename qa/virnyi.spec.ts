@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {surveyWorld} from './surveyWorld.ts'
 import {metal17a,virnyiWidth} from '../src/quarter12.ts'
-import {drop,end} from '../src/virnyiPlan.ts'
+import {bar,booths,cellar,drop,end,farBooths,passage,stoolOffset,stools} from '../src/virnyiPlan.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
@@ -26,18 +26,25 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   }
   assert.ok(Math.abs(sill-drop-y)<.001)
   assert.ok(blocked(-.75,end-.4))
-  for(let i=0;i<90;i++){
-    assert.ok(!blocked(-i*.1,7.6),'aisle '+i)
-    assert.equal(w.ground(...at(-i*.1,7.6)),y)
-  }
-  assert.ok(blocked(-1.68,8.63))
-  assert.ok(blocked(-4,9.2))
-  assert.ok(blocked(-5.25,5))
+  assert.equal(bar.d,(cellar.back+passage.start)/2)
+  assert.equal(bar.x,(cellar.left+cellar.right)/2)
+  assert.ok(blocked(-4.4,8))
   assert.ok(blocked(-9.6,7.6))
+  for(const x of booths)assert.ok(blocked(x,5))
+  for(const x of farBooths)assert.ok(blocked(x,11.5))
+  for(const x of stools)for(const side of [-1,1])assert.ok(blocked(x,bar.d+side*stoolOffset))
 
-  // Follow the narrow decorated passage, then turn behind the booths.
-  for(let i=0;i<=55;i++){
-    const d=7.6-i*.1
+  // Walk a complete loop, including the old solid area behind the counter.
+  for(let i=0;i<=86;i++)for(const d of [6.2,9.86]){
+    const s=-i*.1
+    if(s> -1.5&&d<7)continue // stair partition
+    assert.ok(!blocked(s,d),'aisle '+[s,d])
+    assert.equal(w.ground(...at(s,d)),y)
+  }
+  for(let i=0;i<=30;i++)for(const s of [-8.6,0])
+    assert.ok(!blocked(s,6.86+i*.1),'end '+[s,i])
+  for(let i=0;i<=41;i++){
+    const d=6.2-i*.1
     assert.ok(!blocked(-6.53,d),'passage '+d)
     assert.equal(w.ground(...at(-6.53,d)),y)
   }
@@ -56,7 +63,8 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   assert.ok(Math.hypot(player.x-goal[0],player.z-goal[1])<.05)
   assert.ok(Math.abs(player.y-y)<.01)
   const heading=player.yaw
-  for(const [s,d] of [[-6.53,7.6],[-6.53,2.1],[-2,2.1],[-6.53,2.1],[-6.53,7.6],[0,7.6]]){
+  for(const [s,d] of [[0,9.86],[-8.6,9.86],[-8.6,6.2],[-6.53,6.2],[-6.53,2.1],
+    [-2,2.1],[-6.53,2.1],[-6.53,6.2],[-1.38,6.2],[-1.38,7.6],[0,7.6]]){
     const [x,z]=at(s,d)
     player.yaw=Math.atan2(x-player.x,player.z-z)
     for(let i=0;i<300&&Math.hypot(x-player.x,z-player.z)>.12;i++)

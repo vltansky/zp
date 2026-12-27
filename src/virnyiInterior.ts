@@ -1,6 +1,6 @@
 import {lounge} from './virnyiLounge.ts'
 import {Face,type Vertex} from './masonry.ts'
-import {bar,booths,cellar,drop,end,passage,runs,stools} from './virnyiPlan.ts'
+import {bar,booths,cellar,drop,end,farBooths,passage,runs,stoolOffset,stools} from './virnyiPlan.ts'
 import type {Point} from './types.ts'
 
 const oak=0x542d20,red=0x902b28,leather=0x372127,iron=0x262322,cream=0xe2bb70,brass=0xba8653
@@ -57,20 +57,24 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   lining(right,back,end,roof)
   f.panel(mid,base,span,roof,-back+.005,0x986548,f.batches.brick,2.4,.7)
   if(lod)return
-  for(let i=0;i<23;i++){
+  for(let i=0;i<26;i++){
     const d=3.27+i*.37
     const edge=d<end? -half:right
     f.box((left+edge)/2,base+roof-.024,edge-left,.024,-d,.027,0x311619)
     for(const s of [-7.32,-4.8,-2.28])f.box(s,base+roof-.03,.028,.008,-d,.03,brass)
   }
-  // Hairline joints run through the dark diamond inlays along the aisle.
-  for(let j=0;j<7;j++)f.box(-4.68,base+.001,10.2,.002,-5.83-j*.49,.009,0x9c7349)
-  for(let i=0;i<18;i++)f.box(-9.53+i*.57,base+.001,.009,.002,-5.83,2.95,0x9c7349)
-  for(let j=0;j<7;j++)for(let i=0;i<18;i++){
-    const s=-9.53+i*.57,d=5.83+j*.49,h=base+.005
-    f.poly([s-.081,h,-d],[s,h,.081-d],[s+.081,h,-d],[s,h,-d-.081],iron)
+  // Continue the tile grid all the way around the island.
+  const first=passage.end+.08,pitch=(bar.d-first)/5
+  for(let j=0;j<=10;j++){
+    const d=first+j*pitch,h=base+.005
+    f.box(mid,base+.001,span,.002,-d,.009,0x9c7349)
+    for(let i=-9;i<=9;i++){
+      const s=mid+i*.57
+      if(j===0)f.box(s,base+.001,.009,.002,-first,pitch*10,0x9c7349)
+      f.poly([s-.081,h,-d],[s,h,.081-d],[s+.081,h,-d],[s,h,-d-.081],iron)
+    }
   }
-  for(const d of [6.43,7.83]){
+  for(const d of [bar.d-1.8,bar.d+1.8]){
     for(const s of [-7.32,-4.8,-2.28]){
       f.box(s,base+roof-.101,.23,.1,-d,.23,brass,true)
       f.box(s,base+roof-.148,.15,.047,-d-.04,.15,cream,true)
@@ -79,7 +83,7 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
     }
   }
   // The far end in IMG_2466 has green panes and a gold diamond grille.
-  const screen=new Face(at(left,5.76),at(left,8.85),wall.batches)
+  const screen=new Face(at(left,bar.d-1.55),at(left,bar.d+1.55),wall.batches)
   screen.panel(1.55,base+.13,2.96,2.31,.035,0x184437)
   for(let i=0;i<=6;i++)screen.panel(.08+i*.49,base+.13,.038,2.32,.05,oak)
   for(let j=0;j<4;j++)for(let i=0;i<6;i++){
@@ -88,84 +92,72 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
       screen.poly([a-r,h,d],[a,h-r*1.14,d],[a+r,h,d],[a,h+r*1.14,d],tone)
   }
   duct(g,base)
-  counter(f,base)
   for(const s of booths)booth(g,-s,base)
+  // Reverse the frame about the bar axis so the opposite benches face it.
+  const far=new Face(at(0,2*bar.d),at(1,2*bar.d),wall.batches)
+  for(const s of farBooths)booth(far,s,base)
+  const center=at(bar.x,bar.d)
+  const nearSide=new Face(center,at(bar.x+1,bar.d),wall.batches)
+  const farSide=new Face(center,at(bar.x-1,bar.d),wall.batches)
+  island(nearSide,farSide,base)
 }
 
-function counter(f:Face,y:number){
-  const {x,d,width,depth}=bar,z=depth/2-d
-  f.box(x,y,width,1.06,z,depth,0x814731,true)
-  f.box(x,y+1.06,width+.18,.094,z+.12,depth+.23,leather,true)
-  f.panel(x,y+1.125,width+.18,.014,z+.121,brass)
-  for(let j=1;j<9;j++)f.panel(x,y+j*.12,width,.009,z+.003,0xc18965)
-  for(let j=-3;j<=3;j++)f.box(x+j,y,.12,1.06,z+.072,.075,oak)
-  for(const s of stools){
-    f.box(s,y+.69,.42,.073,-8.42,.42,leather,true)
-    for(const side of [-.164,.164]){
-      for(const a of [-.164,.164])f.box(s+side,y,.042,.69,-8.61+a,.042,iron,true)
-      f.box(s,y+.22,.36,.032,-8.61+side,.032,brass,true)
-    }
+// A single low island. Both serving edges face out into the room. Keep
+// sightlines over the middle to the tables on the opposite side.
+function island(f:Face,g:Face,y:number){
+  const {width,depth}=bar,z=depth/2
+  f.box(0,y,width-.18,1.06,z-.1,depth-.2,0x814731,true)
+  f.box(0,y+1.06,width,.094,z,depth,leather,true)
+  for(const side of [-1,1]){
+    f.box(side*(width/2-.15),y,.115,1.06,z-.068,depth-.136,oak,true)
+    f.box(side*(width/2-.046),y+1.12,.096,.014,z+.002,depth+.004,brass,true)
   }
-  // Serving case, register, twin taps, refrigerator bays and hanging boards.
-  f.box(x,y,2.76,1.26,-10.11,.5,iron,true)
-  // Cool strips separate the glass racks from the wooden back bar.
-  for(const a of [x-1.1,x+1.1]){
-    f.box(a,y+1.18,1.44,.052,-10.22,.41,brass,true)
-    f.lightStrip(a,y+1.232,1.44,.048,-10.214,0xc9f7ff)
-    for(let i=0;i<11;i++){
-      const u=a+(i-5)*.121
-      f.panel(u,y+1.285,.089,.135,-10.2,0x93bfd2)
-      f.panel(u-.022,y+1.297,.014,.117,-10.191,0xe4faff)
-      f.panel(u,y+1.415,.1,.012,-10.19,cream)
-    }
-  }
-  for(let j=0;j<12;j++){
-    const h=y+1.26,s=x-.63+j*.108
-    f.box(s,h,.072,.13,-10.23,.074,0x7799aa,true)
-    f.panel(s,h+.11,.077,.016,-10.228,0xe8f4fc)
-  }
-  f.lightStrip(x,y+1.02,2.72,.23,-10.09,0xd8f8ff)
-  f.box(-6.51,y+1.156,.68,.29,-9.23,.42,red,true)
-  f.box(-5.48,y+1.156,.21,.14,-9.16,.21,iron,true)
-  for(let j=0;j<6;j++)f.box(-5.55+j*.028,y+1.29,.014,.103+.029*(j%3),-9.19,.013,[cream,red,brass][j%3],true)
-  for(const s of [-5.91,-5.78]){
-    f.box(s,y+1.16,.04,.28,-9.26,.045,brass,true)
-    f.box(s,y+1.39,.04,.06,-9.15,.18,cream,true)
-  }
-  for(const s of [-6.32,-5.33,-4.34]){
-    f.box(s,y,.985,2.21,-11.21,.66,iron)
-    f.panel(s,y+.14,.91,1.96,-11.2,0x445158)
-    for(let i=0;i<5;i++){
-      f.panel(s,y+.21+i*.36,.91,.035,-11.19,0xacb3af)
-      for(let j=-3;j<=3;j++)f.panel(s+j*.116,y+.25+i*.36,.08,.24,-11.18,[0x85402b,cream,0x35412e][(j+i+3)%3])
-    }
-  }
-  // Open shelving on the return behind the case. Use coloured silhouettes
-  // instead of reproducing any of the printed bottle labels.
-  for(const x of [-3.09,-1.74]){
-    f.box(x,y+.63,1.35,1.57,-11.34,.36,oak,true)
-    f.panel(x,y+.69,1.27,1.45,-11.33,0x362527)
-    for(let i=0;i<3;i++){
-      const h=y+.72+i*.46
-      f.lightStrip(x,h,1.27,.032,-11.29,0x9ae8ff)
-      for(let j=0;j<9;j++){
-        const u=x+(j-4)*.133,tint=[0x266553,0xb96522,0x8aa7af,0x643326][(j+3*i)%4]
-        f.panel(u,h+.034,.096,.24,-11.3,tint)
-        f.panel(u,h+.27,.042,.094,-11.3,tint)
-        f.panel(u,h+.075,.092,.093,-11.28,j%2?cream:0xf0e5d4)
+  // Recessed cold case, glass rack and bottle shelves within the island.
+  f.box(0,y+1.154,2.84,.255,.195,.39,iron,true)
+  for(const face of [f,g]){
+    const sign=face===f?1:-1
+    face.panel(0,y+1.125,width,.014,z+.003,brass)
+    for(let j=1;j<9;j++)face.panel(0,y+j*.12,width-.19,.009,z-.097,0xc18965)
+    for(let j=-2;j<=2;j++)face.box(j*.95,y,.1,1.06,z-.044,.07,oak)
+    for(const s of stools){
+      const u=sign*(s-bar.x)
+      face.box(u,y+.69,.42,.073,stoolOffset+.21,.42,leather,true)
+      for(const a of [-.164,.164]){
+        for(const b of [-.164,.164])face.box(u+a,y,.042,.69,stoolOffset+b+.021,.042,iron,true)
+        face.box(u,y+.22,.36,.032,stoolOffset+a+.016,.032,brass,true)
       }
     }
+    face.lightStrip(0,y+1.17,2.76,.216,.2,0xc9f7ff)
+    for(let j=0;j<22;j++){
+      const u=(j-10.5)*.12
+      face.panel(u,y+1.187,.084,.157,.208,0x78a7b3)
+      face.panel(u-.021,y+1.2,.014,.117,.213,0xe4faff)
+      face.panel(u,y+1.344,.092,.012,.213,cream)
+    }
+    for(let j=0;j<9;j++){
+      const u=(j-4)*.135
+      face.box(u,y+1.41,.091,.19,.149,.087,[0x266553,0xb96522,0x8aa7af,0x643326][j%4],true)
+      face.box(u,y+1.6,.038,.074,.123,.038,iron,true)
+      face.panel(u,y+1.45,.083,.076,.151,j%2?cream:0xf0e5d4)
+    }
   }
-  for(const s of [-4.93,-6.8]){
-    f.box(s,y+1.87,1.08,.61,-9.43,.09,iron,true)
-    f.panel(s,y+1.91,1,.52,-9.42,0x41535c)
-    f.box(s,y+2.46,.045,.17,-9.45,.046,iron,true)
+  f.box(-1.98,y+1.154,.61,.29,.31,.48,red,true)
+  for(const s of [1.79,1.99]){
+    f.box(s,y+1.154,.055,.33,.04,.07,brass,true)
+    f.box(s,y+1.44,.06,.059,.19,.36,cream,true)
   }
-  for(const s of [-3.86,-3.21]){
-    f.box(s,y+2.49,.017,.14,-9.33,.016,brass,true)
-    f.box(s,y+1.95,.63,.54,-9.32,.04,brass,true)
-    f.lightStrip(s,y+1.98,.57,.48,-9.31,0xfff3cd)
-    for(let j=0;j<4;j++)f.panel(s,y+2.04+j*.11,.43-j*.023,.028,-9.3,j%2?red:iron)
+  // The screens are visible from the floral passage on the 2015 site.
+  for(const s of [-1.89,-.77]){
+    f.box(s,y+1.87,1.06,.61,.055,.11,iron,true)
+    f.panel(s,y+1.91,.98,.52,.06,0x41535c)
+    g.panel(-s,y+1.91,.98,.52,.06,0x41535c)
+    f.box(s,y+2.48,.045,roof-2.48,.023,.046,iron,true)
+  }
+  for(const s of [.56,1.24]){
+    f.box(s,y+2.49,.017,roof-2.49,.016,.032,brass,true)
+    f.box(s,y+1.95,.63,.54,.023,.046,brass,true)
+    f.lightStrip(s,y+1.98,.57,.48,.028,0xfff3cd)
+    for(let j=0;j<4;j++)f.panel(s,y+2.04+j*.11,.43-j*.023,.028,.032,j%2?red:iron)
   }
 }
 
