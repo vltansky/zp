@@ -1,4 +1,6 @@
-import {planeApron,planeClear,playClearing,playTrees} from './labourParkMemory.ts'
+import {sportsTrees} from './labourPlanting.ts'
+import {Species} from './treeSurvey.ts'
+import {planeApron,planeClear,playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {artFrames,clearUpperCourt,fieldWalk,labourAxis,labourParkSouth,nearBalka} from './labourParkPlan.ts'
 import {centreClear} from './centre/plan.ts'
 import {railClear} from './childRail/plan.ts'
@@ -11,7 +13,7 @@ import {railFixtures} from './railPlatforms.ts'
 import {gardenSeats} from './gardenSeats.ts'
 import {nearStem} from './stemClearance.ts'
 import {inCrossing} from './crossings.ts'
-import {key,distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
+import {random,key,distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
 import {clockAngle,farAlley,promenade,promenadeBeds} from './boulevard.ts'
 import {sidewalkBands} from './pavement.ts'
 import {offset} from './benchPlan.ts'
@@ -23,14 +25,17 @@ const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
 const c=Math.cos(clockAngle),s=Math.sin(clockAngle)
 const station=(x:number,z:number)=>(x-474.32)*s+(z+111.44)*c
 
+// Preserve gaps in the paired hedges instead of filling them with street
+// furniture inferred from the nearby sidewalk.
+const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
+
 // The tree survey and procedural fixtures must leave both courts clear.
 export function clearParkPlanting(x:number,z:number){
   if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (x>526&&x<556&&z>450&&z<519)||
-    (x>566&&x<577&&z>451&&z<467)||
+    eastVerge(x,z)||
     (x>550&&x<555&&z>=519&&z<546)||
-    (x>555&&x<599&&z>487&&z<503)||
     (x>=542&&x<=563&&z>=546&&z<=573)||
     (x>=538&&x<=578&&z>=576&&x+z<1156)
 }
@@ -40,7 +45,17 @@ export function isParkWalk(x:number,z:number){
   return v>0&&v<635&&Math.abs((x-474.32)*c-(z+111.44)*s)<12
 }
 
-interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;row?:boolean;rail?:boolean}
+interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;shrub?:number;species?:number;row?:boolean;rail?:boolean}
+// Odd stations have the same parity along a way. Seed shade species by
+// position so neighbouring street trees do not all become firs.
+export function parkTreeForm({x,z,seed,shade,species,shrub}:Fixture):[number,number,number,number?]{
+  if(shrub)return [shrub,Species.linden,0,shrub*1.25]
+  const h=7+seed%5
+  if(!shade)return [h,seed%2?1:4,2.5]
+  const variety=random(Math.round(x*733+z*1543))
+  return [h,species??Math.floor(variety()*3),2.5,h*(.62+.22*variety())]
+}
+
 const excluded=new Set(['parking','water','pitch','playground','flowerbed','sand'])
 const walks=new Set(['path','footway','pedestrian'])
 const cache=new WeakMap<Cell,Fixture[]>()
@@ -109,6 +124,7 @@ export function parkWalks(w:World,cell:Cell){
           const side=sign*(r.w/2+2.9)
           const x=px-dz*side,z=pz+dx*side
           if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
+          if(eastVerge(x,z))continue
           if(clearUpperCourt(x,z)||onMemorialCourt(x,z)||insideGardenBed(x,z)||blocksMemorialView(x,z))continue
           if(lawnWalk&&!lawns.some(o=>inArea(x,z,o)))continue
           if(onPaving(x,z)||cell.areas.some(o=>excluded.has(o.type)&&inArea(x,z,o)))continue
@@ -214,8 +230,23 @@ export function parkWalks(w:World,cell:Cell){
   }
   // The cell is the lifetime owner. Never retain its World after teardown.
   if(cell.areas.some(a=>a.p===playClearing)){
+    // In the 0:17 view a shoot leans across the yellow hub on the street side.
+    const [u,v]=playSites.pipe
+    result.push({kind:'tree',x:u+.94,z:v+.64,a:0,seed:17,shrub:1.64})
     for(const [i,[x,z]] of playTrees.entries()){
       result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true})
+    }
+  }
+  // The sports pad owns its row independently of the playground to the
+  // north. Otherwise streaming the northern page first duplicates trees.
+  if(cell.i===4&&cell.j===4&&cell.roads.some(r=>r.id===1158144123)){
+    // Low foliage frames the gap in the benches without a collision trunk.
+    result.push({kind:'tree',x:585.1,z:538.9,a:0,seed:261,shrub:2.94},
+      {kind:'tree',x:585.7,z:537.1,a:0,seed:262,shrub:1.37},
+      {kind:'tree',x:585.3,z:535.85,a:0,seed:273,shrub:1.96})
+    for(const [i,[x,z]] of sportsTrees.entries()){
+      result.push({kind:'tree',x,z,a:0,seed:31+i%4,shade:true,
+        species:x===584&&z===536?Species.birch:undefined})
     }
   }
   result.push(...railFixtures(w,cell))

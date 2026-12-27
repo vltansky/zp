@@ -55,12 +55,13 @@ export function rememberedYards(city:City){
     {kind:'roundabout',x:86.8,z:-307.2,angle:0,length:2.5,width:2.5},
     {kind:'ladder',x:88.6,z:-300,angle:-.935,length:2.2,width:.9}
   ]))
-  // 2DluqKg6tjc, 1:54. The short slide and sandpit behind the drums
-  // belong to a second swing frame, uphill from the flower tower.
+  // 2DluqKg6tjc, 1:52.4. Seen over the concrete rings, the chute slopes
+  // left and the sandpit sits behind the red seat with blue loop ends.
   if(city.roads.some(r=>r.id===1158144125))additions.push(ground('labour/clearing',541,465,5,4,[
-    {kind:'swing',x:538.5,z:465,angle:0,length:3.6,width:2},
-    {kind:'slide',x:542,z:465,angle:1.57,length:3.15,width:.7},
-    {kind:'sandpit',x:544.5,z:465,angle:0,length:3,width:2.6}
+    {kind:'swing',ref:'red-frame',x:538.5,z:465,angle:0,length:3.6,width:2},
+    {kind:'slide',ref:'green-hood',x:542.25,z:465,angle:2.91,length:3.15,width:.8},
+    {kind:'sandpit',ref:'striped-rim',x:544,z:462.6,angle:0,length:3,width:2.6},
+    {kind:'bench',ref:'loop-seat',x:545.25,z:465.75,angle:1.57,length:1.86,width:.6}
   ]))
   // The curved red panel and white posts appear behind the workout bars
   // in ReporterUA 8726/8728. Attribution to the foundation is probable.

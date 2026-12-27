@@ -6,14 +6,25 @@ export const panelCentre:Point=[551,564]
 // The downhill posts need extra length below the centre anchor on the east slope.
 export const frameEmbed=.24
 
+// The 261° and 273° views overlap on the fourth loop bench. Project the
+// six visible centres onto the street side of the path (OSM 1158144123).
+export const seatYaw=Math.atan2(27.08,43.25)
+const loopSeats=[549.5,547.2,544.4,542.1,534.55,532.18].map(z=>
+  ['bench',555.66+2.55+(z-530.73)*Math.tan(seatYaw),z,.5,1.84] as const)
+
 // Width and depth describe the solid core, leaving gaps between groups.
 export const equipment=[
   // ReporterUA 10.10.2015: blue steel on the north pad. The cross path
   // separates it from the striped vaults and painted frames on rubber.
-  ['rings',552.5,568,3.6,1.2],
+  ['wallBars',552.5,568,3.6,1.2],
   ['bars',549,557,3.6,.22],['rails',559.5,556,1.5,3],
   ['bars',549,550,3.6,.22],['rails',559,563,1.5,3],
   ['ladder',546,568,1.35,3.4],['ladder',559,568,1.35,3.4],
+  // On the north edge a white press with a red back sits beyond the
+  // lower blue station. The green bench faces the street on the east.
+  ['press',552.6,547.85,1.52,1.94],['dip',555.1,546.95,1.42,1.06],
+  ['incline',556.25,554.4,1.24,3.46],
+  ['bench',551,545.03,.48,1.72],...loopSeats,
   ['vault',568,580,1.2,2.8],['vault',565,585,1.2,2.8],
   ['frame',555,584,3.6,1.5],['frame',554,593,3.6,1.5],
   ['tyres',560,586,.8,7.2],
@@ -25,9 +36,11 @@ export const equipment=[
 export type Equipment=typeof equipment[number][0]
 
 export function equipmentBarriers(line:(a:Point,b:Point,r:number)=>void){
-  for(const [,x,z,w,d] of equipment){
+  for(const [kind,x,z,w,d] of equipment){
     const r=Math.min(w,d)/2
-    line([x-w/2+r,z-d/2+r],[x+w/2-r,z+d/2-r],r)
+    const yaw=kind==='bench'&&x>555?seatYaw:0
+    const u=w/2-r+Math.sin(yaw)*(d/2-r),v=Math.cos(yaw)*(d/2-r)
+    line([x-u,z-v],[x+u,z+v],r)
   }
 }
 

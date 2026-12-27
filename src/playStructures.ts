@@ -32,7 +32,10 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
   const sport170=site==='mtm/170-sport'
   const slide170=site==='mtm/170'&&p.kind==='slide'
   const swing170=site==='mtm/170'&&p.kind==='swing'
-  const [post,edge,trim]=p.ref==='blue-rails'||p.ref==='arched-panel'?[0xc3c5bf,0x245197,0xc62a36]:court149?
+  const redFrame=p.ref==='red-frame',hood=p.ref==='green-hood',striped=p.ref==='striped-rim'
+  const [post,edge,trim]=redFrame?[0xbb2945,0xa8273b,0x273875]:
+    hood?[0x137b5b,0xbe263c,0xe02237]:striped?[0xc62441,0xe6b336,0x354386]:
+    p.ref==='blue-rails'||p.ref==='arched-panel'?[0xc3c5bf,0x245197,0xc62a36]:court149?
     p.kind==='swing'?[0x923b36,0x7b302e,0x8d6b49]:[0x744939,0x5e4638,0x90604c]:soc?
     p.kind==='swing'?[0x254d83,0x254d83,yellow]:[0x248a71,yellow,red]:
     court151?
@@ -69,7 +72,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     }
     for(let i=0;i<n;i++){
       const f=pt(i),t=pt(i+1)
-      beam(f,t,.044,slide170?0xbc4031:steel,.51)
+      beam(f,t,.044,hood?trim:slide170?0xbc4031:steel,.51)
       for(const side of [-.277,.277]){
         beam([f[0],f[1]+.047,side],[t[0],t[1]+.047,side],.14,trim,.048)
       }
@@ -222,7 +225,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       break
     }
     case 'swing':{
-      const h=2.26,u=l-.14
+      const h=2.26,u=l-.14,rigid=swing170||redFrame
       for(const a of [-u,u])for(const v of [-w*.91,w*.91]){
         tube([a,ground(a,v)-.09,v],[a,h,0],.082,post)
         if(near){
@@ -238,12 +241,12 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         for(const side of [-1,1]){
           const a=x+.225*side
           tube([a,h-.088,0],[a,h+.078,0],.095,iron)
-          tube([a,h-.085,0],[a,y+.25,0],swing170?.036:.021,swing170?trim:steel)
+          tube([a,h-.085,0],[a,y+.25,0],rigid?.036:.021,rigid?trim:steel)
           for(const v of [-.145,.145])tube([a,y+.26,0],[a,y,v],.018,iron)
         }
-        block([x,y,0],.49,.065,.32,trim)
+        block([x,y,0],.49,.065,.32,redFrame?post:trim)
         if(near)for(const a of [-.17,.17])block([x+a,y+.036,0],.024,.01,.274,steel)
-        if(near&&l>1.12&&(soc||x<0)){
+        if(near&&l>1.12&&(soc||redFrame||x<0)){
           for(const v of [-.21,.21]){
             tube([x+v,y,.13],[x+v,y+.36,.155],.028,edge)
             tube([x+v,y+.24,.15],[x+v,y+.24,-.13],.026,edge)
@@ -323,13 +326,17 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         new Quaternion().setFromAxisAngle(up,-p.angle),0xffffff)
       else block([0,y-.116,0],l*2-.04,.195,w*2-.04,0xbda377)
       for(const side of [-1,1]){
-        block([side*l,y-.087,0],.072,.26,2*w,edge)
-        block([0,y-.087,side*w],l*2,.26,.073,post)
-        block([side*l,y+.055,0],.234,.057,2*w+.15,post)
+        const rim=(h:number,d:number,tint:number,front=tint)=>{
+          block([side*l,h,0],.072,d,2*w,tint)
+          block([0,h,side*w],l*2,d,.073,front)
+        }
+        if(striped){rim(y-.135,.17,post);rim(y+.004,.117,edge)}
+        else rim(y-.087,.26,edge,post)
+        block([side*l,y+.055,0],.234,.057,2*w+.15,striped?trim:post)
         block([0,y+.055,side*w],l*2-.18,.057,.214,trim)
         if(near)for(const k of [-1,1])tube([side*l,y+.078,k*w],[side*l,y+.097,k*w],.042,iron)
       }
-      if(near&&!soc){
+      if(near&&!soc&&!striped){
         const a=l*.52,b=w*.41
         tube([a,y-.034,b],[a,y+.163,b],.192,red)
         tube([a,y+.164,b],[a,y+.185,b],.21,yellow)
@@ -380,13 +387,30 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         slide(-l+1.3,l,1.3)
       }else if(p.length>3){
         steps(-l,-l+1.3,1.09,false)
-        for(const v of [-.31,.31])leg(-l+1.3,v,1.61)
+        for(const v of [-.31,.31]){
+          leg(-l+1.3,v,1.61)
+          if(hood){
+            block([-l+1.3,1.3,v],.76,.48,.058,post)
+            tube([-l+1.3,1.54,v-.032],[-l+1.3,1.54,v+.032],.76,post)
+            block([-l+1.3,1.08,v*1.12],.116,.116,.05,yellow)
+          }
+        }
         slide(-l+1.3,l,1.09)
       }else slide(-l,l,.91)
       break
     case 'steps':steps(-l,l,.91,false);break
     case 'pole':leg(0,0,2.08,.06,red);break
     case 'bench':
+      if(p.ref==='loop-seat'){
+        for(const a of [-.84,.84]){
+          for(const v of [-.25,.25])tube([a,ground(a,v)-.09,v],[a,.43,v],.058,0x243477)
+          const end=(i:number):V=>[a,.43+.23*Math.sin(i*Math.PI/8),.25*Math.cos(i*Math.PI/8)]
+          for(let i=0;i<8;i++)tube(end(i),end(i+1),.058,0x243477)
+        }
+        for(const v of [-.15,0,.15])block([0,.46,v],1.78,.067,.14,0xb82a43)
+        shadow(0,0,2.13,.87)
+        break
+      }
       if(soc){
         for(const a of [-.77,.77]){
           const y=ground(a,0)

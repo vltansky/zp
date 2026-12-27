@@ -120,14 +120,13 @@ test('the 2016 street panorama and the southward tractor view share a clear cros
   const blocked=buildLandmarkObstacles(world.city)
   const {tracks,tower,swings,roundabout,ship,pipe,tunnel}=playSites
   assert.ok(roundabout[1]<tunnel[1]&&tunnel[1]<ship[1]&&ship[1]<pipe[1]&&pipe[1]<493)
-  assert.ok(tracks[1]>496&&tracks[1]<504&&tower[1]>tracks[1]&&swings[1]>tracks[1])
+  assert.ok(tracks[1]>494&&tracks[1]<498&&tower[1]>tracks[1]&&swings[1]>tracks[1])
   assert.ok(swings[0]<tower[0]&&tower[0]>tracks[0]-3)
   for(const p of Object.values(playSites)){
     const [x,z]=p
     assert.ok(blocked(p===swings?x+.79:x,z,.25),String([x,z]))
     for(const e of world.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.6,String([x,z]))
   }
-  for(let x=523;x<=590;x+=.25)assert.equal(blocked(x,494.7,.34),false,String(x))
   for(let z=452;z<=520;z+=.25)assert.equal(blocked(559,z,.34),false,String(z))
   for(const [x,z] of [[540,463],[535,459],[551,505],[553,494.8]])assert.ok(!blocked(x,z,.32))
   // #175: nothing of the group remains by the Il-18, and no basketball posts.
@@ -224,7 +223,7 @@ test('one sports complex uses the two surveyed pitches, away from the flower bed
       assert.ok(inArea(x+dx,z+dz,pad),kind+' outside court')
     assert.ok(clearParkPlanting(x,z))
   }
-  for(const kind of ['vault','tyres','frame','table','ladder','rings','bars'])assert.ok(kinds.has(kind),kind)
+  for(const kind of ['vault','tyres','frame','table','ladder','wallBars','bars'])assert.ok(kinds.has(kind),kind)
   assert.ok(!world.city.areas.some(a=>a.type==='playground'&&inArea(551,562,a)))
   const blocked=buildLandmarkObstacles(world.city)
   for(let x=529;x<580;x+=.5)assert.equal(blocked(x,575,.36),false)
@@ -244,19 +243,19 @@ test('the valley follows both height surveys without a lip on either slope',()=>
   }
 })
 
-test('downhill legs of the rings and painted frames reach below the pad',()=>{
+test('downhill legs of the wall bars and painted frames reach below the pad',()=>{
   for(const [kind,x,z] of equipment){
-    if(kind!=='rings'&&kind!=='frame')continue
+    if(kind!=='wallBars'&&kind!=='frame')continue
     const base=world.ground(x,z)
     for(const dx of [-1,1])for(const dz of [-1,1]){
-      const floor=world.height(x+dx*(kind==='rings'?1.7:1.62),z+dz*(kind==='rings'?0:.6))
+      const floor=world.height(x+dx*(kind==='wallBars'?1.7:1.62),z+dz*(kind==='wallBars'?0:.6))
       assert.ok(base-frameEmbed<floor-.02,[kind,x,z].join(','))
     }
   }
 })
 
-test('the rings share a bay with wall ladders behind the two long overhead ladders',()=>{
-  const bay=equipment.find(([kind])=>kind==='rings')!
+test('the pair of wall bars stands between the two long overhead ladders',()=>{
+  const bay=equipment.find(([kind])=>kind==='wallBars')!
   assert.ok(bay[4]>=1.1&&bay[2]>564)
   const ends=equipment.filter(([kind])=>kind==='ladder')
   assert.equal(ends.length,2)
@@ -292,4 +291,26 @@ test('the adjacent panoramas bracket the red swings, and both rides share the tu
   const blocked=buildLandmarkObstacles(world.city)
   assert.ok(blocked(booth[0]-4.5,booth[1],.32))
   assert.ok(!blocked(booth[0]-2.6,booth[1],.32))
+})
+
+test('2016 crossing lines up with both street cameras and leaves a continuous walk',()=>{
+  const {tracks,swings,pipe,singleSwing}=playSites
+  // Approximate bearings read from the 30° panorama crops at 273° and 306°.
+  for(const [point,x,z,bearing] of [
+    [tracks,602.44,494.31,269.5],[swings,602.44,494.31,260],
+    [swings,601.69,538.89,306],[pipe,602.44,494.31,280],[singleSwing,602.44,494.31,284],
+  ] as const){
+    const actual=360+Math.atan2(point[0]-x,z-point[1])*180/Math.PI
+    assert.ok(Math.abs(actual-bearing)<2.1,String([bearing,actual]))
+  }
+  const east=road(1158144125),west=road(1158144126)
+  assert.deepEqual(east.p[1],west.p[0])
+  assert.ok(east.w>=3.2&&west.w>=3.2)
+  const blocked=buildLandmarkObstacles(world.city)
+  for(const [a,b] of [[east.p[1],east.p[2]],west.p]){
+    for(let i=0;i<=80;i++){
+      const x=a[0]+(b[0]-a[0])*i/80,z=a[1]+(b[1]-a[1])*i/80
+      assert.ok(!blocked(x,z,.5),String([x,z]))
+    }
+  }
 })

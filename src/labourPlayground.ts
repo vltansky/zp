@@ -1,3 +1,4 @@
+import {tunnel} from './labourTunnel.ts'
 import {fall} from './parkFinish.ts'
 import {painted} from './playMaterials.ts'
 import * as T from 'three'
@@ -36,9 +37,9 @@ function boardFinish(){
 }
 const finish=boardFinish()
 
-// Ramp the light down only on the four inward-facing surfaces of the tunnel.
+// Darken the four inner faces of the open tractor bonnet.
 // Each panel uses the same geometry, rotated about the tunnel axis.
-function tunnelPanel(){
+function bonnetPanel(){
   const shape=new T.BoxGeometry(1,1,1,1,1,16)
   const {position,normal}=shape.attributes,colors=[]
   for(let i=0;i<position.count;i++){
@@ -49,7 +50,7 @@ function tunnelPanel(){
   shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   return shape
 }
-const lining=tunnelPanel(),metal=new T.MeshStandardMaterial({map:painted.map,vertexColors:true,roughness:.56})
+const lining=bonnetPanel(),metal=new T.MeshStandardMaterial({map:painted.map,vertexColors:true,roughness:.56})
 
 function tower(s:Site){
   for(const x of [-.52,.52]){
@@ -106,7 +107,7 @@ function tower(s:Site){
 }
 
 function machine(s:Site){
-  const enamel=0x3274a3,rubber=0x222420
+  const enamel=0x448bbf,rubber=0x222420
   const panel=(x:number,y:number,width:number,thickness:number,angle:number)=>{
     s.put(x,y,0,width,thickness,2.32,enamel,lining,metal,0,
       new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle))
@@ -114,14 +115,25 @@ function machine(s:Site){
   panel(0,.21,.98,.12,0)
   panel(0,1.19,1.02,.07,Math.PI)
   s.put(0,.24,1.17,1.13,.19,.095,enamel,plank,finish)
-  s.put(0,1.18,1.135,1.02,.092,.065,enamel,plank,finish)
+  // The front-on view at 0:50 shows a folded upper rim, rusted flanges
+  // and a recessed plate above the open engine bay.
+  s.put(0,1.14,1.135,1.015,.194,.075,enamel,plank,painted)
+  s.put(0,1.14,1.176,.38,.145,.015,0x494d50,plank,painted)
+  for(const side of [-1,1]){
+    s.put(side*.462,.66,1.13,.051,.8,.077,0x754d37,plank,painted)
+    s.put(side*.423,.32,0,.051,.059,2.24,0x714731)
+    s.put(side*.49,1.144,1.12,.071,.178,.119,enamel,plank,painted)
+    s.put(side*.155,1.14,1.191,.024,.024,.014,0xaba596,bolt)
+  }
   s.put(0,1.234,.54,.91,.041,1.15,enamel,plank,finish)
   // The walk around the tractor shows exposed track shoes, a flat step
   // and an open slatted seat instead of the earlier green side rails.
   for(const side of [-1,1]){
     panel(.48*side,.71,.91,.063,side*tau/4)
-    s.put(.64*side,.81,-.31,.32,.055,1.45,0xb8a076,plank,finish)
-    s.bar(.46*side,1.16,-1,.46*side,1.75,-1,.048,enamel)
+    s.put(.64*side,.81,-.31,.32,.055,1.45,0xd1bd8e,plank,painted)
+    for(const z of [-.84,-.55,-.27,.02,.29])
+      s.put(side*.72,.84,z,.045,.011,.045,0x494038,disk)
+    s.bar(.46*side,1.16,-1,.46*side,1.6,-1,.048,enamel)
     s.bar(.46*side,1.43,-1,.46*side,1.25,-.43,.045,enamel)
     for(const y of [.24,1.18])s.put(side*.41,y,1.19,.043,.043,.02,0x987c3a,bolt)
     const x=.68*side
@@ -151,12 +163,13 @@ function machine(s:Site){
       }
     }
   }
-  for(let i=0;i<3;i++)s.put(0,1.42+i*.14,-1,.94,.101,.062,enamel,plank,finish)
+  for(let i=0;i<3;i++)s.put(0,1.328+i*.116,-1,.94,.101,.062,enamel,plank,finish)
   s.put(0,1.27,-.71,.94,.071,.56,0x666452,plank,finish)
 }
 
 function swings(s:Site){
   s.bar(-1.76,2.39,0,1.76,2.39,0,.08,red)
+  for(const side of [-1,1])s.bar(1.668*side,.63,-.616,1.668*side,.63,.616,.04,red)
   for(const sign of [-1,1]){
     for(const end of [-1,1])s.bar(sign*1.69,-.17,end*.88,sign*1.6,2.5,0,.063,red)
     s.put(sign*1.6,2.49,0,.115,.104,.117,red,bolt)
@@ -217,24 +230,22 @@ function pipe(s:Site){
   const a=1.14,q=new T.Quaternion().setFromAxisAngle(crossAxis,a)
   s.put(0,1.26,0,.94,5.15,.94,0x99736c,openTube,painted,0,q)
   s.put(0,1.26,0,.91,5.15,.91,0x423338,openTube,inner,0,q)
+  // A folded lip at the top and recessed yellow hubs, visible at 0:11.
+  s.put(0,2.04,2.57,.72,.058,.65,0xa54546,plank,painted,0,
+    new T.Quaternion().setFromAxisAngle(crossAxis,-.47))
   for(const side of [-1,1]){
     s.put(0,1.26+side*1.075,side*2.34,.94,.94,.94,0x6f5351,rim,painted,0,
       new T.Quaternion().setFromAxisAngle(crossAxis,a-Math.PI/2))
     s.bar(.43*side,.53,0,.77*side,.53,0,1.09,0x302e28)
     s.bar(.77*side,.53,0,.8*side,.53,0,.82,ochre)
-    s.bar(.8*side,.53,0,.85*side,.53,0,.33,0x755439)
+    s.bar(.8*side,.53,0,.815*side,.53,0,.66,0x896136)
+    s.bar(.815*side,.53,0,.88*side,.53,0,.28,ochre)
+    for(let i=0;i<6;i++){
+      const a=i*tau/6
+      s.put(.826*side,.53+.19*Math.sin(a),.19*Math.cos(a),.043,.046,.046,0x44372c,bolt)
+    }
     s.put(.47*side,.98,0,.088,.9,1.41,ochre,plank,painted,0,
       new T.Quaternion().setFromAxisAngle(crossAxis,-.43))
-  }
-}
-
-function tunnel(s:Site){
-  const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/2)
-  for(const [i,color] of [0x748781,0xccc0ad,ochre,0x8c9ba3,0xb7988b].entries()){
-    const x=i-2
-    s.put(x,.39,0,1.04,.98,1.04,color,openTube,painted,0,q)
-    s.put(x,.39,0,1,.98,1,0x514c43,openTube,inner,0,q)
-    s.put(x-.49,.39,0,1.04,1.04,1.04,0x776a57,rim,painted,Math.PI/2)
   }
 }
 
@@ -348,7 +359,7 @@ export function drawPlayground(w:World,s:Site,group:T.Group){
   const parts={tracks:machine,tower,swings,roundabout,ship,pipe,tunnel,carousel,seesaw,singleSwing,booth}
   for(const key of Object.keys(parts) as (keyof typeof playSites)[]){
     const [x,z]=playSites[key]
-    s.at(x,w.ground(x,z),z,key==='tracks'||key==='tower'?Math.PI:0)
+    s.at(x,w.ground(x,z),z,key==='tracks'||key==='tower'?Math.PI:key==='singleSwing'?Math.PI/2:0)
     parts[key](s)
   }
   blueRail(w,s)

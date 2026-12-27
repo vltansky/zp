@@ -64,7 +64,7 @@ import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import {stampGrove,stampTree} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
-import {isParkWalk,parkWalks,clearParkPlanting} from './parkWalks.ts'
+import {isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -569,20 +569,19 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(inside(x,z)&&!w.wall(x,z,1))bench(x,z,a,{armrest:true,iron:true,bin:true})
     }
     let fixtures=0
-    for(const {kind,x,z,a,seed,shade,row,rail} of parkWalks(w,c)){
+    for(const fixture of parkWalks(w,c)){
+      const {kind,x,z,a,seed,row,rail,shrub}=fixture
       if(fixtures++%8===0)yield
       if(onDkCourt(x,z))continue
+      // Surveyed undergrowth can share the crown of a neighbouring tree.
+      // Stamp before trunk exclusion, which would remove the low layer.
+      if(shrub){tree(x,z,...parkTreeForm(fixture));continue}
       if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+(kind==='seat'?1.46:1)))continue
       if(kind==='seat'){
         bench(x,z,a,{armrest:true,forged:row,iron:isParkWalk(x,z),bin:seed%4===0},seed)
       }else if(kind==='tree'){
         if(nearVergeTree(x,z,3.3))continue
-        // Odd stations all have the same parity along a way. Mix by
-        // position instead so an entire boulevard cannot turn into firs.
-        const variety=random(Math.round(x*733+z*1543))
-        const h=7+seed%5
-        if(shade)tree(x,z,h,Math.floor(variety()*3),2.5,h*(.62+.22*variety()))
-        else tree(x,z,h,seed%2?1:4,2.5)
+        tree(x,z,...parkTreeForm(fixture))
       }else if(onMayakovsky(x,z)){
         // Площа Маяковського in 2015: cream posts with black lanterns on
         // three scrolled arms, not globes (Commons photos, 30.10.2015).

@@ -1,4 +1,4 @@
-import {equipment,paintRecreation} from './labourRecreationPlan.ts'
+import {equipment,paintRecreation,seatYaw} from './labourRecreationPlan.ts'
 import {playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {artFrames,upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
 import {distance,inArea,random,key,nearest,size,type Cell,type World} from './geography.ts'
@@ -67,6 +67,8 @@ function playSoil(g:CanvasRenderingContext2D){
     spot(sx+side*.79,sz,.52,1.69,'#030046')
     spot(tx,tz+side*1.44,1.04,1.4,'#080035')
   }
+  const [ux,uz]=playSites.singleSwing
+  spot(ux,uz,1.78,.64,'#080047')
   spot(hx,hz-2,.98,1.19,'#080035')
   g.globalCompositeOperation='destination-out'
   for(const [x,z] of playTrees){
@@ -76,7 +78,7 @@ function playSoil(g:CanvasRenderingContext2D){
       spot(x+r*Math.cos(a),z+r*Math.sin(a),.45+rnd(),.32+rnd()*.63,'#00000038')
     }
   }
-  spot(tx,tz,1.65,2.1,'#000000c0')
+  spot(tx,tz,3.4,3.6,'#000000c0')
   spot(rx,rz,1.84,1.84,'#000000a8')
   spot(hx,hz,1.68,1.7,'#0000009c')
   spot(hx,hz-1.19,.95,1.43,'#00000089')
@@ -113,7 +115,10 @@ export function parkContacts(g:CanvasRenderingContext2D,c:Cell){
   }
   for(const [kind,x,z,w,d] of equipment){
     shade(x,z,w*.81+.27,d*.81+.27,.69)
-    if(kind==='bench')for(const u of [-.82,.82])shade(x,z+u,.57,.34,.91)
+    if(kind==='bench'){
+      const a=x>555?seatYaw:0
+      for(const u of [-.82,.82])shade(x+u*Math.sin(a),z+u*Math.cos(a),.4,.4,.91)
+    }
   }
   g.restore()
 }

@@ -5,7 +5,7 @@ import {painted,sandMaterial} from './playMaterials.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import type {RegisterLandmark,Site} from './landmarks.ts'
-import {equipment,frameEmbed,type Equipment} from './labourRecreationPlan.ts'
+import {equipment,frameEmbed,seatYaw,type Equipment} from './labourRecreationPlan.ts'
 
 const red=0xd9382e,blue=0x275cba,green=0x189360,ink=0x263642,white=0xfff6df
 const steel=0x647579
@@ -24,6 +24,46 @@ function sports(s:Site,kind:Equipment){
       s.bar(i*1.73,-.22,0,i*1.73,h,0,.092,blue)
       if(i)s.bar(0,h-.08,0,i*1.73,h-.08,0,.045,blue)
     }
+  }else if(kind==='press'){
+    for(const d of sides){
+      const z=.8*d
+      s.bar(0,-.18,z,0,2.27,z,.098,white)
+      s.bar(0,2.23,z,0,2.23,0,.091,blue)
+      s.bar(0,.08,z,d*.65,.08,z,.076,white)
+      s.bar(0,1.91,z,0,2.19,z*.6,.052,blue)
+      s.bar(.12,2.21,z*.31,-.32,2.06,z*.39,.046,white)
+      s.bar(-.32,2.06,z*.39,-.45,1.89,z*.39,.048,white)
+      s.bar(-.45,1.89,z*.39,-.45,1.68,z*.39,.045,blue)
+      s.bar(-.45,1.68,z*.39,0,1.51,z*.39,.048,white)
+    }
+    s.bar(0,-.16,0,0,1.54,0,.093,white)
+    s.bar(0,.48,0,.46,.48,0,.09,white)
+    s.put(.26,.55,0,.44,.08,.45,blue,slat)
+    s.put(.048,1.1,0,.09,.61,.43,0xb33721,slat)
+  }else if(kind==='dip'){
+    for(const d of sides){
+      const z=.33*d
+      s.bar(-.36,-.15,z,-.36,1.52,z,.065,blue)
+      s.bar(-.36,1.52,z,.42,1.52,z,.065,blue)
+      s.bar(-.36,1.19,z,.49,1.19,z,.048,blue)
+      s.put(.04,1.25,z,.54,.09,.16,blue,slat)
+      s.bar(-.36,.1,z,.61,.1,z,.054,blue)
+      s.bar(.61,.1,z,.61,-.1,z,.054,blue)
+    }
+    s.bar(-.36,1.1,-.33,-.36,1.1,.33,.065,blue)
+    s.put(-.31,1.41,0,.08,.46,.48,blue,slat)
+  }else if(kind==='incline'){
+    for(const d of sides){
+      const x=d*.53
+      s.bar(x,-frameEmbed,-1.6,x,1.67,-1.6,.067,blue)
+      s.bar(x,-frameEmbed,1.6,x,2.26,1.6,.067,blue)
+      s.bar(x,1.64,-1.6,x,2.23,1.6,.059,red)
+    }
+    for(let i=0;i<=10;i++){
+      const z=-1.6+.32*i,y=1.64+.059*i
+      s.bar(-.53,y,z,.53,y,z,.041,red)
+    }
+    for(let i=1;i<=7;i++)s.bar(-.53,.28*i,1.6,.53,.28*i,1.6,.047,blue)
   }else if(kind==='rails'){
     for(const side of sides){
       const x=side*.41
@@ -42,16 +82,15 @@ function sports(s:Site,kind:Equipment){
     }
     for(let i=-5;i<=5;i++)s.bar(i*.32,2.24,-.6,i*.32,2.24,.6,.042,high?red:blue)
     for(let i=1;i<8;i++)s.bar(-1.62,i*.28,-.6,-1.62,i*.28,.6,.045,high?blue:red)
-  }else if(kind==='rings'){
-    // ReporterUA 8728 shows the straps between two blue climbing walls.
+  }else if(kind==='wallBars'){
+    // The 2016 views confirm the wall bars. Straps and rings are visible
+    // only in the 2015 opening photo and absent in the player's recollection.
     for(const d of sides){
       const x=d*1.12
       for(const z of [-.54,.54])s.bar(x,-frameEmbed,z,x,2.52,z,.077,blue)
       for(let i=1;i<=9;i++)s.bar(x,i*.278,-.54,x,i*.278,.54,.038,blue)
       s.bar(x,2.49,0,d*1.7,2.49,0,.048,blue)
       s.bar(d*1.7,-frameEmbed,0,d*1.7,2.5,0,.077,blue)
-      s.bar(d*.28,1.56,0,d*.28,2.49,0,.029,ink)
-      s.put(d*.28,1.45,0,.62,.62,.62,0xe2bc80,basketHoop,undefined,0,turn(-Math.PI/2))
     }
     s.bar(-1.12,2.49,0,1.12,2.49,0,.05,blue)
   }else if(kind==='vault'){
@@ -111,6 +150,26 @@ function rubber(group:T.Group,w:World){
 const slat=new RoundedBoxGeometry(1,1,1,1,.035)
 const basketHoop=new T.TorusGeometry(.192,.013,6,28).rotateX(Math.PI/2)
 const patina=0x326850
+const seatLoop=new T.TorusGeometry(.217,.017,6,14,Math.PI)
+function loopSeat(s:Site){
+  const frame=0x234574
+  for(const z of [-.9,.9]){
+    for(const x of [-.217,.217])s.bar(x,-.15,z,x,.55,z,.034,frame)
+    s.put(0,.55,z,1,1,1,frame,seatLoop)
+    s.bar(-.217,.415,z,.217,.415,z,.039,frame)
+  }
+  for(const x of [-.13,0,.13])s.put(x,.46,0,.12,.056,1.8,0x664c31,slat,flaking)
+}
+function mintSeat(s:Site){
+  for(const z of [-.69,.69]){
+    for(const x of [-.18,.18])s.bar(x,-.14,z,x,.46,z,.037,white)
+    s.bar(-.18,.42,z,.18,.42,z,.044,white)
+    s.bar(.18,.42,z,.23,.82,z,.038,white)
+  }
+  for(const x of [-.13,0,.13])s.put(x,.46,0,.12,.05,1.7,0x70aaa0,slat)
+  for(const y of [.65,.78])s.put(.197,y,0,.04,.115,1.7,0x70aaa0,slat)
+}
+
 function parkSeat(s:Site){
   for(const d of sides){
     s.put(d*.286,.428,0,.031,.065,2.15,patina,undefined,forged)
@@ -154,6 +213,8 @@ function lower(s:Site,kind:Equipment,x:number){
     for(const d of sides)s.put(d*.22,4.23,0,.055,.66,.46,white)
     s.put(0,4.63,0,.59,.092,.59,white)
   }else if(kind==='bench'){
+    if(x>555)return loopSeat(s)
+    if(x===551)return mintSeat(s)
     if(x===507)parkSeat(s)
     else{
       for(const z of [-.83,.83])s.put(0,.17,z,.62,.51,.18,0x85827b)
@@ -181,7 +242,8 @@ function lower(s:Site,kind:Equipment,x:number){
 
 function draw(s:Site,kind:Equipment,x:number){
   switch(kind){
-    case 'rings':case 'frame':case 'table':case 'tyres':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
+    case 'press':case 'dip':case 'incline':
+    case 'wallBars':case 'frame':case 'table':case 'tyres':case 'ladder':case 'rails':case 'bars':case 'vault':return sports(s,kind)
     default:return lower(s,kind,x)
   }
 }
@@ -204,9 +266,11 @@ export function recreationSites(w:World,make:()=>Site,add:RegisterLandmark){
     s.coating=painted
     if(cluster.some(([kind])=>kind==='tyres'))rubber(group,w)
     for(const [kind,x,z] of cluster){
-      s.at(x,w.ground(x,z),z,kind==='ladder'?Math.PI/2:kind==='bench'&&x>510?Math.PI:0)
+      let yaw=kind==='ladder'?Math.PI/2:0
+      if(kind==='bench')yaw=x>555?seatYaw:x===517||x===551?Math.PI:0
+      s.at(x,w.ground(x,z),z,yaw)
       draw(s,kind,x)
-      if(kind==='bench')fall(s,w,x,z,1.42,2.64,168)
+      if(kind==='bench')fall(s,w,x,z,1.42,2.64,x>540?36:168)
     }
     s.finish(group)
   })

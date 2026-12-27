@@ -16,6 +16,12 @@ const hillWalks=new Set([556890867,1158144379,1158144380,1158144381])
 
 export function labourParkRoad(road:Road):Road{
   if(road.surface||road.widthTagged)return road
+  if(road.id===1158144125||road.id===1158144126){
+    // The 273° sightline runs between tractor and pipe. Move both ends
+    // of the shared junction together so routing and paving still meet.
+    const p=road.p.map(([x,z]):Point=>[x,x===556.2&&z===494.88?491.45:z])
+    return {...road,p,w:3.6,surface:'paving_stones'}
+  }
   if(road.id===87175749)return {...road,surface:'paving_stones',w:6}
   if(road.id===556890874)return {...road,surface:'paving_stones',w:5.8}
   if(road.id===labourAxis)return {...road,surface:'asphalt',w:5}

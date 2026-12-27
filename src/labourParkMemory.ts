@@ -1,3 +1,4 @@
+import {parkHedges} from './labourPlanting.ts'
 import {equipmentBarriers} from './labourRecreationPlan.ts'
 import {gardenRing,upperCourt,promenadeLane,labourAxis} from './labourParkPlan.ts'
 import type {City,Point} from './types.ts'
@@ -37,11 +38,15 @@ export function planeBarriers(line:(a:Point,b:Point,r:number)=>void){
 export function withLabourParkMemory(city:City):City{
   // The apron sits on the park's main walk, OSM 87175745.
   if(!city.roads.some(r=>r.id===labourAxis))return city
-  return {...city,roads:city.roads.map(promenadeLane),areas:[...city.areas,
+  // Leave a soil pocket around the shoot at the wheel rather than
+  // allowing paving to run through the stem.
+  const [x,z]=playSites.pipe
+  const pocket:Point[]=[[x+.56,z+.16],[x+1.42,z+.23],[x+1.32,z+1.14],[x+.53,z+1.02]]
+  return {...city,details:[...city.details??[],...parkHedges],roads:city.roads.map(promenadeLane),areas:[...city.areas,
     {type:'pedestrian',surface:'paving_stones',use:'footway',p:upperCourt,holes:[gardenRing]},
     {type:'playground',surface:'ground',p:playClearing},
-    {type:'pedestrian',surface:'asphalt',p:[[535,474],[547,474],[546,493],[535,493]]},
-    {type:'pedestrian',surface:'asphalt',p:[[550,496],[554,496],[554,504],[549,504]]},
+    {type:'pedestrian',surface:'asphalt',p:[[535,473],[547,474],[554,482],[555,492],[535,493]],holes:[pocket]},
+    {type:'pedestrian',surface:'asphalt',p:[[545,491],[556,490],[556,505],[551,504],[545,500]]},
     {type:'pedestrian',surface:'asphalt',p:planeApron},
     // Inferred edge of the restaurant apron adjoining the promenade.
     {type:'pedestrian',surface:'asphalt',p:[[426,249],[426,231],[461,231],[477,237],[486,237],[486,250]]}]}
@@ -52,8 +57,8 @@ export function withLabourParkMemory(city:City):City{
 // south towards the red sports panel. Distances are estimated.
 export const playSites:Record<'tracks'|'tower'|'swings'|'roundabout'|'pipe'|'ship'|'tunnel'|
   'carousel'|'seesaw'|'singleSwing'|'booth',Point>={
-  tracks:[551,500],tower:[551.6,513],swings:[550.1,507],seesaw:[549,510.2],
-  pipe:[545,489],ship:[540,479],tunnel:[537,471],singleSwing:[545,484],
+  tracks:[551.1,495.85],tower:[551.6,511.5],swings:[550,503.55],seesaw:[548.7,507.2],
+  pipe:[545,485],ship:[540,479],tunnel:[537,471],singleSwing:[554.25,482.6],
   roundabout:[530.5,465],carousel:[534,465],booth:[573,459],
 }
 
@@ -80,13 +85,14 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   const {carousel,seesaw,singleSwing,booth}=playSites
   line(carousel,carousel,1.17)
   rail(seesaw,0,-1.13,1.13,.26)
-  rail(singleSwing,0,-.69,.69,.26)
-  for(const side of [-1,1])rail(singleSwing,side*.73,-.64,.64,.058)
+  const [u,v]=singleSwing
+  line([u-.29,v],[u+.29,v],.26)
+  for(const side of [-1,1])line([u-.71,v+side*.74],[u+.71,v+side*.74],.055)
   rail(booth,0,-.48,.48,1.33)
   for(let i=1;i<boothRail.length;i++)line(boothRail[i-1],boothRail[i],.13)
   rail(pipe,0,-2.25,2.25,.63)
   rail(ship,0,-1.85,1.85,1)
-  line([tunnel[0]-1.98,tunnel[1]],[tunnel[0]+1.98,tunnel[1]],.53)
+  line([tunnel[0]-3.8,tunnel[1]],[tunnel[0]+3.8,tunnel[1]],.59)
 }
 
 // Keep all shade anchors in the clearing's terrain cell.
@@ -94,4 +100,7 @@ export const playTrees:Point[]=[
   [525,454],[524,466],[526,479],[529,488],
   [541,448],[548,457],[564,481],[563,508],
   [567,453],[575,469],[580,462],[580,454],
+  // 273° from the street. Three trunks line the left edge of the path.
+  [583,496.7],[574,496.3],[565,496.65],
+  [586,475],[580,482],[570,483.7],[559,477],[558,465],[586,504],
 ]
