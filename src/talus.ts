@@ -2,7 +2,7 @@ import {lighthouse} from './khortytsia/plans/belvederes.ts'
 import {figure} from './riverGranite.ts'
 import {inside,type World,type Cell} from './geography.ts'
 
-export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;figure?:boolean;face?:boolean}
+export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;slab?:boolean;figure?:boolean;face?:boolean}
 
 // The geological survey identifies the faces. Loose stones and fractures
 // are estimates. Use the same candidates in each LOD and in both workers.

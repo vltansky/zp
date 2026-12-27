@@ -7,13 +7,13 @@ import type {Boulder} from './talus.ts'
 export function graniteRidge(rocks:Boulder[]){
   const position:number[]=[],color:number[]=[]
   type Vertex=[number,number,number,number]
-  for(const {x,y,z,r,height,angle,shade} of rocks){
+  for(const {x,y,z,r,height,angle,shade,slab} of rocks){
     const rng=random(Math.round(x*100)*7385609^Math.round(z*100)*1934963)
     const c=Math.cos(angle),s=Math.sin(angle)
     // Tall blocks need a broader cap or the same dip reads as a spire.
     const relief=Math.min(1,height/r)
-    const tilt=(.19+.36*rng())/(1+.75*relief)
-    const width=.31+.39*rng()+.08*relief,lean=rng()*.4-.14
+    const tilt=(.19+.36*rng())/(1+.75*relief)*(slab?.42:1)
+    const width=slab?.59+.19*rng():.31+.39*rng()+.08*relief,lean=rng()*.4-.14
     function point(u:number,v:number,h:number,tone:number):Vertex{
       return [x+r*(u*c+v*s),y+h,z+r*(v*c-u*s),tone*shade]
     }

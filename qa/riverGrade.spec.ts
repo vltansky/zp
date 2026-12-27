@@ -140,9 +140,10 @@ test('the three mapped stacks stand above the tailwater beyond the streamed tile
   }
 })
 
-test('all flat surveyed rock islands retain a dry solid silhouette outside the streaming radius',()=>{
+test('all surveyed rock islands retain a dry solid silhouette outside the streaming radius',()=>{
   const survey=JSON.parse(readFileSync(new URL('../data/outcrops.json',import.meta.url),'utf8')) as {id:number;type:string}[]
-  const raised=new Set([154912347,554575737,554575740,554623969])
+  // Dumna and Durna are part of the mainland. The bare-rock face is outside the island survey.
+  const raised=new Set([554575737,554575740])
   const expected=survey.filter(s=>s.type==='rock'&&!raised.has(s.id)).map(s=>s.id)
   const ids=new Set<number>()
   for(const rock of w.formations){
@@ -372,4 +373,20 @@ test('every new rock shelf is on the flat pool and dry on exactly one side',()=>
 test('the compressed river survey carries all and only rock outlines in source order',()=>{
   const survey=JSON.parse(readFileSync(new URL('../data/outcrops.json',import.meta.url),'utf8')) as {id:number;type:string;p:Point[]}[]
   assert.deepEqual(city.river?.rocks,survey.filter(r=>r.type==='rock').map(({id,p})=>({id,p})))
+})
+
+test('Dubovyi rises toward its north end, with dry breaks in the low southern shelves',()=>{
+  const slabs=w.formations.filter(a=>a.formation===154912347)
+  const north=slabs.filter(a=>a.z< -1400)
+  const south=slabs.filter(a=>a.z> -1340)
+  assert.ok(north.filter(a=>a.y+a.height>21).length>=8)
+  assert.ok(south.length>=5&&south.every(a=>a.y+a.height<17.5))
+  for(const a of slabs){
+    assert.ok(a.y<=14.51&&a.y+a.height>w.height(a.x,a.z)+.44)
+    assert.ok(!w.pierAt(a.x,a.z))
+  }
+  for(let d=0;d<=60;d+=.125){
+    const x=-2230+d,z=-1320-d
+    assert.ok(!w.wet(x,z)&&!w.wall(x,z,.32),'open southern incline at '+[x,z])
+  }
 })

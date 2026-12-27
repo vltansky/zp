@@ -1,3 +1,4 @@
+import {dubovyi,dubovyiRidge} from './khortytsia/dubovyi.ts'
 import {inside,nearest,random,type World} from './geography.ts'
 import type {Boulder} from './talus.ts'
 import type {Point} from './types.ts'
@@ -7,7 +8,9 @@ export const figure:Point=[-2984,-1414]
 // The 4 m river grid flattens small rocky islands to the tailwater.
 // Keep surveyed outlines and estimate relief from distance to the rim.
 export function riverGranite(w:World,emit:(b:Boulder)=>void){
-  for(const {p,id} of w.city.river?.rocks??[]){
+  const river=w.city.river
+  if(!river)return
+  for(const {p,id} of river.rocks??[]){
     const xs=p.map(a=>a[0]),zs=p.map(a=>a[1])
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
     const step=Math.min(5,(right-left)/3,(bottom-top)/3)
@@ -35,8 +38,10 @@ export function riverGranite(w:World,emit:(b:Boulder)=>void){
       const angle=strike+(rng()-.5)*.75+(seam<0?Math.PI:0)
       candidates.push({x,y,z,r,height,angle,shade:.68+rng()*.4,formation:id})
     }
-    // Larger islands already have relief and vegetation of their own.
-    if(peak<=14.6)for(const rock of candidates)emit(rock)
+    // The only raised offshore rock in this survey is Dubovyi. Keep the
+    // mainland cliffs on their own terrain, vegetation and talus pass.
+    if(id===dubovyi)dubovyiRidge(candidates,river.levels[0],emit)
+    else if(peak<=14.6)for(const rock of candidates)emit(rock)
   }
   const [x,z]=figure
   emit({x,z,y:w.height(x,z),height:2.65,r:1.16,angle:0,shade:1,figure:true})
