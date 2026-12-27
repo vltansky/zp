@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 3999289, "name": "Балкон клуба АвтоЗАЗ", "p": [5451, 5311], "status": "drawn", "why": "Круглые опоры и дуга ограды. docs/places/sobornyi-porticos.md"},
+  {"id": 163552853, "name": "Портик на Соборном, 191", "p": [-1053, -1370], "status": "drawn", "why": "Один вход и четыре пилона. docs/places/sobornyi-porticos.md"},
   {"id": -20070615, "name": "Майданчик Кличко", "p": [551, 564], "status": "drawn", "why": "Панель за синими рамами, ZP JAM 16 на 0:48. Связь с фондом вероятна. docs/places/balka-raduga.md"},
   {"id": -20151010, "name": "Паркур и воркаут", "p": [555, 584], "status": "drawn", "why": "Два контура на снимке Wayback и фотографии открытия 10.10.2015, #221. docs/places/balka-raduga.md"},
   {"id": -20151011, "name": "Детская поляна между крепостью и паркуром", "p": [540, 463], "status": "drawn", "why": "Взаимное положение по семейным фото, центр поляны оценён по #123 и публикациям 2015 года."},

@@ -130,17 +130,15 @@ export function streetCrown(f:Face,id:number,y:number,rise:number,top:number,nea
     }
     f.box(c,y+5.31,w,.25,.32,.35,limestone)
     fan(f,c,y+5.8,w*.71,2.36)
-    colonnade(f,y,y+4.84,w*.94,0)
-    for(const k of [-1,0,1])f.pane(c+k*w*.269,y+.2,w*.19,3.52,.12,12)
     return true
   }
   if(id===163552853){
-    colonnade(f,y,top-.42,w*.93,0)
     f.box(c,top+.07,w*.78,.86,.21,.29,limestone)
     for(let i=-1;i<=1;i++)for(let j=0;j<3;j++){
       const x=c+i*w*.263
-      f.pane(x,y+j*rise+(j?.98:.17),1.69,j?2.53:3.41,.12,j?2:12)
-      if(near)f.box(x,y+j*rise+.92,.076,2.72,.18,.08,limestone)
+      const door=i===0&&j===0
+      f.pane(x,y+j*rise+(door?.17:.98),1.69,door?3.41:2.53,.12,door?12:2)
+      if(near&&!door)f.box(x,y+j*rise+.92,.076,2.72,.18,.08,limestone)
     }
     return true
   }
