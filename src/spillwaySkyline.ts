@@ -1,3 +1,4 @@
+import {appendHalls,hallGlazing} from './powerhouseSkyline.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import {spillwayFace} from './damSilhouette.ts'
@@ -15,6 +16,7 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
       if(i>0)indices.push(j-2,j-1,j,j,j-1,j+1)
     }
   }
+  appendHalls(w,vertices,coords,indices)
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geometry.setAttribute('station',new T.Float32BufferAttribute(coords,3))
@@ -29,10 +31,10 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         location=position;
         gl_Position=projectBank(location,length(location.xz-cameraPosition.xz));
       }`,
-    fragmentShader:atmosphere+`
+    fragmentShader:atmosphere+hallGlazing+`
       uniform float seconds;
       varying vec3 bay;
-      void main(){
+      vec3 gateColor(){
         float across=abs(bay.x-.5)*2.;
         float aa=clamp(fwidth(bay.x),.012,.45);
         float pier=smoothstep(.79-aa,.79+aa,across);
@@ -51,7 +53,12 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         water*=1.-smoothstep(.53-aa,.8+aa,across);
         color=mix(color,vec3(.84,.94,1.)*spray,water);
         color=mix(color,concrete*1.46,pier);
-        gl_FragColor=crossingAir(color*.26);
+        return color*.26;
+      }
+      void main(){
+        if(bay.z<0.&&!gl_FrontFacing)discard;
+        vec3 color=bay.z<0.?hallColor(bay.xy,bay.z> -1.5)*.32:gateColor();
+        gl_FragColor=crossingAir(color);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`

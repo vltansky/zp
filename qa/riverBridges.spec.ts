@@ -1,3 +1,4 @@
+import {appendHalls} from '../src/powerhouseSkyline.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
@@ -259,5 +260,37 @@ test('horizon gantries stand on the elevated twin rails without short duplicate 
   for(const {s} of sections.slice(0,-1))for(const offset of [1.2,10.8]){
     const [x,y,z]=run.pos(s,run.profile.half+offset,4.96)
     assert.ok(parts.some(({p,h})=>Math.hypot(p[0]-x,p[1]-y,p[2]-z)<.01&&h>1.8))
+  }
+})
+
+test('western roof monitor and eastern intake terrace survive the skyline handoff',()=>{
+  const parts=damSilhouette(w)
+  const run=w.damCrossings.get(spillwayWay)!
+  const monitor=parts.find(({p,q})=>Math.abs(p[1]-45.1)<.01&&Math.abs(Math.hypot(p[0]-q[0],p[2]-q[2])-161)<.01)
+  assert.ok(monitor)
+  assert.ok(parts.some(({p,h})=>Math.abs(p[1]-43.55)<.01&&h===2.8))
+  for(let s=42;s<394;s+=16){
+    const [x,,z]=run.pos(s,-23.5)
+    assert.ok(parts.some(({p,h,width})=>Math.hypot(p[0]-x,p[2]-z)<.01&&h>30&&width===32))
+  }
+})
+
+test('both halls keep uninterrupted glass from sill to lintel with a separate coping',()=>{
+  const xyz:number[]=[],uv:number[]=[],indices:number[]=[]
+  appendHalls(w,xyz,uv,indices)
+  assert.equal(xyz.length,uv.length)
+  assert.equal(indices.length,xyz.length/36*30+(xyz.length/36-4)*3)
+  assert.ok(indices.every(i=>i>=0&&i<xyz.length/3))
+  for(const [kind,sill,top,roof] of [[-1,24.9,38.6,42.79],[-2,24.5,34.6,38.19]]){
+    let bays=0
+    for(let i=0;i<xyz.length;i+=36){
+      if(uv[i+2]!==kind)continue
+      bays+=uv[i+15]
+      for(const [k,y] of [[2,sill],[3,top],[5,roof]]){
+        assert.ok(Math.abs(xyz[i+6*k+1]-y)<.001)
+        assert.equal(uv[i+6*k+3],uv[i+15])
+      }
+    }
+    assert.ok(bays>=20)
   }
 })

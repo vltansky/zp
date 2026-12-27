@@ -1,9 +1,9 @@
+import {powerhousePlan,intakeStart,intakeEnd,intakeStep} from './powerhousePlan.ts'
 import {gantryFrame,halfGauge,trackCentre} from './damGantry.ts'
 import type {XYZ} from './bridgePlan.ts'
 import type {World} from './geography.ts'
-import type {Point} from './types.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
-import {craneStations,eastPowerhouseId,spillwayFlow,spillwaySections,spillwayWay} from './dniproHesPlan.ts'
+import {craneStations,spillwayFlow,spillwaySections,spillwayWay} from './dniproHesPlan.ts'
 import type {Beam} from './spanSilhouette.ts'
 
 // Flat boxes intersect every few metres at the bends. Adjacent bays share
@@ -54,34 +54,24 @@ export function damSilhouette(w:World){
       {p:at(-.5,-halfGauge-3.6,23.7),q:at(2.9,-halfGauge-3.6,23.7),h:2.4,width:2,color:cab},
       {p:at(-1.3,.8,29.4),q:at(2.1,.8,29.4),h:2.1,width:2.6,color:cab})
   }
-  // Adjacent facade bands keep the glass and wall at disjoint heights.
-  // A thin pane over a solid wall flickers in the horizon depth range.
-  function hall(ring:Point[],west:boolean){
-    const roof=west?41.8:37.2,color=west?0xa66c59:0xb6afa2
-    const deck=tail+7.8,lower=deck+(west?2.6:2.2),upper=roof-(west?3.2:2.6)
-    for(let i=0;i<ring.length;i++){
-      const [x,z]=ring[i],[a,b]=ring[(i+1)%ring.length]
-      const len=Math.hypot(a-x,b-z)
-      if(len<.1)continue
-      const strip=(lo:number,hi:number,tint:number,u=0,v=1)=>{
-        const at=(t:number):XYZ=>[x+(a-x)*t,(lo+hi)/2,z+(b-z)*t]
-        parts.push({p:at(u),q:at(v),h:hi-lo,width:3,color:tint})
-      }
-      strip(tail-1,deck,0x797368)
-      strip(upper,roof+1,color)
-      if(len<16){strip(deck,upper,color);continue}
-      strip(deck,lower,color)
-      const n=Math.max(2,Math.round(len/(west?18.5:11.6)))
-      const edge=(west?1.4:.73)/len
-      for(let k=0;k<n;k++){
-        strip(lower,upper,0x455057,k/n+edge,(k+1)/n-edge)
-        strip(lower,upper,color,Math.max(0,k/n-edge),k/n+edge)
-      }
-      strip(lower,upper,color,1-edge,1)
-    }
+  const {cx,cz,roof,monitor}=powerhousePlan(damFootprint.slice(44,50),tail,true)
+  if(monitor){
+    const at=(d:number,h:number):XYZ=>[cx+d*Math.cos(monitor.yaw),roof+h,cz-d*Math.sin(monitor.yaw)]
+    const {glass,cap}=monitor
+    parts.push({p:at(-glass/2,1.75),q:at(glass/2,1.75),h:2.8,width:8.8,color:0x557483},
+      {p:at(-cap/2,3.3),q:at(cap/2,3.3),h:.5,width:9.6,color:0x494d4f})
   }
-  hall(damFootprint.slice(44,50),true)
-  const east=w.city.buildings.find(b=>b.id===eastPowerhouseId)
-  if(east)hall(east.p,false)
+  // The intake covers the eastern bays. Keep the upper wall solid behind
+  // the hall instead of exposing the spillway arches through its roofline.
+  for(let s=intakeStart;s<intakeEnd;s+=intakeStep){
+    const height=run.top(s+intakeStep/2)-tail-3
+    const at=(station:number):XYZ=>run.pos(station,-23.5,tail+2+height/2-run.top(station))
+    parts.push({p:at(s),q:at(s+intakeStep),h:height,width:32,color:0xa7a093})
+  }
+  for(let s=intakeStart;s<=intakeEnd;s+=intakeStep){
+    const y=(run.top(s)+29)/2
+    const at=(d:number):XYZ=>run.pos(d,-37.5,y-run.top(d))
+    parts.push({p:at(s-1.1),q:at(s+1.1),h:run.top(s)-31,width:8.5,color:0x8e877a})
+  }
   return parts
 }

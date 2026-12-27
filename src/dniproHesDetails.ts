@@ -1,3 +1,4 @@
+import {powerhousePlan,intakeStart,intakeEnd,intakeStep} from './powerhousePlan.ts'
 import {gantryFrame,halfGauge,trackCentre,trackRise} from './damGantry.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
@@ -184,13 +185,7 @@ export function addPowerhouse(
   const wallMat=west?mats.tuff:mats.concrete
   const wallCol=west?0xffffff:0xc2bbb0
   const baseY=tailwater-2.4
-  const deckY=tailwater+7.8
-  const roofY=west?41.8:37.2
-  // Compute polygon centroid so every edge's outward normal points strictly
-  // away from the interior regardless of OSM ring winding order.
-  const cx=ring.reduce((s,p)=>s+p[0],0)/ring.length
-  const cz=ring.reduce((s,p)=>s+p[1],0)/ring.length
-
+  const {deck:deckY,roof:roofY,cx,cz,bays,monitor,lower:glassBot,upper:glassTop}=powerhousePlan(ring,tailwater,west)
   // Solid roof slab spanning the entire building footprint.
   const pts=ring.map(([x,z])=>new T.Vector2(x,z))
   const roofPos:number[]=[],roofIdx:number[]=[]
@@ -227,12 +222,8 @@ export function addPowerhouse(
     stampBox(batch,wallMat,mx+nx*.45,roofY-.55,mz+nz*.45,len+2.0,2.2,thickness+1.4,yaw,west?0xffffff:0xd0c9bc)
     stampBox(batch,mats.concrete,mx+nx*.75,roofY+.65,mz+nz*.75,len+2.2,.68,thickness+1.8,yaw,0x9b9488)
 
-    if(len<16)continue
-    const baySpan=west?18.5:11.6
-    const nBays=Math.max(2,Math.round(len/baySpan))
-    const actualBay=len/nBays
-    // Tall industrial curtain-wall glazing band set proud of outer wall face (zero Z-fighting!).
-    const glassBot=deckY+(west?2.6:2.2),glassTop=roofY-(west?3.2:2.6)
+    const nBays=bays(len)
+    if(!nBays)continue
     stampBox(batch,mats.glass,mx+nx*.28,(glassBot+glassTop)*.5,mz+nz*.28,len-2.4,glassTop-glassBot,.48,yaw,0xffffff)
     // Horizontal spandrel & transom bands.
     stampBox(batch,wallMat,mx+nx*.55,deckY+1.15,mz+nz*.55,len+1.2,2.3,1.1,yaw,wallCol)
@@ -249,11 +240,6 @@ export function addPowerhouse(
       stampBox(batch,wallMat,px+nx*.85,(deckY+roofY+.4)*.5,pz+nz*.85,pWidth,roofY-deckY+1.4,2.1,yaw,west?0xffffff:0xd2cbbd)
       if(riverFace){
         stampBox(batch,mats.concrete,px+nx*(plinthOut+1.55),(baseY+deckY+.6)*.5,pz+nz*(plinthOut+1.55),pWidth*1.25,deckY-baseY+1.0,3.6,yaw,0x7d776c)
-        if(k<nBays){
-          const ox=a[0]+dx*(f+.5/nBays),oz=a[1]+dz*(f+.5/nBays)
-          // Recessed dark tailrace draft-tube discharge portal at water level.
-          stampBox(batch,mats.darkSteel,ox+nx*(plinthOut+1.2),tailwater+2.4,oz+nz*(plinthOut+1.2),actualBay-pWidth*1.3,5.4,1.2,yaw,0x172024)
-        }
       }
     }
     // Animated foaming tailrace discharge apron in front of each river-facing turbine wall.
@@ -269,11 +255,10 @@ export function addPowerhouse(
     }
   }
   // Glazed Constructivist monitor skylight along the west hall roof ridge.
-  if(west&&ring.length>=6){
-    const dx=ring[4][0]-ring[3][0],dz=ring[4][1]-ring[3][1]
-    const yaw=-Math.atan2(dz,dx)
-    stampBox(batch,mats.glass,cx,roofY+1.75,cz,158,2.8,8.8,yaw,0xffffff)
-    stampBox(batch,mats.darkSteel,cx,roofY+3.3,cz,161,.5,9.6,yaw,0x494d4f)
+  if(monitor){
+    const {yaw,glass,cap}=monitor
+    stampBox(batch,mats.glass,cx,roofY+1.75,cz,glass,2.8,8.8,yaw,0xffffff)
+    stampBox(batch,mats.darkSteel,cx,roofY+3.3,cz,cap,.5,9.6,yaw,0x494d4f)
   }
 }
 
@@ -281,7 +266,7 @@ export function addPowerhouse(
 // portals between the eastern dam crest (s = 38..392 m) and DniproHES-2 (building 475603736),
 // concealing the raw DEM grass cliff behind the turbine hall.
 export function addEastIntakeTerrace(batch:Batch,run:DamCrossing,tailwater:number,mats:HesMaterials){
-  const s0=42,s1=394,step=16
+  const s0=intakeStart,s1=intakeEnd,step=intakeStep
   const n=Math.round((s1-s0)/step)
   const ds=(s1-s0)/n
   for(let i=0;i<=n;i++){
