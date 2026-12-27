@@ -141,12 +141,13 @@ const unifiedWindCode=windSway('cardFoot','cardPos')
 const windUniforms=(s:{uniforms:Record<string,T.IUniform>})=>{s.uniforms.windTime=windTime}
 // Metres to the edge of the detailed crowns, zero where they are off. The
 // plain and the detailed crown of one tree cross over the last half.
-export const fineRange={value:0}
+export const fineRange={value:0},fineStrength={value:1}
 const fineCode=`
+  uniform float fineStrength;
   float fineFade(){
     vec3 toEye=cameraPosition-(modelMatrix*instanceMatrix[3]).xyz;
     toEye.y=max(0.,abs(toEye.y)-length(instanceMatrix[1].xyz)*.55);
-    return fineRange>0.?1.-smoothstep(fineRange*.5,fineRange,length(toEye)):0.;
+    return fineRange>0.?fineStrength*(1.-smoothstep(fineRange*.5,fineRange,length(toEye))):0.;
   }
 `
 // Alpha testing a scaled opacity drops all opaque leaves at the same distance.
@@ -288,7 +289,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
     s.uniforms.crownNormal={value:volume}
     s.uniforms.leafNormal={value:detail}
     windUniforms(s)
-    s.uniforms.fineRange=fineRange
+    s.uniforms.fineRange=fineRange;s.uniforms.fineStrength=fineStrength
     s.vertexShader='attribute float crownFoot,crownRise,backed,fine; uniform float windTime,fineRange; varying float rimFade,crownHue,coverage,canopyLevel; varying vec3 crownRight;'+(lobed?'varying float clumpSeed;':'')+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       rimFade=crownFoot;canopyLevel=crownRise;${windCode}
@@ -478,20 +479,22 @@ export function shapedLimbs(bark:T.MeshStandardMaterial){
   m.customProgramCacheKey=()=>'bark-crown'
   m.onBeforeCompile=(s,renderer)=>{
     bark.onBeforeCompile(s,renderer)
-    s.vertexShader='attribute float crownFoot;\n'+crownShape+s.vertexShader
+    s.uniforms.fineRange=fineRange;s.uniforms.fineStrength=fineStrength
+    s.vertexShader='attribute float crownFoot; uniform float fineRange;\n'+fineCode+crownShape+s.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>'+fineShape+crownLean('1.','position'))
       .replace('#include <project_vertex>',`#include <project_vertex>
-      if(missing&&crownFoot<-.5)gl_Position=vec4(0.,0.,-2.,1.);`)
+      if(crownFoot<-.5&&(missing||fract(-crownFoot*19.17)>fineFade()))gl_Position=vec4(0.,0.,-2.,1.);`)
   }
   return m
 }
 const bendShoots=(s:Parameters<T.Material['onBeforeCompile']>[0],detailed:boolean)=>{
   windUniforms(s)
-  s.uniforms.fineRange=fineRange
-  s.vertexShader='#define LEAF_SHOOT\n'+(detailed?'':'attribute vec4 puff;')+'attribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+crownShape+
+  s.uniforms.fineRange=fineRange;s.uniforms.fineStrength=fineStrength
+  if(!detailed)s.uniforms.leafArrival={value:1}
+  s.vertexShader='#define LEAF_SHOOT\n'+(detailed?'':'attribute vec4 puff; uniform float leafArrival;')+'attribute float crownFoot,fine; uniform float windTime,fineRange; varying float coverage; varying vec3 crownBody;\n'+fineCode+crownShape+
     s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
       '#include <begin_vertex>','#include <begin_vertex>'+(detailed?fineShape:facePuff+'\nvColor.rgb*=shootLight;')+windCode+(detailed?'\ncoverage=missing?0.:fineFade();':
-      '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));')).replace(
+      '\nfloat shootDist=length(cameraPosition-(modelMatrix*instanceMatrix[3]).xyz);\ncoverage=leafArrival*(fine>6.5?1.-fineFade():1.)*(1.-smoothstep(85.,120.,shootDist));')).replace(
       '#include <shadowmap_vertex>',bodyVertex('vec3(.45,.42,.45)','.1')).replace(
       '#include <color_vertex>',`#include <color_vertex>
       float hue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453)*2.-1.;
@@ -532,6 +535,17 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
 }
 shootLeaves.onBeforeCompile=shootShader(false)
 shootLeaves.customProgramCacheKey=()=>'leaf-shoot'
+
+// Keep the same program and textures while one incoming page fills in.
+export function arrivingLeaves(source:T.MeshStandardMaterial,arrival:T.IUniform<number>){
+  const m=ownSnow(source.clone())
+  m.customProgramCacheKey=source.customProgramCacheKey
+  m.onBeforeCompile=(shader,renderer)=>{
+    source.onBeforeCompile(shader,renderer)
+    shader.uniforms.leafArrival=arrival
+  }
+  return m
+}
 
 // Small clusters of the detailed crowns near the player, from crownDetail.ts.
 export const fineLeaves=shootLeaves.clone()
@@ -711,14 +725,15 @@ shadows.set(unifiedLeaves,unifiedDepth)
 
 unifiedLeaves.customProgramCacheKey=()=>'leaf-unified'
 unifiedLeaves.onBeforeCompile=s=>{
+  s.uniforms.leafArrival={value:1}
   s.uniforms.crownNormal={value:volume}
   s.uniforms.leafDiffuseArray=leafDiffuseArray
   s.uniforms.leafNormalArray=leafNormalArray
   s.uniforms.crownBands=crownBandsUniform
   windUniforms(s)
-  s.uniforms.fineRange=fineRange
+  s.uniforms.fineRange=fineRange;s.uniforms.fineStrength=fineStrength
   s.vertexShader=`attribute vec2 cardVert; attribute float backed,aSpecies;
-    uniform vec4 crownBands[48]; uniform float windTime,fineRange;
+    uniform vec4 crownBands[48]; uniform float windTime,fineRange,leafArrival;
     varying vec2 vLeafUv; varying float vSpecies,rimFade,crownHue,coverage,canopyLevel,clumpSeed;
     varying vec3 crownRight,crownBody;`+fineCode+s.vertexShader.replace('#include <project_vertex>',dropHidden).replace(
     '#include <begin_vertex>',`#include <begin_vertex>${unifiedVertDecode}
@@ -730,6 +745,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     axisToEye.y=max(0.,axisToEye.y-radius);
     coverage=backed>.5?smoothstep(.82,1.7,length(axisToEye)/radius):1.;
     if(cardFine>6.5)coverage=min(coverage,1.-fineFade());
+    coverage*=leafArrival;
     crownHue=.5;
     #ifdef USE_INSTANCING
       crownHue=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);

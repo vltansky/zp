@@ -415,7 +415,10 @@ async function start(){
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
   reflectCars(glazing.road)
-  const showFineCrowns=()=>fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced)
+  const showFineCrowns=(dt=1)=>{
+    district.crownArrivals.update(dt)
+    fineCrowns?.update(district.crowns,cam.position,sky.quality>0&&!sky.reduced,dt)
+  }
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
   optic.begin(sky.quality)
   // The answers arrive a few frames late, so held test pictures go without.
@@ -903,7 +906,7 @@ async function start(){
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
-    showFineCrowns()
+    showFineCrowns(referenceCapture?1:dt)
     sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.

@@ -16,7 +16,7 @@ import {device} from './deviceProfile.ts'
 import {dropVertices} from './uploadOnce.ts'
 import {inSlices} from './startupWork.ts'
 import {lampHeads} from './lampGrid.ts'
-import {fineTrees} from './crownDetail.ts'
+import {CrownArrivals,fineTrees} from './crownDetail.ts'
 import type {FineTree} from './fineCrown.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
@@ -58,6 +58,7 @@ const pagesBelow=135,pagesReach=190
 // blocks together all the way up would make the opening the slowest part.
 const handover=70
 export class District{
+  readonly crownArrivals=new CrownArrivals()
   lamps:T.Vector3[]=[]
   // Every lit head in the loaded pages, as lampGrid.ts reads them.
   heads:readonly number[]=[]
@@ -383,8 +384,12 @@ export class District{
     const leave=()=>{apart?.();alone?.()}
     return {leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}
   }
-  private commit(request:Request,page:Page){
+  private commit(request:Request,page:Page,animate=false){
     const k=key(request.i,request.j),old=this.pages.get(k)
+    if(animate){
+      if(old&&old.lod>0&&page.lod===0)this.crownArrivals.start(page.group)
+      if(!old&&page.lod>0)this.crownArrivals.start(page.group,true)
+    }
     if(old)release(old)
     this.pages.set(k,page)
     this.scene.add(page.group)
@@ -429,7 +434,7 @@ export class District{
       }
       const step=this.pending.steps.next()
       if(step.done){
-        this.commit(request,step.value)
+        this.commit(request,step.value,!arrival&&!drain&&!starting)
         this.pending=undefined
         changed=true
         // Let Three submit the new foreground buffers before adding another
@@ -446,13 +451,16 @@ export class District{
     const start=performance.now()
     this.skyline?.flush(budget)
     const rest=budget-(performance.now()-start)
-    if(rest>0)this.furniture.flush(rest)
+    // Only the shared material may enter a persistent instance pool.
+    if(budget===Infinity)this.crownArrivals.update(1)
+    if(rest>0&&!this.crownArrivals.pending)this.furniture.flush(rest)
   }
   dispose(){
     this.map?.dispose()
     this.groundQueue.dispose()
     for(const page of this.pages.values())release(page)
     this.pages.clear()
+    this.crownArrivals.update(1)
   }
   prime(x:number,z:number,yaw:number,quality:number){
     this.update(x,z,yaw,quality)

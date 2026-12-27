@@ -21,6 +21,10 @@ function stubDom(){
 }
 
 type VegetationBundle={
+  CrownArrivals:typeof import('../src/crownDetail.ts').CrownArrivals
+  FineCrowns:typeof import('../src/crownDetail.ts').FineCrowns
+  crownSprays:T.BufferGeometry
+  fineStrength:T.IUniform<number>
   leaves:T.MeshStandardMaterial[]
   leafShadow:(m:T.Material)=>T.Material|undefined
   fineLeaves:T.MeshStandardMaterial
@@ -37,7 +41,9 @@ function loadVegetation():Promise<VegetationBundle>{
     const result=await build({
       stdin:{
         contents:`
-          export {leaves,leafShadow,shootLeaves,fineLeaves,unifiedLeaves} from './src/foliage.ts'
+          export {CrownArrivals,FineCrowns} from './src/crownDetail.ts'
+          export {crownSprays} from './src/crownGeometry.ts'
+          export {fineStrength,leaves,leafShadow,shootLeaves,fineLeaves,unifiedLeaves} from './src/foliage.ts'
           export {Batch} from './src/streetBatch.ts'
           export {thickets} from './src/thickets.ts'
           export {spruceTips} from './src/squareSpruce.ts'
@@ -217,5 +223,71 @@ test('near and distant crowns split pixels without pushing opaque leaves through
       assert.ok(fragmentShader.includes(material===fineLeaves?'leafNoise>=coverage':'leafNoise<1.-coverage'))
       assert.ok(fragmentShader.includes('#include <alphatest_fragment>'))
     }
+  }finally{restore()}
+})
+
+test('a promoted page fades only its own shoots and releases the temporary material',async()=>{
+  const restore=stubDom()
+  try{
+    const {CrownArrivals,crownSprays,shootLeaves}=await loadVegetation()
+    const fades=new CrownArrivals(),group=new T.Group()
+    const mesh=new T.InstancedMesh(crownSprays,shootLeaves,1)
+    new T.Scene().add(group.add(mesh))
+    for(const evict of [false,true]){
+      fades.start(group)
+      const m=mesh.material,shader=compileHook(m)
+      let disposed=false
+      m.addEventListener('dispose',()=>{disposed=true})
+      assert.equal(m.customProgramCacheKey(),shootLeaves.customProgramCacheKey())
+      assert.match(shader.vertexShader,/coverage=leafArrival\*/)
+      assert.equal(shader.uniforms.leafArrival.value,0)
+      fades.update(.275)
+      assert.equal(shader.uniforms.leafArrival.value,.5)
+      assert.equal(compileHook(shootLeaves).uniforms.leafArrival.value,1)
+      if(evict)group.removeFromParent()
+      fades.update(evict?0:.275)
+      assert.equal(disposed,true)
+      assert.equal(mesh.material,shootLeaves)
+    }
+  }finally{restore()}
+})
+
+test('a parked camera can reverse a quality change without dropping the fine crown',async()=>{
+  const restore=stubDom()
+  try{
+    const {FineCrowns,fineStrength,fineLeaves,unifiedLeaves,shootLeaves}=await loadVegetation()
+    const crowns=new FineCrowns(),eye=new T.Vector3()
+    const trees=[{matrix:new T.Matrix4(),color:new T.Color(),column:false}]
+    for(const m of [fineLeaves,unifiedLeaves,shootLeaves])assert.equal(compileHook(m).uniforms.fineStrength,fineStrength)
+    crowns.update(trees,eye,true)
+    crowns.update(trees,eye,false,.2)
+    assert.equal(fineStrength.value,.5)
+    const mesh=crowns.group.children[0] as T.InstancedMesh
+    assert.equal(mesh.count,1)
+    crowns.update(trees,eye,true,.1)
+    assert.equal(fineStrength.value,.75)
+    crowns.update(trees,eye,false,.4)
+    assert.equal(mesh.count,0)
+    crowns.update(trees,eye,true)
+    assert.equal(mesh.count,1)
+  }finally{restore()}
+})
+
+test('a new distant block fades both silhouettes before pooling their material',async()=>{
+  const restore=stubDom()
+  try{
+    const {CrownArrivals,unifiedLeaves}=await loadVegetation()
+    const fades=new CrownArrivals(),group=new T.Group()
+    const pair=new T.InstancedMesh(new T.PlaneGeometry(),unifiedLeaves,2)
+    new T.Scene().add(group.add(pair))
+    fades.start(group,true)
+    assert.ok(fades.pending)
+    const shader=compileHook(pair.material)
+    assert.match(shader.vertexShader,/coverage\*=leafArrival/)
+    fades.update(.275)
+    assert.equal(shader.uniforms.leafArrival.value,.5)
+    fades.update(1)
+    assert.equal(fades.pending,false)
+    assert.equal(pair.material,unifiedLeaves)
   }finally{restore()}
 })
