@@ -146,6 +146,7 @@ test('cafe dressing draws only into the shared plain and sign batches',()=>{
     box(){calls.push('box')}
     text(_:string,..._r:unknown[]){calls.push('text')}
     lightStrip(){calls.push('light')}
+    imprint(){calls.push('mark')}
   }
   const f=new Fake() as unknown as Parameters<typeof cafeAwning>[0]
   const colors=cloth(3)
@@ -163,6 +164,14 @@ test('cafe dressing draws only into the shared plain and sign batches',()=>{
   assert.ok(calls.includes('text')&&calls.includes('light'))
   assert.ok(calls.length<80,String(calls.length))
   assert.equal(cloth(3,[1,2])[0],1)
+  for(const id of ['coffee-life-171','chocolate']){
+    const venue=cafes.find(c=>c.id===id)!
+    assert.ok(venue.mark==='coffeeLife'||venue.mark==='chocolate')
+    assert.equal(fronts.get(cafeKey(venue))?.b,92417267)
+    calls.length=0
+    cafeBlade(f,venue.name,4.9,2.5,.49,cloth(3,venue.awning),venue.mark)
+    assert.deepEqual(calls,['box','box','mark','mark'],'logo faces both approaches')
+  }
 })
 
 test('menu boards are culled beyond the nearest detail level and planters on the far one',()=>{

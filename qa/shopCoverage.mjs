@@ -69,12 +69,11 @@ await withBrowser(async browser=>{
         })
         for(const r of list){
           if(r.lettering){
-            // KINTO and Вірний sit on bespoke arches/glass. Their names
+            // Вірний uses individual letters on custom glass. Its name
             // must still appear on the surveyed bay at both distances.
             const count=letters.filter(p=>Math.hypot(r.x-p.x,r.z-p.z)<.8).length
             if(count!==r.name.length)missing.push({lod,...r,count})
           }
-          if(r.surveyed)continue
           // avenueFront trims the bank at Sobornyi 129 to the bay beside Оптика,
           // which moves the centre of its glass 0.55 m along the wall.
           const tolerance=r.id===47497952?1.52:r.id===60908461?.6:.04
@@ -82,6 +81,7 @@ await withBrowser(async browser=>{
           if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.width===r.mark.w&&m.l===r.mark.l&&m.t===r.mark.t)){
             wrongMarks.push({lod,...r})
           }
+          if(r.surveyed)continue
           if(r.period||r.owned){
             if(match)overlaps.push({lod,...r})
           }else if(!r.surveyed&&(!match||match.cell!==r.cell))missing.push({lod,...r})
@@ -124,8 +124,10 @@ await withBrowser(async browser=>{
   // Check the actual dated branches too, since the total includes off-avenue extensions.
   for(const [id,name] of [[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'МТС']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,113)
-  assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['KINTO','Вірний'])
+  for(const [id,name] of [[49046997,'KINTO'],[92417267,'Coffee Life'],[92417267,'Львівська майстерня шоколаду']])
+    assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
+  assert.equal(report.brands,116)
+  assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)

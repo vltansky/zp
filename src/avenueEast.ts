@@ -1,4 +1,5 @@
 import type {Frontage} from './storefronts.ts'
+import {shopMark} from './chains.ts'
 import {cafeFor} from './cafes.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Elevation} from './types.ts'
@@ -89,6 +90,39 @@ function residential(f:Face,x:number,i:number,n:number,top:number,lod:Lod,stair:
   }
 }
 
+// Соборний 208. The 2016 name and the later photograph share the two arches.
+// Suspended board and ribbed awning stay above the pavement.
+function kinto(f:Face,x:number,top:number,lod:Lod){
+  const w=5.74,wood=0x593625
+  f.box(x,top-.88,4.36,.87,.66,.32,0xc6c6a1)
+  f.text('ГРУЗИНСКАЯ КУХНЯ',x,top-.32,.31,.692,0xb94b21,true)
+  shopMark(f,'kinto',x,top-.95,2.36,.65,.71)
+  const base=top-1.71
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/12,b=a+Math.PI/12
+    const y=base+.54*Math.cos(a),z=.22+.96*Math.sin(a)
+    const v=base+.54*Math.cos(b),d=.22+.96*Math.sin(b)
+    if(!lod)for(let j=-3;j<=3;j++){
+      const at=x+j*w/6
+      f.poly([at-.019,v+.005,d+.009],[at+.019,v+.005,d+.009],[at+.019,y+.005,z+.009],[at-.019,y+.005,z+.009],iron)
+    }
+    f.poly([x-w/2,v,d],[x+w/2,v,d],[x+w/2,y,z],[x-w/2,y,z],i%2?0x42404a:0x514b50)
+  }
+  f.box(x,base-.05,w,.063,1.19,.08,wood)
+  if(lod)return
+  for(const side of [-1,1]){
+    const at=x+side*1.83
+    f.box(at,top-1.14,.055,.31,.58,.07,iron)
+    f.box(at,top-.89,.054,.047,.63,.52,iron)
+  }
+  for(const [i,label] of ['ХИНКАЛЬНАЯ','ГРУЗИНСКАЯ КУХНЯ','ХАЧАПУРНАЯ'].entries()){
+    const at=x+(i-1)*1.85
+    f.box(at,base-.61,1.8,.53,.29,.11,wood)
+    for(let j=0;j<3;j++)f.panel(at,base-.56+j*.145,1.72,.14,.301,j===1?0xdfab65:0xce914f)
+    f.text(label,at,base-.434,.168,.314,0x482719)
+  }
+}
+
 // Only the frontage and a short return of No. 210 are visible behind
 // the stair. Its rear walls keep the ordinary apartment generator.
 export function easternBlock(f:Face,id:number,edge:number,top:number,height:Elevation,lod:Lod,shops?:Frontage[]){
@@ -124,13 +158,12 @@ export function easternBlock(f:Face,id:number,edge:number,top:number,height:Elev
     f.text('ДОБРОБУТ',x,y-.459,.458,.191,0xede9d7)
     if(lod<2){
       // This bespoke arch row replaces the shop renderer. Restore only
-      // the dated sign, leaving the original door and stonework intact.
+      // the dated restaurant frontage without moving doors or stonework.
       for(const shop of shops??[]){
         const venue=cafeFor(shop.source)
         if(venue?.id!=='kinto')continue
         const at=shop.center,lintel=Math.max(grade(at)+3.536,bottom)
-        f.box(at,lintel-.48,shop.width,.46,.293,.191,venue.fascia??light)
-        f.text(venue.name,at,lintel-.45,.4,.315,venue.ink??red,true)
+        kinto(f,at,lintel,lod)
       }
       for(let i=12;i<n;i++)f.box((i+.5)*unit,grade((i+.5)*unit)+.224,unit,.097,.154,.169,red)
       const u=unit*3.491

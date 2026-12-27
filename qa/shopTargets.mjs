@@ -1,7 +1,7 @@
 import {cafeFor} from '../src/cafes.ts'
 import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import {cell} from '../src/chains.ts'
+import {cell,markCell} from '../src/chains.ts'
 import {readFile} from 'node:fs/promises'
 import {retailStyle} from '../src/retail.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
@@ -61,15 +61,16 @@ for(const b of city.buildings){
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
       const venue=cafeFor(source)
-      const lettering=venue&&cafeFronts.get(venue.id)===b.id
-      const own=lettering||surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
+      const bespokeCafe=venue&&cafeFronts.get(venue.id)===b.id
+      const lettering=bespokeCafe&&!venue.mark
+      const own=bespokeCafe||surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
       // The photographed bookshop portal uses the fixed fourth-index pane
       // in stalevarivWindows.ts, independently of the current retail tag.
       const room=source.id===60908531?2:b.id===1297695760&&shop.name==='Одиссей'?4:index
       // Espressio has a raised display at the front of the stair landing.
       const depth=venue?.id==='espressio'?.39:.268
-      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
+      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
     }
   }
 }

@@ -1,3 +1,4 @@
+import {shopMark} from './chains.ts'
 import type {Batches,Face} from './masonry.ts'
 import type {Point} from './types.ts'
 
@@ -36,12 +37,18 @@ export function cafeAwning(f:Face,name:string,left:number,right:number,y:number,
 
 // A perpendicular board at the far end of the fascia, readable while
 // walking along the pavement. Lit lettering joins the night sign pass.
-export function cafeBlade(f:Face,name:string,x:number,y:number,d:number,colors:readonly [number,number]){
+export function cafeBlade(f:Face,name:string,x:number,y:number,d:number,colors:readonly [number,number],mark?:'coffeeLife'|'chocolate'){
   const mid=d+.51
   const Side=f.constructor as Plane
   const front=new Side([f.x+x*f.u-mid*f.v,f.z+x*f.v+mid*f.u],[f.x+x*f.u-(mid+1)*f.v,f.z+x*f.v+(mid+1)*f.u],f.batches)
   const back=new Side([front.x,front.z],[front.x-front.u,front.z-front.v],f.batches)
   f.box(x,y+.46,.05,.04,mid+.43,.94,0x2b2a28)
+  if(mark){
+    const w=mark==='coffeeLife'?.5:.59
+    front.box(0,y-.04,w+.06,.56,.045,.09,colors[0])
+    for(const plane of [front,back])shopMark(plane,mark,0,y-.01,w,.5,.052)
+    return
+  }
   front.box(0,y,.86,.46,.045,.09,colors[0])
   const size=Math.min(.19,.74/(name.length*.56))
   for(const plane of [front,back])plane.text(name,0,y+.23-size/2,size,.05,0xffe6b0,true)

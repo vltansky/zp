@@ -87,14 +87,14 @@ test('additional chains are restricted to matching trades and observed spellings
 
 const order=['atb','apelmon','eva','privat','leaf','mavra','lviv','kyivstar','allo','life','vodafone',
   'dnipro','oschad','ukrsib','pumb','blago','capital','anc','opt','econom','gold','silpo','station'] as const
-const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus','mts','med'] as const
+const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus','mts','med','coffeeLife','chocolate'] as const
 
 test('all retail marks occupy distinct padded atlas cells above civic plates',()=>{
   const cells=new Set<string>()
-  for(const id of [...order,...malls]){
+  for(const id of [...order,...malls,'kinto'] as const){
     const {l,t,w}=markCell(id)
     assert.ok(t>=-128*chainRows+4&&t+120<=-4&&l>0&&l+w<1024)
-    for(const {l:x,t:y,w:width} of [...order,...malls].filter(other=>other!==id).map(markCell))
+    for(const {l:x,t:y,w:width} of ([...order,...malls,'kinto'] as const).filter(other=>other!==id).map(markCell))
       assert.ok(t!==y||l+w<x||x+width<l,'overlap at '+id)
     for(const slice of wrapSlices)assert.ok(slice.t!==t||slice.l+500<l||l+w<slice.l)
     for(const {l:x,t:y} of prints.map(printCell))assert.ok(t!==y||x+76<l||l+w<x)

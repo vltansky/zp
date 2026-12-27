@@ -12,6 +12,7 @@ export interface Cafe {
   width?:number;terrace?:boolean;awning?:readonly [number,number];fascia?:number;ink?:number
   // A landmark model draws the venue, its signs and seating (e.g. Пинта's
   // pavilion in src/pintaPavilion.ts); no generated shopfront is added.
+  mark?:'coffeeLife'|'chocolate'|'kinto'
   landmark?:string
   source:string;date:string;confidence:'high'|'medium'|'low';era:'2015-2016';note?:string
 }

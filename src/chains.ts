@@ -43,7 +43,11 @@ const mallSigns=[
   {id:'colins',ratio:3.91,beside:'gold',names:["Colin's",'Colin’s'],tags:['clothes'],tone:0x24211f,metal:0x373638},
   {id:'varus',ratio:4.95,beside:'silpo',names:['Varus'],tags:['supermarket'],tone:0xfffcf4,metal:0x504d48},
   {id:'mts',ratio:3.97,beside:'life',names:['МТС'],tags:['mobile_phone'],tone:0xd71826,metal:0x494549},
-  {id:'med',ratio:1,beside:'blago',names:['Мед-Сервіс'],tags:['pharmacy'],tone:0x2b5fa8,metal:0xe5e7df}
+  {id:'med',ratio:1,beside:'blago',names:['Мед-Сервіс'],tags:['pharmacy'],tone:0x2b5fa8,metal:0xe5e7df},
+  {id:'coffeeLife',ratio:1,beside:'vodafone'},
+  {id:'chocolate',ratio:1.18,beside:'allo'},
+  // Painted in the atlas, after the twelve images.
+  {id:'kinto',ratio:3.45,beside:'ukrsib'}
 ] as const
 type MallSign=typeof mallSigns[number]
 export type Chain=typeof profiles[number]|Extract<MallSign,{names:readonly string[]}>
@@ -187,7 +191,18 @@ export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
     c.save()
     c.translate(l,plates+t)
     c.scale(w/500,1)
-    if(id==='eva'){
+    if(id==='kinto'){
+      // Rounded capitals, cream hairline and curled terminals on the board at 208.
+      c.scale(1.25,1)
+      const letters=new Path2D(
+        'M17 39Q-3 9 25 7Q49 5 48 32L48 53Q67 40 57 18Q54 5 78 7Q103 11 85 44L73 58Q87 90 99 96Q88 120 68 107L48 78V110H18Z'+
+        'M110 38Q89 10 116 7Q140 5 140 29V110H110Z'+
+        'M159 40Q137 9 165 7Q179 5 186 20L211 64V9H238V110H210L185 65V110H159Z'+
+        'M248 9H312V34Q298 42 295 32V110H266V31Q245 47 248 9Z'+
+        'M353 7C301 7 303 112 354 112C404 112 405 7 353 7ZM353 25C365 25 365 94 353 94C342 94 342 25 353 25Z')
+      c.strokeStyle='#fff3d9';c.lineWidth=5;c.lineJoin='round';c.stroke(letters)
+      c.fillStyle='#941c20';c.fill(letters,'evenodd')
+    }else if(id==='eva'){
       c.fillStyle='#fffef4'
       c.fill(new Path2D('M8 74Q48 -24 275 6Q415 14 492 42Q416 141 186 114Q74 111 8 74'))
       drawMark(c,i,91,15,318,90)

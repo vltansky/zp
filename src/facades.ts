@@ -8,6 +8,7 @@ import {clubFront} from './stalevarivClubs.ts'
 import {leshchynskyiFront} from './avenueEvenLeshchynskyiFront.ts'
 import {bookFront} from './avenueEvenBookFront.ts'
 import {bookshop} from './avenueEvenPlan.ts'
+import {shopMark} from './chains.ts'
 import {chainFront,windowTrim} from './chainFront.ts'
 import {cafeAwning,cafeBlade,cafeWindow,cloth} from './cafeFront.ts'
 import {cafeFor} from './cafes.ts'
@@ -211,6 +212,24 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   // fascia only. Side lettering size and offsets are estimates.
   function cafeSign(){
     if(!venue?.fascia)return false
+    if(venue.mark==='coffeeLife'||venue.mark==='chocolate'){
+      const bottom=y+lintel
+      const chocolate=venue.mark==='chocolate'
+      const title=chocolate?'МАЙСТЕРНЯ ШОКОЛАДУ':'COFFEE LIFE'
+      const lines=chocolate?['ЛЬВІВСЬКА',title]:[title]
+      const size=Math.min((chocolate?.435:.68)*h,(w-h-.34)/(title.length*.56))
+      const offset=(title.length*.56*size+.18)/2
+      shopMark(f,venue.mark,x-offset,bottom+.017,h,h-.034,d+.045)
+      for(const [i,line] of lines.entries()){
+        const base=bottom+h/2+size*((lines.length-2)/2-i)
+        f.text(line,x+(h+.18)/2,base,size,d+.032,0xffebcf,true)
+      }
+      if(near)for(const side of [-1,1]){
+        const span=w/2-offset-h*.5-.29
+        if(span>.15)f.panel(x+side*(w/2-.15-span/2),bottom+h/2,span,.017,d+.012,0xe2b472)
+      }
+      return true
+    }
     const sides=venue.id==='teplo'
     const size=Math.min(.83*h,(w-.32)/(.56*(name.length+(sides?5:0))))
     const ink=venue.ink??0xfff2d9
@@ -336,6 +355,6 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   if(wood){
     cafeWindow(f,door,right,y,transom)
     if(awning)cafeAwning(f,name,left,right,y,colors,true)
-    if(w>3.6)cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,colors)
+    if(w>3.6)cafeBlade(f,name,right-.09,y+lintel+h/2-.23,d,colors,venue?.mark==='kinto'?undefined:venue?.mark)
   }
 }
