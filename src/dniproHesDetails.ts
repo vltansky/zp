@@ -1,3 +1,4 @@
+import {gantryFrame,halfGauge,trackCentre,trackRise} from './damGantry.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import type {XYZ} from './bridgePlan.ts'
@@ -104,10 +105,6 @@ export function addSpillwayStele(batch:Batch,run:DamCrossing,water:number,mats:H
   stampBox(batch,letters,a,y+3.6,b,7.8,1.55,1,yaw,0xffffff,new T.PlaneGeometry())
 }
 
-// Estimated from the October 2016 trolleybus views. Heights follow the
-// road grade so the girders, tracks and crane trucks share one datum.
-const trackRise=6.1,trackCentre=6,halfGauge=4.8
-
 export function addCraneRunway(batch:Batch,run:DamCrossing,sections:readonly {s:number}[],water:number,mats:HesMaterials){
   const centre=run.profile.half+trackCentre
   const line=(s:number,t:number,h:number)=>run.pos(s,centre+t,h)
@@ -137,20 +134,14 @@ export function addCraneRunway(batch:Batch,run:DamCrossing,sections:readonly {s:
       stampBox(batch,mats.iron,p,q,r,.055,1.18,.055,yaw,0xdfe1dd)
     }
   }
-  for(const s of craneStations)addGantryCrane(batch,run,s,centre,run.top(s)+trackRise,mats)
+  for(const s of craneStations)addGantryCrane(batch,run,s,mats)
 }
 
 // The white lattice crane towers of the August 2016 panoramas. Heights read
 // from three viewpoints agree on 33 to 34 m above the rail. The house hangs at
 // two thirds of the height and a hoist trolley sits on the open crown.
-function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,railHeight:number,mats:HesMaterials){
-  const [x,,z]=run.pos(s,tCenter,0)
-  const p=run.pos(Math.max(0,s-1),0),q=run.pos(Math.min(run.length,s+1),0)
-  const yaw=-Math.atan2(q[2]-p[2],q[0]-p[0])
-  const cos=Math.cos(yaw),sin=Math.sin(yaw)
-  const at=(u:number,t:number,h:number):XYZ=>[x+cos*u+sin*t,railHeight+h,z-sin*u+cos*t]
-  const half=5,white=0xe2e3df,shade=0xc3c7c8,trim=0x777f84,cab=0x6f7a84
-  const levels=[.9,8.6,15.6,22.2,28,33]
+function addGantryCrane(batch:Batch,run:DamCrossing,s:number,mats:HesMaterials){
+  const {at,yaw,half,white,shade,trim,cab,levels,lattice}=gantryFrame(run,s)
   const bar=(a:XYZ,b:XYZ,size:number,tint=white)=>stampBeam(batch,mats.crane,a,b,size,size,tint)
   for(const side of [-1,1]){
     const t=side*halfGauge
@@ -162,22 +153,7 @@ function addGantryCrane(batch:Batch,run:DamCrossing,s:number,tCenter:number,rail
       stampBox(batch,mats.darkSteel,bx,by,bz,2.2,.24,.74,yaw,0xc99c2c)
     }
   }
-  const faces:readonly [[number,number],[number,number]][]=[
-    [[-half,-halfGauge],[half,-halfGauge]],[[half,-halfGauge],[half,halfGauge]],
-    [[half,halfGauge],[-half,halfGauge]],[[-half,halfGauge],[-half,-halfGauge]],
-  ]
-  for(const [a,b] of faces)for(let k=1;k<levels.length;k++){
-    const low=levels[k-1],high=levels[k],mid:[number,number]=[(a[0]+b[0])/2,(a[1]+b[1])/2]
-    bar(at(...a,high),at(...b,high),.42)
-    // Alternating chevrons and crosses, as in the near view from the footway.
-    if(k%2){
-      bar(at(...a,low),at(...mid,high),.26,shade)
-      bar(at(...b,low),at(...mid,high),.26,shade)
-    }else{
-      bar(at(...a,low),at(...b,high),.24,shade)
-      bar(at(...b,low),at(...a,high),.24,shade)
-    }
-  }
+  lattice(bar)
   // Crown rails, the hoist trolley and a zigzag stair on the road side.
   for(const u of [-half*.45,half*.45])bar(at(u,-halfGauge,33),at(u,halfGauge,33),.4)
   const [hx,hy,hz]=at(.4,.8,29.4)

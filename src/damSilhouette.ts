@@ -1,3 +1,4 @@
+import {gantryFrame,halfGauge,trackCentre} from './damGantry.ts'
 import type {XYZ} from './bridgePlan.ts'
 import type {World} from './geography.ts'
 import type {Point} from './types.ts'
@@ -32,10 +33,26 @@ export function damSilhouette(w:World){
     const next=sections[i+1]
     if(!next)continue
     parts.push({p:run.pos(s,0,-.6),q:run.pos(next.s,0,-.6),h:1.2,width:21,color:0xb9afa1})
+    for(const t of [-halfGauge,halfGauge]){
+      const offset=run.profile.half+trackCentre+t
+      parts.push({p:run.pos(s,offset,4.96),q:run.pos(next.s,offset,4.96),h:1.86,width:1.5,color:0xe0e1dc})
+    }
+  }
+  for(const {s} of sections){
+    const t=run.profile.half+trackCentre
+    parts.push({p:run.pos(s,t-halfGauge-.8,2),q:run.pos(s,t+halfGauge+.8,2),h:4.1,width:3.32,color:0xaba395})
   }
   for(const s of craneStations){
-    for(const k of [-7,7])parts.push({p:run.pos(s+k,8),q:run.pos(s+k,8,14),h:2,width:4,color:0x414348})
-    parts.push({p:run.pos(s-10,8,14),q:run.pos(s+10,8,14),h:3,width:10,color:0x54545a})
+    const {at,half,white,trim,cab,lattice}=gantryFrame(run,s)
+    for(const t of [-halfGauge,halfGauge]){
+      parts.push({p:at(-half-3.4,t,.39),q:at(half+3.4,t,.39),h:.78,width:.62,color:trim})
+      for(const u of [-half,half])parts.push({p:at(u,t,.8),q:at(u,t,33),h:.88,width:.88,color:white})
+    }
+    // Bundle thin ties into wider strokes to keep the lattice legible across the river.
+    lattice((p,q,size,color=white)=>parts.push({p,q,h:size*1.8,width:size*1.8,color}))
+    parts.push({p:at(-3.7,-2.4,23.9),q:at(3.7,-2.4,23.9),h:3.2,width:10.4,color:cab},
+      {p:at(-.5,-halfGauge-3.6,23.7),q:at(2.9,-halfGauge-3.6,23.7),h:2.4,width:2,color:cab},
+      {p:at(-1.3,.8,29.4),q:at(2.1,.8,29.4),h:2.1,width:2.6,color:cab})
   }
   // Adjacent facade bands keep the glass and wall at disjoint heights.
   // A thin pane over a solid wall flickers in the horizon depth range.

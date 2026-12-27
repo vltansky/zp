@@ -240,3 +240,24 @@ test('the skyline supports the far end of a crossing before its centre changes l
   assert.equal(skylineVisible(240,300),false,'the street owns the entire span')
   assert.equal(skylineVisible(3900,200),false)
 })
+
+test('horizon gantries stand on the elevated twin rails without short duplicate frames',()=>{
+  const run=w.damCrossings.get(spillwayWay)!
+  const parts=damSilhouette(w)
+  const legs=parts.filter(({p,q})=>p[0]===q[0]&&p[2]===q[2]&&q[1]-p[1]>10)
+  assert.equal(legs.length,8)
+  for(const station of [233,787]){
+    const [x,y,z]=run.pos(station,run.profile.half+6)
+    const tower=legs.filter(({p})=>Math.hypot(p[0]-x,p[2]-z)<8)
+    assert.equal(tower.length,4)
+    for(const {p,q} of tower){
+      assert.ok(Math.abs(p[1]-y-6.9)<.01)
+      assert.ok(Math.abs(q[1]-y-39.1)<.01)
+    }
+  }
+  const sections=spillwaySections(run)
+  for(const {s} of sections.slice(0,-1))for(const offset of [1.2,10.8]){
+    const [x,y,z]=run.pos(s,run.profile.half+offset,4.96)
+    assert.ok(parts.some(({p,h})=>Math.hypot(p[0]-x,p[1]-y,p[2]-z)<.01&&h>1.8))
+  }
+})
