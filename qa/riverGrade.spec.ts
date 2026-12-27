@@ -459,3 +459,33 @@ test('Sovutyna short ridges straddle the water and retain gaps at both detail le
   assert.ok(along.filter((z,i)=>z-along[i-1]>3).length>=3)
   assert.equal(collect(2).length,0)
 })
+
+test('the floor of Sich Gates can be walked from the rim to the pool and back',()=>{
+  for(const direction of [1,-1]){
+    const walker=new Player(w)
+    walker.x=direction>0?-2945:-2918
+    walker.z=-1392+(-2916-walker.x)*.5
+    walker.y=w.ground(walker.x,walker.z)
+    walker.yaw=Math.atan2(direction,.5*direction)
+    const end=direction>0?-2918:-2945
+    for(let i=0;i<1250&&(end-walker.x)*direction>0;i++){
+      walker.tick(.02,1,0,false,false,false)
+      assert.ok(!w.wet(walker.x,walker.z))
+      assert.ok(Math.abs(walker.z+1392+(2916+walker.x)*.5)<.5,'forced onto a flank')
+    }
+    assert.ok(Math.abs(walker.x-end)<.08,`stuck at ${walker.x}, ${walker.z}`)
+  }
+})
+
+test('opposing granite ribs rise from the sides of the cleft, not its bed',()=>{
+  const walls=[...w.cells.values()].flatMap(c=>c.rocks??[]).filter(s=>s.gateBase!==undefined)
+  for(const side of [-1,1]){
+    const flank=walls.filter(s=>side*(s.z+1392+.5*(s.x+2916))>0)
+    assert.ok(flank.length>=5)
+    for(const s of flank){
+      assert.ok(Math.cos(s.angle)*side>.7)
+      assert.ok(s.gateBase!<s.y&&s.y+s.height-s.gateBase!>4)
+      assert.ok(w.near(s.x,s.z).boulders?.includes(s))
+    }
+  }
+})

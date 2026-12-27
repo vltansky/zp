@@ -1,3 +1,4 @@
+import {bedZ,inlandDistance} from './khortytsia/sichGorge.ts'
 import type {Elevation,Point} from './types.ts'
 
 type Page=[number,number,string|number]
@@ -8,9 +9,9 @@ const stride=33
 // averages across the cleft. Shape only dry 4 m vertices, before triangle
 // interpolation, so walkers and terrain meshes agree on both sides.
 function sichGates(x:number,z:number,h:number,water:number){
-  const inland=-2916-x
+  const inland=inlandDistance(x)
   if(inland<0||inland>=32||h<=water)return h
-  const d=Math.abs(z+1392-inland*.5)
+  const d=Math.abs(z-bedZ(inland))
   if(d>=16)return h
   const fade=Math.min(1,(32-inland)/10,(h-water)/5)
   // The mapped shoulders reach about 29 m before the DEM blends into water.

@@ -1,14 +1,16 @@
+import {gateWalls,inGateBed} from './khortytsia/sichGorge.ts'
 import {lazniFoot} from './khortytsia/lazni.ts'
 import {lighthouse} from './khortytsia/plans/belvederes.ts'
 import {figure} from './riverGranite.ts'
 import {inside,type World,type Cell} from './geography.ts'
 
-export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;slab?:boolean;figure?:boolean;face?:boolean;toe?:boolean}
+export type Boulder={x:number;z:number;y:number;r:number;height:number;angle:number;shade:number;formation?:number;slab?:boolean;figure?:boolean;face?:boolean;toe?:boolean;gateBase?:number}
 
 // The geological survey identifies the faces. Loose stones and fractures
 // are estimates. Use the same candidates in each LOD and in both workers.
 export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void){
   if(cell.rockShelves)lazniFoot(w,cell,emit)
+  gateWalls(w,cell,emit)
   const mask=cell.stone!
   // Keep the original wet samples for the placement RNG. Consuming even
   // one extra draw on a new shelf would move every later cliff in this tile.
@@ -49,6 +51,9 @@ export function talus(w:World,cell:Cell,random:()=>number,emit:(a:Boulder)=>void
       stone.height=Math.min(5.3,stone.r*(1.25+rise*.61))
       stone.shade=.7+stone.shade*.36
     }
+    // Consume the original random draws before replacing the faces.
+    // Otherwise every stone downstream in this tile changes location.
+    if(stone.face&&inGateBed(x,z))continue
     emit(stone)
   }
 }

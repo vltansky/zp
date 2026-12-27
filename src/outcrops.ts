@@ -166,7 +166,30 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       batch.shadow(a,y,b,size*1.71)
     }
   }
-  for(const {x,z,y,r,height,angle,shade,face,toe} of cell.rocks??[]){
+  for(const {x,z,y,r,height,angle,shade,face,toe,gateBase} of cell.rocks??[]){
+    if(gateBase!==undefined){
+      // The recessed front of each tier faces the bed. The backs step
+      // into the terrain and overlap so the joints stay closed from below.
+      const phase=Math.floor(Math.abs(x*17+z*11))%cliffFaces.length
+      const span=y+height-gateBase
+      const count=span>10?3:2
+      const split=.11*Math.sin(x+z*2.3)
+      for(let i=0;i<count;i++){
+        const low=i===0?0:i/count+split,high=i===count-1?1:(i+1)/count+split
+        const h=span*(high-low),tilt=Math.sin(z*3+i*2.4)
+        // A transverse joint becomes a vertical split at the protruding
+        // noses. Exchange the scales to keep the wall out of the passage.
+        const vertical=tilt>.44
+        const roll=.21*tilt+(vertical?Math.PI/2:0)
+        const q=new T.Quaternion().setFromEuler(new T.Euler(.1+.09*tilt,angle+.22*tilt,roll,'YXZ'))
+        const step=(i/(count-1)-.5)*1.19
+        const tint=shade*(.8+.16*i+.08*tilt),width=r*(1.24+.18*tilt)
+        batch.stamp(cliffFaces[(i+phase)%cliffFaces.length],ridgeMaterial,
+          x+step*Math.sin(angle),gateBase+low*span+.49*h,z+step*Math.cos(angle),
+          vertical?h*.74:width,vertical?width:h*.74,r*(1.11+.14*tilt),q,new T.Color(tint,tint*.98,tint*.94))
+      }
+      continue
+    }
     if(toe){
       // Sink the lower section through the bench. The upper lip tips
       // toward the river, with cross joints alternating along the ledge.
