@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {cityPayload} from '../cityPayload.mjs'
+import {coveStones} from '../src/khortytsia/sovutynaShallows.ts'
 import {Player} from '../src/motion.ts'
 import {World} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
@@ -431,4 +432,31 @@ test('a walker can round the loose boulder and stay on dry granite at Lazni',()=
       }
     }
   }
+})
+
+test('Sovutyna short ridges straddle the water and retain gaps at both detail levels',()=>{
+  const cells=[...w.cells.values()].filter(c=>c.rocks&&c.stone)
+  const collect=(lod:number)=>cells.flatMap(c=>{
+    const stones=coveStones(w,c,lod)
+    for(const s of stones)assert.ok(w.near(s.x,s.z)===c)
+    return stones
+  })
+  const near=collect(0),far=collect(1)
+  assert.deepEqual(far,near.filter(s=>s.major))
+  assert.ok(far.length>50&&near.length<440)
+  assert.equal(new Set(near.map(s=>s.x+','+s.z)).size,near.length)
+  for(const s of near){
+    assert.ok(s.height<=.44&&w.height(s.x,s.z)<14.88)
+    assert.ok(!w.pierAt(s.x,s.z))
+    assert.ok(s.z> -655&&s.z< -512&&s.x> -2400&&s.x< -2360)
+  }
+  const rows=new Set(far.map(s=>s.row))
+  assert.equal(rows.size,22)
+  for(const row of rows){
+    const fan=far.filter(s=>s.row===row)
+    assert.ok(fan.some(s=>w.wet(s.x,s.z))&&fan.some(s=>!w.wet(s.x,s.z)),String(row))
+  }
+  const along=far.map(s=>s.z).sort((a,b)=>a-b)
+  assert.ok(along.filter((z,i)=>z-along[i-1]>3).length>=3)
+  assert.equal(collect(2).length,0)
 })

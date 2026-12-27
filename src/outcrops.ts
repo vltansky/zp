@@ -1,3 +1,4 @@
+import {coveBank,coveStones} from './khortytsia/sovutynaShallows.ts'
 import {shoreFinish,shoreUV} from './bedrock.ts'
 import {bowlStone} from './khortytsia/threeStacks.ts'
 import {bowlWater} from './khortytsia/bowlWater.ts'
@@ -84,6 +85,14 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
   if(cell.rockShelves)rockLip(cell,batch,lod)
   const shore=random(key(cell.i,cell.j)^1844)
   if(lod<2&&cell.stone){
+    for(const s of coveStones(w,cell,lod)){
+      const {x,z,angle,roll,length,width,height,shade}=s
+      const y=w.height(x,z)
+      const q=new T.Quaternion().setFromEuler(new T.Euler(-roll*.7,angle,roll,'YXZ'))
+      batch.stamp(s.major&&roll<-.08?slabs:angle>.15?fractured:chips,riverStone,
+        x,y-.07*height,z,length,height,width,q,new T.Color(shade,shade*.96,shade*.91))
+      if(lod===0&&!w.wet(x,z))batch.shadow(x,y,z,length*2.65,width*2.4,angle)
+    }
     for(let k=0;k<1024;k++){
       const i=k%32,j=k>>5
       if(cell.stone[j*33+i]<89)continue
@@ -92,7 +101,7 @@ export function outcrops(w:World,cell:Cell,batch:Batch,lod:number){
       if(state===w.wet(a+4,b)&&state===w.wet(a,b+4)&&state===w.wet(a+4,b+4))continue
       // The lip below the Sich breaks into short fans of interlocking
       // stones. A separate seed preserves the placement of fine scree.
-      if(a> -2460&&a< -2250&&b> -965&&b<270){
+      if(a> -2460&&a< -2250&&b> -965&&b<270&&!coveBank(a,b)){
         const scatter=random(Math.imul(a,92821)^Math.imul(b,68917))
         const band=Math.sin(a*.27+b*.14)+.57*Math.cos(a*.43-b*.35)
         if(band>-.28){
