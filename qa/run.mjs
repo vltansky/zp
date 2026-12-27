@@ -11,6 +11,7 @@ import {createWriteStream} from 'node:fs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {dirname,join,relative,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {status as classify} from './failure.mjs'
 import {build} from 'esbuild'
 import {freshStandalone} from './harness.mjs'
 
@@ -31,7 +32,7 @@ const named=flags.filter((f,i)=>!f.startsWith('--')&&!['--jobs','--affected'].in
 function list(){
   for(const [name,e] of scripts){
     const tags=[e.timing&&'timing',e.smoke&&'smoke',e.manual&&'manual',e.args&&'args '+e.args.join(' ')].filter(Boolean).join(', ')
-    console.log(name.padEnd(22),tags.padEnd(28),e.known?'known: '+e.known:e.manual??'')
+    console.log(name.padEnd(22),tags.padEnd(28),e.known?'known: '+e.known.reason:e.manual??'')
   }
 }
 
@@ -83,19 +84,23 @@ function run(name){
   return new Promise(resolveRun=>{
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
-    const child=spawn(process.execPath,[join('qa',name+'.mjs'),...args],{cwd:root,env:{...process.env,ZP_NO_REBUILD:'1'},stdio:['ignore','pipe','pipe']})
+    const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
+    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env:{...process.env,ZP_NO_REBUILD:'1'},stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
+    // Surface contention while the child is waiting, before its log is complete.
+    if(entry.timing)child.stderr.on('data',chunk=>{
+      for(const line of String(chunk).split('\n'))if(line.startsWith('qa/timing: waiting'))console.error(line)
+    })
     child.on('close',async code=>{
       await new Promise(r=>stream.end(r))
       const seconds=Math.round((Date.now()-started)/1000)
-      const ok=code===0
-      const status=ok?(entry.known?'fixed':'pass'):(entry.known?'known':'FAIL')
+      const status=classify(entry,code,entry.known&&code!==0?await readFile(log,'utf8'):'')
       console.log(`${status.padEnd(6)} ${name.padEnd(22)} ${String(seconds).padStart(4)}s  ${log.replace(root+'/','')}${status==='fixed'?'  (passes now: drop "known" from qa/scripts.json)':''}`)
       // A known failure can hide a new one: show its first error next to the recorded reason.
       if(status==='known'){
         const first=(await readFile(log,'utf8')).split('\n').find(l=>/Error|assert/i.test(l))?.trim().slice(0,160)
-        console.log(`       expected: ${entry.known}\n       got:      ${first??'(no error line)'}`)
+        console.log(`       expected: ${entry.known.reason}\n       got:      ${first??'(no error line)'}`)
       }
       resolveRun({name,args,code,seconds,status,log})
     })
@@ -113,7 +118,7 @@ async function pool(names,size){
 
 let plan
 if(flags.includes('--all'))plan=new Map([...scripts].filter(([,e])=>!e.manual).map(([n])=>[n,'all']))
-else if(flags.includes('--known'))plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map(([n,e])=>[n,'known: '+e.known]))
+else if(flags.includes('--known'))plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map(([n,e])=>[n,'known: '+e.known.reason]))
 else if(flags.includes('--failed')){
   const last=JSON.parse(await readFile(join(logs,'summary.json'),'utf8').catch(()=>'{"results":[]}'))
   plan=new Map(last.results.filter(r=>r.status==='FAIL').map(r=>[r.name,'failed last run']))

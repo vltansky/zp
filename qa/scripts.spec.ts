@@ -18,6 +18,11 @@ test('qa/scripts.json names only existing files with known fields', () => {
   const fields = new Set(['args', 'timing', 'smoke', 'manual', 'known'])
   for (const [name, entry] of Object.entries(manifest.scripts)) {
     for (const key of Object.keys(entry as object)) assert.ok(fields.has(key), `${name}: unknown field ${key}`)
+    if('known' in (entry as object)){
+      const {reason,renderer,assertion}=manifest.scripts[name].known
+      assert.ok(reason&&renderer&&assertion,name+' needs a reason, renderer and assertion')
+      assert.doesNotThrow(()=>new RegExp(assertion))
+    }
     assert.ok(![...manifest.modules, ...manifest.tools].includes(name), name + ' is listed twice')
   }
 })

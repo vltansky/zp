@@ -109,7 +109,11 @@ await withBrowser(async browser=>{
     }
     return results
   })
-  console.log(JSON.stringify({sha,traffic,results,errors}))
+  const renderer=await page.evaluate(()=>{
+    const gl=sim.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'unknown'
+  })
+  console.log(JSON.stringify({renderer,sha,traffic,results,errors}))
   assert.equal(sha,await digest())
   assert.deepEqual(errors,[])
   for(const r of results){

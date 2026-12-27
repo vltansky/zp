@@ -4,17 +4,18 @@
 //   pnpm qa:baseline roads                 base origin/main, manifest args
 //   pnpm qa:baseline --base HEAD~1 perf -- run --out {out}
 //   pnpm qa:baseline --clean               remove the base checkout
-// The base checkout is kept in dist/qa/baseline-tree and moved to the base
+// The base checkout is kept in .qa-baseline and moved to the base
 // commit on each run, so only the first run pays for the checkout and build.
+import {signature} from './failure.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createWriteStream,existsSync} from 'node:fs'
 import {mkdir,readdir,readFile,symlink,writeFile} from 'node:fs/promises'
 import {dirname,join,relative,resolve} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
-const tree=join(root,'dist/qa/baseline-tree')
+const tree=join(root,'.qa-baseline')
 const git=(args,cwd=root)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim()
 const argv=process.argv.slice(2)
 const split=argv.indexOf('--')
@@ -23,6 +24,11 @@ const extra=split<0?undefined:argv.slice(split+1)
 const flag=name=>{const i=own.indexOf('--'+name);if(i<0)return;own.splice(i,1);return true}
 const value=name=>{const i=own.indexOf('--'+name);if(i<0)return;return own.splice(i,2)[1]}
 
+// Never force-checkout the parent worktree if the cache lost its .git file.
+if(existsSync(tree)&&(!existsSync(join(tree,'.git'))||git(['rev-parse','--show-toplevel'],tree)!==tree||
+    git(['rev-parse','--path-format=absolute','--git-common-dir'],tree)!==git(['rev-parse','--path-format=absolute','--git-common-dir'])||
+    git(['branch','--show-current'],tree)||git(['status','--porcelain','--untracked-files=no'],tree)))
+  throw Error('Check ownership and local changes in the baseline directory: '+tree)
 if(flag('clean')){
   if(existsSync(tree))git(['worktree','remove','--force',tree])
   console.log('Removed '+relative(root,tree))
@@ -31,6 +37,7 @@ if(flag('clean')){
 const ref=value('base')??'origin/main'
 const serial=flag('serial')
 const [name]=own
+if(own.length>1)throw Error('Pass script arguments after --')
 const manifest=JSON.parse(await readFile(join(root,'qa/scripts.json'),'utf8'))
 const entry=manifest.scripts[name]
 if(!entry){console.error(`Usage: node qa/baseline.mjs [--base ref] [--serial] <script> [-- args]\nUnknown script "${name??''}"; see pnpm qa for the list.`);process.exit(2)}
@@ -44,6 +51,13 @@ if(!existsSync(tree)){
 try{git(['diff','--quiet',sha,'--','pnpm-lock.yaml'])}catch{console.log('pnpm-lock.yaml differs from base; the base uses this node_modules')}
 if(!existsSync(join(tree,'qa',name+'.mjs'))){console.error(`qa/${name}.mjs is not on ${ref}; nothing to compare.`);process.exit(2)}
 
+// Some probes hash the HTML before opening Chrome. Prepare both bundles
+// with their own revision's build inputs before measuring either side.
+for(const cwd of [tree,root]){
+  const harness=await import(pathToFileURL(join(cwd,'qa/harness.mjs')).href)
+  await harness.freshStandalone()
+}
+
 const out=join('dist/qa/baseline',name)
 await mkdir(join(root,out),{recursive:true})
 const args=(extra??entry.args??[]).map(a=>a.replace('{out}',join('dist/qa',name)).replace('{game}','dist/Zaporizhzhia.html'))
@@ -53,9 +67,14 @@ function run(label,cwd){
   const started=Date.now()
   return new Promise(done=>{
     const stream=createWriteStream(log)
-    const child=spawn(process.execPath,[join('qa',name+'.mjs'),...args],{cwd,stdio:['ignore','pipe','pipe']})
+    const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
+    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd,stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
+    // Surface contention while the child is waiting, before its log is complete.
+    if(entry.timing)child.stderr.on('data',chunk=>{
+      for(const line of String(chunk).split('\n'))if(line.startsWith('qa/timing: waiting'))console.error(line)
+    })
     child.on('close',async code=>{
       await new Promise(r=>stream.end(r))
       done({label,code,seconds:Math.round((Date.now()-started)/1000),log,dir:join(cwd,'dist/qa',name)})
@@ -103,5 +122,14 @@ for await(const chunk of diff.stdout)text+=chunk
 const body=text.split('\n').filter(l=>!/^(diff |index |--- |\+\+\+ )/.test(l)).join('\n').trim()
 console.log(body?'\nOutput diff (base [-..-], head {+..+}):\n'+body:'\nPrinted output is identical.')
 const [base,head]=runs.map(r=>r.code===0)
-console.log('\n'+(base===head?(base?'Both pass.':'Both fail: the failure is already on '+ref+'.'):base?'Regression: passes on '+ref+', fails here.':'Fixed: fails on '+ref+', passes here.'))
-process.exitCode=!head&&base?1:0
+if(!base&&!head){
+  const [a,b]=await Promise.all(compared.map(async(path,i)=>signature(await readFile(path,'utf8'),i?root:tree)))
+  if(a&&a===b&&runs[0].code===1&&runs[1].code===1)console.log('Same failure on '+sha+' and working copy.')
+  else{
+    console.error('Inconclusive: both failed, inspect the two logs before attributing the failure.')
+    process.exitCode=2
+  }
+}else{
+  console.log(base&&head?'Both pass.':base?'Regression: passes on '+ref+', fails here.':'Fixed: fails on '+ref+', passes here.')
+  if(!head)process.exitCode=1
+}

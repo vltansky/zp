@@ -1,5 +1,5 @@
-// Frame cost evaluator. Opens the built HTML in headless Chrome (software
-// GL) and records draw calls, triangles, scene size, shadow casters and the
+// Frame cost evaluator. Opens the built HTML in headless Chrome
+// and records draw calls, triangles, scene size, shadow casters and the
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
 //   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id]
@@ -38,7 +38,7 @@ if(shots)await mkdir(shots,{recursive:true})
 // on Macs where forcing ANGLE SwiftShader can stall the first frame.
 const native=args.includes('--default-gl')||(process.platform==='darwin'&&!args.includes('--swiftshader'))
 const backend=native?[]:['--use-angle=swiftshader']
-// launch() adds SwiftShader and both background-throttling switches.
+// launch() allows software fallback without forcing Chrome to use it.
 const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
 const report={label,taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}

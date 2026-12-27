@@ -7,9 +7,15 @@ description: Measure, verify, and optimize loading time, frame rate, draw calls,
 
 Never optimize from intuition alone. Measure before and after every batch, keep only verified wins, and revert any change whose `guard` or profile trade-off is net-negative.
 
+## Keep measurements comparable
+
+Record commit and bundle hash, browser, actual renderer when available, preset, viewport, DPR, throttle, camera and sample length. On macOS `qa/perf.mjs` uses Chrome’s default backend. Elsewhere it forces SwiftShader. Use `--swiftshader` or `--default-gl` consistently on both runs. A report marked `default` alone does not identify the GPU. Repeat mismatched runs before drawing timing conclusions.
+
+Separate desktop, Chrome phone emulation, simulator and physical phone results. Test ordinary startup without `?qa`, driving under load and recovery of sharpness, shadows and frame rate. Report missing device evidence. Run timed scripts via `pnpm qa` or the package commands below to share the machine slot.
+
 ## Deterministic verification tools
 
-Run from the repository root after `pnpm build`:
+Run from the repository root after `pnpm build`. Save each report outside dist before rebuilding. For a persistent record pass a separate `--out` directory per revision and trial.
 
 1. **Static & unit invariants (<1 s, runs in `pnpm test`):**
    ```bash
@@ -21,25 +27,25 @@ Run from the repository root after `pnpm build`:
    ```bash
    pnpm guard                        # full files + phone + day + dark
    pnpm guard phone                  # quick phone-only check (~15 s)
-   pnpm qa:baseline guard phone      # compare against origin/main
+   pnpm qa:baseline guard -- phone      # compare against origin/main
    ```
    See [docs/guard.md](../../docs/guard.md) for `--update --reason "..."` when locking in gains.
 
 3. **Subsystem breakdown (deterministic held clock — draws, shaders, VRAM, LODs, resize warnings):**
    ```bash
-   node qa/perfBreakdown.mjs phone day --strict
+   pnpm perf:audit phone day --strict
    ```
    Attributes draw calls per top-level scene group, groups compiled programs by `customProgramCacheKey`, lists top VRAM textures, reports `T.LOD` and `matrixAutoUpdate` counts, and enforces mobile oversized texture resize limits with `--strict`.
 
 4. **Mobile cold-boot & driving profiler (iPhone 390×844 dpr=3, 4× CPU + optional 4G + V8 CPU sampling):**
    ```bash
-   node qa/mobileBootProfile.mjs --throttle --cpu --strict
+   pnpm perf:mobile --throttle --cpu --strict
    ```
    Measures cold-load milestones, verifies `groundWorker` stays deferred until after reveal, captures 12 s driving FPS / `1% low` / `dt` / `cb` percentiles, and prints top V8 CPU hotspots.
 
 5. **Fixed-pose desktop breakdown:**
    ```bash
-   node qa/perf.mjs run --frames 8
+   pnpm qa perf -- run --frames 8 --out "$(mktemp -d)"
    ```
    See [docs/perf.md](../../docs/perf.md) for historical baselines.
 
@@ -68,8 +74,7 @@ History of `zp` (`49c45b3c`, `ab8e97a1`, `ee6c02c9`, `bfc25153`, `5f376659`, `aa
 
 ## Workflow per optimization batch
 
-1. Capture baseline with `pnpm guard` and `node qa/perfBreakdown.mjs` (plus `node qa/mobileBootProfile.mjs --throttle --cpu` for mobile boot/drive changes).
+1. Capture baseline with `pnpm guard` and `pnpm perf:audit` (plus `pnpm perf:mobile --throttle --cpu` for mobile boot/drive changes).
 2. Implement one focused batch; keep diffs disjoint when orchestrating parallel subagents.
-3. Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm guard` (compare any pre-existing failures with `pnpm qa:baseline guard <part>`).
-4. Re-measure and compare **Before** vs **After**. Revert any sub-change that regresses `guard` or fails to improve real measurements.
-5. Commit with `Changelog-exempt: <reason>` (or `pnpm change "..."` if player-visible) and push to `main`.
+3. Follow [zp-verify](../zp-verify/SKILL.md) for the full local checks, affected scripts and baseline diagnosis. Pass the guard part after `--`.
+4. Re-measure **Before** and **After**. Drop your own unverified changes and report trade-offs. Respect local-only scope and [publication rules](../../AGENTS.md#отправка).
