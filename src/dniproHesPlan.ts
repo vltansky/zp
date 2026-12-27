@@ -1,3 +1,4 @@
+import {surveyPath} from './roadBends.ts'
 import {RiverBridge,joinHydroDeck,railPaint,type XYZ} from './bridgePlan.ts'
 import {lockChannel} from './lockPlan.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
@@ -52,6 +53,7 @@ export function curveDamRoads(roads:Road[]){
       }
       p.push(b)
     }
+    surveyPath.set(p,r.p)
     roads[index]={...r,p}
   }
 }

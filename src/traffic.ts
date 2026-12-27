@@ -1,3 +1,5 @@
+import {surveyPath} from './roadBends.ts'
+import type {Point} from './types.ts'
 import {cableDeck} from './places/traffic/cable.ts'
 import {BusNetwork,busLine,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
@@ -9,6 +11,58 @@ import {released,type Hit} from './looseCars.ts'
 import {railMass} from './impact.ts'
 import {bustle} from './bustle.ts'
 import {device} from './deviceProfile.ts'
+
+// Subdividing a bend must not re-roll traffic on every subsequent street.
+// Keep the original spacing trials in source order, then project successful
+// starts onto the live lane of the same direction.
+type Trial=Lane|{len:number;limit:number;a:Point;b:Point;path:Lane[]}
+function startTrials(lanes:Lane[]){
+  const trials:Trial[]=[]
+  for(let i=0;i<lanes.length;){
+    const lane=lanes[i],road=lane.road,original=surveyPath.get(road.p)
+    if(!original){trials.push(lane);i++;continue}
+    const forward:Lane[]=[],backward:Lane[]=[]
+    while(i<lanes.length&&lanes[i].road===road){
+      const l=lanes[i++]
+      if(l.sign===1)forward.push(l)
+      else backward.push(l)
+    }
+    // Dead ends have already been pruned. Each surviving run begins and
+    // ends at retained survey vertices, even on a partly drivable way.
+    const active=(path:Lane[],reverse:boolean)=>{
+      const live=new Set<Point>()
+      let j=0
+      for(const lane of path){
+        const a=reverse?lane.b:lane.a,b=reverse?lane.a:lane.b
+        const from=original.indexOf(a)
+        if(from>=0)j=from
+        const to=original.indexOf(b)
+        while(j<to)live.add(original[j++])
+      }
+      return live
+    }
+    const right=active(forward,false),left=active(backward,true)
+    for(let j=1;j<original.length;j++){
+      const a=original[j-1],b=original[j],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+      if(!len)continue
+      if(right.has(a))trials.push({a,b,len,limit:lane.limit,path:forward})
+      if(left.has(a))trials.push({a:b,b:a,len,limit:lane.limit,path:backward})
+    }
+  }
+  return trials
+}
+function startOn(trial:Trial,station:number){
+  if(!('path' in trial))return {lane:trial,at:station}
+  const {a,b}=trial,k=station/trial.len
+  const x=a[0]+k*(b[0]-a[0]),z=a[1]+k*(b[1]-a[1])
+  let lane=trial.path[0],at=0,best=Infinity
+  for(const l of trial.path){
+    const dx=x-l.a[0],dz=z-l.a[1],s=clamp(dx*l.u+dz*l.v,0,l.len)
+    const d=(dx-s*l.u)**2+(dz-s*l.v)**2
+    if(d<best){best=d;lane=l;at=s}
+  }
+  return {lane,at}
+}
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
@@ -433,9 +487,11 @@ export class Traffic {
     const lanes=this.lanes=world.signals?.lanes??lanesFor(world.city.roads)
     this.buses=new BusNetwork(world,lanes)
     this.trolleys=new BusNetwork(world,lanes,true)
-    for(const lane of lanes){
-      const spacing=lane.limit>=12?41:lane.limit>=11?58:lane.limit>9?93:164
-      for(let at=rnd()*spacing;at<lane.len;at+=spacing){
+    const trials=startTrials(lanes)
+    for(const trial of trials){
+      const spacing=trial.limit>=12?41:trial.limit>=11?58:trial.limit>9?93:164
+      for(let s=rnd()*spacing;s<trial.len;s+=spacing){
+        const {lane,at}=startOn(trial,s)
         const {x,z}=position(lane,at,0)
         const k=key(Math.floor(x/size),Math.floor(z/size))
         if(!this.bins.has(k))this.bins.set(k,[])
@@ -444,7 +500,8 @@ export class Traffic {
     }
     // Drawn from their own sequence, so every other street keeps its starts.
     const extra=random(2015)
-    for(const lane of lanes)if(lane.limit>=12)for(let at=extra()*avenueSpacing;at<lane.len;at+=avenueSpacing){
+    for(const trial of trials)if(trial.limit>=12)for(let s=extra()*avenueSpacing;s<trial.len;s+=avenueSpacing){
+      const {lane,at}=startOn(trial,s)
       const {x,z}=position(lane,at,0)
       if(bustle(world,x,z)<.9)continue
       const k=key(Math.floor(x/size),Math.floor(z/size))

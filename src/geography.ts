@@ -96,6 +96,7 @@ import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underD
 import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {guidePiers,lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
+import {roundArterials} from './roadBends.ts'
 import {curveDamRoads,damWalks,forebayPavement,forebayWay,hydroBanks,indexDamCrossings,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
 import {connectWires,type WireSpan} from './trolley.ts'
 import {railings} from './restaurantCourt.ts'
@@ -326,6 +327,7 @@ export class World {
       if(changes)roads.forEach((r,i)=>{if(r!==original[i])changes.push([i,r.p])})
     }
     curveDamRoads(roads)
+    roundArterials(roads,city)
     city={...city,buildings,roads,items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
