@@ -351,3 +351,9 @@ test('resuming a distant page cannot turn it into a missing road at the car',()=
   assert.ok(drivingBudget(0,1/60,true,false,32)>3)
   assert.equal(drivingBudget(42,.1,true,false,300),16)
 })
+
+test('road catch-up tapers outside collision range without throttling a fast approach',()=>{
+  const ahead=drivingBudget(0,1/60,true,false,100)
+  assert.ok(ahead>1.2&&ahead<2.5)
+  assert.equal(drivingBudget(42,1/60,true,false,100),42*4/60)
+})

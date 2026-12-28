@@ -94,7 +94,10 @@ export const streetReach=(mobile:boolean,quality:number,scale:number)=>
 export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=false,distance=0){
   // A partially assembled upgrade gets first place in the queue, but the old
   // surface still covers the car. Reserve catch-up time for missing roads.
-  return MathUtils.clamp(Math.max(urgentRoad&&!resident&&distance<=urgent?200:0,Math.abs(speed)*4)*dt,1.2,16)
+  // Keep the full reserve for collision anchors and fade it towards the
+  // arrival boundary. The speed floor still covers a fast approach.
+  const reserve=urgentRoad&&!resident?200*MathUtils.clamp((urgent-distance)/(urgent-anchor),0,1):0
+  return MathUtils.clamp(Math.max(reserve,Math.abs(speed)*4)*dt,1.2,16)
 }
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
