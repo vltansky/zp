@@ -164,7 +164,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(p.model<0){
         a.person??=guest(source,clips)
         model=a.person.mesh
-        const speed=seat?0:distance/Math.max(dt,.001)
+        const speed=seat||p.carousel?0:distance/Math.max(dt,.001)
         a.person.update(dt,speed)
       }else{
         if(!a.car){
@@ -179,7 +179,13 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       model.visible=true
       model.position.copy(a.position)
       model.rotation.set(0,(p.model<0?Math.PI:0)-a.yaw,0)
-      if(seat&&a.person){
+      if(p.carousel&&a.person){
+        const s=p.carousel
+        if(a.drink?.seat)a.drink.stand()
+        model.position.set(s.x,s.y-cushion,s.z)
+        model.rotation.set(0,Math.PI-s.yaw,0)
+        a.person.chair.apply(dt,undefined,false,true)
+      }else if(seat&&a.person){
         // Seated at a terrace table: the same pose and glass as the
         // local player, replaying each new sip and toast once.
         if(!a.drink){a.drink=cafeDrink();group.add(a.drink.group)}

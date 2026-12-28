@@ -1,3 +1,4 @@
+import {Carousels} from './carousel.ts'
 import {damageKey,type Repair,type Strike} from './streetDamage.ts'
 import type {Point} from './types.ts'
 import {pinMessage,readPin,toastPair} from './together.ts'
@@ -43,6 +44,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
+  const carousels=new Carousels()
+  ui.spinCarousel=name=>carousels.push(name)
   // Never replace the protocol ID used for ownership, muting or seat codes.
   function display(name:string){
     const nick=name===self?ui.nick:bodies.get(name)?.nick
@@ -268,6 +271,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(ui.player.craft)ui.player.craft.places=[]
     fillSeats(cars[ui.player.model],[])
     peers.clear()
+    carousels.clear()
     bodies.clear()
     hosts.clear()
     hosting=false
@@ -328,6 +332,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       roster(peers,event,self)
       moor(event.name)
       if(offered?.from===event.name)offered=undefined
+      carousels.leave(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
       crowd.forget(event.name)
@@ -354,6 +359,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           if(shownFrom)ui.toast('Цей гелікоптер щойно взяв '+event.name,3200)
         }else contested=true
       }
+      carousels.receive(event.name,pose,self,ui.player.swing)
       actors.receive(event.name,pose)
       const renamed=bodies.get(event.name)?.nick!==pose.nick
       bodies.set(event.name,pose)
@@ -467,6 +473,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
+          ...(!seat&&!hull&&!p.drive&&chair<0?carousels.fields(p.swing):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.

@@ -35,6 +35,20 @@ export class Swing {
   private point=new Vector3()
   // Signed angular speed, radians per second.
   private pace=0
+  guest?:string
+  get velocity(){return this.pace}
+  boost(){
+    this.pace=Math.sign(this.pace||1)*Math.min(4,Math.abs(this.pace)+1.9)
+  }
+  // The passenger owns rotation. Observers advance between samples
+  // and correct by the shortest arc, including across the wrap point.
+  follow(name:string,angle:number,speed:number){
+    const delta=angle-this.angle
+    this.rotate(Math.atan2(Math.sin(delta),Math.cos(delta))*(this.guest===name?.4:1))
+    this.guest=name
+    this.pace=speed
+    coasting.add(this)
+  }
   readonly kind:Kind
   constructor(x:number,y:number,z:number,yaw:number,kind:Kind='swing'){
     this.kind=kind
@@ -103,7 +117,9 @@ export class Swing {
   }
   private turn(dt:number,target:number,grip:number){
     this.pace+=(target-this.pace)*(1-Math.exp(-dt*grip))
-    const by=this.pace*dt
+    return this.rotate(this.pace*dt)
+  }
+  private rotate(by:number){
     this.angle=(this.angle+by)%(2*Math.PI)
     for(const seat of this.seats)seat.yaw-=by
     this.move()
@@ -111,6 +127,11 @@ export class Swing {
   }
   // The empty disc runs down. Streaming may drop it before it stops.
   coast(dt:number){
+    if(this.guest){
+      // A streamed replacement will bind on the next pose packet.
+      if(!mounted(this.parts[0].mesh)){coasting.delete(this);return}
+      this.rotate(this.pace*dt);this.draw();return
+    }
     this.turn(dt,0,.7)
     if(Math.abs(this.pace)<.03||!mounted(this.parts[0].mesh)){this.pace=0;coasting.delete(this)}
     this.draw()
@@ -167,5 +188,19 @@ export function swingExit(seat:SwingSeat,from:Point,free:(x:number,z:number)=>bo
   for(const r of [1,1.4,1.8])for(let i=0;i<16;i++){
     const a=seat.yaw+i*Math.PI/8,spot:Point=[x+r*Math.sin(a),z-r*Math.cos(a)]
     if(open(...spot))return spot
+  }
+}
+
+// Check the reported seat against the loaded model, including adjacent
+// discs in the same playground. A streamed replacement has new instances.
+export function discAt(p:{x:number;y:number;z:number},index:number,angle:number){
+  const c=Math.cos(angle),s=Math.sin(angle)
+  for(const ref of rigs){
+    const rig=ref.deref()
+    if(!rig||rig.kind!=='disc')continue
+    const seat=rig.seats[index]
+    if(!seat||Math.abs(p.y+.5-seat.y)>1)continue
+    const {x,z}=rig.pivot,u=seat.rest.x-x,v=seat.rest.z-z
+    if(Math.hypot(p.x-x-u*c-v*s,p.z-z-v*c+u*s)<.12&&mounted(rig.parts[0].mesh))return seat
   }
 }

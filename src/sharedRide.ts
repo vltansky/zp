@@ -10,7 +10,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{hull?:Hull;ride?:Berth}
+export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
@@ -50,6 +50,8 @@ export function readRide(p:Pose):Rider{
   if(p.model===listed&&marked(p.y))return {...p,model:hidden}
   const {seat,sip=0,cheer=0,...rest}=p
   if(p.model>=0||seat===undefined||seat<passenger)return p
+  // Carousel seats and push counters are decoded against the mounted rig.
+  if(seat>=2200&&seat<2400)return p
   if(seat<steering){
     const place=seat-passenger
     return place<1||place>8?rest:{...rest,ride:{code:sip*1000+cheer,place}}
