@@ -104,3 +104,10 @@ in elevation. A blank run preserves a building with no such call. Review affecte
 walls in the game. Pipes project in front of glass. A projection across a window
 does not prove mesh intersection or a historical error. This screen excludes
 custom fittings, vertical drops, trim, and openings outside the ordinary hook.
+
+The same pass writes `thresholds.csv`, one row per standard entrance and matching
+run. It measures the near-detail metal leaf height against the pipe interval
+at the door centre on the same face. Inspect `crossing` in a close frontal view.
+`clear` only refers to that leaf interval. A canopy or transom can still overlap.
+`no standard run` excludes custom pipework. Missing or ambiguous leaf measurements
+stay unresolved. Join by way and zero-based call index, not painted door number.

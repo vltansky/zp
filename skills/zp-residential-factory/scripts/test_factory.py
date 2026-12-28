@@ -8,6 +8,22 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_door_height_uses_local_ground(self):
+        from audit import threshold_rows
+
+        house = dict(id=5, sides=[[1, 0, x, 0] for x in (2, 4, 6, 8)],
+                     leaves=[[0, 0, 1, 0, 2, 1, 1.157, 2.969],
+                             [0, 0, 1, 0, 4, 0, .157, 1.969],
+                             [0, 0, 1, 0, 6, 0, .157, 1.969]],
+                     service_runs=[[0, 0, 1, 0, 0, 5, 2.74, 2.801]])
+        rows = list(threshold_rows([house]))
+        self.assertEqual([r["status"] for r in rows],
+                         ["crossing", "clear", "no standard run", "unresolved leaf"])
+        self.assertAlmostEqual(rows[0]["overlap_m"], .061)
+        self.assertAlmostEqual(rows[0]["pipe_above_ground"], 1.74)
+        house["leaves"].append(house["leaves"][0])
+        self.assertEqual(next(threshold_rows([house]))["status"], "unresolved leaf")
+
     def test_service_elevation(self):
         from audit import service_rows
 

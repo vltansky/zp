@@ -114,6 +114,35 @@ def service_rows(model):
                        tested_windows=tested, overlaps=overlaps)
 
 
+THRESHOLD_FIELDS = (
+    "way", "call_index", "x", "z", "ground", "leaf_bottom", "leaf_top",
+    "run", "pipe_above_ground", "overlap_m", "status",
+)
+
+
+def threshold_rows(model):
+    """At the door centre, compare a horizontal run to its metal leaf height."""
+    for b in model:
+        for k, (u, v, x, z) in enumerate(b["sides"]):
+            row = dict(way=b["id"], call_index=k, x=x, z=z)
+            matches = [leaf for leaf in b["leaves"] if leaf[2:4] == [u, v] and
+                       math.hypot(leaf[0]+u*leaf[4]-x, leaf[1]+v*leaf[4]-z) < .001]
+            if len(matches) != 1:
+                yield dict(row, status="unresolved leaf")
+                continue
+            a, c, _, _, offset, ground, low, high = matches[0]
+            row.update(ground=ground, leaf_bottom=low, leaf_top=high)
+            runs = [(i, bottom, top) for i, (rx, rz, du, dv, left, right, bottom, top)
+                    in enumerate(b["service_runs"])
+                    if (a, c, u, v) == (rx, rz, du, dv) and left < offset < right]
+            if not runs:
+                yield dict(row, status="no standard run")
+            for i, bottom, top in runs:
+                overlap = max(0, min(top, high) - max(bottom, low))
+                yield dict(row, run=i, pipe_above_ground=bottom-ground, overlap_m=overlap,
+                           status="crossing" if overlap else "clear")
+
+
 SPACING_FIELDS = (
     "way", "call_index", "edge", "x", "z", "heading",
     "left_stack_m", "left_windows", "right_stack_m", "right_windows",
@@ -290,6 +319,7 @@ def run():
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.openings:
         save_csv(out / "openings.csv", opening_rows(model), OPENING_FIELDS)
+        save_csv(out / "thresholds.csv", threshold_rows(model), THRESHOLD_FIELDS)
         save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
     if args.yards:

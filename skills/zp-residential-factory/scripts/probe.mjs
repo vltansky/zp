@@ -24,10 +24,14 @@ const hooks=new Map([
   ['balcony.ts',[/^  const enclosed=finish.*$/gm,'$&\n globalThis.rec.balcony_sites.push([f.u,f.v,f.x+x*f.u,f.z+x*f.v,y,enclosed]);globalThis.rec.bal++;if(finish)globalThis.rec.finish++;']],
   ['porchRoof.ts',[/^export function porchRoof.*\{$/gm,'$&\n globalThis.rec.forms.push(form);']]
 ])
+if(openings)hooks.set('entryHardware.ts',[
+  /^    f\.panel\(\(l\+r\)\/2,y\+\.157,r-l-\.016,1\.812,\.199,leaf,b\.steel,1\.42\)$/gm,
+  '    if(l===hinge)globalThis.rec.leaves.push([f.x,f.z,f.u,f.v,x,y,y+.157,y+.157+1.812]);\n$&'
+])
 if(yards)hooks.set('yardPlan.ts',[/result\.push\(\{kind,x:px/g,'result.push({origin:door,kind,x:px'])
 const measured=new Set()
 const plugin={name:'measure',setup(bundle){
-  bundle.onLoad({filter:/\/(buildings|balcony|facadeWalls|porchRoof|yardPlan)\.ts$/},({path})=>{
+  bundle.onLoad({filter:/\/(buildings|balcony|facadeWalls|porchRoof|entryHardware|yardPlan)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
@@ -81,7 +85,7 @@ for(const b of w.city.buildings){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
-    ...(openings?{opening_sites:[],service_runs:[]}:{}),
+    ...(openings?{opening_sites:[],service_runs:[],leaves:[]}:{}),
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
@@ -89,7 +93,7 @@ for(const b of w.city.buildings){
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
-  if(openings&&[...rec.opening_sites,...rec.service_runs].some(row=>!row.every(Number.isFinite))){
+  if(openings&&[...rec.opening_sites,...rec.service_runs,...rec.leaves].some(row=>!row.every(Number.isFinite))){
     throw Error('Invalid opening measurement for '+b.id)
   }
   out.set(b.id,{...rec,entries:rec.sides.length})
