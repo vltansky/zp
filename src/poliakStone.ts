@@ -104,9 +104,12 @@ function brackets(f:Face,x:number,y:number,w:number,lod:Lod){
 
 export type Balcony='open'|'brown'|'white'|'green'|'splayed'|'panoramic'
 export function railing(f:Face,x:number,y:number,w:number,d:number,h:number,lod:Lod){
-  const count=Math.round(w/.166)
+  // At middle distance merge adjacent pickets, preserving their total
+  // painted width instead of sampling a dense comb below pixel pitch.
+  const fine=Math.round(w/.166),count=lod===0?fine:Math.ceil(fine/2)
+  const gauge=.034*(fine+1)/(count+1)
   for(const a of [.08,.89,1])f.panel(x,y+h*a,w,.043,d,rail)
-  for(let i=0;i<=count;i++)f.panel(x+w*(i/count-.5),y,.034,h,d+.009,rail)
+  for(let i=0;i<=count;i++)f.panel(x+w*(i/count-.5),y,gauge,h,d+.009,rail)
   if(lod===0)for(let i=0;i<count;i+=2){
     const at=x+w*((i+.5)/count-.5)
     strip(f,at-.067,y+h*.53,at+.068,y+h*.78,d+.019,.027,rail)

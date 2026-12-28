@@ -76,15 +76,18 @@ function shell(f:Face,m:number,d:number,y:number,r:number,h:number,tip:number,co
 }
 
 function ladder(f:Face,m:number,y:number,h:number,lod:Lod){
-  for(const s of [-1,1])f.box(m+s*.334,y-.35,.057,h+1.35,.799,.062,rail,true)
+  // The ladder sits against the sky even at street level. Wider,
+  // lower-contrast steel keeps its uprights continuous at a distance.
+  const steel=0x786e64
+  for(const s of [-1,1])f.box(m+s*.334,y-.35,.086,h+1.35,.799,.086,steel,true)
   if(lod===2)return
-  for(let i=0;i<=20;i++)f.box(m,y-.176+i*h/18.3,.73,.044,.837,.047,rail,true)
+  for(let i=0;i<=20;i++)f.box(m,y-.176+i*h/18.3,.73,.056,.837,.056,steel,true)
   for(let i=0;i<8;i++){
     const v=y+.42+i*(h+.32)/7
-    for(const s of [-1,1])f.box(m+s*.334,v,.056,.051,.778,.83,rail)
-    shell(f,m,1.088,v,.49,.051,.49,rail)
+    for(const s of [-1,1])f.box(m+s*.334,v,.062,.062,.778,.83,steel)
+    shell(f,m,1.088,v,.49,.062,.49,steel)
   }
-  if(lod===0)for(const t of [-1.52,0,1.52])f.box(m+.49*Math.sin(t),y+.39,.028,h+.32,1.088+.49*Math.cos(t),.03,rail)
+  if(lod===0)for(const t of [-1.52,0,1.52])f.box(m+.49*Math.sin(t),y+.39,.056,h+.32,1.088+.49*Math.cos(t),.056,steel)
 }
 
 function antenna(f:Face,m:number,d:number,y:number,north:boolean,lod:Lod){

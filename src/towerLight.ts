@@ -56,8 +56,12 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
         float spire=smoothstep(lanternRim+.86,40.16,h)*(1.-smoothstep(40.5,45.8,h));
         float lantern=smoothstep(31.29,32.,h)*(1.-smoothstep(37.61,lanternRim,h))*smoothstep(1.8,2.45,length(towerPoint.xz));
         vec3 walls=vec3(1.,.41,.077)*(.014+(.055+beam)*fascia+1.3*spire);
-        vec3 crown=vec3(1.,.63,.081)*(1.4*edge+14.*crest)+vec3(2.34,1.38,.51)*lantern;
-        totalEmissiveRadiance+=nightPower*diffuseColor.rgb*(walls+crown+vec3(.063,.274,3.27)*rim);
+        // Uplights graze vertical stone. Upward-facing ledges remain in
+        // shadow, separating the cornice bands before the HDR bloom pass.
+        float up=dot(normal,viewMatrix[1].xyz);
+        float wash=.76-.54*up;
+        vec3 crown=vec3(1.,.63,.081)*(.86*edge+3.6*crest)+vec3(1.16,.72,.32)*lantern;
+        totalEmissiveRadiance+=nightPower*diffuseColor.rgb*(walls+crown*wash+vec3(.049,.21,2.45)*rim);
       }
     `)
   }

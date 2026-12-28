@@ -18,9 +18,32 @@ const members=candidates.filter(b=>b.p.some(([x,z])=>Math.hypot(x-153,z+407)<125
 const world=new World(city)
 const ensemble=members.map(b=>world.city.buildings.find(w=>w.id===b.id)!)
 const height=(x:number,z:number)=>world.height(x,z)
-const built=await build({entryPoints:['src/buildings.ts'],bundle:true,write:false,format:'esm',platform:'node',
+const built=await build({stdin:{
+  contents:"export {buildBuildings} from './src/buildings.ts'; export {railing} from './src/poliakStone.ts'",
+  resolveDir:process.cwd()
+},bundle:true,write:false,format:'esm',platform:'node',
   loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
+const {buildBuildings,railing}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
+
+test('middle-distance rails retain both ends and total picket coverage',()=>{
+  for(const span of [1.8,2.1,2.75,3.4]){
+    const profile=(lod:number)=>{
+      const posts:{x:number;width:number}[]=[]
+      railing({
+        panel(x:number,_y:number,width:number,height:number){
+          if(height===1)posts.push({x,width})
+        },
+        poly(){}
+      },span/2,0,span,0,1,lod)
+      assert.equal(posts[0].x,0)
+      assert.equal(posts.at(-1)!.x,span)
+      return {count:posts.length,coverage:posts.reduce((sum,p)=>sum+p.width,0)}
+    }
+    const fine=profile(0),middle=profile(1)
+    assert.ok(middle.count<fine.count)
+    assert.ok(Math.abs(middle.coverage-fine.coverage)<1e-8)
+  }
+})
 
 test('the avenue pair includes the unnumbered tower and a bay of 171, excluding same-number buildings elsewhere',()=>{
   assert.deepEqual(candidates.filter(b=>!members.includes(b)).map(b=>b.id).sort(),

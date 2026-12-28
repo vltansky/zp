@@ -121,7 +121,10 @@ void main(){
   vec3 land=mix(base*1.17+vec3(.033,.037,.02),base*.64+vec3(.016,.045,.013),woods);
   ${farSnow('land','woods')}
   land*=mix(.86,slope,.43)*(.78+.51*crowns);
-  land*=mix(.83,1.,smoothstep(.0,.51,1.-wet));
+  // Damp sand darkens toward the surveyed waterline. Preserve the
+  // aerial colour and the water blend shared with the near river.
+  float strand=smoothstep(.03,.72,wet)*(1.-aloft);
+  land*=mix(vec3(1.),vec3(.42,.50,.57),strand);
   // Preserve the exposed faces when the 4 m terrain gives way to the horizon.
   float exposure=smoothstep(.28,.86,data.a)*smoothstep(.015,.21,1.-abs(n.y));
   float joints=.78+.16*sin(p.x*.71+p.y*.26)+.09*cos(p.y*1.13-p.x*.3);

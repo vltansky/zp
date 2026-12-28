@@ -6,8 +6,8 @@ export const wireLimit=.027
 export const wireRows={value:800}
 
 // A contact wire is 21 mm thick: narrower than a pixel from about 14 m, so its
-// samples used to blink in and out. Never draw it thinner than one pixel, and
-// fade it by the same ratio so the line keeps its true weight.
+// samples used to blink in and out. Spread subpixel coverage across the two
+// adjoining rows so the line can move without snapping to a pixel centre.
 // Page furniture shares one instanced draw for all its boxes. The wires stay
 // in that draw, so this copy of the furniture material adds no draw call.
 export function wireMaterial(base:T.MeshStandardMaterial){
@@ -20,22 +20,31 @@ export function wireMaterial(base:T.MeshStandardMaterial){
   material.customProgramCacheKey=()=>'thin-wires'
   material.onBeforeCompile=shader=>{
     shader.uniforms.wireRows=wireRows
-    shader.vertexShader='uniform float wireRows; varying float vWire;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='uniform float wireRows; varying vec2 vWire;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      vWire=0.;
+      vWire=vec2(0.);
       #ifdef USE_INSTANCING
         float thickness=max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
-        if(thickness<${wireLimit}){
-          float reach=-(modelViewMatrix*instanceMatrix*vec4(0.,position.y,0.,1.)).z;
-          // Pixels per wire thickness fall as 1/z; their inverse is linear
-          // along the segment, so interpolation stays exact.
-          vWire=2.*reach/(abs(projectionMatrix[1][1])*wireRows*thickness);
-          transformed.xz*=max(1.,vWire);
+        if(thickness>0.&&thickness<${wireLimit}){
+          mat4 frame=modelViewMatrix*instanceMatrix;
+          vec3 centre=frame[3].xyz+frame[1].xyz*position.y;
+          // The plane through eye and span gives signed line distance.
+          // Interpolate in view space and divide by depth in the fragment.
+          vec3 plane=cross(frame[1].xyz,frame[3].xyz);
+          plane/=max(length(plane.xy),.00001);
+          float pixel=max(0.,-2.*centre.z)/(abs(projectionMatrix[1][1])*wireRows);
+          transformed.xz*=(max(thickness,pixel)+pixel)/thickness;
+          vec3 offset=frame[0].xyz*transformed.x+frame[2].xyz*transformed.z;
+          vWire=vec2(pixel,dot(plane,offset))/thickness;
         }
       #endif`)
-    shader.fragmentShader='varying float vWire;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='varying vec2 vWire;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       #include <opaque_fragment>
-      gl_FragColor.a=1./max(1.,vWire);`)
+      if(vWire.x>0.){
+        float width=1./vWire.x;
+        float coverage=clamp(1.+.5*max(width-1.,0.)-abs(vWire.y)*width,0.,1.);
+        gl_FragColor.a=min(1.,width)*coverage;
+      }`)
   }
   return material
 }

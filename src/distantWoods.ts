@@ -32,7 +32,9 @@ void main(){
   vec2 p=root+position.x*right*w;
   location=vec3(p.x,base+mix(-1.7,h*(.85+.15*v),uv.y),p.y);
   leaf=vec2(v<.5?uv.x:1.-uv.x,.115+.735*uv.y);
-  shade=.72+.56*v;
+  // Keep light independent of crown size. Both LODs share the same
+  // surveyed root, so switching between them cannot change its tint.
+  shade=.62+.72*fract((seed.y+seed.z)*seed.x);
   gl_Position=projectBank(location,d-3.);
 }`
 
@@ -47,7 +49,8 @@ void main(){
   float d=length(cameraPosition.xz-location.xz);
   vec3 green=mix(vec3(.018,.034,.016),vec3(.14,.185,.071),clamp(c.g*1.7,0.,1.));
   ${winter?'green=mix(vec3(.12,.11,.115),vec3(.44,.47,.53),clamp(c.g*1.9,0.,1.));':''}
-  green*=shade*(.48+.89*leaf.y);
+  float upper=smoothstep(.23,.84,leaf.y);
+  green*=shade*mix(vec3(.40,.48,.56),vec3(1.47,1.36,1.06),upper);
   gl_FragColor=vec4(aerialVeil(green,horizonHaze(haze,location,d),daylight,rain,d),a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

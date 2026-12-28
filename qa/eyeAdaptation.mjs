@@ -18,7 +18,7 @@ await withBrowser(async browser=>{
       let target
       for(let i=0;i<frames;i++){
         target=eye.begin(cut,1/fps,darkness)
-        renderer.setRenderTarget(target);renderer.render(eye.scene,camera)
+        eye.render(renderer,camera,target)
       }
       const out=new Uint16Array(4)
       renderer.readRenderTargetPixels(target,0,0,1,1,out)
@@ -41,18 +41,19 @@ await withBrowser(async browser=>{
       const px=new Uint8Array(size*size*4)
       renderer.readRenderTargetPixels(target,0,0,size,size,px)
       renderer.setRenderTarget(null);target.dispose()
-      let gaps=0,dark=0,alpha=255
+      let gaps=0,dark=0,alpha=255,moment=0
       for(let x=0;x<size;x++){
         let column=0
         for(let y=0;y<size;y++){
           const i=(y*size+x)*4
           column+=1-px[i]/255
+          moment+=(y+.5-size/2)*(1-px[i]/255)/size
           alpha=Math.min(alpha,px[i+3])
         }
         if(column<.01)gaps++
         dark+=column/size
       }
-      return {gaps,dark,alpha,width:.021*size/(2*distance*Math.tan(Math.PI/18))}
+      return {gaps,dark,alpha,centre:moment/dark,expected:shift*size/(2*distance*Math.tan(Math.PI/18)),width:.021*size/(2*distance*Math.tan(Math.PI/18))}
     }
   `)
   const result=await page.evaluate(()=>{
@@ -79,7 +80,11 @@ await withBrowser(async browser=>{
     // The mask in alpha must stay an ordinary dry surface.
     assert.equal(w.alpha,255)
     // Under a pixel the line keeps the weight of the true wire.
-    if(w.width<1)assert.ok(Math.abs(w.dark-w.width)<.01,JSON.stringify(w))
+    if(w.width<1){
+      assert.ok(Math.abs(w.dark-w.width)<.01,JSON.stringify(w))
+      // A thin span must follow fractional camera motion instead of snapping to a row.
+      near(w.centre,w.expected,.035)
+    }
   }
 })
 console.log('eye adaptation and wires ok')
