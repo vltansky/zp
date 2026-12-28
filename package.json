@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node qa/specs.mjs",
     "test:affected": "node qa/specs.mjs --affected",
+    "check": "node qa/check.mjs",
     "lint": "knip",
     "verify": "node qa/browser.mjs destinations",
     "play": "node --import ./qa/timing.mjs qa/play.mjs validation",
