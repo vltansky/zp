@@ -211,6 +211,7 @@ def run():
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
+    parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
     parser.add_argument("--yards", action="store_true", help="Trace yard furniture to entrance walks")
     parser.add_argument("--labels", type=Path, nargs=2)
     args = parser.parse_args()
@@ -229,6 +230,8 @@ def run():
         command.append("--openings")
     if args.yards:
         command.append("--yards")
+    if args.slabs:
+        command.append("--slabs")
     model = json.loads(
         subprocess.check_output(
             command,
@@ -322,6 +325,10 @@ def run():
         save_csv(out / "thresholds.csv", threshold_rows(model), THRESHOLD_FIELDS)
         save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
+    if args.slabs:
+        contacts = (dict(way=b["id"], **c) for b in model for c in b["contacts"])
+        fields = "way call x y z u v width depth neighbor triangles".split()
+        save_csv(out / "slabs.csv", contacts, fields)
     if args.yards:
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
     save_csv(out / "review.csv", rows)

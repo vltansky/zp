@@ -7,6 +7,7 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+const slabs=process.argv.includes('--slabs')
 const openings=process.argv.includes('--openings')
 const yards=process.argv.includes('--yards')
 const outlines=process.argv.includes('--outlines')
@@ -36,6 +37,12 @@ const plugin={name:'measure',setup(bundle){
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
     let source=read(path)
+    if(slabs&&file==='balcony.ts'){
+      const call='  f.box(x,y-.14,width,.148,depth+.045,depth+.06,0x958e83)'
+      if(source.split(call).length!==2)throw Error('Review changed balcony slab hook')
+      const measure='globalThis.rec.slabs.push({call:globalThis.rec.bal-1,u:f.u,v:f.v,x:f.x+x*f.u,z:f.z+x*f.v,y,width,depth:depth+.045});'
+      source=source.replace(call,measure+'\n'+call)
+    }
     if(openings&&file==='porchRoof.ts'){
       const call='  f.box(w/2,h,w-.24,.061,.207,.061,paint,true)'
       if(source.split(call).length!==2) throw Error('Review changed service pipe hook')
@@ -72,31 +79,48 @@ const {yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,s
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 // Furniture clearance depends on the production canopy, garden patches and hardscape.
-const city=yards?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
-if(!yards){
+const city=yards||slabs?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
+if(!yards&&!slabs){
   applyFloorGuesses(city.buildings)
   city.details=JSON.parse(read('data/details.json'))
 }
 const w=new World(city),out=new Map()
-for(const b of w.city.buildings){
-  if(!selected.has(b.id)) continue
-  if(outlines){out.set(b.id,b);continue}
-  if(out.has(b.id)) throw Error('Ambiguous building parts for '+b.id)
+function render(b){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
+    ...(slabs?{slabs:[],contacts:[]}:{}),
     ...(openings?{opening_sites:[],service_runs:[],leaves:[]}:{}),
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
   }
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
+  return {mesh,rec}
+}
+for(const b of w.city.buildings){
+  if(!selected.has(b.id)) continue
+  if(outlines){out.set(b.id,b);continue}
+  if(out.has(b.id)) throw Error('Ambiguous building parts for '+b.id)
+  const {mesh,rec}=render(b)
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
   if(openings&&[...rec.opening_sites,...rec.service_runs,...rec.leaves].some(row=>!row.every(Number.isFinite))){
     throw Error('Invalid opening measurement for '+b.id)
   }
   out.set(b.id,{...rec,entries:rec.sides.length})
+}
+if(slabs&&!outlines){
+  const {candidates,intersectSlab}=await import('./slabs.mjs')
+  for(const [b,tests] of candidates(w.city.buildings,out.values())){
+    const {mesh}=render(b)
+    mesh.updateMatrixWorld(true)
+    for(const {rec,site} of tests){
+      const triangles=intersectSlab(mesh,site)
+      if(triangles)rec.contacts.push({...site,neighbor:b.id,triangles})
+    }
+    mesh.traverse(m=>m.geometry?.dispose())
+  }
 }
 if(yards&&!outlines){
   // A walk may cross cells. Join by the original Door instance, never by nearest building.

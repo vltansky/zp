@@ -132,3 +132,31 @@ at the door centre on the same face. Inspect `crossing` in a close frontal view.
 `clear` only refers to that leaf interval. A canopy or transom can still overlap.
 `no standard run` excludes custom pipework. Missing or ambiguous leaf measurements
 stay unresolved. Join by way and zero-based call index, not painted door number.
+
+### Balcony slab contacts
+
+```sh
+node --test "$S/scripts/slabs.test.mjs"
+python3 -B "$S/scripts/audit.py" "$W/contacts" --all --slabs
+```
+
+The optional scan loads the full city payload and measures the standard near
+apartment balcony slab at its box call. Combine with `--openings` or `--yards`
+in a single run. In model.json, slabs lists the measured calls on each building.
+The call index is zero-based in balcony_sites. The wall origin is (x,z) at the
+bay centre, y is the nominal floor, the tangent is (u,v), and the outward
+normal is (−v,u). Width and outer depth are in metres.
+
+slabs.csv lists positive contacts only. Group by (way, call) to count affected
+slabs. Each row names a different building's mesh and the number of triangles
+intersecting the test box. The triangle count depends on tessellation. It does
+not measure severity. Compare the neighbouring wall and roof in the game
+before recommending a change. A contact can be a fitting or intended joint.
+
+The broad phase compares the projected slab bounds plus one metre with other
+buildings' resolved axis-aligned bounds. Each candidate is built in isolation
+at near detail. Test triangles in slab coordinates from 2 cm out to 1 cm
+inside the outer edge, inset 1 cm from both ends, between y−0.130 and y−0.002.
+The scan omits same-building geometry, custom balconies, detached props and
+projections outside the search margin. A solid completely enclosing the box
+can have no surface inside it. An empty result cannot verify real clearance.
