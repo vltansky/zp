@@ -92,3 +92,22 @@ export function fingers(body:T.Object3D,side='_r'){
     aim(thumb[1],pos(thumb[2]).sub(pos(thumb[1])),axis.clone().addScaledVector(up,-.4))
   }}
 }
+
+// The right forearm alone, on the skeleton and skin of the café view arms.
+export function rightArm(arms:T.Group){
+  const group=new T.Group()
+  for(const o of arms.children){
+    if(!(o instanceof T.SkinnedMesh))continue
+    const x=o.geometry.attributes.position,index=o.geometry.index!,kept:number[]=[]
+    for(let i=0;i<index.count;i+=3)if(x.getX(index.getX(i))<0)kept.push(index.getX(i),index.getX(i+1),index.getX(i+2))
+    const geometry=new T.BufferGeometry()
+    for(const name of Object.keys(o.geometry.attributes))geometry.setAttribute(name,o.geometry.attributes[name])
+    geometry.setIndex(kept)
+    const mesh=new T.SkinnedMesh(geometry,o.material)
+    mesh.bind(o.skeleton,o.bindMatrix)
+    mesh.frustumCulled=false
+    mesh.receiveShadow=true
+    group.add(mesh)
+  }
+  return group
+}

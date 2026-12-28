@@ -61,6 +61,7 @@ import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {swimView} from './swimView.ts'
 import {swimScene} from './swimScene.ts'
+import {stoneArm} from './stoneArm.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -620,7 +621,8 @@ async function start(){
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
     renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
-  const swimmers=swimScene(vessels.group,ui.pebble,g=>optic.compileAsync(g,sky.quality))
+  let throwing:ReturnType<typeof stoneArm>|undefined
+  const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
@@ -906,9 +908,16 @@ async function start(){
     showDam(cam.position.x,cam.position.z,sky.quality)
     if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    throwing?.restore()
     smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
+    const stone=ui.pebble
+    if(!ui.paused)stone.tick(dt)
+    if((stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
+      throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
+      throwing.pose(stone,cam,now)
+    }
     tracks.update(p,ui.paused?0:dt)
     district.damage.frame(p)
     effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))

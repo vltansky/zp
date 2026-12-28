@@ -876,3 +876,6 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 @media(max-width:600px){
   #drivingSkills{font-size:12px;gap:6px;padding:7px 10px 9px}
 }
+
+#stoneScore{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 16px;overflow:hidden;white-space:nowrap;font-size:.87rem;font-variant-numeric:tabular-nums}
+#stoneScore i{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);transition:width .1s linear}
