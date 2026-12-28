@@ -963,7 +963,7 @@ export class Controls{
       const swing=player.offeredSwing()
       if(swing&&player.sit(swing)){
         this.release();this.mode()
-        if(!this.touch)this.toast(swing.rig.kind==='disc'?'W крутить швидше, S — в інший бік':'Для розгону тримайте W або S')
+        if(!this.touch)this.toast(swing.rig.kind==='disc'?'W крутить швидше, S — в інший бік':swing.rig.kind==='board'?'Для розгону тримайте W або S':'W уперед, S назад. Змінюйте напрямок у крайніх точках')
         return
       }
       if(byFigure(player)){
@@ -1586,7 +1586,8 @@ export class Controls{
     }
     if(p.swing){
       title=p.swing.rig.kind==='disc'?'Карусель':'Гойдалка'
-      detail=this.touch?'Розгін — джойстик уперед':street??'Запоріжжя'
+      detail=p.swing.rig.kind==='swing'?(this.touch?'Джойстик у такт вперед-назад':'W / S у такт для сонечка'):
+        this.touch?'Розгін — джойстик уперед':street??'Запоріжжя'
     }else if(p.seat){
       title=p.seat.venue??'Тераса кафе'
       detail=p.seat.venue?'Тераса кафе':street??'Запоріжжя'

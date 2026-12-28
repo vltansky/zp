@@ -138,7 +138,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       // bob follows the distance actually covered since the last frame.
       // Getting out of a car or landing from a jump moves the player
       // in one frame; only travel between two walking frames is a step.
-      const walking=!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
+      const walking=!p.seat&&!fixed&&!still&&!p.trip&&!p.drive&&p.vertical===0
       const {y,roll}=bob(walking&&strolling?moved:0,dt)
       strolling=walking
       const sink=dip(fixed||still||p.trip||p.seat?0:p.landed,dt);p.landed=0
@@ -147,6 +147,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const deck=fixed||still||p.drive||p.trip?undefined:p.tremor
       camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting)+(deck?.y??0),p.z)
       camera.rotation.set(p.pitch+(deck?.pitch??0),-yaw,(walking?roll:0)+(deck?.roll??0),'YXZ')
+      p.swing?.rig.orient(camera)
       return true
     }
 

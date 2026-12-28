@@ -116,3 +116,40 @@ test('a turning disc carries the rider and the view, lets them off beside it and
     assert.equal(seat.yaw,still)
   }
 })
+
+test('a held push settles, pumping with each stroke can carry the rider over the bar',()=>{
+  for(const yaw of [0,Math.PI]){
+    const rig=new Swing(0,2.25,0,0).seat(0,.5,0,yaw)
+    const stroke=(push:number,n:number)=>{for(let i=0;i<n;i++)rig.step(.01,push)}
+    stroke(0,100)
+    assert.equal(rig.angle,0)
+    stroke(.5,65)
+    const weak=Math.abs(rig.angle)
+    rig.reset()
+    stroke(1,65)
+    assert.ok(rig.angle*Math.cos(yaw)>weak*1.9)
+    stroke(1,500)
+    assert.ok(Math.abs(rig.angle)<1)
+    rig.reset()
+    stroke(1,60)
+    stroke(-1,20)
+    const braking=Math.abs(rig.angle)
+    rig.reset()
+    stroke(1,60)
+    stroke(0,20)
+    assert.ok(Math.abs(rig.angle)>braking)
+    for(const sign of [-1,1]){
+      rig.reset()
+      let push=sign
+      for(let i=0;i<1000&&Math.abs(rig.angle)<2*Math.PI;i++){
+        const before=rig.angle
+        rig.step(.01,push)
+        if((rig.angle-before)*push*Math.cos(yaw)<0)push=-push
+      }
+      assert.ok(Math.abs(rig.angle)>=2*Math.PI)
+      rig.reset()
+      stroke(0,100)
+      assert.equal(rig.angle,0)
+    }
+  }
+})

@@ -104,6 +104,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
     return {name,action:mixer.clipAction(clip).setEffectiveWeight(Number(name==='Idle')).play()}
   })
   const walk=actions.find(a=>a.name==='Walk')!.action
+  let tilted=false
   let motion:Gait='Idle',heading=0,continuous=false
   body.visible=false
   return {
@@ -120,6 +121,8 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       water.restore()
       stairs.restore()
       chair.restore()
+      // Restore upright heading before walking, remounting or posing again.
+      if(tilted){body.rotation.set(0,Math.PI-heading,0);tilted=false}
       body.visible=visible&&!p.drive
       if(body.visible){look(dt);dress()}
       arms.visible=!!p.seat&&!visible&&!!drink?.seat
@@ -134,6 +137,10 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
         blendGait(actions,'Idle',dt,()=>1)
         mixer.update(dt)
         chair.apply(dt,drink,arms.visible,!!p.swing)
+        if(p.swing?.rig.kind==='swing'){
+          p.swing.rig.orient(body)
+          tilted=true
+        }
         return
       }
       if(p.drive){
