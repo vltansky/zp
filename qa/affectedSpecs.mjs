@@ -23,10 +23,22 @@ async function imports(specs){
   return metafile.inputs
 }
 
+// Changing how specs are chosen, grouped or run can hide a failure in any of them.
+const runner=/^qa\/(?:specs|affectedSpecs|\w+\.suite)\.mjs$/
+
+// Direct readers of a qa file that the import graph cannot see: child
+// processes, readFileSync paths, and JSON lists opened by a computed name.
+function mentions(path,texts){
+  const name=basename(path),stem=name.replace(/\.json$/,'')
+  const quoted=name===stem?[]:[`'${stem}'`,`"${stem}"`,'`'+stem+'`']
+  const word=new RegExp('(?<![\\w-])'+name.replaceAll('.','\\.')+'(?!\\w)')
+  return [...texts].filter(([file,text])=>file!==path&&(word.test(text)||quoted.some(q=>text.includes(q)))).map(([file])=>file)
+}
+
 export async function selectSpecs(specs,changed,graph=imports){
   const full=reason=>({files:specs,bench:true,reason})
   const selected=new Set()
-  const source=[]
+  const source=[],helpers=[]
   for(const path of changed){
     if(specs.includes(path))selected.add(path)
     else if(/^(docs\/|skills\/|adr\/|\.vs\/verify-map\/|(?:AGENTS|CLAUDE|README)\.md$)/.test(path)){
@@ -34,9 +46,11 @@ export async function selectSpecs(specs,changed,graph=imports){
     }else if(path.startsWith('changes/')){
       for(const name of ['changelog','changelogPolicy','noRussianContent'])selected.add('qa/'+name+'.spec.ts')
     }else if(/^src\/.*\.ts$/.test(path)&&!path.endsWith('.d.ts')&&existsSync(path))source.push(path)
+    else if(/^qa\/[\w-]+\.(?:ts|mjs|json)$/.test(path)&&!runner.test(path)&&existsSync(path))helpers.push(path)
     else return full(path)
   }
-  if(source.length){
+  let bench=source.length>0
+  if(source.length||helpers.length){
     let inputs
     try{inputs=await graph(specs)}catch(error){return full('dependency scan failed: '+error.message)}
     const parents=new Map()
@@ -59,8 +73,24 @@ export async function selectSpecs(specs,changed,graph=imports){
       if(!matches.length)return full('unmapped source: '+path)
       for(const file of matches)selected.add(file)
     }
+    const texts=helpers.length?new Map(globSync('qa/*.{ts,mjs}').map(f=>[f,readFileSync(f,'utf8')])):new Map()
+    const {scripts={}}=helpers.length?JSON.parse(readFileSync('qa/scripts.json','utf8')):{}
+    for(const path of helpers){
+      const affected=new Set([path])
+      for(const file of affected){
+        for(const parent of parents.get(file)??[])affected.add(parent)
+        // Only qa files are followed by name: a src name is often a plain word.
+        if(file.startsWith('qa/'))for(const reader of mentions(file,texts))affected.add(reader)
+      }
+      // Chrome scripts and camera lists are used by hand or by pnpm qa, so no
+      // spec needs to know them. Any other file without a reader is a surprise.
+      const byHand=basename(path,'.mjs') in scripts||/Views\.json$/.test(path)
+      if(affected.size===1&&!byHand)return full('unmapped qa file: '+path)
+      for(const file of specs)if(affected.has(file))selected.add(file)
+      bench||=affected.has('qa/gapAudit.bench.ts')
+    }
   }
   const files=specs.filter(file=>selected.has(file))
   if(changed.length&&!files.length)return full('no mapped checks')
-  return {files,bench:source.length>0}
+  return {files,bench}
 }

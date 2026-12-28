@@ -32,3 +32,25 @@ test('a single uncertain input forces the full suite even alongside a known edit
   assert.deepEqual(plan.files,specs)
   assert.match(plan.reason,/broken import/)
 })
+
+test('qa helpers reach the specs that import, run or read them',async()=>{
+  const all=['qa/exteriorViews.spec.ts','qa/gapCensus.spec.ts','qa/guard.spec.ts']
+  const pick=async(path:string)=>(await selectSpecs(all,[path],async()=>({
+    'qa/guardRules.mjs':{imports:[]},
+    'qa/guard.spec.ts':{imports:[{path:'qa/guardRules.mjs'}]},
+    'qa/gapAudit.bench.ts':{imports:[{path:'qa/gapAudit.mjs'}]},
+  })))
+  assert.deepEqual(await pick('qa/guardRules.mjs'),{files:['qa/guard.spec.ts'],bench:false})
+  assert.ok((await pick('qa/publicInteriors.mjs')).files.includes('qa/exteriorViews.spec.ts'),'run as a child process')
+  const decisions=await pick('qa/gapDecisions.json')
+  assert.ok(decisions.files.includes('qa/gapCensus.spec.ts')&&!decisions.reason)
+  assert.equal((await pick('qa/gapAudit.mjs')).bench,true)
+})
+
+test('the test runner and unknown qa files still force the full suite',async()=>{
+  for(const path of ['qa/specs.mjs','qa/affectedSpecs.mjs','qa/survey.suite.mjs','qa/deleted.mjs','qa/facade_map.py']){
+    const plan=await selectSpecs(specs,['qa/atlasPois.spec.ts',path],graph)
+    assert.deepEqual(plan.files,specs,path)
+    assert.ok(plan.reason&&plan.bench,path)
+  }
+})

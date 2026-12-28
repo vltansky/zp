@@ -68,7 +68,7 @@
   "gameClock": {},
   "games": {"args":["{out}","{game}"]},
   "garageViews": {"args":["{out}"]},
-  "guard": {"args":["phone","--out","{out}"],"timing":true},
+  "guard": {"args":["phone","--out","{out}"]},
   "gate": {"smoke":true},
   "glazing": {},
   "hairCards": {},

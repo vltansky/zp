@@ -22,7 +22,7 @@
     "offline": "node qa/offline.mjs",
     "mobile": "node qa/mobile.mjs",
     "routeHome": "node qa/routeHome.mjs",
-    "guard": "node --import ./qa/timing.mjs qa/guard.mjs",
+    "guard": "node qa/guard.mjs",
     "perf:audit": "node --import ./qa/timing.mjs qa/perfBreakdown.mjs",
     "perf:mobile": "node --import ./qa/timing.mjs qa/mobileBootProfile.mjs",
     "gate": "node qa/gate.mjs",
