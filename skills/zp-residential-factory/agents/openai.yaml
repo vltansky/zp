@@ -1,0 +1,4 @@
+interface:
+  display_name: "ZP Residential Factory"
+  short_description: "Audit ZP apartment entrances against historical photos"
+  default_prompt: "Use $zp-residential-factory to audit a frozen building group read-only and rank photo-supported discrepancies."

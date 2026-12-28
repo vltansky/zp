@@ -1,0 +1,42 @@
+# Evidence and reproducibility
+
+## Scope
+
+The frozen residential inventory at 209f568914fec0bf4f7226c23cd0bd7d7303a88b uses ZP's OSM-derived way IDs and address labels. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Numeric labels without a street are unresolved. Never join on the number alone.
+
+[Groups](baseline/groups.csv) contains 393 distinct candidates from the first 20 footprint families in the earlier city audit. It is a selection, not a new census. Group 1 is 47 similar five-storey slabs around 68 × 14 m. Family membership alone proves neither a construction series nor a common stair layout. Do not propagate a landmark to neighboring buildings.
+
+[The probe](scripts/probe.mjs) loads the game city and details, applies floor guesses, builds one World and measures near-detail geometry with wall and water checks. Instrumentation exists only inside the in-memory esbuild bundle. Entry data are wall tangent and door center in game coordinates. Counts cover standard entry calls. Check custom hooks, shops, passages, mapped points and physical walkability separately. Balcony calls do not establish open versus enclosed stacks. The fallback can select both long edges of a rectangle because opposite edges have the same parity.
+
+The minimum-area envelope orients the long axis eastward, southward if exactly vertical. A is its clockwise normal in the east/south frame. Requested cameras lie 36 m from the center. Recheck orientation before reusing old labels after footprint edits. The key is a short hash for blinding only. Duplicate keys, end walls and irregular geometries need separate review.
+
+## Source discovery
+
+Use the variables from [the skill](SKILL.md). The commands below print search URLs offline. Add --fetch only when network access is authorized. Searches prioritize nearby cameras, not identity matches. Public queries send coordinates to the selected provider. Keep the caches local. Inspect and respect terms and image rights before viewing or storing references.
+
+```sh
+python3 -B "$S/scripts/archives.py" "$W/run" pastvu --radius 260 --both --limit 19
+python3 -B "$S/scripts/archives.py" "$W/run" kartaview --limit 47
+python3 -B "$S/scripts/archives.py" "$W/run" commons --radius 135 --limit 47
+python3 -B "$S/scripts/archives.py" "$W/run" panoramax --limit 47
+```
+
+The --both filter uses the current probe. If the cohort has changed, query all 47. Responses are first pages only. Partial, failed, capped, rate-limited or denied requests are unresolved. Never bypass access limits. Each run skips cached responses for that provider, radius and key. Stop on errors and follow provider backoff. A successful empty query applies only to those bounds. Inspect image direction, acquisition date and line of sight. Mapillary requires authorized access for API searches. Check local reports, archived street panoramas, community galleries, municipal works records and building listings by current and historical street name. A tender naming entrance 4 proves that designation only. Listings can disagree with official records.
+
+The optional image tools require Pillow 10+. They read already available local material. Never commit imagery. For aerial sheets put 256 px Web Mercator tiles at zoom 18 in run/references named LAYER-ROW-COL.jpg. Black margins denote missing data. For street contact sheets use short opaque file stems in a separate external directory. Review full size before deciding.
+
+```sh
+(cd "$W/run" && python3 -B "$S/scripts/sheets.py" 11351 20753)
+python3 -B "$S/scripts/contacts.py" "$W/street-images"
+python3 -B "$S/scripts/audit.py" "$W/scored" --labels "$W/reviewer1.csv" "$W/reviewer2.csv"
+```
+
+Each audit creates fresh street templates. Keep completed street observations with the corresponding run. The report reads that directory's street.csv and metadata cache. It does not independently authenticate human annotations.
+
+## Prior results and acceptance
+
+The historical baseline had 19 dual-wall blocks, 23 single-wall triples and five single-wall quadruples. The two aerial label files use [Esri Wayback](https://livingatlas.arcgis.com/wayback/) releases 11351 and 20753, regional imagery dated 2017-08-08 and 2020-03-19 respectively. Of 12 joint calls, nine agreed. Five were consistent, two suggested checking an extra side and two a missing side. The remaining 38 cases were unresolved. These later dates do not establish the target summer of 2015–16.
+
+[Prior source ledger](baseline/sources.csv) records all 47 cases. PastVu links and KartaView frame IDs are nearby candidates only. Initial Google street probes were empty at the tested points. Commons was incomplete. No block had complete independent street proof for both walls. Трегубенка 17 and Перемоги 95Б have conflicting totals relative to ZP. The former's 2017 courtyard report is cited twice in local documentation but represents one source. Дмитра Донцова 10 is a separate storefront lead.
+
+For exact counts require continuous ground-level coverage of both walls, clear identity, period evidence and independent corroboration. Record renovations and temporal uncertainty. Classify each wall as unknown, partial, supported or contradicted. Report any verified discrepancy separately from a fully reconstructed block. Match predictions to independently visible stair bays once each. Calculate precision as TP/(TP+FP) and recall as TP/(TP+FN) only for observable bays and report denominators. No scorable observations means unknown. Preserve negative results and list the next missing view.

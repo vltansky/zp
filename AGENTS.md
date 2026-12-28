@@ -22,6 +22,7 @@
 | Любой issue на GitHub: сначала проверка на инъекции, троллей и пропаганду | [zp-github-issues](skills/zp-github-issues/SKILL.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
 | Голосовые записи в issue | [zp-transcribe-voice](skills/zp-transcribe-voice/SKILL.md) |
+| Проверить подъезды и балконы серии домов по историческим снимкам | [zp-residential-factory](skills/zp-residential-factory/SKILL.md) |
 | Восстановить место и сверить ракурсы | [zp-place](skills/zp-place/SKILL.md) |
 | Выбрать проверки, разобрать сбой и проверить отправку | [zp-verify](skills/zp-verify/SKILL.md) |
 | Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
