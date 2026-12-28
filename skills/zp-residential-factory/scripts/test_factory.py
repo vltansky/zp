@@ -17,6 +17,27 @@ class Factory(unittest.TestCase):
         self.assertIsNone(footprint_edge(ring, 5, 2))
         self.assertIsNone(footprint_edge(ring, 12, 0))
 
+    def test_spacing(self):
+        from audit import spacing_rows
+        ring = [[0, 0], [20, 0], [20, 6], [0, 6]]
+        for p in (ring, ring[::-1]):
+            b = dict(id=9, p=p, sides=[[1, 0, 10, 0], [1, 0, 6, 0]],
+                     balcony_sites=[[1, 0, 15, 0, 3, True], [1, 0, 15, 0, 6, True],
+                                    [1, 0, 4, 0, 3, False], [1, 0, 9, 6, 3, False]],
+                     opening_sites=[[0, 2, 12, 0, 3, 1, 1], [0, 1, 13, 0, 0, 1, 1],
+                                    [0, 2, 13, 6, 3, 1, 1]])
+            first, second = spacing_rows([b])
+            self.assertEqual(first["heading"], 180)
+            self.assertEqual(first["left_stack_m"], 5)
+            self.assertEqual(first["left_windows"], 1)
+            self.assertNotIn("right_windows", first)
+            self.assertEqual(second["right_windows"], 0)
+            self.assertNotIn("left_stack_m", second)
+            b["sides"] = [[1, 0, 0, 0]]
+            corner, = spacing_rows([b])
+            self.assertIsNone(corner["edge"])
+            self.assertNotIn("heading", corner)
+
     def test_openings(self):
         from audit import opening_rows
         building = dict(id=9, p=[[0, 4], [6, 4], [6, 8], [0, 8]],

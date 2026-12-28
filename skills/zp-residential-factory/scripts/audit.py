@@ -87,6 +87,44 @@ def opening_rows(model):
                        floor=floor, x=x, z=z, sill=sill, width=width, height=height)
 
 
+SPACING_FIELDS = (
+    "way", "call_index", "edge", "x", "z", "heading",
+    "left_stack_m", "left_windows", "right_stack_m", "right_windows",
+)
+
+
+def spacing_rows(model):
+    """Compare the second floor on either side of each standard entrance."""
+    for building in model:
+        ring = building["p"]
+        area2 = sum(a[0]*b[1] - a[1]*b[0] for a, b in zip(ring, ring[1:] + ring[:1]))
+        doors = [(x, z) for _, _, x, z in building["sides"]]
+        stacks = {(x, z) for _, _, x, z, *_ in building["balcony_sites"]}
+        windows = [(x, z) for _, floor, x, z, *_ in building["opening_sites"] if floor == 2]
+        edges = {p: footprint_edge(ring, *p) for p in [*doors, *stacks, *windows]}
+        for i, (x, z) in enumerate(doors):
+            edge = edges[x, z] if area2 else None
+            row = dict(way=building["id"], call_index=i, edge=edge, x=x, z=z)
+            if edge is not None:
+                a, b = ring[edge], ring[(edge+1) % len(ring)]
+                # Screen right for an observer outside the wall, facing inward.
+                length = math.copysign(math.dist(a, b), area2)
+                u, v = (a[0]-b[0])/length, (a[1]-b[1])/length
+                row["heading"] = round(math.degrees(math.atan2(v, u)) % 360, 2) % 360
+
+                def offsets(points):
+                    return [(px-x)*u + (pz-z)*v for px, pz in points if edges[px, pz] == edge]
+
+                stairs, bays, panes = map(offsets, (doors, stacks, windows))
+                for side, sign in (("left", -1), ("right", 1)):
+                    stop = min((sign*d for d in stairs if sign*d > .1), default=math.inf)
+                    nearest = min((sign*d for d in bays if .1 < sign*d < stop), default=None)
+                    if nearest is not None:
+                        row[side+"_stack_m"] = round(nearest, 3)
+                        row[side+"_windows"] = sum(.2 < sign*d < nearest-.2 for d in panes)
+            yield row
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -202,6 +240,7 @@ def run():
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.openings:
         save_csv(out / "openings.csv", opening_rows(model), OPENING_FIELDS)
+        save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
     save_csv(out / "review.csv", rows)
     save_csv(
         out / "blank.csv",
