@@ -59,6 +59,12 @@ export function swimFoam(){
         float age=stroke.w,front=age*1.9;
         float burst=age<2.2?(exp(-3.*abs(d-front))*.9+exp(-d*1.6)*(1.-age/2.2))*(1.-age/2.2):0.;
         float foam=(wake+burst)*smoothstep(.4,.7,churn+.12*(wake+burst))+rings*(.5+.5*churn);
+        if(stroke.x<0.){
+          float radius=age*1.25;
+          float crest1=exp(-22.*abs(d-radius));
+          float crest2=exp(-28.*abs(d-radius*.62));
+          foam=(crest1+.6*crest2+exp(-6.*d-5.*age))*(1.5-age)*(.7+churn);
+        }
         float alpha=clamp(foam*edge*.85,0.,.72);
         if(alpha<.004)discard;
         gl_FragColor=vec4(vec3(.74,.8,.81)*mix(.05,1.,skyDay),alpha);
@@ -113,6 +119,11 @@ export function swimFoam(){
       if(mesh.count>=sheets||s.deep<=0&&splashed>2.2)return
       state.setXYZW(mesh.count,s.lean*s.deep,s.fast,s.phase%1,splashed)
       mesh.setMatrixAt(mesh.count++,pose.makeRotationY(-yaw).setPosition(x,surface,z))
+    },
+    ripple(x:number,y:number,z:number,age:number){
+      if(mesh.count>=sheets)return
+      state.setXYZW(mesh.count,-1,0,0,age)
+      mesh.setMatrixAt(mesh.count++,pose.makeTranslation(x,y,z))
     },
     end(){if(mesh.count){mesh.computeBoundingSphere();mesh.instanceMatrix.needsUpdate=true;state.needsUpdate=true}},
     splash(x:number,surface:number,z:number,power:number,count:number){
