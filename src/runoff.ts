@@ -36,16 +36,16 @@ export function runoff(data:Uint8Array,stride:number,x0:number,y0:number,scale:n
       const lo=Math.max(0,Math.floor((start-bottom-reach)*scale))
       const hi=Math.min(last,Math.floor((start-bottom)*scale))
       const phase=noise(salt+1)*6
+      const top=primary?172:79
       for(let j=lo;j<=hi;j++){
         const down=Math.min(1,(start-bottom-j/scale)/reach)
         const w=radius*(1-down*.55)+.2/scale
-        const center=anchor+Math.sin(down*5+phase)*.044
-        for(let i=left;i<=right;i++){
+        const center=anchor+Math.sin(down*5+phase)*.044,strength=(1-down)**1.2
+        for(let i=left,k=(y0+j)*stride+x0+left;i<=right;i++,k++){
           const side=Math.abs(i/scale-center)/w
           if(side>=1)continue
-          const fade=(1-down)**1.2*(1-side*side)
-          const k=(y0+j)*stride+x0+i
-          data[k]=Math.min(data[k],Math.round(255-(primary?172:79)*fade))
+          const value=Math.round(255-top*(strength*(1-side*side)))
+          if(value<data[k])data[k]=value
         }
       }
     }
