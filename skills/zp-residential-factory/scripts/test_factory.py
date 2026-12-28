@@ -69,6 +69,21 @@ class Factory(unittest.TestCase):
         self.assertEqual((row["tested_windows"], row["overlaps"]), (3, 2))
         self.assertEqual(blank, {"way": 2})
 
+    def test_bench_rows(self):
+        from audit import bench_rows
+        walk = dict(p=[0, 0], source="lane")
+        bench = dict(p=[0, 3], kind="entrance", building=42, door=[1, 1])
+        b = dict(id=7, sides=[[1, 0, 0, 0], [1, 0, 11, 0]], walks=[walk, walk],
+                 seats=[[dict(p=[4, 0], kind="street"), bench], []])
+        near, empty, blank = bench_rows([b, dict(id=8, sides=[], seats=[])])
+        self.assertEqual((near["entry_call"], near["sites_6m"], near["distance_m"]), (0, 2, 3))
+        self.assertEqual((near["owner"], near["origin_x"], near["walk_source"]), (42, 1, ""))
+        self.assertEqual((empty["sites_6m"], empty["walk_matches"]), (0, 0))
+        self.assertNotIn("owner", empty)
+        self.assertEqual(blank, {"way": 8})
+        with self.assertRaises(ValueError):
+            list(bench_rows([dict(b, seats=[[]])]))
+
     def test_yard_rows(self):
         from audit import yard_rows
         walk = dict(p=[2, 0], to=[2, 8], source="lane", sites=[])

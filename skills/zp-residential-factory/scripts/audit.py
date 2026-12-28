@@ -201,6 +201,29 @@ def yard_rows(model):
                 yield dict(row, **site)
 
 
+BENCH_FIELDS = ("way", "entry_call", "x", "z", "walk_matches", "walk_source", "sites_6m",
+                "nearest_kind", "distance_m", "bench_x", "bench_z", "owner", "origin_x", "origin_z")
+
+
+def bench_rows(model):
+    """Keep the door denominator. A nearby bench can belong to a different entrance."""
+    for b in model:
+        if not b["sides"]:
+            yield dict(way=b["id"])
+        for i, (side, sites) in enumerate(zip(b["sides"], b["seats"], strict=True)):
+            p = side[2:4]
+            walks = [w for w in b["walks"] if math.dist(w["p"], p) < .01]
+            row = dict(way=b["id"], entry_call=i, x=p[0], z=p[1], walk_matches=len(walks),
+                       walk_source=walks[0]["source"] if len(walks) == 1 else "", sites_6m=len(sites))
+            if sites:
+                site = min(sites, key=lambda s: math.dist(s["p"], p))
+                row.update(nearest_kind=site["kind"], distance_m=round(math.dist(site["p"], p), 3),
+                           bench_x=site["p"][0], bench_z=site["p"][1])
+                if site["kind"] == "entrance":
+                    row.update(owner=site["building"], origin_x=site["door"][0], origin_z=site["door"][1])
+            yield row
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -330,6 +353,7 @@ def run():
         fields = "way call x y z u v width depth neighbor triangles".split()
         save_csv(out / "slabs.csv", contacts, fields)
     if args.yards:
+        save_csv(out / "benches.csv", bench_rows(model), BENCH_FIELDS)
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
     save_csv(out / "review.csv", rows)
     save_csv(

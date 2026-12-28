@@ -36,6 +36,8 @@ Include `--yards` on an audit run, with or without `--openings`. This option loa
 
 In yards.csv, walk is a zero-based index within the building's connected walks. Coordinates are game metres. An empty walk field means no connected walk, an empty kind means no site observed on this walk. Preserve both when aggregating. The optional entry_call is the zero-based standard entry call within 25 cm of the walk start, blank for missing or ambiguous matches. Changing a stair layout can affect the position and kind of nearby furniture. Recheck the whole shared court, including neighbouring walks. A blank does not rule out custom scenery, another building's sites or real-world furnishings.
 
+The same run writes `benches.csv` with one row per standard entry call, or a blank call for a building without any. Count planned entrance, street and mapped bench centres within six metres across cell boundaries. Distance is horizontal. The nearest site's owner and originating door coordinates apply only to entrance seating. Compare both before attributing it. Connected walk starts within one centimetre are counted independently, with the source shown only for a unique match. This tighter threshold tests coordinate reuse, while yards.csv allows an offset. A walk need not result in a seat. Custom benches and draw-time exclusions are outside this planning pass. Avoid inferring actual access, historical furniture or an empty courtyard from these columns.
+
 ### Check tree conflicts
 
 ```sh

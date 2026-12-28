@@ -61,6 +61,8 @@ const plugin={name:'measure',setup(bundle){
   })
 }}
 const source=[
+  yards?"export {entranceSeats} from './src/entranceSeats.ts'":'',
+  yards?"export {streetFittings} from './src/streetFittings.ts'":'',
   yards?"export {yardPlan} from './src/yardPlan.ts'":'',
   "export {sectionModule} from './src/doorPlan.ts'",
   "export {World} from './src/geography.ts'",
@@ -75,7 +77,7 @@ const result=await build({
   loader:Object.fromEntries(['png','webp','jpg','mp3','glb','hdr'].map(x=>['.'+x,'empty']))
 })
 if(measured.size!==hooks.size) throw Error('Missing generator module')
-const {yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
+const {entranceSeats,streetFittings,yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 // Furniture clearance depends on the production canopy, garden patches and hardscape.
@@ -123,6 +125,25 @@ if(slabs&&!outlines){
   }
 }
 if(yards&&!outlines){
+  // Sample all cells touching the six-metre search square, including across seams.
+  const benches=new Map()
+  function sites(cell){
+    if(!benches.has(cell)){
+      const list=entranceSeats(w,cell).map(({building,p,door})=>({kind:'entrance',building,p,door}))
+      for(const f of streetFittings(w,cell))if(f.kind==='seat')list.push({kind:'street',p:[f.x,f.z]})
+      for(const o of cell.items)if(o.type==='bench')list.push({kind:'mapped',p:o.p})
+      if(list.some(({p})=>!Number.isFinite(p[0])||!Number.isFinite(p[1])))throw Error('Invalid bench')
+      benches.set(cell,list)
+    }
+    return benches.get(cell)
+  }
+  for(const b of out.values()){
+    b.seats=b.sides.map(([,,x,z])=>{
+      const cells=new Set()
+      for(const dx of [-6,6])for(const dz of [-6,6])cells.add(w.near(x+dx,z+dz))
+      return [...cells].flatMap(sites).filter(({p})=>Math.hypot(p[0]-x,p[1]-z)<=6)
+    })
+  }
   // A walk may cross cells. Join by the original Door instance, never by nearest building.
   const walks=new Map()
   for(const [b,doors] of w.walkPlans){
