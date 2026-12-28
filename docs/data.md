@@ -176,3 +176,18 @@ node --test qa/edgeScenery.spec.ts
 node qa/layers.mjs "$tmp/rim" dist/Zaporizhzhia.html qa/rimViews.json
 node qa/layers.mjs "$tmp/turns" dist/Zaporizhzhia.html qa/rimTurnViews.json
 ```
+
+## Расширение прямоугольника движения
+
+Сохраните прежние city.json, trees.json и addresses.json вместе в каталоге `$base`. Расширяйте BOUNDS в prepare.py только наружу. Для западного края за 35° в.д. рядом с dem.tif нужен соседний тайл Copernicus DEM GLO-30 с именем west.tif (SHA-256 `0d40a2fd6efe9270f83adb91ab432d6eb7a4c394e178c1983f85bda9f0e00ecb`).
+
+```sh
+curl -fL https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N47_00_E034_00_DEM/Copernicus_DSM_COG_10_N47_00_E034_00_DEM.tif -o "$tmp/west.tif"
+"$py" -B -m unittest qa.test_edge_extension
+"$py" -B data/edge_extension.py "$base" "$tmp/region.osm.pbf" "$tmp/dem.tif" "$tiles" "$candidate"
+"$py" -B data/outside_streets.py "$candidate/city.json" "$candidate/addresses.json" "$candidate/outsideStreets.json" "$tmp/region.osm.pbf"
+cp "$candidate"/{city,trees,addresses,outsideStreets,edgeScenery}.json data/
+"$py" -B data/horizon.py "$tiles" assets/horizon.webp
+```
+
+Для крон нужны [два тайла и rasterio](trees.md), для горизонта также Pillow. Сетка сохраняет прежние высоты внутри и сглаживает перепад на первых 100 м за стыком. Индекс сохраняет проверенные строки, добавляет адреса новых полос и пересчитывает ссылки на улицы. Проверяйте оси дорог через прежнюю границу и проезды до адресов по обе стороны стыка.

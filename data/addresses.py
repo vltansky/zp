@@ -400,7 +400,7 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
     """Reviewed rows inside the kept edge stay; the new build adds the strips
     beyond it and any named road of city.json the earlier index missed."""
     def fresh(x, z):
-        return x < edge[0] or z < edge[1] or (len(edge) > 2 and x > edge[2])
+        return x < edge[0] or z < edge[1] or (len(edge) > 2 and x > edge[2]) or (len(edge) > 3 and z > edge[3])
 
     # Spellings merge by street_key, so «Котляревського вулиця» covers
     # «вулиця Котляревського»; only a road whose words are absent counts.
