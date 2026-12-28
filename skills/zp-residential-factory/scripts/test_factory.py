@@ -4,7 +4,7 @@ from pathlib import Path
 from audit import external, freeze, ROOT, SKILL, save_csv, street_rows, STREET_FIELDS
 from archives import query, parse, describe
 from views import cameras, key
-from score import counts, labels, review
+from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
@@ -72,6 +72,15 @@ class Factory(unittest.TestCase):
             self.assertEqual(counts({"id": 1, "sides": [[1, 0, 20, 14]]}, a), (1, 0))
             with self.assertRaises(ValueError):
                 counts({"id": 1, "sides": [[0, 1, 0, 12]]}, a)
+
+    def test_alternative_totals(self):
+        b = dict(p=[[0, 0], [56, 0], [56, 14], [0, 14]],
+                 module=16, mapped=0, specific=False, shop=False)
+        self.assertEqual(alternatives(b, 3, 3), (3, 4))
+        self.assertEqual(alternatives(b, 0, 2), (2, 4))
+        self.assertEqual(alternatives(b, None, None), (None, None))
+        for field in ("mapped", "specific", "shop"):
+            self.assertEqual(alternatives({**b, field: True}, 3, 3), (None, None))
 
     def test_square(self):
         with self.assertRaises(ValueError):

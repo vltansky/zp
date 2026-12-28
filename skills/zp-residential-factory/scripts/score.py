@@ -1,4 +1,5 @@
 import csv
+import math
 
 
 def labels(path, expected):
@@ -35,3 +36,13 @@ def review(a, b, first, second):
     if (first == "A" and a) or (first == "B" and b):
         return "consistent"
     return "check missing side"
+
+
+def alternatives(b, a, c):
+    """Offline totals only. No wall choice or simulation of clearance checks."""
+    if a is None or c is None or b["mapped"] or b["specific"] or b["shop"]:
+        return None, None
+    ring = b["p"]
+    length = max(math.dist(p, q) for p, q in zip(ring, ring[1:] + ring[:1]))
+    # Positive ties round up, as in Math.round in typeDoors.
+    return max(a, c), max(1, math.floor(length / b["module"] + 0.5))

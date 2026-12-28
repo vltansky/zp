@@ -22,6 +22,8 @@ The group column preserves family membership. Duplicate IDs or blind keys across
 
 In model.json each balcony_sites row contains the wall tangent (u, v), horizontal game position (x, z), base elevation and the renderer’s enclosed flag. In review.csv enclosed counts those flags. These are standard apartment balcony calls only. They do not measure actual glazing or historical condition. Archive counts include raw records marked deleted by providers. The report shows their number separately. A nearby record, even if accessible, requires identity and camera checks.
 
+For an offline sensitivity check compare entries with larger_row (keep the larger long-wall count) and module_estimate (longest ring edge divided by the game’s sectionModule for the rendered floor count, rounded to the nearest integer with a minimum of one). These alternatives skip manual footprints, mapped doors, specific profiles and shopfront flags. They are count hypotheses only. Neither chooses a side, models the complete typeDoors eligibility and clearance rules, nor proves an address has a single footprint. Exclude shared addresses from per-way documentary scoring.
+
 ## Source discovery
 
 Use the variables from [the skill](SKILL.md). The commands below print search URLs offline. Add --fetch only when network access is authorized. Searches prioritize nearby cameras, not identity matches. Public queries send coordinates to the selected provider. Keep the caches local. Inspect and respect terms and image rights before viewing or storing references.

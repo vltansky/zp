@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from collections import Counter
 from views import key, cameras
-from score import counts, labels, review
+from score import alternatives, counts, labels, review
 
 SKILL = Path(__file__).resolve().parents[1]
 ROOT = SKILL.parents[1]
@@ -106,6 +106,7 @@ def run():
             v = dict(zip(("x", "y"), (sum(axis) / len(axis) for axis in zip(*b["p"]))))
             status = "manual geometry"
             print(way, error, file=sys.stderr)
+        single, estimate = alternatives(b, a, c)
         rows.append(
             dict(
                 group=prior["group"],
@@ -118,6 +119,10 @@ def run():
                 balconies=b["bal"],
                 enclosed=sum(site[-1] for site in b["balcony_sites"]),
                 entries=b["entries"],
+                floors=b["n"],
+                section_m=b["module"],
+                larger_row=single,
+                module_estimate=estimate,
                 baseline_balconies=prior.get("balconies", ""),
                 plan=" ".join(b["plan"]),
                 mapped=b["mapped"],

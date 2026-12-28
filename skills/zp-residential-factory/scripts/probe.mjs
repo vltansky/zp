@@ -31,6 +31,7 @@ const plugin={name:'measure',setup(bundle){
   })
 }}
 const source=[
+  "export {sectionModule} from './src/doorPlan.ts'",
   "export {World} from './src/geography.ts'",
   "export {buildBuildings} from './src/buildings.ts'",
   "export {buildingStyle} from './src/buildingStyle.ts'",
@@ -43,7 +44,7 @@ const result=await build({
   loader:Object.fromEntries(['png','webp','jpg','mp3','glb','hdr'].map(x=>['.'+x,'empty']))
 })
 if(measured.size!==hooks.size) throw Error('Missing generator module')
-const {World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
+const {sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 const city=JSON.parse(read('data/city.json'))
@@ -55,7 +56,7 @@ for(const b of w.city.buildings){
   if(out.has(b.id)) throw Error('Ambiguous building parts for '+b.id)
   const style=buildingStyle(b)
   const rec=globalThis.rec={
-    id:b.id,p:b.p,n:style.levels,type:style.type,num:b.number,mat:b.material,
+    id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
