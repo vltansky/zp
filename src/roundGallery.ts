@@ -53,8 +53,9 @@ export function inGallery(p:Point[],x:number,z:number,r:number){
     const d=dz*s.u-dx*s.v
     if(d< -r-.2||d>galleryDepth-r)continue
     if(s.door!==undefined&&Math.abs(a-s.door)<.74+r&&d>2.64-r)return false
-    // Extend across mitres, but never past the solid wing returns.
-    if(a>=(s.first?r:-.25)&&a<=s.w+(s.last?-r:.25))clear=true
+    // At each mouth the player disc crosses the end plane before its centre.
+    // The depth and pier checks still guard the solid sides.
+    if(a>=(s.first?-r-.15:-.25)&&a<=s.w+(s.last?r+.15:.25))clear=true
     const pitch=s.w/galleryBays(s.w)
     const nearest=Math.max(0,Math.min(s.w,Math.round(a/pitch)*pitch))
     const centre=nearest===0&&s.first?.45:nearest===s.w&&s.last?s.w-.45:nearest
@@ -63,7 +64,7 @@ export function inGallery(p:Point[],x:number,z:number,r:number){
   return clear
 }
 
-export const slabRise=.07,stepRise=.09,stepDepth=2.19,stepWidth=1.73
+export const slabRise=.07,stepRise=.09,stepDepth=1.72,stepWidth=2.18
 export function galleryRise(p:Point[],x:number,z:number){
   const radial=Math.hypot(x-63,z+937.5)
   if(radial<63||radial>69)return 0

@@ -39,7 +39,7 @@ test('walk the entire gallery behind the piers without crossing the back wall',(
     const door=galleryDoor(p,p[i])
     if(door!==undefined){
       count++
-      for(const [d,rise] of [[1.6,.07],[2.28,.16]] as const){
+      for(const [d,rise] of [[1.6,.07],[1.89,.16],[2.28,.16]] as const){
         const q=at(door,d)
         assert.ok(Math.abs(world.ground(...q)-world.height(...q)-rise)<.005,'floor '+i+' at '+d)
       }
