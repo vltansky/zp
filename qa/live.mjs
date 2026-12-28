@@ -76,6 +76,8 @@ async function serve(){
     size:async({width,height})=>{await page.setViewportSize({width,height});await settle(page,quick);return {width,height}},
     errors:async()=>({errors:errors.splice(0)}),
     reload:async()=>{
+      // The same address with a #hash only scrolls: the page would keep the old build.
+      await page.goto('about:blank')
       await loadGame(page,load)
       if(!base)build=await hashStandalone()
       return {sha256:build?.sha256}
