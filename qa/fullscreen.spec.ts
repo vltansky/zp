@@ -25,15 +25,15 @@ test('touch devices get no keyboard hint, even an iPad that reports a Mac',()=>{
   assert.equal(platform({platform:'MacIntel',userAgent:ua.ipad},true),'touch')
   assert.equal(platform({userAgentData:{platform:'Android'}},true),'touch')
   assert.equal(shortcutHint('touch'),'')
-  assert.equal(fullscreenLabel('touch'),'Повноекранний режим')
+  assert.equal(fullscreenLabel('touch'),'На весь екран')
 })
 
 test('hints pair the game key with the native browser shortcut',()=>{
-  assert.equal(shortcutHint('mac'),'F · ⌃⌘F')
-  assert.equal(shortcutHint('windows'),'F · F11')
-  assert.equal(shortcutHint('linux'),'F · F11')
-  assert.equal(fullscreenLabel('mac'),'Повноекранний режим (F · ⌃⌘F)')
-  assert.equal(fullscreenLabel('windows'),'Повноекранний режим (F · F11)')
+  assert.equal(shortcutHint('mac'),'U · ⌃⌘F')
+  assert.equal(shortcutHint('windows'),'U · F11')
+  assert.equal(shortcutHint('linux'),'U · F11')
+  assert.equal(fullscreenLabel('mac'),'На весь екран (U · ⌃⌘F)')
+  assert.equal(fullscreenLabel('windows'),'На весь екран (U · F11)')
 })
 
 const request=()=>Promise.resolve()

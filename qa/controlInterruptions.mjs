@@ -40,22 +40,36 @@ await withBrowser(async browser=>{
   for(const width of [540,1024,1280,1920]){
     await pc.setViewportSize({width,height:720})
     const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()
-    // The invitation to write to us stays in every state and clear of the street name.
+    // The invitation to write to us and the full screen button under it stay in every state and clear of the street name.
     for(const state of ['driving','passenger','sailing','looking']){
       const invite=await pc.evaluate(state=>{
         const had=document.body.classList.contains(state)
         document.body.classList.add(state)
-        const box=q=>document.querySelector(q).getBoundingClientRect(),b=box('#requestHud'),place=box('#place')
+        const box=q=>document.querySelector(q).getBoundingClientRect(),b=box('#requestHud'),full=box('#fullBtn'),place=box('#place')
         if(!had)document.body.classList.remove(state)
-        return b.width>0&&b.left>=place.right&&b.right<=innerWidth&&b.top>=0
+        return full.top>=b.bottom&&[b,full].every(b=>b.width>0&&b.left>=place.right&&b.right<=innerWidth&&b.top>=0)
       },state)
-      assert.ok(invite,'feedback invitation while '+state+' at '+width)
+      assert.ok(invite,'corner chips while '+state+' at '+width)
     }
     assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
-    assert.equal(await pc.locator('#fullBtn,#speed svg,#speed #gear').filter({visible:true}).count(),0)
+    assert.equal(await pc.locator('#speed svg,#speed #gear').filter({visible:true}).count(),0)
   }
   await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
   assert.equal((await pc.locator('#radar').boundingBox()).width,156,'walking keeps the driving minimap')
+  // The key works while the mouse is captured, and the button steps aside in full screen.
+  const full=pc.locator('#fullBtn'),filled=on=>pc.waitForFunction(on=>!!document.fullscreenElement===on,on,{timeout:5000})
+  assert.match(await full.innerText(),/U\s+На весь екран/)
+  await pc.keyboard.press('u')
+  await filled(true)
+  await full.waitFor({state:'hidden'})
+  assert.equal(await pc.evaluate(()=>controls.paused),false,'full screen keeps the game running')
+  await pc.keyboard.press('u')
+  await filled(false)
+  await full.click()
+  await filled(true)
+  await pc.keyboard.press('u')
+  await filled(false)
+  await full.waitFor()
   const room=pc.locator('#roomList')
   const players=names=>pc.evaluate(names=>setPlayers(names),names)
   await pc.keyboard.down('w')
