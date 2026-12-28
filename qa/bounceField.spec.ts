@@ -84,14 +84,14 @@ type Shader=Parameters<Material['onBeforeCompile']>[0]
 const program=()=>({uniforms:{},vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader}) as unknown as Shader
 
 test('instanced cars, people and crowns read the light where each of them stands',()=>{
-  for(const on of ['wall','body','leaf'] as const){
+  for(const on of ['wall','body','cabin','leaf'] as const){
     const s=program()
     bounceShader(s,on)
     assert.match(s.vertexShader,/#ifdef USE_INSTANCING\s+bounceModel=bounceModel\*instanceMatrix;/)
     assert.match(s.vertexShader,/uniform sampler3D bounceMap/)
     assert.match(s.fragmentShader,/indirectDiffuse\+=bounced/)
     // Fewer reads where the vertices are: crowns, then cars, then walls.
-    assert.equal(s.vertexShader.match(/textureLod\(bounceMap/g)?.length,{leaf:1,body:2,wall:3}[on])
+    assert.equal(s.vertexShader.match(/textureLod\(bounceMap/g)?.length,{leaf:1,body:2,cabin:2,wall:3}[on])
   }
   // The ground shader has no sampler to spare.
   const ground=program()

@@ -1,5 +1,6 @@
 import type {windowProbes} from './reflections.ts'
 import {device} from './deviceProfile.ts'
+import {lightBody} from './bounceLight.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -181,6 +182,7 @@ export function dashParts(street:Street,c:Cockpit){
   // Cream plastic of the sixties: the wheel, the pod and the knobs.
   const cream=new T.MeshStandardMaterial({color:0xd3c5a0,roughness:.42})
   const all=[plastic,trim,lining,face,needle,mirror,fir,accent,cream]
+  for(const m of all)if(m!==mirror)lightBody(m,'cabin')
   return {cream,plastic,trim,lining,face,needle,mirror,fir,accent,
     night(power:number){face.emissiveIntensity=.32+.5*power;needle.emissiveIntensity=.12+.7*power},
     dispose(){texture.dispose();map.dispose();all.forEach(m=>m.dispose())}}
