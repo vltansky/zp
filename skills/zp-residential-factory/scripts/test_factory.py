@@ -8,6 +8,37 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_clearance_reverses_ring_and_groups_storeys(self):
+        from sightlines import clearance
+
+        ring = [[0, 0], [10, 0], [10, 6], [0, 6]]
+        obstacle = dict(id=2, p=[[1, -.1], [6, -.1], [6, -3], [1, -3]])
+        for points in (ring, ring[::-1]):
+            b = dict(id=1, p=points, sides=[[1, 0, 9, 0]],
+                     opening_sites=[[0, n, 4, 0, 3*n, 1.2, 1.6] for n in (1, 2)])
+            row, = clearance(b, [b, obstacle])
+            self.assertEqual((row["kind"], row["count"], row["center_m"]), ("window", 2, .1))
+
+    def test_clearance_limits_and_cross_cell_edge(self):
+        from sightlines import conflicts
+        from collections import defaultdict
+
+        b = dict(id=1, p=[[61, 0], [63, 0], [63, 6], [61, 6]],
+                 sides=[[0, -1, 63, 2]], opening_sites=[])
+        grid = defaultdict(dict)
+        grid[1, 0][2] = dict(id=2, p=[[66, 2.4], [67, 2.4], [67, 4], [66, 4]])
+        grid[1, 0][3] = dict(id=3, p=[[66.1, 1], [67, 1], [67, 4], [66.1, 4]])
+        row, = conflicts([b], grid)
+        self.assertEqual((row["neighbor"], row["center_m"], row["minus_m"]), (2, "", 3))
+
+    def test_clearance_rejects_ambiguous_corner(self):
+        from sightlines import clearance
+
+        b = dict(id=1, p=[[0, 0], [2, 0], [0, 1]], sides=[],
+                 opening_sites=[[0, 1, 0, 0, 0, 1, 1]])
+        with self.assertRaises(ValueError):
+            list(clearance(b, []))
+
     def test_door_height_uses_local_ground(self):
         from audit import threshold_rows
 

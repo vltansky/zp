@@ -95,6 +95,27 @@ python3 -B "$S/scripts/sightlines.py" "$W/run" "$W/sightlines.csv"
 
 Use a fresh output filename. The original views stay unchanged. The script tests the segment from the standard 36 m position to the building centre against the other footprint rings returned by a fresh game World at the current checkout. Run at the audit revision so resolved shared wings and duplicate shells match the captured scene. It reports the first intersected way and distance (zero if the camera starts inside), then suggests the farthest clear position among 36, 31, 27, 23, 20, 17 and 14 m along the same normal. A blank suggestion requires manual review. Check the actual pose, wall edges and occlusion in the render. This planar screen ignores heights, foliage, props and terrain. It cannot establish visibility or historical absence.
 
+### Check nearby walls at doors and windows
+
+For an audit run with `--openings`, use the same checkout and a fresh filename.
+
+```sh
+python3 -B "$S/scripts/sightlines.py" "$W/run" "$W/clearance.csv" --clearance
+```
+
+The script uses the packed World for runs containing `yards.csv`. Sample three
+parallel rays normal to each standard door (1 m test width) and ordinary window
+(full recorded width). The signed offsets are −49%, 0 and +49% of the width
+along the normal rotated by a quarter turn from (u, v) to (v, −u). Each ray
+starts 2 cm outside the wall to skip shared boundary noise. Distances in metres
+are from the wall. A value of 0.02 includes starts inside another footprint.
+A blank ray has no hit through 3 m. Only hits are exported, one row per site
+and neighbour. Identical window centres with the same width share one row
+across floors. Count each (way, kind, index) once before summing count.
+Compare against the full model for denominators. Check roof heights, open
+passages and the rendered wall before acting. These plan distances cannot
+establish a blocked entrance or justify removing any historical window.
+
 ### Horizontal service pipes
 
 With `--openings`, inspect `service.csv` for the standard near-detail service pipes.
