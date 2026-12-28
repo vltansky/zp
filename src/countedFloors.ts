@@ -1,0 +1,27 @@
+// Storeys counted on the August 2016 street panoramas, in buildings that have
+// neither a mapped count nor a height in the snapshot. A count is evidence, so
+// it goes into `levels` and outranks the neighbour guess. The method, what is
+// hidden and what stays open are in docs/floor-guess.md.
+export const countedFloors=new Map<number,number>([
+  [1453778289,4], // Жаботинського, 20
+  [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
+  [87141813,4],   // Незалежної України, 60-Б
+  [91234453,5],   // бульвар Шевченка, 42
+  [60908530,5],   // the main post office
+  [112577465,4],  // Перемоги, 129-А
+  [112577420,5],  // Яценка, 3: trees hide the lowest row
+  // Яценка, 16-А: nine glazed rows over a ground floor. 14-А has the same
+  // arched top and the same plan; trees hide its lower half.
+  [143232562,10],[143232568,10],
+  [60905870,6],   // Шкільна, 13
+  [164033455,8],  // Запорізька, 30
+  [60905942,3],   // Соборний, 106
+  [196972946,9],  // Гоголя, 120: trees hide the lowest rows
+  [165613417,5],  // Залізнична, 6-А
+  [60905824,4],[60905900,4], // Перша Ливарна, 48 and 46
+  [60905914,3],   // Жуковського, 57
+  [164425767,3],  // Олександрівська, 65
+  [353766678,3],  // Дніпровська, 45
+  [353774286,2],  // 73, the hall with the domed turret
+  [279454653,5]   // Соборний, 42/24
+])

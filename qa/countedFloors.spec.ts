@@ -1,0 +1,27 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import type {City} from '../src/types.ts'
+import {countedFloors} from '../src/countedFloors.ts'
+import {applyFloorGuesses,floorGuesses} from '../src/floorGuess.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+
+const read=():City=>JSON.parse(readFileSync('data/city.json','utf8'))
+
+test('every counted building is drawn with its counted storeys',()=>{
+  const city=read(),raw=new Map(read().buildings.map(b=>[b.id,b]))
+  applyFloorGuesses(city.buildings)
+  const drawn=new Map(city.buildings.map(b=>[b.id,b]))
+  for(const [id,floors] of countedFloors){
+    const b=raw.get(id)
+    assert.ok(b,`${id} is not in the snapshot`)
+    assert.ok(b.levels==null&&b.height==null,`${id} now has a mapped count, drop it from the list`)
+    assert.equal(buildingStyle(drawn.get(id)!).levels,floors,String(id))
+  }
+})
+
+test('counts leave the neighbours guesses alone',()=>{
+  const city=read(),before=floorGuesses(read().buildings)
+  applyFloorGuesses(city.buildings)
+  for(const b of city.buildings)assert.equal(b.guess,before.get(b.id),String(b.id))
+})

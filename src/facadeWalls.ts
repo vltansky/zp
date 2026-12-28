@@ -595,7 +595,7 @@ export function facadeWalls(s:WallScope){
       if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
       const metalurhiv22PhotoBay=metalurhiv22Rear&&(f.u<0?x:w-x)<metalurhiv22PhotoSpan
       const hasBalcony=archiveRear?(!door&&(i%5===1||i%5===3)):!metalurhiv22PhotoBay&&!dovzhenkoRear&&(balconyLimit>=0?x>balconyLimit:x<w+balconyLimit)&&domesticBalconies&&col>3&&(!apartment||levels>2||w>17)&&!school&&!profile&&!ashlar&&(streetRow?balconyBay(streetRow,i,col):dense?i%3===1:i%4===1)&&!door
-      if(!gate&&faces&&ornate&&i%4===0)f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
+      if(!gate&&faces&&ornate&&i%4===0&&!s.upperBay?.(surveyEdge,i))f.box(x-bay*.44,y+rise+.28,.324,top-y-rise-.79,.11,.15,0xebe1ce)
       const canopy=bands?frontageTop(bands,x,hasBalcony?Math.min(3.04,bay):2,y+rise):-Infinity
       const column=door?entryX:x
       // A fixed doorway keeps its previous fittings and glass when an

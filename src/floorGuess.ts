@@ -12,6 +12,8 @@
 // target's own 250 m square; current figures are in docs/floor-guess.md.
 // GHSL building height was tested first and rejected (issue #37).
 
+import {countedFloors} from './countedFloors.ts'
+
 type Footprint={id:number;p:[number,number][];levels?:number;height?:number;type:string;shop?:string;name?:string;amenity?:string}
 
 // Types whose default is a guess. Institutions, halls and sheds keep their
@@ -97,5 +99,7 @@ export function floorGuesses(buildings:Footprint[],
 export function applyFloorGuesses<B extends Footprint&{guess?:number}>(buildings:B[]){
   const guesses=floorGuesses(buildings)
   for(const b of buildings)if(guesses.has(b.id))b.guess=guesses.get(b.id)
+  // After the guesses, so a count never changes what its neighbours get.
+  for(const b of buildings)if(b.levels==null&&b.height==null&&countedFloors.has(b.id))b.levels=countedFloors.get(b.id)
   return buildings
 }

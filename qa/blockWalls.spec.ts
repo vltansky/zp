@@ -37,8 +37,8 @@ test('the center’s low blocks are brick even where the map only says building=
   const low=blocks.filter(({b,s})=>b.type==='yes'&&s.levels>=3&&s.levels<=5)
   assert.ok(low.length>60,`only ${low.length} blocks`)
   assert.ok(low.filter(({s})=>s.block==='brick').length/low.length>.85)
-  // Named offices, schools and clinics are not guessed. The works at Rekordna 26-А was seen.
-  for(const {b} of low)assert.ok(!b.name&&(b.number||b.id===91234924))
+  // Named offices, schools and clinics are not guessed. The works at Rekordna 26-А and Dniprovska 45 were seen.
+  for(const {b} of low)assert.ok(!b.name&&(b.number||b.id===91234924||b.id===353766678))
 })
 
 test('painted ground floors sit on street walls of bare brick blocks, never on the yard side',()=>{

@@ -51,6 +51,8 @@ const photographed=new Map<number,[number,number,number]>([
   [parkovyi11,[4,3.2,0xc1b5a0]],
   [164367211,[2,3.37,0xd4c4a8]],[164367178,[2,3.55,0xcfb899]],[379096451,[3,3.55,0xe1d6bb]],
   [163553702,[3,3.55,0xb9a78e]],[medvedevaPorchId,[2,3.55,0xa99880]],
+  // Main post office: 4.2 m from sill to sill on the August 2016 panorama.
+  [60908530,[5,4.2,0xb79a72]],
   // Gymnasium №50 (1936): three storeys over a raised ground floor, 2014 street photos.
   [gymnasiumId,[gymnasiumLevels,gymnasiumRise,gymnasiumPalette.wing]]
 ])
@@ -80,7 +82,11 @@ const photographedWall=new Map<number,BlockWall>([
   // Painted panels on Peremohy 49 and 55, cream render on Honcharenka 27.
   [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
-  [91234924,'brick'],[91234927,'panel']
+  [91234924,'brick'],[91234927,'panel'],
+  // Blocks from countedFloors.ts, bare brick on the same panoramas.
+  [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],
+  [60905870,'brick'],[164033455,'brick'],[196972946,'brick'],[165613417,'brick'],[60905824,'brick'],[60905900,'brick'],
+  [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render']
 ])
 // Metres around the middle of the streets that were looked at: from Aliuminiieva
 // to Peremohy and from Metalurhiv to Rekordna. No claim is made beyond them.
@@ -170,7 +176,7 @@ export function buildingStyle(building:Building){
   // Fitted paint keeps its own wall. Everything else follows the 2016 count.
   const block=profile||heritage||survey||seen||building.material||building.colour||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(id,levels,central,central&&type==='yes')
-  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
+  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
   const centre=centres.get(id)
   // Typical eaves for standalone steel boxes and masonry lock-ups. Explicit
