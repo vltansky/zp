@@ -13,7 +13,7 @@ const block=0x7f7265,joint=0x62574c,pier=0x6c6a66,pierJoint=0x545250,ochre=0xbf9
 const H={gallery:4.55,storey:2.85,floors:4,top:16.4,course:.75}
 const pitch=3.4
 
-function windows(f:Face,y:number,from:number,inner:boolean,lod:number,edge:number,end=0){
+function windows(f:Face,y:number,from:number,lod:number,edge:number,end=0){
   const w=f.length,n=Math.max(1,Math.round(w/pitch))
   for(let i=0;i<n;i++){
     const x=w*(i+.5)/n
@@ -24,15 +24,63 @@ function windows(f:Face,y:number,from:number,inner:boolean,lod:number,edge:numbe
       if(lod<2)f.box(x,fy-.12,1.65,.12,.12,.15,slab)
     }
   }
-  // Courtyard face: stacked loggia balconies with solid parapets every third
-  // edge (snch-2020-1, harkusha-2017).
-  if(!inner||edge%3!==1||w<3.2)return
+}
+
+// At the west end the first paired loggia sits above the doorway, beyond
+// a blank return. Elsewhere keep the existing spacing along the curve.
+function loggias(f:Face,g:number,lod:number,west:number){
+  const w=f.length-.48,c=f.length/2,half=w/2,front=1.13
   for(let k=0;k<H.floors;k++){
-    const fy=y+from+k*H.storey
-    f.box(w/2,fy-.2,3,.2,1.15,1.15,slab,true)
-    if(lod===2)continue
-    f.box(w/2,fy,3,1,1.15,.12,block,true)
-    for(const s of [-1,1])f.box(w/2+s*1.44,fy,.12,1,1.15,1.1,block)
+    const y=g+k*H.storey
+    f.box(c,y-.15,w+.16,.17,front+.07,front+.07,slab,true)
+    if(west&&!k&&lod<2){
+      for(const t of [-1,0,1]){
+        const x=c+t*(half-.2)
+        f.box(x,y-.39,.32,.24,1.04,1.06,cornice)
+        f.box(x,y-.55,.24,.17,.69,.71,block)
+      }
+    }
+    f.box(c,y,w,.91,front,.14,block,true)
+    if(lod<2){
+      f.box(c,y+.87,w+.06,.09,front+.045,.23,cornice)
+      f.panel(c,y+.14,w-.12,.045,front+.01,joint)
+      for(const t of [-1,0,1]){
+        const x=c+t*(half-.11)
+        f.box(x,y-.19,.25,1.1,front+.035,.22,block)
+        f.box(x,y+.94,.18,H.storey-1.08,front-.05,.21,0x948475,true)
+        f.box(x,y+H.storey-.53,.28,.4,front,.32,block)
+        if(t)f.box(x,y,.16,.91,front-.09,front-.09,block)
+      }
+    }
+    // Only the two photographed stacks have evidence for enclosed bays.
+    // Keep an open half on the first level and an open top at the next stack.
+    if(!west)continue
+    for(const side of [-1,1]){
+      if(west===1&&k===0&&side<0||west===2&&k===H.floors-1)continue
+      const x=c+side*half/2,width=half-.28,frame=west===2&&k===1?0x773e2f:k===1?0x51463e:0xc1b8a7
+      const h=H.storey-1.11
+      if(lod===2){
+        f.panel(x,y+.95,width,h,1.015,0x596067)
+        continue
+      }
+      f.panel(x,y+.95,width,h,1.015,frame)
+      // The enclosure returns to the original wall. Keep its inside face visible
+      // from the neighbouring open half as well as the courtyard.
+      f.box(c+side*(half-.14),y+.95,.1,h,1.025,1.04,frame,true)
+      if(west===1&&!k)f.box(c,y+.95,.09,h,1.025,1.04,frame,true)
+      for(let j=0;j<4;j++){
+        const px=x+width*((j+.5)/4-.5)
+        f.pane(px,y+1,width/4-.065,h-.11,1.04,(k+j+west)%6,0xcdd3d0)
+      }
+      if(!lod){
+        f.box(x,y+.98+h*.69,width,.056,1.09,.08,frame)
+        for(let j=-1;j<=1;j++)f.box(x+j*width/4,y+.95,.054,h,1.09,.08,frame)
+        if(k===1||west===2&&k===0){
+          f.panel(x,y+.2,width,.65,front+.02,frame)
+          for(let j=1;j<6;j++)f.panel(x,y+.2+j*.11,width,.014,front+.026,joint)
+        }
+      }
+    }
   }
 }
 
@@ -110,7 +158,10 @@ function courtyard(f:Face,y:number,bottom:number,lod:number,edge:number,openL:bo
   }
   f.panel(w/2,g,w,H.top-H.gallery,0,block,b.stucco,2.4)
   joints(f,y,H.gallery,lod)
-  windows(f,y,H.gallery,true,lod,edge)
+  windows(f,y,H.gallery,lod,edge)
+  // Identify the two western bays by their mapped ends, independent of ring offset.
+  const west=Math.hypot(f.x-10.64,f.z+899.51)<.3?1:Math.hypot(f.x-20.9,f.z+888.5)<.3?2:0
+  if(west||(edge%3===1&&f.x>27&&w>=3.2))loggias(f,g,lod,west)
 }
 
 // The short returns own only the wall beside the passage below the lintel.
@@ -123,7 +174,7 @@ function wing(f:Face,y:number,bottom:number,lod:number,edge:number,end:number,gr
   f.panel(centre,grade+.8,wall,g-grade-.8,0,block,f.batches.stucco,2.4)
   f.panel(w/2,g,w,H.top-H.gallery,0,block,f.batches.stucco,2.4)
   f.pane(x,grade+1,1.4,1.58,.02,edge%6,0xdfe3e2)
-  windows(f,y,H.gallery,false,lod,edge,end)
+  windows(f,y,H.gallery,lod,edge,end)
   joints(f,y,H.gallery,lod)
   if(lod===2)return
   f.box(left?depth/2:w-depth/2,g-.14,depth,.19,.07,.28,slab,true)
@@ -155,7 +206,7 @@ function street(f:Face,y:number,bottom:number,lod:number,edge:number){
   // Ground storey windows sit lower than the gallery floor line.
   const n=Math.max(1,Math.round(w/pitch))
   for(let i=0;i<n;i++)f.pane(w*(i+.5)/n,y+1.4,1.45,1.6,.02,(edge+i)%6,0xdfe3e2)
-  windows(f,y,H.gallery,false,lod,edge)
+  windows(f,y,H.gallery,lod,edge)
 }
 
 export const place:Place={name:'round-house',buildings:[[id,{shell:({b,building,ring,y,bottom,lod,cap,elevation})=>{
