@@ -9,7 +9,7 @@ type Doc={
   documentElement:{requestFullscreen?:unknown;webkitRequestFullscreen?:unknown}
 }
 
-// Touch devices get the icon alone: they have no F key to hint at.
+// Touch devices get no key: they have no keyboard to hint at.
 // iPadOS reports MacIntel, so touch wins over the OS string.
 export function platform(nav:Nav,touch:boolean):Platform{
   if(touch)return 'touch'
@@ -22,12 +22,12 @@ export function platform(nav:Nav,touch:boolean):Platform{
 // The in-game key first, then the browser's own shortcut, which still
 // works: ⌃⌘F on macOS, F11 elsewhere.
 export function shortcutHint(p:Platform){
-  return p==='touch'?'':p==='mac'?'F · ⌃⌘F':'F · F11'
+  return p==='touch'?'':p==='mac'?'U · ⌃⌘F':'U · F11'
 }
 
 export function fullscreenLabel(p:Platform){
   const hint=shortcutHint(p)
-  return 'Повноекранний режим'+(hint?' ('+hint+')':'')
+  return 'На весь екран'+(hint?' ('+hint+')':'')
 }
 
 export const inFullscreen=(doc:Doc)=>!!(doc.fullscreenElement||doc.webkitFullscreenElement)
