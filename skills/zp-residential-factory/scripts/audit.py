@@ -4,6 +4,7 @@ import argparse
 import sys
 import csv
 import json
+import math
 import subprocess
 from pathlib import Path
 from collections import Counter
@@ -60,10 +61,30 @@ def street_rows(views):
 OPENING_FIELDS = ("way", "edge", "floor", "x", "z", "sill", "width", "height")
 
 
+def footprint_edge(ring, x, z):
+    """Shells can reverse or subdivide the source ring. Match the finite segment."""
+    scores = []
+    for i, (a, b) in enumerate(ring):
+        c, d = ring[(i + 1) % len(ring)]
+        u, v = c - a, d - b
+        length2 = u*u + v*v
+        if length2:
+            t = min(1, max(0, ((x-a)*u + (z-b)*v) / length2))
+            scores.append((math.hypot(x-a-t*u, z-b-t*v), i))
+    scores.sort()
+    if not scores or scores[0][0] > .15:
+        return None
+    if len(scores) > 1 and math.isclose(scores[0][0], scores[1][0], abs_tol=1e-6):
+        return None
+    return scores[0][1]
+
+
 def opening_rows(model):
     for building in model:
         for site in building["opening_sites"]:
-            yield dict(zip(OPENING_FIELDS, [building["id"], *site], strict=True))
+            _, floor, x, z, sill, width, height = site
+            yield dict(way=building["id"], edge=footprint_edge(building["p"], x, z),
+                       floor=floor, x=x, z=z, sill=sill, width=width, height=height)
 
 
 def run():

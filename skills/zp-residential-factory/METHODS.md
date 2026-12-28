@@ -26,7 +26,7 @@ For an offline sensitivity check compare entries with larger_row (keep the large
 
 ### Compare window spacing
 
-Add `--openings` to the audit command for a fresh run. openings.csv records ordinary facade opening calls at near detail, with a zero-based footprint edge, one-based floor, horizontal centre (x, z), sill elevation, width and height in game metres. The same measurements appear in model.json under opening_sites, without the way ID. Count balcony sites separately because a balcony can own its opening. Specialized shops and bespoke window generators can bypass this hook. Compare only the span visible at the observed camera and detail level. An empty row set cannot establish a blank wall.
+Add `--openings` to the audit command for a fresh run. openings.csv records ordinary facade opening calls at near detail, with a zero-based footprint edge, one-based floor, horizontal centre (x, z), sill elevation, width and height in game metres. CSV edge indices refer to the p array in model.json. Match the nearest segment within 15 cm and leave ties or off-wall points blank. The raw opening_sites tuples in model.json start with the renderer’s local shell edge instead. That index can change when the renderer reverses the ring or splits a stepped facade. The remaining fields follow the CSV order starting with floor. Count balcony sites separately because a balcony can own its opening. Specialized shops and bespoke window generators can bypass this hook. Compare only the span visible at the observed camera and detail level. An empty row set cannot establish a blank wall.
 
 ## Source discovery
 

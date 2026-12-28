@@ -8,9 +8,19 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_footprint_edge(self):
+        from audit import footprint_edge
+        ring = [[0, 0], [10, 0], [10, 5], [0, 5]]
+        self.assertEqual(footprint_edge(ring, 7, 0), 0)
+        self.assertEqual(footprint_edge(ring[::-1], 7, 0), 2)
+        self.assertIsNone(footprint_edge(ring, 0, 0))
+        self.assertIsNone(footprint_edge(ring, 5, 2))
+        self.assertIsNone(footprint_edge(ring, 12, 0))
+
     def test_openings(self):
         from audit import opening_rows
-        building = dict(id=9, opening_sites=[[0, 2, 3, 4, 5, 1.6, 1.2]])
+        building = dict(id=9, p=[[0, 4], [6, 4], [6, 8], [0, 8]],
+                        opening_sites=[[2, 2, 3, 4, 5, 1.6, 1.2]])
         self.assertEqual(list(opening_rows([building, dict(id=10, opening_sites=[])])), [
             dict(way=9, edge=0, floor=2, x=3, z=4, sill=5, width=1.6, height=1.2)
         ])
