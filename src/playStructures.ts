@@ -270,8 +270,9 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
       }
       break
     }
-    case 'roundabout':
+    case 'roundabout':{
       leg(0,0,.84,.142,red)
+      const rig=batch.swing=new Swing(p.x,base,p.z,p.angle,'disc')
       tube([0,.77,0],[0,.88,0],.24,blue)
       // MTM, 7 September 2016. The visible bench spans two places.
       // Three repeated bays are an estimate confined to this courtyard.
@@ -290,6 +291,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
           tube(point(.99,.85,-.30),point(.99,.85,.30),.036,red)
           tube([0,.79,0],point(.99,.79),.036,red)
           tube(point(.99,.50),point(.99,.85),.036,red)
+          for(const t of [-.21,.21])rig.place(p.angle+a,.84,base+.514,t)
           const gap=a+Math.PI/3,x=.97*Math.cos(gap),z=.97*Math.sin(gap)
           tube([0,.79,0],[x,.79,z],.036,red)
           tube([x,.79,z],[x,.18,z],.036,red)
@@ -298,6 +300,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
             for(const t of [-.38,.38])tube(point(.7,.45,t),point(1,.45,t),.04,red)
           }
         }
+        batch.swing=undefined
         shadow(0,0,2.78)
         break
       }
@@ -308,6 +311,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         tube([0,.78,0],pos(.66,.78),.039,red)
         tube(pos(.66,.78),pos(.66,.35),.039,red)
         tube(pos(.93,.34),pos(.93,.405),.38,blue)
+        rig.place(p.angle+theta,.93,base+.405)
         if(near){
           tube(pos(.31,.78),pos(.49,.78),.041,0x88695c)
           tube(pos(.53,.78),pos(.594,.78),.041,0x928275)
@@ -321,11 +325,13 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
         if(near){
           const end:V=[Math.cos(theta+Math.PI/3)*.58,.16,Math.sin(theta+Math.PI/3)*.58]
           tube(pos(.58,.16),end,.043,red)
-          shadow(dx*.92,dz*.92,.58)
         }
       }
+      batch.swing=undefined
+      if(near)for(let i=0;i<6;i++)shadow(.92*Math.cos(i*Math.PI/3),.92*Math.sin(i*Math.PI/3),.58)
       shadow(0,0,2.78)
       break
+    }
     case 'sandpit':{
       const y=Math.max(...[-l,l].flatMap(u=>[-w,w].map(v=>ground(u,v))))+.14
       if(near)batch.stamp(sand,sandMaterial,p.x,base+y-.03,p.z,p.length,1,p.width,
@@ -358,7 +364,7 @@ export function playStructure(batch:Batch,height:Elevation,frame:Frame,p:PlayUni
     case 'seesaw':{
       for(const v of [-.18,.18])leg(0,v,.63,.111,edge)
       tube([0,.55,-.244],[0,.55,.244],.113,iron)
-      const rig=batch.swing=new Swing(p.x,base+.55,p.z,p.angle-Math.PI/2,true)
+      const rig=batch.swing=new Swing(p.x,base+.55,p.z,p.angle-Math.PI/2,'board')
       beam([-l,.38,0],[l,.72,0],.089,post,.18)
       for(const s of [-1,1]){
         const y=.59+s*.146,u=s*(l-.22)

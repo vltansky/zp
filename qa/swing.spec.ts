@@ -3,8 +3,9 @@ import test from 'node:test'
 import {BoxGeometry,InstancedMesh,Matrix4,MeshBasicMaterial,Scene} from 'three'
 import {drawPlay} from '../src/detailPlay.ts'
 import {Player} from '../src/motion.ts'
-import {Swing} from '../src/swing.ts'
+import {coastSwings,Swing} from '../src/swing.ts'
 import type {Batch} from '../src/street.ts'
+import {playSites} from '../src/labourParkMemory.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const {world}=packedWorld
@@ -19,12 +20,24 @@ test('every suspended seat and both board ends have moving hardware at both visi
       if(plot.kind!=='playground'||!plot.play)continue
       rigs.clear()
       drawPlay(batch,plot,world.height,lod)
-      const expected=plot.play.reduce((n,u)=>n+(u.kind==='swing'?u.length>2.24?2:1:u.kind==='seesaw'?2:0),0)
+      const expected=plot.play.reduce((n,u)=>n+(u.kind==='swing'?u.length>2.24?2:1:u.kind==='seesaw'?2:u.kind==='roundabout'?6:0),0)
       assert.equal([...rigs].flatMap(r=>r.seats).length,expected,plot.id)
       assert.equal(batch.swing,undefined)
       seats+=expected
       for(const rig of rigs){
         const [a,b]=rig.seats
+        if(rig.kind==='disc'){
+          for(const seat of rig.seats){
+            const {x,z}=rig.pivot,r=Math.hypot(seat.x-x,seat.z-z)
+            // Every place faces the post.
+            assert.ok(Math.hypot(seat.x+r*Math.sin(seat.yaw)-x,seat.z-r*Math.cos(seat.yaw)-z)<.3)
+          }
+          const x=a.x,z=a.z
+          rig.step(.4,1)
+          assert.ok(Math.hypot(a.x-x,a.z-z)>.05)
+          assert.equal(a.y,a.rest.y)
+          continue
+        }
         rig.step(.4,1)
         if(b)assert.ok((a.y-a.rest.y)*(b.y-b.rest.y)<0)
         else assert.ok(a.y>a.rest.y)
@@ -64,4 +77,42 @@ test('a mounted seat carries its rider, restores its matrix and avoids blocked e
   mesh.getMatrixAt(1,m)
   assert.ok(Math.abs(m.elements[14]-z)<.001)
   assert.equal(player.seat,undefined)
+})
+
+test('a turning disc carries the rider and the view, lets them off beside it and runs down',()=>{
+  for(const [site,r,rise] of [['roundabout',1.14,.88],['carousel',.76,.515]] as const){
+    const player=new Player(world),[x,z]=playSites[site],y=world.ground(x,z)
+    const rig=new Swing(x,y,z,0,'disc')
+    for(let i=0;i<4;i++)rig.place(i*Math.PI/2,r,y+rise)
+    const mesh=new InstancedMesh(new BoxGeometry(),new MeshBasicMaterial(),1),rest=new Matrix4()
+    rig.bind(mesh,0,rest)
+    new Scene().add(mesh)
+    player.x=x+2.2;player.y=y;player.z=z
+    const seat=player.offeredSwing()
+    assert.ok(seat,site)
+    assert.ok(player.sit(seat))
+    const yaw=player.yaw
+    let turned=0,last=seat.yaw
+    for(let i=0;i<300;i++){player.tick(.01,1,0,false,false,false);turned+=last-seat.yaw;last=seat.yaw}
+    assert.ok(turned>3,'turned '+turned)
+    assert.ok(Math.abs(yaw-turned-player.yaw)<1e-6)
+    assert.ok(Math.abs(Math.hypot(player.x-x,player.z-z)-r)<1e-6)
+    // Back pushes the other way.
+    for(let i=0;i<400;i++)player.tick(.01,-1,0,false,false,false)
+    const back=seat.yaw
+    player.tick(.01,-1,0,false,false,false)
+    assert.ok(seat.yaw>back)
+    // The spot where the rider got on is taken, so another side has to do.
+    player.free=(u,v)=>Math.hypot(u-x-2.2,v-z)>.5
+    assert.ok(player.stand(),site+' has room to get off')
+    assert.ok(player.free(player.x,player.z))
+    assert.ok(Math.hypot(player.x-x,player.z-z)>r+.6)
+    const empty=seat.yaw
+    coastSwings(.1)
+    assert.notEqual(seat.yaw,empty)
+    for(let i=0;i<200;i++)coastSwings(.1)
+    const still=seat.yaw
+    coastSwings(.1)
+    assert.equal(seat.yaw,still)
+  }
 })

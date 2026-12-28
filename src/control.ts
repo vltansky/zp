@@ -28,6 +28,7 @@ import {second,square} from './blockLayout.ts'
 import captures from '../qa/cameras.json'
 import {convoy} from './together.ts'
 import {Atlas} from './map.ts'
+import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
@@ -948,7 +949,7 @@ export class Controls{
       const swing=player.offeredSwing()
       if(swing&&player.sit(swing)){
         this.release();this.mode()
-        if(!this.touch)this.toast('Для розгону тримайте W або S')
+        if(!this.touch)this.toast(swing.rig.kind==='disc'?'W крутить швидше, S — в інший бік':'Для розгону тримайте W або S')
         return
       }
       if(byFigure(player)){
@@ -1441,6 +1442,7 @@ export class Controls{
         }
       }
       p.swing?.rig.draw()
+      coastSwings(dt)
     }
     // Pushing against something without moving: name the way out once.
     const pinned=p.drive&&!!f&&!this.paused&&Math.hypot(p.x-startX,p.z-startZ)<.002
@@ -1517,7 +1519,7 @@ export class Controls{
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()
     el('sit').hidden=!seat&&!stone&&!host&&!hungry
-    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
@@ -1567,7 +1569,7 @@ export class Controls{
       detail='Запоріжжя'
     }
     if(p.swing){
-      title='Гойдалка'
+      title=p.swing.rig.kind==='disc'?'Карусель':'Гойдалка'
       detail=this.touch?'Розгін — джойстик уперед':street??'Запоріжжя'
     }else if(p.seat){
       title=p.seat.venue??'Тераса кафе'

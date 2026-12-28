@@ -411,7 +411,7 @@ export class Player extends Handling {
     this.jumpHeld=brake
     const swing=this.swing
     if(swing){
-      swing.rig.step(dt,f)
+      this.yaw+=swing.rig.step(dt,f)
       this.x=swing.x;this.z=swing.z;this.y=swing.y-cushion
       return
     }

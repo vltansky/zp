@@ -18,6 +18,11 @@ function mounted(node:Object3D){
   return node.type==='Scene'
 }
 
+// Board seats rise in turn, a disc turns about its post.
+type Kind='swing'|'board'|'disc'
+// Discs left turning by a rider who got off.
+const coasting=new Set<Swing>()
+
 export class Swing {
   parts:Part[]=[]
   seats:SwingSeat[]=[]
@@ -28,15 +33,22 @@ export class Swing {
   private amplitude=0
   private transform=new Matrix4()
   private point=new Vector3()
-  readonly balance:boolean
-  constructor(x:number,y:number,z:number,yaw:number,balance=false){
-    this.balance=balance
+  // Signed turning speed of a disc, radians per second.
+  private pace=0
+  readonly kind:Kind
+  constructor(x:number,y:number,z:number,yaw:number,kind:Kind='swing'){
+    this.kind=kind
     this.pivot=new Vector3(x,y,z)
-    this.axis=new Vector3(Math.cos(yaw),0,Math.sin(yaw))
+    this.axis=kind==='disc'?new Vector3(0,1,0):new Vector3(Math.cos(yaw),0,Math.sin(yaw))
   }
   seat(x:number,y:number,z:number,yaw:number){
     this.seats.push({rig:this,rest:new Vector3(x,y,z),x,y,z,yaw})
     return this
+  }
+  // Places on a disc face the post. The angle runs from X towards Z.
+  place(angle:number,r:number,y:number,aside=0){
+    const c=Math.cos(angle),s=Math.sin(angle),{x,z}=this.pivot
+    return this.seat(x+c*r-s*aside,y,z+s*r+c*aside,Math.atan2(-c,s))
   }
   bind(mesh:InstancedMesh,index:number,rest:Matrix4){
     if(!this.parts.length)rigs.add(new WeakRef(this))
@@ -49,16 +61,37 @@ export class Swing {
     group.add(this)
     this.parts.push({mesh,index,rest})
   }
+  // Returns how far the rider's view turns with the seat.
   step(dt:number,push:number){
-    const target=(this.balance?.21:.65)*(.62+.38*Math.min(1,Math.abs(push)))
+    if(this.kind==='disc'){
+      coasting.delete(this)
+      // A hand on the rail keeps it turning gently, forward or back.
+      return this.turn(dt,push?push*2.1:Math.sign(this.pace||1)*.8,.9)
+    }
+    const board=this.kind==='board',target=(board?.21:.65)*(.62+.38*Math.min(1,Math.abs(push)))
     // Ease into a periodic stroke from the original rest angle, including
     // the pre-tilted boards. The first push always lifts the lower end.
     const [a,b]=this.seats
     const centre=b?Math.atan2(b.rest.y-a.rest.y,Math.hypot(b.rest.x-a.rest.x,b.rest.z-a.rest.z)):0
-    this.phase+=dt*(this.balance?3.4:2.35)
+    this.phase+=dt*(board?3.4:2.35)
     this.amplitude+=(target-this.amplitude)*(1-Math.exp(-dt*2))
     this.angle=centre*(1-Math.exp(-this.phase))+this.amplitude*Math.sin(this.phase)
     this.move()
+    return 0
+  }
+  private turn(dt:number,target:number,grip:number){
+    this.pace+=(target-this.pace)*(1-Math.exp(-dt*grip))
+    const by=this.pace*dt
+    this.angle=(this.angle+by)%(2*Math.PI)
+    for(const seat of this.seats)seat.yaw-=by
+    this.move()
+    return -by
+  }
+  // The empty disc runs down. Streaming may drop it before it stops.
+  coast(dt:number){
+    this.turn(dt,0,.7)
+    if(Math.abs(this.pace)<.03||!mounted(this.parts[0].mesh)){this.pace=0;coasting.delete(this)}
+    this.draw()
   }
   private move(){
     const m=this.transform.makeRotationAxis(this.axis,this.angle)
@@ -76,6 +109,7 @@ export class Swing {
     }
   }
   reset(){
+    if(this.kind==='disc'){coasting.add(this);return}
     this.angle=this.phase=this.amplitude=0
     this.move()
     this.draw()
@@ -83,24 +117,33 @@ export class Swing {
 }
 const product=new Matrix4()
 
+export function coastSwings(dt:number){
+  for(const rig of coasting)rig.coast(dt)
+}
+
 export function nearbySwing(x:number,y:number,z:number){
-  let best:SwingSeat|undefined,d=1.55
+  let best:SwingSeat|undefined,d=Infinity
   for(const ref of rigs){
     const rig=ref.deref()
     if(!rig){rigs.delete(ref);continue}
+    // The rails of a disc keep the player further from its seats.
+    const reach=rig.kind==='disc'?2:1.55
     for(const seat of rig.seats){
       const r=Math.hypot(seat.x-x,seat.z-z)
-      if(r<d&&Math.abs(y+.5-seat.y)<.95&&mounted(rig.parts[0].mesh)){best=seat;d=r}
+      if(r<d&&r<reach&&Math.abs(y+.5-seat.y)<.95&&mounted(rig.parts[0].mesh)){best=seat;d=r}
     }
   }
   return best
 }
 
 export function swingExit(seat:SwingSeat,from:Point,free:(x:number,z:number)=>boolean){
-  const {x,z}=seat.rest
-  if(Math.hypot(from[0]-x,from[1]-z)>.65&&free(...from))return from
+  // A disc stays where it turned to, a swing hangs back at rest.
+  const disc=seat.rig.kind==='disc',{x,z}=disc?seat:seat.rest,{pivot}=seat.rig
+  const rim=Math.hypot(x-pivot.x,z-pivot.z)+.7
+  const open=(u:number,v:number)=>free(u,v)&&(!disc||Math.hypot(u-pivot.x,v-pivot.z)>rim)
+  if(Math.hypot(from[0]-x,from[1]-z)>.65&&open(...from))return from
   for(const r of [1,1.4,1.8])for(let i=0;i<16;i++){
     const a=seat.yaw+i*Math.PI/8,spot:Point=[x+r*Math.sin(a),z-r*Math.cos(a)]
-    if(free(...spot))return spot
+    if(open(...spot))return spot
   }
 }

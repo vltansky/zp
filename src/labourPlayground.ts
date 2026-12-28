@@ -211,10 +211,13 @@ function roundabout(s:Site){
   const grey=0x577068
   s.put(0,.1,0,.47,.38,.47,grey,disk)
   s.bar(0,0,0,0,1.13,0,.16,grey)
+  const [x,y,z]=s.local.elements.slice(12)
+  const rig=s.swing=new Swing(x,y,z,0,'disc')
   for(let i=0;i<6;i++){
     const a=i*tau/6,c=Math.cos(a),d=Math.sin(a)
     const point=(r:number,h:number,t:number):[number,number,number]=>[c*r-d*t,h,d*r+c*t]
     const color=i%2?0x963f36:0x496d78
+    rig.place(a,1.14,y+.88)
     s.bar(0,.27,0,...point(1,.8,0),.045,grey)
     s.bar(0,.86,0,...point(1.45,.86,0),.052,grey)
     for(const t of [-.31,.31]){
@@ -225,6 +228,7 @@ function roundabout(s:Site){
     for(const [r,h] of [[1.45,1.17],[1.45,.86],[1.33,.26],[.83,.86]])
       s.bar(...point(r,h,-.31),...point(r,h,.31),.04,color)
   }
+  s.swing=undefined
 }
 
 const openTube=new T.CylinderGeometry(.5,.5,1,28,1,true)
@@ -283,12 +287,15 @@ function ship(s:Site){
 // has a low steel deck, four slatted seats and bent blue guard rails.
 function carousel(s:Site){
   const paint=0x243e81
-  s.put(0,.16,0,2.08,.095,2.08,0x79685f,disk)
   s.bar(0,-.08,0,0,.93,0,.146,paint)
+  const [ox,oy,oz]=s.local.elements.slice(12)
+  const rig=s.swing=new Swing(ox,oy,oz,0,'disc')
+  s.put(0,.16,0,2.08,.095,2.08,0x79685f,disk)
   s.put(0,.94,0,.128,.058,.128,ochre,bolt)
   for(let i=0;i<4;i++){
     const a=i*tau/4,c=Math.cos(a),d=Math.sin(a)
     const at=(r:number,h:number,t:number):[number,number,number]=>[r*c-t*d,h,r*d+t*c]
+    rig.place(a,.76,oy+.515)
     s.bar(...at(.08,.213,0),...at(1.02,.213,0),.009,0x453a32)
     for(const r of [.68,.825])s.put(...at(r,.49,0),.125,.05,.54,red,plank,finish,-a)
     for(const t of [-.25,.25]){
@@ -302,11 +309,12 @@ function carousel(s:Site){
     s.bar(x,.77,z,x,.21,z,.04,paint)
     s.bar(x,.21,z,.84*x,.21,.84*z,.04,paint)
   }
+  s.swing=undefined
 }
 
 function seesaw(s:Site){
   const [x,y0,z]=s.local.elements.slice(12)
-  const rig=new Swing(x,y0+.56,z,0,true)
+  const rig=new Swing(x,y0+.56,z,0,'board')
   for(const side of [-1,1]){
     for(const d of [-1,1])s.bar(side*.15,-.1,d*.41,side*.15,.55,0,.045,blue)
     const y=.56+side*.43
