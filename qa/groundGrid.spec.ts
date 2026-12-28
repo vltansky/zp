@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {BufferAttribute,PlaneGeometry} from 'three'
 import {World,size,type Cell} from '../src/geography.ts'
-import {groundGrid,terrainMesh} from '../src/groundGrid.ts'
+import {compactGroundLighting,groundGrid,terrainMesh} from '../src/groundGrid.ts'
 import {poolGrid} from '../src/lampField.ts'
 import {terrainStep} from '../src/lawnField.ts'
 
@@ -80,4 +80,18 @@ test('the ground mask reaches the GPU with straight alpha',()=>{
   // paving round every house into bare soil.
   const worker=readFileSync(new URL('../src/groundWorker.ts',import.meta.url),'utf8')
   assert.match(worker,/createImageBitmap\(image,\{[^}]*premultiplyAlpha:'none'/)
+})
+
+test('streamed lighting keeps unit normals and lamp intensities within one signed short step',()=>{
+  for(const cell of cells.slice(0,8)){
+    const geo=groundGrid(world,cell)
+    const {normal,pool}=geo.attributes
+    compactGroundLighting(geo)
+    for(const [key,source] of [['normal',normal],['pool',pool]] as const){
+      const attr=geo.attributes[key]
+      assert.equal(attr.array.byteLength,source.array.byteLength/2)
+      for(let i=0;i<source.count;i++)for(let c=0;c<source.itemSize;c++)
+        assert.ok(Math.abs(attr.getComponent(i,c)-source.getComponent(i,c))<=1/32767)
+    }
+  }
 })

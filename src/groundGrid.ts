@@ -715,3 +715,14 @@ export function groundGrid(w:World,cell:Cell){
   geo.computeVertexNormals()
   return geo
 }
+
+// Pack only at the render boundary. Workers and the map baker still need
+// float arrays, while WebGL can decode these bounded values during fetch.
+export function compactGroundLighting(geo:T.BufferGeometry){
+  const normal=geo.attributes.normal.array,pool=geo.attributes.pool.array
+  const directions=new Int16Array(normal.length),light=new Uint16Array(pool.length)
+  for(let i=0;i<normal.length;i++)directions[i]=Math.round(normal[i]*32767)
+  for(let i=0;i<pool.length;i++)light[i]=Math.round(pool[i]*65535)
+  geo.setAttribute('normal',new T.BufferAttribute(directions,3,true))
+  geo.setAttribute('pool',new T.BufferAttribute(light,1,true))
+}

@@ -8,7 +8,7 @@ import {platformColor} from './platformShader.ts'
 import {bedrockColor,bedrockNormal,stoneWash} from './bedrock.ts'
 import {beachTint,beachRelief} from './beachShader.ts'
 import {bankAngles,windCoordinates,riverWater,riverLight,riverSun,riverSunColor,blendRiver} from './riverWater.ts'
-import {groundGrid,paint,terrainMesh} from './groundGrid.ts'
+import {compactGroundLighting,groundGrid,paint,terrainMesh} from './groundGrid.ts'
 import type {GroundData} from './groundWorker.ts'
 export {paved} from './groundGrid.ts'
 
@@ -141,6 +141,7 @@ const snowBase=`
 `
 export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
+  compactGroundLighting(geo)
   const rock=!!cell.stone
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   let map:T.Texture
