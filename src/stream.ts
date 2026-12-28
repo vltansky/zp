@@ -1,3 +1,4 @@
+import {PageRetirement} from './pageRetirement.ts'
 import {DamageScene} from './damageScene.ts'
 import {pageProps} from './damageParts.ts'
 import {DistrictPacks,region} from './districtPacks.ts'
@@ -32,7 +33,7 @@ import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
 import {markCullBox} from './sceneCull.ts'
 interface Page {furniture:T.Group;leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
-function release({group,leave}:Page){
+function release({group,leave}:Page,retired?:PageRetirement){
   leave?.()
   group.removeFromParent()
   // Instanced templates and architecture materials are shared across pages. Only
@@ -41,7 +42,7 @@ function release({group,leave}:Page){
   // Release their shared occlusion texture only once, after the last mesh.
   let shade:T.Texture|undefined
   group.traverse(o=>{
-    if(o instanceof T.InstancedMesh)o.dispose()
+    if(o instanceof T.InstancedMesh){if(retired)retired.add(o);else o.dispose()}
     else if(o instanceof T.Mesh){
       o.geometry.dispose()
       if(o.material.userData?.wallShade){
@@ -93,6 +94,7 @@ export class District{
   private lifted=false
   private here:readonly [number,number]=[0,0]
   private overlookLanding?:ReturnType<typeof landingPacks>
+  private readonly retired=new PageRetirement()
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
   private furniture:PageBatches
@@ -300,7 +302,7 @@ export class District{
   private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue
     this.ahead=ahead
-    for(const [k,page] of this.pages)if(!keep.has(k)){release(page);this.pages.delete(k);this.shadowRevision++}
+    for(const [k,page] of this.pages)if(!keep.has(k)){release(page,this.retired);this.pages.delete(k);this.shadowRevision++}
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
     // never publish an obsolete LOD or a tile from the previous destination.
@@ -382,6 +384,7 @@ export class District{
     coalesceInstanced(furniture)
     coalesceInstanced(fences)
     coalesceInstanced(court)
+    yield
     const group=new T.Group().add(ground,buildings,furniture,fences,court)
     // A page never moves after assembly. Bake its world matrices once and
     // replace updateMatrixWorld with a no-op so Three's per-frame scene
@@ -402,7 +405,7 @@ export class District{
       if(old&&old.lod>0&&page.lod===0)this.crownArrivals.start(page.group)
       if(!old&&page.lod>0)this.crownArrivals.start(page.group,true)
     }
-    if(old)release(old)
+    if(old)release(old,animate?this.retired:undefined)
     const unmount=this.damage.mount(page.furniture),leave=page.leave
     page.leave=()=>{unmount();leave?.()}
     this.pages.set(k,page)
@@ -415,16 +418,19 @@ export class District{
   loadDrive(speed:number,dt:number,opening=false){
     const first=this.queue[0]
     const urgentRoad=!!first&&first.priority<=urgent
-    const budget=first?drivingBudget(speed,dt,urgentRoad):1.2
+    const budget=first?drivingBudget(speed,dt,urgentRoad,this.pages.has(key(first.i,first.j))):1.2
     this.load(opening?Math.max(2,budget):budget,false,opening)
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room
   // for the last indivisible step, eviction and buffer uploads.
   load(budget=1.2,arrival=false,starting:boolean|'warm'=false,arrivalLimit=urgent){
     const drain=budget===Infinity
-    const stop=performance.now()+budget
+    const start=performance.now(),stop=start+budget
+    // Charge disposal to this same slice. Teleports and full drains cannot
+    // depend on a later animation frame to reclaim the previous district.
+    this.retired.flush(drain||arrival?Infinity:start+.45)
     if(!this.queue.length){
-      if(!this.resting)this.batch(budget)
+      if(!this.resting)this.batch(stop-performance.now())
       const rest=stop-performance.now()
       if(rest>.3&&!drain&&!this.overlookStreet&&!this.filling&&!this.airborne&&this.mapped)this.map!.warm(...this.here,rest)
       return
@@ -480,6 +486,7 @@ export class District{
   dispose(){
     this.map?.dispose()
     this.groundQueue.dispose()
+    this.retired.flush(Infinity)
     for(const page of this.pages.values())release(page)
     this.pages.clear()
     this.crownArrivals.update(1)

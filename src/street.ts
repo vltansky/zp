@@ -311,6 +311,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     if(alternate)narrow.push([alternate,h,diameter,species])
   }
+  yield
   // The primary pass owns all broad crowns. Reserve their final positions
   // before fitting narrow silhouettes, including across neighbouring peaks.
   for(const [p,h,diameter,species] of narrow){
@@ -379,6 +380,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   for(const {p:[x,z],height,width} of metalurhiv22FarTrees(c)){
     if(!nearStem(w,x,z,3.4))addTree(x,z,height,0,width,true)
   }
+  yield
   const sector10Trees=metalYards10swTreesAt(c)
   if(sector10Trees.length&&w.city.buildings.some(b=>b.id===metalYards10swAnchor)){
     for(const {p:[x,z],height,diameter,form} of sector10Trees){
@@ -432,6 +434,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [x,z,h,d,form] of trehubenkaCourtCanopy(c))addTree(x,z,h,form,d,true)
   for(const [x,z,h,form,clearance] of unionTrees(w,c))tree(x,z,h,form,clearance)
+  yield
   metalYardTerraces(w,c,batch,lod)
   fieldMemorials(batch,w,c,near,blocks)
   stoneSites(batch,w,c,near,blocks)
@@ -444,11 +447,16 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     tree(x,z,h,species,3.25,diameter)
   }
   frontPlants(batch,c,w,lod,blocks)
-  for(const patch of plan.low)undergrowth(batch,w,leaves,patch,near)
+  for(const patch of plan.low){
+    undergrowth(batch,w,leaves,patch,near)
+    yield
+  }
   const links=c.edges.filter(e=>e.r.footway==='crossing')
   yield
+  let laid=0
   for(const {yaw,stones,yard,paint} of plan.strips){
     for(const [p,q] of stones){
+      if(++laid%48===0)yield
       const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2,len=distance(p,q)
       const h=w.height(...p),k=w.height(...q)
       const rot=new T.Quaternion().setFromEuler(new T.Euler(0,yaw,Math.atan2(k-h,len),'YXZ'))
@@ -683,6 +691,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
   if(lod<2&&c.crossings.length)drawCrossingSigns(batch,c,w,blocks,pole,plane,(x,z)=>tended(x,z)||avoid(x,z,1))
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
+  yield
   streetFurniture(w,c,batch,blocks,lod,castStone,roadway)
   if(lod<2)drawHumps(w,c,batch,kerbConcrete)
   const parked:Parked[]=[]
@@ -794,11 +803,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   damYardsPassportCurb(batch,c,w)
   yield
   drawDetails(batch,c,w,lod,blocks,lamps)
+  yield
   yield* streetLife(batch,c,w,lod,blocks)
   yield
   docks(w,c,batch,lod,lamps)
   if(c.rocks||c.rockShelves||c.areas.some(a=>a.woodedShore))outcrops(w,c,batch,lod)
   beach(w,c,batch,lod)
   fluff?.finish()
-  return batch.finish(near,true,lod<2)
+  return batch.overhead?batch.finish(near,true,lod<2):yield* batch.finishSteps(near,true,lod<2)
 }

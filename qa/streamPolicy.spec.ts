@@ -339,3 +339,9 @@ test('an empty road ahead is built before an upgrade beside the driver',()=>{
   assert.ok(priorityAt(0,0)<priorityAt(0,-2))
   assert.ok(priorityAt(0,-2)<priorityAt(1,-1))
 })
+
+test('resuming a detail upgrade does not grant it the budget of a missing road',()=>{
+  assert.equal(drivingBudget(0,1/60,true,true),1.2)
+  assert.ok(drivingBudget(0,1/60,true,false)>3)
+  assert.equal(drivingBudget(42,.1,true,true),16)
+})

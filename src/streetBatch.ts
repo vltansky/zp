@@ -93,6 +93,14 @@ export class Batch {
   // Page furniture is culled by sub-cell and visibility range. Other batches
   // keep one draw per material and geometry.
   finish(near:boolean,cull=false,flecks=near){
+    const steps=this.finishSteps(near,cull,flecks)
+    for(;;){
+      const step=steps.next()
+      if(step.done)return step.value
+    }
+  }
+  *finishSteps(near:boolean,cull:boolean,flecks:boolean){
+    let work=0
     for(const [m,types] of this.bins)for(const [geo,all] of types)for(const stamps of cull?subCells(geo,all):[all]){
       // Every page draws its boxes with the wire material, so distant pages
       // still merge them into one draw.
@@ -114,6 +122,10 @@ export class Batch {
         if(lines)noWireShadow(mesh)
       }
       this.group.add(cull?visibilityRange(mesh,stamps):mesh)
+      // Allow the district to yield between complete meshes. A page remains
+      // off scene until every material and all shadow data are ready.
+      work+=stamps.length+24
+      if(work>=480){work=0;yield}
     }
     // Pages within shadow range light their tree shade with sunflecks.
     // Forward unified canopy bins under leaves[0] so sunflecks.ts picks them up.
