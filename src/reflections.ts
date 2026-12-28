@@ -1,4 +1,5 @@
 import {porchShader} from './porchShader.ts'
+import {bounceShader} from './bounceLight.ts'
 import {glow} from './lampGlow.ts'
 import {recessedGlass,recessedLights,recessedSun} from './windowRecess.ts'
 import {roomProjection} from './roomLight.ts'
@@ -72,6 +73,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       .replace('#include <lights_fragment_end>',recessedSun)
       .replace('#include <opaque_fragment>',windowLight)
     porchShader(s)
+    bounceShader(s)
   }
   // Vehicles borrow the street probe after the capture, while the fleet
   // is excluded from all six faces. No additional cube renders are needed.

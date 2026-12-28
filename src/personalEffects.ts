@@ -4,6 +4,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {footContact} from './footContact.ts'
+import {lightBody} from './bounceLight.ts'
 import type {Run} from './stairPose.ts'
 import {pedestrianLimit} from './footTraffic.ts'
 
@@ -18,6 +19,7 @@ function batch(parts:Piece[]){
     return g
   })
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
+  lightBody(mat)
   const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,pedestrianLimit)
   mesh.castShadow=mesh.receiveShadow=true
   mesh.frustumCulled=false

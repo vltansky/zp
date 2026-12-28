@@ -1,5 +1,6 @@
 import {windTime} from './breeze.ts'
 import {leafSpray} from './leafSpray.ts'
+import {bounceShader} from './bounceLight.ts'
 import {crownLamps} from './lampGrid.ts'
 import {device} from './deviceProfile.ts'
 import {patientImage} from './retry.ts'
@@ -424,6 +425,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       #endif
     `)
     crownLamps(s)
+    bounceShader(s,'leaf')
   }
   return m
 })
@@ -532,6 +534,7 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
     #endif
   `)
   crownLamps(s)
+  bounceShader(s,'leaf')
 }
 shootLeaves.onBeforeCompile=shootShader(false)
 shootLeaves.customProgramCacheKey=()=>'leaf-shoot'
@@ -859,4 +862,5 @@ ${bodyNormal}
     #endif
   `)
   crownLamps(s)
+  bounceShader(s,'leaf')
 }

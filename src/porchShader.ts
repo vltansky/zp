@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bounceShader} from './bounceLight.ts'
 import {lampWash,washUniforms} from './lampGrid.ts'
 import {limit,selectPorches,type PorchLamp} from './porchLights.ts'
 
@@ -103,5 +104,8 @@ export function lightWall(m:T.MeshStandardMaterial,lens=false){
   m.onBeforeCompile=(s,r)=>{
     compile(s,r)
     porchShader(s,lens)
+    // Trim, balconies and signs. A wall with baked shade adds the light itself,
+    // before that shade dims it.
+    if(!s.aoMap)bounceShader(s)
   }
 }

@@ -13,6 +13,7 @@ import {distance,nearest,key,random,size,type World,type Cell,isDrive} from './g
 import type {Batch,Blocker} from './street.ts'
 import type {Point} from './types.ts'
 import {gateWalk,insideWalk,doorWalks,onGardenPath} from './paths.ts'
+import {bounceShader} from './bounceLight.ts'
 import willow from '../assets/bark_willow.webp'
 import normal from '../assets/bark_willow_n.webp'
 import {rootSoil} from './rootSoil.ts'
@@ -26,6 +27,7 @@ wood.customProgramCacheKey=()=>'bark'
 wood.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.3)*vec3(1.42,1.42,1.38);`)
+  bounceShader(s,'body')
 }
 const bough=new T.CylinderGeometry(.235,.5,1,5,1,true)
 const trunk=new T.CylinderGeometry(.391,.5,1,10,1,true)

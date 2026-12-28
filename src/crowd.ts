@@ -3,6 +3,7 @@ import {walkGrade} from './walkGrade.ts'
 import {entryPlacement} from './boarding.ts'
 import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
+import {bounceShader} from './bounceLight.ts'
 import {complexions} from './complexions.ts'
 import type {hairCards} from './hairCards.ts'
 import {tailor,summerTop,forearms,tan} from './outfit.ts'
@@ -225,6 +226,7 @@ function animated(m:T.MeshStandardMaterial|T.MeshDepthMaterial,texture:T.DataTex
         ${garment==='top'?'diffuseColor.rgb=mix(vec3(.64),diffuseColor.rgb,mix(.62,.39,smoothstep(.14,.195,abs(fabric.x))*step(2.5,fabric.w)));':''}
       `)
     }
+    if(!isDepth)bounceShader(s,'body')
   }
 }
 

@@ -5,6 +5,7 @@ import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
 import {fittingShader} from './fittingFinish.ts'
+import {bounceShader} from './bounceLight.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'aged'|'glazing'|'fitting'
@@ -131,6 +132,8 @@ function carShading(s:T.WebGLProgramParametersWithUniforms){
         reflectedLight.directSpecular*=1.-.6*crease;
       }
     `)
+  // Goes in ahead of the baked shade, so an arch or a sill stays dark.
+  bounceShader(s,'body')
 }
 
 // A disabled attribute reads whatever the last program left at its
