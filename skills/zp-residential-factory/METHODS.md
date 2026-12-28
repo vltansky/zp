@@ -64,3 +64,11 @@ python3 -B "$S/scripts/transfer.py" "$W/run" "$W/evidence.csv" "$W/transfer.csv"
 ```
 
 This preserves every review row. Among buildings eligible for module_estimate, exclude the target and peers within the chosen metres using a local planar approximation. Require the same inventory group and rendered floor count. Use a count only if at least five documented peers remain and at least 75% agree. Otherwise keep the section estimate. Repeat with larger radii and fresh output filenames. Inspect broken baseline matches as well as gains. Shared document sources and similar developments can correlate errors even across districts. These are exploratory count comparisons. They cannot validate a wall, date or physical bay.
+
+### Check survey cameras before rendering
+
+```sh
+python3 -B "$S/scripts/sightlines.py" "$W/run" "$W/sightlines.csv"
+```
+
+Use a fresh output filename. The original views stay unchanged. The script tests the segment from the standard 36 m position to the building centre against other footprint rings in data/city.json. It reports the first intersected way and distance (zero if the camera starts inside), then suggests the farthest clear position among 36, 31, 27, 23, 20, 17 and 14 m along the same normal. A blank suggestion requires manual review. Check the actual pose, wall edges and occlusion in the render. This planar screen ignores heights, foliage, props and terrain. It cannot establish visibility or historical absence.

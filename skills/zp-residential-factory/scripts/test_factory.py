@@ -8,6 +8,20 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_sightlines(self):
+        from sightlines import first_hit, screen
+        ring = [[20, -1], [30, -1], [30, 1], [20, 1]]
+        self.assertEqual(first_hit((36, 0), (-1, 0), ring), 6)
+        self.assertEqual(first_hit((25, 0), (-1, 0), ring), 0)
+        self.assertEqual(first_hit((36, 1), (-1, 0), ring), 6)
+        self.assertEqual(first_hit((36, 2), (-1, 0), ring), float("inf"))
+        view = dict(x=0, y=0, dx=1, dy=0)
+        candidates = [dict(id=2, p=ring)]
+        self.assertEqual(screen(view, 1, candidates), (2, 6, 17))
+        self.assertEqual(screen(view, 2, candidates), ("", "", 36))
+        candidates.append(dict(id=3, p=[[4,-1], [8,-1], [8,1], [4,1]]))
+        self.assertEqual(screen(view, 1, candidates), (2, 6, ""))
+
     def test_transfer(self):
         from transfer import compare
         rows = {str(i): dict(group="1", floors="5", entries="6",
