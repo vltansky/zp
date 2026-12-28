@@ -14,6 +14,8 @@ await withBrowser(async browser=>{
       document.body.classList.add('clean')
       sky.quality=0;sky.hour=c.hour;sky.set()
       jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
+      // One page per frame takes minutes without a graphics card.
+      sim.district.load(Infinity)
       return stats.frames
     },pose)
     await page.waitForFunction(f=>sim.stats.frames>f+7&&!sim.district.queue.length,before)

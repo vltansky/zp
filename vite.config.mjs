@@ -9,6 +9,7 @@ import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import { readFileSync } from 'node:fs'
 import {indexedPayload} from './indexedPayload.mjs'
+import {storePayload} from './payloadCache.mjs'
 import {assetCache} from './assetCache.mjs'
 import {shaderComments} from './shaderComments.mjs'
 
@@ -114,10 +115,13 @@ export default {
     }
   }, {
     name: 'city-survey',
-    buildStart() {
+    async buildStart() {
       if (this.meta.watchMode) return
       let world
-      const payload=indexedPayload(undefined,w=>{world=w}),city=Buffer.from(payload,'base64')
+      const payload=indexedPayload(undefined,w=>{world=w})
+      // The published build always computes the map. The standalone file built next reuses it.
+      await storePayload(payload)
+      const city=Buffer.from(payload,'base64')
       const emit=(name,source,extension='bin')=>{
         const hash=createHash('sha256').update(source).digest('hex').slice(0,16)
         const fileName='assets/'+name+'-'+hash+'.'+extension
