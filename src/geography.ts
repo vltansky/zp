@@ -150,6 +150,15 @@ export function distSegSq(x:number,z:number,a:Point,b:Point){
   const ox=x-ax-dx*u,oz=z-az-dz*u
   return ox*ox+oz*oz
 }
+// distance([x,z],nearest(x,z,a,b))<limit without the root in the clear cases.
+// Close to the limit it asks the same question the same way.
+export function within(x:number,z:number,a:Point,b:Point,limit:number){
+  if(limit<=0)return false
+  const ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az
+  const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
+  const ox=ax+dx*u-x,oz=az+dz*u-z,d=ox*ox+oz*oz,l=limit*limit
+  return d<l*.999999||d<l*1.000001&&Math.hypot(ox,oz)<limit
+}
 export function inside(x:number,z:number,ps:Point[]) {
   let yes=false
   for(let i=0,j=ps.length-1;i<ps.length;j=i++){
@@ -195,6 +204,17 @@ function bounds(ps:Point[]) {
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
 export type Cell={lots?:string;railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rockShelves?:Point[][];rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+// Few of a cell's edges are bridges, and movement asks about those at every
+// step. Sort a list out once and again only after it has grown.
+const sorted=new WeakMap<Edge[],{count:number;bridges:Edge[];drives:Edge[]}>()
+function sortEdges(edges:Edge[]){
+  let kinds=sorted.get(edges)
+  if(!kinds||kinds.count!==edges.length){
+    kinds={count:edges.length,bridges:edges.filter(e=>e.r.bridge),drives:edges.filter(e=>isDrive(e.r))}
+    sorted.set(edges,kinds)
+  }
+  return kinds
+}
 const deferred=Symbol('deferred')
 // References in the live plan are keyed by object identity. Only stable
 // array ordinals and geometry cross the build/browser boundary.
@@ -741,9 +761,23 @@ export class World {
     const i=u|0,j=v|0,k=i+j*nx,fx=u-i,fz=v-j
     return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
   }
+  // Water and yards beside the dam ask about its roads all the time. A 16 m
+  // square whose centre is over 60 m from every run cannot touch a deck.
+  private damSquares=new Map<number,boolean>()
+  private farFromDam(x:number,z:number){
+    const i=Math.floor(x/16),j=Math.floor(z/16),k=key(i,j)
+    let far=this.damSquares.get(k)
+    if(far===undefined){
+      const p:Point=[i*16+8,j*16+8]
+      far=this.damCrossingList.every(run=>run.road.p.every((a,n)=>!n||distance(p,nearest(...p,run.road.p[n-1],a))>60))
+      this.damSquares.set(k,far)
+    }
+    return far
+  }
   damCrossingAt(x:number,z:number,shoulder=2){
     const runs=this.damCrossingList
     if(!runs.length||x< -2130||x> -1370||z< -2460||z> -1320)return
+    if(this.farFromDam(x,z))return
     let best:RiverBridge|undefined,dist=Infinity
     for(let i=0;i<runs.length;i++){
       const run=runs[i],{s,t}=run.locate(x,z),side=Math.abs(t)
@@ -755,13 +789,10 @@ export class World {
     const dam=this.damCrossingAt(x,z)
     if(dam)return dam
     if(x> -1450)return
-    const edges=(cell??this.near(x,z)).edges
+    const edges=sortEdges((cell??this.near(x,z)).edges).bridges
     for(let i=0;i<edges.length;i++){
-      const e=edges[i]
-      if(e.r.bridge){
-        const run=this.riverBridges.get(e.r.id)
-        if(run)return run
-      }
+      const run=this.riverBridges.get(edges[i].r.id)
+      if(run)return run
     }
   }
   deck(e:Edge,t:number){
@@ -830,10 +861,10 @@ export class World {
     if(quay!==undefined&&(!crossing||previous!==undefined&&previous<quay+underDeck))return quay
     const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
-    const base=y,edges=cell.edges
+    const base=y,edges=sortEdges(cell.edges).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if(!e.r.bridge||onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
+      if(onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
       const stairs=this.deckProfiles.get(e.r)?.stairs
       if(stairs){
         if(driving)continue
@@ -858,7 +889,7 @@ export class World {
         let onDriveBridge=false
         for(let k=0;k<edges.length;k++){
           const o=edges[k]
-          if(o.r.bridge&&isDrive(o.r)){
+          if(isDrive(o.r)){
             const lim=o.r.w/2+1.5
             if(distSegSq(x,z,o.a,o.b)<lim*lim){onDriveBridge=true;break}
           }
@@ -901,10 +932,10 @@ export class World {
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d2=Infinity,qx=x,qz=z
-    const cell=this.near(x,z),edges=cell.edges
+    const cell=this.near(x,z),edges=drive?sortEdges(cell.edges).drives:cell.edges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if((named&&!e.r.name)||(drive&&!isDrive(e.r)))continue
+      if(named&&!e.r.name)continue
       const ax=e.a[0],az=e.a[1],dx=e.b[0]-ax,dz=e.b[1]-az
       const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
       const px=ax+dx*u,pz=az+dz*u,ox=px-x,oz=pz-z,dd2=ox*ox+oz*oz
@@ -945,10 +976,10 @@ export class World {
     for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
     if(!inWater||lockFloor(x,z)!==undefined)return false
     if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
-    const edges=c.edges
+    const edges=sortEdges(c.edges).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if(e.r.bridge&&!this.riverBridges.has(e.r.id)){
+      if(!this.riverBridges.has(e.r.id)){
         const lim=e.r.w/2+1.5
         if(distSegSq(x,z,e.a,e.b)>=lim*lim)continue
         if(level===undefined)return false

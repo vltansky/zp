@@ -2,7 +2,7 @@ import {bazaarAisles} from './bazaars.ts'
 import {device} from './deviceProfile.ts'
 import {decodeCrowns} from './treeSurvey.ts'
 import {curbTrade} from './curbPlan.ts'
-import {isDrive,random,key,size,type Cell,type World} from './geography.ts'
+import {isDrive,random,key,size,within,type Cell,type World} from './geography.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
 import {frame,kioskSize} from './mapDetail.ts'
 
@@ -21,14 +21,24 @@ export function* planLitter(w:World,c:Cell){
   if(plans.has(c))return
   const out:number[]=[],rnd=random(key(c.i,c.j)^0x1177e5),x0=c.i*size,z0=c.j*size
   const pick=(list:number[])=>list[Math.floor(rnd()*list.length)]
+  const streets=c.edges.filter(e=>isDrive(e.r)&&!e.r.bridge)
+  // Corners of the drawn ground, read once for the many pieces around each.
+  const side=size/terrainStep+1,corners=new Float64Array(side*side).fill(NaN)
+  let ci=0,cj=0
+  const corner=(k:number)=>{
+    const i=ci+k%2,j=cj+Math.floor(k/2),n=i+j*side
+    if(Number.isNaN(corners[n]))corners[n]=w.height(x0+i*terrainStep,z0+j*terrainStep)
+    return corners[n]
+  }
   function drop(x:number,z:number,sprite:number,gutter=false){
     const turn=rnd()*6.283,scale=sizes[sprite]*(.82+rnd()*.42)
-    if(x<x0||x>=x0+size||z<z0||z>=z0+size||w.wall(x,z,.12)||w.wet(x,z))return
+    if(x<x0||x>=x0+size||z<z0||z>=z0+size)return
     // Traffic sweeps the carriageway clean apart from the gutter.
-    if(!gutter&&c.edges.some(e=>isDrive(e.r)&&!e.r.bridge&&off(e,x,z)<e.r.w/2+.15))return
+    if(!gutter)for(const e of streets)if(within(x,z,e.a,e.b,e.r.w/2+.15))return
+    if(w.wall(x,z,.12)||w.wet(x,z))return
     // The drawn ground is a 4 m mesh. Sit on it where it rises above the survey.
-    const i=Math.floor(x/terrainStep)*terrainStep,j=Math.floor(z/terrainStep)*terrainStep
-    const mesh=terrainY(x-i,z-j,1,k=>w.height(i+k%2*terrainStep,j+Math.floor(k/2)*terrainStep))
+    ci=Math.floor((x-x0)/terrainStep);cj=Math.floor((z-z0)/terrainStep)
+    const mesh=terrainY(x-x0-ci*terrainStep,z-z0-cj*terrainStep,1,corner)
     out.push(x,Math.max(w.ground(x,z),mesh)+.012,z,turn,scale,sprite,w.ground(x+.25,z)-w.ground(x-.25,z),w.ground(x,z+.25)-w.ground(x,z-.25))
   }
   // Gaussian-like scatter, denser towards the source.
@@ -78,7 +88,7 @@ export function* planLitter(w:World,c:Cell){
     const u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
     for(const side of [-1,1])for(let s=rnd()*15;s<e.len;s+=(5+rnd()*17)*(device.mobile?1:.45)){
       const o=side*(e.r.w/2-.1-rnd()*.3)
-      if(c.edges.some(q=>q!==e&&isDrive(q.r)&&off(q,e.a[0]+u*s-v*o,e.a[1]+v*s+u*o)<q.r.w/2-.5))continue
+      if(c.edges.some(q=>q!==e&&isDrive(q.r)&&within(e.a[0]+u*s-v*o,e.a[1]+v*s+u*o,q.a,q.b,q.r.w/2-.5)))continue
       drop(e.a[0]+u*s-v*o,e.a[1]+v*s+u*o,pick(rnd()<.6?[11,12,11,13]:street),true)
     }
   }
@@ -110,9 +120,4 @@ export function* planLitter(w:World,c:Cell){
     }
   }
   plans.set(c,Float32Array.from(out))
-}
-
-function off(e:Cell['edges'][number],x:number,z:number){
-  const u=e.b[0]-e.a[0],v=e.b[1]-e.a[1],t=Math.max(0,Math.min(1,((x-e.a[0])*u+(z-e.a[1])*v)/(e.len*e.len)))
-  return Math.hypot(e.a[0]+u*t-x,e.a[1]+v*t-z)
 }

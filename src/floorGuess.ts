@@ -40,9 +40,12 @@ export function shape(p:[number,number][]):Shape{
     if(l<1e-6)continue
     const ux=(bx-ax)/l,uz=(bz-az)/l
     let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity
-    for(const [px,pz] of p){
-      const s=px*ux+pz*uz,t=-px*uz+pz*ux
-      a0=Math.min(a0,s);a1=Math.max(a1,s);b0=Math.min(b0,t);b1=Math.max(b1,t)
+    for(let k=0;k<p.length;k++){
+      const px=p[k][0],pz=p[k][1],s=px*ux+pz*uz,t=-px*uz+pz*ux
+      if(s<a0)a0=s
+      if(s>a1)a1=s
+      if(t<b0)b0=t
+      if(t>b1)b1=t
     }
     const w=a1-a0,h=b1-b0
     if(w*h<best){best=w*h;long=Math.max(w,h)}

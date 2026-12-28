@@ -64,6 +64,12 @@ function nearest(x:number,z:number,a:Point,b:Point):Point{
   return [a[0]+dx*t,a[1]+dz*t]
 }
 const dist=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1])
+// dist([x,z],nearest(x,z,a,b))<limit, without the root in the clear cases.
+function within(x:number,z:number,a:Point,b:Point,limit:number){
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
+  const ox=x-(a[0]+dx*t),oz=z-(a[1]+dz*t),d=ox*ox+oz*oz,l=limit*limit
+  return d<l*.999999||d<l*1.000001&&Math.hypot(ox,oz)<limit
+}
 function cross(a:Point,b:Point,c:Point,d:Point):Point|undefined{
   const r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],den=r[0]*s[1]-r[1]*s[0]
   if(Math.abs(den)<1e-9)return
@@ -185,15 +191,15 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
       if(hit)return hit
       const lo=key*16/len,hi=Math.min(1,(key+1)*16/len)
       const m:Point=[a[0]+(b[0]-a[0])*(lo+hi)/2,a[1]+(b[1]-a[1])*(lo+hi)/2],reach=(hi-lo)*len/2+2
-      const near=[...roads.near(m[0],m[1],reach+22)].filter(([p,q,r])=>dist(m,nearest(m[0],m[1],p,q))<reach+r.w/2+2)
+      const near=[...roads.near(m[0],m[1],reach+22)].filter(([p,q,r])=>within(m[0],m[1],p,q,reach+r.w/2+2))
       const lanes=near.filter(([,,r])=>drive(r)),ways=near.filter(([p,q,r])=>!drive(r)&&cross(a,b,p,q))
       const edges=[...walls.near(m[0],m[1],reach)],blocks=[...new Set(edges.map(e=>e[2]))]
       const lines=[...mapped.near(m[0],m[1],reach)],doors=gates.filter(g=>dist(g,m)<reach+gap),stems=[...trunks.near(m[0],m[1],reach)]
       hit=(x:number,z:number)=>!!entrances?.(x,z)||doors.some(g=>dist([x,z],g)<gap)||
-        lanes.some(([p,q,r])=>dist([x,z],nearest(x,z,p,q))<r.w/2+1.2)||
-        ways.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<1.4)||
-        edges.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<.8)||blocks.some(w=>inside(x,z,w.p))||
-        lines.some(([p,q])=>dist([x,z],nearest(x,z,p,q))<1.6)||stems.some(([p])=>dist([x,z],p)<1.4)
+        lanes.some(([p,q,r])=>within(x,z,p,q,r.w/2+1.2))||
+        ways.some(([p,q])=>within(x,z,p,q,1.4))||
+        edges.some(([p,q])=>within(x,z,p,q,.8))||blocks.some(w=>inside(x,z,w.p))||
+        lines.some(([p,q])=>within(x,z,p,q,1.6))||stems.some(([p])=>dist([x,z],p)<1.4)
       chunks.set(key,hit)
       return hit
     }
