@@ -6,6 +6,7 @@ import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
 const openings=process.argv.includes('--openings')
+const outlines=process.argv.includes('--outlines')
 const read=path=>readFileSync(path,'utf8')
 const ids=JSON.parse(read(0))
 const selected=new Set(ids)
@@ -60,6 +61,7 @@ city.details=JSON.parse(read('data/details.json'))
 const w=new World(city),out=new Map()
 for(const b of w.city.buildings){
   if(!selected.has(b.id)) continue
+  if(outlines){out.set(b.id,b);continue}
   if(out.has(b.id)) throw Error('Ambiguous building parts for '+b.id)
   const style=buildingStyle(b)
   const rec=globalThis.rec={
@@ -79,4 +81,6 @@ for(const b of w.city.buildings){
 }
 const missing=ids.filter(id=>!out.has(id))
 if(missing.length) throw Error('Missing ways '+missing.join(', '))
-console.log(JSON.stringify(ids.map(id=>out.get(id))))
+console.log(JSON.stringify(outlines
+  ?w.city.buildings.map(({id,p})=>({id,p}))
+  :ids.map(id=>out.get(id))))

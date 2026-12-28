@@ -17,6 +17,30 @@ class Factory(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(opening_rows([dict(id=1, opening_sites=[[0]])]))
 
+    def test_resolved_footprints(self):
+        import csv
+        import json
+        from unittest.mock import patch
+        import sightlines
+
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            (run / "review.csv").write_text("key,way\nabcdef,123\n")
+            view = dict(key="abcdefA", x=0, y=0, dx=1, dy=0)
+            (run / "views").write_text(json.dumps(view))
+            out = run / "out.csv"
+            # Two parts of one neighboring way. Do not drop the first part.
+            parts = [dict(id=42, p=[[x, -2], [x+2, -2], [x+2, 2], [x, 2]])
+                     for x in (20, 45)]
+            with patch("sys.argv", ["sightlines", d, str(out)]), patch(
+                "sightlines.subprocess.check_output", return_value=json.dumps(parts)
+            ) as probe:
+                sightlines.main()
+            self.assertIn("--outlines", probe.call_args.args[0])
+            with out.open() as stream:
+                row, = csv.DictReader(stream)
+            self.assertEqual((row["blocker"], row["suggested_m"]), ("42", "17"))
+
     def test_sightlines(self):
         from sightlines import first_hit, screen
         ring = [[20, -1], [30, -1], [30, 1], [20, 1]]

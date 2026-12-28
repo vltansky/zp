@@ -3,9 +3,10 @@ import argparse
 import csv
 import json
 import math
+import subprocess
 from collections import defaultdict
 from pathlib import Path
-from audit import ROOT, external, save_csv
+from audit import ROOT, SKILL, external, save_csv
 
 DISTANCES = (36, 31, 27, 23, 20, 17, 14)
 
@@ -65,12 +66,20 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
+    output = external(args.output)
+    if output.exists():
+        parser.error("Choose a new file for the camera check")
     with (args.run / "review.csv").open(encoding="utf-8-sig") as stream:
         ids = {r["key"]: int(r["way"]) for r in csv.DictReader(stream)}
     grid = defaultdict(dict)
-    for b in json.loads((ROOT / "data/city.json").read_text())["buildings"]:
+    # World resolves duplicate shells and shared wings before rendering.
+    command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
+    buildings = json.loads(subprocess.check_output(
+        command, cwd=ROOT, input=json.dumps(list(ids.values())), text=True
+    ))
+    for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
-            grid[cell][b["id"]] = b
+            grid[cell][index] = b
     rows = []
     for line in (args.run / "views").read_text().splitlines():
         v = json.loads(line)
@@ -82,7 +91,7 @@ def main():
             nearby.update(grid[cell])
         rows.append((owner, v["key"], *screen(v, owner, list(nearby.values()))))
     fields = ["way", "key", "blocker", "hit_m", "suggested_m"]
-    save_csv(external(args.output), [dict(zip(fields, r)) for r in rows], fields)
+    save_csv(output, [dict(zip(fields, r)) for r in rows], fields)
 
 
 if __name__ == "__main__":
