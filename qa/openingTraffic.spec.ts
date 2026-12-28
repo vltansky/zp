@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
 import {openingWalks,openingWalkers} from '../src/openingWalkers.ts'
 import {fleetUV} from '../src/openingFleetMap.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const raw=JSON.parse(readFileSync('data/city.json','utf8'))
+const raw=surveyCity
 const starter=openingCity(gzipSync(JSON.stringify({...raw,trees:{pages:[]}})),()=>'/side')
 const w=new World(JSON.parse(gunzipSync(starter)))
 const x=69.03,z=-478.04

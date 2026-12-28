@@ -6,9 +6,10 @@ import {streetAliases} from '../src/addressAliases.ts'
 import {outsideStreets,type OutsideRow} from '../src/outsideStreets.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const index=new AddressIndex(data,city.places)
 const top=(q:string,from?:[number,number])=>index.search(q,from)[0]
 const address=(street:string,number:string)=>{

@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {drawPlay} from '../src/detailPlay.ts'
 import type {Batch} from '../src/street.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {surveyWith} from './surveyWith.ts'
 
 test('school pitches keep both goals and both boards solid while the court stays open',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-  const details=JSON.parse(readFileSync('data/details.json','utf8'))
-  const world=new World({...city,details})
+  const city:City=surveyCity
+  const world=surveyWith('details').world
   const pitches=world.city.details!.filter(r=>r.kind==='pitch')
   const primary=pitches.filter(r=>r.id.startsWith('alef-primary/'))
   assert.deepEqual(primary.map(r=>r.sport),['soccer'])

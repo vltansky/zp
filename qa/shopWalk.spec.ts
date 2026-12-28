@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {packedCity} from './packedCity.ts'
 import {World,distance} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {shopPaving,shopPlots,onShopPlot} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const w=new World(packedCity())
+const w=packedWorld.world
 function atDoor(node:number){
   for(const b of w.city.buildings){
     const fronts=shopfronts.get(b)

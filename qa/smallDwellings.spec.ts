@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {Building,City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const area=({p}:Building)=>Math.abs(p.reduce((sum,[x,z],i)=>{
   const [a,b]=p[(i+1)%p.length]
   return sum+(x-a)*(z+b)

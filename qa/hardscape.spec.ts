@@ -1,17 +1,17 @@
 import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {footPaths,sample} from '../src/footPaths.ts'
 import {marketFronts,alleyBeds} from '../src/hardscape.ts'
 import {walls,shopfronts} from '../src/storefronts.ts'
 import {inArea,distance,inside,nearest} from '../src/geography.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const {city,world:w}=packedWorld
 test('OSM paved polygons reach both city builds without replacing the original areas',()=>{
-  const base:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const base:City=surveyCity
   assert.deepEqual(city.areas.slice(0,base.areas.length),base.areas)
   const extra=city.areas.slice(base.areas.length)
   for(const [id,x,z] of [[36826488,1580,2014],[162826340,1386,2257],[163458163,1646,827],

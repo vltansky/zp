@@ -3,8 +3,7 @@ import {lampSite} from '../src/trolleySupports.ts'
 import {avenueAdvertising} from '../src/avenueAdvertising.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,key,size,nearest,isDrive} from '../src/geography.ts'
+import {distance,key,size,nearest,isDrive} from '../src/geography.ts'
 import {inCrossing} from '../src/crossings.ts'
 import {nearVergeTree} from '../src/vergeCrowns.ts'
 import {nearAvenueTree} from '../src/avenueTrees.ts'
@@ -13,11 +12,10 @@ import {frame} from '../src/mapDetail.ts'
 import {roadsideAds} from '../src/roadsideAds.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch,Blocker} from '../src/street.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-city.details=JSON.parse(readFileSync('data/details.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWith('details')
 const pages=avenueLayout(w)
 const stopIds=new Set(['stop/1748616249','stop/255004934','stop/1747406388','stop/1747406412'])
 const stops=[...w.cells.values()].flatMap(c=>c.details.filter(d=>stopIds.has(d.id)))

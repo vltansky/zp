@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {climbReach,type Climb} from '../src/fenceClimb.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 import type {Cell} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const city:City=packedCity()
+const city:City=packedWorld.city
 const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sichStockade,campusFences,rails,theatre}=await importSource(`
   export {World} from './src/geography.ts'
   export {Player} from './src/motion.ts'
@@ -18,7 +18,7 @@ const {World,Player,buildLandmarkObstacles,barrierHeight,lots,fields,fences,sich
   export {sichStockade} from './src/sichStockade.ts'
   export {rails,palisade as theatre} from './src/khortytsia/plans/horseTheatre.ts'
   export {fenceRuns as campusFences} from './src/gymnasiumPlan.ts'`)
-const w=new World(city),p=new Player(w),landmark=buildLandmarkObstacles(w.city)
+const w=packedWorld.world,p=new Player(w),landmark=buildLandmarkObstacles(w.city)
 p.obstacle=(x:number,z:number,r:number,_moving:boolean,climb:Climb)=>landmark(x,z,r,p.y,climb)
 const dt=1/60
 type Try={from:Point;result:'over'|'held'|'no room'|'stuck'}

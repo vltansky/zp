@@ -37,7 +37,8 @@ test('routes keep to their own lanes and never turn tighter than the hull allows
       const gap=hulls[a.kind].beam+hulls[b.kind].beam+20
       for(let s=0;s<a.track.length;s+=12){
         const [x,z]=a.track.at(s)
-        for(const [u,v] of b.track.points)assert.ok(Math.hypot(u-x,v-z)>gap,a.id+' meets '+b.id+' at '+Math.round(x)+','+Math.round(z))
+        const near=b.track.points.some(p=>!(Math.abs(p[0]-x)>gap||Math.hypot(p[0]-x,p[1]-z)>gap))
+        assert.ok(!near,a.id+' meets '+b.id+' at '+Math.round(x)+','+Math.round(z))
       }
     }
   }

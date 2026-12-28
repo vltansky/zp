@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {City} from '../src/types.ts'
-import {World} from '../src/geography.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {surveyCity} from './surveyCity.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const building=(id:number)=>city.buildings.find(b=>b.id===id)!
 test('side streets retain the fourth row at Steelworkers 11 and the three rows behind 179',()=>{
   for(const [id,count] of [[1328912591,4],[430218952,3]]){
@@ -15,9 +15,7 @@ test('side streets retain the fourth row at Steelworkers 11 and the three rows b
     assert.equal(buildingStyle({...b,levels:6}).levels,6)
   }
 })
-const bundle=await build({entryPoints:['src/buildings.ts'],bundle:true,write:false,format:'esm',platform:'node',
-  loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {buildBuildings}=await importSource("export * from './src/buildings.ts'")
 for(const lod of [0,1,2])test('the end porticos and observation terrace survive at LOD '+lod,()=>{
   for(const id of [60908477,60908481,163553722]){
     const b=building(id),model=buildBuildings([b],()=>0,lod)
@@ -57,7 +55,7 @@ test('Glory Alley keeps every mapped transverse walk open between the planted se
 })
 
 test('Metalurhiv 22 preserves both stone-trimmed windows and uses fine bars only at the near LOD',()=>{
-  const world=new World(city)
+  const world=surveyWorld.world
   const target=world.city.buildings.find(b=>b.id===163559983)!
   const [end,corner]=target.p
   const span=Math.hypot(end[0]-corner[0],end[1]-corner[1])

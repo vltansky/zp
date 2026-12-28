@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {packedCity} from './packedCity.ts'
-import {World,isDrive,nearest} from '../src/geography.ts'
+import {isDrive,nearest} from '../src/geography.ts'
 import {roadsideSpecies,viewedStreets} from '../src/streetSpecies.ts'
 import streetCrowns from '../data/streetCrowns.json' with {type:'json'}
 import {vergeCrowns} from '../src/vergeCrowns.ts'
@@ -13,8 +11,10 @@ import {onPaving,pavement} from '../src/pavement.ts'
 import {polyakWalk} from '../src/polyakWalk.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import type {Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')),w=new World(city)
+const city=surveyWorld.city,w=surveyWorld.world
 // The outer kerb of the named road near [x,z], on a compass side. A divided
 // road is two ways, so take the one furthest out on that side.
 function kerb(name:string,x:number,z:number,bearing:number):[number,number]{
@@ -72,7 +72,7 @@ test('added street trees stand on a viewed verge, apart and off the carriageway'
 })
 test('added street trees leave pavements, stops and the Poliak walk passable',()=>{
   // The shipped map: its splits and additions decide where pavements run.
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const clear=(p:Point,a:Point,b:Point)=>{
     const q=nearest(...p,a,b)
     return Math.hypot(p[0]-q[0],p[1]-q[1])>=1

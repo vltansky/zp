@@ -4,15 +4,14 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
-import {World} from '../src/geography.ts'
+import {cityPayload} from './sharedPayload.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('A marker inside a footprint gets an exterior view without assuming its floor',()=>{
   const folder=mkdtempSync(join(tmpdir(),'zp-exterior-'))
   try{
     const payload=cityPayload()
-    const w=new World(JSON.parse(gunzipSync(Buffer.from(payload,'base64')).toString()))
+    const w=packedWorld.world
     const report=[[-1018.39,-1756.01],[1857.49,5571.05]].map(([x,z])=>({
       id:'mem-'+Math.round(100*x)+'-'+Math.round(100*z),x,z,walkOnly:true,insideBuilding:true
     }))

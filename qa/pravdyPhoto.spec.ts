@@ -1,25 +1,23 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {build} from 'esbuild'
 import {Color,type Mesh} from 'three'
 import {distance,inside} from '../src/geography.ts'
 import {porches} from '../src/entrances.ts'
 import {HOME,quarterColors} from '../src/profiles.ts'
 import type {Point,Building} from '../src/types.ts'
 import type {Batches} from '../src/masonry.ts'
+import {importSource} from './mount.mjs'
 
 const {world}=surveyWorld
-const bundle=await build({stdin:{contents:`
+const {Face,batches,place,homeFace,buildBuildings,planting,porch,pair}=await importSource(`
   export {Face,batches} from './src/masonry.ts'
   export {planting} from './src/beds.ts'
   export {porch} from './src/terrace.ts'
   export {place} from './src/places/pravdy6.ts'
   export {pair} from './src/laneWindows.ts'
   export {homeFace} from './src/house.ts'
-  export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},bundle:true,
-  write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,place,homeFace,buildBuildings,planting,porch,pair}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  export {buildBuildings} from './src/buildings.ts'`)
 
 // Find similar paired wings independently of the rendering profiles and
 // address spelling. The sides come from the OSM outline, in either direction.

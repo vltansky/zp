@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {build} from 'esbuild'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import {avenueRoof} from '../src/avenueRoofPlan.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {Building} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
 const buildings=city.buildings as Building[]
-const bundle=await build({stdin:{contents:`
+const {raisedSection,batches}=await importSource(`
   export {raisedSection} from './src/avenueRoof.ts'
-  export {batches} from './src/masonry.ts'`,resolveDir:process.cwd()},
-  bundle:true,write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {raisedSection,batches}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  export {batches} from './src/masonry.ts'`)
 
 // The two masonry parapets, the arched lookout and the ribbon attic are
 // separate observations. Nearby flat roofs must not inherit these details.

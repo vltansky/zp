@@ -1,11 +1,9 @@
 import {strict as assert} from 'node:assert'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import type {City,Point} from '../src/types.ts'
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const w=new World(city),blocked=buildLandmarkObstacles(city)
+import type {Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+const {city,world:w}=surveyWorld,blocked=buildLandmarkObstacles(city)
 for(const [way,edge,landing] of [[52501583,13,.73],[60908465,1,.72]]){
   const p=city.buildings.find(b=>b.id===way)!.p
   const [x,z]=p[edge+1],[a,b]=p[edge],angle=Math.atan2(b-z,a-x)

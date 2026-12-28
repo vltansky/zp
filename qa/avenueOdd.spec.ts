@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import {avenueOddWalls, avenueOddBays, avenueOddFront} from '../src/avenueOdd.ts'
 import type {Face} from '../src/masonry.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
-import type {Building,City} from '../src/types.ts'
+import type {Building} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('the photographed odd-side shopfronts resolve to their outward building walls',()=>{
   const buildings=city.buildings as Building[]
@@ -57,7 +57,7 @@ test('the photographed entrances retain glazing and signs through every LOD',()=
 })
 
 test('the reconstructed shop entrances and avenue lanes remain accessible',()=>{
-  const world=new World(city as City),player=new Player(world)
+  const world=surveyWorld.world,player=new Player(world)
   for(const [id,walls] of avenueOddWalls){
     const building=world.city.buildings.find(b=>b.id===id)!
     for(const wall of walls){

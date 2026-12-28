@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {pavedFronts,shopfronts} from '../src/storefronts.ts'
 import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // Every ruined or abandoned outline in the import window (data/ruins.json,
 // docs/places/ruins-2016.md). prepare.py refuses an unreviewed candidate.
 interface Review {id:number;decision:'stood'|'gone';type?:string;levels?:number;abandoned?:true;signs?:false;what:string}
 const read=(path:string)=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
-const city:City=read('../data/city.json')
+const city:City=surveyWorld.city
 const {ruins}=read('../data/ruins.json') as {ruins:Review[]}
-new World(city)
 const byId=new Map<number,City['buildings']>()
 for(const b of city.buildings)byId.set(b.id,[...byId.get(b.id)??[],b])
 const [west,north,east,south]=city.bounds

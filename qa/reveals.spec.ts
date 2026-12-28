@@ -2,10 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {RoomCodes,apartmentWindows} from '../src/roomCodes.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
-import {readFileSync} from 'node:fs'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('inset windows preserve the physical room and do not occupy door or balcony codes',()=>{
   const codes=new RoomCodes()

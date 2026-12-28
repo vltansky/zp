@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import type {City,Point} from '../src/types.ts'
-const city:City = JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+import {surveyCity} from './surveyCity.ts'
+const city:City = surveyCity
 const [view]=JSON.parse(readFileSync(new URL('cameras.json',import.meta.url),'utf8'))
 test('the ivy photograph looks across the lane toward the school-facing loggia',()=>{
   const p=city.buildings.find(b=>b.id===138150860)!.p

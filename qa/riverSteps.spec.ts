@@ -1,11 +1,11 @@
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {krutSections,krutWall} from '../src/krutTowerPlan.ts'
 import {riverSteps} from '../src/riverSteps.ts'
 import {skylineWalls} from '../src/riverSkyline.ts'
 import type {City,Point} from '../src/types.ts'
-const {buildings}:City=JSON.parse(readFileSync('data/city.json','utf8'))
+import {surveyCity} from './surveyCity.ts'
+const {buildings}:City=surveyCity
 const original=buildings.filter(b=>b.id===164447514)
 test('the river facade is stepped in the horizon mesh and fits a single footprint',()=>{
   assert.equal(original.length,1)

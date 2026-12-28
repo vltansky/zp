@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {AgentGrid} from '../src/agentGrid.ts'
-import {World,random} from '../src/geography.ts'
+import {random} from '../src/geography.ts'
 import {Traffic,hits} from '../src/traffic.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // Brute force reference: every agent whose cell overlaps the box.
 function reference(xs:number[],zs:number[],cell:number,x0:number,z0:number,x1:number,z1:number){
@@ -74,8 +73,7 @@ test('random walks with a tiny table match a brute force scan',()=>{
   }
 })
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 function run(steps:number){
   const traffic:Traffic=new Traffic(world,(x,z,r)=>foot.obstacle(x,z,r+.05))
   const foot:FootTraffic=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars)

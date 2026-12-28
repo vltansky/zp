@@ -3,10 +3,9 @@ import {entrances} from '../src/entrances.ts'
 import test from 'node:test'
 import {finish} from '../src/startupWork.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {Batch} from '../src/street.ts'
 import type {Face} from '../src/masonry.ts'
-import {World,distance,inside,nearest} from '../src/geography.ts'
+import {distance,inside,nearest} from '../src/geography.ts'
 import {shopfronts,walls} from '../src/storefronts.ts'
 import {cafes,cafeItems} from '../src/cafes.ts'
 import {paved} from '../src/groundGrid.ts'
@@ -14,10 +13,10 @@ import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {pintaPavilion} from '../src/pintaPavilion.ts'
 import {pintaGarden} from '../src/pintaGrounds.ts'
 import {at,local,borders,planter,pavilion,avenueDoor,hallDoor,stair,fountain,walks,gardenTrees,gardenSeats,pintaBuilding,pintaTables} from '../src/pintaPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const blocked=buildLandmarkObstacles(city)
 const house=city.buildings.find(b=>b.id===pintaBuilding)!
 const pinta=cafes.find(c=>c.id==='pinta')!

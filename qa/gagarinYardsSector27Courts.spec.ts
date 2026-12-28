@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gagarinCourtPaving,onGagarinCourt} from '../src/gagarinYardsSector27Courts.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('the two paved surrounds keep both existing basin footprints and planted ground',()=>{
   for(const way of [214625973,414358447]){

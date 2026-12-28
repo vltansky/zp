@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
-import {packedCity} from './packedCity.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {hits,most,Traffic} from '../src/traffic.ts'
 import {farAt,farBudget,farCars,farRoads,farShare,farTraffic,handover,pickFar} from '../src/farTraffic.ts'
 import {finish,runFor} from '../src/startupWork.ts'
 import {nightPower} from '../src/lampGlow.ts'
+import {packedWorld} from './packedWorld.ts'
 
 // The published map: raised decks and signals are not in data/city.json.
-const world=new World(packedCity())
+const world=packedWorld.world
 const traffic=new Traffic(world)
 const roads=finish(farRoads(world,traffic.lanes)),cars=farCars(roads)
 const sobornyi=[2448,1407] as const

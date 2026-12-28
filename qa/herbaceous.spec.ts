@@ -1,11 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,nearest,distance} from '../src/geography.ts'
+import {nearest,distance} from '../src/geography.ts'
 import {doorWalks,onGardenPath} from '../src/paths.ts'
 import {courtyardFlowers,vergeSpecies} from '../src/herbaceous.ts'
 import {vergePlants} from '../src/vergePlants.ts'
 import {plantGeometry} from '../src/petals.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {surveyWith} from './surveyWith.ts'
 
 test('the seeded shrub behind the blue kiosk stays off the path without stripping the verge',()=>{
   assert.ok(onGardenPath(-4.025,-181.331,.8))
@@ -16,7 +17,7 @@ test('the seeded shrub behind the blue kiosk stays off the path without strippin
 })
 
 test('reconstruction uses all three existing tyre centres, both beds and leaves the doors clear',()=>{
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   const home=w.city.buildings.find(b=>b.id===138150860)!
   const plants=courtyardFlowers(home.p)
   assert.deepEqual(courtyardFlowers(home.p),plants)
@@ -77,9 +78,7 @@ test('seed spikes and petal fans are solid geometry with shaded leaves and roote
 test('the paved strip from the Poliaka shelter to its kerb excludes vegetation across the tile seam',async()=>{
   const {frame}=await import('../src/mapDetail.ts')
   const {streetLimits}=await import('../src/streetPlan.ts')
-  const city=JSON.parse(readFileSync('data/city.json','utf8'))
-  city.details=JSON.parse(readFileSync('data/details.json','utf8'))
-  const w=new World(city)
+  const w=surveyWith('details').world
   const s=w.near(167.88,-382.4).details.find(d=>d.id==='stop/1738581416')!
   const at=frame(s)
   for(const u of [-2.7,0,2.7])for(const d of [2.5,3.7,5,6.6]){

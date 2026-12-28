@@ -6,6 +6,7 @@ import {courtArches} from '../src/courtyardArchPlan.ts'
 import type {MapDetail,PlayUnit} from '../src/mapDetail.ts'
 import type {City,Point} from '../src/types.ts'
 
+// World records facts about each building object it reads. A second map needs its own objects.
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const {sites,plans}:{sites:MapDetail[];plans:Record<string,PlayUnit[]>}=JSON.parse(readFileSync('data/playgrounds.json','utf8'))
 const park=sites.find(d=>d.id==='mtm/151')!

@@ -1,7 +1,7 @@
 import {entrances,stairs} from '../src/entrances.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {Building} from '../src/types.ts'
 

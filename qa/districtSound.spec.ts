@@ -1,6 +1,5 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {bazaars} from '../src/bazaarGrounds.ts'
 import {spillwayWay,lockWay,forebayWay} from '../src/dniproHesPlan.ts'
 import {districtSound} from '../src/districtSound.ts'
@@ -9,8 +8,9 @@ import {key,size} from '../src/grid.ts'
 import {shot,shotStride} from '../src/soundField.ts'
 import {chatter,children,districtClips,cityClips,vendors} from '../src/streetClips.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const make=(p:Point,values={})=>{
   const cells=new Map([[key(Math.floor(p[0]/size),Math.floor(p[1]/size)),{
     edges:[],areas:[],walls:[],items:[],details:[],...values

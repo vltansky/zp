@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance,isDrive,nearest,size} from '../src/geography.ts'
+import {distance,isDrive,nearest,size} from '../src/geography.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {vergeCars,type VergeCar} from '../src/vergeCars.ts'
 import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(name:string)=>JSON.parse(readFileSync(new URL(`../data/${name}.json`,import.meta.url),'utf8'))
-const world=new World({...read('city'),details:read('details'),trees:read('trees')})
+const world=surveyWith('details','trees').world
 const cars:VergeCar[]=[]
 for(const cell of world.cells.values()){
   const plan=vergeCars(world,cell)

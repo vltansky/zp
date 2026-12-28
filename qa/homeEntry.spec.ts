@@ -1,15 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {build} from 'esbuild'
 import {porches} from '../src/entrances.ts'
+import {importSource} from './mount.mjs'
 
 // Bundle the actual worker geometry. Material images never load in Node.
-const result=await build({stdin:{contents:`
+const {Face,batches,porch,foundation}=await importSource(`
   export {Face,batches} from './src/masonry.ts'
   export {porch} from './src/terrace.ts'
-  export {foundation} from './src/foundation.ts'`,resolveDir:process.cwd()},
-  bundle:true,write:false,format:'esm',platform:'node',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,porch,foundation}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  export {foundation} from './src/foundation.ts'`)
 
 function vertices(batch:{positions:number[]}){
   const p=batch.positions

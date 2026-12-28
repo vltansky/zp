@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {distance,isDrive,nearest} from '../src/geography.ts'
 import {wrapSlices} from '../src/anglerMural.ts'
 import {markCell,chainRows,prints,printCell,tenantTag} from '../src/chains.ts'
 import {interiors,retailStyle} from '../src/retail.ts'
@@ -11,8 +10,9 @@ import {boardRadius,shopBoards} from '../src/shopBoardPlan.ts'
 import {allDay,openAt,packHours,schedule,schedules} from '../src/shopHours.ts'
 import {hoursPlate,plaqueStep,printRects,shopPrint} from '../src/shopPrints.ts'
 import {shopfronts} from '../src/storefronts.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 const room=(retail:string)=>interiors[retailStyle({type:'shop',p:[1,1],name:'x',retail},0).index]
 

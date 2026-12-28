@@ -3,12 +3,12 @@ import type {Point,Road} from '../src/types.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {decodeCrowns,streetCrown,type Survey} from '../src/treeSurvey.ts'
-import * as payload from '../cityPayload.mjs'
+import {shiftCrowns} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
+import {surveyCity} from './surveyCity.ts'
 
 type Shift=[number,number,number,number,string,number,number,number,number,number,number]
-const {cityPayload,shiftCrowns}=payload
 const offsets:Shift[]=JSON.parse(readFileSync('data/crownOffsets.json','utf8'))
 
 function stems(pages:Survey['pages']){
@@ -24,14 +24,19 @@ function stems(pages:Survey['pages']){
 test('both production builds consume the same number of survey points after resolving roadside occlusions',()=>{
   const survey:Survey=JSON.parse(readFileSync('data/trees.json','utf8'))
   const points=stems(survey.pages)
-  const packed:Survey=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()).trees
+  const packed:Survey=JSON.parse(cityJson()).trees
   const actual=stems(packed.pages)
   const extras=JSON.parse(readFileSync('data/yardTrees.json','utf8')).concat(JSON.parse(readFileSync('data/frontGardens.json','utf8')).crowns,JSON.parse(readFileSync('data/canopyFill.json','utf8')),
     JSON.parse(readFileSync('data/islandTrees.json','utf8')))
   // Beside Sobornyi the avenue survey stands in for every other source.
-  const roads=JSON.parse(readFileSync('data/city.json','utf8')).roads.filter(onAvenue)
+  const roads=surveyCity.roads.filter(onAvenue)
   const edges=roads.flatMap((r:Road)=>r.p.slice(1).map((b,i)=>({r,a:r.p[i],b})))
-  const beside=(k:string)=>besideAvenue(edges,...k.split(',').map(Number) as Point)
+  const asked=new Map<string,boolean>()
+  const beside=(k:string)=>{
+    let answer=asked.get(k)
+    if(answer===undefined)asked.set(k,answer=besideAvenue(edges,...k.split(',').map(Number) as Point))
+    return answer
+  }
   for(const [x,z,h,d] of [...avenueTrees.values()].flat()){
     assert.deepEqual(actual.get(x+','+z),[h,d])
     actual.delete(x+','+z)

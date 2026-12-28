@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {distance,isDrive,type Edge} from '../src/geography.ts'
 import type {City,Point,Road} from '../src/types.ts'
 import {looseRoad,wheelOffsets} from '../src/roadFinish.ts'
 import {kerbRun,kerbStones,lanePath} from '../src/kerbRun.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 function edges(r:Road){
   return r.p.slice(1).map((b,i):Edge=>({r,a:r.p[i],b,len:distance(r.p[i],b),start:0,total:0})).filter(e=>e.len>=.01)
 }

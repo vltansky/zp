@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import type {City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {World,shopfronts,buildBuildings,onFrontage}=await importSource(`
   export {World} from './src/geography.ts'
@@ -10,9 +10,9 @@ const {World,shopfronts,buildBuildings,onFrontage}=await importSource(`
   export {buildBuildings} from './src/buildings.ts'
   export {onFrontage} from './src/frontageSurvey.ts'
 `)
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyWorld.city
 const malls=city.buildings.filter(b=>b.shop==='mall')
-const world=new World(city)
+const world=surveyWorld.world
 const hall=malls.find(b=>b.id===163553759)!
 
 test('Sobornyi 226 keeps the 2015 shops and a walkable forecourt up to the verge',()=>{

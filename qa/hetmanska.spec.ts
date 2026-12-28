@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {importSource} from './mount.mjs'
 import type {Building} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {batches,cap,place,World}=await importSource(`
   export {World} from './src/geography.ts'
   export {batches} from './src/masonry.ts'
   export {cap} from './src/roofline.ts'
   export {place} from './src/places/hetmanska.ts'`)
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
+const city=surveyWorld.city
 
 test('only the surveyed three-storey bend gets the Hetmanska roof and shops, at every distance',()=>{
   const candidates=city.buildings.filter((b:Building)=>b.levels===3&&b.p.length===10&&!b.roof)
@@ -40,7 +40,7 @@ test('only the surveyed three-storey bend gets the Hetmanska roof and shops, at 
 })
 
 test('street wall still blocks the player and the pavement stays open',()=>{
-  const world=new World(city)
+  const world=surveyWorld.world
   for(const [x,z] of city.buildings.find((b:Building)=>b.id===164433950).p.slice(1,5)){
     assert.ok(world.wall(x,z,.24))
     assert.ok(!world.wall(x,z-1,.24))

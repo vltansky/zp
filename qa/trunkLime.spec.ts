@@ -1,14 +1,14 @@
 import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {distance,nearest} from '../src/geography.ts'
+import {within} from '../src/geography.ts'
 import {limed,typed} from '../src/doorPlan.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {flaredTrunk,limeBand} from '../src/rootFlare.ts'
 
 const {world}=packedWorld
 const homes=world.city.buildings.filter(b=>typed(world,b))
-const gap=(x:number,z:number)=>Math.min(...homes.map(b=>Math.min(...b.p.map((a,i)=>distance([x,z],nearest(x,z,a,b.p[(i+1)%b.p.length]))))))
+const beside=(x:number,z:number,d:number)=>homes.some(b=>b.p.some((a,i)=>within(x,z,a,b.p[(i+1)%b.p.length],d)))
 
 // Class: surveyed yard crowns within 30 m of a typed avenue home
 // (docs/places/yard-lime.md). Four in five are limed, none elsewhere.
@@ -17,7 +17,7 @@ test('yard trees by avenue homes are limed, trees elsewhere are not',()=>{
   for(const [i,j,encoded] of world.city.trees?.pages??[])for(const [x,z] of decodeCrowns(i,j,encoded)){
     const on=limed(world,x,z)
     if(Math.abs(x)>6000||Math.abs(z)>6000)continue
-    const near=on||homes.some(b=>Math.hypot(b.p[0][0]-x,b.p[0][1]-z)<150)?gap(x,z)<30:false
+    const near=on||homes.some(b=>Math.hypot(b.p[0][0]-x,b.p[0][1]-z)<150)?beside(x,z,30):false
     if(near){yard++;if(on)lit++}else if(on)stray++
   }
   assert.equal(stray,0)

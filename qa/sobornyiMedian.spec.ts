@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {sobornyiRails,whiteKerb} from '../src/sobornyiMedian.ts'
-import {readFileSync} from 'node:fs'
-import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city=JSON.parse(readFileSync('data/city.json','utf8')) as City
+const city=surveyCity
 
 test('one unbroken fence runs from Гончаренка to площа Маяковського',()=>{
   const rows=[...sobornyiRails(city)],row=(id:string)=>rows.find(r=>r.id===id)!.p

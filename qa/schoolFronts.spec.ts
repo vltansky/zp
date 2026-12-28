@@ -1,11 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import {isSchool,schools} from '../src/schoolSites.ts'
 import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {surveyCity} from './surveyCity.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('unnumbered classroom wings and school 65 use institutional detailing',async()=>{
   const {buildingStyle}=await import('../src/buildingStyle.ts')
@@ -43,9 +44,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
       }finally{Face.prototype.text=original;Face.prototype.poly=poly}
       return {violations,height:Math.max(...gable)-Math.min(...gable)}
     }`
-  const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const {sample}=await importSource(source)
   const blocks=city.buildings.filter(isSchool)
   // Keep later identifications separate so they cannot mask a missing original wing.
   assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211).length,120)
@@ -61,7 +60,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
 
 test('the photographed school porches rise from the local grade on walkable stairs',async()=>{
   const {World}=await import('../src/geography.ts')
-  const world=new World(city)
+  const world=surveyWorld.world
   for(const id of [379096451,103801287,273097791]){
     const list=world.approaches.filter(a=>a.buildingId===id)
     assert.equal(list.length,1,String(id))

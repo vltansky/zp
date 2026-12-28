@@ -2,19 +2,17 @@ import {directions,routes as lines} from '../src/busRoutes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
 import {busOffset,through} from '../src/busNetwork.ts'
 import {opening,stance} from '../src/boarding.ts'
 import {boardPlayer,boardable,followService,leaveService} from '../src/passenger.ts'
 import {Player} from '../src/motion.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const city:City=read('city')
+const {city,world}=surveyWith('details','signals')
 const stopIds=new Set(city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
 const roads=new Set(lines.flatMap(s=>s.ways))
-const world=new World({...city,details:read('details'),signals:read('signals')})
 const fleet=new Traffic(world),network=fleet.buses
 // Trolleybus-only berths take no passengers (qa/trolleybus.spec.ts).
 const berths=[...network.stops.values()].flat().filter(b=>b.lines.length)

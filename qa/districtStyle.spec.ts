@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {districtOf,renderZone} from '../src/neighbourhood.ts'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import type {Building} from '../src/types.ts'
 
 test('local finish families respect explicit colours, surveyed profiles and commercial properties',()=>{

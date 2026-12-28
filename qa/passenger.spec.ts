@@ -1,15 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
 import {boardable,boardPlayer,followService,leaveService} from '../src/passenger.ts'
 import {polyakWalk} from '../src/polyakWalk.ts'
 import {opening} from '../src/boarding.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals')})
+const world=surveyWith('details','signals').world
 function atStop(){
   const p=new Player(world),t=new Traffic(world)
   const [x,z]=polyakWalk.at(-1)!

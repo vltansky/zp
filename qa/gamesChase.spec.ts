@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,hits} from '../src/traffic.ts'
 import {Chase,away,blocked,bump,close,patience,pursuits} from '../src/games/chase.ts'
 import type {Point} from '../src/types.ts'
 import {roadPilot} from './gamePilots.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 
 test('a chase ends in a catch, a loss or a timeout',()=>{
   const r=pursuits[0]

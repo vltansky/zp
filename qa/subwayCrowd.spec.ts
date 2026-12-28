@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance,nearest} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
 import {subways,Walkway} from '../src/underpass.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const load=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const world=new World({...load('city'),details:load('details')})
+const world=surveyWith('details').world
 for(const plan of subways){
   const walk=new Walkway(plan,world.height)
   const [x,z]=plan.point(plan.length*.5,4)

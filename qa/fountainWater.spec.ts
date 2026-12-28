@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
 import {fountainKind} from '../src/basinPlan.ts'
 import {graniteGrain} from '../src/graniteGrain.ts'
 import {lifeBasin} from '../src/lifePlan.ts'
 import {bowlJets,domeJets,festivalJets,lifeJets,poliakJets,pondJets,pulsing,splashes,upright,waterPath,type Jet} from '../src/sprayPlan.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('every mapped fountain resolves to a builder with moving water',()=>{
   const counts:Record<string,number>={}

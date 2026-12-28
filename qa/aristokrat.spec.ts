@@ -1,16 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
-import {World} from '../src/geography.ts'
 import {aristokratForecourt,aristokratId,columns,frame,local,outline,plan,world} from '../src/aristokratPlan.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 import {shopfronts} from '../src/storefronts.ts'
 import {cafeItems} from '../src/cafes.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 const house=city.buildings.find(b=>b.id===aristokratId)!
 const f=frame(house.p)
 const at=(s:number,t:number)=>world(f,s,t)
@@ -52,10 +49,10 @@ test('the pavilion replaces the generic shell and its storefront sign',()=>{
 
 test('the pavilion keeps its pediment, vault and colonnade at every distance',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function sample(city){
-      const world=new World(city),b=city.buildings.find(b=>b.id===${aristokratId}),out=[]
+      const world=surveyWorld.world,b=city.buildings.find(b=>b.id===${aristokratId}),out=[]
       for(const lod of [0,1,2]){
         const group=buildBuildings([b],world.height,lod,world.doors,[],(x,z,r)=>world.wall(x,z,r))
         let top=-Infinity,bottom=Infinity,triangles=0
@@ -70,9 +67,7 @@ test('the pavilion keeps its pediment, vault and colonnade at every distance',as
       }
       return out
     }`
-  const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const {sample}=await importSource(source)
   const rows=sample(city) as {lod:number,top:number,bottom:number,triangles:number,ground:number}[]
   for(const {lod,top,bottom,triangles,ground} of rows){
     // Plinths and basin walls sink a little; no plane may hang below grade.

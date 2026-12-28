@@ -1,8 +1,6 @@
 import test from 'node:test'
 import {finish} from '../src/startupWork.ts'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import type {World} from '../src/geography.ts'
 import {walls} from '../src/storefronts.ts'
 import {theatreSection} from '../src/aprilPlan.ts'
@@ -10,18 +8,15 @@ import {dumkaRailDepth} from '../src/dumkaTerraces.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {Player} from '../src/motion.ts'
 import type {Building,City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyWorld.city
 // The portal rows belong to WeakMaps built by World. Loading only the
 // renderer through esbuild would give it a second, always empty registry.
-const compiled=await build({stdin:{
-  contents:"export {World} from './src/geography.ts'; export {buildBuildings} from './src/buildings.ts'; export {packBuildings,unpackBuildings} from './src/buildingBuffers.ts'",
-  resolveDir:process.cwd()
-},bundle:true,write:false,format:'esm',platform:'node',
-  loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {World:GameWorld,buildBuildings,packBuildings,unpackBuildings}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64'))
+const {World:GameWorld,buildBuildings,packBuildings,unpackBuildings}=await importSource("export {World} from './src/geography.ts'; export {buildBuildings} from './src/buildings.ts'; export {packBuildings,unpackBuildings} from './src/buildingBuffers.ts'")
 
-const world:World=new GameWorld(city)
+const world:World=surveyWorld.world
 const height=(x:number,z:number)=>world.height(x,z)
 const blocks=world.city.buildings.filter(b=>['171','208','210','212'].includes(b.number??'')&&
   b.p.some(([x,z])=>Math.hypot(x-282,z+318)<219))

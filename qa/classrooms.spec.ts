@@ -1,17 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
+import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
 // Sample actual pane widths at each LOD. Check ordinary schools and the
 // photographed block separately from the individually modelled neighbours.
 test('regular classroom bays preserve masonry between windows at three distances',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function sample(city){
-      const world=new World(city),result=[]
+      const world=surveyWorld.world,result=[]
       for(const id of [47497166,49037742,60905820,475839945,353802200,103801283,354789990,475669939]){
         const b=world.city.buildings.find(b=>b.id===id)
         for(const lod of [0,1,2]){
@@ -32,10 +32,8 @@ test('regular classroom bays preserve masonry between windows at three distances
       }
       return result
     }`
-  const result=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {sample}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
-  const rows=sample(JSON.parse(readFileSync('data/city.json','utf8')))
+  const {sample}=await importSource(source)
+  const rows=sample(surveyWorld.city)
   for(const [id,lod,front,share] of rows){
     if(id===47497166)assert.deepEqual(front,[24,24,24],'unbroken classroom rows at LOD '+lod)
     if(id===475839945){
@@ -48,12 +46,12 @@ test('regular classroom bays preserve masonry between windows at three distances
 
 test('numbered school signs sit above a rendered door and never repeat on blind walls',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {schools} from './src/schoolSites.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function inspect(city){
-      const world=new World(city),rows=[]
+      const world=surveyWorld.world,rows=[]
       const box=Face.prototype.box,pane=Face.prototype.pane,text=Face.prototype.text
       try{
         for(const b of world.city.buildings){
@@ -94,10 +92,8 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
       }finally{Face.prototype.box=box;Face.prototype.pane=pane;Face.prototype.text=text}
       return rows
     }`
-  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {inspect}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
-  const rows=inspect(JSON.parse(readFileSync('data/city.json','utf8')))
+  const {inspect}=await importSource(source)
+  const rows=inspect(surveyWorld.city)
   // #1 and the hand-modelled gymnasium #50 supplement the original 31
   // numbered blocks. Require both close and middle views of each.
   assert.equal(rows.filter(([id]:number[])=>id!==60905951&&id!==901653413).length,62)

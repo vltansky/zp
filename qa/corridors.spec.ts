@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {survey} from './corridors.mjs'
+import {surveyCity} from './surveyCity.ts'
 
-const {roads,buildings}=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const {roads,buildings}=surveyCity
 const photos=JSON.parse(readFileSync(new URL('./periodPhotos.json',import.meta.url),'utf8'))
 const {sections,views}=survey(roads,photos)
 

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import type {City} from '../src/types.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {lateral} from '../src/traffic.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const {roads}:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const {roads}:City=surveyCity
 const shape=roads.map(r=>[r.oneway,r.p[0],r.p.at(-1)])
 const graph=lanesFor(roads)
 test('cable traffic leaves deck and ramp geometry in map order',()=>{

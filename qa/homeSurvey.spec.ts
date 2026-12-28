@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {surveyedHome} from '../src/surveyedHome.ts'
 import {lotBeds,lotBlocked,lots} from '../src/lotFence.ts'
 import type {Cell} from '../src/geography.ts'
 import type {Building,City,Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const city:City=packedCity()
+const city:City=packedWorld.city
 const homes=city.buildings.filter(b=>surveyedHome(b.id))
 const {World,buildBuildings,random,decodeCrowns,yardStem}=await importSource(`
   export {World,random} from './src/geography.ts'
@@ -22,7 +22,7 @@ bare.buildings=bare.buildings.filter(b=>!surveyedHome(b.id))
 bare.lots=[]
 const places=city.places.map(p=>p.p),stops=city.items.filter(i=>['bus_stop','crossing','bench','monument'].includes(i.type)).map(i=>i.p)
 const roads=city.roads.map(r=>({p:r.p,foot:/foot|path|step|pedestrian|cycle|track/.test(r.type)}))
-const world=new World(city),before=new World(bare)
+const world=packedWorld.world,before=new World(bare)
 
 test('surveyed roofs keep only the keys the district split can stream',()=>{
   assert.equal(homes.length,25358)

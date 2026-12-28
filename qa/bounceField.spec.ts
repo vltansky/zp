@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
+import {key,type World} from '../src/geography.ts'
+import {surveyWorld} from './surveyWorld.ts'
 import {bounceWindow,layers,probes,probeStep,traceBounce,windowSide,type Block,type BounceData} from '../src/bounceField.ts'
 import {DataUtils,MeshStandardMaterial,ShaderLib,type Material} from 'three'
 import {bounceShader,groundBounce,lightBody} from '../src/bounceLight.ts'
@@ -62,10 +63,12 @@ test('crowns shade the ground they stand over and neighbouring windows agree',()
 })
 
 test('the real city stays finite and physically bounded at every hour',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
   // District packs carry both canopy encodings, which city.json leaves out.
   const [,,woodland]=JSON.parse(readFileSync('data/woodland.json','utf8'))[0]
-  Object.assign(world.near(80,-472),{woodland,crowns:Buffer.from([20,30,0x69,200,90,0x2c]).toString('base64')})
+  const city=surveyWorld.world,cell=city.near(80,-472)
+  // The same world with a copy in place of that one page.
+  const world:World=Object.assign(Object.create(city),{cells:new Map(city.cells).set(key(cell.i,cell.j),
+    {...cell,woodland,crowns:Buffer.from([20,30,0x69,200,90,0x2c]).toString('base64')})})
   for(const [x,z] of [[80,-472],[410,-35],[2448,1407]])for(const y of [.08,.5,.95]){
     const across=Math.sqrt(1-y*y)
     const d=bounceWindow(world,{light:true,id:1,x:Math.round(x/32)*32-windowSide/2,z:Math.round(z/32)*32-windowSide/2,

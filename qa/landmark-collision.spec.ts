@@ -1,11 +1,11 @@
 import {isDrive} from '../src/geography.ts'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import type {City} from '../src/types.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const blocked=buildLandmarkObstacles(city)
 
 test('the sign, tower and freestanding fountain bowls obstruct the player',()=>{

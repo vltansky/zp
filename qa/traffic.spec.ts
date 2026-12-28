@@ -2,17 +2,15 @@ import {Matrix4,Vector3} from 'three'
 import {trafficCarPose} from '../src/vehiclePose.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
 import {Worker} from 'node:worker_threads'
-import {World} from '../src/geography.ts'
-import type {City,Road} from '../src/types.ts'
+import type {Road} from '../src/types.ts'
 import {lanesFor,type Lane} from '../src/trafficLanes.ts'
 import {Traffic,hits,lateral} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const graph=lanesFor(city.roads)
 test('directions follow imported way order, keep to the right and have a continuous exit',()=>{
   assert.ok(new Set(graph.map(l=>l.road)).size>600)

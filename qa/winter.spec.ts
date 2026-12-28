@@ -1,3 +1,4 @@
+// Own process: src/season.ts reads the address once, while loading.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -54,8 +55,8 @@ test('bare crowns are full trees that fit their picture',()=>{
 })
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const world=new World(city)
 test('every New Year tree stands clear of walls, water and carriageways',()=>{
-  const world=new World(city)
   assert.ok(sites.length>=11)
   for(const {id,name,at:[x,z],out=0,...tree} of sites){
     const reach=Math.max(girth(tree,.05),out)
@@ -76,7 +77,6 @@ test('every New Year tree stands clear of walls, water and carriageways',()=>{
 test('the snow shader protects both café floors, the covered terrace and the pitched hangar',async()=>{
   const {nearbyRoofs,snowRooms}=await import('../src/snowShelter.ts')
   const {inHangar}=await import('../src/khortytsia/plans/horseTheatre.ts')
-  const world=new World(city)
   // Evaluate the uploaded half-planes at surveyed points, including the open
   // driveway below the party room and the air above each roof.
   function covered(x:number,z:number,y:number){

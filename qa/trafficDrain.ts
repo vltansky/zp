@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {parentPort,workerData} from 'node:worker_threads'
+import './fastMath.mjs'
 import {World} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 import {Traffic} from '../src/traffic.ts'

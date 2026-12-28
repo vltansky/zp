@@ -1,14 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,distance,isDrive,nearest,type Edge} from '../src/geography.ts'
+import {distance,isDrive,nearest,type Edge} from '../src/geography.ts'
 import {velycharaBanks} from '../src/places/terrain/velychara.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
 import {roadCrossings,roadClear,roadSlab,walkSlab} from '../src/roadOverpasses.ts'
 import type {Point,Road} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const w=new World(packedCity())
+const w=packedWorld.world
 const edges=new Map<Road,Edge[]>()
 for(const c of w.cells.values())for(const e of c.edges)if(e.r.bridge){
   const list=edges.get(e.r)??edges.set(e.r,[]).get(e.r)!

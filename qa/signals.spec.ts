@@ -1,14 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import type {City} from '../src/types.ts'
-import {World} from '../src/geography.ts'
 import {phase,period} from '../src/signalPlan.ts'
 import {Traffic} from '../src/traffic.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const load=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const city:City={...load('city'),details:load('details'),signals:load('signals'),trees:load('trees')}
-const world=new World(city)
+const {city,world}=surveyWith('details','signals','trees')
 const network=world.signals!
 
 test('the tower junction controls both sides of the avenue and its cross street',()=>{

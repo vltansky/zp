@@ -4,6 +4,7 @@ import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {indexedPayload} from '../indexedPayload.mjs'
+import {cityPayload} from './sharedPayload.ts'
 import {World} from '../src/geography.ts'
 
 const root=resolve(import.meta.dirname,'..')
@@ -89,7 +90,7 @@ test('textureCache hashes long URLs so standalone base64 data URIs are not pinne
 })
 
 test('baked World.build clears dead one-shot city fields without mutating caller input',()=>{
-  const raw=JSON.parse(gunzipSync(Buffer.from(indexedPayload(),'base64')).toString())
+  const raw=JSON.parse(gunzipSync(Buffer.from(indexedPayload(cityPayload()),'base64')).toString())
   const originalPages=raw.river.pages.length
   const originalCorners=raw.surveyIndex.geometry.corners.length
   assert.ok(originalPages>100&&originalCorners>1000)

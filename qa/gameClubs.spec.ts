@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import {gameClubs} from '../src/gameClubs.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('the three projecting signs stay above their own doors at every detail level',async()=>{
   const {place,batches}=await importSource(`
     export {place} from './src/places/gameClubs.ts'
     export {batches} from './src/masonry.ts'`)
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   for(const {name,host,p,stair} of gameClubs){
     const building=city.buildings.find(b=>b.id===host)!
     const {facade}=new Map<number,any>(place.buildings).get(host)
@@ -33,7 +33,7 @@ test('the shared Stalevariv block keeps the street parapet and club sign with on
     export {place as clubs} from './src/places/gameClubs.ts'
     export {place as street} from './src/places/stalevarivBlocks.ts'
     export {batches} from './src/masonry.ts'`)
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const building=city.buildings.find(b=>b.id===1434479416)!
   const entries=[...clubs.buildings,...street.buildings].filter(([id])=>id===building.id)
   assert.equal(entries.length,1)

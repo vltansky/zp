@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('arena-scale unclassified rectangles keep separate identities and solid edges',async()=>{
-  const city=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city=surveyWorld.city
   const candidates=city.buildings.filter(({type,levels,p})=>{
     if(type!=='yes'||levels||p.length!==4)return false
     const edges=p.map(([x,z],i)=>Math.hypot(x-p[(i+1)%4][0],z-p[(i+1)%4][1]))
     return Math.min(...edges)>60&&Math.min(...edges)<80&&Math.max(...edges)>110&&Math.max(...edges)<150
   })
   assert.deepEqual(candidates.map(b=>b.id).sort(),[114432043,354814504,378321480,379450628])
-  const world=new World(city)
+  const world=surveyWorld.world
   const {place,batches}=await importSource(`
     export {place} from './src/places/zaporizhstalArena.ts'
     export {batches} from './src/masonry.ts'`)

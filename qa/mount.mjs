@@ -12,6 +12,7 @@ import {build} from 'esbuild'
 import {readFile} from 'node:fs/promises'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {importSnippet} from './sourceHooks.mjs'
 import {inlineWorker} from '../inlineWorker.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -62,12 +63,9 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
   return {page,errors}
 }
 
-// Bundles `source` for Node and imports it. Modules share one copy of
-// everything they import, unlike separate dynamic imports, so World's
-// WeakMap indexes are the same ones the builders read.
-export async function importSource(source,{name='qa-import'}={}){
-  const result=await build({stdin:{contents:source,resolveDir:root,sourcefile:name+'.ts',loader:'ts'},
-    plugins:[inlineWorker],bundle:true,write:false,format:'esm',platform:'node',footer:{js:`//# sourceURL=${name}.bundle.mjs`},
-    loader:{'.png':'empty','.webp':'empty','.jpg':'empty','.mp3':'empty','.glb':'empty','.hdr':'empty'}})
-  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+// Imports `source` in Node, straight from src/. Everything it reaches is the
+// same module instance the spec's own imports get, so World's WeakMap indexes
+// are the ones the builders read, and nothing is bundled or compiled twice.
+export function importSource(source,{name='qa-import'}={}){
+  return importSnippet(source,name)
 }

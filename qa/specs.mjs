@@ -1,5 +1,5 @@
-import {globSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {appendFileSync,globSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {availableParallelism,tmpdir} from 'node:os'
 import {join,relative} from 'node:path'
 import {run} from 'node:test'
 import {spec} from 'node:test/reporters'
@@ -8,72 +8,94 @@ import {spawnSync} from 'node:child_process'
 import {changedFiles,importGraph,nearest,selectSpecs} from './affectedSpecs.mjs'
 import {bench,cacheable,recordPasses,stillPassing,treeId} from './passes.mjs'
 import {quietReport} from './quietReport.mjs'
-
-export async function suite(name){
-  // The parent passes the selected members only. Direct suite runs still
-  // discover all fixture users, in the same deterministic registration order.
-  const groups=process.env.ZP_TEST_GROUPS?new Map(JSON.parse(process.env.ZP_TEST_GROUPS)):partition(all()).groups
-  for(const file of groups.get(name))await import('../'+file)
-}
+import {done,partition} from './specGroups.mjs'
 
 const nearby=12
 const all=()=>globSync('qa/*.spec.ts').sort()
-function partition(files){
-  // Only explicit fixture consumers share a process.
-  const groups=new Map([['survey',[]],['packed',[]]])
-  const isolated=[]
-  for(const file of files){
-    const source=readFileSync(file,'utf8')
-    const group=/^import \{(survey|packed)World\} from '\.\/\1World\.ts'/m.exec(source)
-    if(group)groups.get(group[1]).push(file)
-    else isolated.push(file)
+// Durations of the last runs put slow files first. They only change the order.
+const timings='node_modules/.cache/zp-spec-ms.json'
+function lastTimings(){try{return JSON.parse(readFileSync(timings,'utf8'))}catch{return {}}}
+
+// A pooled process meets each large function with one city after another. V8
+// compiled some of them twenty times over, which took a third of the run. Wait
+// for settled types and leave the giants (30 KB and more) to the baseline code.
+const engine=['--invocation-count-for-turbofan=20000','--minimum-invocations-after-ic-update=5000',
+  '--max-optimized-bytecode-size=12000','--concurrent-turbofan-max-threads=1',
+  // Worlds and meshes are short-lived bulk. A larger nursery spares copying them.
+  '--max-semi-space-size=128']
+
+// Files that share a process must not notice each other. Any order has to pass.
+function shuffle(list,seed){
+  let n=seed>>>0||1
+  for(let i=list.length-1;i>0;i--){
+    n=n*48271%2147483647
+    const k=n%(i+1);[list[i],list[k]]=[list[k],list[i]]
   }
-  return {groups,isolated}
 }
 
-async function execute(selected,verbose,first,finished){
-  const {groups,isolated}=partition(selected)
-  // The CLI sorts globs alphabetically, leaving traffic and transit running
-  // after other workers finish. The programmatic runner honors this file order.
-  const long=new Set(['qa/traffic.spec.ts','qa/transit.spec.ts','qa/curbTrade.spec.ts','qa/coverageRuntime.spec.ts'])
-  const suites=[...groups].filter(([,members])=>members.length).map(([name])=>'qa/'+name+'.suite.mjs')
-  process.env.ZP_TEST_GROUPS=JSON.stringify([...groups])
-  const early=first.filter(f=>isolated.includes(f)),rest=isolated.filter(f=>!early.includes(f))
-  const files=[...early,...rest.filter(f=>long.has(f)),...suites,...rest.filter(f=>!long.has(f))]
+async function execute(selected,verbose,first,finished,seed){
+  const ms=lastTimings(),{queues,isolated}=partition(selected,ms)
+  // Files next to the edit jump the queue: they fail most often.
+  const early=f=>first.includes(f)?0:1
+  for(const q of queues)q.files.sort((a,b)=>early(a)-early(b))
+  queues.sort((a,b)=>Math.min(...a.files.map(early))-Math.min(...b.files.map(early)))
+  isolated.sort((a,b)=>early(a)-early(b))
+  if(seed!==undefined)for(const list of [queues,...queues.map(q=>q.files)])shuffle(list,seed)
+  const pooled=queues.flatMap(q=>q.files),jobs=Math.min(4,availableParallelism())
+  const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]
   // Node invalidates compiled modules when source or runtime changes. Workers still get fresh state.
   process.env.NODE_COMPILE_CACHE??='node_modules/.cache/node-tests'
   // Pack once per invocation. A private directory keeps simultaneous worktrees
   // independent and the reporter waits for all readers before cleanup.
   const dir=mkdtempSync(join(tmpdir(),'zp-specs-'))
   try{
+    const claims=join(dir,'claims')
+    mkdirSync(claims)
+    process.env.ZP_TEST_POOL=join(dir,'pool.json')
+    writeFileSync(process.env.ZP_TEST_POOL,JSON.stringify({dir:claims,queues}))
     // Small selections can read directly without paying for a city they may never use.
-    if(groups.get('packed').length||isolated.filter(file=>readFileSync(file,'utf8').includes('packedCity')).length>1){
-      const {packedJson}=await import('./packedCity.ts')
-      const path=join(dir,'city.json')
-      writeFileSync(path,packedJson(),{mode:0o400})
-      process.env.ZP_TEST_PACKED_JSON=path
+    if(selected.filter(file=>/packed(?:City|World)\b/.test(readFileSync(file,'utf8'))).length>1){
+      const {cityJson}=await import('./sharedPayload.ts')
+      cityJson()
     }
-    const tests=run({files,concurrency:4})
+    const tests=run({files,concurrency:jobs,execArgv:engine})
     tests.on('test:fail',()=>{process.exitCode=1})
+    const spent={}
+    for(const type of ['pass','fail'])tests.on('test:'+type,({file,name,nesting,skip,todo,details})=>{
+      file=relative('.',file??'')
+      if(!nesting)spent[file]=(spent[file]??0)+details.duration_ms
+      if(process.env.ZP_TEST_LOG&&!name.startsWith(done))appendFileSync(process.env.ZP_TEST_LOG,
+        JSON.stringify([type,file,nesting,name,Math.round(details.duration_ms),skip,todo])+'\n')
+    })
     const report=quietReport(tests,verbose?()=>{}:console.log,file=>finished(relative('.',file)))
     if(verbose)await pipeline(tests,new spec(),process.stdout,{end:false})
     else{for await(const event of tests)void event}
     report.close()
     const local=set=>new Set([...set].filter(Boolean).map(file=>relative('.',file)))
-    const ran=local(report.ran),failed=local(report.failed)
-    // Failure outside a known spec means a shared process broke: trust none of its members.
-    const broken=[...failed].some(file=>!selected.includes(file))
-    const shared=new Set([...groups.values()].flat())
-    const bad=selected.filter(file=>failed.has(file)||broken&&shared.has(file))
+    const ran=local(report.ran),failed=local(report.failed),complete=local(report.complete)
+    // A shared process that died took the files it had not reported with it.
+    const lost=pooled.filter(file=>!complete.has(file)&&!failed.has(file))
+    if(lost.length){
+      process.exitCode=1
+      console.log('Never finished, the shared process ended early:\n  '+lost.join('\n  '))
+    }
+    for(const file of lost)failed.add(file)
+    for(const file of Object.keys(spent))if(!selected.includes(file))delete spent[file]
+    mkdirSync('node_modules/.cache',{recursive:true})
+    writeFileSync(timings,JSON.stringify({...ms,...spent}))
+    const bad=selected.filter(file=>failed.has(file))
     return {passed:selected.filter(file=>ran.has(file)&&!bad.includes(file)),failed:bad}
   }finally{rmSync(dir,{recursive:true,force:true})}
 }
 
 if(import.meta.main){
-  const flags=new Set(process.argv.slice(2).filter(arg=>/^--(?:dry|fresh|near|verbose)$/.test(arg)))
+  const flags=new Set(process.argv.slice(2).filter(arg=>/^--(?:audit|dry|fresh|near|verbose|shuffle=\d+)$/.test(arg)))
+  const order=[...flags].find(arg=>arg.startsWith('--shuffle='))
   const args=process.argv.slice(2).filter(arg=>!flags.has(arg))
   const [option,base='origin/main']=args
-  if(args.length&&(option!=='--affected'||args.length>2||base.startsWith('-')))throw Error('Usage: pnpm test [--affected [base]] [--fresh] [--near] [--verbose] [--dry]')
+  if(args.length&&(option!=='--affected'||args.length>2||base.startsWith('-')))throw Error('Usage: pnpm test [--affected [base]] [--fresh] [--near] [--verbose] [--audit] [--shuffle=<seed>] [--dry]')
+  // Checks after every file that it left the shared worlds as they were.
+  if(flags.has('--audit'))process.env.ZP_TEST_AUDIT='1'
   const specs=all(),graph=importGraph(),tree=treeId(),changed=option?changedFiles(base):[]
   const plan=option?await selectSpecs(specs,changed,graph):{files:specs,bench:true}
   // The full suite always runs. An affected run leaves out what already passed on the same inputs.
@@ -112,7 +134,7 @@ if(import.meta.main){
         if(!files.includes(file))return
         passed.push(file)
         if(Date.now()-saved>5000)remember()
-      })
+      },order&&Number(order.split('=')[1]))
       passed.push(...result.passed)
       failed=result.failed
     }

@@ -1,14 +1,14 @@
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
 import {coveStones} from '../src/khortytsia/sovutynaShallows.ts'
 import {Player} from '../src/motion.ts'
 import {World} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const city:City=packedCity()
-const w=new World(city)
+const city:City=packedWorld.city
+const w=packedWorld.world
 
 test('the river stays level at both banks, including under the floating arm',()=>{
   for(const [x,z,y] of [[-3400,-1284,14.5],[-3412,-1284,14.5],[-2256,544,14.5],
@@ -21,7 +21,7 @@ test('the river stays level at both banks, including under the floating arm',()=
 
 test('the deck entrance, bridge anchors, courtyard and high ground survive shoreline grading',()=>{
   assert.ok(Math.abs(w.ground(-822.54,1386.37)-16.72)<.2)
-  const original=new World({...city,river:undefined} as City)
+  const original=new World({...structuredClone(city),river:undefined} as City)
   const dry:Point[]=[[2.95,-149.88],[-2621,-815.65],[3227,2024],[1204,416],[0,0]]
   for(const p of dry)assert.equal(w.height(...p),original.height(...p))
   // Each World spreads tram ways into its own road objects, so match by id.

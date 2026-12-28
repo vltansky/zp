@@ -7,6 +7,7 @@ import {colour,mode,processor,seat,seatStride,seats,shot,shotStride,shots} from 
 
 import {vehicleClips,cityClips,carHorns,busHorns,chatter,dogVoices} from '../src/streetClips.ts'
 import {horn,streetSchedule} from '../src/streetSounds.ts'
+import {packedWorld} from './packedWorld.ts'
 
 const clips=cityClips()
 const listener={x:0,z:0,yaw:0}
@@ -36,7 +37,7 @@ test('all roads and destinations resolve to a footfall, benches and stops carry 
   const {soundSources}=await import('../src/soundScene.ts')
   const {World}=await import('../src/geography.ts')
   const {packedCity}=await import('./packedCity.ts')
-  const w=new World(packedCity())
+  const w=packedWorld.world
   const sources=soundSources(w,[])
   const chirp=sparrowCalls(w)
   for(const {id,p:[x,z]} of w.city.places){
@@ -234,7 +235,7 @@ test('city sound unlocks on an activation gesture and resumes before its first a
   assert.ok(!audioGestures.includes('pointerdown' as never))
   const {World}=await import('../src/geography.ts')
   const {packedCity}=await import('./packedCity.ts')
-  const world=new World(packedCity())
+  const world=packedWorld.world
   const calls:string[]=[]
   const g=globalThis as {AudioContext?:unknown}
   const saved=g.AudioContext

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('a wall near a page boundary occludes both terrain masks without extending collisions',()=>{
   const b={id:1,type:'apartments',levels:5,p:[[110,16],[110,26],[123,26],[123,16]]}
@@ -27,8 +27,7 @@ test('contact stamps track the terrain even under a rotated car',async()=>{
   }
 })
 test('every building influences its own ground tile and supported adjacent tiles',()=>{
-  const city=JSON.parse(readFileSync('data/city.json','utf8'))
-  const world=new World(city)
+  const {city,world}=surveyWorld
   for(const b of world.city.buildings){
     for(const [x,z] of b.p)for(const off of [-7,7])assert.ok(world.near(x+off,z-off).casters.includes(b))
   }

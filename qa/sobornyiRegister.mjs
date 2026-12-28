@@ -8,8 +8,7 @@
 //   node qa/sobornyiRegister.mjs            rewrite the tables
 //   node qa/sobornyiRegister.mjs --fetch    also re-read OSM histories (about a minute)
 import {readFileSync,writeFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {interiors} from '../src/retail.ts'
 import {targets} from './shopTargets.mjs'
 import {cafeFor} from '../src/cafes.ts'
@@ -18,7 +17,7 @@ import {panoramaPins} from '../src/panoramaShops.ts'
 import tenants from '../data/sobornyiEraTenants.json' with {type:'json'}
 
 const json=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'))
-const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')))
+const city=JSON.parse(cityJson())
 const street='Соборний проспект'
 const segments=city.roads.filter(r=>r.name===street).flatMap(r=>r.p.slice(1).map((p,i)=>[r.p[i],p]))
 // Distance along the avenue, south-east positive; ends at Запорізька and Донцова.

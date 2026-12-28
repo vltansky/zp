@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {footprint,hipShape,massing,parapet} from '../src/massing.ts'
 import {gymnasiumId} from '../src/gymnasiumPlan.ts'
 import type {Building,City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const byId=(id:number)=>city.buildings.find(b=>b.id===id)!
 // A w × d rectangle at the origin.
 const box=(w:number,d:number):Point[]=>[[0,0],[w,0],[w,d],[0,d]]

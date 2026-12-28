@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {candidate,floorGuesses,radius,shape} from '../src/floorGuess.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const guesses=floorGuesses(city.buildings)
 
 test('a guess never replaces a mapped storey count or height',()=>{
@@ -54,7 +54,7 @@ test('guessed storeys beat the type default on hidden mapped counts',()=>{
 
 test('the build payload carries the guesses',async()=>{
   const {gunzipSync}=await import('node:zlib')
-  const {cityPayload}=await import('../cityPayload.mjs')
+  const {cityPayload}=await import('./sharedPayload.ts')
   const payload:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(false),'base64')).toString())
   const carried=payload.buildings.filter(b=>b.guess!=null)
   // A multipolygon can have separate shells with one OSM relation ID.

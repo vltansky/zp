@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {buildingStyle,windowCount} from '../src/buildingStyle.ts'
 import {denseColumns,meanWidth} from '../src/blockFittings.ts'
 import {groundCoat,groundCoats,paintedPlinth} from '../src/groundCoats.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const {buildings}:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const {buildings}:City=surveyCity
 const blocks=buildings.map(b=>({b,s:buildingStyle(b)})).filter(x=>x.s.block)
 
 test('ordinary blocks are mostly bare brick at five storeys and concrete panel at nine',()=>{

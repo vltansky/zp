@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
 import {test} from 'node:test'
 import {PerspectiveCamera} from 'three'
 import {followCamera} from '../src/followCamera.ts'
 import {World,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const w=new World(packedCity())
+const w=packedWorld.world
 
 test('the DniproHES road stays above the upper pool through the mid-channel joint',()=>{
   const a=w.city.roads.find(r=>r.id===810577360)!,b=w.city.roads.find(r=>r.id===368431594)!

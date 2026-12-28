@@ -77,12 +77,13 @@ test('the train turns back only where nobody sees it',()=>{
   assert.ok(turnBack(x,z,440)>0)
 })
 test('the narrow track is free of walls, trees and foreign obstacles',()=>{
+  const homes=w.city.buildings.map(b=>({b,x:b.p[0][0],z:b.p[0][1]}))
   for(const [track,from,to] of laid.slice(0,4))for(let s=from+2;s<to-2;s+=3){
     const p=along(track,s)
     if(p[1]>7200)break
     if(track===outbound&&s>mouths[0]-2&&s<mouths[1]+2)continue
     assert.ok(railClear(...p),`trees at ${p}`)
-    assert.ok(!w.city.buildings.some(b=>Math.abs(b.p[0][0]-p[0])<150&&Math.abs(b.p[0][1]-p[1])<150&&inside(...p,b.p)),`building at ${p}`)
+    assert.ok(!homes.some(({b,x,z})=>Math.abs(x-p[0])<150&&Math.abs(z-p[1])<150&&inside(...p,b.p)),`building at ${p}`)
   }
   assert.ok(hidden((mouths[0]+mouths[1])/2))
   assert.ok(!landmark(...gate.p,.32),'the gate is open')

@@ -1,17 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
 import {trackGraph,tramLines,tramStops,type Track} from '../src/tramTrack.ts'
 import {trackSpacing} from '../src/tramSpacing.ts'
 import {halfLength,halfWidth,Trams,type Tram} from '../src/trams.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // The whole tram class, city wide: every mapped line, every stop, every
 // double-track section. Figures come from data/tramLines.json (OSM extract
 // of 2026-12-19) and the spread geometry the World builds.
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const bounds=city.bounds
 const tracks=trackGraph(world.city.roads,bounds)
 const ahead=(t:Track)=>t.next.length>0||!!t.exit

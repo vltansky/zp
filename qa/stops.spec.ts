@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {frontCourt} from '../src/civicPlan.ts'
 import {lampSite} from '../src/trolleySupports.ts'
 import {streetLimits} from '../src/streetPlan.ts'
@@ -12,11 +11,9 @@ import {stopSign} from '../src/stopSign.ts'
 import {supports} from '../src/platforms.ts'
 import {post} from '../src/restaurantCourt.ts'
 import {detailBlocked,frame} from '../src/mapDetail.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-city.details=JSON.parse(readFileSync(new URL('../data/details.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWith('details')
 const nodes=city.items.filter(i=>i.type==='bus_stop')
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='bus_stop')
 

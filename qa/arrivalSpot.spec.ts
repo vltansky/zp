@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,inside,nearest} from '../src/geography.ts'
+import {inside,nearest} from '../src/geography.ts'
 import {arrivalSpot,clear,facing} from '../src/arrivalSpot.ts'
 import type {AddressData} from '../src/addressSearch.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyWorld.city
 const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
-const world=new World(city)
+const world=surveyWorld.world
 const targets:Point[]=[
   ...data.addresses.map(a=>[a[2],a[3]] as Point),
   ...data.crossings.map(c=>[c[2],c[3]] as Point),

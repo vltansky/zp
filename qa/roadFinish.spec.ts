@@ -2,11 +2,11 @@ import {Suspension} from '../src/suspension.ts'
 import {avenueWear,bowls,depression,yardMarks} from '../src/yardWear.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {asphaltProfile,pavementInk,asphaltRepairs,finishFor,looseRoad,wheelOffsets} from '../src/roadFinish.ts'
 import type {Road} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const roads:Road[]=JSON.parse(readFileSync('data/city.json','utf8')).roads
+const roads:Road[]=surveyCity.roads
 const byId=(id:number)=>roads.find(r=>r.id===id)!
 
 test('mapped surfaces override assumptions based on road hierarchy',()=>{

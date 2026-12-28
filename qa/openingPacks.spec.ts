@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {setTimeout as wait} from 'node:timers/promises'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityPayload} from './sharedPayload.ts'
+import {packedWorld} from './packedWorld.ts'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
@@ -139,7 +140,7 @@ test('the full-detail April pack restores local surveys and omits other district
 
 test('every named link keeps its destination, terrain and collision in the opening district',async()=>{
   const {sharedDistricts}=await import('../openingCity.mjs')
-  const full=new World(decode(survey))
+  const full=packedWorld.world
   const seen=new Set<string>()
   for(const [id,packed] of sharedDistricts(survey)){
     const city=decode(packed),w=new World(city),p=w.city.places[0]

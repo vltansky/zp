@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {bazaars,bazaarAt,coveredHallId,marketPavilion,marketTerritoryId,within} from '../src/bazaarGrounds.ts'
 import {mapBlocker,planAll,planBazaar} from '../src/bazaarPlan.ts'
 import {signNames} from '../src/bazaarAtlas.ts'
@@ -8,8 +7,9 @@ import {buildingStyle} from '../src/buildingStyle.ts'
 import {estimatedFloors} from '../src/residential.ts'
 import {resolvedOutlines} from '../src/outlines.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const raw:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const raw:City=surveyCity
 const city={...raw,buildings:resolvedOutlines(raw.buildings)}
 const byId=(id:number)=>raw.buildings.find(b=>b.id===id)!
 const plans=planAll(city)

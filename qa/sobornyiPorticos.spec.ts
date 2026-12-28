@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {entrances} from '../src/entrances.ts'
 import {avenueHeritage} from '../src/avenueHeritage.ts'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import type {Building} from '../src/types.ts'
 import {importSource} from './mount.mjs'
 

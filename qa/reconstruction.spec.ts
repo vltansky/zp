@@ -5,6 +5,7 @@ import {districtOf} from '../src/neighbourhood.ts'
 import {survey} from './reconstruction.ts'
 import {Queue} from './campaign.ts'
 import type {Building} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const block:Building={id:11,type:'apartments',levels:5,p:[[0,0],[0,-20],[20,-20],[20,0]]}
 const other:Building={...block,p:[[600,3],[600,9],[610,9],[610,3]]}
@@ -147,7 +148,7 @@ test('the coverage map uses longitude before latitude and associates each marker
 
 test('an adjusted exterior retains its original source identity and a tower is separate from its base',async()=>{
   const {readFileSync}=await import('node:fs')
-  const all:Building[]=JSON.parse(readFileSync('data/city.json','utf-8')).buildings
+  const all:Building[]=surveyCity.buildings
   const tower=all.find(b=>b.id===92417267)!
   const shifted:Building={...block,p:block.p.map(([x,z])=>[x+1,z])}
   const [a,b]=survey([tower,shifted],[tower,block])

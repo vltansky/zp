@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {churchVolumes, peakHeight} from '../src/sich.ts'
 import {towerRoof} from '../src/sichGates.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 test('three log chambers follow the mapped church and the central cross reaches 22 metres',()=>{
   assert.equal(churchVolumes.length,3)
   const ring=city.buildings.find(b=>b.id===426011451)!.p

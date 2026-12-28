@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {Area,City,Point} from '../src/types.ts'
 import {shoreline} from '../src/shoreline.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const waters=city.areas.filter(a=>a.type==='water')
 // A fixed sequence, so a failing point can be found again.
 let seed=11

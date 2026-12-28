@@ -2,14 +2,11 @@ import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {visibleFronts,shopfronts} from '../src/storefronts.ts'
 import {displayKind,fascia,frontageTop,interiors,kinds,retailStyle} from '../src/retail.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
 test('retail keeps mapped names and categories at existing addresses',()=>{

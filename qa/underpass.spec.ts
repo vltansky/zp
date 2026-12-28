@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {frame} from '../src/mapDetail.ts'
 import {landingShops,passages,shopSill,shopSpan} from '../src/platforms.ts'
 import {headroom,invert,profile,subways,Walkway,stairPace,stairSkip} from '../src/underpass.ts'
 import {stallPlan} from '../src/passageStalls.ts'
 import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(key:string)=>JSON.parse(readFileSync('data/'+key+'.json','utf8'))
-const world=new World({...read('city'),details:read('details')})
+const world=surveyWith('details').world
 const mouth=(i:number,sign:number)=>frame(passages[i])(sign*(passages[i].portal!.length/2+1),0)
 const centre=(i:number)=>passages[i].p[0]
 const between=(a:Point,b:Point):Point=>[(a[0]+b[0])/2,(a[1]+b[1])/2]

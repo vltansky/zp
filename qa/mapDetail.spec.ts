@@ -1,14 +1,15 @@
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {World} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
+import {surveyCity} from './surveyCity.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const details:MapDetail[]=JSON.parse(readFileSync(new URL('../data/details.json',import.meta.url),'utf8'))
+const city:City=surveyCity
+const details:MapDetail[]=surveyWith('details').city.details!
 test('the added layer keeps mapped sources separate and preserves manual approaches',()=>{
-  const w=new World({...city,details})
+  const w=surveyWith('details').world
   assert.equal(new Set(details.map(r=>r.id)).size,details.length)
   assert.ok(details.filter(r=>r.id.startsWith('ts/')).length>150)
   // Ten permits on the river walk stood empty in August 2016 (veselyi-rodzher.md).

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {laneIntervals,paintLanes} from '../src/laneMarkings.ts'
 import type {Cell,Edge} from '../src/geography.ts'
 import type {Point,Road} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const road=(id:number,p:Point[],w=8,extra:Partial<Road>={}):Road=>({id,p,w,type:'primary',...extra})
 function edges(...roads:Road[]):Edge[]{
@@ -71,7 +71,7 @@ test('narrow residential streets omit guessed paint but retain explicit two-lane
 })
 
 test('the Sobornyi climb has two bus marks on the right and rejoins the dashed divider',()=>{
-  const roads:Road[]=JSON.parse(readFileSync('data/city.json','utf8')).roads
+  const roads:Road[]=surveyCity.roads
   const approach=roads.find(r=>r.id===163288101)!
   const {g,paths}=canvas()
   const patterns:number[][]=[]

@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,Group,Mesh,MeshStandardMaterial} from 'three'
 import {World} from '../src/geography.ts'
 import {bakeSky,pageSky,type Roof} from '../src/skyTransfer.ts'
 import {key,size} from '../src/grid.ts'
 import {terrainStep} from '../src/lawnField.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const row=size/terrainStep+1
 const wall:Roof={p:[[72,0],[84,0],[84,128],[72,128]],height:18,tint:0xff0000}
@@ -30,7 +30,7 @@ test('nearby wings shade both sides of a streaming seam identically',()=>{
 })
 
 test('real city pages share lighting at edges and upper walls regain open sky',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   const sample=(i:number)=>{
     const ground=new BufferGeometry()
     ground.setAttribute('position',new BufferAttribute(new Float32Array(row*row*3),3))
@@ -54,7 +54,7 @@ test('real city pages share lighting at edges and upper walls regain open sky',(
 })
 
 test('every populated page shares its sky transfer with adjacent populated pages',t=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   const ground=new BufferGeometry()
   ground.setAttribute('position',new BufferAttribute(new Float32Array(row*row*3),3))
   // Aim wall probes at every ground node, including both
