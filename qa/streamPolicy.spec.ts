@@ -345,3 +345,9 @@ test('resuming a detail upgrade does not grant it the budget of a missing road',
   assert.ok(drivingBudget(0,1/60,true,false)>3)
   assert.equal(drivingBudget(42,.1,true,true),16)
 })
+
+test('resuming a distant page cannot turn it into a missing road at the car',()=>{
+  assert.equal(drivingBudget(0,1/60,true,false,300),1.2)
+  assert.ok(drivingBudget(0,1/60,true,false,32)>3)
+  assert.equal(drivingBudget(42,.1,true,false,300),16)
+})

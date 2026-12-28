@@ -91,10 +91,10 @@ export const streetReach=(mobile:boolean,quality:number,scale:number)=>
 // The car can cover 4.2 m per simulation step on a slow display. A fixed
 // time slice per frame gives the loader less time per metre just when it
 // needs more. Cap catch-up work at 16 ms, even after a long suspension.
-export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=false){
+export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=false,distance=0){
   // A partially assembled upgrade gets first place in the queue, but the old
   // surface still covers the car. Reserve catch-up time for missing roads.
-  return MathUtils.clamp(Math.max(urgentRoad&&!resident?200:0,Math.abs(speed)*4)*dt,1.2,16)
+  return MathUtils.clamp(Math.max(urgentRoad&&!resident&&distance<=urgent?200:0,Math.abs(speed)*4)*dt,1.2,16)
 }
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
