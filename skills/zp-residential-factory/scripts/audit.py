@@ -57,6 +57,15 @@ def street_rows(views):
         yield dict(key=view["key"], verdict="unknown")
 
 
+OPENING_FIELDS = ("way", "edge", "floor", "x", "z", "sill", "width", "height")
+
+
+def opening_rows(model):
+    for building in model:
+        for site in building["opening_sites"]:
+            yield dict(zip(OPENING_FIELDS, [building["id"], *site], strict=True))
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -66,6 +75,7 @@ def run():
     scope.add_argument(
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
+    parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
     parser.add_argument("--labels", type=Path, nargs=2)
     args = parser.parse_args()
     out = external(args.output)
@@ -78,9 +88,12 @@ def run():
         if args.labels[0].samefile(args.labels[1]):
             parser.error("Supply independent reviews")
         first, second = (labels(p, expected) for p in args.labels)
+    command = ["node", str(SKILL / "scripts/probe.mjs")]
+    if args.openings:
+        command.append("--openings")
     model = json.loads(
         subprocess.check_output(
-            ["node", str(SKILL / "scripts/probe.mjs")],
+            command,
             cwd=ROOT,
             input=json.dumps(list(frozen)),
             text=True,
@@ -153,6 +166,8 @@ def run():
     (out / "model.json").write_text(json.dumps(model))
     (out / "views").write_text("".join(json.dumps(v) + "\n" for v in views))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    if args.openings:
+        save_csv(out / "openings.csv", opening_rows(model), OPENING_FIELDS)
     save_csv(out / "review.csv", rows)
     save_csv(
         out / "blank.csv",

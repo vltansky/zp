@@ -5,6 +5,7 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+const openings=process.argv.includes('--openings')
 const read=path=>readFileSync(path,'utf8')
 const ids=JSON.parse(read(0))
 const selected=new Set(ids)
@@ -24,7 +25,13 @@ const plugin={name:'measure',setup(bundle){
   bundle.onLoad({filter:/\/(buildings|balcony|facadeWalls|porchRoof)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
     const [pattern,replace]=hooks.get(file)
-    const source=read(path)
+    let source=read(path)
+    if(openings&&file==='facadeWalls.ts'){
+      const call='        opening(f,x,sill,width,wh,windowSeed,'
+      if(source.split(call).length!==2) throw Error('Review changed opening hook')
+      const measure='globalThis.rec.opening_sites.push([edge,j+1,f.x+x*f.u,f.z+x*f.v,sill,width,wh]);'
+      source=source.replace(call,measure+'\n'+call)
+    }
     if(source.match(pattern)?.length!==1) throw Error('Review changed measurement hook in '+file)
     measured.add(file)
     return {contents:source.replace(pattern,replace),loader:'ts'}
@@ -57,6 +64,7 @@ for(const b of w.city.buildings){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
+    ...(openings?{opening_sites:[]}:{}),
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
@@ -64,6 +72,9 @@ for(const b of w.city.buildings){
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
+  if(openings&&rec.opening_sites.some(row=>!row.every(Number.isFinite))){
+    throw Error('Invalid opening measurement for '+b.id)
+  }
   out.set(b.id,{...rec,entries:rec.sides.length})
 }
 const missing=ids.filter(id=>!out.has(id))

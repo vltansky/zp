@@ -24,6 +24,10 @@ In model.json each balcony_sites row contains the wall tangent (u, v), horizonta
 
 For an offline sensitivity check compare entries with larger_row (keep the larger long-wall count) and module_estimate (longest ring edge divided by the game’s sectionModule for the rendered floor count, rounded to the nearest integer with a minimum of one). These alternatives skip manual footprints, mapped doors, specific profiles and shopfront flags. They are count hypotheses only. Neither chooses a side, models the complete typeDoors eligibility and clearance rules, nor proves an address has a single footprint. Exclude shared addresses from per-way documentary scoring.
 
+### Compare window spacing
+
+Add `--openings` to the audit command for a fresh run. openings.csv records ordinary facade opening calls at near detail, with a zero-based footprint edge, one-based floor, horizontal centre (x, z), sill elevation, width and height in game metres. The same measurements appear in model.json under opening_sites, without the way ID. Count balcony sites separately because a balcony can own its opening. Specialized shops and bespoke window generators can bypass this hook. Compare only the span visible at the observed camera and detail level. An empty row set cannot establish a blank wall.
+
 ## Source discovery
 
 Use the variables from [the skill](SKILL.md). The commands below print search URLs offline. Add --fetch only when network access is authorized. Searches prioritize nearby cameras, not identity matches. Public queries send coordinates to the selected provider. Keep the caches local. Inspect and respect terms and image rights before viewing or storing references.

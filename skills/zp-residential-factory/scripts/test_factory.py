@@ -8,6 +8,15 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_openings(self):
+        from audit import opening_rows
+        building = dict(id=9, opening_sites=[[0, 2, 3, 4, 5, 1.6, 1.2]])
+        self.assertEqual(list(opening_rows([building, dict(id=10, opening_sites=[])])), [
+            dict(way=9, edge=0, floor=2, x=3, z=4, sill=5, width=1.6, height=1.2)
+        ])
+        with self.assertRaises(ValueError):
+            list(opening_rows([dict(id=1, opening_sites=[[0]])]))
+
     def test_sightlines(self):
         from sightlines import first_hit, screen
         ring = [[20, -1], [30, -1], [30, 1], [20, 1]]
