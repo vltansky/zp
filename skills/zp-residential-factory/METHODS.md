@@ -8,7 +8,7 @@ The frozen residential inventory at 209f568914fec0bf4f7226c23cd0bd7d7303a88b use
 
 [The probe](scripts/probe.mjs) loads the game city and details, applies floor guesses, builds one World and measures near-detail geometry with wall and water checks. Instrumentation exists only inside the in-memory esbuild bundle. Entry data are wall tangent and door center in game coordinates. Counts cover standard entry calls. Check custom hooks, shops, passages, mapped points and physical walkability separately. Balcony calls do not establish open versus enclosed stacks. The fallback can select both long edges of a rectangle because opposite edges have the same parity.
 
-The minimum-area envelope orients the long axis eastward, southward if exactly vertical. A is its clockwise normal in the east/south frame. Requested cameras lie 36 m from the center. Recheck orientation before reusing old labels after footprint edits. The key is a short hash for blinding only. Duplicate keys, end walls and irregular geometries need separate review.
+The minimum-area envelope orients the long axis eastward, southward if exactly vertical. A is its clockwise normal in the east/south frame. Requested cameras lie 36 m from the center, or between 18 and 50 m when another outline is in the way. Recheck orientation before reusing old labels after footprint edits. The key is a short hash for blinding only. Duplicate keys, end walls and irregular geometries need separate review.
 
 ## Source discovery
 

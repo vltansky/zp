@@ -1,6 +1,6 @@
 {
- "modules": ["arrivalSurface","failure","timing","freezeProbe","freezeTrace","gpuMemory","guardRules","harness","mount","passageGeometry","realismReview","servers"],
- "tools": ["arrivalPosters","baseline","evidence","gapCensus","live","run","sobornyiPassages"],
+ "modules": ["arrivalSurface","cityFacts","failure","timing","freezeProbe","freezeTrace","gpuMemory","guardRules","harness","mount","passageGeometry","realismReview","servers"],
+ "tools": ["arrivalPosters","baseline","city","evidence","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
   "welcome": {},
   "craft": {"args":["{out}"]},

@@ -128,7 +128,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
-  if(idle)await settle(page,{frames:0,glazing:false,timeout:timeout??60_000})
+  if(idle)await settle(page,{frames:0,glazing:false,flush:true,timeout:timeout??60_000})
   return page
 }
 
@@ -150,7 +150,10 @@ export async function openGame(browser,{file,base,query,hash,init,frames,idle,ti
 // Waits until streaming is idle: `frames` more frames drawn, no district pages
 // queued and, unless glazing:false, no window reflections being re-probed.
 // Two extra animation frames let the last uploaded page reach the screen.
-export async function settle(page,{frames=5,glazing=true,timeout=60_000}={}){
+// flush:true loads every waiting page at once. Streaming spreads them over about 17 frames each,
+// which at two software-drawn frames a second is five minutes. Leave it off in checks of streaming itself.
+export async function settle(page,{frames=5,glazing=true,flush=false,timeout=60_000}={}){
+  if(flush)await page.evaluate(()=>sim.district.load(Infinity))
   const start=await page.evaluate(()=>sim.stats.frames)
   await page.waitForFunction(({start,frames,glazing})=>
     sim.stats.frames>start+frames&&!sim.district.queue.length&&!(glazing&&sim.glazing.busy)&&!sim.bounce?.busy,

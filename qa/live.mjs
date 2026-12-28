@@ -45,7 +45,7 @@ async function serve(){
   const handlers={
     eval:async({expression})=>({value:await page.evaluate(expression)}),
     settle:async()=>{await settle(page);return {}},
-    jump:async({place,pose})=>{await jumpTo(page,place,pose);return page.evaluate(()=>{
+    jump:async({place,pose})=>{await jumpTo(page,place,pose,{flush:true});return page.evaluate(()=>{
       const p=sim.player,away=q=>Math.hypot(q.p[0]-p.x,q.p[1]-p.z)
       const near=sim.city.places.reduce((a,b)=>away(a)<=away(b)?a:b)
       return {pose:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch},nearest:{id:near.id,name:near.name,metres:Math.round(away(near))}}
