@@ -9,7 +9,8 @@ import {teleported} from './drive.ts'
 import {album,found} from '../album.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
-type Job=Mission|{id:'taxi';kind:'taxi';level:0;title:string}
+type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}
+const turbo:Job={id:'turbo',kind:'taxi',level:0,title:'Турбо Таксі'}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:'Таксі'}
 
 // Each game loads on its first start. The single-file build inlines them.
@@ -73,7 +74,7 @@ export function createDesk(stage:Stage){
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
       foot:circuit?[['До завдань',()=>list()]]:who?[['Усі завдання',()=>list()]]:[['Фотоальбом · '+found().length+' з '+album.length,finds]],
       body:(!who?'<button class="lapStart">'+outline(1)+'<span><b>Коло на час</b><small>Квартал Миру · 790 м · особистий рекорд</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
-        (!who&&!circuit?'<button class="taxiStart"><b>Таксі</b><span>3 поїздки · чайові　›</span></button><button class="cup"><b>Кубок Запоріжжя</b><span>Перегони · '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>Таксі</b><span>3 поїздки · чайові　›</span></button><button class="turboStart"><b>Турбо Таксі</b><span>90 с · серії ×5　›</span></button></div><button class="cup"><b>Кубок Запоріжжя</b><span>Перегони · '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>з '+money(sum)+' · '+book.total+' з '+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.</p>')+
         '<ol>'+shown.map(m=>{
@@ -85,6 +86,8 @@ export function createDesk(stage:Stage){
     if(lap)lap.onclick=()=>void trialStart()
     const cab=dlg.querySelector<HTMLButtonElement>('.taxiStart')
     if(cab)cab.onclick=()=>void taxiBrief(cab)
+    const fast=dlg.querySelector<HTMLButtonElement>('.turboStart')
+    if(fast)fast.onclick=()=>void taxiBrief(fast,turbo)
     const banner=dlg.querySelector<HTMLButtonElement>('.cup')
     if(banner)banner.onclick=()=>list(undefined,true)
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
@@ -112,15 +115,16 @@ export function createDesk(stage:Stage){
         '<p class="help">'+esc(game.help(stage.touch,m.level))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
       foot:[['Почати',()=>start(m,game)],[met?'Усі завдання':'До списку',menuFor(m)]]})
   }
-  async function taxiBrief(button:HTMLButtonElement){
+  async function taxiBrief(button:HTMLButtonElement,job:Job=taxi){
     try{
-      const {game,best}=await import('./taxiRun.ts')
+      const arcade=job.id==='turbo'
+      const {game,best}=arcade?await import('./turboRun.ts'):await import('./taxiRun.ts')
       if(!dlg.open||!button.isConnected)return
       const record=best()
-      page({eyebrow:'Міська служба',title:taxi.title,back:menuFor(taxi),
-        lead:record?'Найкраща зміна · '+money(record):'Перша зміна · три пасажири без обмеження часу',
+      page({eyebrow:arcade?'Аркада · 90 с':'Міська служба',title:job.title,back:menuFor(job),
+        lead:record?'Найкраща зміна · '+money(record):arcade?'Необмежена кількість поїздок · бонус за кожну висадку':'Перша зміна · три пасажири без обмеження часу',
         body:rules(game.goals(0))+'<p class="help">'+esc(game.help(stage.touch,0))+'</p>',
-        foot:[['Почати зміну',()=>start(taxi,game)],['До списку',menuFor(taxi)]]})
+        foot:[['Почати зміну',()=>start(job,game)],['До списку',menuFor(job)]]})
     }catch(error){telemetry?.fault('games',error);stage.toast('Не вдалося завантажити гру. Перевірте з’єднання')}
   }
   async function trialStart(){

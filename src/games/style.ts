@@ -146,11 +146,20 @@ export const style=`
 .taxi #gameHud .meters>div{display:flex;flex-wrap:wrap;justify-content:space-between}
 .taxi #gameHud .meters i{width:100%}
 .taxi:not(.touchUi) #gameTip{bottom:calc(var(--pad) + 52px)}
-#gameDesk .taxiStart{display:flex;justify-content:space-between;width:calc(100% - 32px);margin:10px auto 0;background:#ffc640;color:#201807;border-radius:10px;padding:11px 14px}
+#gameDesk .cabList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 16px 0}
+#gameDesk .cabList button{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#ffc640;color:#201807;border-radius:10px;padding:11px 14px}
+#gameDesk .cabList .turboStart{background:#52efdd;color:#002e2d}
+#gameDesk .turboStart:hover{background:#86fff2}
+#gameDesk .turboStart b{font-style:italic}
+#gameDesk .turboStart b:before{content:'»';font-size:1.45rem;line-height:.6;margin-right:8px}
+.turbo #gameHud{--accent:#52efdd}
+.turbo #gameHud .clock:not(.low){color:var(--accent)}
+.turbo #gameHud .line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:660px){#gameDesk .cabList button{flex-direction:column;padding:10px 4px}#gameDesk .cabList b:before{display:none}}
 #gameDesk .taxiStart:hover{background:#ffda71}
 #gameDesk .taxiStart b{display:flex;align-items:center;gap:14px}
 #gameDesk .taxiStart b:before{content:'';width:38px;height:16px;background:repeating-conic-gradient(#201807 0 25%,transparent 0 50%) 0 0/16px 16px}
-#gameDesk .taxiStart span{font-size:.84rem}
+#gameDesk .cabList span{font-size:.84rem}
 #gameDesk .lapStart{display:flex;justify-content:flex-start;width:calc(100% - 32px);margin:14px auto 0;text-align:left;background:#123740;border:1px solid #54e4ee69;border-radius:10px;padding:10px 14px;gap:14px}
 #gameDesk .lapStart:hover{background:#1a4851}
 #gameDesk .lapStart span{flex:1}

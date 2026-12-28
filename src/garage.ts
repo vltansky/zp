@@ -1,3 +1,4 @@
+import {launchHeight} from './games/launch.ts'
 import {resumeLater} from './startupWork.ts'
 import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
 import {coachwork} from './coachwork.ts'
@@ -188,7 +189,7 @@ function createGarageController(
       const ride=p.roadContact.suspension
       const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)+ride.pitch
       const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
-      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)+(launchHeight.get(p)??0)
       const {twist}=support
       if(driven)lights.frame(p,pitch,bank)
       lights.group.position.y=height

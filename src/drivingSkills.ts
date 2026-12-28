@@ -9,7 +9,7 @@ const recordKey='zp-driving-best'
 // Relative motion over the last frame, sampled against the same rounded
 // footprints as traffic collisions. At 30 fps oncoming cars can move several
 // metres relative to the driver. A close pass must clear the rear bumper too.
-class Passes{
+export class Passes{
   private seen=new WeakMap<Motorist,Encounter>()
   private frame=0
   check(p:Player,road:Road,dt:number){
