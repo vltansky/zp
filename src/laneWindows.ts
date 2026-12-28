@@ -120,6 +120,10 @@ function casement(f:Face,x:number,y:number,w:number,h:number,level:number){
   }
 }
 
+// The bay with the white balcony has two narrow windows instead of one, both on
+// the ground floor and under the eaves (Street View, July 2015).
+export const pair={offset:.74,width:.83}
+
 export function laneWindows(f:Face,x:number,y:number,rise:number){
   casement(f,x,y+1.707,1.37,1.511,0)
   casement(f,x,y+rise+1.38,1.38,1.773,1)

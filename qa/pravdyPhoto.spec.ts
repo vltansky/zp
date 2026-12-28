@@ -15,10 +15,11 @@ const bundle=await build({stdin:{contents:`
   export {planting} from './src/beds.ts'
   export {porch} from './src/terrace.ts'
   export {place} from './src/places/pravdy6.ts'
+  export {pair} from './src/laneWindows.ts'
   export {homeFace} from './src/house.ts'
   export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},bundle:true,
   write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,place,homeFace,buildBuildings,planting,porch}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {Face,batches,place,homeFace,buildBuildings,planting,porch,pair}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 
 // Find similar paired wings independently of the rendering profiles and
 // address spelling. The sides come from the OSM outline, in either direction.
@@ -34,6 +35,8 @@ const length=distance(a,b),u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
 const arch=2.2+(length-4.4)/3
 const windowAt=arch+(length-4.4)/12
 const lane:Batches=batches()
+// The July 2015 view: a shelf under the left of the two windows over the balcony.
+const shelfAt=length/2-pair.offset
 homeFace(new Face(a,b,lane),0,3.55,()=>0)
 
 function panels(batch:Batches['plain'],origin=a,dx0=u,dz0=v){
@@ -85,12 +88,12 @@ test('all matching L blocks render once per level and retain their physical wall
       }
       // Check two distinct irises at the expected spacing without assuming
       // the same tessellation on the fine and distant meshes.
-      for(const center of [.089,.165]){
-        const iris=eyes.map(([along])=>along-length/2-center).filter(d=>Math.abs(d)<.025)
+      for(const center of [-.231,-.155]){
+        const iris=eyes.map(([along])=>along-shelfAt-center).filter(d=>Math.abs(d)<.025)
         assert.ok(Math.min(...iris)<-.012&&Math.max(...iris)>.012,`iris ${center} LOD ${lod}`)
       }
       for(const [along,outward] of eyes){
-        assert.ok(Math.abs(along-length/2-.127)<.067&&outward>.52&&outward<.59)
+        assert.ok(Math.abs(along-shelfAt+.193)<.067&&outward>.52&&outward<.59)
         assert.equal(world.wall(a[0]+along*u-outward*v,a[1]+along*v+outward*u,.1),false)
       }
     }
@@ -107,7 +110,7 @@ test('the tabby rests both paws over the lip and retains its tufted silhouette w
     const paws=[false,false],ears=[false,false]
     for(let i=0;i<p.length;i+=3){
       const x=p[i]-a[0],z=p[i+2]-a[1],d=z*u-x*v
-      const offset=x*u+z*v-length/2,h=p[i+1]-8.49
+      const offset=x*u+z*v-shelfAt+.32,h=p[i+1]-8.49
       if(d>.59&&h<0&&h>-.025&&offset>.05&&offset<.25)paws[Number(offset>.15)]=true
       if(d>.4&&h>.437&&h<.49)ears[Number(offset>.14)]=true
     }
@@ -136,12 +139,31 @@ test('the lane has a rendered base, deep lower grille and distinct upper timber 
   assert.ok(stack.some(t=>t.y>1.3&&t.y<2&&t.h>1.36&&t.w<.11&&t.d>.16))
 })
 
-test('the window-box bay has a raised casement above the enclosed balcony',()=>{
-  const panes=panels(lane.glass).filter(t=>Math.abs(t.x-length/2)<.02&&t.y>8)
-  assert.equal(panes.length,1)
-  assert.ok(Math.abs(panes[0].y-8.48)<.001)
-  const rail=panels(lane.plain).some(t=>Math.abs(t.x-length/2)<.1&&t.d>.27&&t.y>8&&t.y<10)
-  assert.equal(rail,false)
+test('the bay over the white balcony has two narrow windows aligned with the pair below',()=>{
+  const column=(low:number,high:number)=>panels(lane.glass)
+    .filter(t=>Math.abs(t.x-length/2)<1.3&&t.y>low&&t.y<high&&t.d<.1).sort((a,b)=>a.x-b.x)
+  const upper=column(8,10),lower=column(1.4,2.5)
+  assert.equal(upper.length,2)
+  assert.equal(lower.length,2)
+  for(const [i,pane] of upper.entries()){
+    assert.ok(Math.abs(pane.x-lower[i].x)<.02)
+    assert.ok(Math.abs(pane.y-8.48)<.001&&pane.w<.9)
+  }
+})
+
+test('the iron shelf hangs under the left window only and stays clear of the right one',()=>{
+  const [,hooks]=[...place.buildings][0]
+  const mesh:Batches=batches()
+  hooks.facade({b:mesh,building:home,ring:[a,b],y:0,top:11.31,lod:0})
+  const rows=panels(mesh.plain)
+  const board=rows.filter(t=>t.d>.54&&t.w>.9&&t.h>.08&&t.red>t.blue)
+  assert.equal(board.length,1)
+  assert.ok(Math.abs(board[0].x-shelfAt)<.01&&board[0].y+board[0].h<8.5)
+  const p=mesh.plain.positions
+  for(let i=0;i<p.length;i+=3){
+    const along=(p[i]-a[0])*u+(p[i+2]-a[1])*v
+    assert.ok(along<length/2+pair.offset-pair.width/2-.1)
+  }
 })
 
 test('a curved reveal cannot sample the wall light atlas on only half its corners',()=>{
