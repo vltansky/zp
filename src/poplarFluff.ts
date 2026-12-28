@@ -51,14 +51,16 @@ function deposits(map:T.Texture){
 
 function airborne(map:T.Texture){
   const shape=new T.BufferGeometry(),roll=random(19453)
-  const position=new T.BufferAttribute(new Float32Array((floating+bursts)*3),3).setUsage(T.DynamicDrawUsage)
-  const style=new T.BufferAttribute(new Float32Array((floating+bursts)*2),2).setUsage(T.DynamicDrawUsage)
+  // Pack the ambient box at submillimetre resolution. Wakes use camera-relative
+  // coordinates so even a distant district fits in the same 16-bit attribute.
+  const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*3),3,true).setUsage(T.DynamicDrawUsage)
+  const style=new T.BufferAttribute(new Uint16Array((floating+bursts)*2),2,true).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<floating;i++){
     // Preserve the foreground sequence. Tiny seeds occupy a deeper volume,
     // fading in beyond arm’s reach instead of enlarging into nearby flakes.
     const fine=i>=foreground,span=fine?38:24
-    position.setXYZ(i,roll()*span,roll()*(fine?15:9),roll()*span)
-    style.setXY(i,roll(),fine?-2:-1)
+    position.setXYZ(i,roll()*span/38,roll()*(fine?15:9)/38,roll()*span/38)
+    style.setXY(i,roll(),0)
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
   const uniforms={shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
@@ -75,10 +77,11 @@ function airborne(map:T.Texture){
       varying vec3 spin;
       void main(){
         float seed=style.x,phase=seed*121.,t=clock;
-        vec3 p=position;
+        bool ambient=gl_VertexID<${floating};
+        bool fine=ambient&&gl_VertexID>=${foreground};
+        vec3 p=ambient?position*38.:cameraPosition+(position-.5)*80.;
         float alpha=style.y;
-        bool fine=alpha< -1.5;
-        if(alpha<0.){
+        if(ambient){
           // Wrap in world space so walking past a seed never drags it along.
           vec3 box=fine?vec3(38.,15.,38.):vec3(24.,9.,24.);
           p.xz+=wind*t*(.63+.17*seed);
@@ -249,7 +252,12 @@ export function poplarFluff(world:World){
       if(t>=1)continue
       const arc=Math.sin(t*Math.PI),turn=t*(6+s.seed*5),lift=s.power*arc
       const along=s.power*(1-Math.exp(-5*t))*3,curl=s.side*lift*(.9-Math.cos(turn))
-      position.setXYZ(n,s.x+s.u*along-s.v*curl+wind[0]*t,s.y+.04+lift*(1.45+.48*Math.sin(turn)),s.z+s.v*along+s.u*curl+wind[1]*t)
+      const x=s.x+s.u*along-s.v*curl+wind[0]*t-eye.x
+      const y=s.y+.04+lift*(1.45+.48*Math.sin(turn))-eye.y
+      const z=s.z+s.v*along+s.u*curl+wind[1]*t-eye.z
+      // A teleport can put an old wake beyond the packed range.
+      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>=40)continue
+      position.setXYZ(n,.5+x/80,.5+y/80,.5+z/80)
       style.setXY(n++,s.seed,Math.min(1,(1-t)*3))
     }
     mesh.geometry.setDrawRange(0,n)
