@@ -1,3 +1,4 @@
+import cameras from './cameras.json' with {type:'json'}
 import stalevarivViews from './stalevarivCafeViews.json' with {type:'json'}
 import reveals from './revealViews.json' with {type:'json'}
 import shoreViews from './shoreViews.json' with {type:'json'}
@@ -56,8 +57,11 @@ await withBrowser(async browser=>{
     if(id==='home'){
       await page.keyboard.press('Shift+m')
       await page.locator('#places').waitFor()
-      assert.equal(await page.locator('#list button').count(),23)
+      assert.equal(await page.locator('#list button').count(),cameras.length)
       await page.keyboard.press('Escape')
+      // The menu gesture starts both audio imports. Navigating before they
+      // complete aborts valid asset requests and masks real network failures.
+      await page.waitForFunction(()=>!!sim.ui.ambience&&!!sim.ui.engine)
     }
   }
   // Smoke-test each street entrance here. The full reverse and night

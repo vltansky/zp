@@ -1,3 +1,4 @@
+import cameras from './cameras.json' with {type:'json'}
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -69,7 +70,7 @@ await withBrowser(async browser=>{
       assert.notEqual(state.cx,1380)
       assert.ok(state.goal)
     }
-    assert.equal(await page.locator('#list button').count(),23)
+    assert.equal(await page.locator('#list button').count(),cameras.length)
     const clicked=await canvas.evaluate(c=>{
       const a=sim.ui.atlas,place=a.city.places.find(p=>p.id==='dovzhenko')
       Object.assign(a,{cx:place.p[0],cz:place.p[1],zoom:1.24})

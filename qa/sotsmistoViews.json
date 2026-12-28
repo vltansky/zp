@@ -1,4 +1,6 @@
 [
+  {"id":"rh-inside","place":"round-house","from":[129.85,-937.4,1.65],"at":[129.4,-945,1.65]},
+  {"id":"rh-step","place":"round-house","from":[119,-955,1.65],"at":[128,-957,1.55]},
   {"id":"rh-court","place":"round-house","from":[30,-955,1.7],"at":[115,-918,8]},
   {"id":"rh-gallery","place":"round-house","from":[116,-969,1.7],"at":[124,-953,3]},
   {"id":"rh-outer","place":"round-house","from":[172,-937,1.7],"at":[130,-930,9]},

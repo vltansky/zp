@@ -79,6 +79,7 @@ import {planSupports} from './trolleySupports.ts'
 import {gardenRails} from './frontGardens.ts'
 import type {GardenPatch,LowCover,TreeRow} from './treeSurvey.ts'
 import {councilGround,planterBlocked} from './civicPlan.ts'
+import {roundHouseId,inGallery,galleryRise} from './roundGallery.ts'
 import {aristokratBlocked,aristokratId} from './aristokratPlan.ts'
 import {casterMargin} from './groundShade.ts'
 import {riverGranite} from './riverGranite.ts'
@@ -817,6 +818,9 @@ export class World {
       if(bridge!==undefined)return bridge
     }
     const cell=this.near(x,z)
+    if(x>0&&x<133&&z> -1006&&z< -868){
+      for(const b of cell.walls)if(b.id===roundHouseId)y+=galleryRise(b.p,x,z)
+    }
     const rails=cell.railEdges
     if(rails&&previous!==undefined)y=Math.max(y,railFloor(this,rails,x,z,previous))
     const crossing=this.crossingAt(x,z,cell)
@@ -1089,6 +1093,7 @@ export class World {
         if(w.id===palaceId&&palaceDoor(x,z,radius))return true
         // The pavilion's passage and open colonnade stay walkable.
         if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
+        if(w.id===roundHouseId&&(cameraY===undefined||cameraY<this.height(x,z)+3)&&inGallery(w.p,x,z,radius))continue
         const arch=courtArches.get(w)
         if(arch){
           if(arch.grand&&steelBlocked(arch,x,z,radius))return true
