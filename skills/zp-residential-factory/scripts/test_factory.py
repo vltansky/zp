@@ -1,8 +1,8 @@
 import unittest
 import tempfile
 from pathlib import Path
-from audit import external, freeze, ROOT, SKILL
-from archives import query, parse
+from audit import external, freeze, ROOT, SKILL, save_csv, street_rows, STREET_FIELDS
+from archives import query, parse, describe
 from views import cameras, key
 from score import counts, labels, review
 
@@ -23,6 +23,39 @@ class Factory(unittest.TestCase):
     def test_readonly(self):
         with self.assertRaises(ValueError):
             external(ROOT / "foo")
+
+    def test_all_groups(self):
+        rows = freeze(SKILL / "baseline/groups.csv", None)
+        self.assertEqual(len(rows), 393)
+        self.assertEqual({int(r["group"]) for r in rows.values()}, set(range(1, 21)))
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "overlap.csv"
+            path.write_text("group,way\n1,42\n2,42\n")
+            with self.assertRaises(ValueError):
+                freeze(path, None)
+
+    def test_no_safe_cameras(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "street.csv"
+            save_csv(path, street_rows([]), STREET_FIELDS)
+            self.assertEqual(path.read_text().splitlines(), [",".join(STREET_FIELDS)])
+
+    def test_external_markers(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            marker = root / ".git"
+            marker.mkdir()
+            self.assertEqual(external(root / "scratch"), root / "scratch")
+            with self.assertRaises(ValueError):
+                external(marker / "scratch")
+            (marker / "HEAD").touch()
+            with self.assertRaises(ValueError):
+                external(root / "scratch")
+            nested = root / "nested"
+            nested.mkdir()
+            (nested / ".git").write_text("gitdir: elsewhere")
+            with self.assertRaises(ValueError):
+                external(nested / "scratch")
 
     def test_unknown(self):
         self.assertEqual(review(3, 3, "?", "?"), "uncertain")
@@ -53,6 +86,11 @@ class Factory(unittest.TestCase):
             f.write_text("key,access\na,A\na,A\n")
             with self.assertRaises(ValueError):
                 labels(f, {"a"})
+
+    def test_deleted_metadata(self):
+        result = dict(status="partial", items=[{"status": "deleted"}, {}])
+        self.assertEqual(describe(result), "partial 2 (1 marked deleted)")
+        self.assertEqual(describe(dict(status="ok", items=[])), "ok 0")
 
     def test_partial(self):
         self.assertEqual(

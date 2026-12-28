@@ -10,6 +10,18 @@ The frozen residential inventory at 209f568914fec0bf4f7226c23cd0bd7d7303a88b use
 
 The minimum-area envelope orients the long axis eastward, southward if exactly vertical. A is its clockwise normal in the east/south frame. Requested cameras lie 36 m from the center. Recheck orientation before reusing old labels after footprint edits. The key is a short hash for blinding only. Duplicate keys, end walls and irregular geometries need separate review.
 
+## Full inventory
+
+Run all groups in one World with a new external output directory.
+
+```sh
+python3 -B "$S/scripts/audit.py" "$W/city" --all
+```
+
+The group column preserves family membership. Duplicate IDs or blind keys across groups stop the run. For manual geometry, retain the raw standard entry call total in entries but leave entries_A and entries_B blank. An inventory with no safe cameras gets a header-only street.csv.
+
+In model.json each balcony_sites row contains the wall tangent (u, v), horizontal game position (x, z), base elevation and the renderer’s enclosed flag. In review.csv enclosed counts those flags. These are standard apartment balcony calls only. They do not measure actual glazing or historical condition. Archive counts include raw records marked deleted by providers. The report shows their number separately. A nearby record, even if accessible, requires identity and camera checks.
+
 ## Source discovery
 
 Use the variables from [the skill](SKILL.md). The commands below print search URLs offline. Add --fetch only when network access is authorized. Searches prioritize nearby cameras, not identity matches. Public queries send coordinates to the selected provider. Keep the caches local. Inspect and respect terms and image rights before viewing or storing references.

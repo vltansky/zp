@@ -16,38 +16,62 @@ ROOT = SKILL.parents[1]
 
 def external(directory):
     p = directory.resolve()
-    if any((a / ".git").exists() for a in [p, *p.parents]):
+    # Managed sandboxes can mount empty .git directories above the workspace.
+    # Reject real repositories, worktree pointers and nonempty metadata.
+    markers = (a / ".git" for a in [p, *p.parents])
+    if ".git" in p.parts or any(
+        m.is_symlink() or (m.exists() and (not m.is_dir() or any(m.iterdir())))
+        for m in markers
+    ):
         raise ValueError("Use an output directory outside Git")
     return p
 
 
 def freeze(path, group):
     with path.open(encoding="utf-8-sig") as stream:
-        records = [r for r in csv.DictReader(stream) if int(r["group"]) == group]
+        records = [
+            r for r in csv.DictReader(stream)
+            if group is None or int(r["group"]) == group
+        ]
     ids = [int(r["way"]) for r in records]
     if not ids or len(ids) != len(set(map(key, ids))) or min(ids) <= 0:
         raise ValueError("Empty group, duplicate way or blind key collision")
     return dict(zip(ids, records))
 
 
-def save_csv(path, rows):
+def save_csv(path, rows, fields=None):
     with path.open("x", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+        writer = csv.DictWriter(stream, fieldnames=fields or rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+
+
+STREET_FIELDS = (
+    "key", "url", "provider", "rights", "date", "camera", "visible_span",
+    "occlusion", "doors_visible", "balconies", "landmarks", "verdict", "second_source",
+)
+
+
+def street_rows(views):
+    for view in views:
+        yield dict(key=view["key"], verdict="unknown")
 
 
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--inventory", type=Path, default=SKILL / "baseline/groups.csv")
-    parser.add_argument("--group", type=int, default=1)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--group", type=int, default=1)
+    scope.add_argument(
+        "--all", action="store_true", help="Probe every inventory group in one World"
+    )
     parser.add_argument("--labels", type=Path, nargs=2)
     args = parser.parse_args()
     out = external(args.output)
     if out.exists():
         parser.error("Choose a new directory for this run")
-    frozen = freeze(args.inventory, args.group)
+    frozen = freeze(args.inventory, None if args.all else args.group)
     expected = set(map(key, frozen))
     first = second = dict.fromkeys(expected, "?")
     if args.labels:
@@ -84,6 +108,7 @@ def run():
             print(way, error, file=sys.stderr)
         rows.append(
             dict(
+                group=prior["group"],
                 way=way,
                 key=k,
                 address=prior.get("address", ""),
@@ -91,6 +116,8 @@ def run():
                 entries_B=c,
                 baseline_entries=prior.get("entries", ""),
                 balconies=b["bal"],
+                enclosed=sum(site[-1] for site in b["balcony_sites"]),
+                entries=b["entries"],
                 baseline_balconies=prior.get("balconies", ""),
                 plan=" ".join(b["plan"]),
                 mapped=b["mapped"],
@@ -110,7 +137,7 @@ def run():
     summary = dict(
         revision=git("rev-parse", "HEAD"),
         dirty=bool(git("status", "--porcelain")),
-        group=args.group,
+        group="all" if args.all else args.group,
         buildings=len(rows),
         both=sum(bool(r["entries_A"] and r["entries_B"]) for r in rows),
         labels_used=bool(args.labels),
@@ -126,27 +153,7 @@ def run():
         out / "blank.csv",
         [dict(key=k, access="?", reason="") for k in sorted(expected)],
     )
-    save_csv(
-        out / "street.csv",
-        [
-            dict(
-                key=v["key"],
-                url="",
-                provider="",
-                rights="",
-                date="",
-                camera="",
-                visible_span="",
-                occlusion="",
-                doors_visible="",
-                balconies="",
-                landmarks="",
-                verdict="unknown",
-                second_source="",
-            )
-            for v in views
-        ],
-    )
+    save_csv(out / "street.csv", street_rows(views), STREET_FIELDS)
     print(json.dumps(summary))
 
 

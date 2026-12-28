@@ -16,7 +16,7 @@ const hooks=new Map([
   ['buildings.ts',[/^    facadeWalls\(\{/gm,'    globalThis.rec.shared=true;facadeWalls({']],
   ['facadeWalls.ts',[/else entry\(f,entryX,ground,1\.6,idx,form,faces\)/g,
     'else {globalThis.rec.sides.push([f.u,f.v,f.x+f.u*entryX,f.z+f.v*entryX]);entry(f,entryX,ground,1.6,idx,form,faces)}']],
-  ['balcony.ts',[/^export function apartmentBalcony.*\{$/gm,'$&\n globalThis.rec.bal++;if(finish)globalThis.rec.finish++;']],
+  ['balcony.ts',[/^  const enclosed=finish.*$/gm,'$&\n globalThis.rec.balcony_sites.push([f.u,f.v,f.x+x*f.u,f.z+x*f.v,y,enclosed]);globalThis.rec.bal++;if(finish)globalThis.rec.finish++;']],
   ['porchRoof.ts',[/^export function porchRoof.*\{$/gm,'$&\n globalThis.rec.forms.push(form);']]
 ])
 const measured=new Set()
@@ -58,7 +58,7 @@ for(const b of w.city.buildings){
     id:b.id,p:b.p,n:style.levels,type:style.type,num:b.number,mat:b.material,
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
-    plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],bal:0,finish:0,shared:false
+    plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
   }
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
   mesh.traverse(m=>m.geometry?.dispose())
