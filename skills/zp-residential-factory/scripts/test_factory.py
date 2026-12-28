@@ -8,6 +8,36 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_transfer(self):
+        from transfer import compare
+        rows = {str(i): dict(group="1", floors="5", entries="6",
+                             module_estimate="3", lat="47.8", lon=str(35+i/100))
+                for i in range(10)}
+        docs = {w: dict(document_count="4", document_url="https://example.org")
+                for w in rows}
+        docs["0"]["document_count"] = "3"
+        rows["1"]["floors"] = "9"
+        rows["2"]["group"] = "2"
+        rows["3"]["module_estimate"] = ""
+        rows["4"]["lon"] = "35.001"
+        output = compare(rows, docs, 500)
+        self.assertEqual(output[0]["peers"], 5)
+        self.assertEqual(output[0]["peer_vote"], 4)
+        self.assertEqual(output[0]["comparison"], "different")
+        self.assertEqual(output[3]["comparison"], "ineligible")
+        del docs["5"]
+        output = compare(rows, docs, 500)
+        self.assertEqual(output[0]["peer_vote"], "")
+        self.assertEqual(output[0]["comparison"], "equal")
+        self.assertEqual(output[5]["comparison"], "unknown")
+
+    def test_transfer_rejects_invalid_references(self):
+        from transfer import compare
+        with self.assertRaises(ValueError):
+            compare({}, {"2": {}}, 500)
+        with self.assertRaises(ValueError):
+            compare({"2": {}}, {"2": dict(document_count="4", document_url="")}, 500)
+
     def test_frozen_group(self):
         g = freeze(SKILL / "baseline/groups.csv", 1)
         self.assertEqual(len(g), 47)

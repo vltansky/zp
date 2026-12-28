@@ -54,3 +54,13 @@ The historical baseline had 19 dual-wall blocks, 23 single-wall triples and five
 [Prior source ledger](baseline/sources.csv) records all 47 cases. PastVu links and KartaView frame IDs are nearby candidates only. Initial Google street probes were empty at the tested points. Commons was incomplete. No block had complete independent street proof for both walls. Трегубенка 17 and Перемоги 95Б have conflicting totals relative to ZP. The former's 2017 courtyard report is cited twice in local documentation but represents one source. Дмитра Донцова 10 is a separate storefront lead.
 
 For exact counts require continuous ground-level coverage of both walls, clear identity, period evidence and independent corroboration. Record renovations and temporal uncertainty. Classify each wall as unknown, partial, supported or contradicted. Report any verified discrepancy separately from a fully reconstructed block. Match predictions to independently visible stair bays once each. Calculate precision as TP/(TP+FP) and recall as TP/(TP+FN) only for observable bays and report denominators. No scorable observations means unknown. Preserve negative results and list the next missing view.
+
+### Geographic sensitivity of count estimates
+
+After freezing the comparison totals, supply an external CSV with unique way, document_count and document_url columns. Use only unambiguous building totals. Leave uncertain counts blank or omit their rows. Keep the evidence and output outside Git.
+
+```sh
+python3 -B "$S/scripts/transfer.py" "$W/run" "$W/evidence.csv" "$W/transfer.csv" --radius 500
+```
+
+This preserves every review row. Among buildings eligible for module_estimate, exclude the target and peers within the chosen metres using a local planar approximation. Require the same inventory group and rendered floor count. Use a count only if at least five documented peers remain and at least 75% agree. Otherwise keep the section estimate. Repeat with larger radii and fresh output filenames. Inspect broken baseline matches as well as gains. Shared document sources and similar developments can correlate errors even across districts. These are exploratory count comparisons. They cannot validate a wall, date or physical bay.
