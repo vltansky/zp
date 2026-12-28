@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сверка места</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1680px;background:#f6f5ef;color:#183a36;font:15px/1.45 system-ui;padding:24px 3vw}
+header,nav,.row,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,footer{justify-content:space-between}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(22px,2vw,32px);letter-spacing:-.04em}
+h2{font-size:19px}nav{margin:16px 0}a{color:#156558}
+button{font:inherit;color:inherit;border:1px solid #bccac2;background:white;border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:#157965}button[aria-pressed=true],#save{color:white;background:#145b50;border-color:#145b50}
+button:disabled{opacity:.45;cursor:default}
+main{display:grid;grid-template-columns:minmax(300px,35%) 1fr;gap:22px}
+aside,section{min-width:0}aside{display:grid;align-content:start;gap:12px}
+canvas{width:100%;aspect-ratio:1.24;background:#e9ede4;border:1px solid #ced7ce;border-radius:10px}
+#readout{font-variant-numeric:tabular-nums;background:#e1ede7;padding:12px;border-radius:8px;white-space:pre-line}
+small,footer,figcaption{color:#516863;font-size:13px}
+#views{margin:0 0 12px}
+#frame{position:relative;display:grid;background:#dfE6dd;border-radius:8px;overflow:hidden}
+img{display:block;width:100%;border-radius:7px}
+#photo{max-height:48vh;object-fit:contain;width:auto;max-width:100%;margin:auto}
+#frame[hidden],img[hidden],#pin[hidden]{display:none}
+#pin{position:absolute;width:19px;height:19px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #af351e;background:#f3583280;transform:translate(-50%,-50%);pointer-events:none}
+#pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
+figcaption{margin-bottom:5px;font-weight:600}
+#credit{margin-top:8px;overflow-wrap:anywhere}
+footer{margin-top:18px;border-top:1px solid #d6dcd4;padding-top:10px}
+@media(max-width:780px){main{grid-template-columns:1fr}canvas{max-height:290px}body{padding:14px}#photo{max-height:none}}
+</style>
+<header><h1></h1><button id="save">Скачать разметку</button></header>
+<nav id="objects" aria-label="Объекты"></nav>
+<main>
+<aside>
+<div class="row"><h2 id="title"></h2><small id="confidence"></small></div>
+<canvas aria-label="Вид сверху, север вверху"></canvas>
+<div id="readout" aria-live="polite"></div>
+<p id="note"></p>
+<small>Зелёная точка — игра. Оранжевые лучи — отметки на фото. Ромб — расчётная позиция, круг — чувствительность к 1°.</small>
+</aside>
+<section>
+<nav id="views" aria-label="Ракурсы"></nav>
+<div id="frame"><img id="photo" alt="Исходное фото"><span id="pin" hidden></span></div>
+<div class="row" id="credit"><a id="source" target="_blank" rel="noreferrer"></a><small id="date"></small></div>
+<div class="row"><small id="hint"></small><button id="clear">Убрать отметку</button><button id="reset">Вернуть исходную</button></div>
+<div id="pair"></div>
+</section>
+</main>
+<footer><span>Координаты в метрах · X на восток · Z на юг</span><span id="hash"></span></footer>
+<script type="module">
+/*MODEL*/
+const {survey,photos,before,current,sha256,base,roads,blocks}=/*PAYLOAD*/
+const $=id=>document.getElementById(id)
+const {views,objects}=survey
+const repeat=Boolean(base&&base===sha256)
+const original=structuredClone(objects)
+let i=0,j=0
+const index=new Map(views.map((v,k)=>[v.pose.id,k]))
+const canvas=document.querySelector('canvas')
+const fmt=n=>n.toFixed(1),xy=p=>p.map(fmt).join(' / ')
+document.title=document.querySelector('h1').textContent=survey.title
+$('hash').textContent=[base,sha256].filter(Boolean).map(h=>h.slice(0,12)).join(' → ')||'Без снимков игры'
+function tabs(id,names,selected,change){
+  $(id).replaceChildren(...names.map((name,k)=>{
+    const b=document.createElement('button')
+    b.textContent=name;b.setAttribute('aria-pressed',String(k===selected))
+    b.onclick=()=>{change(k);show();$(id).children[k].focus({preventScroll:true})}
+    return b
+  }))
+}
+function draw(){
+  const {marks,game}=objects[i],mark=marks[j],v=views[index.get(mark.view)]
+  const rays=marks.flatMap(m=>{
+    const c=views[index.get(m.view)].camera
+    return c&&m.uv?[{...c,heading:bearing(c,m.uv),active:m===mark}]:[]
+  })
+  const {point,count,spread}=solve(rays)
+  const camera=v.camera??v.pose
+  const sites=[game,[camera.x,camera.z],...rays.map(r=>[r.x,r.z])]
+  if(point)sites.push(point)
+  const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio
+  canvas.width=w*d;canvas.height=h*d
+  const ctx=canvas.getContext('2d')
+  ctx.scale(d,d)
+  const xs=sites.map(p=>p[0]),zs=sites.map(p=>p[1])
+  const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs)
+  const s=Math.min((w-76)/Math.max(15,r-l),(h-76)/Math.max(15,b-t))
+  const screen=([x,z])=>[w/2+(x-(l+r)/2)*s,h/2+(z-(t+b)/2)*s]
+  function path(points,color,width,fill=false){
+    ctx.beginPath()
+    for(const p of points)ctx.lineTo(...screen(p))
+    ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=width
+    if(fill)ctx.fill()
+    else ctx.stroke()
+  }
+  for(const p of blocks)path(p,'#c4cec2',1,true)
+  for(const road of roads)path(road.p,'#fff',Math.max(1,s*(road.w||2)))
+  const green='#116252',orange='#b8431a'
+  const label=(p,text,color)=>{const [x,y]=screen(p);ctx.fillStyle=color;ctx.fillText(text,x+8,y-7)}
+  ctx.font='bold 12px system-ui'
+  if(point){
+    ctx.beginPath();ctx.arc(...screen(point),s*spread,0,2*Math.PI)
+    ctx.fillStyle='#efb27170';ctx.fill()
+    ctx.strokeStyle=orange;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([])
+  }
+  for(const a of rays){
+    const angle=a.heading*rad,dist=2*Math.hypot(w,h)/s
+    path([[a.x,a.z],[a.x+dist*Math.sin(angle),a.z-dist*Math.cos(angle)]],a.active?orange:'#dc8c63',a.active?3:1.6)
+  }
+  for(const a of [...rays,camera]){
+    const p=[a.x,a.z]
+    ctx.fillStyle=a===camera?'#1a3741':'#647878'
+    ctx.beginPath();ctx.arc(...screen(p),5,0,2*Math.PI);ctx.fill()
+  }
+  label([camera.x,camera.z],v.camera?'Фото':'Игра','#1a3741')
+  ctx.fillStyle=green;ctx.beginPath();ctx.arc(...screen(game),7,0,2*Math.PI);ctx.fill()
+  if(point){
+    ctx.save();ctx.translate(...screen(point));ctx.rotate(Math.PI/4)
+    ctx.strokeStyle=orange;ctx.lineWidth=2;ctx.strokeRect(-7,-7,14,14);ctx.restore()
+  }
+  const scale=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*s<.28*w).pop()??1
+  ctx.fillStyle=green;ctx.fillText('С ↑',14,21);ctx.fillRect(14,h-15,s*scale,2);ctx.fillText(scale+' м',14,h-21)
+  const ray=rays.find(a=>a.active)
+  const estimate=point?'Расчёт '+xy(point)+' м · Δ '+fmt(Math.hypot(game[0]-point[0],game[1]-point[1]))+' м\nСдвиг при ошибке 1° до '+fmt(spread)+' м':
+    count<2?'Нужны отметки из двух разных точек':'Нет устойчивого пересечения впереди камер'
+  $('readout').textContent='Игра '+xy(game)+' м'+(ray?' · '+fmt(ray.heading)+'°':'')+'\nТочек съёмки с отметками — '+count+'\n'+estimate
+  const photo=$('photo'),pin=$('pin')
+  pin.hidden=!mark.uv||photo.hidden
+  if(!pin.hidden){
+    pin.style.left=photo.offsetLeft+mark.uv[0]*photo.clientWidth+'px'
+    pin.style.top=photo.offsetTop+mark.uv[1]*photo.clientHeight+'px'
+  }
+  $('clear').disabled=!mark.uv
+}
+function show(){
+  const o=objects[i],mark=o.marks[j],k=index.get(mark.view),v=views[k]
+  tabs('objects',objects.map(t=>t.name),i,n=>{i=n;j=0})
+  tabs('views',o.marks.map(m=>m.view),j,n=>j=n)
+  $('title').textContent=o.name;$('confidence').textContent=o.confidence;$('note').textContent=o.note
+  const p=$('photo')
+  const hint=()=>{$('hint').textContent=p.hidden?'Нет локального файла · '+v.file:v.camera?'Отметьте объект на фото':'Только ориентир · ракурс не откалиброван'}
+  p.onload=draw;p.onerror=()=>{p.hidden=true;hint();draw()}
+  p.hidden=!photos[k];p.style.cursor=v.camera?'crosshair':'default'
+  if(photos[k])p.src=photos[k]
+  else p.removeAttribute('src')
+  hint()
+  $('source').href=v.source;$('source').textContent=v.rights
+  $('date').textContent=v.date+(v.time!==undefined?' · '+v.time+' с':'')
+  $('pair').replaceChildren()
+  for(const [files,label] of [[before,repeat?'Снимок 1':'До'],[current,repeat?'Снимок 2 · та же сборка':before?'После':'Игра']]){
+    if(!files)continue
+    const figure=document.createElement('figure'),cap=document.createElement('figcaption')
+    const link=document.createElement('a'),img=new Image()
+    cap.textContent=label;img.alt=label;link.href=img.src=files[k];link.target='_blank'
+    link.append(img);figure.append(cap,link);$('pair').append(figure)
+  }
+  draw()
+}
+function mark(uv){
+  objects[i].marks[j].uv=uv
+  $('save').textContent='Скачать изменения'
+  draw()
+}
+$('photo').onclick=e=>{
+  if(!views[index.get(objects[i].marks[j].view)].camera)return
+  const box=e.target.getBoundingClientRect()
+  mark([(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height])
+}
+$('reset').onclick=()=>mark(original[i].marks[j].uv)
+$('clear').onclick=()=>mark(null)
+$('save').onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(survey,null,2)],{type:'application/json'}))
+  a.download='survey.json';a.click()
+  // Keep the blob alive until the browser has started the download.
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+new ResizeObserver(draw).observe($('frame'))
+window.onresize=draw
+show()
+</script>
+</html>

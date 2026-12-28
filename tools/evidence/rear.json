@@ -1,0 +1,262 @@
+{
+  "title": "Балка · за корабликом",
+  "views": [
+    {
+      "pose": {
+        "id": "long",
+        "x": 535.4,
+        "z": 473.5,
+        "yaw": -0.18,
+        "pitch": -0.08,
+        "fov": 49,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/f109.5.jpg",
+      "source": "https://www.youtube.com/watch?v=2DluqKg6tjc&t=109s",
+      "time": 109.5,
+      "date": "Опубликовано 28.11.2016, съёмка не датирована",
+      "rights": "Влад Кудрявский"
+    },
+    {
+      "pose": {
+        "id": "tower",
+        "x": 534,
+        "z": 456,
+        "yaw": -0.28,
+        "pitch": -0.01,
+        "fov": 53,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/f109.5.jpg",
+      "source": "https://www.youtube.com/watch?v=2DluqKg6tjc&t=109s",
+      "time": 109.5,
+      "date": "Опубликовано 28.11.2016, съёмка не датирована",
+      "rights": "Влад Кудрявский"
+    },
+    {
+      "pose": {
+        "id": "rings",
+        "x": 525,
+        "z": 452.3,
+        "yaw": 0.56,
+        "pitch": -0.04,
+        "fov": 60,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/f114.3.jpg",
+      "source": "https://www.youtube.com/watch?v=2DluqKg6tjc&t=114s",
+      "time": 114.3,
+      "date": "Опубликовано 28.11.2016, съёмка не датирована",
+      "rights": "Влад Кудрявский"
+    },
+    {
+      "pose": {
+        "id": "bench",
+        "x": 537.65,
+        "z": 468.8,
+        "yaw": 0.54,
+        "pitch": -0.18,
+        "fov": 61,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/f125.1.jpg",
+      "source": "https://www.youtube.com/watch?v=2DluqKg6tjc&t=125s",
+      "time": 125.1,
+      "date": "Опубликовано 28.11.2016, съёмка не датирована",
+      "rights": "Влад Кудрявский"
+    },
+    {
+      "pose": {
+        "id": "play",
+        "x": 546.5,
+        "z": 469,
+        "yaw": -0.49,
+        "pitch": -0.05,
+        "fov": 47,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/f124.4.jpg",
+      "source": "https://www.youtube.com/watch?v=2DluqKg6tjc&t=124s",
+      "time": 124.4,
+      "date": "Опубликовано 28.11.2016, съёмка не датирована",
+      "rights": "Влад Кудрявский"
+    },
+    {
+      "pose": {
+        "id": "street301",
+        "x": 602.4392,
+        "z": 494.30628,
+        "yaw": -1.0297442586766543,
+        "pitch": -0.06981317007977318,
+        "viewportWidth": 1440,
+        "viewportHeight": 705,
+        "fov": 15,
+        "hour": 14
+      },
+      "file": "balka26/tractor/cross/w845554-301-4.jpg",
+      "source": "https://yandex.ru/maps/?panorama%5Bpoint%5D=35.118054%2C47.845554&panorama%5Bdirection%5D=301%2C-4&panorama%5Bspan%5D=30.102404%2C15&l=stv",
+      "date": "2016",
+      "rights": "Яндекс",
+      "camera": {
+        "x": 602.4392,
+        "z": 494.30628,
+        "heading": 301,
+        "hfov": 30.102404, "aspect": 2.04255319149,
+        "pitch": -4
+      }
+    },
+    {
+      "pose": {
+        "id": "street306",
+        "x": 602.4392,
+        "z": 494.30628,
+        "yaw": -0.9424777960769379,
+        "pitch": -0.06981317007977318,
+        "viewportWidth": 1440,
+        "viewportHeight": 705,
+        "fov": 15,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/w845554-306-3-118054.jpg",
+      "source": "https://yandex.ru/maps/?panorama%5Bpoint%5D=35.118054%2C47.845554&panorama%5Bdirection%5D=306%2C-4&panorama%5Bspan%5D=30.102404%2C15&l=stv",
+      "date": "2016",
+      "rights": "Яндекс",
+      "camera": {
+        "x": 602.4392,
+        "z": 494.30628,
+        "heading": 306,
+        "hfov": 30.102404, "aspect": 2.04255319149,
+        "pitch": -4
+      }
+    },
+    {
+      "pose": {
+        "id": "reverse",
+        "x": 532,
+        "z": 434,
+        "yaw": 3.1,
+        "pitch": -0.06,
+        "fov": 66,
+        "hour": 14
+      },
+      "file": "balka26/tractor/arrows/w845554-306-3-118054.jpg",
+      "source": "https://yandex.ru/maps/?panorama%5Bpoint%5D=35.118054%2C47.845554&panorama%5Bdirection%5D=306%2C-4&panorama%5Bspan%5D=30.102404%2C15&l=stv",
+      "date": "2016",
+      "rights": "Яндекс"
+    },
+    {
+      "pose": {
+        "id": "oldRocket",
+        "x": 502,
+        "z": 788,
+        "yaw": 2.04,
+        "pitch": -0.03,
+        "fov": 55,
+        "hour": 14
+      },
+      "file": "balka26/tractor/green/w843280-303-3-118051.jpg",
+      "source": "https://yandex.ru/maps/?panorama%5Bpoint%5D=35.118051%2C47.843280&panorama%5Bdirection%5D=303%2C-3&l=stv",
+      "date": "2016",
+      "rights": "Яндекс"
+    }
+  ],
+  "objects": [
+    {
+      "id": "climber",
+      "name": "Лазалки",
+      "game": [531.1, 446.1],
+      "note": "Высокая голубая лестница за каруселями. Пирамида стоит отдельно.",
+      "confidence": "Приблизительно",
+      "marks": [
+        {
+          "view": "long",
+          "uv": null
+        },
+        {
+          "view": "tower",
+          "uv": null
+        },
+        {
+          "view": "street301",
+          "uv": null
+        },
+        {
+          "view": "street306",
+          "uv": null
+        }
+      ]
+    },
+    {
+      "id": "short",
+      "name": "Короткая труба",
+      "game": [530.2, 444.3],
+      "note": "Розово-голубая пара за каруселью.",
+      "confidence": "Приблизительно",
+      "marks": [
+        {
+          "view": "rings",
+          "uv": null
+        },
+        {
+          "view": "reverse",
+          "uv": null
+        },
+        {
+          "view": "street301",
+          "uv": null
+        }
+      ]
+    },
+    {
+      "id": "seats",
+      "name": "Лавки",
+      "game": [538.46, 462.65],
+      "note": "Красные доски по сторонам песочницы.",
+      "confidence": "Приблизительно",
+      "marks": [
+        {
+          "view": "play",
+          "uv": null
+        },
+        {
+          "view": "bench",
+          "uv": null
+        }
+      ]
+    },
+    {
+      "id": "swing",
+      "name": "Дальние качели",
+      "game": [543.3, 441.8],
+      "note": "Надувная горка исключена по просьбе владельца.",
+      "confidence": "Приблизительно",
+      "marks": [
+        {
+          "view": "street301",
+          "uv": null
+        },
+        {
+          "view": "street306",
+          "uv": null
+        },
+        {
+          "view": "reverse",
+          "uv": null
+        }
+      ]
+    },
+    {
+      "id": "rocket",
+      "name": "Ракета",
+      "game": [512, 793],
+      "note": "Ржавый силуэт на 303° не подтверждает ракету за оградой на 243°.",
+      "confidence": "По памяти",
+      "marks": [
+        {
+          "view": "oldRocket",
+          "uv": null
+        }
+      ]
+    }
+  ]
+}

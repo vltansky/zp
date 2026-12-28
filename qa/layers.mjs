@@ -58,8 +58,8 @@ await withBrowser(async browser=>{
     await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,start)
     await page.waitForFunction(f=>sim.stats.frames>f+4&&!sim.glazing?.busy,await page.evaluate(()=>sim.stats.frames))
     const perf=await page.evaluate(()=>{
-      const {player:p,stats,renderer}=sim
-      return {x:p.x,z:p.z,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost(),...stats}
+      const {player:p,stats,renderer,cam}=sim
+      return {yaw:p.yaw,pitch:p.pitch,fov:cam.fov,eye:cam.position.y-p.y,x:p.x,z:p.z,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost(),...stats}
     })
     if(!perf.free||perf.lost||Math.hypot(perf.x-c.x,perf.z-c.z)>.001)errors.push(c.id+' obstructed or lost context')
     report.push({id:c.id,...perf})

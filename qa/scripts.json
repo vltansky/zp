@@ -1,6 +1,6 @@
 {
  "modules": ["arrivalSurface","failure","timing","freezeProbe","freezeTrace","gpuMemory","guardRules","harness","mount","passageGeometry","realismReview","servers"],
- "tools": ["arrivalPosters","baseline","gapCensus","live","run","sobornyiPassages"],
+ "tools": ["arrivalPosters","baseline","evidence","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
   "welcome": {},
   "craft": {"args":["{out}"]},
