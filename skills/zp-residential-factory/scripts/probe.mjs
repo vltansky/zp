@@ -1,11 +1,14 @@
 // One in-memory bundle keeps World and the renderer on the same WeakMap keys.
 // Fail closed when a generator changes instead of recording a false zero.
+import {gunzipSync} from 'node:zlib'
+import {cityPayload} from '../../../cityPayload.mjs'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
 const openings=process.argv.includes('--openings')
+const yards=process.argv.includes('--yards')
 const outlines=process.argv.includes('--outlines')
 const read=path=>readFileSync(path,'utf8')
 const ids=JSON.parse(read(0))
@@ -21,10 +24,12 @@ const hooks=new Map([
   ['balcony.ts',[/^  const enclosed=finish.*$/gm,'$&\n globalThis.rec.balcony_sites.push([f.u,f.v,f.x+x*f.u,f.z+x*f.v,y,enclosed]);globalThis.rec.bal++;if(finish)globalThis.rec.finish++;']],
   ['porchRoof.ts',[/^export function porchRoof.*\{$/gm,'$&\n globalThis.rec.forms.push(form);']]
 ])
+if(yards)hooks.set('yardPlan.ts',[/result\.push\(\{kind,x:px/g,'result.push({origin:door,kind,x:px'])
 const measured=new Set()
 const plugin={name:'measure',setup(bundle){
-  bundle.onLoad({filter:/\/(buildings|balcony|facadeWalls|porchRoof)\.ts$/},({path})=>{
+  bundle.onLoad({filter:/\/(buildings|balcony|facadeWalls|porchRoof|yardPlan)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
+    if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
     let source=read(path)
     if(openings&&file==='facadeWalls.ts'){
@@ -39,6 +44,7 @@ const plugin={name:'measure',setup(bundle){
   })
 }}
 const source=[
+  yards?"export {yardPlan} from './src/yardPlan.ts'":'',
   "export {sectionModule} from './src/doorPlan.ts'",
   "export {World} from './src/geography.ts'",
   "export {buildBuildings} from './src/buildings.ts'",
@@ -52,12 +58,15 @@ const result=await build({
   loader:Object.fromEntries(['png','webp','jpg','mp3','glb','hdr'].map(x=>['.'+x,'empty']))
 })
 if(measured.size!==hooks.size) throw Error('Missing generator module')
-const {sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
+const {yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
-const city=JSON.parse(read('data/city.json'))
-applyFloorGuesses(city.buildings)
-city.details=JSON.parse(read('data/details.json'))
+// Furniture clearance depends on the production canopy, garden patches and hardscape.
+const city=yards?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
+if(!yards){
+  applyFloorGuesses(city.buildings)
+  city.details=JSON.parse(read('data/details.json'))
+}
 const w=new World(city),out=new Map()
 for(const b of w.city.buildings){
   if(!selected.has(b.id)) continue
@@ -78,6 +87,29 @@ for(const b of w.city.buildings){
     throw Error('Invalid opening measurement for '+b.id)
   }
   out.set(b.id,{...rec,entries:rec.sides.length})
+}
+if(yards&&!outlines){
+  // A walk may cross cells. Join by the original Door instance, never by nearest building.
+  const walks=new Map()
+  for(const [b,doors] of w.walkPlans){
+    if(!selected.has(b.id))continue
+    const list=out.get(b.id).walks=[]
+    for(const door of doors){
+      if(!door.to)continue
+      if(walks.has(door))throw Error('Shared walk for '+b.id)
+      const record={p:door.p,to:door.to,source:door.source,sites:[]}
+      list.push(record)
+      walks.set(door,record)
+    }
+  }
+  for(const b of out.values())b.walks??=[]
+  for(const cell of w.cells.values()){
+    if(!cell.walks.some(door=>walks.has(door)))continue
+    for(const {origin,kind,x,z} of yardPlan(w,cell)){
+      if(!origin||!Number.isFinite(x)||!Number.isFinite(z))throw Error('Invalid yard site')
+      walks.get(origin)?.sites.push({kind,x,z})
+    }
+  }
 }
 const missing=ids.filter(id=>!out.has(id))
 if(missing.length) throw Error('Missing ways '+missing.join(', '))

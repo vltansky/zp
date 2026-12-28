@@ -8,6 +8,18 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_yard_rows(self):
+        from audit import yard_rows
+        walk = dict(p=[2, 0], to=[2, 8], source="lane", sites=[])
+        site = dict(kind="line", x=5, z=4)
+        house = dict(id=1, sides=[[1, 0, 2, 0]], walks=[walk, dict(walk, sites=[site])])
+        empty, line, missing = yard_rows([house, dict(id=2, walks=[])])
+        self.assertNotIn("kind", empty)
+        self.assertEqual((line["entry_call"], line["walk"], line["kind"]), (0, 1, "line"))
+        self.assertEqual(missing, {"way": 2})
+        house["sides"].append([1, 0, 2.1, 0])
+        self.assertEqual(next(yard_rows([house]))["entry_call"], "")
+
     def test_canopy_page(self):
         import base64
         from canopy import decode

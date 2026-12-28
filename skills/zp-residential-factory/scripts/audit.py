@@ -125,6 +125,26 @@ def spacing_rows(model):
             yield row
 
 
+YARD_FIELDS = ("way", "walk", "source", "start_x", "start_z", "end_x", "end_z",
+               "entry_call", "kind", "x", "z")
+
+
+def yard_rows(model):
+    """Keep walks without sites and buildings without walks in the output."""
+    for b in model:
+        if not b["walks"]:
+            yield dict(way=b["id"])
+        for i, walk in enumerate(b["walks"]):
+            x, z = walk["p"]
+            tx, tz = walk["to"]
+            calls = [j for j, side in enumerate(b["sides"])
+                     if math.hypot(side[2]-x, side[3]-z) < .25]
+            row = dict(way=b["id"], walk=i, source=walk["source"], start_x=x, start_z=z,
+                       end_x=tx, end_z=tz, entry_call=calls[0] if len(calls) == 1 else "")
+            for site in walk["sites"] or [{}]:
+                yield dict(row, **site)
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -135,6 +155,7 @@ def run():
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
+    parser.add_argument("--yards", action="store_true", help="Trace yard furniture to entrance walks")
     parser.add_argument("--labels", type=Path, nargs=2)
     args = parser.parse_args()
     out = external(args.output)
@@ -150,6 +171,8 @@ def run():
     command = ["node", str(SKILL / "scripts/probe.mjs")]
     if args.openings:
         command.append("--openings")
+    if args.yards:
+        command.append("--yards")
     model = json.loads(
         subprocess.check_output(
             command,
@@ -241,6 +264,8 @@ def run():
     if args.openings:
         save_csv(out / "openings.csv", opening_rows(model), OPENING_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
+    if args.yards:
+        save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
     save_csv(out / "review.csv", rows)
     save_csv(
         out / "blank.csv",

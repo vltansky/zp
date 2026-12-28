@@ -30,6 +30,12 @@ Add `--openings` to the audit command for a fresh run. openings.csv records ordi
 
 The same run writes spacing.csv. Read left and right while facing the wall from outside at the reported compass heading. For each zero-based entrance call, find the closest balcony centre on each side before the next stair or end of the footprint edge. Ignore offsets within 10 cm of the entrance axis. Count ordinary second-floor opening centres strictly between the axes, allowing 20 cm at either boundary. A zero means no intervening calls. Blank values mean no comparable stack or an unresolved edge. A repeated layout identifies a generator pattern. It cannot verify historical windows, balcony glazing or door function.
 
+### Trace yard furniture to walks
+
+Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.
+
+In yards.csv, walk is a zero-based index within the building's connected walks. Coordinates are game metres. An empty walk field means no connected walk, an empty kind means no site observed on this walk. Preserve both when aggregating. The optional entry_call is the zero-based standard entry call within 25 cm of the walk start, blank for missing or ambiguous matches. Changing a stair layout can affect the position and kind of nearby furniture. Recheck the whole shared court, including neighbouring walks. A blank does not rule out custom scenery, another building's sites or real-world furnishings.
+
 ### Check tree conflicts
 
 ```sh
