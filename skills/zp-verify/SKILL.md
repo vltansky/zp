@@ -8,7 +8,7 @@ description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, 
 ## Быстрый цикл
 
 1. Проверьте `git status -sb`, `git log -3 --oneline` и наличие нужной правки. В новом дереве выполните `pnpm install --frozen-lockfile`. Для сравнения обновите `git fetch origin main` и сохраните `base=$(git rev-parse origin/main)`. Посмотрите оба плана через `pnpm test:affected "$base" --dry` и `pnpm qa --affected "$base" --dry`. Если выбор не учитывает вычисленные пути или косвенные зависимости, запустите полный `pnpm test`. Пустой план не доказывает работоспособность. Подберите профильную проверку по [карте](../../.vs/verify-map/README.md) и `qa/scripts.json`.
-2. Для геометрии и данных начните с профильного `node --test qa/<имя>.spec.ts`. Для интерактивной пробы выполните `pnpm qa:live start`, затем `pnpm qa:live status`. Сверьте URL дерева, mobile, stale=false и errorCount=0. После правки выполните `pnpm qa:live reload`, при смене профиля остановите сеанс и запустите с `--mobile`.
+2. После каждой правки запускайте `pnpm check --near`, при широкой правке затем `pnpm check` в фоне: он пропускает уже пройденное на тех же входных файлах. Для геометрии и данных начните с профильного `node --test qa/<имя>.spec.ts`. Для интерактивной пробы выполните `pnpm qa:live start`, затем `pnpm qa:live status`. Сверьте URL дерева, mobile, stale=false и errorCount=0. После правки выполните `pnpm qa:live reload`, при смене профиля остановите сеанс и запустите с `--mobile`.
 3. Перед сборкой выполните `pnpm qa:live stop` для своего сеанса. Сохраните нужные логи, кадры и отчёты вне dist. Дождитесь завершения читателей dist. Не запускайте сборку одновременно с QA в этом дереве.
 
 ## Проверить кандидата

@@ -9,6 +9,8 @@ const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
 await withBrowser(async browser=>{
 const {page:p,errors}=await openGame(browser,{file:game,query:'qa',viewport:{width:1024,height:600},console:true,frames:3})
+// Load the pages at once. One per frame takes minutes without a graphics card.
+await p.evaluate(()=>sim.district.load(Infinity))
 await p.waitForFunction(()=>sim.district.queue.length===0)
 const model=new World(JSON.parse(await readFile(new URL('../data/city.json',import.meta.url),'utf8')))
 const result=await p.evaluate(({walk,spurs,inside})=>{
