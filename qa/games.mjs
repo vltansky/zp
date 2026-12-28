@@ -131,11 +131,17 @@ const card=page=>page.evaluate(()=>({open:document.querySelector('#gameDesk')?.o
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('zp-games')??'null'))
 // Playwright waits for two drawn frames before a click. One real click
 // proves the mouse, the rest go straight to the button.
-const press=(page,name)=>page.evaluate(name=>{
-  const b=[...document.querySelectorAll('#gameDesk footer button')].find(b=>b.textContent.includes(name))
-  if(!b)throw Error('no button '+name)
-  b.click()
-},name)
+async function press(page,name){
+  const closed=await page.evaluate(name=>{
+    const b=[...document.querySelectorAll('#gameDesk footer button')].find(b=>b.textContent.includes(name))
+    if(!b)throw Error('no button '+name)
+    b.click()
+    return !document.querySelector('#gameDesk').open
+  },name)
+  // The close event resumes simulation after start/retry. Until it fires,
+  // play() can skip every step of a scripted manoeuvre.
+  if(closed)await page.waitForFunction(()=>!sim.ui.paused,undefined,{polling:100})
+}
 async function pick(page,id){
   await page.evaluate(id=>document.querySelector('#gameDesk li button[data-id="'+id+'"]').click(),id)
   await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати',undefined,{polling:100})
