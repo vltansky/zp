@@ -19,13 +19,21 @@ try{
         // The city can appear before the rest of the fleet is downloaded.
         // Wait for the opening writes, then disable the ordinary HTTP cache via
         // routing so a repeat visit must use the persistent game cache.
-        await page.waitForFunction(async()=>{
+        // waitForFunction sees a Promise as truthy even when it resolves to
+        // false. Await each lookup before deciding to intercept the next visit.
+        await page.evaluate(async()=>{
           const cache=await caches.open('zp-mobile-survey-v1')
-          return await cache.match('/zp/map-cache/city')&&await cache.match('/zp/map-cache/cover')&&!!await cache.match('/zp/model-cache/tavria')
+          const waitFor=async(slots,timeout)=>{
+            const deadline=performance.now()+timeout
+            while(!(await Promise.all(slots.map(slot=>cache.match('/zp/'+slot)))).every(Boolean)){
+              if(performance.now()>deadline)throw Error('Missing cached assets: '+slots.join(', '))
+              await new Promise(resolve=>setTimeout(resolve,50))
+            }
+          }
+          await waitFor(['map-cache/city','map-cache/cover','model-cache/tavria'],60000)
+          // Mobile can finish opening before the first pedestrian download.
+          await waitFor(['model-cache/people'],120000)
         })
-        // On mobile the city appears before pedestrians. Wait for their cache
-        // write so a reload cannot race the cold download.
-        await page.waitForFunction(async()=>!!await (await caches.open('zp-mobile-survey-v1')).match('/zp/model-cache/people'),undefined,{timeout:120000})
         const requests=[]
         await page.route(phone?/\/(city-|cover-|tavria\.|people\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
           requests.push(route.request().url())
