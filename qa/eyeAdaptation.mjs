@@ -6,7 +6,7 @@ import {mount} from './mount.mjs'
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,`
     import * as T from 'three'
-    import {eyeAdaptation} from './src/eyeAdaptation.ts'
+    import {eyeAdaptation,eyeSampler,exposeEye} from './src/eyeAdaptation.ts'
     import {wireMaterial,wireRows} from './src/thinWires.ts'
     const renderer=new T.WebGLRenderer(),camera=new T.Camera()
     const data=new Float32Array(4),image=new T.DataTexture(data,1,1,T.RGBAFormat,T.FloatType)
@@ -24,6 +24,26 @@ await withBrowser(async browser=>{
       renderer.readRenderTargetPixels(target,0,0,1,1,out)
       renderer.setRenderTarget(null)
       return T.DataUtils.fromHalfFloat(out[0])
+    }
+    // Shade on the left, sun on the right, a hard edge between them. Returns the
+    // stops that each column gains over the exposure of the whole frame.
+    window.areas=(shade,sun,darkness=0)=>{
+      const n=128,px=new Float32Array(n*n*4)
+      for(let i=0;i<n*n;i++)px.fill(i%n<n/2?shade:sun,4*i,4*i+3)
+      const image=new T.DataTexture(px,n,n,T.RGBAFormat,T.FloatType)
+      image.needsUpdate=true
+      const eye=eyeAdaptation(image),frame=eye.begin(1,1/60,darkness)
+      eye.render(renderer,camera,frame)
+      const out=new T.WebGLRenderTarget(n,1,{type:T.FloatType}),scene=new T.Scene()
+      scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{image:{value:image},...eye.uniforms},depthTest:false,
+        vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader:eyeSampler+'uniform sampler2D image;varying vec2 st;void main(){vec3 was=textureLod(image,st,0.).rgb;gl_FragColor=vec4(was,1.);'+exposeEye+
+          'gl_FragColor=vec4(log2(gl_FragColor.r/was.r)-texture2D(eyeExposure,vec2(.5)).r);}'})))
+      renderer.setRenderTarget(out);renderer.render(scene,camera)
+      const read=new Float32Array(4*n)
+      renderer.readRenderTargetPixels(out,0,0,n,1,read)
+      renderer.setRenderTarget(null)
+      return Array.from({length:n},(_,i)=>read[4*i])
     }
     // A black wire on white, seen across 64 rows: darkness summed over a
     // column, and the number of columns in which the wire vanished.
@@ -66,15 +86,22 @@ await withBrowser(async browser=>{
     meter(6,6,1,60);const patient=meter(.01,6,6000,1000)
     const wires=[]
     for(const distance of [2,6,20,45])for(const shift of [0,.004,.011])wires.push({distance,...wire(distance,shift)})
-    return {bright,dim,night,closed,opened,patient,wires}
+    return {split:areas(.02,1.2),lamps:areas(.02,1.2,1),bright,dim,night,closed,opened,patient,wires}
   })
-  console.log(JSON.stringify(result))
+  const {split,lamps,...rest}=result
+  console.log(JSON.stringify(rest),split.map(v=>v.toFixed(2)).join(' '))
   assert.deepEqual(errors,[])
   const near=(a,b,by=.002)=>assert.ok(Math.abs(a-b)<by,`${a} is not ${b}`)
   near(result.bright,-.5);near(result.dim,.7);near(result.night,0)
   near(result.closed,-.5+1.2*Math.exp(-2.4),.01)
   near(result.opened,.7-1.2*Math.exp(-1.1),.01)
   near(result.patient,.7-1.2*Math.exp(-6.6),.004)
+  // Shade opens, sun closes a little, and neither changes towards the edge:
+  // that change would be a halo.
+  assert.ok(split[0]>.2&&split[0]<.7,`shade ${split[0]}`)
+  assert.ok(split[127]<-.05&&split[127]>-.35,`sun ${split[127]}`)
+  for(let i=0;i<64;i++){near(split[i],split[0],.03);near(split[127-i],split[127],.03)}
+  for(const stops of lamps)near(stops,0)
   for(const w of result.wires){
     assert.equal(w.gaps,0,`wire broken at ${w.distance} m`)
     // The mask in alpha must stay an ordinary dry surface.

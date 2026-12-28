@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from audit import external, freeze, ROOT, SKILL, save_csv, street_rows, STREET_FIELDS
 from archives import query, parse, describe
-from views import cameras, key
+from views import cameras, key, stand
 from score import alternatives, counts, labels, review
 
 
@@ -168,6 +168,15 @@ class Factory(unittest.TestCase):
         self.assertEqual(alternatives(b, None, None), (None, None))
         for field in ("mapped", "specific", "shop"):
             self.assertEqual(alternatives({**b, field: True}, 3, 3), (None, None))
+
+    def test_blocked_camera(self):
+        a, _ = cameras({"id": 1, "p": [[0, 0], [60, 0], [60, 14], [0, 14]]})
+        self.assertEqual(stand(a, [])["reach"], 36)
+        # A house from 28 to 45 m away: stand in front of it, not inside.
+        house = [[0, 35], [60, 35], [60, 52], [0, 52]]
+        self.assertEqual(stand(a, [house])["reach"], 24)
+        wall = [[0, 16], [60, 16], [60, 90], [0, 90]]
+        self.assertFalse(stand(a, [wall])["open"])
 
     def test_square(self):
         with self.assertRaises(ValueError):

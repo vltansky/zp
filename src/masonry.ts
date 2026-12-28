@@ -8,6 +8,7 @@ import {Sheets} from './cladding.ts'
 import type {Bond} from './bond.ts'
 import {bandRows,districtHeaders,digits} from './plateAtlas.ts'
 import {lightWall} from './porchShader.ts'
+import {lightBody} from './bounceLight.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {RoomCodes} from './roomCodes.ts'
 import type {Wall} from './wallShade.ts'
@@ -402,6 +403,7 @@ export function* preparePalette(){
     yield
     palette={linen:wovenLinen(),timber,steel,leaves,rain,tags,basement,plaster:stucco,brick:red,paint,glass,sign,ivy:vineMaterial(),flag:flagCloth}
     lightWall(plain,true)
+    lightBody(timber,'wall')
     for(const material of [palette.steel,palette.basement,palette.plaster,palette.brick,palette.paint,palette.sign]){
       if(material instanceof T.MeshStandardMaterial)lightWall(material)
     }

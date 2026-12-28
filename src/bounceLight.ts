@@ -3,8 +3,8 @@ import {layers,layerTop,probes,probeStep,windowSide,type BounceData,type BounceJ
 import {device} from './deviceProfile.ts'
 
 // Main-thread half of bounceField.ts. The worker traces a window of probes
-// around the camera; walls read it per vertex, so the light adds no pass and
-// no fragment texture read. The ground shader already owns all sixteen
+// around the camera; walls, cars, people and trees read it per vertex, so the
+// light adds no pass and no fragment texture read. The ground shader already owns all sixteen
 // samplers that WebGL2 guarantees, so its pages get a vertex attribute.
 const blank=new T.Data3DTexture(new Uint16Array(8),1,1,2)
 const texture=(data:T.Data3DTexture)=>{
@@ -24,8 +24,22 @@ const uniforms={
 type Shader=Parameters<T.Material['onBeforeCompile']>[0]
 // Attribute bytes cover this much of the direct sun.
 const range=.4
+// How far in front of a surface the light is read, in metres. A wall must clear
+// the probe inside it. A car or a person stands in the open air already.
+const reach={wall:3,body:.8,leaf:0}
+export type Bounced=keyof typeof reach
+// A street has a million leaf vertices and none of them has a useful normal. One
+// read of the mean light at the usual height of a crown serves them all.
+const crownHeight=9
+// Parked cars bring the next largest share of vertices. They and people stand on
+// the ground, so the grade needs no read, and past sixty metres they do without.
+const bodyHeight=1
+const layer=(height:string)=>`(sqrt(clamp(${height}/${layerTop}.,0.,1.))*${layers-1}.+.5)/${2*layers}.`
 
-export function bounceShader(shader:Shader,ground=false){
+export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
+  const ground=on==='ground',leaf=on==='leaf'
+  // The most vertices for the least change: phones keep the plain crowns.
+  if(leaf&&device.mobile)return
   Object.assign(shader.uniforms,uniforms)
   shader.vertexShader=(ground?'attribute vec3 bounce;':'precision highp sampler3D;uniform sampler3D bounceMap;')+`
   uniform vec4 bounceWindow;uniform vec3 bounceSun;varying vec3 vBounce;
@@ -33,23 +47,28 @@ export function bounceShader(shader:Shader,ground=false){
     vBounce=vec3(0.);
     // Fade before the window's edge. The camera stays within sixteen metres
     // of its centre, so a new window replaces the old one unseen.
-    float bounceReach=1.-smoothstep(70.,108.,length(mvPosition.xyz));
+    float bounceReach=1.-smoothstep(${on==='body'?'35.,60.':'70.,108.'},length(mvPosition.xyz));
     if(bounceReach>0.&&bounceSun.r>0.){
-      vec3 bouncePoint=(modelMatrix*vec4(transformed,1.)).xyz;
-      ${ground?'':`vec3 bounceNormal=normalize(mat3(modelMatrix)*objectNormal);
-      // Read the open air in front of the wall, not the probe inside it.
-      bouncePoint+=bounceNormal*3.;`}
+      mat4 bounceModel=modelMatrix;
+      #ifdef USE_INSTANCING
+        bounceModel=bounceModel*instanceMatrix;
+      #endif
+      vec3 bouncePoint=(bounceModel*vec4(transformed,1.)).xyz;
+      ${ground||leaf?'':`vec3 bounceNormal=normalize(mat3(bounceModel)*objectNormal);
+      bouncePoint+=bounceNormal*${reach[on].toFixed(1)};`}
       vec2 bounceCell=bouncePoint.xz-bounceWindow.xy;
       vec2 bounceEdge=abs(bounceCell-bounceWindow.w);
       bounceReach*=1.-smoothstep(104.,118.,max(bounceEdge.x,bounceEdge.y));
       ${ground?`vBounce=bounce*${range.toFixed(2)}*bounceReach*bounceSun;`:`
       vec2 bounceUV=(bounceCell/${probeStep}.+.5)/${probes}.;
+      ${leaf?`vBounce=textureLod(bounceMap,vec3(bounceUV,${layer(crownHeight.toFixed(1))}),0.).rgb*bounceReach*bounceSun;`:`
+      ${on==='body'?`float bounceLayer=${layer(bodyHeight.toFixed(1))};`:`
       float bounceGrade=textureLod(bounceMap,vec3(bounceUV,${(.5/layers/2).toFixed(6)}),0.).a+bounceWindow.z;
-      float bounceLayer=(sqrt(clamp((bouncePoint.y-bounceGrade)/${layerTop}.,0.,1.))*${layers-1}.+.5)/${2*layers}.;
+      float bounceLayer=${layer('(bouncePoint.y-bounceGrade)')};`}
       vec3 bounceMean=textureLod(bounceMap,vec3(bounceUV,bounceLayer),0.).rgb;
       vec3 bounceToward=textureLod(bounceMap,vec3(bounceUV,bounceLayer+.5),0.).rgb;
       float bounceLuma=max(1e-5,dot(bounceMean,vec3(.2126,.7152,.0722)));
-      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*bounceReach*bounceSun;`}
+      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*bounceReach*bounceSun;`}`}
     }`)
   shader.fragmentShader='varying vec3 vBounce;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
     #include <aomap_fragment>
@@ -61,6 +80,21 @@ export function bounceShader(shader:Shader,ground=false){
       reflectedLight.indirectDiffuse+=bounced;
     }
   `)
+}
+
+// For a finished material, after everything else has patched its shader.
+const lit=new WeakSet<T.Material>()
+export function lightBody(m:T.Material,on:Bounced='body'){
+  if(lit.has(m))return
+  lit.add(m)
+  // Three's default key is the source of the callback that is replaced here.
+  const compile=m.onBeforeCompile,own=m.customProgramCacheKey.bind(m),plain=own()
+  const custom=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey
+  m.customProgramCacheKey=()=>(custom?own():plain)+'|bounce-'+on
+  m.onBeforeCompile=(s,r)=>{
+    compile.call(m,s,r)
+    bounceShader(s,on)
+  }
 }
 
 // Mobile uses a 64 m rebake stride (camera stays within 32 m of window center,

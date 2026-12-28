@@ -796,7 +796,7 @@ ${pavingYears}
  #include <fog_fragment>
  if(uGroundA.z>.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,_riverOverlap);`)
     skyLighting(shader)
-    bounceShader(shader,true)
+    bounceShader(shader,'ground')
     shader.vertexShader=shader.vertexShader
       .replace('vSkyLight=vec4(1.-shelter*(.91*skyDay*skyReach),skyDay*skyReach);',
         'vSkyLight=uLodNear>.5?vec4(1.-shelter*(.91*skyDay*skyReach),skyDay*skyReach):vec4(1.,1.,1.,0.);')

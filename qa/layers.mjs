@@ -1,6 +1,6 @@
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {withBrowser,openGame} from './harness.mjs'
+import {withBrowser,openGame,settle} from './harness.mjs'
 
 const read=async file=>JSON.parse(await readFile(file,'utf8'))
 const [folder='dist/layers',source,views]=process.argv.slice(2)
@@ -8,10 +8,12 @@ const details=await read('data/details.json')
 const cameraList=views?await read(views):[]
 const kinds=['kiosk','playground','signal','shelter','fence','pitch','wall','gate','bicycle_parking','waste_disposal']
 const report=[]
+// Blocks and window reflections load at a small size: without a graphics card each full frame takes seconds.
+const loading={width:320,height:194}
 // The Chrome process belongs only to this sweep, including failures.
 await withBrowser(async browser=>{
   await mkdir(folder,{recursive:true})
-  const {page,errors}=await openGame(browser,{file:source,viewport:{width:1120,height:680},deviceScaleFactor:1,console:true})
+  const {page,errors}=await openGame(browser,{file:source,viewport:loading,deviceScaleFactor:1,console:true,timeout:300_000})
   if(!views){
     // Search using real footprints, independent of whether the loaded build
     // already contains this layer. Reuse the saved poses on subsequent runs.
@@ -43,27 +45,24 @@ await withBrowser(async browser=>{
   }
   await writeFile(folder+'/poses.json',JSON.stringify(cameraList,null,2))
   for(const c of cameraList){
-    // A cropped archival photo needs its original aspect ratio. Restore
-    // the normal viewport before the next uncalibrated street camera.
-    const height=c.viewportHeight??680,width=c.viewportWidth??1120
-    if(page.viewportSize().height!==height||page.viewportSize().width!==width)
-      await page.setViewportSize({width,height})
-    const start=await page.evaluate(c=>{
-      const {sky,jump,city,stats}=sim
+    await page.setViewportSize(loading)
+    await page.evaluate(c=>{
+      const {sky,jump,city}=sim
       document.body.classList.add('clean')
       sky.weather=c.weather??'Clear';sky.quality=c.quality??1;sky.hour=c.hour??14;sky.set()
       jump({...city.places[0],p:[c.x,c.z],target:[c.x+Math.sin(c.yaw),c.z-Math.cos(c.yaw)]},c)
-      return stats.frames
     },c)
-    await page.waitForFunction(f=>sim.stats.frames>f+5&&!sim.district.queue.length,start)
-    await page.waitForFunction(f=>sim.stats.frames>f+4&&!sim.glazing?.busy,await page.evaluate(()=>sim.stats.frames))
+    await settle(page,{frames:8,drain:true,timeout:240_000})
+    // A cropped archival photo needs its original aspect ratio.
+    await page.setViewportSize({width:c.viewportWidth??1120,height:c.viewportHeight??680})
+    await settle(page,{frames:4,glazing:false,drain:true,timeout:240_000})
     const perf=await page.evaluate(()=>{
       const {player:p,stats,renderer,cam}=sim
       return {yaw:p.yaw,pitch:p.pitch,fov:cam.fov,eye:cam.position.y-p.y,x:p.x,z:p.z,free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost(),...stats}
     })
     if(!perf.free||perf.lost||Math.hypot(perf.x-c.x,perf.z-c.z)>.001)errors.push(c.id+' obstructed or lost context')
     report.push({id:c.id,...perf})
-    await page.screenshot({path:folder+'/'+c.id+'.png'})
+    await page.screenshot({path:folder+'/'+c.id+'.png',timeout:120_000})
     console.log(c.id,perf.free,perf.draws,perf.triangles)
   }
   await writeFile(folder+'/results.json',JSON.stringify({report,errors},null,2))

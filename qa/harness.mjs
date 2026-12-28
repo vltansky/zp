@@ -45,6 +45,10 @@ export const visitor={
   }
 }
 
+// The first frame alone takes about 50 s on four cores without a graphics card,
+// where one minute failed healthy checks. A passing check waits no longer than before.
+const patience=process.platform==='linux'?180_000:60_000
+
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
 export async function withBrowser(fn,options){
   const browser=await launch(options)
@@ -53,7 +57,7 @@ export async function withBrowser(fn,options){
 
 // Inputs of build.mjs. A file under these newer than the standalone means the
 // check would run against stale code, which passes or fails for the wrong reason.
-const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','indexedPayload.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs','inlineWorker.mjs']
+const inputs=['src','assets','data','index.html','build.mjs','cityPayload.mjs','indexedPayload.mjs','payloadCache.mjs','aerialPreview.mjs','openingCity.mjs','browserTarget.mjs','inlineWorker.mjs']
 async function newest(path){
   const info=await stat(path).catch(()=>undefined)
   if(!info)return 0
@@ -120,7 +124,7 @@ export function watchErrors(page,{console:consoleErrors=false,log=false,maxLengt
 // default timeout. frames:false returns right after navigation, for checks
 // of a failed or partial start. idle:true also waits for the first district
 // pages to stream in, as settle() does. Use it to reload one page several times.
-export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,timeout,waitUntil}={}){
+export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,timeout,waitUntil}={}){
   const target=base?undefined:file??await freshStandalone()
   // init: a function, {script,arg} for addInitScript(script,arg), or an array of either.
   for(const item of [init].flat())if(item)await(typeof item==='function'?page.addInitScript(item):page.addInitScript(item.script,item.arg))
@@ -128,7 +132,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
-  if(idle)await settle(page,{frames:0,glazing:false,timeout:timeout??60_000})
+  if(idle)await settle(page,{frames:0,glazing:false,drain,timeout:timeout??patience})
   return page
 }
 
@@ -136,21 +140,24 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
 // routes, CDP sessions or handlers that must see the first request. Remaining
 // options go to browser.newPage (viewport, hasTouch, deviceScaleFactor...).
 // Pass init only on the first load of a page: each loadGame adds it again.
-export async function openGame(browser,{file,base,query,hash,init,frames,idle,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
+export async function openGame(browser,{file,base,query,hash,init,frames,idle,drain,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
   // No default viewport: Playwright's own 1280x720 keeps ported scripts on the frame they always had.
   const page=await browser.newPage(context)
   // The start wait uses the page default, so a longer setDefaultTimeout in setup applies to it.
-  page.setDefaultTimeout(60_000)
+  page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:consoleErrors,log,maxLength})
   if(setup)await setup(page)
-  await loadGame(page,{file,base,query,hash,init,frames,idle,timeout,waitUntil})
+  await loadGame(page,{file,base,query,hash,init,frames,idle,drain,timeout,waitUntil})
   return {page,errors}
 }
 
 // Waits until streaming is idle: `frames` more frames drawn, no district pages
 // queued and, unless glazing:false, no window reflections being re-probed.
 // Two extra animation frames let the last uploaded page reach the screen.
-export async function settle(page,{frames=5,glazing=true,timeout=60_000}={}){
+// drain:true loads every queued page at once instead of one per frame, which
+// takes a second each without a graphics card. Not for checks of streaming itself.
+export async function settle(page,{frames=5,glazing=true,drain=false,timeout=patience}={}){
+  if(drain)await page.evaluate(()=>sim.district.load(Infinity))
   const start=await page.evaluate(()=>sim.stats.frames)
   await page.waitForFunction(({start,frames,glazing})=>
     sim.stats.frames>start+frames&&!sim.district.queue.length&&!(glazing&&sim.glazing.busy)&&!sim.bounce?.busy,

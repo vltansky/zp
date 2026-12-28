@@ -13,6 +13,8 @@ await withBrowser(async browser=>{
       sky.set()
       jump({...city.places[0],p:[pose.x,pose.z],target:[pose.x+Math.sin(pose.yaw),pose.z-Math.cos(pose.yaw)]},pose)
       sim.resize()
+      // One page per frame takes minutes without a graphics card.
+      sim.district.load(Infinity)
       return stats.frames
     },{pose,quality})
     await page.waitForFunction(f=>sim.stats.frames>f+7&&!sim.district.queue.length&&!sim.glazing.busy,frame)

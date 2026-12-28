@@ -76,6 +76,7 @@
 | `cityPayload.mjs` | Упаковка карты |
 | `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
 | `indexedPayload.mjs` | Повторы в JSON хранятся один раз |
+| `payloadCache.mjs` | Готовая упакованная карта между сборками, пока не изменились данные и код мира |
 | `homeSurvey.mjs` | Контуры крыш, которых нет в OSM, и оценочные заборы |
 | `openingCity.mjs` | Срез карты для стартовой улицы |
 | `aerialPreview.mjs` | Вид сверху на время загрузки |
@@ -98,6 +99,7 @@
 | Проверки в Chrome, `pnpm qa` | `qa/*.mjs`, список в `qa/scripts.json` |
 | Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
 | Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
+| Что видели на снимках и сверка с игрой, `pnpm city` | `qa/seen/`, `qa/cityFacts.mjs`, `qa/city.mjs` |
 | Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
 
 Когда какую проверку запускать — в [списке команд](checks.md).

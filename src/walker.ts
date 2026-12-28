@@ -19,6 +19,7 @@ import {hairCards} from './hairCards.ts'
 import {crowd} from './crowd.ts'
 import {winter} from './season.ts'
 import {dressForWinter} from './winterCoat.ts'
+import {lightBody} from './bounceLight.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
 import source from '../assets/sam-pedestrian.glb'
@@ -78,6 +79,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   })
   dressPlayer(body)
   if(winter)dressForWinter(body)
+  body.traverse(o=>{if(o instanceof T.SkinnedMesh)for(const m of [o.material].flat())lightBody(m)})
   const look=playerLook(body)
   // The costume loads only for somebody who wears it.
   let costume:(()=>void)|undefined,sewing=false

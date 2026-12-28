@@ -8,6 +8,7 @@
 // with seeded randomness, so counts repeat exactly on any machine. Frame time
 // is not measured: without a real graphics card it is noise.
 import {mkdir,readFile,readdir,stat,writeFile} from 'node:fs/promises'
+import {availableParallelism,freemem,totalmem} from 'node:os'
 import {join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
@@ -238,11 +239,17 @@ async function files(){
 }
 
 await mkdir(opt.out,{recursive:true})
-const report={}
-for(const part of parts){
-  if(part!=='files'&&!views[part])throw Error('Unknown part '+part)
-  Object.assign(report,part==='files'?await files():await measure(part))
-}
+const unknown=parts.find(part=>part!=='files'&&!views[part])
+if(unknown)throw Error('Unknown part '+unknown)
+// Software rendering keeps one core busy per page and counts do not depend on
+// speed, so the parts overlap. Leave room for each Chrome, also when another
+// worktree runs its own. Only Linux reports memory that caches would give back.
+const jobs=Math.max(1,Math.min(availableParallelism()-1,Math.floor((process.platform==='linux'?freemem():totalmem())/2**30/4)))
+const queue=[...new Set(parts)],measured={}
+await Promise.all(Array.from({length:Math.min(jobs,queue.length)},async()=>{
+  while(queue.length){const part=queue.shift();measured[part]=part==='files'?await files():await measure(part)}
+}))
+const report=Object.assign({},...parts.map(part=>measured[part]))
 await writeFile(join(opt.out,`report-${parts.join('-')}.json`),JSON.stringify(report,null,1))
 for(const [view,{numbers}] of Object.entries(report))console.log(view.padEnd(18),Object.entries(numbers).map(([k,v])=>k+' '+v).join('  '))
 

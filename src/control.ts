@@ -1,3 +1,4 @@
+import {SkippingStone,stoneTarget} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
 import {hud,type Hud} from './cityHud.ts'
@@ -94,6 +95,7 @@ const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
+  readonly pebble=new SkippingStone()
   private readonly shown=hudText(el)
   nick=savedNick()
   onNick?:()=>void
@@ -983,7 +985,8 @@ export class Controls{
         return
       }
       const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
-      if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
+      if(!seat){this.pebble.throw(player);return}
+      if(!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
       telemetry?.used('cafe','sit')
       const where=seat.venue?'«'+seat.venue+'»':'Кафе'
@@ -1540,8 +1543,9 @@ export class Controls{
     const hungry=this.hungry()
     // Riding, talking and sitting keep priority over lighting a patch underfoot.
     this.lightFluff=this.poplarFluff&&!seat&&!stone&&!host&&!hungry&&ride.hidden&&!p.clubAction&&!!this.fluff?.canIgnite(p)
-    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff
-    this.shown.html('sit',this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.guest?'Розкрутити':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    const skip=!seat&&!stone&&!host&&!hungry&&ride.hidden&&!this.lightFluff&&!this.pebble.airborne&&stoneTarget(p)
+    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip
+    this.shown.html('sit',skip?'Пустити жабку <kbd>E</kbd>':this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.guest?'Розкрутити':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'

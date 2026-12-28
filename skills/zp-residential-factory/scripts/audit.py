@@ -8,7 +8,7 @@ import math
 import subprocess
 from pathlib import Path
 from collections import Counter
-from views import key, cameras
+from views import key, cameras, stand
 from score import alternatives, counts, labels, review
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -124,6 +124,11 @@ def run():
         raise ValueError("Inventory drift")
     rows = []
     views = []
+    rings = [
+        (o["id"], o["p"])
+        for o in json.loads((ROOT / "data/city.json").read_text())["buildings"]
+        if len(o["p"]) > 2
+    ]
     for b in model:
         way = b["id"]
         k = key(way)
@@ -133,7 +138,14 @@ def run():
             both = list(cameras(b))
             v = both[0]
             a, c = counts(b, v)
-            views.extend(both)
+            near = [
+                r
+                for i, r in rings
+                if i != way
+                and min(abs(x - v["x"]) for x, _ in r) < 120
+                and min(abs(y - v["y"]) for _, y in r) < 120
+            ]
+            views.extend(stand(c, near) for c in both)
             status = review(a, c, first[k], second[k])
         except ValueError as error:
             a = c = None
@@ -179,6 +191,7 @@ def run():
         group="all" if args.all else args.group,
         buildings=len(rows),
         both=sum(bool(r["entries_A"] and r["entries_B"]) for r in rows),
+        hidden_views=sum(not v["open"] for v in views),
         labels_used=bool(args.labels),
         triage=Counter(r["review"] for r in rows),
     )

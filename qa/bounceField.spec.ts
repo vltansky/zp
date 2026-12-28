@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {DataUtils} from 'three'
 import {World} from '../src/geography.ts'
 import {bounceWindow,layers,probes,probeStep,traceBounce,windowSide,type Block,type BounceData} from '../src/bounceField.ts'
-import {groundBounce} from '../src/bounceLight.ts'
+import {DataUtils,MeshStandardMaterial,ShaderLib,type Material} from 'three'
+import {bounceShader,groundBounce,lightBody} from '../src/bounceLight.ts'
 
 const flat=()=>50
 const read=(d:BounceData,x:number,z:number,layer:number)=>{
@@ -78,4 +78,40 @@ test('the real city stays finite and physically bounded at every hour',()=>{
     }
     assert.ok(most>.005&&most<.4,String(most))
   }
+})
+
+type Shader=Parameters<Material['onBeforeCompile']>[0]
+const program=()=>({uniforms:{},vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader}) as unknown as Shader
+
+test('instanced cars, people and crowns read the light where each of them stands',()=>{
+  for(const on of ['wall','body','leaf'] as const){
+    const s=program()
+    bounceShader(s,on)
+    assert.match(s.vertexShader,/#ifdef USE_INSTANCING\s+bounceModel=bounceModel\*instanceMatrix;/)
+    assert.match(s.vertexShader,/uniform sampler3D bounceMap/)
+    assert.match(s.fragmentShader,/indirectDiffuse\+=bounced/)
+    // Fewer reads where the vertices are: crowns, then cars, then walls.
+    assert.equal(s.vertexShader.match(/textureLod\(bounceMap/g)?.length,{leaf:1,body:2,wall:3}[on])
+  }
+  // The ground shader has no sampler to spare.
+  const ground=program()
+  bounceShader(ground,'ground')
+  assert.doesNotMatch(ground.vertexShader,/bounceMap/)
+})
+
+test('lit materials keep their own shader and never share a program by accident',()=>{
+  const plain=new MeshStandardMaterial(),coat=new MeshStandardMaterial(),hat=new MeshStandardMaterial()
+  let patched=0
+  coat.onBeforeCompile=()=>{patched++}
+  hat.customProgramCacheKey=()=>'hat'
+  for(const m of [plain,coat,hat])lightBody(m)
+  const keys=[plain,coat,hat].map(m=>m.customProgramCacheKey())
+  assert.equal(new Set(keys).size,3)
+  // A second call must not add the light twice.
+  lightBody(coat)
+  assert.equal(coat.customProgramCacheKey(),keys[1])
+  const s=program()
+  coat.onBeforeCompile(s,undefined as never)
+  assert.equal(patched,1)
+  assert.equal(s.fragmentShader.match(/varying vec3 vBounce/g)?.length,1)
 })

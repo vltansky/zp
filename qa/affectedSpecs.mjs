@@ -24,7 +24,7 @@ async function imports(specs){
 }
 
 // Changing how specs are chosen, grouped or run can hide a failure in any of them.
-const runner=/^qa\/(?:specs|affectedSpecs|\w+\.suite)\.mjs$/
+const runner=/^qa\/(?:specs|affectedSpecs|passes|quietReport|\w+\.suite)\.mjs$/
 
 // Direct readers of a qa file that the import graph cannot see: child
 // processes, readFileSync paths, and JSON lists opened by a computed name.
@@ -33,6 +33,27 @@ function mentions(path,texts){
   const quoted=name===stem?[]:[`'${stem}'`,`"${stem}"`,'`'+stem+'`']
   const word=new RegExp('(?<![\\w-])'+name.replaceAll('.','\\.')+'(?!\\w)')
   return [...texts].filter(([file,text])=>file!==path&&(word.test(text)||quoted.some(q=>text.includes(q)))).map(([file])=>file)
+}
+
+// One scan serves several selections in the same run.
+export function importGraph(){
+  let scan
+  return specs=>scan??=imports(specs)
+}
+
+// Specs in order of import steps from the changed files, so a likely failure shows first.
+export async function nearest(specs,changed,graph){
+  const inputs=await graph(specs).catch(()=>({})),parents=new Map()
+  for(const [file,input] of Object.entries(inputs))for(const dep of input.imports)if(!dep.external){
+    if(!parents.has(dep.path))parents.set(dep.path,[])
+    parents.get(dep.path).push(file)
+  }
+  const named=changed.map(path=>'qa/'+basename(path).replace(/\.\w+$/,'')+'.spec.ts')
+  // A set is walked in insertion order, which makes this breadth first.
+  const reached=new Set([...changed,...named])
+  for(const file of reached)for(const parent of parents.get(file)??[])reached.add(parent)
+  const known=new Set(specs)
+  return [...reached].filter(file=>known.has(file))
 }
 
 export async function selectSpecs(specs,changed,graph=imports){
