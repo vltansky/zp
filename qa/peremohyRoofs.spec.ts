@@ -5,7 +5,8 @@ import {world,buildBuildings} from './passageGeometry.mjs'
 import type {Building} from '../src/types.ts'
 
 // Independent OSM inventory from the photo comparison in docs/places/peremohy-roofs.md.
-const surveyed=[164433968,164372379,164372383,115537698,164372378,164372382,164372375]
+const surveyed=[164433968,164372379,164372383,115537698,164372378,164372382,164372375,
+  118587481,113560159,116446848,118587483,118587484]
 const houses=new Map<number,Building>(world.city.buildings.map((b:Building)=>[b.id,b]))
 
 function slopes(house:Building,lod:0|1|2){

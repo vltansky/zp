@@ -26,6 +26,11 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 118587481, "name": "Кровля бульвар Шевченка 10-А", "p": [308, -76], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
+  {"id": 113560159, "name": "Кровля корпуса 46", "p": [429, -476], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
+  {"id": 116446848, "name": "Кровля корпуса 42", "p": [374, -524], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
+  {"id": 118587483, "name": "Кровля корпуса 13", "p": [253, -18], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
+  {"id": 118587484, "name": "Кровля корпуса 9", "p": [196, -63], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
   {"id": 164433968, "name": "Кровля вулиця Перемоги 15", "p": [-517, 57], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
   {"id": 164372379, "name": "Кровля вулиця Перемоги 44", "p": [52, 585], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
   {"id": 164372383, "name": "Кровля вулиця Перемоги 46", "p": [99, 635], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
