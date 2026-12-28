@@ -161,7 +161,10 @@ export function buildLandmarkObstacles(city:City){
   monumentBarriers(line)
   fortressBarriers(line)
   planeBarriers(line)
-  playgroundBarriers(line)
+  // Negative entries index playground surfaces in the packed fence slot.
+  // Regular traffic still sees the same solid capsules.
+  const surfaces:import('./playClimb.ts').PlayTop[]=[]
+  playgroundBarriers((a,b,r,top)=>line(a,b,r,false,top?-surfaces.push(top):0))
   unityBarriers(city.roads,line)
   for(const [a,b] of sichStockade(city).spans)line(a,b,.158)
   for(const board of trailBoards)for(const p of boardFeet(board))line(p,p,.074)
@@ -275,7 +278,15 @@ export function buildLandmarkObstacles(city:City){
         else if(u>1)u=1
         ox=x-ax-dx*u;oz=z-az-dz*u
       }
-      if(ox*ox+oz*oz>=reach*reach||climbs(climb,c[k+11]))continue
+      if(ox*ox+oz*oz>=reach*reach)continue
+      const fence=c[k+11]
+      if(fence<0){
+        if(!climb?.play)return true
+        const surface=surfaces[-fence-1]
+        if(climb.play.accepts(typeof surface==='number'?surface:surface(x,z),ox*ox+oz*oz<=c[k+9]**2))continue
+        return true
+      }
+      if(climbs(climb,fence))continue
       if(!c[k+10])return true
       if(height!==undefined){
         if(height>=roadLevel(along(x,z))-2)return true

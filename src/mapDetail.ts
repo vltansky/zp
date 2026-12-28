@@ -1,3 +1,4 @@
+import {playHeight,type PlayProbe} from './playClimb.ts'
 import {liftGates} from './liftGates.ts'
 import {fridgeBlocked} from './fridgePlan.ts'
 import {latticeStop} from './platforms.ts'
@@ -59,7 +60,7 @@ export function courtPosts(half:number,width:number,basketball:boolean){
   return {end:half-.07,post:half-.07-(basketball?0:.84),span}
 }
 
-export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
+export function detailBlocked(r:MapDetail,x:number,z:number,radius:number,play?:PlayProbe){
   if(r.court){
     const {point,angle,length,width}=r.court,c=Math.cos(angle),s=Math.sin(angle)
     const dx=x-point[0],dz=z-point[1],basketball=r.sport==='basketball'
@@ -85,7 +86,10 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number){
     const u=Math.abs(dx*c+dz*s),v=Math.abs(dz*c-dx*s)
     if(p.kind==='rope')return Math.hypot(Math.abs(u-4.3),v)<.73+radius
     if(p.kind==='swing'&&u<p.length*.5-.4)return v<radius+.15
-    return Math.hypot(Math.max(0,u-p.length*.5),Math.max(0,v-p.width*.5))<radius
+    if(Math.hypot(Math.max(0,u-p.length*.5),Math.max(0,v-p.width*.5))>=radius)return false
+    if(!play)return true
+    const h=playHeight(p,dx*c+dz*s,dz*c-dx*s,r.id)
+    return !h||!play.accepts(h,u<=p.length/2&&v<=p.width/2)
   })
   if(r.kind==='kiosk'||r.portal){
     const {width,depth}=r.portal?{width:r.portal.length,depth:r.portal.depth}:kioskSize(r)

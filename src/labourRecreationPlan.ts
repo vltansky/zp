@@ -36,12 +36,14 @@ export const equipment=[
 ] as const
 export type Equipment=typeof equipment[number][0]
 
-export function equipmentBarriers(line:(a:Point,b:Point,r:number)=>void){
+export function equipmentBarriers(line:import('./playClimb.ts').PlayLine){
   for(const [kind,x,z,w,d] of equipment){
     const r=Math.min(w,d)/2
     const yaw=kind==='bench'&&x>555?seatYaw:0
     const u=w/2-r+Math.sin(yaw)*(d/2-r),v=Math.cos(yaw)*(d/2-r)
-    line([x-u,z-v],[x+u,z+v],r)
+    const top=kind==='bench'?.48:kind==='table'?.99:kind==='vault'?1.3:kind==='tyres'?.36:
+      kind==='frame'||kind==='ladder'?2.27:kind==='wallBars'?2.52:kind==='rails'?1.24:undefined
+    line([x-u,z-v],[x+u,z+v],r,top)
   }
 }
 

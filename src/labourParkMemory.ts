@@ -85,22 +85,22 @@ export const playClearing:Point[]=[
 export const giraffeCentre:Point=[548.1,430.3]
 export const giraffeYaw=-.94
 
-export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
+export function playgroundBarriers(line:import('./playClimb.ts').PlayLine){
   equipmentBarriers(line)
   const [gx,gz]=giraffeCentre
   const dx=.36*Math.sin(giraffeYaw),dz=.36*Math.cos(giraffeYaw)
   line([gx-dx,gz-dz],[gx+dx,gz+dz],.72)
   const {tracks,tower,swings,roundabout,pipe,ship,tunnel}=playSites
-  const rail=([x,z]:Point,u:number,v:number,end:number,r:number)=>line([x+u,z+v],[x+u,z+end],r)
+  const rail=([x,z]:Point,u:number,v:number,end:number,r:number,top?:import('./playClimb.ts').PlayTop)=>line([x+u,z+v],[x+u,z+end],r,top)
   const {pyramid,climber,shortTunnel,notice}=playSites
-  line(pyramid,pyramid,1.04)
-  line(climber,climber,.84)
+  line(pyramid,pyramid,1.04,1.8)
+  line(climber,climber,.84,1.45)
   line(notice,notice,.13)
   const [tx,tz]=shortTunnel
-  line([tx-.92,tz-.34],[tx+.92,tz+.34],.59)
-  rail(tracks,0,-.64,.64,.85)
-  rail(tower,0,-1.62,.16,.54)
-  rail(tower,.88,-.43,.38,.22)
+  line([tx-.92,tz-.34],[tx+.92,tz+.34],.59,1.09)
+  rail(tracks,0,-.64,.64,.85,(x,z)=>Math.abs(x-tracks[0])>.48?.84:z>tracks[1]+.42?1.31:1.255)
+  rail(tower,0,-1.62,.16,.54,(x,z)=>z<tower[1]-.64?Math.max(.23,1.15+(z-tower[1]+.56)*.72):3.4-1.15*Math.abs(x-tower[0]))
+  rail(tower,.88,-.43,.38,.22,2.49)
   for(const side of [-1,1]){
     rail(swings,side*1.69,-.88,.88,.055)
     rail(swings,side*.79,-.05,.13,.31)
@@ -112,11 +112,11 @@ export function playgroundBarriers(line:(a:Point,b:Point,r:number)=>void){
   const [u,v]=singleSwing
   line([u-.29,v],[u+.29,v],.26)
   for(const side of [-1,1])line([u-.71,v+side*.74],[u+.71,v+side*.74],.055)
-  rail(booth,0,-.48,.48,1.33)
+  rail(booth,0,-.48,.48,1.33,2.99)
   for(let i=1;i<boothRail.length;i++)line(boothRail[i-1],boothRail[i],.13)
-  rail(pipe,0,-2.25,2.25,.63)
-  rail(ship,0,-1.85,1.85,1)
-  line([tunnel[0]-3.8,tunnel[1]],[tunnel[0]+3.8,tunnel[1]],.59)
+  rail(pipe,0,-2.25,2.25,.63,(_,z)=>1.73+.46*(z-pipe[1]))
+  rail(ship,0,-1.85,1.85,1,(x,z)=>Math.hypot(x-ship[0],z-ship[1])<.61?2.25:.28)
+  line([tunnel[0]-3.8,tunnel[1]],[tunnel[0]+3.8,tunnel[1]],.59,1.09)
 }
 
 // Keep all shade anchors in the clearing's terrain cell.

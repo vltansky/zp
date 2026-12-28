@@ -1,3 +1,4 @@
+import {PlayProbe} from './playClimb.ts'
 import type {DamageScene} from './damageScene.ts'
 import {nearbySwing,swingExit,type SwingSeat} from './swing.ts'
 import {cushion} from './cafeTable.ts'
@@ -48,6 +49,8 @@ export class Player extends Handling {
   private rising=false
   // Climbing over a fence. The way across was clear when it started, so
   // nothing can leave the player inside the fence.
+  private playProbe=new PlayProbe()
+  private onPlay=false
   vault?:Vault
   // Save a dry pose before the first bumper crosses the bank. A jump may
   // also clear the water completely before the player's feet touch down.
@@ -98,6 +101,7 @@ export class Player extends Handling {
     this.bank=undefined;this.sinking=0
     this.impactDelay=0;this.impact=undefined;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
+    this.onPlay=false
     this.vault=this.swim=undefined
   }
   world:World
@@ -190,6 +194,7 @@ export class Player extends Handling {
     this.vertical=from.vertical;this.airJump=from.airJump
     this.jumpHeld=from.jumpHeld;this.ledge=from.ledge
     this.queued=from.queued;this.rising=from.rising
+    this.onPlay=from.onPlay
     this.vault=from.vault
   }
   constructor(w:World){super();this.world=w}
@@ -221,6 +226,7 @@ export class Player extends Handling {
         if(!this.passage.exit(x,z))return false
       }else if(mouthAt(x,z))return !this.obstacle(x,z,.32,false,climb)
     }
+    if(!driving&&moving&&this.onPlay&&!climb)climb=this.playProbe.reset(this.y-this.world.ground(x,z)+.48)
     const r=driving?.93:.32
     for(const off of (driving?[0,1.17,-1.17]:[0])){
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
@@ -354,6 +360,30 @@ export class Player extends Handling {
     this.speed=this.side=this.steer=this.vertical=this.view=0
     return true
   }
+  private footing(){
+    if(this.roof)return this.roof.y
+    const ground=this.world.ground(this.x,this.z,this.y,this.drive)
+    if(!this.onPlay||this.drive)return ground
+    const probe=this.playProbe.reset(this.y-ground+.48)
+    this.free(this.x,this.z,false,this.yaw,true,probe)
+    // Keep clearing the collision margin while stepping off, but start
+    // falling as soon as the feet leave the actual surface.
+    if(!probe.contact)this.onPlay=false
+    return ground+probe.support
+  }
+  private mountPlay(dx:number,dz:number):Vault|undefined{
+    if(this.roof||this.passage)return
+    const pace=Math.hypot(dx,dz),u=dx/pace,v=dz/pace
+    for(let length=.08;length<=1.05;length+=.08){
+      const x=this.x+u*length,z=this.z+v*length
+      const probe=this.playProbe.reset(3.5)
+      if(!this.free(x,z,false,this.yaw,true,probe))return
+      if(!probe.support||length<.52)continue
+      const top=this.world.ground(x,z)+probe.support
+      if(top-this.y>3.5)return
+      return {x:this.x,z:this.z,u,v,length,top,done:0,pace:2.3,landing:true}
+    }
+  }
   // Look across the fence along a blocked step. The far side must be free,
   // dry and close enough to its ground that the player can climb back.
   private overFence(dx:number,dz:number):Vault|undefined{
@@ -392,7 +422,7 @@ export class Player extends Handling {
     return true
   }
   private climbOver(over:Vault,dt:number){
-    const crest=over.top-tuck
+    const crest=over.landing?over.top:over.top-tuck
     // Anything but zero: feet off the ground, no steps and no landing yet.
     this.vertical=1
     if(this.y<crest)this.y=Math.min(crest,this.y+haul*dt)
@@ -400,6 +430,11 @@ export class Player extends Handling {
     over.done=Math.min(over.length,over.done+over.pace*dt)
     this.x=over.x+over.u*over.done;this.z=over.z+over.v*over.done
     if(over.done<over.length)return
+    if(over.landing){
+      this.onPlay=true
+      this.speed=this.side=0
+      this.y=over.top
+    }
     this.vault=undefined;this.vertical=0;this.airJump=true;this.queued=0;this.rising=false
   }
   tick(dt:number,f:number,s:number,fast:boolean,brake:boolean,wet:boolean) {
@@ -469,7 +504,7 @@ export class Player extends Handling {
       const pace=run?run.f.tread*(fast?stairPace.run:stairPace.walk):fast?4.6:1.86
       const wade=this.drift&&!this.passage&&!this.roof&&!this.inClub?1-.55*Math.min(1,this.drift(this.x,this.z)/.8):1
       const factor=pace*wade/Math.max(1,Math.hypot(f,s))
-      const grounded=this.inClub||this.y<=(this.roof?.y??w.ground(this.x,this.z,this.y))+.002
+      const grounded=this.inClub||this.y<=this.footing()+.002
       // Momentum carries through the air, so steering mid-jump is softer.
       const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))
       this.speed+=(f*factor-this.speed)*accel;this.side+=(s*factor-this.side)*accel
@@ -477,7 +512,7 @@ export class Player extends Handling {
       else this.ledge+=dt
       this.queued=press?jumpFeel.buffer:Math.max(0,this.queued-dt)
       const footing=grounded||this.ledge<jumpFeel.coyote&&this.vertical<=0
-      if(footing&&(brake&&grounded||this.queued>0)){
+      if(footing&&(brake&&grounded&&!this.onPlay||this.queued>0)){
         this.vertical=jumpSpeed;this.queued=0;this.ledge=jumpFeel.coyote;this.rising=true
       }else if(press&&this.airJump&&!this.passage){
         // The air jump redirects: the body turns to the stick at once.
@@ -495,7 +530,8 @@ export class Player extends Handling {
         const airborne=this.vertical>0||!grounded
         if(airborne&&(f||s)){
           const pace=Math.max(1,Math.hypot(this.speed,this.side)),turn=this.yaw+Math.atan2(s,f)
-          this.vault=this.overFence(pace*Math.sin(turn),-pace*Math.cos(turn))
+          const u=pace*Math.sin(turn),v=-pace*Math.cos(turn)
+          this.vault=this.mountPlay(u,v)??this.overFence(u,v)
           if(this.vault){this.climbOver(this.vault,dt);return}
         }
         if(this.free(this.x+dx,this.z,false,this.yaw,true))this.x+=dx
@@ -515,7 +551,7 @@ export class Player extends Handling {
       }
       this.passage=undefined;this.belowStreet=false
     }
-    const floor=this.roof?.y??w.ground(this.x,this.z,this.y,this.drive)
+    const floor=this.footing()
     // Keep a double jump below the slab so the next ground sample cannot
     // mistake a downstairs jump for an arrival on the upper landing.
     if(!this.drive&&!this.roof&&w.rooms?.size)for(const room of w.rooms.values()){

@@ -1,3 +1,4 @@
+import {playStyle} from './playClimb.ts'
 import {Swing} from './swing.ts'
 import {courtPaint} from './courtPaint.ts'
 import {playStructure} from './playStructures.ts'
@@ -227,8 +228,7 @@ export function drawPlay(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
   if(record.kind==='playground'){
     if(lod===2)return
     if(record.play){
-      const style=record.id==='osm/n4317791691'?0:record.id==='mtm/170'?2:
-        record.id.split('').reduce((n,s)=>(n*31+s.charCodeAt(0))>>>0,0)%4
+      const style=playStyle(record.id)
       for(const p of record.play)playStructure(batch,height,detailFrame(batch,[p.x,p.z],p.angle,height),p,lod,style,record.id)
       return
     }

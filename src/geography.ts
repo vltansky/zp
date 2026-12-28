@@ -1081,7 +1081,7 @@ export class World {
       const fences=this.fences(cell)
       for(let n=0,k=0;n<solids.length;n++,k+=4){
         if(x<fences[k]-radius||z<fences[k+1]-radius||x>fences[k+2]+radius||z>fences[k+3]+radius)continue
-        if(detailBlocked(solids[n],x,z,radius)&&(!(actor||cameraY!==undefined)||panelAt(solids[n],x,z,radius)!==null)&&!(climb&&climbs(climb,barrierHeight(solids[n]))))return true
+        if(detailBlocked(solids[n],x,z,radius,climb?.play)&&(!(actor||cameraY!==undefined)||panelAt(solids[n],x,z,radius)!==null)&&!(climb&&climbs(climb,barrierHeight(solids[n]))))return true
       }
     }
     if(fences&&cell.lots&&lotBlocked(cell,x,z,radius,climb))return true
