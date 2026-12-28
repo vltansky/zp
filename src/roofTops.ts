@@ -1,3 +1,4 @@
+import {peremohyRidges} from './peremohyRidges.ts'
 import type {World} from './geography.ts'
 import {buildingStyle} from './buildingStyle.ts'
 import list from '../data/unevenRoofs.json' with {type:'json'}
@@ -14,7 +15,7 @@ export function roofTop(w:Pick<World,'height'>,b:Building):RoofTop{
   for(const [x,z] of b.p){const y=w.height(x,z);base+=y/b.p.length;low=Math.min(low,y)}
   const {levels,rise,flat,small,hall,stall}=style
   const tall=levels*rise+(small?style.levels<2?.2:.14:.66)
-  const pitched=b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
+  const pitched=(!b.roof&&peremohyRidges.has(b.id))||b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
   return {base:low,eaves:base+tall,top:base+Math.max(tall+(pitched?3.2:levels>4?2.6:1),b.height??0),pitched,style}
 }
 
@@ -24,6 +25,7 @@ export function roofTop(w:Pick<World,'height'>,b:Building):RoofTop{
 const uneven=new Set(list)
 // Height of a roof that a helicopter or a person can stand on, if it has one.
 export function roofDeck(b:Building,{eaves,style}:RoofTop){
+  if(!b.roof&&peremohyRidges.has(b.id))return
   if(style.profile||style.heritage||style.compact||b.roof&&b.roof!=='flat'||uneven.has(b.id))return
   if(b.roof==='flat'||style.flat||style.small||style.levels>=5||b.p.length!==4)return eaves
 }
