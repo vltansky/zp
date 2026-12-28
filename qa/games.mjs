@@ -240,6 +240,8 @@ await withBrowser(async browser=>{
     await page.keyboard.press('j');await press(page,'Завершити')
     assert.equal(await page.evaluate(()=>sim.games.running),false)
     await page.keyboard.press('Escape')
+    // Dialog close restores the city's weather asynchronously.
+    await page.waitForFunction(()=>!sim.ui.paused,undefined,{polling:100})
     const after=await page.evaluate(()=>[sim.sky.hour,sim.sky.weather,sim.ui.paused,sim.ui.operator===undefined,sim.cam.fov,document.body.className])
     assert.ok(Math.abs(after[0]-before[0])<.02&&after[1]===before[1],'weather '+before+' became '+after)
     assert.ok(!after[2]&&after[3]&&!/gaming|operating/.test(after[5]),JSON.stringify(after))
@@ -267,7 +269,8 @@ await withBrowser(async browser=>{
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
     assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
     assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),10)
-    assert.equal(await page.evaluate(()=>document.activeElement.dataset.id),'round-3')
+    assert.equal(await page.locator('#gameDesk .lapStart:focus').count(),1)
+    assert.equal(await page.locator('#gameDesk .next').getAttribute('data-id'),'round-3')
     if(out)await shot(page,out,'list-saved')
     assert.deepEqual(errors,[]);await page.close()
     console.log('saved ok')
