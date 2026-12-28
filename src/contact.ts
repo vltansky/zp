@@ -11,8 +11,8 @@ export function contact(stamped=false){
   if(stamped){
     // Pure black: an unlit warm tint is brighter than asphalt at night
     // and read as a glowing halo around parked cars.
-    shade.addColorStop(0,'#000000f0');shade.addColorStop(.3,'#000000e0');shade.addColorStop(.55,'#000000a0')
-    shade.addColorStop(.78,'#00000040');shade.addColorStop(1,'#00000000')
+    shade.addColorStop(0,'#000000ff');shade.addColorStop(.34,'#000000ef');shade.addColorStop(.6,'#000000b0')
+    shade.addColorStop(.82,'#00000035');shade.addColorStop(1,'#00000000')
   }else{
     shade.addColorStop(0,'#0c0804ee');shade.addColorStop(.56,'#110e0ac0');shade.addColorStop(1,'#100c0400')
   }

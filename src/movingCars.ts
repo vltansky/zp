@@ -175,11 +175,11 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     for(const side of sides){
       for(let a=0;a<2;a++){
         const axle=a===0?front:-rear
-        transform.makeScale(.62/6.45,1,.36/3.46).setPosition(axle,0,side*half).premultiply(pose)
+        transform.makeScale(.72/6.45,1,.43/3.46).setPosition(axle,0,side*half).premultiply(pose)
         transform.elements[13]=floor.contact(axle,side)
         stage(shade,transform,alpha.setScalar(1))
       }
-      stamp(pose,(front-rear)/2,lift,side*(half+.06),front+rear-.35,.24,.62)
+      stamp(pose,(front-rear)/2,lift,side*half,front+rear-.18,.38,.64)
     }
     // Reaches the bumpers: the sun's shadow starts late under a body, and a
     // lit strip there lifted the car off the road.

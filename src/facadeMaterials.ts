@@ -27,7 +27,7 @@ export function masonryMaterial(src:string,kind:MasonryKind){
   const flat='rgb(128,128,255)'
   const normalMap=brick?repeat(brickNormal,false,flat):(grain??=repeat(plasterNormal,false,flat))
   const roughnessMap=repeat(brick?brickRoughness:kind==='stone'?stoneRoughness:plasterRoughness,false,'#fff')
-  const scale=brick?.55:.24
+  const scale=brick?.55:.32
   const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap,vertexColors:true,
     roughness:brick?.86:.92,normalScale:new T.Vector2(scale,scale)})
   // All masonry kinds share one compiled program; per-kind weathering strength
@@ -82,7 +82,7 @@ function weather(s:Program,kind:MasonryKind){
       vec2 tile=floor(vMapUv);
       vec2 course=fwidth(vMapUv)*vec2(10.,32.);
       float crisp=1.-smoothstep(.4,1.15,max(course.x,course.y));
-      float draw=fract(texture2D(map,vMapUv).g*17.31+facadeHash(tile+3.7)*7.);
+      float draw=fract(sampledDiffuseColor.g*17.31+facadeHash(tile+3.7)*7.);
       vec3 clay=mix(vec3(.74,.76,.8),vec3(1.2,1.17,1.1),draw);
       clay*=mix(1.,.62,step(.93,fract(draw*13.7)));
       clay=mix(vec3(1.),clay,crisp);
@@ -97,20 +97,27 @@ function weather(s:Program,kind:MasonryKind){
       float aprilFootprint=fwidth(aprilWallUV.x);
       if(vFacadeNear>.001){
         vec2 site=facadeSite.xy;
-        float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+facadeNoise(site*vec2(.73,.61)+17.)*.38);
+        // Share the patch field with runoff so streaks break at changes in porosity.
+        float patchiness=facadeNoise(site*vec2(.73,.61)+17.);
+        float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+patchiness*.38);
         float column=facadeNoise(vec2(site.x*1.7,site.y*.055+3.1));
-        float runs=facadeNoise(vec2(site.x*1.7+41.,site.y*.31));
-        float streak=smoothstep(.5,.85,column)*smoothstep(.2,.7,runs);
+        float streak=smoothstep(.5,.85,column)*smoothstep(.2,.7,patchiness);
         streak=mix(streak,.13,smoothstep(.4,1.,streakFootprint));
         broad=mix(.5,broad,vFacadeNear);
         streak=mix(.13,streak,vFacadeNear);
+        // Use the filtered grain to break up runoff edges without a new sampler.
+        // Zero at the far transition so the existing mean colour still matches.
+        float grain=clamp((sampledDiffuseColor.r-.55)*2.,-1.,1.);
+        float eroded=smoothstep(.46,.83,broad+.23*grain)*vFacadeNear;
+        float trail=streak*(1.-.32*grain)*vFacadeNear;
         vec3 tint=mix(vec3(1.05,1.035,1.),vec3(.78,.78,.8),broad);
         tint*=mix(vec3(1.),vec3(.66,.67,.7),streak);
+        tint+=vec3(.105,.092,.065)*(eroded-.45*vFacadeNear)-vec3(.21,.19,.15)*trail;
         diffuseColor.rgb*=mix(vec3(1.),tint,wall);
-        roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak),0.,1.);
+        roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak+.15*eroded-.08*vFacadeNear),0.,1.);
         // Rain soaks walls unevenly: the old streak paths and the weathered
         // patches hold water longest, so a wet facade reads blotchy, not dimmed.
-        float soaked=facadeDamp*mix(.5,1.,broad)*mix(.75,1.,streak);
+        float soaked=facadeDamp*min(1.,mix(.5,1.,broad)*mix(.75,1.,streak)+wall*.33*trail);
         diffuseColor.rgb*=1.-facadeSoak*soaked;
         roughnessFactor=clamp(roughnessFactor-.24*soaked,0.,1.);
         if(aprilWallUV.x>15.&&aprilWallUV.x<211.&&aprilWallUV.y>-15.&&aprilWallUV.y< -3.){

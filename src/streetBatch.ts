@@ -21,10 +21,15 @@ const depth=new T.Vector3(0,0,1)
 export const box=new T.BoxGeometry(),plane=new T.PlaneGeometry()
 export const metal=new T.MeshStandardMaterial({roughness:.71,metalness:.14})
 const wired=wireMaterial(metal)
+// Matrix4.compose copies both vectors immediately. Pages retain only the
+// matrix, avoiding two temporary allocations per prop during streaming.
+const centre=new T.Vector3(),extent=new T.Vector3()
 function contact(){
   const c=document.createElement('canvas');c.width=c.height=128
   const g=c.getContext('2d')!,grad=g.createRadialGradient(64,64,1,64,64,64)
-  grad.addColorStop(0,'#000000bb');grad.addColorStop(.45,'#00000060');grad.addColorStop(1,'#00000000')
+  // Tight occlusion at the support, with a softer penumbra under the canopy.
+  grad.addColorStop(0,'#000000fa');grad.addColorStop(.18,'#000000c4')
+  grad.addColorStop(.43,'#00000073');grad.addColorStop(.76,'#00000021');grad.addColorStop(1,'#00000000')
   g.fillStyle=grad;g.fillRect(0,0,128,128)
   return new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.69,polygonOffset:true,polygonOffsetFactor:-2})
 }
@@ -60,7 +65,7 @@ export class Batch {
     if(!this.bins.has(m))this.bins.set(m,new Map())
     const bin=this.bins.get(m)!
     if(!bin.has(geo))bin.set(geo,[])
-    const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
+    const matrix=new T.Matrix4().compose(centre.set(x,y,z),q,extent.set(sx,sy,sz))
     if(this.swing)(this.moving??=new Map()).set(matrix,this.swing)
     bin.get(geo)!.push([matrix,new T.Color(color)])
     if(this.active){

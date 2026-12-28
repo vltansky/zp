@@ -1,3 +1,4 @@
+import {compactFacade} from './facadeStorage.ts'
 import {clockHands,type ClockAnchor} from './clockHands.ts'
 import * as T from 'three'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
@@ -45,6 +46,8 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
       return
     }
     const g:T.BufferGeometry=mesh.geometry
+    // Bake sky visibility at full precision before transferring compact buffers.
+    if(lod===0||lod===1&&mesh.castShadow)compactFacade(g)
     const attributes:Part['attributes']=[]
     for(const [key,attr] of Object.entries(g.attributes)){
       attributes.push([key,attr.array,attr.itemSize,attr.normalized])

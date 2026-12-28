@@ -69,7 +69,8 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
     if(!dx&&!dz&&!birch&&!column&&species!==4&&limed(w,x,z))batch.stamp(limeBand(trunk),lime,x,y+trunk*.44,z,.03*h,trunk,.03*h,q,limeColor)
     blocks.push([x,z,tree.stem?girth*.5:h*.014])
     rootSoil(batch,w.height,x,z,tree.stem?girth:h*.03,a)
-    batch.shadow(x,y,z,h*.19)
+    // Anchor the tight shadow to the measured stem, independently of crown width.
+    batch.shadow(x,y,z,Math.min(width,Math.max(.65,girth*4.6)))
   }else if(dx||dz){
     const q=new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize())
     batch.stamp(flaredTrunk,wood,x+dx*trunk*.44,y+trunk*.44,z+dz*trunk*.44,girth,trunk*Math.sqrt(1+dx*dx+dz*dz),girth,q,0xc8b399)

@@ -7,6 +7,7 @@ import aggregate from '../assets/grey_plaster_02.webp'
 import {hash} from './masonry.ts'
 import {sharedTexture} from './textureCache.ts'
 import {uploadOnce} from './uploadOnce.ts'
+import {damp} from './wetness.ts'
 
 // Coarse flecks, old lime render and rain marks use independent scales. Their
 // coordinates run along the measured wall, continuous behind the window trim.
@@ -14,16 +15,18 @@ export function finish(map:T.Texture){
   const material=new T.MeshStandardMaterial({map,normalMap:sharedTexture(textureNormal,false),
     roughnessMap:sharedTexture(textureRoughness,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
   const paint=sharedTexture(aged),lime=sharedTexture(aggregate)
+  material.customProgramCacheKey=()=>'weathered-limewash'
   material.onBeforeCompile=s=>{
+    s.uniforms.paintDamp=damp
     s.uniforms.pigment={value:paint}
     s.uniforms.lime={value:lime}
     s.vertexShader='varying float vPaintNear;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
       vPaintNear=1.-smoothstep(140.,190.,length(mvPosition.xyz));`)
-    s.fragmentShader='uniform sampler2D pigment;\nuniform sampler2D lime;\nvarying float vPaintNear;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader='uniform sampler2D pigment;\nuniform sampler2D lime;\nuniform float paintDamp;\nvarying float vPaintNear;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 uv=vMapUv;
       vec3 grain=texture2D(map,uv*.71).rgb;
       vec3 farColor=mix(diffuseColor.rgb*vec3(.93,.97,1.03),vec3(.52,.54,.54),.34)*(.92+.18*grain);
-      float worn=0.,wash=0.;
+      float worn=0.,wash=0.,exposed=0.;
       if(vPaintNear>.001){
         vec3 coat=texture2D(pigment,uv).rgb;
         vec3 stone=texture2D(lime,uv*1.37).rgb;
@@ -41,16 +44,20 @@ export function finish(map:T.Texture){
         // Worn-through pigment exposes cool grey backing on the lime render.
         // Rain follows a separate vertical scale from the underlying plaster.
         wash=smoothstep(.48,.83,.37*grain.b+.27*drip+.39*fadedArea+.24*erosion);
+        exposed=smoothstep(.43,.78,worn*.68+wash*.38+erosion*.28);
         base=mix(base,limewash*vec3(.91,.99,1.07),.21*erosion+.47*wash);
         vec3 nearColor=base*vec3(1.034,1.075,1.118)*(.923+.37*drip)*(.85+.218*grain);
-        diffuseColor.rgb=mix(farColor,nearColor,vPaintNear);
+        // Porous lime shows through the paint and retains water after rain.
+        nearColor=mix(nearColor,limewash,.21*exposed);
+        diffuseColor.rgb=mix(farColor,nearColor*(1.-paintDamp*(.14+.21*exposed)),vPaintNear);
       }else{
         diffuseColor.rgb=farColor;
       }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       if(vPaintNear>.001){
-        roughnessFactor=clamp(mix(roughnessFactor,mix(roughnessFactor,.92,worn*.43)-wash*.07,vPaintNear),.53,1.);
+        float finish=mix(roughnessFactor*.91,.97,exposed)-wash*.06;
+        roughnessFactor=clamp(mix(roughnessFactor,finish-paintDamp*(.25-.12*exposed),vPaintNear),.38,1.);
       }
     `).replace('#include <normal_fragment_maps>',`
       #ifdef USE_NORMALMAP_TANGENTSPACE
@@ -59,7 +66,7 @@ export function finish(map:T.Texture){
           #if defined( USE_PACKED_NORMALMAP )
             mapN=vec3(mapN.xy,sqrt(saturate(1.-dot(mapN.xy,mapN.xy))));
           #endif
-          mapN.xy*=normalScale*vPaintNear;
+          mapN.xy*=normalScale*vPaintNear*(.88+.46*exposed);
           normal=normalize(tbn*mapN);
         }
         #undef USE_NORMALMAP_TANGENTSPACE

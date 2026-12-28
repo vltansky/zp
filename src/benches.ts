@@ -94,11 +94,15 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
         const base=ground(u,d)
         block([u,Math.min(0,base)*.5,d],.048,Math.abs(base)+.054,.055,patina)
         block([u,base+.014,d],.075,.03,.082,patina)
+        shadow(u,d,.42,.37)
       }
     }else{
       for(const d of [-.218,.218]){
         rod([u,ground(u,d)-.035,d],[u,.428,d*.87],.05,patina)
-        if(near)block([u,ground(u,d)+.015,d],.095,.034,.102,patina)
+        if(near){
+          block([u,ground(u,d)+.015,d],.095,.034,.102,patina)
+          shadow(u,d,.42,.37)
+        }
       }
       block([u,.41,0],.063,.064,.523,patina)
       if(back)rod([u,.397,-.229],[u,.877,-.318],.048,patina)
@@ -107,7 +111,6 @@ export function drawBench(batch:Batch,w:World,lod:number,blocks:Blocker[],p:Poin
         block([u,.666,0],.053,.039,.456,patina)
       }
     }
-    if(near)for(const d of [-.246,.238])shadow(u,d,.38,.27)
   }
   shadow(0,0,length+.69,1.16)
   blocks.push(...seatBlocks(p,a,length))

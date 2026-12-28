@@ -266,7 +266,10 @@ export function reflectCars(probe:Probe){
   for(const [m,kind] of finishes){
     const classic=m.name==='Windows'||m.name==='CarBody'
     const livery=liveries.get(m)
-    m.customProgramCacheKey=()=>kind+(livery?'-'+livery.key:classic?'-zup':m.name==='material_12'?'-samara':m.name==='.019'?'-saloon':'')
+    // Both smooth shells use the same projection. Their different trim
+    // textures belong to the material uniform, not the program key.
+    const doors=m.name==='material_12'||m.name==='.019'
+    m.customProgramCacheKey=()=>kind+(livery?'-'+livery.key:classic?'-zup':'')+(doors?'-door-trim':'')
     const aged=kind==='aged',pane=kind==='glass'||kind==='glazing'
     shaded.add(m)
     unbaked(m)
@@ -473,7 +476,7 @@ export function reflectCars(probe:Probe){
     }
     // Only these two smooth shells lack baked door reveals. Projecting
     // Samara mouldings onto textured doors doubles their seams.
-    if(m.name==='material_12'||m.name==='.019')doorFinish(m)
+    if(doors)doorFinish(m)
   }
   finishes.clear()
 }
@@ -571,14 +574,15 @@ export function contactPatch(){
     function shadow(x:number,y:number,w:number,h:number,alpha:number){
       c.save();c.translate(x,y);c.scale(w,h)
       const g=c.createRadialGradient(0,0,0,0,0,1)
-      g.addColorStop(0,'rgba(12,8,5,'+alpha+')')
-      g.addColorStop(.54,'rgba(12,8,5,'+alpha*.88+')')
-      g.addColorStop(1,'rgba(12,8,5,0)')
+      // Black alpha only attenuates, even over unlit asphalt at night.
+      g.addColorStop(0,'rgba(0,0,0,'+alpha+')')
+      g.addColorStop(.54,'rgba(0,0,0,'+alpha*.88+')')
+      g.addColorStop(1,'rgba(0,0,0,0)')
       c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
     }
     shadow(128,256,118,246,.7)
     for(const x of [65,191])for(const y of [143,369]){
-      shadow(x,y,38,88,.57);shadow(x,y,17,29,.94)
+      shadow(x,y,42,90,.61);shadow(x,y,20,33,.97)
     }
   })
   const mesh=new T.Mesh(new T.PlaneGeometry(2.8,5.6,4,4).rotateX(-Math.PI/2),

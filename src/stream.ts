@@ -1,3 +1,4 @@
+import {compactFacade} from './facadeStorage.ts'
 import {DamageScene} from './damageScene.ts'
 import {pageProps} from './damageParts.ts'
 import {DistrictPacks,region} from './districtPacks.ts'
@@ -374,6 +375,8 @@ export class District{
     // SkylineBatches keep CPU vertices for batch appends and rebuilds.
     if(architecture<2)buildings.traverse(o=>{
       if(!(o instanceof T.Mesh))return
+      // Match the worker layout after local sky baking, before GPU upload.
+      if(!data&&(architecture===0||o.castShadow))compactFacade(o.geometry)
       if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
       if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
       if(architecture===0||!this.skyline||o.castShadow||!o.receiveShadow||Array.isArray(o.material)||o.material.transparent)dropVertices(o.geometry)
