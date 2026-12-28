@@ -16,6 +16,7 @@
     "play": "node --import ./qa/timing.mjs qa/play.mjs validation",
     "compare": "node qa/compare.mjs",
     "realism": "node qa/realism.mjs",
+    "city": "node qa/city.mjs",
     "evidence": "node qa/evidence.mjs",
     "avenue": "node qa/avenue.mjs",
     "links": "node qa/links.mjs",

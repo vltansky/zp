@@ -99,6 +99,7 @@
 | Проверки в Chrome, `pnpm qa` | `qa/*.mjs`, список в `qa/scripts.json` |
 | Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
 | Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
+| Что видели на снимках и сверка с игрой, `pnpm city` | `qa/seen/`, `qa/cityFacts.mjs`, `qa/city.mjs` |
 | Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
 
 Когда какую проверку запускать — в [списке команд](checks.md).
