@@ -191,6 +191,8 @@ export class Controls{
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
+  fluff?:{canIgnite(p:Player):boolean;ignite(p:Player):boolean}
+  private lightFluff=false
   traffic=new URLSearchParams(location.search).get('traffic')!=='off'
   dragging=false
   steady=steadyChase()
@@ -948,6 +950,10 @@ export class Controls{
     }
     el('sit').onclick=()=>{
       if(this.paused)return
+      if(this.lightFluff){
+        if(this.poplarFluff&&this.fluff?.ignite(player)){this.lightFluff=false;el('sit').hidden=true}
+        return
+      }
       if(this.trip.eat(this.hungry()))return
       const d=this.drink
       if(player.seat){
@@ -1526,8 +1532,10 @@ export class Controls{
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()
-    el('sit').hidden=!seat&&!stone&&!host&&!hungry
-    this.shown.html('sit',hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    // Riding, talking and sitting keep priority over lighting a patch underfoot.
+    this.lightFluff=this.poplarFluff&&!seat&&!stone&&!host&&!hungry&&ride.hidden&&!p.clubAction&&!!this.fluff?.canIgnite(p)
+    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff
+    this.shown.html('sit',this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'

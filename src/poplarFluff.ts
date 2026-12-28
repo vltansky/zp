@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {aim,burnTrail,speed} from './poplarBurn.ts'
+import {poplarFlame} from './poplarFlame.ts'
 import {wind,windTime} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
 import {rainBlend} from './rain.ts'
@@ -11,23 +13,33 @@ import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
 const reach=device.mobile?13:21,capacity=device.mobile?64:160
-const foreground=device.mobile?190:470,floating=device.mobile?1650:4300,bursts=device.mobile?48:120
+const foreground=device.mobile?315:790,floating=device.mobile?2650:7300,bursts=device.mobile?48:120
 
 function deposits(map:T.Texture){
   // The gutter follows the terrain in both axes. Shadows come from the same
   // sun and trees as the road, so the piles stay shaded under the canopy.
   const shape=new T.PlaneGeometry().rotateX(-Math.PI/2)
-  const seedPile=new T.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage)
+  const seedPile=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage)
   shape.setAttribute('seedPile',seedPile)
   const material=new T.MeshLambertMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
   material.customProgramCacheKey=()=>'poplar-banks'
   material.onBeforeCompile=s=>{
-    s.vertexShader='attribute vec2 seedPile; varying float cover;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+    s.vertexShader='attribute vec4 seedPile; varying float cover; varying vec2 fire;\n'+s.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       vMapUv=vec2(.5*mod(seedPile.x,2.),.4375-.25*floor(seedPile.x*.5))+uv*vec2(.5,.25);
+      fire=vec2(seedPile.z,(uv.x-.5)*length(instanceMatrix[0].xyz)-seedPile.w);
       cover=seedPile.y*(1.-smoothstep(${reach-5}.,${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
     `)
-    s.fragmentShader='varying float cover;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=cover;')
+    s.fragmentShader='varying float cover; varying vec2 fire;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float age=fire.x-abs(fire.y)/${speed}-.1*(1.-diffuseColor.a);
+      float ash=smoothstep(.0,.14,age)*(1.-smoothstep(52.,74.,age));
+      diffuseColor.a*=cover*(1.-.66*ash);
+      diffuseColor.rgb*=1.-.96*ash;
+    `).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance+=vec3(4.1,.54,.013)*smoothstep(-.035,.025,age)*(1.-smoothstep(.03,.21,age));
+    `)
   }
   const mesh=new T.InstancedMesh(shape,material,capacity)
   mesh.name='Poplar banks'
@@ -128,7 +140,8 @@ function airborne(map:T.Texture){
 
 export function poplarFluff(world:World){
   const group=new T.Group(),map=poplarTexture(),ground=deposits(map),air=airborne(map)
-  group.add(ground.mesh,air.mesh)
+  const trail=burnTrail(),flame=poplarFlame()
+  group.add(ground.mesh,air.mesh,flame.mesh)
   const nearby:Bank[]=[],heights:number[]=[],matrix=new T.Matrix4(),roll=random(91237)
   const pool=Array.from({length:bursts},()=>({x:0,y:0,z:0,u:0,v:0,side:0,power:0,seed:0,age:5}))
   const lifted=new WeakMap<Bank,number>()
@@ -172,7 +185,7 @@ export function poplarFluff(world:World){
     if(Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
     for(let i=0;i<nearby.length;i++){
       const b=nearby[i]
-      if(!b.road||clock-(lifted.get(b)??-10)<3)continue
+      if(!b.road||trail.spent(b)||clock-(lifted.get(b)??-10)<3)continue
       const side=wake(b,car)
       if(Math.abs(side)<.1)continue
       lifted.set(b,clock)
@@ -184,9 +197,19 @@ export function poplarFluff(world:World){
       }
     }
   }
-  function frame(eye:T.Vector3,p:Player,cars:Motorist[],dt:number,enabled:boolean,light:number,sun:T.Vector3,height:number){
+  function target(p:Player){
+    if(!group.visible||rainfall.value>0||damp.value>.1||trail.active.size)return
+    return aim(p,nearby,trail.spent)
+  }
+  function ignite(p:Player){
+    const first=target(p)
+    return !!first&&trail.ignite(first,nearby,p.x,p.z)
+  }
+  function frame(eye:T.Vector3,p:Player,cars:Motorist[],dt:number,enabled:boolean,light:number,sun:T.Vector3,height:number,burnDt=dt){
     group.visible=enabled&&damp.value<1&&!p.inClub&&!p.passage&&!p.belowStreet&&!p.swim&&!p.craft?.active&&eye.y-world.height(eye.x,eye.z)<14
+    trail.step(burnDt,!enabled||rainfall.value>0||damp.value>.1)
     if(!group.visible){
+      flame.mesh.visible=false
       if(air.mesh.visible){for(const s of pool)s.age=5;air.mesh.visible=false}
       return
     }
@@ -202,8 +225,11 @@ export function poplarFluff(world:World){
     }
     for(let i=0;i<nearby.length;i++){
       const b=nearby[i],age=clock-(lifted.get(b)??-10)
-      ground.seedPile.setXY(i,Math.floor(b.seed*4),(.65+.33*b.seed)*(1-.57*Math.max(0,1-age/6)))
+      const front=trail.marks.get(b),elapsed=front?trail.now-front.start:-1
+      if(front&&elapsed>=0&&elapsed<2.5&&trail.active.has(b))flame.add(b,front,elapsed,heights[i])
+      ground.seedPile.setXYZW(i,Math.floor(b.seed*4),(.76+.24*b.seed)*(1-.57*Math.max(0,1-age/6)),elapsed,front?.offset??0)
     }
+    flame.flush(height)
     ground.seedPile.needsUpdate=true
     ground.mesh.material.opacity=dry
     air.mesh.visible=density>0
@@ -234,5 +260,5 @@ export function poplarFluff(world:World){
       position.needsUpdate=style.needsUpdate=true
     }
   }
-  return {group,frame}
+  return {group,frame,canIgnite:(p:Player)=>!!target(p),ignite}
 }

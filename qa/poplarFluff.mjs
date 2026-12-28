@@ -38,10 +38,34 @@ await withBrowser(async browser=>{
   assert.deepEqual(state.street,[0,0])
   assert.ok(state.traffic>state.idle&&state.own>state.idle)
   assert.equal(state.settled,state.idle)
+  // Aim across the gutter at a dry mat. Reference mode holds simulation
+  // time still, so step the flash independently of the machine frame rate.
+  await jumpTo(page,{x:-31,z:-27.75,yaw:-2.51,pitch:-.72,fov:56})
+  const action=page.getByRole('button',{name:/Підпалити пух/})
+  await action.waitFor()
+  await page.keyboard.press('KeyE')
+  const flash=dt=>page.evaluate(dt=>{
+    const {cam,player,fluff,sky,renderer}=sim
+    fluff.frame(cam.position,player,[],0,true,sky.light,sky.dir,renderer.domElement.height,dt)
+    const fire=fluff.group.children[2]
+    return fire.visible&&fire.geometry.drawRange.count>0
+  },dt)
+  assert.ok(await flash(.24))
+  await settle(page)
+  assert.ok(await page.evaluate(()=>{
+    const {fluff,renderer}=sim,gl=renderer.getContext()
+    const program=renderer.properties.get(fluff.group.children[2].material).currentProgram?.program
+    return !!program&&gl.getProgramParameter(program,gl.LINK_STATUS)
+  }))
+  assert.equal(await flash(4),false)
+  assert.equal(await action.count(),0)
+  assert.equal(await flash(76),false)
+  await action.waitFor()
   for(const weather of ['Rain','Clear']){
     await page.evaluate(w=>{sim.sky.weather=w;sim.sky.set()},weather)
     await settle(page)
     assert.equal(await page.evaluate(()=>sim.fluff.group.visible),weather==='Clear')
+    assert.equal(await action.isVisible(),weather==='Clear')
   }
   await page.keyboard.press('Escape')
   await page.locator('#tab-settings').click()
@@ -49,6 +73,7 @@ await withBrowser(async browser=>{
   await page.keyboard.press('Escape')
   await settle(page)
   assert.equal(await page.evaluate(()=>sim.fluff.group.visible),false)
+  assert.equal(await action.count(),0)
   await page.reload()
   await page.waitForFunction(()=>window.sim?.stats.frames>5)
   assert.equal(await page.locator('#poplarFluff').isChecked(),false)

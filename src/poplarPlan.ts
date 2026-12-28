@@ -15,14 +15,14 @@ export function poplarPlan(c:Cell,near:boolean){
   }
   return {
     kerb(x:number,z:number,dx:number,dz:number,ax:number,az:number){
-      if(roll()<.13)return
+      if(roll()<.065)return
       const len=Math.hypot(dx,dz),u=dx/len,v=dz/len
       const side=Math.sign((ax-x)*-v+(az-z)*u)
       const offset=side*(.135+roll()*.135),along=(roll()-.5)*len*.38
-      add(x-v*offset+u*along,z+u*offset+v*along,u,v,len*(.72+.57*roll()),.51+roll()*.58,true)
+      add(x-v*offset+u*along,z+u*offset+v*along,u,v,len*(1.02+.49*roll()),.74+roll()*.68,true)
     },
     bench(x:number,z:number,a:number){
-      if(roll()<.55)add(x,z,Math.cos(a),-Math.sin(a),1.4,.68)
+      if(roll()<.76)add(x,z,Math.cos(a),-Math.sin(a),1.4,.68)
     },
     finish(){
       for(const d of c.details)if(d.kind==='fence')for(let i=1;i<d.p.length;i++){

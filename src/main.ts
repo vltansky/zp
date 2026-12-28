@@ -584,6 +584,7 @@ async function start(){
     return {x:player.x,y:player.y,z:player.z}
   }
   const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport},district.prefetch)
+  ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
     ui.receiveDrive(drive.thumb,drive.held,drive.keys,drive.timing)
@@ -912,7 +913,7 @@ async function start(){
     effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
     newYear?.frame(now*.001,cam.position,district.heads)
     drifts?.frame(cam.position)
-    fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height)
+    fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     // First person hides the walker, but the parked car stays in the world.

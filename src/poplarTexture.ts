@@ -24,8 +24,8 @@ export function poplarTexture(){
   }
   for(let i=0;i<4;i++){
     tuft(64+i*128,64,53,370)
-    for(let k=0;k<18;k++){
-      const t=r()-.5,cx=128+(i%2)*256+t*171,cy=224+128*Math.floor(i/2)+Math.sin(t*9+i)*8+(r()-.5)*19
+    for(let k=0;k<27;k++){
+      const t=r()-.5,cx=128+(i%2)*256+t*186,cy=224+128*Math.floor(i/2)+Math.sin(t*9+i)*8+(r()-.5)*19
       const n=4+Math.floor(r()*32)
       for(let j=0;j<n;j++){
         const spread=j<6?32:17
