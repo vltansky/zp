@@ -1,3 +1,4 @@
+import city from '../data/city.json' with {type:'json'}
 import {periodVehicle} from '../src/periodFleet.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,6 +28,17 @@ test('npc packets decode only with exact row widths, finite values and the size 
     {cars:Array(65).fill(row(carColumns))},{people:Array(33).fill(row(personColumns))},{cars:'x'}])
     assert.equal(decode(packet(bad)),null,JSON.stringify(bad).slice(0,40))
   assert.ok(packet({}).length<npcBytes)
+})
+
+test('every bus stop fits the relay and keeps the waiting pose on followers',()=>{
+  const stops=city.items.filter(item=>item.type==='bus_stop')
+  assert.ok(stops.length)
+  for(const {node} of stops){
+    const packet=snapshot(sim(),crowd([walker(1,0,{waiting:10,stop:node})]),1,1)
+    const received=decode(JSON.stringify(packet))
+    assert.ok(received?.type==='npc',String(node))
+    assert.equal(received.people[0][15]%3,node!%3)
+  }
 })
 
 test('a full snapshot fits one relay frame and skips riders inside a bus',()=>{

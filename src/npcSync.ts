@@ -14,7 +14,7 @@ import type {Lane} from './trafficLanes.ts'
 // One host simulates traffic for nearby players; the others mirror its
 // snapshots. Column order is part of the wire revision in cityWire.ts.
 //   car:    seed x z yaw speed shape paint kind line door flags curvature sweep
-//   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stop
+//   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stopPose
 // kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta, 5 trolleybus. Car flags: 1 braking, 2 out of service, 4 alternate livery.
 // Person flags: 1 seated, 2 starting, 4 waiting.
 const round=(v:number,k=100)=>Math.round(v*k)/k
@@ -33,9 +33,12 @@ function carRow(c:Motorist):number[]{
 }
 
 function personRow(w:Person):number[]{
+  // Only the host boards passengers. Mirrors need stop % 3 for the waiting
+  // pose in crowd.ts. Full OSM node IDs can exceed the relay's numeric limit.
+  const stopPose=w.stop===undefined?-1:w.stop%3
   return [w.seed,round(w.x),round(w.y),round(w.z),round(wrap(w.heading),1000),round(w.speed),Math.max(0,strides.indexOf(w.stride)),
     round(w.phase,1000),round(w.blend),round(w.rest,1000),round(w.scale,1000),w.jersey??-1,
-    (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0),round(w.waiting??0),round(w.lead??0,1000),w.stop??-1]
+    (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0),round(w.waiting??0),round(w.lead??0,1000),stopPose]
 }
 
 // The wire holds 64 cars and 32 people, and the middle of Sobornyi has more.

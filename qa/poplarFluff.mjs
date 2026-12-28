@@ -29,13 +29,18 @@ await withBrowser(async browser=>{
     const volume=seeds.material.uniforms.shell.value
     fluff.frame(cam.position,{...player,trip:{car:{...car,service:{coach:true}}}},[],0,true,sky.light,sky.dir,renderer.domElement.height)
     const coach=[volume.z,volume.w]
-    const idle=frame(),street=[volume.z,volume.w],traffic=frame(false,[car])
+    const idle=frame(),street=[volume.z,volume.w]
+    // A nearby host sends positions without lanes. Only known street traffic
+    // can lift deposits, even with mirrored or elevated cars in the same frame.
+    const skipped=frame(false,[{...car,lane:undefined},{...car,lane:{road:{bridge:true}}}])
+    const traffic=frame(false,[car])
     for(let n=0;n<125;n++)frame()
-    return {linked,coach,street,idle,traffic,settled:frame(),own:frame(true)}
+    return {linked,coach,street,idle,skipped,traffic,settled:frame(),own:frame(true)}
   })
   assert.deepEqual(state.linked,[true,true])
   assert.deepEqual(state.coach,[1.32,6.2])
   assert.deepEqual(state.street,[0,0])
+  assert.equal(state.skipped,state.idle)
   assert.ok(state.traffic>state.idle&&state.own>state.idle)
   assert.equal(state.settled,state.idle)
   // Aim across the gutter at a dry mat. Reference mode holds simulation

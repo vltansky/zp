@@ -225,7 +225,9 @@ export function poplarFluff(world:World){
         own.x=p.x;own.z=p.z;own.u=Math.sin(p.yaw);own.v=-Math.cos(p.yaw);own.speed=p.speed
         disturb(own)
       }
-      for(const car of cars)if(!car.lane.road.bridge)disturb(car)
+      // Mirrored traffic has no lane or deck height. Only known street cars
+      // can lift deposits without disturbing the road below a bridge.
+      for(const car of cars)if(car.lane&&!car.lane.road.bridge)disturb(car)
     }
     for(let i=0;i<nearby.length;i++){
       const b=nearby[i],age=clock-(lifted.get(b)??-10)
