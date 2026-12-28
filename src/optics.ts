@@ -11,7 +11,7 @@ import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
-import {eyeAdaptation,eyeOpen,exposeEye} from './eyeAdaptation.ts'
+import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import {cloudLight} from './skyLighting.ts'
 import * as T from 'three'
@@ -144,7 +144,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const screen=new SmoothScreen(renderer,device.antialias)
   const night={value:0},rain={value:false}
   const eye=supported&&eyeOpen(device.mobile,qa)?eyeAdaptation(target.texture):null
-  const eyeUniforms=eye?.uniforms??{},eyeSampler=eye?'uniform sampler2D eyeExposure;':'',adapt=eye?exposeEye:''
+  const eyeUniforms=eye?.uniforms??{},eyeSampler=eye?eyeCode:'',adapt=eye?exposeEye:''
   const sunUV={value:new T.Vector2()},sunTint={value:new T.Color()},sunRays={value:0},raySteps={value:18}
   const airDensity={value:0},horizon={value:new T.Color()},sunDir={value:new T.Vector3()},glow={value:0},disc={value:0}
   const fallbackLut=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1,T.RGBAFormat,T.UnsignedByteType)
@@ -586,7 +586,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(ao);renderer.compile(ambient,ortho)
       renderer.setRenderTarget(bloomTarget);renderer.compile(bloomScene,ortho)
       void halo.compile(renderer)
-      if(eye)renderer.compile(eye.scene,ortho)
+      if(eye)void eye.compile(renderer,ortho)
     }
     renderer.setRenderTarget(null);renderer.compile(post,ortho)
     renderer.setRenderTarget(prev)
