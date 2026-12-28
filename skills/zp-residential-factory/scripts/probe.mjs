@@ -32,6 +32,12 @@ const plugin={name:'measure',setup(bundle){
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
     let source=read(path)
+    if(openings&&file==='porchRoof.ts'){
+      const call='  f.box(w/2,h,w-.24,.061,.207,.061,paint,true)'
+      if(source.split(call).length!==2) throw Error('Review changed service pipe hook')
+      const measure='globalThis.rec.service_runs.push([f.x,f.z,f.u,f.v,.12,w-.12,h,h+.061]);'
+      source=source.replace(call,measure+'\n'+call)
+    }
     if(openings&&file==='facadeWalls.ts'){
       const call='        opening(f,x,sill,width,wh,windowSeed,'
       if(source.split(call).length!==2) throw Error('Review changed opening hook')
@@ -75,7 +81,7 @@ for(const b of w.city.buildings){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
-    ...(openings?{opening_sites:[]}:{}),
+    ...(openings?{opening_sites:[],service_runs:[]}:{}),
     specific:!!(style.profile||style.heritage||style.survey||buildingHooks.has(b.id)),
     shop:!!shopfronts.get(b)?.size,mapped:b.entrances?.length||0,
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
@@ -83,7 +89,7 @@ for(const b of w.city.buildings){
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
-  if(openings&&rec.opening_sites.some(row=>!row.every(Number.isFinite))){
+  if(openings&&[...rec.opening_sites,...rec.service_runs].some(row=>!row.every(Number.isFinite))){
     throw Error('Invalid opening measurement for '+b.id)
   }
   out.set(b.id,{...rec,entries:rec.sides.length})

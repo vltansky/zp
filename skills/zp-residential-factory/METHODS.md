@@ -94,3 +94,13 @@ python3 -B "$S/scripts/sightlines.py" "$W/run" "$W/sightlines.csv"
 ```
 
 Use a fresh output filename. The original views stay unchanged. The script tests the segment from the standard 36 m position to the building centre against the other footprint rings returned by a fresh game World at the current checkout. Run at the audit revision so resolved shared wings and duplicate shells match the captured scene. It reports the first intersected way and distance (zero if the camera starts inside), then suggests the farthest clear position among 36, 31, 27, 23, 20, 17 and 14 m along the same normal. A blank suggestion requires manual review. Check the actual pose, wall edges and occlusion in the render. This planar screen ignores heights, foliage, props and terrain. It cannot establish visibility or historical absence.
+
+### Horizontal service pipes
+
+With `--openings`, inspect `service.csv` for the standard near-detail service pipes.
+Each row gives the wall endpoints, vertical interval, number of ground-floor opening
+calls on the same wall within 2 cm and span, and number with positive overlap
+in elevation. A blank run preserves a building with no such call. Review affected
+walls in the game. Pipes project in front of glass. A projection across a window
+does not prove mesh intersection or a historical error. This screen excludes
+custom fittings, vertical drops, trim, and openings outside the ordinary hook.

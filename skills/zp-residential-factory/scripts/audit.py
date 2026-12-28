@@ -87,6 +87,33 @@ def opening_rows(model):
                        floor=floor, x=x, z=z, sill=sill, width=width, height=height)
 
 
+SERVICE_FIELDS = (
+    "way", "run", "start_x", "start_z", "end_x", "end_z", "bottom", "top",
+    "tested_windows", "overlaps",
+)
+
+
+def service_rows(model):
+    """Test horizontal service runs in elevation, independently of window depth."""
+    for building in model:
+        if not building["service_runs"]:
+            yield dict(way=building["id"])
+        for i, (x, z, u, v, left, right, bottom, top) in enumerate(building["service_runs"]):
+            tested = overlaps = 0
+            for _, floor, a, b, sill, width, height in building["opening_sites"]:
+                if floor != 1 or abs((a-x)*v - (b-z)*u) > .02:
+                    continue
+                position = (a-x)*u + (b-z)*v
+                if position + width/2 <= left or position - width/2 >= right:
+                    continue
+                tested += 1
+                if sill < top and sill + height > bottom:
+                    overlaps += 1
+            yield dict(way=building["id"], run=i, start_x=x+left*u, start_z=z+left*v,
+                       end_x=x+right*u, end_z=z+right*v, bottom=bottom, top=top,
+                       tested_windows=tested, overlaps=overlaps)
+
+
 SPACING_FIELDS = (
     "way", "call_index", "edge", "x", "z", "heading",
     "left_stack_m", "left_windows", "right_stack_m", "right_windows",
@@ -263,6 +290,7 @@ def run():
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.openings:
         save_csv(out / "openings.csv", opening_rows(model), OPENING_FIELDS)
+        save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
     if args.yards:
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)

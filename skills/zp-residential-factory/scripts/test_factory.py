@@ -8,6 +8,20 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_service_elevation(self):
+        from audit import service_rows
+
+        def window(x=2, z=5, sill=2, floor=1):
+            return [3, floor, x, z, sill, 1, 1]
+
+        house = dict(id=1, service_runs=[[2, 10, 0, -1, 1, 7, 2.74, 2.801]],
+                     opening_sites=[window(), window(x=2.03), window(floor=2),
+                                    window(z=2.5), window(z=9.4), window(sill=2.801)])
+        row, blank = service_rows([house, dict(id=2, service_runs=[])])
+        self.assertEqual((row["start_z"], row["end_z"]), (9, 3))
+        self.assertEqual((row["tested_windows"], row["overlaps"]), (3, 2))
+        self.assertEqual(blank, {"way": 2})
+
     def test_yard_rows(self):
         from audit import yard_rows
         walk = dict(p=[2, 0], to=[2, 8], source="lane", sites=[])
