@@ -141,6 +141,16 @@ export const style=`
 #raceSignal:empty{display:none}
 @media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}.racing #ui #goal{top:calc(var(--pad) + 114px)}}
 
+.taxi #gameHud{--accent:#ffc640;border-top:3px solid var(--accent)}
+.taxi #gameHud .line{color:var(--accent)}
+.taxi #gameHud .meters>div{display:flex;flex-wrap:wrap;justify-content:space-between}
+.taxi #gameHud .meters i{width:100%}
+.taxi:not(.touchUi) #gameTip{bottom:calc(var(--pad) + 52px)}
+#gameDesk .taxiStart{display:flex;justify-content:space-between;width:calc(100% - 32px);margin:10px auto 0;background:#ffc640;color:#201807;border-radius:10px;padding:11px 14px}
+#gameDesk .taxiStart:hover{background:#ffda71}
+#gameDesk .taxiStart b{display:flex;align-items:center;gap:14px}
+#gameDesk .taxiStart b:before{content:'';width:38px;height:16px;background:repeating-conic-gradient(#201807 0 25%,transparent 0 50%) 0 0/16px 16px}
+#gameDesk .taxiStart span{font-size:.84rem}
 #gameDesk .lapStart{display:flex;justify-content:flex-start;width:calc(100% - 32px);margin:14px auto 0;text-align:left;background:#123740;border:1px solid #54e4ee69;border-radius:10px;padding:10px 14px;gap:14px}
 #gameDesk .lapStart:hover{background:#1a4851}
 #gameDesk .lapStart span{flex:1}

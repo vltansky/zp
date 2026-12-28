@@ -9,6 +9,9 @@ import {teleported} from './drive.ts'
 import {album,found} from '../album.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
+type Job=Mission|{id:'taxi';kind:'taxi';level:0;title:string}
+const taxi:Job={id:'taxi',kind:'taxi',level:0,title:'Таксі'}
+
 // Each game loads on its first start. The single-file build inlines them.
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   race:()=>import('./raceRun.ts'),delivery:()=>import('./deliveryRun.ts'),valet:()=>import('./valetRun.ts'),
@@ -40,7 +43,7 @@ export function createDesk(stage:Stage){
   const dlg=document.createElement('dialog')
   dlg.id='gameDesk';dlg.setAttribute('aria-labelledby','gameDeskTitle')
   stage.root.append(dlg)
-  let run:{mission:Mission;game:Game;play:Run;hud:ReturnType<typeof gameHud>}|undefined
+  let run:{mission:Job;game:Game;play:Run;hud:ReturnType<typeof gameHud>}|undefined
   let finished=false,priorSport=stage.player.sport
   let back=()=>dlg.close(),starting=false,x=0,z=0
 
@@ -70,7 +73,7 @@ export function createDesk(stage:Stage){
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
       foot:circuit?[['До завдань',()=>list()]]:who?[['Усі завдання',()=>list()]]:[['Фотоальбом · '+found().length+' з '+album.length,finds]],
       body:(!who?'<button class="lapStart">'+outline(1)+'<span><b>Коло на час</b><small>Квартал Миру · 790 м · особистий рекорд</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
-        (!who&&!circuit?'<button class="cup"><b>Кубок Запоріжжя</b><span>Перегони · '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?'<button class="taxiStart"><b>Таксі</b><span>3 поїздки · чайові　›</span></button><button class="cup"><b>Кубок Запоріжжя</b><span>Перегони · '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>з '+money(sum)+' · '+book.total+' з '+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.</p>')+
         '<ol>'+shown.map(m=>{
@@ -80,6 +83,8 @@ export function createDesk(stage:Stage){
         }).join('')+'</ol>'})
     const lap=dlg.querySelector<HTMLButtonElement>('.lapStart')
     if(lap)lap.onclick=()=>void trialStart()
+    const cab=dlg.querySelector<HTMLButtonElement>('.taxiStart')
+    if(cab)cab.onclick=()=>void taxiBrief(cab)
     const banner=dlg.querySelector<HTMLButtonElement>('.cup')
     if(banner)banner.onclick=()=>list(undefined,true)
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
@@ -96,7 +101,7 @@ export function createDesk(stage:Stage){
         return '<li><span class="no'+(on?' on':'')+'" aria-hidden="true">'+(on?'★':'?')+'</span><span><b>'+esc(f.title)+'</b><small>'+esc(on?f.note:f.hint)+'</small></span></li>'
       }).join('')+'</ol>'})
   }
-  function menuFor(m:Mission){return ()=>list(undefined,m.kind==='race')}
+  function menuFor(m:Job){return ()=>list(undefined,m.kind==='race')}
   async function brief(m:Mission,met=false){
     let game:Game
     try{({game}=await load[m.kind]())}catch(error){telemetry?.fault('games',error);stage.toast('Не вдалося завантажити гру. Перевірте з’єднання');return}// Offline before the first visit. The list stays open.
@@ -106,6 +111,17 @@ export function createDesk(stage:Stage){
       body:'<div class="talk"><span class="who">'+esc(m.who)+'</span>'+m.intro.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+rules(game.goals(m.level))+
         '<p class="help">'+esc(game.help(stage.touch,m.level))+' Заробіток до '+money(m.pay)+(best?.stars?', найкращий результат '+best.stars+' ★ і '+money(best.pay):'')+'.</p>',
       foot:[['Почати',()=>start(m,game)],[met?'Усі завдання':'До списку',menuFor(m)]]})
+  }
+  async function taxiBrief(button:HTMLButtonElement){
+    try{
+      const {game,best}=await import('./taxiRun.ts')
+      if(!dlg.open||!button.isConnected)return
+      const record=best()
+      page({eyebrow:'Міська служба',title:taxi.title,back:menuFor(taxi),
+        lead:record?'Найкраща зміна · '+money(record):'Перша зміна · три пасажири без обмеження часу',
+        body:rules(game.goals(0))+'<p class="help">'+esc(game.help(stage.touch,0))+'</p>',
+        foot:[['Почати зміну',()=>start(taxi,game)],['До списку',menuFor(taxi)]]})
+    }catch(error){telemetry?.fault('games',error);stage.toast('Не вдалося завантажити гру. Перевірте з’єднання')}
   }
   async function trialStart(){
     if(run||starting)return
@@ -133,14 +149,14 @@ export function createDesk(stage:Stage){
       foot:[...(!finished?[['Продовжити',()=>dlg.close()] as [string,()=>void]]:[]),['З початку',restart],['Вільна їзда',leaveTrial]]})
   }
   const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
-  function start(m:Mission,game:Game){
+  function start(m:Job,game:Game){
     if(starting)return
     starting=true
     if(run)report(run.mission.id,'restart')
     stop()
     try{
       priorSport=stage.player.sport
-      stage.player.sport=m.kind==='race'
+      stage.player.sport=m.kind==='race'||m.kind==='taxi'
       const play=game.create(stage,m.level)
       run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause,play.restart?restart:undefined)}
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
@@ -167,10 +183,17 @@ export function createDesk(stage:Stage){
     const {mission:m,game}=run
     run.hud.release()
     if(run.play.restart)return trialPage()
-    page({eyebrow:m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
+    page({eyebrow:m.kind==='taxi'?'Зміна на паузі':m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
       foot:[['Продовжити',()=>dlg.close()],['Почати знову',()=>start(m,game)],['Завершити',()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
   }
-  function finish(m:Mission,game:Game,result:Result){
+  function finish(m:Job,game:Game,result:Result){
+    if(m.kind==='taxi'){
+      report(m.id,'done')
+      page({eyebrow:m.title,title:'Зміну завершено',back:menuFor(m),
+        body:'<dl class="sum">'+result.rows.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
+        foot:[['Нова зміна',()=>start(m,game)],['До списку',menuFor(m)],['Вільна їзда',()=>dlg.close()]]})
+      return
+    }
     const book=series(m),best=book.best(m.id)?.seconds
     const wasDone=book.complete,n=starsOf(result),gain=book.record(m,result),next=book.after(m.id)
     if(result.seconds)result.rows.push([!best||result.seconds<best?'Новий рекорд':'Рекорд',time(book.best(m.id)!.seconds!)])
