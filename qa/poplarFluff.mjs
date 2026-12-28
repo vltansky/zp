@@ -26,11 +26,16 @@ await withBrowser(async browser=>{
       fluff.frame(cam.position,{...player,...car,drive,yaw:player.yaw},cars,.05,true,sky.light,sky.dir,renderer.domElement.height)
       return seeds.geometry.drawRange.count
     }
-    const idle=frame(),traffic=frame(false,[car])
+    const volume=seeds.material.uniforms.shell.value
+    fluff.frame(cam.position,{...player,trip:{car:{...car,service:{coach:true}}}},[],0,true,sky.light,sky.dir,renderer.domElement.height)
+    const coach=[volume.z,volume.w]
+    const idle=frame(),street=[volume.z,volume.w],traffic=frame(false,[car])
     for(let n=0;n<125;n++)frame()
-    return {linked,idle,traffic,settled:frame(),own:frame(true)}
+    return {linked,coach,street,idle,traffic,settled:frame(),own:frame(true)}
   })
   assert.deepEqual(state.linked,[true,true])
+  assert.deepEqual(state.coach,[1.32,6.2])
+  assert.deepEqual(state.street,[0,0])
   assert.ok(state.traffic>state.idle&&state.own>state.idle)
   assert.equal(state.settled,state.idle)
   for(const weather of ['Rain','Clear']){

@@ -27,7 +27,7 @@ import {nearbyRoofs} from './snowShelter.ts'
 import {layoutSnow} from './snowCover.ts'
 import './snowLay.ts'
 import {Lightning} from './storm.ts'
-import {inCabin} from './cabinMode.ts'
+import {inCabin,vehicleShell} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
 import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
@@ -401,7 +401,7 @@ export class Atmosphere {
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
     this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
-      this.lights,sheltered,lens,this.photo?undefined:this.shell(driver),this.floor)
+      this.lights,sheltered,lens,this.photo?undefined:vehicleShell(driver,this.cabin),this.floor)
   }
   private advanceTurn(dt:number){
     const turn=this.turn!
@@ -416,16 +416,4 @@ export class Atmosphere {
     this.show({...mixLevels(turn.from,this.levels(),share),density})
   }
   private cabin:Shell={x:0,y:0,z:0,yaw:0,half:1.3,length:3.4}
-  // Keep drops out of the vehicle the eye sits in.
-  private shell(p:Player){
-    const c=this.cabin
-    if(p.trip){
-      const {car}=p.trip
-      c.x=car.x;c.z=car.z;c.yaw=Math.atan2(car.u,-car.v);c.half=1.32;c.length=car.service?.coach?6.2:3.3
-    }else if(inCabin(p,false)){
-      c.x=p.x;c.z=p.z;c.yaw=p.yaw;c.half=.86;c.length=1.75
-    }else return
-    c.y=p.y+1.2
-    return c
-  }
 }

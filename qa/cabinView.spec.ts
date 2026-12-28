@@ -62,3 +62,19 @@ test('the Nexia exterior cover drops below the pedals without moving nearby door
   assert.equal(inside.attributes.position.getY(4),source.attributes.position.getY(4))
   assert.ok(source.attributes.position.getY(0)>.7)
 })
+
+test('airborne seeds and precipitation share the occupied vehicle envelope',async()=>{
+  const {vehicleShell}=await import('../src/cabinMode.ts')
+  const shell={x:0,y:0,z:0,yaw:0,half:0,length:0}
+  const player={drive:true,rear:false,x:1,z:2,y:3,yaw:2.1}
+  cabin.on=true
+  try{
+    assert.equal(vehicleShell(player,shell),shell)
+    assert.deepEqual(shell,{x:1,z:2,y:4.2,yaw:2.1,half:.86,length:1.75})
+    assert.equal(vehicleShell({...player,rear:true},shell),undefined)
+    const car={x:5,z:7,u:1,v:0,service:{coach:true}}
+    assert.equal(vehicleShell({...player,drive:false,trip:{car}},shell),shell)
+    assert.deepEqual(shell,{x:5,z:7,y:4.2,yaw:Math.PI/2,half:1.32,length:6.2})
+    assert.equal(vehicleShell({...player,drive:false},shell),undefined)
+  }finally{cabin.on=false}
+})

@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {wind,windTime} from './breeze.ts'
+import {vehicleShell} from './cabinMode.ts'
+import {rainBlend} from './rain.ts'
 import {device} from './deviceProfile.ts'
 import {key,random,size,type World} from './geography.ts'
 import type {Player} from './motion.ts'
@@ -47,13 +49,15 @@ function airborne(map:T.Texture){
     style.setXY(i,roll(),fine?-2:-1)
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
-  const uniforms={atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1}}
+  const uniforms={shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
+    atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1}}
   const mesh=new T.Points(shape,new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,
+    uniforms,...rainBlend,
     vertexShader:`
       uniform float clock,pixels,light,density;
       uniform vec2 wind;
-      uniform vec3 sun;
+      uniform vec3 sun,shellAt;
+      uniform vec4 shell;
       attribute vec2 style;
       varying vec4 tint;
       varying vec3 spin;
@@ -64,10 +68,20 @@ function airborne(map:T.Texture){
         bool fine=alpha< -1.5;
         if(alpha<0.){
           // Wrap in world space so walking past a seed never drags it along.
-          float gust=sin(t*.83+position.z*.25)+.42*sin(t*2.1+position.x*.3);
-          p.xz+=wind*(t*(.48+.49*seed)+.63*gust)+.41*vec2(sin(phase+t),cos(phase+t*.74));
-          p.y+=.37*sin(phase+t*1.3)+.23*gust-t*(.09+.14*seed);
           vec3 box=fine?vec3(38.,15.,38.):vec3(24.,9.,24.);
+          p.xz+=wind*t*(.63+.17*seed);
+          p.y-=t*(.09+.08*seed);
+          // A travelling roll in the vertical plane of the wind. Evaluate
+          // before wrapping so crossing a cell boundary cannot reset the gust.
+          vec2 across=vec2(-wind.y,wind.x);
+          float along=dot(p.xz,wind),crosswind=dot(p.xz,across);
+          float wave=.78*along-1.34*t+.45*sin(crosswind*.61);
+          float level=.78*p.y+.35*sin(.49*t);
+          float surge=.72+.3*sin(crosswind*.53+t*.63);
+          p.xz+=wind*surge*sin(wave)*cos(level)+across*.32*sin(.91*along-.31*t);
+          p.y-=surge*cos(wave)*sin(level);
+          // A loose tuft tumbles independently inside that shared eddy.
+          p+=.105*vec3(sin(phase+t*1.8),sin(phase+t*2.4),cos(phase+t*1.35));
           vec3 delta=mod(p-cameraPosition+box*.5,box)-box*.5;
           p=cameraPosition+delta;
           if(fine){
@@ -77,6 +91,12 @@ function airborne(map:T.Texture){
               *(1.-smoothstep(5.,7.45,abs(delta.y)))*(.36+.64*smoothstep(-1.,.85,plume));
           }else alpha=(1.-smoothstep(7.,11.8,length(delta)))*(1.-smoothstep(3.,4.45,abs(delta.y)));
         }
+        if(shell.z>0.){
+          vec3 rel=p-shellAt;
+          vec2 local=abs(vec2(dot(rel.xz,shell.xy),dot(rel.xz,vec2(-shell.y,shell.x))));
+          float edge=max(max(local.x-shell.z,local.y-shell.w),abs(rel.y)-3.6);
+          alpha*=smoothstep(0.,.18,edge);
+        }
         vec3 ray=p-cameraPosition;
         float d=max(.001,length(ray)),rim=pow(max(0.,dot(ray/d,sun)),6.);
         float a=phase+sin(t*1.41+phase)+t*(seed-.5);
@@ -84,9 +104,9 @@ function airborne(map:T.Texture){
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         float diameter=pixels*abs(projectionMatrix[1][1])*(.019+.028*seed)/max(.3,gl_Position.w);
         if(fine)diameter*=.48;
-        gl_PointSize=clamp(diameter,fine?1.55:2.2,64.);
+        gl_PointSize=clamp(diameter,fine?2.15:2.2,64.);
         tint=vec4(mix(vec3(.73,.79,.88),vec3(1.,.97,.86),light)*(.075+light*(.85+rim*1.35)),
-          density*alpha*smoothstep(.28,.9,d)*min(1.,diameter*(fine?.95:.45))*(.78+.21*sin(phase+t)));
+          density*alpha*smoothstep(.28,.9,d)*min(1.,diameter*(fine?1.25:.45))*(.78+.21*sin(phase+t)));
       }`,
     fragmentShader:`
       uniform sampler2D atlas;
@@ -112,6 +132,7 @@ export function poplarFluff(world:World){
   const nearby:Bank[]=[],heights:number[]=[],matrix=new T.Matrix4(),roll=random(91237)
   const pool=Array.from({length:bursts},()=>({x:0,y:0,z:0,u:0,v:0,side:0,power:0,seed:0,age:5}))
   const lifted=new WeakMap<Bank,number>()
+  const cabin={x:0,y:0,z:0,yaw:0,half:0,length:0}
   const own={x:0,z:0,u:0,v:0,speed:0}
   let cx=Infinity,cz=Infinity,clock=0,cursor=0
   const pages: (Bank[]|undefined)[]=[]
@@ -187,6 +208,11 @@ export function poplarFluff(world:World){
     ground.mesh.material.opacity=dry
     air.mesh.visible=density>0
     const {uniforms,mesh,position,style}=air
+    const shell=vehicleShell(p,cabin)
+    if(shell){
+      uniforms.shell.value.set(Math.cos(shell.yaw),Math.sin(shell.yaw),shell.half,shell.length)
+      uniforms.shellAt.value.set(shell.x,shell.y,shell.z)
+    }else uniforms.shell.value.set(1,0,0,0)
     uniforms.light.value=light;uniforms.sun.value.copy(sun);uniforms.pixels.value=height;uniforms.density.value=density
     mesh.geometry.boundingSphere!.center.copy(eye)
     let n=floating
