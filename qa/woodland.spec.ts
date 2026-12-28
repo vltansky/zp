@@ -81,8 +81,11 @@ test('only secondary peaks fade away before the 32 m woodland switch across the 
   const pages:[number,number,string][]=JSON.parse(readFileSync('data/woodland.json','utf8'))
   let secondary=0
   for(const [i,j,page] of pages){
+    // Every sample is an integral metre offset between 2 and 126 in a 128 m tile.
+    assert.ok(i>=-256&&i<256&&j>=-256&&j<256,'woodland page exceeds signed 16-bit coordinates')
     const fine=summits(i,j,page),coarse=summits(i,j,page,32)
     const packed=layeredSummits(i,j,page,coarse)
+    assert.equal(packed.byteLength,8*packed.length/4,'eight bytes per summit')
     assert.equal(packed.length,fine.length)
     let kept=0
     for(let k=0;k<packed.length;k+=4){

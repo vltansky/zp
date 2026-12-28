@@ -31,7 +31,9 @@ export function* patches(i:number,j:number,encoded:string):Generator<[number,num
 // tile boundaries. Equal heights retain the first north-west sample.
 export function summits(i:number,j:number,encoded:string,step:16|32=16){
   const bins=128/step
-  const peaks=new Float32Array(bins*bins*4)
+  // All four fields are integral. The survey test bounds signed metre coordinates
+  // so each cached and uploaded crown needs just eight bytes.
+  const peaks=new Int16Array(bins*bins*4)
   for(const [x,z,h,natural] of patches(i,j,encoded)){
     const k=4*(Math.floor((x-i*128)/step)+bins*Math.floor((z-j*128)/step))
     if(h<=peaks[k+2])continue
@@ -52,7 +54,7 @@ export function summits(i:number,j:number,encoded:string,step:16|32=16){
 // Encode disappearing neighbours in bit 1 of the existing natural flag.
 // Both grids select maxima in source order, so every coarse winner is
 // present in the fine grid even when several trees share a height.
-export function layeredSummits(i:number,j:number,page:string,coarse:Float32Array){
+export function layeredSummits(i:number,j:number,page:string,coarse:Int16Array){
   const fine=summits(i,j,page)
   const cell=(x:number,z:number)=>((x&127)>>5)+4*((z&127)>>5)
   const winners=new Uint8Array(16)

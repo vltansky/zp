@@ -57,11 +57,12 @@ void main(){
 }`
 
 export function distantWoods(data:Survey['woodland'],shared:Record<string,T.IUniform>){
-  const tiles=(data??[]).map(([i,j,page])=>({i,j,page,range:0,peaks:null as Float32Array|null,coarse:null as Float32Array|null}))
+  const tiles=(data??[]).map(([i,j,page])=>({i,j,page,range:0,peaks:null as Int16Array|null,coarse:null as Int16Array|null}))
   // Reserve at most one slot per sample. Only visible page ranges are
   // uploaded, and only after enough movement to approach a guard band.
   const capacity=tiles.reduce((sum,t)=>sum+Math.min(64,Math.floor(t.page.length*3/8)),0)
-  const positions=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+  // Leave normalization off so WebGL delivers the surveyed metres and LOD bits unchanged.
+  const positions=new T.InstancedBufferAttribute(new Int16Array(capacity*4),4)
   positions.setUsage(T.DynamicDrawUsage)
   const plane=new T.PlaneGeometry()
   const geometry=new T.InstancedBufferGeometry()
