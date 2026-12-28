@@ -19,7 +19,9 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // Monobank 7760307619 and Джобс 4921777522 opened after 2016 and are dropped
 // by the eraItems tenant filter in src/eraShops.ts (2f61e40). So is the EVA
 // 9430357523: the 2016 street views show no sign of it (fe1d377).
-const custom=new Map([[442087027,60908531]])
+// At 186-A tyrlo.ts owns the cellar door and railing (44596d48).
+// periodDetails.spec.ts checks its sign and payphone at both distances.
+const custom=new Map([[442087027,60908531],[4296399400,1383635459]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
 // wordmarks, so the generic centre pane and chain mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220
