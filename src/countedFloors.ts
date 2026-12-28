@@ -7,6 +7,7 @@ export const countedFloors=new Map<number,number>([
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
   [87141813,4],   // Незалежної України, 60-Б
   [91234453,5],   // бульвар Шевченка, 42
+  [475603812,4],  // Південне шосе, 72, on the 2011 panorama
   [60908530,5],   // the main post office
   [112577465,4],  // Перемоги, 129-А
   [112577420,5],  // Яценка, 3: trees hide the lowest row

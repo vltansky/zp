@@ -11,6 +11,7 @@ import osmium as osm
 import shapely as sh
 import tifffile
 from scipy import ndimage as nd
+from shapely.affinity import translate
 
 EAST, SOUTH = 74800, 111180
 # The Pavlo-Kichkas strip keeps every road node. Other strips retain the
@@ -197,6 +198,10 @@ DETACHED_PARTS = {
 # later builds), so a new candidate stops the import until it is reviewed.
 RUINS = {r["id"]: r for r in json.loads(Path(__file__).with_name("ruins.json").read_text(encoding="utf-8"))["ruins"]}
 RUIN_LIFECYCLE = ("abandoned:building", "disused:building")
+
+
+# Outlines that stand off the satellite picture, metres east and south.
+OUTLINE_SHIFTS = {way: r["by"] for r in json.loads(Path(__file__).with_name("outlineShifts.json").read_text(encoding="utf-8"))["shifts"] for way in r["ways"]}
 
 
 def ruin_candidate(t):
@@ -605,7 +610,8 @@ def process(path):
                 poly = sh.Polygon([xy(n) for n in ring], [[xy(n) for n in h] for h in o.inner_rings(ring)])
                 if b and b not in ("no", "roof", "construction", "ruins", "greenhouse"):
                     review = RUINS.get(oid, {}) if ruin else {}
-                    for g in clipped(poly, 0.075):
+                    dx, dz = OUTLINE_SHIFTS.get(oid, (0, 0))
+                    for g in clipped(translate(poly, dx, dz), 0.075):
                         attrs = optional(
                             number=t.get("addr:housenumber"),
                             levels=numeric(t.get("building:levels")) or review.get("levels"),
@@ -616,7 +622,7 @@ def process(path):
                             material=t.get("building:material") or (t.get("material") if oid == 1331463300 else None),
                             colour=t.get("building:colour"),
                             shop=t.get("shop"),
-                            entrances=[xy(n) for n in ring if n.ref in doors],
+                            entrances=[(x + dx, z + dz) for x, z in (xy(n) for n in ring if n.ref in doors)],
                             **purpose_tags(t),
                         )
                         attrs.update(BUILDING_FORM.get(oid, {}))

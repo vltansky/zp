@@ -1,0 +1,6 @@
+{
+  "note": "OSM outlines that stand off the satellite picture. Metres east and south, applied by prepare.py. Method and measurements: docs/places/outline-shifts.md.",
+  "shifts": [
+    {"by": [5.5, 0.5], "ways": [788493492, 788493495, 791107335, 791107336, 791107337, 791107338]}
+  ]
+}

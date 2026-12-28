@@ -43,7 +43,7 @@ shasum -a 256 "$tmp/region.osm.pbf" "$tmp/dem.tif"
 # Вернуть выгрузку к снимку 13.12.2026, из которого собран city.json (около 6 минут запросов к API OSM)
 "$py" data/rewind.py "$tmp/region.osm.pbf" 2026-12-13T02:34:29Z "$tmp/pinned.osm.pbf"
 mv "$tmp/pinned.osm.pbf" "$tmp/region.osm.pbf"
-cp data/prepare.py data/wallTrades.json data/ruins.json "$tmp/"
+cp data/prepare.py data/wallTrades.json data/ruins.json data/outlineShifts.json "$tmp/"
 "$py" "$tmp/prepare.py" "$tmp/region.osm.pbf" "$tmp/dem.tif"
 "$py" data/parking.py "$tmp/region.osm.pbf" "$tmp/city.json" "$tmp/full.json"
 mv "$tmp/full.json" "$tmp/city.json"

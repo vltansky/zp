@@ -53,6 +53,8 @@ const photographed=new Map<number,[number,number,number]>([
   [163553702,[3,3.55,0xb9a78e]],[medvedevaPorchId,[2,3.55,0xa99880]],
   // Main post office: 4.2 m from sill to sill on the August 2016 panorama.
   [60908530,[5,4.2,0xb79a72]],
+  // Pivdenne shose, 72: brick office block, cornice 19.3 m above the grade.
+  [475603812,[4,4.66,0x9b5647]],
   // Gymnasium №50 (1936): three storeys over a raised ground floor, 2014 street photos.
   [gymnasiumId,[gymnasiumLevels,gymnasiumRise,gymnasiumPalette.wing]]
 ])
@@ -176,7 +178,7 @@ export function buildingStyle(building:Building){
   // Fitted paint keeps its own wall. Everything else follows the 2016 count.
   const block=profile||heritage||survey||seen||building.material||building.colour||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(id,levels,central,central&&type==='yes')
-  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
+  const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
   const centre=centres.get(id)
   // Typical eaves for standalone steel boxes and masonry lock-ups. Explicit
