@@ -13,7 +13,8 @@ import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
 const reach=device.mobile?13:21,capacity=device.mobile?64:160
-const foreground=device.mobile?315:790,floating=device.mobile?2650:7300,bursts=device.mobile?48:120
+// A few seeds at a time: a denser cloud reads as snow and hides the street.
+const foreground=device.mobile?65:160,floating=device.mobile?530:1460,bursts=device.mobile?48:120
 
 function deposits(map:T.Texture){
   // The gutter follows the terrain in both axes. Shadows come from the same
@@ -192,7 +193,7 @@ export function poplarFluff(world:World){
       const side=wake(b,car)
       if(Math.abs(side)<.1)continue
       lifted.set(b,clock)
-      for(let j=0;j<3+10*Math.abs(side);j++){
+      for(let j=0;j<1+4*Math.abs(side);j++){
         const s=pool[cursor++%bursts],offset=(roll()-.5)*.65
         s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=heights[i]
         s.u=car.u*Math.sign(car.speed);s.v=car.v*Math.sign(car.speed)
