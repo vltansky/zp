@@ -30,6 +30,16 @@ Add `--openings` to the audit command for a fresh run. openings.csv records ordi
 
 The same run writes spacing.csv. Read left and right while facing the wall from outside at the reported compass heading. For each zero-based entrance call, find the closest balcony centre on each side before the next stair or end of the footprint edge. Ignore offsets within 10 cm of the entrance axis. Count ordinary second-floor opening centres strictly between the axes, allowing 20 cm at either boundary. A zero means no intervening calls. Blank values mean no comparable stack or an unresolved edge. A repeated layout identifies a generator pattern. It cannot verify historical windows, balcony glazing or door function.
 
+### Check tree conflicts
+
+```sh
+python3 -B "$S/scripts/canopy.py" "$W/city" "$W/canopy.csv"
+```
+
+Run against the same revision as the audit. Each camera uses its recorded reach and looks at the long wall’s supporting plane on the centre axis. Check the span separately, particularly for stepped walls. For custom rays pass a CSV instead of the audit directory, with columns way,key,x,z,target_x,target_z. Use game metres, east and south positive. Keep one key per candidate. Output must be a new external file.
+
+This checks the raw canopy pages in data/trees.json. Each survey centre between camera and target is considered within half the recorded diameter capped at 0.415 times tree height. nearest_m is the minimum perpendicular offset among these centres, blank if none. stem_risk counts offsets under 35 cm. upper_risk counts potential foliage crossings from 1.64 m eye height to an 8 m target, with lower clearance approximated by min(1.4 m, 19.2% of height). Treat the ground as level. The screen misses moved, clipped or separately placed trees, walls and other objects. Check renders before accepting a view. These counts cannot verify historical foliage or entrances.
+
 ## Source discovery
 
 Use the variables from [the skill](SKILL.md). The commands below print search URLs offline. Add --fetch only when network access is authorized. Searches prioritize nearby cameras, not identity matches. Public queries send coordinates to the selected provider. Keep the caches local. Inspect and respect terms and image rights before viewing or storing references.

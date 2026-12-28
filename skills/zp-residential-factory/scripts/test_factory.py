@@ -8,6 +8,39 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_canopy_page(self):
+        import base64
+        from canopy import decode
+        encoded = base64.b64encode(bytes([255, 0, 15 + 7*32]))
+        grid = decode([[-1, 1, encoded]])
+        self.assertEqual(grid[-1, 1], [(-.25, 128.25, 15, 10)])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            decode([[0, 0, "AA=="]])
+
+    def test_canopy_ray(self):
+        from canopy import screen
+        # Include the crown across the cell edge, exclude trees at and beyond the wall.
+        grid = {(-1, 0): [(-.1, 5, 12, 6), (-2, 5, 3, 6)],
+                (0, 0): [(0, 0, 10, 4), (0, 10, 12, 6), (0, 11, 13, 6), (1, 5, 10, 6)]}
+        ray = dict(key="sample", x=.1, z=0, target_x=.1, target_z=10)
+        row = screen(grid, ray)
+        self.assertEqual((row["stem_risk"], row["upper_risk"], row["nearest_m"]), (1, 2, .2))
+        self.assertEqual(screen({}, ray)["nearest_m"], "")
+        with self.assertRaises(ValueError):
+            screen(grid, dict(ray, target_z=0))
+
+    def test_canopy_survey(self):
+        from canopy import rays
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            (run / "review.csv").write_text("way,key\n1,k\n")
+            (run / "model.json").write_text('[{"id":1,"p":[[-6,-9],[6,-9],[6,9],[-6,9]]}]')
+            (run / "views").write_text('{"key":"kA","x":0,"y":0,"dx":-1,"dy":0,"reach":20}')
+            ray, = rays(run)
+            self.assertEqual((ray["way"], ray["x"], ray["target_x"]), (1, -20, -6))
+            save_csv(run / "test.csv", [dict(ray, extra="ignore")])
+            self.assertEqual(next(rays(run / "test.csv")), {k: str(v) for k, v in ray.items()})
+
     def test_footprint_edge(self):
         from audit import footprint_edge
         ring = [[0, 0], [10, 0], [10, 5], [0, 5]]
