@@ -1,0 +1,42 @@
+name: Vehicle browser verification
+on:
+  push:
+    branches: [ci/vehicle-qa-da9d1425]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            checks: "controlInterruptions mapPeople carOcclusion driverView"
+          - part: 2
+            checks: "fullguard"
+          - part: 3
+            checks: "mobile"
+          - part: 4
+            checks: "offline shopMovement"
+          - part: 5
+            checks: "games"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: da9d1425d5c78f7067627ab36361372297d31ac8
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: |
+          npm install --global pnpm@9.15.3
+          pnpm install --frozen-lockfile
+          pnpm build
+      - if: matrix.checks != 'fullguard'
+        run: pnpm qa ${{ matrix.checks }}
+      - if: matrix.checks == 'fullguard'
+        run: pnpm guard
+      - if: failure()
+        run: tail -n 35 dist/qa/*.log
