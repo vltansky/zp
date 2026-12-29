@@ -8,9 +8,9 @@ import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
 import {labourBeds} from './monumentPlan.ts'
 
-const leaf=new T.SphereGeometry(.5,10,7)
+const leaf=new T.SphereGeometry(.5,7,5)
 const bloom=new T.IcosahedronGeometry(.5,0)
-const bed=new T.CylinderGeometry(.5,.5,1,32)
+const bed=new T.CylinderGeometry(.5,.5,1,24)
 const pot=new T.CylinderGeometry(.5,.33,1,10)
 const tau=Math.PI*2
 

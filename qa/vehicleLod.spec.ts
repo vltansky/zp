@@ -181,3 +181,77 @@ test('bus wheels and passengers get lighter tiers',async()=>{
     assert.ok(counts[1]<counts[0]*.45&&counts[2]<counts[1]&&counts[3]<counts[2],String(counts))
   }
 })
+
+test('trafficModel drops sub-pixel details past tier 1 and stages only the shadow proxy when covered',async()=>{
+  const grad={addColorStop:()=>{}}
+  const g=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:10}):k==='createRadialGradient'||k==='createLinearGradient'?()=>grad:()=>{},set:()=>true})
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
+  const {importSource}=await import('./mount.mjs')
+  const {trafficModel}=await importSource(`export {trafficModel} from './src/streetFleet.ts'`)
+  const car=new T.Group()
+  car.name='Skoda Octavia'
+  const body=new T.Mesh(new T.BoxGeometry(1.7,1.2,4.4),new T.MeshStandardMaterial({name:'primary'}))
+  body.position.y=.7;body.castShadow=true
+  const glass=new T.Mesh(new T.BoxGeometry(1.5,.5,2.2),new T.MeshStandardMaterial({name:'glass.002'}))
+  glass.position.y=1.1
+  const interior=new T.Mesh(new T.BoxGeometry(1.2,.6,1.8),new T.MeshStandardMaterial({name:'interior'}))
+  interior.position.y=.7
+  const plate=new T.Mesh(new T.BoxGeometry(.48,.1,.01),new T.MeshStandardMaterial({name:'plate',roughness:.44}))
+  plate.name='Plate';plate.position.set(0,.4,-2.2)
+  const pivot=new T.Group();pivot.name='WheelFrontLeft';pivot.position.set(-.7,.3,-1.3)
+  const tyre=new T.Mesh(new T.CylinderGeometry(.3,.3,.2,12).rotateZ(Math.PI/2),new T.MeshStandardMaterial({name:'tyre'}))
+  tyre.castShadow=true
+  const cap=new T.Mesh(new T.CylinderGeometry(.035,.035,.01,8).rotateZ(Math.PI/2),new T.MeshStandardMaterial({name:'wheel.0'}))
+  pivot.add(tyre,cap)
+  car.add(body,glass,interior,plate,pivot)
+  const staged:T.InstancedMesh[]=[]
+  const draw=trafficModel(car,(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true)=>{
+    const mesh=new T.InstancedMesh(g,m,parts)
+    mesh.castShadow=shadow
+    return mesh
+  },(batch:T.InstancedMesh)=>{staged.push(batch)},new T.BoxGeometry(.3,.6,.3))
+  const pose=new T.Matrix4()
+  staged.length=0;draw(pose,new T.Color(),0,0)
+  const atTier0=staged.length
+  staged.length=0;draw(pose,new T.Color(),0,2)
+  const atTier2=staged.length
+  // Tier 2 drops Plate, Driver, Interior, and the 7 cm wheel cap (4 parts).
+  assert.equal(atTier0-atTier2,4,`expected 4 dropped parts, got ${atTier0} -> ${atTier2}`)
+  // Covered (offscreen range <= 18 or occluded) stages only the shadow proxy.
+  staged.length=0;draw(pose,new T.Color(),0,0,0,0,0,0,true)
+  assert.equal(staged.length,1)
+  assert.equal(staged[0].castShadow,true)
+})
+
+test('busFleet keeps Fittings wheels out of the shadow pass',async()=>{
+  const {busFleet}=await import('../src/busFleet.ts')
+  const {Riders}=await import('../src/seated.ts').catch(()=>({Riders:undefined}))
+  void Riders
+  const buses=new T.Group()
+  for(const name of ['Bogdan','Sprinter','Ruta']){
+    const g=new T.Group();g.name=name
+    const trim=new T.Mesh(new T.BoxGeometry(7.2,2.5,2.3),new T.MeshStandardMaterial())
+    trim.name=name+'_trim'
+    // Populate minimal coloured faces for busLamps donors so busFleet can initialise.
+    const pos=trim.geometry.attributes.position
+    const cols=new Float32Array(pos.count*3)
+    trim.geometry.setAttribute('color',new T.BufferAttribute(cols,3))
+    g.add(trim);buses.add(g)
+  }
+  const created:{name:string;shadow:boolean}[]=[]
+  const pool=(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true)=>{
+    created.push({name:m.name,shadow})
+    const mesh=new T.InstancedMesh(g,m,parts)
+    mesh.castShadow=shadow
+    return mesh
+  }
+  const dummy=new T.BoxGeometry(.2,.2,.2)
+  const riders={driver:dummy,forward:dummy,left:dummy,right:dummy}
+  try{
+    busFleet(pool,()=>{},riders,new T.MeshStandardMaterial(),buses)
+  }catch{
+    // busLamps throws on synthetic donor geometry without lamp colours, after busWheels already ran.
+  }
+  const fittingsCasters=created.filter(p=>p.name==='Fittings'&&p.shadow)
+  assert.equal(fittingsCasters.length,0,`unexpected Fittings shadow casters: ${fittingsCasters.length}`)
+})

@@ -3,7 +3,7 @@ import type {World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
 import {bars,cage,cages} from './notesPlan.ts'
 
-const round=new T.CylinderGeometry(.5,.5,1,8),ball=new T.SphereGeometry(.5,10,8),cone=new T.ConeGeometry(.5,1,8)
+const round=new T.CylinderGeometry(.5,.5,1,8),ball=new T.SphereGeometry(.5,8,5),cone=new T.ConeGeometry(.5,1,8)
 const fan=new T.CircleGeometry(1,18,Math.PI*.04,Math.PI*.92)
 const plumes=new T.MeshStandardMaterial({roughness:.6,metalness:.15,side:T.DoubleSide})
 const turn=(x:number,y:number,z:number)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z))

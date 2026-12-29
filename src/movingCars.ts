@@ -15,7 +15,7 @@ import {trafficModel} from './streetFleet.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
-import {TierMemory,screenRange} from './vehicleLod.ts'
+import {TierMemory,farthest,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
 import {released} from './looseCars.ts'
 import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
@@ -76,7 +76,7 @@ function dippedFootprint(){
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler()
 const sides=[-1,1] as const,coachAxles=[2.17,-1.35] as const,shuttleAxles=[1.78,-1.78] as const
-const byRange=(a:[number,Parked],b:[number,Parked])=>a[0]-b[0]
+const byRange=(a:[number,Parked,boolean],b:[number,Parked,boolean])=>a[0]-b[0]
 // Merges any pending undrawn range so no earlier dirty slice is lost.
 function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
   for(const r of attribute.updateRanges){
@@ -209,20 +209,19 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const drawTram=tramFleet(tram,pool,stage)
   const bounds=new T.Sphere()
   const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
-  const nearby:[range:number,car:Parked][]=[],nearbyPool:[range:number,car:Parked][]=[]
+  const nearby:[range:number,car:Parked,visible:boolean][]=[],nearbyPool:[range:number,car:Parked,visible:boolean][]=[]
   const drift=new Set<Parked>()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   let camX=0,camZ=0,cosine=0,nearbyCount=0
   const visit=(car:Parked)=>{
     const dx=car[0]-camX,dz=car[2]-camZ,range=Math.hypot(dx,dz)
     if(range>parkedRange+(parkedAfterDark-parkedRange)*nightPower.value||range>55&&dx*direction.x+dz*direction.z<range*cosine)return
-    if(range>18){
-      bounds.center.set(car[0],car[1]+1,car[2]);bounds.radius=3
-      if(!view.intersectsSphere(bounds))return
-    }
+    bounds.center.set(car[0],car[1]+1,car[2]);bounds.radius=3
+    const visible=view.intersectsSphere(bounds)
+    if(!visible&&range>18)return
     let entry=nearbyPool[nearbyCount]
-    if(!entry)nearbyPool[nearbyCount]=entry=[range,car]
-    else{entry[0]=range;entry[1]=car}
+    if(!entry)nearbyPool[nearbyCount]=entry=[range,car,visible]
+    else{entry[0]=range;entry[1]=car;entry[2]=visible}
     nearby[nearbyCount++]=entry
   }
   // A car behind houses keeps its shadow and its marks on the road. Only the
@@ -252,16 +251,20 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     nearby.length=nearbyCount
     if(nearbyCount>parkedLimit){nearby.sort(byRange);nearby.length=parkedLimit}
     for(let i=0;i<nearby.length;i++){
-      const [range,car]=nearby[i]
-      // Rows stand still and far apart from the eye: past 20 m they step down
-      // sooner, which pays for the cars of vergeCars.ts.
-      const tier=parkedTiers.pick(car,screenRange(Math.max(range*1.4,range*1.9-10),camera.fov))
+      const [range,car,visible]=nearby[i]
       const model=parkedModel(car),seed=car[7]??car[5]
       // A degree of yaw, a little roll and a centimetre of squat (tyre
       // pressure, load) so rows do not look stamped. Collision blocks
       // come from the page and stay put.
       const h=hash(car[5],seed),yawJitter=(hash(seed,3)-.5)*.035
       parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,yawJitter,0)).setPosition(0,-.012*hash(seed,5),0))
+      if(!visible){
+        fleet[model](pose,white,0,0,0,0,0,0,true)
+        continue
+      }
+      // Rows stand still and far apart from the eye: past 20 m they step down
+      // sooner, which pays for the cars of vergeCars.ts.
+      const tier=parkedTiers.pick(car,screenRange(Math.max(range*1.4,range*1.9-10),camera.fov))
       wear=carWear(model,car[5],seed)
       fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2))
       wear=0
@@ -277,31 +280,42 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const model=movingModel(car.shape),service=car.service
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
-      if(range>18){
-        bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=service?.trolleybus?6.5:service?5:3
-        if(!view.intersectsSphere(bounds))continue
-      }
+      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=service?.trolleybus?6.5:service?5:3
+      const visible=view.intersectsSphere(bounds)
+      if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=tiers.pick(car,screenRange(range,camera.fov))
+      const tier=visible?tiers.pick(car,screenRange(range,camera.fov)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
-        drawBus(car,pose,range,night,view,tier,service)
+        drawBus(car,pose,range,night,view,tier,service,!visible)
         wear=0
         const {coach,trolleybus}=service
         if(trolleybus){
-          stage(shade,transform.makeScale(2.55,1,1.26).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
-          if(range<58)for(const side of sides)for(const axle of trolleyAxles)
-            stage(shade,transform.makeScale(.21,1,.24).setPosition(axle,.043,side*1.0).premultiply(pose),white)
+          if(visible){
+            stage(shade,transform.makeScale(2.55,1,1.26).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
+            if(range<58)for(const side of sides)for(const axle of trolleyAxles)
+              stage(shade,transform.makeScale(.21,1,.24).setPosition(axle,.043,side*1.0).premultiply(pose),white)
+          }
           if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(trolleyLength/2+5.05,.058,side*.93).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
           continue
         }
-        stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
-        // The chassis contact alone fades before the outside tires. Share
-        // the shadow batch instead of adding four draws per nearby bus.
-        if(range<58)for(const side of sides)for(const axle of coach?coachAxles:shuttleAxles){
-          stage(shade,transform.makeScale(.19,1,.22).setPosition(axle,.043,side*(coach?.98:.88)).premultiply(pose),white)
+        if(visible){
+          stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
+          // The chassis contact alone fades before the outside tires. Share
+          // the shadow batch instead of adding four draws per nearby bus.
+          if(range<58)for(const side of sides)for(const axle of coach?coachAxles:shuttleAxles){
+            stage(shade,transform.makeScale(.19,1,.22).setPosition(axle,.043,side*(coach?.98:.88)).premultiply(pose),white)
+          }
         }
         if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
+        continue
+      }
+      if(!visible){
+        fleet[model](pose,white,0,0,0,0,0,0,true)
+        if(night>.03){
+          const {head}=lampFits[model],nose=head[0]
+          for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
+        }
         continue
       }
       // A whole 2 on top tells the glass that somebody drives (carFinish.ts).

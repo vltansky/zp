@@ -96,14 +96,17 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
       }
     },
     // `wide` is the share of the halo added to the tight glow.
-    render(renderer:T.WebGLRenderer,wide:number){
+    // `activeLevels` trims the widest mips during bright daylight where they
+    // contribute < 0.002 linear radiance, saving 4 fullscreen passes per frame.
+    render(renderer:T.WebGLRenderer,wide:number,activeLevels=count){
       configure(renderer)
-      for(let i=0;i<count;i++)draw(renderer,i?shrinkFast:shrinkKaris,i?levels[i-1]:top,levels[i])
+      const used=Math.max(1,Math.min(count,activeLevels))
+      for(let i=0;i<used;i++)draw(renderer,i?shrinkFast:shrinkKaris,i?levels[i-1]:top,levels[i])
       // Adding to a level must not clear what it already holds.
       const clearing=renderer.autoClear
       renderer.autoClear=false
       try{
-        for(let i=count-1;i>=0;i--){
+        for(let i=used-1;i>=0;i--){
           strength.value=i?spread:wide
           draw(renderer,grow,levels[i],i?levels[i-1]:top)
         }

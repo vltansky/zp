@@ -57,18 +57,19 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const ruta=busBody(buses,'Ruta',glass,pool,stage)
   const drawCabin=cabin(pool,stage,riders)
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
-  // Trim, trolleybus door leaves, and far-distance (>58 m) wheel drums sit inside
+  // Trim, wheels, trolleybus door leaves, and roof poles sit inside or above
   // the bus/trolleybus shadowProxy hull; keep receiving shadows without casting.
+  const noCastPool:Pool=(g,m,parts)=>pool(g,m,parts,false,true)
   const trim=pool(new T.BoxGeometry(),detail,128,false,true)
-  const wheel=busWheels(pool,stage),lights=busLamps(buses,pool,stage)
+  const wheel=busWheels(noCastPool,stage),lights=busLamps(buses,pool,stage)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   const trolley=trolleyBody(glass,pool,stage)
-  const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6))
+  const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6,false,true))
   const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
   const leaf=pool(trolleyLeaf(),fittingMaterial(),6,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)
-  const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2)
+  const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2,false,true)
   // From the hinge at (fx,fy,fz) to (tx,ty,tz), both in the vehicle frame.
   const rod=(pose:T.Matrix4,fx:number,fy:number,fz:number,tx:number,ty:number,tz:number,r:number,color:number)=>{
     dir.set(tx-fx,ty-fy,tz-fz)
@@ -90,14 +91,15 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     local.setPosition(x,y,z).premultiply(curPose)
     stage(board,local,white)
   }
-  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0,service:Service=c.service!)=>{
+  return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0,service:Service=c.service!,covered=false)=>{
     curPose=pose
     curRef=service.line.stops.length?service.line.ref:''
-    const near=range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
+    const near=!covered&&range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
     if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger,tier)
     const display=near&&!service.outOfService
     if(service.trolleybus){
       trolley(pose,tier)
+      if(covered)return
       const half=trolleyLength/2
       if(display){
         sign(half+.03,2.66,0,Math.PI/2,.62)
@@ -150,6 +152,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       const x=shuttleDoor+dx,z=.955+dz
       const draw=motion.ruta?ruta:sprinter
       draw(pose,near,dx,dz,tier,vehicle)
+      if(covered)return
       if(vehicle)periodTrim(vehicle,panel,near)
       if(near){
         panel(x+.352,1.237,z+.018,.165,.05,.04,rubber)
@@ -168,6 +171,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
       return
     }
     coach(pose,near,0,0,tier,vehicle,service.trolley?ivory:undefined)
+    if(covered)return
     if(service.trolley)roof?.(pose,tier,service.outOfService?undefined:service.line)
     if(vehicle)periodTrim(vehicle,panel,near)
     if(display&&!service.trolley){

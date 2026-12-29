@@ -12,8 +12,8 @@ import {uploadOnce} from '../uploadOnce.ts'
 import {bandura,board,brook,church,figures,gateway,horse,masts,oak,oakRegions,railPosts,rail,stones,table} from './plan.ts'
 import {crownLimbs,leafClusters,oakWood} from './tree.ts'
 
-const card=new T.PlaneGeometry(),ball=new T.SphereGeometry(.5,10,7),drum=new T.CylinderGeometry(.5,.5,1,18)
-const boulder=new T.SphereGeometry(.5,14,10)
+const card=new T.PlaneGeometry(),ball=new T.SphereGeometry(.5,8,5),drum=new T.CylinderGeometry(.5,.5,1,12)
+const boulder=new T.SphereGeometry(.5,10,7)
 {
   const p=boulder.attributes.position
   for(let i=0;i<p.count;i++){

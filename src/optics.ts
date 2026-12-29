@@ -238,14 +238,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // Phones never draw this pass.
   const ao=new T.WebGLRenderTarget(1,1,{format:device.mobile?T.RedFormat:T.RGBAFormat,depthBuffer:false,
     ...(device.mobile?{}:{minFilter:T.LinearFilter,magFilter:T.LinearFilter})})
+  const aoSteps={value:14}
   const ambient=new T.Scene()
   if(linearDepth)ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture}},
+    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture},aoSteps},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
     uniform sampler2D image,linearDepth;
     uniform vec2 size;
     uniform mat4 invProjection;
+    uniform int aoSteps;
     varying vec2 st;
     vec3 linearPoint(vec2 uv){
       // Place the point where its depth was read, so a plane stays a plane.
@@ -262,12 +264,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // The cap covers the same patch of the scene on a sharper screen.
       vec2 radius=min(max(52.,size.y*.06),size.y*.60/max(-p.z,.3))/size;
       float turnBy=${squareStep},base=turnBy*6.2831853;
-      float ao=0.,most=0.;
+      float ao=0.,most=0.,steps=max(float(aoSteps),1.);
       vec2 nearest=st,spoke=vec2(cos(base),sin(base));
       // Turn the ray by the golden angle without a sine per tap.
       const mat2 turn=mat2(${Math.cos(2.39996).toFixed(7)},${Math.sin(2.39996).toFixed(7)},${(-Math.sin(2.39996)).toFixed(7)},${Math.cos(2.39996).toFixed(7)});
       for(int n=0;n<14;n++){
-        float dist=(.625+float(n)+turnBy)/14.;
+        if(n>=aoSteps)break;
+        float dist=(.625+float(n)+turnBy)/steps;
         vec2 uv=st+radius*spoke*dist;
         spoke=turn*spoke;
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
@@ -277,7 +280,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         ao+=block;
         if(block>most){most=block;nearest=uv;}
       }
-      float closed=min(.48,ao*.115)*fall;
+      float closed=min(.48,ao*(.115*14./steps))*fall;
       if(closed<=0.)return vec4(0.,0.,0.,1.);
       // Read this frame's light once, at the ray that closes the most sky. The
       // upsample blends neighbours with other rays. Water and wet film hold a
@@ -291,7 +294,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   // Threshold once in linear HDR. Wide highlights now reuse a quarter-size
   // texture instead of fetching eight full-resolution neighbours per pixel.
-  const bloomTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+  // Packed R11F_G11F_B10F halves VRAM and bandwidth vs RGBA16F when supported.
+  const bloomTarget=new T.WebGLRenderTarget(1,1,{
+    ...(supported?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{type:T.HalfFloatType}),
+    depthBuffer:false
+  })
   const bloomScene=new T.Scene(),doBloom={value:false},halo=bloomPyramid(bloomTarget)
   bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
@@ -471,13 +478,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       ${displayLook}
     }`
   })))
-  const sampleCount=(temporal:boolean)=>device.mobile||temporal?0:2
+  // High-DPI Retina buffers (>=1.5x) and TAA already supersample edges, so skip
+  // 2x MSAA on the HalfFloat scene target there; keep 2x MSAA at 1x without TAA.
+  const sampleCount=(temporal:boolean)=>device.mobile||temporal||renderer.getPixelRatio()>=1.5?0:2
   function setSamples(count:number){
     if(target.samples===count)return
     target.dispose()
     target.samples=count
   }
   let unshaded=false
+  // Half-rate eye adaptation scheduler: accumulates dt across skipped steady frames
+  // so 3 metering/local-exposure passes run every 2nd frame with identical decay.
+  let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeSkip=false
   function resizePost(){
     aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
     if(!device.mobile){
@@ -525,7 +537,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();city(frame,()=>screen.render(scene,cam));prepare?.();return}
+    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,()=>screen.render(scene,cam));prepare?.();return}
     screen.release()
     renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
@@ -533,6 +545,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(current)current.setSize(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
+    aoSteps.value=quality>1?14:10
     setSamples(sampleCount(active))
     target.setSize(dims.x,dims.y)
     resizePost()
@@ -561,10 +574,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       if(doBloom.value){
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
-        halo.render(renderer,haloShare(darkness))
+        halo.render(renderer,haloShare(darkness),darkness<.05?2:4)
       }
       if(eye){
-        eye.render(renderer,ortho,eye.begin(frame?.cut??0,frame?.seconds??0,darkness,sun?.stops,frame?.high))
+        const cut=frame?.cut??0,high=!!frame?.high
+        eyeDt+=frame?.seconds??0
+        if(eyeCut!==cut||eyeHigh!==high||!eyeSkip){
+          eye.render(renderer,ortho,eye.begin(cut,eyeDt,darkness,sun?.stops,high))
+          eyeCut=cut;eyeHigh=high;eyeDt=0;eyeSkip=true
+        }else eyeSkip=false
       }
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){
