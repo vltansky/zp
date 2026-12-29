@@ -29,7 +29,7 @@
     "guard": "node qa/guard.mjs",
     "perf:audit": "node --import ./qa/timing.mjs qa/perfBreakdown.mjs",
     "perf:mobile": "node --import ./qa/timing.mjs qa/mobileBootProfile.mjs",
-    "perf:retina": "node qa/perf.mjs local --retina",
+    "perf:retina": "node --import ./qa/timing.mjs qa/perf.mjs local --retina",
     "gate": "node qa/gate.mjs",
     "dvir": "node qa/dvir.mjs",
     "site": "node qa/site.mjs",

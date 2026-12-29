@@ -35,7 +35,7 @@ Separate desktop, Chrome phone emulation, simulator and physical phone results. 
 
 ## Deterministic verification tools
 
-Run from the repository root after `pnpm build`. Save each report outside dist before rebuilding. For a persistent record pass a separate `--out` directory per revision and trial.
+Run from the repository root after `pnpm build` (for fast inner-loop perf iterations, `pnpm run standalone` rebuilds `dist/Zaporizhzhia.html` in ~2 s instead of ~19 s; still run full `pnpm build` before pushing). Save each report outside dist before rebuilding. For a persistent record pass a separate `--out` directory per revision and trial.
 
 1. **Static & unit invariants (<1 s, runs in `pnpm test`):**
    ```bash
