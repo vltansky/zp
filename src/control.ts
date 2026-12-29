@@ -299,8 +299,9 @@ export class Controls{
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
-    <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
+    <button id="quickTransport" aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
+    <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
     <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></nav>
@@ -571,7 +572,7 @@ export class Controls{
     el('radar').onclick=el('openMap').onclick=()=>open(places)
     el('menuBtn').onclick=()=>pause()
     el('gamesBtn').onclick=()=>this.openGames?.()
-    el('gamesMenu').onclick=()=>{resume(false);this.openGames?.()}
+    el('gamesMenu').onclick=()=>{telemetry?.used('shortcut','games');resume(false);this.openGames?.()}
     el('openFinds').onclick=()=>{
       resume(false)
       if(this.openFinds)this.openFinds()
@@ -812,7 +813,10 @@ export class Controls{
     model.selectedIndex=carIndex(player)
     model.onchange=()=>{
       if(player.ride)model.selectedIndex=carIndex(player)
-      else selectCar(player,model.selectedIndex)
+      else {
+        selectCar(player,model.selectedIndex)
+        telemetry?.used('model','car-'+model.selectedIndex)
+      }
     }
     // V chooser. The world keeps running behind it; held keys are
     // released so the car coasts, and the cards take the pointer.
@@ -840,6 +844,7 @@ export class Controls{
       enabled=list.map(()=>true)
       list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
+      telemetry?.used('open','chooser')
     }
     // The river and the air are built after the first streets.
     const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast(tr('Ще мить: місто завантажується'))}
@@ -848,7 +853,8 @@ export class Controls{
       hide()
       if(i===activeTransport(list,player))return
       if(player.swim&&t.model!==undefined){this.toast(tr('Спершу вийдіть на берег'));return}
-      telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
+      // Garage slots are shared with the model select. Localized labels fail the telemetry allowlist.
+      if(t.model===undefined)telemetry?.used('chooser',t.kind)
       if(t.kind==='bus'){
         if(this.traffic&&boardable(player,flow.cars)||player.nearbyTram?.()){el('ride').click();return}
         // From anywhere else: the closest tram stop, where a tram will come.
@@ -868,6 +874,7 @@ export class Controls{
       if(player.drive){
         selectCar(player,t.model!)
         model.selectedIndex=t.model!
+        telemetry?.used('chooser','car-'+model.selectedIndex)
         this.toast(t.name)
       }
     }
@@ -879,6 +886,7 @@ export class Controls{
     }
     chooser.onclick=e=>{if(e.target===chooser)hide()}
     el('transport').onclick=choose
+    el('quickTransport').onclick=()=>{telemetry?.used('shortcut','transport');resume(false);choose()}
     el('chooseMenu').onclick=()=>{resume(false);choose()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle

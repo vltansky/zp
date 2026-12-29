@@ -562,9 +562,9 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .rail :is(button,[role=tablist]){align-self:flex-start}
 .rail h2{display:flex;justify-content:space-between;font-size:1rem;font-weight:600;margin-bottom:auto}
 #menuClock{display:none;font-variant-numeric:tabular-nums}
-.rail :is(#resume,[role=tab],#gamesMenu){justify-content:flex-start;padding:0;min-height:clamp(42px,6.4vh,56px);border-radius:6px;font-size:clamp(1.3rem,3.5vh,1.75rem);font-weight:640;letter-spacing:-.02em;line-height:1.15;text-align:left;color:oklch(1 0 0/.74)}
+.rail :is(#resume,[role=tab],#gamesMenu,#quickTransport){justify-content:flex-start;padding:0;min-height:clamp(42px,6.4vh,56px);border-radius:6px;font-size:clamp(1.3rem,3.5vh,1.75rem);font-weight:640;letter-spacing:-.02em;line-height:1.15;text-align:left;color:oklch(1 0 0/.74)}
 .rail #resume{margin-top:20px;color:var(--accent);font-size:clamp(1.55rem,4.3vh,2.15rem);font-weight:760;letter-spacing:-.03em}
-.rail :is(#resume,[role=tab],#gamesMenu) svg{display:none}
+.rail :is(#resume,[role=tab],#gamesMenu,#quickTransport) svg{display:none}
 .rail [role=tab][aria-selected=true]{color:var(--ink)}
 .rail [role=tab][aria-selected=true]::after{content:"";width:26px;height:3px;border-radius:2px;background:var(--accent)}
 @media(hover:hover){#settings .rail button:hover{background:none;color:var(--accent)}}
@@ -755,7 +755,6 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
   .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
   .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
-  .touchUi #chooser .cards{max-height:100%;overflow-y:auto;touch-action:pan-y}
   /* Fit five cards between cutouts before wrapping. Short screens keep vertical scrolling. */
   .touchUi #chooser button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}
   .touchUi #chooser button svg{width:24px;height:24px;margin-bottom:0}
@@ -800,10 +799,14 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 /* Phone on its side: both columns scroll on their own, the cross stays put. */
 @media(orientation:landscape) and (max-height:560px){
   .touchUi #settings[open]{grid-template-columns:calc(clamp(210px,36vw,250px) + env(safe-area-inset-left,0px)) minmax(0,1fr)}
-  .touchUi .rail{padding:0 0 max(10px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));touch-action:pan-y}
+  .touchUi .rail{position:relative;padding:0 0 max(10px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));touch-action:pan-y}
   .touchUi .rail h2{display:none}
-  .touchUi .rail :is([role=tab],#gamesMenu){font-size:1.12rem;letter-spacing:-.01em}
-  .touchUi .rail #resume{margin:0;min-height:56px;font-size:1.4rem}
+  .touchUi .rail :is([role=tab],#gamesMenu,#quickTransport){font-size:1.12rem;letter-spacing:-.01em}
+  .touchUi #settings .rail #resume{margin:0;min-height:56px;font-size:clamp(1.2rem,3.3vw,1.4rem)}
+  /* Keep chat and feedback above the fold on short phones by sharing the resume row. */
+  .touchUi .rail #quickTransport{position:absolute;right:0;top:6px;width:44px;height:44px;justify-content:center}
+  .touchUi .rail #quickTransport svg{display:block}
+  .touchUi .rail #quickTransport span{display:none}
   .touchUi .extras{flex-wrap:nowrap;gap:12px;margin-top:0;padding-top:6px;white-space:nowrap}
   .touchUi .panes{padding:14px max(24px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) clamp(12px,3vw,24px)}
   .touchUi [role=tabpanel] h3{margin:0 56px 6px 0;font-size:1.3rem;line-height:32px}
@@ -832,7 +835,7 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
   .touchUi .rail>*{margin-inline:var(--edge)}
   .touchUi .rail h2{margin-block:max(28px,env(safe-area-inset-top,0px) + 14px) auto}
   #menuClock{display:block}
-  .touchUi .rail :is([role=tab],#gamesMenu){min-height:clamp(44px,6.1dvh,54px);font-size:clamp(1.25rem,3.1dvh,1.6rem);color:var(--ink)}
+  .touchUi .rail :is([role=tab],#gamesMenu,#quickTransport){min-height:clamp(44px,6.1dvh,54px);font-size:clamp(1.25rem,3.1dvh,1.6rem);color:var(--ink)}
   .touchUi .rail [role=tab][aria-selected=true]::after{content:none}
   .touchUi .rail #resume{font-size:clamp(1.5rem,3.9dvh,2.05rem);margin-top:16px}
   .touchUi .panes{order:1;margin-top:auto;padding:12px var(--edge) 0;max-width:none;overflow:visible}
