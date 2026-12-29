@@ -8,7 +8,7 @@ import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from scipy import ndimage as nd
-from shapely import LineString, Point, Polygon, contains_xy
+from shapely import LineString, Point, Polygon, STRtree, contains_xy, points
 
 PAGE = 128
 STEP = 4
@@ -89,11 +89,63 @@ def escarpments(grid, dry, weight, wet, setback, data, sand, i, j):
     rows = rows+(j+27)*N
     joint = np.sin(cols*2.21+rows*.43)*np.cos(rows*1.87-cols*.31)
     edge = smooth((dry[at]-6+joint*1.55)/6)
+    # Ignore vertices with less than five percent shoreline influence.
+    raised = np.nonzero((outcrop>0) & (weight>.05) & (wet==0))
     weight[at] *= 1-exposed[at]*edge
     mineral = np.maximum(outcrop, (1-smooth((dist-10)/16)) * np.maximum(.28, setback))
     mineral *= .84+.16*apron
     mineral[at] *= .91+.09*joint
-    return np.rint(mineral*255).astype(np.uint8), outcrop
+    return np.rint(mineral*255).astype(np.uint8), outcrop, raised
+
+
+def rock_roads(city, raised, left, top, weight, rim, fixed, setback, wet, nearest, levels):
+    # A dry rock polygon can miss the asphalt and still lift a corner of
+    # its terrain triangle. Keep the raised shore outside those triangles.
+    rows, cols = raised
+    sites = points(left+cols*STEP, top+rows*STEP)
+    index = STRtree(sites)
+    paths = {'footway', 'pedestrian', 'path', 'cycleway', 'steps', 'track', 'bridleway', 'rail', 'tram'}
+    for road in city.get('roads', []):
+        if road.get('bridge') or road['type'] in paths:
+            continue
+        line = LineString(road['p'])
+        span = road['w']/2 + np.sqrt(2)*STEP
+        hits = index.query(line, predicate='dwithin', distance=span)
+        if not hits.size or not line.length:
+            continue
+        stations = np.sort(line.project(sites[hits]))
+        # Full correction for 20 m beyond the rock, then taper over 40 m.
+        # Separate distant outcrops on a long road.
+        for group in np.split(stations, np.flatnonzero(np.diff(stations)>120)+1):
+            start, end = group[0], group[-1]
+            begin, finish = max(0, start-60), min(line.length, end+60)
+            samples = np.linspace(begin, finish, 1+int(np.ceil((finish-begin)/(STEP/2))))
+            x, z = np.array([line.interpolate(s).coords[0] for s in samples]).T
+
+            def bounds(values, origin, count):
+                pad = span+10+STEP
+                return slice(max(0, int((values.min()-pad-origin)//STEP)),
+                             min(count, int((values.max()+pad-origin)//STEP)+2))
+
+            i, j = bounds(z, top, weight.shape[0]), bounds(x, left, weight.shape[1])
+            row, col = np.mgrid[i, j]
+            xx, zz = left+col*STEP, top+row*STEP
+            grid = points(xx, zz)
+            station = line.project(grid)
+            blend = smooth((station-start+60)/40)*smooth((end+60-station)/40)
+            blend *= smooth((span+10-line.distance(grid))/10)*setback[i, j]
+
+            # Interpolate the current road centre, smoothing over two quads.
+            # The exported weights cannot lift the wet rim or bridge anchors.
+            base = sample(city, xx, zz)
+            pool = np.take(levels, wet[tuple(nearest[:, i, j])]-1)
+            tile = weight[i, j]
+            height = base+tile*(pool-base)
+            axis = nd.map_coordinates(height, [(z-top)/STEP-i.start, (x-left)/STEP-j.start], order=1)
+            profile = nd.gaussian_filter1d(axis, 4, mode='nearest')
+            adjust = (blend>0) & ~rim[i, j] & (fixed[i, j]==1) & (base>pool)
+            delta = np.interp(station[adjust], samples, profile)-height[adjust]
+            tile[adjust] = np.clip(tile[adjust]+blend[adjust]*delta/(pool[adjust]-base[adjust]), 0, 1)
 
 
 def grade(city, rocks=None):
@@ -130,8 +182,9 @@ def grade(city, rocks=None):
     influence = (1-smooth((dry-4)/49))*np.maximum(setback, 1-smooth((dry-3)/12))
     weight = fixed*np.where(wet, 1, influence)
     sand = [Polygon(a['p']).buffer(2.5) for a in city['areas'] if a['type']=='sand']
-    stone, outcrop = escarpments(grid, dry, weight, wet, setback, rocks, sand, i, j) if rocks else (None, None)
+    stone = None
     if rocks:
+        stone, outcrop, raised = escarpments(grid, dry, weight, wet, setback, rocks, sand, i, j)
         if __package__:
             from .island_grade import island_banks
         else:
@@ -151,6 +204,7 @@ def grade(city, rocks=None):
             from island_trail_grade import grade_trails
         # The pool and bridge exclusions must be final before solving the traverses.
         grade_trails(city, weight, rim, fixed, setback, i*PAGE, j*PAGE, STEP, sample)
+        rock_roads(city, raised, i*PAGE, j*PAGE, weight, rim, fixed, setback, wet, nearest, [v for v, _ in groups])
     codes = np.rint(weight*127).astype(np.uint8)
     codes[(codes > 0) & (wet[tuple(nearest)] == 2)] |= 128
     return i, j, codes, [v for v, _ in groups], stone

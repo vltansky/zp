@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from shapely import Polygon
+from shapely import Point, Polygon
 
 from data.river_grade import PAGE, STEP, N, pools, core_level
 
@@ -46,10 +46,15 @@ class RiverGradeTest(unittest.TestCase):
         groups = pools(self.city)
         self.assertEqual([level for level, _ in groups], self.payload['levels'])
         self.assertEqual(self.payload['levels'], [14.5, 48.5])
-        # The expanded extract joins the reservoir and western channel at the
-        # former tile seams. Check their coverage as well as the new counts.
-        self.assertEqual([len(p) for _, p in groups], [5, 1])
-        self.assertEqual(min(p.bounds[0] for p in groups[0][1]), self.city['bounds'][0])
+        # The 96e05728 extension joined all five former lower fragments.
+        # Retain one interior sample from each and check both southern cuts.
+        self.assertEqual([len(p) for _, p in groups], [2, 1])
+        lower = groups[0][1]
+        main = max(lower, key=lambda p: p.area)
+        for point in [(3324, 6126), (391, 2523), (4388, 7148), (2557, 6903), (-3377, 2779)]:
+            self.assertTrue(main.contains(Point(point)), point)
+        for polygon in lower:
+            self.assertEqual(polygon.bounds[3], self.city['bounds'][3])
         self.assertEqual(groups[1][1][0].bounds[1], self.city['bounds'][1])
         left, top, right, bottom = self.city['bounds']
         x, z = left//PAGE, top//PAGE

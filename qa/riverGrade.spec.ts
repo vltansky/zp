@@ -531,3 +531,21 @@ test('paths cross the former north edge of the river tiles without a step',()=>{
     }
   }
 })
+
+test('raised granite stays off the carriageway at the bend on Sadovodiv-Khortytsia',()=>{
+  const road=city.roads.find(r=>r.id===940077679)!
+  // Both spans beside the outcrop, including the seam at z=1920.
+  // Three lane samples alone missed the pointed lip at the uphill kerb.
+  for(const i of [1,2]){
+    const [x,z]=road.p[i],[a,b]=road.p[i+1]
+    const length=Math.hypot(a-x,b-z),u=(a-x)/length,v=(b-z)/length
+    const height=(s:number,t:number)=>w.height(x+s*u-t*v,z+s*v+t*u)
+    for(let s=0;s<length;s+=.1){
+      for(const t of [-.48,-.25,0,.25,.48].map(k=>k*road.w)){
+        const grade=Math.abs(height(s+.2,t)-height(s,t))/.2
+        const camber=Math.abs(height(s,t+.6)-height(s,t-.6))/1.2
+        assert.ok(grade<.3&&camber<.3,`span ${i} at ${s},${t}: ${grade}, ${camber}`)
+      }
+    }
+  }
+})
