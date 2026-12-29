@@ -156,7 +156,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const boom=minibus?9.2:6.85+speedView.pull
     const elevation=clamp((chase?.205:.265)-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
-    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
+    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation)-speedView.drop,-forwardZ*boom*Math.cos(elevation))
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.
     const suspension=p.roadContact.suspension

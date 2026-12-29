@@ -54,10 +54,13 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
   const airSpeed=on?clamp(Math.abs(speed)/46,0,1):0
   const wind=(desktop?.019:.015)*airSpeed**1.5
   const punch=desktop&&!shifting?1+.24*load:1
+  // Bring out the firing pulses under load. Back off at sustained high
+  // speed, and leave idle, the shift cut and the overrun recording alone.
+  const growl=on&&!shifting?clamp(effort,0,1)*clamp((rpm-1500)/1000,0,1)*(1-.35*airSpeed):0
   const moving=on?clamp(Math.abs(speed)/20,0,1):0
   const [level,band,spray]=tread.get(surface??'')??asphalt
   return {
-    rpm,firing,pipe,air,roughness,coast,wind,windBand:620+220*airSpeed,
+    rpm,firing,pipe,air,roughness,coast,growl,wind,windBand:620+220*airSpeed,
     // Older dashboards resonate at idle, then settle above 1400 rpm.
     rattle:on?roughness*.089*clamp((1400-rpm)/550,0,1):0,
     level:on?.041+.014*coast+.064*effort*punch+.014*(rpm-idleRpm)/(redline-idleRpm):0,

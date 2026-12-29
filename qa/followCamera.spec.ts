@@ -242,7 +242,7 @@ test('desktop chase widens with road speed and boost, then yields to other lense
   const rest=cam.position.clone()
   assert.equal(cam.fov,60)
   assert.ok(rest.y<2.7)
-  for(const [kmh,lens] of [[50,63],[100,68],[150,73]]){
+  for(const [kmh,lens] of [[50,63],[70,65],[100,69],[130,73],[150,75]]){
     p.speed=kmh/3.6
     for(let i=0;i<100;i++)drive()
     assert.ok(Math.abs(cam.fov-lens)<.01)
@@ -315,4 +315,24 @@ test('desktop camera looks into sustained bends without shifting the car boom or
     p.view=control.p.view=.3
     assert.ok(Math.abs(step())<1e-6)
   }
+})
+
+test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=>{
+  const {cam,p,follow}=rig()
+  const drive=()=>follow(p,false,1/60,false,true)
+  p.speed=70/3.6
+  drive()
+  const y=cam.position.y
+  p.speed=47
+  drive()
+  assert.ok(cam.position.y<=y&&cam.position.y>y-.02)
+  for(let i=0;i<120;i++)drive()
+  assert.ok(Math.abs(cam.position.y-y+.2)<.001)
+  assert.ok(cam.fov<=75)
+  p.rear=true
+  drive()
+  const normal=rig()
+  normal.p.rear=true
+  normal.follow(normal.p,false)
+  assert.equal(cam.position.y,normal.cam.position.y)
 })

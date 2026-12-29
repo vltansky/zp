@@ -47,6 +47,13 @@ export function engineSound(audio:AudioContext,world?:World){
   intake.type='bandpass';intake.Q.value=.8;breath.gain.value=0
   motor.connect(pipe).connect(low).connect(note).connect(out)
   motor.connect(intake).connect(breath).connect(out)
+  // Soft saturation adds harmonics tied to the recorded crank, with a
+  // broad midrange resonance that follows the firing rate between gears.
+  const drive=audio.createWaveShaper(),body=audio.createBiquadFilter(),growl=audio.createGain()
+  drive.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(5*(i/512-1)))
+  body.type='bandpass';body.Q.value=.85
+  growl.gain.value=0
+  motor.connect(drive).connect(body).connect(growl).connect(out)
   const echo=room&&reflections(audio,note,out)
   const dash=audio.createBiquadFilter(),rattle=audio.createGain()
   dash.type='bandpass';dash.Q.value=4;rattle.gain.value=0
@@ -158,7 +165,9 @@ export function engineSound(audio:AudioContext,world?:World){
       pipe.gain.setTargetAtTime(2+18*m.roughness+2*m.coast,t,.05)
       pipe.frequency.setTargetAtTime(m.pipe,t,.05)
       low.frequency.setTargetAtTime(m.cutoff,t,.06)
-      note.gain.setTargetAtTime(m.level*catchUp,t,.045)
+      body.frequency.setTargetAtTime(m.pipe+2*m.firing,t,response)
+      growl.gain.setTargetAtTime(.044*m.growl*catchUp,t,m.growl?.045:.022)
+      note.gain.setTargetAtTime(m.level*(1-.15*m.growl)*catchUp,t,.045)
       breath.gain.setTargetAtTime(m.intake*catchUp,t,.025)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       brake.g.gain.setTargetAtTime(m.brake,t,.025)

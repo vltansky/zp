@@ -232,3 +232,13 @@ test('straight-line wind stays soft and low even beyond motorway speed',()=>{
     assert.equal(mix({desktop,speed:46,audible:false}).wind,0)
   }
 })
+
+test('engine growl follows the pedal and eases at cruise, on shifts and on lift',()=>{
+  const run={gear:3,speed:20,throttle:1}
+  const full=mix(run),partial=mix({...run,throttle:.45})
+  assert.ok(full.growl>partial.growl&&partial.growl>0)
+  assert.equal(full.rpm,partial.rpm)
+  assert.ok(mix({...run,gear:5,speed:40}).growl<full.growl)
+  for(const state of [{speed:0},{throttle:0},{shifting:true},{drive:false},{audible:false}])
+    assert.equal(mix({...run,...state}).growl,0)
+})
