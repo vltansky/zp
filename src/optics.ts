@@ -16,7 +16,7 @@ import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
 import {exhaustHeat} from './driveEffects.ts'
 import {rainfall} from './wetness.ts'
-import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
+import {neighborhoodResolve,temporalMode,pixelResolve,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import {cloudLight} from './skyLighting.ts'
@@ -397,7 +397,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${mirroredWater}
     ${reprojection}
     ${accumulate}
-    ${device.mobile?handheldResolve:contactShade}
+    ${device.mobile?handheldResolve:pixelResolve+contactShade}
     ${device.mobile?squareTaps:''}
     // Beams march with four offsets in a 2x2 square; average exactly those.
     float shafts(){
@@ -475,7 +475,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }`}
       pixel.rgb=finite(pixel.rgb);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
-      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=contactLight(pixel,filteredShade(p,normal));'}
+      vec3 lo=pixel.rgb,hi=pixel.rgb;
+      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':`
+      pixel.rgb=resolvePixel(pixel.rgb,lo,hi);
+      vec3 color=contactLight(pixel,filteredShade(p,normal));`}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<75.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
@@ -535,7 +538,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
       vec2 offset=st-.5;
       color*=1.039-.35*dot(offset,offset);
-      if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a)'};return;}
+      if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a,lo,hi)'};return;}
       gl_FragColor=vec4(color,1.);
       ${adapt}
       ${displayLook}

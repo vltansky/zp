@@ -87,6 +87,7 @@
   "links": {},
   "looseCourtyard": {},
   "handheldResolve": {},
+  "pixelResolve": {},
   "mobile": {},
   "mobileBootProfile": {"args":["--out","{out}"],"timing":true},
   "mapDrag": {},
