@@ -290,6 +290,18 @@ footprints and records before assigning a staircase to either part.
 
 ### Check an external street camera
 
+For upright panorama crops with constant azimuth per column, pass
+`--angular` with `--photos`, `--context`, `--project`, `--marks` or `--pixels`.
+Use the horizontal angular span of the **source**. Pixel centre x maps to
+`heading + ((x + 0.5) / samples - 0.5) * hfov`. The vertical crop offset
+does not change the bearing in this projection. Validate the model with
+overlapping crops of the same panorama. For example, a turn of 80.52°
+moving common features 335 pixels across a 500-pixel preview suggests
+120.18°. Check the displacement at multiple columns before transferring
+this calibration. Record the mode alongside the camera CSV. The default
+remains perspective, including for game screenshots. Never use a raw
+panorama column as a game pixel without converting the viewing direction.
+
 Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.csv --photos CAMERAS.csv`. Use a fresh output file. Supply one row per view with `way,reference,x,z,heading,hfov,samples`. Keep references unique per way. Use city coordinates in metres, compass degrees clockwise from north, horizontal field of view in degrees between 0 and 180 exclusive, and 1–4096 samples. The camera must be outside the target and within 1 km of a target vertex. Preserve the source, date precision and calibration assumptions in your external ledger. Keep alternative headings from one panorama in a single observation group for any accuracy measurement.
 
 The test casts rays through evenly spaced sample centres on a horizontal perspective plane. The central axis is tested separately. If it crosses the target, axis_first and axis_m identify the first footprint along it and the distance in metres. Otherwise both are blank. target_samples counts rays reaching the target before considering blockers. first_samples counts those with no earlier footprint. spans lists contiguous ranges of those samples, zero-based and inclusive. blockers lists intervening IDs and counts. Equal-distance hits are retained as candidates. Treat the spans as a geometric screen only. Elevation, pitch, panorama projection, vegetation, vehicles, temporary structures and pose errors can all change what appears in the image. A blocked ground-level ray can still show upper floors.

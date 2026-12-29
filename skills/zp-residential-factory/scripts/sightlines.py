@@ -325,10 +325,12 @@ def nearest_hit(origin, direction, way, distance, obstacles):
     return owner, best
 
 
-def sample_directions(heading, hfov, samples):
+def sample_directions(heading, hfov, samples, *, angular=False):
     scale = math.tan(math.radians(hfov / 2))
     for i in range(samples):
-        angle = math.radians(heading % 360) + math.atan(((2*i + 1)/samples - 1) * scale)
+        u = (2*i + 1)/samples - 1
+        offset = math.radians(u * hfov / 2) if angular else math.atan(u * scale)
+        angle = math.radians(heading % 360) + offset
         yield math.sin(angle), -math.cos(angle)
 
 
@@ -358,11 +360,11 @@ def context_hit(way, origin, direction, rings, grid):
     return " ".join(map(str, owners)), status, best
 
 
-def context_spans(cameras, rings, grid):
+def context_spans(cameras, rings, grid, *, angular=False):
     """Find other facades even where a ray misses the queried building."""
     for way, ref, origin, heading, hfov, samples, _, _ in camera_scenes(cameras, rings, grid):
         previous = None
-        for i, direction in enumerate(sample_directions(heading, hfov, samples)):
+        for i, direction in enumerate(sample_directions(heading, hfov, samples, angular=angular)):
             ids, status, _ = context_hit(way, origin, direction, rings, grid)
             key = ids, status
             if key != previous:
@@ -372,7 +374,7 @@ def context_spans(cameras, rings, grid):
         yield dict(zip(CONTEXT_FIELDS, (way, ref, start, samples - 1, *previous)))
 
 
-def photo_rays(cameras, rings, grid):
+def photo_rays(cameras, rings, grid, *, angular=False):
     """Sample horizontal sightlines. No assumptions about heights or trees."""
     for way, ref, origin, heading, hfov, samples, ring, obstacles in camera_scenes(cameras, rings, grid):
         x, z = origin
@@ -386,7 +388,7 @@ def photo_rays(cameras, rings, grid):
         axis, distance = trace(next(sample_directions(heading, hfov, 1)))
         visible, blocked = [], Counter()
         spans = []
-        for i, direction in enumerate(sample_directions(heading, hfov, samples)):
+        for i, direction in enumerate(sample_directions(heading, hfov, samples, angular=angular)):
             owner, _ = trace(direction)
             if owner == way:
                 if not visible or i > visible[-1] + 1:
@@ -414,7 +416,7 @@ def neighbour_rings(buildings):
 SWEEP_FIELDS = PHOTO_FIELDS + ("dx", "dz", "turn", "hfov_delta", "status")
 
 
-def sweep_photos(cameras, rings, grid):
+def sweep_photos(cameras, rings, grid, *, angular=False):
     """Keep the source key on each result. Never score an impossible pose as a miss."""
     for way, ref, (x, z), heading, hfov, _, ring, _ in camera_scenes(cameras, rings, grid):
         if not 10 < hfov < 170:
@@ -433,7 +435,7 @@ def sweep_photos(cameras, rings, grid):
                 row = dict(way=way, reference=ref, x=origin[0], z=origin[1],
                            heading=heading + turn, hfov=hfov + delta, samples=100)
                 if status == "ok":
-                    row, = photo_rays([row], rings, grid)
+                    row, = photo_rays([row], rings, grid, angular=angular)
                 yield dict(row, dx=dx, dz=dz, turn=turn, hfov_delta=delta, status=status)
 
 
@@ -444,7 +446,7 @@ PROJECTION_FIELDS = ("way", "reference", "wall_run", "slot", "edge", "door", "st
 MARK_FIELDS = PROJECTION_FIELDS + ("extra_turn_deg", "min_shift_m")
 
 
-def mark_angles(row, hfov, samples):
+def mark_angles(row, hfov, samples, *, angular=False):
     """Angular envelope of a horizontal mark over continuous lens and yaw ranges."""
     left, right, narrow, wide, yaw = (float(row[k]) for k in (
         "left", "right", "hfov_min", "hfov_max", "yaw_error"))
@@ -463,6 +465,12 @@ def mark_angles(row, hfov, samples):
             raise ValueError(f"Invalid mark rows or pitch: {row['reference']}")
         pitch = math.radians(tilt)
         vertical = tuple((height - 1 - 2 * y) / samples for y in (top, bottom))
+
+    if angular:
+        # An upright panorama has constant azimuth down each column.
+        offsets = [((x + .5) / samples - .5) * field
+                   for field in (narrow, wide) for x in (left, right)]
+        return min(offsets) - yaw, max(offsets) + yaw
 
     # Rotate each corner about camera right. With positive forward depth
     # the horizontal slope is monotone in each of u, v and lens scale
@@ -484,7 +492,7 @@ PIXEL_FIELDS = ("way", "reference", "column", "row", "first_ids", "status",
                 "distance_m", "edge", "from_start_m", "from_end_m")
 
 
-def pixel_hits(cameras, rings, grid):
+def pixel_hits(cameras, rings, grid, *, angular=False):
     """Trace an observed point at its actual image row, with pitch in degrees."""
     rows = list(cameras)
     for row, scene in zip(rows, camera_scenes(rows, rings, grid), strict=True):
@@ -492,7 +500,7 @@ def pixel_hits(cameras, rings, grid):
         column, y = float(row["column"]), float(row["row"])
         mark = dict(row, left=column, right=column, top=y, bottom=y,
                     hfov_min=hfov, hfov_max=hfov, yaw_error=0)
-        offset, _ = mark_angles(mark, hfov, samples)
+        offset, _ = mark_angles(mark, hfov, samples, angular=angular)
         angle = math.radians(heading % 360 + offset)
         direction = math.sin(angle), -math.cos(angle)
         ids, status, distance = context_hit(way, origin, direction, rings, grid)
@@ -520,7 +528,7 @@ def mark_error(delta, distance, angles):
     return dict(extra_turn_deg=round(gap, 6), min_shift_m=round(shift, 6))
 
 
-def project_bays(cameras, model, grid, *, marks=False):
+def project_bays(cameras, model, grid, *, marks=False, angular=False):
     """Project every traced bay centre. Retain occluded and out-of-frame slots."""
     rings = {b["id"]: b["p"] for b in model}
     bays = defaultdict(list)
@@ -531,7 +539,7 @@ def project_bays(cameras, model, grid, *, marks=False):
     for row, scene in zip(requests, scenes, strict=True):
         way, ref, origin, heading, hfov, samples, ring, obstacles = scene
         if marks:
-            angles = mark_angles(row, hfov, samples)
+            angles = mark_angles(row, hfov, samples, angular=angular)
         if not bays[way]:
             raise ValueError(f"No bay trace for {way}")
         scale = math.tan(math.radians(hfov / 2))
@@ -543,7 +551,8 @@ def project_bays(cameras, model, grid, *, marks=False):
             delta = (bearing - heading % 360 + 180) % 360 - 180
             column, blocker, status = None, None, "outside"
             if abs(delta) <= hfov / 2:
-                column = round(samples * (1 + math.tan(math.radians(delta)) / scale) / 2 - .5, 3)
+                u = 2 * delta / hfov if angular else math.tan(math.radians(delta)) / scale
+                column = round(samples * (1 + u) / 2 - .5, 3)
                 direction = dx / distance, dz / distance
                 target = first_hit(origin, direction, ring)
                 owner, hit = nearest_hit(origin, direction, way, target, obstacles)
@@ -615,7 +624,11 @@ def main():
                         help="Allow unique render IDs outside the inventory for --rendered --photos")
     parser.add_argument("--sweep", action="store_true",
                         help="Check 81 pose variants at 100 samples each for --photos")
+    parser.add_argument("--angular", action="store_true",
+                        help="Use constant degrees per column on upright panoramic previews")
     args = parser.parse_args()
+    if args.angular and not (args.photos or args.context or args.marks or args.project or args.pixels):
+        parser.error("--angular requires a camera mode")
     if args.neighbours and not (args.rendered and args.photos):
         parser.error("--neighbours requires --rendered and --photos")
     if args.sweep and not args.photos:
@@ -664,7 +677,8 @@ def main():
             if any("bays" not in b or any("wall_run" not in r for r in b["bays"]) for b in model):
                 parser.error("--project or --marks requires an audit with --bays and wall_run")
             with observations.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks)))
+                rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks),
+                                         angular=args.angular))
             save_csv(output, rows, MARK_FIELDS if args.marks else PROJECTION_FIELDS)
         elif args.markers:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
@@ -676,18 +690,18 @@ def main():
             save_csv(output, rows, ADDRESS_FIELDS)
         elif args.pixels:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(pixel_hits(csv.DictReader(stream), rings, grid))
+                rows = list(pixel_hits(csv.DictReader(stream), rings, grid, angular=args.angular))
             save_csv(output, rows, PIXEL_FIELDS)
         elif args.context:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(context_spans(csv.DictReader(stream), rings, grid))
+                rows = list(context_spans(csv.DictReader(stream), rings, grid, angular=args.angular))
             save_csv(output, rows, CONTEXT_FIELDS)
         elif args.photos:
             if args.neighbours:
                 rings = neighbour_rings(buildings)
             measure = sweep_photos if args.sweep else photo_rays
             with observations.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(measure(csv.DictReader(stream), rings, grid))
+                rows = list(measure(csv.DictReader(stream), rings, grid, angular=args.angular))
             save_csv(output, rows, SWEEP_FIELDS if args.sweep else PHOTO_FIELDS)
         else:
             save_csv(output, joints(model, grid, near=args.near_joints),

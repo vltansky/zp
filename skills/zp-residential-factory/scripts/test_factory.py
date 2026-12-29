@@ -262,6 +262,20 @@ class Factory(unittest.TestCase):
         row, = compare(model, [observation("1", "1")])
         self.assertEqual(row["status"], "unscored")
 
+    def test_angular_columns_and_mark_bounds(self):
+        from sightlines import sample_directions, mark_angles
+        import math
+        vectors = list(sample_directions(350, 120, 5, angular=True))
+        for (x, z), heading in zip(vectors, [302, 326, 350, 14, 38], strict=True):
+            self.assertAlmostEqual(math.degrees(math.atan2(x, -z)) % 360, heading)
+        mark = dict(reference='p', left=374.5, right=399.5, hfov_min=118,
+                    hfov_max=122, yaw_error=1, height=240, pitch=10, top=60, bottom=170)
+        lo, hi = mark_angles(mark, 120, 500, angular=True)
+        self.assertAlmostEqual(lo, 28.5)
+        self.assertAlmostEqual(hi, 37.6)
+        with self.assertRaises(ValueError):
+            mark_angles(dict(mark, top=260), 120, 500, angular=True)
+
     def test_projection_preserves_hidden_bays_and_stack_counts(self):
         from sightlines import project_bays, cells
         from collections import defaultdict
@@ -276,6 +290,9 @@ class Factory(unittest.TestCase):
                  for i, (x, z) in enumerate(points)]
         b = dict(id=1, p=ring, bays=slots, sides=[], balcony_sites=[[0, 0, 5, -10]] * 3)
         pose = dict(way=1, reference="x", x=0, z=0, heading=360, hfov=90, samples=500)
+        angular = list(project_bays([dict(pose, hfov=120)], [b], grid, angular=True))
+        self.assertAlmostEqual(angular[1]["column"], 360.188, places=3)
+        self.assertEqual(angular[3]["status"], "candidate")
         rows = list(project_bays([pose], [b], grid))
         self.assertEqual([r["status"] for r in rows], ["blocked", "candidate", "self", "outside"])
         self.assertEqual([r["blocker"] for r in rows], [2, None, 1, None])
