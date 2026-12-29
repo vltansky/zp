@@ -183,7 +183,15 @@ const paleLeaf=winter?'':'{float pale=dot(diffuseColor.rgb,vec3(.2126,.7152,.072
 // stands next to a fresh one, so the range is wide.
 const crownTone=winter?'vec3(1.+.12*hue)':'(hue>0.?mix(vec3(1.),vec3(1.11,1.02,.8),hue):mix(vec3(1.),vec3(.88,.99,.98),-hue))'
 // Light passing through a leaf comes out green, not yellow.
-const throughLeaf=winter?'vec3(0.)':'vec3(.58,.88,.3)'
+// A card represents many leaves. Approximate their optical thickness from
+// crown depth and pigment, with more red reaching the thin sun-facing rim.
+const leafTransmission=winter?'vec3 transmission=vec3(0.);':`
+  float back=smoothstep(-.25,.8,-dot(normal,sunDir));
+  float thickness=(1.-crownEdge)*.68+.32*(1.-thin);
+  vec3 filterColor=mix(vec3(.76,.94,.34),vec3(.38,.76,.21),thickness);
+  float broad=.12+.10*back+.06*crownEdge;
+  float forwardLight=warm*(.21+.38*crownEdge)*(.68+.55*back);
+  vec3 transmission=filterColor*(broad+forwardLight);`
 // Mips average a twig with the sky beside it and drop it under the alpha test.
 // Raise the coverage with the level, so a far crown thins out and never vanishes.
 const twigCover=(uv:string)=>winter?`
@@ -412,7 +420,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
           float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
           float thin=smoothstep(.025,.19,diffuseColor.g);
           // Backlit crown edges glow most: thin outer leaves pass the most sun.
-          vec3 transmission=${throughLeaf}*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+          ${leafTransmission}
           vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
           // The underside of a nearby canopy receives transmitted daylight
           // even where its own upper cards occlude the directional shadow map.
@@ -530,9 +538,13 @@ const shootShader=(detailed:boolean):T.Material['onBeforeCompile']=>s=>{
       float light=smoothstep(0.,.32,dot(sun,up));
       if(light>0.){
         float through=max(0.,dot(-normalize(vViewPosition),sun));
-        float g2=through*through;
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*${throughLeaf}*
-          directionalLights[0].color*light*(.11+.58*g2*g2);
+        vec3 sunDir=sun;
+        float warm=through*through*through*through;
+        float thin=smoothstep(.025,.19,diffuseColor.g);
+        float crownEdge=1.-abs(dot(bodyN,viewDir));
+        ${leafTransmission}
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*transmission*
+          directionalLights[0].color*light*mix(.55,1.,thin);
       }
     #endif
   `)
@@ -851,7 +863,7 @@ ${bodyNormal}
         float warm=through*through*through*through;
         float crownEdge=clamp(max(1.-shape.z,.75*smoothstep(.3,.56,leafClump.z)),.05,1.);
         float thin=smoothstep(.025,.19,diffuseColor.g);
-        vec3 transmission=${throughLeaf}*(.145+warm*(.24+.34*crownEdge)+.075*crownEdge);
+        ${leafTransmission}
         vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
         float nearCrown=1.-smoothstep(7.,18.,viewDist);
         if(nearCrown>0.){

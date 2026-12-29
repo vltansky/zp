@@ -1,3 +1,4 @@
+import {VehicleMotion,vehicleReprojection} from './vehicleMotion.ts'
 import * as T from 'three'
 
 export const fullscreenVertex=`
@@ -9,8 +10,9 @@ void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}
 export const reprojection=`
 uniform mat4 previousView,previousProjection;
 uniform vec2 jitterUV;
+${vehicleReprojection}
 vec3 reproject(vec3 p,bool sky){
-  vec3 old=(previousView*vec4(p,sky?0.:1.)).xyz;
+  vec3 old=sky?mat3(previousView)*p:previousPoint(p);
   vec4 clip=previousProjection*vec4(old,1.);
   return vec3(clip.xy/max(clip.w,1e-5)*.5+.5,-old.z);
 }
@@ -148,6 +150,7 @@ export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolea
 // Render history is owned by the full city camera. Startup, probe and
 // shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.
 export function temporalOptics(cam:T.PerspectiveCamera){
+  const motion=new VehicleMotion()
   const buffer=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   let read=buffer(),write=buffer(),key='',sequence=0
   const previousProjection=new T.Matrix4(),lastView=new T.Matrix4(),currentProjection=new T.Matrix4()
@@ -167,6 +170,7 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     cam.updateMatrixWorld()
     currentProjection.copy(cam.projectionMatrix)
     previousView.multiplyMatrices(lastView,cam.matrixWorld)
+    motion.prepare(cam.matrixWorld,lastView)
     const relative=previousView.elements
     const moved=Math.hypot(relative[12],relative[13],relative[14])
     // Cuts and long frames cannot produce useful velocity. Never reuse
@@ -195,6 +199,6 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     write=old
     sequence++
   }
-  return {begin,end,reset,uniforms:{previousProjection:{value:previousProjection},previousView:{value:previousView},
+  return {begin,end,reset,motion,uniforms:{...motion.uniforms,previousProjection:{value:previousProjection},previousView:{value:previousView},
     jitterUV:{value:jitterUV},historyValid,history,resolved,shutterFraction}}
 }

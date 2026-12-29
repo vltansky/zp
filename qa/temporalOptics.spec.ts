@@ -105,3 +105,46 @@ test('displayLook applies zero-fetch triangular IGN dithering (±0.5/255) after 
   // TPDF concentrates 75% of mass within |t| <= 0.5 (vs 50% for uniform).
   assert.ok(inner/total>.7&&inner/total<.8,`expected ~0.75 triangular central density, got ${inner/total}`)
 })
+
+test('vehicle history follows rigid turns and cancels matching camera travel',()=>{
+  const cam=new PerspectiveCamera(),taa=temporalOptics(cam),motion=taa.motion
+  const car={},pose=new Matrix4(),size=new Vector2(960,540)
+  function render(x:number,angle:number,eye:number){
+    cam.position.x=eye
+    motion.start()
+    motion.track(car,pose.makeRotationY(angle).setPosition(x,0,-10),10,2,1.5,1)
+    taa.begin(size,{key:'drive',seconds:1/60,blur:true,reduced:false})
+    taa.end()
+  }
+  render(0,0,0)
+  const {movingCount,bodyLocal,oldBody}=taa.uniforms
+  assert.equal(movingCount.value,0)
+  render(.25,0,.25)
+  assert.equal(movingCount.value,1)
+  const transform=new Matrix4()
+  assert.ok(transform.multiplyMatrices(oldBody.value[0],bodyLocal.value[0]).equals(new Matrix4()))
+  render(.5,.05,.25)
+  const previous=transform.multiplyMatrices(oldBody.value[0],bodyLocal.value[0])
+  const actual=previous.multiply(new Matrix4().makeRotationY(.05).setPosition(.25,0,-10))
+  const expected=new Matrix4().makeTranslation(0,0,-10)
+  assert.ok(actual.elements.every((v,i)=>Math.abs(v-expected.elements[i])<1e-9))
+  render(30,0,.25)
+  assert.equal(movingCount.value,0,'teleport')
+  motion.start()
+  render(31,0,.25)
+  assert.equal(movingCount.value,0,'vehicle re-entering view')
+  render(31,0,.25)
+  assert.equal(movingCount.value,0,'stopped vehicle')
+})
+
+test('motion uniforms stay bounded and retain the nearest traffic regardless of draw order',()=>{
+  const {motion,uniforms}=temporalOptics(new PerspectiveCamera())
+  const cars=Array.from({length:9},()=>({}))
+  for(const x of [0,.1,.2]){
+    motion.start()
+    for(const i of [8,1,6,3,5,4,2,7,0])
+      motion.track(cars[i],new Matrix4().makeTranslation(x,0,-i-1),i+1,2,1.6,1)
+  }
+  assert.equal(uniforms.movingCount.value,6)
+  assert.deepEqual(uniforms.bodyLocal.value.map(m=>m.elements[14]).sort(),[1,2,3,4,5,6])
+})

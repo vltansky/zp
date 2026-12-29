@@ -1,3 +1,4 @@
+import type {VehicleMotion} from './vehicleMotion.ts'
 import {glassCar} from './trafficGlass.ts'
 import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
@@ -236,7 +237,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace']){
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -313,6 +314,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
+        if(visible)motion?.track(car,pose,range,service.trolleybus?6.1:4.4,3.25,1.27)
         drawBus(car,pose,range,night,view,tier,service,!visible)
         wear=0
         const {coach,trolleybus}=service
@@ -354,6 +356,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           pose.multiply(rollMatrix.makeRotationX(-k.rollHit.angle));pose.elements[13]+=k.rollHit.lift
         }
       }
+      motion?.track(car,pose,range,Math.max(lampFits[model].head[0],-lampFits[model].tail[0][0])+.12,1.62,tracks[model][2]+.18)
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
       fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2))
       wear=0
@@ -379,6 +382,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov))
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
+      motion?.track(t,pose,range,7.6,3.6,1.3)
       drawTram(t,pose,t.yFront,t.yRear,tier,night)
       wear=0
       stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))

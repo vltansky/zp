@@ -229,6 +229,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float away=length((sunUV-st)*vec2(size.x/size.y,1.));
       float jitter=${squareStep}+.125;
       vec2 uv=st+delta*jitter;
+      // A distant roof can shade the far end of the column while leaving
+      // air near the eye in sunlight. Limit sky paths to the local haze.
+      float path=min(125.,texture2D(linearDepth,st).r);
       // Share of open sky on the way to the sun, mostly close to it. The sum
       // of glow along the way gave every pixel the glow of the sun itself: a
       // milky sheet four times brighter than a shaded wall, in a third of all
@@ -236,7 +239,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float weight=1.,open=0.,total=0.,nearer=exp(6.*away/steps);
       for(int i=0;i<32;i++){
         if(i>=raySteps)break;
-        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.&&texture2D(linearDepth,uv).r>1500.)open+=weight;
+        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
+          float blocker=texture2D(linearDepth,uv).r;
+          float clear=smoothstep(650.,1500.,blocker);
+          float gap=smoothstep(2.,42.,blocker-path);
+          open+=weight*mix(.22*gap,1.,clear);
+        }
         total+=weight;
         weight*=nearer;
         uv+=delta;
@@ -530,8 +538,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       if(doBloom)color+=bloom();
       if(sunRays>.001){
-        // Air beyond a few metres scatters more; the sky keeps a soft halo.
-        float air=depth>.99999?.3:.6+.4*smoothstep(3.,45.,-p.z);
+        // Single-scattering approximation. Integrate extinction up to the
+        // visible surface, keeping a small lens halo even at close range.
+        float distanceInAir=min(length(p),125.);
+        float extinction=.026+min(.024,airDensity*6.);
+        float air=depth>.9999998?.3:.08+.92*(1.-exp(-extinction*distanceInAir));
         float shaft=shafts();
         color+=sunTint*(shaft*shaft)*sunRays*air;
       }
@@ -822,5 +833,6 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     try{await renderer.compileAsync(object,cam,scene)}
     finally{renderer.setRenderTarget(prev)}
   }
+  render.motion=temporal.motion
   return render
 }

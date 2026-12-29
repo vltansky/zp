@@ -962,8 +962,17 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
+    optic.motion.start()
+    const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
+    if(motion&&p.drive&&garageFleet.car.visible){
+      const body=garageFleet.choices[p.model]
+      if(body?.parent===garageFleet.car){
+        body.updateMatrix()
+        motion.track(body,body.matrix,0,.93,1.62,2.27)
+      }
+    }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
