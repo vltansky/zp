@@ -9,14 +9,15 @@ export const recessedGlass=`
   vec3 lining=vec3(0.);
   vec2 pixel=fwidth(vMapUv)*4.;
   float sunReveal=1.;
+  float revealDepth=mix(.155,.235,fract(roomCode.z*.713));
   if(roomCode.w>.5){
     vec3 view=cameraPosition-sitePos;
-    float reach=1.-smoothstep(32.,64.,length(view));
+    float reach=1.-smoothstep(68.,148.,length(view));
     vec3 face=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
     vec3 right=vec3(face.z,0.,-face.x);
     vec2 slope=-vec2(dot(view,right),view.y)/max(.05,dot(view,face));
     vec2 dim=.025*roomCode.xy;
-    float depth=mix(.112,.174,fract(roomCode.z*.713))*reach;
+    float depth=revealDepth*reach;
     vec2 start=(fract(vMapUv*4.)-.01)/.98;
     vec2 shift=slope*depth/dim;
     vec2 end=start+shift;
@@ -32,7 +33,7 @@ export const recessedGlass=`
     lining=vec3(.39,.348,.292)*ao*(.78-.48*lintel+.46*sill);
     vec2 m=space*dim;
     float rim=min(m.x,m.y);
-    recessShade=mix(1.,.57+.43*smoothstep(.0,.104,rim),reach);
+    recessShade=mix(1.,.36+.64*smoothstep(.0,.175,rim),reach);
     // Keep texture gradients independent of the tile clamp. Otherwise
     // a seam at the edge of a jamb leaks bright neighbouring windows.
     glassUv=(floor(vMapUv*4.)+.01+.98*clamp(end,0.,1.))*.25;
@@ -43,10 +44,10 @@ export const recessedGlass=`
   if(roomCode.x>0.){
     vec3 face=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
     vec3 key=transformDirectionByInverseViewMatrix(directionalLights[0].direction,viewMatrix);
-    float facing=dot(key,face),near=1.-smoothstep(70.,130.,length(cameraPosition-sitePos));
+    float facing=dot(key,face),near=1.-smoothstep(100.,185.,length(cameraPosition-sitePos));
     if(facing>.02&&near>0.){
       vec2 dim=.025*roomCode.xy;
-      vec2 at=(fract(glassUv*4.)-.01)/.98*dim+vec2(dot(key,vec3(face.z,0.,-face.x)),key.y)/facing*(roomCode.w>.5?.15:.1);
+      vec2 at=(fract(glassUv*4.)-.01)/.98*dim+vec2(dot(key,vec3(face.z,0.,-face.x)),key.y)/facing*(roomCode.w>.5?revealDepth:.1);
       vec2 soft=vec2(.012)+pixel*dim;
       vec2 lit=smoothstep(-soft,soft,min(at,dim-at));
       sunReveal=mix(1.,lit.x*lit.y,near*paneCoverage);

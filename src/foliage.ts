@@ -66,12 +66,15 @@ export const upright:T.Material['onBeforeCompile']=s=>{
 // Leaf clumps: jittered cells in the crown's UV space. Real broadleaf crowns
 // are lobed, with sky between the lobes. Colour and shadow passes share the
 // cells, so the light that passes a gap also reaches the ground as a fleck.
-const clumpCode=`
-  varying float clumpSeed;
+const hashCode=`
   vec2 clumpHash(vec2 p){
     p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));
     return fract(sin(p)*43758.5453);
   }
+`
+const clumpCode=`
+  varying float clumpSeed;
+  ${hashCode}
   // xy: offset from this fragment to the nearest clump centre, z: distance.
   vec3 clump(vec2 uv){
     vec2 q=uv*vec2(7.4,8.6)+clumpSeed;
@@ -299,7 +302,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
   shadows.set(m,depth)
   // Every leaf material shares the onBeforeCompile source, Three's default
   // program key. Keep the lobed, dense and desaturated variants apart.
-  m.customProgramCacheKey=()=>(lobed?'leaf-lobed':'leaf-dense')+(dusty?'-dusty':'')
+  m.customProgramCacheKey=()=>winter&&i===conifer?'leaf-winter-fir':(lobed?'leaf-lobed':'leaf-dense')+(dusty?'-dusty':'')
   m.onBeforeCompile=s=>{
     // The same two fields work on full trees and cropped branches. Use a
     // common upward bias so intersecting cards do not alternate lit/dark faces.
@@ -326,7 +329,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       uniform sampler2D leafNormal;
       varying vec3 crownRight;
       varying float rimFade,crownHue,coverage,canopyLevel;
-      ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:''}
+      ${lobed?'#define LEAF_CLUMPS\n'+clumpCode:winter&&i===conifer?hashCode:''}
     `+s.fragmentShader.replace('#include <alphatest_fragment>',`
       float viewDist=length(vViewPosition);
       vec3 viewDir=vViewPosition/max(viewDist,1e-4);
@@ -337,7 +340,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       ${dusty?'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))),diffuseColor.rgb,.75)*vec3(1.02,1.,.9);':''}
       ${summerLeaf}
       // The street crowns carry the same August correction, see unifiedLeaves.
-      ${i===4?winter?'diffuseColor.rgb=mix(diffuseColor.rgb*.7,vec3(.72,.765,.84),smoothstep(.02,.16,dot(diffuseColor.rgb,vec3(.3,.6,.1))));':'':winter?'':'diffuseColor.rgb*=vec3(1.46,1.18,1.33);'+paleLeaf}
+      ${i===conifer?snowyFir('vMapUv'):winter?'':'diffuseColor.rgb*=vec3(1.46,1.18,1.33);'+paleLeaf}
       // Only the survey hull supplies crownFoot. Plain branch and shrub
       // quads get the WebGL default zero and retain their authored edges.
       // The other two crossed planes retain the silhouette when viewed

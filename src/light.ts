@@ -29,7 +29,7 @@ import './snowLay.ts'
 import {Lightning} from './storm.ts'
 import {inCabin,vehicleShell} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
-import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
+import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,sunDirection,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
 import {aerialShade,fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
@@ -183,8 +183,8 @@ export class Atmosphere {
     if(!this.turn){this.look=weather;this.dress(cloud)}
     const profile=this.profile=lightingProfile(hour,weather)
     this.lut.update(hour,weather)
-    const {angle:a,altitude,day}=profile
-    this.dir.set(Math.cos(a),altitude*.96,.76*altitude-.28).normalize()
+    const {altitude,day}=profile
+    sunDirection(this.dir,profile)
     this.light=day
     // eye.key describes a clear day with thin haze. Night and cloudy streets
     // kept their haze, so they still meter 0.3 stops brighter than that
@@ -226,7 +226,7 @@ export class Atmosphere {
     this.showEnvironment()
     scene.backgroundIntensity=profile.background
     this.hangSky()
-    scene.backgroundRotation.y=a-1.38
+    scene.backgroundRotation.y=profile.angle-1.38
     scene.environmentRotation.y=scene.backgroundRotation.y
     scene.fog=new T.FogExp2(profile.fogColor.clone().multiply(profile.airTint),weatherFogDensity(quality,weather,profile.hazeScale)*(cloud?1:clearHaze(quality,day)))
     this.goal=this.levels()

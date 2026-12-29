@@ -4,6 +4,8 @@ import type {Batch} from './street.ts'
 import {leaves} from './foliage.ts'
 import {backedCards,canopyCards} from './crownGeometry.ts'
 import {flaredTrunk} from './rootFlare.ts'
+import {winter} from './season.ts'
+import {ownSnow} from './snowCover.ts'
 import {wood} from './canopy.ts'
 
 const up=new T.Vector3(0,1,0)
@@ -17,6 +19,8 @@ function sprayTexture(){
   function stroke(x:number,y:number,u:number,v:number,w:number,c:string){
     ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
   }
+  // A separate stream keeps the underlying needles identical across seasons.
+  const drift=random(295)
   ctx.lineCap='round'
   stroke(6,128,498,129,7,'#4d4937')
   for(let i=0;i<42;i++){
@@ -35,6 +39,20 @@ function sprayTexture(){
         stroke(u+b*ax,y+b*ay,u+b*ax+17*reach*Math.cos(a),y+b*ay+s*15*reach*Math.sin(a),1.45+r()*1.34,c)
       }
     }
+    // Follow each shoot with broken caps, leaving gaps at the needle tips.
+    if(winter){
+      const pile=(6+drift()*12)*(1-k*.58)
+      ctx.globalCompositeOperation='source-atop'
+      for(let j=0;j<12;j++){
+        const t=j/13,u=x+t*dx,v=128+t*dy+(drift()-.5)*10
+        if(drift()<.16)continue
+        const w=pile*(1.25-.63*t)*(.52+drift()*.7)
+        stroke(u,v,u+w,v+s*w*.44,w*1.6,'#75869b')
+        stroke(u,v-2,u+w,v+s*w*.44-2,w*1.25,'#c2d0dd')
+        stroke(u+1,v-4,u+w,v+s*w*.44-4,w*.74,'#f6f8fa')
+      }
+      ctx.globalCompositeOperation='source-over'
+    }
   }
   for(let j=0;j<22;j++)stroke(466+r()*28,128,501+r()*9,115+r()*27,3.2,'#81a980')
   const map=new T.CanvasTexture(canvas)
@@ -43,7 +61,7 @@ function sprayTexture(){
   // Paired backed fir cards already cast the silhouette shadow; skip 14 radial
   // tiers of alpha-tested needle fans in shadow depth passes.
   material.userData.thin=true
-  return material
+  return ownSnow(material)
 }
 
 // Boughs descend toward the outside, then rise at the tips. A pair of
@@ -63,7 +81,7 @@ function boughs(compact=false){
       for(const face of compact&&layer>=6?[k%2?1:-1]:[-1,1]){
         const start=xyz.length/3
         for(const along of compact?[0,1]:[0,.63,1]){
-          const y=h-drop*along+(along===1?.09*len:0)
+          const y=h-drop*along-(winter?len*(.24-.16*t)*along:0)+(along===1?.09*len:0)
           const w=len*(along===1?.19:.28)
           for(const s of [-1,1]){
             xyz.push(dx*len*along-dz*w*s,y+s*face*w*.71,dz*len*along+dx*w*s)

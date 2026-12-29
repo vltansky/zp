@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {lightingProfile} from '../src/lightingProfile.ts'
+import {lightingProfile,sunDirection} from '../src/lightingProfile.ts'
 import {
   blendRiver,
   evaluateSunGlitter,
@@ -15,11 +15,7 @@ import {mirroredWater} from '../src/waterMirror.ts'
 
 function sunFor(hour:number,weather:string){
   const profile=lightingProfile(hour,weather)
-  const dir=new T.Vector3(
-    Math.cos(profile.angle),
-    profile.altitude*.96,
-    .76*profile.altitude-.28
-  ).normalize()
+  const dir=sunDirection(new T.Vector3(),profile)
   const sun=new Float32Array(4)
   const color=new Float32Array(4)
   syncRiverSun(dir,profile.sunColor,profile.day,weather,sun,color)

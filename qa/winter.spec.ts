@@ -185,3 +185,17 @@ test('steam rises from nearby winter manhole lids in the existing breath pool',a
   }
   assert.fail('no eligible manhole lid')
 })
+
+test('winter light crosses the southern sky and keeps long shadows through noon',async()=>{
+  const {Vector3}=await import('three')
+  const {sunDirection}=await import('../src/lightingProfile.ts')
+  let east=1
+  for(let hour=7.5;hour<=15.9;hour+=.05){
+    const dir=sunDirection(new Vector3(),lightingProfile(hour,'Clear'))
+    assert.ok(dir.x<east&&dir.z>.5)
+    assert.ok(dir.y>0&&dir.y<.41)
+    assert.ok(Math.abs(dir.length()-1)<1e-6)
+    east=dir.x
+  }
+  assert.ok(east<-.75)
+})

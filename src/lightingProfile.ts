@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {Color,type Vector3} from 'three'
 import {winter} from './season.ts'
 import {falls,raining} from './wetness.ts'
 
@@ -34,6 +34,15 @@ function winterSun(hour:number){
   return Math.PI*(since<dayLength?since/dayLength:1+(since-dayLength)/(24-dayLength))
 }
 const winterHeight=(angle:number)=>Math.sin(angle)*(angle<Math.PI?.4:1.5)
+
+// +Z is south. Sweep from southeast to southwest over the short day.
+// Preserve elevation independently of bearing so noon cannot go vertical.
+export function sunDirection(out:Vector3,{angle,altitude}:ReturnType<typeof lightingProfile>){
+  if(!winter)return out.set(Math.cos(angle),altitude*.96,.76*altitude-.28).normalize()
+  const bearing=angle<=Math.PI?1.02*(1-2*angle/Math.PI):-1.02-(angle-Math.PI)*(2-2.04/Math.PI)
+  const y=Math.max(-1,altitude),radius=Math.sqrt(1-y*y)
+  return out.set(radius*Math.sin(bearing),y,radius*Math.cos(bearing))
+}
 
 // Keep the established summer daylight and artificial-light schedule. Civil
 // twilight adds residual skylight below the horizon, independently of the sun.
