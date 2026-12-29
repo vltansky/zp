@@ -722,6 +722,15 @@ export class World {
         for(const c of touched)c.roads.push(r)
       }
     }
+    // Most cells only use a few entries per list. After the last insertion,
+    // discard spare capacity from push without sharing mutable arrays.
+    if(baked){
+      let index=0
+      for(const cell of this.cells.values()){
+        if(++index%256===0)yield
+        compactCell(cell)
+      }
+    }
     // On baked city payloads, shallow-copy this.city without mutating caller
     // input so dead one-shot payload sections can be garbage-collected after
     // World.build(). Unbaked surveys (tests rebuilding World from w.city) stay intact.
@@ -1157,4 +1166,23 @@ export class World {
     }
     return false
   }
+}
+
+
+// Preserve the original records and their order across overlapping cells.
+function compactCell(c:Cell){
+  if(c.casters.length)c.casters=c.casters.slice()
+  if(c.water.length)c.water=c.water.slice()
+  if(c.walks.length)c.walks=c.walks.slice()
+  if(c.parked.length)c.parked=c.parked.slice()
+  if(c.crossings.length)c.crossings=c.crossings.slice()
+  if(c.details.length)c.details=c.details.slice()
+  if(c.covers.length)c.covers=c.covers.slice()
+  if(c.solids.length)c.solids=c.solids.slice()
+  if(c.buildings.length)c.buildings=c.buildings.slice()
+  if(c.walls.length)c.walls=c.walls.slice()
+  if(c.roads.length)c.roads=c.roads.slice()
+  if(c.edges.length)c.edges=c.edges.slice()
+  if(c.areas.length)c.areas=c.areas.slice()
+  if(c.items.length)c.items=c.items.slice()
 }
