@@ -1,3 +1,4 @@
+import {glassMotion} from './trafficGlass.ts'
 import {skyInGlass} from './windowDressing.ts'
 
 // The emission atlas stores a pane mask in alpha, including unlit windows.
@@ -135,6 +136,8 @@ export const windowLight=`
       }
       local=mix(street,local,fixedWeight);
     }
+    if(vMapUv.x>2.&&rangeToGlass<26.&&glassCount>0)
+      local=mix(local,inTraffic(local,sitePos,ray,false),1.-smoothstep(18.,26.,rangeToGlass));
     // The probe already includes weather and sky. Only displace unlit
     // colour, with a stronger reflection at grazing incidence.
     // Four interfaces in double glazing give R(n)=n*R/(1+(n-1)*R).
@@ -162,6 +165,7 @@ export const windowLight=`
 // Approximate nearby streets with a finite enclosure. Blend back to an
 // uncorrected direction before panes reach the sphere's boundary.
 export const projection=`
+  ${glassMotion}
   vec3 streetRay(vec3 offset,vec3 ray){
     float q=dot(offset,ray);
     float t=sqrt(max(.01,q*q+900.-dot(offset,offset)))-q;

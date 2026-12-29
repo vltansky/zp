@@ -1,3 +1,4 @@
+import {glassCar} from './trafficGlass.ts'
 import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
@@ -304,6 +305,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const model=movingModel(car.shape),service=car.service
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
+      if(!service&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
       bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=service?.trolleybus?6.5:service?5:3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue

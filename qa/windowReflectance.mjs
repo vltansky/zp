@@ -68,6 +68,15 @@ await withBrowser(async browser=>{
       if(gl.getError())throw Error('readback failed')
       return [...rgba]
     }
+    // Move a dark car through the white probe behind the reflected eye.
+    gl.uniform1i(u('glassCount'),1)
+    gl.uniform4f(u('glassCars[0]'),0,-.52,7,1)
+    gl.uniform4f(u('glassAxes[0]'),1,0,0,6)
+    gl.uniform4f(u('glassPaint[0]'),.06,.02,.01,1)
+    const passing=sample(0,1,0,1)
+    gl.uniform4f(u('glassCars[0]'),6,-.52,7,1)
+    const cleared=sample(0,1,0,1)
+    gl.uniform1i(u('glassCount'),0)
     // Opening 15 has a 39-second cycle, crossing the centre at 21.05 s.
     function flat(hour,seconds){
       gl.uniform4f(u('roomCode'),60,60,15,0)
@@ -77,11 +86,13 @@ await withBrowser(async browser=>{
       gl.uniform4f(u('roomCode'),0,0,0,0)
       return rgba
     }
-    return {angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1),litShop:sample(0,1,0,1,1,.25),distant:sample(0,1,0,0,80),evening:flat(21,1),late:flat(3,1),passer:flat(21,21.05)}
+    return {passing,cleared,angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1),litShop:sample(0,1,0,1,1,.25),distant:sample(0,1,0,0,80),evening:flat(21,1),late:flat(3,1),passer:flat(21,21.05)}
   },hoursShader)
   console.log(values)
   assert.ok(values.evening[1]>values.late[1]+10)
   assert.ok(values.evening[1]>values.passer[1]+5)
+  assert.ok(values.passing[1]<values.shop[1]-20)
+  assert.deepEqual(values.cleared,values.shop)
   assert.equal(values.frame[1],0)
   assert.ok(values.distant[1]>30)
   assert.ok(Math.abs(values.emission[1]-values.angle[0][1]-64)<2)

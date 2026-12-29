@@ -83,6 +83,7 @@ import {winterStreet} from './winterStreet.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
+import {beginGlass} from './trafficGlass.ts'
 import {streetSpill} from './streetSpill.ts'
 import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
@@ -445,7 +446,7 @@ async function start(){
     yield sites
   })
   progress(88)
-  const sun={dir:sky.dir,cloudTime:0,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
+  const sun={dir:sky.dir,cloudTime:0,mist:0,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>{
@@ -457,6 +458,7 @@ async function start(){
     sun.glow=sky.glow
     sun.disc=sky.disc
     sun.stops=sky.stops
+    sun.mist=sky.weather==='Mist'?.032:sky.weather==='Storm'?.018:sky.weather==='Rain'?.011:0
     sun.air=scene.fog instanceof T.FogExp2?sky.light*scene.fog.density*sky.clearAir:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
@@ -960,6 +962,7 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
+    beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
     fleet?.update(cam,optic.hidden,tracks.trace)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.

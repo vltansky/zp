@@ -172,6 +172,7 @@
   "walkPerformance": {"timing":true},
   "walks": {},
   "wheelContact": {},
+  "streetWeather": {},
   "windowReflectance": {},
   "woodlandTurn": {},
   "yardTrees": {}

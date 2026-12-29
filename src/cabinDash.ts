@@ -1,3 +1,4 @@
+import {glassMotion,trafficGlass} from './trafficGlass.ts'
 import type {windowProbes} from './reflections.ts'
 import {device} from './deviceProfile.ts'
 import {boxProjection} from './boxProjection.ts'
@@ -144,10 +145,13 @@ function card(w:number,h:number,[u,v,s,t]:readonly number[],x:number,y:number,z:
 export type Dash=ReturnType<typeof buildDash>
 export function dashParts(street:Street,c:Cockpit){
   // Reuse the street probes so the mirror never renders a second city.
-  const mirror=new T.ShaderMaterial({uniforms:{...street},vertexShader:`
-    varying vec3 ray;
+  const mirror=new T.ShaderMaterial({uniforms:{...street,...trafficGlass},vertexShader:`
+    varying vec3 ray,glassAt;
     void main(){
-      ray=mat3(modelMatrix)*vec3((uv.x-.5)*1.22,(uv.y-.5)*.32-.04,1.);
+      float wing=abs(position.x)>.5?sign(position.x):0.;
+      float spread=wing==0.?1.22:.84;
+      ray=mat3(modelMatrix)*vec3((uv.x-.5)*spread+.32*wing,(uv.y-.5)*(wing==0.?.32:.48)-.065,1.);
+      glassAt=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,fragmentShader:`
     uniform samplerCube streetSky,lastSky;
@@ -155,15 +159,17 @@ export function dashParts(street:Street,c:Cockpit){
     uniform vec3 streetCenter,lastCenter;
     uniform mat3 streetBox,lastBox;
     ${boxProjection}
-    varying vec3 ray;
+    ${glassMotion}
+    varying vec3 ray,glassAt;
     void main(){
       vec3 view=vec3(.19,.24,.29)+ray.y*.55;
       if(streetReady>.5){
         // Anchor the street behind the driver as the car moves between captures.
         vec3 dir=normalize(ray);
-        view=textureLod(streetSky,boxRay(cameraPosition,dir,streetCenter,streetBox,1.),.35).rgb;
-        if(streetMix<1.)view=mix(textureLod(lastSky,boxRay(cameraPosition,dir,lastCenter,lastBox,1.),.35).rgb,view,streetMix);
+        view=textureLod(streetSky,boxRay(glassAt,dir,streetCenter,streetBox,1.),.35).rgb;
+        if(streetMix<1.)view=mix(textureLod(lastSky,boxRay(glassAt,dir,lastCenter,lastBox,1.),.35).rgb,view,streetMix);
       }
+      if(glassCount>0)view=inTraffic(view,glassAt,normalize(ray),true);
       gl_FragColor=vec4(view*vec3(.8,.86,.9),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -260,12 +266,32 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
     group.add(pivot)
     return pivot
   })
+  // Measured lens centres in body coordinates. Offset the new glass
+  // slightly towards the seat to clear the model's original flat lens.
+  const wings:T.BufferGeometry[]=[],cases:T.BufferGeometry[]=[]
+  for(const sign of [-1,1]){
+    const extra=sign>0&&(style==='metal'||style==='zaz')
+    const [x,y,z,width,height,angle]=style==='classic'?[.82,1.059,-.748,.105,.081,.18]:
+      style==='samara'?[.785,.934,-.536,.141,.079,.21]:
+      style==='tavria'?[.819,.963,-.408,.138,.075,.16]:
+      style==='nexia'?[.866,.897,-.534,.136,.082,.29]:
+      style==='metal'?[.724,.985,-.637,.096,.096,.16]:[.793,.945,-.657,.101,.069,0]
+    const round=style==='metal'
+    if(extra){
+      const shell=round?new T.CylinderGeometry(.052,.052,.032,20).rotateX(Math.PI/2):
+        new RoundedBoxGeometry(width+.014,height+.014,.032,1,.006)
+      cases.push(shell.rotateY(-angle).translate(x+.017*Math.sin(angle),y,z-.019),
+        new T.BoxGeometry(x-c.side+.02,.015,.021).translate((x+c.side)*.5,y-.027,z-.02))
+    }
+    const pane=round?new T.CircleGeometry(.048,24).rotateX(-.02):new T.PlaneGeometry(width,height)
+    wings.push(pane.rotateY(-sign*angle).translate(sign*x,y,z))
+  }
   if(c.fitted){
     // The Nexia wheel and mirror housing are baked into the body mesh.
-    add([new T.PlaneGeometry(.144,.036).rotateY(-.17).rotateZ(.027).translate(.006,1.176,-.212)],m.mirror)
+    add([...wings,new T.PlaneGeometry(.144,.036).rotateY(-.17).rotateZ(.027).translate(.006,1.176,-.212)],m.mirror)
     // The exported rim and centre spoke end at the old cover. Join their
     // measured cut ends and shade the now visible transmission tunnel.
-    add([new T.TorusGeometry(.18,.013,12,32,1.48).rotateZ(Math.PI*1.5-.74).rotateX(-.31).translate(-.371,.828,-.483),
+    add([...cases,new T.TorusGeometry(.18,.013,12,32,1.48).rotateZ(Math.PI*1.5-.74).rotateX(-.31).translate(-.371,.828,-.483),
       box(.057,.054,.025,-.371,.675,-.431,.009,-.31),
       box(1.35,.03,.91,0,.405,-.39),box(1.28,.29,.08,0,.55,-.747,.022,-.27),
       box(.22,.16,.88,0,.485,-.39,.038)],m.plastic)
@@ -296,8 +322,8 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
   const visor=(x:number)=>box(.36,.012,.13,x,Math.min(ceiling,by+.02)-.022,bz+.1,.006,-.16)
   add([lining,visor(-.29),visor(.29)],m.lining)
   const glass=new T.Vector3(-.026,by-.055,bz+.016)
-  add([box(.2,.058,.018,glass.x,glass.y,glass.z-.006,.008),box(.012,.07,.012,glass.x,by-.02,glass.z-.02,.005)],m.plastic)
-  add([new T.PlaneGeometry(.186,.046).translate(glass.x,glass.y,glass.z+.005)],m.mirror)
+  add([...cases,box(.2,.058,.018,glass.x,glass.y,glass.z-.006,.008),box(.012,.07,.012,glass.x,by-.02,glass.z-.02,.005)],m.plastic)
+  add([...wings,new T.PlaneGeometry(.186,.046).translate(glass.x,glass.y,glass.z+.005)],m.mirror)
   // A cardboard fir on a thread, the smell of every taxi of those years.
   const swing=new T.Group()
   swing.position.set(glass.x+.02,glass.y-.026,glass.z+.004)

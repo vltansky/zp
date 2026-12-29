@@ -1,3 +1,7 @@
+import {fogLight,puddleMotion} from './streetWeather.ts'
+import {trafficGlass} from './trafficGlass.ts'
+import {headBeam} from './lampGlow.ts'
+import {spillUniforms} from './streetSpill.ts'
 import {handheldResolve} from './handheldResolve.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import {inSlices} from './startupWork.ts'
@@ -197,22 +201,29 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       gl_FragColor=vec4(z,0.,0.,1.);
     }`
   })))
-  // Quarter-res R8 light shafts: march toward the sun against half-res linear
+  const scatterFog={value:0},driverLight={value:0},ripples={value:false}
+  // Quarter-res RG8 light shafts. Red stores sunlight, green stores the
+  // fog around headlamps. Both use the same half-resolution linear
   // depth. The square root spends the eight bits on the faint far glow.
   const shaftTarget=device.mobile?null:new T.WebGLRenderTarget(1,1,{
-    format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false
+    format:T.RGFormat,type:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false
   })
   const shaftScene=shaftTarget&&linearDepth?new T.Scene():null
   if(shaftScene&&linearDepth)shaftScene.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},sunUV,raySteps},
+    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},sunUV,raySteps,sunRays,
+      ...spillUniforms,scatterFog,driverLight,driverAt:headBeam.origin,driverAim:headBeam.aim,
+      eyeWorld:{value:cam.matrixWorld},invProjection:{value:cam.projectionMatrixInverse}},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
     uniform sampler2D linearDepth;
     uniform vec2 size;
     uniform vec2 sunUV;
     uniform int raySteps;
+    uniform float sunRays;
+    uniform mat4 eyeWorld,invProjection;
     varying vec2 st;
-    void main(){
+    ${fogLight}
+    float sunlight(){
       float steps=max(float(raySteps),1.);
       vec2 delta=(sunUV-st)/steps;
       float away=length((sunUV-st)*vec2(size.x/size.y,1.));
@@ -233,7 +244,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Clear air and a clean lens scatter little light far from the sun.
       // Keep the bright core tight and reveal shafts through gaps in foliage.
       float light=.89*exp(-14.*away)+.105*exp(-4.*away);
-      gl_FragColor=vec4(sqrt(light*open/total),0.,0.,1.);
+      return sqrt(light*open/total);
+    }
+    void main(){
+      float veil=0.;
+      if(scatterFog>0.){
+        float depth=texture2D(linearDepth,st).r;
+        vec2 xy=(st*2.-1.)*vec2(invProjection[0].x,invProjection[1].y)+invProjection[3].xy;
+        veil=inFog(mat3(eyeWorld)*vec3(xy,-1.)*depth);
+      }
+      gl_FragColor=vec4(sunRays>.001?sunlight():0.,sqrt(veil),0.,1.);
     }`
   })))
   // Four bytes per pixel, no additional depth buffer or multisampling. Alpha
@@ -350,13 +370,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   const plume={value:new T.Vector4(0,0,0,0)}
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
     ${eyeSampler}
     uniform bool rain;
     uniform float rainfall;
+    uniform bool ripples;
+    uniform float scatterFog;
     uniform vec4 plume;
     uniform mat4 eyeWorld;
     uniform samplerCube streetSky,lastSky;
@@ -433,6 +455,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 light=sunTint*mix(vec3(1.),vec3(1.,.9,.75),glow);
       return hazed+light*rise*(core*22.+corona*mix(.55,1.,blue));
     }
+    ${device.mobile?'':puddleMotion}
     ${finite}
     void main(){
       vec4 pixel=texture2D(image,st);
@@ -473,6 +496,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
           // stretches each lamp and lit wall into a streak under itself.
           ray.y+=night*dot(tilt,ray.xz)/max(.01,length(ray.xz))*mix(.8,.42,gloss);
         }
+        ${device.mobile?'':`
+        if(ripples&&smoothFilm>.05&&-p.z<15.){
+          vec2 slope=wheelWake(pos);
+          if(drops>0.)slope+=rainRing(pos.xz,waterTime)*drops*.17;
+          ray=normalize(ray+vec3(slope.x,0.,slope.y)*smoothFilm*(1.-smoothstep(7.,15.,-p.z)));
+        }`}
         ray.y=abs(ray.y);
         vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),mip).rgb;
         if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),mip).rgb,street,streetMix);
@@ -492,6 +521,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
       if(depth>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
       else if(airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
+      if(scatterFog>0.){
+        float veil=texture2D(shaftMap,st).g;
+        color+=vec3(1.,.88,.68)*veil*veil;
+      }
       if(doBloom)color+=bloom();
       if(sunRays>.001){
         // Air beyond a few metres scatters more; the sky keeps a soft halo.
@@ -581,7 +614,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     try{draw()}finally{hidden?.end()}
   }
   renderer.info.autoReset=false
-  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,cloudTime?:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,cloudTime?:number,mist?:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
+    const detail=quality>0&&!device.mobile&&!frame?.reduced&&!frame?.high
+    ripples.value=detail&&wet
+    driverLight.value=detail&&performance.now()-headBeam.stamp<250?headBeam.power.value:0
+    scatterFog.value=detail&&(driverLight.value>0||spillUniforms.beamSources.value[0].w>0)?sun?.mist??0:0
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
@@ -633,7 +670,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
       const needAo=!device.mobile&&!frame?.high
-      const needShafts=!device.mobile&&sunRays.value>.001
+      const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
       if(linearDepth&&linearDepthScene&&(needAo||needShafts)){
         renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
       }
