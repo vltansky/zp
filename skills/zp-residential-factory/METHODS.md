@@ -107,6 +107,25 @@ In yards.csv, walk is a zero-based index within the building's connected walks. 
 
 The same run writes `benches.csv` with one row per standard entry call, or a blank call for a building without any. Count planned entrance, street and mapped bench centres within six metres across cell boundaries. Distance is horizontal. The nearest site's owner and originating door coordinates apply only to entrance seating. Compare both before attributing it. Connected walk starts within one centimetre are counted independently, with the source shown only for a unique match. This tighter threshold tests coordinate reuse, while yards.csv allows an offset. A walk need not result in a seat. Custom benches and draw-time exclusions are outside this planning pass. Avoid inferring actual access, historical furniture or an empty courtyard from these columns.
 
+With both `--yards` and `--openings`, inspect `walk-links.csv` for one row
+per connected walk, even when several furniture sites use it. Join on
+`way,walk`. The nearest call, traced metal leaf centre and ground-floor
+ordinary window centre are independent horizontal distances on this
+building. Use the corresponding plan and wall view to confirm a mismatch.
+A nearer window can be around a corner. Custom doors can lack a standard
+call or a measured leaf.
+
+A unique standard entry within 1 cm with exactly one matching leaf
+(same wall direction and within 1 mm of the call) is `aligned`. Otherwise
+a call within 1 cm can have an `unresolved leaf`. A single call from 1 cm
+to under 25 cm is `near`. Multiple calls under 25 cm are `ambiguous`.
+A nearest-distance tie within one micrometre takes precedence and leaves
+the call blank. Inspect `offset` at 25 cm or more and `no standard call`
+separately. Decisions use unrounded distances. For a split hillside
+building, check the walking grid on the full footprint against each
+rendered wall run in `bays.csv`. A plan origin does not prove that a
+paved path is visible or that the entrance existed in either summer.
+
 ### Check tree conflicts
 
 ```sh

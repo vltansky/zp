@@ -327,6 +327,47 @@ def yard_rows(model):
                 yield dict(row, **site)
 
 
+WALK_FIELDS = ("way", "walk", "source", "x", "z", "entries", "nearest_call",
+               "call_gap_m", "leaf_gap_m", "window_gap_m", "status")
+
+
+def walk_links(model):
+    """Check walk origins against standard door centres, independently of furniture."""
+    for b in model:
+        calls = [side[2:4] for side in b["sides"]]
+        leaves = [(x + u*t, z + v*t) for x, z, u, v, t, *_ in b["leaves"]]
+        windows = [(x, z) for _, floor, x, z, *_ in b["opening_sites"] if floor == 1]
+        for i, walk in enumerate(b["walks"]):
+            p = walk["p"]
+            row = dict(way=b["id"], walk=i, source=walk["source"], x=p[0], z=p[1],
+                       entries=len(calls))
+            for field, points in (("leaf_gap_m", leaves), ("window_gap_m", windows)):
+                if points:
+                    row[field] = round(min(math.dist(p, q) for q in points), 6)
+            nearest = sorted((math.dist(p, q), k) for k, q in enumerate(calls))
+            if not nearest:
+                yield dict(row, status="no standard call")
+                continue
+            gap, k = nearest[0]
+            row["call_gap_m"] = round(gap, 6)
+            if len(nearest) > 1 and nearest[1][0] - gap < 1e-6:
+                yield dict(row, status="tie")
+                continue
+            row["nearest_call"] = k
+            if gap >= .25:
+                status = "offset"
+            elif len(nearest) > 1 and nearest[1][0] < .25:
+                status = "ambiguous"
+            elif gap >= .01:
+                status = "near"
+            else:
+                u, v, x, z = b["sides"][k]
+                matches = sum(leaf[2:4] == [u, v] and math.dist(q, (x, z)) < .001
+                              for leaf, q in zip(b["leaves"], leaves))
+                status = "aligned" if matches == 1 else "unresolved leaf"
+            yield dict(row, status=status)
+
+
 BENCH_FIELDS = ("way", "entry_call", "x", "z", "walk_matches", "walk_source", "sites_6m",
                 "nearest_kind", "distance_m", "bench_x", "bench_z", "owner", "origin_x", "origin_z")
 
@@ -518,6 +559,8 @@ def run():
     if args.yards:
         save_csv(out / "benches.csv", bench_rows(model), BENCH_FIELDS)
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
+        if args.openings:
+            save_csv(out / "walk-links.csv", walk_links(model), WALK_FIELDS)
     if args.levels:
         fields = "way floors rule levels guess height estimated".split()
         inputs = (dict(way=b["id"], floors=b["n"], **b["level_inputs"]) for b in model)
