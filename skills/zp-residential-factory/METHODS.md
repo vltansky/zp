@@ -411,3 +411,28 @@ An edge without observations produces no row. An edge without generated
 doors scores zero. Treat the fitted count as an optimistic diagnostic.
 Different edges may require inconsistent translations. Neither count
 establishes the completeness, provenance or age of the observations.
+
+### Check access from the surrounding roads
+
+Run `python3 approaches.py RUN OUT.csv` from the scripts directory. The input
+is the audit model and the packed city roads. For a separate date use
+`--roads FILE.json` with a `roads` array in the same coordinate system.
+Supply the original positive way ID as `id`, highway class as `type`, a
+polyline of east/south metre pairs as `p` and a truthy `bridge` for elevated
+roads to exclude. Keep the source, date, version and licence ledger outside
+Git. The tool does no network lookups. For historical comparisons reconstruct
+both the way and its nodes at the cutoff. Following present IDs backwards
+misses deleted or superseded roads. An empty result cannot date a road.
+
+The screen uses four-corner slabs with a stable A/B axis. On each long wall
+it samples the 10% through 90% positions in tenths. It counts a position once
+per class even when multiple segments qualify. Segments must be at least 2 m
+long. Their closest point must be outward with directional cosine at least
+0.8. Service lanes at 3–18 m and streets at 1–32 m must run within 30° of
+parallel. Paths at 1–9 m can run in any direction. A vote requires six or
+more hits with two or fewer opposite. Lane and path votes point towards
+the feature, street votes away. Only lane and street enter the combined
+estimate. Preserve conflicts, skipped rows and empty votes. The listed IDs
+include partial hits. Inspect side streets, intervening fences, public
+entrances and through passages before assigning a stair. Packed roads are
+generator inputs and cannot independently verify a generated side.
