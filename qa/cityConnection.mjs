@@ -58,6 +58,7 @@ async function outages(browser){
     window.fetch=async(_,options)=>{
       const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
       events.push({event,code,reason,duration_ms,attempts,automation,probe})
+      if(event==='zp_reconnect')window.recovery=JSON.parse(options.body).properties
       if(event==='zp_lag')window.lag=JSON.parse(options.body).properties
       throw Error('offline')
     }
@@ -73,7 +74,7 @@ async function outages(browser){
         }
       }
       close(){}
-      welcome(){this.onmessage({data:JSON.stringify({type:'welcome',name:'self',chat:true,roster:[]})})}
+      welcome(roomId){this.onmessage({data:JSON.stringify({type:'welcome',roomId,name:'self',chat:true,roster:[]})})}
     }
   })
   await page.addScriptTag({content:script})
@@ -119,20 +120,39 @@ async function outages(browser){
   assert.deepEqual(records.at(-1),{event:'zp_reconnect',code:4004,reason:'peer_rate',
     duration_ms:3125,attempts:2,automation:'yes',probe:'yes'})
   await page.evaluate(()=>document.querySelector('#connection').click())
-  await page.evaluate(()=>sockets[3].welcome())
+  await page.evaluate(()=>sockets[3].welcome('before'))
+  // A room reset closes all transports together. The first retry should be
+  // staggered and the old socket must never take ownership back.
+  await page.evaluate(()=>{
+    Math.random=()=>.5
+    sockets[3].onclose({code:1006,reason:''})
+  })
+  await page.clock.runFor(149)
+  assert.equal(await page.evaluate(()=>sockets.length),4)
+  await page.clock.runFor(1)
+  assert.equal(await page.evaluate(()=>sockets.length),5)
+  await page.evaluate(()=>{
+    sockets[3].welcome('stale')
+    sockets[4].welcome('after')
+  })
+  assert.deepEqual(await page.evaluate(()=>[recovery.room_changed,recovery.duration_ms]),[1,150])
+  assert.ok(!JSON.stringify(await page.evaluate(()=>recovery)).includes('after'))
   // Route an actual heartbeat through the browser's socket handlers and
   // inspect the outgoing PostHog payload before the client times out.
-  await page.evaluate(()=>{sockets[3].reply=true})
+  await page.evaluate(()=>{sockets[4].reply=true})
   await page.clock.runFor(10150)
   await page.clock.runFor(41000)
-  await page.evaluate(()=>sockets[3].onclose({code:1006,reason:''}))
+  // Even without a close acknowledgement a dead socket must be replaced.
+  await page.clock.runFor(1000)
+  assert.equal(await page.evaluate(()=>sockets.length),6)
+  await page.evaluate(()=>sockets[4].onclose({code:1006,reason:''}))
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_disconnect').at(-1).reason),'client_timeout')
   assert.deepEqual(await page.evaluate(()=>[lag.pongs,lag.rtt_avg_ms,lag.gaps,lag.probe]),[1,150,0,'yes'])
   await page.clock.runFor(1000)
-  await page.evaluate(()=>sockets[4].onclose({code:4001,reason:'version'}))
+  await page.evaluate(()=>sockets[5].onclose({code:4001,reason:'version'}))
   await page.clock.runFor(31000)
-  assert.equal(await page.evaluate(()=>sockets.length),5)
-  assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),1)
+  assert.equal(await page.evaluate(()=>sockets.length),6)
+  assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),2)
   assert.deepEqual(errors,[])
 }
 

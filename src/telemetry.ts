@@ -84,13 +84,14 @@ export function connectionMeter(send:Send){
   let online:number|undefined
   let outage:{start:number,code:number,reason:string,attempts:number}|undefined
   return {
-    welcome(now:number){
+    welcome(now:number,roomChanged?:boolean){
       if(online!==undefined)return
       online=now
       if(!outage)return send('zp_connected')
       const {start,code,reason,attempts}=outage
       outage=undefined
-      send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start)})
+      send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start),
+        ...(roomChanged===undefined?{}:{room_changed:Number(roomChanged)})})
     },
     close(code:number,reason:string,now:number){
       if(outage){outage.attempts++;return}

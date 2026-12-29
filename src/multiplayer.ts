@@ -61,7 +61,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
-  let timedOut=false
+  let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
@@ -428,7 +428,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('damage','2')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
-    timedOut=false
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
@@ -439,24 +438,36 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         return
       }
       const event:Event=JSON.parse(e.data)
-      if(event.type==='welcome')telemetry?.connection.welcome(performance.now())
+      // Compare before receive replaces the room. Only the change flag leaves this tab.
+      if(event.type==='welcome')telemetry?.connection.welcome(performance.now(),
+        roomId&&event.roomId?roomId!==event.roomId:undefined)
       receive(event)
     }
-    ws.onclose=e=>{
-      if(socket!==ws)return
-      telemetry?.connection.close(e.code,timedOut?'client_timeout':closeReason(e.code,e.reason),performance.now())
-      telemetry?.fault('multiplayer',e.code)
-      if(e.code===4001)return stop('outdated')
-      if(e.code===4002||e.code===4003)return stop('full')
-      stop('reconnecting',true)
-      retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
-    }
+    ws.onclose=e=>lost(ws,e.code,closeReason(e.code,e.reason))
+  }
+  function lost(ws:WebSocket,code:number,reason:string){
+    if(socket!==ws)return
+    const now=performance.now()
+    telemetry?.connection.close(code,reason,now)
+    telemetry?.fault('multiplayer',code)
+    if(code===4001)return stop('outdated')
+    if(code===4002||code===4003)return stop('full')
+    // Spread the first retry after a shared shutdown. Reserve it for established
+    // sessions once per 30 s so flapping links cannot exhaust the relay join limit.
+    const quick=self&&code<4000&&now>=fastRetryAt
+    if(quick)fastRetryAt=now+30000
+    stop('reconnecting',true)
+    const delay=quick?50+Math.random()*200:Math.min(30000,1000*2**attempt)
+    attempt++
+    retry=window.setTimeout(connect,delay)
   }
   // Clock runs independently of rendering, including when the menu covers the city
   // or the tab is hidden.
   if(address)heartbeat(()=>{
     if(!socket)return
-    if(Date.now()-lastSeen>30000){timedOut=true;socket.close()}
+    // A broken connection may never finish the close handshake. Retire it now,
+    // so an eventual close callback cannot delay or cancel the replacement.
+    if(Date.now()-lastSeen>30000)lost(socket,1006,'client_timeout')
     else if(socket.readyState===WebSocket.OPEN)post(socket,'ping')
   })
   window.addEventListener('pagehide',()=>stop('solo'))
