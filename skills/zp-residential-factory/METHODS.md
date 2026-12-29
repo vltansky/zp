@@ -162,3 +162,22 @@ inside the outer edge, inset 1 cm from both ends, between y−0.130 and y−0.00
 The scan omits same-building geometry, custom balconies, detached props and
 projections outside the search margin. A solid completely enclosing the box
 can have no surface inside it. An empty result cannot verify real clearance.
+
+### Generic balconies beside residential blocks
+
+Add `--fittings` to audit.py for balcony-paths.csv. A generic building beside
+a courtyard can receive balconies through `fittings.ts` even when the
+apartment counter is zero. The columns count near-detail calls to
+`apartmentBalcony` and the generic `balcony` separately. The last column
+counts generic calls with the enclosed flag. Each fitting_sites record in
+model.json gives wall tangent u,v, centre x,z, elevation y, width and
+enclosed flag. These calls do not enter the existing spacing or slab tests.
+Custom meshes can use other paths.
+
+For a neighbouring building outside the frozen set, run from the repo root.
+
+    echo '[714010019]' | node skills/zp-residential-factory/scripts/probe.mjs --yards --fittings
+
+The example is the showroom beside Глісерна 18. Confirm the building outline
+and use with independent photographs. A shop point inside a block may
+identify only a ground-floor tenant.

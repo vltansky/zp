@@ -8,6 +8,18 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_generic_balconies_keep_separate_counts(self):
+        from audit import balcony_rows
+
+        sites = [[1, 0, 4, 3, 5, 2.8, enclosed] for enclosed in (True, False)]
+        model = [dict(id=16, bal=0, fitting_sites=sites), dict(id=18, bal=72, fitting_sites=[])]
+        self.assertEqual(list(balcony_rows(model)), [
+            dict(way=16, apartment_calls=0, fitting_calls=2, fitting_enclosed=1),
+            dict(way=18, apartment_calls=72, fitting_calls=0, fitting_enclosed=0),
+        ])
+        with self.assertRaises(KeyError):
+            list(balcony_rows([dict(id=16, bal=0)]))
+
     def test_clearance_reverses_ring_and_groups_storeys(self):
         from sightlines import clearance
 

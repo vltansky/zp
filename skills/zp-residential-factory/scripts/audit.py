@@ -224,6 +224,16 @@ def bench_rows(model):
             yield row
 
 
+BALCONY_FIELDS = "way apartment_calls fitting_calls fitting_enclosed".split()
+
+
+def balcony_rows(model):
+    for b in model:
+        sites = b["fitting_sites"]
+        yield dict(way=b["id"], apartment_calls=b["bal"], fitting_calls=len(sites),
+                   fitting_enclosed=sum(site[-1] for site in sites))
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -234,6 +244,7 @@ def run():
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
+    parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
     parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
     parser.add_argument("--yards", action="store_true", help="Trace yard furniture to entrance walks")
     parser.add_argument("--labels", type=Path, nargs=2)
@@ -253,6 +264,8 @@ def run():
         command.append("--openings")
     if args.yards:
         command.append("--yards")
+    if args.fittings:
+        command.append("--fittings")
     if args.slabs:
         command.append("--slabs")
     model = json.loads(
@@ -348,6 +361,8 @@ def run():
         save_csv(out / "thresholds.csv", threshold_rows(model), THRESHOLD_FIELDS)
         save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
+    if args.fittings:
+        save_csv(out / "balcony-paths.csv", balcony_rows(model), BALCONY_FIELDS)
     if args.slabs:
         contacts = (dict(way=b["id"], **c) for b in model for c in b["contacts"])
         fields = "way call x y z u v width depth neighbor triangles".split()
