@@ -90,7 +90,7 @@ const plugin={name:'measure',setup(bundle){
       if(source.match(line)?.length!==1)throw Error('Review changed balcony selection rule')
       source=source.replace(line,`$&
       globalThis.rec.bays.push({
-        wall_run:auditRun,shell_edge:edge,slot:i,slots:layout?.length??col,
+        wall_run:auditRun,shell_edge:edge,slot:i,slots:layout?.length??col,walk_bays:walkBays,dense,
         x:f.x+x*f.u,z:f.z+x*f.v,span:bay,door:!!door,stair:!!stair,
         ...(door?{entry_x:f.x+entryX*f.u,entry_z:f.z+entryX*f.v}:{}),
         rule:archiveRear?'archive':dovzhenkoRear?'dovzhenko':streetRow?'street':dense?'third':'fourth',
@@ -162,7 +162,8 @@ for(const b of w.city.buildings){
   const {mesh,rec}=render(b)
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
-  if(bays&&rec.bays.some(({wall_run,shell_edge,slot,slots,x,z,span,door,entry_x,entry_z})=>
+  if(bays&&rec.bays.some(({wall_run,shell_edge,slot,slots,walk_bays,dense,x,z,span,door,entry_x,entry_z})=>
+    !Number.isInteger(walk_bays)||walk_bays<0||typeof dense!=='boolean'||
     !Number.isInteger(wall_run)||wall_run<0||![shell_edge,slot,slots,x,z,span].every(Number.isFinite)||span<=0||slot<0||slot>=slots||
     (door&&![entry_x,entry_z].every(Number.isFinite)))){
     throw Error('Invalid facade bay measurement for '+b.id)

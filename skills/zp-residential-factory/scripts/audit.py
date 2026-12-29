@@ -151,7 +151,7 @@ SPACING_FIELDS = (
 
 BAY_FIELDS = (
     "way", "edge", "shell_edge", "slot", "slots", "x", "z", "span", "door", "stair",
-    "entry_x", "entry_z", "call_index", "rule", "selected", "apartment_calls", "wall_run",
+    "entry_x", "entry_z", "call_index", "rule", "selected", "apartment_calls", "wall_run", "walk_bays", "dense",
 )
 
 

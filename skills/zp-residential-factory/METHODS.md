@@ -941,3 +941,43 @@ A change in pagination, ordering, address spelling or coverage can produce
 a valid shift. Review both original pages and seek independent evidence
 before using a disputed total. Never transpose records automatically or
 treat unflagged records as verified. Utility counts do not measure doors.
+
+### Screen short walls and adjacent buildings
+
+Supply a JSON array of unique numeric way IDs. Keep the selected IDs and
+game revision with the results. This small regression example can run
+outside the frozen inventory.
+
+```sh
+echo '[1570295792]' | node "$S/scripts/probe.mjs" --with-outlines --context --bays --slabs > "$W/trace.json"
+python3 -B "$S/scripts/screen_calls.py" "$W/trace.json" "$W/screen.csv"
+```
+
+Optionally pass `--records "$W/records.csv"` to screen_calls.py after blind
+review. Supply one row per selected way with way, floors, count and source.
+Use positive integers for floors and residential staircase count. Resolve
+suffixes and competing records before joining. For disputed counts, omit
+the join and keep both claims in the evidence ledger.
+
+* Compare slots with walk_bays on the same wall_run in bays.csv. A dense
+  façade can have five window slots where the walking grid has four.
+  facadeEntry requires at least five walking bays. The screen reports
+  building maxima, which may come from different walls. under_five means
+  no measured wall reaches that threshold and the shared renderer made
+  zero entry calls. Check planned doors, mapped entrances, building type
+  and wall parity separately before assigning a cause.
+* A missing walk grid in an older trace requires a new probe. Restored
+  outlines and other renderers have blank call counts. An irregular
+  footprint may have a measurable total and blank side counts. Count
+  residential stairs separately from glazed shops and raised service doors.
+* Omitting --slabs leaves slab_calls_hit blank. With it, count each balcony
+  call once across all neighbour triangle hits. A footprint overlap alone
+  can overstate the result. On the original Трегубенка 6-А trace eight
+  calls crossed the adjacent plan and only four intersected its mesh.
+  This identifies a renderer defect without establishing the historical
+  balcony layout.
+* Keep the module estimate as a comparison. The roof spacing at Перемоги
+  95-Б differed from Трегубенка 17. Check a proposed spacing rule on
+  separate addresses, including short blocks and attached wings. Report
+  improvements, regressions and abstentions. Two readers of one roof
+  image share a source and cannot independently establish entrance side.

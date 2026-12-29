@@ -23,6 +23,16 @@ cat "$W/run/summary.json"
 
 The default group is the original 47 slabs. Keep all IDs, including those whose renderer changed. Prioritize the original 19 with three entries on each wall by joining way to baseline/sources.csv after blind review. The current both count can drift. Use --group 2 through --group 20 for other frozen groups, or --inventory PATH with UTF-8 CSV columns group,way,address. Stop on a missing or ambiguous ID, or drifted measurement hook and explain the gap. Keep manual geometry rows in the denominator. Their wall counts are blank and no automatic camera pair is issued. Do not substitute another block.
 
+For short walls, missing entrances and adjacent buildings, use the
+[entry and slab screen](METHODS.md#screen-short-walls-and-adjacent-buildings).
+Keep additional buildings separate from the frozen groups. Run all harness
+tests after changing a measurement hook.
+
+```sh
+python3 -B -m unittest discover -s "$S/scripts"
+node --test "$S"/scripts/*.test.mjs
+```
+
 ## Evidence workflow
 
 1. Freeze two independent reviews. Give each reviewer only a copy of blank.csv and their own images. Each opaque building key gets access A, B or ? and a reason. In oriented aerial sheets B is above the roof and A below. Require a path traceable to the wall or a second aligned spur. Parking, traffic, roof vents and shadows alone are insufficient. Use ? for both, unclear or obscured sides. Aerial evidence prioritizes street checks only.
