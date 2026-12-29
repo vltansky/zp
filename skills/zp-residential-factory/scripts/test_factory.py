@@ -33,6 +33,30 @@ class Factory(unittest.TestCase):
         block["p"].reverse()
         self.assertEqual(sum(r["length_m"] for r in joints([block], grid)), 6)
 
+    def test_near_joint_uses_clipped_span_and_neighboring_cells(self):
+        from sightlines import joints, cells
+        from collections import defaultdict
+
+        block = dict(id=1, p=[[0, .01], [8, .01], [8, 5], [0, 5]])
+        rings = [
+            [[0, -.01], [20, -.41], [20, -5], [0, -5]],  # clipped max 18 cm
+            [[0, 0], [4, .08], [4, -3], [0, -3]],     # crosses
+            [[2, .01], [6, .01], [6, -5], [2, -5]],   # exact
+            [[2, -.4], [6, -.4], [6, -5], [2, -5]],   # too far
+            [[2, 0], [3.5, -.2], [3.5, -5], [2, -5]], # too steep
+            [[7.5, 0], [10, 0], [10, -5], [7.5, -5]], # too short
+        ]
+        grid = defaultdict(dict)
+        for i, p in enumerate(rings, 2):
+            for cell in cells(p):
+                grid[cell][i] = dict(id=i, p=p)
+        rows = {r["neighbor"]: r for r in joints([block], grid, near=True)}
+        self.assertEqual(set(rows), {2, 3})
+        self.assertEqual(rows[2]["max_offset_m"], .18)
+        self.assertFalse(rows[2]["crosses"])
+        self.assertTrue(rows[3]["crosses"])
+        self.assertEqual([r["neighbor"] for r in joints([block], grid)], [4])
+
     def test_exclude_same_interior_corner_and_gap(self):
         from sightlines import joints
 
@@ -251,6 +275,31 @@ class Factory(unittest.TestCase):
                             project_bays([dict(pose, heading=180)], [b], grid)))
         with self.assertRaises(ValueError):
             list(project_bays([pose], [dict(b, bays=[])], grid))
+
+    def test_angular_mark_bounds(self):
+        from sightlines import mark_angles, mark_error, project_bays
+
+        row = dict(way=1, reference="x", x=0, z=0, heading=0, hfov=90, samples=500,
+                   left=249.5, right=249.5, hfov_min=70, hfov_max=120, yaw_error=10)
+        angles = mark_angles(row, 90, 500)
+        self.assertEqual(angles, (-10, 10))
+        self.assertEqual(mark_error(40, 20, angles)["min_shift_m"], 10)
+        self.assertEqual(mark_error(-165, 20, angles)["min_shift_m"], 20)
+        self.assertEqual(mark_error(-179, 10, (175, 183))["extra_turn_deg"], 0)
+        self.assertEqual(mark_error(175, 10, (-189, -180))["min_shift_m"], 0)
+        for bad in [dict(left=-1), dict(right=500), dict(left=250), dict(hfov_min=91),
+                    dict(hfov_max=180), dict(yaw_error="nan")]:
+            with self.assertRaises(ValueError):
+                mark_angles(dict(row, **bad), 90, 500)
+        ring = [[-14, -10], [14, -10], [14, -12], [-14, -12]]
+        slot = dict(x=5, z=-10, wall_run=0, slot=0, door=True, stair=True)
+        model = [dict(id=1, p=ring, bays=[slot], sides=[], balcony_sites=[])]
+        fixed = dict(row, yaw_error=0, left=374.5, right=374.5)
+        near, far = project_bays([fixed, dict(fixed, reference="y", left=124.5, right=124.5)],
+                                 model, {}, marks=True)
+        self.assertEqual(near["min_shift_m"], 0)
+        self.assertGreater(far["min_shift_m"], 7)
+        self.assertEqual(far["status"], "candidate")
 
     def test_other_walls_outside_target_span(self):
         from sightlines import context_spans, cells

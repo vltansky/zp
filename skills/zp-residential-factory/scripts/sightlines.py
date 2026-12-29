@@ -135,12 +135,19 @@ def boundary(ring):
                 yield i, a, b, math.copysign(1, area)
 
 
-def joints(model, grid):
-    """Report coincident lengths, not corner contacts or near-parallel gaps."""
+NEAR_FIELDS = JOINT_FIELDS + ("max_offset_m", "angle_deg", "crosses")
+NEAR_LIMIT = .25
+
+
+def joints(model, grid, *, near=False):
+    """Report exact spans by default. Screen adjacent but noncoincident spans separately."""
     for b in model:
         nearby = {}
-        for cell in cells(b["p"]):
-            nearby.update(grid[cell])
+        points = b["p"]
+        if near:
+            points = [(x + d, z + d) for x, z in points for d in (-NEAR_LIMIT, NEAR_LIMIT)]
+        for cell in cells(points):
+            nearby.update(grid.get(cell, {}))
         for edge, (x, z), (end_x, end_z), side in boundary(b["p"]):
             length = math.hypot(end_x-x, end_z-z)
             u, v = (end_x-x)/length, (end_z-z)/length
@@ -148,18 +155,33 @@ def joints(model, grid):
                 if n["id"] == b["id"]:
                     continue
                 for j, c, d, other in boundary(n["p"]):
-                    if any(abs((a-x)*v - (y-z)*u) > 1e-7 for a, y in (c, d)):
+                    a0, a1 = ((a-x)*v - (y-z)*u for a, y in (c, d))
+                    exact = max(abs(a0), abs(a1)) <= 1e-7
+                    if exact == near:
                         continue
                     s, t = ((a-x)*u + (y-z)*v for a, y in (c, d))
                     # Same-side interiors can be duplicate shells.
                     if (t-s)*side*other >= 0:
                         continue
                     lo, hi = max(0, min(s, t)), min(length, max(s, t))
-                    if hi-lo > 1e-6:
-                        yield dict(zip(JOINT_FIELDS, (
-                            b["id"], edge, n["id"], j, round(lo, 6),
-                            round(hi, 6), round(hi-lo, 6),
-                        )))
+                    if hi-lo <= 1e-6:
+                        continue
+                    row = dict(zip(JOINT_FIELDS, (
+                        b["id"], edge, n["id"], j, round(lo, 6),
+                        round(hi, 6), round(hi-lo, 6),
+                    )))
+                    if near:
+                        # Compare only the overlapping part, even when one edge is much longer.
+                        angle = math.degrees(math.atan2(abs(a1-a0), abs(t-s)))
+                        if hi-lo < 1 or angle > 3:
+                            continue
+                        left, right = (a0 + (a1-a0)*(q-s)/(t-s) for q in (lo, hi))
+                        offset = max(abs(left), abs(right))
+                        if offset > NEAR_LIMIT:
+                            continue
+                        row.update(max_offset_m=round(offset, 6), angle_deg=round(angle, 6),
+                                   crosses=min(left, right) < -1e-7 and max(left, right) > 1e-7)
+                    yield row
 
 
 PHOTO_FIELDS = ("way", "reference", "x", "z", "heading", "hfov", "samples",
@@ -287,13 +309,47 @@ PROJECTION_FIELDS = ("way", "reference", "wall_run", "slot", "edge", "door", "st
                      "apartment_calls", "bearing", "range_m", "column", "status", "blocker")
 
 
-def project_bays(cameras, model, grid):
+MARK_FIELDS = PROJECTION_FIELDS + ("extra_turn_deg", "min_shift_m")
+
+
+def mark_angles(row, hfov, samples):
+    """Angular envelope of a horizontal mark over continuous lens and yaw ranges."""
+    left, right, narrow, wide, yaw = (float(row[k]) for k in (
+        "left", "right", "hfov_min", "hfov_max", "yaw_error"))
+    if not (0 <= left <= right <= samples - 1 and 0 < narrow <= hfov <= wide < 180
+            and 0 <= yaw <= 180):
+        raise ValueError(f"Invalid mark or camera limits: {row['reference']}")
+
+    def offset(column, field):
+        u = (2 * column + 1) / samples - 1
+        return math.degrees(math.atan(u * math.tan(math.radians(field / 2))))
+
+    # For a fixed column the offset is monotonic in the field of view.
+    return (min(offset(left, narrow), offset(left, wide)) - yaw,
+            max(offset(right, narrow), offset(right, wide)) + yaw)
+
+
+def mark_error(delta, distance, angles):
+    """Distance to the nearest allowed ray. Ignore obstructions and camera access."""
+    lo, hi = angles
+    gap = min(max(lo - d, 0, d - hi) for d in (delta - 360, delta, delta + 360))
+    # Beyond a right angle the closest point on that ray is its origin.
+    shift = distance * math.sin(math.radians(min(90, gap)))
+    return dict(extra_turn_deg=round(gap, 6), min_shift_m=round(shift, 6))
+
+
+def project_bays(cameras, model, grid, *, marks=False):
     """Project every traced bay centre. Retain occluded and out-of-frame slots."""
     rings = {b["id"]: b["p"] for b in model}
     bays = defaultdict(list)
     for slot in bay_rows(model):
         bays[slot["way"]].append(slot)
-    for way, ref, origin, heading, hfov, samples, ring, obstacles in camera_scenes(cameras, rings, grid):
+    requests = list(cameras)
+    scenes = camera_scenes(requests, rings, grid)
+    for row, scene in zip(requests, scenes, strict=True):
+        way, ref, origin, heading, hfov, samples, ring, obstacles = scene
+        if marks:
+            angles = mark_angles(row, hfov, samples)
         if not bays[way]:
             raise ValueError(f"No bay trace for {way}")
         scale = math.tan(math.radians(hfov / 2))
@@ -317,11 +373,14 @@ def project_bays(cameras, model, grid):
                     status = "candidate"
                 else:
                     status = "unmatched"
-            yield dict(zip(PROJECTION_FIELDS, (
+            result = dict(zip(PROJECTION_FIELDS, (
                 way, ref, bay["wall_run"], bay["slot"], bay["edge"],
                 bay["door"], bay["stair"], bay["apartment_calls"],
                 round(bearing, 5), round(distance, 3), column, status, blocker,
             )))
+            if marks:
+                result.update(mark_error(delta, distance, angles))
+            yield result
 
 
 def main():
@@ -330,14 +389,18 @@ def main():
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
+    mode.add_argument("--marks", type=Path, help="Bound the pose correction for each bay and image mark")
     mode.add_argument("--project", type=Path, help="Project --bays traces into external camera views")
     mode.add_argument("--photos", type=Path, help="Test an external camera CSV against packed walls")
+    mode.add_argument("--near-joints", action="store_true",
+                      help="Screen nearly coincident spans separately from exact joints")
     mode.add_argument("--joints", action="store_true",
                       help="List coincident boundaries with opposite interiors")
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
-    cameras = args.photos or args.project or args.context
+    check_joints = args.joints or args.near_joints
+    cameras = args.photos or args.project or args.context or args.marks
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the camera check")
@@ -346,9 +409,9 @@ def main():
     grid = defaultdict(dict)
     # World resolves duplicate shells and shared wings before rendering.
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
-    if args.clearance or args.joints or cameras:
+    if args.clearance or check_joints or cameras:
         model = json.loads((args.run / "model.json").read_text())
-        if (args.joints or cameras) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
+        if (check_joints or cameras) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
             parser.error("Expected model and review from the same audit")
         if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
@@ -360,19 +423,19 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if args.joints or cameras:
+    if check_joints or cameras:
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
             parser.error("Missing or ambiguous audit footprints in the current city")
         if any(b["p"] != rings[b["id"]] for b in matched):
             parser.error("Audit footprints differ from the current city")
-        if args.project:
+        if args.project or args.marks:
             if any("bays" not in b or any("wall_run" not in r for r in b["bays"]) for b in model):
-                parser.error("--project requires an audit with --bays and wall_run")
+                parser.error("--project or --marks requires an audit with --bays and wall_run")
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(project_bays(csv.DictReader(stream), model, grid))
-            save_csv(output, rows, PROJECTION_FIELDS)
+                rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks)))
+            save_csv(output, rows, MARK_FIELDS if args.marks else PROJECTION_FIELDS)
         elif args.context:
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(context_spans(csv.DictReader(stream), rings, grid))
@@ -382,7 +445,8 @@ def main():
                 rows = list(photo_rays(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, PHOTO_FIELDS)
         else:
-            save_csv(output, joints(model, grid), JOINT_FIELDS)
+            save_csv(output, joints(model, grid, near=args.near_joints),
+                     NEAR_FIELDS if args.near_joints else JOINT_FIELDS)
         return
     if args.clearance:
         save_csv(output, list(conflicts(model, grid)), CLEARANCE)

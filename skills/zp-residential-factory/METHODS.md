@@ -252,11 +252,21 @@ same-side overlaps do not qualify. Use --clearance separately for narrow gaps.
 An attachment cannot establish shared use, height or a common stair count.
 Check annexes separately and use --fittings when measuring generic balconies.
 
+Use `--near-joints` separately to review rounding and imperfect splits.
+This excludes exact joints. Opposing edges must overlap by at least 1 m
+along the audited wall, differ by at most 3 degrees and stay within 25 cm
+over that overlap. The output includes the largest perpendicular separation
+and whether the segment crosses the wall line within the overlap. The
+projection is directional. A small gap can be real. Check historical
+footprints and records before assigning a staircase to either part.
+
 ### Check an external street camera
 
 Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.csv --photos CAMERAS.csv`. Use a fresh output file. Supply one row per view with `way,reference,x,z,heading,hfov,samples`. Keep references unique per way. Use city coordinates in metres, compass degrees clockwise from north, horizontal field of view in degrees between 0 and 180 exclusive, and 1–4096 samples. The camera must be outside the target and within 1 km of a target vertex. Preserve the source, date precision and calibration assumptions in your external ledger. Keep alternative headings from one panorama in a single observation group for any accuracy measurement.
 
 The test casts rays through evenly spaced sample centres on a horizontal perspective plane. The central axis is tested separately. If it crosses the target, axis_first and axis_m identify the first footprint along it and the distance in metres. Otherwise both are blank. target_samples counts rays reaching the target before considering blockers. first_samples counts those with no earlier footprint. spans lists contiguous ranges of those samples, zero-based and inclusive. blockers lists intervening IDs and counts. Equal-distance hits are retained as candidates. Treat the spans as a geometric screen only. Elevation, pitch, panorama projection, vegetation, vehicles, temporary structures and pose errors can all change what appears in the image. A blocked ground-level ray can still show upper floors.
+
+### Check the full frame and individual bays
 
 Use `sightlines.py RUN OUTPUT.csv --context CAMERAS.csv` to screen for
 address mix-ups or additional views of neighbours. The output partitions
@@ -276,6 +286,20 @@ has its origin at the centre of the first sample. Use the preview width
 for samples. Repeat at several horizontal fields of view using distinct
 reference names. Compare observed positions with this range before
 attempting to match a doorway, landing window or balcony stack.
+
+To test a marked interval, use `--marks MARKS.csv` instead of `--project`.
+Add `left,right,hfov_min,hfov_max,yaw_error` to each camera row. Use
+zero-based sample centres for the inclusive mark bounds, degrees for the
+field limits bracketing hfov and a symmetric maximum heading error in
+degrees. Use a distinct reference per mark and assumption set. The normal
+projection and visibility status refer to the nominal camera.
+`extra_turn_deg` gives the smallest additional rotation needed at that
+origin after allowing all lenses and headings in range. Alternatively
+`min_shift_m` gives the least horizontal translation to align the bay
+centre with an allowed ray. It is a lower bound ignoring camera access,
+pitch, depth of the recess, occlusion and the need to match other marks
+simultaneously. Zero cannot verify a match. Report how the conclusion
+changes under wider limits.
 
 The ray terminates at the generated bay centre on the footprint, even
 for a projecting balcony or recessed door. A candidate has a clear
