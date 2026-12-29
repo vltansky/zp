@@ -3,6 +3,7 @@
  "tools": ["arrivalPosters","baseline","city","evidence","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
   "welcome": {},
+  "streetSurvey": {},
   "craft": {"args":["{out}"]},
   "storkSheet": {},
   "swim": {"args":["{out}"]},

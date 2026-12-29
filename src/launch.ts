@@ -197,6 +197,11 @@ function gesture(){
   })
 }
 async function open(){
+  if(new URLSearchParams(location.search).has('survey')){
+    const full=document.getElementById('data')!.dataset.full
+    const {openSurvey}=await import('./streetSurvey.ts')
+    return openSurvey(full?await fetchMap(full,5,60):undefined)
+  }
   desktopTip()
   const retry=stored(()=>sessionStorage,'zp-retry')
   if(retry)sessionStorage.removeItem('zp-retry')
