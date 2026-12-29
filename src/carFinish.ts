@@ -448,9 +448,12 @@ export function reflectCars(probe:Probe){
         // Fresh, clean enamel mirrors the street crisply; film and chalk blur
         // and dull it. The horizon and occlusion fades still apply below.
         float fresh=(1.-worn)*(1.-grime);
-        float gloss=mix(${aged?'.05':'mix(.07,.11,fresh)'}+.09*edge+.4*fresnel,.07+.8*fresnel,windowMask)*(1.-grime)*mix(1.,.75,worn);
+        float paintGloss=${aged?'.08':'mix(.1,.18,fresh)'}+.13*edge+.4*fresnel;
+        // Keep the cabin visible head-on and cap the grazing reflection.
+        float glassGloss=.18+.71*fresnel;
+        float gloss=mix(paintGloss,glassGloss,windowMask)*(1.-grime)*mix(1.,.75,worn);
         if(streetReady>.5){
-          float lod=mix(mix(1.75,1.05,fresh),.55,windowMask);
+          float lod=mix(mix(1.75,.85,fresh),.35,windowMask);
           // Sharp glass takes the full street parallax, blurred paint most of it.
           vec3 pos=carWorld();float parallax=mix(.85,1.,windowMask);
           vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,parallax),lod).rgb;
@@ -459,7 +462,7 @@ export function reflectCars(probe:Probe){
           reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.75,.9,windowMask));
           reflected*=carHorizon(ray)*specOpen;
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
-        }else outgoingLight+=skyTint*.35*coatShare*carHorizon(ray)*specOpen;
+        }else outgoingLight+=skyTint*(.35*coatShare+ambient*.5*gloss)*carHorizon(ray)*specOpen;
         if(windowMask>.5){
           #ifndef OPAQUE
             diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);
