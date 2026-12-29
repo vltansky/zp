@@ -126,6 +126,22 @@ building, check the walking grid on the full footprint against each
 rendered wall run in `bays.csv`. A plan origin does not prove that a
 paved path is visible or that the entrance existed in either summer.
 
+Add `--replay` to `--yards --openings` for a read-only fallback route
+check. Join `walk-replay.csv` to `walk-links.csv` on `way,walk`. Only
+`facade` walks are included. Special wings are held aside. The probe
+repeats the point and target tests on the finished World. A failed
+control means the original destination did not reproduce within 1 cm.
+Check the original planner and build before interpreting a new result.
+
+For a unique nearest standard call, repeat the threshold, frontage and
+route checks at that position. Compare the wall edge and road ID. A
+junction with multiple possible road IDs is unknown. Check for shared
+calls and require at least four metres between the proposed endpoint and
+the other original and proposed destinations on that building. This is a
+conservative screen. Inspect the door leaf separately. Even a match on
+the same road needs a visual check for benches, trees and other obstacles.
+The test neither replans furniture nor writes a new route.
+
 ### Check tree conflicts
 
 ```sh

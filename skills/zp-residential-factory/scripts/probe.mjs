@@ -10,6 +10,8 @@ import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 import {renderContext,restoredCalls} from './context.mjs'
 import {levelHook,measurement} from './levels.mjs'
 
+import {replay,replayHook} from './replay.mjs'
+const routes=process.argv.includes('--replay')
 const context=process.argv.includes('--context')
 const levels=process.argv.includes('--levels')
 const frontages=process.argv.includes('--frontages')
@@ -60,9 +62,10 @@ if(frontages){
     trace('streetDisplay')
   ])
 }
+if(routes)hooks.set('doorPlan.ts',replayHook)
 const measured=new Set()
 const plugin={name:'measure',setup(bundle){
-  bundle.onLoad({filter:/\/(buildingStyle|buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan|facades|stalevariv)\.ts$/},({path})=>{
+  bundle.onLoad({filter:/\/(doorPlan|buildingStyle|buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan|facades|stalevariv)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
@@ -109,6 +112,7 @@ const source=[
   yards?"export {entranceSeats} from './src/entranceSeats.ts'":'',
   yards?"export {streetFittings} from './src/streetFittings.ts'":'',
   yards?"export {yardPlan} from './src/yardPlan.ts'":'',
+  routes?"export * as planner from './src/doorPlan.ts'":'',
   "export {sectionModule} from './src/doorPlan.ts'",
   "export {World} from './src/geography.ts'",
   "export {buildBuildings} from './src/buildings.ts'",
@@ -122,7 +126,7 @@ const result=await build({
   loader:Object.fromEntries(['png','webp','jpg','mp3','glb','hdr'].map(x=>['.'+x,'empty']))
 })
 if(measured.size!==hooks.size) throw Error('Missing generator module')
-const {entranceSeats,streetFittings,yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
+const {planner,entranceSeats,streetFittings,yardPlan,sectionModule,World,buildBuildings,buildingStyle,buildingHooks,shopfronts}=await import(
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 // Furniture clearance depends on the production canopy, garden patches and hardscape.
@@ -219,6 +223,7 @@ if(yards&&!outlines){
       list.push(record)
       walks.set(door,record)
     }
+    if(routes)out.get(b.id).replay=replay(planner,w,b,list,out.get(b.id).sides)
   }
   for(const b of out.values())b.walks??=[]
   for(const cell of w.cells.values()){

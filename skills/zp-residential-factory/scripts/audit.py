@@ -430,6 +430,7 @@ def run():
     parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
     parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
     parser.add_argument("--yards", action="store_true", help="Trace yard furniture to entrance walks")
+    parser.add_argument("--replay", action="store_true", help="Check alternative fallback walk targets")
     parser.add_argument("--labels", type=Path, nargs=2)
     args = parser.parse_args()
     out = external(args.output)
@@ -452,6 +453,10 @@ def run():
         command.append("--openings")
     if args.yards:
         command.append("--yards")
+    if args.replay:
+        if not (args.yards and args.openings):
+            parser.error("--replay requires --yards and --openings")
+        command.append("--replay")
     if args.frontages:
         command.append("--frontages")
     if args.bays:
@@ -561,6 +566,10 @@ def run():
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
         if args.openings:
             save_csv(out / "walk-links.csv", walk_links(model), WALK_FIELDS)
+    if args.replay:
+        fields = "way walk original control call trial original_id trial_id end_x end_z shift_m status".split()
+        checks = (dict(way=b["id"], **r) for b in model for r in b.get("replay", []))
+        save_csv(out / "walk-replay.csv", checks, fields)
     if args.levels:
         fields = "way floors rule levels guess height estimated".split()
         inputs = (dict(way=b["id"], floors=b["n"], **b["level_inputs"]) for b in model)
