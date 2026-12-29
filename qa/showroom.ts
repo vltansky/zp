@@ -133,7 +133,7 @@ if(mode==='player'&&q.has('cabin')){
   Object.assign(window,{showroomEye:[-z,y,x,-z+5,y-.7,x,71]})
 }
 
-sky.frame(new T.Vector3(),0,{drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
+sky.frame(new T.Vector3(),0,{world,drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)
 let frames=0
 function loop(){
   dispatchEvent(new Event('frame'))
