@@ -150,6 +150,35 @@ class Factory(unittest.TestCase):
         self.assertIsNone(footprint_edge(ring, 5, 2))
         self.assertIsNone(footprint_edge(ring, 12, 0))
 
+    def test_photo_spacing_keeps_unknowns_and_order(self):
+        from compare_spacing import classify, compare
+
+        rows = [dict(call_index=0, left_windows=1, right_windows=0),
+                dict(call_index=1, left_windows=0, right_windows=1),
+                dict(call_index=2, left_windows=1)]
+        self.assertEqual(classify(rows, dict(left_windows=1, right_windows=0)), ("0", "2"))
+        self.assertEqual(classify(rows, dict(left_windows=1)), ("0 2", ""))
+        self.assertEqual(classify(rows, dict(left_windows=0)), ("1", ""))
+
+        model = [dict(id=1, p=[[0, 0], [20, 0], [20, 6], [0, 6]],
+                      sides=[[1, 0, 10, 0]], opening_sites=[],
+                      balcony_sites=[[1, 0, 15, 0, 3, True]])]
+
+        def observation(left, right):
+            return dict(way="1", reference="a", left_windows=left, right_windows=right)
+
+        for left, right, expected in [("0", "1", "unresolved"), ("1", "1", "different"),
+                                      ("0", "?", "compatible"), ("", "?", "unscored")]:
+            row, = compare(model, [observation(left, right)])
+            self.assertEqual(row["status"], expected)
+        with self.assertRaises(ValueError):
+            list(compare(model, [observation("-1", "")]))
+        with self.assertRaises(ValueError):
+            list(compare(model, [observation("0", "")] * 2))
+        model[0]["sides"] = []
+        row, = compare(model, [observation("1", "1")])
+        self.assertEqual(row["status"], "unscored")
+
     def test_spacing(self):
         from audit import spacing_rows
         ring = [[0, 0], [20, 0], [20, 6], [0, 6]]

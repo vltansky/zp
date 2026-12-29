@@ -30,6 +30,14 @@ Add `--openings` to the audit command for a fresh run. openings.csv records ordi
 
 The same run writes spacing.csv. Read left and right while facing the wall from outside at the reported compass heading. For each zero-based entrance call, find the closest balcony centre on each side before the next stair or end of the footprint edge. Ignore offsets within 10 cm of the entrance axis. Count ordinary second-floor opening centres strictly between the axes, allowing 20 cm at either boundary. A zero means no intervening calls. Blank values mean no comparable stack or an unresolved edge. A repeated layout identifies a generator pattern. It cannot verify historical windows, balcony glazing or door function.
 
+For a photograph with a clear stair axis, record one CSV row per observed stair with columns `way,reference,left_windows,right_windows`. Use a unique reference within the building, for example a source URL with a frame or stair suffix. Read from the original unmirrored view. Enter zero only when a stack is visible beside the stair. Use a blank or `?` for a cropped side. Preserve capture date, publication date, attribution and uncertainty in the source ledger.
+
+```sh
+python3 skills/zp-residential-factory/scripts/compare_spacing.py /tmp/run /tmp/observed.csv /tmp/comparison.csv
+```
+
+Use an audit run with `--openings`. The comparison tests every standard entry on the building against the known sides. A conflicting known side eliminates that call. A missing model value on a required side leaves the call unresolved unless another side excludes it. Compatible calls may include more than one wall. A row is different only if every call is excluded. Observations without a readable side or buildings with no standard entries are unscored. A compatible call cannot establish the wall or prove a historical match. Repeated auction lots often reuse the same photographs. Check the image paths and file hashes before counting independent references.
+
 ### Trace yard furniture to walks
 
 Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.
