@@ -65,6 +65,23 @@ function showCityProgress(meter:HTMLElement){
   if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
 }
 
+// Each milestone describes the work still ahead, including cached starts.
+function loadingDetail(n:number){
+  if(n===100)return 'Готово!'
+  if(stage==='street'){
+    if(n<40)return 'Завантажуємо мапу району'
+    if(n<75)return 'Готуємо стартову вулицю'
+    if(n<90)return 'Додаємо авто й деталі вулиці'
+  }else{
+    if(n<19)return 'Завантажуємо мапу Запоріжжя'
+    if(n<30)return 'Обробляємо дані мапи'
+    if(n<70)return 'Готуємо моделі й текстури'
+    if(n<85)return 'Будуємо вулиці й будинки'
+    if(n<92)return 'Налаштовуємо освітлення'
+  }
+  return 'Малюємо перші кадри'
+}
+
 export function progress(n:number){
   if(stage!==startup.stage){stage=startup.stage;previous=-1}
   if(n<=previous)return
@@ -78,6 +95,9 @@ export function progress(n:number){
   const label=document.querySelector('.loadTrack span')
   if(label){
     label.textContent=n+'%'
+    const detail=document.querySelector('.loadTrack small')
+    const message=loadingDetail(n)
+    if(detail&&detail.textContent!==message)detail.textContent=message
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')

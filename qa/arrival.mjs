@@ -23,6 +23,7 @@ try{
           Element.prototype.animate=function(frames,options){
             if(this.id==='loading'){
               window.handoff={blocks:this.querySelectorAll('.built').length,
+                detail:this.querySelector('.loadTrack small')?.textContent,
                 progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart'),
                 life:sim.traffic.cars.length>0&&sim.foot.people.length>0}
             }
@@ -42,6 +43,9 @@ try{
       const percentage=loading.locator('span')
       assert.ok(await percentage.isVisible())
       await page.waitForFunction(()=>/^[1-9]\d?%$/.test(document.querySelector('#loading .loadTrack span')?.textContent))
+      const detail=loading.locator('small')
+      assert.equal(await detail.innerText(),'Завантажуємо мапу Запоріжжя')
+      assert.ok(await detail.isVisible())
       const {x,y,width,height}=await loading.boundingBox()
       assert.ok(Math.abs(x+width/2-300)<1&&y>180&&y+height<=360)
       assert.equal(await view.locator('.built').count(),1)
@@ -60,7 +64,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,progress:'100%',starter:false,life:true})
+      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,detail:'Готово!',progress:'100%',starter:false,life:true})
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')

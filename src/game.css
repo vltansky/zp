@@ -44,6 +44,7 @@ body>#loading{transition:opacity .2s}
 .loadTrack i,#driveStart #cityProgress:not(:empty)::before{content:"";display:inline-block;vertical-align:middle;width:1.2em;height:1.2em;border:2px solid #ffbf6445;border-top-color:#ffbf64;border-right-color:#ffbf64;border-radius:50%;margin-right:.65em;animation:loadingSpin .85s linear infinite}
 @media(prefers-reduced-motion:reduce){.loadTrack i,#driveStart #cityProgress:not(:empty)::before{animation:none}}
 body>#loading .loadTrack{z-index:1;align-self:end;margin-bottom:max(7dvh,env(safe-area-inset-bottom));width:min(84vw,328px);padding:15px 20px 18px;background:#11191eeb;border:1px solid #ffffff24;box-shadow:0 6px 28px #08131c33;border-radius:16px;color:var(--ink);font:600 16px/1.2 system-ui;letter-spacing:-.01em;text-transform:none}
+.loadTrack small{display:block;margin-top:6px;color:var(--muted);font:400 14px/1.35 system-ui;letter-spacing:normal;text-transform:none}
 body>#loading .loadTrack strong{font:inherit}
 body>#loading .loadTrack i{display:none}
 body>#loading .loadTrack::before,body>#loading .loadTrack::after{position:absolute;bottom:0;left:0;height:4px;transform:none}
