@@ -37,12 +37,17 @@ const home=async page=>{await visitPlace(page);await frames(page,2)}
 const state=page=>page.evaluate(()=>{const p=sim.player;return {x:p.x,z:p.z,yaw:p.yaw,view:p.view,speed:p.speed,drive:p.drive}})
 // Visible HUD boxes. The stick base and action buttons must clear every
 // other control, the place name and the radar.
-const layout=page=>page.evaluate(()=>{
+const layout=(page,labels=false)=>page.evaluate(labels=>{
+  // Startup labels expire on wall time. Measure their wider row in one
+  // frame even if a slow browser has already dismissed the hints.
+  const restore=labels&&!document.body.classList.contains('naming')
+  if(restore)document.body.classList.add('naming')
   const box=s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>{
     const r=e.getBoundingClientRect();return {s:e.id||s,l:r.left,t:r.top,r:r.right,b:r.bottom}
   })
   const hud=['#place','#menuBtn','#fullBtn','#action','#speed','#radar','#goal','#toast','#hint'].flatMap(box)
   const mine=[...box('#base'),...box('#pad button')]
+  if(restore)document.body.classList.remove('naming')
   const hit=(a,b)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b
   return {
     touchUi:document.body.classList.contains('touchUi'),mine,
@@ -50,7 +55,7 @@ const layout=page=>page.evaluate(()=>{
     outside:mine.filter(a=>a.l<0||a.t<0||a.r>innerWidth||a.b>innerHeight).map(a=>a.s),
     hint:box('#hint').length
   }
-})
+},labels)
 // CDP touch points keep their ids, so two fingers move at once.
 const fingers=async(page,session,plan,steps=8,hold=0)=>{
   const at=k=>plan.map(([id,[x,y],[dx,dy]])=>({id,x:x+dx*k,y:y+dy*k}))
@@ -78,6 +83,7 @@ try{
       if(part('car')){
         const ui=await layout(page)
         report.layout=ui
+        assert.deepEqual((await layout(page,true)).overlaps,[],'camera and exit labels clear both thumbs')
         assert.ok(ui.touchUi&&!ui.hint,'touch layout is active')
         assert.deepEqual(ui.mine.map(m=>m.s),['base','FootBrake','Nitro'],'stick, brake and nitro')
         assert.deepEqual(ui.overlaps,[]);assert.deepEqual(ui.outside,[])

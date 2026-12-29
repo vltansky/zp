@@ -88,6 +88,9 @@ export function engineSound(audio:AudioContext,world?:World){
     src.start(0,Math.random()*2)
     return {f,g}
   }
+  // Narrow resonances in the shared noise keep a rough edge to the pad
+  // squeak and a lower voice under the harsher tread hiss.
+  const pads=loop(2650,86),rubber=loop(920,32)
   const squeal=loop(1400,9),brake=loop(720,1.8)
   const rolling=loop(360,.75),spray=loop(3150,.9),wind=loop(830,.52)
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
@@ -216,7 +219,12 @@ export function engineSound(audio:AudioContext,world?:World){
         chirp.g.gain.setTargetAtTime(.04,t,.004)
         chirp.g.gain.setTargetAtTime(0,t+.018,.018)
       }
-      squeal.g.gain.setTargetAtTime(m.squeal,t,.04)
+      const flutter=Math.sin(wobble*3.1)
+      pads.g.gain.setTargetAtTime(m.pads*(.83+.17*flutter),t,.014)
+      pads.f.frequency.setTargetAtTime(m.padBand*(1+.006*flutter),t,.018)
+      rubber.g.gain.setTargetAtTime(m.squeal*1.12,t,.019)
+      rubber.f.frequency.setTargetAtTime(m.squealBand*(.53+.014*flutter),t,.024)
+      squeal.g.gain.setTargetAtTime(m.squeal,t,.022)
       squeal.f.frequency.setTargetAtTime(m.squealBand*(1+.04*Math.sin(wobble)),t,.03)
     }
   }

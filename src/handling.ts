@@ -103,7 +103,11 @@ export class Handling{
     const sustain=this.sport?.14+.42*f:.65+.15*f
     const drift=brake?clamp((speed-3)/7,0,1):holding?sustain:powerSlide
     const recovery=counter?(this.sport?16:10):6
-    this.slip+=(drift-this.slip)*(1-Math.exp(-dt*(brake?12:recovery)*grip))
+    // Quicker breakaway on paved turns only. Keep straight stops, the
+    // sustained slide target and the recovery rate unchanged.
+    const bite=this.sport&&paved&&this.speed>8?clamp((Math.abs(s)-.3)/.5,0,1):0
+    const rate=brake?12+7*bite*clamp((speed-7)/9,0,1):recovery
+    this.slip+=(drift-this.slip)*(1-Math.exp(-dt*rate*grip))
     if(!paved||this.speed<7||burn||this.braking)this.slideTime=0
     else if(holding&&!brake&&Math.abs(lateral)>.12)this.slideTime+=dt
     else if(!brake&&!holding&&Math.abs(lateral)<.05){

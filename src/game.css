@@ -308,6 +308,12 @@ a{color:var(--accent)}
 #pad #Nitro:is(.on,:active){background:oklch(.44 .09 192/.92);box-shadow:0 0 14px #50ebd480;border-color:white}
 #pad #Space:active{background:oklch(.26 .05 165/.88)}
 .touchUi :is(#menuBtn,#radar){background:var(--glass)}
+/* Keep the camera and exit row clear of both thumbs even while the
+   first-drive labels are visible. Do not move the buttons as labels fade. */
+@media(max-width:440px) and (orientation:portrait){
+  .touchUi.driving #action:has(#viewSeat:not([hidden])){left:50%;bottom:calc(var(--edge) + var(--stick) + 8px)}
+  .touchUi.driving #toast{bottom:calc(var(--edge) + var(--stick) + 64px)}
+}
 @media(max-width:370px){
   .touchUi{--pad:9px;--pedal:50px}
   .touchUi #action,.touchUi #speed,#driveStart output{left:44%}

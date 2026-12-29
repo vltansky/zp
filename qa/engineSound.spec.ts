@@ -261,3 +261,19 @@ test('a brief lock can chirp on release, never while held or after mute',async()
   frame(lock);frame({...lock,audible:false})
   assert.equal(frame(roll),false)
 })
+
+test('the foot brake squeaks as the car slows even without tyre slip',()=>{
+  const pedal={braking:true,speed:3}
+  assert.ok(mix(pedal).pads>mix({...pedal,speed:18}).pads)
+  assert.equal(mix(pedal).squeal,0)
+  for(const off of [{drive:false},{audible:false},{braking:false},{handbrake:true},{speed:0}])
+    assert.equal(mix({...pedal,...off}).pads,0)
+})
+
+test('a hard skid cuts through the engine, with a softer wet and low-speed tail',()=>{
+  const lock={speed:16,skid:1,handbrake:true}
+  const peak=mix(lock).squeal
+  assert.ok(peak>.075&&peak<.12)
+  assert.ok(mix({...lock,wet:true}).squeal<peak)
+  assert.ok(mix({...lock,skid:.25}).squeal<peak*.3)
+})

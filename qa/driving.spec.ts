@@ -389,3 +389,15 @@ test('reapplying throttle on exit kicks down once and holds the lower gear',()=>
   for(let i=0;i<100;i++)p.tick(.01,1,0,false,false,false)
   assert.equal(p.gear,4)
 })
+
+test('a handbrake turn bites early at 60 km/h and settles on release',()=>{
+  for(const hz of [60,100,120])for(const sign of [-1,1]){
+    const p=track()
+    p.sport=true;p.speed=60/3.6
+    for(let i=0;i<hz/5;i++)p.tick(1/hz,0,sign,false,true,false)
+    const angle=Math.atan2(-sign*p.side,p.speed)*180/Math.PI
+    assert.ok(angle>6&&angle<7.5,`${hz} Hz: ${angle} degrees`)
+    for(let i=0;i<hz;i++)p.tick(1/hz,0,0,false,false,false)
+    assert.ok(Math.abs(p.side)<.05&&p.slip<.01)
+  }
+})
