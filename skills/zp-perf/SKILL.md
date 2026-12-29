@@ -7,6 +7,26 @@ description: Measure, verify, and optimize loading time, frame rate, draw calls,
 
 Never optimize from intuition alone. Measure before and after every batch, keep only verified wins, and revert any change whose `guard` or profile trade-off is net-negative.
 
+## Target metrics (2024–2026 WebGL / Three.js budgets)
+
+### Desktop (60 FPS locked / 16.67 ms)
+
+- Frame pacing: `dtP95 ≤ 17.5 ms` (hard gate `≤ 19/20 ms` static/driving), `dtP99 ≤ 22 ms`
+- Main-thread CPU: `cpuP95 ≤ 10–12 ms` (hard gate `≤ 12.5/14.5 ms` static/driving, leaving 4–5 ms for browser compositor)
+- Draw calls: **≤ 300–500** ideal (`≤ 650` ceiling on busy avenues)
+- Visible triangles: **≤ 1M** ideal (`≤ 1.6M` ceiling on dense vistas)
+- Texture VRAM: **≤ 500 MB** ideal (`≤ 650 MB` ceiling)
+- Verified by: `pnpm perf:retina -- --check`, `pnpm guard`, `pnpm perf:audit day`
+
+### Mobile / iOS Safari (30–60 FPS, zero WebContent tab-kill reloads)
+
+- Draw calls: **≤ 100–150** ideal (current ZP baseline ~225–350, trend downward)
+- Visible triangles: **≤ 150k–250k** ideal (current ZP baseline ~650k–860k, trend downward)
+- Texture VRAM: **≤ 150–200 MB**
+- Total tab memory (VRAM + geometry + JS heap): **< 450 MB** (safe below iOS Safari 500 MB–1 GB tab-kill ceiling)
+- Resize hygiene: zero oversized `>512px` texture resize warnings (`pnpm perf:audit phone --strict`)
+- Verified by: `pnpm guard phone`, `pnpm perf:audit phone --strict`, `pnpm perf:mobile --throttle --cpu --strict`
+
 ## Keep measurements comparable
 
 Record commit and bundle hash, browser, actual renderer when available, preset, viewport, DPR, throttle, camera and sample length. On macOS `qa/perf.mjs` uses Chrome’s default backend. Elsewhere it forces SwiftShader. Use `--swiftshader` or `--default-gl` consistently on both runs. A report marked `default` alone does not identify the GPU. Repeat mismatched runs before drawing timing conclusions.

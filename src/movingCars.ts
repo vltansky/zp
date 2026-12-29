@@ -19,13 +19,18 @@ import {TierMemory,farthest,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
 import {released} from './looseCars.ts'
 import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
+import {device} from './deviceProfile.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
 // Parked cars drawn at once and their reach; pages farther out keep only
 // their contact shadows.
 // After dark an unlit car a hundred metres off is lost in the street.
-const parkedLimit=90,parkedRange=120,parkedAfterDark=105
+// Handhelds cap parked count, decal reach and LOD scale to stay within the
+// mobile draw-call and triangle budget while keeping desktop visuals identical.
+const parkedLimit=device.mobile?36:90,parkedRange=device.mobile?85:120,parkedAfterDark=device.mobile?70:105
+const tyreRange=device.mobile?22:36,busAxleRange=device.mobile?24:40
+const movingLodScale=device.mobile?1.25:1
 // Cars of one kind that a pool holds before it first grows.
 const firstCars=4
 const colors=[0xefeee9,0xefeee9,0xe9e7df,0xa9adb0,0x4a4d52,0x1d1e21,0x3b2437,0x6e1a22,
@@ -271,11 +276,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       // Rows stand still and far apart from the eye: past 20 m they step down
       // sooner, which pays for the cars of vergeCars.ts.
-      const tier=parkedTiers.pick(car,screenRange(Math.max(range*1.5,range*2.1-10),camera.fov))
+      const parkedLod=device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10)
+      const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov))
       wear=carWear(model,car[5],seed)
       fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2))
       wear=0
-      if(range<36)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
+      if(range<tyreRange)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
       if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
     }
     const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
@@ -293,7 +299,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=visible?tiers.pick(car,screenRange(range,camera.fov)):farthest
+      const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
         drawBus(car,pose,range,night,view,tier,service,!visible)
@@ -302,7 +308,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         if(trolleybus){
           if(visible){
             stage(shade,transform.makeScale(2.55,1,1.26).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
-            if(range<40)for(const side of sides)for(const axle of trolleyAxles)
+            if(range<busAxleRange)for(const side of sides)for(const axle of trolleyAxles)
               stage(shade,transform.makeScale(.21,1,.24).setPosition(axle,.043,side*1.0).premultiply(pose),white)
           }
           if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(trolleyLength/2+5.05,.058,side*.93).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
@@ -312,7 +318,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           stage(shade,transform.makeScale(coach?1.57:1.34,1,coach?1.21:1.11).setPosition(0,.039,0).premultiply(pose),alpha.setScalar(blob))
           // The chassis contact alone fades before the outside tires. Share
           // the shadow batch instead of adding four draws per nearby bus.
-          if(range<40)for(const side of sides)for(const axle of coach?coachAxles:shuttleAxles){
+          if(range<busAxleRange)for(const side of sides)for(const axle of coach?coachAxles:shuttleAxles){
             stage(shade,transform.makeScale(.19,1,.22).setPosition(axle,.043,side*(coach?.98:.88)).premultiply(pose),white)
           }
         }
@@ -329,14 +335,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       // A whole 2 on top tells the glass that somebody drives (carFinish.ts).
       wear=carWear(model,car.paint,car.shape)+(car===traffic.worn?0:2)
-      const blur=range<45?blurAmount(car.speed):0
+      const blur=!device.mobile&&range<45?blurAmount(car.speed):0
       fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2))
       wear=0
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
       transform.setPosition(x,road(x,z,support.height)+markLift,z)
       stage(shade,transform,alpha.setScalar(blob))
-      if(range<36)tyres(pose,model,.012,true,support)
+      if(range<tyreRange)tyres(pose,model,.012,true,support)
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
       if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
