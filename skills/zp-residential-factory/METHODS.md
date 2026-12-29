@@ -192,6 +192,31 @@ architectural family may leave no eligible peers, so the result then measures
 section width alone. Report retrospective tests separately from predictions
 made before gathering independent evidence.
 
+### Compare with a separate register sample
+
+To exclude the entire audit from voting, start with a run made with
+`--context`. Supply an external CSV with one row per unambiguous city
+building and columns `way,street,floors,count,source`. Use canonical street
+names and a stable source URL specific to the register row. Exclude shared
+addresses, duplicates and every record used to score a target. Check aliases
+manually. The script rejects overlapping way IDs and repeated source strings
+but cannot detect different URLs for a shared record.
+
+```sh
+python3 -B "$S/scripts/compare_pool.py" "$W/run" "$W/pool.csv" "$W/votes.csv" --radius 500
+```
+
+Targets use the audit input outlines. Peers use city outlines from the same
+context. Keep only four-sided peers with opposite lengths close to equal
+and similar diagonals (see `rectangle`). Irregular targets retain a row.
+Match the game floor count to documented floors, both mean dimensions within
+5% of the target and vertex means at least the requested metres apart. A vote
+requires at least five supporters on three streets and at least 90% agreement.
+There is no fallback. Freeze predictions before joining the scored counts,
+report abstentions and compare results at larger radii. Matching dimensions
+cannot resolve a documentary conflict or establish a stair location. If peers
+and targets use one register, this checks consistency within that source.
+
 ### Check survey cameras before rendering
 
 ```sh
