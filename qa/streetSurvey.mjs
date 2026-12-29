@@ -38,6 +38,30 @@ try{
       if(process.argv[2]&&mobile)await page.screenshot({path:process.argv[2]+'-legend.png'})
       await toggle.uncheck()
       assert.equal(await page.locator('#key').isVisible(),false)
+      const picker=page.locator('#survey select')
+      const ids=await picker.locator('option').evaluateAll(options=>options.map(o=>o.value))
+      assert.ok(ids.includes('festival')&&ids.includes('april')&&ids.includes('island'))
+      for(const id of mobile?['island','home']:ids){
+        await picker.selectOption(id)
+        if(id==='april'){
+          assert.ok(Math.abs(Number(await page.locator('#station').inputValue())-61)<=1)
+          if(process.argv[2])await page.screenshot({path:process.argv[2]+'-april.png',fullPage:true})
+        }
+        assert.equal(await page.locator('#survey header a').getAttribute('href'),'?season=summer#'+id)
+        assert.equal(await page.locator('#key').isVisible(),false)
+        assert.ok(await page.locator('#readout').innerText().then(text=>text.includes('OSM')))
+        assert.equal(await page.locator('#key a').count(),id==='festival'?1:0)
+        assert.ok(await page.locator('#survey').evaluate(el=>el.scrollWidth<=el.clientWidth))
+      }
+      await picker.selectOption('home')
+      await page.locator('#station').press('Home')
+      await page.locator('#station').press('ArrowRight')
+      assert.equal(new URL(page.url()).hash,'#home/1')
+      await page.reload()
+      await page.waitForSelector('#survey',{timeout:60000})
+      assert.equal(await picker.inputValue(),'home')
+      assert.equal(await page.locator('output').innerText(),'1 м')
+      if(process.argv[2])await page.screenshot({path:process.argv[2]+'-home-'+(mobile?'phone':'desktop')+'.png',fullPage:true})
       assert.deepEqual(errors,[])
       await page.close()
     }

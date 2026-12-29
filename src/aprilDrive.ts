@@ -15,15 +15,13 @@ import {followCamera} from './followCamera.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {completeWarmup} from './warmScene.ts'
 import {progress} from './startup.ts'
-import {damArrival} from './damba.ts'
+import {walkerView} from './walkerView.ts'
 import {embankment} from './embankment.ts'
-import quarterViews from '../qa/quarterViews.json'
-import captures from '../qa/cameras.json'
 import type {Place} from './types.ts'
 import type {Player} from './motion.ts'
 
 export function placeWalker(p:Player,place:Place){
-  const view=quarterViews.find(c=>c.id===place.id)??(place.id==='damba'?damArrival:captures.find(c=>c.id===place.id&&c.arrival&&c.x===place.p[0]&&c.z===place.p[1]))
+  const view=walkerView(place)
   p.place(view?{...place,p:[view.x,view.z]}:place)
   if(view){p.yaw=view.yaw;p.pitch=view.pitch}
   return view
