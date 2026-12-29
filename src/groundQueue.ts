@@ -43,7 +43,7 @@ export class GroundQueue{
   private block?:{job:MapBlockJob;posted:boolean;urgent:boolean;done:(data:MapBlockData|null)=>void}
   // Reflected sunlight, traced once no visible tile waits.
   private glow?:{job:BounceJob;posted:boolean;done:(data:BounceData|null)=>void}
-  stats={used:0,cached:0,failed:false}
+  stats={used:0,cached:0,wallHits:0,failed:false}
   constructor(mode:'worker'|'local'|'deferred'='worker'){
     if(mode==='local')return
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
@@ -66,6 +66,7 @@ export class GroundQueue{
         }
         if(data.error){this.stop(data.error);return}
         if(data.cached)this.stats.cached++
+        if(data.wallHit)this.stats.wallHits++
         this.flight.delete(data.id)
         // Two jobs can be in flight, but expensive terrain work is serial.
         // Give the second job its own deadline once the first replies.

@@ -40,7 +40,7 @@ import {boulevardRoofs,boulevardTiles,shevchenka24Id} from './shevchenkoPlan.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {apartmentWindows} from './roomCodes.ts'
 import {Facades} from './wallShade.ts'
-import {wallMaps} from './wallMaps.ts'
+import {wallMaps,type WallCache} from './wallMaps.ts'
 import type {DoorPlan} from './doorPlan.ts'
 import {HOME,delegated,quarterColors} from './profiles.ts'
 import {studentHalls,stairs as schoolStairs} from './entrances.ts'
@@ -63,7 +63,7 @@ import {buildingHooks} from './places/registry.ts'
 import {facadeWalls} from './facadeWalls.ts'
 const roofs=[0x736763,0x6c6964,0x665c59,0x7b6157,0x726969,0x5c5f5c]
 const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
-export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean,textureSize?:number):T.Group {
+export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean,textureSize?:number,cache?:WallCache):T.Group {
   const group=new T.Group()
   const shade=lod<2?new Facades(lod,textureSize!==undefined?Math.min(1024,textureSize):undefined):undefined
   const b=batches(lod<2?group.userData.bays=[]:undefined)
@@ -212,7 +212,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       tint,top,tower,tunnel,type,wings,y})
   }
   if(porches)porches.push(...b.plain.porches)
-  const maps=shade&&wallMaps(shade)
+  const maps=shade&&wallMaps(shade,cache)
   for(const batch of Object.values(b))batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass&&batch!==b.flag,maps)
   return group
 }

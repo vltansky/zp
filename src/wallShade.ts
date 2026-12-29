@@ -1,3 +1,4 @@
+import type {WallCache} from './wallCache.ts'
 import {ageWall,type Wear} from './residentialWear.ts'
 import type {Point} from './types.ts'
 import {device} from './deviceProfile.ts'
@@ -97,7 +98,7 @@ export class Facades{
     this.walls.push(wall)
     return wall
   }
-  pack(){
+  pack(cache?:WallCache){
     // Shelf order is stable for equal-height walls. The unused first row
     // supplies a neutral sample for all geometry outside wall charts.
     const walls=this.walls.filter(w=>w.samples.length).sort((a,b)=>(b.top-b.bottom)-(a.top-a.bottom))
@@ -123,13 +124,19 @@ export class Facades{
       if(scale<.1)return
       scale*=.78
     }
-    const data=new Uint8Array(width*height).fill(255)
-    const weather=new Uint8Array(width*height).fill(255)
+    const bake=()=>{
+      const data=new Uint8Array(width*height).fill(255)
+      const weather=new Uint8Array(width*height).fill(255)
+      for(const w of walls){
+        w.raster(data,width)
+        runoff(weather,width,w.x,w.y,w.scale,w.bottom,w.length,w.top,w.ledges)
+        if(w.wear)ageWall(weather,width,w,w.wear)
+      }
+      return {data,weather}
+    }
+    const {data,weather}=cache?cache.layers(walls,width,height,bake):bake()
     const coordinates=new Map<Surface,Float32Array>()
     for(const w of walls){
-      w.raster(data,width)
-      runoff(weather,width,w.x,w.y,w.scale,w.bottom,w.length,w.top,w.ledges)
-      if(w.wear)ageWall(weather,width,w,w.wear)
       for(const [surface,k,x,y] of w.samples){
         let uv=coordinates.get(surface)
         if(!uv){
