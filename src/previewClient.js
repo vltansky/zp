@@ -1,5 +1,5 @@
-// The loading picture was taken in summer. Snow lies over it by a colour rule in
-// game.css, chosen before the game itself arrives. The same rule as season.ts.
+// game.css picks the loading picture by season before the game itself arrives.
+// The same rule as season.ts.
 function dress(initial){
   const params=new URLSearchParams(location.search)
   let season=params.get('season')
@@ -9,7 +9,7 @@ function dress(initial){
 }
 // Street and buildings share a projection. During loading the compositor only
 // moves small crops of the four sheets. No second game scene or animation loop.
-function launch({zoom,tilt,streetTilt},layouts){
+function launch({zoom,tilt,shift,cityTilt,streetTilt},layouts){
   const container=document.getElementById('loading')
   const params=new URLSearchParams(location.search)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -21,6 +21,15 @@ function launch({zoom,tilt,streetTilt},layouts){
   view.setAttribute('aria-hidden','true')
   const blocks=[5,14,35,68].map(at=>({at,layer:view.appendChild(document.createElement('div'))}))
   container.prepend(view)
+  // The car's distance below the middle of the picture, which covers the screen.
+  const below=()=>{
+    const {width,height}=layouts[+portrait.matches]
+    return shift/2*Math.max(view.clientHeight,view.clientWidth*height/width)
+  }
+  // Everything moves toward the car.
+  const aim=()=>{view.style.transformOrigin='50% calc(50% + '+below()+'px)'}
+  aim()
+  window.addEventListener('resize',aim)
   const drift=view.animate([{transform:'scale(1.005)'},{transform:'scale(1.15)'}],
     {duration:24000,easing:'linear',fill:'forwards'})
   let closed=false,resolve
@@ -55,6 +64,7 @@ function launch({zoom,tilt,streetTilt},layouts){
     closed=true
     reduced.removeEventListener('change',skip)
     portrait.removeEventListener('change',flatten)
+    window.removeEventListener('resize',aim)
     drift.cancel()
     resolve()
   }
@@ -73,10 +83,11 @@ function launch({zoom,tilt,streetTilt},layouts){
         const transform=getComputedStyle(view).transform
         drift.cancel()
         view.classList.add('landing')
-        // Match the ground around the car as the smaller street pitches down.
-        // Perspective foreshortens the avenue by one extra cosine along its length.
-        const ratio=street?Math.cos(streetTilt)/Math.cos(tilt):1
-        view.animate([{transform},{transform:'scale('+zoom*ratio+','+zoom*ratio*ratio+')'}],
+        // Match the ground around the car as the live camera pitches down and
+        // brings the car to the middle. Perspective foreshortens the avenue by
+        // one extra cosine along its length.
+        const ratio=Math.cos(street?streetTilt:cityTilt)/Math.cos(tilt),wide=zoom*ratio
+        view.animate([{transform},{transform:'translateY('+-below()+'px) scale('+wide+','+wide*ratio+')'}],
           {duration:1360,easing:'cubic-bezier(.45,0,.35,1)',fill:'forwards'})
         container.querySelector('.loadTrack').animate([{opacity:1},{opacity:0}],
           {duration:300,delay:180,fill:'forwards'})

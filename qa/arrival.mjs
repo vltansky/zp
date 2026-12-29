@@ -25,8 +25,6 @@ try{
           Element.prototype.animate=function(frames,options){
             if(this.id==='loading'){
               window.handoff={blocks:this.querySelectorAll('.built').length,
-                done:this.querySelectorAll('ol li.done').length,
-                stats:this.querySelector('#loadingStat')?.textContent,
                 detail:this.querySelector('.loadTrack small')?.textContent,
                 progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart'),
                 life:sim.traffic.cars.length>0&&sim.foot.people.length>0}
@@ -50,12 +48,10 @@ try{
       const detail=loading.locator('small')
       assert.equal(await detail.innerText(),'Завантажуємо мапу Запоріжжя')
       assert.ok(await detail.isVisible())
-      assert.equal(await loading.locator('li').count(),5)
-      assert.equal(await loading.locator('li.active').innerText(),'Мапа')
       const {x,y,width,height}=await loading.boundingBox()
-      assert.ok(Math.abs(x+width/2-300)<1&&y>180&&y+height<=360)
+      assert.ok(x>0&&x+width<=600&&y>180&&y+height<=360)
       assert.equal(await view.locator('.built').count(),1)
-      assert.ok(!requests.some(url=>/arcgis.com|arrival-(river|avenue)/.test(url)))
+      assert.ok(!requests.some(url=>/arcgis.com|arrival-portrait/.test(url)))
       console.log('Moving aerial before map release',await page.evaluate(()=>performance.now()))
       assert.ok(requests.some(url=>/city-.*bin$/.test(url)))
       assert.ok(requests.some(url=>/tavria\.glb-.*bin$/.test(url)))
@@ -75,9 +71,8 @@ try{
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
-      const {stats,...handoff}=await page.evaluate(()=>window.handoff)
-      assert.match(stats,/Будівель [1-9].*Ділянок доріг [1-9]/)
-      assert.deepEqual(handoff,{done:5,blocks:4,detail:'Готово!',progress:'100%',starter:false,life:true})
+      const handoff=await page.evaluate(()=>window.handoff)
+      assert.deepEqual(handoff,{blocks:4,detail:'Готово!',progress:'100%',starter:false,life:true})
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')
@@ -174,7 +169,7 @@ try{
       city.resolve()
       await page.close()
     }
-    const holdCity=Promise.withResolvers(),downloads=[],blocked=new Set()
+    const holdCity=Promise.withResolvers(),downloads=[]
     const waiting=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
         // A phone must not zoom in, or show a starter street, before the
@@ -193,18 +188,15 @@ try{
           if(!window.landing&&document.querySelector('.aprilView.landing'))window.landing=[window.sim?.stats.frames,
             document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
         }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}))
-        // Neither terrain sheet should be requested on a phone.
-        await p.route('**/arrival-{river,avenue}-*.webp',route=>{
-          blocked.add(route.request().url())
-          return route.fulfill({status:503,body:''})
-        })
       }})
     try{
       const p=waiting.page
       await p.locator('.aprilView .built').first().waitFor()
       assert.equal(await p.locator('#loading canvas').count(),0)
       await p.locator('#loading iframe').waitFor({state:'detached'})
-      assert.equal(blocked.size,0)
+      // Only the picture for this season and orientation.
+      assert.ok(downloads.some(url=>/arrival-/.test(url)))
+      assert.ok(downloads.filter(url=>/arrival-/.test(url)).every(url=>/arrival-winter-portrait-/.test(url)))
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       assert.equal(await p.locator('#loading .loadTrack strong').innerText(),'Завантаження…')
@@ -232,7 +224,7 @@ try{
       holdCity.resolve()
       await waiting.page.close()
     }
-    // A constrained phone uses the same sheets without separate crops or clouds.
+    // A constrained phone uses the same sheets without separate crops.
     const slow=Promise.withResolvers()
     const light=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,
       waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
@@ -242,8 +234,6 @@ try{
     try{
       await light.page.locator('.aprilView.light .built').first().waitFor()
       assert.equal(await light.page.locator('.aprilView i').count(),0)
-      assert.equal(await light.page.evaluate(()=>performance.getEntriesByType('resource')
-        .some(r=>r.name.includes('arrival-clouds'))),false)
     }finally{
       slow.resolve()
       await light.page.close()

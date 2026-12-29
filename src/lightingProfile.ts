@@ -110,25 +110,6 @@ export function lightStops(profile:ReturnType<typeof lightingProfile>){
   return Math.log2(luminance(reflectedLight(profile))/luminance(surveyLight))
 }
 
-// The small flyover renderer starts from colour imagery. Apply the game's
-// relative illumination in display space without loading its scene or HDR sky.
-export function previewLighting(hour:number,weather:string){
-  const profile=lightingProfile(hour,weather)
-  const light=reflectedLight(profile)
-  // The survey already contains daylight. Apply only the change from
-  // clear afternoon light, so the baked colours are not warmed twice.
-  const tint:[number,number,number]=[
-    Math.pow(light.r/surveyLight.r,1/2.2),
-    Math.pow(light.g/surveyLight.g,1/2.2),
-    Math.pow(light.b/surveyLight.b,1/2.2)
-  ]
-  return {
-    hour,weather,tint,day:profile.day,wet:Number(raining(weather)),
-    fog:profile.fogColor.clone().multiply(profile.airTint).convertLinearToSRGB().toArray(),
-    density:weatherFogDensity(1,weather,profile.hazeScale)
-  }
-}
-
 // The landmark contrast correction is local to clear weather. Apply it to
 // the immutable time/weather profile, not the previous frame's values.
 export function clearLighting(profile:ReturnType<typeof lightingProfile>,contrast:number){

@@ -3,7 +3,6 @@ import type {arrivalCamera} from './arrivalCamera.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
-import {icon} from './controlIcons.ts'
 import {telemetry} from './telemetry.ts'
 
 type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
@@ -68,59 +67,25 @@ function showCityProgress(meter:HTMLElement){
 }
 
 const citySteps=[
-  [0,'Мапа','map','Завантажуємо мапу Запоріжжя'],
-  [30,'Моделі','cube','Готуємо моделі й текстури'],
-  [70,'Місто','blocks','Будуємо вулиці й будинки'],
-  [85,'Світло','sun','Налаштовуємо освітлення'],
-  [92,'Старт','play','Малюємо перші кадри']
+  [0,'Завантажуємо мапу Запоріжжя'],
+  [30,'Готуємо моделі й текстури'],
+  [70,'Будуємо вулиці й будинки'],
+  [85,'Налаштовуємо освітлення'],
+  [92,'Малюємо перші кадри']
 ] as const
 const streetSteps=[
-  [0,'Мапа','map','Завантажуємо мапу району'],
-  [40,'Вулиця','blocks','Готуємо стартову вулицю'],
-  [75,'Деталі','cube','Додаємо деталі вулиці'],
-  [90,'Старт','play','Малюємо перші кадри']
+  [0,'Завантажуємо мапу району'],
+  [40,'Готуємо стартову вулицю'],
+  [75,'Додаємо деталі вулиці'],
+  [90,'Малюємо перші кадри']
 ] as const
 
-function showSteps(meter:Element,n:number){
+function showStep(meter:Element,n:number){
   const steps=stage==='street'?streetSteps:citySteps
-  const index=n===100?steps.length:steps.filter(([start])=>n>=start).length-1
+  const index=steps.filter(([start])=>n>=start).length-1
   const detail=meter.querySelector('small')
-  const message=n===100?'Готово!':stage!=='street'&&n>=19&&n<30?'Обробляємо дані мапи':steps[index][3]
+  const message=n===100?'Готово!':stage!=='street'&&n>=19&&n<30?'Обробляємо дані мапи':steps[index][1]
   if(detail&&detail.textContent!==message)detail.textContent=message
-  if(!meter.matches('body>#loading .loadTrack'))return
-  let list=meter.querySelector('ol')
-  if(!list){
-    list=document.createElement('ol')
-    list.setAttribute('aria-hidden','true')
-    meter.append(list)
-  }
-  const key=steps.length+'-'+index
-  if(list.dataset.step===key)return
-  list.dataset.step=key
-  list.replaceChildren(...steps.map(([,name,pic],i)=>{
-    const item=document.createElement('li')
-    item.className=i<index?'done':i===index?'active':''
-    item.innerHTML=icon(i<index?'check':pic)
-    item.append(name)
-    return item
-  }))
-}
-
-function showStat(text:string){
-  const list=document.querySelector('.loadTrack ol')
-  if(!list)return
-  let stat=document.getElementById('loadingStat')
-  if(!stat){
-    stat=document.createElement('div')
-    stat.id='loadingStat'
-    stat.setAttribute('aria-live','off')
-    list.after(stat)
-  }
-  if(stat.textContent!==text)stat.textContent=text
-}
-
-export function mapStats(map:{buildings:unknown[];roads:unknown[]}){
-  showStat('Будівель '+map.buildings.length.toLocaleString('uk-UA')+' · Ділянок доріг '+map.roads.length.toLocaleString('uk-UA'))
 }
 
 function clearWait(){
@@ -154,18 +119,13 @@ function watchWait(){
 }
 
 // A small chunk is activity even when it does not move the whole percentage.
-export function mapBytes(loaded:number,total?:number){
-  if(!document.querySelector('.loadTrack small'))return
-  watchWait()
-  const size=(bytes:number)=>bytes<1000?bytes+' Б':bytes<1e6?Math.floor(bytes/1000)+' КБ':
-    (bytes/1e6).toFixed(1).replace('.',',')+' МБ'
-  showStat('Мапа · '+size(loaded)+(total?' з '+size(total):''))
+export function mapBytes(){
+  if(document.querySelector('.loadTrack small'))watchWait()
 }
 
 export function progress(n:number){
   if(stage!==startup.stage){
     stage=startup.stage;previous=-1
-    document.getElementById('loadingStat')?.remove()
   }
   if(n<=previous)return
   previous=n
@@ -175,7 +135,7 @@ export function progress(n:number){
   const label=document.querySelector('.loadTrack span')
   if(label){
     label.textContent=n+'%'
-    showSteps(label.parentElement!,n)
+    showStep(label.parentElement!,n)
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')

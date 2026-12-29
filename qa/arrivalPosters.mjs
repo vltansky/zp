@@ -1,88 +1,85 @@
-// Run from the repo root when the preview camera, terrain or lighting changes.
-// Pass --posters-only to reuse the existing terrain textures.
+// Run from the repo root when the opening view, the map or the seasons change:
+//   node qa/arrivalPosters.mjs
+// Takes about three minutes without a graphics card.
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import sharp from 'sharp'
 import {withBrowser} from './harness.mjs'
 import {mount} from './mount.mjs'
-import {bakeSurface} from './arrivalSurface.mjs'
-import {cityPayload} from '../cityPayload.mjs'
-import {previewData,sheets,posterScript} from '../aerialPreview.mjs'
+import {arrivalScene} from './arrivalScene.mjs'
+import {arrivalFraming} from '../src/arrivalFraming.ts'
 
+const formats=[['',1440,720,26],['-portrait',810,1080,18]],seasons=['summer','winter']
 await mkdir('dist',{recursive:true})
-// Generate soft cumulus banks once, outside the game. All browser movement is CSS.
-async function clouds(){
-  const width=512,height=320,data=Buffer.alloc(width*height*4)
-  const hash=(x,y)=>{
-    const n=Math.sin(x*127.1+y*311.7)*43758.5453
-    return n-Math.floor(n)
+const data=arrivalScene(),satellite='data:image/jpeg;base64,'+await readFile('assets/satellite.jpg','base64')
+
+// Houses that rise, in four sheets. No two crops on a sheet may touch,
+// since each crop is cut from the sheet as a rectangle.
+function divide(found,width,height,limit){
+  const boxes=new Map()
+  for(const [id,...box] of found.flat()){
+    // Measured at twice the size, like the drawing.
+    const [left,top,right,bottom]=box.slice(0,4).map((v,i)=>i<2?Math.floor(v/2):Math.ceil(v/2)),count=box[4]/4,distance=box[5]
+    const seen=boxes.get(id)
+    boxes.set(id,seen?{left:Math.min(left,seen.left),top:Math.min(top,seen.top),right:Math.max(right,seen.right),
+      bottom:Math.max(bottom,seen.bottom),count:Math.min(count,seen.count),distance}:{left,top,right,bottom,count,distance})
   }
-  const mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t)
-  function noise(x,y){
-    const i=Math.floor(x),j=Math.floor(y)
-    return mix(mix(hash(i,j),hash(i+1,j),x-i),mix(hash(i,j+1),hash(i+1,j+1),x-i),y-j)
+  // Room for the soft edge that scaling adds around a wall.
+  const margin=3,sheets=[[],[],[],[]]
+  const candidates=[...boxes].map(([id,b])=>({id,left:b.left-margin,top:b.top-margin,right:b.right+margin,bottom:b.bottom+margin,
+    count:b.count,distance:b.distance}))
+    .filter(b=>b.left>=0&&b.top>=0&&b.right<=width&&b.bottom<=height&&b.right-b.left>14&&b.bottom-b.top>11&&b.count>70)
+    .sort((a,b)=>b.count-a.count)
+  for(const box of candidates){
+    const free=sheets.filter(sheet=>sheet.length<limit&&sheet.every(o=>
+      o.right<=box.left||o.left>=box.right||o.bottom<=box.top||o.top>=box.bottom))
+    free.sort((a,b)=>a.length-b.length)[0]?.push(box)
   }
-  const field=(x,y)=>{
-    let sum=0
-    for(let i=0;i<6;i++)sum+=noise(x*2**i/86+9,y*2**i/58+7)*.53**i
-    return Math.max(0,Math.min(1,(sum-1.16)*2.3))
-  }
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const offset=(x+y*width)*4
-    const cloud=field(x,y),shadow=field(x-9,y-15)*(1-cloud)
-    const tone=cloud>0?255:44
-    data.set([tone,tone,cloud>0?250:65,Math.round(cloud>0?cloud*132:shadow*41)],offset)
-  }
-  await sharp(data,{raw:{width,height,channels:4}}).blur(1.1).resize(384).webp({quality:55,alphaQuality:50}).toFile('assets/arrival-clouds.webp')
+  return sheets.map(sheet=>sheet.sort((a,b)=>a.distance-b.distance))
 }
-await clouds()
+
 await withBrowser(async browser=>{
-  const {page,errors}=await mount(browser,'',{css:false,query:'',html:'<div id="loading"></div>'})
-  const webp=async(src,x,y,w,h,quality,size=w)=>page.evaluate(async({src,x,y,w,h,quality,size})=>{
-    const image=new Image()
-    image.src=src
-    await image.decode()
-    const canvas=document.createElement('canvas')
-    canvas.width=size;canvas.height=h*size/w
-    canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height)
-    return canvas.toDataURL('image/webp',quality).split(',')[1]
-  },{src,x,y,w,h,quality,size})
-  if(!process.argv.includes('--posters-only')){
-    const photo=await readFile('assets/satellite.jpg','base64')
-    const crop=await webp('data:image/jpeg;base64,'+photo,26,2,448,448,.76,304)
-    await writeFile('assets/arrival-survey.webp',Buffer.from(crop,'base64'))
-    const payload=cityPayload(),data=previewData(payload)
-    for(const sheet of sheets){
-      const image=await page.evaluate(bakeSurface,{sheet,data,satellite:'data:image/jpeg;base64,'+photo})
-      await writeFile('assets/'+sheet[0]+'.webp',Buffer.from(image,'base64'))
-    }
-  }
-  await page.addScriptTag({content:posterScript()})
+  const stages=await Promise.all(seasons.map(async season=>{
+    const {page,errors}=await mount(browser,`import {arrivalStage} from './qa/arrivalRender.js'
+      window.prepare=async(...input)=>{window.stage=await arrivalStage(...input)}`,{css:false,query:'',html:'<body></body>'})
+    await page.evaluate(input=>window.prepare(...input),[data,season,satellite,arrivalFraming])
+    return {season,page,errors}
+  }))
   const layouts=[]
-  for(const [name,width,height] of [['arrival',1440,720],['arrival-portrait',810,1080]]){
-    const sheets=await page.evaluate(async({width,height})=>{
-      const canvas=Object.assign(document.createElement('canvas'),{width,height})
-      const {sheets,render}=await window.bake(canvas)
-      window.renderStage=render
-      return sheets
-    },{width,height})
-    layouts.push({width,height,sheets})
-    console.log(sheets.map(sheet=>sheet.length))
-    let previous
-    for(let stage=0;stage<=4;stage++){
-      const png=await page.evaluate(stage=>window.renderStage(stage),stage)
-      const raw={width,height,channels:4}
-      const pixels=await sharp(Buffer.from(png,'base64')).ensureAlpha().raw().toBuffer()
-      const layer=Buffer.from(pixels)
-      if(previous)for(let i=0;i<pixels.length;i+=4){
-        if(pixels.readUInt32LE(i)===previous.readUInt32LE(i))layer.writeUInt32LE(0,i)
+  for(const [suffix,width,height,limit] of formats){
+    const found=[]
+    for(const {page} of stages)found.push(await page.evaluate(size=>window.stage.visible(...size),[2*width,2*height]))
+    const sheets=divide(found,width,height,limit),ids=sheets.map(sheet=>sheet.map(b=>b.id))
+    const crops=sheets.map(sheet=>sheet.map(b=>[b.left,b.top,b.right-b.left,b.bottom-b.top]))
+    layouts.push({width,height,sheets:crops})
+    console.log(suffix||'landscape',ids.map(sheet=>sheet.length))
+    await Promise.all(stages.map(async({season,page})=>{
+      const name='arrival'+(season==='winter'?'-winter':'')+suffix,raw={width,height,channels:4}
+      let previous,total=0
+      for(let stage=0;stage<=4;stage++){
+        const png=await page.evaluate(input=>window.stage.render(...input),[2*width,2*height,ids,stage])
+        const pixels=await sharp(Buffer.from(png,'base64')).resize(width,height,{kernel:'cubic'}).ensureAlpha().raw().toBuffer()
+        let layer=pixels,stray=0
+        if(previous){
+          layer=Buffer.alloc(pixels.length)
+          const cut=new Uint8Array(width*height)
+          for(const [left,top,w,h] of crops[stage-1])for(let y=top;y<top+h;y++)cut.fill(1,y*width+left,y*width+left+w)
+          for(let i=0;i<cut.length;i++){
+            if(pixels.readUInt32LE(4*i)===previous.readUInt32LE(4*i))continue
+            if(cut[i])pixels.copy(layer,4*i,4*i,4*i+4)
+            else stray++
+          }
+        }
+        const out='assets/'+name+(stage?'-'+stage:'')+'.webp'
+        const {size}=await sharp(layer,{raw}).webp({quality:stage?74:72,effort:6}).toFile(out)
+        total+=size
+        console.log(out,Math.round(size/1024)+' KB',stray?stray+' pixels changed outside the crops':'')
+        previous=pixels
       }
-      const out='assets/'+name+(stage?'-'+stage:'')+'.webp'
-      await sharp(layer,{raw}).webp({quality:72}).toFile(out)
-      console.log(out)
-      previous=pixels
-    }
-    await sharp(previous,{raw:{width,height,channels:4}}).resize(720).png().toFile('dist/'+name+'-complete.png')
+      console.log(name,Math.round(total/1024)+' KB')
+      await sharp(previous,{raw}).png().toFile('dist/'+name+'-complete.png')
+    }))
   }
   await writeFile('assets/arrival-layout.json',JSON.stringify(layouts)+'\n')
+  const errors=stages.flatMap(s=>s.errors)
   if(errors.length)throw Error(errors.join('\n'))
 })

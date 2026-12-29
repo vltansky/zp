@@ -51,7 +51,7 @@ try{
       assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),true)
       assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
-      assert.ok(!loaded.some(([path])=>/arrival-(river|avenue)-/.test(path)))
+      assert.ok(!loaded.some(([path])=>/arrival-portrait-/.test(path)))
       const start=Date.now()
       if(name==='desktop')await page.mouse.move(300,300)
       else await page.touchscreen.tap(195,420)

@@ -1,4 +1,4 @@
-import {startup,progress,mapStats} from './startup.ts'
+import {startup,progress} from './startup.ts'
 import {World} from './geography.ts'
 import {takeSurvey} from './streamSurvey.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -17,7 +17,6 @@ export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:b
     groundQueue.start(bytes)
     if(gentle)await resumeLater()
     const {green2016,...survey}=await input
-    if(startup.stage!=='street')mapStats(survey)
     progress(23)
     const world=gentle?await World.background(survey):new World(survey)
     progress(27)

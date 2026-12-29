@@ -10,7 +10,7 @@ import rooms from '../assets/window_rooms.webp'
 import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
 import {directStart,openingId} from './menu.ts'
-import {startup,progress,mapBytes,mapStats,failed,openingInput} from './startup.ts'
+import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 import {again,patientFetch} from './retry.ts'
@@ -27,7 +27,7 @@ function visibleMap(to:number){
 async function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
   const bytes=await cachedMap(url,download)
-  if(visibleMap(to))mapBytes(bytes.length)
+  if(visibleMap(to))mapBytes()
   progress(to)
   return bytes
 }
@@ -53,7 +53,7 @@ async function downloadMap(url:string,from:number,to:number){
         loaded+=chunk.length
         const now=performance.now()
         if(visibleMap(to)&&now-lastUpdate>=200){
-          mapBytes(loaded,length>=loaded?length:undefined)
+          mapBytes()
           lastUpdate=now
         }
         if(length>0)progress(Math.min(to-1,from+Math.floor((to-from)*loaded/length)))
@@ -140,7 +140,6 @@ async function launch(){
       const pack=fetchMap(street,5,40).then(decodeSurvey)
       const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
-      mapStats(city)
       progress(50)
       await module.firstDrive(city,input,prepareCity,local&&ground?{...local,ground,walking:!!linked}:undefined)
       played()

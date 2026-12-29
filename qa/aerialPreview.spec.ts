@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {gunzipSync} from 'node:zlib'
 import sharp from 'sharp'
-import {previewData,previewScript,sheets} from '../aerialPreview.mjs'
+import {previewScript} from '../aerialPreview.mjs'
+import {arrivalScene} from './arrivalScene.mjs'
 import {arrivalFraming} from '../src/arrivalFraming.ts'
 import {cityPayload} from './sharedPayload.ts'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
-import {shoreline} from '../src/shoreline.ts'
 import {Player} from '../src/motion.ts'
 import {pickSeason} from '../src/season.ts'
 
@@ -21,94 +21,24 @@ function dimensions(bytes:Buffer){
 }
 
 const payload=cityPayload()
-test('aerial destination matches the starter lane and includes the river, terrain and solid roofs',()=>{
-  const d=previewData(payload)
+test('the pictures look along the starter lane from the car the player gets',()=>{
+  const scene=arrivalScene(payload)
   const w=new World(JSON.parse(gunzipSync(openingCity(Buffer.from(payload,'base64')))))
   const player=new Player(w)
   player.place(w.city.places[0])
   assert.ok(player.toggle('opening'))
-  assert.deepEqual(d.pose,[player.x,player.y,player.z,player.yaw])
-  // The upper corners of the landscape poster see far beyond the car.
-  // Check both crops against the baked terrain, including lower ground.
-  const {height,tilt,lens}=arrivalFraming
-  const [cx,cy,cz,yaw]=d.pose
-  const setback=height*Math.tan(tilt)
-  for(const aspect of [2,.75])for(const y of [-1,1])for(const side of [-1,1]){
-    const depth=(height+cy-Math.min(...d.hills)/2)/(Math.cos(tilt)-y*Math.sin(tilt)/lens)
-    const ahead=depth*(Math.sin(tilt)+y*Math.cos(tilt)/lens)-setback
-    const lateral=side*depth*aspect/lens
-    const x=cx+Math.sin(yaw)*ahead+Math.cos(yaw)*lateral
-    const z=cz-Math.cos(yaw)*ahead+Math.sin(yaw)*lateral
-    assert.ok(x>d.x0&&x<d.x0+d.size&&z>d.z0&&z<d.z0+d.size,'terrain covers '+[x,z])
-  }
-  // Follow the island, the mapped dam crest and both halves of Sobornyi in order.
-  const marks=[[-2620,-790],[-1974,-2203],[-1629,-2099],[-1410,-1797],[-1120,-1450],[-692,-1100],[-295,-774]]
-  const views=d.route.map(([time,x,z,h,angle,tilt],i)=>{
-    assert.ok(!i||time>d.route[i-1][0])
-    assert.ok(x>d.x0&&x<d.x0+d.size&&z>d.z0&&z<d.z0+d.size)
-    const reach=h*Math.tan(tilt)
-    return [x+reach*Math.sin(angle),z-reach*Math.cos(angle)]
-  })
-  const [sx,sz]=views[0], [ex,ez]=views.at(-1)!
-  assert.ok(Math.hypot(sx-marks[0][0],sz-marks[0][1])<30)
-  assert.ok(Math.hypot(ex-player.x,ez-player.z)<.01)
-  let index=0
-  for(const [,x,z] of d.route.slice(0,-1)){
-    const [a,b]=marks[index]
-    if(Math.hypot(x-a,z-b)<(index===0?350:65))index++
-  }
-  assert.equal(index,marks.length)
-  const [ax,az]=w.city.places[0].p
-  assert.ok(Math.hypot(ex-ax,ez-az)<25)
-  assert.ok(d.route.at(-1)[0]>=14&&d.route.at(-1)[3]>=150)
-  assert.equal(d.areas.filter(([type])=>type==='pier').length,48)
-  assert.equal(d.hills.length,(d.n+1)**2)
-  assert.ok(d.hills.every(Number.isFinite))
-  assert.ok(d.areas.some(([type,p])=>type==='water'&&p.length>100))
-  assert.ok(d.crossings.length>0&&d.crossings.every(c=>c.every(Number.isFinite)))
-  for(const encoded of [d.survey,d.foliage])assert.equal(Buffer.from(encoded,'base64').toString('ascii',8,12),'WEBP')
-  assert.ok(d.buildings.length>1000)
-  for(const [height,,outline,roof] of d.buildings){
-    assert.ok(height>0)
-    assert.ok(roof.length>=3&&roof.length%3===0)
-    assert.ok(roof.every(i=>i>=0&&2*i<outline.length))
-  }
-})
-
-test('the flight covers mapped paths and detail textures along the whole route',()=>{
-  const d=previewData(payload)
-  const city=JSON.parse(gunzipSync(Buffer.from(payload,'base64')))
-  const water=city.areas.filter(a=>a.type==='water').map(shoreline)
-  for(const [i,j,code] of d.trees){
-    const bytes=Buffer.from(code,'base64')
-    assert.equal(bytes.length%3,0)
-    for(let k=0;k<bytes.length;k+=3){
-      const x=i*128+bytes[k]*.5+.25,z=j*128+bytes[k+1]*.5+.25
-      assert.ok(!water.some(hit=>hit(x,z)),'tree in water at '+[x,z])
-    }
-  }
-  const packed=new Set(d.roads.map(([,,p])=>p.join(',')))
-  for(const [,x,z,h,angle,tilt] of d.route){
-    const u=x+h*Math.tan(tilt)*Math.sin(angle),v=z-h*Math.tan(tilt)*Math.cos(angle)
-    assert.ok(sheets.some(([,a,b,size])=>Math.max(Math.abs((u-a)/size-.5),Math.abs((v-b)/size-.5))<.43))
-    for(const {p,id} of city.roads){
-      if(!p.some(([a,b])=>Math.hypot(x-a,z-b)<400))continue
-      assert.ok(packed.has(p.flat().map(t=>Math.round(t*4)/4).join(',')),'missing road '+id)
-    }
-  }
-  assert.equal(d.runway.length,48)
-  assert.ok(d.runway.flat().every(Number.isFinite))
-  let total=0
-  for(const [name,,,,res] of sheets){
-    const bytes=readFileSync(new URL('../assets/'+name+'.webp',import.meta.url))
-    assert.deepEqual(dimensions(bytes),[res,res])
-    total+=bytes.length
-  }
-  assert.ok(total<2*1024*1024)
+  assert.deepEqual(scene.pose,[player.x,player.z,player.yaw])
+  assert.equal(scene.towers.length,2)
+  assert.ok(scene.buildings.length>1000)
+  assert.ok(scene.areas.some(([type,[p]])=>type==='water'&&p.length>100))
+  // The horizon stays in the upper part of the frame.
+  const {height,tilt,shift,lens}=arrivalFraming
+  const horizon=lens/Math.tan(tilt)-shift
+  assert.ok(horizon>.4&&horizon<.9,'horizon at '+horizon)
 })
 
 test('both posters retain the cover aspect ratios and photographic detail',async()=>{
-  for(const [file,aspect] of [['arrival',2],['arrival-portrait',.75]]){
+  for(const [file,aspect] of [['arrival',2],['arrival-portrait',.75],['arrival-winter',2],['arrival-winter-portrait',.75]] as const){
     const bytes=readFileSync(new URL('../assets/'+file+'.webp',import.meta.url))
     const [width,height]=dimensions(bytes)
     assert.equal(width/height,aspect)
@@ -157,16 +87,16 @@ test('the opening district supports moving traffic before the full map arrives',
 })
 
 test('the opening uses four light building layers per orientation and no second renderer',async()=>{
-  assert.doesNotMatch(previewScript(),/canvas|Worker|webgl|arrival-river|arrival-avenue/i)
+  assert.doesNotMatch(previewScript(),/canvas|Worker|webgl/i)
   const layouts=JSON.parse(readFileSync(new URL('../assets/arrival-layout.json',import.meta.url),'utf8'))
-  for(const [orientation,name] of ['arrival','arrival-portrait'].entries()){
-    const {width,height,sheets}=layouts[orientation]
+  for(const [index,name] of ['arrival','arrival-portrait','arrival-winter','arrival-winter-portrait'].entries()){
+    const {width,height,sheets}=layouts[index%2]
     assert.equal(sheets.length,4)
     assert.ok(sheets.flat().length>=50)
     const read=(suffix:string)=>readFileSync(new URL('../assets/'+name+suffix+'.webp',import.meta.url))
     const base=read('')
     assert.deepEqual(dimensions(base),[width,height])
-    let total=base.length+readFileSync(new URL('../assets/arrival-clouds.webp',import.meta.url)).length
+    let total=base.length
     for(let i=1;i<=4;i++){
       const layer=read('-'+i)
       total+=layer.length
