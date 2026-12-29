@@ -146,8 +146,7 @@ await withBrowser(async browser=>{
   assert.ok(report.records>0&&report.tiles>0)
   assert.equal(report.records,report.loaded)
   assert.ok(report.placed>0&&report.vehicles>0)
-  // Same reviewed exceptions as the platform placement test in stops.spec.ts.
-  assert.deepEqual(report.unplaced,[1461011200,1735563374,3901484928,13153140565,13252537198,13690495080,13690495083,13695258539].map(id=>'stop/'+id).sort())
+  assert.deepEqual(report.unplaced,[])
   assert.equal(report.lost,false)
   assert.deepEqual(report.failed,[])
   assert.deepEqual(errors,[])
