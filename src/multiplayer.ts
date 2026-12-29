@@ -524,7 +524,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       guests.length=count
       crowd.guests(guests)
-      if(hosting&&now-lastNpc>=200){
+      // Pausing stops the local simulation. Let followers time out their host
+      // and resume local traffic without dropping the player's connection.
+      if(hosting&&!ui.paused&&now-lastNpc>=200){
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)

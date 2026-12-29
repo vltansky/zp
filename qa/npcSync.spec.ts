@@ -176,3 +176,28 @@ test('a delayed snapshot and its catch-up burst neither freeze nor launch moving
   mirror.frame(.5,2300)
   assert.ok(Math.abs(traffic.cars[0].x-15)<.01)
 })
+
+test('a repeated position overrides stale speed until that vehicle moves again',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  const rows=Array.from({length:6},(_,i)=>car(i+1,10*i))
+  const send=(seq:number,ms:number)=>{
+    const packet=snapshot(sim(rows),crowd(),12,seq)
+    // Exercise every vehicle kind in the wire layout, including both bus sizes.
+    packet.cars.forEach((row,i)=>{row[7]=i;row[8]=i===5?-1031:1})
+    mirror.receive('host',packet,ms)
+    mirror.follow('host')
+  }
+  for(let ms=0;ms<1200;ms+=10){
+    if(ms%200===0)send(1+ms/200,ms)
+    mirror.frame(.01,ms)
+    for(const [i,c] of traffic.cars.entries()){
+      assert.equal(c.x,10*i,'no forward drift or backward correction')
+      assert.equal(c.metres,0,'stationary wheels')
+    }
+  }
+  rows[1].z+=1.6;rows[1].u=0;rows[1].v=1
+  send(7,1200)
+  mirror.frame(.1,1350)
+  assert.ok(traffic.cars[1].z>rows[1].z,'movement on either axis restores prediction')
+  assert.equal(traffic.cars[0].x,0,'the other lane stays still')
+})

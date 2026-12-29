@@ -112,9 +112,13 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
         t={item,sample}
         cars.set(key,t)
       }
+      // Older hosts can repeat a frozen position with the last driving speed.
+      // Require two distinct wire positions before advancing the car or its wheels.
+      const moved=x!==t.sample.x||z!==t.sample.z
       t.sample=sample
       const c=t.item
-      c.speed=Math.max(0,speed);c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
+      c.speed=moved?Math.max(0,speed):0
+      c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
       c.braking=!!(flags&1);c.curvature=curvature;c.sweep=sweep
       c.service=service(kind,line,door,flags,c.service)
     }
