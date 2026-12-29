@@ -510,6 +510,16 @@ export function facadeWalls(s:WallScope){
       const weather=seed%3
       if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
     }
+    const endDoor=civic&&building.entrances?.some(([x,z])=>x===end[0]&&z===end[1])
+    // At a shallow inward bend the previous wall can cover the left jamb.
+    // Measure its projection one metre from the axis (half the surround),
+    // allowing for the 56 mm plinth strip and 9 mm of clearance.
+    let extension=0
+    if(civic&&mapped&&entrances.includes(0)){
+      const [px,pz]=ring[(edge+ring.length-1)%ring.length]
+      const dx=f.x-px,dz=f.z-pz,run=dx*f.u+dz*f.v,out=dx*f.v-dz*f.u
+      if(out>0&&run>2*out)extension=Math.max(0,(out+.065*Math.hypot(dx,dz))/run-.17)
+    }
     const school=id===47497166||!!civic||schoolBlock
     // The middle row at Alef is the scale reference for standard classroom
     // wings. Keep authored setbacks, doors, universities and short returns.
@@ -591,6 +601,7 @@ export function facadeWalls(s:WallScope){
         !schoolBlock&&id!==gorobchikBuilding&&id!==academy226&&facadeEntry(col,i,edge,ring)&&(!profile||quarterColors.has(id)||id===118587485||id===118587612)&&
         clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked,s.wet))
       const entryX=archiveDoors?plannedEntry??x:slot?x:paired??plannedEntry??x
+      const extra=entryX===0?extension:0
       const stair=apartment&&door&&entryX>1.32&&entryX<w-1.32&&
         !(shops??measured)?.some(s=>Math.abs(entryX-s.center)<s.width/2+1.36)
       if(!gate&&ornate&&faces&&apartment&&!stair)f.box(x,y+rise+.26,bay,.12,.13,.145,0xe0d6c4)
@@ -685,8 +696,8 @@ export function facadeWalls(s:WallScope){
         }
         if(door&&j===0&&mapped&&lod===2&&!archiveRear){
           const ground=elevation(f.x+f.u*entryX,f.z+f.v*entryX)
-          f.panel(entryX,ground+.08,1.81,2.37,.137,0x817761)
-          f.pane(entryX,ground+.14,1.6,2.23,.19,idx%2+12)
+          f.panel(entryX,ground+.08,1.81,2.37,.137+extra,0x817761)
+          f.pane(entryX,ground+.14,1.6,2.23,.19+extra,idx%2+12)
           continue
         }
         if(door&&j===0&&(lod<2||raised||archiveRear&&mapped)&&(mapped||faces||stair||residentialBay||schoolNumber)){
@@ -696,7 +707,7 @@ export function facadeWalls(s:WallScope){
           const form=stair?porchForm(id,levels,!!posts):undefined
           if(archiveRear&&id===sobornyi186a)mayakovskyYardDoor(f,entryX,ground,lod)
           else if(schoolBlock)schoolDoor(f,entryX,ground,1.8,0xe1dfd0,2)
-          else entry(f,entryX,ground,1.6,idx,form,faces)
+          else entry(f,entryX,ground,1.6,idx,form,faces,extra)
           if(id===354865192&&streetRow){
             f.box(entryX,ground+2.67,3.56,.47,1.27,1.31,0x345152)
             f.text('ГУРТОЖИТОК №2',entryX,ground+2.74,.31,1.294,0xf0e5ce)
@@ -711,7 +722,12 @@ export function facadeWalls(s:WallScope){
           if(faces&&form)porchTrim(f,entryX,ground,idx,form)
           continue
         }
-        const width=plainBlock?blockWindow(index,seed,bay,hasBalcony,ornate):Math.min(bay*(classroom?.65:.7),school?2.44:ornate||profile?1.86:1.57)
+        const fullWidth=plainBlock?blockWindow(index,seed,bay,hasBalcony,ornate):Math.min(bay*(classroom?.65:.7),school?2.44:ornate||profile?1.86:1.57)
+        // A mapped door on the next wall owns its whole canopy. Trim
+        // the last wide civic window at the jamb, keeping its other edge.
+        const trim=!j&&endDoor?Math.max(0,x+fullWidth/2+1.28-w):0
+        const width=fullWidth-trim,windowX=x-trim/2
+        if(trim&&width<.65)continue
         const nominal=raisedCellar&&!j?y+1.625:floor+rise*(college?.423:.33)
         // A surveyed entrance may sit between bays. On a slope its
         // lintel can also reach the next row. Preserve the window head.
@@ -738,7 +754,7 @@ export function facadeWalls(s:WallScope){
         // falls below depth precision. Give distant panes a dark reveal.
         if(lod===2&&a[0]>2060&&a[0]<3640&&a[1]>1200&&a[1]<2350){
           // Dark rooms, drawn curtains and blinds, each darker under its lintel.
-          f.panel(x,sill,width,wh,.52,pick([0x23292d,0x2f363a,0x3a4247,0x2b2b29,0x474f54,0x6c675b,0x7a7466,0x5b4a3e],idx*11+j),undefined,undefined,1.35)
+          f.panel(windowX,sill,width,wh,.52,pick([0x23292d,0x2f363a,0x3a4247,0x2b2b29,0x474f54,0x6c675b,0x7a7466,0x5b4a3e],idx*11+j),undefined,undefined,1.35)
           continue
         }
         // The balcony owns its opening. A regular wall window behind
@@ -759,11 +775,11 @@ export function facadeWalls(s:WallScope){
         }
         const pane=regularGrid?apartmentPane(seed,index,j):idx
         const windowSeed=school?1+3*(idx%4):plainBlock?sashFor(pane,width):pane
-        opening(f,x,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
+        opening(f,windowX,sill,width,wh,windowSeed,faces&&!!profile&&!family,residentialBay&&!gate?'inset':'window')
         if(family)yardWindow(f,family,x,sill,width,wh,idx,j,lod)
         if(frontage&&faces&&heritage[4]!=='block')historicLintel(f,id,x,sill,width,wh)
         if(faces&&classroom){
-          classroomFrame(f,x,sill,width,wh,!!profile)
+          classroomFrame(f,windowX,sill,width,wh,!!profile)
           if(id===379096451){
             f.box(x,sill+wh+.025,width+.27,.13,.158,.175,0xd7c9ae)
             f.box(x,sill-.14,width+.37,.085,.154,.17,0xafa28a)

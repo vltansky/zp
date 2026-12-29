@@ -30,8 +30,8 @@ if(!ids.length||ids.length!==selected.size||ids.some(id=>!Number.isSafeInteger(i
 
 const hooks=new Map([
   ['buildings.ts',[/^    facadeWalls\(\{/gm,'    globalThis.rec.shared=true;facadeWalls({']],
-  ['facadeWalls.ts',[/else entry\(f,entryX,ground,1\.6,idx,form,faces\)/g,
-    'else {globalThis.rec.sides.push([f.u,f.v,f.x+f.u*entryX,f.z+f.v*entryX]);entry(f,entryX,ground,1.6,idx,form,faces)}']],
+  ['facadeWalls.ts',[/else entry\(f,entryX,ground,1\.6,idx,form,faces,extra\)/g,
+    'else {globalThis.rec.sides.push([f.u,f.v,f.x+f.u*entryX,f.z+f.v*entryX]);entry(f,entryX,ground,1.6,idx,form,faces,extra)}']],
   ['balcony.ts',[/^  const enclosed=finish.*$/gm,'$&\n globalThis.rec.balcony_sites.push([f.u,f.v,f.x+x*f.u,f.z+x*f.v,y,enclosed]);globalThis.rec.bal++;if(finish)globalThis.rec.finish++;']],
   ['porchRoof.ts',[/^export function porchRoof.*\{$/gm,'$&\n globalThis.rec.forms.push(form);']]
 ])
@@ -98,9 +98,9 @@ const plugin={name:'measure',setup(bundle){
       });`)
     }
     if(openings&&file==='facadeWalls.ts'){
-      const call='        opening(f,x,sill,width,wh,windowSeed,'
+      const call='        opening(f,windowX,sill,width,wh,windowSeed,'
       if(source.split(call).length!==2) throw Error('Review changed opening hook')
-      const measure='globalThis.rec.opening_sites.push([edge,j+1,f.x+x*f.u,f.z+x*f.v,sill,width,wh]);'
+      const measure='globalThis.rec.opening_sites.push([edge,j+1,f.x+windowX*f.u,f.z+windowX*f.v,sill,width,wh]);'
       source=source.replace(call,measure+'\n'+call)
     }
     if(source.match(pattern)?.length!==1) throw Error('Review changed measurement hook in '+file)

@@ -100,3 +100,23 @@ test('an inferred entrance near the pier needs dry clearance beyond its last ste
   assert.ok(!clearThreshold(...bay,blocked,(a,c)=>world.wet(a,c)))
   assert.ok(clearThreshold(...bay,blocked,()=>false))
 })
+
+test('oblique walls leave shared entrance vertices to the following wall',()=>{
+  let checked=0
+  for(const b of surveyWorld.city.buildings){
+    if(!b.entrances?.length)continue
+    const ring=clockwise(b.p)
+    for(const [i,point] of ring.entries()){
+      if(!b.entrances.some(([x,z])=>x===point[0]&&z===point[1]))continue
+      const offsets=([x,z]:Point,[a,c]:Point)=>{
+        const length=Math.hypot(a-x,c-z)
+        return entryOffsets({x,z,u:(a-x)/length,v:(c-z)/length,length},[point])
+      }
+      assert.deepEqual(offsets(ring[(i+ring.length-1)%ring.length],point),[],String(b.id))
+      const start=offsets(point,ring[(i+1)%ring.length])
+      assert.ok(start.length===1&&start[0]===0,String(b.id))
+      checked++
+    }
+  }
+  assert.ok(checked>=5)
+})

@@ -78,15 +78,15 @@ export function balcony(f:Face,x:number,y:number,width:number,seed:number,detail
   }
   f.box(x,y+.96,width,.06,1.04,.13,0x4b4542,true)
 }
-export function entry(f:Face,x:number,y:number,w:number,seed:number,form:PorchForm|undefined,near:boolean){
+export function entry(f:Face,x:number,y:number,w:number,seed:number,form:PorchForm|undefined,near:boolean,extra=0){
   markDoor(f,form?'stair':'door',x,y)
   const tint=form==='panel'||form==='recess'?0x658481:0x988e7d
   f.box(x,y-.54,w+.59,.67,.93,.98,form?0x6c6358:0x8f8983)
   f.box(x,y-.62,w+.8,.61,1.15,1.19,form?0x766d62:0x9c9389)
-  f.box(x,y+.12,w+.4,2.34,.17,.18,tint)
-  if(!form||!near)f.pane(x,y+.14,w,2.23,.19,seed%2+12)
+  f.box(x,y+.12,w+.4,2.34,.17+extra,.18+extra,tint)
+  if(!form||!near)f.pane(x,y+.14,w,2.23,.19+extra,seed%2+12)
   if(form)porchRoof(f,x,y,form,seed,near)
   else f.box(x,y+2.48,w+.79,.13,1.25,1.29,0x706b61)
-  if(!form)f.box(x+w*.56,y+1.31,.134,.252,.21,.11,0x373932)
+  if(!form)f.box(x+w*.56,y+1.31,.134,.252,.21+extra,.11,0x373932)
   if(form&&near)residentialEntryDetails(f,x,y,w,seed,form)
 }

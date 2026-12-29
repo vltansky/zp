@@ -48,7 +48,8 @@ export function clearThreshold(x:number,z:number,u:number,v:number,blocked?:(x:n
 export function entryOffsets(f:{x:number;z:number;u:number;v:number;length:number},openings?:Point[]){
   return (openings??[]).flatMap(([x,z])=>{
     const u=(x-f.x)*f.u+(z-f.z)*f.v
-    return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<f.length?[u]:[]
+    // An oblique endpoint can project a few ulps short of the wall length.
+    return Math.abs((x-f.x)*f.v-(z-f.z)*f.u)<.29&&u>=0&&u<f.length-1e-9?[u]:[]
   })
 }
 
