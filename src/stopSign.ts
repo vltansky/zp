@@ -61,6 +61,7 @@ export function paintStopSign(g:CanvasRenderingContext2D,sign:ReturnType<typeof 
   g.fillRect(157,y+41,4,5)
 
   if(dense)g.restore()
+  g.fillStyle=white
   const lines=rows(sign.name)
   g.textAlign='center';g.textBaseline='middle'
   const namesEnd=dense?142:(sign.buses.length||sign.electric.length)?212:248

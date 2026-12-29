@@ -8,7 +8,7 @@ import {apron,shelterSize} from '../src/platforms.ts'
 import {stopWalks,clearFootway} from '../src/stopWalks.ts'
 import {earthShoulder} from '../src/stopPlan.ts'
 import {pavilionWalls,stopFixtures} from '../src/stopFixtures.ts'
-import {stopSign} from '../src/stopSign.ts'
+import {paintStopSign,stopSign} from '../src/stopSign.ts'
 import {supports} from '../src/platforms.ts'
 import {post} from '../src/restaurantCourt.ts'
 import {detailBlocked,frame} from '../src/mapDetail.ts'
@@ -218,6 +218,26 @@ test('stop signs use only direct bus memberships and never borrow a nearby route
   assert.equal(sign(9797877296).name,'')
   assert.equal(sign(9797877296).buses.length,0)
   for(const s of signs)assert.equal(new Set(s.buses).size,s.buses.length)
+})
+
+test('dense and sparse signs use light names on blue and dark routes on paper',()=>{
+  // A compressed pictogram saves and restores the current fill along with its scale.
+  const stack:string[]=[],text=new Map<string,string>()
+  const g={
+    fillStyle:'',
+    save(){stack.push(this.fillStyle)},restore(){this.fillStyle=stack.pop()!},
+    createLinearGradient:()=>({addColorStop(){}}),scale(){},beginPath(){},roundRect(){},
+    fill(){},fillRect(){},arc(){},moveTo(){},lineTo(){},stroke(){},
+    fillText(label:string){text.set(label,this.fillStyle)}
+  }
+  for(const count of [6,7]){
+    const buses=Array.from({length:count},(_,i)=>String(i+1))
+    text.clear()
+    paintStopSign(g as unknown as CanvasRenderingContext2D,{name:'Майдан Вернадського',trolley:true,buses,electric:[]})
+    assert.equal(text.get('Майдан'),'#f2f0e4')
+    assert.equal(text.get('Вернадського'),'#f2f0e4')
+    assert.equal([...text].find(([label])=>label.includes('1'))?.[1],'#181e24')
+  }
 })
 
 test('a standalone sign by a dirt road does not create a concrete waiting island',()=>{
