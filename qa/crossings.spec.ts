@@ -75,3 +75,44 @@ test('wide paired crossings at city hall repeat the sign on the island facing th
   assert.equal(pair[0].yaw,pair[1].yaw)
   assert.ok(Math.hypot(pair[1].x-pair[0].x,pair[1].z-pair[0].z)>11)
 })
+
+test('steep zebras follow the mapped path at every surveyed kerb regardless of edge order',()=>{
+  const surveyed=new Map([[10196394985,1114818794],[13235004848,1442414630],
+    [8274964637,890252881],[13239089604,1442830745],[14040174082,155025201]])
+  const steep=new Set<number>()
+  for(const cell of world.cells.values())for(const c of cell.crossings)
+    if(1/Math.hypot(1,c.skew)<.83)steep.add(c.id!)
+  assert.deepEqual(steep,new Set(surveyed.keys()))
+  // Include the opposite carriageway with its existing gentler angle.
+  surveyed.set(14040174084,155025201)
+  for(const [id,way] of surveyed){
+    const node=nodes.find(o=>o.node===id)!
+    const {edge,q,cell}=world.street(...node.p,false,true)
+    const c=cell.crossings.find(o=>o.id===id)!
+    assert.equal(c.paint,'zebra')
+    assert.equal(c.skew,crossing(node,q,edge!,[...cell.edges].reverse()).skew)
+    const path=city.roads.find(r=>r.id===way)!
+    for(const sign of [-1,1]){
+      const side=sign*c.half
+      const x=q[0]+side*(c.dx*c.skew-c.dz),z=q[1]+side*(c.dz*c.skew+c.dx)
+      // On Karpenka-Karoho the mapped path stops at the road centre.
+      if(id===14040174082&&sign===1)continue
+      assert.ok(path.p.slice(1).some((b,i)=>distance([x,z],nearest(x,z,path.p[i],b))<.5),String(id))
+    }
+  }
+})
+
+test('oblique footways need a full crossing or an opposing carriageway, never a sidewalk',()=>{
+  const node=nodes.find(o=>o.node===14040174082)!
+  const {edge,q,cell}=world.street(...node.p,false,true)
+  const path=cell.edges.find(e=>e.r.id===155025201&&distance(node.p,nearest(...node.p,e.a,e.b))<.1)!
+  const other=cell.edges.filter(e=>e.r.id===1006421135)
+  assert.equal(crossing(node,q,edge!,[path]).skew,0)
+  assert.equal(crossing(node,q,edge!,[...other,{...path,r:{...path.r,footway:'sidewalk'}}]).skew,0)
+  assert.equal(crossing(node,q,edge!,[{...path,r:{...path.r,footway:'crossing'}}]).skew,0)
+  assert.equal(crossing({...node,markings:'no'},q,edge!,cell.edges).skew,0)
+  for(const id of [7448081412,13261810572,13235004826]){
+    const n=nodes.find(o=>o.node===id)!
+    assert.equal(world.near(...n.p).crossings.find(c=>c.id===id)?.skew,0)
+  }
+})
