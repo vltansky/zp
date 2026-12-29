@@ -1,5 +1,6 @@
 import {poplarGrove} from './khortytsia/molodniaga.ts'
 import * as T from 'three'
+import {owners} from './damageParts.ts'
 import {up,type Batch,type Blocker} from './streetBatch.ts'
 import {random,limed,type Cell,type World} from './geography.ts'
 import {crownPlanes,Species} from './treeSurvey.ts'
@@ -118,4 +119,9 @@ export function stampGrove(batch:Batch,w:World,c:Cell,blocks:Blocker[],lod:numbe
       species:Species.elm,scenery:false,tint:new T.Color(.89,.97,.91),spread:.92})
   }
   return grove
+}
+
+// The rendered trunk may have been displaced from the surveyed crown.
+export function nearTrunk(blocks:Blocker[],x:number,z:number){
+  return blocks.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+1.2&&owners.get(b)?.kind==='branch')
 }

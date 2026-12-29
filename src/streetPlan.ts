@@ -130,21 +130,62 @@ export function streetNamePost(w:World,c:Cell,e:Edge,p:Point,blocks:Blocker[],re
     const gap=distance(q,nearest(x,z,walk.a,walk.b))
     if(gap<.55||gap>walk.r.w/2-.15||sidewalkBands(w,e).some(b=>distance(q,nearest(x,z,b.a,b.b))<.65))return p
   }
-  if(w.near(x,z)!==c||reserved(x,z)||w.wall(x,z,.65)||w.wet(x,z))return p
-  if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+1.2))return p
-  if(c.covers.some(o=>distance(o.p[0],q)<2.5))return p
-  if(c.walks.some(o=>distance(q,o.to?nearest(x,z,o.p,o.to):o.p)<1.5))return p
-  for(const [u,v] of [q,[p[0]+dz*1.04,p[1]-dx*1.04]]){
-    if(c.crossings.some(k=>inCrossing(k,u,v,1.2))||crossingCut(c.edges,u,v)||railCrossingCut(c,e.r,u,v))return p
+  const curb:Point=[p[0]+dz*1.04,p[1]-dx*1.04]
+  return clearPost(w,c,e,q,curb,blocks,reserved,1.2,walk)?q:p
+}
+
+function clearPost(w:World,c:Cell,e:Edge,q:Point,curb:Point,blocks:Blocker[],reserved:(x:number,z:number)=>boolean,clearance:number,walk?:Edge){
+  const [x,z]=q
+  if(w.near(x,z)!==c||reserved(x,z)||w.wall(x,z,.65)||w.wet(x,z))return false
+  if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+clearance))return false
+  if(c.covers.some(o=>distance(o.p[0],q)<2.5))return false
+  if(c.walks.some(o=>distance(q,o.to?nearest(x,z,o.p,o.to):o.p)<1.5))return false
+  for(const [u,v] of [q,curb]){
+    if(c.crossings.some(k=>inCrossing(k,u,v,1.2))||crossingCut(c.edges,u,v)||railCrossingCut(c,e.r,u,v))return false
   }
   for(const o of c.edges){
     if(o===e||o===walk)continue
-    if(o.wires?.some(span=>span.poles.some(k=>Math.hypot(x-k.x,z-k.z)<1.4)))return p
+    if(o.wires?.some(span=>span.poles.some(k=>Math.hypot(x-k.x,z-k.z)<1.4)))return false
     if(!o.wires&&isDrive(o.r)&&o.r.w>=5.5)
-      for(const lamp of roadsideLights(o))if(Math.hypot(x-lamp.x,z-lamp.z)<1.4)return p
+      for(const lamp of roadsideLights(o))if(Math.hypot(x-lamp.x,z-lamp.z)<1.4)return false
     const gap=distance(q,nearest(x,z,o.a,o.b))-o.r.w/2
-    if(gap<((isDrive(o.r)||isRail(o.r))?1.5:.45))return p
-    if(gap<3&&sidewalkBands(w,o).some(b=>distance(q,nearest(x,z,b.a,b.b))<.65))return p
+    if(gap<((isDrive(o.r)||isRail(o.r))?1.5:.45))return false
+    if(gap<3&&sidewalkBands(w,o).some(b=>distance(q,nearest(x,z,b.a,b.b))<.65))return false
   }
-  return q
+  return true
+}
+
+// A first edge that ends at a zebra can put its name directly in
+// the crossing. Follow the same way past the mapped transverse walk.
+export function streetNameCorner(w:World,c:Cell,e:Edge,p:Point,blocks:Blocker[],reserved:(x:number,z:number)=>boolean){
+  if(e.len>8||e.r.w>7)return
+  const hits=c.crossings.filter(k=>k.paint==='zebra'&&distance(k.center,e.b)<.15&&inCrossing(k,...p,.84))
+  if(hits.length!==1)return
+  const k=hits[0]
+  if(Math.abs(k.skew)>.1||k.dx*(e.b[0]-e.a[0])+k.dz*(e.b[1]-e.a[1])<.995*e.len)return
+  if(!c.edges.some(o=>o.r.type==='footway'&&!o.r.bridge&&
+    Math.abs(k.dx*(o.b[0]-o.a[0])+k.dz*(o.b[1]-o.a[1]))<.35*o.len&&
+    distance(p,nearest(...p,o.a,o.b))<.32+.075))return
+  const next=c.edges.find(o=>o.r===e.r&&o.start===e.len)
+  if(!next)return
+  const dx=(next.b[0]-next.a[0])/next.len,dz=(next.b[1]-next.a[1])/next.len
+  if(dx*k.dx+dz*k.dz<.905)return
+
+  // Reserve 1.65 m of paint, the 1.025 m half-plate and spare room.
+  // Measure along the crossing normal even where the road turns.
+  const nx=k.dx+k.dz*k.skew,nz=k.dz-k.dx*k.skew
+  const offset=e.r.w/2+1.4
+  const x=next.a[0]-dz*offset,z=next.a[1]+dx*offset
+  const t=(2.9-(x-k.center[0])*nx-(z-k.center[1])*nz)/(dx*nx+dz*nz)
+  const q:Point=[x+t*dx,z+t*dz]
+  if(t<2||distance(p,q)>3.6||!sidewalkBands(w,next).some(b=>{
+    const foot=nearest(...q,b.a,b.b)
+    return distance(foot,b.a)>2&&distance(foot,b.b)>5&&distance(q,foot)<b.width/2-.15
+  }))return
+  const curb:Point=[q[0]+dz*1.29,q[1]-dx*1.29]
+  if(!clearPost(w,c,next,q,curb,blocks,reserved,.9))return
+  // Protect the whole face, including the end facing into the bend.
+  const a:Point=[q[0]-1.025*dx,q[1]-1.025*dz],b:Point=[q[0]+1.025*dx,q[1]+1.025*dz]
+  if(blocks.some(([u,v,r])=>distance([u,v],nearest(u,v,a,b))<r+.5))return
+  return {q,dx,dz}
 }

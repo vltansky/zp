@@ -57,12 +57,12 @@ import {drawKerbRun} from './kerbDetail.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
-import {streetLimits,streetPlan,streetNamePost} from './streetPlan.ts'
+import {streetLimits,streetPlan,streetNamePost,streetNameCorner} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
-import {stampGrove,stampTree} from './streetTree.ts'
+import {stampGrove,stampTree,nearTrunk} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
@@ -699,12 +699,17 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       if(near&&start===0&&r.name&&e.total>55&&!blockRoad){
         const p=at(Math.min(len,7),r.w*.5+1.15)
         if(inside(...p)&&!onPlatform(...p)&&!roadway(...p,.46)&&!avoid(...p,2)){
-          const [x,z]=streetNamePost(w,c,e,p,blocks,(u,v)=>onPlatform(u,v)||onWalk(u,v)||avoid(u,v,2))
+          const reserved=(u:number,v:number)=>onPlatform(u,v)||onWalk(u,v)||avoid(u,v,2)
+          const corner=streetNameCorner(w,c,e,p,blocks,reserved)
+          const [x,z]=corner?.q??streetNamePost(w,c,e,p,blocks,reserved)
+          const ux=corner?.dx??dx,uz=corner?.dz??dz,yaw=corner?-Math.atan2(uz,ux):ang
           const y=w.ground(x,z)
           batch.beginProp?.('sign',x,y,z)
-          batch.block(x,y+1.48,z,.062,3.1,.062,0x666765,0,pole)
+          // Clear low foliage at the bend while retaining 2.30 m below the plate.
+          const drop=corner&&nearTrunk(blocks,x,z) ? .24 : 0
+          batch.block(x,y+1.48-drop/2,z,.062,3.1-drop,.062,0x666765,0,pole)
           const {material,tint}=streetSign(r.name)
-          for(const side of [1,-1])batch.stamp(plane,material,x-dz*side*.03,y+2.78,z+dx*side*.03,2.05,.48,1,new T.Quaternion().setFromAxisAngle(up,ang+(side<0?Math.PI:0)),tint)
+          for(const side of [1,-1])batch.stamp(plane,material,x-uz*side*.03,y+2.78-drop,z+ux*side*.03,2.05,.48,1,new T.Quaternion().setFromAxisAngle(up,yaw+(side<0?Math.PI:0)),tint)
           blocks.push([x,z,.075])
           batch.endProp?.(blocks,blocks.length-1)
         }

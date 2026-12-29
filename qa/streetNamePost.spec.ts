@@ -6,16 +6,13 @@ import {inCrossing} from '../src/crossings.ts'
 import {crossingCut} from '../src/pavement.ts'
 import {railCrossingCut} from '../src/railCrossings.ts'
 import {kerbRun} from '../src/kerbRun.ts'
-import {streetNamePost,streetLimits} from '../src/streetPlan.ts'
+import {streetNamePost,streetNameCorner,streetLimits} from '../src/streetPlan.ts'
 import {footPaths} from '../src/footPaths.ts'
 import type {Point} from '../src/types.ts'
 
-test('street names move clear of walking lines without changing station, side or owner',()=>{
+function* streetStarts(){
   const {world:w}=surveyWith('details','signals','trees')
-  let narrow=0,wide=0,mapped=0
-  const changed=new Set<number>()
   // Derive starts from the roads, including surveyed width corrections.
-  // No prop blockers here, so we exercise every eligible geometry.
   for(const r of w.city.roads){
     if(!r.name||r.bridge||!isDrive(r)||r.w<5.5)continue
     const [a,b]=r.p,len=distance(a,b)
@@ -24,6 +21,14 @@ test('street names move clear of walking lines without changing station, side or
     const p:Point=[a[0]+dx*d-dz*(r.w/2+1.15),a[1]+dz*d+dx*(r.w/2+1.15)]
     const c=w.near(...p),e=c.edges.find(k=>k.r===r&&!k.start)
     if(!e||e.total<=55)continue
+    yield {w,c,e,r,p,dx,dz,d,a,b}
+  }
+}
+
+test('street names move clear of walking lines without changing station, side or owner',()=>{
+  let narrow=0,wide=0,mapped=0
+  const changed=new Set<number>()
+  for(const {w,c,e,r,p,dx,dz,d,a} of streetStarts()){
     const {onWalk,onPlatform}=streetLimits(c,w)
     const reserved=(x:number,z:number)=>onWalk(x,z)||onPlatform(x,z)
     const q=streetNamePost(w,c,e,p,[],reserved)
@@ -55,4 +60,37 @@ test('street names move clear of walking lines without changing station, side or
   assert.ok(changed.has(57035331),'mapped sidewalk 910103853')
   assert.ok(!changed.has(164681438),'perpendicular crossing')
   assert.ok(narrow>1300&&wide>50&&mapped>0,[narrow,wide,mapped].join())
+})
+
+test('street names beyond a mapped crossing follow its continuing kerb and clear both walks',()=>{
+  const changed:number[]=[],blocked:number[]=[]
+  for(const {w,c,e,r,p,dx:u,dz:v,b} of streetStarts()){
+    // A start that falls inside another carriageway never gets a sign.
+    if(c.edges.some(o=>isDrive(o.r)&&distance(p,nearest(...p,o.a,o.b))<o.r.w/2+.46))continue
+    // Find original conflicts independently in the walking graph.
+    if(c.crossings.some(k=>inCrossing(k,...p,.84))&&footPaths(w,p,2).some(o=>
+      !o.source&&distance(p,nearest(...p,o.a,o.b))<.395&&
+      Math.abs((o.b[0]-o.a[0])*u+(o.b[1]-o.a[1])*v)<.35*o.len))blocked.push(r.id)
+    const site=streetNameCorner(w,c,e,p,[],()=>false)
+    if(!site)continue
+    changed.push(r.id)
+    const {q,dx,dz}=site
+    const next=c.edges.find(o=>o.r===r&&o.a===b)!
+    assert.ok(dx*u+dz*v>.905&&distance(p,q)<3.6)
+    assert.equal(w.near(...q),c)
+    const {a:start,b:end}=kerbRun(next,1),curb=nearest(...q,start,end)
+    assert.ok(Math.abs(distance(q,curb)-1.29)<.01)
+    assert.ok(Math.abs(dx*(end[1]-start[1])-dz*(end[0]-start[0]))<.001)
+    assert.ok(footPaths(w,q,2).every(o=>distance(q,nearest(...q,o.a,o.b))>(o.source ? .55 : 1.5)))
+    assert.ok(!c.crossings.some(k=>inCrossing(k,...q,1.2)||inCrossing(k,...curb,1.2)))
+    assert.ok(!crossingCut(c.edges,...curb)&&!railCrossingCut(c,r,...curb))
+    for(const side of [-1,1]){
+      const tip:Point=[q[0]+side*dx*1.025,q[1]+side*dz*1.025]
+      assert.ok(!c.crossings.some(k=>inCrossing(k,...tip,.15)))
+      assert.equal(streetNameCorner(w,c,e,p,[[...tip,.1]],()=>false),undefined)
+    }
+    assert.equal(streetNameCorner(w,c,e,p,[],()=>true),undefined)
+  }
+  assert.deepEqual(changed,blocked)
+  assert.deepEqual(changed.sort((a,b)=>a-b),[82397524,82405080,82444818,164681438,186799373])
 })
