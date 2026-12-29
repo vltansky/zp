@@ -1,6 +1,7 @@
+import {cellarLight,tileFloor} from './virnyiFinish.ts'
 import {lounge} from './virnyiLounge.ts'
 import {Face,type Vertex} from './masonry.ts'
-import {bar,booths,cellar,drop,end,farBooths,hall,boothEdge,runs,stoolOffset,stools} from './virnyiPlan.ts'
+import {bar,booths,cellar,drop,end,farBooths,hall,runs,stoolOffset,stools} from './virnyiPlan.ts'
 import type {Point} from './types.ts'
 
 const oak=0x542d20,red=0x902b28,leather=0x372127,iron=0x262322,cream=0xe2bb70,brass=0xba8653
@@ -12,6 +13,7 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   const at=(s:number,d=0):Point=>[wall.x+(x+s)*wall.u+d*wall.v,wall.z+(x+s)*wall.v-d*wall.u]
   const f=new Face(at(0),at(1),wall.batches),g=new Face(at(0),at(-1),wall.batches)
   const base=sill-drop,mid=(left+right)/2,span=right-left
+  const illuminate=cellarLight(f,base)
   const stone=0x895839
   f.box(mid,base-.12,span,.12,-front,back-front,cream,true)
   f.box(mid,base,span,roof,-back,.1,stone)
@@ -63,17 +65,7 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
     f.box((left+edge)/2,base+roof-.024,edge-left,.024,-d,.027,0x311619)
     for(const s of [-7.32,-4.8,-2.28])f.box(s,base+roof-.03,.028,.008,-d,.03,brass)
   }
-  // Continue the tile grid all the way around the island.
-  const first=boothEdge+.08,pitch=(bar.d-first)/5
-  for(let j=0;j<=10;j++){
-    const d=first+j*pitch,h=base+.005
-    f.box((hall+right)/2,base+.001,right-hall,.002,-d,.009,0x9c7349)
-    for(let i=-9;i<=9;i++){
-      const s=(hall+right)/2+i*.57
-      if(j===0)f.box(s,base+.001,.009,.002,-first,pitch*10,0x9c7349)
-      f.poly([s-.081,h,-d],[s,h,.081-d],[s+.081,h,-d],[s,h,-d-.081],iron)
-    }
-  }
+  tileFloor(f,base)
   for(const d of [bar.d-1.8,bar.d+1.8]){
     for(const s of [-7.32,-4.8,-2.28]){
       f.box(s,base+roof-.101,.23,.1,-d,.23,brass,true)
@@ -92,7 +84,14 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   const nearSide=new Face(center,at(bar.x+1,bar.d),wall.batches)
   const farSide=new Face(center,at(bar.x-1,bar.d),wall.batches)
   serviceBar(nearSide,farSide,base)
+  const across=new Face(at(bar.x+bar.width/2,bar.d),at(bar.x+bar.width/2,bar.d+1),f.batches)
+  across.panel(0,base+.06,1.16,.96,.012,0xa46c3d,f.batches.brick,1.12,.57)
+  across.panel(0,base+.984,1.16,.075,.017,oak,f.batches.timber,1.1)
+  across.lightStrip(0,base+1.035,1.16,.014,.021,0xffb857)
+  across.panel(0,base+1.064,2.12,.085,.009,0x663522,f.batches.timber,1.2)
+  for(const s of [-.55,.55])across.box(s,base,.065,1.06,.049,.046,oak,true)
   performanceEnd(new Face(at(hall,bar.d),at(hall,bar.d+1),f.batches),base)
+  illuminate()
 }
 
 // IMG_2479 and DSC_5975. Two customer ledges flank an open service
@@ -123,12 +122,17 @@ function serviceBar(f:Face,g:Face,y:number){
       inside.panel(u,y+.38,.082,.075,rim-z+.113,cream)
     }
     const sign=face===f?1:-1
+    face.panel(0,y+.025,width-.13,1.023,z-.096,0x986343,f.batches.brick,1.23,.46)
+    face.panel(0,y+1.06,width,.09,z+.002,0x593123,f.batches.timber,1.25)
+    face.lightStrip(0,y+1.021,width-.13,.013,z-.034,0xffbd66)
     face.panel(0,y+1.125,width,.014,z+.003,brass)
-    for(let j=1;j<9;j++)face.panel(0,y+j*.12,width-.19,.009,z-.097,0xc18965)
+
     for(let j=-2;j<=2;j++)face.box(j*.95,y,.1,1.06,z-.044,.07,oak)
     for(const s of stools){
       const u=sign*(s-bar.x)
       face.box(u,y+.69,.42,.073,stoolOffset+.21,.42,leather,true)
+      face.panel(u,y+.694,.42,.052,stoolOffset+.214,0x693727,f.batches.timber,.73)
+      face.box(u,y+.762,.39,.021,stoolOffset+.195,.39,0x552e29,true)
       for(const a of [-.164,.164]){
         for(const b of [-.164,.164])face.box(u+a,y,.042,.69,stoolOffset+b+.021,.042,iron,true)
         face.box(u,y+.22,.36,.032,stoolOffset+a+.016,.032,brass,true)
@@ -180,7 +184,6 @@ function duct(g:Face,y:number){
   }
   for(let i=0;i<14;i++){
     const x=1.36+i*.61
-
     for(let j=0;j<10;j++){
       const a=j*Math.PI/5,b=a+Math.PI/5
       const rim=(t:number,r:number,d:number):Vertex=>[x+r*Math.cos(t),h+r*Math.sin(t),d]
@@ -269,6 +272,9 @@ function booth(g:Face,x:number,y:number){
     const a=j*Math.PI/8,b=a+Math.PI/8
     const shade=(angle:number,r:number,h:number):Vertex=>[post+r*Math.sin(angle),y+h,5.26+r*Math.cos(angle)]
     g.poly(shade(a,.29,1.7),shade(b,.29,1.7),shade(b,.134,2.18),shade(a,.134,2.18),j%2?0xc72b22:0x94141a)
+    g.glow(shade(a,.288,1.694),shade(b,.288,1.694),shade(b,.292,1.712),shade(a,.292,1.712),0xffb02a)
+    const fringe=j%2?1.607:1.634
+    g.glow(shade(a,.293,1.67),shade(a+.08,.293,1.67),shade(a+.08,.293,fringe),shade(a,.293,fringe),0xffcb7e)
     g.poly(shade(a,.3,1.67),shade(b,.3,1.67),shade(b,.29,1.7),shade(a,.29,1.7),0x63131b)
   }
   g.lightStrip(post,y+1.62,.094,.088,5.33,0xffb763)

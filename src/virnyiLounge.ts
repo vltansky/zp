@@ -1,8 +1,9 @@
+import {entrance} from './virnyiEntrance.ts'
 import {Face,type Vertex} from './masonry.ts'
-import {bar,cellar,chairs,hall,partitions,passage} from './virnyiPlan.ts'
+import {cellar,chairs,hall,partitions} from './virnyiPlan.ts'
 import type {Point} from './types.ts'
 
-const iron=0x29282b,cream=0xffdfa8,wood=0x492219,gold=0xe8ad45,teal=0x146052,red=0x9c1821,blue=0x379ede
+const iron=0x29282b,cream=0xffdfa8,wood=0x492219,gold=0xe8ad45,teal=0x146052,red=0x9c1821
 const {roof,left,half,front}=cellar
 
 // IMG_2484 looks from the stair landing towards the short return.
@@ -10,39 +11,8 @@ export function lounge(f:Face,g:Face,at:(s:number,d:number)=>Point,y:number,lod:
   f.box((left-half)/2,y,-half-left,roof,-front,.1,wood,true)
   for(const [l,r,a,b] of partitions)f.box((l+r)/2,y,r-l,roof,-a,b-a,0x935636,true)
   if(lod)return
-  const {start,end,r}=passage,x=(start+end)/2
+  entrance(f,at,y)
   g.panel(5.825,y,7.45,roof,3.125,0xb58256,g.batches.brick,1.5,.65)
-  for(const side of [-1,1]){
-    const d=bar.d+side*r
-    const rail=new Face(at(side<0?end:start,d),at(side<0?start:end,d),f.batches)
-    const w=rail.length
-    rail.box(w/2,y,w,1.17,0,.075,wood,true)
-    rail.box(w/2,y+1.16,w,.06,.021,.12,0x28161b,true)
-    rail.panel(w/2,y+.75,w,.39,.005,red)
-    for(const h of [.76,1.11])rail.panel(w/2,y+h,w,.017,.01,gold)
-    for(let i=0;i<4;i++){
-      const c=w*(i+.5)/4,h=y+.946
-      for(const sign of [-1,1]){
-        rail.panel(c+sign*.087,h-.036,.086,.072,.015,blue)
-        rail.panel(c-.036,h+sign*.087-.044,.072,.088,.015,blue)
-        rail.panel(c+sign*.143,h+sign*.095,.06,.043,.015,0x81b32f)
-      }
-      rail.panel(c,h-.043,.086,.086,.019,gold)
-    }
-  }
-  for(const side of [-1,1]){
-    const d=bar.d+side*(r+.07)
-    f.box(end,y,.19,roof,.07-d,.14,0x885338,true)
-    f.box(x,y+2.31,end-start,.25,.07-d,.14,red,true)
-    for(let i=0;i<8;i++)f.box(start+.08+i*.15,y+2.305,.025,.012,.017-d,.034,gold)
-  }
-  const point=(a:number,r:number):Vertex=>[x+r*Math.cos(a),y+roof-.057,-bar.d+r*Math.sin(a)]
-  for(let i=0;i<16;i++){
-    const a=i*Math.PI/8,b=a+Math.PI/8
-    f.glow(point(a,0),point(a,i%2?.26:.59),point(b,i%2?.59:.26),point(b,0),i%2?red:gold)
-    f.glow(point(a,.59),point(a,.62),point(b,.62),point(b,.59),blue)
-    f.glow(point(a,.625),point(a,i%2?.65:.70),point(b,i%2?.70:.65),point(b,.625),gold)
-  }
   // Behind the partition, pale chairs with bent arms face low tables.
   for(let i=0;i<16;i++){
     const d=.218+i*.173

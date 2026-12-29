@@ -16,7 +16,7 @@ export const end=runs[1]+steps*tread
 export const hall=-9.55
 const partition=3.12
 export const bar={x:-5.47,d:8.03,width:4.54,depth:2.12,rim:.46}
-export const passage={start:-2.08,end:-.84,r:.8}
+export const passage={start:-2.08,end:-half,r:.8,returnDepth:9.35}
 export const booths=[-8.17,-5.67,-3.17]
 export const farBooths=[...booths,-.67]
 export const chairs=[-8.32,-6.16,-4]
@@ -26,6 +26,10 @@ export const boothEdge=5.38
 // Local rectangles shared by the shell, doors and walking collision.
 // Left, right, streetward edge, rear edge. Openings are approximate.
 export const partitions=[
+  // Continuous landing enclosure, with a single opening to the floral aisle.
+  [passage.end-.11,passage.end+.09,end,bar.d-passage.r],
+  [passage.end-.11,passage.end+.09,bar.d+passage.r,passage.returnDepth],
+  [passage.end-.11,right,passage.returnDepth,passage.returnDepth+.12],
   [hall-.1,hall,front,5.33],[hall-.1,hall,6.46,back],
   [hall,-2.1,3,partition],[-10.99,-10.89,front,3.17],
   [left,-12.18,3.05,3.17],[-11.18,-10.77,3.05,3.17],[-9.81,hall,3.05,3.17],

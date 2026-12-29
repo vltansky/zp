@@ -26,6 +26,13 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   }
   assert.ok(Math.abs(sill-drop-y)<.001)
   assert.ok(blocked(-.75,end-.4))
+  // The landing is enclosed on both sides of the doorway. The actual
+  // opening stays clear at player radius, including the step into the hall.
+  for(const side of [-1,1]){
+    assert.ok(blocked(passage.end,bar.d+side*(passage.r+.24),.1))
+    for(let i=0;i<=12;i++)assert.ok(!blocked(-i*.21,bar.d+side*.37))
+  }
+  assert.ok(blocked(0,passage.returnDepth))
   assert.ok(!blocked(bar.x,bar.d))
   assert.ok(blocked(bar.x,bar.d+.87))
   assert.ok(blocked(bar.x,bar.d-.87))
