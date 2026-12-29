@@ -7,6 +7,7 @@ const foot={drive:false}
 test('the key line follows what the player is doing',()=>{
   assert.equal(hintMode(foot),'foot')
   assert.equal(hintMode({drive:true}),'car')
+  assert.ok(hintRows('car',true).some(([key])=>key==='Z'))
   assert.equal(hintMode({...foot,swim:{}}),'swim')
   assert.equal(hintMode({...foot,trip:{}}),'guest')
   assert.equal(hintMode({drive:true,ride:{}}),'passenger')

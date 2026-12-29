@@ -9,12 +9,15 @@ await withBrowser(async browser=>{
     const {player,sky}=sim
     sky.hour=14;sky.weather='Clear';sky.set()
     if(!player.drive)player.toggle('opening')
+    sim.ui.mode()
   })
   // Driving releases the curated April lens on the first simulation frame.
   await settle(page,{glazing:false,timeout:120000})
   const initial=await page.evaluate(()=>sim.cam.fov)
   await page.keyboard.press('KeyZ')
   assert.ok(await page.isChecked('#cabinSeat'))
+  assert.equal(await page.getAttribute('#viewSeat','aria-pressed'),'true')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-cabin')),'1')
   const frame=async(name,frames=3)=>{
     await settle(page,{frames,glazing:false,timeout:120000})
     assert.ok(await page.evaluate(()=>sim.cam.fov===71&&!sim.renderer.getContext().isContextLost()))
@@ -30,5 +33,7 @@ await withBrowser(async browser=>{
   await page.keyboard.press('KeyZ')
   await settle(page,{glazing:false})
   assert.equal(await page.evaluate(()=>sim.cam.fov),initial)
+  assert.equal(await page.getAttribute('#viewSeat','aria-pressed'),'false')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-cabin')),'0')
   assert.deepEqual(errors,[])
 })

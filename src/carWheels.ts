@@ -52,6 +52,12 @@ function build(style:WheelStyle,R:number,W:number){
   if(style==='tavria')threeBolt(parts,k,rim,face)
   else if(style==='zaz965')wideBolts(parts,s,k,rim,face)
   else drilled(parts,s,style,k,rim,face)
+  // Valve and crimped balance weight sit inside the rolled rim. They
+  // share its buffer and follow the wheel through steering and spin.
+  const valve=rim*.919
+  parts.add(new T.CylinderGeometry(.004*k,.006*k,.042*k,8).rotateX(1.25).translate(0,valve,face+.001*k),'rubber')
+  parts.add(new T.CylinderGeometry(.005*k,.005*k,.01*k,8).rotateX(1.25).translate(0,valve+.007*k,face+.024*k),'plastic')
+  parts.add(new T.BoxGeometry(.034*k,.009*k,.007*k).translate(0,rim,face+.022*k).rotateZ(2.22),'alloy')
   // Close the back, or daylight shows through the wheel from the kerb side.
   parts.turn('void',[[0,-h*.5],[rim,-h*.68]],id,24)
   parts.turn('steel',[[rim*.98,-h*.66],[rim*.98,face-.03]],id,32)
@@ -66,6 +72,10 @@ function build(style:WheelStyle,R:number,W:number){
   else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
   else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])
   const g=parts.geometry().rotateY(Math.PI/2)
+  // Negative lens codes identify a hub-centred wheel and its radius.
+  // Its shadow must stay under the arch as the mesh turns.
+  const finish=g.attributes.finish
+  for(let i=0;i<finish.count;i++)finish.setW(i,-R)
   g.computeBoundingBox();g.computeBoundingSphere()
   return g
 }

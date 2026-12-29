@@ -129,7 +129,7 @@ export function bakeOcclusion(source:BakePart[]):{bytes:Uint8Array[];roof:number
     }
     return road?toRoad:-1
   }
-  for(const {position,normal,hub,twoSided} of parts){
+  for(const {position,normal,index,hub,twoSided} of parts){
     const count=position.length/3,result=new Float32Array(count*2)
     // UV and material seams repeat a vertex. Bake each position and normal once.
     const seen=new Map<string,number>()
@@ -137,6 +137,7 @@ export function bakeOcclusion(source:BakePart[]):{bytes:Uint8Array[];roof:number
       const px=position[i*3],py=position[i*3+1],pz=position[i*3+2]
       let nx=normal?normal[i*3]:0,ny=normal?normal[i*3+1]:1,nz=normal?normal[i*3+2]:0
       const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l
+      if(normal){normal[i*3]=nx;normal[i*3+1]=ny;normal[i*3+2]=nz}
       const key=Math.round(px*500)+','+Math.round(py*500)+','+Math.round(pz*500)+','+Math.round(nx*8)+','+Math.round(ny*8)+','+Math.round(nz*8)
       const twin=seen.get(key)
       if(twin!==undefined){result[i*2]=result[twin*2];result[i*2+1]=result[twin*2+1];continue}
@@ -180,6 +181,22 @@ export function bakeOcclusion(source:BakePart[]):{bytes:Uint8Array[];roof:number
         const bin=bins.get(result[i*2])!
         result[i*2]=bin[0]/bin[2];result[i*2+1]=bin[1]/bin[2]
       }
+    }
+    // A handful of rays per vertex can leave triangular patches on a
+    // smooth door. Filter the broad sky occlusion over connected faces
+    // only. Never cross a panel gap, tight fold or a deep shadow edge.
+    if(!hub&&normal&&index){
+      const total=new Float32Array(count),weight=new Float32Array(count)
+      for(let t=0;t<index.length;t+=3)for(let k=0;k<3;k++){
+        const a=index[t+k],b=index[t+(k+1)%3],i=a*3,j=b*3
+        const dot=normal[i]*normal[j]+normal[i+1]*normal[j+1]+normal[i+2]*normal[j+2]
+        if(dot<.94)continue
+        const delta=result[2*b]-result[2*a]
+        const w=Math.min(1,(dot-.94)/.06)*Math.max(0,1-9*delta*delta)
+        total[a]+=delta*w;total[b]-=delta*w
+        weight[a]+=w;weight[b]+=w
+      }
+      for(let i=0;i<count;i++)result[2*i]+=total[i]/(weight[i]+2)
     }
     const bytes=new Uint8Array(count*2)
     for(let i=0;i<bytes.length;i++)bytes[i]=Math.round(Math.min(1,result[i])*255)

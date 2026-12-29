@@ -197,9 +197,10 @@ export function dashParts(street:Street,c:Cockpit){
   const accent=new T.MeshStandardMaterial({color:c.cluster.trim,roughness:.57})
   // Cream plastic of the sixties: the wheel, the pod and the knobs.
   const cream=new T.MeshStandardMaterial({color:0xd3c5a0,roughness:.42})
-  const all=[plastic,trim,lining,face,needle,mirror,fir,accent,cream]
+  const fabric=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95})
+  const all=[fabric,plastic,trim,lining,face,needle,mirror,fir,accent,cream]
   for(const m of all)if(m!==mirror)lightBody(m,'cabin')
-  return {cream,plastic,trim,lining,face,needle,mirror,fir,accent,
+  return {fabric,cream,plastic,trim,lining,face,needle,mirror,fir,accent,
     night(power:number){face.emissiveIntensity=.32+.5*power;needle.emissiveIntensity=.12+.7*power},
     dispose(){texture.dispose();map.dispose();all.forEach(m=>m.dispose())}}
 }
@@ -324,9 +325,35 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>){
   const glass=new T.Vector3(-.026,by-.055,bz+.016)
   add([...cases,box(.2,.058,.018,glass.x,glass.y,glass.z-.006,.008),box(.012,.07,.012,glass.x,by-.02,glass.z-.02,.005)],m.plastic)
   add([...wings,new T.PlaneGeometry(.186,.046).translate(glass.x,glass.y,glass.z+.005)],m.mirror)
+  if(style==='tavria'){
+    // Small fabric flag on a suction stand at the passenger end of the dash.
+    const x=.108,z=lip-.115,y=top+.006
+    add([new T.CylinderGeometry(.019,.028,.011,20).translate(x,y,z),
+      new T.CylinderGeometry(.0016,.002,.153,8).translate(x,y+.079,z)],m.plastic)
+    const fabric=new T.PlaneGeometry(.102,.065,12,2),pos=fabric.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const t=pos.getX(i)/.102+.5
+      pos.setXYZ(i,x+t*.102,y+.116+pos.getY(i)-.019*t*t,z+.009*Math.sin(t*8))
+    }
+    fabric.computeVertexNormals()
+    const flat=fabric.toNonIndexed(),bands=new Float32Array(flat.attributes.position.count*3)
+    for(let i=0;i<bands.length;i+=3)new T.Color(i<bands.length/2?0x1769bf:0xfcd449).toArray(bands,i)
+    flat.setAttribute('color',new T.BufferAttribute(bands,3))
+    add([flat],m.fabric)
+  }
   // A cardboard fir on a thread, the smell of every taxi of those years.
   const swing=new T.Group()
   swing.position.set(glass.x+.02,glass.y-.026,glass.z+.004)
+  if(style==='classic'){
+    // Wooden rosary hanging from the mirror on the 2107.
+    const beads:T.BufferGeometry[]=Array.from({length:18},(_,i)=>new T.SphereGeometry(.004,8,6)
+      .translate((i%2?1:-1)*(.014-.0015*Math.floor(i/2)),-.008*Math.floor(i/2),0))
+    beads.push(new T.BoxGeometry(.008,.047,.006).translate(0,-.091,0),
+      new T.BoxGeometry(.03,.007,.006).translate(0,-.083,0))
+    swing.add(new T.Mesh(mergeGeometries(beads),m.accent))
+    group.add(swing)
+    return {group,needles,turn,swing}
+  }
   const tree=new T.Shape([[-.004,-.115],[-.004,-.1],[-.026,-.1],[-.011,-.082],[-.02,-.082],[-.007,-.064],[-.013,-.064],[0,-.04],[.013,-.064],[.007,-.064],[.02,-.082],[.011,-.082],[.026,-.1],[.004,-.1],[.004,-.115]].map(([x,y])=>new T.Vector2(x,y)))
   swing.add(new T.Mesh(new T.ShapeGeometry(tree),m.fir),new T.Mesh(new T.BoxGeometry(.0008,.042,.0008).translate(0,-.021,0),m.lining))
   group.add(swing)
