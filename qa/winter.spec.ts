@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs'
 Object.assign(globalThis,{location:{search:'?qa&season=winter'}})
 const {defaultSeason,pickSeason,winter}=await import('../src/season.ts')
 const {forecasts,winterNames,winterPresets,seasons}=await import('../src/pauseMenu.ts')
-const {falls,raining,slippery,settleWetness,damp,pools,rainfall,snowfall}=await import('../src/wetness.ts')
+const {falls,farView,raining,slippery,settleWetness,damp,pools,rainfall,snowfall}=await import('../src/wetness.ts')
 const {initialAtmosphere,lightingProfile}=await import('../src/lightingProfile.ts')
 const {growCrown}=await import('../src/winterCrown.ts')
 const {World}=await import('../src/geography.ts')
@@ -23,6 +23,12 @@ test('an address wins over a saved season, and checks ignore what was saved',()=
   assert.equal(pickSeason('',null),defaultSeason)
   assert.equal(pickSeason('?season=autumn','spring'),defaultSeason)
   assert.deepEqual(seasons.map(s=>s[0]),['summer','winter'])
+})
+
+// Player note #241: the far blocks hung crisp above a street lost in the snow,
+// because the horizon asked for rain and it never rains in winter.
+test('snowfall closes the far city as rain does',()=>{
+  assert.deepEqual(forecasts.map(f=>f[0]).filter(farView),['Clear','Overcast'])
 })
 
 test('in winter it snows where it would rain, and nothing gets wet',()=>{

@@ -25,7 +25,10 @@ const local=new T.Matrix4(),rotate=new T.Matrix4()
 const rubber=0x17191a,seal=0x222524
 
 // Plates are shared by relation number. Unlisted stops don't gain a
-// route number just because a bus relation runs along the same road.
+// route number just because a bus relation runs along the same road. A
+// trolleybus is no share taxi: it carries its number even where OSM lists no
+// stops for the route.
+export const boardRef=(s:Pick<Service,'line'|'trolleybus'>)=>s.trolleybus||s.line.stops.length?s.line.ref:''
 function numberBoard(ref:string){
   const c=document.createElement('canvas')
   c.width=384;c.height=160
@@ -93,7 +96,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0,service:Service=c.service!,covered=false)=>{
     curPose=pose
-    curRef=service.line.stops.length?service.line.ref:''
+    curRef=boardRef(service)
     const near=!covered&&range<58,vehicle=service.vehicle,paint=service.trolley?0xf3f1e7:vehicle?.paint??0xe8b51a
     if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger,tier)
     const display=near&&!service.outOfService

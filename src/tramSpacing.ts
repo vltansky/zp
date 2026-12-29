@@ -1,8 +1,8 @@
 import type {MapDetail} from './mapDetail.ts'
 import type {Point,Road} from './types.ts'
 
-// Distance between the centres of two adjacent running tracks. The 71-605
-// body is 2.6 m wide. 3.0 m leaves 0.4 m between passing cars; it is the
+// Distance between the centres of two adjacent running tracks. The Tatra T3
+// body is 2.5 m wide. 3.0 m leaves 0.5 m between passing cars; it is the
 // smallest street spacing assumed here, not a figure from the local network.
 export const trackSpacing=3
 // OSM draws many double tracks closer than that, down to a metre, so two

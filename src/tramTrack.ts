@@ -20,7 +20,7 @@ export const tramStops=routes.stops
 // Never continue through a sharper angle than this: it is a crossing, not a turnout.
 const turnout=.5
 
-// Running tracks only. Depot yards stay empty: the KTM-5 is single-ended and
+// Running tracks only. Depot yards stay empty: the Tatra T3 is single-ended and
 // the fan of yard roads has no loop to leave it by in the map.
 export function trackGraph(roads:Road[],bounds?:readonly number[]){
   const tracks:Track[]=[],starts=new Map<string,Track[]>()
@@ -53,7 +53,7 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
       .sort((x,y)=>y.u*t.u+y.v*t.v-(x.u*t.u+x.v*t.v))
     for(const k of t.next)k.prev.push(t)
   }
-  // The KTM-5 has one cab. Peel chains that end at a siding or a spur so a
+  // The Tatra T3 has one cab. Peel chains that end at a siding or a spur so a
   // tram never runs into a dead end and has to reverse. A line that runs on
   // past the map edge keeps its track: trams leave the map there.
   const edge=(p:Point)=>!!bounds&&Math.min(p[0]-bounds[0],bounds[2]-p[0],p[1]-bounds[1],bounds[3]-p[1])<5

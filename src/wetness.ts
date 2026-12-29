@@ -20,6 +20,9 @@ const stormRain=1.7
 export const falls=(weather:string)=>weather==='Rain'||weather==='Storm'
 // The only question the rest of the game should ask about the forecast.
 export const raining=(weather:string)=>!winter&&falls(weather)
+// Mist, rain and snow close the far city. Its blocks carry a clear day's haze,
+// so left on they stand crisp and afloat above a street lost in the snowfall.
+export const farView=(weather:string)=>weather!=='Mist'&&!falls(weather)
 /** Tyres and boots slip: on rain, and all winter long. */
 export const slippery=(weather:string)=>winter||raining(weather)
 const falling=(weather:string)=>winter?0:weather==='Storm'?stormRain:raining(weather)?1:0

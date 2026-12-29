@@ -1,5 +1,5 @@
 import {crossingSkyline} from './crossingSkyline.ts'
-import {raining} from './wetness.ts'
+import {farView} from './wetness.ts'
 import {resumeLater} from './startupWork.ts'
 import {patientImage} from './retry.ts'
 import {permanentGranite} from './outcrops.ts'
@@ -114,7 +114,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     const {x,z}=camera.position
     const fog=sky.scene.fog as T.FogExp2
     const strength=coastWeight(pixels,width,height,x-left,z-top)
-    const clear=sky.weather!=='Mist'&&!raining(sky.weather)
+    const clear=farView(sky.weather)
     mesh.visible=clear
     towers.visible=clear&&!covered
     uniforms.strength.value=clear?1:0

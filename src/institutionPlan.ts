@@ -43,8 +43,8 @@ const porch:Record<Kind,number>={school:9,kindergarten:5.6,hospital:8,clinic:7,u
 // Civic footprints with their own renderer, profile or facade survey (the
 // gymnasium, palaces, the electrotechnical college and others). qa/campus
 // tests fail if a building claimed here is named anywhere else in src.
-export const bespoke=new Set([103801287,163553702,273097791,901653413,47497166,52501583,52501586,60905932,112599984,113560155,115537719,118587605,
-  162775557,162775560,162775568,162825890,164367166,2852676,5390583,5674898,5674899,475839945,medvedevaPorchId,fanatskaLibrary,...eduBespoke])
+export const bespoke=new Set([300805624,300805625,103801287,163553702,273097791,901653413,47497166,52501583,52501586,60905932,112599984,113560155,115537719,118587605,
+  162775557,162775560,162775568,162825890,164367166,2852676,5390583,5674898,5674899,475839945,3999289,medvedevaPorchId,fanatskaLibrary,...eduBespoke])
 
 // Filled by planCampuses; buildingStyle, the facade and the audit read it.
 export const institutions=new WeakMap<Building,Institution>()
@@ -98,8 +98,17 @@ class Segments<T>{
 const paths=new Set(['footway','pedestrian','path','cycleway','steps','track','bridleway'])
 const drive=(r:Road)=>r.type!=='tram'&&r.type!=='rail'&&!paths.has(r.type)
 
+// OSM often gives a public building only a name: building=yes, «ДК Енергетиків».
+// Names of the building itself, so a sports palace or a hostel stays out.
+const byName:[RegExp,Kind][]=[
+  [/^(ДК|БК)(?!\p{L})|^Б\. ?К\.|^(будинок|дім|палац) культури|^(дом|дворец) культуры/iu,'culture'],
+  [/^(дитячий садок|дит\. садок|дитсадок)/iu,'kindergarten'],
+  [/^(\p{L}+ )?(районна рада|районна адміністрація)|^райадміністрація/iu,'civic'],
+  [/^(\p{L}+ )?(\p{L}+ )?(\p{L}+ )?(школа|гімназія|ліцей)( |$)/iu,'school']]
+const named=(b:Building)=>b.type==='yes'&&b.name&&!b.shop?byName.find(([r])=>r.test(b.name!))?.[1]:undefined
+
 export function institutionKind(b:Building,campus?:Campus):Kind|undefined{
-  return byAmenity[b.amenity??'']??byType[b.type]??(campus&&plain.has(b.type)?byAmenity[campus.type]:undefined)
+  return byAmenity[b.amenity??'']??byType[b.type]??named(b)??(campus&&plain.has(b.type)?byAmenity[campus.type]:undefined)
 }
 
 // Plaque wording as on 2015–2016 boards. Post-2017 reform names in today's

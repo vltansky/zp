@@ -77,6 +77,20 @@ test('plaques use 2015–2016 wording and the real OSM name', () => {
   for(const b of claimed)for(const line of plaque(institutions.get(b)!))assert.ok(line.length<=36,line)
 })
 
+// Player note #245: houses of culture and schools known only by name looked
+// like blocks of flats, balconies included.
+test('a public building known only by its name is no block of flats',()=>{
+  const b=(name:string,extra={})=>({id:1,type:'yes',p:[],name,...extra}) as unknown as Building
+  assert.equal(institutionKind(b('ДК Енергетиків')),'culture')
+  assert.equal(institutionKind(b('Б.К.Заводський')),'culture')
+  assert.equal(institutionKind(b('Шевченківська районна рада')),'civic')
+  assert.equal(institutionKind(b('Запорізький професійний ліцей сервісу')),'school')
+  for(const n of ['Дворец спорта "Запорожтрансформатор"','ДКВ сервіс','Козак-палац','Автошкола'])assert.equal(institutionKind(b(n)),undefined,n)
+  for(const [building,i] of world.city.buildings.flatMap(x=>{const i=institutions.get(x);return i?[[x,i] as const]:[]})){
+    if(institutionKind(building)&&!/гуртожит/iu.test(building.name??''))assert.equal(buildingStyle(building).domesticBalconies,false,`${i.kind} ${building.id}`)
+  }
+})
+
 test('the archetype never claims a bespoke landmark', () => {
   const literals=new Set<number>()
   for(const f of readdirSync(new URL('../src/',import.meta.url)))

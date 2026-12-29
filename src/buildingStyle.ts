@@ -16,7 +16,7 @@ import {precast} from './bond.ts'
 import {estimatedFloors} from './residential.ts'
 import {depots,massing,parapet} from './massing.ts'
 import {gymnasiumId,levels as gymnasiumLevels,rise as gymnasiumRise,palette as gymnasiumPalette} from './gymnasiumPlan.ts'
-import {institutions,typology} from './institutionPlan.ts'
+import {institutionKind,institutions,typology} from './institutionPlan.ts'
 import {coveredHallId,marketPavilion,pavilionRise} from './bazaarGrounds.ts'
 import {surveyedFinish,surveyedHome} from './surveyedHome.ts'
 import type {Building} from './types.ts'
@@ -189,7 +189,9 @@ export function buildingStyle(building:Building){
   const tiled=!profile&&!heritage&&precast(building)
   const zone=!brick&&!profile&&!tiled&&renderZone(building)
   const tint=stall?pick(pavilions,id):hall?0xe2b5b4:academy?0xd4bd94:steel?0xe4b387:profile?.[2]??seen?.[2]??survey?.[0]??street?.wall??finish?.wall??(id===52500958?0xe0ceb1:avenueTones.get(id))??(building.colour&&/^#[0-9a-fA-F]{6}$/.test(building.colour)?parseInt(building.colour.slice(1),16):heritage?.[3]??(made?made[0]:tiled?pick([0xdfded8,0xe0e1dd,0xdadbd7,0xd7dad5],id):block?wallTones.get(id)??pick(blockTones[block],id):pick(brick?masonry:zone?districtPaint[zone]:plaster,id)))
-  const publicHall=school||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
+  // A hospital or a palace of culture mapped as building=yes has no flats.
+  // Hostels do, and so may a tall unnamed block on a campus.
+  const publicHall=school||!!civic&&!street&&!/гуртожит/iu.test(building.name??'')&&(!!institutionKind(building)||levels<5)||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
   const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!(type==='yes'&&factoryWings.has(id))
