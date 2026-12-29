@@ -1,23 +1,13 @@
-import {distance,isDrive,isRail,nearest,type Cell,type World} from './geography.ts'
+import {distance,nearest,type Cell,type World} from './geography.ts'
 import {boardingPoint,waitingPlaces} from './platformAccess.ts'
 import {apron,pad,platform} from './platforms.ts'
 import {earthShoulder} from './stopPlan.ts'
-import {footPaths,publicPath} from './footPaths.ts'
+import {footPaths,publicPath,clearFootway} from './footPaths.ts'
 import {looseRoad} from './roadFinish.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import type {Band} from './pavement.ts'
 
-// Use the same permanent obstacles as passenger movement. Transient
-// pedestrians, traffic and camera position must never move the pavement.
-export function clearFootway(w:World,x:number,z:number,spare=0){
-  if(w.wall(x,z,.35+spare)||w.wet(x,z))return false
-  for(const e of w.near(x,z).edges){
-    if(!isDrive(e.r)&&!isRail(e.r)||e.r.bridge)continue
-    const [a,b]=nearest(x,z,e.a,e.b)
-    if((x-a)**2+(z-b)**2<(e.r.w*.5+.58+spare)**2)return false
-  }
-  return true
-}
+export {clearFootway}
 
 // Use the same static boarding routes for painted paths and overhead supports.
 // A short connection can fit entirely inside the apron and have no extra paint.

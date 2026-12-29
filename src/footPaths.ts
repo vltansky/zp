@@ -198,10 +198,42 @@ export function sample({edge:e,at}:Step):Point{
   return [e.a[0]+(e.b[0]-e.a[0])*at/e.len,e.a[1]+(e.b[1]-e.a[1])*at/e.len]
 }
 export const heading=({edge:e,sign}:Step)=>Math.atan2((e.b[0]-e.a[0])*sign,(e.b[1]-e.a[1])*sign)
+
+function clearOfTraffic(w:World,x:number,z:number,spare=0){
+  for(const e of w.near(x,z).edges){
+    if(!isDrive(e.r)&&!isRail(e.r)||e.r.bridge)continue
+    const [a,b]=nearest(x,z,e.a,e.b)
+    if((x-a)**2+(z-b)**2<(e.r.w*.5+.58+spare)**2)return false
+  }
+  return true
+}
+
+// Use the same permanent obstacles for movement and stop approaches.
+export function clearFootway(w:World,x:number,z:number,spare=0){
+  return !w.wall(x,z,.35+spare)&&!w.wet(x,z)&&clearOfTraffic(w,x,z,spare)
+}
+
+function entersTraffic(world:World,step:Step){
+  const tip=sample({...step,at:step.at+step.sign*Math.min(2.5,step.edge.len)})
+  return !clearOfTraffic(world,...tip)
+}
+
+function clearTurn(world:World,step:Step){
+  if(step.edge.len<4)return false
+  let y=world.ground(...sample(step))
+  for(let i=1;i<=20;i++){
+    const p=sample({...step,at:step.at+step.sign*i*.2})
+    const h=world.ground(...p)
+    if(!clearFootway(world,...p)||Math.abs(h-y)>.18)return false
+    y=h
+  }
+  return true
+}
+
 function chooseNext(world:World,w:Step){
   const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
   if(e.access)return w.sign===1?{...e.access}:undefined
-  let best=-.5,found:Step|undefined
+  let best=-.5,found:Step|undefined,others:{step:Step;score:number}[]|undefined
   // Only shared OSM vertices connect two segments. A line crossing
   // another in projection may lie beyond a fence or on a different level.
   for(const edge of e.chain??world.near(...p).edges){
@@ -210,7 +242,23 @@ function chooseNext(world:World,w:Step){
     if(!sign)continue
     const step={edge,sign,at:sign===1?0:edge.len}
     const score=Math.cos(heading(step)-angle)+(edge.r===e.r?.3:0)
+    if(score<=-.5)continue
+    if(found&&!e.chain){
+      others??=[]
+      others.push(score>best?{step:found,score:best}:{step,score})
+    }
     if(score>best){best=score;found=step}
+  }
+  // A mapped path can carry straight on into a traffic lane. Probe only
+  // at forks, and examine other arms only when the preferred one is blocked.
+  if(found&&others&&entersTraffic(world,found)&&clearFootway(world,...p)){
+    // Both arms of a path through a median may lie in traffic. Only turn
+    // pedestrians arriving from the pavement.
+    const back={edge:e,sign:-w.sign,at:w.sign===1?e.len:0}
+    if(!entersTraffic(world,back)){
+      others.sort((a,b)=>b.score-a.score)
+      for(const {step} of others)if(clearTurn(world,step))return step
+    }
   }
   return found
 }
