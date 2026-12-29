@@ -3,7 +3,7 @@
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
 //   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina] [--check] [--gpu-sync]
-import {launch,settle} from './harness.mjs'
+import {launch,settle,loadGame,rendererInfo} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const args=process.argv.slice(2)
@@ -99,12 +99,14 @@ try{
     })
   },!retina||gpuSync)
   const t0=Date.now()
-  await page.goto('file://'+html+(frozen?'?qa&reference':'?qa')+(taa?'&taa':''),{waitUntil:'load',timeout:300000})
+  page.setDefaultNavigationTimeout(300000)
+  await loadGame(page,{file:html,query:(frozen?'qa&reference':'qa')+(taa?'&taa':''),frames:false,waitUntil:'load'})
   const loaded=Date.now()-t0
   // A loaded host can take minutes to compile the first frame; page errors
   // are printed so a crash is not mistaken for slowness.
   await page.waitForFunction(()=>window.sim?.stats.frames>=1,undefined,{timeout:900000,polling:200})
     .catch(e=>{console.log('ERRORS',errors.slice(0,5));throw e})
+  report.device=await rendererInfo(page)
   // Software GL draws a frame every few seconds, so drain streaming
   // synchronously instead of waiting for the 1.2 ms per-frame budget.
   report.startup=await page.evaluate(loaded=>{const a=performance.now();sim.district.load(Infinity);return {loadEventMs:loaded,firstFrameStartMs:__perf.first.start,firstFrameMs:__perf.first.ms,drainMs:Math.round(performance.now()-a)}},loaded)

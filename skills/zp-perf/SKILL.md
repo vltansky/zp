@@ -100,3 +100,15 @@ History of `zp` (`49c45b3c`, `ab8e97a1`, `ee6c02c9`, `bfc25153`, `5f376659`, `aa
 2. Implement one focused batch; keep diffs disjoint when orchestrating parallel subagents.
 3. Follow [zp-verify](../zp-verify/SKILL.md) for the full local checks, affected scripts and baseline diagnosis. Pass the guard part after `--`.
 4. Re-measure **Before** and **After** with `pnpm guard` and `pnpm perf:retina -- --check`. Drop your own unverified changes and report trade-offs. Respect local-only scope and [publication rules](../../AGENTS.md#отправка).
+
+## Collision CPU comparisons
+
+```sh
+git fetch origin main
+pnpm perf --scenario pileup --compare main --out /tmp/pileup.json
+pnpm perf --scenario rollover --compare main --fresh
+```
+
+Select collision, pileup (chain-crash) or rollover. Runs the real Player and Traffic modules on a flat road in Node without Chrome. Each sample measures 60 simulation frames at 24 fps with the same initial conditions used by the reel. Setup is excluded. Event assertions run after every sample. Results give median and p95 milliseconds per full sequence, after 60 warm-up sequences. Use a quiet machine. Re-run suspicious differences.
+
+`main` resolves to the locally fetched origin/main. Only compare trusted revisions. Sources and data come from a temporary Git archive, using current installed dependencies. The baseline cache in the Git directory is keyed by revision, benchmark sources, lockfile, runtime and host. Use `--fresh` for new measurements. Current code is always measured. This isolates CPU physics. Use `pnpm perf:audit` for GPU allocations, and `pnpm perf:retina -- --check` on hardware for frame pacing. Its JSON now identifies the actual renderer in device and honors ZP_QA_LOOPBACK.

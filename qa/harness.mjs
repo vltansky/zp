@@ -9,7 +9,7 @@
 //     assert.deepEqual(errors,[])
 //   })
 import {createServer} from 'node:http'
-import {createReadStream} from 'node:fs'
+import {createReadStream,existsSync} from 'node:fs'
 import {once} from 'node:events'
 import {chromium} from 'playwright'
 import {execFileSync} from 'node:child_process'
@@ -29,7 +29,24 @@ export const chromeArgs=['--enable-unsafe-swiftshader','--disable-background-tim
 // cadence measurements whose baselines were recorded without the two flags.
 export function launch({args=[],throttle=false,...options}={}){
   const base=throttle?chromeArgs.slice(0,1):chromeArgs
-  return chromium.launch({channel:'chrome',headless:true,...options,args:[...base,...args]})
+  const executablePath=process.env.ZP_CHROME_PATH
+  const config={channel:'chrome',headless:true,...options,args:[...base,...args]}
+  if(!options.channel&&!options.executablePath){
+    if(executablePath)config.executablePath=executablePath
+    else if(process.platform==='linux'&&!existsSync('/opt/google/chrome/chrome')&&existsSync('/usr/bin/chromium'))
+      config.executablePath='/usr/bin/chromium'
+  }
+  return chromium.launch(config)
+}
+
+// Inspect the actual game context. Chrome can silently fall back to CPU rendering.
+export async function rendererInfo(page){
+  const renderer=await page.evaluate(()=>{
+    const gl=sim.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null
+  })
+  const software=renderer===null?null:/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer)
+  return {renderer,software,browser:page.context().browser()?.version()}
 }
 
 // Without ?qa the page keeps robots waiting for a gesture (src/launchPolicy.ts),

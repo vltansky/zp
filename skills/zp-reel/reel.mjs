@@ -1,21 +1,29 @@
-import {execFileSync} from 'node:child_process'
+import {once} from 'node:events'
+import {storyboard} from './scenarios.mjs'
+import {codec} from './encoder.mjs'
+import {execFileSync,spawn} from 'node:child_process'
 import {copyFile,mkdir,readFile,writeFile,link,rename} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
 import {catalogue,inspect,overlay,selectRadio} from './radio.mjs'
 import {compile} from './plan.mjs'
-import {capture,frameFile,samples} from './capture.mjs'
+import {board} from './board.mjs'
+import {capture,frameFile} from './capture.mjs'
 
 const string={type:'string'},flag={type:'boolean'}
 const {values:args,positionals}=parseArgs({allowPositionals:true,options:{
   stations:flag,radio:string,offset:string,volume:string,silent:flag,video:string,
-  out:string,shot:string,director:string,preview:flag,plan:flag,list:flag,help:flag
+  probe:flag,scenario:string,size:string,fps:string,stream:flag,live:flag,out:string,shot:string,director:string,preview:flag,plan:flag,list:flag,help:flag
 }})
-if(args.help||(!args.list&&!args.stations&&!args.video&&!positionals.length)){
-  console.log('node skills/zp-reel/reel.mjs --list | --stations | STORY.json | --video FILE.mp4 [--radio STATION[:TRACK] [--offset SEC] [--volume 0..1] | --silent] [--plan | --preview] [--shot ID] [--director trusted.js] [--out NEW_DIR]')
+if(args.help||(!args.list&&!args.stations&&!args.video&&!args.scenario&&!positionals.length)){
+  console.log('node skills/zp-reel/reel.mjs --list | --stations | STORY.json | --scenario collision,pileup,rollover [--live] [--fps N] [--size WIDTHxHEIGHT] [--stream] [--probe] | --video FILE.mp4 [--radio STATION[:TRACK] [--offset SEC] [--volume 0..1] | --silent] [--plan | --preview] [--shot ID] [--director trusted.js] [--out NEW_DIR]')
   process.exit(args.help?0:1)
 }
+if(args.scenario!==undefined&&(positionals.length||args.video||args.director||args.list||args.stations))
+  throw Error('Choose scenarios or a storyboard with an optional director')
+if(args.probe&&(!args.scenario||args.preview))throw Error('--probe requires a scenario without --preview')
+if(args.live&&!args.scenario)throw Error('--live requires --scenario')
 if(args.stations){
   console.table(catalogue())
   process.exit(0)
@@ -71,8 +79,14 @@ if(args.list){
   console.table(city.places.map(({id,name,p,target})=>({id,name,x:p[0],z:p[1],target:target.join(',')})))
   process.exit(0)
 }
-if(positionals.length!==1)throw Error('Supply one storyboard')
-const story=await read(positionals[0])
+if(!args.scenario&&positionals.length!==1)throw Error('Supply one storyboard')
+const story=args.scenario?storyboard(args.scenario,args.preview):await read(positionals[0])
+if(args.size!==undefined){
+  if(!/^\d+x\d+$/.test(args.size))throw Error('Expected --size WIDTHxHEIGHT')
+  const [width,height]=args.size.split('x').map(Number)
+  Object.assign(story,{width,height})
+}
+if(args.fps!==undefined)story.fps=Number(args.fps)
 story.radio=audioOptions(story.radio)
 if(story.radio)console.log(story.radio)
 if(args.shot){
@@ -82,55 +96,67 @@ if(args.shot){
 }
 const plan=compile(story,city)
 const {timeline,total,width,height,fps}=plan
+const stream=!!(args.stream||args.scenario)&&!args.preview&&!args.probe
+if(stream&&timeline.some(s=>s.overlap))throw Error('Use the file workflow for dissolves')
 console.table(timeline.map(({id,start,count,overlap})=>({id,start,count,overlap})))
 console.log(total+' frames, '+(total/fps).toFixed(3)+' seconds')
 if(args.plan)process.exit(0)
-if(!args.preview)for(const tool of ['ffmpeg','ffprobe'])execFileSync(tool,['-version'])
+if(!args.preview&&!args.probe)for(const tool of ['ffmpeg','ffprobe'])execFileSync(tool,['-version'])
 const out=await reserve()
 await writeFile(join(out,'story.json'),JSON.stringify(story,null,2)+'\n')
 // Snapshot only an explicitly selected director. A storyboard alone can never
 // load a script from disk, including when replaying someone else's export.
 const director=args.director&&join(out,'director.js')
 if(director)await copyFile(args.director,director)
-await capture(plan,out,args.preview,director)
-const thumbWidth=360,thumbHeight=Math.round(thumbWidth*height/width)
-const tiles=[]
-for(const [row,shot] of timeline.entries()){
-  for(const [col,i] of samples(shot).entries()){
-    const image=sharp(frameFile(out,shot,i))
-    const meta=await image.metadata()
-    if(meta.width!==width||meta.height!==height)throw Error('Unexpected canvas size for '+shot.id+' '+meta.width+'x'+meta.height)
-    tiles.push({input:await image.resize(thumbWidth).png().toBuffer(),left:col*thumbWidth,top:row*thumbHeight})
-  }
+const options={probe:!!args.probe,plan,out,preview:!!args.preview,director,scenario:!!args.scenario,stream}
+if(args.live){
+  const run=resolve(import.meta.dirname,'../../qa/live.mjs')
+  const child=spawn(process.execPath,[run,'run',join(import.meta.dirname,'live.mjs'),JSON.stringify(options)],{stdio:'inherit'})
+  let last
+  const timer=setInterval(async()=>{
+    const p=await read(join(out,'progress.json')).catch(()=>null)
+    if(p&&last!==p.shot+'/'+p.done){
+      last=p.shot+'/'+p.done
+      console.log(p.shot,p.done+'/'+p.total,p.remainingSeconds+'s left')
+    }
+  },1000)
+  try{
+    const [code]=await once(child,'close')
+    if(code!==0)throw Error('Live capture failed')
+  }finally{clearInterval(timer)}
+}else await capture(options)
+if(args.probe){
+  const report=await read(join(out,'capture.json'))
+  console.log('Estimated capture time after warm-up:',report.estimatedSeconds,'s on',report.renderer)
+  process.exit(0)
 }
-await sharp({create:{width:thumbWidth*3,height:thumbHeight*timeline.length,channels:3,background:'black'}})
-  .composite(tiles).jpeg({quality:92}).toFile(join(out,'board.jpg'))
+await board(out,plan,args.preview)
 console.log(join(out,'board.jpg'))
 if(args.preview)process.exit(0)
 
 // Keep the original JPEGs for inspection. Only the overlapping frames need a blend.
-const seq=join(out,'sequence')
-await mkdir(seq)
-const filename=n=>join(seq,n+'.jpg')
-for(const [j,s] of timeline.entries()){
-  const stop=s.count-(timeline[j+1]?.overlap??0)
-  for(let i=0;i<stop;i++){
-    const src=frameFile(out,s,i),dest=filename(s.start+i)
-    if(i>=s.overlap){await link(src,dest);continue}
-    const prev=timeline[j-1],t=(i+1)/(s.overlap+1),w=t*t*(3-2*t)
-    const a=await sharp(frameFile(out,prev,prev.count-s.overlap+i)).raw().toBuffer()
-    const b=await sharp(src).raw().toBuffer()
-    for(let k=0;k<a.length;k++)a[k]=Math.round(a[k]*(1-w)+b[k]*w)
-    await sharp(a,{raw:{width,height,channels:3}}).jpeg({quality:97}).toFile(dest)
-  }
-}
 const movie=join(out,plan.radio?'silent.mp4':'partial.mp4')
-execFileSync('ffmpeg',['-v','error','-xerror','-framerate',String(fps),'-i',join(seq,'%d.jpg'),
-  '-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-colorspace','bt709',
-  '-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','fast','-movflags','+faststart',movie])
+if(!stream){
+  const seq=join(out,'sequence')
+  await mkdir(seq)
+  const filename=n=>join(seq,n+'.jpg')
+  for(const [j,s] of timeline.entries()){
+    const stop=s.count-(timeline[j+1]?.overlap??0)
+    for(let i=0;i<stop;i++){
+      const src=frameFile(out,s,i),dest=filename(s.start+i)
+      if(i>=s.overlap){await link(src,dest);continue}
+      const prev=timeline[j-1],t=(i+1)/(s.overlap+1),w=t*t*(3-2*t)
+      const a=await sharp(frameFile(out,prev,prev.count-s.overlap+i)).raw().toBuffer()
+      const b=await sharp(src).raw().toBuffer()
+      for(let k=0;k<a.length;k++)a[k]=Math.round(a[k]*(1-w)+b[k]*w)
+      await sharp(a,{raw:{width,height,channels:3}}).jpeg({quality:97}).toFile(dest)
+    }
+  }
+  execFileSync('ffmpeg',['-v','error','-xerror','-framerate',String(fps),'-i',join(seq,'%d.jpg'),...codec,movie])
+}
 // Decode all frames before exposing a finished file. Container metadata can survive truncation.
-const [stream]=inspect(movie)
-if(+stream.nb_read_frames!==total||stream.width!==width||stream.height!==height||Math.abs(+stream.duration-total/fps)>.001)
-  throw Error('Unexpected video length or size: '+JSON.stringify(stream))
-await publish(movie,out,plan.radio,stream)
+const [videoStream]=inspect(movie)
+if(+videoStream.nb_read_frames!==total||videoStream.width!==width||videoStream.height!==height||Math.abs(+videoStream.duration-total/fps)>.001)
+  throw Error('Unexpected video length or size: '+JSON.stringify(videoStream))
+await publish(movie,out,plan.radio,videoStream)
 console.log(join(out,'reel.mp4'))

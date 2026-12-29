@@ -27,6 +27,7 @@
     "mobile": "node qa/mobile.mjs",
     "routeHome": "node qa/routeHome.mjs",
     "guard": "node qa/guard.mjs",
+    "perf": "node --import ./qa/timing.mjs skills/zp-reel/perf.mjs",
     "perf:audit": "node --import ./qa/timing.mjs qa/perfBreakdown.mjs",
     "perf:mobile": "node --import ./qa/timing.mjs qa/mobileBootProfile.mjs",
     "perf:retina": "node --import ./qa/timing.mjs qa/perf.mjs local --retina",

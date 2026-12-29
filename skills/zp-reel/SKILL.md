@@ -53,3 +53,21 @@ A named stop alone uses its ground-level view. For an arbitrary scene use keys w
 - To drive, include car [x,z,yawRadians] in every key. Eye and aim heights then follow the road. Positive yaw turns from north toward east. Script the lane explicitly and check for clipping. Staged paths do not simulate steering or guarantee collisions.
 - For new actions pass --director /absolute/path/to/trusted.js. This explicitly executes local browser code. Review the source first. A copy is saved as director.js beside story.json. Pass it explicitly again when replaying. Define window.zpDirector with optional setup(sim,shot), frame(sim,shot,index,t) and cleanup(sim,shot). Setup and cleanup may be async. Frame runs synchronously after camera placement, including repeated warm-up at index zero. Derive motion from normalized t. Use shot.data for parameters. With native true and a place or anchor, the default lens is left to the game or director. Restore custom state on cleanup because shots share a page. See [orbit.js](orbit.js).
 - The clock uses fixed simulation steps. Traffic, streaming and GPU timing can still vary. For a stalled shot run --shot ID --preview, check the anchor and rebuild with `pnpm standalone` if the QA hooks are stale.
+
+## Repeatable crash takes
+
+Use a summer session for repeated takes from the game chase camera. Start it once per worktree. On hosts that disallow file URLs, export `ZP_QA_LOOPBACK=1` before starting. Set `ZP_CHROME_PATH` to select a browser explicitly. On Linux the harness tries system Chromium when Chrome is absent.
+
+```sh
+pnpm qa:live start --reel --size 896x504
+pnpm reel --scenario rollover --live --preview
+pnpm reel --scenario pileup --live --probe
+pnpm reel --scenario collision,pileup,rollover --live --fps 24
+pnpm qa:live stop
+```
+
+- Omit `--live` to open and close a fresh browser. A comma-separated list still shares a single game load. Reload a stale session with `pnpm qa:live reload`. Keep output outside dist with `--out` if rebuilding.
+- Each 2.5-second take starts on a fixed street. The player coasts into one stopped car, two cars in line (pileup or chain-crash), or a car across the lane (rollover). The harness resets the player and stages targets after district warm-up. Gameplay supplies the collisions and camera. Background traffic and lighting can vary.
+- Full scenarios use 896×504 at 24 fps by default. Override with `--size 640x360 --fps 30`. Preview uses the low graphics preset at a 384×216 viewport and 10 fps, advances every physics frame and submits draws only for the three board images. Geometry and tyre buffers still update between images. It checks timing and placement. Low graphics can omit particles and reduce the canvas resolution. Regular storyboard previews still sample three poses directly.
+- `--probe` runs three frames at output settings for a rough estimate of rendering time for the whole list, excluding startup, warm-up and final encoding. It does not verify impacts. `progress.json` shows current shot progress and seconds remaining. `capture.json` records the renderer, build hash, zero-based event frames, geometry and texture counts, heap when available, draw calls and timing. The renderMs samples cover the time from the pose hook through draw submission. captureMs includes canvas readback and JPEG conversion. wallMs includes waiting between frames, so use it to estimate capture speed. Use the performance tools for hardware pacing.
+- Scenarios stream to FFmpeg automatically. Use `--stream` for hard-cut storyboards. Only board samples and the MP4 are retained. For dissolves or a full sequence of JPEGs, use a regular storyboard without streaming. Replay a staged crash with the same scenario options. The saved story contains parameters but cannot execute setup code.
