@@ -39,6 +39,7 @@
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
+| Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/npcSync.ts`, `relay/` |

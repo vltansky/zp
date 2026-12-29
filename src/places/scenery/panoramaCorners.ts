@@ -38,7 +38,27 @@ function pavilion():Building{
       pavilionPoint(half*.72,.42),pavilionPoint(half,1.5),pavilionPoint(half,length),pavilionPoint(-half,length)]}
 }
 
+// Kiosks on Сталеварів (#233, #234): a green one behind the fridges at 32,
+// «Цветы» by 19 with its shutter down, and a stall with fridges by 21. Its
+// board names an unknown firm, so the game keeps a word for the trade.
+const booth=(id:string,p:Point,angle:number,width:number,depth:number,booth:NonNullable<MapDetail['booth']>):MapDetail=>
+  ({kind:'kiosk',id,p:[p],angle,area:width*depth,size:{width,depth},booth})
+const plain={sides:false,door:false,sticker:false,extra:undefined,awning:undefined,hip:undefined,canopy:false}
+export const stalevarivBooths:MapDetail[]=[
+  booth('stalevariv/32/green',[725.4,955.6],-.907,3.4,2.3,{trade:'grocery',look:{...plain,body:0x5d8a66,lower:0x4f7a5a,frame:0x3a604a,height:2.6,sill:1,fascia:.26,
+    sign:'grey',display:['snacks','drinks','tobacco'],hatch:true}}),
+  booth('stalevariv/19/flowers',[875.5,817.6],2.234,3.7,2.5,{trade:'flowers',look:{...plain,body:0xe6e7e4,lower:undefined,frame:0xd5d7d4,base:0x8d918e,height:2.75,sill:.75,fascia:.42,
+    sign:'tsvety',display:['shutter'],hatch:false,poster:'flowers'}}),
+  booth('stalevariv/21/stall',[862.8,831.1],2.234,2.9,2.4,{trade:'grocery',look:{...plain,body:0xe4e6e6,lower:undefined,frame:0xf0f0ec,height:2.65,sill:.85,fascia:.5,
+    sign:'produkty-ua',display:['drinks','snacks'],hatch:true}})
+]
+
 const tones=new Map([[47497174,'#a9c6cf'],[47497173,'#a9c6cf'],[47497162,'#97a6b0']])
+
+// Paving stones run from the end wall of Соборний 208 to the kerb of
+// вул. Зелінського in the panorama of August 2016 (#235). It was a lawn.
+const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones',
+  p:[[437.96,-214.14],[463.42,-247.31],[475.16,-238.3],[449.7,-205.13]]}
 
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
@@ -46,11 +66,13 @@ export function withPanoramaCorners(city:City):City{
   const details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===47497173)){
     city={...city,buildings:city.buildings.map(b=>tones.has(b.id)?{...b,colour:tones.get(b.id)}:b)}
-    details.push(
+    details.push(...stalevarivBooths,
+      ...streetFridges('stalevariv/21',[[860.3,826.5,-2.478,'cola'],[861.4,827.3,-2.478,'green'],[859.9,831.6,-2.478,'green']]),
       ...streetFridges('stalevariv/112',[[731.6,959.1,-1.36,'pepsi'],[731.75,958.35,-1.36,'cola'],[731.9,957.6,-1.36,'cola']]),
       ...streetFridges('peremohy/127',[[663.1,1068.2,2.304,'white'],[662.57,1068.8,2.304,'white'],[662.04,1069.4,2.304,'pepsi'],
         [661.5,1070,2.304,'green'],[660.97,1070.6,2.304,'green']]))
   }
+  if(city.buildings.some(b=>b.id===49046997))city={...city,areas:[...city.areas,zelinskoho]}
   const beside=city.buildings.some(b=>b.id===1328912591)
   return {...city,buildings:beside?[...city.buildings,pavilion()]:city.buildings,
     areas:beside?[...city.areas,{type:'pedestrian',use:'forecourt',surface:'asphalt',

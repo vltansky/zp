@@ -22,3 +22,7 @@ export const passportEntries=new Map<number,PassportEntry[]>([
     {edge:3,center:.103,width:1.87,landing:.65,count:1,rise:0,flare:0},
   ]],
 ])
+
+// Соборний 208 at вул. Зелінського, two panoramas of August 2016 (#235).
+// Distances along the wall start at the avenue corner.
+export const kintoWall={brown:25.8,arches:[6.25,14.6],porch:[5.5,14.55],reach:1.1} as const

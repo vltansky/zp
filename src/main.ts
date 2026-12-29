@@ -56,6 +56,7 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {seasonSpot,winter} from './season.ts'
+import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
@@ -210,6 +211,7 @@ async function start(){
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
   const lost=drive?.shared?.lost??lostContext(canvas)
+  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale))

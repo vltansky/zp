@@ -9,6 +9,7 @@ import {railBlocked,railFloor} from './railCollision.ts'
 import {finish,inSlices} from './startupWork.ts'
 import {addKrutKiosk} from './krutPatriotychna.ts'
 import {addSobornyiKiosks} from './sobornyiKiosks.ts'
+import {addHospitalRow} from './hospitalRow.ts'
 import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
@@ -334,7 +335,7 @@ export class World {
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
-    city=addSobornyiKiosks(city)
+    city=addHospitalRow(addSobornyiKiosks(city))
     city=addKrutKiosk(city)
     city=addQuarter24(city)
     city=addSobornyiCourts(city)

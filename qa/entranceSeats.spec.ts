@@ -29,8 +29,8 @@ test('yard seats face the entrance walk and preserve the mapped furniture',()=>{
   for(const {door,p,angle} of seats){
     assert.ok(!mapped.some(i=>distance(i.p,door)<6))
     const toward=(door[0]-p[0])*Math.sin(angle)+(door[1]-p[1])*Math.cos(angle)
-    const parallel=home.some(s=>s.p===p)&&Math.abs(toward+.86)<.01
-    assert.ok(parallel||Math.abs(toward-2.08)<.01)
+    // Every seat runs along the way in. None sits parallel to the wall (#231).
+    assert.ok(Math.abs(toward-2.08)<.01)
     for(const t of [-.75,0,.75]){
       const q=offset(p,angle,t)
       assert.ok(!yardPlan(w,w.near(...q)).some(o=>distance(q,[o.x,o.z])<(o.kind==='bins'?2.47:2.95)))

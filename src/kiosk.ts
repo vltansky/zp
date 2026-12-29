@@ -7,7 +7,8 @@ import * as T from 'three'
 import {detailFrame,round} from './detailPlay.ts'
 import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
 import {kioskAtlas,signColor,type Display,type Sign} from './kioskAtlas.ts'
-import {hospitalDrinks,inferredGrill,coffeeBooth,shawarmaKiosks,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
+import {hospitalRow} from './hospitalRow.ts'
+import {hospitalDrinks,coffeeBooth,universityShawarma,kioskHash,kioskType,type KioskType} from './kioskTypes.ts'
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Batch,Blocker} from './street.ts'
 import type {Cell,World} from './geography.ts'
@@ -126,19 +127,21 @@ function legacy(f:Frame,r:MapDetail,lod:number){
 
 // Parameters of the 2000s sandwich-panel and aluminium kiosks. Heights,
 // sill levels and fascia depths follow typical catalogue dimensions.
-type Look={
+export type BoothLook={
   body:number,frame:number,height:number,sill:number,fascia:number,sign:Sign,
   display:Display[],sides:boolean,hatch:boolean,door:boolean,awning?:number,hip?:number,
   // Faceted front corners, a separate base colour and a galvanised lower panel.
   chamfer?:number,base?:number,lower?:number,canopy?:boolean,sticker?:boolean,
   extra?:'fridge'|'chest'|'buckets'|'table'|'board'|'parasol'
+  // Printed panel on the flank to the right of the front.
+  poster?:Display
 }
 // White sandwich panel, and the mint or khaki paint of older steel booths.
 const bodies=[0xe8e8e2,0xdfe1dc,0x9cc4ad,0xe9e2cf,0xa79e6c,0xc9d3d6]
 const galvanised=0xb1b5b2
 const frames=[0xf0f0ec,0xa9aeac,0x4a3a2f,0x2f4f7a]
 
-function look(type:Exclude<KioskType,'legacy'>,h:number,area:number):Look{
+function look(type:Exclude<KioskType,'legacy'>,h:number,area:number):BoothLook{
   const n=(k:number,list:number)=>Math.floor(((h*7919*k)%1)*list)
   const body=bodies[n(1,bodies.length)],frame=frames[n(2,frames.length)]
   const alt=n(3,2)===1
@@ -156,7 +159,7 @@ function look(type:Exclude<KioskType,'legacy'>,h:number,area:number):Look{
     display:['snacks','drinks','tobacco'],sides:false,hatch:true,door:area>12,extra:n(6,2)?'fridge':undefined}
   case 'pavilion':{
     const sign=(['produkty','produkty-ua','beer','red','blue','tobacco','meat','sausage'] as Sign[])[n(7,8)]
-    const base:Look={body:n(11,4)===0?0x45484a:body,frame:frame===0x4a3a2f?0xa9aeac:frame,height:3,sill:.7,fascia:.6,sign,
+    const base:BoothLook={body:n(11,4)===0?0x45484a:body,frame:frame===0x4a3a2f?0xa9aeac:frame,height:3,sill:.7,fascia:.6,sign,
       display:['drinks','snacks','tobacco','posters'],sides:false,hatch:false,door:true,awning:alt?.9:undefined,extra:n(8,2)?'fridge':undefined}
     // Local butchers' pavilions: green panels on brown, or cream on burgundy.
     if(sign==='meat')return {...base,body:0x3f9e4a,frame:0x4a2a1b,base:0x4a2a1b,display:['shutter','snacks'],awning:undefined}
@@ -181,6 +184,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
   const {block,shadow,rod,face}=f
   const {width:w,depth:d}=kioskSize(r),v=d/2,h=kioskHash(r.id)
   const L=look(type,h,r.area??8)
+  if(r.booth)Object.assign(L,r.booth.look)
   if(r.id===iceBooth)Object.assign(L,{height:2.66,fascia:.55,sign:'ice',body:0xf3f2df,frame:0x234485,display:['snacks','drinks'],extra:undefined,hip:undefined})
   // The July 2016 pin fits under the end of the existing circus roof.
   const mall=mallCounters.has(r.id)
@@ -203,7 +207,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
     L.sign='blue'
   }
   // About one booth in eight is shut behind its full-height roller shutters.
-  if((type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
+  if(!r.booth&&(type==='tobacco'||type==='grocery'||type==='pavilion')&&(h*977)%1<.13){
     Object.assign(L,{body:0xcfd1cc,display:['shutter'],hatch:false,door:false,sill:.3,extra:undefined,awning:undefined})
   }
   // August 2016: ribbed grey sheet, three wide panes full of goods, a grey
@@ -303,6 +307,7 @@ function modern(f:Frame,r:MapDetail,type:Exclude<KioskType,'legacy'>,lod:number,
       face(u,(top+glassTop)/2,vv,width,top-glassTop,coat,L.body,turn)
     }
   }
+  if(L.poster)face(w/2+.02,1.3,0,d*.55,1.35,atlas.material,0xffffff,Math.PI/2,atlas.display.get(L.poster)!)
   face(0,(foot+L.sill)/2,v+.004,w-2*c,L.sill-foot,coat,L.lower??L.body)
   if(L.sticker&&L.sill>.6)front(-span/2+.3,(foot+L.sill)/2+.04,.34,.34,atlas.display.get('balls')!,v+.012)
   if(!mayak)face(0,top+L.fascia/2,v+.045,w+.08,L.fascia-.04,atlas.material,0xffffff,0,atlas.sign.get(L.sign)!)
@@ -493,6 +498,7 @@ function kioskBody(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Bloc
     blocks.push([...at(u,v),radius])
     return true
   }
-  if(r.id===inferredGrill||r.id!==universityShawarma&&shawarmaKiosks.has(r.id))return hospitalCounter(f,r,lod,place)
+  const unit=hospitalRow.get(r.id)
+  if(unit&&unit.trade!=='press')return hospitalCounter(f,unit,lod,place)
   modern(f,r,type,lod,free,place)
 }
