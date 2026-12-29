@@ -38,7 +38,7 @@ import {avenueStack} from './gagarina.ts'
 import {gagarinaId} from './riverSteps.ts'
 import {easternBlock} from './avenueEast.ts'
 import {cinemaFront} from './dumka.ts'
-import {domesticEntry} from './compactDwelling.ts'
+import {domesticEntry,shortWallEntries} from './compactDwelling.ts'
 import {poliakPassages} from './poliakPassagePlan.ts'
 import {poliakPassage} from './poliakPassage.ts'
 import {universFront} from './vernadskyi.ts'
@@ -360,24 +360,8 @@ export function facadeWalls(s:WallScope){
     if(id===164372305&&lod<2){innerBlock(f,y,rise,lod,elevation);continue}
     if(market)marketHall(f,building,top,bottom,lod,elevation,shopfronts.get(building)?.get(a)??[])
     if(stall){marketRow(f,id,edge,top,lod,elevation);continue}
-    if(w<3.1){
-      // A mapped apartment door fits a return too short for a window bay.
-      // At a split straight wall the jamb can continue onto the prior face.
-      if(building.entrances?.length&&(type==='apartments'||type==='residential')&&!profile&&!gate){
-        for(const at of entryOffsets(f,openings)){
-          if(w-at<.91)continue
-          if(at<.91){
-            const prev=ring[(edge+ring.length-1)%ring.length]
-            const dx=a[0]-prev[0],dz=a[1]-prev[1],along=dx*f.u+dz*f.v
-            if(along+at<.91||Math.abs(dx*f.v-dz*f.u)>.01*along)continue
-          }
-          const ground=elevation(f.x+at*f.u,f.z+at*f.v)
-          f.box(at,ground+.08,1.81,2.37,.17,.18,0x817761)
-          f.pane(at,ground+.14,1.6,2.23,.19,id%2+12)
-        }
-      }
-      continue
-    }
+    if(w<3.1&&!profile&&!gate)shortWallEntries(f,s,ring,edge)
+    if(w<3.1)continue
     if(id===516781902&&w>50&&f.u>0){
       metalurhivFront(f,top,lod,elevation)
       continue

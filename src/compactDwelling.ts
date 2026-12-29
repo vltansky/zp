@@ -1,11 +1,29 @@
 import {fittedEave} from './roofBounds.ts'
 import {sheetTone} from './buildingStyle.ts'
-import {clearThreshold} from './stairBays.ts'
+import {clearThreshold,entryOffsets} from './stairBays.ts'
 import {Face,hash,type Batches} from './masonry.ts'
+import type {WallScope} from './wallScope.ts'
 import type {Point} from './types.ts'
 
 type Lod=0|1|2
 type Occupied=(x:number,z:number,r:number)=>boolean
+
+// A mapped apartment door fits a return too short for a window bay.
+// At a split straight wall the jamb can continue onto the prior face.
+export function shortWallEntries(f:Face,{building,type,id,openings,elevation}:WallScope,ring:Point[],edge:number){
+  if(!building.entrances?.length||(type!=='apartments'&&type!=='residential'))return
+  for(const at of entryOffsets(f,openings)){
+    if(f.length-at<.91)continue
+    if(at<.91){
+      const prev=ring[(edge+ring.length-1)%ring.length]
+      const dx=f.x-prev[0],dz=f.z-prev[1],along=dx*f.u+dz*f.v
+      if(along+at<.91||Math.abs(dx*f.v-dz*f.u)>.01*along)continue
+    }
+    const ground=elevation(f.x+at*f.u,f.z+at*f.v)
+    f.box(at,ground+.08,1.81,2.37,.17,.18,0x817761)
+    f.pane(at,ground+.14,1.6,2.23,.19,id%2+12)
+  }
+}
 
 // Pick a single existing window bay on a long wall. Never invent a second
 // entrance on the opposite side or place a step against a neighbouring house.
