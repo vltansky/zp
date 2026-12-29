@@ -30,7 +30,10 @@ export const flowerPosts=[.1,2.6,5.1,7.6,9.9,12.2,14.6,16.9]
 export const fair=frame([1831,548],unit(.625,-.78))
 export const fairLength=76
 export const fairStalls=Array.from({length:26},(_,i)=>({s:9+Math.floor(i/2)*4.9,t:i%2?4.4:-4.4,side:(i%2?1:-1) as -1|1,tent:i%5===1||i%7===4}))
-const fairCars=Array.from({length:18},(_,i)=>({s:10+Math.floor(i/2)*7,t:i%2?10.4:-10.4,side:i%2?1:-1}))
+// End both rows short of the two footways meeting at the circus end.
+const fairCars=Array.from({length:18},(_,i)=>({
+  s:Math.min(64.4,10+Math.floor(i/2)*7),t:i%2?10.4:-10.4,side:i%2?1:-1
+}))
 
 // ---- Вернісаж by the Fountain of Life ----
 /** Boards along both walks into the park and above the low wall of the square. */

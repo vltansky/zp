@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {distance,inArea,isDrive,isRail,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {carBlocked} from '../src/parking.ts'
 import {curbTrade} from '../src/curbPlan.ts'
 import {boards,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
   tallWingId,toyCars,toyTent} from '../src/centre/plan.ts'
@@ -36,6 +37,29 @@ test('both markets trade, and every seller has a table and room to stand',()=>{
   const at=(p:Point)=>curbTrade(world,world.near(...p)).stalls.some(s=>distance([s.x,s.z],p)<.01)
   assert.deepEqual(flowerStalls.filter(([s,t])=>!at(market(s,t))),[])
   assert.deepEqual(fairStalls.filter(({s,t})=>!at(fair(s,t))).length,0)
+})
+
+test('the weekend market keeps both footways at the circus end clear of parked cars',()=>{
+  const lot=world.city.areas.find(a=>a.parking?.id===flowerId)!.parking!
+  const cars=lot.cars.map(([x,z])=>world.near(x,z).parked.find(c=>c.x===x&&c.z===z)!)
+  assert.equal(cars.length,18)
+  assert.ok(cars.every(Boolean))
+  const seen=new Set<number>()
+  for(const car of cars){
+    for(const e of world.near(car.x,car.z).edges){
+      if(e.r.type!=='footway'||e.r.bridge)continue
+      const p=nearest(car.x,car.z,e.a,e.b)
+      if(distance(p,[car.x,car.z])>4)continue
+      seen.add(e.r.id)
+      // The nearest point to the centre may miss a bumper at an angle.
+      const at=distance(e.a,p)
+      for(let d=Math.max(0,at-4);d<=Math.min(e.len,at+4);d+=.05){
+        const x=e.a[0]+(e.b[0]-e.a[0])*d/e.len,z=e.a[1]+(e.b[1]-e.a[1])*d/e.len
+        assert.ok(!carBlocked(car,x,z,e.r.w/2),'parked car on walk '+e.r.id)
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(),[1243760476,803669939])
 })
 
 test('a walker can enter the flower market and cannot cross its canvas or the dorm fence',()=>{
