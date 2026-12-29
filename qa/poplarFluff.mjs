@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {withBrowser,openGame,settle,jumpTo} from './harness.mjs'
 
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{query:'qa&reference&season=summer',hash:'home'})
-  await jumpTo(page,{x:-34,z:-30,yaw:2.24,pitch:-.24,fov:56})
+  const {page,errors}=await openGame(browser,{viewport:{width:480,height:320},query:'qa&reference&season=summer',hash:'home'})
+  await jumpTo(page,{x:-34,z:-30,yaw:2.24,pitch:-.24,fov:56},undefined,{drain:true})
   const state=await page.evaluate(()=>{
     const {fluff,renderer,player,cam,sky}=sim
     const [banks,seeds]=fluff.group.children
@@ -45,7 +45,7 @@ await withBrowser(async browser=>{
   assert.equal(state.settled,state.idle)
   // Aim across the gutter at a dry mat. Reference mode holds simulation
   // time still, so step the flash independently of the machine frame rate.
-  await jumpTo(page,{x:-31,z:-27.75,yaw:-2.51,pitch:-.72,fov:56})
+  await jumpTo(page,{x:-31,z:-27.75,yaw:-2.51,pitch:-.72,fov:56},undefined,{drain:true})
   const action=page.getByRole('button',{name:/Підпалити пух/})
   await action.waitFor()
   await page.keyboard.press('KeyE')
@@ -62,14 +62,15 @@ await withBrowser(async browser=>{
     const program=renderer.properties.get(fluff.group.children[2].material).currentProgram?.program
     return !!program&&gl.getProgramParameter(program,gl.LINK_STATUS)
   }))
-  assert.equal(await flash(4),false)
+  assert.equal(await flash(35),false)
   assert.equal(await action.count(),0)
-  assert.equal(await flash(76),false)
+  assert.equal(await flash(151),false)
   await action.waitFor()
   for(const weather of ['Rain','Clear']){
     await page.evaluate(w=>{sim.sky.weather=w;sim.sky.set()},weather)
     await settle(page)
-    assert.equal(await page.evaluate(()=>sim.fluff.group.visible),weather==='Clear')
+    assert.equal(await page.evaluate(()=>sim.fluff.group.children[1].visible),weather==='Clear')
+    assert.ok(await page.evaluate(()=>sim.fluff.group.children[0].material.opacity>0))
     assert.equal(await action.isVisible(),weather==='Clear')
   }
   await page.keyboard.press('Escape')

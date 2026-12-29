@@ -1,4 +1,6 @@
 import {distance,nearest,size,key,type Cell,type Edge,type World} from './geography.ts'
+import {fluffSupply} from './streetSpecies.ts'
+import {returnTime,type burnTrail} from './poplarBurn.ts'
 import {calm} from './poplarPlan.ts'
 import {terrainY,terrainStep} from './lawnField.ts'
 
@@ -6,7 +8,37 @@ import {terrainY,terrainStep} from './lawnField.ts'
 export const groundFluff={value:1}
 const verge=18
 export const yardPages=new WeakMap<Cell,{cover:Uint8Array;quiet:Uint8Array}>()
-export const ashes={value:new Float32Array(32*3)},ashCount={value:0}
+// A camera-local window into world-space burn history. Four bits per metre
+// leave room for the ground material's other uniforms without a new sampler.
+const side=48
+export const ashes={value:new Uint32Array(side*side/8)},ashOrigin={value:new Float32Array(3)}
+export function ashWindow(trail:ReturnType<typeof burnTrail>,x:number,z:number){
+  const origin=ashOrigin.value,bits=ashes.value
+  origin[2]=0
+  if(!trail.yard.size)return
+  origin[0]=Math.round(x)-side/2
+  origin[1]=Math.round(z)-side/2
+  bits.fill(0)
+  for(const b of trail.yard.values()){
+    const i=Math.round(b.x)-origin[0],j=Math.round(b.z)-origin[1]
+    if(i<0||i>=side||j<0||j>=side)continue
+    const age=trail.now-trail.marks.get(b)!.start
+    if(age<=0)continue
+    const k=i+side*j,amount=smooth(age/.24)*smooth((returnTime-age)/45)
+    bits[k>>3]|=Math.round(amount*15)<<((k&7)*4)
+    origin[2]=1
+  }
+}
+export const ashShader=`
+uniform vec3 ashOrigin;
+uniform highp uvec4 ashes[${side*side/32}];
+float ashAt(ivec2 p){
+  int k=p.x+p.y*${side};
+  uint bits=ashes[k>>5][(k>>3)&3];
+  return float((bits>>uint((k&7)*4))&15u)/15.;
+}
+`
+
 
 // Match the broad patches of groundNoise in surface.ts. Fine fibres and
 // individual grass blades are smaller than the interaction radius.
@@ -61,6 +93,11 @@ export function quietGrid(w:World,i:number,j:number){
       out[k]=Math.min(out[k],Math.round(255*(least+(1-least)*t*t*(3-2*t))))
     }
   }
+  // Bake source density into the same field for aiming and rendering.
+  for(let v=0;v<=steps;v++)for(let u=0;u<=steps;u++){
+    const k=v*(steps+1)+u
+    out[k]=Math.round(out[k]*(.36+.64*fluffSupply(x0+u*terrainStep,z0+v*terrainStep)))
+  }
   return out
 }
 
@@ -89,10 +126,13 @@ export const fluffGround=`
    float leaves=smoothstep(.42,.6,groundNoise(st*vec2(8.,6.)+2.)*.5+groundNoise(st*21.+9.)*.5);
    fluff*=1.-turf*mix(.5,.92*leaves,near);
    fluff*=groundFluff*.9*(1.-.7*marking);
-   if(camDist<80.&&fluff>0.)for(int i=0;i<ashCount;i++){
-     float r=distance(st,ashes[i].xy);
-     float age=ashes[i].z-r/3.8;
-     fluff*=1.-(1.-smoothstep(.55,.9,r))*smoothstep(0.,.14,age)*(1.-smoothstep(52.,74.,age));
+   if(ashOrigin.z>0.&&fluff>0.&&camDist<22.&&all(lessThan(abs(st-ashOrigin.xy-24.),vec2(23.)))){
+     vec2 cell=st-ashOrigin.xy;
+     ivec2 p=ivec2(floor(cell));
+     vec2 f=smoothstep(vec2(.24),vec2(.76),fract(cell));
+     float scar=mix(mix(ashAt(p),ashAt(p+ivec2(1,0)),f.x),
+                    mix(ashAt(p+ivec2(0,1)),ashAt(p+ivec2(1,1)),f.x),f.y);
+     fluff*=1.-scar*(1.-smoothstep(18.,22.,camDist));
    }
    vec3 down=vec3(.54,.535,.515)*(.78+.44*lint);
    diffuseColor.rgb=mix(diffuseColor.rgb,down,fluff);

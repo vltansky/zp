@@ -24,7 +24,7 @@ import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
 import {winter} from './season.ts'
 import {groundSnow,ownSnow} from './snowCover.ts'
-import {yardPages,ashCount,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
+import {yardPages,ashShader,ashOrigin,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_wear.webp'
 import normal from '../assets/asphalt_normal.png'
@@ -260,7 +260,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
-    if(!winter)Object.assign(shader.uniforms,{groundFluff,ashCount,ashes})
+    if(!winter)Object.assign(shader.uniforms,{groundFluff,ashOrigin,ashes})
     shader.uniforms.riverLight=riverLight
     shader.uniforms.riverSun=riverSun
     shader.uniforms.riverSunColor=riverSunColor
@@ -271,7 +271,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.uGroundB={value:new T.Vector4(+near,Number(!!wear),+festival,+aprilFinish)}
     shader.uniforms.uLodNear={value:lod<2?1:0}
     shader.vertexShader='uniform vec4 uGroundA;\nuniform float uLodNear;\nattribute float mineral;\nvarying float stoneCover;\nattribute float pool;\n'+(winter?'':'attribute float quiet;\nvarying float quietGround;\n')+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; '+(winter?'':'quietGround=quiet; ')+'lightingPool = pool; stoneCover = uGroundA.x>.5?mineral:0.;')
-    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':'uniform int ashCount; uniform vec3 ashes[32]; uniform float groundFluff;\nvarying float quietGround;\n')+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff;\nvarying float quietGround;\n')+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];

@@ -2,7 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {size,type Cell,type Edge,type World} from '../src/geography.ts'
 import {banksOf,calm,poplarPlan,wake} from '../src/poplarPlan.ts'
-import {quietGrid,yardPages,yardPile} from '../src/yardFluff.ts'
+import {burnTrail,returnTime} from '../src/poplarBurn.ts'
+import {fluffSupply} from '../src/streetSpecies.ts'
+import {ashes,ashWindow,ashOrigin,quietGrid,yardPages,yardPile} from '../src/yardFluff.ts'
 import {terrainStep} from '../src/lawnField.ts'
 
 test('a near street publishes repeatable deposits on the road side of both kerbs',()=>{
@@ -65,7 +67,7 @@ test('fluff lies in the yards, thins beside a busy road and joins across cells',
   const n=size/terrainStep+1,left=quietGrid(w,0,0),right=quietGrid(w,1,0)
   const at=(g:Uint8Array,x:number,z:number)=>g[Math.round(z/terrainStep)*n+Math.round(x/terrainStep)]
   assert.ok(at(left,40,40)<40)
-  assert.equal(at(left,40,100),255)
+  assert.equal(at(left,40,100),Math.round(255*(.36+.64*fluffSupply(40,100))))
   for(let v=0;v<n;v++)assert.equal(left[v*n+n-1],right[v*n])
 })
 
@@ -82,4 +84,28 @@ test('yard targets follow the turf, shelter and traffic masks and leave with the
   assert.equal(samples(),0)
   yardPages.delete(c)
   assert.equal(samples(),0)
+})
+
+test('a coach lifts a wider wake behind its rear axle',()=>{
+  const b={x:0,z:0,dx:1,dz:0,width:.3,seed:0,road:true}
+  const car={x:7,z:4,u:1,v:0,speed:9}
+  assert.equal(wake(b,car),0)
+  assert.ok(wake(b,{...car,service:{coach:true}}))
+})
+
+test('yard scars survive more than 32 deposits and camera moves, then fade',()=>{
+  const fire=burnTrail(),first={x:0,z:0,dx:1.8,dz:0,width:1,road:false,seed:0}
+  fire.ignite(first,[],0,0,(x,z)=>Math.abs(x)<=4&&Math.abs(z)<=4)
+  for(let i=0;i<30;i++)fire.step(.1,false)
+  assert.equal(fire.yard.size,81)
+  ashWindow(fire,0,0)
+  const bits=ashes.value.slice()
+  assert.equal([...bits].flatMap(n=>n.toString(16).split('')).filter(n=>n==='f').length,81)
+  ashWindow(fire,90,90)
+  assert.equal(ashOrigin.value[2],0)
+  ashWindow(fire,0,0)
+  assert.deepEqual(ashes.value,bits)
+  fire.step(returnTime,false)
+  ashWindow(fire,0,0)
+  assert.equal(ashOrigin.value[2],0)
 })

@@ -1,5 +1,6 @@
 import {distance,isDrive,nearest} from './geography.ts'
 import type {Edge} from './geography.ts'
+import {wind} from './breeze.ts'
 import {Species} from './treeSurvey.ts'
 
 const {linden,chestnut,acacia,maple,elm,poplar,birch}=Species
@@ -69,4 +70,26 @@ export function roadsideSpecies(edges:readonly Edge[],x:number,z:number,h:number
   }
   // Low crowns between the old poplars are young broadleaf replacements.
   return found===poplar&&h<9?maple:found
+}
+
+// Survey points are evidence of poplar rows, not a census of female trees.
+// The Bolle row on Hoholia is a male clone. Other blocks can still receive
+// windblown seeds. Use a smooth background where there is no survey.
+const sources=viewedStreets.filter(name=>name!=='вулиця Гоголя').flatMap(name=>views[name])
+  .map(([x,z,,left,right])=>{
+    const share=(mix:Mix)=>mix.find(([species])=>species===poplar)?.[1]??0
+    return {x:x+wind[0]*45,z:z+wind[1]*45,weight:(share(left)+share(right))/200}
+  }).filter(s=>s.weight>0)
+
+export function fluffSupply(x:number,z:number){
+  const background=.63+.21*Math.cos(x*.017+z*.013)+.16*Math.cos(z*.029-x*.007)
+  let source=0
+  for(const s of sources){
+    const dx=x-s.x,dz=z-s.z
+    if(Math.abs(dx)>210||Math.abs(dz)>210)continue
+    const cross=dx*wind[1]-dz*wind[0]
+    const falloff=Math.max(0,1-(dx*dx+dz*dz+2*cross*cross)/44100)
+    source=Math.max(source,s.weight*falloff*falloff)
+  }
+  return Math.min(1,background+source)
 }

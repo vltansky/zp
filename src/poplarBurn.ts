@@ -3,7 +3,7 @@ import type {Player} from './motion.ts'
 
 export type Front={start:number;offset:number;length:number}
 export const speed=3.8
-export const returnTime=75
+export const returnTime=150
 
 // Distances along the bank use the same centred coordinate as the ground quad.
 // The seed mat occupies the inner 80% of the atlas tile.
@@ -38,44 +38,129 @@ export function aim(p:Player,banks:Bank[],spent:(b:Bank)=>boolean,yard?:(x:numbe
   return target
 }
 
+const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
+const cellKey=(x:number,z:number)=>Math.round(x)*65536+Math.round(z)
+type Cover=(x:number,z:number)=>boolean
+
 export function burnTrail(){
-  // Weak keys preserve charred patches across camera moves without retaining
-  // discarded street plans. Only the current flash owns strong references.
-  const marks=new WeakMap<Bank,Front>(),active=new Set<Bank>()
-  let now=0
+  const marks=new WeakMap<Bank,Front>(),active=new Set<Bank>(),pending=new Set<Bank>()
+  const yard=new Map<number,Bank>(),loose=new WeakSet<Bank>()
+  let now=0,cleanup=0,banks:Bank[]=[],cover:Cover|undefined
   const spent=(b:Bank)=>now-(marks.get(b)?.start??-Infinity)<returnTime
-  function ignite(first:Bank,banks:Bank[],x:number,z:number){
-    if(spent(first)||active.size)return false
-    const hit=project(first,x,z)
-    marks.set(first,{start:now,offset:hit.offset,length:hit.length})
-    active.add(first)
-    // Walk touching ends only. A gap or a different surface breaks the trail.
-    for(const b of active){
-      const front=marks.get(b)!
-      for(const side of [-.4,.4]){
-        const arrival=front.start+Math.abs(side*front.length-front.offset)/speed
-        for(const next of banks){
-          if(active.size>=8||arrival-now>1.55)break
-          if(spent(next)||next.road!==b.road||Math.abs(next.x-b.x)>5||Math.abs(next.z-b.z)>5)continue
-          const q=project(next,b.x+b.dx*side,b.z+b.dz*side)
-          if(q.gap>.41)continue
-          marks.set(next,{start:arrival+q.gap/speed,offset:q.offset,length:q.length})
-          active.add(next)
-        }
+  const cleared=(x:number,z:number)=>{
+    const b=yard.get(cellKey(x,z))
+    return !!b&&spent(b)
+  }
+
+  function schedule(b:Bank,start:number,offset:number,length:number){
+    if(pending.has(b)){
+      if(marks.get(b)!.start<=start)return
+    }else if(spent(b)||active.has(b))return
+    marks.set(b,{start,offset,length})
+    active.add(b)
+    pending.add(b)
+  }
+  function deposit(x:number,z:number,start:number,u:number,v:number){
+    const key=cellKey(x,z)
+    let b=yard.get(key)
+    if(!b){
+      b={x,z,dx:1.8*u,dz:1.8*v,width:1.2,road:false,seed:Math.abs(Math.sin(key*31))}
+      yard.set(key,b)
+      loose.add(b)
+    }
+    schedule(b,start,0,1.8)
+  }
+  function spread(b:Bank,f:Front){
+    const onGround=loose.has(b)
+    if(cover&&onGround){
+      for(const [u,v] of directions){
+        const x=b.x+u,z=b.z+v,d=Math.hypot(u,v)
+        if(!cover(x,z)||!cover(b.x+u*.5,b.z+v*.5))continue
+        // Do not cut diagonally around the corner of a bare path.
+        if(u&&v&&!cover(b.x+u,b.z)&&!cover(b.x,b.z+v))continue
+        deposit(x,z,f.start+d/speed,u/d,v/d)
+      }
+    }else if(cover){
+      // Sample the same centre line that the moving flame follows.
+      const steps=Math.ceil(.8*f.length/.45)
+      for(let i=0;i<=steps;i++){
+        const t=.8*(i/steps-.5),x=b.x+t*b.dx,z=b.z+t*b.dz
+        if(cover(x,z))deposit(x,z,f.start+Math.abs(t*f.length-f.offset)/speed,b.dx/f.length,b.dz/f.length)
       }
     }
+    for(const next of banks){
+      if(Math.abs(next.x-b.x)>5||Math.abs(next.z-b.z)>5||spent(next)&&!pending.has(next))continue
+      if(onGround){
+        const q=project(next,b.x,b.z)
+        if(q.gap<=.65&&cover?.((q.u+b.x)/2,(q.v+b.z)/2))schedule(next,f.start+q.gap/speed,q.offset,q.length)
+        continue
+      }
+      if(next.road!==b.road)continue
+      function contact(t:number){
+        const q=project(next,b.x+b.dx*t,b.z+b.dz*t)
+        if(q.gap>.41)return
+        const start=f.start+(Math.abs(t*f.length-f.offset)+q.gap)/speed
+        schedule(next,start,q.offset,q.length)
+      }
+      // Overlapping mats can meet at the ignition point, either end
+      // of either mat, or where their centre lines cross.
+      contact(f.offset/f.length)
+      for(const side of [-.4,.4]){
+        contact(side)
+        contact(project(b,next.x+next.dx*side,next.z+next.dz*side).offset/f.length)
+      }
+      const cross=b.dx*next.dz-b.dz*next.dx
+      if(cross){
+        const t=((next.x-b.x)*next.dz-(next.z-b.z)*next.dx)/cross
+        if(Math.abs(t)<=.4)contact(t)
+      }
+    }
+  }
+  // Advance in arrival order. Bound work per frame, not the length of a trail.
+  function advance(){
+    for(let budget=64;budget>0&&pending.size;budget--){
+      let first:Bank|undefined,earliest=Infinity
+      for(const b of pending){
+        const {start}=marks.get(b)!
+        if(start<earliest){first=b;earliest=start}
+      }
+      if(!first||earliest>now+.4)break
+      pending.delete(first)
+      spread(first,marks.get(first)!)
+    }
+  }
+  function ignite(first:Bank,nearby:Bank[],x:number,z:number,ground?:Cover){
+    if(active.size||spent(first))return false
+    if(ground&&!nearby.includes(first)){
+      if(cleared(first.x,first.z)||!ground(first.x,first.z))return false
+      yard.set(cellKey(first.x,first.z),first)
+      loose.add(first)
+    }
+    banks=nearby;cover=ground
+    const hit=project(first,x,z)
+    schedule(first,now,hit.offset,hit.length)
+    advance()
     return true
   }
   function step(dt:number,wet:boolean){
     now+=dt
+    const cancelled=wet&&active.size>0
+    if(wet)pending.clear()
+    else if(pending.size)advance()
     for(const b of active){
       const f=marks.get(b)!
       if(wet){
         if(f.start>now)marks.delete(b)
-        else f.start=now-3
+        else f.start=Math.min(f.start,now-3)
       }
-      if(wet||now-f.start>2.5)active.delete(b)
+      if(wet||!pending.has(b)&&now-f.start>2.5)active.delete(b)
     }
+    if(yard.size&&(cancelled||now>=cleanup)){
+      for(const [key,b] of yard)if(!spent(b))yard.delete(key)
+      cleanup=now+.5
+    }
+    if(!active.size&&banks.length)banks=[]
+    if(!active.size)cover=undefined
   }
-  return {ignite,step,spent,marks,active,get now(){return now}}
+  return {ignite,step,spent,isYard:(b:Bank)=>loose.has(b),cleared,marks,active,yard,get now(){return now}}
 }

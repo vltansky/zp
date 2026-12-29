@@ -4,9 +4,9 @@ import {rainBlend} from './rain.ts'
 import {speed,type Front} from './poplarBurn.ts'
 import type {Bank} from './poplarPlan.ts'
 
-// Eight connected mats at most. Each sample is a small tongue of flame,
+// Each sample is a small tongue of flame,
 // with a tapering tip drifting downwind as the base dies away.
-const samples=64,capacity=8*samples
+const samples=64,capacity=24*samples
 export function poplarFlame(){
   const geometry=new T.BufferGeometry()
   const position=new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
@@ -42,15 +42,20 @@ export function poplarFlame(){
   }))
   mesh.name='Poplar flash'
   mesh.visible=false
-  let n=0
+  // Share samples across the live front instead of starving later branches.
+  let n=0,stride=1
+  function begin(fronts:number){
+    stride=Math.max(1,Math.ceil(fronts*samples/capacity))
+  }
   function add(b:Bank,f:Front,age:number,y:number){
+    if(n>=capacity||age>.44+.074+(.4*f.length+Math.abs(f.offset))/speed)return
     const roll=random(531+Math.floor(b.seed*5000))
-    for(let i=0;i<samples;i++){
-      const t=((i+roll())/samples-.5)*.8,across=(roll()-roll())*.19*b.width/f.length
+    for(let i=0;i<samples&&n<capacity;i+=stride){
+      const t=((i+roll()*Math.min(samples-i,stride))/samples-.5)*.8,across=(roll()-roll())*.19*b.width/f.length
       const seed=roll(),a=age-Math.abs(t*f.length-f.offset)/speed-.074*seed
       if(a<0||a>.44)continue
       const phase=seed*45+a*19
-      const size=(.14+.26*seed)*Math.min(1,a*19)*Math.pow(1-a/.44,1.6)*(.85+.15*Math.sin(phase))
+      const size=(.12+.25*seed)*(.74+.34*b.width)*Math.min(1,a*19)*Math.pow(1-a/.44,1.6)*(.85+.15*Math.sin(phase))
       const x=b.x+b.dx*t-b.dz*across,z=b.z+b.dz*t+b.dx*across
       position.setXYZ(n,x-.09*a,y+.27*size+.06*a,z+.054*a)
       shape.setXY(n++,size,phase)
@@ -66,5 +71,5 @@ export function poplarFlame(){
     }
     n=0
   }
-  return {mesh,add,flush}
+  return {mesh,begin,add,flush}
 }

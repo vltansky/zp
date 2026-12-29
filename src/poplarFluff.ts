@@ -1,15 +1,16 @@
 import * as T from 'three'
 import {aim,burnTrail,returnTime,speed} from './poplarBurn.ts'
 import {poplarFlame} from './poplarFlame.ts'
-import {wind,windTime} from './breeze.ts'
+import {wind,windTime,windGust} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
+import {fluffSupply} from './streetSpecies.ts'
 import {rainBlend} from './rain.ts'
 import {device} from './deviceProfile.ts'
 import {distance,key,nearest,random,size,type Edge,type World} from './geography.ts'
 import type {Player} from './motion.ts'
 import {banksOf,calm,wake,type Bank} from './poplarPlan.ts'
 import {poplarTexture} from './poplarTexture.ts'
-import {groundFluff,ashes,ashCount,yardPile} from './yardFluff.ts'
+import {groundFluff,ashWindow,yardPile} from './yardFluff.ts'
 import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
@@ -39,7 +40,7 @@ function deposits(map:T.Texture){
     s.fragmentShader='varying float cover; varying vec2 fire;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       float age=fire.x-abs(fire.y)/${speed}-.1*(1.-diffuseColor.a);
-      float ash=smoothstep(.0,.14,age)*(1.-smoothstep(52.,74.,age));
+      float ash=smoothstep(.0,.14,age)*(1.-smoothstep(${returnTime-45}.,${returnTime}.,age));
       diffuseColor.a*=cover*(1.-.66*ash);
       diffuseColor.rgb*=1.-.96*ash;
     `).replace('#include <emissivemap_fragment>',`
@@ -237,46 +238,72 @@ export function poplarFluff(world:World){
       }
     }
   }
-  // A flash lasts at least 2.5 s between ignitions, so 32 slots cover
-  // the full 75 s regrowth period even if the player keeps lighting piles.
-  const burnt:Bank[]=[]
-  function available(x:number,z:number){
-    for(const b of burnt)if((x-b.x)**2+(z-b.z)**2<.81)return false
-    return yardPile(world,x,z)
-  }
+  const cover=(x:number,z:number)=>Math.abs(x-cx)<reach&&Math.abs(z-cz)<reach&&yardPile(world,x,z)
+  const available=(x:number,z:number)=>!trail.cleared(x,z)&&cover(x,z)
   function target(p:Player){
     if(!group.visible||rainfall.value>0||damp.value>.1||trail.active.size)return
-    return aim(p,nearby,trail.spent,burnt.length<ashes.value.length/3?available:undefined)
+    return aim(p,nearby,trail.spent,available)
   }
   function ignite(p:Player){
     const first=target(p)
     if(!first)return false
-    if(nearby.includes(first))return trail.ignite(first,nearby,p.x,p.z)
-    if(!trail.ignite(first,[],first.x,first.z))return false
-    burnt.push(first)
-    return true
+    const yard=!nearby.includes(first)
+    return trail.ignite(first,nearby,yard?first.x:p.x,yard?first.z:p.z,cover)
+  }
+  // Walking and gusts borrow the car wake pool. A teleport or a jump
+  // must not drag a trail across the courtyard.
+  let footX=Infinity,footZ=Infinity,lastGust=0
+  let ashX=Infinity,ashZ=Infinity,nextAsh=0
+  function scatter(x:number,z:number,u:number,v:number,power:number){
+    const y=world.height(x,z)+.025
+    for(let i=0;i<5;i++){
+      const s=pool[cursor++%bursts]
+      s.x=x+(roll()-.5)*.36;s.z=z+(roll()-.5)*.36;s.y=y
+      s.u=u;s.v=v;s.seed=roll();s.power=power*(.5+roll());s.side=i%2?1:-1;s.age=0
+    }
+  }
+  function footsteps(p:Player){
+    const dx=p.x-footX,dz=p.z-footZ,d=Math.hypot(dx,dz)
+    if(d<.62)return
+    footX=p.x;footZ=p.z
+    if(d>1.5||Math.abs(p.y-world.height(p.x,p.z))>.25)return
+    let hit=available(p.x,p.z)
+    for(const b of nearby){
+      if(Math.abs(p.x-b.x)>3||Math.abs(p.z-b.z)>3||trail.spent(b))continue
+      const t=Math.min(.4,Math.max(-.4,((p.x-b.x)*b.dx+(p.z-b.z)*b.dz)/(b.dx*b.dx+b.dz*b.dz)))
+      if(Math.hypot(p.x-b.x-t*b.dx,p.z-b.z-t*b.dz)<.28+.17*b.width){
+        lifted.set(b,clock);hit=true
+      }
+    }
+    if(hit)scatter(p.x,p.z,dx/d,dz/d,.24)
   }
   function frame(eye:T.Vector3,p:Player,cars:Motorist[],dt:number,enabled:boolean,light:number,sun:T.Vector3,height:number,burnDt=dt){
-    group.visible=enabled&&damp.value<1&&!p.inClub&&!p.passage&&!p.belowStreet&&!p.swim&&!p.craft?.active&&eye.y-world.height(eye.x,eye.z)<14
-    groundFluff.value=enabled?1-damp.value:0
+    group.visible=enabled&&!p.inClub&&!p.passage&&!p.belowStreet&&!p.swim&&!p.craft?.active&&eye.y-world.height(eye.x,eye.z)<14
+    groundFluff.value=enabled?1-.88*damp.value:0
     trail.step(burnDt,!enabled||rainfall.value>0||damp.value>.1)
-    for(let i=burnt.length-1;i>=0;i--){
-      const b=burnt[i],front=trail.marks.get(b)!,age=trail.now-front.start
-      if(age>=returnTime){burnt.splice(i,1);continue}
-      if(group.visible&&trail.active.has(b))flame.add(b,front,age,world.height(b.x,b.z)+.017)
+    // Once the flash is over, the packed fade changes only every few seconds.
+    if(trail.active.size||trail.now>=nextAsh||ashX!==Math.round(eye.x)||ashZ!==Math.round(eye.z)){
+      ashX=Math.round(eye.x);ashZ=Math.round(eye.z)
+      ashWindow(trail,ashX,ashZ)
+      nextAsh=trail.now+(trail.active.size?0:.5)
     }
-    ashCount.value=burnt.length
-    burnt.forEach((b,i)=>{
-      ashes.value[3*i]=b.x;ashes.value[3*i+1]=b.z;ashes.value[3*i+2]=trail.now-trail.marks.get(b)!.start
-    })
+    flame.begin(trail.active.size)
+    if(group.visible)for(const b of trail.active){
+      if(!trail.isYard(b))continue
+      const f=trail.marks.get(b)!,age=trail.now-f.start
+      if(age>=0&&age<.8)flame.add(b,f,age,world.height(b.x,b.z)+.017)
+    }
     if(!group.visible){
+      footX=footZ=Infinity
       flame.mesh.visible=false
       if(air.mesh.visible){for(const s of pool)s.age=5;air.mesh.visible=false}
       return
     }
     gather(eye)
     clock+=dt
-    const dry=1-damp.value,density=dry*Math.max(0,1-rainfall.value)
+    const density=(1-damp.value)*Math.max(0,1-rainfall.value)
+    if(dt&&density>.4&&!p.drive&&!p.trip&&!p.ride&&!p.seat&&!p.roof&&Math.abs(p.vertical)<.1)footsteps(p)
+    else footX=footZ=Infinity
     if(dt&&density>.4){
       if(p.drive){
         own.x=p.x;own.z=p.z;own.u=Math.sin(p.yaw);own.v=-Math.cos(p.yaw);own.speed=p.speed
@@ -286,15 +313,21 @@ export function poplarFluff(world:World){
       // can lift deposits without disturbing the road below a bridge.
       for(const car of cars)if(car.lane&&!car.lane.road.bridge)disturb(car)
     }
+    const gust=dt>0&&density>.4&&windGust.value>.56&&lastGust<=.56
+    lastGust=windGust.value
     for(let i=0;i<nearby.length;i++){
       const b=nearby[i],age=clock-(lifted.get(b)??-10)
+      if(gust&&age>6&&b.seed>.78&&!trail.spent(b)&&(b.x-eye.x)**2+(b.z-eye.z)**2<100){
+        lifted.set(b,clock)
+        scatter(b.x,b.z,wind[0],wind[1],.54)
+      }
       const front=trail.marks.get(b),elapsed=front?trail.now-front.start:-1
       if(front&&elapsed>=0&&elapsed<2.5&&trail.active.has(b))flame.add(b,front,elapsed,heights[i])
       ground.seedPile.setXYZW(i,Math.floor(b.seed*4),(.76+.24*b.seed)*(1-.57*Math.max(0,1-age/6)),elapsed,front?.offset??0)
     }
     flame.flush(height)
     ground.seedPile.needsUpdate=true
-    ground.mesh.material.opacity=dry
+    ground.mesh.material.opacity=groundFluff.value
     air.mesh.visible=density>0
     const {uniforms,mesh,position,style}=air
     const shell=vehicleShell(p,cabin)
@@ -302,7 +335,7 @@ export function poplarFluff(world:World){
       uniforms.shell.value.set(Math.cos(shell.yaw),Math.sin(shell.yaw),shell.half,shell.length)
       uniforms.shellAt.value.set(shell.x,shell.y,shell.z)
     }else uniforms.shell.value.set(1,0,0,0)
-    uniforms.light.value=light;uniforms.sun.value.copy(sun);uniforms.pixels.value=height;uniforms.density.value=density
+    uniforms.light.value=light;uniforms.sun.value.copy(sun);uniforms.pixels.value=height;uniforms.density.value=density*(.18+.82*fluffSupply(eye.x,eye.z))
     mesh.geometry.boundingSphere!.center.copy(eye)
     let n=floating
     for(const s of pool){
