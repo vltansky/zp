@@ -214,7 +214,7 @@ test('pothole jolts remain distinct by speed and depth with a steady camera opti
   assert.equal(peak(-3.4,10,true),0)
 })
 
-test('chase defaults to steady and respects an explicit choice',()=>{
+test('chase defaults to dynamic and respects an explicit choice',()=>{
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   const values=new Map<string,string>()
   try{
@@ -222,11 +222,13 @@ test('chase defaults to steady and respects an explicit choice',()=>{
       getItem:(key:string)=>values.get(key)??null,
       setItem:(key:string,value:string)=>values.set(key,value)
     }})
-    assert.equal(steadyChase(),true)
+    assert.equal(steadyChase(),false)
     for(const steady of [false,true]){
       saveSteadyChase(steady)
       assert.equal(steadyChase(),steady)
     }
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('storage unavailable')}})
+    assert.equal(steadyChase(),false)
   }finally{
     if(original)Object.defineProperty(globalThis,'localStorage',original)
     else Reflect.deleteProperty(globalThis,'localStorage')

@@ -3,7 +3,7 @@ import type {Player} from './motion.ts'
 
 const preference='zp-steady-chase'
 export function steadyChase(){
-  try{return localStorage.getItem(preference)!=='0'}catch{return true}
+  try{return localStorage.getItem(preference)==='1'}catch{return false}
 }
 export function saveSteadyChase(steady:boolean){
   try{localStorage.setItem(preference,steady?'1':'0')}catch{/* Session only. */}
