@@ -301,6 +301,23 @@ class Factory(unittest.TestCase):
         self.assertGreater(far["min_shift_m"], 7)
         self.assertEqual(far["status"], "candidate")
 
+    def test_photo_capture_uses_vertical_fov_and_opaque_keys(self):
+        from capture import poses
+        import math
+
+        rings = {1: [[-2, -10], [2, -10], [2, -15], [-2, -15]]}
+        row = dict(way=1, reference="../query", x=0, z=0, heading=-10, hfov=90,
+                   samples=500, height=240, pitch=10)
+        request, = poses([row], rings)
+        self.assertEqual(request["key"], "frame0000")
+        self.assertEqual((request["heading"], request["width"], request["height"]), (350, 500, 240))
+        self.assertAlmostEqual(request["pitch"], math.radians(10))
+        self.assertAlmostEqual(request["fov"], 51.28201165)
+        for bad in [[], [row, row], [dict(row, height=0)], [dict(row, pitch="nan")],
+                    [dict(row, samples=4097)], [dict(row, z=-11)]]:
+            with self.assertRaises(ValueError):
+                list(poses(bad, rings))
+
     def test_other_walls_outside_target_span(self):
         from sightlines import context_spans, cells
         from collections import defaultdict

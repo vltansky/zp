@@ -266,6 +266,32 @@ Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.c
 
 The test casts rays through evenly spaced sample centres on a horizontal perspective plane. The central axis is tested separately. If it crosses the target, axis_first and axis_m identify the first footprint along it and the distance in metres. Otherwise both are blank. target_samples counts rays reaching the target before considering blockers. first_samples counts those with no earlier footprint. spans lists contiguous ranges of those samples, zero-based and inclusive. blockers lists intervening IDs and counts. Equal-distance hits are retained as candidates. Treat the spans as a geometric screen only. Elevation, pitch, panorama projection, vegetation, vehicles, temporary structures and pose errors can all change what appears in the image. A blocked ground-level ray can still show upper floors.
 
+### Render a street comparison
+
+Build the trusted checkout with `pnpm build` first. Use a fresh external
+directory and the same camera CSV as above, adding `height` in pixels
+and `pitch` in degrees up. Set `samples` to the image width. Both
+dimensions must be 100–4096 pixels. The helper converts the horizontal
+field of view to a vertical one using the requested aspect ratio.
+
+```sh
+python3 -B skills/zp-residential-factory/scripts/capture.py RUN CAMERAS.csv NEW_DIRECTORY
+```
+
+Use `--chromium PATH` for an installed Chromium executable. The script
+opens the existing standalone build in QA mode, sets clear daylight and
+hides UI controls for the screenshot. It writes numbered game PNGs and
+a poses.jsonl manifest with the build SHA-256, requests, actual camera
+coordinates and errors. Output pitch is in radians and fov is vertical
+in degrees. Check the build against the audited revision. This helper
+does not rebuild the game or read source photographs.
+
+Inspect each frame. A missing image and nonzero exit indicate a failed
+pose or capture. Even a valid pose can face the wrong wall. Use a
+distinct reference for each trial and retain rejected angles. A matching
+screenshot alone cannot confirm that a historical photograph was taken
+from that point.
+
 ### Check the full frame and individual bays
 
 Use `sightlines.py RUN OUTPUT.csv --context CAMERAS.csv` to screen for
