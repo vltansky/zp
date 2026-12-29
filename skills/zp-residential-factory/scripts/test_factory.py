@@ -189,6 +189,55 @@ class Factory(unittest.TestCase):
         row, = compare(model, [observation("1", "1")])
         self.assertEqual(row["status"], "unscored")
 
+    def test_facade_patterns_preserve_winding_and_floor_count(self):
+        from audit import pattern_rows
+
+        def block(i, sides, floors=5):
+            b = dict(id=i, n=floors, p=[[0, 0], [9, 0], [9, 9], [0, 9]],
+                     sides=[], bays=[], balcony_sites=[])
+            for edge, wall in enumerate(sides):
+                for slot, kind in enumerate(wall):
+                    x, z = edge, slot
+                    bay = dict(x=x, z=z, shell_edge=edge, slot=slot, slots=len(wall),
+                               stair=kind == "D", door=kind == "D", selected=False)
+                    if kind == "D":
+                        bay.update(entry_x=x, entry_z=z)
+                        b["sides"].append([edge, 0, x, z])
+                    elif kind == "B":
+                        b["balcony_sites"].append([edge, 1, x, z])
+                    b["bays"].append(bay)
+            return b
+
+        sides = [".D", "B.", "..", ".B"]
+        rows = list(pattern_rows([block(1, sides), block(2, sides[1:] + sides[:1]),
+                                  block(3, sides[::-1]), block(4, sides, 9)]))
+        self.assertEqual([r["members"] for r in rows], [2, 2, 1, 1])
+        self.assertEqual(rows[0]["pattern"], "5|../.B/.D/B.")
+        self.assertEqual(rows[0]["pattern"], rows[1]["pattern"])
+
+        for change in ("zero", "gap", "repeat", "extra", "missing", "door", "balcony", "footprint"):
+            with self.subTest(change=change):
+                b = block(5, sides)
+                if change == "zero":
+                    b["bays"][0]["slots"] = 0
+                if change == "gap":
+                    del b["bays"][0]
+                if change == "repeat":
+                    b["bays"][0].update(x=0, z=1)
+                if change == "extra":
+                    b["bays"].append(dict(b["bays"][0], x=20))
+                if change == "missing":
+                    b["bays"] = []
+                if change == "door":
+                    b["sides"].clear()
+                if change == "balcony":
+                    b["balcony_sites"].append([2, 1, 17, 18])
+                if change == "footprint":
+                    b["p"].append([7, 7])
+                row, = pattern_rows([b])
+                self.assertTrue(row["skipped"])
+                self.assertEqual((row["pattern"], row["members"]), ("", 0))
+
     def test_bay_trace_separates_selection_and_rendered_calls(self):
         from audit import bay_rows
 

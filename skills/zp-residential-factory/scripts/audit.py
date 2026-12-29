@@ -171,6 +171,55 @@ def bay_rows(model):
                        **slot, apartment_calls=calls.get((x, z), 0))
 
 
+def facade_pattern(building):
+    """Return a comparable cyclic trace only for complete four-edge runs."""
+    if len(building["p"]) != 4:
+        return "", "footprint"
+    rows = list(bay_rows([building]))
+    if not rows:
+        return "", "no slots"
+    centres = {(r["x"], r["z"]) for r in rows}
+    if len(centres) != len(rows):
+        return "", "repeated centre"
+    if sum(r["apartment_calls"] for r in rows) != len(building["balcony_sites"]):
+        return "", "unmatched balcony"
+    calls = [r["call_index"] for r in rows if r["door"]]
+    if None in calls or sorted(calls) != list(range(len(building["sides"]))):
+        return "", "unmatched door"
+
+    walls = []
+    start = 0
+    for edge in range(4):
+        if start >= len(rows):
+            return "", "missing wall"
+        size = rows[start]["slots"]
+        if not isinstance(size, int) or size <= 0:
+            return "", "invalid slot count"
+        wall = rows[start:start + size]
+        if len(wall) != size or any(
+            r["shell_edge"] != edge or r["slots"] != size or r["slot"] != i
+            for i, r in enumerate(wall)
+        ):
+            return "", "split or incomplete run"
+        if any(r["door"] != r["stair"] or (r["door"] and r["apartment_calls"]) for r in wall):
+            return "", "nonstandard stair"
+        walls.append("".join("D" if r["door"] else "B" if r["apartment_calls"] else "."
+                             for r in wall))
+        start += size
+    if start != len(rows):
+        return "", "additional run"
+    # Ignore the starting corner but preserve adjacency and winding.
+    cycle = min(walls[i:] + walls[:i] for i in range(4))
+    return str(building["n"]) + "|" + "/".join(cycle), ""
+
+
+def pattern_rows(model):
+    rows = [(b["id"], *facade_pattern(b)) for b in model]
+    counts = Counter(pattern for _, pattern, _ in rows if pattern)
+    for way, pattern, reason in rows:
+        yield dict(way=way, pattern=pattern, members=counts[pattern], skipped=reason)
+
+
 def spacing_rows(model):
     """Compare the second floor on either side of each standard entrance."""
     for building in model:
@@ -399,6 +448,7 @@ def run():
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
     if args.bays:
         save_csv(out / "bays.csv", bay_rows(model), BAY_FIELDS)
+        save_csv(out / "patterns.csv", pattern_rows(model), ("way", "pattern", "members", "skipped"))
     if args.fittings:
         save_csv(out / "balcony-paths.csv", balcony_rows(model), BALCONY_FIELDS)
     if args.slabs:

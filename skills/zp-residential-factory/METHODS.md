@@ -63,6 +63,23 @@ fittings. Compare with spacing.csv to distinguish a repeated slot pattern
 from measured window counts. A pattern alone cannot establish the real
 stair layout.
 
+### Compare repeated layouts
+
+The same flag writes patterns.csv, one row per building. For a complete
+four-sided trace, the pattern gives storeys and four shell walls in order.
+D is a stair door, B a slot with at least one apartment balcony call and
+a dot any other recorded slot. A dot does not establish a window. The
+starting corner is canonical, so rotating the wall list leaves the string
+unchanged. Reflections are not normalized. The pattern ignores dimensions,
+materials, glazing, generic fittings and the floor of each balcony.
+Members counts equal strings in this run, including the building itself.
+
+A blank pattern with zero members carries a reason in skipped. Keep these
+buildings separate. Missing slots, split runs, repeated centres and failed
+joins can all make distinct layouts appear equal. Compare each group with
+independent address totals before considering a shared change. The same
+generated pattern can represent buildings with different stair counts.
+
 ### Trace yard furniture to walks
 
 Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.
