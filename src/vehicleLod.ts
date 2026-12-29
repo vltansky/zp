@@ -16,8 +16,11 @@ export const carErrors=[0,.008,.018,.045]
 export const farthest=carTiers.length
 const reference=Math.tan(Math.PI/6)
 
-export function screenRange(range:number,fov:number){
-  return range*Math.tan(fov*Math.PI/360)/reference
+export function screenRange(range:number,fov:number,reduced=false){
+  const distance=range*Math.tan(fov*Math.PI/360)/reference
+  // Keep close-ups and zoomed vehicles detailed. Under pressure, allow about
+  // one pixel of simplification error instead of 0.4 at the reference height.
+  return reduced?distance+Math.max(0,distance-6)*1.6:distance
 }
 
 export function pickTier(previous:number|undefined,range:number,tiers:Tier[]=carTiers){
@@ -114,34 +117,37 @@ export async function buildFleet<T>(WorkerType:new()=>Worker,build:()=>Promise<T
   }
 }
 
-export function scheduleLod(source:T.BufferGeometry,error:number,apply:(g:T.BufferGeometry)=>void){
+// A single surface can serve all tiers. Pack and transfer its vertices once,
+// then install the results in tier order so shared pools stay deterministic.
+export function scheduleLods(source:T.BufferGeometry,errors:number[],apply:(tier:number,g:T.BufferGeometry)=>void){
   const active=worker
+  const install=(error:number,tier:number)=>{if(error)apply(tier,lodGeometry(source,error))}
   if(!active){
-    void lodReady.then(()=>apply(lodGeometry(source,error))).catch(e=>console.error('Vehicle LOD',e))
+    void lodReady.then(()=>errors.forEach(install)).catch(e=>console.error('Vehicle LOD',e))
     return
   }
   pending=pending.then(async()=>{
     let byError=cache.get(source)
     if(!byError)cache.set(source,byError=new Map())
-    let g=byError.get(error)
-    if(!g){
+    const missing=[...new Set(errors.filter(e=>e&&!byError.has(e)))]
+    if(missing.length){
       await resumeLater()
       const data=surfaceData(source)
-      const indices=await new Promise<Uint32Array>((resolve,reject)=>{
+      const indices=await new Promise<Uint32Array[]>((resolve,reject)=>{
         active.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data)
         active.onerror=active.onmessageerror=reject
-        active.postMessage({...data,error},[data.indices.buffer,data.attributes.buffer,data.positions.buffer])
+        active.postMessage({...data,errors:missing},[data.indices.buffer,data.attributes.buffer,data.positions.buffer])
       })
-      byError.set(error,g=reduced(source,indices))
+      for(const [i,error] of missing.entries())byError.set(error,reduced(source,indices[i]))
     }
-    apply(g)
+    errors.forEach(install)
   })
 }
 
 // One pool per tier. A tier uses the detailed pool until its mesh is ready.
 export function lodPools(source:T.BufferGeometry,create:(g:T.BufferGeometry)=>T.InstancedMesh){
   const detailed=create(source),tiers=carErrors.map(()=>detailed)
-  for(let t=1;t<tiers.length;t++)scheduleLod(source,carErrors[t],g=>{
+  scheduleLods(source,carErrors,(t,g)=>{
     if(g!==source)tiers[t]=create(g)
   })
   return tiers

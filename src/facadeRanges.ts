@@ -125,6 +125,29 @@ function visible(bounds:Float32Array,k:number,mode:number,frustum:T.Frustum,view
   return frustum.intersectsBox(box)
 }
 
+// On a narrow phone view, two visible ends of one block can enclose tens of
+// thousands of invisible triangles. Spend at most one extra draw per large mesh.
+const minGap=64 // clusters of 96 triangles
+type Split={mesh:T.Mesh|null;from:number;to:number}
+const splits=new WeakMap<T.WebGLRenderer,Split>()
+export function splitFacades(renderer:T.WebGLRenderer){
+  const split:Split={mesh:null,from:0,to:0}
+  splits.set(renderer,split)
+  const direct=renderer.renderBufferDirect
+  renderer.renderBufferDirect=function(camera,scene,g,material,object,group){
+    if(!scene||object!==split.mesh||group)return direct.call(renderer,camera,scene,g,material,object,group)
+    const {start,count}=g.drawRange
+    // Three has set up the matrices. Submit in index order and leave the
+    // caller's range intact even when a shader is still linking.
+    try{
+      g.setDrawRange(start,split.from-start)
+      direct.call(renderer,camera,scene,g,material,object,group)
+      g.setDrawRange(split.to,start+count-split.to)
+      direct.call(renderer,camera,scene,g,material,object,group)
+    }finally{g.setDrawRange(start,count)}
+  }
+}
+
 // Only privately owned, static architecture uses this hook. Shadow passes
 // read the full mesh. A reflection camera computes its own range.
 export function clipFacade(mesh:T.Mesh,bounds:Float32Array){
@@ -185,7 +208,30 @@ export function clipFacade(mesh:T.Mesh,bounds:Float32Array){
     while(hi>lo&&!visible(bounds,hi-stride,mode,frustum,view))hi-=stride
     const start=Math.min(count,lo/stride*span)
     g.setDrawRange(start,Math.min(count,hi/stride*span)-start)
+    if(hi-lo<(minGap+2)*stride)return
+    const split=splits.get(renderer)
+    if(!split)return
+    let best=(minGap-1)*stride
+    // Probe a full gap ahead. A visible cluster there rules out every
+    // shorter intervening gap without scanning them one by one.
+    for(let k=lo+best+stride;k<hi-stride;k+=best+stride){
+      if(visible(bounds,k,mode,frustum,view))continue
+      let a=k,b=k+stride
+      while(a>lo+stride&&!visible(bounds,a-stride,mode,frustum,view))a-=stride
+      while(b<hi-stride&&!visible(bounds,b,mode,frustum,view))b+=stride
+      if(b-a>best){
+        best=b-a
+        split.mesh=mesh
+        split.from=a/stride*span
+        split.to=b/stride*span
+      }
+      k=b
+    }
   }
   // Restore before another pass, a ray cast or a geometry inspection.
-  mesh.onAfterRender=()=>g.setDrawRange(0,Infinity)
+  mesh.onAfterRender=renderer=>{
+    g.setDrawRange(0,Infinity)
+    const split=splits.get(renderer)
+    if(split?.mesh===mesh)split.mesh=null
+  }
 }

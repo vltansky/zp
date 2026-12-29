@@ -7,7 +7,7 @@ import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,farthest,scheduleLod} from './vehicleLod.ts'
+import {carErrors,farthest,scheduleLods} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {rewear,uploadFrom0} from './instanceTint.ts'
 import {atRest} from './restPose.ts'
@@ -402,7 +402,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   // simplifier has compiled. A model made for the player's close look gives
   // `near`, the error in metres that is enough beside it in the next lane.
   const errors=[car.userData.near??0,...carErrors.slice(1)] as number[]
-  for(const {geometry,material,solid,tiers,maxTier} of sources)for(let t=errors[0]?0:1;t<=maxTier;t++)scheduleLod(geometry,errors[t],g=>{
+  for(const {geometry,material,solid,tiers,maxTier} of sources)scheduleLods(geometry,errors.slice(0,maxTier+1),(t,g)=>{
     if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
   })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels

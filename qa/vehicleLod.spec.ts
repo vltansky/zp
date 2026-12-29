@@ -255,3 +255,41 @@ test('busFleet keeps Fittings wheels out of the shadow pass',async()=>{
   const fittingsCasters=created.filter(p=>p.name==='Fittings'&&p.shadow)
   assert.equal(fittingsCasters.length,0,`unexpected Fittings shadow casters: ${fittingsCasters.length}`)
 })
+
+test('reduced mobile traffic spends fewer triangles at distance and restores detail on recovery',()=>{
+  const memory=new TierMemory(),car={}
+  const range=(m:number,low:boolean,fov=60)=>screenRange(m,fov,low)
+  assert.equal(range(5,true),range(5,false))
+  assert.equal(memory.pick(car,range(24,false)),1)
+  assert.equal(memory.pick(car,range(24,true)),2)
+  assert.equal(memory.pick(car,range(24,false)),1)
+  assert.equal(memory.pick(car,range(50,true)),3)
+  assert.equal(memory.pick(car,range(50,false)),2)
+  assert.equal(memory.pick(car,range(24,true,20)),0)
+})
+
+test('the fleet transfers each surface once for all distance tiers, even with shared wheels',async()=>{
+  const {buildFleet}=await import('../src/vehicleLod.ts')
+  const {reduceSurface}=await import('../src/vehicleReduction.ts')
+  await lodReady
+  const {promise,resolve}=Promise.withResolvers<void>()
+  const surface=new T.SphereGeometry(1,48,32),bytes=surface.index!.count*4+surface.attributes.position.count*32
+  const transfers:number[]=[]
+  class WorkerStub{
+    onmessage?:(event:{data:unknown})=>void
+    postMessage(data:Parameters<typeof reduceSurface>[0]&{error:number;errors?:number[]},buffers:ArrayBuffer[]){
+      transfers.push(buffers.reduce((sum,b)=>sum+b.byteLength,0))
+      const output=data.errors?data.errors.map(e=>reduceSurface(data,e)):reduceSurface(data,data.error)
+      this.onmessage?.({data:output})
+    }
+    terminate(){resolve()}
+  }
+  const create=(g:T.BufferGeometry)=>new T.InstancedMesh(g,undefined,1)
+  const [one,two]=await buildFleet(WorkerStub as unknown as new()=>Worker,async()=>[lodPools(surface,create),lodPools(surface,create)])
+  await promise
+  assert.deepEqual(transfers,[bytes])
+  for(const [i,error] of carErrors.entries()){
+    assert.equal(one[i].geometry,two[i].geometry)
+    assert.deepEqual(one[i].geometry.index!.array,simplify(surface,error).index!.array)
+  }
+})

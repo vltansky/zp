@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {enamel} from './carFinish.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,scheduleLod} from './vehicleLod.ts'
+import {carErrors,scheduleLods} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {bogieBase,type Pivot,type Tram} from './trams.ts'
 
@@ -47,7 +47,7 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
     if(holder==='T3_body'&&m.name!=='glass'&&m.name!=='lamp')hull.push({geometry,matrix:identity})
     const tiers=carErrors.map(()=>batch)
     parts.push({tiers,node})
-    for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
+    scheduleLods(geometry,carErrors,(t,g)=>{
       if(g!==geometry)(tiers[t]=pool(g,m,1,false,true)).name=o.name
     })
   })

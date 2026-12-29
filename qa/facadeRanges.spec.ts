@@ -245,3 +245,28 @@ test('normal-cone bounds are provably conservative for curved/corner clusters ac
   // Behind both walls (third quadrant: ex < 0, ez < 0), the corner cluster MUST be culled for most angles.
   assert.ok(culledAngles>=6,`expected back-quadrant angles to cull, got ${culledAngles}`)
 })
+
+test('phone draws skip a large offscreen middle run and preserve the full shadow pass',async()=>{
+  const {splitFacades}=await import('../src/facadeRanges.ts')
+  const front=repeatTri([-1,0,-8,1,0,-8,0,1,-8],96)
+  const outside=repeatTri([78,0,-8,80,0,-8,79,1,-8],96*160)
+  const mesh=buildRuns([front,outside,front]),g=mesh.geometry
+  clipFacade(mesh,facadeBounds(g)!)
+  const camera=new T.PerspectiveCamera(60,1,.1,200)
+  const ranges:{start:number;count:number}[]=[]
+  const renderer={renderBufferDirect(){ranges.push({...g.drawRange})}} as unknown as T.WebGLRenderer
+  splitFacades(renderer)
+  const scene=new T.Scene()
+  const args=[camera,scene,g,mesh.material as T.Material,mesh,null!] as const
+  mesh.onBeforeRender(renderer,scene,camera,g,mesh.material as T.Material,null!)
+  renderer.renderBufferDirect(...args)
+  mesh.onAfterRender(renderer,scene,camera,g,mesh.material as T.Material,null!)
+  assert.deepEqual(ranges,[{start:0,count:288},{start:161*288,count:288}])
+  renderer.renderBufferDirect(camera,null!,g,mesh.material as T.Material,mesh,null!)
+  assert.deepEqual(ranges.at(-1),{start:0,count:Infinity})
+  // A wider camera can see the middle. It must not inherit the narrow view's cut.
+  camera.fov=174;camera.updateProjectionMatrix()
+  mesh.onBeforeRender(renderer,scene,camera,g,mesh.material as T.Material,null!)
+  renderer.renderBufferDirect(...args)
+  assert.deepEqual(ranges.at(-1),{start:0,count:g.index!.count})
+})

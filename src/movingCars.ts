@@ -237,7 +237,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion){
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -278,7 +278,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Rows stand still and far apart from the eye: past 20 m they step down
       // sooner, which pays for the cars of vergeCars.ts.
       const parkedLod=device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10)
-      const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov))
+      const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced))
       const loose=drift.size?drift.get(car):undefined
       if(loose){
         const {x,z,yaw,vx,vz,spin,rollHit:hit}=loose,u=Math.cos(yaw),v=-Math.sin(yaw)
@@ -311,7 +311,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov)):farthest
+      const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov,reduced)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
         if(visible)motion?.track(car,pose,range,service.trolleybus?6.1:4.4,3.25,1.27)
@@ -379,7 +379,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range>70&&dx*direction.x+dz*direction.z<range*cosine)continue
       bounds.center.set(t.x,(t.yFront+t.yRear)/2+2,t.z);bounds.radius=8.5
       if(range>25&&!view.intersectsSphere(bounds))continue
-      const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov))
+      const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov,reduced))
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
       motion?.track(t,pose,range,7.6,3.6,1.3)

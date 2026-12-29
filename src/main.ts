@@ -43,6 +43,7 @@ import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {leftOut,programReady} from './programReady.ts'
+import {splitFacades} from './facadeRanges.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
 import {Trams} from './trams.ts'
@@ -187,6 +188,7 @@ async function start(){
   // multiply the world matrix of every object again on every frame.
   scene.matrixAutoUpdate=false
   skipEmptyPools(renderer)
+  if(device.mobile)splitFacades(renderer)
   const shaders=programReady(renderer,scene)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
@@ -972,7 +974,7 @@ async function start(){
       }
     }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace,motion)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion,device.mobile&&sky.reduced)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
