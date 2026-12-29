@@ -1,12 +1,16 @@
 import {withBrowser,openGame} from './harness.mjs'
-import {readFile,writeFile} from 'node:fs/promises'
+import {surveyPiers} from './pierSurvey.mjs'
+import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {guidePiers} from '../src/lockPlan.ts'
 import {shoreExit} from './shoreExit.mjs'
 
 const folder=process.argv[2]??'dist/shore'
 const source=process.argv[3]
-const read=async file=>JSON.parse(await readFile(folder+'/'+file+'.json','utf8'))
-const rows=await read('pierSurvey'),views=await read('pierViews')
+// Build fresh poses and routes for this map even after a clean Vite build.
+const {rows,views}=await surveyPiers(folder)
+// Lock walls retain pier tags in the survey but have no walkable deck.
+assert.deepEqual(rows.filter(r=>!r.exit.seeds).map(r=>r.id).sort(),[...guidePiers].sort())
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:source,viewport:{width:920,height:600},console:true,frames:4})
   // Search again after streaming. A tree, vehicle or fence may obstruct
@@ -48,5 +52,7 @@ await withBrowser(async browser=>{
   await writeFile(folder+'/exitChecks.json',JSON.stringify({results,errors},null,1))
   assert.deepEqual(errors,[])
   assert.ok(results.every(r=>r.free&&!r.lost))
-  assert.deepEqual(results.filter(r=>!r.active||r.active.blocked).map(r=>r.id).sort(),[1109766663,1109766664])
+  assert.deepEqual(results.filter(r=>!r.seeds).map(r=>r.id).sort(),[...guidePiers].sort())
+  const decks=results.filter(r=>!guidePiers.has(r.id))
+  assert.deepEqual(decks.filter(r=>!r.active||r.active.blocked).map(r=>r.id).sort(),[1109766663,1109766664])
 })
