@@ -34,7 +34,7 @@ await withBrowser(async browser=>{
       const waiting=passengers.length
       const seated=passengers.filter(person=>person.seated)
       const starts=new Map(seated.map(w=>[w,[w.x,w.z]]))
-      const aboard=new Set()
+      const aboard=new Set(),later=new Set(),hosts=new Map()
       let slide=0,overlap=0
       const boarding=rank.every(c=>c.service.door===1&&c.speed===0)
       let openMoving=0
@@ -46,9 +46,21 @@ await withBrowser(async browser=>{
           if(!foot.people.includes(w))continue
           const ride=w.ride,host=ride&&ride.phase!=='approach'?ride.car:undefined
           if(host){
-            if(!rank.includes(host)||(ride.phase==='aboard'?!host.service.onboard?.includes(w.seed):host.service.entering!==w.seed))overlap++
-            if(ride.phase==='aboard')aboard.add(w.seed)
-            else if(host.speed||host.service.door<.99)openMoving++
+            // Another service can arrive before the last passenger boards.
+            // Pin each rider to the vehicle they actually entered at this stop.
+            if(ride.phase==='climb'&&!ride.exit){
+              if(ride.stop!==id||host.service.atStop!==id)overlap++
+              if(!hosts.has(w))hosts.set(w,host)
+            }
+            if(hosts.get(w)!==host||!traffic.cars.includes(host))overlap++
+            if(ride.phase==='aboard'){
+              if(!host.service.onboard?.includes(w.seed))overlap++
+              const riders=rank.includes(host)?aboard:later
+              riders.add(w.seed)
+            }else{
+              if(host.service.entering!==w.seed)overlap++
+              if(host.speed||host.service.door<.99)openMoving++
+            }
           }
           if(traffic.obstacle(w.x,w.z,.31,host)||sim.world.wall(w.x,w.z,.3)||sim.district.obstacle(w.x,w.z,.3))overlap++
           if(w.seated){
@@ -58,12 +70,12 @@ await withBrowser(async browser=>{
         }
       }
       renderer.shadowMap.needsUpdate=true
-      return {waiting,boarding,aboard:aboard.size,openMoving,slide,overlap,bench:seated.map(w=>w.metres),metres:rank.map(c=>c.metres),frame:stats.frames}
+      return {waiting,boarding,aboard:aboard.size,later:later.size,openMoving,slide,overlap,bench:seated.map(w=>w.metres),metres:rank.map(c=>c.metres),frame:stats.frames}
     },id)
     results.push({name,...report})
     await settle(page,{frames:8})
     await page.screenshot({path:out+'/'+name+'-departure.png'})
-    console.log(name,report.metres.map(Math.round),report.waiting)
+    console.log(name,report.metres.map(Math.round),report.waiting,{aboard:report.aboard,later:report.later})
     assert.equal(report.metres.length,count,name+' missing vehicle')
     assert.ok(report.boarding&&report.metres.every(d=>d>4),name+' failed to depart')
     assert.ok(report.aboard>=1,name+' no boarding')
