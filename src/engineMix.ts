@@ -1,5 +1,5 @@
 import {clamp} from './geography.ts'
-import type {Impact} from './impact.ts'
+import type {Impact,Scrape} from './impact.ts'
 
 // Final drive times gear ratio, folded into crank rpm per m/s. Taken so
 // the upshift points of handling.ts (9, 17, 26 and 38 m/s) land near 4500 rpm.
@@ -12,7 +12,7 @@ export type EngineInput={
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
-  impact?:Impact
+  impact?:Impact; scrape?:Scrape
 }
 
 // Broadband tread noise and a higher spray layer. Loose surfaces absorb

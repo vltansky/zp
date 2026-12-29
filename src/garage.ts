@@ -188,13 +188,16 @@ function createGarageController(
       const limit=Math.atan(.21)
       const ride=p.roadContact.suspension
       const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)+ride.pitch
-      const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
-      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)+(launchHeight.get(p)??0)
+      const hit=driven?p.rollHit:undefined
+      const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll+(hit?.angle??0)
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)+(launchHeight.get(p)??0)+(hit?.lift??0)
       const {twist}=support
-      if(driven)lights.frame(p,pitch,bank)
+      lights.group.visible=!!driven&&!hit?.air
+      if(lights.group.visible)lights.frame(p,pitch,bank)
       lights.group.position.y=height
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
       flame.frame(p,dt,dynamic)
+      shade.material.opacity=hit?.air?.22:1
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
       if(!active&&classic){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
       const {car:body,radius}=slots[active-1]!

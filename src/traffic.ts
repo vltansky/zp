@@ -8,6 +8,8 @@ import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 import {released,type Hit} from './looseCars.ts'
+import {settle,tip,type CrashRoll} from './crashRoll.ts'
+import {carInertia,contactPatch,passShove,rotationGain,type Hull} from './carContact.ts'
 import {railMass} from './impact.ts'
 import {bustle} from './bustle.ts'
 import {device} from './deviceProfile.ts'
@@ -100,7 +102,7 @@ const motorist=(c:Motorist):Motorist=>({
   curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
   knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated
 })
-type Knock={vx:number;vz:number;spin:number;rest:number}
+type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
@@ -144,7 +146,10 @@ const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.servi
 // mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body; the trolleybus is
 // heavier than the Bogdan, 11.84 by 2.5 m.
 export const weight=(b:Pick<Body,'service'>)=>b.service?.trolleybus?11:b.service?.coach?9:b.service?3:1
-const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.service?3.3:1.7
+const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.service?3.3:carInertia
+export function trafficHull(c:Motorist):Hull{
+  return {id:c,x:c.x,z:c.z,u:c.u,v:c.v,discs:anchors(c),radius:radius(c),spin:c.knock?.spin??0,inertia:inertia(c)}
+}
 // Velocity over the ground, including a shove still sliding out.
 export const velocity=(c:Motorist)=>[c.u*c.speed+(c.knock?.vx??0),c.v*c.speed+(c.knock?.vz??0)] as const
 // Heading changes tried, left first, when a static obstacle blocks a step.
@@ -809,20 +814,27 @@ export class Traffic {
   // of the lane: the car slides and turns until tyre friction stops it.
   shove=(c:Motorist,ix:number,iz:number,px:number,pz:number)=>{
     if(!c.knock){
-      c.knock={vx:c.u*c.speed,vz:c.v*c.speed,spin:0,rest:0}
+      c.knock={vx:c.u*c.speed,vz:c.v*c.speed,spin:0,rest:0,rollHit:undefined}
       c.speed=0
     }
     const k=c.knock
+    if(!c.service)tip(k,iz*c.u-ix*c.v)
     k.vx+=ix;k.vz+=iz
-    k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*.7,-2.5,2.5)
+    k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*rotationGain,-2.5,2.5)
     k.rest=1.1+c.seed%7*.1
   }
   private touching(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit,pts=anchors(c),r=radius(c)
+    const extent=r+pts[pts.length-1]
     const n=this.grid.query(x-8,z-8,x+8,z+8,out)
     for(let k=0;k<n;k++){
       const o=cars[out[k]]
       if(o===c)continue
+      // Grid buckets can include the entire queue. Reject distant cars
+      // before testing each pair of bumper discs.
+      const other=anchors(o),reach=extent+radius(o)+other[other.length-1]
+      const dx=x-o.x,dz=z-o.z
+      if(dx*dx+dz*dz>reach*reach)continue
       for(let j=0;j<pts.length;j++){
         const a=pts[j]
         if(hits(o,x+u*a,z+v*a,r))return o
@@ -832,31 +844,29 @@ export class Traffic {
   private slide(c:Motorist,i:number,dt:number,p:Observer,wet:boolean){
     const k=c.knock!
     c.braking=true;c.waiting=undefined;c.courtesy=false;c.bumped=false
-    const s=Math.hypot(k.vx,k.vz)
+    if(k.rollHit)settle(k,dt)
+    const s=Math.sqrt(k.vx*k.vx+k.vz*k.vz)
     if(s>0){const f=Math.max(0,s-dt*(wet?4.6:6.4))/s;k.vx*=f;k.vz*=f}
-    k.spin*=Math.exp(-dt*2.6)
+    k.spin*=Math.exp(-dt*(wet?1.85:2.6))
     if(s<.05&&Math.abs(k.spin)<.05){
       k.vx=k.vz=k.spin=0
       k.rest-=dt
-      if(k.rest<=0)c.knock=undefined
+      if(k.rest<=0&&!k.rollHit)c.knock=undefined
       return
     }
-    const angle=Math.atan2(c.v,c.u)+k.spin*dt
-    let u=Math.cos(angle),v=Math.sin(angle)
+    const angle=k.spin*dt,cos=Math.cos(angle),sin=Math.sin(angle)
+    let u=c.u*cos-c.v*sin,v=c.v*cos+c.u*sin
     const x=c.x+k.vx*dt,z=c.z+k.vz*dt
     const o=this.touching(c,x,z,u,v)
     if(o){
-      // Pass momentum on along the line between centres, so a shove can
-      // ripple through a queue. A heavier body takes less of it.
-      const ox=o.u*o.speed+(o.knock?.vx??0),oz=o.v*o.speed+(o.knock?.vz??0)
-      const dx=o.x-c.x,dz=o.z-c.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l
-      const closing=(k.vx-ox)*nx+(k.vz-oz)*nz
-      if(closing>0){
-        const a=weight(c),b=weight(o),j=1.25*closing/(a+b)
-        this.shove(o,nx*j*a,nz*j*a,c.x+nx*l*.5,c.z+nz*l*.5)
-        k.vx-=nx*j*b;k.vz-=nz*j*b
-      }else{k.vx*=.5;k.vz*=.5}
-      k.spin*=.5
+      const hull=trafficHull(o)
+      const point=contactPatch(x,z,u,v,anchors(c),radius(c),hull,x-c.x,z-c.z)
+      if(point){
+        passShove(k,c.x,c.z,weight(c),inertia(c),point,{
+          hull,mass:weight(o),vx:o.u*o.speed+(o.knock?.vx??0),vz:o.v*o.speed+(o.knock?.vz??0),
+          push:(ix,iz,px,pz)=>this.shove(o,ix,iz,px,pz)
+        })
+      }
       return
     }
     const body=this.probe
@@ -865,6 +875,9 @@ export class Traffic {
       if(this.strikes(c,x,z,u,v))return
       body.u=c.u;body.v=c.v
       if(k.spin&&(this.clear(body,p)||this.leaves(c,body,p))){u=c.u;v=c.v;k.spin=0}
+      // The player moves separately. A bumper can still be in the way
+      // for one step after the impulse. Wait for clearance under friction.
+      else if(p.drive&&this.touches(body,p))return
       else{k.vx=k.vz=k.spin=0;return}
     }
     c.metres+=(x-c.x)*u+(z-c.z)*v
@@ -880,6 +893,10 @@ export class Traffic {
     for(const a of anchors(c)){
       const px=x+u*a,pz=z+v*a,t=this.strike(px,pz,radius(c))
       if(!t?.push)continue
+      if(t.hull){
+        const point=contactPatch(x,z,u,v,anchors(c),radius(c),t.hull,x-c.x,z-c.z)
+        if(point){passShove(k,c.x,c.z,weight(c),inertia(c),point,t);return true}
+      }
       const nx=k.vx/s,nz=k.vz/s,other=railMass(t,nx,nz)
       // Side-on to a tram the rails hold it: a wall, not a push.
       if(!Number.isFinite(other))return false

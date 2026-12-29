@@ -1,4 +1,6 @@
 import type {World} from './geography.ts'
+import {settle,tip,type CrashRoll} from './crashRoll.ts'
+import {carInertia,contactPatch,passShove,rotationGain,type Hull,type VehicleHit} from './carContact.ts'
 import {railMass} from './impact.ts'
 import type {ParkedCar} from './parking.ts'
 import type {Parked} from './vehicle.ts'
@@ -7,7 +9,7 @@ import type {Parked} from './vehicle.ts'
 // the world cells or a kerbside or courtyard car on a page, is hidden by the
 // key of its original pose, so a page rebuilt later does not restore it.
 // The free body below then owns its collision and drawing.
-export type Loose={pose:Parked;x:number;z:number;yaw:number;vx:number;vz:number;spin:number}
+export type Loose={rollHit?:CrashRoll;pose:Parked;x:number;z:number;yaw:number;vx:number;vz:number;spin:number}
 const releasedList:Loose[]=[]
 class ReleasedMap extends Map<number,Loose> {
   override set(k:number,v:Loose){
@@ -39,12 +41,13 @@ export const isReleased=(x:number,z:number)=>released.size>0&&released.has(parke
 
 // Discs along the body, the same three as a kerbside row's blocks.
 const anchors=[-1.37,0,1.37],radius=.9
-// Yaw inertia per unit mass, (L²+W²)/12 for a 4.2 m by 1.7 m body.
-const inertia=1.7
 const restitution=.25
-
-// What a body touched, as contactTargets.ts reports it.
-export type Hit={mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number,px:number,pz:number)=>void}
+export type Hit=VehicleHit
+export function parkedHull(body:Loose|Parked|ParkedCar):Hull{
+  const page=Array.isArray(body),yaw=page?body[3]:body.yaw
+  return {id:body,x:page?body[0]:body.x,z:page?body[2]:body.z,u:Math.cos(yaw),v:-Math.sin(yaw),
+    discs:page?anchors:undefined,radius:page?.92:0,spin:'spin' in body?body.spin:0,inertia:carInertia}
+}
 type Observer={x:number;z:number;yaw:number;drive:boolean;trip?:unknown;belowStreet?:boolean}
 
 function looseHitAt(lx:number,lz:number,lyaw:number,x:number,z:number,r:number){
@@ -99,9 +102,10 @@ export class LooseCars {
   }
   // A velocity change (ix, iz) at the point (px, pz), like Traffic.shove.
   shove=(l:Loose,ix:number,iz:number,px:number,pz:number)=>{
+    tip(l,iz*Math.cos(l.yaw)+ix*Math.sin(l.yaw))
     l.vx+=ix;l.vz+=iz
     // Spin is the rate of the heading angle atan2(dz, dx) = -yaw.
-    l.spin=Math.max(-2.5,Math.min(2.5,l.spin+((px-l.x)*iz-(pz-l.z)*ix)/inertia*.7))
+    l.spin=Math.max(-2.5,Math.min(2.5,l.spin+((px-l.x)*iz-(pz-l.z)*ix)/carInertia*rotationGain))
     if(!this.moving.includes(l))this.moving.push(l)
   }
   private touches(x:number,z:number,yaw:number,p:Observer){
@@ -126,7 +130,7 @@ export class LooseCars {
       if(o&&o!==l){
         // A body sitting on another is pushed apart, not held there.
         if(looseHit(o,l.x+dx*a,l.z+dz*a,radius))continue
-        return {mass:1,vx:o.vx,vz:o.vz,push:(ix:number,iz:number,qx:number,qz:number)=>this.shove(o,ix,iz,qx,qz),px,pz}
+        return {mass:1,hull:parkedHull(o),vx:o.vx,vz:o.vz,push:(ix:number,iz:number,qx:number,qz:number)=>this.shove(o,ix,iz,qx,qz),px,pz}
       }
       if(this.solid(px,pz,radius)||this.world.wall(px,pz,radius)||this.world.wet(px,pz))
         return {...this.target(px,pz,radius,l)??{mass:Infinity},px,pz}
@@ -143,10 +147,11 @@ export class LooseCars {
   private step(l:Loose,dt:number,p:Observer,wet:boolean){
     // A parked car is braked and in gear: it scrubs off speed faster
     // than a traffic car whose driver lost the lane.
+    if(l.rollHit)settle(l,dt)
     const s=Math.hypot(l.vx,l.vz)
     if(s>0){const f=Math.max(0,s-dt*(wet?5.4:7.6))/s;l.vx*=f;l.vz*=f}
-    l.spin*=Math.exp(-dt*3)
-    if(s<.05&&Math.abs(l.spin)<.05){l.vx=l.vz=l.spin=0;return false}
+    l.spin*=Math.exp(-dt*(wet?2.1:3))
+    if(s<.05&&Math.abs(l.spin)<.05){l.vx=l.vz=l.spin=0;return !!l.rollHit}
     const x=l.x+l.vx*dt,z=l.z+l.vz*dt
     let yaw=l.yaw-l.spin*dt
     let hit=this.contact(l,x,z,yaw,p)
@@ -156,7 +161,11 @@ export class LooseCars {
     }
     if(hit){
       const h=hit as Hit&{px?:number;pz?:number}
-      // Pass momentum on along the slide, a heavier body taking less.
+      if(h.hull&&h.push){
+        const point=contactPatch(x,z,Math.cos(yaw),-Math.sin(yaw),anchors,radius,h.hull,x-l.x,z-l.z)
+        if(point){passShove(l,l.x,l.z,1,carInertia,point,h);return true}
+      }
+      // A tram gives way only along its rails.
       const nx=s>0?l.vx/s:0,nz=s>0?l.vz/s:0,m=railMass(h,nx,nz)
       if(h.push&&s>0&&Number.isFinite(m)){
         const closing=(l.vx-(h.vx??0))*nx+(l.vz-(h.vz??0))*nz
@@ -169,7 +178,7 @@ export class LooseCars {
         return true
       }
       l.vx=l.vz=l.spin=0
-      return false
+      return !!l.rollHit
     }
     l.x=x;l.z=z;l.yaw=yaw
     const w=this.world,dx=Math.cos(yaw),dz=-Math.sin(yaw),pose=l.pose

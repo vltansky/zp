@@ -415,7 +415,7 @@ async function start(){
   // QA captures and reduced motion keep the eye steady while walking.
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
   const frameCamera=followCamera(cam,still),swimCamera=swimView(calm)
-  const tracks=tyreTracks(road),effects=driveEffects(),frost=winter?winterStreet(road):undefined
+  const effects=driveEffects(),tracks=tyreTracks(road,effects.spray),frost=winter?winterStreet(road):undefined
   const fluff=winter?undefined:poplarFluff(world)
   if(fluff)scene.add(fluff.group)
   if(frost)scene.add(frost.group)
@@ -932,9 +932,9 @@ async function start(){
       throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
       throwing.pose(stone,cam,now)
     }
-    tracks.update(p,ui.paused?0:dt)
+    const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
+    tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
     district.damage.frame(p)
-    effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
     newYear?.frame(now*.001,cam.position,district.heads)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
@@ -959,7 +959,8 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
-    fleet?.update(cam,optic.hidden)
+    fleet?.update(cam,optic.hidden,tracks.trace)
+    effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather))
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)

@@ -94,6 +94,20 @@ export function engineSound(audio:AudioContext,world?:World){
   // keep the attack sharp even at low frame rates.
   const strikes={suspension:loop(145,1.15),dash:loop(460,2.2),stone:loop(1800,1.6),
     relay:loop(1200,2.8),metal:loop(2100,9)}
+  // One short-lived voice, sharing the tyre noise buffer. Rescheduling its
+  // stop also silences it if the game stops producing frames mid-scrape.
+  function metalSlide(){
+    const source=audio.createBufferSource(),band=audio.createBiquadFilter()
+    const level=audio.createGain(),pan=audio.createStereoPanner()
+    source.buffer=noise;source.loop=true
+    band.type='bandpass';band.Q.value=5
+    level.gain.value=0
+    source.connect(band).connect(level).connect(pan).connect(out)
+    source.onended=()=>{pan.disconnect();if(slide?.source===source)slide=undefined}
+    source.start()
+    return {source,band,level,pan}
+  }
+  let slide:ReturnType<typeof metalSlide>|undefined
   const crash=crashSound(audio,out),hits=impacts()
   const events=cabinEvents((part,level,hz)=>{
     const {f,g}=strikes[part],t=audio.currentTime
@@ -146,6 +160,21 @@ export function engineSound(audio:AudioContext,world?:World){
       events(input,dt,m.knock)
       const hit=hits(input.impact)
       if(hit&&active)crash(hit)
+      if(input.scrape&&active&&input.drive){
+        const {speed,pan}=input.scrape
+        const voice=slide??=metalSlide()
+        voice.pan.pan.setTargetAtTime(pan*.8,t,.018)
+        voice.band.frequency.setTargetAtTime(1300+Math.min(1900,speed*75),t,.025)
+        voice.level.gain.cancelScheduledValues(t)
+        voice.level.gain.setTargetAtTime(Math.min(.14,speed*.008),t,.012)
+        voice.level.gain.setTargetAtTime(0,t+.075,.025)
+        voice.source.stop(t+.22)
+      }else if(slide){
+        slide.level.gain.cancelScheduledValues(t)
+        slide.level.gain.setTargetAtTime(0,t,.012)
+        slide.source.stop(t+.055)
+        slide=undefined
+      }
       lastJoints=input.joints
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)

@@ -1,5 +1,8 @@
 import * as T from 'three'
 import {markLift,playerFleet,tracks,type Surface} from './vehiclePose.ts'
+import {launchHeight} from './games/launch.ts'
+import type {CrashRoll} from './crashRoll.ts'
+import type {WheelSupport} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 import {snowfall} from './wetness.ts'
 import {winter} from './season.ts'
@@ -9,7 +12,8 @@ import {winter} from './season.ts'
 // In snow every metre leaves a rut, which lasts until the ring comes round.
 const capacity=winter?900:256
 const fade=winter?[150,240]:[8,17],stride=winter?.5:.16,ink=winter?'.10,.12,.16':'.004,.003,.002'
-export function tyreTracks(road:Surface){
+type Spray=(x:number,y:number,z:number,u:number,v:number,slip:number,dist:number,wet:boolean)=>void
+export function tyreTracks(road:Surface,spray?:Spray){
   const geometry=new T.BufferGeometry()
   const positions=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)
   const stamps=new T.BufferAttribute(new Float32Array(capacity*8*3),3).setUsage(T.DynamicDrawUsage)
@@ -56,10 +60,93 @@ export function tyreTracks(road:Surface){
   let cursor=0,count=0,previous=-1,x=0,z=0,last=0,metres=0
   const ends=Array.from({length:4},()=>new T.Vector3())
   const targets=Array.from({length:4},()=>new T.Vector3())
-  function update(p:Player,dt:number){
+  // A crash can move a wheel across its own axle. Construct each strip
+  // perpendicular to that wheel's actual path, even during a pure spin.
+  type Footprint={x:number;z:number;y:number;metres:number;down:boolean}
+  const history=new WeakMap<object,{frame:number;model:number;version:number;feet:Footprint[]}>()
+  let frame=0,budget=0,wet=false
+  const buffers=[lengths,positions,stamps].map(a=>({a,tail:{start:0,count:0},head:{start:0,count:0}}))
+  let first=0
+  // The ring is written consecutively by every car in this frame.
+  // Upload only those rows, splitting once at the wrap boundary.
+  function upload(){
+    for(const {a,tail,head} of buffers){
+      const row=8*a.itemSize
+      tail.start=first*row
+      tail.count=((cursor>first?cursor:capacity)-first)*row
+      head.count=cursor<=first?cursor*row:0
+      a.clearUpdateRanges()
+      a.updateRanges.push(tail)
+      if(head.count)a.updateRanges.push(head)
+      a.needsUpdate=true
+    }
+  }
+  function trace(id:object,x:number,y:number,z:number,u:number,v:number,model:number,side:number,spin:number,
+    locked:number,hit?:CrashRoll,support?:WheelSupport,version=0){
+    if(!budget||hit?.air||Math.abs(side)+Math.abs(spin)*1.5+locked<.8)return
+    budget--
+    let h=history.get(id)
+    if(!h){
+      h={frame:-1,model,version,feet:Array.from({length:4},()=>({x:0,z:0,y:0,metres:0,down:false}))}
+      history.set(id,h)
+    }
+    const join=h.frame===frame-1&&model===h.model&&version===h.version
+    h.frame=frame;h.model=model;h.version=version
+    const [front,rear,half]=tracks[model]
+    const raised=hit?hit.lift>.05+Math.abs(Math.sin(hit.angle))*half:false
+    let wrote=false
+    for(let axle=0;axle<2;axle++){
+      const d=axle?-rear:front,slip=Math.abs(side+spin*d)+locked
+      let row=-1
+      for(let i=0;i<2;i++){
+        const f=h.feet[2*axle+i],offset=i?half:-half
+        if(slip<.8||hit&&(hit.angle*offset>.045||raised)){
+          f.down=false;continue
+        }
+        const px=x+u*d-v*offset,pz=z+v*d+u*offset
+        const dx=px-f.x,dz=pz-f.z,sq=dx*dx+dz*dz
+        if(join&&f.down&&sq<.035)continue
+        const py=support?support.contact(d,offset):road(px,pz,y)+markLift
+        if(join&&f.down&&sq<6.25&&Math.abs(py-f.y)<.65){
+          const dist=Math.sqrt(sq),sx=-dz*.108/dist,sz=dx*.108/dist
+          const mark=Math.min(1,.18+slip*.15)*(wet&&!winter?.45:1)
+          if(row<0){
+            row=cursor*8;cursor=(cursor+1)%capacity;count=Math.min(count+1,capacity)
+            // Empty the other wheel if it is lifted or moving too slowly.
+            for(let j=0;j<4;j++)positions.setXYZ(row+4+j,px,py,pz)
+          }
+          for(let j=0;j<2;j++){
+            const edge=j?1:-1,k=row+j
+            positions.setXYZ(k,f.x+sx*edge,f.y,f.z+sz*edge)
+            positions.setXYZ(k+2,px+sx*edge,py,pz+sz*edge)
+            lengths.setX(k,f.metres);lengths.setX(k+2,f.metres+dist)
+            stamps.setXYZ(k,edge,mark,age.value);stamps.setXYZ(k+2,edge,mark,age.value)
+          }
+          row+=4;f.metres+=dist;wrote=true
+          if(slip>2.4)spray?.(px,py,pz,dx/dist,dz/dist,slip,dist,wet)
+        }else f.metres=0
+        f.x=px;f.z=pz;f.y=py;f.down=true
+      }
+    }
+    if(!wrote)return
+    last=age.value;mesh.visible=true;geometry.setDrawRange(0,count*12)
+    // Append to the same fixed ring and draw call as ordinary braking.
+    upload()
+  }
+  function update(p:Player,dt:number,rain=false){
+    frame++;budget=dt>0?5:0;wet=rain
     age.value+=dt*(winter?1+2*snowfall.value:1)
     if(age.value-last>fade[1]&&count){count=cursor=0;mesh.visible=false;geometry.setDrawRange(0,0)}
-    if(!p.drive||!(winter||p.skid)){previous=-1;return}
+    first=cursor
+    if(p.drive&&(p.rollHit||p.collisionSpin||p.impactDelay)){
+      previous=-1
+      if(!launchHeight.get(p)&&p.roadContact?.surface!=='grass'){
+        const lock=p.impactDelay?Math.min(Math.abs(p.speed),p.impact?.strength??0)*p.impactDelay:0
+        trace(p,p.x,p.y,p.z,Math.sin(p.yaw),-Math.cos(p.yaw),playerFleet[p.model],p.side,p.collisionSpin||0,lock,p.rollHit,undefined,p.poseVersion)
+      }
+      return
+    }
+    if(!p.drive||!(winter||p.skid)||launchHeight.get(p)){previous=-1;return}
     const travel=Math.hypot(p.x-x,p.z-z)
     if(previous===p.model&&travel<stride)return
     const join=previous===p.model&&travel<4.5
@@ -82,7 +169,7 @@ export function tyreTracks(road:Surface){
     previous=p.model;x=p.x;z=p.z
     const mark=winter?.5+.45*p.skid:Math.min(1,p.skid*1.2)
     if(!join)return
-    const length=travel/steps,begun=cursor
+    const length=travel/steps
     for(let step=steps;step>0;step--){
       for(let i=0;i<4;i++){
         const edge=i%2?1:-1,start=cursor*8+(i<2?0:4)+i%2,end=ends[i]
@@ -99,13 +186,7 @@ export function tyreTracks(road:Surface){
     }
     last=age.value;mesh.visible=true
     geometry.setDrawRange(0,count*12)
-    if(winter)for(const a of [lengths,positions,stamps]){
-      // The longer ring sends only what this step wrote.
-      const row=8*a.itemSize,tail=Math.min(steps,capacity-begun)
-      a.clearUpdateRanges();a.addUpdateRange(begun*row,tail*row)
-      if(steps>tail)a.addUpdateRange(0,(steps-tail)*row)
-    }
-    lengths.needsUpdate=positions.needsUpdate=stamps.needsUpdate=true
+    upload()
   }
-  return {mesh,update}
+  return {mesh,update,trace}
 }

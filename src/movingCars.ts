@@ -17,7 +17,8 @@ import type {World} from './geography.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {TierMemory,farthest,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
-import {released} from './looseCars.ts'
+import type {tyreTracks} from './tyreTracks.ts'
+import {released,type Loose} from './looseCars.ts'
 import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 
@@ -218,7 +219,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const bounds=new T.Sphere()
   const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
   const nearby:[range:number,car:Parked,visible:boolean][]=[],nearbyPool:[range:number,car:Parked,visible:boolean][]=[]
-  const drift=new Set<Parked>()
+  const drift=new Map<Parked,Loose>()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
   let camX=0,camZ=0,cosine=0,nearbyCount=0,maxParkedRangeSq=parkedRange*parkedRange
   const visit=(car:Parked)=>{
@@ -236,7 +237,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   }
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws){
+  const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace']){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -259,7 +261,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     drift.clear()
     eachParked(visit)
     // Pushed-loose cars left their page's shadow behind and carry their own.
-    for(const l of released.values()){drift.add(l.pose);visit(l.pose)}
+    for(const l of released.values()){drift.set(l.pose,l);visit(l.pose)}
     nearby.length=nearbyCount
     if(nearbyCount>parkedLimit){nearby.sort(byRange);nearby.length=parkedLimit}
     for(let i=0;i<nearby.length;i++){
@@ -278,11 +280,21 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // sooner, which pays for the cars of vergeCars.ts.
       const parkedLod=device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10)
       const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov))
+      const loose=drift.size?drift.get(car):undefined
+      if(loose){
+        const {x,z,yaw,vx,vz,spin,rollHit:hit}=loose,u=Math.cos(yaw),v=-Math.sin(yaw)
+        if(range<tyreRange&&(vx||vz||spin))trace?.(loose,x,car[1],z,u,v,model,vz*u-vx*v,spin,Math.abs(vx*u+vz*v)*.46,hit)
+        if(hit){
+          groundPose.copy(pose)
+          pose.multiply(rollMatrix.makeRotationX(-hit.angle));pose.elements[13]+=hit.lift
+        }
+      }
       wear=carWear(model,car[5],seed)
       fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2))
       wear=0
-      if(range<tyreRange)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
-      if(drift.has(car))stamp(pose,0,.03,0,5.5,2.9,blob)
+      if(loose?.rollHit)pose.copy(groundPose)
+      if(range<tyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
+      if(loose)stamp(pose,0,.03,0,5.5,2.9,blob)
     }
     const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
     for(let ci=0;ci<totalCars;ci++){
@@ -335,13 +347,23 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       // A whole 2 on top tells the glass that somebody drives (carFinish.ts).
       wear=carWear(model,car.paint,car.shape)+(car===traffic.worn?0:2)
+      const k=car.knock
+      if(k){
+        if(range<tyreRange)trace?.(k,x,support.height,z,car.u,car.v,model,k.vz*car.u-k.vx*car.v,k.spin,Math.abs(k.vx*car.u+k.vz*car.v)*.34,k.rollHit,support)
+        if(k.rollHit){
+          groundPose.copy(pose)
+          pose.multiply(rollMatrix.makeRotationX(-k.rollHit.angle));pose.elements[13]+=k.rollHit.lift
+        }
+      }
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
       fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2))
       wear=0
+      if(k?.rollHit)pose.copy(groundPose)
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
       transform.setPosition(x,road(x,z,support.height)+markLift,z)
       stage(shade,transform,alpha.setScalar(blob))
+      if(k?.rollHit?.air)continue
       if(range<tyreRange)tyres(pose,model,.012,true,support)
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
