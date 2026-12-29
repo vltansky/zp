@@ -318,6 +318,23 @@ the scene unknown. Confirm the address on the image before assigning
 features. Do not count the same frame under two search terms as two
 independent observations.
 
+Check map search results before assigning photos or records to a building.
+Use `sightlines.py RUN OUTPUT.csv --addresses POINTS.csv` with one row per
+returned address and columns `way,reference,lon,lat`. Give each attempt
+a unique reference within its target way. Supply the returned address
+point in decimal degrees, distinct from the search coordinates, panorama
+position and routing pins. Keep the source URL, returned title, date and
+street aliases keyed to that reference outside Git.
+
+`cover_ids` lists World outlines containing the point, including edges.
+`target` means the target alone covers it, `overlap` includes the target
+and another outline, `other` hits only other buildings and `outside` hits
+none. `target_gap_m` measures the shortest plan distance to the target
+in game metres, zero for a covered point. Check the returned house number,
+suffix and street history independently even on a unique hit. A nearby
+result can belong to a different address. Containment establishes neither
+a historical identity nor the subject of a photograph or an entrance count.
+
 Use `sightlines.py RUN OUTPUT.csv --pixels POINTS.csv` for a photographed
 door or other mark. Add `height,pitch,column,row` to the camera fields.
 Use the image width for `samples`, pitch in degrees positive up and

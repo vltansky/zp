@@ -44,6 +44,42 @@ def cells(points):
             yield i, j
 
 
+ADDRESS_FIELDS = ("way", "reference", "lon", "lat", "target_gap_m", "cover_ids", "status")
+
+
+def address_points(observations, rings, grid):
+    """Compare returned address locations, independently of camera or entrance pins."""
+    seen = set()
+    for row in observations:
+        way, ref = int(row["way"]), row["reference"].strip()
+        lon, lat = float(row["lon"]), float(row["lat"])
+        if (way not in rings or not ref or (way, ref) in seen or
+                not -180 <= lon <= 180 or not -90 <= lat <= 90):
+            raise ValueError(f"Invalid or repeated address: {way} {ref}")
+        seen.add((way, ref))
+        x, z = (lon - 35.11) * 74800, (47.85 - lat) * 111180
+        cell = math.floor(x / 64), math.floor(z / 64)
+        owners = sorted(b["id"] for b in grid.get(cell, {}).values()
+                        if first_hit((x, z), (1, 0), b["p"]) == 0)
+        if way in owners:
+            status = "target" if len(owners) == 1 else "overlap"
+            gap = 0
+        else:
+            status = "other" if owners else "outside"
+            gap = math.inf
+            for _, (a, c), (b, d), _ in boundary(rings[way]):
+                dx, dz = b - a, d - c
+                t = min(1, max(0, ((x-a)*dx + (z-c)*dz) / (dx*dx + dz*dz)))
+                gap = min(gap, math.hypot(x-a-t*dx, z-c-t*dz))
+            if not math.isfinite(gap):
+                raise ValueError(f"Degenerate target: {way}")
+        yield dict(zip(ADDRESS_FIELDS, (
+            way, ref, lon, lat, round(gap, 4), " ".join(map(str, owners)), status,
+        )))
+    if not seen:
+        raise ValueError("Empty address file")
+
+
 def screen(view, owner, candidates):
     x, y, u, v = (view[k] for k in ("x", "y", "dx", "dy"))
     for distance in DISTANCES:
@@ -444,6 +480,7 @@ def main():
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
+    mode.add_argument("--addresses", type=Path, help="Check returned address points against World outlines")
     mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
     mode.add_argument("--marks", type=Path, help="Bound the pose correction for each bay and image mark")
     mode.add_argument("--project", type=Path, help="Project --bays traces into external camera views")
@@ -456,18 +493,18 @@ def main():
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
     check_joints = args.joints or args.near_joints
-    cameras = args.photos or args.project or args.context or args.marks or args.pixels
+    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.addresses
     output = external(args.output)
     if output.exists():
-        parser.error("Choose a new file for the camera check")
+        parser.error("Choose a new file for the sightline check")
     with (args.run / "review.csv").open(encoding="utf-8-sig") as stream:
         ids = {r["key"]: int(r["way"]) for r in csv.DictReader(stream)}
     grid = defaultdict(dict)
     # World resolves duplicate shells and shared wings before rendering.
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
-    if args.clearance or check_joints or cameras:
+    if args.clearance or check_joints or observations:
         model = json.loads((args.run / "model.json").read_text())
-        if (check_joints or cameras) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
+        if (check_joints or observations) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
             parser.error("Expected model and review from the same audit")
         if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
@@ -479,7 +516,7 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if check_joints or cameras:
+    if check_joints or observations:
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
@@ -489,19 +526,23 @@ def main():
         if args.project or args.marks:
             if any("bays" not in b or any("wall_run" not in r for r in b["bays"]) for b in model):
                 parser.error("--project or --marks requires an audit with --bays and wall_run")
-            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks)))
             save_csv(output, rows, MARK_FIELDS if args.marks else PROJECTION_FIELDS)
+        elif args.addresses:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(address_points(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, ADDRESS_FIELDS)
         elif args.pixels:
-            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(pixel_hits(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, PIXEL_FIELDS)
         elif args.context:
-            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(context_spans(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, CONTEXT_FIELDS)
         elif args.photos:
-            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(photo_rays(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, PHOTO_FIELDS)
         else:

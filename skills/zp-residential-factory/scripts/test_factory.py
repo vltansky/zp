@@ -379,6 +379,31 @@ class Factory(unittest.TestCase):
         wall(8, -1, 1, 0)
         self.assertEqual(spans(), [(0, 4, "8", "camera overlap")])
 
+    def test_address_points_keep_conflicts_and_remote_misses(self):
+        from sightlines import address_points, cells
+        from collections import defaultdict
+
+        grid = defaultdict(dict)
+        def wall(owner, lo, hi):
+            ring = [(lo, -4), (hi, -4), (hi, 4), (lo, 4)]
+            for cell in cells(ring):
+                grid[cell][owner] = dict(id=owner, p=ring)
+            return ring
+
+        targets = {1: wall(1, -10, 0)}
+        wall(2, 0, 7)
+        def pin(x):
+            return dict(way=1, reference=str(x), lon=35.11+x/74800, lat=47.85)
+
+        rows = list(address_points(map(pin, [-1, 0, 5, 9000]), targets, grid))
+        self.assertEqual([(r["status"], r["cover_ids"], r["target_gap_m"]) for r in rows],
+                         [("target", "1", 0), ("overlap", "1 2", 0), ("other", "2", 5),
+                          ("outside", "", 9000)])
+        for bad in ([], [pin(0), pin(0)], [dict(pin(1), lat="nan")],
+                    [dict(pin(1), lon=190)], [dict(pin(0), way=3)]):
+            with self.assertRaises(ValueError):
+                list(address_points(bad, targets, grid))
+
     def test_pixel_hits_respect_pitch_blockers_and_ambiguous_corners(self):
         from sightlines import cells, pixel_hits
         from collections import defaultdict
