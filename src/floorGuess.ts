@@ -63,6 +63,10 @@ const homes=new Set(['house','detached','semidetached_house','terrace','bungalow
 const kin=(target:string,neighbour:string)=>
   flats.has(target)?flats.has(neighbour):homes.has(target)?homes.has(neighbour):true
 
+// With only two witnesses require much closer plans than for a median.
+const twin=(a:Shape,b:Shape)=>Math.max(a.area,b.area)<=1.2*Math.min(a.area,b.area)&&
+  Math.max(a.long,b.long)<=1.2*Math.min(a.long,b.long)
+
 const similar=(a:Shape,b:Shape)=>b.area>=a.area*.5&&b.area<=a.area*2&&b.long>=a.long*.7&&b.long<=a.long*1.4
 
 // `skip` drops candidate neighbours; the hold-out test uses it to exclude
@@ -83,11 +87,16 @@ export function floorGuesses(buildings:Footprint[],
   for(const b of targets??buildings.filter(candidate)){
     const s=of(b)
     if(!s.area)continue
-    const i=Math.floor(s.x/radius),j=Math.floor(s.z/radius),near:[number,number,number][]=[]
+    const i=Math.floor(s.x/radius),j=Math.floor(s.z/radius),near:[number,number,number,Shape][]=[]
     for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(const n of grid.get((i+di)+','+(j+dj))??[]){
-      if(n===b||skip?.(b,n))continue
+      if(n.id===b.id||skip?.(b,n))continue
       const t=of(n),d=Math.hypot(t.x-s.x,t.z-s.z)
-      if(d<=radius&&similar(s,t)&&kin(b.type,n.type))near.push([d,n.id,n.levels!])
+      if(d<=radius&&similar(s,t)&&kin(b.type,n.type))near.push([d,n.id,n.levels!,t])
+    }
+    if(near.length===2&&b.type==='apartments'){
+      // Two shells of one OSM relation are only one independent vote.
+      const [a,c]=near
+      if(a[1]!==c[1]&&a[2]===c[2]&&twin(s,a[3])&&twin(s,c[3]))result.set(b.id,Math.round(a[2]))
     }
     if(near.length<neighbours)continue
     near.sort((a,c)=>a[0]-c[0]||a[1]-c[1])

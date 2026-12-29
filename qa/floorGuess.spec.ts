@@ -62,3 +62,48 @@ test('the build payload carries the guesses',async()=>{
   assert.equal(carried.length,city.buildings.filter(b=>guesses.has(b.id)).length)
   for(const b of carried)assert.equal(b.guess,guesses.get(b.id))
 })
+
+test('a pair needs matching apartment plans and two independent mapped counts',()=>{
+  const block=(id:number,x:number,width=50,levels?:number)=>({
+    id,type:'apartments',levels,p:[[x,0],[x+width,0],[x+width,15],[x,15]] as [number,number][]
+  })
+  const target=block(1,0),a=block(2,80,50,9),b=block(3,160,55,9)
+  const pair=(other:typeof b,t=target)=>floorGuesses([a,other],{targets:[t]}).get(t.id)
+  assert.equal(pair(b),9)
+  assert.equal(pair({...b,id:a.id}),undefined)
+  assert.equal(pair({...b,id:target.id}),undefined)
+  assert.equal(pair({...b,levels:5}),undefined)
+  assert.equal(pair(block(3,160,61,9)),undefined)
+  assert.equal(pair(b,{...target,type:'yes'}),undefined)
+  assert.equal(floorGuesses([a,b,{...target,height:12}]).size,0)
+  assert.equal(floorGuesses([a,b,block(4,230,65,5)],{targets:[target]}).get(target.id),9)
+})
+
+test('pairs reduce error on hidden apartment counts outside the target block',()=>{
+  const square=({x,z}:ReturnType<typeof shape>)=>Math.floor(x/250)+','+Math.floor(z/250)
+  const flats=city.buildings.filter(b=>b.levels&&['apartments','residential','dormitory'].includes(b.type))
+  const plans=new Map(flats.map(b=>[b,shape(b.p)]))
+  let changed=0,before=0,after=0
+  for(const b of flats){
+    const blind={...b,levels:undefined,height:undefined}
+    if(b.type!=='apartments'||!candidate(blind))continue
+    const s=plans.get(b)!
+    // Select the two-neighbour cohort independently of the tighter plan check.
+    const near=flats.filter(n=>{
+      const t=plans.get(n)!
+      return n.id!==b.id&&Math.hypot(t.x-s.x,t.z-s.z)<=300&&square(t)!==square(s)&&
+        t.area/s.area>=.5&&t.area/s.area<=2&&t.long/s.long>=.7&&t.long/s.long<=1.4
+    })
+    if(near.length!==2)continue
+    const guess=floorGuesses(near,{targets:[blind]}).get(b.id)
+    if(guess==null)continue
+    assert.notEqual(near[0].id,near[1].id)
+    assert.ok(near.every(n=>n.levels===guess))
+    const a=buildingStyle(blind).levels,c=buildingStyle({...blind,guess}).levels
+    if(a===c)continue
+    changed++
+    before+=Math.abs(a-b.levels!)
+    after+=Math.abs(c-b.levels!)
+  }
+  assert.ok(changed>=20&&after<before/2,`${changed} changed, absolute error ${before} -> ${after}`)
+})
