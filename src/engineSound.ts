@@ -86,8 +86,8 @@ export function engineSound(audio:AudioContext,world?:World){
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
   // keep the attack sharp even at low frame rates.
   const strikes={suspension:loop(145,1.15),dash:loop(460,2.2),stone:loop(1800,1.6),
-    relay:loop(1200,2.8),metal:loop(2100,9),crunch:loop(260,.9),panel:loop(1300,3.4)}
-  const crash=crashSound(audio,out,strikes.crunch,strikes.panel),hits=impacts()
+    relay:loop(1200,2.8),metal:loop(2100,9)}
+  const crash=crashSound(audio,out),hits=impacts()
   const events=cabinEvents((part,level,hz)=>{
     const {f,g}=strikes[part],t=audio.currentTime
     f.frequency.setValueAtTime(hz,t)

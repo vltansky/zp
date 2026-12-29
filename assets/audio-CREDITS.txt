@@ -137,3 +137,10 @@ Children's playground far away Poland.wav by blukotek
 Three excerpts trimmed, filtered, faded and levelled on 2026-12-22.
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 https://freesound.org/people/blukotek/sounds/424944/
+
+assets/body-hits.json
+Foley man hitting a car bonnet various.wav by dbspin, CC0 1.0
+https://freesound.org/people/dbspin/sounds/396686/
+https://creativecommons.org/publicdomain/zero/1.0/
+Three 380 ms excerpts of the HQ preview at 29.593, 33.150 and 34.980 s,
+filtered, faded, level-matched and converted to mono 16 kHz PCM.

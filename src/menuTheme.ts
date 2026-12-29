@@ -1,7 +1,7 @@
 // The title theme is mastered to about -20 LUFS with softened highs. At this gain
-// it sits near -28 LUFS, about 7 dB quieter than the earlier loud master at 0.2.
+// it sits near -34 LUFS, about 13 dB quieter than the earlier loud master at 0.2.
 // Mute is applied separately through the element's muted flag.
-export const MENU_THEME_VOLUME=.4
+export const MENU_THEME_VOLUME=.2
 // The theme rises in gently and fades out quickly once the player leaves the menu.
 export const MENU_THEME_FADE_IN=3
 export const MENU_THEME_FADE_OUT=.6

@@ -84,7 +84,6 @@ export function titleMusic(menu:HTMLDialogElement){
         intro=theme
         theme.src=themeUrl
       }
-      play()
     }else{
       document.getElementById('soundSlot')?.append(button)
       stop()
@@ -97,9 +96,14 @@ export function titleMusic(menu:HTMLDialogElement){
     show()
     button.dispatchEvent(new Event('soundchange'))
   }
-  menu.addEventListener('pointerdown',play)
-  menu.addEventListener('pointerup',play)
-  menu.addEventListener('keydown',play)
+  // Don't unlock a fragment of the intro on the gesture that closes the title.
+  const unlock=(event:Event)=>{
+    if(event.target instanceof Element&&event.target.closest('#playCity'))return
+    play()
+  }
+  menu.addEventListener('pointerdown',unlock)
+  menu.addEventListener('pointerup',unlock)
+  menu.addEventListener('keydown',unlock)
   new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['open']})
   sync()
 }
