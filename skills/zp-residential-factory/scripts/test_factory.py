@@ -480,6 +480,32 @@ class Factory(unittest.TestCase):
         self.assertEqual(hit()["first_ids"], "3")
         self.assertEqual(hit()["from_start_m"], "")
 
+    def test_pose_sweep_distinguishes_invalid_offsets_from_misses(self):
+        from sightlines import sweep_photos, cells, neighbour_rings
+        from collections import defaultdict, Counter
+
+        target = dict(id=1, p=[[-8, -2], [8, -2], [8, -6], [-8, -6]])
+        shed = dict(id=2, p=[[1, 1], [3, 1], [3, 3], [1, 3]])
+        grid = defaultdict(dict)
+        for b in (target, shed):
+            for cell in cells(b["p"]):
+                grid[cell][b["id"]] = b
+        rings = neighbour_rings([target, shed, shed])
+        self.assertEqual(rings, {1: target["p"]})
+        camera = dict(way="1", reference="front", x=0, z=0, heading=0, hfov=90, samples=500)
+        rows = list(sweep_photos([camera, dict(camera, reference="back", heading=180)], rings, grid))
+        self.assertEqual(len(rows), 162)
+        self.assertEqual(Counter(r["status"] for r in rows),
+                         {"ok": 90, "inside target": 54, "inside neighbour": 18})
+        self.assertTrue(all(("first_samples" in r) == (r["status"] == "ok") for r in rows))
+        self.assertEqual(len({(r["x"], r["z"], r["heading"], r["hfov"]) for r in rows}), 162)
+        nominal = [r for r in rows if not any(r[k] for k in ("dx", "dz", "turn", "hfov_delta"))]
+        self.assertEqual([(r["reference"], r["first_samples"]) for r in nominal],
+                         [("front", 100), ("back", 0)])
+        for bad in [[camera, camera], [dict(camera, hfov=170)], [dict(camera, hfov=10)], []]:
+            with self.assertRaises(ValueError):
+                list(sweep_photos(bad, rings, grid))
+
     def test_camera_angular_spans_and_blockers(self):
         from sightlines import photo_rays, cells
         from collections import defaultdict

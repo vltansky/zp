@@ -5,6 +5,7 @@ import json
 import math
 import subprocess
 from collections import Counter, defaultdict
+from itertools import product
 from pathlib import Path
 from audit import ROOT, SKILL, external, footprint_edge, save_csv, bay_rows
 
@@ -404,6 +405,38 @@ def photo_rays(cameras, rings, grid):
         )))
 
 
+def neighbour_rings(buildings):
+    """Allow camera targets beyond the sample only when their render ID is unique."""
+    counts = Counter(t["id"] for t in buildings)
+    return {t["id"]: t["p"] for t in buildings if counts[t["id"]] == 1}
+
+
+SWEEP_FIELDS = PHOTO_FIELDS + ("dx", "dz", "turn", "hfov_delta", "status")
+
+
+def sweep_photos(cameras, rings, grid):
+    """Keep the source key on each result. Never score an impossible pose as a miss."""
+    for way, ref, (x, z), heading, hfov, _, ring, _ in camera_scenes(cameras, rings, grid):
+        if not 10 < hfov < 170:
+            raise ValueError(f"Cannot vary field of view by ten degrees: {way} {ref}")
+        for dx, dz in product((-2, 0, 2), repeat=2):
+            origin = x + dx, z + dz
+            nearby = grid.get(next(cells([origin])), {})
+            status = "ok"
+            if first_hit(origin, (1, 0), ring) == 0:
+                status = "inside target"
+            elif any(first_hit(origin, (1, 0), b["p"]) == 0 for b in nearby.values()):
+                status = "inside neighbour"
+            elif min(math.dist(origin, p) for p in ring) > 1000:
+                status = "remote"
+            for turn, delta in product((-4, 0, 4), (-10, 0, 10)):
+                row = dict(way=way, reference=ref, x=origin[0], z=origin[1],
+                           heading=heading + turn, hfov=hfov + delta, samples=100)
+                if status == "ok":
+                    row, = photo_rays([row], rings, grid)
+                yield dict(row, dx=dx, dz=dz, turn=turn, hfov_delta=delta, status=status)
+
+
 PROJECTION_FIELDS = ("way", "reference", "wall_run", "slot", "edge", "door", "stair",
                      "apartment_calls", "bearing", "range_m", "column", "status", "blocker")
 
@@ -578,7 +611,15 @@ def main():
                       help="List coincident boundaries with opposite interiors")
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
+    parser.add_argument("--neighbours", action="store_true",
+                        help="Allow unique render IDs outside the inventory for --rendered --photos")
+    parser.add_argument("--sweep", action="store_true",
+                        help="Check 81 pose variants at 100 samples each for --photos")
     args = parser.parse_args()
+    if args.neighbours and not (args.rendered and args.photos):
+        parser.error("--neighbours requires --rendered and --photos")
+    if args.sweep and not args.photos:
+        parser.error("--sweep requires --photos")
     if args.rendered and not (args.markers or args.addresses or args.photos or args.context or args.pixels):
         parser.error("--rendered requires --markers, --addresses, --photos, --context or --pixels")
     check_joints = args.joints or args.near_joints
@@ -642,9 +683,12 @@ def main():
                 rows = list(context_spans(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, CONTEXT_FIELDS)
         elif args.photos:
+            if args.neighbours:
+                rings = neighbour_rings(buildings)
+            measure = sweep_photos if args.sweep else photo_rays
             with observations.open(encoding="utf-8-sig", newline="") as stream:
-                rows = list(photo_rays(csv.DictReader(stream), rings, grid))
-            save_csv(output, rows, PHOTO_FIELDS)
+                rows = list(measure(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, SWEEP_FIELDS if args.sweep else PHOTO_FIELDS)
         else:
             save_csv(output, joints(model, grid, near=args.near_joints),
                      NEAR_FIELDS if args.near_joints else JOINT_FIELDS)

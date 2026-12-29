@@ -589,3 +589,27 @@ the original context and model together. This mode also works with
 `--addresses`, `--photos`, `--pixels` and the camera span option `--context`.
 It does not include detail meshes or vegetation as blockers. Recompute
 edge labels from the replacement polygon since vertex order may change.
+
+### Sensitivity to camera placement
+
+Run the ordinary photo check first. To include a shop or other neighbour
+outside the review inventory, use a context audit and pass `--neighbours`
+with `--rendered --photos`. This allows any unambiguous building ID in
+that snapshot as a camera target. It does not add a review row.
+
+```sh
+python3 -B "$S/scripts/sightlines.py" "$W/context" "$W/nominal.csv" --rendered --neighbours --photos "$W/cameras.csv"
+python3 -B "$S/scripts/sightlines.py" "$W/context" "$W/sweep.csv" --rendered --neighbours --photos "$W/cameras.csv" --sweep
+```
+
+The optional `--sweep` works with any `--photos` run. Each (way, reference)
+produces 81 rows combining x and z offsets of −2, 0 and 2 metres, heading
+changes of −4°, 0° and 4° and horizontal field changes of −10°, 0° and 10°.
+The initial field must be strictly between 10° and 170°. Each variant uses
+100 equally spaced image columns regardless of the original sample count.
+For rows with status `ok`, first_samples is the percentage reaching the
+target first in plan. Report the range and number of valid variants. Count
+rejected positions separately. A camera on a wall is considered inside.
+Do not count missing measurements as zero or treat variants as independent
+photographs. This checks framing sensitivity only. It cannot establish a
+capture date, vertical visibility, occupancy or a historical entrance.
