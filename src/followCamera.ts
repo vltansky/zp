@@ -120,7 +120,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     lastReset=p.poseVersion
     if(reset)heading=p.yaw
     else{
-      const drift=p.speed>3?Math.atan2(p.side,p.speed)*.18:0
+      // Fade out slip as the car slows so a slide cannot snap the view near a stop.
+      const drift=Math.atan2(p.side,Math.max(3,p.speed))*.18*clamp((p.speed-3)/5,0,1)
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }

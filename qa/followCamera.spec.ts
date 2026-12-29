@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
+import {steadyChase,saveSteadyChase} from '../src/speedView.ts'
 import {Player} from '../src/motion.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 import {rows} from '../src/passageRows.ts'
@@ -211,6 +212,36 @@ test('pothole jolts remain distinct by speed and depth with a steady camera opti
   assert.ok(shallow>.012&&deep>.028&&deep<.045)
   assert.ok(peak(-3.4,3)<shallow)
   assert.equal(peak(-3.4,10,true),0)
+})
+
+test('chase defaults to steady and respects an explicit choice',()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const values=new Map<string,string>()
+  try{
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      getItem:(key:string)=>values.get(key)??null,
+      setItem:(key:string,value:string)=>values.set(key,value)
+    }})
+    assert.equal(steadyChase(),true)
+    for(const steady of [false,true]){
+      saveSteadyChase(steady)
+      assert.equal(steadyChase(),steady)
+    }
+  }finally{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else Reflect.deleteProperty(globalThis,'localStorage')
+  }
+})
+
+test('slowing through 3 m/s during a slide keeps the chase direction continuous',()=>{
+  const {p,cam,follow}=rig()
+  p.side=4
+  p.speed=3.01
+  for(let i=0;i<90;i++)follow(p,false)
+  const before=cam.position.clone()
+  p.speed=2.99
+  follow(p,false)
+  assert.ok(cam.position.distanceTo(before)<.001)
 })
 
 test('steering, speed and nitro keep a fixed chase lens, distance and horizon',()=>{

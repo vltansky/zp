@@ -225,7 +225,7 @@ test('straight-line wind stays soft and low even beyond motorway speed',()=>{
     assert.equal(at(60).wind,at(46).wind)
     for(const speed of [20,30,40,46,60]){
       const m=at(speed)
-      assert.ok(m.wind<m.roll*.6&&m.windBand<=850)
+      assert.ok(m.wind<m.roll*.15&&m.windBand<=560)
       assert.equal(m.squeal,0)
     }
     assert.equal(mix({desktop,speed:46,drive:false}).wind,0)
