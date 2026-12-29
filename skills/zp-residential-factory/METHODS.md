@@ -570,3 +570,22 @@ Node edits can move an outline without changing the way version. Compare the
 rendered shape, check replacement IDs and inspect a matching game frame before
 calling a discrepancy. Keep the original access, routing and collision
 measurements separate. This export does not change those calculations.
+
+The `restored` array contains a second level-zero façade trace for each
+selected building whose render cell uses a replacement. It preserves both
+`clipped` and visible `p` rings, the selected storey count `n`, door plan
+sources, stair calls (`sides` and `entries`) and apartment balcony counters
+(`bal`, `enclosed`, and the optional finish override count `finish`).
+The `balcony_sites` trace uses the same layout as the ordinary model.
+Measurements use the actual replacement object. Compare
+positions and direction even when the totals agree. Keep these results out
+of the frozen denominator.
+
+For a second sightline pass, run for example
+`python3 -B "$S/scripts/sightlines.py" "$W/context" "$W/visible.csv" --rendered --markers "$W/markers.csv"`.
+This uses the saved render buildings from that run, including exterior scenery.
+It validates target rings against the audit and the replacement trace. Keep
+the original context and model together. This mode also works with
+`--addresses`, `--photos`, `--pixels` and the camera span option `--context`.
+It does not include detail meshes or vegetation as blockers. Recompute
+edge labels from the replacement polygon since vertex order may change.

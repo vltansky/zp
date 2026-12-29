@@ -685,6 +685,25 @@ class Factory(unittest.TestCase):
         candidates.append(dict(id=3, p=[[4,-1], [8,-1], [8,1], [4,1]]))
         self.assertEqual(screen(view, 1, candidates), (2, 6, ""))
 
+    def test_rendered_scene_keeps_clipped_measurements_separate(self):
+        from sightlines import rendered_scene
+        model = [dict(id=1, p=[[0, 0], [1, 0], [1, 1]]), dict(id=2, p=[[4, 0], [5, 0], [5, 1]])]
+        full = [[-1, 0], [1, 0], [1, 1]]
+        buildings = [dict(id=1, p=full, layer="restored"), dict(**model[1], layer="city"),
+                     dict(id=3, p=[[-2, 0], [-1, 0], [-2, 1]], layer="exterior")]
+        restore = dict(id=1, p=full, clipped=model[0]["p"])
+        output, rings = rendered_scene(model, dict(buildings=buildings, restored=[restore]))
+        self.assertEqual(output, buildings)
+        self.assertEqual(rings, {1: full, 2: model[1]["p"]})
+        self.assertNotEqual(model[0]["p"], full)
+        for bad in [[], [restore, restore], [dict(restore, p=[])], [dict(restore, clipped=[])]]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rendered_scene(model, dict(buildings=buildings, restored=bad))
+        for bad in [buildings[:1], buildings*2, [dict(buildings[0], layer="exterior"), buildings[1]],
+                    [buildings[0], dict(buildings[1], p=[])]]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rendered_scene(model, dict(buildings=bad, restored=[restore]))
+
     def test_transfer(self):
         from transfer import compare
         rows = {str(i): dict(group="1", floors="5", entries="6",

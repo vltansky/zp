@@ -7,7 +7,7 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
-import {renderContext} from './context.mjs'
+import {renderContext,restoredCalls} from './context.mjs'
 import {levelHook,measurement} from './levels.mjs'
 
 const context=process.argv.includes('--context')
@@ -235,5 +235,6 @@ const model=ids.map(id=>out.get(id))
 if(outlines||process.argv.includes('--with-outlines')){
   const rings=w.city.buildings.map(({id,p})=>({id,p}))
   const snapshot=context?renderContext(w,city.scenery):undefined
+  if(context)snapshot.restored=restoredCalls(w,selected,render)
   console.log(JSON.stringify(outlines?rings:{model,rings,context:snapshot}))
 }else console.log(JSON.stringify(model))

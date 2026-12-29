@@ -1,6 +1,6 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {renderContext} from './context.mjs'
+import {renderContext,restoredCalls} from './context.mjs'
 
 function fixture(){
   const a={id:1,p:[[0,0],[1,0],[1,1]]},b={...a,id:2}
@@ -38,4 +38,22 @@ test('reject an unrecognised replacement even with the right ID',()=>{
   const {world,scenery,cell,full}=fixture()
   cell.buildings[1]={...full,p:[]}
   assert.throws(()=>renderContext(world,scenery),/Unknown/)
+})
+
+test('retrace only selected replacements using the render object',()=>{
+  const {world,a,b,full}=fixture()
+  let disposed=0
+  function render(obj){
+    assert.equal(obj,full)
+    return {mesh:{traverse:f=>f({geometry:{dispose(){disposed++}}})},
+      rec:{id:obj.id,p:obj.p,n:5,plan:[],sides:[[1,0,5,7]],bal:2,finish:0,balcony_sites:[[1,0,1,0,4,true],[1,0,2,0,4,false]]}}
+  }
+  assert.deepEqual(restoredCalls(world,new Set([a.id]),render),[])
+  const [r]=restoredCalls(world,new Set([a.id,b.id]),render)
+  assert.equal(r.clipped,b.p)
+  assert.equal(r.p,full.p)
+  assert.equal(r.entries,1)
+  assert.equal(r.enclosed,1)
+  assert.equal(r.finish,0)
+  assert.equal(disposed,1)
 })

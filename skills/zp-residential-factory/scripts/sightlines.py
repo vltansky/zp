@@ -532,10 +532,38 @@ def project_bays(cameras, model, grid, *, marks=False):
             yield result
 
 
+def rendered_scene(model, snapshot):
+    """Pair only compatible inventory footprints, leaving the clipped audit intact."""
+    buildings = snapshot["buildings"]
+    targets = {r["id"]: r["p"] for r in model}
+    replacements = snapshot.get("restored", [])
+    clips = {r["id"]: r for r in replacements}
+    if len(clips) != len(replacements):
+        raise ValueError("Duplicate restored footprint")
+    rings = {}
+    for b in buildings:
+        way = b["id"]
+        if way not in targets:
+            continue
+        if way in rings or b["layer"] not in ("city", "restored"):
+            raise ValueError(f"Ambiguous render footprint for {way}")
+        if b["layer"] == "restored":
+            match = clips.pop(way, None)
+            if not match or match.get("clipped") != targets[way] or match["p"] != b["p"]:
+                raise ValueError(f"Unverified restored footprint for {way}")
+        elif b["p"] != targets[way]:
+            raise ValueError(f"Render footprint mismatch for {way}")
+        rings[way] = b["p"]
+    if clips or rings.keys() != targets.keys():
+        raise ValueError("Render snapshot does not match audit inventory")
+    return buildings, rings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--rendered", action="store_true", help="Use render rings from an audit with --context")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
     mode.add_argument("--markers", type=Path, help="Compare routing points with nearby World walls")
@@ -551,6 +579,8 @@ def main():
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
+    if args.rendered and not (args.markers or args.addresses or args.photos or args.context or args.pixels):
+        parser.error("--rendered requires --markers, --addresses, --photos, --context or --pixels")
     check_joints = args.joints or args.near_joints
     observations = args.photos or args.project or args.context or args.marks or args.pixels or args.addresses or args.markers
     output = external(args.output)
@@ -569,19 +599,26 @@ def main():
             parser.error("--clearance requires an audit with --openings")
     if (args.run / "yards.csv").exists() or (args.run / "slabs.csv").exists():
         command.append("--yards")
-    buildings = json.loads(subprocess.check_output(
-        command, cwd=ROOT, input=json.dumps(list(ids.values())), text=True
-    ))
+    if args.rendered:
+        snapshot = args.run / "context.json"
+        if not snapshot.exists():
+            parser.error("--rendered requires an audit with --context")
+        buildings, rings = rendered_scene(model, json.loads(snapshot.read_text()))
+    else:
+        buildings = json.loads(subprocess.check_output(
+            command, cwd=ROOT, input=json.dumps(list(ids.values())), text=True
+        ))
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if check_joints or observations:
+    if (check_joints or observations) and not args.rendered:
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
             parser.error("Missing or ambiguous audit footprints in the current city")
         if any(b["p"] != rings[b["id"]] for b in matched):
             parser.error("Audit footprints differ from the current city")
+    if check_joints or observations:
         if args.project or args.marks:
             if any("bays" not in b or any("wall_run" not in r for r in b["bays"]) for b in model):
                 parser.error("--project or --marks requires an audit with --bays and wall_run")

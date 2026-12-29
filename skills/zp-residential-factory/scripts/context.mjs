@@ -20,3 +20,21 @@ export function renderContext(world,scenery){
     throw Error('Incomplete render inventory')
   return {bounds:scenery.bounds,buildings,details}
 }
+
+// Re-run the selected replacement objects as seen by the render cells. In
+// particular the WeakMap of door plans need not contain the replacement key.
+export function restoredCalls(world,selected,render){
+  const originals=new Map(world.city.buildings.filter(b=>selected.has(b.id)).map(b=>[b.id,b]))
+  const result=[]
+  for(const cell of world.cells.values())for(const b of cell.buildings){
+    const original=originals.get(b.id)
+    if(!original||b===original)continue
+    const {mesh,rec}=render(b)
+    mesh.traverse(m=>m.geometry?.dispose())
+    const {id,p,n,plan,sides,bal,finish,balcony_sites}=rec
+    if(sides.flat().some(v=>!Number.isFinite(v)))throw Error('Invalid restored entry for '+id)
+    result.push({id,p,clipped:original.p,n,plan,sides,entries:sides.length,bal,finish,
+      enclosed:balcony_sites.filter(site=>site.at(-1)).length,balcony_sites})
+  }
+  return result
+}
