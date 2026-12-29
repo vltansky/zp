@@ -6,6 +6,7 @@
     "dev": "vite",
     "change": "node changelog.mjs",
     "build": "vite build && node build.mjs",
+    "reel": "node skills/zp-reel/reel.mjs",
     "standalone": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node qa/specs.mjs",

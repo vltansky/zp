@@ -751,7 +751,13 @@ async function start(){
   const stats={frames:0,dt:0,draws:0,triangles:0}
   let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
   const temporalFrame:TemporalFrame={key:'',seconds:0,reduced:false,blur:false,high:false,cut:0}
+  // Only an explicit QA replay owns the clock. Pause between batches while Chrome
+  // hands pixels to disk so slow writes never skip a simulation step.
+  type Replay={step?:number;hold?:boolean;pose?:()=>void;capture?:(canvas:HTMLCanvasElement)=>void}
+  const replay:Replay|undefined=params.has('qa')&&params.has('reel')?{}:undefined
   function render(now:number){
+    if(replay?.hold){requestAnimationFrame(render);return}
+    if(replay?.step)now=last+replay.step
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
@@ -909,6 +915,8 @@ async function start(){
       // overhead view. Keep the descent clock stopped until both are ready.
       else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<opens?0:dt)
     }
+    // Position the lens after follow/cabin controls and before camera-dependent lighting.
+    replay?.pose?.()
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
@@ -1011,6 +1019,8 @@ async function start(){
       return
     }
     overlook?.drawn()
+    // The WebGL back buffer is only readable before returning to the browser.
+    replay?.capture?.(canvas)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
@@ -1065,7 +1075,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

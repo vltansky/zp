@@ -26,6 +26,7 @@
 | Проверить подъезды и балконы серии домов по историческим снимкам | [zp-residential-factory](skills/zp-residential-factory/SKILL.md) |
 | Восстановить место и сверить ракурсы | [zp-place](skills/zp-place/SKILL.md) |
 | Выбрать проверки, разобрать сбой и проверить отправку | [zp-verify](skills/zp-verify/SKILL.md) |
+| Снять ролик, пролёт или раскадровку | [zp-reel](skills/zp-reel/SKILL.md) |
 | Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
 
 Навыки лежат в `skills/`. `.claude/skills` и `.agents/skills` — ссылки на эту папку, копий не заводите.
