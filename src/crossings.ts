@@ -21,6 +21,7 @@ function diagonal(center:Point,edge:Edge,edges:Edge[],dx:number,dz:number){
   if(edge.r.type.endsWith('_link'))return 0
   const half=edge.r.w/2
   let way:number|undefined,left:number|undefined,right:number|undefined
+  let leftKerb=0,rightKerb=0
   for(const e of edges){
     if(e.r.type!=='footway'||e.r.footway==='sidewalk'||e.r.bridge||!e.len)continue
     const ux=(e.b[0]-e.a[0])/e.len,uz=(e.b[1]-e.a[1])/e.len
@@ -45,18 +46,24 @@ function diagonal(center:Point,edge:Edge,edges:Edge[],dx:number,dz:number){
     }
     if(way!==undefined&&way!==e.r.id)return 0
     way=e.r.id
+    const offset=-x*dx-z*dz-a*slope
     if(Math.min(a,b)<=-half){
       if(left!==undefined)return 0
       left=slope
+      leftKerb=offset-half*slope
     }
     if(Math.max(a,b)>=half||!e.r.footway){
       if(right!==undefined)return 0
       right=slope
+      rightKerb=offset+half*slope
     }
   }
-  // Splitting the difference must stay within half a metre at each kerb.
   if(left===undefined||right===undefined||Math.abs(left-right)*half>1)return 0
-  return (left+right)/2
+  // Compare against the mapped kerb intersections. The walk can miss
+  // the projected road centre by up to .15 m even when the slopes agree.
+  const skew=(left+right)/2
+  if(Math.abs(leftKerb+half*skew)>.5||Math.abs(rightKerb-half*skew)>.5)return 0
+  return skew
 }
 
 export function crossing(node:Item,center:Point,edge:Edge,edges:Edge[]):Crossing {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {signSites} from '../src/crossingSigns.ts'
 import {crossing,inCrossing} from '../src/crossings.ts'
-import {distance,isDrive,nearest} from '../src/geography.ts'
+import {distance,isDrive,nearest,type Edge} from '../src/geography.ts'
 
 const {city,world}=surveyWorld
 const nodes=city.items.filter(i=>i.type==='crossing')
@@ -114,5 +114,44 @@ test('oblique footways need a full crossing or an opposing carriageway, never a 
   for(const id of [7448081412,13261810572,13235004826]){
     const n=nodes.find(o=>o.node===id)!
     assert.equal(world.near(...n.p).crossings.find(c=>c.id===id)?.skew,0)
+  }
+})
+
+function diagonalFixture(){
+  const road:Edge={a:[-10,0],b:[10,0],start:0,len:20,total:20,
+    r:{id:1,type:'residential',p:[[-10,0],[10,0]],w:7}}
+  function walk(id:number,slope:number,from:number,to:number,offset=0):Edge{
+    const a:Edge['a']=[from*slope+offset,from],b:Edge['b']=[to*slope+offset,to]
+    const len=distance(a,b)
+    return {a,b,start:0,len,total:len,r:{id,type:'footway',footway:'crossing',p:[a,b],w:1.8}}
+  }
+  function skew(edges:Edge[]){
+    return crossing({type:'crossing',p:[0,0]},[0,0],road,edges).skew
+  }
+  return {walk,skew}
+}
+
+test('conflicting full crossings and duplicated halves remain square in either order',()=>{
+  const {walk,skew}=diagonalFixture()
+  const first=walk(2,.9,-5,5),second=walk(3,1,-5,5)
+  const left=walk(2,.9,-5,0),right=walk(2,.9,0,5)
+  for(const edges of [[first],[second],[left,right]])assert.ok(skew(edges)>.8)
+  for(const edges of [[first,second],[left,walk(3,.9,0,5)],
+    [left,walk(2,1,-5,0),right],[left,right,walk(2,1,0,5)]]){
+    assert.equal(skew(edges),0)
+    assert.equal(skew([...edges].reverse()),0)
+  }
+})
+
+test('half-metre kerb tolerance includes the measured path offset from the road centre',()=>{
+  const {walk,skew}=diagonalFixture()
+  // The angular mismatch costs .49 m at each kerb. A .14 m shift can
+  // push the total over .5 m at either end even though the node is close.
+  for(const [a,b] of [[0,0],[.14,0],[0,.14],[-.14,-.14]]){
+    const edges=[walk(2,.68,-5,0,a),walk(2,.96,0,5,b)]
+    for(const order of [edges,[...edges].reverse()]){
+      if(a>0||b>0)assert.equal(skew(order),0)
+      else assert.ok(Math.abs(skew(order)-.82)<1e-9)
+    }
   }
 })
