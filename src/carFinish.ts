@@ -45,14 +45,14 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number
     m.transparent=false;m.opacity=1;m.depthWrite=true
     m.color.setHex(0x1b2224);m.map=null
     m.normalMap=null;m.roughnessMap=null;m.metalnessMap=null
-    m.metalness=.12;m.roughness=.14
+    m.metalness=0;m.roughness=.11
   }else if(kind==='aged'){
     m.roughness=.42;m.metalness=.18
     if(m.map)m.map.anisotropy=Math.min(8,device.anisotropy)
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
   }else{
-    m.metalness=.28;m.roughness=.33
+    m.metalness=.08;m.roughness=.38
   }
   // Materials cloned after the probe exists, such as traffic paint built
   // later than the garage, still receive the finish before their first draw.
@@ -245,7 +245,7 @@ function grime(kind:Coat){
       float fine=1.-smoothstep(.15,.5,length(fwidth(bodyPos))*160.);
       fleck*=fine;
       grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.42'};
-      float top=smoothstep(.72,.93,abs(face.y))*smoothstep(.62,.85,bodyPos.y);
+      float top=smoothstep(.72,.93,abs(carNormal.y))*smoothstep(.62,.85,bodyPos.y);
       float dust=top*(.04+.07*blot(bodyPos*3.1))*bodyDust;
       grime*=mix(1.,bodyDust,.65);
       #ifdef USE_MAP
@@ -299,6 +299,16 @@ export function reflectCars(probe:Probe){
         ${classic?`
           bodyPos=vec3(position.x,position.z,position.y-.24);
           carAxes=mat3(carAxes[0],carAxes[2],carAxes[1]);`:''}
+      `)
+      // A coarse sun map samples the bonnet itself across several texels,
+      // leaving parallel dark bands. Offset the receiver only, never the
+      // silhouette cast onto the road. The close cascade comes first.
+      if(kind==='paint')s.vertexShader=s.vertexShader.replace('#include <shadowmap_vertex>',`
+        #include <shadowmap_vertex>
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          float extraBias=max(0.,.22*1024./directionalLightShadows[0].shadowMapSize.x-directionalLightShadows[0].shadowNormalBias);
+          vDirectionalShadowCoord[0]+=directionalShadowMatrix[0]*vec4(shadowWorldNormal*extraBias,0.);
+        #endif
       `)
       s.fragmentShader=varyings+`
         uniform samplerCube streetSky,lastSky;
@@ -388,11 +398,14 @@ export function reflectCars(probe:Probe){
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         if(windowMask>.5){
-          // Real panes bow. A flat one mirrors a single point of the sky.
-          float bow=(bodyPos.y-pane.x)/max(.05,pane.y-pane.x)-.5;
-          vec3 plane=abs(face.x)>.65?vec3(sign(bodyPos.x),.21+.16*bow,0.):
-            vec3(bodyPos.x*.34,(bodyPos.z>0.?1.39:1.07)+.3*bow,sign(bodyPos.z));
-          normal=normalize(carAxes*plane);
+          // Follow the rake of this pane, including upright rear windows.
+          // A small crown broadens the reflection on flat exported glass.
+          float bow=clamp((bodyPos.y-pane.x)/max(.05,pane.y-pane.x),0.,1.)-.5;
+          vec3 paneNormal=carNormal;
+          if(dot(paneNormal,bodyPos*vec3(1.,0.,1.))<0.)paneNormal=-paneNormal;
+          float side=smoothstep(.55,.85,abs(paneNormal.x));
+          vec3 curve=vec3(.15*bodyPos.x*(1.-side),.19*bow,.048*bodyPos.z*side);
+          normal=normalize(carAxes*(paneNormal+curve));
         }
         ${kind==='paint'?`
           // Metallic flake: hashed cells tilt the base normal only. The
@@ -454,7 +467,8 @@ export function reflectCars(probe:Probe){
         float fresh=(1.-worn)*(1.-grime);
         float paintGloss=${aged?'.115':'mix(.14,.26,fresh)'}+.17*edge+.4*fresnel;
         // Keep the cabin visible head-on and cap the grazing reflection.
-        float glassGloss=.18+.71*fresnel;
+        float skyBand=smoothstep(-.09,.22,ray.y);
+        float glassGloss=mix(.105,.235,skyBand)+.5*fresnel;
         float gloss=mix(paintGloss,glassGloss,windowMask)*(1.-grime)*mix(1.,.75,worn);
         if(streetReady>.5){
           float lod=mix(mix(1.75,.85,fresh),.35,windowMask);
@@ -465,16 +479,42 @@ export function reflectCars(probe:Probe){
           float luma=dot(reflected,vec3(.2126,.7152,.0722));
           reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.75,.9,windowMask));
           reflected*=carHorizon(ray)*specOpen;
+          // Smooth glass carries the sky colour even with a dark cabin behind it.
+          reflected*=mix(vec3(1.),vec3(.81,.94,1.),windowMask);
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
-        }else outgoingLight+=skyTint*(.35*coatShare+ambient*.5*gloss)*carHorizon(ray)*specOpen;
+        }else{
+          // No street capture on phones. Keep the daylight gradient and
+          // let the scene lighting dim the reflection at night.
+          float daylight=clamp(length(irradiance+iblIrradiance)*.23,0.,1.);
+          outgoingLight+=skyTint*(.35*coatShare+gloss*daylight*skyBand)*carHorizon(ray)*specOpen;
+        }
         if(windowMask>.5){
+          // Faded violet film on the back half only. Clear it from
+          // the driving view along with the rest of the glass.
+          #if defined(REAR_FILM) || defined(USE_INSTANCING)
+            #ifdef USE_INSTANCING
+              bool film=carAge>.31&&carAge<.55;
+            #else
+              bool film=opacity>=.2;
+            #endif
+            if(film)outgoingLight*=mix(vec3(1.),vec3(.56,.43,.66),smoothstep(.14,.29,bodyPos.z));
+          #endif
           #ifndef OPAQUE
-            diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);
+            // Keep the driver's clear view even at grazing angles.
+            if(opacity>=.2){
+              float tint=smoothstep(.0,.86,rise);
+              diffuseColor.a=mix(opacity+.04,.86,edge)+.09*tint;
+              #ifdef REAR_FILM
+                diffuseColor.a=max(diffuseColor.a,.84*smoothstep(.14,.29,bodyPos.z));
+              #endif
+            }
           #endif
           outgoingLight+=vec3(.006,.009,.01)*smoothstep(.83,1.26,bodyPos.y);
           if(bodyPos.z>.9&&abs(face.x)<.65){
             float line=abs(fract(bodyPos.y*24.)-.5);
-            outgoingLight*=1.-.22*(1.-smoothstep(.01,.04+fwidth(bodyPos.y)*9.,line));
+            float pixel=max(.02,fwidth(bodyPos.y)*24.);
+            float wire=(1.-smoothstep(.0,pixel,line))*min(1.,.055/pixel)*(1.-smoothstep(.45,1.,pixel));
+            outgoingLight*=1.-.42*wire;
           }
         }
         #include <opaque_fragment>
