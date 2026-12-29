@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {Matrix4} from 'three'
 import type {Batch} from '../src/street.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('the former Dovzhenko fountain is a dry courtyard fixture', async () => {
   const {dovzhenkoBasin, addDovzhenkoBasin} = await import('../src/gagarinYardsFountain.ts')
-  const city = JSON.parse(readFileSync(new URL('../data/city.json', import.meta.url), 'utf8'))
+  const city = surveyCity
   const {x, z, radius} = dovzhenkoBasin
   const clearance = Math.min(...city.roads
     .filter((road: {id: number}) => [170512862, 515668636].includes(road.id))

@@ -93,9 +93,12 @@ export function* drawCurbTrade(batch:Batch,w:World,c:Cell,lod:number,blocks:Bloc
     // Lamps, signs and planted trees exist only once the page is drawn.
     s.taken=blocks.some(([x,z,r])=>Math.hypot(x-s.x,z-s.z)<r+.62)
     if(s.taken)continue
+    const start=blocks.length
+    batch.beginProp?.('stall',s.x,w.height(s.x,s.z),s.z)
     stall(batch,w,s,lod)
     const at=frame({p:[[s.x,s.z]],angle:s.angle} as MapDetail)
     for(const side of [-1,1])blocks.push([...at(side*.42,0),.36,.12])
+    batch.endProp?.(blocks,start)
   }
 }
 

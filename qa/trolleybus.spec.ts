@@ -2,16 +2,16 @@ import * as T from 'three'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {busOffset} from '../src/busNetwork.ts'
 import {wireLateral} from '../src/trolleyContact.ts'
 import {contactBack,poleLength,poleTip,trolleyAxles,trolleyDoorSide,trolleyDoors,trolleyLength,trolleyShell,trolleyWidth,wheelRadius,wireHeight} from '../src/trolleybusBody.ts'
+import {boardRef} from '../src/busFleet.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(k:string)=>JSON.parse(readFileSync('data/'+k+'.json','utf8'))
-const city=read('city')
-const world=new World({...city,details:read('details'),signals:read('signals')})
+const {world}=surveyWith('details','signals')
 const lines:{id:number;ref:string;ways:number[];stops:number[]}[]=read('trolleybusLines')
 const roads=new Map<number,{trolley?:string;p:[number,number][]}>(world.city.roads.map(r=>[r.id,r]))
 const length=(p:[number,number][])=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0)
@@ -22,6 +22,14 @@ test('every trolleybus route runs under the mapped wire',()=>{
     const bare=[...new Set(l.ways)].filter(w=>!roads.get(w)!.trolley).reduce((s,w)=>s+length(roads.get(w)!.p),0)
     assert.ok(bare<=100,`route ${l.ref} has ${bare.toFixed(0)} m without wire`)
   }
+})
+
+// Five routes have no listed stops in OSM. Their boards once fell back to the
+// share-taxi plate (player note #243).
+test('every trolleybus shows its route number, never the share-taxi plate',()=>{
+  for(const l of lines)assert.equal(boardRef({trolleybus:true,line:{...l,trolleybus:true,roads:new Set(),nodes:new Set()}}),l.ref)
+  assert.ok(lines.some(l=>!l.stops.length),'the case without stops is gone from the data')
+  assert.equal(boardRef({line:{...lines[0],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}}),'')
 })
 
 test('the ZiU-682 body keeps its published size and its doors on the kerb side',()=>{

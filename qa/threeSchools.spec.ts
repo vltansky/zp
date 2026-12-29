@@ -1,14 +1,12 @@
-import {build} from 'esbuild'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {onCampusPaving} from '../src/institutionPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the three photographed thresholds have one walkable stair each',()=>{
   for(const [id,floors,x,z] of [[164367178,2,935,970.4],[164367166,4,1103.48,826.55],[164362734,4,778.44,397.45]]){
@@ -48,11 +46,11 @@ test('71 keeps both pedestrian gates open around a solid central grille',()=>{
 
 test('each courtyard retains its single portal and finite geometry at all distances',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function inspect(city){
-      const w=new World(city),box=Face.prototype.box,counts=[]
+      const w=surveyWorld.world,box=Face.prototype.box,counts=[]
       try{
         for(const [id,color,width] of [[164367178,0x163628,1.84],[164367166,0xafa38e,2.48],[164362734,0xe2e1d5,1.77]]){
           const b=city.buildings.find(b=>b.id===id)
@@ -75,10 +73,8 @@ test('each courtyard retains its single portal and finite geometry at all distan
       }finally{Face.prototype.box=box}
       return counts
     }`
-  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {inspect}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
-  assert.deepEqual(inspect(JSON.parse(readFileSync('data/city.json','utf8'))),Array(9).fill(1))
+  const {inspect}=await importSource(source)
+  assert.deepEqual(inspect(surveyWorld.city),Array(9).fill(1))
 })
 
 test('the photographed lyceum parking bay leaves the footway and carriageway open',()=>{

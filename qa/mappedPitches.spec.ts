@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {withMappedPitches} from '../src/mappedPitches.ts'
 import {drawPlay} from '../src/detailPlay.ts'
 import type {Batch} from '../src/street.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const details=JSON.parse(readFileSync('data/details.json','utf8'))
+const city:City=surveyCity
+const details=surveyWith('details').city.details!
 const known=new Set(details.map((d:{id:string})=>d.id))
 const added=withMappedPitches({...city,details}).details!.filter(d=>d.kind==='pitch'&&d.sport&&!known.has(d.id)&&!d.id.startsWith('myru/'))
-const world=new World({...city,details})
+const world=surveyWith('details').world
 
 test('every mapped ground with a known sport gets its equipment once',()=>{
   assert.equal(added.length,17)

@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {City} from '../src/types.ts'
 import {estimatedFloors,floorBand} from '../src/residential.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const {buildings}:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const {buildings}:City=surveyCity
 const block=(id:number)=>buildings.find(b=>b.id===id)!
 
 test('Divnohorska and Patriotychna low rises no longer get five floors',()=>{

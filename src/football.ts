@@ -7,7 +7,8 @@ import stone from '../assets/cracked_concrete.webp'
 import grass from '../assets/grass_diffuse.png'
 import {uploadOnce} from './uploadOnce.ts'
 const floor=new T.PlaneGeometry().rotateX(-Math.PI/2)
-const concrete=new T.BoxGeometry()
+const seatMat=new T.MeshStandardMaterial({roughness:.69})
+seatMat.userData.noShadow=true
 const pipe=new T.CylinderGeometry(.5,.5,1,8)
 const meshGreen=0x23543d,steel=0x797f7e
 const turf=texture(grass)
@@ -109,9 +110,9 @@ function bleachers(s:Site){
       s.put(cx,y,z+.395,18,.06,.05,0xd5d0bd)
       for(let j=0;j<32;j++){
         const x=cx+(j-15.5)*.513,c=((Math.floor(j/4)+Math.floor(row/2))%2)?0x398bb4:0xd7d9d0
-        s.put(x,y+.21,z,.289,.4,.19,0x515856)
-        s.put(x,y+.412,z,.472,.067,.432,c)
-        s.put(x,y+.605,z-.197,.458,.364,.067,c)
+        s.put(x,y+.21,z,.289,.4,.19,0x515856,undefined,seatMat)
+        s.put(x,y+.412,z,.472,.067,.432,c,undefined,seatMat)
+        s.put(x,y+.605,z-.197,.458,.364,.067,c,undefined,seatMat)
       }
     }
     for(const sign of [-1,1]){
@@ -170,11 +171,11 @@ export function football(s:Site){
         if(i===n)continue
         const px=p+(a-u)/n*.5,pz=q+(d-v)/n*.5
         s.put(px,h/2,pz,step,h,1,0x1f3627,meshPlane,fence,rot)
-        s.put(px,h,pz,step,.065,.057,meshGreen,concrete,undefined,rot)
-        s.put(px,.16,pz,step,.32,.12,0x8e8e82,concrete,undefined,rot)
+        s.put(px,h,pz,step,.065,.057,meshGreen,undefined,undefined,rot)
+        s.put(px,.16,pz,step,.32,.12,0x8e8e82,undefined,undefined,rot)
         if(end||small){
-          s.put(px,.645,pz,step-.08,.98,.056,small?0xb6beba:0x24553e,concrete,undefined,rot)
-          s.put(px,1.142,pz,step,.053,.074,steel,concrete,undefined,rot)
+          s.put(px,.645,pz,step-.08,.98,.056,small?0xb6beba:0x24553e,undefined,undefined,rot)
+          s.put(px,1.142,pz,step,.053,.074,steel,undefined,undefined,rot)
         }
       }
     }

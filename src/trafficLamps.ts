@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Motorist} from './traffic.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import {headBeam,nightPower} from './lampGlow.ts'
+import {beamLevel,headBeam,nightPower} from './lampGlow.ts'
 
 // Lens centre x (bumper face), height y, half-track z, width, height and
 // corner exponent (2 round, 8 nearly square). Read from orthographic
@@ -201,9 +201,9 @@ export function trafficLamps(pool:Pool,stage:Stage){
     stage(lamps,local,tint.copy(color).multiplyScalar(power))
   }
   return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean)=>{
-    const fit=lampFits[model]
+    const fit=lampFits[model],beam=beamLevel(night)
     for(const side of [-1,1]){
-      put(pose,fit.head,side,Kind.head,head,night>.03?1.4+2*night:0,.45+.45*night)
+      put(pose,fit.head,side,Kind.head,head,beam>.03?1.4+2*beam:0,.45+.45*beam)
       // Brake lamps outshine the night tail lamps in either light.
       const rear=braking?1.5+1.1*night:.95*night
       for(const lens of fit.tail)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)

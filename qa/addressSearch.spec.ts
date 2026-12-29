@@ -6,9 +6,10 @@ import {streetAliases} from '../src/addressAliases.ts'
 import {outsideStreets,type OutsideRow} from '../src/outsideStreets.ts'
 import {inside} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const index=new AddressIndex(data,city.places)
 const top=(q:string,from?:[number,number])=>index.search(q,from)[0]
 const address=(street:string,number:string)=>{
@@ -220,7 +221,9 @@ test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets s
   assert.equal(top('Вахтова').label,'вулиця Вахтова')
   assert.ok(top('Щаслива вулиця').p[0]<-4114)
   assert.ok(top('Бородинський ринок').p[1]<-4820)
-  const [far]=outsideStreets(outside,'Інженерна площа')
+  assert.ok(top('Інженерна площа').p[0]<-4714)
+  // Retain a historical fixture for the outside-search fallback.
+  const [far]=outsideStreets([['Інженерна площа',40,'захід',[]]],'Інженерна площа')
   assert.deepEqual([far?.name,far?.side,far?.metres],['Інженерна площа','захід',40])
   // Streets the player can reach never come back as outside the map.
   for(const q of ['Соборний','Сталеварів','Південноукраїнська','Металургів'])
@@ -229,7 +232,7 @@ test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets s
 
 test('every outside row is a distinct city street missing from the reachable index',()=>{
   const reachable=new Set(data.streets.flatMap(([name,,,alts])=>[name,...alts]))
-  assert.ok(outside.length===448,String(outside.length))
+  assert.ok(outside.length===0,String(outside.length))
   for(const [name,metres,side] of outside){
     assert.ok(!reachable.has(name),name)
     assert.ok(metres>0&&metres<15000,name)
@@ -290,4 +293,11 @@ test('short club names lead to separate doors in the same courtyard, with no inv
     assert.deepEqual(hit.p,name==='ВК'?[1054.105,247.277]:[1084.556,228.782])
   }
   assert.equal(index.search('игротека').filter(h=>h.label.startsWith('Ігротека «')).length,3)
+})
+
+test('restoring a clipped outline keeps one destination per source and house number',()=>{
+  const numbers=new Set(data.addresses.map(([,number,,,ref])=>ref+'|'+number))
+  const marks=new Set(data.landmarks.map(([name,,,,,ref])=>ref+'|'+name))
+  assert.equal(numbers.size,data.addresses.length)
+  assert.equal(marks.size,data.landmarks.length)
 })

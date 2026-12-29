@@ -75,15 +75,14 @@ export function entranceSeats(w:World,c:Cell){
       const u=(face.end[0]-face.a[0])/face.length,v=(face.end[1]-face.a[1])/face.length
       const seed=Math.abs(Math.round(p[0]*271+p[1]*157))
       // The clockwise wall tangent points right when walking toward the door.
-      // Keep the short seat inside the ropes on the two long-wing porches.
-      // Turn the seat parallel to the facade if its long axis would
-      // cut the cross path. Rotation and collision use the same yaw.
-      const depths=home?[face.length>30?1.86:2.4,.86]:[2.4]
+      // The painted path of the home court runs along the wall 2.4 m from it,
+      // so the seat stands on its far side, still along the way in (#231).
+      const depths=home?[4.4,4.8,5.2]:[2.4]
       search:for(const side of [1,-1])for(const depth of depths){
         const x=p[0]+side*u*2.08-v*depth,z=p[1]+side*v*2.08+u*depth
         if(distance(nearest(x,z,face.a,face.end),[x,z])>depth+.001)continue
         if(doors.some(d=>d.p!==p&&distance(d.p,[x,z])<4.2))continue
-        const angle=depth<1?Math.atan2(-v,u):Math.atan2(-side*u,-side*v)
+        const angle=Math.atan2(-side*u,-side*v)
         if(!clear(w,[x,z],angle))continue
         // Resolve the same winning candidate in every intersecting cell,
         // then emit its mesh and collision circles only in the centre cell.

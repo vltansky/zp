@@ -1,3 +1,4 @@
+// Own process: its module hooks replace the terrain worker.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'

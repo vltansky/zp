@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {Matrix4,Vector2,Vector3} from 'three'
-import {World} from '../src/geography.ts'
 import {walkGrade} from '../src/walkGrade.ts'
 import {strides,strikeRatio} from '../src/stride.ts'
+import {surveyWith} from './surveyWith.ts'
 
 test('a planted point stays at the same world position through uphill, downhill and cross-slope strides',()=>{
   const ground=(x:number,z:number)=>47+.133*x-.085*z
@@ -32,8 +31,7 @@ test('a probe below a deck cannot pull a standing foot through the floor',()=>{
 })
 
 test('footway 163458171 and lowered curb approach 1442414678 support both heel and toe',()=>{
-  const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-  const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')})
+  const world=surveyWith('details','signals','trees').world
   // Reference heights from the rendered grid triangles at the two contacts.
   for(const [x,z,u,v,front,back] of [
     [449.38091549,-145.78246479,.77511,.63183,59.463642,59.525117],

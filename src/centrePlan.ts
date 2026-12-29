@@ -14,5 +14,6 @@ export const centres=new Map<number,readonly [start:number,fraction:number,heigh
 
 // Ukraina and Athena own their curtain walls and their tenant signs.
 export function commercialWall(b:Building){
-  return b.shop==='mall'&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813
+  // Chaika was a local grocery before the 2018 rebuild.
+  return b.id!==112565554&&b.shop==='mall'&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813
 }

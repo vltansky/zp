@@ -1,12 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {Trams,type Tram} from '../src/trams.ts'
 import {tramCalls} from '../src/places/traffic/tramCalls.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const world=new World(JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')))
+const world=surveyWorld.world
 const trams=new Trams(world)
 const [x,z]=tramCalls.find(c=>c.name==='ukraina')!.p
 // On the Sobornyi carriageways, not behind the houses of the tram street.

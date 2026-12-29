@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {inArea} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 import {promenade,basinKind} from '../src/boulevard.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 
 test('the promenade connects the clock and the two square jets without paving the parking strip',()=>{
   const pools=city.areas.filter(a=>basinKind(a))

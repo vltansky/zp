@@ -68,7 +68,7 @@ const dialFits=async(page,report)=>{
 const centre=async page=>{const b=await page.locator('#base').boundingBox();return [b.x+b.width/2,b.y+b.height/2]}
 try{
   for(const [name,viewport] of phones){
-    const {context,page}=await open(viewport,true)
+    const {context,page}=await open(viewport,true,'?qa&reel')
     const report=result.viewports[name]={viewport}
     const part=k=>only.includes(name)||only.includes(name+':'+k)
     try{
@@ -91,8 +91,9 @@ try{
         await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:7,x:8,y}]})
         assert.equal(await page.evaluate(()=>sim.ui.thumb.value.power),0,'edge touches start at rest')
         await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-        // Driving integrates time, not frames. Hold long enough for a fast
-        // renderer to cover the distance as well.
+        // On software WebGL a 30-frame turn can cover 42 m before nitro.
+        // Use the game's replay clock for both gestures on the same stretch.
+        await page.evaluate(()=>{sim.replay.step=1000/60})
         await fingers(page,session,[[1,await centre(page),[40,-52]]],8,30)
         const drove=await state(page)
         report.drive={moved:Math.hypot(drove.x-car.x,drove.z-car.z),yaw:drove.yaw-car.yaw,drive:drove.drive}
@@ -102,6 +103,7 @@ try{
         await fingers(page,session,[[1,await centre(page),[-50,0]],[2,pedal,[0,0]]],3,8)
         assert.ok((await state(page)).speed>drove.speed,'nitro accelerates while steering sideways')
         assert.equal(await page.evaluate(()=>sim.ui.keys.has('Nitro')),false)
+        await page.evaluate(()=>{delete sim.replay.step})
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
         assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','cigarette','Space'],'walking shows the stick, cigarette and jump controls')
@@ -167,7 +169,7 @@ try{
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
       if(!expect){
-        assert.ok(await page.locator('#speed svg').isHidden())
+        assert.ok(await page.locator('#speed > svg').isHidden())
         await page.evaluate(()=>document.getElementById('fullHud').click())
         await dialFits(page,result.viewports['desktop'+query])
         await page.evaluate(()=>document.getElementById('fullHud').click())

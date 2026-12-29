@@ -19,7 +19,7 @@ export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number){
     const radius=source.halfSpan?-source.halfSpan:kind==='globe'?.145:kind==='round'?.13:.112
     const i=active.value++
     emitters.value[i].set(x,y,z,weight*(1-day)**1.5)
-    shields.value[i].set(nx,nz,radius,hood?1:0)
+    shields.value[i].set(nx,nz,radius,source.shopRow!==undefined?2:hood?1:0)
   }
 }
 
@@ -63,6 +63,16 @@ export function porchShader(s:Program,lens=false,wash=true){
         if(r2>=(fixture.z<0.?81.:25.))continue;
         float front=dot(dp.xz,fixture.xy);
         if(fixture.z<0.){
+          if(fixture.w>1.5){
+            // A shop window is a broad source facing out across the pavement.
+            // The front wall blocks the back half of the spill.
+            if(front<0.||dp.y>0.)continue;
+            float off=max(0.,abs(dot(dp.xz,vec2(fixture.y,-fixture.x)))+fixture.z);
+            float pool=1.-smoothstep(.25,1.,off*off*.25+front*front*.038);
+            float strength=lamp.w*pool*max(0.,porchNormal.y)*smoothstep(0.,.6,-dp.y);
+            reflectedLight.directDiffuse+=strength*vec3(.42,.29,.16)*diffuseColor.rgb;
+            continue;
+          }
           // An overhead fitting lights both directions but only beneath the
           // soffit. Clip against the jambs even for the narrow pedestrian lanes.
           float across=abs(dot(dp.xz,vec2(fixture.y,-fixture.x)));

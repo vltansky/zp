@@ -8,6 +8,8 @@ import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
 import type {Player} from './motion.ts'
 import {AgentGrid} from './agentGrid.ts'
 import {released,type Hit} from './looseCars.ts'
+import {settle,tip,type CrashRoll} from './crashRoll.ts'
+import {carInertia,contactPatch,passShove,rotationGain,type Hull} from './carContact.ts'
 import {railMass} from './impact.ts'
 import {bustle} from './bustle.ts'
 import {device} from './deviceProfile.ts'
@@ -66,6 +68,12 @@ function startOn(trial:Trial,station:number){
 
 type Body={service?:Service;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
+// Seconds between arrivals at one start, and which of them is its own.
+type Spawn=Start&{turns:number;turn:number;even:number}
+function spawn(lane:Lane,at:number,seed:number):Spawn{
+  const turns=Math.round((lane.limit>=12?58:92)/lane.limit)
+  return {lane,at,seed,turns,turn:seed%turns,even:seed%2}
+}
 export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
   curvature?:number;sweep?:number
@@ -86,7 +94,15 @@ export type Motorist=Start&Body&{
   // When the car reached a Tovaryska approach; the gate serves it in turn.
   gated?:number
 }
-type Knock={vx:number;vz:number;spin:number;rest:number}
+// Every car carries the same fields in the same order, whatever built it.
+// frame() reads thousands of them a second, and mixed layouts slow each read.
+const motorist=(c:Motorist):Motorist=>({
+  lane:c.lane,at:c.at,seed:c.seed,service:c.service,x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
+  exit:c.exit,paint:c.paint,shape:c.shape,metres:c.metres,braking:c.braking,
+  curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
+  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated
+})
+type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
@@ -116,6 +132,8 @@ const underway=[70,125,180]
 const upstreams=[222,242,262,...Array.from({length:20},(_,i)=>300+i*20),200,180,160,140,120,100,80,60,40,20]
 // Height between a deck carriageway and the street it crosses, at the least.
 const levelGap=3
+// No lane position lies further than this from the road's axis.
+const aside=60
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,0,1.24,2.48]
@@ -128,7 +146,10 @@ const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.servi
 // mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body; the trolleybus is
 // heavier than the Bogdan, 11.84 by 2.5 m.
 export const weight=(b:Pick<Body,'service'>)=>b.service?.trolleybus?11:b.service?.coach?9:b.service?3:1
-const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.service?3.3:1.7
+const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.service?3.3:carInertia
+export function trafficHull(c:Motorist):Hull{
+  return {id:c,x:c.x,z:c.z,u:c.u,v:c.v,discs:anchors(c),radius:radius(c),spin:c.knock?.spin??0,inertia:inertia(c)}
+}
 // Velocity over the ground, including a shove still sliding out.
 export const velocity=(c:Motorist)=>[c.u*c.speed+(c.knock?.vx??0),c.v*c.speed+(c.knock?.vz??0)] as const
 // Heading changes tried, left first, when a static obstacle blocks a step.
@@ -175,6 +196,9 @@ function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // At the Sich split, the two arms meet head-on at their inner edges.
   // Keep through traffic right there and centred on the short three-lane
   // bends so it cannot cut across a neighbour to reach the fork.
+  // On the 24 m Mechnykova link the two tight turns cut across the crown.
+  // Track the outer edge through both turns, leaving 1.1 m to the kerb.
+  if(l.road.id===1032822870)return l.road.w/2-1.1
   if(l.road.id===88536883||l.road.id===87174612)return l.road.w/4
   if(l.road.id===854517942||l.road.id===87174608)return 0
   // Form one queue before lanes converge. No stop lies on these lanes or on
@@ -271,6 +295,23 @@ function locked(c:Motorist,o:Motorist){
 // an exit lane that crosses an oncoming approach at an acute junction until
 // the car has turned into it, by which time neither car can stop.
 const stride=10
+// The last four points and the corners follow from the lane, the exit and the
+// car's seed and service. frame() keeps them while those stay as they were.
+interface Planned{lane?:Lane;exit?:Lane;seed:number;service?:Service;before:boolean;u:number;v:number}
+function replan(c:Motorist,out:Float64Array,spans:Float64Array,corners:Float64Array,i:number,old:Planned){
+  const o=i*stride
+  if(old.lane===c.lane&&old.exit===c.exit&&old.seed===c.seed&&old.service===c.service&&old.before&&c.at<=corners[i*2]){
+    if(out[o+2]===c.x&&out[o+3]===c.z&&old.u===c.u&&old.v===c.v)return
+    out[o]=c.x-c.u*4;out[o+1]=c.z-c.v*4
+    out[o+2]=c.x;out[o+3]=c.z
+  }else{
+    plan(c,out,corners,i)
+    old.lane=c.lane;old.exit=c.exit;old.seed=c.seed;old.service=c.service;old.before=c.at<=corners[i*2]
+    for(let n=2;n<4;n++)spans[i*4+n]=Math.hypot(out[o+n*2+2]-out[o+n*2],out[o+n*2+3]-out[o+n*2+1])
+  }
+  old.u=c.u;old.v=c.v
+  for(let n=0;n<2;n++)spans[i*4+n]=Math.hypot(out[o+n*2+2]-out[o+n*2],out[o+n*2+3]-out[o+n*2+1])
+}
 function plan(c:Motorist,out:Float64Array,corners:Float64Array,i:number){
   const l=c.lane,k=c.exit,cos=l.u*k.u+l.v*k.v
   let end=l.len,start=0
@@ -293,16 +334,16 @@ function plan(c:Motorist,out:Float64Array,corners:Float64Array,i:number){
 }
 const meetOut={a:0,b:0}
 // First crossing of c's path ahead with all of o's, as distances along
-// each from the car itself.
-function crossing(paths:Float64Array,ci:number,oi:number){
+// each from the car itself. `spans` holds the lengths of the four path parts.
+function crossing(paths:Float64Array,spans:Float64Array,ci:number,oi:number){
   let along=0
   for(let m=1;m<4;m++){
     const i=ci*stride+m*2,px=paths[i],pz=paths[i+1],dx=paths[i+2]-px,dz=paths[i+3]-pz
-    const len=Math.hypot(dx,dz)
+    const len=spans[ci*4+m]
     let back=-4
     for(let n=0;n<4;n++){
       const k=oi*stride+n*2,rx=paths[k],rz=paths[k+1],ex=paths[k+2]-rx,ez=paths[k+3]-rz
-      const span=Math.hypot(ex,ez),den=dx*ez-dz*ex
+      const span=spans[oi*4+n],den=dx*ez-dz*ex
       // Shallow crossings are lanes joining, which the follower rule handles.
       if(Math.abs(den)>=.35*len*span&&len*span>1e-9){
         const wx=rx-px,wz=rz-pz,t=(wx*ez-wz*ex)/den,s=(wx*dz-wz*dx)/den
@@ -372,16 +413,32 @@ function sichGap(c:Motorist,cars:Motorist[]){
 
 // The short one-way arms on Tovaryska share a turn with Panasa Myrnoho.
 // Hold the next approach until the previous car's tail clears the junction.
-const tovaryskaJunction=[-3479.45,-4236.15] as const
-function tovaryskaDistance(c:Motorist){
+// At the divided crossings on Solidarnosti and Ivanova, reserve the
+// entire median together. A car already in it must reach the other side.
+function narrowJunction([x,z]:Point){
+  return x===-3479.45&&z===-4236.15||
+    x===4793.75&&z===446.17||x===4785.14&&z===446.97||
+    x===7513.65&&z===2018.23
+}
+function median(l:Lane){
+  return l.road.id===156582976||l.road.id===813891096||l.road.id===552443968
+}
+function junctionDistance(c:Motorist){
   const {lane,at,exit}=c
-  if(lane.b[0]===tovaryskaJunction[0]&&lane.b[1]===tovaryskaJunction[1])return lane.len-at
-  if(exit.len<12&&exit.b[0]===tovaryskaJunction[0]&&exit.b[1]===tovaryskaJunction[1])return lane.len-at+exit.len
+  if(median(lane))return 0
+  if(narrowJunction(lane.b)||median(exit))return lane.len-at
+  if(exit.len<12&&narrowJunction(exit.b))return lane.len-at+exit.len
   return Infinity
 }
-function tovaryskaCommitted(c:Motorist){
-  const d=tovaryskaDistance(c)
-  return d>=0&&d<5+overhang(c)-.25
+// At Ivanova the diagonal crosses the through lane beyond the node.
+// Even a stationary bonnet 6 m back can trap a car leaving the median.
+function junctionLine(c:Motorist){
+  const {lane,exit}=c
+  return (lane.b[0]===7513.65&&lane.b[1]===2018.23||exit.road.id===552443968?12:5)+overhang(c)
+}
+function junctionCommitted(c:Motorist){
+  const d=junctionDistance(c)
+  return d>=0&&d<junctionLine(c)-.25||narrowJunction(c.lane.a)&&c.at<8
 }
 // Level at the line, the car that arrived first goes first. The seed alone
 // let a steady stream of low seeds from one arm starve the others.
@@ -391,16 +448,16 @@ function first(o:Motorist,c:Motorist){
   const w=(c.gated??Infinity)-(o.gated??Infinity)
   return w>.5||!(w< -.5)&&o.seed<c.seed
 }
-function tovaryskaGap(c:Motorist,cars:Motorist[]){
-  const d=tovaryskaDistance(c),stop=5+overhang(c)
+function junctionGap(c:Motorist,cars:Motorist[]){
+  const d=junctionDistance(c),stop=junctionLine(c)
   if(d<stop-.25||d>28)return Infinity
   for(const o of cars){
-    if(o===c||o.lane===c.lane)continue
+    if(o===c||o.lane===c.lane||Math.abs(o.x-c.x)>60||Math.abs(o.z-c.z)>60)continue
     const {a}=o.lane
-    if(a[0]===tovaryskaJunction[0]&&a[1]===tovaryskaJunction[1]&&o.at<8+overhang(o))return Math.max(0,d-stop)
-    const remaining=tovaryskaDistance(o)
+    if(narrowJunction(a)&&o.at<(o.lane.road.id===110574339?14:8)+overhang(o))return Math.max(0,d-stop)
+    const remaining=junctionDistance(o)
     if(remaining>=0&&remaining<18&&
-      (remaining<5+overhang(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&first(o,c)))
+      (remaining<junctionLine(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&first(o,c)))
       return Math.max(0,d-stop)
   }
   return Infinity
@@ -460,7 +517,7 @@ export class Traffic {
   readonly buses:BusNetwork
   readonly trolleys:BusNetwork
   readonly lanes:Lane[]
-  private bins=new Map<number,Start[]>()
+  private bins=new Map<number,Spawn[]>()
   private clock=0
   private wave=0
   private world:World
@@ -473,7 +530,9 @@ export class Traffic {
   // Cars locked against the one being moved, which it may pass through.
   private ghosts:Motorist[]=[]
   private paths=new Float64Array((most+8)*stride)
+  private spans=new Float64Array((most+8)*4)
   private corners=new Float64Array((most+8)*2)
+  private planned:Planned[]=[]
   private chase:Motorist[]=[]
   // Cars this place holds, and the player's course since the last refill.
   private limit=capacity
@@ -495,7 +554,7 @@ export class Traffic {
         const {x,z}=position(lane,at,0)
         const k=key(Math.floor(x/size),Math.floor(z/size))
         if(!this.bins.has(k))this.bins.set(k,[])
-        this.bins.get(k)!.push({lane,at,seed:Math.floor(rnd()*1e8)})
+        this.bins.get(k)!.push(spawn(lane,at,Math.floor(rnd()*1e8)))
       }
     }
     // Drawn from their own sequence, so every other street keeps its starts.
@@ -506,7 +565,7 @@ export class Traffic {
       if(bustle(world,x,z)<.9)continue
       const k=key(Math.floor(x/size),Math.floor(z/size))
       if(!this.bins.has(k))this.bins.set(k,[])
-      this.bins.get(k)!.push({lane,at,seed:Math.floor(extra()*1e8)})
+      this.bins.get(k)!.push(spawn(lane,at,Math.floor(extra()*1e8)))
     }
   }
   private index(){
@@ -571,13 +630,13 @@ export class Traffic {
     // The host vehicle already occupies the seat. Counting it again as
     // a pedestrian would stop its own departure. A player on the other
     // level of an overpass never holds a car back.
-    if(this.apart(c,p.y))return false
-    if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return true
+    // Few cars are near enough to touch, so measure the levels only for them.
+    if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return !this.apart(c,p.y)
     if(p.drive){
       const s=Math.sin(p.yaw),co=Math.cos(p.yaw)
       for(let i=0;i<carEnds.length;i++){
         const d=carEnds[i]
-        if(hits(c,p.x+s*d,p.z-co*d,.94))return true
+        if(hits(c,p.x+s*d,p.z-co*d,.94))return !this.apart(c,p.y)
       }
     }
     return false
@@ -587,9 +646,10 @@ export class Traffic {
     return this.touches(c,p)&&(p.x-body.x)**2+(p.z-body.z)**2>(p.x-c.x)**2+(p.z-c.z)**2&&this.room(body)
   }
   private room(c:Body,solid=true){
-    for(const d of anchors(c)){
-      const x=c.x+c.u*d,z=c.z+c.v*d
-      if(this.blocked(x,z,radius(c)-.05)||solid&&this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
+    const pts=anchors(c),r=radius(c)-.05
+    for(let i=0;i<pts.length;i++){
+      const d=pts[i],x=c.x+c.u*d,z=c.z+c.v*d
+      if(this.blocked(x,z,r)||solid&&this.world.wall(x,z,r)||this.world.wet(x,z))return false
     }
     return true
   }
@@ -616,21 +676,28 @@ export class Traffic {
     else{mx/=pace;mz/=pace}
     this.last={x:p.x,z:p.z}
     for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
-      for(const s of this.bins.get(key(i,j))??[]){
-        const {lane:l,at}=s,seed=s.seed+this.wave*100000000,pt=position(l,at,seed)
+      const starts=this.bins.get(key(i,j))
+      if(starts)for(const s of starts){
+        const {lane:l,at}=s
+        // Most starts have no turn now or lie outside the ring. Tell so from
+        // the lane itself, before working out where on the road the car keeps.
+        // A driver on the avenue crosses the ring in three or four seconds, and
+        // the avenue should never run dry.
+        const due=initial||(crowded&&(pace>0||l.limit>=12)?this.wave%2===s.even:this.wave%s.turns===s.turn)
+        if(!due&&!pace)continue
+        const ax=p.x-l.a[0]-l.u*at,az=p.z-l.a[1]-l.v*at
+        if(ax*ax+az*az>(275+aside)**2)continue
+        const seed=s.seed+this.wave*100000000,pt=position(l,at,seed)
         const dx=p.x-pt.x,dz=p.z-pt.z,r=Math.hypot(dx,dz)
         if(r>275||r<(initial?12:202))continue
-        // Seconds between arrivals at one start. A driver on the avenue crosses
-        // the ring in three or four, and the avenue should never run dry.
-        const turns=crowded&&(pace>0||l.limit>=12)?2:Math.round((l.limit>=12?58:92)/l.limit)
         // Coming towards the player, or ahead of a player who will catch up.
         const caught=pace>0&&r>=overtaken&&-(dx*mx+dz*mz)>r*.7&&l.u*mx+l.v*mz>.7
-        if(!initial&&(!caught&&dx*l.u+dz*l.v<r*.38||this.wave%turns!==s.seed%turns))continue
+        if(!initial&&(!caught&&dx*l.u+dz*l.v<r*.38||!due))continue
         const rnd=random(seed),cruise=.76+.24*rnd()
         // New arrivals must not bypass a closed approach.
         if(l.merge&&Math.hypot(pt.x-l.merge.x,pt.z-l.merge.z)<mergeLine(l))continue
-        candidates.push({...s,seed,...pt,u:l.u,v:l.v,cruise,speed:l.limit*cruise,exit:exit(l,seed),
-          paint:rnd(),shape:rnd(),metres:0,braking:false})
+        candidates.push(motorist({lane:l,at,seed,...pt,u:l.u,v:l.v,cruise,speed:l.limit*cruise,exit:exit(l,seed),
+          paint:rnd(),shape:rnd(),metres:0,braking:false}))
       }
     }
     // Dispatch before ordinary traffic fills the kerb. Later arrivals enter
@@ -657,8 +724,8 @@ export class Traffic {
         const pt=position(lane,at,seed,service)
         const dx=p.x-pt.x,dz=p.z-pt.z,d=Math.hypot(dx,dz)
         if(d>(initial?242:325)||moving&&d<30||!initial&&(d<193||dx*lane.u+dz*lane.v<d*.36))continue
-        const arrival={lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial&&!moving?0:8.5,cruise:.81,
-          exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial&&!moving}
+        const arrival=motorist({lane,at,seed,service,...pt,u:lane.u,v:lane.v,speed:initial&&!moving?0:8.5,cruise:.81,
+          exit:exit(lane,seed,service),paint:id%5===0?.69:.01,shape:.07,metres:0,braking:initial&&!moving})
         if(!this.clear(arrival,p)||this.cars.some(o=>distance(o,arrival)<14))continue
         if(moving&&this.world.signals){
           const gap=signalGap(this.world.signals,arrival,5.2)
@@ -676,9 +743,9 @@ export class Traffic {
       // yellow bus. Only the coach is identified, so keep the two vans on the unnumbered approach.
       if(initial&&!moving&&!electric&&id===4126457164)for(const shift of [8.15,-8.15]){
         if(at+shift<3||at+shift>lane.len-3||this.cars.length>=this.limit)continue
-        const van:Motorist={...c,at:at+shift,seed:seed+Math.sign(shift)*531,
+        const van=motorist({...c,at:at+shift,seed:seed+Math.sign(shift)*531,
           ...position(lane,at+shift,seed,service),
-          service:{...service,line:busLine(12432678),vehicle:undefined,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}}
+          service:{...service,line:busLine(12432678),vehicle:undefined,coach:false,shuttle:'Sprinter',remaining:shift>0?2.7:8.4}})
         if(this.clear(van,p)&&!this.cars.some(o=>distance(o,van)<8))this.cars.push(van)
       }
     }
@@ -691,8 +758,8 @@ export class Traffic {
       const {lane,at,seed}=c
       if(lane.limit<10||lane.road.w<6.8||at<4||lane.len-at<5||distance(p,c)<18)continue
       const service=throughCoach()
-      const bus={...c,...position(lane,at,seed,service),service,cruise:.78,speed:lane.limit*.72,
-        exit:exit(lane,seed,service)}
+      const bus=motorist({...c,...position(lane,at,seed,service),service,cruise:.78,speed:lane.limit*.72,
+        exit:exit(lane,seed,service)})
       if(!this.clear(bus,p)||this.cars.some(o=>o.seed===seed||distance(o,bus)<16)||
         coaches.some(o=>distance(o,bus)<104))continue
       if(this.world.signals&&signalGap(this.world.signals,bus,5.2)<14)continue
@@ -734,7 +801,7 @@ export class Traffic {
       const pt=position(lane,on,seed),d=Math.hypot(pt.x-x,pt.z-z)
       if(d>=best||lane.u*u+lane.v*v<.5)continue
       best=d
-      found={lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way}}
+      found=motorist({lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way}})
     }
     if(!found)return
     const car=found
@@ -747,20 +814,27 @@ export class Traffic {
   // of the lane: the car slides and turns until tyre friction stops it.
   shove=(c:Motorist,ix:number,iz:number,px:number,pz:number)=>{
     if(!c.knock){
-      c.knock={vx:c.u*c.speed,vz:c.v*c.speed,spin:0,rest:0}
+      c.knock={vx:c.u*c.speed,vz:c.v*c.speed,spin:0,rest:0,rollHit:undefined}
       c.speed=0
     }
     const k=c.knock
+    if(!c.service)tip(k,iz*c.u-ix*c.v)
     k.vx+=ix;k.vz+=iz
-    k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*.7,-2.5,2.5)
+    k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*rotationGain,-2.5,2.5)
     k.rest=1.1+c.seed%7*.1
   }
   private touching(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit,pts=anchors(c),r=radius(c)
+    const extent=r+pts[pts.length-1]
     const n=this.grid.query(x-8,z-8,x+8,z+8,out)
     for(let k=0;k<n;k++){
       const o=cars[out[k]]
       if(o===c)continue
+      // Grid buckets can include the entire queue. Reject distant cars
+      // before testing each pair of bumper discs.
+      const other=anchors(o),reach=extent+radius(o)+other[other.length-1]
+      const dx=x-o.x,dz=z-o.z
+      if(dx*dx+dz*dz>reach*reach)continue
       for(let j=0;j<pts.length;j++){
         const a=pts[j]
         if(hits(o,x+u*a,z+v*a,r))return o
@@ -770,31 +844,29 @@ export class Traffic {
   private slide(c:Motorist,i:number,dt:number,p:Observer,wet:boolean){
     const k=c.knock!
     c.braking=true;c.waiting=undefined;c.courtesy=false;c.bumped=false
-    const s=Math.hypot(k.vx,k.vz)
+    if(k.rollHit)settle(k,dt)
+    const s=Math.sqrt(k.vx*k.vx+k.vz*k.vz)
     if(s>0){const f=Math.max(0,s-dt*(wet?4.6:6.4))/s;k.vx*=f;k.vz*=f}
-    k.spin*=Math.exp(-dt*2.6)
+    k.spin*=Math.exp(-dt*(wet?1.85:2.6))
     if(s<.05&&Math.abs(k.spin)<.05){
       k.vx=k.vz=k.spin=0
       k.rest-=dt
-      if(k.rest<=0)c.knock=undefined
+      if(k.rest<=0&&!k.rollHit)c.knock=undefined
       return
     }
-    const angle=Math.atan2(c.v,c.u)+k.spin*dt
-    let u=Math.cos(angle),v=Math.sin(angle)
+    const angle=k.spin*dt,cos=Math.cos(angle),sin=Math.sin(angle)
+    let u=c.u*cos-c.v*sin,v=c.v*cos+c.u*sin
     const x=c.x+k.vx*dt,z=c.z+k.vz*dt
     const o=this.touching(c,x,z,u,v)
     if(o){
-      // Pass momentum on along the line between centres, so a shove can
-      // ripple through a queue. A heavier body takes less of it.
-      const ox=o.u*o.speed+(o.knock?.vx??0),oz=o.v*o.speed+(o.knock?.vz??0)
-      const dx=o.x-c.x,dz=o.z-c.z,l=Math.hypot(dx,dz)||1,nx=dx/l,nz=dz/l
-      const closing=(k.vx-ox)*nx+(k.vz-oz)*nz
-      if(closing>0){
-        const a=weight(c),b=weight(o),j=1.25*closing/(a+b)
-        this.shove(o,nx*j*a,nz*j*a,c.x+nx*l*.5,c.z+nz*l*.5)
-        k.vx-=nx*j*b;k.vz-=nz*j*b
-      }else{k.vx*=.5;k.vz*=.5}
-      k.spin*=.5
+      const hull=trafficHull(o)
+      const point=contactPatch(x,z,u,v,anchors(c),radius(c),hull,x-c.x,z-c.z)
+      if(point){
+        passShove(k,c.x,c.z,weight(c),inertia(c),point,{
+          hull,mass:weight(o),vx:o.u*o.speed+(o.knock?.vx??0),vz:o.v*o.speed+(o.knock?.vz??0),
+          push:(ix,iz,px,pz)=>this.shove(o,ix,iz,px,pz)
+        })
+      }
       return
     }
     const body=this.probe
@@ -803,6 +875,9 @@ export class Traffic {
       if(this.strikes(c,x,z,u,v))return
       body.u=c.u;body.v=c.v
       if(k.spin&&(this.clear(body,p)||this.leaves(c,body,p))){u=c.u;v=c.v;k.spin=0}
+      // The player moves separately. A bumper can still be in the way
+      // for one step after the impulse. Wait for clearance under friction.
+      else if(p.drive&&this.touches(body,p))return
       else{k.vx=k.vz=k.spin=0;return}
     }
     c.metres+=(x-c.x)*u+(z-c.z)*v
@@ -818,6 +893,10 @@ export class Traffic {
     for(const a of anchors(c)){
       const px=x+u*a,pz=z+v*a,t=this.strike(px,pz,radius(c))
       if(!t?.push)continue
+      if(t.hull){
+        const point=contactPatch(x,z,u,v,anchors(c),radius(c),t.hull,x-c.x,z-c.z)
+        if(point){passShove(k,c.x,c.z,weight(c),inertia(c),point,t);return true}
+      }
       const nx=k.vx/s,nz=k.vz/s,other=railMass(t,nx,nz)
       // Side-on to a tram the rails hold it: a wall, not a push.
       if(!Number.isFinite(other))return false
@@ -869,13 +948,16 @@ export class Traffic {
     const cars=this.cars,near=this.near,grid=this.grid
     if(this.paths.length<cars.length*stride){
       this.paths=new Float64Array(cars.length*2*stride)
+      this.spans=new Float64Array(cars.length*8)
       this.corners=new Float64Array(cars.length*4)
+      this.planned.length=0
     }
-    const paths=this.paths,corners=this.corners,chase=this.chase
+    while(this.planned.length<cars.length)this.planned.push({lane:undefined,exit:undefined,seed:0,service:undefined,before:false,u:0,v:0})
+    const paths=this.paths,spans=this.spans,corners=this.corners,chase=this.chase
     chase.length=0
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
-      plan(c,paths,corners,i)
+      replan(c,paths,spans,corners,i,this.planned[i])
       if(c.dash)chase.push(c)
     }
     const pSin=p.drive?Math.sin(p.yaw):0,pCos=p.drive?Math.cos(p.yaw):0
@@ -897,7 +979,7 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
       if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
-      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars),sichGap(c,cars))
+      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),junctionGap(c,cars),sichGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
@@ -998,10 +1080,10 @@ export class Traffic {
         // Once inside the turn, clear it. After a long wait, the driver
         // released by the gate must also ignore ETA priority for cars still
         // held there, or the two rules can leave both sides stopped.
-        if(tovaryskaDistance(o)<28&&(tovaryskaCommitted(c)||
-          c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&tovaryskaGap(o,cars)<Infinity))continue
+        if(junctionDistance(o)<28&&(junctionCommitted(c)||
+          c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&junctionGap(o,cars)<Infinity))continue
         if(c.dash)continue
-        const meet=crossing(paths,i,near[k])
+        const meet=crossing(paths,spans,i,near[k])
         if(!meet)continue
         const {a,b}=meet
         if(a<3||b< -3||a>35||b>35)continue
@@ -1021,7 +1103,7 @@ export class Traffic {
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:2.34),target-c.speed))
-      c.gated=tovaryskaDistance(c)<28&&!tovaryskaCommitted(c)?c.gated??this.wave+this.clock:undefined
+      c.gated=junctionDistance(c)<28&&!junctionCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
       let delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)

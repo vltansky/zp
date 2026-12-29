@@ -1,13 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import type {Building,City} from '../src/types.ts'
 import {Queue} from './campaign.ts'
 import {survey} from './reconstruction.ts'
 import {attachPhotos,locatePhoto,tileSlice,type Patch} from './fieldPack.ts'
 import photos from './periodPhotos.json' with {type:'json'}
+import {surveyWorld} from './surveyWorld.ts'
 
 const block:Building={id:7,type:'apartments',p:[[-5,-1],[6,-1],[6,-13],[-5,-13]]}
 const other:Building={...block,p:[[600,3],[600,9],[610,9],[610,3]]}
@@ -81,8 +80,8 @@ test('the merge freezes the reviewed geometry and refuses another revision, out-
 })
 
 test('all period references resolve against the complete corrected city, hashes are checked only for locally held files',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-  const rows=survey(new World(city).city.buildings,city.buildings)
+  const {city,world}=surveyWorld
+  const rows=survey(world.city.buildings,city.buildings)
   attachPhotos(rows,photos)
   assert.equal(rows.reduce((sum,r)=>sum+r.photos.length,0),photos.length)
   for(const p of photos){

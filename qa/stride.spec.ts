@@ -18,7 +18,7 @@ async function rigSource(){
   g.materials=g.materials.map((m:{name:string})=>({name:m.name}))
   file.fill(32,20,end)
   Buffer.from(JSON.stringify(g)).copy(file,20)
-  return new GLTFLoader().parseAsync(Uint8Array.from(file).buffer,'')
+  return new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'')
 }
 
 test('the shared walk rolls onto each toe, plants the stance foot and swings the opposite hand',async()=>{

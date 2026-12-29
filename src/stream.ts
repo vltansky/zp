@@ -131,6 +131,8 @@ export class District{
   get workerStats(){return this.groundQueue.stats}
   constructor(w:World,scene:T.Scene,queue:GroundQueue,multiDraw:boolean){
     this.world=w;this.scene=scene
+    this.damage.scene=scene
+    this.damage.ground=w.height
     this.groundQueue=queue
     this.packs=new DistrictPacks(w,rows=>queue.district(rows))
     this.furniture=new PageBatches(scene)
@@ -359,6 +361,12 @@ export class District{
     yield
     const buildings=data?yield* unpackBuildings(data.buildings):
       buildBuildings(cell.buildings,this.world.height,architecture,this.world.doors,porches,(x,z,r)=>this.world.wall(x,z,r),(x,z)=>this.world.wet(x,z))
+    if(buildings.userData.bays?.length){
+      let list=pageProps.get(furniture)
+      if(!list)pageProps.set(furniture,list=[])
+      for(const bay of buildings.userData.bays)list.push({...bay,parts:[]})
+      delete buildings.userData.bays
+    }
     yield
     // Worker pages already carry their bounds. Immediate arrivals build
     // the same ranges locally. Distant geometry belongs to SkylineBatches.

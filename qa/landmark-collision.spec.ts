@@ -1,11 +1,11 @@
 import {isDrive} from '../src/geography.ts'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import type {City} from '../src/types.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const blocked=buildLandmarkObstacles(city)
 
 test('the sign, tower and freestanding fountain bowls obstruct the player',()=>{
@@ -76,11 +76,18 @@ test('barriers answer the same at every probed point of the city',()=>{
     if(hit)hits++
     hash=Math.imul(hash,31)+(hit?1:2)|0
   }
-  const spots=[...city.places.map(p=>p.p),...city.items.filter(i=>i.type==='fountain').map(i=>i.p),
+  const fountains=city.items.filter(i=>i.type==='fountain').map(i=>i.p)
+  const spots=[...city.places.map(p=>p.p),...fountains.filter(([x])=>x>=-4714),
     [14.23,-336.79],[191,-430],[3227,2024],[474,-111]] as [number,number][]
-  for(const [px,pz] of spots)for(let i=-30;i<=30;i++)for(let j=-30;j<=30;j++){
-    const x=px+i*.83,z=pz+j*.79
-    probe(x,z,.32);probe(x,z,1.1,0);probe(x,z,.9,40)
+  const sample=([px,pz]:[number,number])=>{
+    for(let i=-30;i<=30;i++)for(let j=-30;j<=30;j++){
+      const x=px+i*.83,z=pz+j*.79
+      probe(x,z,.32);probe(x,z,1.1,0);probe(x,z,.9,40)
+    }
   }
+  spots.forEach(sample)
   assert.deepEqual([hits,hash],[55984,2044815206])
+  // The two new bowls west of the old map edge must not change any older probe.
+  fountains.filter(([x])=>x< -4714).forEach(sample)
+  assert.deepEqual([hits,hash],[59017,1160199423])
 })

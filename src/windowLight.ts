@@ -1,3 +1,4 @@
+import {glassMotion} from './trafficGlass.ts'
 import {skyInGlass} from './windowDressing.ts'
 
 // The emission atlas stores a pane mask in alpha, including unlit windows.
@@ -8,7 +9,9 @@ export const windowLight=`
   // The texture footprint follows the whole bay. A long lens can fill the
   // screen with a distant facade just as a close camera can.
   vec2 footprint=fwidth(vMapUv)*vec2(512.,256.);
-  float frontReflectance=.115;
+  // Use the same coated surface for street captures and distant sky.
+  const float paneF0=.07;
+  float frontReflectance=.18;
   if(vMapUv.x>2.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
     float level=clamp(log2(max(1.,max(footprint.x,footprint.y)*.91)),0.,4.);
@@ -64,6 +67,15 @@ export const windowLight=`
     if(dwelling)bulb=(pick<.17?vec3(.64,1.19,5.1):pick<.36?vec3(.87,1.09,2.41):
       pick<.44?vec3(.62,.9,.75):pick<.52?vec3(1.02,.6,.62):vec3(1.,.94,.98))*(.22+1.1*dim*dim);
     else bulb=fract(seed*.619)<.36?mix(vec3(1.,1.,1.1),vec3(.62,1.13,3.7),step(.4,pick))*(.3+.8*dim):vec3(.012);
+    if(dwelling){
+      // Switch occupied flats at separate evening hours, with some
+      // night owls still awake after midnight. Morning follows daylight.
+      float onset=17.4+3.7*fract(seed*.573);
+      float bedtime=22.3+4.8*fract(seed*.413);
+      float hour=shopHour<12.?shopHour+24.:shopHour;
+      float awake=smoothstep(onset,onset+.08,hour)*(1.-smoothstep(bedtime,bedtime+.08,hour));
+      bulb*=mix(.12,1.,max(awake,step(.81,fract(seed*.763))));
+    }
     if(!dwelling){
       float evening=smoothstep(.2,1.2,emissive.r);
       bulb=mix(vec3(1.),bulb,evening);
@@ -124,13 +136,14 @@ export const windowLight=`
       }
       local=mix(street,local,fixedWeight);
     }
+    if(vMapUv.x>2.&&rangeToGlass<26.&&glassCount>0)
+      local=mix(local,inTraffic(local,sitePos,ray,false),1.-smoothstep(18.,26.,rangeToGlass));
     // The probe already includes weather and sky. Only displace unlit
     // colour, with a stronger reflection at grazing incidence.
-    // Approximate double glazing as four air/glass interfaces. With
-    // incoherent returns, R(n)=n*R/(1+(n-1)*R). Schlick F0 for n=1.5
-    // is .04, so a frontal view admits more of the interior than before.
+    // Four interfaces in double glazing give R(n)=n*R/(1+(n-1)*R).
+    // With the coating this reflects about 23% at normal incidence.
     float edge2=edge*edge;
-    float surfaceR=.04+.96*edge2*edge2*edge;
+    float surfaceR=mix(paneF0,1.,edge2*edge2*edge);
     float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,edge2*edge2):4.*surfaceR/(1.+3.*surfaceR);
     // The outer surface is neutral. The light returning through the
     // glass carries a subtle green cast that disappears at grazing angles.
@@ -139,12 +152,20 @@ export const windowLight=`
     outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
   ${skyInGlass}
+  // throughShop replaces the whole base shading with the shop interior.
+  // Keep moving headlights and streetlamps on the outside of the glass.
+  // Where no street capture is available, retain the sky highlight too.
+  if(vMapUv.x>2.){
+    outgoingLight+=recessShade*(reflectedLight.directSpecular+
+      (1.-coverage)*reflectedLight.indirectSpecular);
+  }
   #include <opaque_fragment>`
 
 
 // Approximate nearby streets with a finite enclosure. Blend back to an
 // uncorrected direction before panes reach the sphere's boundary.
 export const projection=`
+  ${glassMotion}
   vec3 streetRay(vec3 offset,vec3 ray){
     float q=dot(offset,ray);
     float t=sqrt(max(.01,q*q+900.-dot(offset,offset)))-q;

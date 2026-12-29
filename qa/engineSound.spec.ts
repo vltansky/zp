@@ -216,3 +216,48 @@ test('desktop motor emphasises throttle, shift cuts and high speed air without l
   const muted=mix({...run,desktop:true,audible:false})
   assert.equal(muted.wind+muted.level+muted.intake,0)
 })
+
+test('straight-line wind stays soft and low even beyond motorway speed',()=>{
+  for(const desktop of [false,true]){
+    const at=(speed:number)=>mix({desktop,speed,gear:5,throttle:1})
+    assert.equal(at(0).wind,0)
+    assert.ok(at(20).wind>0&&at(20).wind<at(40).wind)
+    assert.equal(at(60).wind,at(46).wind)
+    for(const speed of [20,30,40,46,60]){
+      const m=at(speed)
+      assert.ok(m.wind<m.roll*.15&&m.windBand<=560)
+      assert.equal(m.squeal,0)
+    }
+    assert.equal(mix({desktop,speed:46,drive:false}).wind,0)
+    assert.equal(mix({desktop,speed:46,audible:false}).wind,0)
+  }
+})
+
+test('engine growl follows the pedal and eases at cruise, on shifts and on lift',()=>{
+  const run={gear:3,speed:20,throttle:1}
+  const full=mix(run),partial=mix({...run,throttle:.45})
+  assert.ok(full.growl>partial.growl&&partial.growl>0)
+  assert.equal(full.rpm,partial.rpm)
+  assert.ok(mix({...run,gear:5,speed:40}).growl<full.growl)
+  for(const state of [{speed:0},{throttle:0},{shifting:true},{drive:false},{audible:false}])
+    assert.equal(mix({...run,...state}).growl,0)
+})
+
+test('locked tyres rustle on dirt and hiss on wet pavement',()=>{
+  const lock={speed:16,handbrake:true}
+  const dry=mix(lock),dirt=mix({...lock,surface:'earth'}),wet=mix({...lock,wet:true})
+  assert.ok(dirt.brakeBand<dry.brakeBand)
+  assert.ok(wet.brakeBand>dry.brakeBand)
+  assert.ok(wet.spray>mix({speed:16,wet:true}).spray)
+})
+
+test('a brief lock can chirp on release, never while held or after mute',async()=>{
+  const {gripReturn}=await import('../src/engineMix.ts')
+  const frame=gripReturn(),lock={...base,speed:16,handbrake:true,skid:1},roll={...lock,handbrake:false,skid:0}
+  assert.equal(frame(lock),false)
+  assert.equal(frame({...lock,skid:0}),false)
+  assert.equal(frame(roll),true)
+  assert.equal(frame(roll),false)
+  frame(lock);frame({...lock,audible:false})
+  assert.equal(frame(roll),false)
+})

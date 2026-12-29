@@ -15,7 +15,9 @@ try{
         p.on('request',r=>requests.push(r.url()))
         await p.addInitScript(()=>{
           const timeout=window.setTimeout
+          window.waitHints={}
           window.setTimeout=(callback,ms,...args)=>{
+            if(ms===10000||ms===20000)window.waitHints[ms]=()=>callback(...args)
             if(ms===60000)window.fireLoadingTimeout=()=>callback(...args)
             return timeout(callback,ms,...args)
           }
@@ -23,6 +25,9 @@ try{
           Element.prototype.animate=function(frames,options){
             if(this.id==='loading'){
               window.handoff={blocks:this.querySelectorAll('.built').length,
+                done:this.querySelectorAll('ol li.done').length,
+                stats:this.querySelector('#loadingStat')?.textContent,
+                detail:this.querySelector('.loadTrack small')?.textContent,
                 progress:this.querySelector('.loadTrack span')?.textContent,starter:!!document.querySelector('#driveStart'),
                 life:sim.traffic.cars.length>0&&sim.foot.people.length>0}
             }
@@ -42,6 +47,11 @@ try{
       const percentage=loading.locator('span')
       assert.ok(await percentage.isVisible())
       await page.waitForFunction(()=>/^[1-9]\d?%$/.test(document.querySelector('#loading .loadTrack span')?.textContent))
+      const detail=loading.locator('small')
+      assert.equal(await detail.innerText(),'Завантажуємо мапу Запоріжжя')
+      assert.ok(await detail.isVisible())
+      assert.equal(await loading.locator('li').count(),5)
+      assert.equal(await loading.locator('li.active').innerText(),'Мапа')
       const {x,y,width,height}=await loading.boundingBox()
       assert.ok(Math.abs(x+width/2-300)<1&&y>180&&y+height<=360)
       assert.equal(await view.locator('.built').count(),1)
@@ -52,7 +62,12 @@ try{
       assert.ok(!requests.some(url=>/(april|opening)-.*bin$|firstDrive-.*js$/.test(url)))
       const transform=await view.evaluate(el=>getComputedStyle(el).transform)
       await page.waitForFunction(previous=>getComputedStyle(document.querySelector('.aprilView')).transform!==previous,transform)
+      await page.evaluate(()=>window.waitHints[10000]())
+      assert.match(await loading.locator('#loadingHint').innerText(),/Перший запуск/)
+      await page.evaluate(()=>window.waitHints[20000]())
+      assert.match(await loading.locator('#loadingHint').innerText(),/дані мапи/)
       await page.evaluate(()=>window.fireLoadingTimeout())
+      assert.equal(await loading.locator('#loadingHint').count(),0)
       await page.getByRole('button',{name:'Повторити',exact:true}).waitFor()
       await page.keyboard.press('w')
       assert.equal(await page.locator('#driveStart').count(),0)
@@ -60,7 +75,9 @@ try{
       await page.waitForFunction(()=>document.querySelector('.loadTrack span')?.textContent==='100%',null,{timeout:240000})
       assert.equal(await page.locator('#loadingWarning').count(),0)
       await page.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await page.evaluate(()=>window.handoff),{blocks:4,progress:'100%',starter:false,life:true})
+      const {stats,...handoff}=await page.evaluate(()=>window.handoff)
+      assert.match(stats,/Будівель [1-9].*Ділянок доріг [1-9]/)
+      assert.deepEqual(handoff,{done:5,blocks:4,detail:'Готово!',progress:'100%',starter:false,life:true})
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       await page.keyboard.down('w')

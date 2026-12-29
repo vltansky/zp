@@ -1,6 +1,6 @@
 """Grow the map to prepare.BOUNDS without replacing the curated city inside the base bounds.
 
-The west, north and east edges may move. Reviewed geometry entirely inside the base
+The west, north, east and south edges may move. Reviewed geometry entirely inside the base
 rectangle keeps its serialization; ways cut by a moved edge are replaced whole.
 """
 import argparse
@@ -30,7 +30,7 @@ class Seams:
     def __init__(self, base, bounds):
         self.base, self.bounds = base, bounds
         left, top, right, bottom = bounds
-        assert bottom == base[3] and tuple(bounds) != tuple(base)
+        assert bottom >= base[3] and tuple(bounds) != tuple(base)
         assert left <= base[0] and top <= base[1] and right >= base[2]
 
     def reaches(self, record, inclusive=False):
@@ -39,13 +39,15 @@ class Seams:
         tol = .001 if inclusive else 0
         west, north = self.base[0], self.base[1]
         moved_west, moved_north = self.bounds[0] < west, self.bounds[1] < north
-        east = self.base[2]
+        east, south = self.base[2:]
         moved_east = self.bounds[2] > east
+        moved_south = self.bounds[3] > south
         return any((moved_west and x < west + tol) or (moved_north and z < north + tol)
-                   or (moved_east and x > east - tol) for x, z in record["p"])
+                   or (moved_east and x > east - tol) or (moved_south and z > south - tol)
+                   for x, z in record["p"])
 
     def strips(self):
-        """The grown band as disjoint rectangles: the north band, then the side bands."""
+        """The grown band as disjoint rectangles: the north band, sides, then the remaining south strip."""
         left, top, right, bottom = self.bounds
         west, north = self.base[:2]
         bands = []
@@ -55,6 +57,8 @@ class Seams:
             bands.append((left, north, west, bottom))
         if right > self.base[2]:
             bands.append((self.base[2], north, right, bottom))
+        if bottom > self.base[3]:
+            bands.append((west, self.base[3], self.base[2], bottom))
         return bands
 
     def region(self):
@@ -101,15 +105,16 @@ def merge_terrain(old, fresh):
     step = old["step"]
     x, dx = divmod(old["x"] - fresh["x"], step)
     z, dz = divmod(old["z"] - fresh["z"], step)
-    assert dx == dz == 0 and step == fresh["step"] and z + old["nz"] == fresh["nz"]
+    assert dx == dz == 0 and step == fresh["step"] and z + old["nz"] <= fresh["nz"]
     assert x >= 0 and z >= 0 and x + old["nx"] <= fresh["nx"]
     rows = np.array(fresh["h"], dtype=float).reshape(fresh["nz"], fresh["nx"])
-    core = rows[z:, x:x + old["nx"]]
+    core = rows[z:z + old["nz"], x:x + old["nx"]]
     delta = np.array(old["h"]).reshape(core.shape) - core
     right = rows.shape[1] - x - core.shape[1]
-    diff = np.pad(delta, ((z, 0), (x, right)), mode="edge")
+    bottom = rows.shape[0] - z - core.shape[0]
+    diff = np.pad(delta, ((z, bottom), (x, right)), mode="edge")
     i, j = np.indices(rows.shape)
-    d = np.hypot(np.maximum(z-i, 0), np.maximum(0, np.maximum(x-j, j-x-old["nx"]+1)))
+    d = np.hypot(np.maximum(0, np.maximum(z-i, i-z-old["nz"]+1)), np.maximum(0, np.maximum(x-j, j-x-old["nx"]+1)))
     rows += diff * np.clip(1 - d * step / 100, 0, 1)
     return {**fresh, "h": np.round(rows, 1).ravel().tolist()}
 
@@ -158,6 +163,7 @@ def main():
     scenery["crowns"] = edge_scenery.foliage(scenery, args.tiles)
     write(args.output / "edgeScenery.json", scenery)
     index, _ = addresses.build(str(args.pbf), fresh)
+    index = addresses.keep_south(read(args.base / "addresses.json"), index, old, seams.base)
     write(args.output / "addresses.json", index)
 
 

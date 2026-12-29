@@ -12,9 +12,13 @@ import type {GardenPatch} from './treeSurvey.ts'
 export function* gardenRails(w:World,add:(d:MapDetail)=>void){
   // The two measured sites own their whole frontage. Elsewhere use short
   // returns only beside residential approaches with a clear verge.
+  // Multiple outlines of one OSM relation can each have a first door.
+  const shells=new Map<number,number>()
   for(const [b,doors] of w.walkPlans){
     yield
     if(b.id===114432041||b.id===52500958||!['apartments','residential'].includes(b.type))continue
+    const shell=shells.get(b.id)??0
+    shells.set(b.id,shell+1)
     for(const [i,{p,to}] of doors.entries()){
       if(!to||distance(p,to)<6.8||Math.hypot(p[0],p[1]+145)<145)continue
       const len=distance(p,to),u=(to[0]-p[0])/len,v=(to[1]-p[1])/len
@@ -43,7 +47,7 @@ export function* gardenRails(w:World,add:(d:MapDetail)=>void){
       // About one avenue-home return in four is a resident-made pole border
       // (docs/places/yard-sticks.md). Same line and height: collisions are unchanged.
       const stick=typed(w,b)&&(b.id*7+i*13)%4===0
-      if(clear)add({id:`return/${b.id}/${i}`,kind:'fence',fenceType:'garden',
+      if(clear)add({id:`return/${b.id}/${i}`+(shell?'/'+shell:''),kind:'fence',fenceType:'garden',
         material:stick?'stick':(b.id+i)%3?'green':'oxide',height:.54,p:[at(1.9),at(1.9+width)]})
     }
   }

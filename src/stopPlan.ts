@@ -26,6 +26,21 @@ function usable(w:World,stop:MapDetail){
   return true
 }
 
+// Reviewed alternatives for obstructed platforms, in metres from the
+// normal setback. Pin them to the surveyed way so a remap cannot reuse
+// them on another street. The two M-18 nodes mark vehicles, not poles.
+const alternatives=new Map<number,[way:number,extra:number,shift?:number,side?:1|-1]>([
+  [1461011200,[522825404,0,0,1]],
+  [3901484928,[905903501,0,0,-1]],
+  [1735563374,[23545404,-.5]],
+  [3048499378,[47895650,-3.5]],
+  [3048499380,[47895658,-2.5]],
+  [13153140565,[82377617,.5]],
+  [13252537198,[1444303324,4,-5.5,1]],
+  [13690495083,[1226933680,2,-4.5]],
+  [13695258539,[1226951299,-3.5]],
+])
+
 export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   const {edge,d,q}=w.street(...node.p,false,true)
   if(!edge||edge.r.bridge||d>edge.r.w/2+20)return
@@ -42,21 +57,26 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
   // leaves centimetres of noise, which cannot determine the boarding side.
   // prepare.py normalises reversed ways. In south-positive Z, right is +1.
   const onAxis=edge.r.oneway&&d<.05&&offset>6&&node.stop?.shelter
-  const side=onAxis||(z-q[1])*dx-(x-q[0])*dz>0?1:-1
+  const alt=node.node===undefined?undefined:alternatives.get(node.node)
+  const reviewed=alt?.[0]===edge.r.id?alt:undefined
+  const side=reviewed?.[3]??(onAxis||(z-q[1])*dx-(x-q[0])*dz>0?1:-1)
   const angle=Math.atan2(-side*dz,-side*dx)
   // Prefer the surveyed location. A short search along the verge handles
   // platforms inside an estimated road width without changing the mapped side.
   // For an axial marker only the along-kerb shift is an adjustment.
   // Crossing the half-width of the carriageway is mandatory.
   const shifts=onAxis?[0,1.8,-1.8,3.6,-3.6,5.4,-5.4]:[0,1.8,-1.8,3.6,-3.6]
-  for(const shift of shifts){
-    const p:Point=[x-side*dz*offset+shift*dx,z+side*dx*offset+shift*dz]
-    if(!onAxis&&distance(p,node.p)>6)continue
+  const attempts=shifts.map(shift=>({shift,move:offset,fallback:false}))
+  if(reviewed&&d+offset+reviewed[1]>=edge.r.w/2+setback-.001)
+    attempts.push({shift:reviewed[2]??0,move:offset+reviewed[1],fallback:true})
+  for(const {shift,move,fallback} of attempts){
+    const p:Point=[x-side*dz*move+shift*dx,z+side*dx*move+shift*dz]
+    if(!fallback&&!onAxis&&distance(p,node.p)>6)continue
     const detail:MapDetail={kind:'bus_stop',id:'stop/'+node.node,p:[p],angle,name:node.name,surface:stop.surface,stop}
     if(!usable(w,detail))continue
     // The longer search may put the roof beside a kiosk. Keep a gap
     // along the entire short edge, including the unsupported corners.
-    if(onAxis){
+    if(onAxis||(fallback&&shelter)){
       const at=frame(detail)
       if([-2.3,2.3].some(u=>[-.8,0,.8].some(v=>w.wall(...at(u,v),.46))))continue
     }

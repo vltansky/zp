@@ -31,3 +31,25 @@ export function swimSound(audio:AudioContext){
     }
   }
 }
+
+// A short bubble rising in pitch under a spray of filtered noise.
+export function stoneSound(audio:AudioContext){
+  const spray=audio.createBuffer(1,Math.ceil(audio.sampleRate*.14),audio.sampleRate)
+  const samples=spray.getChannelData(0)
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+  return (power:number,distance:number)=>{
+    const t=audio.currentTime,gain=.08*power/(1+distance*.08)
+    const bubble=audio.createOscillator(),noise=audio.createBufferSource(),band=audio.createBiquadFilter()
+    const pitch=620-power*82
+    bubble.frequency.setValueAtTime(pitch,t)
+    bubble.frequency.exponentialRampToValueAtTime(pitch*2.1,t+.07)
+    noise.buffer=spray;band.type='bandpass';band.frequency.value=1900
+    const out=audio.createGain()
+    out.gain.setValueAtTime(.0001,t)
+    out.gain.linearRampToValueAtTime(gain,t+.006)
+    out.gain.exponentialRampToValueAtTime(.0001,t+.135)
+    noise.connect(band).connect(out);bubble.connect(out).connect(audio.destination)
+    noise.start(t);bubble.start(t);bubble.stop(t+.14)
+    bubble.onended=()=>out.disconnect()
+  }
+}

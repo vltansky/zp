@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {apartmentWindows,RoomCodes} from '../src/roomCodes.ts'
 import {roundPane} from '../src/fanlight.ts'
 import type {Face} from '../src/masonry.ts'
 import type {City} from '../src/types.ts'
 import {avenueTower} from '../src/aprilPlan.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('home, both towers and surveyed blocks opt in without adding rooms to schools or offices',()=>{
   for(const id of [138150860,164372305,312042971,92417267]){

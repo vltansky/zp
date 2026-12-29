@@ -1,15 +1,18 @@
+import type {WallCache} from './wallCache.ts'
 import {skyLighting} from './skyLighting.ts'
 import {bounceShader} from './bounceLight.ts'
 import {bondShader} from './bondShader.ts'
 import * as T from 'three'
 import type {Facades} from './wallShade.ts'
 
-export function wallMaps(atlas:Facades){
-  const packed=atlas.pack()
+export function wallMaps(atlas:Facades,cache?:WallCache){
+  const packed=atlas.pack(cache)
   if(!packed)return
   const {data,weather,width,height,coordinates}=packed
   // Three reads occlusion only from red. Green tracks the state of the
   // surface independently, so dirt remains visible in direct sunlight.
+  // The worker transfers this independent RG copy. Cached planar channels
+  // stay local so a transfer never detaches data used by the next page.
   const pixels=new Uint8Array(2*data.length)
   for(let i=0;i<data.length;i++){
     pixels[2*i]=data[i]
@@ -25,6 +28,7 @@ export function wallTexture(pixels:Uint8Array,width:number,height:number){
   texture.needsUpdate=true
   return texture
 }
+export type {WallCache}
 export type WallMaps=ReturnType<typeof wallMaps>
 
 export function shaded(source:T.MeshStandardMaterial,texture:T.DataTexture,joints=false){

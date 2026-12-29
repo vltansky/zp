@@ -20,7 +20,7 @@ export function crossesIron(world:World,x:number,z:number,toX:number,toZ:number)
   return false
 }
 
-type Strike=(part:'suspension'|'dash'|'stone'|'relay'|'metal',level:number,hz:number)=>void
+type Strike=(part:'suspension'|'dash'|'stone'|'relay'|'metal',level:number,hz:number,ratchet?:boolean)=>void
 
 // Distance drives wheel and suspension impacts, time drives the electrics.
 // Never drain a queue of old events after pause, fast travel or a long frame.
@@ -49,7 +49,7 @@ export function cabinEvents(strike:Strike,random=Math.random){
     heat=Math.min(28,heat+dt*(.16+.6*input.throttle))
     if(!gear)cool=1+random()*2
     if(gear&&input.gear!==gear)strike('dash',input.desktop?.14:.091,315+random()*70)
-    if(gear&&lever!==handbrake)strike('relay',handbrake?.063:.04,handbrake?1320:940)
+    if(gear&&lever!==handbrake)strike('relay',handbrake?.063:.04,handbrake?1320:940,handbrake)
     gear=input.gear;lever=handbrake
     // The player has no manual indicators. Infer the relay from a tight,
     // sustained low-speed turn, avoiding clicks on ordinary lane changes.

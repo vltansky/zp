@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {leaves} from './foliage.ts'
 
 // Sunflecks: spots of sunlight that slip through a tree crown and land in its
@@ -20,8 +21,8 @@ material.userData.fleck=fleckLight
 // Without a sun shadow map (lowest quality) the inverted test would light
 // open ground, and at night there is nothing to add: skip the draws.
 export function setFlecks(strength:number){
-  fleckLight.strength.value=strength
-  material.visible=strength>0
+  fleckLight.strength.value=device.mobile?0:strength
+  material.visible=!device.mobile&&strength>0
 }
 material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{fleckSun:fleckLight.sun,fleckStrength:fleckLight.strength,fleckClock:fleckLight.clock})
@@ -93,7 +94,8 @@ material.onBeforeCompile=s=>{
 type Stamp=[T.Matrix4,T.Color]
 // One decal per crown, taken from the leaf cards a page already stamps.
 // Low shrubs and hedges cast no flecks: their gaps are too close to the ground.
-export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,ground:(x:number,z:number)=>number){
+export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,ground:(x:number,z:number)=>number,lod=0){
+  if(device.mobile||lod>0)return
   const crowns=new Map<string,[number,number,number,number,number]>()
   const col=new T.Vector3()
   for(const [m,types] of bins){
@@ -131,5 +133,13 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
   mesh.castShadow=false
   mesh.renderOrder=1
   mesh.name='sunflecks'
-  return mesh
+  // Cull distant pages (>128 m away) where dappled sidewalk spots collapse
+  // below a pixel. Offset cancels out so modelMatrix stays identity.
+  const range=new T.LOD()
+  range.name='sunflecks'
+  range.position.set(cx,cy,cz)
+  mesh.position.set(-cx,-cy,-cz)
+  range.addLevel(mesh,0)
+  range.addLevel(new T.Object3D(),140,.08)
+  return range
 }

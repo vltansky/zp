@@ -1,3 +1,4 @@
+// Own process: src/season.ts reads the address once, while loading.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -6,7 +7,7 @@ import {readFileSync} from 'node:fs'
 Object.assign(globalThis,{location:{search:'?qa&season=winter'}})
 const {defaultSeason,pickSeason,winter}=await import('../src/season.ts')
 const {forecasts,winterNames,winterPresets,seasons}=await import('../src/pauseMenu.ts')
-const {falls,raining,slippery,settleWetness,damp,pools,rainfall,snowfall}=await import('../src/wetness.ts')
+const {falls,farView,raining,slippery,settleWetness,damp,pools,rainfall,snowfall}=await import('../src/wetness.ts')
 const {initialAtmosphere,lightingProfile}=await import('../src/lightingProfile.ts')
 const {growCrown}=await import('../src/winterCrown.ts')
 const {World}=await import('../src/geography.ts')
@@ -22,6 +23,12 @@ test('an address wins over a saved season, and checks ignore what was saved',()=
   assert.equal(pickSeason('',null),defaultSeason)
   assert.equal(pickSeason('?season=autumn','spring'),defaultSeason)
   assert.deepEqual(seasons.map(s=>s[0]),['summer','winter'])
+})
+
+// Player note #241: the far blocks hung crisp above a street lost in the snow,
+// because the horizon asked for rain and it never rains in winter.
+test('snowfall closes the far city as rain does',()=>{
+  assert.deepEqual(forecasts.map(f=>f[0]).filter(farView),['Clear','Overcast'])
 })
 
 test('in winter it snows where it would rain, and nothing gets wet',()=>{
@@ -54,8 +61,8 @@ test('bare crowns are full trees that fit their picture',()=>{
 })
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const world=new World(city)
 test('every New Year tree stands clear of walls, water and carriageways',()=>{
-  const world=new World(city)
   assert.ok(sites.length>=11)
   for(const {id,name,at:[x,z],out=0,...tree} of sites){
     const reach=Math.max(girth(tree,.05),out)
@@ -76,7 +83,6 @@ test('every New Year tree stands clear of walls, water and carriageways',()=>{
 test('the snow shader protects both café floors, the covered terrace and the pitched hangar',async()=>{
   const {nearbyRoofs,snowRooms}=await import('../src/snowShelter.ts')
   const {inHangar}=await import('../src/khortytsia/plans/horseTheatre.ts')
-  const world=new World(city)
   // Evaluate the uploaded half-planes at surveyed points, including the open
   // driveway below the party room and the air above each roof.
   function covered(x:number,z:number,y:number){
@@ -147,4 +153,30 @@ test('passing cars sample ground only when exhaust is emitted',async()=>{
   const cars=[{x:2,z:3,u:1,v:0}]
   for(let i=0;i<600;i++)street.frame(player,1/60,0,0,1,true,[],cars)
   assert.ok(samples>=18&&samples<=27,String(samples))
+})
+
+test('steam rises from nearby winter manhole lids in the existing breath pool',async()=>{
+  const {streetFittings}=await import('../src/streetFittings.ts')
+  const {winterStreet}=await import('../src/winterStreet.ts')
+  const street=winterStreet(world.height)
+  settleWetness('Clear')
+  for(const c of world.cells.values()){
+    const lid=streetFittings(world,c).find(f=>f.kind==='lid'&&f.seed%3===0)
+    if(!lid)continue
+    const {x,z}=lid,y=world.height(x,z)
+    const p={world,x,y,z,vertical:0,yaw:0} as import('../src/motion.ts').Player
+    for(let i=0;i<30;i++)street.frame(p,1/30,0,0,1,true,[],[])
+    const mesh=street.group.getObjectByName('Breath in the frost') as import('three').Mesh
+    const {powder,from,push}=mesh.geometry.attributes
+    const emitters=new Set<string>()
+    for(let i=0;i<powder.count;i++)if(powder.getX(i)<0){
+      const a=from.getX(i),b=from.getZ(i)
+      assert.ok(streetFittings(world,world.near(a,b)).some(f=>f.kind==='lid'&&Math.hypot(f.x-a,f.z-b)<.01))
+      assert.ok(push.getY(i)>.7)
+      emitters.add(a+','+b)
+    }
+    assert.ok(emitters.size>0&&emitters.size<=2)
+    return
+  }
+  assert.fail('no eligible manhole lid')
 })

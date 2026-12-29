@@ -5,25 +5,60 @@ import type {Building,Elevation,Point} from './types.ts'
 // Origin at the separate street door. Depth goes into the block. The
 // reviewer descended several runs. Their lengths and the turn into the
 // photographed aisle are a fit to the shell, not a measured floor plan.
-export const cellar={left:-9.8,right:1.04,front:.12,back:12.94,roof:2.63,
+export const cellar={left:-12.4,right:1.04,front:.12,back:12.94,roof:2.63,
   start:.81,steps:9,tread:.27,rise:.162,landing:.94,half:.84,door:.67}
 const {left,right,front,back,roof,start,steps,tread,rise,landing,half,door}=cellar
 export const drop=2*steps*rise
 export const runs=[start,start+steps*tread+landing]
 export const end=runs[1]+steps*tread
-// The reverse view looks through a floral passage towards the screens.
-// Its bearing and the arrangement behind the booths are a reconstruction.
-export const booths=[-8.53,-4.53,-2.08]
-export const passage={x:-6.53,r:.76,start:3.12,end:5.74}
-export const chairs=[-5.31,-3.62,-1.93]
-export const nook={x:-8.58,width:2.25,front:.24,back:2.95}
-// The main hall starts at the lounge partition. The two rows face the
-// island, with a continuous walking route around both ends of the counter.
-export const farBooths=[-8.4,-5.85,-3.3,-.75]
-export const bar={x:(left+right)/2,d:(passage.start+back)/2,width:5.1,depth:1.58}
-export const stools=Array.from({length:7},(_,i)=>bar.x+(i-3)*.7)
-export const stoolOffset=bar.depth/2+.39
-const farAisleEdge=2*bar.d-passage.end
+// Looking down the stairs on the visitor's sketch, depth increases
+// towards the landing. Turn left (negative s) to face the bar end-on.
+export const hall=-9.55
+const partition=3.12
+export const bar={x:-5.47,d:8.03,width:4.54,depth:2.12,rim:.46}
+export const passage={start:-2.08,end:-half,r:.8,returnDepth:9.35}
+export const booths=[-8.17,-5.67,-3.17]
+export const farBooths=[...booths,-.67]
+export const chairs=[-8.32,-6.16,-4]
+export const stools=Array.from({length:6},(_,i)=>bar.x+(i-2.5)*.72)
+export const stoolOffset=bar.depth/2+.34
+export const boothEdge=5.38
+// Local rectangles shared by the shell, doors and walking collision.
+// Left, right, streetward edge, rear edge. Openings are approximate.
+export const partitions=[
+  // Continuous landing enclosure, with a single opening to the floral aisle.
+  [passage.end-.11,passage.end+.09,end,bar.d-passage.r],
+  [passage.end-.11,passage.end+.09,bar.d+passage.r,passage.returnDepth],
+  [passage.end-.11,right,passage.returnDepth,passage.returnDepth+.12],
+  [hall-.1,hall,front,5.33],[hall-.1,hall,6.46,back],
+  [hall,-2.1,3,partition],[-10.99,-10.89,front,3.17],
+  [left,-12.18,3.05,3.17],[-11.18,-10.77,3.05,3.17],[-9.81,hall,3.05,3.17],
+  [left,-10.91,4.59,4.71],[-11.03,-10.91,4.71,4.98],
+  [-11.03,-10.91,6.04,6.56],[left,hall,6.44,6.56]
+]
+const fittings=[
+  [left,-11.8,4.76,5.46],[left,-11.67,5.67,6.37],
+  ...[-11.69,-10.29].map(x=>[x-.56,x+.56,.17,.63]),
+  ...[-1,1].map(side=>{
+    const d=bar.d+side*passage.r
+    return [passage.start,passage.end,d-.055,d+.055]
+  }),
+  // Coolers and microphone at the far end. Staff enter at this end.
+  [hall,-8.95,7.26,8.8],[hall,-9.12,8.8,9.46],
+  [bar.x+bar.width/2-bar.rim,bar.x+bar.width/2,bar.d-1,bar.d+1],
+  ...[-1,1].map(side=>{
+    const d=bar.d+side*(bar.depth-bar.rim)/2
+    return [bar.x-bar.width/2,bar.x+bar.width/2,d-bar.rim/2,d+bar.rim/2]
+  }),
+  ...chairs.map(x=>[x-.91,x+.91,front,1.58]),
+  ...booths.map(x=>[x-1.24,x+1.24,partition,boothEdge]),
+  ...farBooths.map(x=>[x-1.24,x+1.24,2*bar.d-boothEdge,back]),
+  ...stools.flatMap(x=>[-1,1].map(side=>{
+    const d=bar.d+side*stoolOffset
+    return [x-.21,x+.21,d-.21,d+.21]
+  }))
+]
+const blocks=[...partitions,...fittings]
 function descent(d:number){
   let n=0
   for(const a of runs)n+=Math.max(0,Math.min(steps,(d-a)/tread))
@@ -44,7 +79,7 @@ export function virnyiPlan(b:Building,height:Elevation):Interior{
     shelters:[shelter(left,-half,front,end,base+roof),shelter(-half,right,front,end,sill+2.13),
       shelter(left,right,end,back,base+roof)],
     floor(x,z){
-      if(Math.abs(x-x0)>16||Math.abs(z-z0)>16)return
+      if(Math.abs(x-x0)>19||Math.abs(z-z0)>19)return
       const s=along(x,z),d=depth(x,z)
       if(d<front)return d>=-.51&&Math.abs(s)<door?sill:undefined
       if(s>=left&&s<=right&&d<=back)return s>=-half?sill-descent(d):base
@@ -61,17 +96,9 @@ export function virnyiPlan(b:Building,height:Elevation):Interior{
       if(d<front+r)return Math.abs(s)>door-r
       if(s<left+r||s>right-r||d>back-r)return true
       if(s> -half-r&&d<end+r)return s< -half+r||s>half-r
-      if(d<passage.start+r){
-        if(d>passage.start-.12-r&&Math.abs(s-passage.x)>passage.r-r)return true
-        if(Math.abs(s-nook.x)<nook.width/2+r&&d>nook.front-r&&d<nook.back+r)return true
-        for(const x of chairs)if(Math.abs(s-x)<.79+r&&d<1.44+r)return true
-        return false
-      }
-      const offset=Math.abs(d-bar.d)
-      if(offset<bar.depth/2+r&&Math.abs(s-bar.x)<bar.width/2+r)return true
-      for(const x of stools)if(Math.abs(s-x)<.21+r&&Math.abs(offset-stoolOffset)<.21+r)return true
-      for(const x of farBooths)if(Math.abs(s-x)<1.24+r&&d>farAisleEdge-r)return true
-      for(const x of booths)if(Math.abs(s-x)<1.24+r&&d<passage.end+r)return true
+      if(s<hall&&d>6.44-r)return true
+      for(const [l,h,a,b] of blocks)
+        if(s>l-r&&s<h+r&&d>a-r&&d<b+r)return true
       return false
     }
   }

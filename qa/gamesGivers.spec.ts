@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World,distance,isDrive,key,nearest,size} from '../src/geography.ts'
+import {distance,isDrive,key,nearest,size} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
 import {curbTrade} from '../src/curbPlan.ts'
@@ -9,8 +8,9 @@ import {nearStem} from '../src/stemClearance.ts'
 import {givers,giverPosts,waiting} from '../src/games/givers.ts'
 import {missions} from '../src/games/missions.ts'
 import {before} from '../src/games/progress.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 
 test('everybody who talks in the campaign stands in the street with their own tasks',()=>{
   for(const g of givers)assert.deepEqual([...g.tasks].sort(),missions.filter(m=>m.who===g.who).map(m=>m.id).sort(),g.who)

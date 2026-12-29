@@ -6,6 +6,8 @@ import {winter} from './season.ts'
 export const damp={value:0}
 // Standing water in low spots, 0..1. It gathers after the film and outlasts it.
 export const pools={value:0}
+// Street probes stay visible in the last pools after the asphalt has dried.
+export const wetRoads=()=>damp.value>.02||pools.value>0
 // Drops in the air right now: 0 dry, 1 steady rain, stormRain in a downpour.
 export const rainfall={value:0}
 
@@ -18,6 +20,9 @@ const stormRain=1.7
 export const falls=(weather:string)=>weather==='Rain'||weather==='Storm'
 // The only question the rest of the game should ask about the forecast.
 export const raining=(weather:string)=>!winter&&falls(weather)
+// Mist, rain and snow close the far city. Its blocks carry a clear day's haze,
+// so left on they stand crisp and afloat above a street lost in the snowfall.
+export const farView=(weather:string)=>weather!=='Mist'&&!falls(weather)
 /** Tyres and boots slip: on rain, and all winter long. */
 export const slippery=(weather:string)=>winter||raining(weather)
 const falling=(weather:string)=>winter?0:weather==='Storm'?stormRain:raining(weather)?1:0

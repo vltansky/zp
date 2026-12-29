@@ -2,6 +2,45 @@ type Send=(event:string,data?:Record<string,string|number>)=>void
 type Mode='walk'|'drive'|'ride'
 type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
 
+// Aggregate on the client. Host identity is only used locally to avoid
+// counting the time between two unrelated traffic streams as a stall.
+export function lagMeter(send:Send){
+  let host:string|undefined,last=0,start:number|undefined
+  let pongs=0,rtt=0,maxRtt=0,gaps=0,total=0,maxGap=0,late=0,expired=0
+  function flush(){
+    if(pongs||gaps)send('zp_lag',{pongs,gaps,late,expired,
+      ...(pongs?{rtt_avg_ms:Math.round(rtt/pongs),rtt_max_ms:Math.round(maxRtt)}:{}),
+      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{})})
+    pongs=rtt=maxRtt=gaps=total=maxGap=late=expired=0
+    start=undefined
+  }
+  function tick(now:number){
+    start??=now
+    if(now-start>=30000)flush()
+  }
+  function gap(now:number){
+    const ms=now-last
+    gaps++;total+=ms;maxGap=Math.max(maxGap,ms)
+    if(ms>=400)late++
+  }
+  return {
+    pong(ms:number,now:number){
+      pongs++;rtt+=ms;maxRtt=Math.max(maxRtt,ms)
+      tick(now)
+    },
+    sample(name:string,now:number){
+      if(name===host)gap(now)
+      host=name;last=now
+      tick(now)
+    },
+    expire(now:number){
+      if(host!==undefined){gap(now);expired++;host=undefined;tick(now)}
+    },
+    leave(){host=undefined},
+    reset(){host=undefined;flush()}
+  }
+}
+
 export function meter(send:Send){
   let started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
   let vehicle:string|undefined, view:string|undefined
@@ -45,13 +84,14 @@ export function connectionMeter(send:Send){
   let online:number|undefined
   let outage:{start:number,code:number,reason:string,attempts:number}|undefined
   return {
-    welcome(now:number){
+    welcome(now:number,roomChanged?:boolean){
       if(online!==undefined)return
       online=now
       if(!outage)return send('zp_connected')
       const {start,code,reason,attempts}=outage
       outage=undefined
-      send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start)})
+      send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start),
+        ...(roomChanged===undefined?{}:{room_changed:Number(roomChanged)})})
     },
     close(code:number,reason:string,now:number){
       if(outage){outage.attempts++;return}
@@ -136,7 +176,7 @@ function connect(){
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
-  const play=meter(send),loading=loadingMeter(send),seen=new Set<string>()
+  const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
   function fault(issue:string,error?:unknown){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
@@ -147,16 +187,21 @@ function connect(){
     seen.add(issue+detail)
     send('zp_fault',{issue,detail})
   }
-  function away(){play.flush();loading.leave(performance.now())}
+  let visibleSince=0
+  function away(){lag.reset();play.flush();loading.leave(performance.now())}
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   window.addEventListener('error',e=>fault(e.target===window?'runtime':'resource',e.error),true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
   document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)away()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)away();else visibleSince=performance.now()})
   window.addEventListener('pagehide',away)
   send('zp_open')
-  return {...play,fault,connection:connectionMeter(send),loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
+  // A pong spanning a background pause measures browser suspension too.
+  function pong(ms:number,now:number){
+    if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)
+  }
+  return {...play,fault,lag,pong,connection:connectionMeter(send),loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
     ready(began=0){loading.ready();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
 }
 

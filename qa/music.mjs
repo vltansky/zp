@@ -6,17 +6,23 @@ await withBrowser(async browser=>{
   const {page}=await openGame(browser,{query:'menu',frames:false,hasTouch:true,isMobile:true,viewport:{width:390,height:844},
     init:()=>{
       // This check follows the live streams. The game's own stations are in radio.mjs.
-      window.tracks=[]
+      window.tracks=[];window.playCalls=0
       window.Audio=class extends Audio{
         constructor(...args){super(...args);window.tracks.push(this)}
+        play(){window.playCalls++;return super.play()}
       }
     },
     // Exercise real browser playback without contacting a live station.
     setup:page=>page.route('https://**',route=>route.fulfill({path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}))})
+  if(await page.locator('#invite').isVisible())await page.locator('#invite').tap({force:true})
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('.mp3'))),false,'the theme waits for a gesture')
+  // Neither the title opening nor the press that enters the city starts a snippet.
+  await page.locator('#playCity').dispatchEvent('pointerdown')
+  await page.locator('#playCity').dispatchEvent('pointerup')
+  assert.equal(await page.evaluate(()=>window.playCalls),0)
   // A first touch on the title starts the theme, which rises in gently.
   await page.locator('.cityTitle').tap()
   await page.waitForFunction(()=>window.tracks[0]?.currentTime>.65)
@@ -68,6 +74,7 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>window.tracks.length),3)
   // A saved choice silences the next title, even after cycling the master mute.
   await page.reload()
+  if(await page.locator('#invite').isVisible())await page.locator('#invite').tap({force:true})
   await page.locator('#playCity').waitFor()
   // An automated browser needs a gesture on every visit.
   await page.locator('.cityTitle').tap()

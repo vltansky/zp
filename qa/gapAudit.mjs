@@ -177,15 +177,18 @@ class Grid{
   add(value,x0,z0,x1,z1){
     const s=this.size
     for(let i=Math.floor(x0/s);i<=Math.floor(x1/s);i++)for(let j=Math.floor(z0/s);j<=Math.floor(z1/s);j++){
-      const k=i+','+j
+      const k=i*65536+j
       if(!this.cells.has(k))this.cells.set(k,[])
       this.cells.get(k).push(value)
     }
   }
+  at(x,z){
+    return this.cells.get(Math.floor(x/this.size)*65536+Math.floor(z/this.size))
+  }
   near(x,z,r){
     const s=this.size,out=new Set()
     for(let i=Math.floor((x-r)/s);i<=Math.floor((x+r)/s);i++)for(let j=Math.floor((z-r)/s);j<=Math.floor((z+r)/s);j++)
-      for(const v of this.cells.get(i+','+j)??[])out.add(v)
+      for(const v of this.cells.get(i*65536+j)??[])out.add(v)
     return out
   }
 }
@@ -260,16 +263,25 @@ export async function loadGame(){
   for(const a of city.areas){const [x0,z0,x1,z1]=bbox(a.p);areas.add({type:a.type,p:a.p},x0,z0,x1,z1)}
   for(const d of details)if(d.p.length>2&&(d.kind==='playground'||d.kind==='pitch')){const [x0,z0,x1,z1]=bbox(d.p);areas.add({type:d.kind,p:d.p,id:d.id},x0,z0,x1,z1)}
   const detailIds=new Set(details.map(d=>d.id))
+  // A street lookup needs named segments. For zone membership, classify
+  // roads once and index each segment out to its corridor's exact reach.
   const roads=new Grid(64)
-  for(const r of city.roads)for(let i=1;i<r.p.length;i++){
-    const a=r.p[i-1],b=r.p[i]
-    roads.add({a,b,name:r.name,type:r.type},Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1]))
+  const corridors=new Map(ZONES.filter(z=>z.roads||z.types).map(z=>[z,new Grid(64)]))
+  for(const r of city.roads){
+    const zones=[...corridors.keys()].filter(z=>z.roads?z.roads.test(r.name??''):z.types.test(r.type))
+    if(!r.name&&!zones.length)continue
+    for(let i=1;i<r.p.length;i++){
+      const a=r.p[i-1],b=r.p[i],s={a,b,name:r.name}
+      const x0=Math.min(a[0],b[0]),z0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),z1=Math.max(a[1],b[1])
+      if(r.name)roads.add(s,x0,z0,x1,z1)
+      for(const zone of zones)corridors.get(zone).add(s,x0-zone.r,z0-zone.r,x1+zone.r,z1+zone.r)
+    }
   }
   const items=city.items
   const itemNodes=new Set(items.filter(i=>i.node).map(i=>i.node))
   const itemGrid=new Grid(64)
   for(const i of items)itemGrid.add(i,i.p[0],i.p[1],i.p[0],i.p[1])
-  return {city,bounds:city.bounds,buildings,byId,rawById,grid,custom,signedNodes,signedNames,areas,detailIds,roads,itemNodes,itemGrid,
+  return {city,bounds:city.bounds,buildings,byId,rawById,grid,custom,signedNodes,signedNames,areas,detailIds,roads,corridors,itemNodes,itemGrid,
     monuments:monuments.map(m=>({node:m.node,p:m.p})),places:city.places,
     // Archetype plinths, and ingested points left out of the 2015–2016 city.
     generic:new Map(genericMonuments.map(m=>[m.node,formOf(m)])),excludedMonuments:new Map(excludedMonuments.map(m=>[m.node,m])),
@@ -311,10 +323,8 @@ export function zoneOf(game,x,z){
   for(const zone of ZONES){
     if(zone.at&&Math.hypot(x-zone.at[0],z-zone.at[1])<=zone.r)return zone.id
     if(zone.west!==undefined&&x<zone.west)return zone.id
-    if(zone.roads||zone.types){
-      for(const s of game.roads.near(x,z,zone.r))
-        if((zone.roads?zone.roads.test(s.name??''):zone.types.test(s.type))&&segment(x,z,s.a,s.b)<=zone.r)return zone.id
-    }
+    const nearby=game.corridors.get(zone)?.at(x,z)
+    if(nearby?.some(s=>segment(x,z,s.a,s.b)<=zone.r))return zone.id
     if(!zone.at&&!zone.roads&&!zone.types&&zone.west===undefined)return zone.id
   }
 }

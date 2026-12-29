@@ -1,17 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
-import type {City} from '../src/types.ts'
 import {trackGraph,tramLines,tramStops,type Track} from '../src/tramTrack.ts'
 import {trackSpacing} from '../src/tramSpacing.ts'
 import {halfLength,halfWidth,Trams,type Tram} from '../src/trams.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // The whole tram class, city wide: every mapped line, every stop, every
 // double-track section. Figures come from data/tramLines.json (OSM extract
 // of 2026-12-19) and the spread geometry the World builds.
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const bounds=city.bounds
 const tracks=trackGraph(world.city.roads,bounds)
 const ahead=(t:Track)=>t.next.length>0||!!t.exit
@@ -54,7 +52,7 @@ test('double track is spread to the gauge spacing away from switches',()=>{
     }
     if(best>6)continue
     pair+=2
-    // Two KTM-5 bodies 2.6 m wide pass at 2.6 m between centres only by
+    // Two tram bodies 2.5 m wide pass at 2.5 m between centres only by
     // touching. The residue sits in the 24 m tapers at pinned switches.
     if(best<2*halfWidth)tight+=2
   }
@@ -87,8 +85,8 @@ test('trams run the network, stop at stops and never jam',()=>{
         idle.set(t,t.speed<.05&&t.dwell<=0?(idle.get(t)??0)+.05:0)
         assert.ok(Math.abs(t.yFront-trams.railTop(t.front))<1e-9)
         const bogies=Math.hypot(t.front.x-t.rear.x,t.front.z-t.rear.z)
-        // 7.5 m along the rail; the chord shortens on the tightest loops (about 12 m radius).
-        assert.ok(bogies>7.1&&bogies<=7.5001,`bogie chord ${bogies.toFixed(2)} m`)
+        // 6.4 m along the rail; the chord shortens on the tightest loops (about 12 m radius).
+        assert.ok(bogies>6.05&&bogies<=6.4001,`bogie chord ${bogies.toFixed(2)} m`)
       }
     }
     for(const [t,s] of idle)assert.ok(s<60||!trams.trams.includes(t),`tram on ${t.track.road.id} idle ${s.toFixed(0)} s near ${p.x.toFixed(0)},${p.z.toFixed(0)}`)

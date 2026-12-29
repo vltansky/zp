@@ -78,7 +78,8 @@ function surfaceData(source:T.BufferGeometry){
 function reduced(source:T.BufferGeometry,lod:Uint32Array){
   const position=source.attributes.position,count=source.index?.count??position.count
   // Keep the source when little is saved: another pool is another draw call.
-  if(lod.length>count*.8)return source
+  // Always keep an empty result so Prune can drop tiny loose parts completely.
+  if(lod.length>0&&(lod.length>count*.8||count-lod.length<300))return source
   const out=new T.BufferGeometry()
   for(const [name,a] of Object.entries(source.attributes))out.setAttribute(name,a)
   out.setIndex(new T.BufferAttribute(position.count>65535?lod:Uint16Array.from(lod),1))

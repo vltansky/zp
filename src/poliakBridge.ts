@@ -7,18 +7,18 @@ import {glow,nightPower} from './lampGlow.ts'
 import asphalt from '../assets/asphalt_diffuse.png'
 import paving from '../assets/pavement_diffuse.png'
 
-const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,16,12)
-const cylinder=new T.CylinderGeometry(.5,.5,1,18),rod=new T.CylinderGeometry(.5,.5,1,6)
-const lathe=(p:number[][],sides=18)=>new T.LatheGeometry(p.map(([r,h])=>new T.Vector2(r,h)),sides)
+const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,10,7)
+const cylinder=new T.CylinderGeometry(.5,.5,1,12),rod=new T.CylinderGeometry(.5,.5,1,6)
+const lathe=(p:number[][],sides=12)=>new T.LatheGeometry(p.map(([r,h])=>new T.Vector2(r,h)),sides)
 const white=0xe9e6db,shadow=0xb1a997,steel=0x2a292c
 const cap=lathe([[.399,0],[.415,.038],[.426,.139],[.445,.166],[.445,.2],[.493,.241],
   [.493,.274],[.534,.331],[.568,.512],[.594,.549],[.59,.596],[.513,.607]])
-const column=new T.CylinderGeometry(.404,.489,5.48,24)
+const column=new T.CylinderGeometry(.404,.489,5.48,16)
 const urn=lathe([[.38,0],[.36,.165],[.399,.289],[.424,.8],[.48,1.08],[.56,1.241],
   [.663,1.309],[.62,1.37],[.379,1.432],[.191,1.68],[.128,1.854],[.147,1.924],
-  [.193,1.961],[.193,2.029],[.154,2.062],[.094,2.077]],24)
+  [.193,1.961],[.193,2.029],[.154,2.062],[.094,2.077]],16)
 const foot=lathe([[.352,0],[.38,.06],[.498,.13],[.51,.193],[.494,.231],[.25,.245]])
-const sconce=lathe([[.047,0],[.121,.051],[.149,.143],[.194,.151],[.244,.194],[.239,.213],[.037,.229]],12)
+const sconce=lathe([[.047,0],[.121,.051],[.149,.143],[.194,.151],[.244,.194],[.239,.213],[.037,.229]],8)
 const globe=new T.MeshStandardMaterial({roughness:.49,emissive:0xffcc86})
 globe.onBeforeCompile=shader=>{
   shader.uniforms.poliakLamps=nightPower
@@ -26,8 +26,8 @@ globe.onBeforeCompile=shader=>{
     '#include <emissivemap_fragment>','totalEmissiveRadiance *= poliakLamps * 2.8;')
 }
 const halo=new T.PlaneGeometry()
-const disk=new T.TorusGeometry(.055,.012,4,10)
-const scroll=new T.TorusGeometry(.12,.032,6,12)
+const disk=new T.TorusGeometry(.055,.012,3,8)
+const scroll=new T.TorusGeometry(.12,.032,4,8)
 
 // The photographs from 2014 and 2017 show the same taper, square abacus,
 // suspended scrolls and pink blockwork. The hidden rear courses are inferred.
@@ -129,26 +129,21 @@ const roadPaint=new T.MeshStandardMaterial({roughness:.87,color:0xc8c2af})
 function decks(w:World,p:Site,group:T.Group){
   const y=(s:number,t:number)=>w.height(...spanPoint(s,t))+spanRise(s,t)
   const start=spanWest-2.8,end=spanEast+2.8
+  const buckets=new Map<T.Material,{xyz:number[];uv:number[];index:number[]}>()
   function strip(a:number,b:number,cuts:number[],material:T.Material,repeat:number,h=.008){
-    const xyz:number[]=[],uv:number[]=[],index:number[]=[]
+    let bucket=buckets.get(material)
+    if(!bucket){bucket={xyz:[],uv:[],index:[]};buckets.set(material,bucket)}
+    const base=bucket.xyz.length/3
     const n=Math.ceil((b-a)/1.81),m=cuts.length
     for(let j=0;j<=n;j++)for(const [k,t] of cuts.entries()){
       const s=a+(b-a)*j/n,[x,z]=spanPoint(s,t)
-      xyz.push(x,y(s,t)+h,z)
-      uv.push(s/repeat,t/repeat)
+      bucket.xyz.push(x,y(s,t)+h,z)
+      bucket.uv.push(s/repeat,t/repeat)
       if(k&&j){
-        const q=j*m+k
-        index.push(q-m-1,q-m,q,q-m-1,q,q-1)
+        const q=base+j*m+k
+        bucket.index.push(q-m-1,q-m,q,q-m-1,q,q-1)
       }
     }
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    geo.setIndex(index)
-    geo.computeVertexNormals()
-    const plane=new T.Mesh(geo,material)
-    plane.receiveShadow=true
-    group.add(plane)
   }
   strip(start,end,[-footEdge,-6,-3,0,3,6,footEdge],bitumen,6)
   for(const side of [-1,1]){
@@ -164,6 +159,16 @@ function decks(w:World,p:Site,group:T.Group){
       const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(b-a,ds))
       p.put(0,-.072,0,ds-.013,.19,.209,j%2?0xb8af9e:0xa39879,box,undefined,0,q)
     }
+  }
+  for(const [material,{xyz,uv,index}] of buckets){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    const plane=new T.Mesh(geo,material)
+    plane.receiveShadow=true
+    group.add(plane)
   }
 }
 

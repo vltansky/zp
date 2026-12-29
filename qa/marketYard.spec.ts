@@ -1,12 +1,12 @@
 import {importSource} from './mount.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {phoneShopId,portalId,shedId,shopPoint,yardPoint} from '../src/places/scenery/marketYard.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 const free=(p:readonly [number,number])=>!world.wall(p[0],p[1],.32)
 const area=(p:[number,number][])=>p.reduce((s,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return s+x*v-z*u},0)
 

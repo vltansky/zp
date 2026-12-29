@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {batches,place,World,hotelId,podiumId}=await importSource(`
   export {World} from './src/geography.ts'
   export {batches} from './src/masonry.ts'
   export {hotelId,podiumId} from './src/outlines.ts'
   export {place} from './src/places/intourist.ts'`)
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const hooks=new Map(place.buildings)
 const ring=(id:number)=>world.city.buildings.find((b:{id:number})=>b.id===id).p
 const clockwise=(p:number[][])=>p.reduce((s,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return s+x*v-z*u},0)>0?[...p].reverse():p

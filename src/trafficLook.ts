@@ -1,6 +1,6 @@
 import type {Person} from './footTraffic.ts'
 
-type Driver={x:number;z:number;y?:number;yaw:number;drive:boolean;speed?:number;side?:number;belowStreet?:boolean}
+export type Driver={x:number;z:number;y?:number;yaw:number;drive:boolean;speed?:number;side?:number;belowStreet?:boolean}
 export type Notice={start:number;end:number;side:number}
 
 function busy(w:Person){
@@ -8,7 +8,7 @@ function busy(w:Person){
 }
 
 // Keep turning to the same side as a car passes directly behind the head.
-// Only the neck turns. Neither a horn nor a close pass can move a foot.
+// The horn cues a glance only. Foot placement belongs to passing.ts.
 export function notice(w:Person,p:Driver,now:number,horn=false){
   if(!p.drive||p.belowStreet||busy(w))return
   if(w.notice&&now<w.notice.end+1.6)return

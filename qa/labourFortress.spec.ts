@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {clearParkPlanting,parkWalks} from '../src/parkWalks.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {fortressRing,wallRing,lateFortressPlayground,moundRise} from '../src/labourFortressPlan.ts'
 import {ilyushin,planeClear} from '../src/labourParkMemory.ts'
-import type {City,MapDetail,Point} from '../src/types.ts'
+import type {MapDetail,Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const details:MapDetail[]=JSON.parse(readFileSync('data/details.json','utf8'))
-const world=new World({...city,details}),obstacle=buildLandmarkObstacles(world.city)
+const {city,world}=surveyWith('details'),details:MapDetail[]=city.details!,obstacle=buildLandmarkObstacles(world.city)
 const wall=(x:number,z:number,r:number)=>world.wall(x,z,r)||obstacle(x,z,r)
 const ring={type:'pitch',p:fortressRing}
 

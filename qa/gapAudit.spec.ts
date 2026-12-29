@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {audit,campusType,category,CAMPUS,ingested,isFlattened,itemType,later,loadGame,normalize,overpassQuery,TENANTS,UNNAMED_TENANTS,ZONES,REGISTRIES} from './gapAudit.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
 const prepare=readFileSync(new URL('../data/prepare.py',import.meta.url),'utf8')
 const snapshot=JSON.parse(readFileSync(new URL('./gapAuditOsm.json',import.meta.url),'utf8')).features
@@ -131,6 +132,12 @@ test('the storefront survey matches every playable wall and signed tenant',async
   const signs=(city:import('../src/types.ts').City)=>city.buildings.map(b=>[
     b.id,[...shopfronts.get(b)??[]].map(([a,fronts])=>[a,fronts])
   ])
-  const survey=World.storefrontSurvey(raw())
-  assert.deepEqual(signs(survey),signs(new World(raw()).city))
+  const {institutions}=await import('../src/institutionPlan.ts')
+  const types=(city:import('../src/types.ts').City)=>city.buildings.map(b=>{
+    const info=institutions.get(b)
+    return info&&[b.id,info.kind,info.campus?.id,info.main]
+  })
+  const survey=World.storefrontSurvey(raw()),play=surveyWorld.world.city
+  assert.deepEqual(types(survey),types(play))
+  assert.deepEqual(signs(survey),signs(play))
 })

@@ -7,7 +7,7 @@ import type {Blocker} from '../src/street.ts'
 const {city,world}=surveyWorld
 test('only the surveyed culture centre gets the Parkova service yard',()=>{
   const halls=city.buildings.filter(b=>/палац культури|будинок культури/i.test(b.name??''))
-  assert.deepEqual(halls.map(b=>b.id).sort(),[163560005,165373102,167623494,311086246,52501586])
+  assert.deepEqual(halls.map(b=>b.id).sort(),[163560005,165373102,167623494,311086246,52501586,806784030])
   for(const b of halls){
     const [x,z]=b.p[0],blocks:Blocker[]=[]
     enclosures(world,world.near(x+24,z+54),0,blocks)

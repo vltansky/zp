@@ -12,6 +12,7 @@ import {slope} from './groundShade.ts'
 import {leaves,leafShadow,unifiedLeaves} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
 import {noWireShadow,wireMaterial,wiresLast} from './thinWires.ts'
+import {windBanner} from './flagCloth.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -43,9 +44,15 @@ export class Batch {
   private boards=new WeakMap<T.Matrix4,number>()
   private active?:Prop
   private marked=new WeakMap<T.Matrix4,Prop>()
-  beginProp(kind:Kind,x:number,y:number,z:number,panel?:Panel){
+  beginProp(kind:Kind,x:number,y:number,z:number,panel?:Panel,bearing?:number){
     if(this.overhead)return
-    this.active={kind,x,y,z,parts:[],panel}
+    this.active={kind,x,y,z,parts:[],panel,bearing}
+  }
+  surface(record:NonNullable<Prop['record']>,width:number,height:number){
+    if(this.active){
+      this.active.record=record
+      this.active.front={angle:record.angle??0,width,height}
+    }
   }
   endProp(blocks:Blocker[]=[],start=0,light?:T.Vector3){
     const prop=this.active
@@ -64,7 +71,7 @@ export class Batch {
     const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
     if(this.swing)(this.moving??=new Map()).set(matrix,this.swing)
     bin.get(geo)!.push([matrix,new T.Color(color)])
-    if(this.active){
+    if(this.active&&!(this.active.kind==='signal'&&geo.type==='PlaneGeometry'&&m!==lensMaterial)){
       this.marked.set(matrix,this.active)
       if(this.plank!==undefined)this.boards.set(matrix,this.plank)
     }
@@ -106,13 +113,13 @@ export class Batch {
       // Every page draws its boxes with the wire material, so distant pages
       // still merge them into one draw.
       const lines=cull&&m===metal&&geo===box
-      const mesh=new T.InstancedMesh(geo,lines?wired:m,stamps.length)
+      const mesh=new T.InstancedMesh(geo,lines?wired:geo.userData.windBanner?windBanner(m):m,stamps.length)
       if(lines)mesh.renderOrder=1
       ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{
         mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)
         this.moving?.get(matrix)?.bind(mesh,i,matrix)
         const prop=this.marked.get(matrix)
-        if(prop)bind(prop,mesh,i,m===ao||m===glow,this.boards.get(matrix))
+        if(prop)bind(prop,mesh,i,m===ao||m===glow||m===lensMaterial,this.boards.get(matrix))
       })
       // A graded soil fringe must never cast an opaque disk onto the lawn.
       mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial

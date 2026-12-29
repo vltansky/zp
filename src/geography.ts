@@ -9,6 +9,7 @@ import {railBlocked,railFloor} from './railCollision.ts'
 import {finish,inSlices} from './startupWork.ts'
 import {addKrutKiosk} from './krutPatriotychna.ts'
 import {addSobornyiKiosks} from './sobornyiKiosks.ts'
+import {addHospitalRow} from './hospitalRow.ts'
 import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
@@ -17,7 +18,7 @@ import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
 import {withSerikova} from './places/scenery/serikovaPlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCentre} from './centre/plan.ts'
-import {inGlade,withOakGlade} from './oakGlade/plan.ts'
+import {withOakGlade} from './oakGlade/plan.ts'
 import {withCoast} from './places/scenery/coastPlan.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
@@ -95,7 +96,7 @@ import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
-import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
+import {liftRoadOverpasses,loopCut,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {guidePiers,lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
 import {roundArterials} from './roadBends.ts'
@@ -149,6 +150,15 @@ export function distSegSq(x:number,z:number,a:Point,b:Point){
   const ox=x-ax-dx*u,oz=z-az-dz*u
   return ox*ox+oz*oz
 }
+// distance([x,z],nearest(x,z,a,b))<limit without the root in the clear cases.
+// Close to the limit it asks the same question the same way.
+export function within(x:number,z:number,a:Point,b:Point,limit:number){
+  if(limit<=0)return false
+  const ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az
+  const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
+  const ox=ax+dx*u-x,oz=az+dz*u-z,d=ox*ox+oz*oz,l=limit*limit
+  return d<l*.999999||d<l*1.000001&&Math.hypot(ox,oz)<limit
+}
 export function inside(x:number,z:number,ps:Point[]) {
   let yes=false
   for(let i=0,j=ps.length-1;i<ps.length;j=i++){
@@ -194,6 +204,17 @@ function bounds(ps:Point[]) {
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
 export type Cell={lots?:string;railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rockShelves?:Point[][];rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+// Few of a cell's edges are bridges, and movement asks about those at every
+// step. Sort a list out once and again only after it has grown.
+const sorted=new WeakMap<Edge[],{count:number;bridges:Edge[];drives:Edge[]}>()
+function sortEdges(edges:Edge[]){
+  let kinds=sorted.get(edges)
+  if(!kinds||kinds.count!==edges.length){
+    kinds={count:edges.length,bridges:edges.filter(e=>e.r.bridge),drives:edges.filter(e=>isDrive(e.r))}
+    sorted.set(edges,kinds)
+  }
+  return kinds
+}
 const deferred=Symbol('deferred')
 // References in the live plan are keyed by object identity. Only stable
 // array ordinals and geometry cross the build/browser boundary.
@@ -282,7 +303,7 @@ export class World {
     const wired=finish(world.build(city,capture))
     return {world,wired,rail:world.railApproaches,...capture}
   }
-  static *prepare(city:City,changes?:SurveyIndex['tracks']){
+  static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
     yield* expandEnvelopes(city)
     const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
@@ -334,7 +355,7 @@ export class World {
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))
     city=addZlataYard(addMetalYards26sw(addMetalYards16sw(city)))
     city=addQuarter12(addQuarter07(addQuarter08(addQuarter20(city))))
-    city=addSobornyiKiosks(city)
+    city=addHospitalRow(addSobornyiKiosks(city))
     city=addKrutKiosk(city)
     city=addQuarter24(city)
     city=addSobornyiCourts(city)
@@ -350,13 +371,13 @@ export class World {
     // first buildingStyle reader (entrances, doors, mesh and the audit).
     const ways=new Set(city.places.map(p=>p.way))
     yield
-    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.
   // Keep the partial spatial index private: it has no terrain or collision plan.
   static storefrontSurvey(input:City){
-    const {city}=finish(World.prepare(input))
+    const {city}=finish(World.prepare(input,undefined,true))
     const world=new World(city,deferred)
     for(const b of city.buildings)world.visitBox(bounds(b.p),c=>c.walls.push(b))
     finish(world.indexRoads(city))
@@ -430,7 +451,7 @@ export class World {
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
-    const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
+    const banks=loopCut(city.roads,velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight)))
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.damCrossingList=[...this.damCrossings.values()]
     this.height=buildHeight(city,banks,this.damCrossings)
@@ -701,6 +722,15 @@ export class World {
         for(const c of touched)c.roads.push(r)
       }
     }
+    // Most cells only use a few entries per list. After the last insertion,
+    // discard spare capacity from push without sharing mutable arrays.
+    if(baked){
+      let index=0
+      for(const cell of this.cells.values()){
+        if(++index%256===0)yield
+        compactCell(cell)
+      }
+    }
     // On baked city payloads, shallow-copy this.city without mutating caller
     // input so dead one-shot payload sections can be garbage-collected after
     // World.build(). Unbaked surveys (tests rebuilding World from w.city) stay intact.
@@ -740,9 +770,23 @@ export class World {
     const i=u|0,j=v|0,k=i+j*nx,fx=u-i,fz=v-j
     return grounds(x,z,damLevel(x,z,(h[k]*(1-fx)+h[k+1]*fx)*(1-fz)+(h[k+nx]*(1-fx)+h[k+nx+1]*fx)*fz))
   }
+  // Water and yards beside the dam ask about its roads all the time. A 16 m
+  // square whose centre is over 60 m from every run cannot touch a deck.
+  private damSquares=new Map<number,boolean>()
+  private farFromDam(x:number,z:number){
+    const i=Math.floor(x/16),j=Math.floor(z/16),k=key(i,j)
+    let far=this.damSquares.get(k)
+    if(far===undefined){
+      const p:Point=[i*16+8,j*16+8]
+      far=this.damCrossingList.every(run=>run.road.p.every((a,n)=>!n||distance(p,nearest(...p,run.road.p[n-1],a))>60))
+      this.damSquares.set(k,far)
+    }
+    return far
+  }
   damCrossingAt(x:number,z:number,shoulder=2){
     const runs=this.damCrossingList
     if(!runs.length||x< -2130||x> -1370||z< -2460||z> -1320)return
+    if(this.farFromDam(x,z))return
     let best:RiverBridge|undefined,dist=Infinity
     for(let i=0;i<runs.length;i++){
       const run=runs[i],{s,t}=run.locate(x,z),side=Math.abs(t)
@@ -754,13 +798,10 @@ export class World {
     const dam=this.damCrossingAt(x,z)
     if(dam)return dam
     if(x> -1450)return
-    const edges=(cell??this.near(x,z)).edges
+    const edges=sortEdges((cell??this.near(x,z)).edges).bridges
     for(let i=0;i<edges.length;i++){
-      const e=edges[i]
-      if(e.r.bridge){
-        const run=this.riverBridges.get(e.r.id)
-        if(run)return run
-      }
+      const run=this.riverBridges.get(edges[i].r.id)
+      if(run)return run
     }
   }
   deck(e:Edge,t:number){
@@ -829,10 +870,10 @@ export class World {
     if(quay!==undefined&&(!crossing||previous!==undefined&&previous<quay+underDeck))return quay
     const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
-    const base=y,edges=cell.edges
+    const base=y,edges=sortEdges(cell.edges).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if(!e.r.bridge||onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
+      if(onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
       const stairs=this.deckProfiles.get(e.r)?.stairs
       if(stairs){
         if(driving)continue
@@ -857,7 +898,7 @@ export class World {
         let onDriveBridge=false
         for(let k=0;k<edges.length;k++){
           const o=edges[k]
-          if(o.r.bridge&&isDrive(o.r)){
+          if(isDrive(o.r)){
             const lim=o.r.w/2+1.5
             if(distSegSq(x,z,o.a,o.b)<lim*lim){onDriveBridge=true;break}
           }
@@ -900,10 +941,10 @@ export class World {
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d2=Infinity,qx=x,qz=z
-    const cell=this.near(x,z),edges=cell.edges
+    const cell=this.near(x,z),edges=drive?sortEdges(cell.edges).drives:cell.edges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if((named&&!e.r.name)||(drive&&!isDrive(e.r)))continue
+      if(named&&!e.r.name)continue
       const ax=e.a[0],az=e.a[1],dx=e.b[0]-ax,dz=e.b[1]-az
       const u=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1)
       const px=ax+dx*u,pz=az+dz*u,ox=px-x,oz=pz-z,dd2=ox*ox+oz*oz
@@ -944,10 +985,10 @@ export class World {
     for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
     if(!inWater||lockFloor(x,z)!==undefined)return false
     if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
-    const edges=c.edges
+    const edges=sortEdges(c.edges).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
-      if(e.r.bridge&&!this.riverBridges.has(e.r.id)){
+      if(!this.riverBridges.has(e.r.id)){
         const lim=e.r.w/2+1.5
         if(distSegSq(x,z,e.a,e.b)>=lim*lim)continue
         if(level===undefined)return false
@@ -1008,7 +1049,7 @@ export class World {
   // With `climb`, fences a walker can get over do not count as walls.
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
     const cityBounds=this.city.bounds
-    if((x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)&&!inGlade(x,z,radius))return true
+    if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
     if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
     if(actor||cameraY!==undefined){
@@ -1125,4 +1166,23 @@ export class World {
     }
     return false
   }
+}
+
+
+// Preserve the original records and their order across overlapping cells.
+function compactCell(c:Cell){
+  if(c.casters.length)c.casters=c.casters.slice()
+  if(c.water.length)c.water=c.water.slice()
+  if(c.walks.length)c.walks=c.walks.slice()
+  if(c.parked.length)c.parked=c.parked.slice()
+  if(c.crossings.length)c.crossings=c.crossings.slice()
+  if(c.details.length)c.details=c.details.slice()
+  if(c.covers.length)c.covers=c.covers.slice()
+  if(c.solids.length)c.solids=c.solids.slice()
+  if(c.buildings.length)c.buildings=c.buildings.slice()
+  if(c.walls.length)c.walls=c.walls.slice()
+  if(c.roads.length)c.roads=c.roads.slice()
+  if(c.edges.length)c.edges=c.edges.slice()
+  if(c.areas.length)c.areas=c.areas.slice()
+  if(c.items.length)c.items=c.items.slice()
 }

@@ -24,14 +24,14 @@ type Part={tiers:T.InstancedMesh[];node:'body'|'front'|'rear'}
 export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
   const details=tramDetails(pool,stage)
   let glazing:T.MeshStandardMaterial|undefined
-  const root=source.getObjectByName('KTM5')
-  if(!root)throw new Error('Missing tram KTM5')
+  const root=source.getObjectByName('T3')
+  if(!root)throw new Error('Missing tram T3')
   const parts:Part[]=[],hull:HullPart[]=[],identity=new T.Matrix4().copy(align)
   root.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const holder=o.parent!.name
-    const node=holder==='KTM5_bogieFront'?'front':holder==='KTM5_bogieRear'?'rear':'body'
-    if(holder==='KTM5_pantograph')return
+    const node=holder==='T3_bogieFront'?'front':holder==='T3_bogieRear'?'rear':'body'
+    if(holder==='T3_pantograph')return
     let geometry=o.geometry
     const m=material(o.material as T.MeshStandardMaterial)
     if(m.name==='glass'){
@@ -39,12 +39,12 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
       geometry=g;m.map=map;m.emissiveMap=map;m.color.setHex(0xffffff)
       glazing=m
     }
-    if(m.name==='paint')m.color.setHex(0xc53226)
+    if(m.name==='paint')m.color.setHex(0xb52c22)
     const batch=pool(geometry,m,1,false,true)
     batch.name=o.name
     // The body casts through one low-poly hull. The pantograph and the
     // bogies under the body add nothing a sun shadow would show.
-    if(holder==='KTM5_body'&&m.name!=='glass'&&m.name!=='lamp')hull.push({geometry,matrix:identity})
+    if(holder==='T3_body'&&m.name!=='glass'&&m.name!=='lamp')hull.push({geometry,matrix:identity})
     const tiers=carErrors.map(()=>batch)
     parts.push({tiers,node})
     for(let t=1;t<tiers.length;t++)scheduleLod(geometry,carErrors[t],g=>{
@@ -60,7 +60,7 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
   }
   return (t:Tram,pose:T.Matrix4,front:number,rear:number,tier=0,night=0)=>{
     if(glazing)glazing.emissive.setRGB(night*1.85,night*.94,night*.46)
-    details(pose,t.line?.ref,night,t.braking,tier)
+    details(pose,t.line?.ref,night,t.braking,tier,t.seed)
     const pitch=Math.atan2(front-rear,bogieBase)
     stage(proxy,pose,white)
     for(const {tiers,node} of parts){

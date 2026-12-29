@@ -1,3 +1,5 @@
+import {WallCache} from './wallCache.ts'
+import {quietGrid} from './yardFluff.ts'
 import {applyDistrict,type DistrictRows} from './districtPacks.ts'
 import {groundCache} from './groundCache.ts'
 import {uploadSize} from './plantingPixels.ts'
@@ -15,6 +17,7 @@ import type {TypedArray} from 'three'
 export type GroundData={
   buildings:ReturnType<typeof packBuildings>
   street:ReturnType<typeof streetPlan>
+  cover?:Uint8Array
   planting?:Uint8Array
   mask:ImageBitmap
   // Wheel wear and finish map for near pages with roads, painted here too.
@@ -22,9 +25,14 @@ export type GroundData={
   position:TypedArray
   normal:TypedArray
   pool:TypedArray
+  // How little traffic sweeps each vertex, for the fluff on the ground.
+  quiet?:Uint8Array<ArrayBuffer>
   skyLoss?:TypedArray
 }
 export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number;textureSize?:number}
+// A single desktop worker owns the raster cache. Phones and recovery
+// profiles keep their original memory budget. Complete page hits bypass it.
+const walls=new WallCache(32*1024*1024)
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
@@ -77,15 +85,19 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     }
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
-    const {image,planting}=uploadSize(canvas,lod,data.textureSize??Infinity)
+    const {image,planting,cover}=uploadSize(canvas,lod,data.textureSize??Infinity)
     const geo=groundGrid(world,cell)
     const {position,normal,pool}=geo.attributes
     const transfer:Transferable[]=[]
+    if(cover)transfer.push(cover.buffer)
     if(planting)transfer.push(planting.buffer)
     const light=lod<2?pageSky(world,i,j,geo):undefined
     const skyLoss=geo.attributes.skyLoss?.array
     if(skyLoss)transfer.push(skyLoss.buffer)
-    const buildings=packBuildings(world,cell,data.architecture??lod,transfer,light,data.textureSize)
+    const hits=walls.hits
+    const buildings=packBuildings(world,cell,data.architecture??lod,transfer,light,data.textureSize,
+      data.textureSize===Infinity?walls:undefined)
+    const wallHit=walls.hits!==hits
     const street=streetPlan(world,cell,lod)
     let wear:ImageBitmap|undefined
     if(wearKind(cell,lod)==='paint'){
@@ -100,10 +112,11 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     // each house instead of asphalt, paving and grass.
     const mask=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none'})
     image.width=image.height=0
-    const result:GroundData={buildings,street,planting,mask,wear,
-      position:position.array,normal:normal.array,pool:pool.array,skyLoss}
-    transfer.push(result.mask,position.array.buffer,normal.array.buffer,pool.array.buffer)
+    const quiet=quietGrid(world,i,j)
+    const result:GroundData={buildings,street,planting,cover,mask,wear,
+      position:position.array,normal:normal.array,pool:pool.array,skyLoss,quiet}
+    transfer.push(result.mask,quiet.buffer,position.array.buffer,normal.array.buffer,pool.array.buffer)
     slot?.write({result,transfer})
-    self.postMessage({id,result},{transfer})
+    self.postMessage({id,result,wallHit},{transfer})
   }catch(error){self.postMessage({error:String(error)})}
 }

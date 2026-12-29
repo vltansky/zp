@@ -105,9 +105,9 @@ import {paved} from './surface.ts'
 import {leaves,upright} from './foliage.ts'
 import {schoolTrees} from './gymnasiumPlan.ts'
 import {pintaGarden} from './pintaGrounds.ts'
-import {uploadOnce} from './uploadOnce.ts'
 import {device} from './deviceProfile.ts'
 import {Batch,drawStrips,plane,up,type Blocker} from './streetBatch.ts'
+import {streetSign} from './streetSignAtlas.ts'
 export {Batch,type Blocker}
 const groves=[
   ...collegeTrees,
@@ -182,25 +182,11 @@ function verge(){
   return m
 }
 const tufts=verge()
-// One sign per street name stays for the session, up to 588 names. A
-// handheld draws them at half size: 87 KB of GPU memory each instead of 350.
-const signs=new Map<string,T.Material>()
-const signScale=device.mobile?.5:1
-function sign(text:string){
-  if(!signs.has(text)){
-    const c=document.createElement('canvas');c.width=512*signScale;c.height=128*signScale
-    const g=c.getContext('2d')!
-    g.scale(signScale,signScale)
-    g.fillStyle='#f4f1dd';g.fillRect(0,0,512,128);g.fillStyle='#16466c';g.fillRect(6,6,500,116)
-    g.fillStyle='white';g.font='bold 54px Arial';g.textAlign='center'
-    g.fillText(text.replace('вулиця ','вул. '),256,82,474)
-    const t=uploadOnce(new T.CanvasTexture(c));t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(4,device.anisotropy)
-    signs.set(text,new T.MeshStandardMaterial({map:t,side:T.DoubleSide}))
-  }
-  return signs.get(text)!
-}
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod),batch=new Batch(w.height)) {
   const near=lod===0,fluff=poplarPlan(c,near)
+  // Distant pages (>168 m) are too far for ground contact decals to read;
+  // gating off ao shadows avoids an extra transparent draw call per page.
+  if(lod===2)batch.shadow=()=>{}
   const x0=c.i*size,z0=c.j*size
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
@@ -542,11 +528,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
   }
-  if(courtyard)for(const [i,[x,z]] of islandSeats.entries()){
-    if(inside(x,z)&&!w.wall(x,z,1.2)&&c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.15))
-      bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
+  if(lod<2){
+    if(courtyard)for(const [i,[x,z]] of islandSeats.entries()){
+      if(inside(x,z)&&!w.wall(x,z,1.2)&&c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.15))
+        bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
+    }
+    for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   }
-  for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   pintaGarden(batch,w,lod,inside,bench,tree)
   drawZlataYard(batch,w,lod,inside,bench,tree)
   drawLobanovCourtyards(batch,w,lod,inside)
@@ -714,7 +702,8 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           const y=w.ground(x,z)
           batch.beginProp?.('sign',x,y,z)
           batch.block(x,y+1.48,z,.062,3.1,.062,0x666765,0,pole)
-          for(const side of [1,-1])batch.stamp(plane,sign(r.name),x-dz*side*.03,y+2.78,z+dx*side*.03,2.05,.48,1,new T.Quaternion().setFromAxisAngle(up,ang+(side<0?Math.PI:0)),0xffffff)
+          const {material,tint}=streetSign(r.name)
+          for(const side of [1,-1])batch.stamp(plane,material,x-dz*side*.03,y+2.78,z+dx*side*.03,2.05,.48,1,new T.Quaternion().setFromAxisAngle(up,ang+(side<0?Math.PI:0)),tint)
           blocks.push([x,z,.075])
           batch.endProp?.(blocks,blocks.length-1)
         }

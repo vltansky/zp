@@ -4,15 +4,13 @@ import {opening,stance} from '../src/boarding.ts'
 import {boardingPoint,exitPath} from '../src/platformAccess.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance,nearest,isDrive,isRail} from '../src/geography.ts'
+import {distance,nearest,isDrive,isRail} from '../src/geography.ts'
 import {footPaths} from '../src/footPaths.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const load=(s:string)=>JSON.parse(readFileSync('data/'+s+'.json','utf8'))
-const city:City={...load('city'),details:load('details'),signals:load('signals'),trees:load('trees')}
-const world=new World(city)
+const {city,world}=surveyWith('details','signals','trees')
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(s=>s.kind==='bus_stop')
 const clear=(p:Point)=>!world.wall(...p,.35)&&!world.wet(...p)&&world.near(...p).edges.every(e=>
   e.r.bridge||!(isDrive(e.r)||isRail(e.r))||distance(p,nearest(...p,e.a,e.b))>=e.r.w/2+.58)

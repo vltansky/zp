@@ -83,7 +83,7 @@ test('room repairs wait for observers and never depend on the traffic host',asyn
   const room=new City(null,{CHAT:'off'})
   const events:{type:string}[]=[]
   const socket={send(raw:string){events.push(JSON.parse(raw))}}
-  const peer={last:Date.now(),damage:true,frames:[],moves:[],hits:[],seq:0}
+  const peer={last:Date.now(),damage:2,frames:[],moves:[],hits:[],seq:0}
   room.peers.set(socket,peer)
   const move=(x:number,seq:number)=>room.receive(socket,JSON.stringify({type:'pose',x,z:6,y:0,yaw:0,model:0,seq,jump:false}))
   move(10,1)
@@ -102,4 +102,103 @@ test('room repairs wait for observers and never depend on the traffic host',asyn
   room.flush()
   assert.equal(events.at(-1)?.type,'repair')
   assert.equal(room.damage.size,0)
+})
+
+test('a falling lamp reaches just the first breakable object and keeps the shelter solid',()=>{
+  const damage=new DamageScene(()=>{}),group=new T.Group(),events:Strike[]=[]
+  const item=(kind:Strike['kind'],x:number,z:number):Prop=>({kind,x,z,y:0,parts:[]})
+  const lamp=item('lamp',0,0),stop=item('shelter',.3,-4),bin=item('bin',0,-6)
+  pageProps.set(group,[lamp,bin,item('table',4,-2),stop,item('window',0,2)])
+  damage.publish=event=>events.push(event)
+  damage.mount(group)
+  assert.equal(damage.strike(lamp,24,0,-1),true)
+  assert.deepEqual(events.map(e=>e.kind),['lamp','shelter'])
+  assert.equal(events[1].via,damageKey(lamp))
+  assert.equal(events[1].power,24*.57)
+  const observer=new DamageScene(()=>{})
+  observer.mount(group)
+  for(const event of events)observer.apply(event,true)
+  assert.equal(stop.down,false)
+  assert.deepEqual(observer.snapshot(),events)
+  assert.equal(bin.down,undefined)
+})
+
+test('server limits a chain to one nearby, weaker hit from its own driver',async()=>{
+  const {City}=await import('../relay/city.js')
+  const room=new City(null,{CHAT:'off'})
+  function join(name:string,damage:number){
+    const received:Strike[]=[]
+    const socket={send(raw:string){received.push(JSON.parse(raw))}}
+    room.peers.set(socket,{name,last:Date.now(),damage,frames:[],moves:[],hits:[],seq:0})
+    const send=(event:unknown)=>room.receive(socket,JSON.stringify(event))
+    for(const seq of [1,2])send({type:'pose',x:seq*2,z:0,y:0,yaw:0,model:1,seq,jump:false})
+    return {received,send}
+  }
+  const a=join('a',2),b=join('b',2),legacy=join('old',1)
+  const root:Strike={...hit,kind:'lamp',angle:0,power:22,x:4,z:0}
+  const child:Strike={...root,kind:'window',z:-4,via:damageKey(root),power:22*.57}
+  a.send(root)
+  b.send(child)
+  a.send({...child,x:42})
+  a.send({...child,power:18})
+  a.send({...child,z:3})
+  assert.equal(room.damage.size,1)
+  a.send(child)
+  a.send({...child,z:-6})
+  assert.equal(room.damage.size,2)
+  assert.deepEqual(legacy.received,[root])
+  assert.deepEqual(b.received.at(-1),child)
+  const state=room.damage.get(damageKey(child))
+  state.start-=301000
+  room.ticks=19;room.flush()
+  assert.equal(state.hit.work,undefined)
+  for(const peer of room.peers.values())peer.pose.x=150
+  room.ticks=39;room.flush()
+  assert.equal(state.hit.work,'up')
+  for(const peer of room.peers.values())peer.pose.x=4
+  a.send({...child,work:'folded',via:undefined})
+  assert.equal(room.damage.get(damageKey(child)).hit.work,'folded')
+  assert.equal(room.damage.get(damageKey(child)).start,state.start)
+})
+
+test('facade effects and obstacles survive reloading without a second animation',()=>{
+  const damage=new DamageScene(()=>{}),group=new T.Group()
+  damage.scene=new T.Scene()
+  const bay:Prop={kind:'window',x:12,z:6,y:1,front:{angle:0,width:2,height:2},parts:[]}
+  pageProps.set(group,[bay])
+  const leave=damage.mount(group)
+  assert.equal(damage.surfaceAt(11.7,6.8,1),bay)
+  assert.equal(damage.surfaceAt(14,6.8,1),undefined)
+  assert.equal(damage.strike(bay,5,0,-1),false)
+  assert.equal(mode('window',5),'bend')
+  assert.equal(damage.strike(bay,13,0,-1),false)
+  assert.equal(damage.scene.children.length,1)
+  leave()
+  assert.equal(damage.scene.children.length,0)
+  damage.mount(group)
+  assert.equal(damage.scene.children.length,1)
+  damage.reset()
+  assert.equal(damage.scene.children.length,0)
+})
+
+test('hard impacts release only loose objects and reset all instance transforms',()=>{
+  const loose=new Set(['billboard','stall','table'])
+  for(const kind of ['billboard','stall','table','signal','shelter','kiosk','branch','gate','window'] as const){
+    const p:Prop={x:0,y:0,z:0,kind,parts:[]},mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1)
+    const original=new T.Matrix4().makeTranslation(0,3,1)
+    mesh.setMatrixAt(0,original)
+    bind(p,mesh,0,false)
+    const group=new T.Group(),scene=new DamageScene(()=>{})
+    pageProps.set(group,[p])
+    scene.mount(group)
+    assert.ok(scene.apply({...hit,x:0,z:0,kind,power:24},true))
+    assert.equal(p.down,loose.has(kind),kind)
+    const matrix=new T.Matrix4()
+    mesh.getMatrixAt(0,matrix)
+    assert.ok(matrix.elements.every(Number.isFinite))
+    scene.reset()
+    mesh.getMatrixAt(0,matrix)
+    assert.ok(matrix.equals(original))
+    assert.equal(p.down,false)
+  }
 })

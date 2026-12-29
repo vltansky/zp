@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {beds,pavedAtPoliak} from '../src/aprilPlan.ts'
-import {World,distance,inside,isDrive,nearest} from '../src/geography.ts'
+import {distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {givers} from '../src/games/givers.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {loadsAtOnce} from '../src/launchPolicy.ts'
 import {outward,ringAt,rings,spot,step} from '../src/portal/plan.ts'
 import {readArrival,safeUrl,throughPortal,travelUrl,wayBack} from '../src/portal/protocol.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')} as City)
+const world=surveyWith('details','signals','trees').world
 const obstacle=buildLandmarkObstacles(world.city)
 const solid=(x:number,z:number,r=.34)=>world.wall(x,z,r)||!!obstacle(x,z,r,world.ground(x,z))
 const towns=[{name:'Warsaw',url:'https://warsaw.example',image:'w'},{name:'Vienna',url:'https://vienna.example/walk/',image:'v'}]

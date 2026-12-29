@@ -6,7 +6,7 @@ import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
 import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
-import {carErrors,scheduleLod} from './vehicleLod.ts'
+import {carErrors,farthest,scheduleLod} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {rewear,uploadFrom0} from './instanceTint.ts'
 import {atRest} from './restPose.ts'
@@ -257,8 +257,19 @@ function bakePart(source:T.BufferGeometry,matrix:T.Matrix4,forceIndex:boolean){
 }
 type Wheel={hub:T.Vector3;box:T.Box3;disc:T.Matrix4;spin:T.Matrix4}
 type RigidItem={geometry:T.BufferGeometry;matrix:T.Matrix4}
-type RigidBin={material:T.Material;solid:boolean;paint:boolean;items:RigidItem[]}
+type RigidBin={material:T.Material;solid:boolean;paint:boolean;maxTier:number;items:RigidItem[]}
 type OccSync={merged:T.BufferAttribute;sources:{attr:T.BufferAttribute;offset:number;version:number}[]}
+// Sub-pixel details (plates, interior, driver, tiny wheel caps and lamp trims)
+// add draw calls and triangles without affecting silhouette past tier 1 (>32 m
+// moving, >22 m parked).
+const farDropMats=new Set(['Details_Transparent','wheel.0','Material.001','door_lf_dam.5',
+  'Backlight','Stoplight','Hazard','HazardGlass','material_13','material_22'])
+function partMaxTier(o:T.Mesh,m:T.MeshStandardMaterial,wheel:boolean,tinted:boolean){
+  if(o.name==='Plate'||o.name==='Driver'||/interior/i.test(m.name))return 1
+  if(wheel&&o.geometry.boundingSphere!.radius<.12)return 1
+  if(!tinted&&farDropMats.has(m.name))return 1
+  return farthest
+}
 // The player's car can be out on the street by now. Its place there must not
 // get into the shape that traffic draws: bodies would fly off, see restPose.ts.
 export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
@@ -269,24 +280,25 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   if(car.name==='Skoda Octavia'){
     // Keep the rider separate from passengers in the bus instance pool.
     const seated=new T.Mesh(driver.clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))
+    seated.name='Driver'
     seated.rotation.y=Math.PI/2
     seated.scale.setScalar(.87)
     seated.position.set(-.35,.55,.06)
     car.add(seated)
   }
   car.updateMatrixWorld(true)
-  const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;wheel?:Wheel;paint:boolean}[]=[]
+  const parts:{tiers:T.InstancedMesh[];matrix:T.Matrix4;wheel?:Wheel;paint:boolean;maxTier:number}[]=[]
   // Tyre, rim and hub meshes that share an axle centre form one wheel.
   const wheels=new Map<string,Wheel>()
-  const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[]}[]=[]
+  const hull:HullPart[]=[],sources:{geometry:T.BufferGeometry;material:T.Material;solid:boolean;tiers:T.InstancedMesh[];maxTier:number}[]=[]
   const rigidBins=new Map<string,RigidBin>()
   const occSyncs:OccSync[]=[]
-  const addPart=(geometry:T.BufferGeometry,material:T.Material,solid:boolean,matrix:T.Matrix4,paint:boolean,wheel?:Wheel)=>{
+  const addPart=(geometry:T.BufferGeometry,material:T.Material,solid:boolean,matrix:T.Matrix4,paint:boolean,maxTier:number,wheel?:Wheel)=>{
     const batch=pool(geometry,material,4,false,solid)
     batch.name=car.name
     const tiers=carErrors.map(()=>batch)
-    sources.push({geometry,material,solid,tiers})
-    parts.push({tiers,matrix,wheel,paint})
+    sources.push({geometry,material,solid,tiers,maxTier})
+    parts.push({tiers,matrix,wheel,paint,maxTier})
   }
   car.traverse(o=>{
     if(!(o instanceof T.Mesh))return
@@ -318,6 +330,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       if(node.name.startsWith('Wheel'))pivot=node
     }
     const hub=pivot?.getWorldPosition(new T.Vector3())
+    const maxTier=partMaxTier(o,material,Boolean(hub),tinted)
     let wheel:Wheel|undefined
     if(hub){
       const key=hub.toArray().map(n=>n.toFixed(2)).join()
@@ -325,26 +338,26 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       if(!wheel)wheels.set(key,wheel={hub,box:new T.Box3(),disc:new T.Matrix4(),spin:new T.Matrix4()})
       o.geometry.computeBoundingBox()
       wheel.box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
-      addPart(o.geometry,material,solid,o.matrixWorld.clone(),tinted,wheel)
+      addPart(o.geometry,material,solid,o.matrixWorld.clone(),tinted,maxTier,wheel)
       return
     }
     // Coated shaders read local `position` as `bodyPos`; avoid baking non-identity transforms.
     const coated=Boolean(material.defines&&'USE_CLEARCOAT' in material.defines)
     const matrix=o.matrixWorld.clone()
     if(Array.isArray(o.material)||matrix.determinant()<=0||(coated&&!isIdentity(matrix))){
-      addPart(o.geometry,material,solid,matrix,tinted)
+      addPart(o.geometry,material,solid,matrix,tinted,maxTier)
       return
     }
-    const key=`${materialKey(material)}|${solid?1:0}|${tinted?1:0}|${attrLayout(o.geometry)}`
+    const key=`${materialKey(material)}|${solid?1:0}|${tinted?1:0}|${maxTier}|${attrLayout(o.geometry)}`
     let bin=rigidBins.get(key)
-    if(!bin)rigidBins.set(key,bin={material,solid,paint:tinted,items:[]})
+    if(!bin)rigidBins.set(key,bin={material,solid,paint:tinted,maxTier,items:[]})
     bin.items.push({geometry:o.geometry,matrix})
   })
   const occDone=Boolean((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)
   for(const bin of rigidBins.values()){
     if(bin.items.length===1){
       const {geometry,matrix}=bin.items[0]
-      addPart(geometry,bin.material,bin.solid,matrix,bin.paint)
+      addPart(geometry,bin.material,bin.solid,matrix,bin.paint,bin.maxTier)
       continue
     }
     const forceIndex=bin.items.some(it=>it.geometry.index!==null)
@@ -352,7 +365,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     const merged=mergeGeometries(baked,false)
     for(const g of baked)g.dispose()
     if(!merged){
-      for(const {geometry,matrix} of bin.items)addPart(geometry,bin.material,bin.solid,matrix,bin.paint)
+      for(const {geometry,matrix} of bin.items)addPart(geometry,bin.material,bin.solid,matrix,bin.paint,bin.maxTier)
       continue
     }
     merged.computeBoundingSphere()
@@ -369,7 +382,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       }
       if(occSources.length)occSyncs.push({merged:mergedOcc,sources:occSources})
     }
-    addPart(merged,bin.material,bin.solid,new T.Matrix4(),bin.paint)
+    addPart(merged,bin.material,bin.solid,new T.Matrix4(),bin.paint,bin.maxTier)
   }
   const wheelList=[...wheels.values()]
   for(const {hub,box,disc} of wheelList){
@@ -387,7 +400,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   // simplifier has compiled. A model made for the player's close look gives
   // `near`, the error in metres that is enough beside it in the next lane.
   const errors=[car.userData.near??0,...carErrors.slice(1)] as number[]
-  for(const {geometry,material,solid,tiers} of sources)for(let t=errors[0]?0:1;t<tiers.length;t++)scheduleLod(geometry,errors[t],g=>{
+  for(const {geometry,material,solid,tiers,maxTier} of sources)for(let t=errors[0]?0:1;t<=maxTier;t++)scheduleLod(geometry,errors[t],g=>{
     if(g!==geometry)(tiers[t]=pool(g,material,4,false,solid)).name=car.name
   })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
@@ -418,7 +431,8 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       }
       spin.premultiply(shift.makeTranslation(hub.x,hub.y+Math.sign(hub.x*hub.z)*twist,hub.z)).multiply(shift.makeTranslation(-hub.x,-hub.y,-hub.z))
     }
-    for(const {tiers,matrix,wheel,paint} of parts){
+    for(const {tiers,matrix,wheel,paint,maxTier} of parts){
+      if(tier>maxTier)continue
       local.copy(matrix)
       if(wheel)local.premultiply(wheel.spin)
       stage(tiers[tier],local.premultiply(align).premultiply(pose),paint?color:white)

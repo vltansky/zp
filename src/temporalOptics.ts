@@ -1,3 +1,4 @@
+import {VehicleMotion,vehicleReprojection} from './vehicleMotion.ts'
 import * as T from 'three'
 
 export const fullscreenVertex=`
@@ -9,41 +10,59 @@ void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}
 export const reprojection=`
 uniform mat4 previousView,previousProjection;
 uniform vec2 jitterUV;
+${vehicleReprojection}
 vec3 reproject(vec3 p,bool sky){
-  vec3 old=(previousView*vec4(p,sky?0.:1.)).xyz;
+  vec3 old=sky?mat3(previousView)*p:previousPoint(p);
   vec4 clip=previousProjection*vec4(old,1.);
   return vec3(clip.xy/max(clip.w,1e-5)*.5+.5,-old.z);
+}
+`
+
+// A subpixel feature can cover one pixel for a single frame during a pan.
+// Attenuate only strong outliers beyond all four neighbours. A continuous
+// line has support along its axis and keeps its contrast. Reuse the same
+// bounds for history clipping on high quality.
+export const pixelResolve=`
+vec3 resolvePixel(vec3 color,out vec3 lo,out vec3 hi){
+  vec2 d=1./size;
+  vec3 l=texture2D(image,st-vec2(d.x,0.)).rgb;
+  vec3 r=texture2D(image,st+vec2(d.x,0.)).rgb;
+  vec3 u=texture2D(image,st+vec2(0.,d.y)).rgb;
+  vec3 b=texture2D(image,st-vec2(0.,d.y)).rgb;
+  lo=min(min(l,r),min(u,b));
+  hi=max(max(l,r),max(u,b));
+  vec3 bounded=clamp(color,lo,hi);
+  const vec3 luma=vec3(.25,.5,.25);
+  float gap=abs(dot(color-bounded,luma));
+  float scale=.12+dot(max(color,bounded),luma);
+  return mix(color,bounded,.45*smoothstep(.12,.5,gap/scale));
 }
 `
 
 export const accumulate=`
 uniform sampler2D history;
 uniform bool historyValid;
-vec4 accumulateHDR(vec3 color,vec3 p,float depth,float surface){
+vec4 accumulateHDR(vec3 color,vec3 p,float depth,float surface,vec3 lo,vec3 hi){
   bool sky=depth>.9999998;
   float encoded=sky?0.:log2(1.-p.z);
   vec4 current=vec4(color,encoded);
   // Water and wet reflections depend on rays in the current frame.
   if(!historyValid||surface<.99||surface>1.94)return current;
   vec3 old=reproject(p,sky);
-  vec2 border=min(old.xy,1.-old.xy)*size;
+  // History is resolved at pixel centres. Remove the current lens jitter
+  // before sampling, or a slow pan jumps between adjacent history texels.
+  vec2 uv=old.xy-jitterUV;
+  vec2 border=min(uv,1.-uv)*size;
   if(old.z<=0.||min(border.x,border.y)<1.)return current;
-  // Snap the history read to a texel. Linear filtering the floating-point
-  // history on every jittered frame repeatedly blurs already-resolved detail.
-  vec4 prior=texture2D(history,(floor(old.xy*size)+.5)/size);
+  vec4 prior=texture2D(history,uv);
   float expected=sky?0.:log2(1.+old.z);
-  float velocity=length((old.xy-st-jitterUV)*size);
+  float velocity=length((uv-st)*size);
   bool sameSurface=abs(prior.a-expected)<=.020&&sky==(prior.a==0.);
   if(!sameSurface&&velocity>.55)return current;
   // Limit history to the current pixel footprint. The colour test handles
   // moving actors and lighting changes for which camera reprojection is invalid.
-  vec3 lo=color,hi=color;
-  for(int i=0;i<4;i++){
-    vec2 axis=i<2?vec2(1.,0.):vec2(0.,1.);
-    vec3 neighbor=texture2D(image,st+axis*(i%2==0?1.:-1.)/size).rgb;
-    lo=min(lo,neighbor);
-    hi=max(hi,neighbor);
-  }
+  lo=min(lo,color);
+  hi=max(hi,color);
   vec3 margin=.018+.045*max(color,vec3(0.));
   vec3 delta=abs(prior.rgb-color);
   float contrast=max(delta.r,max(delta.g,delta.b))/(.16+max(color.r,max(color.g,color.b)));
@@ -131,6 +150,7 @@ export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolea
 // Render history is owned by the full city camera. Startup, probe and
 // shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.
 export function temporalOptics(cam:T.PerspectiveCamera){
+  const motion=new VehicleMotion()
   const buffer=()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   let read=buffer(),write=buffer(),key='',sequence=0
   const previousProjection=new T.Matrix4(),lastView=new T.Matrix4(),currentProjection=new T.Matrix4()
@@ -150,6 +170,7 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     cam.updateMatrixWorld()
     currentProjection.copy(cam.projectionMatrix)
     previousView.multiplyMatrices(lastView,cam.matrixWorld)
+    motion.prepare(cam.matrixWorld,lastView)
     const relative=previousView.elements
     const moved=Math.hypot(relative[12],relative[13],relative[14])
     // Cuts and long frames cannot produce useful velocity. Never reuse
@@ -178,6 +199,6 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     write=old
     sequence++
   }
-  return {begin,end,reset,uniforms:{previousProjection:{value:previousProjection},previousView:{value:previousView},
+  return {begin,end,reset,motion,uniforms:{...motion.uniforms,previousProjection:{value:previousProjection},previousView:{value:previousView},
     jitterUV:{value:jitterUV},historyValid,history,resolved,shutterFraction}}
 }

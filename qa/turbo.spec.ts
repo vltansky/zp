@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {start} from '../src/games/taxi.ts'
 import {Turbo,rides} from '../src/games/turbo.ts'
 import {length,route} from '../src/games/route.ts'
 import {roadPilot} from './gamePilots.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('turbo fares, combos, expiry and the return loop',()=>{
   const t=new Turbo(rides.map(()=>500))
@@ -38,7 +38,7 @@ test('turbo fares, combos, expiry and the return loop',()=>{
 })
 
 test('every turbo fare and transfer is reachable by car',()=>{
-  const world=new World(packedCity()),p=new Player(world),dt=1/60
+  const world=packedWorld.world,p=new Player(world),dt=1/60
   const t=new Turbo(rides.map(c=>length(route(world,c.from,c.to)!)))
   p.place({id:'game',name:'',current:'',note:'',p:start,target:t.target})
   assert.ok(p.toggle('opening'))

@@ -1,9 +1,24 @@
 import {clamp} from './geography.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
+import {asphaltRepairs} from './roadFinish.ts'
 import {avenueWear,bowls,depression} from './yardWear.ts'
 import type {Road} from './types.ts'
 
-function settlement(cuts:NonNullable<ReturnType<typeof avenueWear>>['cuts'],x:number,z:number){
+// The side streets use the same deterministic repair outlines as the
+// asphalt texture. Only a transverse trench spans both wheel paths.
+type Cuts=NonNullable<ReturnType<typeof avenueWear>>['cuts']
+const repairs=new WeakMap<Road,Cuts>()
+function localCuts(road:Road){
+  const known=repairs.get(road)
+  if(known)return known
+  const cuts:Cuts=[]
+  asphaltRepairs(road,({kind,x,z,angle,length,width,seed})=>{
+    if(kind==='cut')cuts.push({x,z,u:Math.cos(angle),v:Math.sin(angle),length,width,depth:.007+.012*seed/4294967296})
+  })
+  repairs.set(road,cuts)
+  return cuts
+}
+function settlement(cuts:Cuts,x:number,z:number){
   for(const m of cuts){
     const dx=x-m.x,dz=z-m.z
     const t=Math.abs(dx*m.u+dz*m.v)*2/m.length
@@ -74,7 +89,7 @@ export class Suspension{
       this.reset()
       this.model=model
     }
-    const avenue=road&&avenueWear(road),cuts=avenue?.cuts
+    const avenue=road&&avenueWear(road),cuts=avenue?.cuts??(road?.p&&localCuts(road))
     const holes=avenue?.holes??(road?.type==='service'&&road.w<5.4?bowls(road):undefined)
     const distance=Math.hypot(dx,dz),reach=3+distance
     if(!this.rest&&!cuts?.some(m=>Math.hypot(m.x-x,m.z-z)<reach+m.width/2)

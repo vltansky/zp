@@ -10,7 +10,7 @@ interface Busy{a:Point;b:Point;level:number;
   // Metres from the line that stay fully busy, then where it has faded out.
   full:number;fade:number}
 // From Металургів to площа Фестивальна.
-const center:[from:number,to:number]=[-150,2420]
+const center:[from:number,to:number]=[-150,2570]
 const station:Point=[5700,6110]
 const grid=24
 const plans=new WeakMap<World,{busy:Busy[];known:Map<number,number>}>()

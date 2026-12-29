@@ -4,9 +4,12 @@ import {nearbySwing,swingExit,type SwingSeat} from './swing.ts'
 import {cushion} from './cafeTable.ts'
 import {leads} from './arrivalSpot.ts'
 import {club,clubClear} from './rossiyaPlan.ts'
-import {advance,type Impact,type Target} from './impact.ts'
+import {settle,tip,type CrashRoll} from './crashRoll.ts'
+import {curbSides} from './pavement.ts'
+import {advance,carProbes,type Impact,type Scrape,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
+import {roadHalfWidth,shoulderGrip} from './shoulderGrip.ts'
 import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
@@ -63,6 +66,10 @@ export class Player extends Handling {
   landed=0
   // The deck of a bridge shaking underfoot, set once a frame by the controls.
   tremor?:Tremor
+  rollHit?:CrashRoll
+  collisionSpin=0
+  lastVehicle?:object
+  scrape?:Scrape
   impactDelay=0
   // The latest hard hit, see impacts() for reading it once.
   impact?:Impact
@@ -76,18 +83,18 @@ export class Player extends Handling {
   }
   targetAt(x:number,z:number):Target|undefined{
     if(!this.vehicleTarget)return
-    for(const d of [0,1.17,-1.17]){
+    for(const d of carProbes){
       const px=x+d*Math.sin(this.yaw),pz=z-d*Math.cos(this.yaw)
       const target=this.vehicleTarget(px,pz,.93)
       if(!target)continue
-      const {push,...body}=target
-      return push?{...body,push:(ix,iz)=>push(ix,iz,px,pz)}:body
+      const {push,mass,vx,vz,hull,strike,metal,axis}=target
+      return {mass,vx,vz,hull,strike,metal,axis,probe:{x:px,z:pz},push:push&&((ix,iz,point)=>push(ix,iz,point?.x??px,point?.z??pz))}
     }
   }
   touch(){
     if(!this.pedestrianContact)return
     let contact=false
-    for(const d of [0,1.17,-1.17]){
+    for(const d of carProbes){
       if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),.93,this.y))contact=true
     }
     if(contact&&!this.touching){this.contacts++;this.speed*=.92;this.side*=.92}
@@ -99,6 +106,7 @@ export class Player extends Handling {
     super.resetHandling()
     this.roadContact.suspension.reset()
     this.bank=undefined;this.sinking=0
+    this.rollHit=undefined;this.collisionSpin=0;this.lastVehicle=this.scrape=undefined
     this.impactDelay=0;this.impact=undefined;this.touching=false
     this.ledge=this.queued=this.landed=0;this.rising=false
     this.onPlay=false
@@ -125,6 +133,7 @@ export class Player extends Handling {
   }
   private rise?:Point
   sit(seat:CafeSeat|SwingSeat){
+    if('table' in seat&&this.damage?.tableDown(seat.table))return false
     if(this.drive||this.trip||this.passage||this.seat||this.roof||this.swim||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]
@@ -228,7 +237,7 @@ export class Player extends Handling {
     }
     if(!driving&&moving&&this.onPlay&&!climb)climb=this.playProbe.reset(this.y-this.world.ground(x,z)+.48)
     const r=driving?.93:.32
-    for(const off of (driving?[0,1.17,-1.17]:[0])){
+    for(const off of (driving?carProbes:[0])){
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
       // A ground obstacle remains solid below a deck. Only the actor
       // sampling the upper surface gets to clear a boulder beneath it.
@@ -345,7 +354,7 @@ export class Player extends Handling {
     this.steer+=(lock-this.steer)*(1-Math.exp(-dt*8))
     this.x=to.x;this.z=to.z;this.y=to.y;this.yaw+=turn
     const {edge,d,cell}=w.street(to.x,to.z,false,true)
-    const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+    const road=edge&&d<=roadHalfWidth(edge)?edge:undefined
     this.roadContact.update(road,!!road||!!cell?.pavedLots?.some(a=>inArea(to.x,to.z,a)),cell,x,z,to.x-x,to.z-z,{
       yaw:this.yaw,world:w,dt,model:this.model,turn
     })
@@ -477,24 +486,58 @@ export class Player extends Handling {
     // Metres covered on foot from solid ground.
     let walked=0
     if(this.drive){
+      if(this.rollHit){
+        const airborne=this.rollHit.air
+        settle(this,dt)
+        if(airborne&&!this.rollHit?.air){
+          this.side*=.72;this.speed*=.86
+          this.roadContact.kick=-3.5;this.roadContact.joints++
+        }
+      }
       const {edge,d,cell}=w.street(this.x,this.z,false,true)
-      const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+      const road=edge&&d<=roadHalfWidth(edge)?edge:undefined
       const paved=!!road||!!cell?.pavedLots?.some(a=>inArea(this.x,this.z,a))
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
       // In the car the fast input is the nitro request, on foot it runs.
-      const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast)
-      // Retain part of the old velocity across a turn. Rear grip recovers
-      // gradually so releasing the handbrake doesn't snap the car straight.
-      const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0
-      this.yaw+=rotation
-      const limit=Math.abs(this.speed)*.68
-      const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(13-11*carry))
-      const dynamic=this.side+dt*lateralForce-this.speed*rotation
-      this.side=clamp(legacy+(dynamic-legacy)*blend,-limit,limit)
-      if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
-      advance(this,dt)
-      if(this.impactDelay>0)this.cancelSlide()
-      if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
+      if(this.rollHit?.air){
+        // Continue collision sweeps without throttle or steering in the air.
+        // Friction from the side and roof touching down bleeds
+        // speed without changing the direction of travel.
+        const drag=Math.exp(-1.35*dt)
+        this.speed*=drag;this.side*=drag
+        advance(this,dt,.45)
+      }else{
+        const shoulder=this.sport?shoulderGrip(w,edge,d,this.x,this.z,this.yaw,this.model,this.speed,paved):undefined
+        const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast,shoulder)
+        // Retain part of the old velocity across a turn. Rear grip recovers
+        // gradually so releasing the handbrake doesn't snap the car straight.
+        const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0
+        this.yaw+=rotation
+        // Let the lateral impulse slide out even when the nose has stopped.
+        const struck=!!this.rollHit||!!this.collisionSpin||this.impactDelay>0&&(this.impact?.kind==='car'||this.impact?.kind==='bus')
+        const limit=Math.max(Math.abs(this.speed)*.68,struck?Math.abs(this.side):0)
+        const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(struck?6:13-11*carry))
+        const dynamic=this.side+dt*lateralForce-this.speed*rotation
+        this.side=clamp(legacy+(dynamic-legacy)*blend,-limit,limit)
+        if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
+        advance(this,dt,grip,s)
+        if(this.impactDelay>0)this.cancelSlide()
+        if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
+        // Only a fast sideways trip over an actual kerb can lever the
+        // wheels up. Ignore road ends, bridge edges and open junctions.
+        if(Math.abs(this.side)>10&&road?.len&&cell&&!road.r.bridge&&d>road.r.w*.5-1.5){
+          const u=(road.b[0]-road.a[0])/road.len,v=(road.b[1]-road.a[1])/road.len
+          const offset=(x0-road.a[0])*(-v)+(z0-road.a[1])*u
+          const along=(x0-road.a[0])*u+(z0-road.a[1])*v
+          const crossing=((this.z-z0)*u-(this.x-x0)*v)*Math.sign(offset)
+          const gap=road.r.w*.5-.75-Math.abs(offset)
+          if(gap>=0&&crossing>gap&&crossing>dt*8&&along>2&&along<road.len-2&&
+            curbSides(road,[x0,z0],cell.edges)[offset>0?1:0]){
+            tip(this,-this.side,13)
+            this.side*=.55
+          }
+        }
+      }
       this.roadContact.update(road,paved,cell,x0,z0,this.x-x0,this.z-z0,{
         yaw:this.yaw,world:w,dt,model:this.model,turn:this.yaw-yaw0
       })

@@ -5,6 +5,8 @@ import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
 import {fuelFixtureBlocked,type FuelCanopy} from './fuelForecourtPlan.ts'
+import type {BoothLook} from './kiosk.ts'
+import type {KioskType} from './kioskTypes.ts'
 import type {Point,StopFeatures} from './types.ts'
 
 export type PlayUnit={
@@ -30,6 +32,10 @@ export interface MapDetail {
   surface?:string
   angle?:number
   area?:number
+  /** Measured sides of a booth. Without them they follow from the area. */
+  size?:{width:number,depth:number}
+  /** A booth read from a photograph: its trade and what differs from that kind. */
+  booth?:{trade:KioskType,look:Partial<BoothLook>}
   fenceType?:string
   material?:string
   height?:number
@@ -37,6 +43,7 @@ export interface MapDetail {
 }
 
 export function kioskSize(r:MapDetail){
+  if(r.size)return r.size
   const area=r.area??8,width=Math.sqrt(area*1.38)
   return {width,depth:area/width}
 }
@@ -133,6 +140,10 @@ export function detailBlocked(r:MapDetail,x:number,z:number,radius:number,play?:
 // piece one drawing owner, even when its collision extends into another tile.
 export function* spans(r:MapDetail):Generator<MapDetail>{
   if(r.kind!=='fence'&&r.kind!=='wall'){yield r;return}
+  // The straight compound boundary cuts through the Elektrychna-1
+  // shelter. Recess the fence behind the pad without opening the yard.
+  if(r.id==='osm/w1552050165#0'&&r.p[5]?.[0]===6483.72&&r.p[6]?.[0]===6318.89)
+    r={...r,p:[...r.p.slice(0,6),[6344.73,-1756.82],[6345.00,-1754.84],[6338.88,-1751.92],[6337.51,-1753.37],...r.p.slice(6)]}
   for(let i=1;i<r.p.length;i++){
     const [x,z]=r.p[i-1],dx=r.p[i][0]-x,dz=r.p[i][1]-z
     const n=Math.ceil(Math.hypot(dx,dz)/24)

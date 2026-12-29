@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coat} from './carFinish.ts'
 import {paneTint} from './cabinDash.ts'
+import {lightBody} from './bounceLight.ts'
 import type {Riders} from './seated.ts'
 
 // Passengers borrow the figure and the clothes of the seated driver.
@@ -38,6 +39,8 @@ export function fillSeats(car:T.Object3D,taken:readonly number[]){
 export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver'|'forward'>){
   const cloth=new T.MeshStandardMaterial({color:0x292b2f,roughness:.85})
   const occupant=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,color:0x999b9e})
+  const trim=new T.MeshStandardMaterial({color:0x6d675d,roughness:.94,side:T.BackSide})
+  for(const m of [cloth,occupant,trim])lightBody(m,'cabin')
   const shoeless=(g:T.BufferGeometry)=>{
     const made=g.clone(),pos=made.getAttribute('position')
     for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
@@ -93,7 +96,7 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
         // Looked after, unlike most of the street: the lacquer still shines.
         shell.material.defines={...shell.material.defines,CAR_AGE:'.1'}
         shell.material.needsUpdate=true
-        const lining=new T.Mesh(shell.geometry,new T.MeshStandardMaterial({color:0x6d675d,roughness:.94,side:T.BackSide}))
+        const lining=new T.Mesh(shell.geometry,trim)
         lining.name='Lining'
         body.add(lining)
         // Boot walls hide the backs of the tail lamps. The floor and the bars

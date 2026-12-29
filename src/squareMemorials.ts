@@ -5,7 +5,7 @@ import type {Site} from './landmarks.ts'
 // would submit 126 full sphere meshes per pass at the arch.
 const perforation=new T.CircleGeometry(.5,8)
 const globe=new T.SphereGeometry(.5,10,7)
-const reflection=new T.SphereGeometry(.5,32,20)
+const reflection=new T.SphereGeometry(.5,24,16)
 const disc=new T.CylinderGeometry(.5,.5,1,64)
 const bell=new T.CylinderGeometry(.23,.5,1,20)
 const slate=0x514947

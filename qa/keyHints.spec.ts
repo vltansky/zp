@@ -25,7 +25,7 @@ test('every key on the line is in the full list',()=>{
   for(const mode of ['foot','car','swim','guest','passenger'] as const)
     for(const key of hintRows(mode,true).flatMap(([k])=>k.split(' ')))assert.ok(listed.has(key),mode+' '+key)
 })
-test('one action key: the list no longer teaches Y, B, U, L or N',()=>{
+test('one action key: the list no longer teaches Y, B, L or N',()=>{
   const keys=bindings.filter(([name])=>name!=='Геймпад').flatMap(([,rows])=>rows.flatMap(([k])=>k.split(/ · | /)))
-  for(const old of ['Y','B','U','L','N'])assert.ok(!keys.includes(old),old)
+  for(const old of ['Y','B','L','N'])assert.ok(!keys.includes(old),old)
 })

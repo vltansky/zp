@@ -1,3 +1,4 @@
+import {shopHour} from '../src/shopHours.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ceilingStrip,fixture,selectPorches,limit} from '../src/porchLights.ts'
@@ -46,4 +47,15 @@ test('a single porch stays bright up close and fades before distant pages unload
   assert.equal(weight(9),1)
   assert.ok(weight(42)>0&&weight(42)<1)
   assert.equal(weight(64),0)
+})
+
+test('a closed shop frees its pavement spill slot for nearby doors',()=>{
+  const source={...fixture(wall,2,2,.28,'box','shop'),halfSpan:2,shopRow:3}
+  const previous=shopHour.value
+  try{
+    shopHour.value=20
+    assert.equal(selectPorches([source],eye).length,1)
+    shopHour.value=22
+    assert.equal(selectPorches([source],eye).length,0)
+  }finally{shopHour.value=previous}
 })

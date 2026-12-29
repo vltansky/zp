@@ -3,19 +3,19 @@ import {trackBed} from './tramPlan.ts'
 import {TramCalls} from './tramCalls.ts'
 import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
 
-// 71-605 (KTM-5) geometry from assets/tram.glb: bogie pivots 7.5 m apart,
-// 15.46 m over the couplers and 2.6 m wide.
-export const bogieBase=7.5
-export const halfLength=7.73
-export const halfWidth=1.3
+// Tatra T3 geometry from assets/tram.glb: bogie pivots 6.4 m apart,
+// 14.6 m over the couplers and 2.5 m wide.
+export const bogieBase=6.4
+export const halfLength=7.3
+export const halfWidth=1.25
 // Service figures for a city tram, not measured on the Zaporizhzhia network.
 // 11 m/s is about 40 km/h. 1.1 m/s² is a smooth service brake, 0.9 m/s² a
 // smooth start; lateral comfort caps curves at about 0.9 m/s².
 const cruise=11,brake=1.1,accel=.9,lateral=.9
-// A tram halts with its front at the stop position, on the bogie 3.98 m behind it.
+// A tram halts with its front at the stop position, on the bogie 4.1 m behind it.
 const nose=halfLength-bogieBase/2
 // Arcade weight against the player's garage cars, as weight() in
-// traffic.ts. A 71-605 is near 20 t; 12 keeps a hard hit visible.
+// traffic.ts. A Tatra T3 is near 17 t; 12 keeps a hard hit visible.
 export const tramWeight=12
 // Brakes on a pushed tram, m/s².
 const hold=1.6

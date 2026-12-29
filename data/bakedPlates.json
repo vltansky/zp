@@ -6,7 +6,7 @@
   "assets/zaz965.glb":"No embedded images; built by data/zaz965.py",
   "assets/vaz2101.glb":"No embedded images",
   "assets/minibuses.glb":"No embedded images; data/prepareMinibuses.mjs drops donor liveries",
-  "assets/tram.glb":"No embedded images; data/prepareTram.mjs keeps only material colours"
+  "assets/tram.glb":"No embedded images; data/makeTram.mjs writes plain material colours"
  },
  "plates":[
   {"asset":"assets/lada2107.glb","image":8,"model":"VAZ-2107","rect":[10,155,70,520],"right":[0,-1],"down":[-1,0],"note":"rear, mirrored UVs; source showed К 611 ХХ 97 RUS"},

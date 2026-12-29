@@ -1,25 +1,35 @@
 import {key,random,type Cell} from './geography.ts'
+import type {Road} from './types.ts'
 import {winter} from './season.ts'
 
 export type Bank={x:number;z:number;dx:number;dz:number;width:number;road:boolean;seed:number}
 const plans=new WeakMap<Cell,Bank[]>()
 export const banksOf=(cell:Cell)=>plans.get(cell)
 
+// Passing cars sweep a busy street clean. What stays is a game choice by road
+// class: a tenth on main streets, about half on the connecting ones.
+export function calm(r:Pick<Road,'type'>){
+  if(/^(trunk|primary|secondary)(_link)?$/.test(r.type))return .1
+  return /^tertiary(_link)?$/.test(r.type)?.5:1
+}
+
 // Only finished near pages publish anchors. Abandoned jobs and later LOD
 // rebuilds must not leave half a street or double its deposits.
 export function poplarPlan(c:Cell,near:boolean){
   if(!near||winter||plans.has(c))return
   const banks:Bank[]=[],roll=random(key(c.i,c.j)^813701)
-  function add(x:number,z:number,u:number,v:number,length:number,width:number,road=false){
-    banks.push({x,z,dx:u*length,dz:v*length,width,road,seed:roll()})
+  function add(x:number,z:number,u:number,v:number,length:number,width:number,road=false,share=1){
+    // Every roll is spent either way, so a quiet street keeps its own piles.
+    const seed=roll()
+    if(seed*97.3%1<share)banks.push({x,z,dx:u*length,dz:v*length,width,road,seed})
   }
   return {
-    kerb(x:number,z:number,dx:number,dz:number,ax:number,az:number){
+    kerb(x:number,z:number,dx:number,dz:number,ax:number,az:number,share=1){
       if(roll()<.065)return
       const len=Math.hypot(dx,dz),u=dx/len,v=dz/len
       const side=Math.sign((ax-x)*-v+(az-z)*u)
       const offset=side*(.135+roll()*.135),along=(roll()-.5)*len*.38
-      add(x-v*offset+u*along,z+u*offset+v*along,u,v,len*(1.02+.49*roll()),.74+roll()*.68,true)
+      add(x-v*offset+u*along,z+u*offset+v*along,u,v,len*(1.02+.49*roll()),.74+roll()*.68,true,share)
     },
     bench(x:number,z:number,a:number){
       if(roll()<.76)add(x,z,Math.cos(a),-Math.sin(a),1.4,.68)

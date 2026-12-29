@@ -3,7 +3,7 @@ import type {Player} from './motion.ts'
 
 const preference='zp-steady-chase'
 export function steadyChase(){
-  try{return localStorage.getItem(preference)==='1'}catch{return false}
+  try{return localStorage.getItem(preference)!=='0'}catch{return true}
 }
 export function saveSteadyChase(steady:boolean){
   try{localStorage.setItem(preference,steady?'1':'0')}catch{/* Session only. */}
@@ -23,6 +23,7 @@ export class SpeedView{
   private yaw=0
   aim=0
   pull=0
+  drop=0
   frame(camera:PerspectiveCamera,p:Player,dt:number,enabled:boolean,reset=false){
     if(!enabled){
       // A jump, photo or cabin view may already own the lens.
@@ -31,7 +32,7 @@ export class SpeedView{
         camera.updateProjectionMatrix()
       }
       this.applied=undefined
-      this.pull=this.aim=0
+      this.pull=this.aim=this.drop=0
       return
     }
     const snap=reset||this.applied===undefined
@@ -56,7 +57,13 @@ export class SpeedView{
     this.load+=(p.dive-this.load)*(1-Math.exp(-dt*3))
     const surge=Math.max(-.42,Math.min(.53,22*p.dive-14*this.load))
     this.pull=surge+.48*boost
-    const fov=this.lens+(78-this.lens)*boost
+    // Use the damped road lens so the horizon stays steady across gear
+    // changes. Ease closer to the road between 70 and 130 km/h.
+    const pace=Math.min(1,Math.max(0,(this.lens-65)/6))
+    const rush=pace*pace*(3-2*pace)
+    this.drop=.20*rush
+    const wide=this.lens+2*rush
+    const fov=wide+(78-wide)*boost
     if(Math.abs(camera.fov-fov)>.005){
       camera.fov=fov
       camera.updateProjectionMatrix()

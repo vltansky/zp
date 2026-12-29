@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
 import {Lap,loop,grid,Records,sampleAt} from '../src/games/timeTrial.ts'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {Race,races,time} from '../src/games/race.ts'
 import {Progress} from '../src/games/progress.ts'
 import {NitroTank} from '../src/nitro.ts'
 import {roadPilot} from './gamePilots.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('countdown, ordered gates, timeout and rivals finishing ahead',()=>{
   const r=new Race(0),g=r.gate
@@ -43,7 +42,7 @@ test('cup records retain the fastest finish and stay separate from the story',()
 })
 
 test('the real car can follow all three courses on the mapped roads',()=>{
-  const world=new World(packedCity())
+  const world=packedWorld.world
   for(const {level} of races){
     const race=new Race(level),p=new Player(world),dt=1/60,g=race.gate
     const {path,laps,weather}=race.course
@@ -107,7 +106,7 @@ test('Myru time trial uses ordered crossings, elapsed time and distance-based sp
 })
 
 test('the quicker Tavria completes a clean Myru lap on the real streets',()=>{
-  const p=new Player(new World(packedCity())),lap=new Lap(),dt=1/60
+  const p=new Player(packedWorld.world),lap=new Lap(),dt=1/60
   Object.assign(p,grid,{drive:true,sport:true,y:p.world.ground(grid.x,grid.z,undefined,true)})
   p.tank.limited=true
   const pilot=roadPilot(p.world,[[grid.x,grid.z],...loop.map(g=>[g.x,g.z] as [number,number]),

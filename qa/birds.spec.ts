@@ -4,13 +4,25 @@ import assert from 'node:assert/strict'
 import {Matrix4,PerspectiveCamera,Vector3,type InstancedMesh} from 'three'
 import {birdShape,shapes,type Species} from '../src/birdModel.ts'
 import {birdPlan,footing,houseAt} from '../src/birdPlan.ts'
-import {Flock,personReach,Soarers} from '../src/birdFlight.ts'
+import {Flock,personReach,Soarers,trafficThreat} from '../src/birdFlight.ts'
 import {Birds} from '../src/birds.ts'
 
 const {world:w}=packedWorld
 const plan=birdPlan(w),all=[...w.cells.values()].flatMap(c=>plan.perchesIn(c.i,c.j))
 const step=1/30
 const sample=<T>(list:T[],n:number)=>list.filter((_,i)=>i%Math.ceil(list.length/n)===0)
+
+test('a moving car scatters pigeons ahead without scaring a flock on the opposite pavement',()=>{
+  const p=all.find(p=>p.species==='pigeon'&&p.count>=13)!,f=new Flock(w,p,()=>true)
+  const car={x:p.x-10,z:p.z,u:1,v:0,speed:14}
+  assert.equal(trafficThreat({...car,u:-1},p.x,p.z),undefined)
+  assert.equal(trafficThreat({...car,speed:0},p.x,p.z),undefined)
+  const passing=trafficThreat({...car,z:p.z+7},p.x,p.z)!
+  f.frame(step,step,[passing])
+  assert.equal(f.mode,'ground')
+  f.frame(step,step*2,[trafficThreat(car,p.x,p.z)!])
+  assert.equal(f.mode,'air')
+})
 
 test('every bird stands on its feet, reaches the ground with its beak and has the wingspan of its species',()=>{
   // Field-guide ranges in metres.

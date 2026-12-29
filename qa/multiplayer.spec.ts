@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {decode,endpoint} from '../src/cityWire.ts'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('every destination and driving mode can be relayed without copying client identity',()=>{
   for(const {p:[x,z]} of city.places)for(const model of [-1,0,1,2,3,4]){
@@ -107,7 +108,7 @@ test('players parked at the shared opening take separate bays on the road',async
   const {Player}=await import('../src/motion.ts')
   const {spawnSlot,spawnSlots,occupied}=await import('../src/spawnSlots.ts')
   const {readFileSync}=await import('node:fs')
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   const p=new Player(world)
   p.place(world.city.places.find(place=>place.id==='april')!)
   assert.ok(p.toggle('opening'))
@@ -250,4 +251,15 @@ test('a nickname is bounded display text, never a guest ID, and respects disable
     room.receive(socket,JSON.stringify({...pose,seq:2,nick:'Я'.repeat(99)}))
     assert.equal(room.peers.get(socket).pose.nick,CHAT==='on'?'Я'.repeat(20):undefined)
   }
+})
+
+test('ordered pongs measure the right ping even across a backlog',async()=>{
+  const {sendBudget}=await import('../src/sendBudget.ts')
+  const b=sendBudget()
+  b.sent(true,100)
+  b.sent(false)
+  b.sent(true,300)
+  assert.equal(b.pong(500),400)
+  assert.equal(b.pong(520),220)
+  assert.equal(b.pong(530),undefined)
 })

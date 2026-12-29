@@ -1,20 +1,18 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {build} from 'esbuild'
 import {distance} from '../src/geography.ts'
 import {lyceumSteps} from '../src/entrances.ts'
 import type {Batches} from '../src/masonry.ts'
 import type {Building} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
 const {world}=surveyWorld
-const bundle=await build({stdin:{contents:`
+const {Face,batches,quarter,buildBuildings,paved}=await importSource(`
   export {Face,batches} from './src/masonry.ts'
   export {quarter} from './src/quarter.ts'
   export {paved} from './src/groundGrid.ts'
-  export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},bundle:true,
-  write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,quarter,buildBuildings,paved}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  export {buildBuildings} from './src/buildings.ts'`)
 
 // Compare the full U plan independently of building tags and renderer profiles.
 function pairedWings({p}:Building){

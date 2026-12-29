@@ -7,17 +7,15 @@ import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {Player} from '../src/motion.ts'
 import {streetPlan} from '../src/streetPlan.ts'
 import {onPaving} from '../src/pavement.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const city:City=read('city')
-city.signals=read('signals')
-city.details=read('details')
+const {city,world}=surveyWith('details','signals')
 // Use the source roads, before World adds its service lane. A new public
 // block walk must join the checks even if the pedestrian graph drops it.
 const roadIds=new Set([31960621,36577543])
 const roads=city.roads.filter(r=>roadIds.has(r.id))
-const world=new World(city)
 const paths=roads.flatMap(r=>[-1,1].map(side=>({r,side,path:blockSidewalk(r,side)})))
 const fixtures=buildLandmarkObstacles(city)
 

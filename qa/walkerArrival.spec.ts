@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World} from '../src/geography.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // A person who materialises on an open street reads as late loading. While the
 // player moves, newcomers may start far away, behind a building or out of view.
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 function covered(a:{x:number;z:number},b:{x:number;z:number},d:number){
   for(let s=5;s<d;s++)if(world.wall(a.x+(b.x-a.x)*s/d,a.z+(b.z-a.z)*s/d,.5))return true
   return false

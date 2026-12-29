@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bodyDust} from './roadDust.ts'
 import {device} from './deviceProfile.ts'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
@@ -245,7 +246,8 @@ function grime(kind:Coat){
       fleck*=fine;
       grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.42'};
       float top=smoothstep(.72,.93,abs(face.y))*smoothstep(.62,.85,bodyPos.y);
-      float dust=top*(.04+.07*blot(bodyPos*3.1));
+      float dust=top*(.04+.07*blot(bodyPos*3.1))*bodyDust;
+      grime*=mix(1.,bodyDust,.65);
       #ifdef USE_MAP
         grime*=.55;dust*=.6;
       #endif
@@ -277,6 +279,7 @@ export function reflectCars(probe:Probe){
       Object.assign(s.uniforms,probe)
       if(kind==='fitting'){livery?.paint(s);fittingShader(s,noise);carShading(s);return}
       s.uniforms.carMetals=metals
+      s.uniforms.bodyDust=s.instancing?{value:1}:bodyDust
       // Arches and panes in the bodyPos frame, measured by fitFinish().
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
       s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
@@ -306,6 +309,7 @@ export function reflectCars(probe:Probe){
         uniform vec4 arches;
         uniform vec2 pane;
         uniform vec3 enamel;
+        uniform float bodyDust;
         uniform vec3 carMetals[4];
       `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
         float enamelled=0.;
@@ -448,9 +452,12 @@ export function reflectCars(probe:Probe){
         // Fresh, clean enamel mirrors the street crisply; film and chalk blur
         // and dull it. The horizon and occlusion fades still apply below.
         float fresh=(1.-worn)*(1.-grime);
-        float gloss=mix(${aged?'.05':'mix(.07,.11,fresh)'}+.09*edge+.4*fresnel,.07+.8*fresnel,windowMask)*(1.-grime)*mix(1.,.75,worn);
+        float paintGloss=${aged?'.115':'mix(.14,.26,fresh)'}+.17*edge+.4*fresnel;
+        // Keep the cabin visible head-on and cap the grazing reflection.
+        float glassGloss=.18+.71*fresnel;
+        float gloss=mix(paintGloss,glassGloss,windowMask)*(1.-grime)*mix(1.,.75,worn);
         if(streetReady>.5){
-          float lod=mix(mix(1.75,1.05,fresh),.55,windowMask);
+          float lod=mix(mix(1.75,.85,fresh),.35,windowMask);
           // Sharp glass takes the full street parallax, blurred paint most of it.
           vec3 pos=carWorld();float parallax=mix(.85,1.,windowMask);
           vec3 reflected=textureLod(streetSky,boxRay(pos,ray,streetCenter,streetBox,parallax),lod).rgb;
@@ -459,7 +466,7 @@ export function reflectCars(probe:Probe){
           reflected=mix(vec3(.85,.95,1.)*luma,reflected,mix(.75,.9,windowMask));
           reflected*=carHorizon(ray)*specOpen;
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
-        }else outgoingLight+=skyTint*.35*coatShare*carHorizon(ray)*specOpen;
+        }else outgoingLight+=skyTint*(.35*coatShare+ambient*.5*gloss)*carHorizon(ray)*specOpen;
         if(windowMask>.5){
           #ifndef OPAQUE
             diffuseColor.a=mix(.52,.91,edge)+.085*step(.9,bodyPos.z);

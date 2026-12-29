@@ -2,19 +2,17 @@ import {directions,routes as lines} from '../src/busRoutes.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
 import {busOffset,through} from '../src/busNetwork.ts'
 import {opening,stance} from '../src/boarding.ts'
 import {boardPlayer,boardable,followService,leaveService} from '../src/passenger.ts'
 import {Player} from '../src/motion.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
-const city:City=read('city')
+const {city,world}=surveyWith('details','signals')
 const stopIds=new Set(city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
 const roads=new Set(lines.flatMap(s=>s.ways))
-const world=new World({...city,details:read('details'),signals:read('signals')})
 const fleet=new Traffic(world),network=fleet.buses
 // Trolleybus-only berths take no passengers (qa/trolleybus.spec.ts).
 const berths=[...network.stops.values()].flat().filter(b=>b.lines.length)
@@ -75,14 +73,15 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[332,109,879])
+  assert.deepEqual([stopIds.size,berths.length,count],[499,118,889])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
   assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','1747386735/93','1026369792/46','1026369792/93']))
   // The ramp from the island now runs toward the roundabout. Neither mapped
   // route from Khortytsia Academy includes the alternative approach via Sichi.
   assert.ok(ends.has('7298412682/38')&&ends.has('7298412682/39'))
-  assert.equal(ends.size,111)
+  assert.equal(berths.find(s=>s.id===1735563374)?.lines.length,1,"Motorobudivnykiv boarding point")
+  assert.equal(ends.size,115)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -101,8 +100,8 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   }
   // Rounded bends split one way into several lanes. Check coverage separately so
   // extra segments cannot mask a road disappearing from the live network.
-  assert.equal(covered.size,331)
-  assert.equal(lanes,2805)
+  assert.equal(covered.size,339)
+  assert.equal(lanes,2876)
   assert.deepEqual([...conflicts],[])
 })
 

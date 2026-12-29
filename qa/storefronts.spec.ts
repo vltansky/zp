@@ -46,12 +46,16 @@ test('Storefronts use mapped names once per building and respect non-commercial 
 test('named retail footprints keep one entrance even without a shop tag',()=>{
   const named=city.buildings.filter(b=>b.type==='retail'&&b.name&&!b.shop)
   // The expansion adds Заводський ринок and Авангард and restores the full Амстор footprint.
-  assert.equal(named.length,19)
+  assert.equal(named.length,25)
+  // A mapped tenant takes priority over the less specific outline.
+  const tenants=new Map([[413658746,4471778489],[476436604,4163211991],
+    [112569922,4550934953],[224730852,2335222341],[224731381,9430357503]])
   for(const b of named){
     const fronts=shopfronts.get(b)
     const signs=[...fronts?.values()??[]].flat()
     assert.equal(signs.length,1,String(b.name))
-    if(b.id===413658746)assert.ok('node' in signs[0].source)
+    const source=signs[0].source
+    if(tenants.has(b.id))assert.equal('node' in source&&source.node,tenants.get(b.id))
     else assert.equal(signs[0].source,b)
     if(b.id===162939766)assert.ok(fronts?.has(b.p[3]),'face the forecourt')
   }
@@ -124,11 +128,34 @@ test('the exhibition entrance faces the forecourt and the hall clears its twelve
   assert.ok(rise*levels>=12)
 })
 
+test('summer storefronts use the occupants before the retail conversions',()=>{
+  const names=new Map([
+    [113194755,'Сільпо'],
+    [119505544,'Сільпо'],
+    [119895677,'Сільпо'],
+    [426201673,'Вина мира'],
+    [426202981,'Оптика'],
+    [112565554,'Чайка'],
+    [154736072,'Альпина'],
+    [375539801,'СемьЯ'],
+    [300539780,'Салон BMW'],
+    [420487094,'ССС'],
+  ])
+  for(const [id,name] of names){
+    const b=city.buildings.find(b=>b.id===id)!
+    const fronts=[...shopfronts.get(b)?.values()??[]].flat()
+    const own=fronts.filter(f=>'id' in f.source&&f.source.id===id)
+    assert.deepEqual(own.map(f=>f.name),[name],String(id))
+    assert.equal(own[0].source.name,name)
+    assert.notEqual(b.name,name)
+  }
+})
+
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
   assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
-    154157904,300628699,311086751,1482253614])
+    154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785])
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{

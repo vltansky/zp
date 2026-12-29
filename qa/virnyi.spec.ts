@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {surveyWorld} from './surveyWorld.ts'
 import {metal17a,virnyiWidth} from '../src/quarter12.ts'
-import {bar,booths,cellar,drop,end,farBooths,passage,stoolOffset,stools} from '../src/virnyiPlan.ts'
+import {bar,booths,cellar,drop,end,farBooths,chairs,passage,stoolOffset,stools} from '../src/virnyiPlan.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
@@ -26,51 +26,55 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   }
   assert.ok(Math.abs(sill-drop-y)<.001)
   assert.ok(blocked(-.75,end-.4))
-  assert.equal(bar.d,(cellar.back+passage.start)/2)
-  assert.equal(bar.x,(cellar.left+cellar.right)/2)
-  assert.ok(blocked(-4.4,8))
-  assert.ok(blocked(-9.6,7.6))
+  // The landing is enclosed on both sides of the doorway. The actual
+  // opening stays clear at player radius, including the step into the hall.
+  for(const side of [-1,1]){
+    assert.ok(blocked(passage.end,bar.d+side*(passage.r+.24),.1))
+    for(let i=0;i<=12;i++)assert.ok(!blocked(-i*.21,bar.d+side*.37))
+  }
+  assert.ok(blocked(0,passage.returnDepth))
+  assert.ok(!blocked(bar.x,bar.d))
+  assert.ok(blocked(bar.x,bar.d+.87))
+  assert.ok(blocked(bar.x,bar.d-.87))
+  assert.ok(blocked(bar.x+bar.width/2-.1,bar.d))
   for(const x of booths)assert.ok(blocked(x,5))
   for(const x of farBooths)assert.ok(blocked(x,11.5))
+  for(const x of chairs)assert.ok(blocked(x,1))
   for(const x of stools)for(const side of [-1,1])assert.ok(blocked(x,bar.d+side*stoolOffset))
-
-  // Walk a complete loop, including the old solid area behind the counter.
-  for(let i=0;i<=86;i++)for(const d of [6.2,9.86]){
-    const s=-i*.1
-    if(s> -1.5&&d<7)continue // stair partition
+  for(const side of [-1,1])assert.ok(blocked(-1.5,bar.d+side*passage.r))
+  for(const [s,d] of [[-11,1.3],[-10.8,3.1],[-11.8,4.63],[-9.5,4],[-9.4,8],[-10.91,4.87],
+    [-11.73,.48],[-12,5.1],[-12,6],[-5,3.1],[-9.6,10]])assert.ok(blocked(s,d),String([s,d]))
+  for(let i=0;i<=58;i++)for(const d of [5.9,10.16]){
+    const s=-2.65-i*.1
     assert.ok(!blocked(s,d),'aisle '+[s,d])
     assert.equal(w.ground(...at(s,d)),y)
   }
-  for(let i=0;i<=30;i++)for(const s of [-8.6,0])
-    assert.ok(!blocked(s,6.86+i*.1),'end '+[s,i])
-  for(let i=0;i<=41;i++){
-    const d=6.2-i*.1
-    assert.ok(!blocked(-6.53,d),'passage '+d)
-    assert.equal(w.ground(...at(-6.53,d)),y)
-  }
-  for(let i=0;i<51;i++)assert.ok(!blocked(-6.53+i*.1,2.1),'lounge '+i)
-  for(const [s,d] of [[-7.2,3.2],[-5.9,3.2],[-8.6,1.3],[-3.62,1],[-4,5.7],[-6.53,.25]])
-    assert.ok(blocked(s,d),String([s,d]))
-
   const player=new Player(w)
-  const origin=at(0,-.93),goal=at(0,7.6)
+  const origin=at(0,-.93),goal=at(0,bar.d)
   player.place({...w.city.places[0],p:origin,target:goal})
   const walk=(direction:number)=>{
-    for(let i=0;i<275;i++)player.tick(1/60,direction,0,false,false,false)
+    for(let i=0;i<289;i++)player.tick(1/60,direction,0,false,false,false)
     for(let i=0;i<60;i++)player.tick(1/60,0,0,false,false,false)
   }
   walk(1)
   assert.ok(Math.hypot(player.x-goal[0],player.z-goal[1])<.05)
   assert.ok(Math.abs(player.y-y)<.01)
   const heading=player.yaw
-  for(const [s,d] of [[0,9.86],[-8.6,9.86],[-8.6,6.2],[-6.53,6.2],[-6.53,2.1],
-    [-2,2.1],[-6.53,2.1],[-6.53,6.2],[-1.38,6.2],[-1.38,7.6],[0,7.6]]){
+  // One unbroken walk from the stairs, through each door, into the
+  // service lane and around both ends. No jump or collision reset.
+  for(const [s,d] of [
+    [-2.65,bar.d],[-2.65,5.9],[-1.51,5.9],[-1.51,2.18],[-8.62,2.18],[-1.51,2.18],
+    [-1.51,5.9],[-10.25,5.9],[-10.25,5.5],[-11.28,5.5],[-10.25,5.5],
+    [-10.25,1.36],[-10.25,3.92],[-11.68,3.92],[-11.68,1.36],[-11.68,3.92],
+    [-10.25,3.92],[-10.25,5.9],[-8.33,5.9],[-8.33,bar.d],[-4.25,bar.d],
+    [-8.33,bar.d],[-8.33,10.16],[-2.65,10.16],[-2.65,bar.d],[0,bar.d]
+  ]){
     const [x,z]=at(s,d)
     player.yaw=Math.atan2(x-player.x,player.z-z)
     for(let i=0;i<300&&Math.hypot(x-player.x,z-player.z)>.12;i++)
       player.tick(1/60,1,0,false,false,false)
     for(let i=0;i<60;i++)player.tick(1/60,0,0,false,false,false)
-    assert.ok(Math.hypot(x-player.x,z-player.z)<.25,'turn at '+[s,d])
+    assert.ok(Math.hypot(x-player.x,z-player.z)<.25,'turn at '+[s,d]+' missed by '+Math.hypot(player.x-x,player.z-z))
     assert.ok(Math.abs(player.y-y)<.01)
   }
   player.yaw=heading

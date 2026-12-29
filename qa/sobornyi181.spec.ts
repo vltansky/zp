@@ -1,17 +1,16 @@
 import {markCell} from '../src/chains.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 import {piers,posts,rails} from '../src/places/entrances/sobornyi181.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {World,buildBuildings}=await importSource(`
   export {World} from './src/geography.ts'
   export {buildBuildings} from './src/buildings.ts'
 `)
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const corner=city.buildings.find(b=>b.id===163557401)!
 const [,[x,z],[a,b]]=corner.p
 const w=Math.hypot(x-a,z-b),u=(x-a)/w,v=(z-b)/w

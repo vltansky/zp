@@ -6,7 +6,7 @@ import {rainBlend} from './rain.ts'
 // Frost makes breath and exhaust visible. One small ring of soft puffs serves
 // the player, the people around and the cars; nothing is allocated per puff.
 const slots=96
-export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch';pace:number;track?:number;sampleY?:()=>number}
+export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch'|'steam';pace:number;track?:number;sampleY?:()=>number}
 
 export class Breath{
   readonly group=new T.Group()
@@ -42,7 +42,11 @@ export class Breath{
         float size=mix(.035,.17,sqrt(max(age,0.)))*push.w/1.5;
         thin=(1.-age)*(1.-age)*smoothstep(0.,.08,age)*smoothstep(.25,.7,length(cameraPosition-at));
         vec2 radius=vec2(size);
-        if(powder>0.){
+        if(powder<0.){
+          // Condensation rises from the lid, then the wind carries it apart.
+          radius*=vec2(1.42,1.9);
+          thin*=.64;
+        }else if(powder>0.){
           at=from.xyz+push.xyz*age;
           if(underRoof(at)||underRoof(from.xyz))return;
           bool low=powder==2.;
@@ -83,10 +87,15 @@ export class Breath{
       this.next.set(m.key,this.seconds+m.pace*(.85+.3*Math.random()))
       const y=m.sampleY?m.sampleY():m.y
       const s=Math.sin(m.yaw),c=-Math.cos(m.yaw),back=m.warm==='exhaust'
-      const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch'
-      for(let k=0;k<(spray?2:back||drift||branch?1:3);k++){
+      const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch',steam=m.warm==='steam'
+      for(let k=0;k<(spray?2:back||drift||branch||steam?1:3);k++){
         const i=this.cursor++%slots,speed=(back?-.7:.42)*(.8+.4*Math.random())
-        this.powder.setX(i,drift?2:spray||branch?1:0)
+        this.powder.setX(i,steam?-1:drift?2:spray||branch?1:0)
+        if(steam){
+          this.from.setXYZW(i,m.x,y,m.z,this.seconds)
+          this.push.setXYZW(i,-.13+Math.random()*.18,.76+Math.random()*.35,.12-Math.random()*.17,2.45)
+          continue
+        }
         if(spray||drift||branch){
           const side=spray?(k?1:-1):0
           this.from.setXYZW(i,m.x-c*(m.track??.7)*side,y,m.z+s*(m.track??.7)*side,this.seconds)

@@ -1,5 +1,5 @@
 import {clamp} from './geography.ts'
-import type {Impact} from './impact.ts'
+import type {Impact,Scrape} from './impact.ts'
 
 // Final drive times gear ratio, folded into crank rpm per m/s. Taken so
 // the upshift points of handling.ts (9, 17, 26 and 38 m/s) land near 4500 rpm.
@@ -12,7 +12,7 @@ export type EngineInput={
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;handbrake?:boolean
   iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
-  impact?:Impact
+  impact?:Impact; scrape?:Scrape
 }
 
 // Broadband tread noise and a higher spray layer. Loose surfaces absorb
@@ -30,6 +30,21 @@ const tread=new Map<string,readonly [level:number,band:number,spray:number]>([
 const profiles=[
   [115,510,.18],[140,660,.12],[165,780,.16],[125,560,.08],[105,880,.32],[98,940,.38]
 ] as const
+
+// Remember a brief lock through release. The first free frame can already
+// have full grip, and a held lever alone is not a recovery.
+export function gripReturn(){
+  let sliding=false
+  return (input:EngineInput,active=input.audible)=>{
+    if(!active||!input.drive||Math.abs(input.speed)<6)sliding=false
+    else if(input.skid>.65)sliding=true
+    else if(sliding&&!input.handbrake&&input.skid<.21){
+      sliding=false
+      return true
+    }
+    return false
+  }
+}
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
@@ -49,14 +64,21 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
   const pull=clamp(Math.sign(speed)*(grade*2.4+.022*acceleration),-.43,.43)
   const effort=blip?.52:shifting?.08:load*(1+pull)
   const coast=shifting?0:(1-load)**2*clamp((rpm-1050)/850,0,1)
-  // Keep the rush growing past motorway speed. Give full throttle more
-  // presence while leaving idle and the torque cut between gears alone.
-  const wind=on?(desktop?1.85*clamp(Math.abs(speed)/46,0,1)**1.45:clamp(Math.abs(speed)/36,0,1)**2):0
+  // A closed cabin muffles the slipstream. Keep it below asphalt tyre noise
+  // even at top speed, with only a small change in tone as speed rises.
+  const airSpeed=on?clamp(Math.abs(speed)/46,0,1):0
+  const wind=(desktop?.0045:.0035)*airSpeed**1.5
   const punch=desktop&&!shifting?1+.24*load:1
+  // Bring out the firing pulses under load. Back off at sustained high
+  // speed, and leave idle, the shift cut and the overrun recording alone.
+  const growl=on&&!shifting?clamp(effort,0,1)*clamp((rpm-1500)/1000,0,1)*(1-.35*airSpeed):0
   const moving=on?clamp(Math.abs(speed)/20,0,1):0
   const [level,band,spray]=tread.get(surface??'')??asphalt
+  const water=wet?1:clamp(wetness,0,1)
+  const loose=spray<.5
+  const brakeBand=loose?230+band*.48+moving*200:620+450*Math.min(Math.abs(speed)/16,1)+water*380
   return {
-    rpm,firing,pipe,air,roughness,coast,wind,
+    rpm,firing,pipe,air,roughness,coast,growl,wind,windBand:420+140*airSpeed,
     // Older dashboards resonate at idle, then settle above 1400 rpm.
     rattle:on?roughness*.089*clamp((1400-rpm)/550,0,1):0,
     level:on?.041+.014*coast+.064*effort*punch+.014*(rpm-idleRpm)/(redline-idleRpm):0,
@@ -64,14 +86,14 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
     intake:on?.012+(.118+.028*high)*effort*punch*Math.min(1,rpm/3000):0,
     roll:level*Math.sqrt(moving),
     rollBand:band+moving*370,
-    spray:.024*spray*moving*(wet?1:clamp(wetness,0,1)),
+    spray:(handbrake?.042:.024)*spray*moving*water,
     // The shared distance counter may advance several times in a slow
     // frame. Do not replay a backlog of knocks on resuming the game.
     knock:joints>lastJoints?(.27+.085*wheelImpact)*Math.sqrt(moving):0,
     // Brake friction is audible even when the tyres have grip.
-    brake:handbrake?.095*Math.sqrt(clamp(moving*2,0,1)):0,
+    brakeBand,brake:handbrake?(loose?.067:.095)*Math.sqrt(clamp(moving*2,0,1)):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
-    squeal:on?.052*clamp(skid,0,1)**1.35:0,
+    squeal:on?.052*(1-.28*water)*clamp(skid,0,1)**1.35:0,
     squealBand:830+1020*clamp(skid,0,1)+430*slip
   }
 }

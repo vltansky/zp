@@ -1,3 +1,5 @@
+import type {WallCache} from './wallCache.ts'
+import type {Bay} from './damageFronts.ts'
 import {clockHands,type ClockAnchor} from './clockHands.ts'
 import * as T from 'three'
 import {clipFacade,facadeBounds} from './facadeRanges.ts'
@@ -21,6 +23,7 @@ type Part={
   tower?:{t:Tower;y:number}
 }
 type Buildings={
+  bays?:Bay[]
   parts:Part[]
   clock?:ClockAnchor
   // Parts before the clock hands. Unpack restores the main-thread child order
@@ -32,10 +35,11 @@ type Buildings={
 
 // The worker owns all arrays until postMessage transfers them. Only geometry
 // crosses the boundary. Shader callbacks and image atlases stay in the renderer.
-export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transferable[],light?:(group:T.Group)=>void,textureSize?:number){
+export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transferable[],light?:(group:T.Group)=>void,textureSize?:number,cache?:WallCache){
   const result:Buildings={parts:[],porches:[]}
   const group=buildBuildings(cell.buildings,world.height,lod,world.doors,result.porches,
-    (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z),textureSize)
+    (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z),textureSize,cache)
+  result.bays=group.userData.bays
   light?.(group)
   group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh))return
@@ -69,8 +73,9 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function* unpackBuildings({parts,shade,clock,clockAt}:Buildings){
+export function* unpackBuildings({bays,parts,shade,clock,clockAt}:Buildings){
   const group=new T.Group(),palette=batches()
+  group.userData.bays=bays
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
   for(const [i,{material,cast,index,attributes,ranges,bounds,box,tower}] of parts.entries()){

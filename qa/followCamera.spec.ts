@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
+import {steadyChase,saveSteadyChase} from '../src/speedView.ts'
 import {Player} from '../src/motion.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 import {rows} from '../src/passageRows.ts'
@@ -213,6 +214,36 @@ test('pothole jolts remain distinct by speed and depth with a steady camera opti
   assert.equal(peak(-3.4,10,true),0)
 })
 
+test('chase defaults to steady and respects an explicit choice',()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const values=new Map<string,string>()
+  try{
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+      getItem:(key:string)=>values.get(key)??null,
+      setItem:(key:string,value:string)=>values.set(key,value)
+    }})
+    assert.equal(steadyChase(),true)
+    for(const steady of [false,true]){
+      saveSteadyChase(steady)
+      assert.equal(steadyChase(),steady)
+    }
+  }finally{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else Reflect.deleteProperty(globalThis,'localStorage')
+  }
+})
+
+test('slowing through 3 m/s during a slide keeps the chase direction continuous',()=>{
+  const {p,cam,follow}=rig()
+  p.side=4
+  p.speed=3.01
+  for(let i=0;i<90;i++)follow(p,false)
+  const before=cam.position.clone()
+  p.speed=2.99
+  follow(p,false)
+  assert.ok(cam.position.distanceTo(before)<.001)
+})
+
 test('steering, speed and nitro keep a fixed chase lens, distance and horizon',()=>{
   for(const still of [false,true]){
     const {p,cam,follow}=rig(still),base=cam.fov
@@ -242,7 +273,7 @@ test('desktop chase widens with road speed and boost, then yields to other lense
   const rest=cam.position.clone()
   assert.equal(cam.fov,60)
   assert.ok(rest.y<2.7)
-  for(const [kmh,lens] of [[50,63],[100,68],[150,73]]){
+  for(const [kmh,lens] of [[50,63],[70,65],[100,69],[130,73],[150,75]]){
     p.speed=kmh/3.6
     for(let i=0;i<100;i++)drive()
     assert.ok(Math.abs(cam.fov-lens)<.01)
@@ -313,6 +344,45 @@ test('desktop camera looks into sustained bends without shifting the car boom or
     p.steer*=-1
     for(let i=0;i<15;i++)step()
     p.view=control.p.view=.3
+    assert.ok(Math.abs(step())<1e-6)
+  }
+})
+
+test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=>{
+  const {cam,p,follow}=rig()
+  const drive=()=>follow(p,false,1/60,false,true)
+  p.speed=70/3.6
+  drive()
+  const y=cam.position.y
+  p.speed=47
+  drive()
+  assert.ok(cam.position.y<=y&&cam.position.y>y-.02)
+  for(let i=0;i<120;i++)drive()
+  assert.ok(Math.abs(cam.position.y-y+.2)<.001)
+  assert.ok(cam.fov<=75)
+  p.rear=true
+  drive()
+  const normal=rig()
+  normal.p.rear=true
+  normal.follow(normal.p,false)
+  assert.equal(cam.position.y,normal.cam.position.y)
+})
+
+test('only dynamic chase banks on handbrake slip and settles on grip recovery',()=>{
+  for(const dynamic of [true,false]){
+    const {p,cam,follow}=rig()
+    cam.rotation.order='YXZ'
+    const step=()=>{follow(p,false,1/60,false,dynamic);return cam.rotation.z}
+    step()
+    Object.assign(p,{handbrake:true,skid:1,side:0})
+    assert.ok(Math.abs(step())<1e-6)
+    p.side=3
+    const entry=step()
+    assert.equal(Math.abs(entry)>.001,dynamic)
+    for(let i=0;i<45;i++)step()
+    Object.assign(p,{handbrake:false,skid:0,side:0})
+    if(dynamic)assert.ok(entry*step()<0)
+    for(let i=0;i<45;i++)step()
     assert.ok(Math.abs(step())<1e-6)
   }
 })

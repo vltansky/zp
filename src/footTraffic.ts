@@ -1,6 +1,6 @@
 import {checkApproach,notice,trafficLook,type Notice} from './trafficLook.ts'
 import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
-import {passing} from './passing.ts'
+import {passing,approach} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {bustle} from './bustle.ts'
 import {giverPosts,givers} from './games/givers.ts'
@@ -22,6 +22,7 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   reaction?:Reaction
   notice?:Notice
+  hurryUntil?:number
   chat?:{partner:number;end:number;turn:number}
   pivot?:Pivot
   // A seller or a customer who stays at one spot.
@@ -69,6 +70,7 @@ export function standing(world:World,post:Post,step:Step={edge:post.edge,at:0,si
 export class FootTraffic{
   seconds=0
   private tick=0
+  private previousSpeed?:number
   people:Person[]=[]
   // People a running game stages itself. The crowd draws them first, but
   // nothing here moves, retires or shares them with other players.
@@ -96,16 +98,19 @@ export class FootTraffic{
   get ground(){return this.world.ground}
   reset(p:Observer){
     this.seconds=0
+    this.previousSpeed=undefined
     for(const w of this.people)if(w.ride?.phase==='approach'||w.ride?.phase==='climb')w.ride.car.service!.entering=undefined
     this.people=[]
     this.populate(p,true)
   }
   private clear(x:number,z:number,who?:Person,edge=who?.edge){
     const step=edge?.crossing?.sample(x,z)
-    const floor=step?.y
-    for(const w of this.people){
-      const dx=x-w.x,dz=z-w.z
-      if(dx*dx+dz*dz<.83**2&&w!==who&&
+    const floor=step?.y,people=this.people
+    for(let i=0,n=people.length;i<n;i++){
+      const w=people[i],dx=x-w.x,dx2=dx*dx
+      if(dx2>=.6889)continue
+      const dz=z-w.z
+      if(dx2+dz*dz<.6889&&w!==who&&
         (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85))return false
     }
     // The mapped entrance occupies a solid surface footprint. Its
@@ -298,6 +303,16 @@ export class FootTraffic{
       break
     }
   }
+  scatter(x:number,y:number,z:number){
+    for(const w of this.people){
+      if(w.post||w.ride||w.reaction||w.edge.crossing||w.edge.access||Math.abs(w.y-y)>2)continue
+      const dx=w.x-x,dz=w.z-z,a=heading(w)
+      if(dx*dx+dz*dz>49)continue
+      if(dx*Math.sin(a)+dz*Math.cos(a)<0)w.sign*=-1
+      w.hurryUntil=this.seconds+2.4
+      w.pause=0;w.waiting=undefined;w.seated=false;w.chat=undefined;w.stop=undefined;w.look=undefined;w.waited=true
+    }
+  }
   horn(p:Observer){
     for(const w of this.people)notice(w,p,this.seconds,true)
   }
@@ -306,10 +321,12 @@ export class FootTraffic{
   }
   obstacle(x:number,z:number,r:number,y?:number){
     // Every car asks this several times per step. Reject by plain distance.
-    const reach=(r+.31)**2
-    for(const w of this.people){
-      const dx=w.x-x,dz=w.z-z
-      if(dx*dx+dz*dz<reach&&w.ride?.phase!=='aboard'&&
+    const reach=(r+.31)**2,people=this.people
+    for(let i=0,n=people.length;i<n;i++){
+      const w=people[i],dx=w.x-x,dx2=dx*dx
+      if(dx2>=reach)continue
+      const dz=w.z-z
+      if(dx2+dz*dz<reach&&w.ride?.phase!=='aboard'&&
         (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))return true
     }
     return false
@@ -379,6 +396,11 @@ export class FootTraffic{
     }
     this.seconds+=dt
     this.observer=p
+    // One sample per frame. The player object mutates in place between
+    // frames, so retain a number and discard it on arrival or leaving a car.
+    const speedNow=p.drive?Math.hypot(p.speed??0,p.side??0):undefined
+    const vehicle=approach(p,speedNow,this.previousSpeed,dt)
+    this.previousSpeed=speedNow
     const cars=this.cars()
     // Passengers still inside stream out with the vehicle.
     // Never reinsert that actor at the old platform as the camera moves.
@@ -501,9 +523,9 @@ export class FootTraffic{
       }else{
         const crossing=w.edge.crossing
         const run=crossing?.run(w.x,w.z)
-        const pace=run?run.f.tread*(1.6+w.cruise*.44):w.cruise
+        const pace=run?run.f.tread*(1.6+w.cruise*.44):(w.hurryUntil??0)>this.seconds?3.3:w.cruise
         const desired=Math.min(pace,w.speed+dt*2.1)
-        const steer=passing(w,people,p,desired,dt)
+        const steer=passing(w,people,p,desired,dt,vehicle)
         const speed=steer?.speed??desired
         const next=advance(this.world,w,steer?.forward??speed*dt)
         let x=w.x,z=w.z
@@ -517,7 +539,10 @@ export class FootTraffic{
           z-=steer.offset*steer.fx
         }
         const level=crossing?.sample(x,z)
-        if(next&&!this.near(x,z,crossing?level?.y??w.y:undefined)&&this.clear(x,z,w)){
+        // An overhead car must not stop the walker after it was correctly
+        // excluded from the near-miss prediction.
+        const height=crossing?level?.y??w.y:p.drive&&!p.belowStreet?w.y:undefined
+        if(next&&!this.near(x,z,height)&&this.clear(x,z,w)){
           const y=level?.y??this.world.ground(x,z)
           if(Math.abs(y-w.y)<.19){
             // The right ankle rests 3 cm behind the origin. Match that
@@ -527,7 +552,10 @@ export class FootTraffic{
               w.phase=firstStepPhase(w.stride.length)*w.stride.length
               w.starting=true
             }
-            if(steer)w.heading+=steer.turn*(1-Math.exp(-dt*8))
+            // A larger evasive turn replaces the path correction. Adding
+            // both can trip the pivot threshold and freeze a moving walker.
+            if(steer?.evading)w.heading+=(angle+steer.turn)*(1-Math.exp(-dt*17))-turn
+            else if(steer)w.heading+=steer.turn*(1-Math.exp(-dt*8))
             w.edge=next.edge;w.at=next.at;w.sign=next.sign
             w.x=x;w.y=y;w.z=z;w.speed=speed
             w.metres+=speed*dt
@@ -553,7 +581,7 @@ export class FootTraffic{
             if(Math.cos(b-aw)>.5&&(o.x-w.x)*(sw+Math.sin(b))+(o.z-w.z)*(cw+Math.cos(b))>0){queue=true;break}
           }
         }
-        if(!queue&&!w.edge.fromDoor)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
+        if(!queue&&!w.edge.fromDoor&&!steer?.evading)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
       }
       w.speed=0
       w.blend=Math.max(0,w.blend-dt*4)

@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,inArea} from '../src/geography.ts'
+import {inArea} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {primaryShelters} from '../src/edu/alefPrimaryPlan.ts'
 import {isSchool} from '../src/schoolSites.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const id=164367211
 const building=city.buildings.find(b=>b.id===id)!
-const world=new World({...city,details:JSON.parse(readFileSync('data/details.json','utf8'))})
+const world=surveyWith('details').world
 
 test('both Alef sites keep their classroom wings without residential balconies',()=>{
   for(const [way,levels] of [[47497166,3],[164367178,2],[id,2]]){

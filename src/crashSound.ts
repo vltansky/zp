@@ -1,47 +1,48 @@
+import hits from '../assets/body-hits.json' with {type:'json'}
 import {clamp} from './geography.ts'
 import type {Impact} from './impact.ts'
+import {recordingRate,samples} from './recordings.ts'
 
-// Synthesized, with no recording behind it: a low thud from the shell, then
-// loose trim that rattles out. A tram or bus answers lower, a bin or a sign
-// rings higher and lighter.
-const bodies:Record<Impact['kind'],readonly [thud:number,panel:number,weight:number,rattles:number]>={
-  wall:[68,860,1,3],car:[88,1350,.92,4],bus:[56,720,1,4],tram:[50,640,1,4],prop:[128,2150,.55,2]
-}
-export function crashMix({strength,kind}:Pick<Impact,'strength'|'kind'>,random=Math.random){
-  const [thud,panel,weight,rattles]=bodies[kind]
-  const force=weight*Math.sqrt(clamp(strength/20,0,1)),vary=.93+random()*.14
-  return {
-    thud:.34*force,crunch:.3*force,hz:thud*vary,length:.12+.14*force,
-    panel:.13*force,panelHz:panel*vary,
-    // Seconds after the hit, each quieter than the one before.
-    rattles:Array.from({length:rattles},(_,i)=>({after:.05+i*(.055+random()*.03),level:.13*force*.58**i}))
+// Three takes of a real body panel, shared by taps, bumps and hard stops.
+// Keep the last take across intensity changes so a rebound sounds different.
+export function crashMixer(random=Math.random){
+  let last=-1
+  return ({strength,kind,metal}:Impact)=>{
+    const force=clamp(strength/20,0,1)
+    const take=last<0?Math.floor(random()*hits.length):(last+1+Math.floor(random()*(hits.length-1)))%hits.length
+    last=take
+    const heavy=kind==='bus'||kind==='tram',prop=kind==='prop'
+    return {
+      take,
+      level:.22*force**.8*(prop?.55:kind==='car'?.92:1),
+      rate:heavy?.91:prop?metal?1.12:1.06:1,
+      cutoff:strength<7?1250:strength<15?1800:2350,
+      duration:strength<7?.16:strength<15?.23:.31
+    }
   }
 }
 
-type Band={f:BiquadFilterNode;g:GainNode}
-export function crashSound(audio:AudioContext,out:AudioNode,crunch:Band,panel:Band){
+export function crashSound(audio:AudioContext,out:AudioNode){
+  const mix=crashMixer()
+  const clips=hits.map(pcm=>{
+    const data=samples(pcm),clip=audio.createBuffer(1,data.length,recordingRate)
+    clip.getChannelData(0).set(data)
+    return clip
+  })
   return (hit:Impact)=>{
-    const m=crashMix(hit),t=audio.currentTime
-    const body=audio.createOscillator(),swell=audio.createGain()
-    body.frequency.setValueAtTime(m.hz*1.7,t)
-    body.frequency.exponentialRampToValueAtTime(m.hz*.62,t+m.length)
-    swell.gain.setValueAtTime(0,t)
-    swell.gain.linearRampToValueAtTime(m.thud,t+.004)
-    swell.gain.setTargetAtTime(0,t+.012,m.length*.38)
-    body.connect(swell).connect(out)
-    body.onended=()=>swell.disconnect()
-    body.start(t);body.stop(t+m.length*3)
-    crunch.f.frequency.setValueAtTime(m.hz*3.4,t)
-    crunch.g.gain.cancelScheduledValues(t)
-    crunch.g.gain.setTargetAtTime(m.crunch,t,.0015)
-    crunch.g.gain.setTargetAtTime(0,t+.012,m.length*.3)
-    panel.f.frequency.setValueAtTime(m.panelHz,t)
-    panel.g.gain.cancelScheduledValues(t)
-    panel.g.gain.setTargetAtTime(m.panel,t,.001)
-    panel.g.gain.setTargetAtTime(0,t+.007,.012)
-    for(const {after,level} of m.rattles){
-      panel.g.gain.setTargetAtTime(level,t+after,.001)
-      panel.g.gain.setTargetAtTime(0,t+after+.006,.014)
-    }
+    const {take,level,rate,cutoff,duration}=mix(hit),t=audio.currentTime
+    const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+    source.buffer=clips[take]
+    source.playbackRate.value=rate
+    filter.type='lowpass'
+    filter.frequency.value=cutoff
+    filter.Q.value=-3
+    gain.gain.setValueAtTime(level,t)
+    gain.gain.setValueAtTime(level,t+duration-.075)
+    gain.gain.linearRampToValueAtTime(0,t+duration)
+    source.connect(filter).connect(gain).connect(out)
+    source.onended=()=>gain.disconnect()
+    source.start(t)
+    source.stop(t+duration)
   }
 }

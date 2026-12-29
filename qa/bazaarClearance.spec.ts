@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {packedCity} from './packedCity.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {bazaars} from '../src/bazaarGrounds.ts'
 import {drawBazaars,bazaarAisles} from '../src/bazaars.ts'
 import {nearStem} from '../src/stemClearance.ts'
 import type {Batch,Blocker} from '../src/street.ts'
 import type {Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const w=new World(packedCity())
+const w=packedWorld.world
 const cells=new Set<ReturnType<World['near']>>()
 for(const b of bazaars){
   const xs=b.ground.map(p=>p[0]),zs=b.ground.map(p=>p[1])

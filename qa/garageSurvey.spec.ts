@@ -1,19 +1,20 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {clockwise} from '../src/storefronts.ts'
 import {garageBays,garageDoors,garageSections,garageTop} from '../src/garageFronts.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('the complete garage layer has collision, usable gates and finite meshes at each LOD',async()=>{
   const {World,buildBuildings}=await importSource(`
     export {World} from './src/geography.ts'
     export {buildBuildings} from './src/buildings.ts'`)
-  const city:City=packedCity()
-  const world=new World(city)
+  const city:City=packedWorld.city
+  const world=packedWorld.world
   const blocked=(x:number,z:number,r:number)=>world.wall(x,z,r)
   const rows=(world.city as City).buildings.filter(b=>b.type==='garage'||b.type==='garages')
   const survey=rows.filter(b=>b.garageEdges)
@@ -21,7 +22,7 @@ test('the complete garage layer has collision, usable gates and finite meshes at
   assert.equal(survey.length,1025)
   assert.equal(new Set(survey.map(b=>b.id)).size,survey.length)
   // Count source rings too: clipping can split a single OSM way.
-  const source:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const source:City=surveyCity
   const mapped=source.buildings.filter(b=>b.type==='garage'||b.type==='garages')
   const originals=new Set(mapped.map(b=>b.id))
   assert.deepEqual(rows.filter(b=>originals.has(b.id)).map(b=>b.id).sort(),mapped.map(b=>b.id).sort())

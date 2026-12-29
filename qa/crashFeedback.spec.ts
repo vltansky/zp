@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {crashTrauma,followCamera} from '../src/followCamera.ts'
 import {impacts,type Impact} from '../src/impact.ts'
-import {crashMix} from '../src/crashSound.ts'
+import hits from '../assets/body-hits.json' with {type:'json'}
+import {samples,recordingRate} from '../src/recordings.ts'
+import {crashMixer} from '../src/crashSound.ts'
 import {crashHaptics,crashPulse} from '../src/haptics.ts'
 import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
@@ -87,14 +89,30 @@ test('the chase camera shakes within its cap, settles, and stays still under red
   assert.equal(run(30,true).peak,0)
 })
 
-test('the thud grows with the hit, stays below clipping and differs by target',()=>{
-  const at=(strength:number,kind:Impact['kind']='wall')=>crashMix({strength,kind},()=>.5)
-  assert.ok(at(4).thud<at(12).thud&&at(12).thud<at(20).thud)
-  assert.deepEqual(at(20),at(500))
-  assert.ok(at(500).thud+at(500).crunch+at(500).panel<.8)
-  assert.ok(at(10,'bus').hz<at(10).hz&&at(10,'prop').panelHz>at(10,'car').panelHz)
-  const {rattles}=at(15,'car')
-  assert.ok(rattles.every((r,i)=>!i||r.after>rattles[i-1].after&&r.level<rattles[i-1].level))
+test('panel hits grow longer and brighter but stay subdued at full force',()=>{
+  const at=(strength:number,kind:Impact['kind']='wall')=>crashMixer(()=>0)(hit(strength,kind))
+  const tap=at(4),bump=at(11),hard=at(20)
+  assert.equal(at(0).level,0)
+  assert.ok(tap.level<bump.level&&bump.level<hard.level&&hard.level<=.22)
+  assert.ok(tap.duration<bump.duration&&bump.duration<hard.duration)
+  assert.ok(tap.cutoff<bump.cutoff&&bump.cutoff<hard.cutoff)
+  assert.deepEqual(hard,at(500))
+  assert.ok(at(10,'bus').rate<at(10).rate&&at(10,'prop').level<at(10,'car').level)
+})
+
+test('three distinct panel recordings never repeat on successive hits',()=>{
+  assert.equal(new Set(hits).size,3)
+  for(const pcm of hits){
+    const data=samples(pcm)
+    assert.ok(data.length/recordingRate>=.31*1.12)
+    assert.ok(data.slice(0,recordingRate*.04).some(x=>Math.abs(x)>.1))
+  }
+  for(const value of [0,.999]){
+    const mix=crashMixer(()=>value)
+    const takes=[4,4,10,10,20,20].map(s=>mix(hit(s)).take)
+    assert.equal(new Set(takes).size,3)
+    assert.ok(takes.every((n,i)=>hits[n]&&n!==takes[i-1]))
+  }
 })
 
 test('haptics drive the pad and the phone, and do nothing where there is neither',()=>{
@@ -112,4 +130,26 @@ test('haptics drive the pad and the phone, and do nothing where there is neither
   crashHaptics(9,{...pad,vibrationActuator:{playEffect:()=>{throw Error('unsupported')}}},{vibrate:()=>{throw Error('blocked')}})
   crashHaptics(9,undefined,{...phone,userActivation:{hasBeenActive:false}})
   assert.equal(buzz.length,2)
+})
+
+test('vehicle sparks start at the struck bumper even after a rebound and scale with the hit',async()=>{
+  const {driveEffects}=await import('../src/driveEffects.ts')
+  const burst=(speed:number)=>{
+    const p=car(speed),fx=driveEffects(),sign=Math.sign(speed)
+    p.obstacle=(_,z,r)=>-sign*z+r>2.2
+    p.vehicleTarget=(x,z,r)=>p.obstacle(x,z,r)?{mass:1}:undefined
+    fx.update(p,.01,true,false)
+    for(let i=0;i<20&&!p.impact;i++)p.tick(.01,0,0,false,false,false)
+    assert.ok(p.speed*sign<=0)
+    p.z=10
+    fx.update(p,.001,true,false)
+    const g=fx.mesh.geometry,n=g.drawRange.count
+    assert.ok(fx.mesh.visible&&n<=48)
+    for(let i=0;i<n;i++)assert.ok(Math.abs(g.attributes.position.getZ(i)+sign*2.2)<.02)
+    for(let i=0;i<20;i++)fx.update(p,.05,true,false)
+    assert.ok(!fx.mesh.visible)
+    return n
+  }
+  assert.ok(burst(36)>burst(10))
+  burst(-12)
 })

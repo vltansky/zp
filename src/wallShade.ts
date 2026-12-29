@@ -1,3 +1,4 @@
+import type {WallCache} from './wallCache.ts'
 import {ageWall,type Wear} from './residentialWear.ts'
 import type {Point} from './types.ts'
 import {device} from './deviceProfile.ts'
@@ -47,17 +48,20 @@ export class Wall{
   }
   raster(data:Uint8Array,stride:number){
     const {w,h,x,y,scale,length,bottom}=this
-    const unit=1/scale
+    const unit=1/scale,rows=new Float64Array(h)
+    let level=NaN
     for(let i=0;i<w;i++){
       const along=i*unit
       const edge=Math.max(0,Math.min(this.left?along:8,this.right?length-along:8))
       const cornerLight=1-.34/(1+edge*.91+edge*edge*.14)
       const grade=this.base+(this.end-this.base)*along/length
-      for(let j=0,k=y*stride+x+i;j<h;j++,k+=stride){
+      // Level ground shades every column alike.
+      if(i===0||level!==grade)for(let j=0;j<h;j++){
         const up=Math.max(0,bottom+j*unit-grade)
-        const ground=1-.32/(1+up*2.25+up*up*.72)
-        data[k]=Math.round(255*ground*cornerLight)
+        rows[j]=1-.32/(1+up*2.25+up*up*.72)
       }
+      level=grade
+      for(let j=0,k=y*stride+x+i;j<h;j++,k+=stride)data[k]=Math.round(255*rows[j]*cornerLight)
     }
     for(const [cx,base,width,height,depth] of this.ledges){
       const radius=depth*1.91+.105
@@ -94,7 +98,7 @@ export class Facades{
     this.walls.push(wall)
     return wall
   }
-  pack(){
+  pack(cache?:WallCache){
     // Shelf order is stable for equal-height walls. The unused first row
     // supplies a neutral sample for all geometry outside wall charts.
     const walls=this.walls.filter(w=>w.samples.length).sort((a,b)=>(b.top-b.bottom)-(a.top-a.bottom))
@@ -120,13 +124,19 @@ export class Facades{
       if(scale<.1)return
       scale*=.78
     }
-    const data=new Uint8Array(width*height).fill(255)
-    const weather=new Uint8Array(width*height).fill(255)
+    const bake=()=>{
+      const data=new Uint8Array(width*height).fill(255)
+      const weather=new Uint8Array(width*height).fill(255)
+      for(const w of walls){
+        w.raster(data,width)
+        runoff(weather,width,w.x,w.y,w.scale,w.bottom,w.length,w.top,w.ledges)
+        if(w.wear)ageWall(weather,width,w,w.wear)
+      }
+      return {data,weather}
+    }
+    const {data,weather}=cache?cache.layers(walls,width,height,bake):bake()
     const coordinates=new Map<Surface,Float32Array>()
     for(const w of walls){
-      w.raster(data,width)
-      runoff(weather,width,w.x,w.y,w.scale,w.bottom,w.length,w.top,w.ledges)
-      if(w.wear)ageWall(weather,width,w,w.wear)
       for(const [surface,k,x,y] of w.samples){
         let uv=coordinates.get(surface)
         if(!uv){

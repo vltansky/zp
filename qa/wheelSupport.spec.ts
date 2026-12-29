@@ -1,14 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {BufferGeometry,Float32BufferAttribute} from 'three'
-import {World} from '../src/geography.ts'
 import {size,key} from '../src/grid.ts'
 import {terrainStep} from '../src/lawnField.ts'
 import {tyreSurface,WheelSupport,tracks} from '../src/vehiclePose.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('way 539949004 uses the visible road at each tyre and releases the old page',()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   const x=-2730.718681,z=3423.359996,y=world.ground(x,z)
   const i=Math.floor(x/size),j=Math.floor(z/size),n=size/terrainStep+1
   const position=new Float32BufferAttribute(new Float32Array(n*n*3),3)

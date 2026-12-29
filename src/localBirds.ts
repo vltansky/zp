@@ -21,7 +21,7 @@ export const firstSparrow=gull.length+swift.length
 export const takeoffs:{x:number;z:number;count:number}[]=[]
 export const birdActive=(hour:number,rain:boolean)=>!rain&&hour>=5&&hour<21
 
-// The three large Dnipro polygons include the two arms around Khortytsia.
+// The large Dnipro polygons include the two arms around Khortytsia.
 // Test actual water, excluding island holes, small ponds and fountains.
 export function birdHabitat(areas:readonly Area[]){
   const river=areas.filter(a=>a.type==='water'&&Math.abs(a.p.reduce((sum,[x,z],i)=>{

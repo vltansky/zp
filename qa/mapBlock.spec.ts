@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {importSource} from './mount.mjs'
-import {World} from '../src/geography.ts'
 import {size} from '../src/grid.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {packBuildings,groundGrid,mapReach,cellVertices,packMapBuildings,packMapGround,positionScale,span}=await importSource(`
   export {packBuildings} from './src/buildingBuffers.ts'
@@ -13,7 +11,7 @@ const {packBuildings,groundGrid,mapReach,cellVertices,packMapBuildings,packMapGr
   export * from './src/mapBlock.ts'
 `)
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+const world=surveyWorld.world
 // The avenue crossing by the default arrival: slabs, shops, hip roofs.
 const spots=[[-1,-1],[0,0],[4,-3]] as const
 const cellsOf=(bi:number,bj:number)=>[...Array(span*span).keys()].map(n=>world.at(bi*span+n%span,bj*span+Math.floor(n/span)))

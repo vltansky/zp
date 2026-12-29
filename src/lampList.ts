@@ -8,14 +8,14 @@ export function packLamps(lamps:Iterable<Point>){
   // Neighbours next to each other compress better.
   const cell=(v:number)=>Math.floor(v/128)
   const list=[...lamps].sort((a,b)=>cell(a[0])-cell(b[0])||cell(a[1])-cell(b[1])||a[0]-b[0]||a[1]-b[1])
-  const out=new Int16Array(list.length*2)
+  const out=new Int32Array(list.length*2)
   for(const [n,v] of list.flat().entries()){
     out[n]=Math.round(v/unit)
-    if(Math.abs(v)>8190)throw Error('Lamp outside the packed range')
+    if(!Number.isFinite(v)||out[n]!==Math.round(v/unit))throw Error('Lamp outside the packed range')
   }
   return out
 }
-export function unpackLamps(packed:Int16Array){
+export function unpackLamps(packed:Int32Array){
   return Float32Array.from(packed,v=>v*unit)
 }
 

@@ -4,6 +4,7 @@ import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {indexedPayload} from '../indexedPayload.mjs'
+import {cityPayload} from './sharedPayload.ts'
 import {World} from '../src/geography.ts'
 
 const root=resolve(import.meta.dirname,'..')
@@ -57,6 +58,20 @@ test('every texture anisotropy assignment in src/ respects device.anisotropy',()
   assert.deepEqual(bad,[],'clamp texture anisotropy with Math.min(N, device.anisotropy)')
 })
 
+test('vertex data that changes while playing takes a multiple of 4 bytes',()=>{
+  const bytes:Record<string,number>={Int8:1,Uint8:1,Uint8Clamped:1,Int16:2,Uint16:2},bad:string[]=[]
+  let seen=0
+  for(const file of srcFiles)for(const line of read(file).split('\n')){
+    if(!/(Dynamic|Stream)DrawUsage/.test(line))continue
+    for(const [,type,size] of line.matchAll(/new (\w+)Array\(.*?\),(\d+)/g)){
+      seen++
+      if(bytes[type]&&bytes[type]*+size%4)bad.push(`${file}: ${line.trim()}`)
+    }
+  }
+  assert.ok(seen>15)
+  assert.deepEqual(bad,[],'pad itemSize: Mac drivers convert other steps again after every change')
+})
+
 test('no new src/ file adds onBeforeCompile without customProgramCacheKey',()=>{
   const newlyUnkeyed:string[]=[]
   for(const file of srcFiles){
@@ -75,7 +90,7 @@ test('textureCache hashes long URLs so standalone base64 data URIs are not pinne
 })
 
 test('baked World.build clears dead one-shot city fields without mutating caller input',()=>{
-  const raw=JSON.parse(gunzipSync(Buffer.from(indexedPayload(),'base64')).toString())
+  const raw=JSON.parse(gunzipSync(Buffer.from(indexedPayload(cityPayload()),'base64')).toString())
   const originalPages=raw.river.pages.length
   const originalCorners=raw.surveyIndex.geometry.corners.length
   assert.ok(originalPages>100&&originalCorners>1000)

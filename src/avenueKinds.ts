@@ -5,6 +5,7 @@ import {detailFrame,round} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import {shelterSize} from './platforms.ts'
 import {corner,pavilionFrame} from './stopFixtures.ts'
+import {nightPower} from './lampGlow.ts'
 import {trim} from './vaultShelter.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
@@ -32,7 +33,16 @@ function print(i:number){
   g.fillStyle=ink;g.textAlign='center';g.font='bold 22px Arial'
   g.fillText(line,160,40,300)
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
-  return prints[i]=new T.MeshStandardMaterial({map,roughness:.35,emissive:0x222222})
+  // The print is behind glazing. Backlight only the ink and keep the
+  // reflection of the sky and passing lights on the outer surface.
+  const panel=new T.MeshStandardMaterial({map,roughness:.16,envMapIntensity:1.35,emissiveMap:map,emissive:0xfff6e5})
+  panel.customProgramCacheKey=()=>'shelter-lightbox'
+  panel.onBeforeCompile=s=>{
+    s.uniforms.nightPower=nightPower
+    s.fragmentShader='uniform float nightPower;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance*=.025+.58*nightPower;')
+  }
+  return prints[i]=panel
 }
 
 // Small advertising shelter, «вул. Гагаріна» and «площа Свободи», May 2016

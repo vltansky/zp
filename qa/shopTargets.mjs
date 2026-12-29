@@ -1,13 +1,12 @@
 import {cafeFor} from '../src/cafes.ts'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell,markCell} from '../src/chains.ts'
-import {readFile} from 'node:fs/promises'
+import {surveyWorld} from './surveyWorld.ts'
 import {retailStyle} from '../src/retail.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {bookshop,leshchynskyiShops,pliatskyNode,towerRetail} from '../src/avenueEvenPlan.ts'
 
-const city=new World(JSON.parse(await readFile('data/city.json','utf8'))).city
+const {city}=surveyWorld.world
 // OSM has three newer tenants on the two custom towers at Poliak Square.
 // Those panels belong to the period model in april.ts, including the 2015
 // green fascia at 171A. Require its ownership at both distances.

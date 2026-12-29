@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
 import {fountainKind} from '../src/basinPlan.ts'
 import {graniteGrain} from '../src/graniteGrain.ts'
 import {lifeBasin} from '../src/lifePlan.ts'
 import {bowlJets,domeJets,festivalJets,lifeJets,poliakJets,pondJets,pulsing,splashes,upright,waterPath,type Jet} from '../src/sprayPlan.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 test('every mapped fountain resolves to a builder with moving water',()=>{
   const counts:Record<string,number>={}
@@ -18,7 +18,7 @@ test('every mapped fountain resolves to a builder with moving water',()=>{
   }
   // A new OSM fountain must land in a known builder. Update this census
   // together with docs/fountains.md when the slice is re-imported.
-  assert.deepEqual(counts,{bowl:4,festival:1,life:1,mapped:7,cascade:6,pond:2,pinta:1,poliak:2,outlet:1})
+  assert.deepEqual(counts,{bowl:5,festival:1,life:1,mapped:8,cascade:6,pond:2,pinta:1,poliak:2,outlet:1})
 })
 
 test('Fountain of Life arcs leave the rim and land in the water outside the drum',()=>{

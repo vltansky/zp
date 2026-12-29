@@ -1,6 +1,8 @@
+import type {ShoulderGrip} from './shoulderGrip.ts'
 import {Axles} from './axles.ts'
 import {clamp} from './geography.ts'
 import {winter} from './season.ts'
+import {EngineDamage} from './engineDamage.ts'
 import {NitroTank,speedCap,thrust} from './nitro.ts'
 
 // Arcade tuning in garage order. The shorter Tavria responds sooner,
@@ -44,6 +46,7 @@ export class Handling{
   dive=0
   lean=0
   tank=new NitroTank()
+  readonly engineDamage=new EngineDamage()
   private kickTime=0
   private lastGas=0
   private steerRate=0
@@ -63,6 +66,7 @@ export class Handling{
     this.shiftTime=this.shiftDelay=this.shiftDirection=this.slip=this.skid=this.dive=this.lean=this.steerRate=0
     this.braking=this.handbrake=false
     this.tank.reset()
+    this.engineDamage.reset()
   }
   protected cancelSlide(){
     this.axles.yaw=0
@@ -108,12 +112,16 @@ export class Handling{
     }
     return this.speed>0&&!brake&&!holding&&s*lateral>=0?lateral*this.slip*.34:0
   }
-  protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false){
+  protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false,shoulder?:ShoulderGrip){
+    this.engineDamage.step(this.model,dt)
     this.grade=grade
     const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
-    const grip=(wet?slick:1)*(paved?1:.73)
+    const weather=wet?slick:1
+    const grip=weather*(shoulder ? .73+.27*shoulder.firm : paved?1:.73)
+    const powerGrip=shoulder?weather*(.73+.27*(car.rearDrive?shoulder.rear:shoulder.front)):grip
     // Rough ground settles near 60 km/h, about half the paved top speed.
-    const drag=(paved?.62:1.4)+speed**2*(paved?.0036:.012)
+    const drag=shoulder?1.4-.78*shoulder.firm+speed**2*(.012-.0084*shoulder.firm):
+      (paved?.62:1.4)+speed**2*(paved?.0036:.012)
     this.shiftDelay=Math.max(0,this.shiftDelay-dt)
     this.shiftTime=Math.max(0,this.shiftTime-dt)
     // Only holding the opposite pedal requests a gear change. Resuming
@@ -149,8 +157,8 @@ export class Handling{
       const pull=paved?clamp((speed-9)/7,0,1)*clamp((36-speed)/10,0,1):0
       const race=this.sport&&paved
       const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
-      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*car.power*(this.shiftTime?(race?.55:.28):1)
-      this.speed+=dt*(f*torque*Math.sqrt(grip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
+      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*car.power*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
+      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
       if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
@@ -187,11 +195,17 @@ export class Handling{
     const blend=this.sport?clamp((this.speed-13)/4,0,1):0
     let lateralForce=0
     if(blend){
+      // Split the mean grip equally in opposite directions so a front
+      // tyre crossing the verge changes turn-in before the rear follows.
+      const bias=shoulder?(shoulder.front-shoulder.rear)*.135*weather:0
       const axle=this.axles.step(dt,this.speed,this.side,this.steer,car.wheelbase,grip,
-        this.acceleration,pedal,this.slip,yawRate)
+        this.acceleration,pedal,this.slip,yawRate,bias)
       yawRate+=(axle.yaw-yawRate)*blend
       lateralForce=axle.force
     }else this.axles.yaw=yawRate
+    // Uneven service braking pulls toward the firmer side. Cap the assist
+    // at 3.7 degrees per second and leave handbrake slides under driver control.
+    if(shoulder&&stopping&&!brake)yawRate+=.064*shoulder.split*pressure*weather
     // At city speeds the tyres still have spare grip. Carry some
     // sideways velocity through a tight bend before the axles take over.
     const rotation=this.sport&&paved&&this.speed>0?

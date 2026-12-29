@@ -3,7 +3,7 @@ import {avenueHeritage} from '../src/avenueHeritage.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {buildingStyle} from '../src/buildingStyle.ts'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import type {Building} from '../src/types.ts'
 
 const blocks=new Map((city.buildings as Building[]).map(b=>[b.id,b]))

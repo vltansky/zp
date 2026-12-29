@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
 import {importSource} from './mount.mjs'
+import {packedWorld} from './packedWorld.ts'
 
 // Bundle everything together: a second copy of World would seed other WeakMaps.
 const {World,Waterway,Airspace,Helicopter,createCraft,Player,Traffic,buildBuildings,roofTop,roofDeck,onDeck,isDrive,Raycaster,Vector3,Mesh,DoubleSide,MeshBasicMaterial}=await importSource(`
@@ -14,8 +14,8 @@ const {World,Waterway,Airspace,Helicopter,createCraft,Player,Traffic,buildBuildi
   export {buildBuildings} from './src/buildings.ts'
   export {roofTop,roofDeck} from './src/roofTops.ts'
   export {Raycaster,Vector3,Mesh,DoubleSide,MeshBasicMaterial} from 'three'`,{name:'qa-craftLanding'})
-const city=packedCity()
-const w=new World(city),air=new Airspace(new Waterway(w))
+const city=packedWorld.city
+const w=packedWorld.world,air=new Airspace(new Waterway(w))
 type Building=typeof w.city.buildings[number]
 
 function descend(x:number,z:number,y:number,yaw=.7){

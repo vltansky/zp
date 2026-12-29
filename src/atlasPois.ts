@@ -2,6 +2,7 @@ import {cafeFor,cafes} from './cafes.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
 import {gameClubs} from './gameClubs.ts'
 import {atlasMarkets} from './atlasMarkets.ts'
+import {hospitalRow} from './hospitalRow.ts'
 import {coffeeBooth,shawarmaKiosks,universityShawarma} from './kioskTypes.ts'
 import evidence from '../data/atlasPois.json' with {type:'json'}
 import {aprilKiosk} from './aprilPlan.ts'
@@ -115,7 +116,7 @@ export function atlasPois(world:World){
     if(d.kind==='shelter'&&registered&&!stopDetails.some(s=>distance(d.p[0],s.p[0])<32))
       add(d.id,'stop',d.p[0],'Зупинка')
     if(d.kind==='kiosk'&&!handBuiltKiosks.has(d.id)&&(registered||datedKiosks.has(d.id)))
-      add(d.id,'kiosk',d.p[0],d.id===coffeeBooth?'Lavazza':shawarmaKiosks.has(d.id)?'Шаурма':'Кіоск')
+      add(d.id,'kiosk',d.p[0],d.id===coffeeBooth?'Lavazza':shawarmaKiosks.has(d.id)||hospitalRow.get(d.id)?.trade==='shawarma'?'Шаурма':'Кіоск')
   }
   // Both hand-built booths replace registry records at their approaches.
   if(city.buildings.some(b=>b.id===138150860))add('ts/1890','kiosk',kiosk,'Кіоск')

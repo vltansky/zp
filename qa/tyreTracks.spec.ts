@@ -73,3 +73,41 @@ test('dry sliding emits a bounded trail, wet roads suppress it and reduced motio
   for(let i=0;i<12;i++)fx.update(p,.05,true,true)
   assert.ok(!fx.mesh.visible)
 })
+
+test('rain throws bounded spray from the trailing tyres and from nearby passing cars',async()=>{
+  const {driveEffects,exhaustHeat}=await import('../src/driveEffects.ts')
+  const {damp}=await import('../src/wetness.ts')
+  const fx=driveEffects(),g=fx.mesh.geometry,old=damp.value
+  const p={drive:true,x:0,y:0,z:0,model:2,yaw:0,side:0,speed:0,skid:0,poseVersion:0,
+    world:{ground:()=>2,height:()=>2}} as unknown as Player
+  const car={x:4,z:0,u:1,v:0,speed:12,shape:.2} as import('../src/traffic.ts').Motorist
+  try{
+    damp.value=1
+    fx.update(p,.05,true,true)
+    assert.ok(!fx.mesh.visible&&exhaustHeat.w>0&&exhaustHeat.z>1.8)
+    p.speed=20
+    fx.update(p,.05,true,true)
+    assert.equal(exhaustHeat.w,0)
+    assert.equal(g.drawRange.count,2)
+    assert.ok(g.attributes.position.getX(0)<0&&g.attributes.position.getX(1)>0)
+    assert.ok(g.attributes.position.getZ(0)>0&&g.attributes.style.getY(0)>1)
+    p.drive=false;p.poseVersion++
+    fx.update(p,.05,true,true,{cars:[car]})
+    assert.equal(g.drawRange.count,2)
+    assert.ok(g.attributes.position.getY(0)>2)
+    for(let i=0;i<50;i++)fx.update(p,.04,true,true,{cars:[car]})
+    assert.ok(g.drawRange.count<=48)
+    car.x=80
+    for(let i=0;i<10;i++)fx.update(p,.05,true,true,{cars:[car]})
+    assert.ok(!fx.mesh.visible)
+  }finally{damp.value=old}
+})
+
+test('loose surfaces deposit dust faster than asphalt and rain washes it off',async()=>{
+  const {dustLoad}=await import('../src/roadDust.ts')
+  const dry=dustLoad(1,100,'gravel',5,0,0)
+  assert.ok(dry>dustLoad(1,100,'asphalt',5,0,0))
+  assert.equal(dustLoad(dry,100,'earth',5,0,1),dry)
+  assert.ok(dustLoad(dry,0,'gravel',20,1,1)<dry)
+  assert.ok(dustLoad(dry,0,'gravel',100,1,1)>=0)
+})

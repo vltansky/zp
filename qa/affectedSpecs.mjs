@@ -24,7 +24,7 @@ async function imports(specs){
 }
 
 // Changing how specs are chosen, grouped or run can hide a failure in any of them.
-const runner=/^qa\/(?:specs|affectedSpecs|passes|quietReport|\w+\.suite)\.mjs$/
+const runner=/^qa\/(?:specs|affectedSpecs|passes|quietReport|specGroups|sourceHooks|fastMath|\w+\.suite)\.mjs$/
 
 // Direct readers of a qa file that the import graph cannot see: child
 // processes, readFileSync paths, and JSON lists opened by a computed name.

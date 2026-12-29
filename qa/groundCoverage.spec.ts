@@ -27,7 +27,8 @@ const painted=()=>new Canvas(8) as unknown as OffscreenCanvas&Canvas
 // Reading a painted page back on the main thread stalls the drive for tens of
 // milliseconds, so the worker owes every near page its coverage.
 for(const [name,limit] of [['desktop',Infinity],['phone',4]] as const)test('near '+name+' ground leaves the worker with its coverage',()=>{
-  const canvas=painted(),{image,planting}=uploadSize(canvas,0,limit)
+  const canvas=painted(),{image,planting,cover}=uploadSize(canvas,0,limit)
+  assert.deepEqual([...cover!],Array(4).fill(192))
   assert.equal(canvas.reads,1)
   assert.deepEqual([...planting!],Array(16).fill(201))
   assert.equal(image.width,Math.min(8,limit))

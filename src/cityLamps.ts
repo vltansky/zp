@@ -11,7 +11,8 @@ import {resumeLater} from './startupWork.ts'
 // Street pages light their own ground. From the air most of the city lies
 // past them, so one picture holds the lamplight of every street, and one draw
 // shows the lamps themselves.
-const step=device.mobile?8:6
+// The expanded width would exceed 4096 texels at six metres per texel.
+const step=device.mobile?8:7
 const headHeight=8.6
 const unlit=farLamps.lampMap.value
 
@@ -26,7 +27,7 @@ async function lampPositions(world:World){
   const response=await fetch(url,{signal:AbortSignal.timeout(20000)})
   if(!response.ok||!response.body)throw Error('Lamps HTTP '+response.status)
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return unpackLamps(new Int16Array(bytes))
+  return unpackLamps(new Int32Array(bytes))
 }
 
 const vertexShader=bankDepth+`

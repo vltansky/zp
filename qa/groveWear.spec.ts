@@ -1,16 +1,15 @@
-import {packedCity} from './packedCity.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {World,size} from '../src/geography.ts'
 import {besideAvenue} from '../src/avenueTrees.ts'
 import {yardTree} from '../src/doorPlan.ts'
 import {groveWear} from '../src/groveWear.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import type {City} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 
 // Class: surveyed yard crowns by typed avenue homes (docs/places/grove-wear.md).
 // Closed-canopy trees wear the grass to earth; open ones get a lighter scuff.
@@ -34,7 +33,7 @@ function census(world:World){
 }
 
 test('grove wear follows the change from isolated peaks to connected courtyard canopy',()=>{
-  const baseline=census(new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(true,false),'base64')).toString()) as City))
+  const baseline=census(new World(JSON.parse(cityJson(true,false)) as City))
   const current=census(world)
   // The pre-fill survey had about one in five crowns under closed canopy.
   assert.ok(baseline.closed/baseline.yard>.12&&baseline.closed/baseline.yard<.25)

@@ -15,7 +15,7 @@ import {pole,summit} from './unityPlan.ts'
 import {fortressRing} from './labourFortressPlan.ts'
 import {ilyushin} from './labourParkMemory.ts'
 
-const sphere=new T.SphereGeometry(.5,14,10)
+const sphere=new T.SphereGeometry(.5,10,7)
 const stone=new T.DodecahedronGeometry(.55)
 const drum=new T.CylinderGeometry(.5,.5,1,20)
 const sleeve=new T.CylinderGeometry(.42,.57,1,12)

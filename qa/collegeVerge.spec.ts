@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {onPaving,pavement} from '../src/pavement.ts'
 import {collegeVerge,collegeTrees,collegePoint} from '../src/collegeVerge.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('college grass strips flank the portico without planting on the measured sidewalk or roadway',()=>{
-  const w=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const w=surveyWorld.world
   assert.equal(collegeVerge(...collegePoint(0,8)),false)
   assert.equal(collegeTrees.length,8)
   for(const [x,z] of collegeTrees){

@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,inArea,isDrive,isRail,nearest} from '../src/geography.ts'
+import {distance,inArea,isDrive,isRail,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {curbTrade} from '../src/curbPlan.ts'
 import {boards,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
   tallWingId,toyCars,toyTent} from '../src/centre/plan.ts'
 import {banners,beds,buses,dealerId,fuelShopId,priceBoards,ruinWalls} from '../src/centre/worksPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')} as City)
+const world=surveyWith('details','signals','trees').world
 const gap=([x,z]:Point)=>Math.min(...world.near(x,z).edges.filter(e=>(isDrive(e.r)||isRail(e.r))&&!e.r.bridge)
   .map(e=>distance([x,z],nearest(x,z,e.a,e.b))-e.r.w/2))
 const obstacle=buildLandmarkObstacles(world.city)

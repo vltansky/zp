@@ -5,6 +5,8 @@ import {recessedGlass,recessedLights,recessedSun} from './windowRecess.ts'
 import {roomProjection} from './roomLight.ts'
 import {shopAtlas} from './shopAtlas.ts'
 import {shopProjection} from './shopGlass.ts'
+import {trafficGlass} from './trafficGlass.ts'
+import {roomSeconds} from './streetSpill.ts'
 import {shopHour} from './shopHours.ts'
 import * as T from 'three'
 import {leftOut} from './programReady.ts'
@@ -54,9 +56,9 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   const shopRooms={value:displays}
   material.customProgramCacheKey=()=>'window-glass'
   material.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{
+    Object.assign(s.uniforms,trafficGlass,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
-      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,shopHour,roomStrip:{value:rooms}
+      streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,shopHour,roomSeconds,roomStrip:{value:rooms}
     })
     s.vertexShader='attribute vec3 aperture;varying vec4 roomCode;varying vec3 sitePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nfloat inset=step(144.,aperture.y)*step(1.,aperture.x);float hall=step(.5,aperture.x)*step(aperture.x,1.5);roomCode=vec4(aperture.x*(1.-hall),aperture.y-144.*inset,aperture.z,inset-hall);sitePos=(modelMatrix * vec4(position,1.)).xyz;')

@@ -35,6 +35,18 @@ const laterTenants=new Set(dated.later)
 const renamed=new Map(Object.entries(dated.renamed))
 // Yatsenka 2, September 2015. The sale to VARUS came in 2017 (docs/places/billa.md).
 renamed.set('w112577418','BILLA')
+// Summer 2016 outline histories in docs/retail-footprints.md. One of
+// the three supermarkets had already changed hands by the winter cutoff.
+renamed.set('w113194755','Сільпо')
+renamed.set('w119505544','Сільпо')
+renamed.set('w119895677','Сільпо')
+renamed.set('w426201673','Вина мира')
+renamed.set('w426202981','Оптика')
+renamed.set('w112565554','Чайка')
+renamed.set('w154736072','Альпина')
+renamed.set('w375539801','СемьЯ')
+renamed.set('w300539780','Салон BMW')
+renamed.set('w420487094','ССС')
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))

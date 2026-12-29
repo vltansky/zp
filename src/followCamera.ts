@@ -103,8 +103,33 @@ function roadRide(){
   }
 }
 
+// The boom only reads lateral motion. One pulse on breakaway, then a
+// smaller opposite pulse when the tyres catch, even after a long drift.
+function slideRoll(){
+  let direction=0,age=0,peak=0
+  return (p:Player,dt:number,enabled:boolean)=>{
+    if(!enabled||p.speed<6||p.impactDelay){
+      direction=peak=0
+      return 0
+    }
+    if(dt>0){
+      if(!direction&&p.handbrake&&p.skid>.65&&Math.abs(p.side)>.14*p.speed){
+        direction=Math.sign(p.side)
+        peak=.009*direction
+        age=0
+      }else if(direction&&!p.handbrake&&p.skid<.21){
+        peak=-.005*direction
+        direction=0
+        age=0
+      }
+      age+=dt
+    }
+    return age<.36?peak*Math.sin(Math.PI*Math.sqrt(age/.36))**2:0
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
-  const speedView=new SpeedView()
+  const speedView=new SpeedView(),bank=slideRoll()
   const bob=gait(),dip=landingDip(),ride=roadRide(),hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
   let strolling=false,sitting=0
@@ -120,11 +145,13 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     lastReset=p.poseVersion
     if(reset)heading=p.yaw
     else{
-      const drift=p.speed>3?Math.atan2(p.side,p.speed)*.18:0
+      // Fade out slip as the car slows so a slide cannot snap the view near a stop.
+      const drift=Math.atan2(p.side,Math.max(3,p.speed))*.18*clamp((p.speed-3)/5,0,1)
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
     const chase=dynamic&&!still&&!framed&&!minibus&&!p.rear
+    const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
     const hit=hits(p.impact)
@@ -156,7 +183,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const boom=minibus?9.2:6.85+speedView.pull
     const elevation=clamp((chase?.205:.265)-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(minibus?1.9:1.05),p.z)
-    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation),-forwardZ*boom*Math.cos(elevation))
+    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation)-speedView.drop,-forwardZ*boom*Math.cos(elevation))
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.
     const suspension=p.roadContact.suspension
@@ -189,6 +216,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     target.set(anchor.x+forwardX*lookAhead-forwardZ*speedView.aim,
       anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead+forwardX*speedView.aim)
     camera.lookAt(target)
+    if(roll)camera.rotateZ(roll)
     if(crash)jolt(camera,crash*.25,time,struck)
     return length*clear<2.15
   }

@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import type {Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
+const city=surveyCity
 const hit=buildLandmarkObstacles(city)
 test('Festival basin has four solid corners and a free outside walk',()=>{
   const at=(u:number,v:number):Point=>[2128.81+.777*u-.629*v,1343.76+.629*u+.777*v]

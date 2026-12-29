@@ -8,7 +8,8 @@ const mapped=new Map<string,string>([
   ['asphalt','asphalt'],['ground','earth'],['dirt','earth'],['unpaved','earth'],
   ['compacted','compacted'],['sand','sand'],['gravel','gravel'],['rock','gravel'],
   ['paving_stones','pavers'],['pavement_stones','pavers'],['sett','pavers'],['concrete','concrete'],
-  ['concrete:plates','plates']
+  ['concrete:plates','plates'],['concrete:lanes','concrete'],['fine_gravel','gravel'],
+  ['pebblestone','gravel'],['grass','earth'],['earth','earth'],['dirt/sand','sand']
 ])
 
 // The home and school lanes combine measured surfaces in one cross-section.

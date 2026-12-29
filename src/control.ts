@@ -1,4 +1,4 @@
-import {SkippingStone,stoneTarget} from './skippingStone.ts'
+import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
 import {hud,type Hud} from './cityHud.ts'
@@ -95,7 +95,8 @@ const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
-  readonly pebble=new SkippingStone()
+  readonly pebble=new StoneGame()
+  private canSkip=false
   private readonly shown=hudText(el)
   nick=savedNick()
   onNick?:()=>void
@@ -259,13 +260,13 @@ export class Controls{
     <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Перегони й завдання" aria-label="Перегони й завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
-    <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<span>'+fullKeys+'</span>'}</button>
+    <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<kbd>U</kbd>'}<span>На весь екран</span></button>
     <button id="requestHud" title="${this.touch?'Написати нам':'Написати нам (I)'}">${icon('pencil')}<kbd>I</kbd><span>Є ідея<i> чи зауваження</i>?</span></button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
     <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
     <div id="hint"></div>
-    <button id="goal" title="Прибрати позначку" hidden></button><div id="toast" role="status" hidden></div>
+    <button id="goal" title="Прибрати позначку" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${button('Space','jump','Стрибок')}${pedals()}</div>
     <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
@@ -537,9 +538,10 @@ export class Controls{
     // Arrivals leave every menu layer, including the pause menu under the map.
     const arrive=jump
     jump=(p,view)=>{cancelArrival();settings.close();arrive(p,view)}
-    // The corner icon offers fullscreen only where the page can take it,
-    // and steps aside once the game fills the screen. Some browsers fire
-    // the change event late, so the toggle and resizes recheck it too.
+    // The corner button offers fullscreen only where the page can take it,
+    // and steps aside once the game fills the screen, by this button or by
+    // the browser's own shortcut. Some browsers fire the change event late,
+    // so the toggle and resizes recheck it too.
     // A Home Screen launch already hides Safari. Keep the game in the
     // player's orientation across both fullscreen and standalone sessions.
     const installed=matchMedia('(display-mode: standalone)').matches||
@@ -547,11 +549,11 @@ export class Controls{
     const iphone=/iPhone|iPod/.test(navigator.userAgent)&&location.protocol!=='file:'
     const fullBtn=()=>{
       const native=fullscreenSupported(document)
-      el('fullBtn').hidden=!showFullscreenButton(document)
+      el('fullBtn').hidden=!showFullscreenButton(document)||matchMedia('(display-mode: fullscreen)').matches
       el('fullOption').hidden=!native
       el('homeScreen').hidden=!!installed||native||!iphone
     }
-    el('full').onclick=el('fullBtn').onclick=async()=>{
+    const fullscreen=el('full').onclick=el('fullBtn').onclick=async()=>{
       try{
         await toggleFullscreen()
         telemetry?.used('fullscreen')
@@ -951,7 +953,24 @@ export class Controls{
       }
       this.mode()
     }
-    el('sit').onclick=()=>{
+    const skipButton=el('sit')
+    const finishThrow=(id:string|number)=>{
+      if(this.paused||this.photo.active||this.operator){this.pebble.cancel();return}
+      if(this.pebble.finish(player,id,performance.now())===false)this.toast('Поверніться до відкритої води')
+    }
+    skipButton.onpointerdown=e=>{
+      if(!this.canSkip||this.paused||e.button!==0)return
+      skipButton.setPointerCapture(e.pointerId)
+      this.pebble.begin(e.pointerId,performance.now())
+    }
+    skipButton.onpointerup=e=>finishThrow(e.pointerId)
+    skipButton.onlostpointercapture=skipButton.onpointercancel=e=>{
+      if(this.pebble.holding===e.pointerId)this.pebble.cancel()
+    }
+    skipButton.onclick=e=>{
+      // Pointer releases have already thrown. Keyboard activation of the
+      // focused button and gamepad clicks still get a quick throw.
+      if(e.detail&&this.canSkip)return
       if(this.paused)return
       if(this.lightFluff){
         if(this.poplarFluff&&this.fluff?.ignite(player)){this.lightFluff=false;el('sit').hidden=true}
@@ -984,9 +1003,9 @@ export class Controls{
         this.toast(worn?'Отаман посвятив вас у козаки! Стрій видно у фоторежимі':'Ви повернули козацький стрій отаману')
         return
       }
-      const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
-      if(!seat){this.pebble.throw(player);return}
-      if(!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
+      const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z],1.3,s=>!!player.damage?.tableDown(s.table))
+      if(!seat&&this.canSkip){this.pebble.throw(player);return}
+      if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
       telemetry?.used('cafe','sit')
       const where=seat.venue?'«'+seat.venue+'»':'Кафе'
@@ -1121,6 +1140,7 @@ export class Controls{
       if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
+      if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
@@ -1146,8 +1166,12 @@ export class Controls{
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
         // Y and B were separate keys once. They still work, nothing names them.
+        if(e.code==='KeyE'&&this.canSkip&&this.near==='sit'){
+          this.pebble.begin(e.code,performance.now());return
+        }
         if(e.code==='KeyE'||e.code==='KeyY'||e.code==='KeyB'){this.act();return}
-        if(e.code==='KeyF'){
+        // ⌃⌘F is the Mac's own fullscreen shortcut, not a request for the car.
+        if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey){
           if(this.rides?.offered==='car')this.rides.board()
           else el('mode').click()
           return
@@ -1174,6 +1198,7 @@ export class Controls{
       this.keyDown(e)
     })
     window.addEventListener('keyup',e=>{
+      if(e.code==='KeyE')finishThrow(e.code)
       if(e.code==='Tab')roomList.hidden=true
       if(e.code==='KeyO')clearTimeout(this.tossing)
       if(!this.touch&&this.player.drive)this.timing.change(this.keys,e,false)
@@ -1368,6 +1393,7 @@ export class Controls{
     if(!held)base.style.left=base.style.bottom=''
   }
   release(){
+    this.pebble.cancel()
     el('roomList').hidden=true
     clearTimeout(this.tossing)
     for(const [id,key] of this.held)if(typeof id==='number')el(key).classList.remove('pressed')
@@ -1491,7 +1517,7 @@ export class Controls{
         try{navigator.vibrate?.(14)}catch{/* Vibration can be disabled by the host. */}
       }
     }
-    this.engine?.frame({desktop:!this.touch,model:p.model,impact:p.impact,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
+    this.engine?.frame({desktop:!this.touch,model:p.model,impact:p.impact,scrape:p.scrape,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),
@@ -1537,15 +1563,29 @@ export class Controls{
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
-    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??p.offeredSwing()??nearestSeat(p.world,[p.x,p.z])
+    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??p.offeredSwing()??nearestSeat(p.world,[p.x,p.z],1.3,s=>!!p.damage?.tableDown(s.table))
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()
     // Riding, talking and sitting keep priority over lighting a patch underfoot.
     this.lightFluff=this.poplarFluff&&!seat&&!stone&&!host&&!hungry&&ride.hidden&&!p.clubAction&&!!this.fluff?.canIgnite(p)
-    const skip=!seat&&!stone&&!host&&!hungry&&ride.hidden&&!this.lightFluff&&!this.pebble.airborne&&stoneTarget(p)
+    const game=this.pebble,holding=game.holding!==undefined
+    const skip=this.canSkip=!seat&&!stone&&!host&&!hungry&&ride.hidden&&!this.lightFluff&&!game.airborne&&
+      (holding||!!stoneTarget(p))
+    if(holding&&!skip)game.cancel()
+    const score=el('stoneScore')
+    const showScore=skip||game.airborne||game.result>0
+    if(score.hidden===showScore)score.hidden=!showScore
+    if(showScore){
+      const pct=Math.round(game.charge(performance.now())*100)
+      const angle=Math.round(releaseAngle(p.pitch)*180/Math.PI)
+      const label=holding?'Сила '+pct+'% · Кут '+angle+'°':
+        game.airborne||game.result>0?'Відскоки '+game.skips+(game.record?' · Новий рекорд!':' · Рекорд '+game.best):
+        'Утримуйте для сили · Рекорд '+game.best
+      this.shown.html('stoneScore',label+(holding?'<i style="width:'+pct+'%"></i>':''))
+    }
     el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip
-    this.shown.html('sit',skip?'Пустити жабку <kbd>E</kbd>':this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.guest?'Розкрутити':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    this.shown.html('sit',skip?(holding?'Відпустити':'Пустити жабку')+' <kbd>E</kbd>':this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.guest?'Розкрутити':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'

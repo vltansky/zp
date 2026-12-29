@@ -30,6 +30,7 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
     else if(lod<2||liftGates.has(r.id)){
       const start=blocks.length
       if(r.kind==='waste_basket')batch.beginProp?.('bin',r.p[0][0],w.height(...r.p[0]),r.p[0][1])
+      if(r.kind==='signal')batch.beginProp?.('signal',r.p[0][0],w.height(...r.p[0]),r.p[0][1])
       const approach=r.kind==='signal'&&w.signals?.heads.get(r.id)
       if(approach)drawSignal(batch,r.p[0],w.height,lod,approach)
       else drawProp(batch,r,w.height,lod)
@@ -37,7 +38,7 @@ export function drawDetails(batch:Batch,c:Cell,w:World,lod:number,blocks:Blocker
         const mass=r.kind==='waste_basket'?.08:r.kind==='waste_disposal'?.35:undefined
         blocks.push(mass?[x,z,radius,mass]:[x,z,radius])
       }
-      if(r.kind==='waste_basket')batch.endProp?.(blocks,start)
+      if(r.kind==='waste_basket'||r.kind==='signal')batch.endProp?.(blocks,start)
       if(r.kind==='waste_disposal')binOverflow(batch,w,c,r,lod,blocks)
     }
   }

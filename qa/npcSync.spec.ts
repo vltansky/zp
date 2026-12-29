@@ -1,3 +1,4 @@
+import city from '../data/city.json' with {type:'json'}
 import {periodVehicle} from '../src/periodFleet.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,6 +28,17 @@ test('npc packets decode only with exact row widths, finite values and the size 
     {cars:Array(65).fill(row(carColumns))},{people:Array(33).fill(row(personColumns))},{cars:'x'}])
     assert.equal(decode(packet(bad)),null,JSON.stringify(bad).slice(0,40))
   assert.ok(packet({}).length<npcBytes)
+})
+
+test('every bus stop fits the relay and keeps the waiting pose on followers',()=>{
+  const stops=city.items.filter(item=>item.type==='bus_stop')
+  assert.ok(stops.length)
+  for(const {node} of stops){
+    const packet=snapshot(sim(),crowd([walker(1,0,{waiting:10,stop:node})]),1,1)
+    const received=decode(JSON.stringify(packet))
+    assert.ok(received?.type==='npc',String(node))
+    assert.equal(received.people[0][15]%3,node!%3)
+  }
 })
 
 test('a full snapshot fits one relay frame and skips riders inside a bus',()=>{
@@ -142,4 +154,50 @@ test('people with tasks stand in their places whatever the leader sends',()=>{
   for(const g of givers)assert.equal(foot.people.filter(w=>w.seed===g.seed).length,1,g.who)
   assert.equal(foot.people.length,givers.length+1)
   mirror.frame(.016,1032);assert.equal(foot.people.length,givers.length+1)
+})
+
+test('a delayed snapshot and its catch-up burst neither freeze nor launch moving traffic',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  const arrivals=[0,200,400,800,840,1000,1200]
+  const xs:number[]=[]
+  for(let ms=0;ms<=1800;ms+=10){
+    const i=arrivals.indexOf(ms)
+    if(i>=0){
+      mirror.receive('1',snapshot(sim([car(1,i*2,{speed:10,braking:false})]),crowd(),i*.2,i+1),ms)
+      mirror.follow('1')
+    }
+    mirror.frame(.01,ms)
+    xs.push(traffic.cars[0].x)
+  }
+  assert.ok(xs[79]-xs[69]>.5,'keeps rolling during a delayed update')
+  assert.ok(xs[100]<=10,'a 40 ms burst must not turn 10 m/s into 50 m/s')
+  assert.ok(xs[180]<=15.1,'prediction stops after a bounded coast')
+  mirror.receive('1',snapshot(sim([car(1,15,{speed:0})]),crowd(),2,8),1800)
+  mirror.frame(.5,2300)
+  assert.ok(Math.abs(traffic.cars[0].x-15)<.01)
+})
+
+test('a repeated position overrides stale speed until that vehicle moves again',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  const rows=Array.from({length:6},(_,i)=>car(i+1,10*i))
+  const send=(seq:number,ms:number)=>{
+    const packet=snapshot(sim(rows),crowd(),12,seq)
+    // Exercise every vehicle kind in the wire layout, including both bus sizes.
+    packet.cars.forEach((row,i)=>{row[7]=i;row[8]=i===5?-1031:1})
+    mirror.receive('host',packet,ms)
+    mirror.follow('host')
+  }
+  for(let ms=0;ms<1200;ms+=10){
+    if(ms%200===0)send(1+ms/200,ms)
+    mirror.frame(.01,ms)
+    for(const [i,c] of traffic.cars.entries()){
+      assert.equal(c.x,10*i,'no forward drift or backward correction')
+      assert.equal(c.metres,0,'stationary wheels')
+    }
+  }
+  rows[1].z+=1.6;rows[1].u=0;rows[1].v=1
+  send(7,1200)
+  mirror.frame(.1,1350)
+  assert.ok(traffic.cars[1].z>rows[1].z,'movement on either axis restores prediction')
+  assert.equal(traffic.cars[0].x,0,'the other lane stays still')
 })

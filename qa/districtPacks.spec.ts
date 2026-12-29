@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityPayload} from './sharedPayload.ts'
 import {districtPayload} from '../districtPayload.mjs'
 import {summits} from '../src/woodland.ts'
 import {DistrictPacks,region,type DistrictRows} from '../src/districtPacks.ts'

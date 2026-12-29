@@ -2,15 +2,16 @@ import {avenueTrees,besideAvenue} from '../src/avenueTrees.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,key,nearest,distance,size} from '../src/geography.ts'
+import {key,nearest,distance,size} from '../src/geography.ts'
 import {Species} from '../src/treeSurvey.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
 import {avenueStreet} from '../src/avenueStreet.ts'
 import type {Batch} from '../src/street.ts'
 import {vergeCrowns} from '../src/vergeCrowns.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
-const w=new World({...read('data/city.json'),details:read('data/details.json'),trees:read('data/trees.json')})
+const w=surveyWith('details','trees').world
 const trees=[...vergeCrowns.values(),...avenueTrees.values()].flat()
 const views=read('qa/archSurveyViews.json')
 test('street panoramas retain trees flanking the avenue and the trimmed median',()=>{

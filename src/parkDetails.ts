@@ -138,7 +138,7 @@ export function lakeside(w:World,s:Site){
   }
   s.put(0,-.29,0,6,.62,6,stone,drum)
   s.put(0,3.67,0,6.28,.34,6.28,0xf7f3e5,drum)
-  s.put(0,3.83,0,6.38,2.63,6.38,0x605952,new T.SphereGeometry(.5,32,12,0,tau,0,Math.PI/2))
+  s.put(0,3.83,0,6.38,2.63,6.38,0x605952,new T.SphereGeometry(.5,20,8,0,tau,0,Math.PI/2))
   for(let i=0;i<12;i++){
     const a=tau*i/12
     const point=(t:number):[number,number,number]=>[Math.sin(a)*3.21*Math.cos(t),3.83+1.33*Math.sin(t),Math.cos(a)*3.21*Math.cos(t)]

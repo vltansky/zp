@@ -9,6 +9,7 @@ import {castSeed,customer} from './customers.ts'
 import {seat} from './drive.ts'
 import {beacon} from './marks.ts'
 import {Kit,discard} from './kit.ts'
+import {tip} from '../crashRoll.ts'
 import {launchHeight} from './launch.ts'
 import {length,route} from './route.ts'
 import {start} from './taxi.ts'
@@ -101,7 +102,10 @@ function create(stage:Stage):Run{
         }
         if(air){
           air=Math.max(0,air-dt)
-          if(!air)trick('Стрибок',12)
+          if(!air){
+            if(Math.abs(p.side)>9)tip(p,-p.side,12)
+            trick('Стрибок',12)
+          }
         }
       }
       launchHeight.set(p,4.905*air*(.86-air))

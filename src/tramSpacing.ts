@@ -1,8 +1,8 @@
 import type {MapDetail} from './mapDetail.ts'
 import type {Point,Road} from './types.ts'
 
-// Distance between the centres of two adjacent running tracks. The 71-605
-// body is 2.6 m wide. 3.0 m leaves 0.4 m between passing cars; it is the
+// Distance between the centres of two adjacent running tracks. The Tatra T3
+// body is 2.5 m wide. 3.0 m leaves 0.5 m between passing cars; it is the
 // smallest street spacing assumed here, not a figure from the local network.
 export const trackSpacing=3
 // OSM draws many double tracks closer than that, down to a metre, so two
@@ -31,20 +31,20 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
   // Vertices with the same position move together: a way joined end to end
   // to the next one must stay joined.
   const groups=new Map<string,{members:[number,number][];pinned:boolean;held:boolean;scale:number}>()
-  const cells=new Set<string>()
+  const cells=new Set<number>(),at=(p:Point)=>Math.floor(p[0]/cell)*65536+Math.floor(p[1]/cell)
   tracks.forEach((r,ri)=>r.p.forEach((p,vi)=>{
     const k=key(p)
     let g=groups.get(k)
     if(!g)groups.set(k,g={members:[],pinned:false,held:false,scale:1})
     g.members.push([ri,vi])
-    cells.add(Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell))
+    cells.add(at(p))
   }))
   // A vertex is pinned when moving it would detach something: a switch
   // (three or more pieces meet), a way end without a continuation, or a
   // node shared with a street, a yard or any other way.
   const running=new Set(tracks)
   for(const r of roads)if(!running.has(r))for(const p of r.p){
-    if(!cells.has(Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell)))continue
+    if(!cells.has(at(p)))continue
     const g=groups.get(key(p))
     if(g)g.pinned=true
   }
@@ -57,10 +57,11 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
   for(const r of tracks){
     const along=[0]
     for(let i=1;i<r.p.length;i++)along.push(along[i-1]+Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]))
-    const fixed=r.p.flatMap((p,i)=>groups.get(key(p))!.pinned?[along[i]]:[])
-    r.p.forEach((p,i)=>{
-      const g=groups.get(key(p))!
-      for(const f of fixed)g.scale=Math.min(g.scale,Math.abs(f-along[i])/taper)
+    const own=r.p.map(p=>groups.get(key(p))!),fixed=along.filter((_,i)=>own[i].pinned)
+    own.forEach((g,i)=>{
+      let scale=g.scale
+      for(const f of fixed)scale=Math.min(scale,Math.abs(f-along[i])/taper)
+      g.scale=scale
     })
   }
   // A segment that runs past a platform holds both of its ends.
@@ -82,15 +83,28 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
   const list=[...groups.values()].filter(g=>!g.pinned&&!g.held&&g.scale>0)
   for(let pass=0;pass<passes;pass++){
     // Segments by 8 m cell; a query looks one cell around the vertex.
-    const grid=new Map<string,[number,Point,Point,boolean][]>()
+    // Skip empty cells inside long diagonal bounds. Only a movable vertex
+    // can query the buckets within one cell of its current position.
+    type Segment=[number,Point,Point,boolean]
+    const grid=new Map<number,Map<number,Segment[]>>()
+    for(const g of list){
+      const [ri,vi]=g.members[0],p=points[ri][vi]
+      const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
+      for(let x=gx-1;x<=gx+1;x++){
+        let column=grid.get(x)
+        if(!column)grid.set(x,column=new Map())
+        for(let z=gz-1;z<=gz+1;z++)if(!column.has(z))column.set(z,[])
+      }
+    }
     points.forEach((pts,ri)=>{for(let j=1;j<pts.length;j++){
       const c=pts[j-1],d=pts[j]
       const x0=Math.floor(Math.min(c[0],d[0])/cell),x1=Math.floor(Math.max(c[0],d[0])/cell)
       const z0=Math.floor(Math.min(c[1],d[1])/cell),z1=Math.floor(Math.max(c[1],d[1])/cell)
-      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
-        const k=x+','+z
-        if(!grid.has(k))grid.set(k,[])
-        grid.get(k)!.push([ri,c,d,heldAt[ri][j-1]||heldAt[ri][j]])
+      const segment:Segment=[ri,c,d,heldAt[ri][j-1]||heldAt[ri][j]]
+      for(let x=x0;x<=x1;x++){
+        const column=grid.get(x)
+        if(!column)continue
+        for(let z=z0;z<=z1;z++)column.get(z)?.push(segment)
       }
     }})
     const moves:[typeof list[number],number,number][]=[]
@@ -104,7 +118,7 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
       const own=new Set(g.members.map(m=>m[0]))
       let best=Infinity,nx=0,nz=0,share=.5
       const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
-      for(let x=gx-1;x<=gx+1;x++)for(let z=gz-1;z<=gz+1;z++)for(const [o,c,d,held] of grid.get(x+','+z)??[]){
+      for(let x=gx-1;x<=gx+1;x++)for(let z=gz-1;z<=gz+1;z++)for(const [o,c,d,held] of grid.get(x)?.get(z)??[]){
         if(own.has(o))continue
         const dx=d[0]-c[0],dz=d[1]-c[1],len=Math.hypot(dx,dz)
         if(!len||Math.abs((dx*tu+dz*tv)/len)<.95)continue

@@ -14,6 +14,7 @@ export const roomTexture=new PatientTextures().loadAsync(atlas).then(t=>{
 
 export const roomProjection=`
   uniform sampler2D roomStrip;
+  uniform float roomSeconds;
   varying vec4 roomCode;
   ${windowDressing}
   vec3 roomInterior(vec2 uv, vec3 delta, vec3 n, float metres){
@@ -58,6 +59,19 @@ export const roomProjection=`
     float lace=cos((cloth.y*span.y+.028*cos(cloth.x*span.x*33.))*54.);
     float sheer=step(.72,fract(seed*.458))*(.32+.125*lace*nearPane);
     vec3 inner=mix(.024+room,linen,max(sheer,.92*curtain));
+    // A passer behind the net is a soft shadow on the cloth. Use the
+    // opening seed for both the interval and direction, stable through LOD.
+    if(metres<28.&&roomSeconds>0.&&(shopHour>17.||shopHour<6.)&&mod(seed,5.)<.5){
+      float stepTime=mod(roomSeconds+seed*11.73,39.);
+      if(stepTime<4.){
+        vec2 person=(uv-.5)*span+slope*.58;
+        person.x-=mix(-1.,1.,step(2.5,mod(seed,7.)))*(stepTime-2.)*(.7+.24*span.x);
+        float head=length((person-vec2(0.,.23))*vec2(1.,.78));
+        float shoulders=length(vec2(person.x,max(0.,person.y+.12)*1.35));
+        float figure=1.-smoothstep(.04,.17,min(head,shoulders-.12));
+        inner*=1.-figure*(.52-.19*curtain)*(1.-smoothstep(16.,28.,metres));
+      }
+    }
     vec3 shade=vec3(.61,.57,.51)*(.74+nearPane*(.46*stripe-.29-.24*tape));
     inner=mix(inner,shade,blind);
     vec2 reveal=min(cloth-.066,.934-cloth)*span;

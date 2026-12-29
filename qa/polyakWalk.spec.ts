@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {distance,nearest,World} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {frame} from '../src/mapDetail.ts'
 import {Player} from '../src/motion.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
 import {polyakWalk,polyakViews} from './polyakWalk.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(name:string)=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'))
-const city:City=read('../data/city.json')
-city.details=read('../data/details.json')
-const world=new World(city)
+const {world}=surveyWith('details')
 
 test('second door to Poliaka stays clear of walls, parked cars and shelter supports',()=>{
   const player=new Player(world)

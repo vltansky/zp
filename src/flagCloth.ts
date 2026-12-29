@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {wind,windTime,windYaw} from './breeze.ts'
+import {wind,windGust,windTime,windYaw} from './breeze.ts'
 import type {Face} from './masonry.ts'
 import type {Site} from './landmarks.ts'
 
@@ -15,21 +15,22 @@ const ripple=`
   float flagPace=min(8.5,3.6*sqrt(10./flagLong));
   float flagWave=9.*uv.x-windTime*flagPace+flagSeed*2.4+position.y*1.5/flagLong;
   float flagFine=16.*uv.x-windTime*flagPace*1.27+flagSeed*4.1;
-  float flagGust=.1+.025*sin(windTime*.83+flagSeed);
+  float flagGust=.072+.052*windGust+.022*sin(windTime*.83+flagSeed);
   float flagLean=flagGust*sin(flagWave)+.032*sin(flagFine)+.07*sin(windTime*.61+flagSeed*1.9);
   float flagSlope=flagLean+uv.x*(flagGust*9.*cos(flagWave)+.032*16.*cos(flagFine));`
 const move=`
-  transformed+=flagLong*uv.x*(normal*flagLean+vec3(0.,.042*sin(flagWave+.8),0.));`
+  transformed+=flagLong*uv.x*(normal*flagLean+vec3(0.,.042*sin(flagWave+.8)+.05*uv.x*windGust,0.));`
 // Thin cloth is darker in its folds than flat shading alone shows.
 const fold=`
   vColor.rgb*=1.-min(1.,uv.x*2.5)*(.13-.13*sin(flagWave)+.06*sin(flagFine));`
-const uniform='uniform float windTime;\n'
+const uniform='uniform float windTime,windGust;\n'
 
 export const flagCloth=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86})
 flagCloth.name='flag'
 flagCloth.customProgramCacheKey=()=>'flag-cloth'
 flagCloth.onBeforeCompile=s=>{
   s.uniforms.windTime=windTime
+  s.uniforms.windGust=windGust
   s.vertexShader=uniform+s.vertexShader
     .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>${ripple}
   objectNormal=normalize(objectNormal-cross(vec3(0.,1.,0.),normal)*flagSlope);`)
@@ -39,10 +40,36 @@ export const flagDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
 flagDepth.customProgramCacheKey=()=>'flag-depth'
 flagDepth.onBeforeCompile=s=>{
   s.uniforms.windTime=windTime
+  s.uniforms.windGust=windGust
   s.vertexShader=uniform+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+ripple+move)
 }
 // Street furniture leaves small moving flags out of the shadow pass.
 flagCloth.userData.thin=true
+
+// The print and backing have different depths. Bend them by the same
+// distance in metres, pinning both ends to their suspension wires.
+const banners=new WeakMap<T.Material,T.Material>()
+export function windBanner(base:T.Material){
+  const cached=banners.get(base)
+  if(cached)return cached
+  const material=base.clone()
+  material.customProgramCacheKey=()=>'wind-banner'
+  material.onBeforeCompile=s=>{
+    s.uniforms.windTime=windTime
+    s.uniforms.windGust=windGust
+    s.vertexShader=uniform+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 facing=instanceMatrix[2].xyz;
+        float pressure=dot(facing.xz,vec2(${wind[0]},${wind[1]}))/dot(facing,facing);
+        float phase=windTime*2.2+dot(instanceMatrix[3].xz,vec2(.11,.07));
+        float slack=1.-4.*position.x*position.x;
+        transformed.z+=pressure*slack*windGust*(.16+.065*sin(phase+position.x*9.));
+      #endif`)
+  }
+  banners.set(base,material)
+  return material
+}
 
 type Sink={vertex(x:number,y:number,z:number,c:number,u:number,v:number):void;quad():void}
 type Hoist={at:readonly [x:number,y:number,z:number];fly:readonly [x:number,z:number];w:number;h:number;seed:number;steps:number

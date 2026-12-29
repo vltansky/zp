@@ -54,6 +54,17 @@ export class Passes{
   }
 }
 
+const icons={
+  'Вирівняйте авто':'M12 21V3m-6 6 6-6 6 6M4 14v7m16-7v7',
+  'Дрифт':'M4 11l2-6h12l2 6v3H4zM4 10h16M7 17c5 2-5 2 0 5m10-5c5 2-5 2 0 5',
+  'Впритул':'M7 21V3m-5 5 5-5 5 5m5-5v18m-5-5 5 5 5-5',
+  'Серію завершено':'M4 12l5 5L20 6',
+  'Новий рекорд':'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10',
+  'Серію перервано':'M5 5l14 14M19 5 5 19',
+  'Дрифт не зараховано':'M5 5l14 14M19 5 5 19',
+}
+type SkillLabel=keyof typeof icons
+
 export class DrivingSkills{
   private passes=new Passes()
   private pose=-1
@@ -68,7 +79,7 @@ export class DrivingSkills{
   private pending=0
   points=0
   multiplier=1
-  label=''
+  label:SkillLabel|''=''
   best=0
   gain=0
   private get nextMultiplier(){return Math.min(5,1+this.chain*.5)}
@@ -86,7 +97,7 @@ export class DrivingSkills{
     this.label=''
     this.multiplier=1
   }
-  private award(label:string,base:number){
+  private award(label:SkillLabel,base:number){
     if(!this.chain)this.points=0
     this.multiplier=this.nextMultiplier
     this.chain++
@@ -151,9 +162,13 @@ export function drivingHud(){
   const panel=document.createElement('div')
   panel.id='drivingSkills'
   panel.hidden=true
-  panel.innerHTML='<span></span><strong></strong><b></b><small></small><i></i>'
-  document.getElementById('ui')!.append(panel)
-  const [label,points,multi,record,bar]=Array.from(panel.children) as HTMLElement[]
+  panel.setAttribute('role','img')
+  panel.innerHTML='<span><i></i><svg viewBox="0 0 24 24"><path/></svg></span><strong></strong><b></b>'
+  document.getElementById('speed')!.append(panel)
+  const path=panel.querySelector('path')!
+  const fill=panel.querySelector('i')!
+  const points=panel.querySelector('strong')!
+  const multi=panel.querySelector('b')!
   let last=''
   return (p:Player,road:Road,dt:number,enabled:boolean,paused:boolean)=>{
     if(!enabled)score.reset()
@@ -162,15 +177,19 @@ export function drivingHud(){
     if(panel.hidden!==hidden)panel.hidden=hidden
     if(hidden)return
     const preview=score.preview
-    const text=preview?'Вирівняйте авто · +'+preview:score.label+(score.gain?' +'+score.gain:'')
-    const key=text+'/'+score.points+'/'+score.best+'/'+score.multiplier
+    const label=preview?'Вирівняйте авто':score.label
+    const total=preview?('+'+preview):(score.points?String(score.points):'')
+    const factor=!preview&&score.gain&&score.multiplier>1?'×'+score.multiplier:''
+    const key=label+'/'+total+'/'+factor
     if(last!==key){
       last=key
-      label.textContent=text
-      points.textContent=score.points?String(score.points):''
-      multi.textContent=score.multiplier>1?'×'+score.multiplier.toFixed(1):''
-      record.textContent=score.best?'Рекорд '+score.best:''
+      path.setAttribute('d',label?icons[label]:'')
+      panel.setAttribute('aria-label',[label,total,factor].filter(Boolean).join(' · '))
+      panel.classList.toggle('record',label==='Новий рекорд')
+      panel.classList.toggle('lost',!total)
+      points.textContent=total
+      multi.textContent=factor
     }
-    bar.style.transform='scaleX('+score.remaining+')'
+    fill.style.transform='scaleY('+(score.remaining||1)+')'
   }
 }

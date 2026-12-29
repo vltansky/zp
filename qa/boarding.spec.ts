@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')} as City)
+const world=surveyWith('details','signals','trees').world
 const cases=[
   [4126457164,-486.11253,-832.19822],
   [622289924,1204.66,446.62],

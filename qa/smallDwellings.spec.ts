@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {Building,City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const area=({p}:Building)=>Math.abs(p.reduce((sum,[x,z],i)=>{
   const [a,b]=p[(i+1)%p.length]
   return sum+(x-a)*(z+b)
@@ -13,8 +13,8 @@ const small=city.buildings.filter(b=>['house','detached'].includes(b.type)&&area
 
 test('the one-storey prior agrees with independent local floor labels, including exceptions retained by the model',()=>{
   const labelled=small.filter(b=>b.levels!=null||b.height!=null)
-  assert.equal(labelled.length,454)
-  assert.equal(labelled.filter(b=>b.levels===1).length,447)
+  assert.equal(labelled.length,905)
+  assert.equal(labelled.filter(b=>b.levels===1).length,894)
   for(const b of labelled){
     const {levels,rise}=buildingStyle(b)
     if(b.levels!=null)assert.equal(levels,b.levels,String(b.id))

@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('Arsenal faces Zaitseva at No. 149 with a second logo around the corner at every LOD',async()=>{
   const {place,batches,Face,sobornyiCorner}=await importSource(`
     export {place} from './src/places/sobornyi149.ts'
     export {sobornyiCorner} from './src/sobornyiCorners.ts'
     export {batches,Face} from './src/masonry.ts'`)
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const building=city.buildings.find(b=>b.id===60908477)!
   const [[id,{facade}]]=place.buildings
   assert.equal(id,building.id)

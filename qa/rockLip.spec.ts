@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {packedCity} from './packedCity.ts'
 import type {City} from '../src/types.ts'
 import {lipStones} from '../src/khortytsia/rockLip.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('low granite projects in separate groups with the same main slabs at distance',()=>{
-  const city:City=packedCity()
+  const city:City=packedWorld.city
   const arcs=city.islandBanks!.rim.flatMap(([a,b,p,k])=>k==='rock'?[[a,...p,b]]:[])
   assert.ok(arcs.length>60)
   const close=arcs.flatMap(p=>lipStones(p,0))

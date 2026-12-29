@@ -14,8 +14,9 @@ const script=await bundle(`
     const player={x:0,y:1,z,yaw:0,drive:true,model:0,speed:0,world:undefined}
     window.ui={player,traffic:true,release(){},toast(){}}
     const row=(n,w)=>Array.from({length:n},()=>Array(w).fill(1.5))
+    window.snapshots=0
     const crowd={follow(){},guests(){},forget(){},receive(){},
-      snapshot:seq=>({type:'npc',seq,time:1,cars:row(40,13),people:row(32,16)})}
+      snapshot:seq=>{snapshots++;return {type:'npc',seq,time:1,cars:row(40,13),people:row(32,16)}}}
     const cam={updateMatrixWorld(){},position:{distanceTo:()=>99,distanceToSquared:()=>1e9}}
     const session=multiplayer(ui,crowd,{add(){}},cam)
     // As after a map jump: skip the shared spawn, which needs the real road.
@@ -67,7 +68,12 @@ try{await withBrowser(async browser=>{
   // The first player hosts the traffic for the second, the busiest sender there is.
   const phone=await join(proxy.address().port,0,true)
   const friend=await join(relay.port,20,false)
-  await phone.waitForTimeout(3000)
+  await phone.waitForFunction(()=>snapshots>=2)
+  const count=await phone.evaluate(()=>{ui.paused=true;return snapshots})
+  await phone.waitForTimeout(1800)
+  assert.equal(await phone.evaluate(()=>snapshots),count,'a paused host must yield traffic')
+  await phone.evaluate(()=>{ui.paused=false})
+  await phone.waitForFunction(n=>snapshots>n,count)
   for(const ms of [1500,2500,4000]){
     held=true
     await phone.waitForTimeout(ms)

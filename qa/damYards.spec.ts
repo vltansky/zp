@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {inside} from '../src/geography.ts'
 import {buildBuildings} from './passageGeometry.mjs'
@@ -10,8 +9,9 @@ import {damYards27Bed,damYards27Shrubs} from '../src/damYards27Plan.ts'
 import {entrances} from '../src/entrances.ts'
 import * as damYards from '../src/damYardsPlan.ts'
 import type {Building,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const {buildings}=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8')) as {buildings:Building[]}
+const {buildings}=surveyCity as {buildings:Building[]}
 
 test('the two courtyard annexes flank the existing stepped entrance',()=>{
   const [porch]=entrances(buildings.filter(b=>b.id===162960849),()=>50)

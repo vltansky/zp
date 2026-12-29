@@ -1,6 +1,7 @@
 // A warm game session: Chrome and the game stay loaded between commands, so a
 // probe takes a second instead of a fresh start, up to a minute without a graphics card.
 //   node qa/live.mjs start [--hash id] [--query qa&reference] [--base url] [--size 640x360] [--mobile]
+//     --reel: summer game with fixed-step hooks for pnpm reel --live
 //     --mobile: touch phone at 390x844, or another --size; the on-screen stick and buttons appear
 //   node qa/live.mjs eval 'sim.player.x'          JSON result of a page expression
 //   node qa/live.mjs jump <place id> ['{"yaw":1,"pitch":0,"fov":62}']  jump, then settle
@@ -19,7 +20,7 @@ import {spawn} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
 import {openSync} from 'node:fs'
 import {mkdir,readFile,rm,writeFile} from 'node:fs/promises'
-import {createServer} from 'node:http'
+import {createServer,request} from 'node:http'
 import {tmpdir} from 'node:os'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -50,10 +51,11 @@ async function serve(){
   const base=option('base')
   const mobile=rest.includes('--mobile')
   const [width,height]=option('size',mobile?'390x844':'640x360').split('x').map(Number)
-  const load={base,query:option('query','qa&reference'),hash:option('hash'),idle:true,drain:true,timeout:300_000}
+  const reel=rest.includes('--reel')
+  const load={base,query:option('query',reel?'qa&reel&season=summer':'qa&reference'),hash:option('hash',reel?'home':undefined),idle:!reel,drain:true,timeout:300_000}
   // Probes look at a place, not at how it streams in.
   const quick={frames:2,drain:true}
-  const browser=await launch()
+  const browser=await launch(reel?{args:['--enable-gpu']}:undefined)
   const {page,errors}=await openGame(browser,{...load,init:pausable,viewport:{width,height},hasTouch:mobile,isMobile:mobile,console:true,maxLength:500})
   let build=base?undefined:await hashStandalone()
   const stale=async()=>!base&&await staleBuild(build.path)
@@ -76,6 +78,8 @@ async function serve(){
     size:async({width,height})=>{await page.setViewportSize({width,height});await settle(page,quick);return {width,height}},
     errors:async()=>({errors:errors.splice(0)}),
     reload:async()=>{
+      // The same address with a #hash only scrolls: the page would keep the old build.
+      await page.goto('about:blank')
       await loadGame(page,load)
       if(!base)build=await hashStandalone()
       return {sha256:build?.sha256}
@@ -83,7 +87,7 @@ async function serve(){
     // Imported fresh on every call, so an edited probe runs without restarting Chrome.
     run:async({file,args=[]})=>{
       const module=await import(pathToFileURL(resolve(file)).href+'?t='+Date.now())
-      return {value:await module.default({page,evaluate,settle:o=>settle(page,{...quick,...o}),jumpTo:(p,pose,o)=>jumpTo(page,p,pose,{...quick,...o}),shot:name=>shot(page,join(dir,'live'),name)},...args)}
+      return {value:await module.default({page,evaluate,errors,build,stale,settle:o=>settle(page,{...quick,...o}),jumpTo:(p,pose,o)=>jumpTo(page,p,pose,{...quick,...o}),shot:name=>shot(page,join(dir,'live'),name)},...args)}
     },
     status:async()=>({url:page.url(),mobile,sha256:build?.sha256,frames:await page.evaluate(()=>sim.stats.frames)}),
     stop:async()=>({stopped:true}),
@@ -99,6 +103,7 @@ async function serve(){
     if(req.headers['x-live-token']!==token)return reply(403,{error:'bad token'})
     const name=req.url.slice(1)
     if(!handlers[name])return reply(404,{error:'unknown command '+name})
+    if(reel&&active&&!['status','stop'].includes(name))return reply(409,{error:'Reel session busy'})
     // Close only after the reply is out: checking for staleness can outlast any fixed delay, and the caller would report a lost session.
     if(name==='stop')res.once('finish',async()=>{await browser.close();await rm(stateFile,{force:true});process.exit(0)})
     // A plain read needs no new frame.
@@ -124,16 +129,28 @@ async function state(){
 async function send(name,payload){
   const s=await state()
   if(!s)throw Error('No live session. Start one: node qa/live.mjs start [--hash place]')
-  const res=await fetch(`http://127.0.0.1:${s.port}/${name}`,{method:'POST',headers:{'x-live-token':s.token},body:JSON.stringify(payload)}).catch(async e=>{
+  // A software-rendered take may exceed fetch's five-minute header deadline.
+  const {data,ok}=await new Promise((done,fail)=>{
+    const req=request({hostname:'127.0.0.1',port:s.port,path:'/'+name,method:'POST',headers:{'x-live-token':s.token}},res=>{
+      let body=''
+      res.setEncoding('utf8')
+      res.on('data',part=>body+=part)
+      res.on('error',fail)
+      res.on('end',()=>{
+        try{done({data:JSON.parse(body),ok:res.statusCode===200})}catch(e){fail(e)}
+      })
+    })
+    req.on('error',fail)
+    req.end(JSON.stringify(payload))
+  }).catch(async e=>{
     // Only a refused connection proves the session ended. A busy one keeps its record, so it can still be stopped.
-    if(e.cause?.code!=='ECONNREFUSED')throw Error(`Live session did not answer (${e.cause?.code??e.message}). Try again, or stop its process: kill ${s.pid}`)
+    if(e.code!=='ECONNREFUSED')throw Error(`Live session did not answer (${e.code??e.message}). Try again, or stop its process: kill ${s.pid}`)
     await rm(stateFile,{force:true})
     throw Error(`Live session is gone (see ${logFile}). Start it again.`)
   })
-  const data=await res.json()
   console.log(JSON.stringify(data,null,1))
   if(data.stale)console.error('Build is older than sources: node qa/live.mjs reload')
-  if(!res.ok)process.exitCode=1
+  if(!ok)process.exitCode=1
 }
 
 async function start(){

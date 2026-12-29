@@ -61,7 +61,7 @@ import {still} from './still.ts'
 import {markCullBox} from './sceneCull.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
-const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
+const ball=new T.SphereGeometry(.5,10,6),needle=new T.ConeGeometry(.5,1,8)
 const beam=new T.CylinderGeometry(.5,.5,1,7)
 const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
@@ -75,7 +75,7 @@ const wetStone=new T.MeshStandardMaterial({roughness:.42,metalness:.04})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
-const siteCell=128,siteSplit=8000,coalesceCell=128,coalesceTriLimit=8000
+const siteCell=128,siteSplit=16000,coalesceCell=128,coalesceTriLimit=8000
 const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
 
 // Frozen landmark subtrees never move; skip Three's per-pass child recursion
@@ -170,7 +170,10 @@ export class Site {
       for(const part of parts.values()){
         const mesh=new T.InstancedMesh(g,m,part.length)
         part.forEach(([matrix,color],i)=>{this.moving?.get(matrix)?.bind(mesh,i,matrix);mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-        mesh.castShadow=this.shadows&&m!==water&&m!==poolSurface&&!m.userData.noShadow
+        if(!g.boundingSphere)g.computeBoundingSphere()
+        const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
+        // Sub-65 cm props are sub-texel in the sun shadow map; keep benches, poles, bollards, trees and buildings casting.
+        mesh.castShadow=this.shadows&&size>=.65&&m!==water&&m!==poolSurface&&!m.userData.noShadow
         mesh.receiveShadow=true
         if(m===flagCloth){
           // The shadow trails the cloth by a tick, so it must not fall on it.
@@ -180,10 +183,8 @@ export class Site {
         mesh.computeBoundingSphere()
         // Drop small parts once they shrink below about two pixels. The
         // largest instance sets the range; Three's LOD switches by distance.
-        if(!g.boundingSphere)g.computeBoundingSphere()
-        const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
         const {center,radius}=mesh.boundingSphere!
-        const reach=Math.min(this.range,Math.max(90,size*700))+radius
+        const reach=Math.min(this.range,size<1.2?Math.max(70,size*550):Math.max(90,size*700))+radius
         if(reach>1200)out.add(mesh)
         else{
           const lod=new T.LOD()
@@ -298,7 +299,7 @@ function clock(w:World,s:Site){
       [-.68,1.53,1.40,3.7,ivory],[-.45,1.56,.65,3.79,0xcd0624],[-.99,1.47,.42,3.8,0xd90d2f],[-.99,1.47,.18,3.88,ivory]]){
     s.put(u,v,d,size,size,d===3.45?.23:.09,c,icon)
   }
-  const shrub=random(431),foliage=new T.SphereGeometry(.5,8,6)
+  const shrub=random(431),foliage=new T.SphereGeometry(.5,7,5),petunia=new T.IcosahedronGeometry(.5,0)
   for(const side of [-1,1])for(const d of [18,31,41,55,85]){
     const [px,pz]=alongBoulevard(side<0?-9.65:10.15,d)
     s.at(px,w.height(px,pz),pz,angle)
@@ -319,7 +320,7 @@ function clock(w:World,s:Site){
       s.put(.123*Math.sin(j*5),.368,z,.85,.47,1,j%3?0xde2245:0xffc47a,annual,bloom,j*1.3)
     }
   }
-  const basket=new T.CylinderGeometry(.34,.18,.27,16),rnd=random(729)
+  const basket=new T.CylinderGeometry(.34,.18,.27,10),rnd=random(729)
   for(const [px,pz] of boulevardLights([x,z])){
     s.at(px,w.height(px,pz),pz,angle)
     s.put(0,2.21,0,.095,4.5,.095,0x4e3726,rod)
@@ -334,7 +335,7 @@ function clock(w:World,s:Site){
       for(let k=0;k<22;k++){
         const a=tau*k/22,d=.19+rnd()*.16
         s.put(dir*.51+Math.cos(a)*d,3.4+rnd()*.18,Math.sin(a)*d,.2,.21,.17,
-          rnd()<.45?0xcd205b:0x456335,foliage)
+          rnd()<.45?0xcd205b:0x456335,petunia)
       }
     }
   }
@@ -455,7 +456,7 @@ function fountain(w:World,out:T.Group,reflections:T.Group,f:Item){
 }
 
 function* plantGlory(w:World,boulevard:Site,beds:ReturnType<typeof gloryBeds>){
-  const globe=new T.SphereGeometry(.19,10,8),flower=new T.OctahedronGeometry(.19)
+  const globe=new T.SphereGeometry(.19,8,6),flower=new T.OctahedronGeometry(.19)
   for(const {x,z,angle,length} of beds){
     const a=Math.cos(angle),b=Math.sin(angle)
     const place=(u:number,v:number)=>{
@@ -715,7 +716,7 @@ function* concrete(){
 function* balka(w:World,s:Site){
   const rnd=random(441),[x,z]=balkaCentre
   s.at(x,w.height(x,z),z,fountainAngle)
-  const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52)
+  const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52),leaf=new T.OctahedronGeometry(.52)
   // A half-ellipse cut into the slope, with a straight, open front.
   const floor=new T.CylinderGeometry(1,1,1,54,1,false,Math.PI/2,Math.PI)
   s.put(0,-.25,0,radius,.66,depth,0x999486,floor,stone)
@@ -783,10 +784,10 @@ function* balka(w:World,s:Site){
   for(let i=0;i<1480;i++){
     const a=rnd()*Math.PI-Math.PI/2,r=.98-rnd()**2*.17
     s.put(-radius*r*Math.sin(a),.1+rnd()*.046,-depth*r*Math.cos(a),.11+rnd()*.21,.037,.106+rnd()*.094,
-      [0xa06133,0x754325,0x9f723a,0x623e27,0x987945][i%5],rock,wall,rnd()*tau)
+      [0xa06133,0x754325,0x9f723a,0x623e27,0x987945][i%5],leaf,wall,rnd()*tau)
   }
   for(let i=0;i<510;i++){
     const a=rnd()*tau,d=5.4-Math.pow(rnd(),3)*5
-    s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,rock,wall,rnd()*tau)
+    s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,leaf,wall,rnd()*tau)
   }
 }

@@ -61,7 +61,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
   let roomId:string|undefined
-  let timedOut=false
+  let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
@@ -133,6 +133,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     let leader:string|undefined
     if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
       if(now-at<1500&&before(name,self)&&reach(name,name===crowd.host)&&(!leader||before(name,leader)))leader=name
+    if(socket&&crowd.host!==leader){
+      const last=crowd.host===undefined?undefined:hosts.get(crowd.host)
+      if(last!==undefined&&now-last>=1500)telemetry?.lag.expire(now)
+      else telemetry?.lag.leave()
+      if(leader&&!document.hidden)telemetry?.lag.sample(leader,hosts.get(leader)!)
+    }
     crowd.follow(leader)
     hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
   }
@@ -272,7 +278,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     fillSeats(cars[ui.player.model],[])
     peers.clear()
     carousels.clear()
+    ui.pebble?.clear()
     bodies.clear()
+    telemetry?.lag.reset()
     hosts.clear()
     hosting=false
     crowd.follow(undefined)
@@ -295,7 +303,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
-    if(event.type==='strike')return void damage?.apply(event)
+    if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
       if(damage){
@@ -333,8 +341,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       moor(event.name)
       if(offered?.from===event.name)offered=undefined
       carousels.leave(event.name)
+      ui.pebble?.leave(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
+      if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
       chat.clearLine(event.name)
       actors.leave(event.name)
@@ -360,6 +370,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         }else contested=true
       }
       carousels.receive(event.name,pose,self,ui.player.swing)
+      ui.pebble?.receive(event.name,event,ui.player)
       actors.receive(event.name,pose)
       const renamed=bodies.get(event.name)?.nick!==pose.nick
       bodies.set(event.name,pose)
@@ -369,6 +380,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='npc'){
       const now=performance.now()
       hosts.set(event.name,now)
+      if(socket&&!document.hidden&&crowd.host===event.name)telemetry?.lag.sample(event.name,now)
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
@@ -413,34 +425,49 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
-    url.searchParams.set('damage','1')
+    url.searchParams.set('damage','2')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
-    timedOut=false
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
-      if(e.data==='pong')return budget.pong(performance.now())
+      if(e.data==='pong'){
+        const now=performance.now(),ms=budget.pong(now)
+        if(ms!==undefined)telemetry?.pong(ms,now)
+        return
+      }
       const event:Event=JSON.parse(e.data)
-      if(event.type==='welcome')telemetry?.connection.welcome(performance.now())
+      // Compare before receive replaces the room. Only the change flag leaves this tab.
+      if(event.type==='welcome')telemetry?.connection.welcome(performance.now(),
+        roomId&&event.roomId?roomId!==event.roomId:undefined)
       receive(event)
     }
-    ws.onclose=e=>{
-      if(socket!==ws)return
-      telemetry?.connection.close(e.code,timedOut?'client_timeout':closeReason(e.code,e.reason),performance.now())
-      telemetry?.fault('multiplayer',e.code)
-      if(e.code===4001)return stop('outdated')
-      if(e.code===4002||e.code===4003)return stop('full')
-      stop('reconnecting',true)
-      retry=window.setTimeout(connect,Math.min(30000,1000*2**attempt++))
-    }
+    ws.onclose=e=>lost(ws,e.code,closeReason(e.code,e.reason))
+  }
+  function lost(ws:WebSocket,code:number,reason:string){
+    if(socket!==ws)return
+    const now=performance.now()
+    telemetry?.connection.close(code,reason,now)
+    telemetry?.fault('multiplayer',code)
+    if(code===4001)return stop('outdated')
+    if(code===4002||code===4003)return stop('full')
+    // Spread the first retry after a shared shutdown. Reserve it for established
+    // sessions once per 30 s so flapping links cannot exhaust the relay join limit.
+    const quick=self&&code<4000&&now>=fastRetryAt
+    if(quick)fastRetryAt=now+30000
+    stop('reconnecting',true)
+    const delay=quick?50+Math.random()*200:Math.min(30000,1000*2**attempt)
+    attempt++
+    retry=window.setTimeout(connect,delay)
   }
   // Clock runs independently of rendering, including when the menu covers the city
   // or the tab is hidden.
   if(address)heartbeat(()=>{
     if(!socket)return
-    if(Date.now()-lastSeen>30000){timedOut=true;socket.close()}
+    // A broken connection may never finish the close handshake. Retire it now,
+    // so an eventual close callback cannot delay or cancel the replacement.
+    if(Date.now()-lastSeen>30000)lost(socket,1006,'client_timeout')
     else if(socket.readyState===WebSocket.OPEN)post(socket,'ping')
   })
   window.addEventListener('pagehide',()=>stop('solo'))
@@ -473,7 +500,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
-          ...(!seat&&!hull&&!p.drive&&chair<0?carousels.fields(p.swing):{}),
+          ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??carousels.fields()):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.
@@ -497,7 +524,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       guests.length=count
       crowd.guests(guests)
-      if(hosting&&now-lastNpc>=200){
+      // Pausing stops the local simulation. Let followers time out their host
+      // and resume local traffic without dropping the player's connection.
+      if(hosting&&!ui.paused&&now-lastNpc>=200){
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)

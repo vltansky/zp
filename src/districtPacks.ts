@@ -42,6 +42,8 @@ async function download(url:string):Promise<DistrictRows>{
         timer=setTimeout(()=>controller.abort(),15000)
         return fetch(url,{signal:controller.signal})
       })
+      // The site has a newer release and no longer keeps this file (newRelease.ts).
+      if(response.status===404)globalThis.dispatchEvent?.(new Event('zp-missing'))
       if(!response.ok)throw Error('District HTTP '+response.status)
       return new Uint8Array(await response.arrayBuffer())
     }finally{clearTimeout(timer)}

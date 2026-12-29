@@ -49,7 +49,7 @@ await withBrowser(async browser=>{
   // Rail contact: the drawn rail head under each bogie, as tramStreet builds it.
   const fit=await page.evaluate(()=>sim.trams.trams.map(t=>{
     const g=(p)=>sim.trams.railTop(p)
-    return {front:t.yFront-g(t.front),rear:t.yRear-g(t.rear),grade:(t.yFront-t.yRear)/7.5}
+    return {front:t.yFront-g(t.front),rear:t.yRear-g(t.rear),grade:(t.yFront-t.yRear)/6.4}
   }))
   for(const f of fit){
     assert.ok(Math.abs(f.front)<.01&&Math.abs(f.rear)<.01,JSON.stringify(f))
@@ -71,7 +71,7 @@ await withBrowser(async browser=>{
     return Math.hypot(t.x-p.x,t.z-p.z)
   },blocked)
   console.log('held at',held.toFixed(1),'m from the player')
-  assert.ok(held>7.73,'tram ran into the player')
+  assert.ok(held>7.3,'tram ran into the player')
   await shot(page,out,'tram-held')
   assert.deepEqual(errors,[])
 })

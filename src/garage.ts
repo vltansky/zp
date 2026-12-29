@@ -7,6 +7,8 @@ import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import tram from '../assets/tram.glb'
 import {streetFleet} from './streetFleet.ts'
+import {bodyDust,dustLoad} from './roadDust.ts'
+import {damp,rainfall} from './wetness.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish} from './carFinish.ts'
@@ -145,6 +147,7 @@ function createGarageController(
   const car=new T.Group()
   let active=initialActive,roll=0,rearRoll=0
   const lights=driveLights(),flame=nitroFlame()
+  const deposits=choices.map(()=>1)
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
   const discs=playerDiscs()
@@ -174,6 +177,11 @@ function createGarageController(
         // Keep inactive models out of the reflection and shadow passes.
         car.remove(choices[active],shade,lights.group,flame.group);active=target;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0;driven=undefined
       }
+      if(p.drive){
+        const contact=p.roadContact
+        const metres=player.drive?Math.abs(p.speed)*dt:0
+        bodyDust.value=deposits[active]=dustLoad(deposits[active]??1,metres,contact.surface,dt,rainfall.value,damp.value)
+      }
       car.visible=visible&&p.drive
       if(!car.visible)return
       if(driven!==player.drive){driven=player.drive;show(driven)}
@@ -188,13 +196,16 @@ function createGarageController(
       const limit=Math.atan(.21)
       const ride=p.roadContact.suspension
       const pitch=T.MathUtils.clamp(support.pitch,-limit,limit)+ride.pitch
-      const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll
-      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)+(launchHeight.get(p)??0)
+      const hit=driven?p.rollHit:undefined
+      const bank=T.MathUtils.clamp(support.bank,-limit,limit)+ride.roll+(hit?.angle??0)
+      const height=T.MathUtils.clamp(support.height,y-.21,y+.21)+ride.height-(p.compression??0)+(launchHeight.get(p)??0)+(hit?.lift??0)
       const {twist}=support
-      if(driven)lights.frame(p,pitch,bank)
+      lights.group.visible=!!driven&&!hit?.air
+      if(lights.group.visible)lights.frame(p,pitch,bank)
       lights.group.position.y=height
       flame.group.position.copy(lights.group.position);flame.group.rotation.copy(lights.group.rotation)
       flame.frame(p,dt,dynamic)
+      shade.material.opacity=hit?.air?.22:1
       placeShade(x,y,z,yaw,playerFleet[active],support,road)
       if(!active&&classic){classic.frame(p,visible,dt,pitch,bank,height,twist);discs.update(classic.car,p.speed);return}
       const {car:body,radius}=slots[active-1]!

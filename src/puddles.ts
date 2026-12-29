@@ -40,6 +40,8 @@ export const puddleSurface=(ruts:boolean)=>`
  if(pools>0.){
    float reach=length(cameraPosition-terrainPosition);
    float puddleFade=1.-smoothstep(65.,95.,reach);
+   // Even the deepest wheel rut must fade out as the last water drains.
+   puddleFade*=smoothstep(0.,.1,pools);
    if(puddleFade>0.){
      // Water runs off slopes: full puddles up to 3 %, none past 12 %.
      float level=smoothstep(.9925,.9995,transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix).y);
@@ -56,5 +58,5 @@ export const puddleSurface=(ruts:boolean)=>`
 export const puddleNormal=`
  if(film>0.&&rainfall>0.){
    float ringReach=1.-smoothstep(9.,24.,length(cameraPosition-terrainPosition));
-   if(ringReach>0.)bump+=rainRings(st,clockSec)*ringReach*min(1.,rainfall)*mix(.05*film,.3,pool);
+   if(ringReach>0.)bump+=rainRings(st,clockSec)*ringReach*min(1.,rainfall)*mix(.05*film,.35,pool);
  }`

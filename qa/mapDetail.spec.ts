@@ -1,23 +1,26 @@
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {World} from '../src/geography.ts'
 import type {City} from '../src/types.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
+import {surveyCity} from './surveyCity.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-const details:MapDetail[]=JSON.parse(readFileSync(new URL('../data/details.json',import.meta.url),'utf8'))
+const city:City=surveyCity
+const details:MapDetail[]=surveyWith('details').city.details!
 test('the added layer keeps mapped sources separate and preserves manual approaches',()=>{
-  const w=new World({...city,details})
+  const w=surveyWith('details').world
   assert.equal(new Set(details.map(r=>r.id)).size,details.length)
   assert.ok(details.filter(r=>r.id.startsWith('ts/')).length>150)
   // Ten permits on the river walk stood empty in August 2016 (veselyi-rodzher.md).
-  const kept=new Set(w.city.details!.map(r=>r.id))
+  const kept=new Map(w.city.details!.map(r=>[r.id,r]))
   assert.equal(details.filter(r=>r.kind==='kiosk'&&!kept.has(r.id)).length,10)
   for(const r of details){
     assert.ok(!['ts/1848','ts/1890'].includes(r.id))
     for(const [x,z] of r.p)assert.ok(Number.isFinite(x+z))
-    if(r.kind==='kiosk'&&kept.has(r.id))assert.ok(w.wall(...r.p[0],.32),r.id)
+    // Surveyed rows move a permit to its front on the photographs (hospitalRow.ts).
+    const kiosk=r.kind==='kiosk'&&kept.get(r.id)
+    if(kiosk)assert.ok(w.wall(...kiosk.p[0],.32),r.id)
   }
   for(const p of w.city.places)assert.equal(w.wall(...p.p,1.3),false,p.id)
   assert.ok(!w.wall(-.9,-153.05,.32))

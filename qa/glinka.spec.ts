@@ -1,16 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const ring=city.buildings.find(b=>b.id===162825890)!.p.slice().reverse()
 
 test('Glinka preserves the six shafts, ridge and street entrance through all three distances',async()=>{
   // Bundle the actual Face class because Node stripping cannot lower its parameter properties.
-  const result=await build({entryPoints:['src/glinka.ts'],write:false,bundle:true,format:'esm',platform:'node',loader:{'.png':'empty','.jpg':'empty','.webp':'empty'}})
-  const {glinka}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const {glinka}=await importSource("export * from './src/glinka.ts'")
   let last=Infinity
   for(const lod of [0,1,2]){
     const vertices:number[][]=[]

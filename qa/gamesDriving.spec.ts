@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World,distance,isDrive} from '../src/geography.ts'
+import {distance,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {rounds,Trip} from '../src/games/delivery.ts'
 import {Drive,shifts} from '../src/games/shift.ts'
@@ -13,9 +12,10 @@ import {berth} from '../src/games/craneScene.ts'
 import {barge,quay} from '../src/games/crane.ts'
 import {booth,boothPoint} from '../src/games/kioskScene.ts'
 import {parkPilot,planPark,roadPilot,yardFree} from './gamePilots.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const city=packedCity()
-const world=new World(city)
+const city=packedWorld.city
+const world=packedWorld.world
 
 test('every delivery point is a free kerb on a mapped road and the legs are joined legally',()=>{
   const p=new Player(world)

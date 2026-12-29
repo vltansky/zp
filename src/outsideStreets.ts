@@ -5,16 +5,23 @@ import {matchKey,nameKey,parseQuery} from './addressSearch.ts'
 export type OutsideRow=[name:string,metres:number,side:string,alternates:string[]]
 export interface Outside {name:string;metres:number;side:string;score:number}
 
+// The rows never change, so their search keys are worked out once.
+const keys=new WeakMap<OutsideRow,ReturnType<typeof nameKey>[]>()
+function keysOf(row:OutsideRow){
+  let known=keys.get(row)
+  if(!known)keys.set(row,known=[row[0],...row[3]].map(nameKey))
+  return known
+}
 // Streets past the map edge that answer a query as well as a street the
 // player can reach. The search can then say why it cannot take you there.
 export function outsideStreets(rows:readonly OutsideRow[],text:string,limit=2):Outside[]{
   const q=parseQuery(text)
   if(q.parts||!q.tokens.length)return []
   const out:Outside[]=[]
-  for(const [name,metres,side,alts] of rows){
-    const own=nameKey(name)
+  for(const row of rows){
+    const [name,metres,side]=row,all=keysOf(row),[own]=all
     let score=0
-    for(const k of [own,...alts.map(nameKey)]){
+    for(const k of all){
       let v=matchKey(q.tokens,k.tokens)
       if(v&&q.kind)v+=q.kind===(k.kind??own.kind)?.06:-.1
       score=Math.max(score,v)

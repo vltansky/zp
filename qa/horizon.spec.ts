@@ -2,9 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bankProfile,coastWeight,projectGranite,reachGrid} from '../src/horizonGrid.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('the shipped horizon covers the playable bounds at ten metres per pixel',()=>{
-  const {bounds:[left,top,right,bottom]}=JSON.parse(readFileSync('data/city.json','utf8'))
+  const {bounds:[left,top,right,bottom]}=surveyCity
   const data=readFileSync('assets/horizon.webp')
   // horizon.py writes lossless WebP. VP8L packs width−1 and height−1 into 14 bits each.
   assert.equal(data.toString('ascii',8,16),'WEBPVP8L')

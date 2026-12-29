@@ -8,6 +8,9 @@
 //     ...asserts against window.sim...
 //     assert.deepEqual(errors,[])
 //   })
+import {createServer} from 'node:http'
+import {createReadStream,existsSync} from 'node:fs'
+import {once} from 'node:events'
 import {chromium} from 'playwright'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -26,7 +29,24 @@ export const chromeArgs=['--enable-unsafe-swiftshader','--disable-background-tim
 // cadence measurements whose baselines were recorded without the two flags.
 export function launch({args=[],throttle=false,...options}={}){
   const base=throttle?chromeArgs.slice(0,1):chromeArgs
-  return chromium.launch({channel:'chrome',headless:true,...options,args:[...base,...args]})
+  const executablePath=process.env.ZP_CHROME_PATH
+  const config={channel:'chrome',headless:true,...options,args:[...base,...args]}
+  if(!options.channel&&!options.executablePath){
+    if(executablePath)config.executablePath=executablePath
+    else if(process.platform==='linux'&&!existsSync('/opt/google/chrome/chrome')&&existsSync('/usr/bin/chromium'))
+      config.executablePath='/usr/bin/chromium'
+  }
+  return chromium.launch(config)
+}
+
+// Inspect the actual game context. Chrome can silently fall back to CPU rendering.
+export async function rendererInfo(page){
+  const renderer=await page.evaluate(()=>{
+    const gl=sim.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null
+  })
+  const software=renderer===null?null:/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer)
+  return {renderer,software,browser:page.context().browser()?.version()}
 }
 
 // Without ?qa the page keeps robots waiting for a gesture (src/launchPolicy.ts),
@@ -118,6 +138,35 @@ export function watchErrors(page,{console:consoleErrors=false,log=false,maxLengt
   return errors
 }
 
+// CDP cannot reliably fulfil a 97 MB response as one base64 message.
+// Stream just the requested HTML on a private port for the page's lifetime.
+const servers=new WeakMap()
+async function localDocument(page,file){
+  let entry=servers.get(page)
+  if(!entry){
+    entry={file}
+    const server=createServer((req,res)=>{
+      if(req.url.split('?')[0]!=='/zp/Zaporizhzhia.html'){
+        res.writeHead(404).end()
+        return
+      }
+      res.setHeader('Content-Type','text/html; charset=utf-8')
+      res.setHeader('Cache-Control','no-store')
+      const stream=createReadStream(entry.file)
+      res.on('close',()=>stream.destroy())
+      stream.on('error',()=>res.destroy()).pipe(res)
+    })
+    server.listen(0,'127.0.0.1')
+    await once(server,'listening')
+    server.unref()
+    page.once('close',()=>server.close())
+    entry.base='http://127.0.0.1:'+server.address().port+'/zp/Zaporizhzhia.html'
+    servers.set(page,entry)
+  }
+  entry.file=file
+  return entry.base
+}
+
 // Navigates an existing page to the game and waits for its first frames.
 // Pass `file` to test a prepared copy (for example a control build); it is
 // then never rebuilt. Without `timeout` the start wait uses the page's
@@ -128,7 +177,11 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   const target=base?undefined:file??await freshStandalone()
   // init: a function, {script,arg} for addInitScript(script,arg), or an array of either.
   for(const item of [init].flat())if(item)await(typeof item==='function'?page.addInitScript(item):page.addInitScript(item.script,item.arg))
-  await page.goto(gameUrl({file:target,base,query,hash}),waitUntil?{waitUntil}:undefined)
+  const url=gameUrl({file:target,base,query,hash}),options=waitUntil?{waitUntil}:undefined
+  if(target&&process.env.ZP_QA_LOOPBACK==='1'){
+    const origin=await localDocument(page,resolve(target))
+    await page.goto(gameUrl({base:origin,query,hash}),options)
+  }else await page.goto(url,options)
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))

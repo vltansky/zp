@@ -1,15 +1,13 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {build} from 'esbuild'
 import {avenueTower} from '../src/aprilPlan.ts'
 import type {Point} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
 const {world}=surveyWorld
 const elevation=(x:number,z:number)=>world.height(x,z)
-const built=await build({entryPoints:['src/buildings.ts'],bundle:true,write:false,format:'esm',platform:'node',
-  loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
+const {buildBuildings}=await importSource("export * from './src/buildings.ts'")
 
 function facade(id:number,lod:number,edge:(p:Point[])=>[Point,Point]){
   const building=world.city.buildings.find(b=>b.id===id)!

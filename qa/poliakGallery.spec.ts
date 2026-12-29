@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {Player} from '../src/motion.ts'
 import {resolvedOutlines} from '../src/outlines.ts'
 import {pavedAtPoliak} from '../src/aprilPlan.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const raw:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(raw),player=new Player(world)
+const raw:City=surveyWorld.city
+const world=surveyWorld.world,player=new Player(world)
 player.obstacle=buildLandmarkObstacles(world.city)
 const tower=raw.buildings.find(b=>b.id===312042971)!
 const wing=raw.buildings.find(b=>b.id===87150230)!

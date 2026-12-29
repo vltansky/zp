@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityPayload} from './sharedPayload.ts'
 import {indexedPayload} from '../indexedPayload.mjs'
 import {districtPayload} from '../districtPayload.mjs'
 import {applyDistrict,type DistrictRows} from '../src/districtPacks.ts'
@@ -67,7 +67,7 @@ test('production districts restore all street and collision geometry in reverse 
   const packed=gunzipSync(files.get('lamps')!)
   files.delete('lamps')
   const lamps=new Set([...reference.cells.values()].flatMap(c=>c.bulbs??[]))
-  assert.equal(packed.length,lamps.size*4)
+  assert.equal(packed.length,lamps.size*2*Int32Array.BYTES_PER_ELEMENT)
   const world=await World.background(input)
   const layers=new Set<string>()
   for(const file of [...files.values()].reverse()){

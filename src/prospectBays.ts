@@ -73,6 +73,7 @@ function* wallSteps(city:City,walls:(b:Building)=>{a:Point;end:Point;length:numb
   const found:ProspectWall[]=[]
   const reach=prospectReach+5
   const lanes=roads.map(([p,q])=>[Math.min(p[0],q[0])-reach,Math.min(p[1],q[1])-reach,Math.max(p[0],q[0])+reach,Math.max(p[1],q[1])+reach])
+  const all=[Math.min(...lanes.map(l=>l[0])),Math.min(...lanes.map(l=>l[1])),Math.max(...lanes.map(l=>l[2])),Math.max(...lanes.map(l=>l[3]))]
   const near:{b:Building;box:number[]}[]=[]
   let pause=0
   for(const b of city.buildings){
@@ -87,7 +88,7 @@ function* wallSteps(city:City,walls:(b:Building)=>{a:Point;end:Point;length:numb
       if(z<z0)z0=z
       if(z>z1)z1=z
     }
-    for(const lane of lanes)if(x0<lane[2]&&x1>lane[0]&&z0<lane[3]&&z1>lane[1]){
+    if(x0<all[2]&&x1>all[0]&&z0<all[3]&&z1>all[1])for(const lane of lanes)if(x0<lane[2]&&x1>lane[0]&&z0<lane[3]&&z1>lane[1]){
       near.push({b,box:[x0,z0,x1,z1]})
       break
     }

@@ -17,8 +17,8 @@ await withBrowser(async browser=>{
   await writeFile(process.argv[2]??'dist/stopGround.json',JSON.stringify(report))
   for(const {lod,stops,paths,approaches,gaps} of report){
     console.log({lod,stops,paths,approaches,gaps:gaps.length})
-    // The 350 sites in stops.spec.ts include 23 standalone shelters.
-    assert.equal(stops,327)
+    // The 522 sites in stops.spec.ts include 23 standalone shelters.
+    assert.equal(stops,499)
     assert.ok(paths>=380)
     assert.equal(approaches,6)
     assert.deepEqual(gaps,[])

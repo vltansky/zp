@@ -230,7 +230,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       const chase=dynamicChase&&!p.rear&&p.drive
       speedView.frame(camera,p,dt,chase)
       const distance=(6+speedView.pull)*direction
-      camera.position.set(p.x-distance*dx,p.y+(chase?2.6:3),p.z-distance*dz)
+      camera.position.set(p.x-distance*dx,p.y+(chase?2.6:3)-speedView.drop,p.z-distance*dz)
       camera.lookAt(p.x+5*dx*direction-dz*speedView.aim,p.y+.8,p.z+5*dz*direction+dx*speedView.aim)
       shot.frame(camera,p,revealed?dt:0)
       // Keep leaf cards edge-on to the camera out of the overhead view.

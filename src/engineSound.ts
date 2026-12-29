@@ -3,7 +3,7 @@ import recordings from '../assets/engine-loops.json' with {type:'json'}
 import {recordingRate,samples} from './recordings.ts'
 import starter from '../assets/starter.json' with {type:'json'}
 import overrun from '../assets/overrun.json' with {type:'json'}
-import {engineMix,idleRpm,redline,roadWetness,type EngineInput} from './engineMix.ts'
+import {gripReturn,engineMix,idleRpm,redline,roadWetness,type EngineInput} from './engineMix.ts'
 export {engineMix,idleRpm,redline,roadWetness,type EngineInput}
 import {clamp,type World} from './geography.ts'
 import {reflections,streetAcoustics} from './streetAcoustics.ts'
@@ -47,6 +47,13 @@ export function engineSound(audio:AudioContext,world?:World){
   intake.type='bandpass';intake.Q.value=.8;breath.gain.value=0
   motor.connect(pipe).connect(low).connect(note).connect(out)
   motor.connect(intake).connect(breath).connect(out)
+  // Soft saturation adds harmonics tied to the recorded crank, with a
+  // broad midrange resonance that follows the firing rate between gears.
+  const drive=audio.createWaveShaper(),body=audio.createBiquadFilter(),growl=audio.createGain()
+  drive.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(5*(i/512-1)))
+  body.type='bandpass';body.Q.value=.85
+  growl.gain.value=0
+  motor.connect(drive).connect(body).connect(growl).connect(out)
   const echo=room&&reflections(audio,note,out)
   const dash=audio.createBiquadFilter(),rattle=audio.createGain()
   dash.type='bandpass';dash.Q.value=4;rattle.gain.value=0
@@ -86,18 +93,40 @@ export function engineSound(audio:AudioContext,world?:World){
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
   // keep the attack sharp even at low frame rates.
   const strikes={suspension:loop(145,1.15),dash:loop(460,2.2),stone:loop(1800,1.6),
-    relay:loop(1200,2.8),metal:loop(2100,9),crunch:loop(260,.9),panel:loop(1300,3.4)}
-  const crash=crashSound(audio,out,strikes.crunch,strikes.panel),hits=impacts()
-  const events=cabinEvents((part,level,hz)=>{
+    relay:loop(1200,2.8),metal:loop(2100,9)}
+  // One short-lived voice, sharing the tyre noise buffer. Rescheduling its
+  // stop also silences it if the game stops producing frames mid-scrape.
+  function metalSlide(){
+    const source=audio.createBufferSource(),band=audio.createBiquadFilter()
+    const level=audio.createGain(),pan=audio.createStereoPanner()
+    source.buffer=noise;source.loop=true
+    band.type='bandpass';band.Q.value=5
+    level.gain.value=0
+    source.connect(band).connect(level).connect(pan).connect(out)
+    source.onended=()=>{pan.disconnect();if(slide?.source===source)slide=undefined}
+    source.start()
+    return {source,band,level,pan}
+  }
+  let slide:ReturnType<typeof metalSlide>|undefined
+  const crash=crashSound(audio,out),hits=impacts()
+  const events=cabinEvents((part,level,hz,ratchet)=>{
     const {f,g}=strikes[part],t=audio.currentTime
+    f.frequency.cancelScheduledValues(t)
     f.frequency.setValueAtTime(hz,t)
     g.gain.cancelScheduledValues(t)
     g.gain.setTargetAtTime(level,t,.001)
     g.gain.setTargetAtTime(0,t+.004,part==='suspension'?.021:part==='metal'?.017:.006)
+    // Schedule the teeth on the audio clock so slow frames cannot bunch them up.
+    if(ratchet)for(let i=1;i<=2;i++){
+      const at=t+i*.032
+      f.frequency.setValueAtTime(hz+i*165,at)
+      g.gain.setTargetAtTime(level*(1-.18*i),at,.001)
+      g.gain.setTargetAtTime(0,at+.003,.005)
+    }
   })
   const exhaust=loop(180,1.2)
   let loaded=false,nextPop=0
-  let sliding=false
+  const recovered=gripReturn()
   const chirp=loop(1600,6)
   let wetness=0,nextProbe=0
   let wobble=0,lastJoints:number|undefined
@@ -139,12 +168,27 @@ export function engineSound(audio:AudioContext,world?:World){
       events(input,dt,m.knock)
       const hit=hits(input.impact)
       if(hit&&active)crash(hit)
+      if(input.scrape&&active&&input.drive){
+        const {speed,pan}=input.scrape
+        const voice=slide??=metalSlide()
+        voice.pan.pan.setTargetAtTime(pan*.8,t,.018)
+        voice.band.frequency.setTargetAtTime(1300+Math.min(1900,speed*75),t,.025)
+        voice.level.gain.cancelScheduledValues(t)
+        voice.level.gain.setTargetAtTime(Math.min(.14,speed*.008),t,.012)
+        voice.level.gain.setTargetAtTime(0,t+.075,.025)
+        voice.source.stop(t+.22)
+      }else if(slide){
+        slide.level.gain.cancelScheduledValues(t)
+        slide.level.gain.setTargetAtTime(0,t,.012)
+        slide.source.stop(t+.055)
+        slide=undefined
+      }
       lastJoints=input.joints
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
       spray.g.gain.setTargetAtTime(m.spray,t,.07)
-      wind.g.gain.setTargetAtTime(.049*m.wind,t,.12)
-      wind.f.frequency.setTargetAtTime(620+700*m.wind,t,.16)
+      wind.g.gain.setTargetAtTime(m.wind,t,.12)
+      wind.f.frequency.setTargetAtTime(m.windBand,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)
       rattle.gain.setTargetAtTime(m.rattle*catchUp,t,.075)
       wobble+=dt*7.3
@@ -158,16 +202,15 @@ export function engineSound(audio:AudioContext,world?:World){
       pipe.gain.setTargetAtTime(2+18*m.roughness+2*m.coast,t,.05)
       pipe.frequency.setTargetAtTime(m.pipe,t,.05)
       low.frequency.setTargetAtTime(m.cutoff,t,.06)
-      note.gain.setTargetAtTime(m.level*catchUp,t,.045)
+      body.frequency.setTargetAtTime(m.pipe+2*m.firing,t,response)
+      growl.gain.setTargetAtTime(.044*m.growl*catchUp,t,m.growl?.045:.022)
+      note.gain.setTargetAtTime(m.level*(1-.15*m.growl)*catchUp,t,.045)
       breath.gain.setTargetAtTime(m.intake*catchUp,t,.025)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       brake.g.gain.setTargetAtTime(m.brake,t,.025)
-      brake.f.frequency.setTargetAtTime(620+450*Math.min(Math.abs(input.speed)/16,1),t,.04)
+      brake.f.frequency.setTargetAtTime(m.brakeBand,t,.04)
       // Hysteresis separates grip recovery from small fluctuations in scrub.
-      if(!active||!input.drive||input.handbrake||Math.abs(input.speed)<6)sliding=false
-      else if(input.skid>.65)sliding=true
-      else if(sliding&&input.skid<.21){
-        sliding=false
+      if(recovered(input,active)){
         chirp.f.frequency.setValueAtTime(1880,t)
         chirp.f.frequency.exponentialRampToValueAtTime(920,t+.075)
         chirp.g.gain.setTargetAtTime(.04,t,.004)

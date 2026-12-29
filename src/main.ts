@@ -56,11 +56,13 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {seasonSpot,winter} from './season.ts'
+import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {swimView} from './swimView.ts'
 import {swimScene} from './swimScene.ts'
+import {stoneArm} from './stoneArm.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -81,13 +83,15 @@ import {winterStreet} from './winterStreet.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
+import {beginGlass} from './trafficGlass.ts'
+import {streetSpill} from './streetSpill.ts'
 import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
 import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
-import {damp,raining,slippery} from './wetness.ts'
+import {raining,slippery,wetRoads} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
@@ -209,6 +213,7 @@ async function start(){
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
   const lost=drive?.shared?.lost??lostContext(canvas)
+  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale))
@@ -391,6 +396,10 @@ async function start(){
   progress(82)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.damage=district.damage
+  district.damage.onBreak=prop=>{
+    if(!crowd.following)foot.scatter(prop.x,prop.y,prop.z)
+    if(player.cafe&&district.damage.tableDown(player.cafe.table))player.stand()
+  }
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
@@ -408,7 +417,7 @@ async function start(){
   // QA captures and reduced motion keep the eye steady while walking.
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,still=params.has('qa')||calm
   const frameCamera=followCamera(cam,still),swimCamera=swimView(calm)
-  const tracks=tyreTracks(road),effects=driveEffects(),frost=winter?winterStreet(road):undefined
+  const effects=driveEffects(),tracks=tyreTracks(road,effects.spray),frost=winter?winterStreet(road):undefined
   const fluff=winter?undefined:poplarFluff(world)
   if(fluff)scene.add(fluff.group)
   if(frost)scene.add(frost.group)
@@ -437,7 +446,7 @@ async function start(){
     yield sites
   })
   progress(88)
-  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
+  const sun={dir:sky.dir,cloudTime:0,mist:0,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>{
@@ -449,11 +458,12 @@ async function start(){
     sun.glow=sky.glow
     sun.disc=sky.disc
     sun.stops=sky.stops
+    sun.mist=sky.weather==='Mist'?.032:sky.weather==='Storm'?.018:sky.weather==='Rain'?.011:0
     sun.air=scene.fog instanceof T.FogExp2?sky.light*scene.fog.density*sky.clearAir:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
     wireRows.value=canvas.height
-    optic(sky.quality,1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare,frame)
+    optic(sky.quality,1-sky.light,!sky.reduced&&wetRoads(),sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined
   // Only an active driver needs the tiny background batches. Under the
@@ -620,7 +630,8 @@ async function start(){
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
     renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
-  const swimmers=swimScene(vessels.group,ui.pebble,g=>optic.compileAsync(g,sky.quality))
+  let throwing:ReturnType<typeof stoneArm>|undefined
+  const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
@@ -743,7 +754,13 @@ async function start(){
   const stats={frames:0,dt:0,draws:0,triangles:0}
   let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
   const temporalFrame:TemporalFrame={key:'',seconds:0,reduced:false,blur:false,high:false,cut:0}
+  // Only an explicit QA replay owns the clock. Pause between batches while Chrome
+  // hands pixels to disk so slow writes never skip a simulation step.
+  type Replay={step?:number;hold?:boolean;pose?:()=>void;capture?:(canvas:HTMLCanvasElement)=>void}
+  const replay:Replay|undefined=params.has('qa')&&params.has('reel')?{}:undefined
   function render(now:number){
+    if(replay?.hold){requestAnimationFrame(render);return}
+    if(replay?.step)now=last+replay.step
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
@@ -901,17 +918,26 @@ async function start(){
       // overhead view. Keep the descent clock stopped until both are ready.
       else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<opens?0:dt)
     }
+    // Position the lens after follow/cabin controls and before camera-dependent lighting.
+    replay?.pose?.()
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    throwing?.restore()
     smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
-    tracks.update(p,ui.paused?0:dt)
+    const stone=ui.pebble
+    if(!ui.paused)stone.tick(dt)
+    if((stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
+      throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
+      throwing.pose(stone,cam,now)
+    }
+    const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
+    tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
     district.damage.frame(p)
-    effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
     newYear?.frame(now*.001,cam.position,district.heads)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
@@ -936,13 +962,27 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
-    fleet?.update(cam,optic.hidden)
+    optic.motion.start()
+    const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
+    if(motion&&p.drive&&garageFleet.car.visible){
+      const body=garageFleet.choices[p.model]
+      if(body?.parent===garageFleet.car){
+        body.updateMatrix()
+        motion.track(body,body.matrix,0,.93,1.62,2.27)
+      }
+    }
+    beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion)
+    effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)
     // Reference pictures are compared with photographs, so they stay without birds.
     if(!referenceCapture)birds.frame(ui.paused?0:dt,cam,p,traffic.cars,foot.people,sky)
     updatePorches(district.porches,cam.position,sky.light)
+    const ambientDt=breeze&&!calm&&!photo.active?dt:0
+    sun.cloudTime=(sun.cloudTime+ambientDt)%256
+    streetSpill(cam.position,traffic.cars,p,ambientDt,sky.quality>0&&!sky.reduced&&!wasHigh)
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
@@ -996,6 +1036,8 @@ async function start(){
       return
     }
     overlook?.drawn()
+    // The WebGL back buffer is only readable before returning to the browser.
+    replay?.capture?.(canvas)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
@@ -1050,7 +1092,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

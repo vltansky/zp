@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {snowfall} from './wetness.ts'
+import {rainfall,snowfall} from './wetness.ts'
 import type {Batch} from './street.ts'
 
 // Low fixtures reuse a slot in the four-light pool at a lower intensity.
@@ -13,6 +13,8 @@ export function localLamp(x:number,y:number,z:number){
 const lampPower=(lamp:T.Vector3)=>fixtures.has(lamp)?12:88
 
 export const nightPower={value:0}
+// Use dipped lights during daytime showers without switching on the city.
+export const beamLevel=(night:number)=>Math.max(night,.23*Math.min(1,rainfall.value+snowfall.value))
 // The player's dipped beams for retroreflectors: lens height point, unit
 // aim and power. driveLights.ts writes it each driven frame; the stamp lets
 // readers drop a beam the player left behind on foot.
@@ -32,7 +34,7 @@ const facing=new T.Quaternion()
 // a pixel floor so a distant lens does not blink out between samples.
 export const glow=new T.ShaderMaterial({
   transparent:true,depthWrite:false,...lightBlend,
-  uniforms:{nightPower,snowfall},
+  uniforms:{nightPower,rainfall,snowfall},
   vertexShader:`
     varying vec2 disk;
     varying float attenuation;
@@ -47,13 +49,14 @@ export const glow=new T.ShaderMaterial({
       gl_Position=projectionMatrix*p;
     }`,
   fragmentShader:`
-    uniform float nightPower,snowfall;
+    uniform float nightPower,rainfall,snowfall;
     varying vec2 disk;
     varying float attenuation;
     void main(){
       float r=dot(disk,disk);
       if(r>1.)discard;
-      vec3 halo=vec3(1.,.34,.064)*((.045+.062*snowfall)*exp(-4.*r)+.37*exp(-26.*r));
+      // Rain scatters the amber outer glow, keeping the hot core sharp.
+      vec3 halo=vec3(1.,.39,.095)*((.058+.062*snowfall+.082*rainfall)*exp(-4.*r)+.4*exp(-26.*r));
       vec3 lamp=vec3(1.,.76,.36)*5.*exp(-195.*r);
       gl_FragColor=vec4((lamp+halo)*nightPower*attenuation,1.);
       #include <colorspace_fragment>

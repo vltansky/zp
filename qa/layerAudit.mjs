@@ -146,8 +146,7 @@ await withBrowser(async browser=>{
   assert.ok(report.records>0&&report.tiles>0)
   assert.equal(report.records,report.loaded)
   assert.ok(report.placed>0&&report.vehicles>0)
-  // The expanded map includes Молодіжна without a safe platform (docs/transit.md).
-  assert.deepEqual(report.unplaced,['stop/13153140565','stop/13252537198','stop/13690495080','stop/13690495083','stop/1735563374'])
+  assert.deepEqual(report.unplaced,[])
   assert.equal(report.lost,false)
   assert.deepEqual(report.failed,[])
   assert.deepEqual(errors,[])
