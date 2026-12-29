@@ -423,6 +423,25 @@ def walk_links(model):
             yield dict(row, status=status)
 
 
+END_SEAT_FIELDS = ("way", "walk", "source", "end_x", "end_z", "sites_6m", "beyond_start",
+                   "nearest_kind", "distance_m", "bench_x", "bench_z", "owner")
+
+
+def end_seats(model):
+    """Compare six-metre searches at each end of the same walk, even for offset paths."""
+    for b in model:
+        for i, walk in enumerate(b["walks"]):
+            end, sites = walk["to"], walk["endSeats"]
+            row = dict(way=b["id"], walk=i, source=walk["source"], end_x=end[0], end_z=end[1],
+                       sites_6m=len(sites),
+                       beyond_start=sum(math.dist(site["p"], walk["p"]) > 6 for site in sites))
+            if sites:
+                site = min(sites, key=lambda s: math.dist(s["p"], end))
+                row.update(nearest_kind=site["kind"], distance_m=round(math.dist(site["p"], end), 3),
+                           bench_x=site["p"][0], bench_z=site["p"][1], owner=site.get("building", ""))
+            yield row
+
+
 BENCH_FIELDS = ("way", "entry_call", "x", "z", "walk_matches", "walk_source", "sites_6m",
                 "nearest_kind", "distance_m", "bench_x", "bench_z", "owner", "origin_x", "origin_z")
 
@@ -619,6 +638,7 @@ def run():
         save_csv(out / "slabs.csv", contacts, fields)
     if args.yards:
         save_csv(out / "benches.csv", bench_rows(model), BENCH_FIELDS)
+        save_csv(out / "walk-seats.csv", end_seats(model), END_SEAT_FIELDS)
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
         if args.openings:
             save_csv(out / "walk-links.csv", walk_links(model), WALK_FIELDS)

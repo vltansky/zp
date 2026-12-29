@@ -131,6 +131,15 @@ Include `--yards` on an audit run, with or without `--openings`. This option loa
 
 In yards.csv, walk is a zero-based index within the building's connected walks. Coordinates are game metres. An empty walk field means no connected walk, an empty kind means no site observed on this walk. Preserve both when aggregating. The optional entry_call is the zero-based standard entry call within 25 cm of the walk start, blank for missing or ambiguous matches. Changing a stair layout can affect the position and kind of nearby furniture. Recheck the whole shared court, including neighbouring walks. A blank does not rule out custom scenery, another building's sites or real-world furnishings.
 
+A yard run also writes `walk-seats.csv`, one row per connected walk.
+The six-metre search is centred on the path or road end. `beyond_start`
+counts sites within that circle but more than six metres from the walk
+origin. The nearest site may belong to another entrance. Link by way
+and walk to `walk-links.csv` with `--openings` before comparing to a
+door-centred result. A walk can start away from the door. Site totals
+overlap across walks. Do not sum them as unique seats or infer historical
+absence from an empty game search.
+
 The same run writes `benches.csv` with one row per standard entry call, or a blank call for a building without any. Count planned entrance, street and mapped bench centres within six metres across cell boundaries. Distance is horizontal. The nearest site's owner and originating door coordinates apply only to entrance seating. Compare both before attributing it. Connected walk starts within one centimetre are counted independently, with the source shown only for a unique match. This tighter threshold tests coordinate reuse, while yards.csv allows an offset. A walk need not result in a seat. Custom benches and draw-time exclusions are outside this planning pass. Avoid inferring actual access, historical furniture or an empty courtyard from these columns.
 
 With both `--yards` and `--openings`, inspect `walk-links.csv` for one row
@@ -423,6 +432,17 @@ coordinates and errors. Output pitch is in radians and fov is vertical
 in degrees. Check the build against the audited revision. This helper
 does not rebuild the game or read source photographs.
 
+For a terrace or upper window add an optional `eye_m` column, measured
+above the terrain at the lens in game metres. Leave it blank for normal
+street captures. This selects photo mode, with heights from 0.22 to 85 m
+and absolute pitch at most 1.54 radians (supply degrees in the CSV).
+The manifest includes the actual lens height and orientation. A height
+error of 1 cm or more rejects the image. `height` still means image pixels.
+Identify the building being viewed in `way`. A lens over a different roof
+may see through an unfinished shell or sit behind a parapet. Inspect the
+result and record alternate positions as separate hypotheses. Plan rays
+ignore elevation and cannot decide visibility across a lower roof.
+
 ### Match individual viewing directions
 
 When comparing foliage or a specific balcony across lenses, use one row
@@ -494,6 +514,26 @@ in game metres, zero for a covered point. Check the returned house number,
 suffix and street history independently even on a unique hit. A nearby
 result can belong to a different address. Containment establishes neither
 a historical identity nor the subject of a photograph or an entrance count.
+
+For repeated marks on north-up plans use a context run and
+`python3 -B skills/zp-residential-factory/scripts/compare_series.py RUN PLANS.csv OUTPUT.csv`.
+Supply one row per image with `way,reference,x,z,m_per_px,width,height,centres`.
+Here x and z are game metres at the image centre. Supply a positive plan scale,
+image dimensions in pixels and space-separated pixel pairs such as
+`"200,140 330,140"` measured from the top left. Keep an empty centres field
+for a plan with no detections. Assign marks to the target independently
+before input. The script reads no imagery or labels.
+
+The smallest image margin around the rendered footprint must exceed
+`--padding` (default 10 m). This protects against shifted cartography
+clipping the final feature even when the game polygon fits. The test
+projects onto the longest edge, reports nearest edges and flags points
+more than 3 m outside, fewer than two points, over 5 m cross-axis spread
+or any gap outside 18–31 m. These are screening settings for repeated
+sections on long nine-storey blocks. Check for uncovered ends, image
+shifts and adjacent buildings. A candidate can still be incomplete.
+Map marks may show lifts or service spaces. Compare door counts and
+orientation separately. Preserve the initial results when revising a test.
 
 For unassigned listings, use `--catalog POINTS.csv` with unique
 `reference,lon,lat` rows. The default checks containment. Add `--radius 34`

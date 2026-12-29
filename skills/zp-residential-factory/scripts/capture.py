@@ -31,9 +31,15 @@ def poses(cameras, rings):
         if not 100 <= height <= 4096 or width < 100 or not -89 < pitch < 89:
             raise ValueError(f"Invalid viewport or pitch: {way} {ref}")
         fov = math.degrees(2 * math.atan(math.tan(math.radians(hfov / 2)) * height / width))
+        lens = {}
+        if row.get("eye_m", "").strip():
+            eye = float(row["eye_m"])
+            if not .22 <= eye <= 85 or abs(math.radians(pitch)) > 1.54:
+                raise ValueError(f"Outside photo mode limits: {way} {ref}")
+            lens["eye_m"] = eye
         yield dict(key=f"frame{i:04d}", way=way, reference=ref, x=x, z=z,
                    heading=heading % 360, pitch=math.radians(pitch), fov=fov,
-                   width=width, height=height)
+                   width=width, height=height, **lens)
 
 
 def main():

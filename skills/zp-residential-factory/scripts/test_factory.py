@@ -179,6 +179,16 @@ class Factory(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(bench_rows([dict(b, seats=[[]])]))
 
+    def test_seats_at_walk_end(self):
+        from audit import end_seats
+
+        sites = [dict(kind="street", p=[6, 0]), dict(kind="entrance", p=[8, 0], building=19)]
+        walk = dict(p=[0, 0], to=[10, 0], source="lane", endSeats=sites)
+        a, b = end_seats([dict(id=2, walks=[]), dict(id=7, walks=[walk, dict(walk, endSeats=[])])])
+        self.assertEqual((a["sites_6m"], a["beyond_start"], a["distance_m"], a["owner"]), (2, 1, 2, 19))
+        self.assertEqual((b["walk"], b["sites_6m"], b["beyond_start"]), (1, 0, 0))
+        self.assertNotIn("owner", b)
+
     def test_yard_rows(self):
         from audit import yard_rows
         walk = dict(p=[2, 0], to=[2, 8], source="lane", sites=[])
@@ -401,6 +411,22 @@ class Factory(unittest.TestCase):
                     [dict(row, samples=4097)], [dict(row, z=-11)]]:
             with self.assertRaises(ValueError):
                 list(poses(bad, rings))
+
+    def test_capture_eye_is_optional_and_bounded(self):
+        from capture import poses
+
+        rings = {1: [[-2, -10], [2, -10], [2, -15], [-2, -15]]}
+        row = dict(way=1, reference="street", x=0, z=0, heading=95, hfov=85,
+                   samples=540, height=720, pitch=5, eye_m="")
+        street, roof = poses([row, dict(row, reference="roof", eye_m="11.48")], rings)
+        self.assertNotIn("eye_m", street)
+        self.assertEqual(roof["eye_m"], 11.48)
+        self.assertEqual(roof["height"], street["height"])
+        for eye in ("0", "0.2", "85.01", "nan", "inf"):
+            with self.assertRaises(ValueError):
+                list(poses([dict(row, eye_m=eye)], rings))
+        with self.assertRaises(ValueError):
+            list(poses([dict(row, eye_m="3", pitch=88.5)], rings))
 
     def test_other_walls_outside_target_span(self):
         from sightlines import context_spans, cells

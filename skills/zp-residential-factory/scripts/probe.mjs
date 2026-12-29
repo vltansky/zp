@@ -204,13 +204,12 @@ if(yards&&!outlines){
     }
     return benches.get(cell)
   }
-  for(const b of out.values()){
-    b.seats=b.sides.map(([,,x,z])=>{
-      const cells=new Set()
-      for(const dx of [-6,6])for(const dz of [-6,6])cells.add(w.near(x+dx,z+dz))
-      return [...cells].flatMap(sites).filter(({p})=>Math.hypot(p[0]-x,p[1]-z)<=6)
-    })
+  function nearbySeats([x,z]){
+    const cells=new Set()
+    for(const dx of [-6,6])for(const dz of [-6,6])cells.add(w.near(x+dx,z+dz))
+    return [...cells].flatMap(sites).filter(({p})=>Math.hypot(p[0]-x,p[1]-z)<=6)
   }
+  for(const b of out.values())b.seats=b.sides.map(([,,x,z])=>nearbySeats([x,z]))
   // A walk may cross cells. Join by the original Door instance, never by nearest building.
   const walks=new Map()
   for(const [b,doors] of w.walkPlans){
@@ -219,7 +218,7 @@ if(yards&&!outlines){
     for(const door of doors){
       if(!door.to)continue
       if(walks.has(door))throw Error('Shared walk for '+b.id)
-      const record={p:door.p,to:door.to,source:door.source,sites:[]}
+      const record={p:door.p,to:door.to,source:door.source,sites:[],endSeats:nearbySeats(door.to)}
       list.push(record)
       walks.set(door,record)
     }
