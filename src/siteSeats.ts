@@ -5,7 +5,8 @@ import {collegePoint} from './collegeVerge.ts'
 // The route report must use the same layout and wall margins as the renderer.
 type SeatPose=[x:number,z:number,angle:number]
 export const poolSeats:SeatPose[]=[]
-for(const side of [-1,1])for(const d of [23,35,49]){
+// Leave the cross path beyond the last pair clear of the seats and bins.
+for(const side of [-1,1])for(const d of [23,35,46.5]){
   poolSeats.push([...alongBoulevard(side<0?-7.9:8.75,d),clockAngle-side*Math.PI/2])
 }
 export const collegeSeat=collegePoint(10.4,5.24)

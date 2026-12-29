@@ -2,12 +2,12 @@ import {nearBalka} from './labourParkPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import {isParkWalk} from './parkWalks.ts'
 import {oakClear} from './oakGlade/plan.ts'
-import {distance,nearest,inArea,isDrive,isRail,size,type Cell,type World} from './geography.ts'
+import {distance,nearest,within,inArea,isDrive,isRail,size,type Cell,type World} from './geography.ts'
 import {inCrossing} from './crossings.ts'
 import {finishFor} from './roadFinish.ts'
 import {tramAt} from './tramPlan.ts'
 import {exitSegments} from './subwayExits.ts'
-import {facesHouse} from './benchPlan.ts'
+import {facesHouse,seatBlocks} from './benchPlan.ts'
 
 export interface Fitting {
   kind:'grate'|'lid'|'seat'|'block'
@@ -113,11 +113,23 @@ export function streetFittings(w:World,c:Cell){
       if(short&&!residential)continue
       if(isParkWalk(px,pz)||oakClear(px,pz)||Math.hypot(px,pz+145)<145||nearBalka(px,pz,120)||
         c.areas.some(o=>(o.type==='park'||o.type==='wood')&&inArea(px,pz,o)))continue
-      for(const sign of [seed%2?1:-1,seed%2?-1:1]){
-        const d=sign*(r.w/2+1.15),x=px-d*v,z=pz+d*u
+      // A bend can bring the same way back across its own row. Prefer the
+      // opposite bank, then try a deeper setback or slide away from the bend.
+      const first=seed%2?1:-1
+      let retry=0
+      for(let i=0;i<4;i++){
+        if(i>=2&&!retry)break
+        const sign=i===0?first:i===1?-first:retry
+        const shift=i===3?(t<len/2?2:-2):0
+        if(shift&&Math.min(t+shift,len-t-shift)<1.3)continue
+        const d=sign*(r.w/2+1.15+(i===2?1.5:0))
+        const x=px-d*v+shift*u,z=pz+d*u+shift*v
         // Don't retry the other bank from another tile. Otherwise the
         // same path station can have two owners at a page boundary.
-        if(!owns(x,z))break
+        if(!owns(x,z)){
+          if(!retry)break
+          continue
+        }
         if(short&&(Math.min(t,len-t)<1.3||
           c.edges.some(e=>e.r===r&&distance([x,z],nearest(x,z,e.a,e.b))<r.w/2+1.14)||
           Math.max(Math.abs(x-(c.i+.5)*size),Math.abs(z-(c.j+.5)*size))>size/2-5||
@@ -134,6 +146,13 @@ export function streetFittings(w:World,c:Cell){
         // The far bank would look at the windows, so it stays empty.
         const angle=Math.atan2(v,u)+(sign>0?Math.PI:0)
         if(facesHouse((a,b,r)=>w.wall(a,b,r,undefined,false,undefined,false),x,z,-angle))continue
+        // Only a segment within 1.4 m can reach the walker at a bench
+        // end (.78 m offset, .285 m seat radius, .32 m walker radius).
+        if(!short&&r.p.length>2&&c.edges.some(e=>e.r===r&&e.start!==start&&within(x,z,e.a,e.b,1.4)&&
+          seatBlocks([x,z],-angle,2).some(([bx,bz,radius])=>within(bx,bz,e.a,e.b,radius+.32)))){
+          if(i<2&&!retry)retry=sign
+          continue
+        }
         list.push({kind:'seat',x,z,yardWalk:residential?r.id:undefined,angle,seed})
         break
       }
