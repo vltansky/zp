@@ -128,11 +128,34 @@ test('the exhibition entrance faces the forecourt and the hall clears its twelve
   assert.ok(rise*levels>=12)
 })
 
+test('summer storefronts use the occupants before the retail conversions',()=>{
+  const names=new Map([
+    [113194755,'Сільпо'],
+    [119505544,'Сільпо'],
+    [119895677,'Сільпо'],
+    [426201673,'Вина мира'],
+    [426202981,'Оптика'],
+    [112565554,'Чайка'],
+    [154736072,'Альпина'],
+    [375539801,'СемьЯ'],
+    [300539780,'Салон BMW'],
+    [420487094,'ССС'],
+  ])
+  for(const [id,name] of names){
+    const b=city.buildings.find(b=>b.id===id)!
+    const fronts=[...shopfronts.get(b)?.values()??[]].flat()
+    const own=fronts.filter(f=>'id' in f.source&&f.source.id===id)
+    assert.deepEqual(own.map(f=>f.name),[name],String(id))
+    assert.equal(own[0].source.name,name)
+    assert.notEqual(b.name,name)
+  }
+})
+
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
   assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
-    154157904,300628699,311086751,1482253614,200028071,112565554,112619600,112619603,113385785])
+    154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785])
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{
