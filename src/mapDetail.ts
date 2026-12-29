@@ -26,6 +26,7 @@ export interface MapDetail {
   p:Point[]
   name?:string
   stop?:StopFeatures
+  insetSign?:boolean
   portal?:{length:number,depth:number}
   shelterRoof?:{length:number,depth:number}
   sport?:string

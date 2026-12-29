@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {distance} from '../src/geography.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {frontCourt} from '../src/civicPlan.ts'
 import {lampSite} from '../src/trolleySupports.ts'
 import {streetLimits} from '../src/streetPlan.ts'
 import {apron,shelterSize} from '../src/platforms.ts'
 import {stopWalks,clearFootway} from '../src/stopWalks.ts'
 import {earthShoulder} from '../src/stopPlan.ts'
+import {pavilionWalls,stopFixtures} from '../src/stopFixtures.ts'
 import {stopSign} from '../src/stopSign.ts'
 import {supports} from '../src/platforms.ts'
 import {post} from '../src/restaurantCourt.ts'
@@ -60,6 +61,40 @@ test('Poliaka platform faces the road, with an accessible front and solid posts'
   assert.ok(world.wall(...at(-1.93,-.59),.1))
   assert.equal(world.wall(...at(0,.64),.28),false)
 })
+
+test('a stop marker and the front corner of a shelter never pinch the same walking line',()=>{
+  const conflicts:string[]=[]
+  let signs=0
+  for(const s of stops){
+    const sign=stopFixtures(s).find(f=>f.kind==='sign')
+    if(!sign)continue
+    signs++
+    const at=frame(s),p=at(sign.u,sign.v)
+    for(const f of pavilionWalls(s)){
+      const q=at(f.u,f.v)
+      if(distance(p,q)>=.64+f.radius+sign.radius)continue
+      for(const e of world.near(...p).edges){
+        if(e.r.bridge||!['footway','pedestrian','path'].includes(e.r.type))continue
+        if(distance(p,nearest(...p,e.a,e.b))<.32+sign.radius&&distance(q,nearest(...q,e.a,e.b))<.32+f.radius)
+          conflicts.push(s.id+' on '+e.r.id)
+      }
+    }
+  }
+  assert.equal(signs,498)
+  assert.deepEqual(conflicts,[])
+})
+
+test('the three narrow approaches have a continuous walking line inside the mapped footway',()=>{
+  for(const [id,way,side] of [[1738581410,913456385,.24],[255004948,162954023,-.24],[13333453195,1442414627,.24]]){
+    const stop=stops.find(s=>s.id==='stop/'+id)!
+    const post=frame(stop)(2.58,.38)
+    const e=world.near(...post).edges.find(e=>e.r.id===way&&distance(post,nearest(...post,e.a,e.b))<.4)!
+    const [x,z]=nearest(...post,e.a,e.b),u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
+    assert.ok(Math.abs(side)+.32<=e.r.w/2)
+    for(let i=-30;i<=30;i++)assert.ok(!world.wall(x+i*.05*u-side*v,z+i*.05*v+side*u,.32),stop.id)
+  }
+})
+
 test('exposed stops preserve explicitly mapped furniture and no invisible bench',()=>{
   const bare=stops.find(d=>d.id==='stop/4282998690')
   assert.ok(bare)

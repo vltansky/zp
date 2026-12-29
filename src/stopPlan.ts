@@ -2,7 +2,7 @@ import {distance,isDrive,isRail,nearest,type World} from './geography.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
 import {inCrossing} from './crossings.ts'
 import {platform} from './platforms.ts'
-import {stopFixtures} from './stopFixtures.ts'
+import {pavilionFrame,pavilionWalls,poliakMarker,stopFixtures} from './stopFixtures.ts'
 import type {Item,Point} from './types.ts'
 
 function usable(w:World,stop:MapDetail){
@@ -24,6 +24,25 @@ function usable(w:World,stop:MapDetail){
     for(const u of [-1.65,0,1.65])if(!clear(at(u,-.4),.67))return false
   }
   return true
+}
+
+// A player can get caught between the pole and the front shelter post
+// when both straddle the same footway. Keep the photographed marker at
+// Poliaka and change only the offset of estimated poles, never the stop.
+function clearSign(w:World,stop:MapDetail){
+  if(!stop.stop?.shelter||poliakMarker(stop))return stop
+  const post=pavilionWalls(stop).find(f=>f.u>0&&f.v===pavilionFrame.front)
+  if(!post)return stop
+  const sign=stopFixtures(stop).find(f=>f.kind==='sign')
+  if(!sign)return stop
+  const at=frame(stop),front=at(post.u,post.v),p=at(sign.u,sign.v)
+  if(distance(front,p)>=.64+post.radius+sign.radius)return stop
+  const walks=w.near(...p).edges.filter(e=>!e.r.bridge&&['footway','pedestrian','path'].includes(e.r.type))
+  if(!walks.some(e=>distance(p,nearest(...p,e.a,e.b))<.32+sign.radius&&
+    distance(front,nearest(...front,e.a,e.b))<.32+post.radius))return stop
+  const q=at(sign.u,pavilionFrame.back),inset={...stop,insetSign:true}
+  if(walks.some(e=>distance(q,nearest(...q,e.a,e.b))<.32+sign.radius))return stop
+  return usable(w,inset)?inset:stop
 }
 
 // Reviewed alternatives for obstructed platforms, in metres from the
@@ -80,7 +99,7 @@ export function planStop(w:World,node:Item,stops:Item[]):MapDetail|undefined {
       const at=frame(detail)
       if([-2.3,2.3].some(u=>[-.8,0,.8].some(v=>w.wall(...at(u,v),.46))))continue
     }
-    return detail
+    return clearSign(w,detail)
   }
 }
 
