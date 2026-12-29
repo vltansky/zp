@@ -3,16 +3,67 @@ import {copyFile,mkdir,readFile,writeFile,link,rename} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
+import {catalogue,inspect,overlay,selectRadio} from './radio.mjs'
 import {compile} from './plan.mjs'
 import {capture,frameFile,samples} from './capture.mjs'
 
 const string={type:'string'},flag={type:'boolean'}
 const {values:args,positionals}=parseArgs({allowPositionals:true,options:{
+  stations:flag,radio:string,offset:string,volume:string,silent:flag,video:string,
   out:string,shot:string,director:string,preview:flag,plan:flag,list:flag,help:flag
 }})
-if(args.help||(!args.list&&!positionals.length)){
-  console.log('node skills/zp-reel/reel.mjs --list | STORY.json [--plan | --preview] [--shot ID] [--director trusted.js] [--out NEW_DIR]')
+if(args.help||(!args.list&&!args.stations&&!args.video&&!positionals.length)){
+  console.log('node skills/zp-reel/reel.mjs --list | --stations | STORY.json | --video FILE.mp4 [--radio STATION[:TRACK] [--offset SEC] [--volume 0..1] | --silent] [--plan | --preview] [--shot ID] [--director trusted.js] [--out NEW_DIR]')
   process.exit(args.help?0:1)
+}
+if(args.stations){
+  console.table(catalogue())
+  process.exit(0)
+}
+function audioOptions(saved){
+  if(args.silent&&[args.radio,args.offset,args.volume].some(x=>x!==undefined))throw Error('Choose --silent or radio options')
+  if(args.silent)return
+  let spec=saved
+  if(args.radio!==undefined){
+    const [station,track='1',...extra]=args.radio.split(':')
+    if(extra.length)throw Error('Use --radio STATION[:TRACK]')
+    spec={station,track:Number(track)}
+  }
+  if(args.offset!==undefined&&!args.offset.trim())throw Error('Enter a radio offset in seconds')
+  if(args.offset!==undefined)spec={...spec,offset:Number(args.offset)}
+  if(args.volume!==undefined)spec={...spec,volume:Number(args.volume)}
+  return selectRadio(spec)
+}
+async function reserve(){
+  const out=resolve(args.out??'dist/reels/'+Date.now())
+  await mkdir(resolve(out,'..'),{recursive:true})
+  // A failed retake must never replace a previous cut.
+  await mkdir(out)
+  console.log(out)
+  return out
+}
+async function publish(file,out,radio,video){
+  const target=join(out,'reel.mp4')
+  if(!radio)return rename(file,target)
+  const temp=join(out,'radio.partial.mp4')
+  const result=await overlay(file,temp,radio,+video.duration)
+  if(result.nb_read_frames!==video.nb_read_frames||result.width!==video.width||result.height!==video.height)throw Error('Radio export changed video frames')
+  await writeFile(join(out,'radio.json'),JSON.stringify(radio,null,2)+'\n')
+  await rename(temp,target)
+}
+if(args.video!==undefined){
+  if(positionals.length||args.shot||args.director||args.preview||!args.radio)throw Error('Use --video FILE.mp4 --radio STATION[:TRACK] without a storyboard')
+  const radio=audioOptions()
+  const source=resolve(args.video)
+  const video=inspect(source).find(s=>s.codec_type==='video')
+  if(!(video?.duration>0))throw Error('Expected a local MP4 with a timed video stream')
+  console.log(radio,video.duration+' seconds')
+  if(!args.plan){
+    const out=await reserve()
+    await publish(source,out,radio,video)
+    console.log(join(out,'reel.mp4'))
+  }
+  process.exit(0)
 }
 const read=async file=>JSON.parse(await readFile(file,'utf8'))
 const city=await read(resolve(import.meta.dirname,'../../data/city.json'))
@@ -22,6 +73,8 @@ if(args.list){
 }
 if(positionals.length!==1)throw Error('Supply one storyboard')
 const story=await read(positionals[0])
+story.radio=audioOptions(story.radio)
+if(story.radio)console.log(story.radio)
 if(args.shot){
   story.shots=story.shots.filter(s=>s.id===args.shot)
   if(story.shots.length!==1)throw Error('Expected one shot named '+args.shot)
@@ -33,11 +86,7 @@ console.table(timeline.map(({id,start,count,overlap})=>({id,start,count,overlap}
 console.log(total+' frames, '+(total/fps).toFixed(3)+' seconds')
 if(args.plan)process.exit(0)
 if(!args.preview)for(const tool of ['ffmpeg','ffprobe'])execFileSync(tool,['-version'])
-const out=resolve(args.out??'dist/reels/'+Date.now())
-await mkdir(resolve(out,'..'),{recursive:true})
-// Reserve a fresh directory before capture so a failed retake cannot replace a good cut.
-await mkdir(out)
-console.log(out)
+const out=await reserve()
 await writeFile(join(out,'story.json'),JSON.stringify(story,null,2)+'\n')
 // Snapshot only an explicitly selected director. A storyboard alone can never
 // load a script from disk, including when replaying someone else's export.
@@ -75,13 +124,13 @@ for(const [j,s] of timeline.entries()){
     await sharp(a,{raw:{width,height,channels:3}}).jpeg({quality:97}).toFile(dest)
   }
 }
-const movie=join(out,'partial.mp4')
+const movie=join(out,plan.radio?'silent.mp4':'partial.mp4')
 execFileSync('ffmpeg',['-v','error','-xerror','-framerate',String(fps),'-i',join(seq,'%d.jpg'),
   '-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-colorspace','bt709',
   '-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-crf','16','-preset','fast','-movflags','+faststart',movie])
 // Decode all frames before exposing a finished file. Container metadata can survive truncation.
-const [stream]=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-of','json',movie])).streams
+const [stream]=inspect(movie)
 if(+stream.nb_read_frames!==total||stream.width!==width||stream.height!==height||Math.abs(+stream.duration-total/fps)>.001)
   throw Error('Unexpected video length or size: '+JSON.stringify(stream))
-await rename(movie,join(out,'reel.mp4'))
+await publish(movie,out,plan.radio,stream)
 console.log(join(out,'reel.mp4'))

@@ -1,3 +1,4 @@
+import {selectRadio} from './radio.mjs'
 import assert from 'node:assert/strict'
 
 const finite=Number.isFinite
@@ -8,7 +9,7 @@ function fields(obj,allowed){
 
 // Quantize once, before sampling paths, computing dissolves or enforcing a duration cap.
 export function compile(input,city){
-  fields(input,['width','height','fps','season','maxSeconds','shots'])
+  fields(input,['width','height','fps','season','maxSeconds','shots','radio'])
   const {width=1600,height=900,fps=24,season='winter',maxSeconds,shots}=input
   for(const n of [width,height])assert(Number.isInteger(n)&&n>=64&&n%2===0,'Use even dimensions >=64 for H.264')
   assert(Number.isInteger(fps)&&fps>=10&&fps<=60,'Use 10–60 fps (simulation steps are capped at 100 ms)')
@@ -48,7 +49,7 @@ export function compile(input,city){
     return {...s,anchor,path,hour,weather,drive,linear,absolute,native,traffic,start,count,overlap}
   })
   if(maxSeconds!==undefined)assert(finite(maxSeconds)&&total/fps<=maxSeconds,'Duration exceeds maxSeconds')
-  return {width,height,fps,season,total,timeline}
+  return {width,height,fps,season,total,timeline,radio:selectRadio(input.radio)}
 }
 
 // Keys share equal intervals. Ease only the ends of the full trip to avoid stopping at every key.

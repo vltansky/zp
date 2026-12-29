@@ -1,6 +1,6 @@
 ---
 name: zp-reel
-description: Capture or revise ZP gameplay reels, flyovers, driving shots and storyboards in local Chrome. Use for video or stills of any Zaporizhzhia map location, including custom camera paths and staged scenes.
+description: Capture or revise ZP gameplay reels, flyovers, driving shots and storyboards in local Chrome. Use for video or stills of any Zaporizhzhia map location, including custom camera paths, staged scenes, and adding music from ZP radio to new or existing reels.
 ---
 
 # Film ZP
@@ -9,13 +9,26 @@ Work at the game repository root with installed dependencies, Node 24+, Google C
 
 1. Resolve the subject from the game. Run `pnpm reel --list` for named stops. For other locations inspect data/city.json, the relevant generator, and qa/*Views.json. Coordinates in metres are x east, z south. Convert longitude and latitude with x = (lon − 35.11) × 74800 and z = (47.85 − lat) × 111180.
 2. Copy [winter.json](winter.json) or write a short JSON story. Keep requested shots, exclusions, timing and aspect ratio. Use --plan to check the duration. To revise a single shot, preview it with --shot ID. Render the full story after reviewing the board.
-3. Inspect board.jpg (start, midpoint, end per row), checking signs, occlusion, road position, loading and repeated motions. Preview jumps through poses so moving actors can differ in the final. Inspect the full render's board and frames around cuts. Return reel.mp4 and the story path. Outputs are silent.
+3. Inspect board.jpg (start, midpoint, end per row), checking signs, occlusion, road position, loading and repeated motions. Preview jumps through poses so moving actors can differ in the final. Inspect the full render's board and frames around cuts. Return reel.mp4 and the story path. Audio is opt-in.
 
 ```sh
 pnpm reel skills/zp-reel/winter.json --plan
 pnpm reel skills/zp-reel/winter.json --preview --shot clock
 pnpm reel skills/zp-reel/winter.json
 ```
+
+## Radio
+
+Use the game’s original music only. List tracks with `pnpm reel --stations`. Pick a station and optional one-based track number (default 1). No live streams, host speech, engine or ambient sounds are recorded.
+
+```sh
+pnpm reel skills/zp-reel/winter.json --radio naberezhna:1 --offset 28.57 --volume 0.85
+pnpm reel --video /tmp/my-cut.mp4 --radio proizd:2
+```
+
+To save the choice in a storyboard, add top-level `"radio":{"station":"naberezhna","track":1,"offset":28.57,"volume":0.85}`. Offset is seconds into the track. Volume is above zero and at most 1. An explicit --radio starts a fresh selection. Use --silent to ignore saved audio. Preview and plan skip sound rendering.
+
+One stereo track plays across all cuts, loops when necessary and fades at both ends. The finished file is reel.mp4. A new capture also keeps silent.mp4 for changing music. With --video, use a local MP4. The new copy replaces any previous audio and preserves the picture. Return radio.json with the cut.
 
 ## Story
 

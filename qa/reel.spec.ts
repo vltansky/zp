@@ -41,3 +41,25 @@ test('every game destination can be filmed without a custom shot',()=>{
     assert.deepEqual(plan.timeline[0].anchor,place.p)
   }
 })
+
+test('radio is optional and spans the edited duration including dissolves',()=>{
+  assert.equal(compile(winter,city).radio,undefined)
+  const plan=compile({...winter,radio:{station:'naberezhna',track:2,offset:8,volume:.5}},city)
+  assert.equal(plan.total,688)
+  assert.equal(plan.radio.track,2)
+  assert.equal(plan.radio.volume,.5)
+})
+test('every original station and track is selectable, invalid audio settings fail early',async()=>{
+  const {stations}=await import('../src/radioStations.ts')
+  const select=radio=>compile({shots:[stop],radio},city).radio
+  for(const {id,tracks} of stations)for(const i of tracks.keys()){
+    assert.equal(select({station:id,track:i+1}).track,i+1)
+  }
+  for(const bad of [{station:'https://example.com'},{track:0},{track:1.5},{track:99},{offset:-1},{offset:500},{volume:0},{volume:2},{typo:true}])
+    assert.throws(()=>select({station:'naberezhna',...bad}))
+})
+test('loop at the last bar instead of playing the end-of-broadcast silence',()=>{
+  const story={shots:[stop],radio:{station:'naberezhna',track:1,offset:160}}
+  assert.throws(()=>compile(story,city),/Offset/)
+  assert.equal(compile({...story,radio:{...story.radio,offset:159}},city).radio.offset,159)
+})
