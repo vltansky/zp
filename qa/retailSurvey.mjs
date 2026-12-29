@@ -26,11 +26,23 @@ await withBrowser(async browser=>{
       // at 6.6 m. Frame them head-on with a margin before trying offsets.
       const wide=t.width>9
       // Deep forecourts such as Шиноман need a final position behind the parked row.
-      for(const distance of [...(wide?[t.width*.8]:[]),6.6,5.3,8.1,close,close+.35,9.5]){
+      // A parallel building can leave less than two metres in front of the
+      // pane. As a last resort look along the alley from beyond either jamb.
+      const alley=1.15,along=t.width/2+3.5
+      for(const distance of [...(wide?[t.width*.8]:[]),6.6,5.3,8.1,close,close+.35,9.5,alley]){
         const narrow=distance<5.3
-        for(const offset of narrow||wide?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
+        for(const offset of distance===alley?[along,-along]:narrow||wide?[0,.44,-.44]:[1.4,-1.4,0,2.8,-2.8]){
           const x=t.x-t.v*distance+t.u*offset,z=t.z+t.u*distance+t.v*offset
           if(world.wall(x,z,.5)||world.wet(x,z))continue
+          if(distance===alley){
+            const clear=side=>{
+              const dx=t.x+t.u*side-x,dz=t.z+t.v*side-z
+              const n=Math.ceil(Math.hypot(dx,dz)/.1)
+              for(let i=1;i<n;i++)if(world.wall(x+dx*i/n,z+dz*i/n,.04))return false
+              return true
+            }
+            if(![-t.width/2,0,t.width/2].every(clear))continue
+          }
           const yaw=Math.atan2(t.x-x,z-t.z)
           jump({...city.places[0],p:[x,z],target:[t.x,t.z]},{yaw,pitch:narrow?-.053:.04,fov:51})
           if(Math.hypot(player.x-x,player.z-z)<.01&&player.free(x,z))return stats.frames
