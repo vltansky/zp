@@ -5,9 +5,9 @@ import {wind,windTime} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
 import {rainBlend} from './rain.ts'
 import {device} from './deviceProfile.ts'
-import {key,random,size,type World} from './geography.ts'
+import {distance,key,nearest,random,size,type Edge,type World} from './geography.ts'
 import type {Player} from './motion.ts'
-import {banksOf,wake,type Bank} from './poplarPlan.ts'
+import {banksOf,calm,wake,type Bank} from './poplarPlan.ts'
 import {poplarTexture} from './poplarTexture.ts'
 import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
@@ -16,6 +16,9 @@ import {damp,rainfall} from './wetness.ts'
 const reach=device.mobile?30:48,capacity=device.mobile?160:320
 // A few seeds at a time: a denser cloud reads as snow and hides the street.
 const foreground=device.mobile?160:420,floating=device.mobile?690:1720,bursts=device.mobile?48:120
+
+// Busy streets near the eye, enough for a wide junction in the centre.
+const busyRoads=24
 
 function deposits(map:T.Texture){
   // The gutter follows the terrain in both axes. Shadows come from the same
@@ -65,7 +68,8 @@ function airborne(map:T.Texture){
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
   const uniforms={shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
-    atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1}}
+    atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1},
+    roads:{value:Array.from({length:busyRoads},()=>new T.Vector4())},verge:{value:Array.from({length:busyRoads},()=>new T.Vector2())},roadCount:{value:0}}
   const mesh=new T.Points(shape,new T.ShaderMaterial({
     uniforms,...rainBlend,
     vertexShader:`
@@ -73,6 +77,9 @@ function airborne(map:T.Texture){
       uniform vec2 wind;
       uniform vec3 sun,shellAt;
       uniform vec4 shell;
+      uniform vec4 roads[${busyRoads}];
+      uniform vec2 verge[${busyRoads}];
+      uniform int roadCount;
       attribute vec2 style;
       varying vec4 tint;
       varying vec3 spin;
@@ -103,6 +110,15 @@ function airborne(map:T.Texture){
           // Seeds enter and leave only at the rim, a few pixels wide there.
           // Any fade closer than that reads as fluff appearing in mid-air.
           alpha=(1.-smoothstep(12.,21.5,length(delta.xz)))*(1.-smoothstep(4.5,7.4,abs(delta.y)));
+          // Traffic sweeps the air over main streets. The change is spread
+          // over the verge, so a drifting seed dissolves over several metres.
+          float keep=1.;
+          for(int i=0;i<roadCount;i++){
+            vec2 along=roads[i].zw,from=p.xz-roads[i].xy;
+            float gap=length(from-along*clamp(dot(from,along)/max(dot(along,along),.01),0.,1.));
+            keep=min(keep,mix(verge[i].y,1.,smoothstep(verge[i].x,verge[i].x+18.,gap)));
+          }
+          alpha*=1.-smoothstep(keep*1.5-.5,keep*1.5,fract(seed*97.3));
           if(fine)alpha*=.75+.25*sin(dot(p.xz,vec2(.53,.31))+t*.38);
         }
         if(shell.z>0.){
@@ -162,6 +178,7 @@ export function poplarFluff(world:World){
       }
     if(!changed&&pages.length===n)return
     pages.length=n;cx=x;cz=z
+    sweep(eye)
     nearby.length=0
     for(const plan of pages)if(plan)for(const b of plan){
       if((b.x-x)**2+(b.z-z)**2>far*far)continue
@@ -182,6 +199,23 @@ export function poplarFluff(world:World){
     ground.mesh.count=nearby.length
     ground.mesh.instanceMatrix.needsUpdate=true
     ground.mesh.boundingSphere=null
+  }
+  function sweep(eye:T.Vector3){
+    const found=new Map<Edge,number>(),far=42
+    for(let i=Math.floor((eye.x-far)/size);i<=Math.floor((eye.x+far)/size);i++)
+      for(let j=Math.floor((eye.z-far)/size);j<=Math.floor((eye.z+far)/size);j++)
+        for(const e of world.cells.get(key(i,j))?.edges??[]){
+          if(calm(e.r)===1||found.has(e))continue
+          const gap=distance([eye.x,eye.z],nearest(eye.x,eye.z,e.a,e.b))-e.r.w/2
+          if(gap<far)found.set(e,gap)
+        }
+    const {roads,verge,roadCount}=air.uniforms
+    const close=[...found].sort((a,b)=>a[1]-b[1]).slice(0,busyRoads)
+    close.forEach(([{a,b,r}],n)=>{
+      roads.value[n].set(a[0],a[1],b[0]-a[0],b[1]-a[1])
+      verge.value[n].set(r.w/2,calm(r))
+    })
+    roadCount.value=close.length
   }
   function disturb(car:typeof own){
     if(Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
