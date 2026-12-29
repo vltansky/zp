@@ -367,3 +367,22 @@ test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=
   normal.follow(normal.p,false)
   assert.equal(cam.position.y,normal.cam.position.y)
 })
+
+test('only dynamic chase banks on handbrake slip and settles on grip recovery',()=>{
+  for(const dynamic of [true,false]){
+    const {p,cam,follow}=rig()
+    cam.rotation.order='YXZ'
+    const step=()=>{follow(p,false,1/60,false,dynamic);return cam.rotation.z}
+    step()
+    Object.assign(p,{handbrake:true,skid:1,side:0})
+    assert.ok(Math.abs(step())<1e-6)
+    p.side=3
+    const entry=step()
+    assert.equal(Math.abs(entry)>.001,dynamic)
+    for(let i=0;i<45;i++)step()
+    Object.assign(p,{handbrake:false,skid:0,side:0})
+    if(dynamic)assert.ok(entry*step()<0)
+    for(let i=0;i<45;i++)step()
+    assert.ok(Math.abs(step())<1e-6)
+  }
+})

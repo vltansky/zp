@@ -31,6 +31,21 @@ const profiles=[
   [115,510,.18],[140,660,.12],[165,780,.16],[125,560,.08],[105,880,.32],[98,940,.38]
 ] as const
 
+// Remember a brief lock through release. The first free frame can already
+// have full grip, and a held lever alone is not a recovery.
+export function gripReturn(){
+  let sliding=false
+  return (input:EngineInput,active=input.audible)=>{
+    if(!active||!input.drive||Math.abs(input.speed)<6)sliding=false
+    else if(input.skid>.65)sliding=true
+    else if(sliding&&!input.handbrake&&input.skid<.21){
+      sliding=false
+      return true
+    }
+    return false
+  }
+}
+
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
 export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
@@ -59,6 +74,9 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
   const growl=on&&!shifting?clamp(effort,0,1)*clamp((rpm-1500)/1000,0,1)*(1-.35*airSpeed):0
   const moving=on?clamp(Math.abs(speed)/20,0,1):0
   const [level,band,spray]=tread.get(surface??'')??asphalt
+  const water=wet?1:clamp(wetness,0,1)
+  const loose=spray<.5
+  const brakeBand=loose?230+band*.48+moving*200:620+450*Math.min(Math.abs(speed)/16,1)+water*380
   return {
     rpm,firing,pipe,air,roughness,coast,growl,wind,windBand:420+140*airSpeed,
     // Older dashboards resonate at idle, then settle above 1400 rpm.
@@ -68,14 +86,14 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
     intake:on?.012+(.118+.028*high)*effort*punch*Math.min(1,rpm/3000):0,
     roll:level*Math.sqrt(moving),
     rollBand:band+moving*370,
-    spray:.024*spray*moving*(wet?1:clamp(wetness,0,1)),
+    spray:(handbrake?.042:.024)*spray*moving*water,
     // The shared distance counter may advance several times in a slow
     // frame. Do not replay a backlog of knocks on resuming the game.
     knock:joints>lastJoints?(.27+.085*wheelImpact)*Math.sqrt(moving):0,
     // Brake friction is audible even when the tyres have grip.
-    brake:handbrake?.095*Math.sqrt(clamp(moving*2,0,1)):0,
+    brakeBand,brake:handbrake?(loose?.067:.095)*Math.sqrt(clamp(moving*2,0,1)):0,
     // Squeal only on a paved slide; handling.ts already sets skid to zero off the road.
-    squeal:on?.052*clamp(skid,0,1)**1.35:0,
+    squeal:on?.052*(1-.28*water)*clamp(skid,0,1)**1.35:0,
     squealBand:830+1020*clamp(skid,0,1)+430*slip
   }
 }

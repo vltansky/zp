@@ -242,3 +242,22 @@ test('engine growl follows the pedal and eases at cruise, on shifts and on lift'
   for(const state of [{speed:0},{throttle:0},{shifting:true},{drive:false},{audible:false}])
     assert.equal(mix({...run,...state}).growl,0)
 })
+
+test('locked tyres rustle on dirt and hiss on wet pavement',()=>{
+  const lock={speed:16,handbrake:true}
+  const dry=mix(lock),dirt=mix({...lock,surface:'earth'}),wet=mix({...lock,wet:true})
+  assert.ok(dirt.brakeBand<dry.brakeBand)
+  assert.ok(wet.brakeBand>dry.brakeBand)
+  assert.ok(wet.spray>mix({speed:16,wet:true}).spray)
+})
+
+test('a brief lock can chirp on release, never while held or after mute',async()=>{
+  const {gripReturn}=await import('../src/engineMix.ts')
+  const frame=gripReturn(),lock={...base,speed:16,handbrake:true,skid:1},roll={...lock,handbrake:false,skid:0}
+  assert.equal(frame(lock),false)
+  assert.equal(frame({...lock,skid:0}),false)
+  assert.equal(frame(roll),true)
+  assert.equal(frame(roll),false)
+  frame(lock);frame({...lock,audible:false})
+  assert.equal(frame(roll),false)
+})

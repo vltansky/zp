@@ -3,7 +3,7 @@ import recordings from '../assets/engine-loops.json' with {type:'json'}
 import {recordingRate,samples} from './recordings.ts'
 import starter from '../assets/starter.json' with {type:'json'}
 import overrun from '../assets/overrun.json' with {type:'json'}
-import {engineMix,idleRpm,redline,roadWetness,type EngineInput} from './engineMix.ts'
+import {gripReturn,engineMix,idleRpm,redline,roadWetness,type EngineInput} from './engineMix.ts'
 export {engineMix,idleRpm,redline,roadWetness,type EngineInput}
 import {clamp,type World} from './geography.ts'
 import {reflections,streetAcoustics} from './streetAcoustics.ts'
@@ -109,16 +109,24 @@ export function engineSound(audio:AudioContext,world?:World){
   }
   let slide:ReturnType<typeof metalSlide>|undefined
   const crash=crashSound(audio,out),hits=impacts()
-  const events=cabinEvents((part,level,hz)=>{
+  const events=cabinEvents((part,level,hz,ratchet)=>{
     const {f,g}=strikes[part],t=audio.currentTime
+    f.frequency.cancelScheduledValues(t)
     f.frequency.setValueAtTime(hz,t)
     g.gain.cancelScheduledValues(t)
     g.gain.setTargetAtTime(level,t,.001)
     g.gain.setTargetAtTime(0,t+.004,part==='suspension'?.021:part==='metal'?.017:.006)
+    // Schedule the teeth on the audio clock so slow frames cannot bunch them up.
+    if(ratchet)for(let i=1;i<=2;i++){
+      const at=t+i*.032
+      f.frequency.setValueAtTime(hz+i*165,at)
+      g.gain.setTargetAtTime(level*(1-.18*i),at,.001)
+      g.gain.setTargetAtTime(0,at+.003,.005)
+    }
   })
   const exhaust=loop(180,1.2)
   let loaded=false,nextPop=0
-  let sliding=false
+  const recovered=gripReturn()
   const chirp=loop(1600,6)
   let wetness=0,nextProbe=0
   let wobble=0,lastJoints:number|undefined
@@ -200,12 +208,9 @@ export function engineSound(audio:AudioContext,world?:World){
       breath.gain.setTargetAtTime(m.intake*catchUp,t,.025)
       intake.frequency.setTargetAtTime(m.air+m.firing*2,t,.1)
       brake.g.gain.setTargetAtTime(m.brake,t,.025)
-      brake.f.frequency.setTargetAtTime(620+450*Math.min(Math.abs(input.speed)/16,1),t,.04)
+      brake.f.frequency.setTargetAtTime(m.brakeBand,t,.04)
       // Hysteresis separates grip recovery from small fluctuations in scrub.
-      if(!active||!input.drive||input.handbrake||Math.abs(input.speed)<6)sliding=false
-      else if(input.skid>.65)sliding=true
-      else if(sliding&&input.skid<.21){
-        sliding=false
+      if(recovered(input,active)){
         chirp.f.frequency.setValueAtTime(1880,t)
         chirp.f.frequency.exponentialRampToValueAtTime(920,t+.075)
         chirp.g.gain.setTargetAtTime(.04,t,.004)

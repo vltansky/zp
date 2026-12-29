@@ -103,8 +103,33 @@ function roadRide(){
   }
 }
 
+// The boom only reads lateral motion. One pulse on breakaway, then a
+// smaller opposite pulse when the tyres catch, even after a long drift.
+function slideRoll(){
+  let direction=0,age=0,peak=0
+  return (p:Player,dt:number,enabled:boolean)=>{
+    if(!enabled||p.speed<6||p.impactDelay){
+      direction=peak=0
+      return 0
+    }
+    if(dt>0){
+      if(!direction&&p.handbrake&&p.skid>.65&&Math.abs(p.side)>.14*p.speed){
+        direction=Math.sign(p.side)
+        peak=.009*direction
+        age=0
+      }else if(direction&&!p.handbrake&&p.skid<.21){
+        peak=-.005*direction
+        direction=0
+        age=0
+      }
+      age+=dt
+    }
+    return age<.36?peak*Math.sin(Math.PI*Math.sqrt(age/.36))**2:0
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
-  const speedView=new SpeedView()
+  const speedView=new SpeedView(),bank=slideRoll()
   const bob=gait(),dip=landingDip(),ride=roadRide(),hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
   let strolling=false,sitting=0
@@ -126,6 +151,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
     const chase=dynamic&&!still&&!framed&&!minibus&&!p.rear
+    const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
     const hit=hits(p.impact)
@@ -190,6 +216,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     target.set(anchor.x+forwardX*lookAhead-forwardZ*speedView.aim,
       anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead+forwardX*speedView.aim)
     camera.lookAt(target)
+    if(roll)camera.rotateZ(roll)
     if(crash)jolt(camera,crash*.25,time,struck)
     return length*clear<2.15
   }
