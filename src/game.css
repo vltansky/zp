@@ -190,9 +190,24 @@ kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;paddin
 /* Key names stand on the street itself, only the keys have a ground. */
 #hint{color:var(--ink);font-weight:560;text-shadow:0 0 5px #0c0e12,0 1px 3px #0c0e12;flex-wrap:wrap;justify-content:center;gap:4px 14px;width:max-content;max-width:calc(100vw - 2 * var(--pad) - 560px)}
 #hint kbd{margin-right:3px;background:#0c0e12b3;text-shadow:none}
-/* No room beside the radar: only the key that opens the full list. */
-@media(max-width:1199px){#hint span:not(:last-child){display:none}}
+#hint .prompt{color:var(--accent)}
 #hint.brief{padding:5px 9px;font-size:.76rem;color:var(--ink)}
+/* Keep immediate actions and shortcuts beside the radar on smaller screens. */
+@media(max-width:1199px){
+  #hint .lesson{display:none}
+  #hint{padding:5px 9px;font-size:.76rem;gap:4px 10px}
+}
+@media(max-width:1060px){
+  #hint{left:auto;right:var(--pad);transform:none;max-width:calc(100vw - 320px)}
+}
+@media(max-width:790px){
+  #hint [data-key=Tab]{display:none}
+  #hint{max-width:calc(100vw - 260px)}
+}
+@media(max-width:600px){
+  #hint [data-key=M]{display:none}
+  #hint{max-width:calc(100vw - 260px)}
+}
 #goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81);font-variant-numeric:tabular-nums;white-space:nowrap}
 #goal small{color:var(--muted);font-size:.78rem}
 dialog{max-width:calc(100vw - 2*max(19px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
@@ -648,6 +663,12 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .compactHud #radar{width:108px;height:108px}
   .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 120px)}
   .compactHud #toast{bottom:calc(var(--pad) + 120px)}
+}
+
+@media(max-width:560px){
+  body.driving:not(.touchUi) #hint{bottom:var(--pad)}
+  body.compactHud.driving:not(.touchUi) #hint{bottom:calc(var(--pad) + 46px)}
+  #hint{max-width:calc(100vw - 156px)}
 }
 
 /* Hold Tab to check the current room without taking focus from the game. */

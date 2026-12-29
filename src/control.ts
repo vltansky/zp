@@ -47,7 +47,7 @@ import {swimSound} from './swimSound.ts'
 import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
-import {hintMode,keyHints} from './keyHints.ts'
+import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,stepTab,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
@@ -232,6 +232,7 @@ export class Controls{
   }
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
+  private recoverHintUntil=0
   private gripping=true
   private haptics=savedHaptics()
   private feel!:(strength:number)=>void
@@ -964,6 +965,7 @@ export class Controls{
       telemetry?.used('recover')
       if(!player.recover()){this.toast('Немає вільної смуги поруч');return}
       if(atlas.timed)atlas.goal=undefined
+      this.recoverHintUntil=0
       this.release();this.toast('Авто відновлено')
     }
     el('ride').onclick=()=>{
@@ -1540,6 +1542,8 @@ export class Controls{
     if(swim&&swim.held>=2.5&&swim.held-dt<2.5)
       this.toast(this.touch?'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'Тут не вилізти. Пливіть уздовж або натисніть E',4200)
     const hit=this.hits(p.impact)
+    if(!p.drive||p.ride)this.recoverHintUntil=0
+    else if(hit&&hit.strength>=6)this.recoverHintUntil=now+8000
     if(hit&&this.haptics)this.feel(hit.strength)
     const slip=Math.abs(p.side)/Math.max(5,p.speed)
     if(!driving||slip<.055)this.gripping=true
@@ -1624,7 +1628,8 @@ export class Controls{
     // One key cannot offer two things. Fingers can press either button.
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
     // Behind the arrival questions nobody reads it yet.
-    if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'))
+    if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'),
+      p.drive&&!p.ride?drivingPrompt(p.speed,now,this.recoverHintUntil):undefined)
     el('sip').hidden=!p.cafe
     el('cheer').hidden=!p.cafe
     this.shown.html('cheer',p.cafe?'Будьмо! <kbd>G</kbd>':'')

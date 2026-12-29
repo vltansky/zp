@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hintMode,hintRows} from '../src/keyHints.ts'
+import {drivingPrompt,hintMode,hintRows} from '../src/keyHints.ts'
 import {bindings} from '../src/pauseMenu.ts'
 
 const foot={drive:false}
@@ -16,10 +16,19 @@ test('the key line follows what the player is doing',()=>{
   // These have their own prompts or panel.
   for(const own of [{seat:{}},{clubAction:'Увійти'},{craft:{active:'heli'}}])assert.equal(hintMode({...foot,...own}),'none')
 })
-test('the line shrinks to the key that opens the full list',()=>{
-  assert.deepEqual(hintRows('car',false),[['K','Усі клавіші']])
-  assert.deepEqual(hintRows('none',true),[['K','Усі клавіші']])
-  assert.deepEqual(hintRows('car',true).at(-1),['K','Усі клавіші'])
+test('chat, players, map and help stay after lessons fade',()=>{
+  for(const mode of ['foot','car','swim','guest','passenger','none'] as const){
+    assert.deepEqual(hintRows(mode,false).map(([key])=>key),['T','Tab','M','K'])
+    for(const key of ['T','Tab','M','K'])
+      assert.equal(hintRows(mode,true).filter(([k])=>k===key).length,1)
+  }
+})
+test('recovery takes priority over rear view even after lessons fade',()=>{
+  assert.equal(drivingPrompt(0,100,0),undefined)
+  const recover=drivingPrompt(-2,100,200),rear=drivingPrompt(-2,200,200)
+  assert.deepEqual(hintRows('car',false,recover)[0],['X','На дорогу'])
+  assert.deepEqual(hintRows('car',false,rear)[0],['Q','Вид назад'])
+  assert.deepEqual(hintRows('foot',false,recover),hintRows('foot',false))
 })
 test('every key on the line is in the full list',()=>{
   const listed=new Set(bindings.filter(([name])=>name!=='Геймпад').flatMap(([,rows])=>rows.flatMap(([k])=>k.split(/ · | /))))
