@@ -1,3 +1,4 @@
+import {markFront} from './damageFronts.ts'
 import {interiors} from './retail.ts'
 import type {Face} from './masonry.ts'
 import {device} from './deviceProfile.ts'
@@ -8,6 +9,7 @@ import {hoursShader} from './shopHours.ts'
 export type ShopBand=readonly [panel:number,count:number,span:number]
 
 export function displayGlass(f:Face,x:number,y:number,w:number,h:number,index:number,band?:ShopBand,film=false,depth=.268,hours=0){
+  markFront(f,'window',x,y,w,h,depth+.018)
   const [panel,count,span]=band??[0,1,w]
   // Keep V's integer part as the shop index. Reserve bit 14 of the
   // packed size for privacy film. Decode before computing parallax.

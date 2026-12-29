@@ -11,6 +11,13 @@ import type {Elevation,Point} from './types.ts'
 const steel=0x62676c,green=0x224935
 
 export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:Point,angle:number,height:Elevation,lod:number){
+  const free=typeof ad==='string'?['welcome','landscape','miraton'].includes(ad):['board','prism','billboard'].includes(ad.form)
+  const start=blocks.length
+  if(free)batch.beginProp?.('billboard',p[0],height(...p),p[1],undefined,angle)
+  drawAdvertising(batch,blocks,ad,p,angle,height,lod)
+  if(free)batch.endProp?.(blocks,start)
+}
+function drawAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:Point,angle:number,height:Elevation,lod:number){
   if(typeof ad!=='string'&&ad.form==='bracket'){
     const {block}=detailFrame(batch,p,angle,height)
     // The trolley renderer omits masts at its farthest level.

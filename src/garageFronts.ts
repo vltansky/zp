@@ -1,3 +1,4 @@
+import {markFront} from './damageFronts.ts'
 import type {Point,Elevation,Building} from './types.ts'
 import type {Face} from './masonry.ts'
 import {hash,pick} from './buildingStyle.ts'
@@ -86,6 +87,7 @@ export function garageDoors(f:Face,id:number,top:number,height:Elevation,lod:num
       f.panel(u,y,w,h,.07,paint)
       continue
     }
+    markFront(f,'gate',u,y,w,h,.15)
     f.box(u,y,w+.13,h+.07,.064,.08,0x343535)
     const corrugated=hash(seed+11)<.23
     const wicket=!corrugated&&w>2.3&&hash(seed+8)<.31

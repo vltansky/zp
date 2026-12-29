@@ -392,6 +392,10 @@ async function start(){
   progress(82)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.damage=district.damage
+  district.damage.onBreak=prop=>{
+    if(!crowd.following)foot.scatter(prop.x,prop.y,prop.z)
+    if(player.cafe&&district.damage.tableDown(player.cafe.table))player.stand()
+  }
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving

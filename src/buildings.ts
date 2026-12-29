@@ -66,7 +66,7 @@ const bitumen=[0x5d5a56,0x66625c,0x55534f,0x6b675f]
 export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|1|2, plans?:DoorPlan,porches?:PorchLamp[],blocked?:(x:number,z:number,r:number)=>boolean,wet?:(x:number,z:number)=>boolean,textureSize?:number):T.Group {
   const group=new T.Group()
   const shade=lod<2?new Facades(lod,textureSize!==undefined?Math.min(1024,textureSize):undefined):undefined
-  const b=batches()
+  const b=batches(lod<2?group.userData.bays=[]:undefined)
   const fallback=(id:number)=>(group.userData.flatRoofFallbacks??=[]).push(id)
   // Keep an identical vertex layout across distant pages. A separate
   // material for blank walls splits each skyline batch in two.

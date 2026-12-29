@@ -1,3 +1,4 @@
+import {fronts,type Bay} from './damageFronts.ts'
 import {flagCloth} from './flagCloth.ts'
 import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
@@ -411,10 +412,12 @@ export function* preparePalette(){
   return palette
 }
 
-export function batches(){
+export function batches(bays?:Bay[]){
   const materials=palette??complete(preparePalette())
-  return {linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
+  const page={linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
     paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy),flag:new Batch(materials.flag)}
+  if(bays)fronts.set(page,bays)
+  return page
 }
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]

@@ -469,6 +469,13 @@ export function kioskSetting(w:World,c:Cell,r:MapDetail){
 }
 
 export function drawKiosk(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Blocker[]){
+  const [x,z]=r.p[0],{width,depth}=kioskSize(r)
+  batch.beginProp?.('kiosk',x,w.height(x,z),z)
+  batch.surface?.(r,width,depth)
+  kioskBody(batch,r,w,c,lod,blocks)
+  batch.endProp?.()
+}
+function kioskBody(batch:Batch,r:MapDetail,w:World,c:Cell,lod:number,blocks:Blocker[]){
   const f=frameFor(batch,r,w.height),at=frame(r)
   if(r.id===mallTent)return tent(f,r,lod)
   if(r.id===parkBooth)return temple(f,r,lod)

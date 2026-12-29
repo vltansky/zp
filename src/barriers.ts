@@ -108,7 +108,7 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   // Only light, ground-level mesh and low hedges. Deck rails, masonry,
   // concrete bases and the avenue median keep their structural collisions.
   const loose=r.kind==='fence'&&!style.solid&&!r.plinth&&h<=2&&!avenueRails.has(r.id)&&
-    (style.hedge||style.mesh&&r.material!=='green')
+    (style.hedge||style.wood||r.fenceType==='corrugated'||style.mesh&&r.material!=='green')
   const greenMesh=style.mesh&&r.material==='green'
   const iron=style.wood?0x76583b:greenMesh?0x45674f:0x56615d
   for(let i=0;i<n;i++){

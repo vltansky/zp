@@ -1003,7 +1003,7 @@ export class Controls{
         this.toast(worn?'Отаман посвятив вас у козаки! Стрій видно у фоторежимі':'Ви повернули козацький стрій отаману')
         return
       }
-      const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z])
+      const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z],1.3,s=>!!player.damage?.tableDown(s.table))
       if(!seat&&this.canSkip){this.pebble.throw(player);return}
       if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
       this.release();d?.sit(seat)
@@ -1563,7 +1563,7 @@ export class Controls{
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
-    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??p.offeredSwing()??nearestSeat(p.world,[p.x,p.z])
+    const seat=p.drive||p.trip||p.roof||p.swim?undefined:p.seat??p.offeredSwing()??nearestSeat(p.world,[p.x,p.z],1.3,s=>!!p.damage?.tableDown(s.table))
     const stone=!p.seat&&!p.craft?.active&&byFigure(p)
     const host=!p.seat&&!stone&&!p.craft?.active&&byOtaman(p)
     const hungry=this.hungry()

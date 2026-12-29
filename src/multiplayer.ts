@@ -296,7 +296,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
-    if(event.type==='strike')return void damage?.apply(event)
+    if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
       if(damage){
@@ -416,7 +416,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
-    url.searchParams.set('damage','1')
+    url.searchParams.set('damage','2')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     timedOut=false

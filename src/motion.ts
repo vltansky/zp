@@ -125,6 +125,7 @@ export class Player extends Handling {
   }
   private rise?:Point
   sit(seat:CafeSeat|SwingSeat){
+    if('table' in seat&&this.damage?.tableDown(seat.table))return false
     if(this.drive||this.trip||this.passage||this.seat||this.roof||this.swim||this.craft?.active)return false
     this.resetHandling()
     this.rise=[this.x,this.z]

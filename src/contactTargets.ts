@@ -31,6 +31,8 @@ export function targetAt(world:World,district:District,cars:Motorist[],x:number,
     const panel=panelAt(record,x,z,r)
     if(panel)return propTarget(panel)
   }
+  const bay=district.damage?.surfaceAt(x,z,r)
+  if(bay)return propTarget(bay)
   const parked=world.near(x,z).parked.find(c=>carBlocked(c,x,z,r)&&!isReleased(c.x,c.z))
   if(parked)return {mass:1,...free(parked)}
   const car=cars.find(c=>hits(c,x,z,r))

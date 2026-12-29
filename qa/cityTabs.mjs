@@ -42,7 +42,7 @@ await withBrowser(async browser=>{
   assert.equal(await a.locator('.cityTag').count(),0)
   // No chat or remote actor can be invented by a control packet or invalid pose.
   await a.evaluate(async revision=>{
-    const channel=new BroadcastChannel('zp-tabs-'+revision)
+    const channel=new BroadcastChannel('zp-tabs-damage2-'+revision)
     for(const data of [null,'{','{"type":"welcome"}','{"type":"chat","id":1,"text":"fake"}','{"type":"pose","model":99}'])
       channel.postMessage({name:'Вкладка aaaaaaaa',data})
     channel.close()
