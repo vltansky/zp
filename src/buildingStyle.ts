@@ -74,7 +74,7 @@ const blockTones:Record<BlockWall,number[]>={
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
-const photographedWall=new Map<number,BlockWall>([
+export const photographedWall=new Map<number,BlockWall>([
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
   [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],
   // The center, three to five storeys: every block below shows its brick.

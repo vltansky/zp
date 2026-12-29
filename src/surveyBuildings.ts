@@ -1,0 +1,54 @@
+import {buildingStyle,photographedWall,type BlockWall} from './buildingStyle.ts'
+import {countedFloors} from './countedFloors.ts'
+import type {AddressData} from './addressSearch.ts'
+import type {Building,Place,Point} from './types.ts'
+
+// Counts may still drive the model when only a partial view exists.
+// Keep this distinction and the dates in sync with qa/seen/.
+// Sobornyi 104 and 102 already get their storeys from other inputs.
+const observedFloors=new Map([...countedFloors,[60905855,5] as const,[164041840,3] as const])
+const estimates=new Map([
+  [60908530,'Кількість поверхів на панорамі приблизна.'],
+  [112577420,'Дерево закриває нижній ряд вікон.'],
+  [143232568,'Нижню частину закривають дерева. Оцінка за сусіднім будинком на Яценка, 16-А.'],
+  [196972946,'Дерева закривають нижні ряди вікон.'],
+  [165613417,'Кількість поверхів на панорамі приблизна.']
+])
+const hidden=new Set([60905911,60905809,60905903,60905906,60905831])
+const walls:Record<BlockWall,string>={brick:'Цегла',panel:'Панелі',render:'Штукатурка або облицювання'}
+export function observations(way:number){
+  const wall=photographedWall.get(way),levels=observedFloors.get(way)
+  return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
+    captured:way===475603812?'2011':'2016-08'}
+}
+
+export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){
+  const names=new Map<number,string>()
+  for(const [street,no,,,key,guess] of index.addresses){
+    if(!guess&&key.startsWith('w'))names.set(Number(key.slice(1)),index.streets[street][0]+', '+no)
+  }
+  // These are inspection targets, never player spawn points.
+  const houses:Place[]=[]
+  for(const b of buildings){
+    const way=b.id
+    if(!photographedWall.has(way)&&!observedFloors.has(way)&&!hidden.has(way))continue
+    const p:Point=[0,0]
+    for(const [x,z] of b.p){p[0]+=x/b.p.length;p[1]+=z/b.p.length}
+    const name=way===60908530?'Головпоштамт':names.get(way)??'Контур '+way
+    houses.push({id:'b'+way,name,way,current:'',note:'',p,target:p})
+  }
+  return houses.sort((a,b)=>a.name.localeCompare(b.name,'uk',{numeric:true}))
+}
+
+export function compareHouse(b:Building){
+  const o=observations(b.id)
+  const style=buildingStyle(b)
+  const finish=style.brick?'brick':style.tiled||style.block==='panel'?'panel':'render'
+  const rows=[]
+  if(o.wall)rows.push(['Фасад',walls[o.wall],walls[finish]])
+  if(o.levels!==undefined){
+    const shown=o.levels===null?'Закрито деревами':o.uncertain?'Орієнтовно '+o.levels:String(o.levels)
+    rows.push(['Поверхи',shown,String(style.levels)])
+  }
+  return {rows,note:estimates.get(b.id),date:o.captured==='2011'?'2011 рік':'серпень 2016',estimated:o.uncertain||o.levels===null}
+}
