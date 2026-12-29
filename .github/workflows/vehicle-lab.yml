@@ -1,0 +1,56 @@
+name: Vehicle browser verification
+on:
+  push:
+    branches: [ci/vehicle-base-10125615]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            checks: "controlInterruptions mapPeople mobile"
+          - part: 2
+            checks: "driverView offline changeRequestGame"
+          - part: 3
+            checks: "shopMovement dvir schoolWalk"
+          - part: 4
+            checks: "games"
+          - part: 5
+            checks: "canopyAudit retailSurvey roadBlocks walkGuide"
+          - part: 6
+            checks: "roadsideTrees compare links roam"
+          - part: 7
+            checks: "creativityPalace routeHome avenue trams"
+          - part: 8
+            checks: "walkPerformance repeatStart"
+          - part: 9
+            checks: "mobileShare mobileBootProfile overlookPerf"
+          - part: 10
+            checks: "cafeSeat polyakRoute welcome mapDrag bazaars realism traversal bounceCost"
+          - part: 11
+            checks: "streetWeather polyakBoarding shopWalkAudit landscape arrival gameClock radio launchGate freezes walkCadence"
+          - part: 12
+            checks: "layerAudit shopCoverage coverageOsmChrome swim floorGuessViews polyakGuideFollow sotsmisto firstDrive renderBudget"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 10125615469de4d044db54bb2582680e7b6d6214
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: |
+          npm install --global pnpm@9.15.3
+          pnpm install --frozen-lockfile
+          pnpm build
+      - if: matrix.checks != 'fullguard'
+        run: pnpm qa ${{ matrix.checks }}
+      - if: matrix.checks == 'fullguard'
+        run: pnpm guard
+      - if: failure()
+        run: tail -n 35 dist/qa/*.log
