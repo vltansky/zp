@@ -155,3 +155,34 @@ test('the two college gate leaves meet the fence and keep the service lane clear
   }
   for(let i=-4;i<=4;i++)assert.ok(!world.wall(1045.68+i*.77,184.5+i*.64,1.1))
 })
+
+test('street parking rests on all four hubs even across a slope',async()=>{
+  const {inferredCar,parkedPose,parkedModel}=await import('../src/vehicle.ts')
+  const {tracks}=await import('../src/vehiclePose.ts')
+  const {terrainStep,terrainY}=await import('../src/lawnField.ts')
+  const {Matrix4}=await import('three')
+  const seen=new Set<number>()
+  function check(x:number,z:number,yaw:number,seed:number,h:(x:number,z:number)=>number,ground=h,tolerance=.004){
+    let reads=0
+    const car=inferredCar((u,v)=>{reads++;return h(u,v)},x,z,yaw,seed)
+    assert.equal(reads,4)
+    assert.deepEqual([car[0],car[2],car[3],car[5]],[x,z,yaw,seed])
+    const model=parkedModel(car),[front,rear,half]=tracks[model]
+    seen.add(model)
+    const m=parkedPose(new Matrix4(),car).elements
+    for(const k of [front,-rear])for(const a of [-half,half]){
+      const y=ground(x+m[0]*k+m[8]*a,z+m[2]*k+m[10]*a)
+      const diff=m[13]+m[1]*k+m[9]*a-y-.025
+      assert.ok(Math.abs(diff)<tolerance,model+' at '+yaw+' misses the terrain by '+diff)
+    }
+  }
+  for(const yaw of [.85,.85+Math.PI,-1.1])for(let n=0;n<100;n++)
+    check(4,8,yaw,n/100,(u,v)=>12+.112*u-.08*v)
+  assert.deepEqual([...seen].sort(),[0,1,2,3,4,5,7])
+  // Sample the same diagonal and Float32 vertices as the rendered ground.
+  function pavement(u:number,v:number){
+    const x=Math.floor(u/terrainStep)*terrainStep,z=Math.floor(v/terrainStep)*terrainStep
+    return terrainY(u-x,v-z,1,i=>Math.fround(world.height(x+i%2*terrainStep,z+Math.floor(i/2)*terrainStep)))
+  }
+  check(2524.248781,2004.836007,.847507799,.561827783,world.height,pavement,.025)
+})

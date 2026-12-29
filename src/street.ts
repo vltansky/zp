@@ -97,7 +97,7 @@ import {frontCourt} from './civicPlan.ts'
 import {along,across,midline,damName} from './damba.ts'
 import {poliakStreet} from './poliakStreet.ts'
 import {undergrowth,canopy,tended} from './canopy.ts'
-import {cars,isReleased,parkedRow,vergeCars,type Parked} from './vehicle.ts'
+import {cars,inferredCar,isReleased,parkedRow,vergeCars,type Parked} from './vehicle.ts'
 import * as T from 'three'
 import {World,random,size,key,distance,inArea,isRail,isDrive,nearest,type Cell} from './geography.ts'
 import type {Point,Seat} from './types.ts'
@@ -723,7 +723,6 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         for(const side of [-1,1]){
           const [x,z]=at(d,side*curb)
           if(blocked(x,z))continue
-          const grade=(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))/2
           const lowered=cut(x,z)
           if(near){
             const extent=major?2.48:1.59
@@ -744,10 +743,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           // Leave a mapped path that cuts through the row open.
           if(c.edges.some(o=>!isDrive(o.r)&&!isRail(o.r)&&[-1.37,0,1.37].some(gap=>
             distance(nearest(cx+dx*gap,cz+dz*gap,o.a,o.b),[cx+dx*gap,cz+dz*gap])<o.r.w/2+.35)))continue
-          const ay=w.height(cx,cz)
-          const facing=side<0&&!r.oneway?-1:1
-          const car:Parked=[cx,ay+.025,cz,ang+(facing===1?0:Math.PI),grade*facing,finish]
           if(isReleased(cx,cz)||blocksShop(cx,cz,dx,dz))continue
+          const ay=w.height(cx,cz)
+          const car=inferredCar(w.height,cx,cz,ang+(side<0&&!r.oneway?Math.PI:0),finish)
           parked.push(car)
           for(const gap of [-1.37,0,1.37])blocks.push([cx+dx*gap,cz+dz*gap,.92,1,car])
           batch.shadow(cx,ay-.02,cz,6,3.15,ang)
@@ -761,7 +759,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   if(lod<2&&!device.mobile)for(const {x,z,yaw,seed} of yield* vergeCars(w,c)){
     const dx=Math.cos(yaw),dz=-Math.sin(yaw)
     if(isReleased(x,z)||blocksShop(x,z,dx,dz)||avoid(x,z,5.3)||blocks.some(([u,v,r])=>[-1.4,0,1.4].some(k=>Math.hypot(x+dx*k-u,z+dz*k-v)<r+1.05)))continue
-    const y=w.height(x,z),car:Parked=[x,y+.025,z,yaw,(w.height(x+dx,z+dz)-w.height(x-dx,z-dz))/2,seed]
+    const y=w.height(x,z),car=inferredCar(w.height,x,z,yaw,seed)
     parked.push(car)
     for(const k of [-1.37,0,1.37])blocks.push([x+dx*k,z+dz*k,.92,1,car])
     batch.shadow(x,y-.02,z,6,3.15,yaw)

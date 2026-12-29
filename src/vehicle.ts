@@ -34,6 +34,18 @@ export function parkedModel([,,,,,paint,,variant]:Parked){
   return mix[mix.length-1][0]
 }
 
+// Fit once when generating the page. Unlike mapped lots, inferred rows
+// have no authored slope. Sample the hubs of the actual parked model.
+const parkingFit=new WheelSupport()
+export function inferredCar(height:World['height'],x:number,z:number,yaw:number,paint:number):Parked{
+  const car:Parked=[x,0,z,yaw,0,paint]
+  parkingFit.fit(height,x,0,z,Math.cos(yaw),-Math.sin(yaw),parkedModel(car),.025)
+  car[1]=parkingFit.height
+  car[4]=parkingFit.pitch
+  car[6]=-parkingFit.bank
+  return car
+}
+
 export function parkedPose(out:T.Matrix4,[x,y,z,yaw,grade,,roll=0]:Parked){
   return out.makeRotationFromEuler(euler.set(roll,yaw,grade,'YZX')).setPosition(x,y,z)
 }
