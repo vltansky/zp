@@ -252,6 +252,34 @@ class Factory(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(project_bays([pose], [dict(b, bays=[])], grid))
 
+    def test_other_walls_outside_target_span(self):
+        from sightlines import context_spans, cells
+        from collections import defaultdict
+
+        grid = defaultdict(dict)
+        def wall(owner, lo, hi, depth):
+            p = [[lo, -depth], [hi, -depth], [hi, -depth-1], [lo, -depth-1]]
+            for cell in cells(p):
+                grid[cell][owner] = dict(id=owner, p=p)
+            return p
+
+        rings = {1: wall(1, -1, 1, 10), 2: wall(2, -18, -2, 10)}
+        garage = wall(3, -4, -1, 4)
+        wall(4, 1, 2, 4)
+        wall(5, 70, 110, 121)
+        pose = dict(way=1, reference="front", x=0, z=0, heading=0, hfov=90, samples=5)
+        def spans():
+            return [(r["start"], r["end"], r["first_ids"], r["status"])
+                    for r in context_spans([pose], rings, grid)]
+        self.assertEqual(spans(), [(0, 1, "3", "other"), (2, 2, "1", "target"),
+                                   (3, 3, "4", "other"), (4, 4, "", "no hit in range")])
+        wall(6, -1, 1, 10)
+        self.assertEqual(spans()[1], (2, 2, "1 6", "tie"))
+        rings[3] = garage
+        self.assertEqual(spans()[0], (0, 1, "3", "other audit"))
+        wall(8, -1, 1, 0)
+        self.assertEqual(spans(), [(0, 4, "8", "camera overlap")])
+
     def test_camera_angular_spans_and_blockers(self):
         from sightlines import photo_rays, cells
         from collections import defaultdict

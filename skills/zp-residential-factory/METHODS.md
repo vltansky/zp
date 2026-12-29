@@ -258,6 +258,17 @@ Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.c
 
 The test casts rays through evenly spaced sample centres on a horizontal perspective plane. The central axis is tested separately. If it crosses the target, axis_first and axis_m identify the first footprint along it and the distance in metres. Otherwise both are blank. target_samples counts rays reaching the target before considering blockers. first_samples counts those with no earlier footprint. spans lists contiguous ranges of those samples, zero-based and inclusive. blockers lists intervening IDs and counts. Equal-distance hits are retained as candidates. Treat the spans as a geometric screen only. Elevation, pitch, panorama projection, vegetation, vehicles, temporary structures and pose errors can all change what appears in the image. A blocked ground-level ray can still show upper floors.
 
+Use `sightlines.py RUN OUTPUT.csv --context CAMERAS.csv` to screen for
+address mix-ups or additional views of neighbours. The output partitions
+every frame into inclusive zero-based sample ranges. Each range lists
+the nearest packed footprint IDs within 120 m, including rays that miss
+the requested building. An “other audit” hit belongs to another way in
+this run. A tie retains all first IDs within 0.0000001 m of the nearest
+intersection. A camera overlap needs a pose check. No hit in range leaves
+the scene unknown. Confirm the address on the image before assigning
+features. Do not count the same frame under two search terms as two
+independent observations.
+
 For an audit with `--bays` and wall_run, use the same camera CSV with
 `sightlines.py RUN OUTPUT.csv --project CAMERAS.csv`. One row per bay
 per camera keeps repeated slots on separate runs. The zero-based column

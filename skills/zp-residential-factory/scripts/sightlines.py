@@ -208,25 +208,64 @@ def nearest_hit(origin, direction, way, distance, obstacles):
     return owner, best
 
 
+def sample_directions(heading, hfov, samples):
+    scale = math.tan(math.radians(hfov / 2))
+    for i in range(samples):
+        angle = math.radians(heading % 360) + math.atan(((2*i + 1)/samples - 1) * scale)
+        yield math.sin(angle), -math.cos(angle)
+
+
+CONTEXT_FIELDS = ("way", "reference", "start", "end", "first_ids", "status")
+CONTEXT_RANGE = 120
+
+
+def context_spans(cameras, rings, grid):
+    """Find other facades even where a ray misses the queried building."""
+    for way, ref, origin, heading, hfov, samples, _, _ in camera_scenes(cameras, rings, grid):
+        x, z = origin
+        previous = None
+        for i, direction in enumerate(sample_directions(heading, hfov, samples)):
+            end = x + CONTEXT_RANGE * direction[0], z + CONTEXT_RANGE * direction[1]
+            nearby = {}
+            for cell in cells([origin, end]):
+                nearby.update(grid.get(cell, {}))
+            hits = [(first_hit(origin, direction, b["p"]), b["id"]) for b in nearby.values()]
+            best = min((d for d, _ in hits), default=math.inf)
+            owners = sorted({owner for d, owner in hits if d <= CONTEXT_RANGE and d <= best + 1e-7})
+            if not owners:
+                status = "no hit in range"
+            elif best == 0:
+                status = "camera overlap"
+            elif len(owners) > 1:
+                status = "tie"
+            elif way in owners:
+                status = "target"
+            else:
+                status = "other audit" if owners[0] in rings else "other"
+            key = (" ".join(map(str, owners)), status)
+            if key != previous:
+                if previous is not None:
+                    yield dict(zip(CONTEXT_FIELDS, (way, ref, start, i - 1, *previous)))
+                start, previous = i, key
+        yield dict(zip(CONTEXT_FIELDS, (way, ref, start, samples - 1, *previous)))
+
+
 def photo_rays(cameras, rings, grid):
     """Sample horizontal sightlines. No assumptions about heights or trees."""
     for way, ref, origin, heading, hfov, samples, ring, obstacles in camera_scenes(cameras, rings, grid):
         x, z = origin
-        def trace(offset):
-            angle = math.radians(heading % 360) + math.atan(offset)
-            direction = math.sin(angle), -math.cos(angle)
+        def trace(direction):
             distance = first_hit(origin, direction, ring)
             if math.isinf(distance):
                 return None, None
             owner, best = nearest_hit(origin, direction, way, distance, obstacles)
             return owner, round(best, 3)
 
-        axis, distance = trace(0)
+        axis, distance = trace(next(sample_directions(heading, hfov, 1)))
         visible, blocked = [], Counter()
-        scale = math.tan(math.radians(hfov / 2))
         spans = []
-        for i in range(samples):
-            owner, _ = trace(((2*i + 1)/samples - 1) * scale)
+        for i, direction in enumerate(sample_directions(heading, hfov, samples)):
+            owner, _ = trace(direction)
             if owner == way:
                 if not visible or i > visible[-1] + 1:
                     spans.append([i, i])
@@ -290,6 +329,7 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
     mode.add_argument("--project", type=Path, help="Project --bays traces into external camera views")
     mode.add_argument("--photos", type=Path, help="Test an external camera CSV against packed walls")
     mode.add_argument("--joints", action="store_true",
@@ -297,7 +337,7 @@ def main():
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
-    cameras = args.photos or args.project
+    cameras = args.photos or args.project or args.context
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the camera check")
@@ -333,6 +373,10 @@ def main():
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(project_bays(csv.DictReader(stream), model, grid))
             save_csv(output, rows, PROJECTION_FIELDS)
+        elif args.context:
+            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(context_spans(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, CONTEXT_FIELDS)
         elif args.photos:
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(photo_rays(csv.DictReader(stream), rings, grid))
