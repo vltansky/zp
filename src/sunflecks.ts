@@ -1,3 +1,5 @@
+import {winterShade} from './winterShade.ts'
+import {winter} from './season.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {leaves} from './foliage.ts'
@@ -11,6 +13,7 @@ import {leaves} from './foliage.ts'
 // covered. Moving the sun or the clock only changes uniforms.
 const leafSet=new Set<T.Material>(leaves)
 export const fleckLight={sun:{value:new T.Vector3(0,1,0)},strength:{value:0},clock:{value:0}}
+const shade=winter?winterShade(fleckLight.sun,fleckLight.strength,leaves[2].map):undefined
 const disc=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
 // Add colour only. The frame's alpha carries the water and asphalt flags
 // that optics.ts reads, so the decal must leave it untouched.
@@ -23,6 +26,10 @@ material.userData.fleck=fleckLight
 export function setFlecks(strength:number){
   fleckLight.strength.value=device.mobile?0:strength
   material.visible=!device.mobile&&strength>0
+}
+// Far projections only read from above. Suppress their page draws at street level.
+export function aerialShade(height:number){
+  if(shade)shade.visible=material.visible&&height>7
 }
 material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{fleckSun:fleckLight.sun,fleckStrength:fleckLight.strength,fleckClock:fleckLight.clock})
@@ -104,14 +111,15 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
       const e=matrix.elements,x=e[12],y=e[13],z=e[14]
       const r=col.set(e[0],e[1],e[2]).length()*.5,span=col.set(e[4],e[5],e[6]).length()
       const gy=ground(x,z)
-      if(y-span*.5-gy<1.6||r<.8)continue
+      if((winter?y-gy<1.9:y-span*.5-gy<1.6)||r<.8)continue
       const key=Math.round(x/2.5)+','+Math.round(z/2.5)
       const prev=crowns.get(key)
-      if(!prev||prev[3]<r)crowns.set(key,[x,gy,z,r,y-gy])
+      const radius=winter?Math.min(r,(y-gy)*.85):r
+      if(!prev||prev[3]<radius)crowns.set(key,[x,gy,z,radius,y-gy])
     }
   }
   if(!crowns.size)return
-  const mesh=new T.InstancedMesh(disc,material,crowns.size)
+  const mesh=new T.InstancedMesh(disc,shade??material,crowns.size)
   const matrix=new T.Matrix4()
   let i=0,minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity
   for(const [x,gy,z,r,h] of crowns.values()){
@@ -129,6 +137,7 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
   }
   const cx=(minX+maxX)*.5,cy=(minY+maxY)*.5,cz=(minZ+maxZ)*.5
   mesh.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),Math.hypot(maxX-cx,maxY-cy,maxZ-cz))
+  if(shade){mesh.name='winter-shade';return mesh}
   mesh.receiveShadow=true
   mesh.castShadow=false
   mesh.renderOrder=1

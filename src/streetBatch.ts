@@ -1,3 +1,4 @@
+import {winter} from './season.ts'
 import {bind,owners,pageProps,type Prop,type Panel} from './damageParts.ts'
 import type {Kind} from './streetDamage.ts'
 import type {Swing} from './swing.ts'
@@ -148,7 +149,10 @@ export class Batch {
         fleckBins.set(leaves[0],merged)
       }else fleckBins.set(leaves[0],unified)
     }
-    const fleckMesh=flecks&&this.ground?sunflecks(fleckBins,this.ground):undefined
+    // Aerial winter projections extend beyond the last page with ground
+    // decals. Overhead maps use a separate canopy and skip that extension.
+    const project=winter&&cull&&!this.overhead
+    const fleckMesh=(flecks||project)&&this.ground?sunflecks(fleckBins,this.ground):undefined
     if(fleckMesh)this.group.add(fleckMesh)
     return this.group
   }

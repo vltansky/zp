@@ -196,7 +196,12 @@ const leafTransmission=winter?'vec3 transmission=vec3(0.);':`
 // Raise the coverage with the level, so a far crown thins out and never vanishes.
 const twigCover=(uv:string)=>winter?`
     {vec2 texel=max(abs(dFdx(${uv})),abs(dFdy(${uv})))*${bareSize}.;
-    diffuseColor.a*=1.+.85*max(0.,log2(max(texel.x,texel.y)));}`:''
+    // Fully compensating the mip average fills every gap between twigs.
+    // Ease into a bounded gain and recover contrast in the remaining wood.
+    float mip=max(0.,log2(max(texel.x,texel.y)));
+    float farTwig=smoothstep(1.3,4.6,mip);
+    diffuseColor.a*=1.+min(2.1,.85*mip)-1.76*farTwig;
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.55,.61)+.68*smoothstep(.24,.67,diffuseColor.g),farTwig);}`:''
 // Needles stay. Snow lies on them in clumps, more towards the top.
 const snowyFir=(uv:string)=>winter?`{
       float load=clumpHash(floor(${uv}*vec2(46.,70.))).x*.5+clumpHash(floor(${uv}*vec2(19.,31.))).x*.5;
@@ -781,7 +786,7 @@ unifiedLeaves.onBeforeCompile=s=>{
     float speciesLayer=floor(vSpecies+.5);
     // Averaged mips turn leaves into paste. Half a level sharper keeps the
     // speckle, and alpha to coverage keeps it calm.
-    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,speciesLayer),-.6);
+    diffuseColor*=texture(leafDiffuseArray,vec3(vLeafUv,speciesLayer),${winter?'-.98':'-.6'});
   `).replace('#include <alphatest_fragment>',`
     float viewDist=length(vViewPosition);
     vec3 viewDir=vViewPosition/max(viewDist,1e-4);
@@ -848,7 +853,7 @@ ${bodyNormal}
       float crownAO=(.42+.58*rise)*(1.-.32*inner);
       // Leaves pass light on to each other, so the shaded side of a real crown
       // is deep green, not black.
-      reflectedLight.indirectDiffuse*=${winter?'mix(.95,1.2,crownAO)':'mix(1.95,2.3,crownAO)'}*mix(vec3(.88,.98,1.),vec3(1.),rise);
+      reflectedLight.indirectDiffuse*=${winter?'mix(.66,1.18,crownAO)*mix(.82,1.09,crownHue)':'mix(1.95,2.3,crownAO)'}*mix(vec3(.88,.98,1.),vec3(1.),rise);
       reflectedLight.indirectSpecular*=crownAO;
       reflectedLight.directDiffuse*=mix(1.,crownAO,.4);
       ${leafSpeckle}

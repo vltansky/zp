@@ -31,7 +31,7 @@ import {inCabin,vehicleShell} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
 import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
-import {fleckLight,setFlecks} from './sunflecks.ts'
+import {aerialShade,fleckLight,setFlecks} from './sunflecks.ts'
 import {device,recovering} from './deviceProfile.ts'
 import {PatientTextures} from './patientTextures.ts'
 import {again} from './retry.ts'
@@ -195,7 +195,7 @@ export class Atmosphere {
     const low=1-Math.min(1,Math.max(0,(altitude-.25)/.55))
     this.glow=this.reduced?0:profile.glow
     // Sunflecks need a sharp sun and its shadow map: clear weather, quality above 0.
-    setFlecks(winter||cloud||quality===0||this.reduced?0:day)
+    setFlecks(cloud||quality===0||this.reduced?0:day)
     fleckLight.sun.value.copy(this.dir)
     this.disc=cloud?0:1
     this.clearAir=cloud?0:1
@@ -345,6 +345,7 @@ export class Atmosphere {
     // block streams in would otherwise cause a hitch on night drives.
     updateLamps(this.lights,lamps,groundFocus,1-this.light)
     time.value=t
+    if(winter)aerialShade(p.y-driver.world.height(p.x,p.z))
     fleckLight.clock.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.

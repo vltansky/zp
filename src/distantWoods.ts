@@ -29,7 +29,11 @@ void main(){
   if(summit.w>=2.)fade*=1.-smoothstep(4.5*edge,5.5*edge-130.,d);
   float w=clamp(h*1.31,7.,19.)*(.73+.56*v)*mix(.86,1.13,mod(summit.w,2.));
   w*=1.+.32*smoothstep(4.9*edge,6.2*edge,d);
-  vec2 p=root+position.x*right*w;
+  ${winter?`
+  // Vary the aspect and lean at the surveyed root, stable across page swaps.
+  w*=.66+.42*fract(seed.x*seed.z);
+  float lean=(fract(seed.x*seed.y)-.5)*.37*uv.y;
+  vec2 p=root+(position.x+lean)*right*w;`:'vec2 p=root+position.x*right*w;'}
   location=vec3(p.x,base+mix(-1.7,h*(.85+.15*v),uv.y),p.y);
   leaf=vec2(v<.5?uv.x:1.-uv.x,.115+.735*uv.y);
   // Keep light independent of crown size. Both LODs share the same
@@ -48,7 +52,13 @@ void main(){
   if(a<.01)discard;
   float d=length(cameraPosition.xz-location.xz);
   vec3 green=mix(vec3(.018,.034,.016),vec3(.14,.185,.071),clamp(c.g*1.7,0.,1.));
-  ${winter?'green=mix(vec3(.12,.11,.115),vec3(.44,.47,.53),clamp(c.g*1.9,0.,1.));':''}
+  ${winter?`
+    // Filter a porous edge instead of turning the coarsest mip solid white.
+    a=fade*smoothstep(.045,.295,c.a);
+    if(a<.025)discard;
+    float rim=smoothstep(.16,.43,c.g);
+    green=mix(vec3(.031,.028,.032),vec3(.21,.23,.26),rim);
+    green*=.64+.46*smoothstep(.08,.78,leaf.x);`:''}
   float upper=smoothstep(.23,.84,leaf.y);
   green*=shade*mix(vec3(.40,.48,.56),vec3(1.47,1.36,1.06),upper);
   gl_FragColor=vec4(aerialVeil(green,horizonHaze(haze,location,d),daylight,rain,d),a);
