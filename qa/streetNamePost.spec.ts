@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {surveyWith} from './surveyWith.ts'
+import {isDrive,isRail,distance,nearest} from '../src/geography.ts'
+import {inCrossing} from '../src/crossings.ts'
+import {crossingCut} from '../src/pavement.ts'
+import {railCrossingCut} from '../src/railCrossings.ts'
+import {kerbRun} from '../src/kerbRun.ts'
+import {streetNamePost,streetLimits} from '../src/streetPlan.ts'
+import {footPaths} from '../src/footPaths.ts'
+import type {Point} from '../src/types.ts'
+
+test('street names move clear of walking lines without changing station, side or owner',()=>{
+  const {world:w}=surveyWith('details','signals','trees')
+  let narrow=0,wide=0,mapped=0
+  const changed=new Set<number>()
+  // Derive starts from the roads, including surveyed width corrections.
+  // No prop blockers here, so we exercise every eligible geometry.
+  for(const r of w.city.roads){
+    if(!r.name||r.bridge||!isDrive(r)||r.w<5.5)continue
+    const [a,b]=r.p,len=distance(a,b)
+    if(len<.01)continue
+    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,d=Math.min(7,len)
+    const p:Point=[a[0]+dx*d-dz*(r.w/2+1.15),a[1]+dz*d+dx*(r.w/2+1.15)]
+    const c=w.near(...p),e=c.edges.find(k=>k.r===r&&!k.start)
+    if(!e||e.total<=55)continue
+    const {onWalk,onPlatform}=streetLimits(c,w)
+    const reserved=(x:number,z:number)=>onWalk(x,z)||onPlatform(x,z)
+    const q=streetNamePost(w,c,e,p,[],reserved)
+    if(q===p)continue
+    changed.add(r.id)
+    assert.equal(c,w.near(...q))
+    assert.ok(Math.abs((q[0]-a[0])*dx+(q[1]-a[1])*dz-d)<.001)
+    assert.ok((q[1]-a[1])*dx-(q[0]-a[0])*dz>=r.w/2+.64&&distance(p,q)<.801)
+    const paths=footPaths(w,q,2)
+    const path=paths.find(o=>distance(p,nearest(...p,o.a,o.b))<.32+.075)!
+    assert.ok(path,r.id+' no existing conflict')
+    if(!path.source)mapped++
+    else if(path.r.w>2)wide++
+    else narrow++
+    const gap=distance(q,nearest(...q,path.a,path.b))
+    assert.ok(gap+.075<path.r.w/2&&gap+path.r.w/2-.075>1.3,r.id+' left sidewalk')
+    assert.ok(paths.every(o=>distance(q,nearest(...q,o.a,o.b))>.5),r.id+' new obstruction')
+    assert.ok(!w.wall(...q,.65)&&!w.wet(...q)&&!reserved(...q))
+    assert.ok(c.edges.every(o=>!isDrive(o.r)&&!isRail(o.r)||distance(q,nearest(...q,o.a,o.b))>o.r.w/2+.55))
+    const run=kerbRun(e,1),curb=nearest(...q,run.a,run.b)
+    assert.ok(distance(q,curb)>.53,r.id+' kerb')
+    for(const [x,z] of [q,curb]){
+      assert.ok(!c.crossings.some(k=>inCrossing(k,x,z,.84)))
+      assert.ok(!crossingCut(c.edges,x,z)&&!railCrossingCut(c,r,x,z))
+    }
+    assert.equal(streetNamePost(w,c,e,p,[],()=>true),p)
+    assert.equal(streetNamePost(w,c,e,p,[[...q,.12]],reserved),p)
+  }
+  assert.ok(changed.has(57035331),'mapped sidewalk 910103853')
+  assert.ok(!changed.has(164681438),'perpendicular crossing')
+  assert.ok(narrow>1300&&wide>50&&mapped>0,[narrow,wide,mapped].join())
+})

@@ -57,7 +57,7 @@ import {drawKerbRun} from './kerbDetail.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
-import {streetLimits,streetPlan} from './streetPlan.ts'
+import {streetLimits,streetPlan,streetNamePost} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
@@ -697,8 +697,9 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         if(inside(x,z))lamp(x,z,nx,nz)
       }
       if(near&&start===0&&r.name&&e.total>55&&!blockRoad){
-        const [x,z]=at(Math.min(len,7),r.w*.5+1.15)
-        if(inside(x,z)&&!onPlatform(x,z)&&!roadway(x,z,.46)&&!avoid(x,z,2)){
+        const p=at(Math.min(len,7),r.w*.5+1.15)
+        if(inside(...p)&&!onPlatform(...p)&&!roadway(...p,.46)&&!avoid(...p,2)){
+          const [x,z]=streetNamePost(w,c,e,p,blocks,(u,v)=>onPlatform(u,v)||onWalk(u,v)||avoid(u,v,2))
           const y=w.ground(x,z)
           batch.beginProp?.('sign',x,y,z)
           batch.block(x,y+1.48,z,.062,3.1,.062,0x666765,0,pole)

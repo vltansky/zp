@@ -11,8 +11,12 @@ import {frontCourt} from './civicPlan.ts'
 import {square} from './islandCourt.ts'
 import {paved} from './groundGrid.ts'
 import {stopWalks} from './stopWalks.ts'
-import {pavement,walkWidth,onPaving} from './pavement.ts'
-import {size,distance,inArea,inside as inPolygon,isDrive,nearest,type Cell,type World} from './geography.ts'
+import {railCrossingCut} from './railCrossings.ts'
+import {roadsideLights} from './tramSupports.ts'
+import type {Blocker} from './streetBatch.ts'
+import type {Point} from './types.ts'
+import {pavement,walkWidth,onPaving,crossingCut,sidewalkBands} from './pavement.ts'
+import {size,distance,inArea,inside as inPolygon,isDrive,isRail,nearest,type Edge,type Cell,type World} from './geography.ts'
 import {lowCover} from './lowCover.ts'
 import {yardEdges,type Strip} from './yardWalk.ts'
 
@@ -93,4 +97,54 @@ export function streetPlan(w:World,c:Cell,lod:number){
   // The terrain worker already computed these aprons for the ground mask.
   // Even an empty result avoids a second neighbourhood scan during rendering.
   return {shops:shopPlots(w,c),walks:block.length?walks.concat(block):walks,margins,strips:lod<2?clipped(w,c):[],low:lod<2&&c.low?cover():[]}
+}
+
+// Street names occupy the first few metres of each way. Only move a
+// post where a continuous right-hand strip actually carries pedestrians.
+export function streetNamePost(w:World,c:Cell,e:Edge,p:Point,blocks:Blocker[],reserved:(x:number,z:number)=>boolean){
+  const band=sidewalkBands(w,e).find(b=>{
+    const foot=nearest(...p,b.a,b.b)
+    return distance(foot,b.a)>5&&distance(foot,b.b)>9&&distance(p,foot)<.32+.075
+  })
+
+  const dx=(e.b[0]-e.a[0])/e.len,dz=(e.b[1]-e.a[1])/e.len
+  const walk=band?undefined:c.edges.find(o=>{
+    if(o.r.type!=='footway'||o.r.bridge||o.r.footway==='crossing'||o.len<14||o.r.w<1.6)return false
+    const foot=nearest(...p,o.a,o.b)
+    return distance(p,foot)<.32+.075&&Math.min(distance(foot,o.a),distance(foot,o.b))>4&&
+      Math.abs(dx*(o.b[0]-o.a[0])+dz*(o.b[1]-o.a[1]))>.97*o.len
+  })
+  if(!band&&!walk)return p
+  // Keep the same station and facing. Wide strips have room by the
+  // kerb, narrow ones only at the back.
+  let shift=band&&band.width>2?-.5:.25
+  if(walk){
+    // Slide across a mapped parallel walk towards its back edge.
+    const [u,v]=nearest(...p,walk.a,walk.b)
+    shift=.62+(v-p[1])*dx-(u-p[0])*dz
+    if(shift>.8)return p
+  }
+  const q:Point=[p[0]-dz*shift,p[1]+dx*shift]
+  const [x,z]=q
+  if(walk){
+    const gap=distance(q,nearest(x,z,walk.a,walk.b))
+    if(gap<.55||gap>walk.r.w/2-.15||sidewalkBands(w,e).some(b=>distance(q,nearest(x,z,b.a,b.b))<.65))return p
+  }
+  if(w.near(x,z)!==c||reserved(x,z)||w.wall(x,z,.65)||w.wet(x,z))return p
+  if(blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+1.2))return p
+  if(c.covers.some(o=>distance(o.p[0],q)<2.5))return p
+  if(c.walks.some(o=>distance(q,o.to?nearest(x,z,o.p,o.to):o.p)<1.5))return p
+  for(const [u,v] of [q,[p[0]+dz*1.04,p[1]-dx*1.04]]){
+    if(c.crossings.some(k=>inCrossing(k,u,v,1.2))||crossingCut(c.edges,u,v)||railCrossingCut(c,e.r,u,v))return p
+  }
+  for(const o of c.edges){
+    if(o===e||o===walk)continue
+    if(o.wires?.some(span=>span.poles.some(k=>Math.hypot(x-k.x,z-k.z)<1.4)))return p
+    if(!o.wires&&isDrive(o.r)&&o.r.w>=5.5)
+      for(const lamp of roadsideLights(o))if(Math.hypot(x-lamp.x,z-lamp.z)<1.4)return p
+    const gap=distance(q,nearest(x,z,o.a,o.b))-o.r.w/2
+    if(gap<((isDrive(o.r)||isRail(o.r))?1.5:.45))return p
+    if(gap<3&&sidewalkBands(w,o).some(b=>distance(q,nearest(x,z,b.a,b.b))<.65))return p
+  }
+  return q
 }
