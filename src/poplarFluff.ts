@@ -12,9 +12,10 @@ import {poplarTexture} from './poplarTexture.ts'
 import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
-const reach=device.mobile?13:21,capacity=device.mobile?64:160
+// Piles fade in this far ahead, where they are a few pixels tall.
+const reach=device.mobile?30:48,capacity=device.mobile?160:320
 // A few seeds at a time: a denser cloud reads as snow and hides the street.
-const foreground=device.mobile?65:160,floating=device.mobile?530:1460,bursts=device.mobile?48:120
+const foreground=device.mobile?160:420,floating=device.mobile?690:1720,bursts=device.mobile?48:120
 
 function deposits(map:T.Texture){
   // The gutter follows the terrain in both axes. Shadows come from the same
@@ -29,7 +30,7 @@ function deposits(map:T.Texture){
       #include <uv_vertex>
       vMapUv=vec2(.5*mod(seedPile.x,2.),.4375-.25*floor(seedPile.x*.5))+uv*vec2(.5,.25);
       fire=vec2(seedPile.z,(uv.x-.5)*length(instanceMatrix[0].xyz)-seedPile.w);
-      cover=seedPile.y*(1.-smoothstep(${reach-5}.,${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
+      cover=seedPile.y*(1.-smoothstep(${reach*.55},${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
     `)
     s.fragmentShader='varying float cover; varying vec2 fire;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -57,10 +58,7 @@ function airborne(map:T.Texture){
   const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*3),3,true).setUsage(T.DynamicDrawUsage)
   const style=new T.BufferAttribute(new Uint16Array((floating+bursts)*2),2,true).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<floating;i++){
-    // Preserve the foreground sequence. Tiny seeds occupy a deeper volume,
-    // fading in beyond arm’s reach instead of enlarging into nearby flakes.
-    const fine=i>=foreground,span=fine?38:24
-    position.setXYZ(i,roll()*span/38,roll()*(fine?15:9)/38,roll()*span/38)
+    position.setXYZ(i,roll(),roll()*15/44,roll())
     style.setXY(i,roll(),0)
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
@@ -80,11 +78,11 @@ function airborne(map:T.Texture){
         float seed=style.x,phase=seed*121.,t=clock;
         bool ambient=gl_VertexID<${floating};
         bool fine=ambient&&gl_VertexID>=${foreground};
-        vec3 p=ambient?position*38.:cameraPosition+(position-.5)*80.;
+        vec3 p=ambient?position*44.:cameraPosition+(position-.5)*80.;
         float alpha=style.y;
         if(ambient){
           // Wrap in world space so walking past a seed never drags it along.
-          vec3 box=fine?vec3(38.,15.,38.):vec3(24.,9.,24.);
+          vec3 box=vec3(44.,15.,44.);
           p.xz+=wind*t*(.63+.17*seed);
           p.y-=t*(.09+.08*seed);
           // A travelling roll in the vertical plane of the wind. Evaluate
@@ -100,12 +98,10 @@ function airborne(map:T.Texture){
           p+=.105*vec3(sin(phase+t*1.8),sin(phase+t*2.4),cos(phase+t*1.35));
           vec3 delta=mod(p-cameraPosition+box*.5,box)-box*.5;
           p=cameraPosition+delta;
-          if(fine){
-            float depth=length(delta);
-            float plume=sin(dot(p.xz,vec2(.53,.31))+t*.38)+.5*sin(p.y*1.4-p.z*.62+t*.59);
-            alpha=smoothstep(1.3,3.8,depth)*(1.-smoothstep(13.,18.8,depth))
-              *(1.-smoothstep(5.,7.45,abs(delta.y)))*(.36+.64*smoothstep(-1.,.85,plume));
-          }else alpha=(1.-smoothstep(7.,11.8,length(delta)))*(1.-smoothstep(3.,4.45,abs(delta.y)));
+          // Seeds enter and leave only at the rim, a few pixels wide there.
+          // Any fade closer than that reads as fluff appearing in mid-air.
+          alpha=(1.-smoothstep(12.,21.5,length(delta.xz)))*(1.-smoothstep(4.5,7.4,abs(delta.y)));
+          if(fine)alpha*=.75+.25*sin(dot(p.xz,vec2(.53,.31))+t*.38);
         }
         if(shell.z>0.){
           vec3 rel=p-shellAt;
@@ -261,7 +257,7 @@ export function poplarFluff(world:World){
       // A teleport can put an old wake beyond the packed range.
       if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>=40)continue
       position.setXYZ(n,.5+x/80,.5+y/80,.5+z/80)
-      style.setXY(n++,s.seed,Math.min(1,(1-t)*3))
+      style.setXY(n++,s.seed,Math.min(1,(1-t)*3,t*5))
     }
     mesh.geometry.setDrawRange(0,n)
     if(n>floating){
