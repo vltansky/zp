@@ -1,0 +1,47 @@
+name: Vehicle browser verification
+on:
+  push:
+    branches: [ci/vehicle-qa-b53a9287]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            checks: "driverView layerAudit shopCoverage coverageOsmChrome swim floorGuessViews polyakGuideFollow sotsmisto firstDrive renderBudget"
+          - part: 2
+            checks: "streetWeather polyakBoarding shopWalkAudit landscape arrival gameClock radio launchGate freezes walkCadence"
+          - part: 3
+            checks: "carOcclusion polyakGround walkGuide mobile avenue games radioRender trams repeatStart"
+          - part: 4
+            checks: "cafeSeat polyakRoute welcome mapDrag bazaars guard realism traversal bounceCost"
+          - part: 5
+            checks: "canopyAudit retailSurvey changeRequestGame mapPeople chatDelivery hairCards roadBlocks trafficBodies mobileBootProfile"
+          - part: 6
+            checks: "crownOffsets roadsideTrees changeRequestPanel mobileMenu compare links roam islandCourt mobileShare"
+          - part: 7
+            checks: "gate roofAudit cityTabs music creativityPalace offline schoolWalk roads overlookPerf"
+          - part: 8
+            checks: "lampSleeves routeHome controlInterruptions craft dvir openingLife shopMovement walkPerformance perf"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b53a9287e2240b8d8928271c72503a179bcaf6a6
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: |
+          npm install --global pnpm@9.15.3
+          pnpm install --frozen-lockfile
+          pnpm build
+      - run: pnpm qa ${{ matrix.checks }}
+      - if: always() && matrix.part == 1
+        run: pnpm guard
+      - if: failure()
+        run: tail -n 35 dist/qa/*.log
