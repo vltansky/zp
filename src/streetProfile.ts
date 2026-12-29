@@ -1,4 +1,4 @@
-import {distance,isDrive,nearest,size,type World} from './geography.ts'
+import {distance,inArea,isDrive,nearest,size,type World} from './geography.ts'
 import {pavement,type Band} from './pavement.ts'
 import type {Point} from './types.ts'
 
@@ -19,6 +19,9 @@ export function festivalPlan(w:World){
   const near=(p:Point)=>distance(p,at(75,0))<300
   const roads=w.city.roads.filter(r=>isDrive(r)&&r.p.some(near))
   const buildings=w.city.buildings.filter(b=>b.p.some(near))
+  const areas=w.city.areas.filter(a=>['pedestrian','grass','flowerbed'].includes(a.type)&&a.p.some(near))
+  const plazas=areas.filter(a=>a.type==='pedestrian')
+  const beds=areas.filter(a=>a.type==='flowerbed')
   const fountain=w.city.items.find(i=>i.basin?.way===162948379)
   const bands=new Set<Band>()
   const [x,z]=at(75,0)
@@ -46,13 +49,16 @@ export function festivalPlan(w:World){
       const p=at(s,t)
       const covers=(a:Point,b:Point,width:number)=>distance(p,nearest(...p,a,b))<=width/2
       const road=streets.find(e=>covers(e.a,e.b,e.r.w))?.r
-      return road?.id??(paths.some(b=>covers(b.a,b.b,b.width))?'walk':'unknown')
+      if(road)return road.id
+      if(paths.some(b=>covers(b.a,b.b,b.width)))return 'walk'
+      if(beds.some(b=>inArea(...p,b)))return 'flowerbed'
+      return plazas.some(a=>inArea(...p,a))?'plaza':'unknown'
     })
   }
-  return {...axes,roads,buildings,fountain,walks,section}
+  return {...axes,roads,buildings,areas,fountain,walks,section}
 }
 
-type Surface=number|'walk'|'unknown'
+type Surface=number|'walk'|'plaza'|'flowerbed'|'unknown'
 export function sampleSection(surface:(t:number)=>Surface){
   const runs:{from:number;to:number;kind:Surface}[]=[]
   for(let i=-400;i<520;i++){

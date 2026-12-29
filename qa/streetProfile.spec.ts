@@ -23,6 +23,10 @@ test('The festival section faces the fountain and crosses both directions of Sob
   const plan=festivalPlan(new World(JSON.parse(readFileSync('data/city.json','utf8'))))
   const [s,t]=plan.project(plan.fountain!.p)
   assert.ok(Math.abs(s-76)<1&&t>52)
+  assert.equal(plan.areas.filter(a=>a.type==='flowerbed').length,19)
+  assert.equal(plan.areas.filter(a=>a.type==='pedestrian').flatMap(a=>a.holes??[]).length,2)
+  assert.ok(plan.section(76).some(r=>r.kind==='plaza'&&r.from>25&&r.to===52))
+  assert.ok(Array.from({length:151},(_,i)=>plan.section(i)).some(runs=>runs.some(r=>r.kind==='flowerbed')))
   for(const pos of [0,38,76,110,Math.floor(plan.len)]){
     const runs=plan.section(pos)
     for(const id of [163094772,163094766]){
