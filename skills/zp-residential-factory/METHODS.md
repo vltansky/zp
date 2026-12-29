@@ -349,3 +349,25 @@ They cannot establish the displayed wording. Custom geometry outside
 these two functions is unmeasured. Check street-facing screenshots and
 independent records before classifying an apparent missing business.
 Do not count glazed bays as tenants or residential entrances.
+
+### Compare individually located portals
+
+Run `python3 -B skills/zp-residential-factory/scripts/compare_points.py RUN POINTS.csv NEW.csv`.
+Each row needs `way,reference,x,z,azimuth`. Use a unique reference within
+the building, local world metres and the **outward** azimuth in degrees
+clockwise from north in [0, 360). Preserve the source and observation
+date in the external ledger. Validate its orientation convention first.
+
+The nearest finite outline edge is reported by its original zero-based
+index. Along-edge metres are measured from that edge's first vertex,
+before clamping. Compare them with the length. The distance uses the
+clamped point. At corners, check the gap to the second closest edge.
+An exact tie selects the lower index for inspection only. The angular
+difference tests the edge normal independently of proximity.
+
+The last two columns count standard door slots on that segment and
+measure planar distance to the nearest slot centre. An empty distance
+means no comparable slot there. Two observations can pick the same
+slot. These distances do not establish a one-to-one match or a complete
+inventory. Retain competing interpretations for through passages,
+split outlines, offset maps and changes over time.
