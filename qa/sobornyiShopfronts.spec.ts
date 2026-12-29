@@ -42,14 +42,19 @@ test('the September signs keep their column bays and projecting faces at all dis
     export {default as city} from './data/city.json'
     export {Face,batches} from './src/masonry.ts'
     export {arcade} from './src/sobornyi186.ts'`)
+  const leaflet=['Купівля-продаж','банківських','металів','золота й срібла','Продаж монет']
+  const panelWidth=new Map<string,number>([
+    ['ОБМІН ВАЛЮТ',1.04],['ПРЕСТИЖНІ',1.72],['КАНЦТОВАРИ',1.72],['АТЕЛЬЄ МОД',2.09]
+  ])
+  for(const line of leaflet)panelWidth.set(line,.53)
   const expected:[number,string[]][]=[
     [214177913,['Эконом','Мережа продуктових магазинів']],
     [353774274,['otpbank','0-24']],
     [52500705,['ADRENALINE','S-TELL','lenovo']],
     [60905849,[...'DEMOS','Ціни радують!','КАПІТАЛ']],
-    [353755043,['ЗІРКА','kodi','КОСМЕТИКА','ОБМЕН ВАЛЮТ','КАНЦЕЛЯРИЯ','АТЕЛЬЕ МОД']],
-    // Frame 81 shows the Russian wording on the Unex rate board.
-    [1498754240,['0-24','ОБМЕН ВАЛЮТ','Продажа монет','Sir Lancelot']],
+    [353755043,['ЗІРКА','kodi','КОСМЕТИКА','ОБМІН ВАЛЮТ','ПРЕСТИЖНІ','КАНЦТОВАРИ','АТЕЛЬЄ МОД']],
+    // Frame 81, with Ukrainian copy on the Unex rate board and leaflet.
+    [1498754240,['0-24','ОБМІН ВАЛЮТ',...leaflet,'Sir Lancelot']],
     [60905886,['ПРОДУКТЫ','СЫР','РЫБА','КАНЦТОВАРОВ','AVON','МІГ-ТУР','ОФІС 413']],
     [428986870,['WESTERN','MoneyGram','БАНКОМАТ']],
     [164362728,[...'АПТЕКА']],
@@ -60,8 +65,18 @@ test('the September signs keep their column bays and projecting faces at all dis
   const words:string[]=[]
   const original=Face.prototype.text
   try{
-    Face.prototype.text=function(word:string,x:number,y:number,h:number){
+    Face.prototype.text=function(word:string,x:number,y:number,h:number,d:number){
       assert.ok(x>=0&&x<=this.length&&Number.isFinite(y)&&h>0,word)
+      const width=panelWidth.get(word)
+      if(width){
+        const p=this.batches.sign.positions
+        const start=p.length
+        original.call(this,word,x,y,h,d)
+        // Each glyph is four XYZ vertices. Measure from the first lower left
+        // to the last upper right in the horizontal plane of the street.
+        assert.equal(p.length-start,word.replaceAll(' ','').length*12,word)
+        assert.ok(Math.hypot(p.at(-6)-p[start],p.at(-4)-p[start+2])<width,word)
+      }
       words.push(word)
     }
     for(const lod of [0,1,2]){

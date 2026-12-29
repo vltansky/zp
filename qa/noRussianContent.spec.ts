@@ -79,6 +79,11 @@ test('advertising is in Ukrainian',()=>{
   const found:string[]=[]
   for(const file of ['src/sobornyiPrints.ts','src/sobornyiPrints2016.ts','src/roadsidePrints.ts','src/transportPrints.ts','src/stopPrints.ts','src/avenuePosters.ts','src/metalistivPrint.ts'])
     for(const s of literals(read(file)))if(/[ыэёъ]/i.test(s))found.push(`${file}: ${s}`)
+  // These window ads share a facade with period shop names. The letter test
+  // alone misses even the entire exchange board and bank leaflet.
+  const windows='src/places/sobornyiSeptember.ts'
+  const adLine=/^(?:обмен валют|престижная|канцелярия|ателье мод|продажа-покупка|банковских|металлов|золото, серебро|продажа монет)$/iu
+  for(const s of literals(read(windows)))if(adLine.test(s))found.push(`${windows}: ${s}`)
   assert.deepEqual(found,[])
 })
 

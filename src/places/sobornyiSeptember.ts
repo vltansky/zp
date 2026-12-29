@@ -150,7 +150,7 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.panel(43.42,y+1.25,1.63,.236,.35,0xeccd37)
     f.text('СПОРТИВНІ ТОВАРИ',43.42,y+1.285,.159,.355,0x521a26)
     f.panel(44.79,y+1.27,1.04,.283,.35,0xe6ca52)
-    f.text('ОБМЕН ВАЛЮТ',44.79,y+1.33,.153,.355,0x181825)
+    f.text('ОБМІН ВАЛЮТ',44.79,y+1.33,.153,.355,0x181825)
     f.panel(46.06,y+.54,1.4,1.55,.352,0xf2e8e4)
     f.panel(46.06,y+1.39,1.4,.7,.356,0xb43b58)
     f.text('КОСМЕТИКА',46.06,y+1.717,.261,.362,cream)
@@ -161,11 +161,11 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.panel(57.36,h+1.61,3.96,.44,.352,cream)
     f.text('detka.zp.ua',56.63,h+1.677,.31,.358,red)
     f.panel(56.24,h+.55,1.72,.97,.352,0xeae8dd)
-    for(const [i,line] of ['ПРЕСТИЖНАЯ','КАНЦЕЛЯРИЯ'].entries())
+    for(const [i,line] of ['ПРЕСТИЖНІ','КАНЦТОВАРИ'].entries())
       f.text(line,56.24,h+1.251-i*.234,.23,.36,red)
     for(let i=0;i<9;i++)f.panel(55.59+i*.093,h+.56,.067,.22+.02*(i%3),.36,[red,0x26365a,0xe5af3a][i%3])
     f.panel(58.29,h+1.03,2.09,.49,.35,0xeecf92)
-    f.text('АТЕЛЬЕ МОД',58.29,h+1.097,.335,.36,red)
+    f.text('АТЕЛЬЄ МОД',58.29,h+1.097,.335,.36,red)
   })],
   // 81. The branch is on the same glass frontage as Unex.
   [tower,wall(8,7,(f,grade,_previous,elevation)=>{
@@ -176,10 +176,10 @@ export const place:Place={name:'sobornyi-september',buildings:[
     f.text('Unex',192.77,y+1.11,.19,.44,0xd83436)
     f.text('Bank',193.22,y+1.11,.19,.44,cream)
     f.panel(192.172,y+.686,.53,.638,.449,cream)
-    for(const [i,line] of ['Продажа-покупка','банковских','металлов','золото, серебро','Продажа монет'].entries())
+    for(const [i,line] of ['Купівля-продаж','банківських','металів','золота й срібла','Продаж монет'].entries())
       f.text(line,192.172,y+1.202-i*.112,.057,.455,0x332e33)
     f.panel(193,y+1.05,1.04,.018,.44,0xb22832)
-    f.text('ОБМЕН ВАЛЮТ',193,y+.82,.14,.44,cream)
+    f.text('ОБМІН ВАЛЮТ',193,y+.82,.14,.44,cream)
     for(const [h,left,currency,right] of [[.5,'22.70','USD','23.40'],[.23,'25.40','EUR','26.20']] as const){
       for(const dir of [-1,1]){
         const x=193+dir*.309
