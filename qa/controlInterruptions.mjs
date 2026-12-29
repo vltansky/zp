@@ -123,7 +123,7 @@ await withBrowser(async browser=>{
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})
     const blocked=await page.evaluate(()=>{
-      const ids=['base','Nitro','FootBrake','radar','menuBtn','gamesBtn','requestHud','speed']
+      const ids=['base','Nitro','FootBrake','radar','menuBtn','gamesBtn','requestHud','speed','viewSeat']
       const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
       return ids.filter((id,i)=>{
         const b=boxes[i]
@@ -136,7 +136,7 @@ await withBrowser(async browser=>{
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
     assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['FootBrake','Nitro','fullBtn','gamesBtn','menuBtn','radar','requestHud'])
+    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['FootBrake','Nitro','fullBtn','gamesBtn','menuBtn','radar','requestHud','viewSeat'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)
@@ -172,6 +172,7 @@ await withBrowser(async browser=>{
   assert.ok(await page.locator('#mode').isVisible())
   await page.evaluate(()=>{controls.player.drive=false;controls.mode()})
   assert.equal(await page.locator('#mode').isVisible(),false)
+  assert.ok(await page.locator('#viewSeat').isHidden())
   await touch('touchStart',[{id:1,...await centre('Space')}])
   assert.deepEqual(await keys(),['Space'])
   await touch('touchEnd')
