@@ -4,7 +4,7 @@ import {uploadOnce} from './uploadOnce.ts'
 
 const relief=0xeee2d2
 const panel=new T.PlaneGeometry()
-const oval=new T.SphereGeometry(.5,14,10)
+const oval=new T.SphereGeometry(.5,10,6)
 const bevel=new T.ExtrudeGeometry(new T.Shape([
   new T.Vector2(-1.72,0),new T.Vector2(1.72,0),new T.Vector2(1.72,3.02),
   new T.Vector2(1.52,3.34),new T.Vector2(.91,3.65),new T.Vector2(-1.72,3.65)

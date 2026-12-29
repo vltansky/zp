@@ -2,14 +2,15 @@
 // and records draw calls, triangles, scene size, shadow casters and the
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
-//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id]
+//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina]
 import {launch,settle} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const args=process.argv.slice(2)
 const label=args[0]&&!args[0].startsWith('--')?args[0]:'run'
 const opt=name=>{const i=args.indexOf('--'+name);return i<0?undefined:args[i+1]}
-const frames=Number(opt('frames')??16)
+const retina=args.includes('--retina')
+const frames=Number(opt('frames')??(retina?60:16))
 const out=opt('out')??'/workspace/zp-shots/perf'
 const shots=opt('shots')
 const only=opt('only')?.split(',')
@@ -19,7 +20,17 @@ const diag=args.includes('--diag')
 // so screenshots of two builds can be compared pixel for pixel.
 const frozen=args.includes('--frozen'),taa=args.includes('--taa')
 const html=opt('html')??new URL('../dist/Zaporizhzhia.html',import.meta.url).pathname
-const views=[
+const retinaViews=[
+  {id:'april-med',place:'april',quality:1,note:'12 April Street opening view (med)'},
+  {id:'april-high',place:'april',quality:2,note:'12 April Street opening view (high)'},
+  {id:'maySquare-med',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,quality:1,note:'Mayakovsky square and the Fountain of Life (med)'},
+  {id:'maySquare-high',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,quality:2,note:'Mayakovsky square and the Fountain of Life (high)'},
+  {id:'busStop-high',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,quality:2,note:'Sobornyi bus stop, kiosks and traffic (high)'},
+  {id:'damba-high',place:'damba',quality:2,note:'Damba (high)'},
+  {id:'drive-med',place:'april',quality:1,drive:true,step:1.5,note:'Drive along Sobornyi from april (med)'},
+  {id:'drive-high',place:'april',quality:2,drive:true,step:1.5,note:'Drive along Sobornyi from april (high)'},
+]
+const views=(retina?retinaViews:[
   ...(args.includes('--skyline')?[
     {id:'dam',x:3307.929,z:2099.18,yaw:-.95,pitch:.061,fov:21,note:'Damba looking uphill'},
     {id:'shoreWest',x:-1080,z:914,yaw:.82,pitch:.18,fov:36,note:'12 April Street 78 from the waterfront'},
@@ -30,20 +41,20 @@ const views=[
   {id:'maySquare',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,note:'Mayakovsky square and the Fountain of Life'},
   {id:'busStop',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,note:'Sobornyi bus stop, kiosks and traffic'},
   {id:'courtyard',x:-19,z:-162,yaw:1.64,pitch:.175,fov:62,note:'Home courtyard'},
-].filter(v=>!only||only.includes(v.id))
+]).filter(v=>!only||only.includes(v.id))
 const sha256=createHash('sha256').update(await readFile(html)).digest('hex').slice(0,12)
 await mkdir(out,{recursive:true})
 if(shots)await mkdir(shots,{recursive:true})
 // Use Chrome's default backend for parity with the interactive/offline probes
 // on Macs where forcing ANGLE SwiftShader can stall the first frame.
-const native=args.includes('--default-gl')||(process.platform==='darwin'&&!args.includes('--swiftshader'))
+const native=retina||args.includes('--default-gl')||(process.platform==='darwin'&&!args.includes('--swiftshader'))
 const backend=native?[]:['--use-angle=swiftshader']
 // launch() allows software fallback without forcing Chrome to use it.
 const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
-const report={label,taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
+const report={label,...(retina?{retina:true,viewport:{width:1440,height:900,deviceScaleFactor:2}}:{}),taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
 try{
-  const page=await browser.newPage({deviceScaleFactor:1,viewport:{width:1280,height:800}})
+  const page=await browser.newPage(retina?{deviceScaleFactor:2,viewport:{width:1440,height:900}}:{deviceScaleFactor:1,viewport:{width:1280,height:800}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
   // Time every animation callback. The game has a single rAF loop.
@@ -51,7 +62,9 @@ try{
   // callback a 1 px readPixels waits for the GPU process, which separates
   // main-thread JS from rasterisation cost in SwiftShader.
   await page.addInitScript(()=>{
+    // Save raw rAF before wrapping so frame-waiting loops never double-wrap rAF.
     const raf=window.requestAnimationFrame.bind(window)
+    window.__rawRaf=raf
     const perf=window.__perf={rows:[],acc:0,sacc:0,ext:{calls:0,tris:0},first:null,on:false}
     const px=new Uint8Array(4)
     window.requestAnimationFrame=f=>raf(t=>{
@@ -122,33 +135,50 @@ try{
   })
   const cdp=await page.context().newCDPSession(page)
   for(const v of views){
-    await page.evaluate(({x,z,yaw,pitch,fov})=>{
-      const {player,cam,sky,world,city,jump}=sim
-      sky.hour=14;sky.weather='Clear';sky.quality=1;sky.set()
-      const pl=city.places.reduce((a,b)=>Math.hypot(a.p[0]-x,a.p[1]-z)<Math.hypot(b.p[0]-x,b.p[1]-z)?a:b)
-      jump({...pl,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{yaw,pitch,fov})
+    await page.evaluate(v=>{
+      const {player,sky,world,city,jump}=sim
+      sky.hour=14;sky.weather='Clear';sky.quality=v.quality??1;sky.set()
+      if(v.place){
+        const pl=city.places.find(p=>p.id===v.place)
+        if(!pl)throw Error('Unknown place: '+v.place)
+        jump(pl)
+      }else{
+        const {x,z,yaw,pitch,fov}=v
+        const pl=city.places.reduce((a,b)=>Math.hypot(a.p[0]-x,a.p[1]-z)<Math.hypot(b.p[0]-x,b.p[1]-z)?a:b)
+        jump({...pl,p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{yaw,pitch,fov})
+        Object.assign(player,{x,z,yaw,pitch,y:world.ground(x,z)})
+      }
       document.body.classList.add('clean')
-      Object.assign(player,{x,z,yaw,pitch,y:world.ground(x,z)})
-      sim.district.update(x,z,yaw,sky.quality);sim.district.load(Infinity)
+      sim.district.update(player.x,player.z,player.yaw,sky.quality);sim.district.load(Infinity)
     },v)
     // A courtyard can refresh three fixed probes before the six street faces.
     await settle(page,{frames:5,glazing:true,timeout:600000})
     if(profile===v.id)await cdp.send('Profiler.enable'),await cdp.send('Profiler.setSamplingInterval',{interval:200}),await cdp.send('Profiler.start')
-    let sample=await page.evaluate(async n=>{
+    let sample=await page.evaluate(async ({n,drive,step})=>{
       const P=window.__perf
       P.rows=[];P.pass={};P.on=true
-      while(P.rows.length<n)await new Promise(r=>setTimeout(r,50))
+      if(drive){
+        const yaw=sim.player.yaw,fx=Math.sin(yaw),fz=-Math.cos(yaw)
+        for(let i=0;i<n;i++){
+          sim.player.x+=fx*step
+          sim.player.z+=fz*step
+          sim.player.y=sim.world.ground(sim.player.x,sim.player.z)
+          await new Promise(r=>window.__rawRaf(r))
+        }
+      }else{
+        while(P.rows.length<n)await new Promise(r=>window.__rawRaf(r))
+      }
       P.on=false
-      const k=P.rows.length,passes={}
+      const k=P.rows.length||1,passes={}
       for(const [name,q] of Object.entries(P.pass))passes[name]={perFrame:+(q.n/k).toFixed(2),ms:+(q.ms/k).toFixed(2),calls:Math.round(q.calls/k),tris:Math.round(q.tris/k)}
-      return {rows:P.rows.slice(0,n),passes}
-    },frames)
+      return {rows:drive?P.rows:P.rows.slice(0,n),passes}
+    },{n:frames,drive:!!v.drive,step:v.step??1.5})
     let cpuProfile
     if(profile===v.id)({profile:cpuProfile}=await cdp.send('Profiler.stop'))
     // Steady frames reuse cached static shadows. Walking 6 m redraws the
     // near sun cache and crossing a 24 m cell the far cascade, so force each
     // once and keep its pass cost apart from the steady frame.
-    const refresh=await page.evaluate(async()=>{
+    const refresh=retina?undefined:await page.evaluate(async()=>{
       const P=window.__perf,sky=sim.sky,sun=sky.sun
       const far=sim.district.scene.children.find(o=>o.isDirectionalLight&&o!==sun&&!o.shadow.autoUpdate)
       const once=async arm=>{
@@ -183,11 +213,30 @@ try{
       return {meshes,visible,casters,visibleCasters,instanced,instances,materials:materials.size,programs:info.programs.length,geometries:info.memory.geometries,textures:info.memory.textures,shadows,pixelRatio:sim.renderer.getPixelRatio(),heapMB:mem?+(mem.usedJSHeapSize/1048576).toFixed(1):null,pages:sim.district.pages.size,cars:sim.traffic.cars.length,people:sim.foot.people.length}
     })
     const stat=a=>{if(!a.length)return {avg:0,p95:0};const s=[...a].sort((x,y)=>x-y);return {avg:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2),p95:+s[Math.min(s.length-1,Math.ceil(.95*s.length)-1)].toFixed(2)}}
+    const pct=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return +s[Math.min(s.length-1,Math.max(0,Math.ceil(p*s.length)-1))].toFixed(2)}
     const passes=sample.passes
     sample=sample.rows
     const col=k=>stat(sample.map(r=>r[k]))
     const intervals=sample.slice(1).map((r,i)=>r.ts-sample[i].ts)
-    const row={id:v.id,note:v.note,
+    const dtAvg=stat(intervals).avg
+    const row=retina?{
+      id:v.id,note:v.note,quality:v.quality,
+      fps:dtAvg>0?+(1000/dtAvg).toFixed(1):0,
+      dtP50:pct(intervals,.5),
+      dtP95:pct(intervals,.95),
+      dtMax:intervals.length?+Math.max(...intervals).toFixed(2):0,
+      cpuAvg:col('cb').avg,
+      gpuAvg:col('gpu').avg,
+      calls:Math.round(col('calls').avg),
+      trisK:+(col('tris').avg/1000).toFixed(1),
+      pages:scene.pages,
+      geoms:scene.geometries,
+      tex:scene.textures,
+      heapMB:scene.heapMB,
+      pixelRatio:scene.pixelRatio,
+      frames:sample.length,
+      passes,
+    }:{id:v.id,note:v.note,
       calls:Math.round(col('calls').avg),triangles:Math.round(col('tris').avg),
       frame:stat(intervals),intervalsMs:intervals.map(ms=>+ms.toFixed(2)),fps:+(1000/stat(intervals).avg).toFixed(2),
       cpu:col('cb'),update:stat(sample.map(r=>r.cb-r.render)),render:col('render'),shadow:col('shadow'),gpu:col('gpu'),passes,refresh,...scene}
@@ -253,11 +302,23 @@ try{
   }
 }finally{await browser.close()}
 report.errors=errors
-await writeFile(`${out}/${label}.json`,JSON.stringify(report,null,2))
-const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','nearRefresh','farRefresh','frame','gpu','cpu','update','render','shadow','heapMB']
-for(const r of report.views){r.nearRefresh=r.refresh?.near;r.farRefresh=r.refresh?.far}
-const cell=v=>!v||typeof v!=='object'?String(v):'calls' in v?`${v.calls}/${v.tris}`:`${v.avg}/${v.p95}`
-console.log(`\n${label} ${sha256} startup ${JSON.stringify(report.startup)}`)
-console.log(cols.join('\t'))
-for(const r of report.views)console.log(cols.map(c=>cell(r[c])).join('\t'))
+const outFile=retina?`${out}/${label}-retina.json`:`${out}/${label}.json`
+await writeFile(outFile,JSON.stringify(report,null,2))
+if(retina){
+  const cols=['id','fps','dtP50','dtP95','dtMax','cpuAvg','gpuAvg','calls','trisK','pages','geoms','tex','heapMB']
+  const fmt=(r,c)=>r[c]==null?'-':String(r[c])
+  const widths=cols.map(c=>Math.max(c.length,...report.views.map(r=>fmt(r,c).length)))
+  const line=vals=>vals.map((v,i)=>i===0?v.padEnd(widths[i]):v.padStart(widths[i])).join('  ')
+  console.log(`\n${label} (retina 1440x900@2x) ${sha256} startup ${JSON.stringify(report.startup)}`)
+  console.log(line(cols))
+  console.log(widths.map(w=>'-'.repeat(w)).join('  '))
+  for(const r of report.views)console.log(line(cols.map(c=>fmt(r,c))))
+}else{
+  const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','nearRefresh','farRefresh','frame','gpu','cpu','update','render','shadow','heapMB']
+  for(const r of report.views){r.nearRefresh=r.refresh?.near;r.farRefresh=r.refresh?.far}
+  const cell=v=>!v||typeof v!=='object'?String(v):'calls' in v?`${v.calls}/${v.tris}`:`${v.avg}/${v.p95}`
+  console.log(`\n${label} ${sha256} startup ${JSON.stringify(report.startup)}`)
+  console.log(cols.join('\t'))
+  for(const r of report.views)console.log(cols.map(c=>cell(r[c])).join('\t'))
+}
 if(errors.length)console.log('ERRORS',errors.slice(0,5))

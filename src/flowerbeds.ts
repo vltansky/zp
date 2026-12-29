@@ -7,7 +7,7 @@ import {leaves,upright} from './foliage.ts'
 import type {Batch,Blocker} from './street.ts'
 
 const quad=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
-const orb=new T.SphereGeometry(.5,12,9)
+const orb=new T.SphereGeometry(.5,9,6)
 const globe=new T.MeshLambertMaterial({emissive:0x37352e})
 const axis=new T.CylinderGeometry(.5,.57,1,7)
 const cap=new T.BoxGeometry()

@@ -61,7 +61,7 @@ import {still} from './still.ts'
 import {markCullBox} from './sceneCull.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
-const ball=new T.SphereGeometry(.5,14,10),needle=new T.ConeGeometry(.5,1,8)
+const ball=new T.SphereGeometry(.5,10,6),needle=new T.ConeGeometry(.5,1,8)
 const beam=new T.CylinderGeometry(.5,.5,1,7)
 const mat=new T.MeshStandardMaterial({roughness:.69})
 const wall=new T.MeshStandardMaterial({map:texture(plaster),roughness:.91})
@@ -715,7 +715,7 @@ function* concrete(){
 function* balka(w:World,s:Site){
   const rnd=random(441),[x,z]=balkaCentre
   s.at(x,w.height(x,z),z,fountainAngle)
-  const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52)
+  const base=new T.CylinderGeometry(.5,.5,1,52),rock=new T.DodecahedronGeometry(.52),leaf=new T.OctahedronGeometry(.52)
   // A half-ellipse cut into the slope, with a straight, open front.
   const floor=new T.CylinderGeometry(1,1,1,54,1,false,Math.PI/2,Math.PI)
   s.put(0,-.25,0,radius,.66,depth,0x999486,floor,stone)
@@ -783,10 +783,10 @@ function* balka(w:World,s:Site){
   for(let i=0;i<1480;i++){
     const a=rnd()*Math.PI-Math.PI/2,r=.98-rnd()**2*.17
     s.put(-radius*r*Math.sin(a),.1+rnd()*.046,-depth*r*Math.cos(a),.11+rnd()*.21,.037,.106+rnd()*.094,
-      [0xa06133,0x754325,0x9f723a,0x623e27,0x987945][i%5],rock,wall,rnd()*tau)
+      [0xa06133,0x754325,0x9f723a,0x623e27,0x987945][i%5],leaf,wall,rnd()*tau)
   }
   for(let i=0;i<510;i++){
     const a=rnd()*tau,d=5.4-Math.pow(rnd(),3)*5
-    s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,rock,wall,rnd()*tau)
+    s.put(Math.sin(a)*d,.091,Math.cos(a)*d,.11+rnd()*.11,.016,.062+rnd()*.06,rnd()>.47?0xaf8450:0x69503d,leaf,wall,rnd()*tau)
   }
 }

@@ -6,7 +6,7 @@ import {curtain,film,polishedGranite,rollingGranite,roughGranite,sheet} from './
 import {BoxGeometry,type BufferGeometry,CylinderGeometry,Euler,ExtrudeGeometry,IcosahedronGeometry,LatheGeometry,Quaternion,Shape,SphereGeometry,Vector2,type Material} from 'three'
 
 const boulder=new IcosahedronGeometry(.5,1),block=new BoxGeometry()
-const ball=new SphereGeometry(.5,40,28)
+const ball=new SphereGeometry(.5,24,16)
 const ring=new CylinderGeometry(.5,.5,1,64),nozzle=new CylinderGeometry(.5,.5,1,8)
 // Crest of the slab outline: a broad foot rising to an off-centre crest,
 // extruded through its thickness and centred on the local z axis.

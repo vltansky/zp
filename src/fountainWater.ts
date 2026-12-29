@@ -169,9 +169,9 @@ for(const m of [sheet,foam])untilSpring(m).userData.noShadow=true
 
 const disc=new T.PlaneGeometry().rotateX(-Math.PI/2)
 // Open drums for overflow curtains. The bell widens 1.75× towards its foot.
-export const curtain=new T.CylinderGeometry(.5,.5,1,48,1,true)
-export const bell=new T.CylinderGeometry(.285,.5,1,40,1,true)
-export const film=new T.SphereGeometry(.5,32,20)
+export const curtain=new T.CylinderGeometry(.5,.5,1,32,1,true)
+export const bell=new T.CylinderGeometry(.285,.5,1,28,1,true)
+export const film=new T.SphereGeometry(.5,24,16)
 
 // One instanced draw of rings per fountain, in the spray's local frame.
 export function splashRings(jets:Jet[]){
