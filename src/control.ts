@@ -764,7 +764,7 @@ export class Controls{
     model.selectedIndex=player.model
     model.onchange=()=>{
       if(player.ride)model.selectedIndex=player.model
-      else player.model=model.selectedIndex
+      else {player.borrowed=undefined;player.model=model.selectedIndex}
     }
     // V chooser. The world keeps running behind it; held keys are
     // released so the car coasts, and the cards take the pointer.
@@ -808,8 +808,8 @@ export class Controls{
       // keeps position, heading and speed. From foot, F finds a free lane.
       const was=player.model
       player.model=model.selectedIndex=t.model!
-      if(!player.drive)el('mode').click()
-      if(player.drive)this.toast(t.name)
+      if(!player.drive)changeMode(true)
+      if(player.drive){player.borrowed=undefined;this.toast(t.name)}
       else player.model=model.selectedIndex=was
     }
     const chooserInput=(code:string)=>{
@@ -976,7 +976,7 @@ export class Controls{
       }else{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
-        if(!car&&player.byCar){el('mode').click();return}
+        if(!car&&(player.byCar||player.nearbyCar?.())){el('mode').click();return}
         if(!car||!boardPlayer(player,car)){this.toast('Підійдіть до відчинених дверей на зупинці');return}
         telemetry?.used('ride','bus')
         atlas.goal=undefined;this.release()
@@ -1064,8 +1064,7 @@ export class Controls{
       this.last=0
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
-    el('mode').onclick=()=>{
-      // Enter and explicit model choices still select our own car.
+    const changeMode=(fromGarage=false)=>{
       if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
       if(player.swim){
         if(player.ashore()){
@@ -1086,15 +1085,17 @@ export class Controls{
         const p=player.trip.origin
         jump({...atlas.selection,id:'return',p,target:[p[0]+1,p[1]]})
         this.toast('Повернення на зупинку')
-      }else if(!player.toggle())this.toast('Щоб сісти в авто, знайдіть просторіше місце')
+      }else if(!player.toggle(fromGarage?'garage':undefined))this.toast('Щоб сісти в авто, знайдіть просторіше місце')
       // A second toggle can restore the original mode before another frame.
       else if(atlas.walk)atlas.goal=undefined
+      model.selectedIndex=player.model
       if(player.waiting&&!this.shownWaiting){
         this.shownWaiting=true
         this.toast('Авто чекає тут. '+(this.touch?'Підійдіть до нього, щоб сісти':'F або Enter біля нього — сісти, здалеку F викликає авто'),4200)
       }
       this.mode()
     }
+    el('mode').onclick=()=>changeMode()
     this.mode()
     for(const [name,view] of homeViews){
       const b=document.createElement('button')
@@ -1207,7 +1208,7 @@ export class Controls{
           return
         }
         // Many players reach for Enter at the door of a car (#225).
-        if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar)&&!target?.closest?.('button,a')){el('mode').click();return}
+        if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar||player.nearbyCar?.())&&!target?.closest?.('button,a')){el('mode').click();return}
         if(e.code==='KeyO'){
           // A press takes a drag, a long one throws the cigarette away.
           clearTimeout(this.tossing)
@@ -1588,7 +1589,7 @@ export class Controls{
     const offer=this.vessels?.offer
     const lift=this.rides?.prompt
     const said=lift?.label??offer??(car?undefined:this.talk?.offer)
-    const own=!said&&!car&&p.byCar
+    const own=!said&&!car&&(p.byCar||!!p.nearbyCar?.())
     const carKey=own||lift?.kind==='car'
     if(said||own){ride.hidden=false;this.shown.html('ride',(said??'Сісти в авто')+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     this.vessels?.hud()

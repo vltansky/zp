@@ -1,3 +1,4 @@
+import {nearbyCar} from './takeCar.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
@@ -621,6 +622,7 @@ async function start(){
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
+  player.nearbyCar=()=>fleet&&!games.running&&!crowd.following?nearbyCar(player,traffic,fleet.nearby,loose):undefined
   const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
@@ -946,7 +948,8 @@ async function start(){
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     // First person hides the walker, but the parked car stays in the world.
-    garageFleet.frame(p,!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road,dynamicChase)
+    const streetBody=fleet&&p.borrowed&&!traffic.worn&&!seated&&(!p.drive||!obscured)?p:undefined
+    garageFleet.frame(p,!streetBody&&!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road,dynamicChase)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook,ui.rides?.seat?.place)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
     if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
@@ -974,7 +977,7 @@ async function start(){
       }
     }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace,motion,device.mobile&&sky.reduced)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion,device.mobile&&sky.reduced,streetBody,ui.paused?0:dt)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)

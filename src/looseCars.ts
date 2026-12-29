@@ -10,6 +10,7 @@ import type {Parked} from './vehicle.ts'
 // key of its original pose, so a page rebuilt later does not restore it.
 // The free body below then owns its collision and drawing.
 export type Loose={rollHit?:CrashRoll;pose:Parked;x:number;z:number;yaw:number;vx:number;vz:number;spin:number}
+const taken=new Set<number>()
 const releasedList:Loose[]=[]
 class ReleasedMap extends Map<number,Loose> {
   override set(k:number,v:Loose){
@@ -30,14 +31,14 @@ class ReleasedMap extends Map<number,Loose> {
     return ok
   }
   override clear(){
-    super.clear()
+    super.clear();taken.clear()
     releasedList.length=0
   }
 }
 export const released:Map<number,Loose>=new ReleasedMap()
 const grid=20,bias=1<<20
 const parkedKey=(x:number,z:number)=>(Math.round(x*grid)+bias)*2**22+Math.round(z*grid)+bias
-export const isReleased=(x:number,z:number)=>released.size>0&&released.has(parkedKey(x,z))
+export const isReleased=(x:number,z:number)=>(released.size>0&&released.has(parkedKey(x,z)))||(taken.size>0&&taken.has(parkedKey(x,z)))
 
 // Discs along the body, the same three as a kerbside row's blocks.
 const anchors=[-1.37,0,1.37],radius=.9
@@ -93,6 +94,15 @@ export class LooseCars {
       released.set(k,l)
     }
     return l
+  }
+  // A shoved car's live pose can be far from the page key it still owns.
+  take(car:Parked){
+    for(const [key,l] of released)if(l.pose===car){
+      this.moving=this.moving.filter(other=>other!==l)
+      released.delete(key);taken.add(key)
+      return
+    }
+    taken.add(parkedKey(car[0],car[2]))
   }
   private pose(c:ParkedCar):Parked{
     const w=this.world,{x,z,dx,dz,yaw,seed}=c

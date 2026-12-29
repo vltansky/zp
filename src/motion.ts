@@ -1,3 +1,4 @@
+import type {Pickup,StreetCar} from './takeCar.ts'
 import {PlayProbe} from './playClimb.ts'
 import type {DamageScene} from './damageScene.ts'
 import {nearbySwing,swingExit,type SwingSeat} from './swing.ts'
@@ -38,6 +39,8 @@ const leftBehind=300
 // A vehicle target whose push also takes the touching probe point.
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
+  borrowed?:StreetCar
+  nearbyCar?:()=>Pickup|undefined
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   readonly roadContact=new RoadContact()
   rear=false
@@ -259,6 +262,7 @@ export class Player extends Handling {
     return true
   }
   place(p:Place) {
+    this.borrowed=undefined;this.left=undefined
     this.inClub=false
     this.ride?.end()
     this.craft?.abandon()
@@ -293,9 +297,18 @@ export class Player extends Handling {
       if(Math.abs(this.world.ground(x,z,this.y,this.drive)-this.y)<.6&&this.free(x,z)){this.x=x;this.z=z;return}
     }
   }
-  toggle(start?:'opening') {
+  toggle(start?:'opening'|'garage') {
     if(this.inClub||this.passage||this.trip||this.ride||this.bank||this.swim||this.roof||this.craft?.active)return false
     if(this.seat&&!this.stand())return false
+    const pick=!this.drive&&!start&&this.nearbyCar?.()
+    if(pick){
+      pick.take()
+      this.left=undefined
+      this.board(pick.handling)
+      this.borrowed=pick.body
+      this.x=pick.x;this.z=pick.z;this.y=pick.y;this.yaw=pick.yaw;this.speed=pick.speed
+      return true
+    }
     this.resetHandling()
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
@@ -319,6 +332,7 @@ export class Player extends Handling {
         this.y=this.world.ground(own.x,own.z,own.y,true);this.pitch=-.035
         return true
       }
+      this.borrowed=undefined
       const loc:Point=[this.x,this.z]
       const {edge,d,q}=this.world.street(...loc,false,true)
       let a=this.yaw
@@ -340,6 +354,7 @@ export class Player extends Handling {
   // The passenger seat of another player's car. The wheels, the springs, the
   // gauges and the sound follow what the car does, not this player's pedals.
   board(model:number){
+    this.borrowed=undefined
     this.stand()
     this.resetHandling()
     this.model=model;this.drive=true;this.roof=undefined;this.rear=false

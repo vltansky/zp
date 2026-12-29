@@ -1,3 +1,4 @@
+import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
 import {glassCar} from './trafficGlass.ts'
 import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
@@ -79,7 +80,7 @@ function dippedFootprint(){
   return new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,...lightBlend})
 }
-const parkedShift=new T.Matrix4(),jitter=new T.Euler()
+const parkedShift=new T.Matrix4(),jitter=new T.Euler(),bodyAngles=new T.Euler()
 const sides=[-1,1] as const,coachAxles=[2.17,-1.35] as const,shuttleAxles=[1.78,-1.78] as const
 const byRange=(a:[number,Parked,boolean],b:[number,Parked,boolean])=>a[0]-b[0]
 // Merges any pending undrawn range so no earlier dirty slice is lost.
@@ -237,7 +238,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false){
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -294,6 +295,26 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(loose?.rollHit)pose.copy(groundPose)
       if(range<tyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
       if(loose)stamp(pose,0,.03,0,5.5,2.9,blob)
+    }
+    const body=player?.borrowed,at=player?.drive?player:player?.waiting
+    if(player&&body&&at){
+      const {model,paint,seed}=body,{x,y,z,yaw}=at,driving=player.drive
+      const speed=driving?player.speed:0,hit=driving?player.rollHit:undefined
+      support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),model,.012)
+      const ride=player.roadContact.suspension
+      const bank=support.bank+(driving?ride.roll+player.lean:0)+(hit?.angle??0)
+      const pitch=support.pitch+(driving?ride.pitch+player.dive:0)
+      pose.makeRotationFromEuler(bodyAngles.set(-bank,Math.PI/2-yaw,pitch,'YZX'))
+        .setPosition(x,support.height+(driving?ride.height-player.compression:0)+(hit?.lift??0),z)
+      body.metres+=spinSpeed(speed)*dt
+      wear=carWear(model,paint,seed)+(driving?2:0)
+      fleet[model](pose,weathered(tint,paintOf(model,paint),wear),body.metres,0,
+        driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
+        body.parked?hash(seed,paint+37):hash(paint,seed+37))
+      wear=0
+      stamp(pose,0,.03,0,5.5,2.9,blob)
+      if(!hit?.air)tyres(pose,model,.012,true,support)
+      if(driving)lamps(pose,model,night,player.braking,0,false)
     }
     const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
     for(let ci=0;ci<totalCars;ci++){
@@ -400,5 +421,5 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     }
     group.visible=traffic.cars.length+nearby.length+trams.trams.length>0
   }
-  return {group,update,glass}
+  return {group,update,glass,nearby}
 }
