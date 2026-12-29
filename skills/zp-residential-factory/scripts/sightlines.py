@@ -540,30 +540,86 @@ PIXEL_FIELDS = ("way", "reference", "column", "row", "first_ids", "status",
                 "distance_m", "edge", "from_start_m", "from_end_m")
 
 
+def pixel_ray(scene, row, rings, grid, column, y, angular):
+    way, _, origin, heading, hfov, samples, ring, _ = scene
+    mark = dict(row, left=column, right=column, top=y, bottom=y,
+                hfov_min=hfov, hfov_max=hfov, yaw_error=0)
+    offset, _ = mark_angles(mark, hfov, samples, angular=angular)
+    angle = math.radians(heading % 360 + offset)
+    direction = math.sin(angle), -math.cos(angle)
+    ids, status, distance = context_hit(way, origin, direction, rings, grid)
+    edge = start = end = ""
+    if status == "target":
+        point = tuple(a + distance * b for a, b in zip(origin, direction))
+        index = footprint_edge(ring, *point)
+        if index is None:
+            status = "ambiguous edge"
+        else:
+            edge = index
+            start = math.dist(point, ring[index])
+            end = math.dist(point, ring[(index + 1) % len(ring)])
+    return ids, status, distance, edge, start, end
+
+
 def pixel_hits(cameras, rings, grid, *, angular=False):
     """Trace an observed point at its actual image row, with pitch in degrees."""
     rows = list(cameras)
     for row, scene in zip(rows, camera_scenes(rows, rings, grid), strict=True):
-        way, ref, origin, heading, hfov, samples, ring, _ = scene
+        way, ref = scene[:2]
         column, y = float(row["column"]), float(row["row"])
-        mark = dict(row, left=column, right=column, top=y, bottom=y,
-                    hfov_min=hfov, hfov_max=hfov, yaw_error=0)
-        offset, _ = mark_angles(mark, hfov, samples, angular=angular)
-        angle = math.radians(heading % 360 + offset)
-        direction = math.sin(angle), -math.cos(angle)
-        ids, status, distance = context_hit(way, origin, direction, rings, grid)
-        edge = start = end = ""
-        if status == "target":
-            point = tuple(a + distance * b for a, b in zip(origin, direction))
-            index = footprint_edge(ring, *point)
-            if index is None:
-                status = "ambiguous edge"
-            else:
-                edge = index
-                start = round(math.dist(point, ring[index]), 4)
-                end = round(math.dist(point, ring[(index + 1) % len(ring)]), 4)
+        ids, status, distance, edge, start, end = pixel_ray(scene, row, rings, grid, column, y, angular)
         yield dict(zip(PIXEL_FIELDS, (
-            way, ref, column, y, ids, status, round(distance, 4) if ids else "", edge, start, end,
+            way, ref, column, y, ids, status, round(distance, 4) if ids else "", edge,
+            round(start, 4) if edge != "" else "", round(end, 4) if edge != "" else "",
+        )))
+
+
+VERTICAL_FIELDS = ("way", "reference", "intervals", "upper_status", "lower_status",
+                   "upper_edge", "lower_edge", "status", "drift_m", "rise_m", "interval_m")
+
+
+def slope(row, column, y, angular):
+    """Vertical rise per metre in plan for a validated pixel."""
+    width, height = int(row["samples"]), int(row["height"])
+    pitch, field = math.radians(float(row["pitch"])), math.radians(float(row["hfov"]))
+    dy = (height - 1) / 2 - y
+    if angular:
+        elevation = pitch + field * dy / width
+        if abs(elevation) >= math.pi / 2:
+            raise ValueError(f"Mark reaches a pole: {row['reference']}")
+        return math.tan(elevation)
+    focal = width / (2 * math.tan(field / 2))
+    forward = focal * math.cos(pitch) - dy * math.sin(pitch)
+    up = focal * math.sin(pitch) + dy * math.cos(pitch)
+    return up / math.hypot(column - (width - 1) / 2, forward)
+
+
+def vertical_spans(cameras, rings, grid, *, angular=False):
+    """Intersect two observed points with vertical planes. Keep unmatched spans."""
+    rows = list(cameras)
+    for row, scene in zip(rows, camera_scenes(rows, rings, grid), strict=True):
+        way, ref = scene[:2]
+        n = int(row["intervals"])
+        u, top, v, bottom = (float(row[k]) for k in ("upper_x", "upper_y", "lower_x", "lower_y"))
+        if n < 1 or not top < bottom:
+            raise ValueError(f"Invalid vertical span: {ref}")
+        a, b = (pixel_ray(scene, row, rings, grid, x, y, angular)
+                for x, y in ((u, top), (v, bottom)))
+        upper, lower = slope(row, u, top, angular), slope(row, v, bottom, angular)
+        drift = rise = step = ""
+        if a[1] != "target" or b[1] != "target":
+            status = "unresolved"
+        elif a[3] != b[3]:
+            status = "different edges"
+        else:
+            delta = a[2] * upper - b[2] * lower
+            drift = round(abs(a[4] - b[4]), 4)
+            rise = round(delta, 4)
+            status = "same edge" if delta > 0 else "nonpositive rise"
+            if delta > 0:
+                step = round(delta / n, 4)
+        yield dict(zip(VERTICAL_FIELDS, (
+            way, ref, n, a[1], b[1], a[3], b[3], status, drift, rise, step,
         )))
 
 
@@ -655,6 +711,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--rendered", action="store_true", help="Use render rings from an audit with --context")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verticals", type=Path, help="Estimate vertical intervals on a common wall")
     mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
     mode.add_argument("--markers", type=Path, help="Compare routing points with nearby World walls")
     mode.add_argument("--addresses", type=Path, help="Check returned address points against World outlines")
@@ -669,7 +726,7 @@ def main():
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
     parser.add_argument("--neighbours", action="store_true",
-                        help="Allow unique render IDs outside the inventory for --rendered --photos")
+                        help="Allow unique render IDs outside the inventory for rendered photos or verticals")
     parser.add_argument("--sweep", action="store_true",
                         help="Check 81 pose variants at 100 samples each for --photos")
     parser.add_argument("--angular", action="store_true",
@@ -679,16 +736,16 @@ def main():
     args = parser.parse_args()
     if args.marker_map and (not args.markers or args.rendered):
         parser.error("--marker-map requires --markers and excludes --rendered")
-    if args.angular and not (args.photos or args.context or args.marks or args.project or args.pixels):
+    if args.angular and not (args.photos or args.context or args.marks or args.project or args.pixels or args.verticals):
         parser.error("--angular requires a camera mode")
-    if args.neighbours and not (args.rendered and args.photos):
-        parser.error("--neighbours requires --rendered and --photos")
+    if args.neighbours and not (args.rendered and (args.photos or args.verticals)):
+        parser.error("--neighbours requires --rendered and either --photos or --verticals")
     if args.sweep and not args.photos:
         parser.error("--sweep requires --photos")
-    if args.rendered and not (args.markers or args.addresses or args.photos or args.context or args.pixels):
-        parser.error("--rendered requires --markers, --addresses, --photos, --context or --pixels")
+    if args.rendered and not (args.markers or args.addresses or args.photos or args.context or args.pixels or args.verticals):
+        parser.error("--rendered requires --markers, --addresses, --photos, --context, --pixels or --verticals")
     check_joints = args.joints or args.near_joints
-    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.addresses or args.markers
+    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.verticals or args.addresses or args.markers
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the sightline check")
@@ -742,6 +799,12 @@ def main():
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(address_points(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, ADDRESS_FIELDS)
+        elif args.verticals:
+            if args.neighbours:
+                rings = neighbour_rings(buildings)
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(vertical_spans(csv.DictReader(stream), rings, grid, angular=args.angular))
+            save_csv(output, rows, VERTICAL_FIELDS)
         elif args.pixels:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(pixel_hits(csv.DictReader(stream), rings, grid, angular=args.angular))

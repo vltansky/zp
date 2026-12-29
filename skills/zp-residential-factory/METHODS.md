@@ -519,6 +519,29 @@ lens, heading, position and mark errors. Agreement across variants of
 one photograph measures sensitivity only. Plan hits ignore elevation,
 trees and fences and do not establish what a door was used for.
 
+Use `sightlines.py RUN OUTPUT.csv --verticals SPANS.csv` to check scale
+without supplying a target floor height. Each input row needs
+`way,reference,x,z,heading,hfov,samples,height,pitch,upper_x,upper_y,lower_x,lower_y,intervals`.
+Mark the same feature at two heights, for example window sills on floors
+one and four in the same stack. Enter three intervals in that case.
+Mark the columns independently to account for perspective. Coordinates
+are pixel centres as for `--pixels`. Use a centred perspective image with
+square pixels and no roll, or `--angular` for an upright panorama with
+equal degrees per pixel horizontally and vertically. Use `--rendered` for
+a context snapshot. Add `--neighbours` with it for unique adjacent IDs.
+
+Both rays must first meet the same unambiguous target edge in plan.
+Multiply each horizontal distance by the tangent of its elevation,
+then subtract the lower height from the upper. Check `drift_m`, the
+horizontal separation along the wall, before using `interval_m`. Large
+drift can indicate different stacks, camera roll or a wrong pose.
+Missing or different edges and nonpositive rises leave the interval
+blank. A projecting balcony edge, inset window or intervening low roof
+can bias a measurement even when both rays pass. Compare multiple
+stacks and vary the pose. Keep scale observations used to set the
+camera separate from independent checks. Do not infer storey counts
+from these intervals alone.
+
 For an audit with `--bays` and wall_run, use the same camera CSV with
 `sightlines.py RUN OUTPUT.csv --project CAMERAS.csv`. One row per bay
 per camera keeps repeated slots on separate runs. The zero-based column
