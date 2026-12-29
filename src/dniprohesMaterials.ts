@@ -232,7 +232,12 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       // Board-formed concrete pour lifts every 2.2 m.
       float lift=1.-smoothstep(.04,.11,abs(fract(y/2.2)-.5)*2.2);
       // Vertical rain/mineral runoff streaks on upright concrete faces.
-      float streakSeed=sin(vDamPos.x*.37+vDamPos.z*.41)+.55*sin(vDamPos.x*1.13-vDamPos.z*.97);
+      // Long damp streaks and broad mineral stains persist when the cracks
+      // in the concrete scan filter down to a single pixel.
+      vec2 runoff=vec2(dot(vDamPos.xz,vec2(.057,-.043)),y*.006);
+      float stain=texture2D(map,runoff).r;
+      float mineralTone=texture2D(map,runoff*vec2(.28,2.6)+.34).g;
+      float streakSeed=1.7-3.1*stain-.55*mineralTone;
       float streak=smoothstep(.42,1.24,streakSeed)*(1.-horiz);
       // Dark wet splash & algae band near downstream and upstream waterlines.
       float wetLow=1.-smoothstep(${(tailwater+.3).toFixed(1)},${(tailwater+5.6).toFixed(1)},y);
@@ -243,8 +248,9 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       vec3 weathered=mix(diffuseColor.rgb,vec3(luma),.34);
       // Bright neutral base so vertexColors or instanceColor apply exact local tint cleanly.
       weathered=mix(vec3(.82,.81,.79),weathered*1.38,.56);
-      weathered*=1.-.12*lift*(1.-horiz)-.18*streak;
-      weathered=mix(weathered,weathered*vec3(.48,.52,.47),wet*.74);
+      weathered*=mix(.77,1.13,smoothstep(.06,.58,mineralTone));
+      weathered*=1.-.14*lift*(1.-horiz)-.28*streak-.14*(1.-horiz);
+      weathered=mix(weathered,weathered*vec3(.31,.42,.39),wet*.93);
       diffuseColor.rgb=weathered;
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -323,23 +329,41 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
       varying vec2 spillUV, spillXZ;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       float u=spillUV.x, v=spillUV.y;
-      float downstream=v-uTime*.19;
+      float downstream=v-uTime*.24;
       vec2 p=spillXZ*.041+vec2(.13,.21)*downstream;
       vec2 eddy=texture2D(spillWaves,p).rg-.5;
       vec2 fine=texture2D(spillWaves,p*3.7+eddy*.19+vec2(0.,downstream*.85)).rg-.5;
       float froth=smoothstep(-.14,.18,eddy.x+fine.y*.72);
       float rim=min(u,1.-u);
       ${kind==='cascade'?`
-        float jet=smoothstep(.0,.14,rim+.06*eddy.y)*smoothstep(.0,.06,v);
+        vec2 jetUV=vec2(u*1.6+dot(spillXZ,vec2(.031,.019)),v*.53-uTime*.38);
+        float strands=texture2D(spillWaves,jetUV+eddy*.067).r*2.-1.;
+        froth=clamp(.47+.31*strands+.39*froth+.19*eddy.y,0.,1.);
+        float jet=smoothstep(.0,.12,rim+.14*eddy.y+.07*fine.x)*smoothstep(.0,.06,v);
         float impact=smoothstep(.52,.8,v);
         float tail=1.-smoothstep(.78,.98,v+.09*eddy.x);
-        diffuseColor.rgb=mix(vec3(.09,.24,.27),vec3(.74,.84,.85),.2+.51*froth+.22*impact);
-        diffuseColor.a=jet*tail*(.56+.32*froth);
+        diffuseColor.rgb=mix(vec3(.045,.145,.18),vec3(.89,.97,1.),.13+.68*froth+.18*impact);
+        diffuseColor.a=jet*tail*(.84+.16*froth);
       `:`
-        float feather=smoothstep(0.,.09,rim)*smoothstep(0.,.08,v);
-        float plume=1.-smoothstep(.18,.96,v+.27*eddy.y+.16*fine.x);
-        diffuseColor.rgb=mix(vec3(.105,.26,.29),vec3(.69,.81,.81),froth);
-        diffuseColor.a=feather*plume*(.13+.58*froth)*(1.-smoothstep(.72,1.,v));
+        float feather=smoothstep(0.,.09,rim+.05*eddy.x)*smoothstep(0.,.08,v);
+        // Fan each jet out as it loses momentum. Preserve dark channels
+        // between gates near the toe and merge them in the wake.
+        float travel=v>=2.?0.:v;
+        float channel=abs(fract(u*7.+.10*eddy.x+.34*travel*eddy.y)-.5);
+        float plumeCore=1.-smoothstep(.18,.52,channel-.33*travel);
+        vec2 drift=vec2(u*2.8,downstream*.86)+eddy*.23;
+        float curl=texture2D(spillWaves,drift).r;
+        float plume=1.-smoothstep(.18,.98,v+.42*eddy.y+.19*fine.x);
+        float boil=smoothstep(.04,.96,.28*froth+.58*curl+.46*plumeCore-.46*travel);
+        diffuseColor.rgb=mix(vec3(.023,.18,.20),vec3(.86,.96,1.),boil);
+        diffuseColor.a=feather*plume*(.23+.72*boil)*(.38+.62*plumeCore)*(1.-smoothstep(.72,1.,v));
+        // Raised spray shares the wake batch. Its V starts at two so the
+        // translucent upper edge never joins the downstream foam.
+        if(v>=2.){
+          float height=v-2.;
+          diffuseColor.rgb=vec3(.81,.91,.98);
+          diffuseColor.a=feather*(.36+.44*froth)*(.31+.69*plumeCore)*(1.-smoothstep(.0,.91,height+.58*eddy.y+.24*curl+.12*fine.x));
+        }
       `}
     `)
   }

@@ -109,13 +109,17 @@ function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tai
     [toe-16,tailwater+.13,1.0],
   ]
   const pos:number[]=[],uv:number[]=[],idx:number[]=[]
-  const cols=4
+  const cols=9
   for(let j=0;j<profile.length;j++){
     const [t,y,vc]=profile[j]
     for(let k=0;k<cols;k++){
-      const uf=k/(cols-1),s=sCenter+(uf-.5)*width
-      const [x,,z]=run.pos(s,t,0)
-      pos.push(x,y,z)
+      // The sheet accelerates down the face and spreads across the toe.
+      // Derive each lip from its station so adjacent gates do not pulse in sync.
+      const uf=k/(cols-1),impact=Math.max(0,(vc-.45)/.55)
+      const s=sCenter+(uf-.5)*width*(1+.46*impact)
+      const curl=Math.sin(uf*17+sCenter)*Math.sin(uf*8+sCenter*.17)
+      const [x,,z]=run.pos(s,t-impact*(2.6+2.2*curl),0)
+      pos.push(x,y+impact*(1-vc)*2.8*curl,z)
       uv.push(uf,vc)
       if(j>0&&k>0){
         const q=j*cols+k
@@ -354,7 +358,7 @@ function buildSpillway(
     const left=sections[i-1],right=sections[i]
     const a=profile(left),b=profile(right)
     for(let j=1;j<a.length;j++){
-      const color=j===1||j===5?wetConcrete:i%3===0?0xa69e90:0xb0a89a
+      const color=j===1||j===5?0x625f58:i%3===0?0x918e88:0x9e9b94
       shell.strip(run,a[j-1],b[j-1],a[j],b[j],color)
     }
     // Weathered concrete upstream service apron & crane track deck.
@@ -415,10 +419,17 @@ function buildSpillway(
       group.add(buildCascade(run,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.cascade))
       const baseIdx=foamPos.length/3
       const l0=run.pos(left.s,left.toe-.5,0),r0=run.pos(right.s,right.toe-.5,0)
-      const l1=run.pos(left.s,left.toe-19,0),r1=run.pos(right.s,right.toe-19,0)
-      foamPos.push(l0[0],tailwater+.11,l0[2], r0[0],tailwater+.11,r0[2], r1[0],tailwater+.08,r1[2], l1[0],tailwater+.08,l1[2])
+      // Evaluate both edges by station so neighbouring gates share the same seam.
+      const reach=(station:number)=>106+18*Math.sin(station*2.4)
+      const l1=run.pos(left.s,left.toe-reach(i-1),0),r1=run.pos(right.s,right.toe-reach(i),0)
+      foamPos.push(l0[0],tailwater+.38,l0[2], r0[0],tailwater+.38,r0[2], r1[0],tailwater+.28,r1[2], l1[0],tailwater+.28,l1[2])
       foamUv.push(flow[0],0, flow[1],0, flow[1],1, flow[0],1)
       foamIdx.push(baseIdx,baseIdx+1,baseIdx+2, baseIdx,baseIdx+2,baseIdx+3)
+      const mist=baseIdx+4,peak=(station:number)=>tailwater+17+4*Math.sin(station*3.8)
+      const a=run.pos(left.s,left.toe-18,0),b=run.pos(right.s,right.toe-18,0)
+      foamPos.push(a[0],tailwater,a[2],b[0],tailwater,b[2],b[0],peak(i),b[2],a[0],peak(i-1),a[2])
+      foamUv.push(flow[0],2,flow[1],2,flow[1],3,flow[0],3)
+      foamIdx.push(mist,mist+1,mist+2,mist,mist+2,mist+3)
     }
   }
   if(foamPos.length){
@@ -435,14 +446,22 @@ function buildSpillway(
   for(const {s,toe} of sections){
     const top=run.top(s)
     // Tapered spillway piers proud of the curved concrete face + cantilevered deck corbels.
-    const lip:[number,number][]=[[toe-.55,tailwater-1.2],[toe*.77-.75,24],[-7.75,38],
+    const lip:[number,number][]=[[toe-2.1,tailwater-1.2],[toe*.77-2.5,24],[-9.6,38],
       [-2.8,crestHeight],[-4.2,top-1.14]]
     for(let i=1;i<lip.length;i++){
       const [a,h]=lip[i-1],[b,k]=lip[i]
-      shell.strip(run,[s-1.68,a,h-top],[s+1.68,a,h-top],
-        [s-1.68,b,k-top],[s+1.68,b,k-top],i===1?wetConcrete:0xb8b0a2)
-      for(const station of [s-1.68,s+1.68])shell.strip(run,[station,a,h-top],[station,b,k-top],
-        [station,a+4.4,h-top],[station,b+4.4,k-top],0x928b7f)
+      // Chamfer the leading corners. Keep a dark return against the spillway
+      // so the ribs still have depth outside the district shadow map.
+      const edge=(u:number,t:number):[Strip,Strip]=>[[s+u,a+t,h-top],[s+u,b+t,k-top]]
+      const band=(u:number,t:number,v:number,d:number,tint:number)=>{
+        const [l,r]=edge(u,t),[m,n]=edge(v,d)
+        shell.strip(run,l,m,r,n,tint)
+      }
+      band(-1.31,0,1.31,0,i===1?0x797875:0xc9c4b9)
+      for(const side of [-1,1]){
+        band(side*1.31,0,side*1.68,.4,i===1?0x595856:0x9c988e)
+        band(side*1.68,.4,side*1.68,4.4,0x585654)
+      }
     }
     const pA=run.pos(s-1,0),pB=run.pos(s+1,0),yaw=-Math.atan2(pB[2]-pA[2],pB[0]-pA[0])
     // Cantilevered Constructivist architectural corbel under the downstream sidewalk.

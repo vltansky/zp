@@ -242,6 +242,17 @@ export function addPowerhouse(
         stampBox(batch,mats.concrete,px+nx*(plinthOut+1.55),(baseY+deckY+.6)*.5,pz+nz*(plinthOut+1.55),pWidth*1.25,deckY-baseY+1.0,3.6,yaw,0x7d776c)
       }
     }
+    // The glass sits behind the pilasters. A continuous recessed lintel and
+    // sill keep the bays legible across the river without individual panes.
+    if(riverFace){
+      for(const level of [glassTop-.12,glassBot+.11])
+        stampBox(batch,mats.darkSteel,mx+nx*.78,level,mz+nz*.78,len-2.4,.36,.41,yaw,0x384246)
+      for(let k=0;k<nBays;k++){
+        const f=(k+.5)/nBays
+        stampBox(batch,mats.iron,a[0]+dx*f+nx*.63,(glassBot+glassTop)*.5,
+          a[1]+dz*f+nz*.63,.24,glassTop-glassBot,.25,yaw,0x50585a)
+      }
+    }
     // Animated foaming tailrace discharge apron in front of each river-facing turbine wall.
     if(riverFace){
       const reach=west?28:22

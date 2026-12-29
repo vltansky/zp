@@ -48,6 +48,11 @@ test('Ukraina keeps the six four-light bays and the full shop mark at all distan
       return {...p,width:p.width+next.width}
     })
     assert.equal(windows.length,18)
+    for(const {left,width,level} of windows){
+      const sill=points.some(([x,y,d,kind])=>kind===0&&Math.abs(x-left+.16)<.005&&
+        Math.abs(y-level+.09)<.005&&d>.36)
+      assert.ok(sill,'projecting sill at '+[left,width,level,lod])
+    }
     // Upper row, walk121. Register the outer cladding at x=23 and x=753
     // before comparing the twelve jambs. Allow for perspective and the trim.
     const spans=[[141,203],[232,291],[322,380],[409,471],[495,558],[583,645]]

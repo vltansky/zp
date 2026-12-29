@@ -121,13 +121,22 @@ function front(f:Face,y:number,top:number,lod:number){
   const span=w*.6851, origin=w*.1657
   const tile=span/34, base=y+7.73, rise=(top-base)/13
   f.panel(origin+span/2,base,span,top-base,.075,0x958d7d)
-  if(lod===2)f.panel(origin+span/2,base,span,top-base,.085,limestone)
+  if(lod===2){
+    // The panel grid collapses first, while the five full-height stone
+    // piers between measured window bays retain their relief.
+    f.panel(origin+span/2,base,span,top-base,.085,limestone)
+  }
   else for(let i=0;i<34;i++){
     for(let j=0;j<13;j++){
       const shade=(i*17+j*31+i*j)%7
       f.panel(origin+tile*(i+.5),base+j*rise+.016,tile-.027,rise-.029,.087,
         [0xb4a88f,0xb7ae96,0xb4a891,0xafa48d,0xbbb099,0xb5ab96,0xb4aa95][shade],f.batches.plain,3,.966)
     }
+  }
+  for(let i=0;i<5;i++){
+    const x=origin+tile*(5+i*6)
+    f.box(x,base,tile*2-.14,top-base-.12,.194,.113,0xb4a88f)
+    if(lod<2)for(let j=1;j<13;j++)f.panel(x,base+j*rise,tile*2-.14,.031,.198,joint)
   }
   for(const h of [10.02,13.2,16.38,19.04]){
     f.panel(origin+span/2,y+h+1.14,span,.105,.096,0x888170)
@@ -137,18 +146,23 @@ function front(f:Face,y:number,top:number,lod:number){
     const x=origin+tile*(2+i*6)
     for(const [row,level] of [10.02,13.2,16.38].entries()){
       const width=tile*4-.034, bottom=y+level
-      f.panel(x,bottom-.035,width+.15,1.19,.109,0x4e514a)
+      f.panel(x,bottom-.07,width+.24,1.28,.109,0x292f32)
+      // Recess the glass between projecting stone reveals. Keep their
+      // dark backing on the far wall after the side faces drop away.
+      for(const side of [-1,1])
+        f.box(x+side*(width*.5+.055),bottom,.11,1.08,.305,.205,side<0?0x827d70:0xb5ad9a)
       // Each half uses a two-light atlas cell without a domestic transom.
       const style=[2,5,8,11][(i+row)%4]
       for(const side of [-1,1])f.pane(x+side*width/4,bottom,width/2,1.08,.13,style,0xaebeca)
       if(lod<2){
         for(const k of [-1,0,1])f.panel(x+k*width/4,bottom,.091,1.11,.158,0x9d9f90)
-        f.box(x,bottom-.051,width+.17,.088,.19,.106,0xb4ae9d)
-        f.panel(x,bottom+1.027,width,.082,.177,0x474942)
       }
+      f.box(x,bottom-.09,width+.32,.14,.38,.29,0xd3cab5)
+      f.box(x,bottom+1.027,width+.26,.155,.31,.21,0x58564c)
     }
   }
-  f.box(c,top-.115,w,.164,.172,.27,0x888d86,true)
+  f.box(c,top-.32,w,.215,.265,.24,0x545952)
+  f.box(c,top-.115,w,.194,.445,.51,0xc7c5b9,true)
   adPanels(f,y)
   reliefs(f,y,lod)
   roofSign(f,top,lod)

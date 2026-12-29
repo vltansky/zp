@@ -83,9 +83,9 @@ export function mallPrints(ctx:CanvasRenderingContext2D,top:number){
       g.beginPath();g.moveTo(x,132);g.lineTo(x+6,146);g.lineTo(x+16,150)
       g.lineTo(x+6,153);g.lineTo(x,166);g.lineTo(x-6,153);g.lineTo(x-14,150);g.lineTo(x-6,146);g.fill()
     }
-    type('dm',84,36,58,'bold 34px','#dda76e')
-    type('ДЕТСКИЙ МИР',84,75,151,'bold 19px','#ffdf76')
-    type('ТОВАРЫ ДЛЯ ДЕТЕЙ',84,101,125,'bold 11px','#f2d1cd')
+    type('ЗИМА',84,36,106,'bold 34px','#dda76e')
+    type('ЗИМОВИЙ ОДЯГ',84,75,151,'bold 19px','#ffdf76')
+    type('ДЛЯ ДІТЕЙ',84,101,125,'bold 11px','#f2d1cd')
     for(const x of [26,144]){
       for(const y of [249,268,295]){
         g.fillStyle='#ddadba';g.fillRect(x-17,y,34,3);g.fillRect(x-10,y+6,22,2)
