@@ -66,6 +66,10 @@ try{
       await toggle.check()
       const marker=page.locator('.pin').first()
       const entry=page.locator('.entry').first()
+      if(mobile){
+        assert.ok((await page.locator('#readout').boundingBox()).y<(await entry.boundingBox()).y)
+        assert.ok((await marker.boundingBox()).width>=24)
+      }
       const before=await page.locator('output').innerText()
       if(mobile)await marker.tap()
       else await marker.click()

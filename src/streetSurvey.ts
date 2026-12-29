@@ -57,7 +57,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey small{color:#a9bec6;font-size:13px}
   #survey a{color:#94d5ff;text-underline-offset:4px}
   #survey section{align-items:start;display:grid;grid-template-columns:1.55fr 1fr;gap:24px}
-  #survey aside{align-self:start;padding:20px;background:#19262d;border-radius:14px}
+  #survey aside{grid-column:2;grid-row:1/3;align-self:start;padding:20px;background:#19262d;border-radius:14px}
   #survey svg{display:block;width:100%;height:auto;stroke:none;fill:none;stroke-width:1;stroke-linecap:round}
   #survey .map{background:#1a292f;border-radius:12px;cursor:crosshair;--osm:#72bfff;--model:#efb462;--photo:#56ecae}
   #survey .plain{--osm:#83959f;--model:#607783;--photo:#83959f}
@@ -67,7 +67,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey .plain .pin{display:none}
   #survey .pin{cursor:pointer}
   #survey .pin text{pointer-events:none}
-  #survey .pin:hover circle{stroke:#fff}
+  #survey .pin:hover circle:last-of-type{stroke:#fff}
   #survey .entry{border-top:1px solid #40505b;padding:10px 0}
   #survey .entry button{display:flex;align-items:center;gap:8px;background:none;text-align:left;border:none;padding:5px 0;color:#fff;font:600 16px system-ui;cursor:pointer}
   #survey .entry b{min-width:25px;text-align:center;border-radius:50%;line-height:25px;color:#10191e;background:#56ecae}
@@ -79,7 +79,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey output{color:#72e8da;font:600 18px monospace}
   #survey p{margin:12px 0}
   #survey footer{margin-top:18px;color:#a9bec6;font-size:13px}
-  @media(max-width:760px){#survey section{grid-template-columns:1fr;gap:12px}#survey article,#survey aside{padding:14px}}
+  @media(max-width:760px){#survey section{grid-template-columns:1fr;gap:12px}#survey aside{grid-column:auto;grid-row:auto}#survey article,#survey aside{padding:14px}#survey .pin .tap-area{r:14px}}
   </style>
   <article><header><small>ЗАПОРІЖЖЯ　 /　 ОБМІР ВУЛИЦІ</small><a>У 3D ↗</a></header>
   <select aria-label="Місце в місті"></select>
@@ -120,6 +120,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   <g id="cut" stroke="#abfff2"><path d="M0 -40V52" stroke-width="2.8"/><g id="segments" stroke-linecap="butt"></g><circle cy="-40" r="3" fill="#abfff2"/><circle cy="52" r="3" fill="#abfff2"/></g>
   ${focus?`<polygon class="outline" points="${points(focus.p)}" stroke="#fff" stroke-width="1.5"/>`:''}
   ${facts.map(({x,y,estimated},i)=>`<g class="pin" data-index="${i}" transform="translate(${x} ${y})">
+    <circle class="tap-area" r="8" fill="transparent"/>
     <circle r="8" stroke="#10191e" stroke-width="1.5" fill="${estimated?'#efcf91':'#56ecae'}"/>
     <text fill="#10191e" y="3" font-size="9" font-weight="700" text-anchor="middle">${i+1}</text>
   </g>`).join('')}
@@ -130,17 +131,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   <label for="station">Позиція вздовж вулиці <output></output></label>
   <input id="station" type="range" min="0" max="${length}" value="${initial}">
   <small>Натисніть на план або пересуньте повзунок. ${focus?'Білим виділено вибраний будинок.':'Біла стрілка показує місце входу в 3D.'} Відлік зліва направо вздовж OSM ${plan.road.id}.</small>
-  <div id="records">
-  ${facts.length?`<h2 style="margin-top:18px">Будинки на панорамах</h2>
-  <small>Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.</small>`:''}
-  ${facts.map(({b,rows,note,date,estimated},i)=>`<div class="entry">
-  <button><b style="background:${estimated?'#efcf91':'#56ecae'}">${i+1}</b><span></span></button>
-  <small>Панорама · ${date} · OSM ${b.id}</small>
-  <table><thead><tr><th>Ознака</th><th>На знімку</th><th>У моделі</th></tr></thead>
-  <tbody>${rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table>
-  ${note?'<small>'+note+'</small>':''}
-  </div>`).join('')}
-  </div></div><aside><h2>Поперечний розріз</h2>
+  </div><aside><h2>Поперечний розріз</h2>
   <small>${festival?'У бік фонтана':'Згори вниз на плані'} · довжина 92 м</small>
   <div id="readout"></div>
   <p><small>Поруч з OSM — ширина в моделі. Праворуч — довжина на розрізі з кроком 0,1 м. Сірі ділянки не класифіковано.</small></p>
@@ -152,7 +143,18 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   <p><b style="color:#72bfff">Карта гри</b> · осі доріг, контури будівель і ділянок. Дані OSM доповнено вручну.</p>
   <p><b style="color:#efb462">Модель</b> · смуги доріг і пішохідних шляхів. Фактичну ширину не підтверджено.</p>
   <p>Показано наземні дороги без мостів. ${facts.length?'Цифри відповідають карткам під планом.':'Фотосвідчення для цієї ділянки тут не позначено.'}</p>`}
-  </div></aside></section><footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Розміри в метрах за даними гри</footer></article>`
+  </div></aside>
+  <div id="records">
+  ${facts.length?`<h2>Будинки на панорамах</h2>
+  <small>Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.</small>`:''}
+  ${facts.map(({b,rows,note,date,estimated},i)=>`<div class="entry">
+  <button><b style="background:${estimated?'#efcf91':'#56ecae'}">${i+1}</b><span></span></button>
+  <small>Панорама · ${date} · OSM ${b.id}</small>
+  <table><thead><tr><th>Ознака</th><th>На знімку</th><th>У моделі</th></tr></thead>
+  <tbody>${rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table>
+  ${note?'<small>'+note+'</small>':''}
+  </div>`).join('')}
+  </div></section><footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Розміри в метрах за даними гри</footer></article>`
   root.querySelector('h1')!.textContent=title
   const header=root.querySelector<HTMLAnchorElement>('header a')!
   if(focus){
