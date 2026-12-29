@@ -4,7 +4,7 @@ import csv
 import json
 import math
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from audit import ROOT, SKILL, external, footprint_edge, save_csv
 
@@ -122,12 +122,55 @@ def conflicts(model, grid):
         yield from clearance(b, nearby.values())
 
 
+JOINT_FIELDS = ("way", "edge", "neighbor", "neighbor_edge", "start_m", "end_m", "length_m")
+
+
+def boundary(ring):
+    """Orient segment interiors consistently, keeping original edge indices."""
+    edges = list(zip(ring, ring[1:] + ring[:1]))
+    area = sum(x*v - u*y for (x, y), (u, v) in edges)
+    if area:
+        for i, (a, b) in enumerate(edges):
+            if a != b:
+                yield i, a, b, math.copysign(1, area)
+
+
+def joints(model, grid):
+    """Report coincident lengths, not corner contacts or near-parallel gaps."""
+    for b in model:
+        nearby = {}
+        for cell in cells(b["p"]):
+            nearby.update(grid[cell])
+        for edge, (x, z), (end_x, end_z), side in boundary(b["p"]):
+            length = math.hypot(end_x-x, end_z-z)
+            u, v = (end_x-x)/length, (end_z-z)/length
+            for n in nearby.values():
+                if n["id"] == b["id"]:
+                    continue
+                for j, c, d, other in boundary(n["p"]):
+                    if any(abs((a-x)*v - (y-z)*u) > 1e-7 for a, y in (c, d)):
+                        continue
+                    s, t = ((a-x)*u + (y-z)*v for a, y in (c, d))
+                    # Same-side interiors can be duplicate shells.
+                    if (t-s)*side*other >= 0:
+                        continue
+                    lo, hi = max(0, min(s, t)), min(length, max(s, t))
+                    if hi-lo > 1e-6:
+                        yield dict(zip(JOINT_FIELDS, (
+                            b["id"], edge, n["id"], j, round(lo, 6),
+                            round(hi, 6), round(hi-lo, 6),
+                        )))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--clearance", action="store_true",
-                        help="Screen doors and ordinary windows from an --openings run instead")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--joints", action="store_true",
+                      help="List coincident boundaries with opposite interiors")
+    mode.add_argument("--clearance", action="store_true",
+                      help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
     output = external(args.output)
     if output.exists():
@@ -137,9 +180,11 @@ def main():
     grid = defaultdict(dict)
     # World resolves duplicate shells and shared wings before rendering.
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
-    if args.clearance:
+    if args.clearance or args.joints:
         model = json.loads((args.run / "model.json").read_text())
-        if not model or any("opening_sites" not in b for b in model):
+        if args.joints and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
+            parser.error("Expected model and review from the same audit")
+        if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
         if (args.run / "yards.csv").exists():
             command.append("--yards")
@@ -149,6 +194,15 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
+    if args.joints:
+        rings = {b["id"]: b["p"] for b in model}
+        matched = [b for b in buildings if b["id"] in rings]
+        if Counter(b["id"] for b in matched) != Counter(rings.keys()):
+            parser.error("Missing or ambiguous audit footprints in the current city")
+        if any(b["p"] != rings[b["id"]] for b in matched):
+            parser.error("Audit footprints differ from the current city")
+        save_csv(output, joints(model, grid), JOINT_FIELDS)
+        return
     if args.clearance:
         save_csv(output, list(conflicts(model, grid)), CLEARANCE)
         return

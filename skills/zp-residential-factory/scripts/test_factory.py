@@ -8,6 +8,30 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_split_joint_preserves_edge_and_distance(self):
+        from sightlines import joints
+
+        block = dict(id=1, p=[[0, 0], [8, 0], [8, 5], [0, 5]])
+        annex = dict(id=2, p=[[2, 0], [5, 0], [10, 0], [10, -4], [2, -4]])
+        grid = {(0, 0): {0: block, 1: annex}}
+        rows = list(joints([block], grid))
+        self.assertEqual([(r["edge"], r["neighbor_edge"], r["start_m"], r["end_m"])
+                          for r in rows], [(0, 0, 2, 5), (0, 1, 5, 8)])
+        annex["p"].reverse()
+        block["p"].reverse()
+        self.assertEqual(sum(r["length_m"] for r in joints([block], grid)), 6)
+
+    def test_exclude_same_interior_corner_and_gap(self):
+        from sightlines import joints
+
+        block = dict(id=1, p=[[0, 0], [8, 0], [8, 5], [0, 5]])
+        grid = {(0, 0): {
+            0: dict(id=2, p=list(reversed(block["p"]))),
+            1: dict(id=3, p=[[8, 0], [10, 0], [10, -2], [8, -2]]),
+            2: dict(id=4, p=[[0, -.01], [8, -.01], [8, -2], [0, -2]]),
+        }}
+        self.assertEqual(list(joints([block], grid)), [])
+
     def test_audit_rejects_changed_checkout(self):
         from audit import check_run_state
 

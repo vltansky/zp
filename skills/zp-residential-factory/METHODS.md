@@ -231,3 +231,17 @@ For a neighbouring building outside the frozen set, run from the repo root.
 The example is the showroom beside Глісерна 18. Confirm the building outline
 and use with independent photographs. A shop point inside a block may
 identify only a ground-floor tenant.
+
+### Attached footprints
+
+Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.csv --joints`
+from the same checkout as the audit. Use a new external CSV path. The check
+compares the selected rings against current World outlines. A row gives a
+pair of zero-based edges with coincident spans and interiors on opposite
+sides. Distances in metres run from the first vertex of the selected edge
+in model.json. A split edge may produce several rows. When both buildings
+were selected the joint appears in both directions. Deduplicate by unordered
+way pair when counting attached neighbours. Point contacts, nearby walls and
+same-side overlaps do not qualify. Use --clearance separately for narrow gaps.
+An attachment cannot establish shared use, height or a common stair count.
+Check annexes separately and use --fittings when measuring generic balconies.
