@@ -17,7 +17,7 @@ EAST, SOUTH = 74800, 111180
 # The Pavlo-Kichkas strip keeps every road node. Other strips retain the
 # original 18 cm simplification used for the Dec 19 map and its scenery.
 NORTH_EXTENSION_SEAM = -3336
-BOUNDS = [-4714, -5620, 12131, 7227]
+BOUNDS = [-9214, -9920, 17131, 9427]
 REGION = sh.box(*BOUNDS)
 FOCUS = [
     (

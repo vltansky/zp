@@ -11,7 +11,7 @@ test('arena-scale unclassified rectangles keep separate identities and solid edg
     const edges=p.map(([x,z],i)=>Math.hypot(x-p[(i+1)%4][0],z-p[(i+1)%4][1]))
     return Math.min(...edges)>60&&Math.min(...edges)<80&&Math.max(...edges)>110&&Math.max(...edges)<150
   })
-  assert.deepEqual(candidates.map(b=>b.id).sort(),[114432043,354814504])
+  assert.deepEqual(candidates.map(b=>b.id).sort(),[114432043,354814504,378321480,379450628])
   const world=new World(city)
   const {place,batches}=await importSource(`
     export {place} from './src/places/zaporizhstalArena.ts'

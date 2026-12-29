@@ -177,7 +177,7 @@ class Grid{
   add(value,x0,z0,x1,z1){
     const s=this.size
     for(let i=Math.floor(x0/s);i<=Math.floor(x1/s);i++)for(let j=Math.floor(z0/s);j<=Math.floor(z1/s);j++){
-      const k=i+','+j
+      const k=i*65536+j
       if(!this.cells.has(k))this.cells.set(k,[])
       this.cells.get(k).push(value)
     }
@@ -185,7 +185,7 @@ class Grid{
   near(x,z,r){
     const s=this.size,out=new Set()
     for(let i=Math.floor((x-r)/s);i<=Math.floor((x+r)/s);i++)for(let j=Math.floor((z-r)/s);j<=Math.floor((z+r)/s);j++)
-      for(const v of this.cells.get(i+','+j)??[])out.add(v)
+      for(const v of this.cells.get(i*65536+j)??[])out.add(v)
     return out
   }
 }
@@ -307,12 +307,16 @@ export function isFlattened(h){
   return h.levels<=2&&(h.source==='default'||h.source==='osm'&&h.levels<=1)
 }
 
+const roadReach=Math.max(...ZONES.filter(z=>z.roads||z.types).map(z=>z.r))
 export function zoneOf(game,x,z){
+  let nearby
   for(const zone of ZONES){
     if(zone.at&&Math.hypot(x-zone.at[0],z-zone.at[1])<=zone.r)return zone.id
     if(zone.west!==undefined&&x<zone.west)return zone.id
     if(zone.roads||zone.types){
-      for(const s of game.roads.near(x,z,zone.r))
+      // The named corridors have the largest radius. Filter by each exact distance below.
+      nearby??=game.roads.near(x,z,roadReach)
+      for(const s of nearby)
         if((zone.roads?zone.roads.test(s.name??''):zone.types.test(s.type))&&segment(x,z,s.a,s.b)<=zone.r)return zone.id
     }
     if(!zone.at&&!zone.roads&&!zone.types&&zone.west===undefined)return zone.id

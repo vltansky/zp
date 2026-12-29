@@ -129,3 +129,36 @@ export function* liftRoadOverpasses(
   }
   return profiles
 }
+
+// The DEM merges the Kvitkovyi crossing with the one-way loop underneath.
+// Keep the surveyed deck ends and cut the loop below it. Distance follows
+// the bend so the climb back out can use both sides of the hairpin.
+export function loopCut(roads:Road[],height:(x:number,z:number)=>number){
+  const deck=roads.find(r=>r.id===28655213&&r.bridge)
+  if(!deck)return height
+  const hit=roadCrossings(roads,deck).find(c=>c.under.id===161909861)
+  if(!hit)return height
+  const {x,z,under}=hit,[a,b]=deck.p
+  const top=height(...a)+(height(...b)-height(...a))*hit.s/distance(a,b)
+  const depth=height(x,z)+roadClear+roadSlab+.45-top
+  if(depth<=0)return height
+  let along=0,centre=0
+  const spans=under.p.slice(1).map(([bx,bz],i)=>{
+    const [ax,az]=under.p[i],len=Math.hypot(bx-ax,bz-az),start=along
+    if(Math.abs(Math.hypot(x-ax,z-az)+Math.hypot(x-bx,z-bz)-len)<.001)centre=start+Math.hypot(x-ax,z-az)
+    along+=len
+    return {ax,az,len,start,u:(bx-ax)/len,v:(bz-az)/len}
+  }).filter(e=>e.len>0)
+  const ease=(v:number)=>v<=0?1:v>=1?0:1-v*v*(3-2*v)
+  return (px:number,pz:number)=>{
+    const y=height(px,pz)
+    if(Math.abs(px-x)>160||Math.abs(pz-z)>160)return y
+    let nearest=18,s=0
+    for(const {ax,az,len,start,u,v} of spans){
+      const dx=px-ax,dz=pz-az,t=Math.max(0,Math.min(len,dx*u+dz*v))
+      const d=Math.hypot(dx-t*u,dz-t*v)
+      if(d<nearest){nearest=d;s=start+t}
+    }
+    return y-depth*ease((nearest-6)/12)*ease((Math.abs(s-centre)-7)/128)
+  }
+}

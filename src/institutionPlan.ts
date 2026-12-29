@@ -259,30 +259,58 @@ export function campusPaving(plan:CampusPlan,x0=-Infinity,z0=-Infinity,x1=Infini
 }
 export const onCampusPaving=(x:number,z:number)=>paving.some(([a,b,c,d,p])=>x>=a&&x<=c&&z>=b&&z<=d&&inside(x,z,p))
 
-export function* planCampuses(city:City,bespoke:(id:number)=>boolean){
+export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=false){
   const plan:CampusPlan={fences:[],walks:[],courts:[]}
   const roads=new Segments<Road>(),walls=new Segments<Building>(),mapped=new Segments<MapDetail>()
-  for(const r of city.roads)for(let k=1;k<r.p.length;k++)roads.add(r.p[k-1],r.p[k],r)
-  for(const d of city.details??[])if(d.kind==='fence'||d.kind==='wall')for(let k=1;k<d.p.length;k++)mapped.add(d.p[k-1],d.p[k],d)
   const campuses=city.campuses??[]
   const boxes=campuses.map(c=>[Math.min(...c.p.map(p=>p[0])),Math.min(...c.p.map(p=>p[1])),Math.max(...c.p.map(p=>p[0])),Math.max(...c.p.map(p=>p[1]))])
   const members=new Map<Campus,{b:Building,size:number}[]>(campuses.map(c=>[c,[]]))
   const gates:Point[]=[],open:Campus[]=[],ways=new Set(city.places.map(p=>p.way))
   // Surveyed trunks on the boundary: the fence stops short instead of running through a stem.
   const trunks=new Segments<null>()
-  const near=(x:number,z:number,m:number)=>boxes.some(([a,c,e,f])=>x>=a-m&&x<=e+m&&z>=c-m&&z<=f+m)
-  for(const rows of vergeCrowns.values())for(const [x,z] of rows)if(near(x,z,2))trunks.add([x,z],[x,z],null)
-  for(const [i,j,code] of city.trees?.pages??[])if(near(i*128+64,j*128+64,92))
-    for(const [x,z] of decodeCrowns(i,j,code))if(near(x,z,2))trunks.add([x,z],[x,z],null)
+  // Preserve input order for overlapping campuses. Most cells contain
+  // none, so a distant building never scans every polygon in the city.
+  const cells=new Map<number,number[]>()
+  for(const [n,[l,t,r,d]] of boxes.entries()){
+    for(let i=Math.floor(l/128);i<=Math.floor(r/128);i++)for(let j=Math.floor(t/128);j<=Math.floor(d/128);j++){
+      const key=i*65536+j,list=cells.get(key)
+      if(list)list.push(n);else cells.set(key,[n])
+    }
+  }
+  const intersects=(l:number,t:number,r:number,d:number,m:number)=>{
+    for(let i=Math.floor((l-m)/128);i<=Math.floor((r+m)/128);i++)for(let j=Math.floor((t-m)/128);j<=Math.floor((d+m)/128);j++){
+      const list=cells.get(i*65536+j)
+      if(!list)continue
+      for(const n of list){
+        const [a,c,e,f]=boxes[n]
+        if(l<=e+m&&r>=a-m&&t<=f+m&&d>=c-m)return true
+      }
+    }
+    return false
+  }
+  // The storefront audit consumes the same institution kinds and main
+  // buildings but never needs to draw gates, entrances or fence segments.
+  if(!surveyOnly){
+    const near=(x:number,z:number,m:number)=>intersects(x,z,x,z,m)
+    for(const r of city.roads)for(let k=1;k<r.p.length;k++)roads.add(r.p[k-1],r.p[k],r)
+    for(const d of city.details??[])if(d.kind==='fence'||d.kind==='wall')for(let k=1;k<d.p.length;k++)mapped.add(d.p[k-1],d.p[k],d)
+    for(const rows of vergeCrowns.values())for(const [x,z] of rows)if(near(x,z,2))trunks.add([x,z],[x,z],null)
+    for(const [i,j,code] of city.trees?.pages??[])if(near(i*128+64,j*128+64,92))
+      for(const [x,z] of decodeCrowns(i,j,code))if(near(x,z,2))trunks.add([x,z],[x,z],null)
+  }
   const own=(campus:Campus)=>city.places.some(p=>inside(p.p[0],p.p[1],campus.p))
   for(const b of city.buildings){
     yield
     // Only walls near some campus can cut a fence run.
-    const xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1]),l=Math.min(...xs),t=Math.min(...zs),r=Math.max(...xs),d=Math.max(...zs)
-    if(boxes.some(([a,c,e,f])=>l<=e+3&&r>=a-3&&t<=f+3&&d>=c-3))for(const [k,a] of b.p.entries())walls.add(a,b.p[(k+1)%b.p.length],b)
+    if(!surveyOnly){
+      let l=Infinity,t=Infinity,r=-Infinity,d=-Infinity
+      for(const [x,z] of b.p){l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);d=Math.max(d,z)}
+      if(intersects(l,t,r,d,3))for(const [k,a] of b.p.entries())walls.add(a,b.p[(k+1)%b.p.length],b)
+    }
     const [x,z]=centre(b.p),size=Math.abs(area(b.p))
-    const k=campuses.findIndex((c,n)=>x>=boxes[n][0]&&x<=boxes[n][2]&&z>=boxes[n][1]&&z<=boxes[n][3]&&inside(x,z,c.p))
-    const campus=k<0?undefined:campuses[k]
+    const list=cells.get(Math.floor(x/128)*65536+Math.floor(z/128))
+    const k=list?.find(n=>x>=boxes[n][0]&&x<=boxes[n][2]&&z>=boxes[n][1]&&z<=boxes[n][3]&&inside(x,z,campuses[n].p))
+    const campus=k===undefined?undefined:campuses[k]
     if(campus)members.get(campus)!.push({b,size})
     const kind=size>=120?institutionKind(b,campus):undefined
     if(!kind||bespoke(b.id))continue
@@ -294,6 +322,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean){
     // The largest claimed block is the main entrance; annexes keep the facade only.
     const main=list.map(m=>institutions.get(m.b)).find(Boolean)
     if(main)main.main=true
+    if(surveyOnly)continue
     // Gymnasium №50 and landmark places (the institute, the college, the station) have hand-built grounds.
     if(list.some(m=>m.b.id===gymnasiumId||ways.has(m.b.id))||own(c))continue
     const host=list.find(m=>institutions.get(m.b)===main)?.b
@@ -339,6 +368,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean){
     }
     if(fenced.has(c.type))open.push(c)
   }
+  if(surveyOnly)return plan
   // Neighbouring grounds share edges: fence each line once, gates of either side stay open.
   for(const c of open){
     yield

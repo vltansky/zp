@@ -135,7 +135,16 @@ test('a bumped runaway recovers its lane and drives on, a blocked one waits',()=
   Object.assign(q,{x:other.x+other.u*30,z:other.z+other.v*30,yaw:Math.atan2(other.u,-other.v)})
   for(let i=0;i<30*5;i++)u.frame(q,1/30)
   assert.ok((other.x-q.x)*other.u+(other.z-q.z)*other.v>10,'it stopped behind the player')
-  p.x=thief.x+thief.u*24;p.z=thief.z+thief.v*24;p.yaw=Math.atan2(thief.v,thief.u)
+  // A queue can leave the thief just before a corner after the last bump.
+  // Place the roadblock on its route, never across an abandoned heading.
+  const straight=()=>thief.lane.len-thief.at>30&&thief.lane.road.w<=6.7&&
+    thief.lane.u*thief.u+thief.lane.v*thief.v>.998&&thief.speed>5
+  for(let i=0;i<30*20&&!straight();i++)follow()
+  assert.ok(straight(),'no straight stretch for the roadblock')
+  const {a,u:dx,v:dz}=thief.lane
+  p.x=a[0]+dx*(thief.at+24);p.z=a[1]+dz*(thief.at+24);p.yaw=Math.atan2(dz,dx)
+  // Only the player blocks this lane. Otherwise a queue can stop the thief farther back.
+  t.cars=t.cars.filter(c=>c===thief||Math.hypot(c.x-p.x+dx*12,c.z-p.z+dz*12)>16)
   for(let i=0;i<30*5;i++)t.frame(p,1/30)
   assert.ok(thief.speed<.5&&Math.hypot(p.x-thief.x,p.z-thief.z)<12,'it drove round or through the player')
 })

@@ -521,3 +521,13 @@ test('a walker can follow the dry shelf below the quarry across the tile seam bo
     assert.ok(Math.abs(walker.z-end)<.09)
   }
 })
+
+test('paths cross the former north edge of the river tiles without a step',()=>{
+  for(const [x,id] of [[-976.26,227956287],[1442.44,961659214]]){
+    assert.ok(city.roads.some(r=>r.id===id))
+    for(let i=-40;i<40;i++){
+      const z=-5632+i*.1
+      assert.ok(Math.abs(w.height(x,z)-w.height(x,z+.1))<.3,String(id))
+    }
+  }
+})

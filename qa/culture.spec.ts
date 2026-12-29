@@ -63,7 +63,7 @@ test('the three cinema transoms retain their September lettering at each detail 
     export {Face,batches} from './src/masonry.ts'`)
   const cinemas=city.items.filter(item=>item.retail==='cinema')
   assert.deepEqual(cinemas.map(item=>item.node).sort((a,b)=>a!-b!),
-    [425678167,429161700,442087654,4291464958,12860306472,14107172317])
+    [425678167,429161700,442087654,4291464958,12860306472,12860306476,14107172317])
   assert.deepEqual(cinemas.filter(item=>item.name==='Довженко').map(item=>item.node),[425678167])
   const building=city.buildings.find(b=>b.id===60908465)!
   const [a,b]=building.p.slice(1,3)

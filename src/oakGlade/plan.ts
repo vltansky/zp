@@ -1,14 +1,13 @@
 import type {MapDetail} from '../mapDetail.ts'
 import type {Building,City,Item,Place,Point,Road} from '../types.ts'
 
-// The seven-hundred-year oak stands in Верхня Хортиця, 3.5 km west of the
-// mapped city. It gets a small glade of its own at its real coordinates.
+// The seven-hundred-year oak stands in Верхня Хортиця, now inside the map.
 // Streets, house outlines, the ring path and the brook come from OpenStreetMap,
 // in metres east and south of the trunk (node 2096126928).
 export const oak:Point=[-8284.92,-2357.16]
 const at=([x,z]:Point):Point=>[Math.round((oak[0]+x)*100)/100,Math.round((oak[1]+z)*100)/100]
 /** Walkable ground around the trunk: the park, its streets and the nearest houses. */
-export const glade={x:oak[0]+14,z:oak[1]-4,r:92}
+const glade={x:oak[0]+14,z:oak[1]-4,r:92}
 export const inGlade=(x:number,z:number,margin=0)=>Math.hypot(x-glade.x,z-glade.z)<glade.r-margin
 /** The ring path has its own seats and no lamps. */
 export const oakClear=(x:number,z:number)=>Math.hypot(x-oak[0],z-oak[1])<24
@@ -125,22 +124,26 @@ export const board={x:3.4,z:22.6,yaw:Math.PI-.42},table={x:33,z:-1.6}
 export const gateway={x:14.2,z:16.8,yaw:.56}
 
 export const oakPlace:Place={id:'oak',name:'Запорізький дуб',current:'вул. Тараса Бульби, 14, Верхня Хортиця',p:at([2.2,15.9]),target:at([0,0]),
-  note:'Сімсотлітній дуб стоїть за межами мапи міста, тож це окрема галявина. Вулиці й контури будинків узято з мапи, дерево та огорожу відтворено за фотографіями.'}
+  note:'До сімсотлітнього дуба веде вулиця Тараса Бульби. Вулиці й контури будинків узято з мапи, дерево та огорожу відтворено за фотографіями.'}
 
 export function withOakGlade(city:City):City{
   // Test cities and the opening district are cut-outs without the west bank.
-  if(city.buildings.length<1000||city.bounds[0]>-4700||city.places.some(p=>p.id===oakPlace.id))return city
+  if(city.buildings.length<1000||city.bounds[0]>oak[0]||city.places.some(p=>p.id===oakPlace.id))return city
   const buildings=homes.map(([id,p],i):Building=>({id,type:'house',levels:id===378381881?2:1,guess:1,...i%3===1?{roof:'pyramidal'}:{},p:p.map(at)}))
+  // The full western survey now supplies the streets and most houses.
+  // Retain the handcrafted gardens and fill only genuinely absent outlines.
+  const mapped=new Set(city.buildings.map(b=>b.id))
+  const paths=new Set(city.roads.map(r=>r.id))
   const items=trees.map(([x,z]):Item=>({type:'tree',p:at([x,z])}))
   const hedge=(id:string,p:Point[],height:number):MapDetail=>({id:'oak/'+id,kind:'fence',fenceType:'hedge',estimated:true,height,p:p.map(at)})
   const wood=(id:string,p:Point[]):MapDetail=>({id:'oak/'+id,kind:'fence',fenceType:'wood',material:'wood',estimated:true,height:1.5,p:p.map(at)})
-  return {...city,places:[...city.places,oakPlace],buildings:[...city.buildings,...buildings],
-    roads:[...city.roads,...ways.map(r=>({...r,p:r.p.map(at)}))],
-    items:[...city.items,...items],
+  return {...city,places:[...city.places,oakPlace],buildings:[...city.buildings,...buildings.filter(b=>!mapped.has(b.id))],
+    roads:[...city.roads,...ways.filter(r=>!paths.has(r.id)).map(r=>({...r,p:r.p.map(at)}))],
+    items:[...city.items.filter(i=>i.type!=='tree'||i.p[0]!==oak[0]||i.p[1]!==oak[1]),...items],
     areas:[...city.areas,{type:'grass',p:([[-14,-26],[17,-76],[45,-80],[84,-52],[60,-30],[72,18],[58,36],[30,25],[2,12],[-24,-1.6]] as Point[]).map(at)}],
     details:[...city.details??[],hedge('west',[[-15.6,-15.5],[-5.4,-31.6],[3.4,-46]],1.25),hedge('south',[[24,22.8],[44,30.2],[56,35]],1.1),
       wood('yard-west',[[-20.2,-32.4],[-32.6,-32.5],[-39,-41]]),wood('yard-east',[[56.8,29.4],[66.4,14.6],[90,24]]),...fronts()],
-    ...city.trees?{trees:{...city.trees,nodes:[...city.trees.nodes,...trees.map(([x,z,h,genus],i):[number,number,string,number,number]=>[...at([x,z]),genus,i*37,h])]}}:{}}
+    ...city.trees?{trees:{...city.trees,nodes:[...city.trees.nodes.filter(n=>n[3]!==2096126928),...trees.map(([x,z,h,genus],i):[number,number,string,number,number]=>[...at([x,z]),genus,i*37,h])]}}:{}}
 }
 
 export const oakRegions=[

@@ -15,8 +15,8 @@ const edges=[...new Set([...world.cells.values()].flatMap(c=>c.edges))]
 const first=(id:number)=>edges.find(e=>e.r.id===id&&e.start===0)!
 
 test('city retains mapped wire directions independently of road class',()=>{
-  assert.equal(city.roads.filter(r=>r.trolley).length,352)
-  assert.equal(city.roads.filter(r=>r.trolley==='backward').length,16)
+  assert.equal(city.roads.filter(r=>r.trolley).length,410)
+  assert.equal(city.roads.filter(r=>r.trolley==='backward').length,18)
   assert.equal(first(37702394).r.trolley,'forward')
   assert.equal(first(36902348).r.trolley,'backward')
   assert.equal(first(29498349).r.trolley,'both')

@@ -45,7 +45,7 @@ test('the entire Dnipro bank and island holes play waves, with machinery at all 
     const [u,v]=a.p[(i+1)%a.p.length]
     return s+x*v-z*u
   },0))>2e6)
-  assert.equal(rivers.length,3)
+  assert.equal(rivers.length,2)
   const local=make([0,0])
   for(const a of rivers){
     for(const ring of [a.p,...a.holes??[]])for(const [x,z] of ring)

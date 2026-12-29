@@ -31,7 +31,7 @@ test('Sobornyi 226 keeps the 2015 shops and a walkable forecourt up to the verge
 test('both avenue malls keep their ground-floor curtain walls through all LODs',()=>{
   // All other shop=mall outlines in the city extract. A new mall needs a review.
   const other=[60908531,118934176,199519495,235295090,312042813,378959351,768655275,
-    1367410059,154151550,890644042,154157904,300628699,311086751,1482253614,200028071]
+    1367410059,154151550,890644042,154157904,300628699,311086751,1482253614,200028071,112565554,112619600,112619603,113385785]
   const reviewed=malls.filter(b=>!other.includes(b.id))
   assert.deepEqual(reviewed.map(b=>b.id),[163553759,300598215])
   for(const b of reviewed)for(const lod of [0,1,2]){

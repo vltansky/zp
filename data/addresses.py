@@ -275,6 +275,19 @@ def build(source, city):
             if not inside(x, z):
                 continue
             if number and street:
+                # Large industrial plots can span several blocks. Aim at the
+                # boundary facing the named road when the centre is too far
+                # for arrivalSpot to find a lane. This is not a surveyed gate.
+                if t.get("landuse") == "industrial" and not t.get("building"):
+                    parts = [r["p"] for r in city["roads"] if r.get("name") == street]
+                    if parts:
+                        road = sh.MultiLineString(parts)
+                        centre = sh.Point(x, z)
+                        if centre.distance(road) > 220:
+                            _, q = sh.ops.nearest_points(centre, road)
+                            edge, _ = sh.ops.nearest_points(geom.intersection(REGION), q)
+                            if inside(edge.x, edge.y):
+                                x, z = edge.x, edge.y
                 addresses.append((street, number, x, z, ref))
             elif number and t.get("building"):
                 unnamed.append((number, x, z, ref))

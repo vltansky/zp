@@ -57,6 +57,8 @@ test('the build payload carries the guesses',async()=>{
   const {cityPayload}=await import('../cityPayload.mjs')
   const payload:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(false),'base64')).toString())
   const carried=payload.buildings.filter(b=>b.guess!=null)
-  assert.equal(carried.length,guesses.size)
+  // A multipolygon can have separate shells with one OSM relation ID.
+  assert.equal(new Set(carried.map(b=>b.id)).size,guesses.size)
+  assert.equal(carried.length,city.buildings.filter(b=>guesses.has(b.id)).length)
   for(const b of carried)assert.equal(b.guess,guesses.get(b.id))
 })

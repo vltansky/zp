@@ -175,6 +175,9 @@ function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // At the Sich split, the two arms meet head-on at their inner edges.
   // Keep through traffic right there and centred on the short three-lane
   // bends so it cannot cut across a neighbour to reach the fork.
+  // On the 24 m Mechnykova link the two tight turns cut across the crown.
+  // Track the outer edge through both turns, leaving 1.1 m to the kerb.
+  if(l.road.id===1032822870)return l.road.w/2-1.1
   if(l.road.id===88536883||l.road.id===87174612)return l.road.w/4
   if(l.road.id===854517942||l.road.id===87174608)return 0
   // Form one queue before lanes converge. No stop lies on these lanes or on

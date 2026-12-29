@@ -131,6 +131,12 @@ test('the storefront survey matches every playable wall and signed tenant',async
   const signs=(city:import('../src/types.ts').City)=>city.buildings.map(b=>[
     b.id,[...shopfronts.get(b)??[]].map(([a,fronts])=>[a,fronts])
   ])
-  const survey=World.storefrontSurvey(raw())
-  assert.deepEqual(signs(survey),signs(new World(raw()).city))
+  const {institutions}=await import('../src/institutionPlan.ts')
+  const types=(city:import('../src/types.ts').City)=>city.buildings.map(b=>{
+    const info=institutions.get(b)
+    return info&&[b.id,info.kind,info.campus?.id,info.main]
+  })
+  const survey=World.storefrontSurvey(raw()),play=new World(raw()).city
+  assert.deepEqual(types(survey),types(play))
+  assert.deepEqual(signs(survey),signs(play))
 })

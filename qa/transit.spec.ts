@@ -75,14 +75,14 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[360,109,879])
+  assert.deepEqual([stopIds.size,berths.length,count],[499,117,888])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
   assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','1747386735/93','1026369792/46','1026369792/93']))
   // The ramp from the island now runs toward the roundabout. Neither mapped
   // route from Khortytsia Academy includes the alternative approach via Sichi.
   assert.ok(ends.has('7298412682/38')&&ends.has('7298412682/39'))
-  assert.equal(ends.size,111)
+  assert.equal(ends.size,115)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -101,8 +101,8 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   }
   // Rounded bends split one way into several lanes. Check coverage separately so
   // extra segments cannot mask a road disappearing from the live network.
-  assert.equal(covered.size,335)
-  assert.equal(lanes,2810)
+  assert.equal(covered.size,339)
+  assert.equal(lanes,2876)
   assert.deepEqual([...conflicts],[])
 })
 

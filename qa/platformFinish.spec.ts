@@ -11,7 +11,7 @@ const {world}=packedWorld
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{
-  assert.equal(stops.length,376)
+  assert.equal(stops.length,513)
   for(const s of stops){
     const p=landing(world,s)
     if(earthShoulder(world,s)||s.surface==='asphalt'){

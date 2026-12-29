@@ -86,3 +86,12 @@ test('the live check moves the arrival off a blocked spot',()=>{
   assert.ok(Math.hypot(s.x-first.x,s.z-first.z)>=3)
   assert.ok(clear(world,s.x,s.z,false,s.yaw))
 })
+
+test('industrial addresses on Dniprovske highway lead to lanes by the site boundary',()=>{
+  for(const id of ['w110450600','w110450599','w110450602']){
+    const row=data.addresses.find(a=>a[4]===id)!
+    const spot=arrivalSpot(world,[row[2],row[3]],true)!
+    assert.ok(spot.edge,id)
+    assert.ok(Math.hypot(spot.x-row[2],spot.z-row[3])<100,id)
+  }
+})

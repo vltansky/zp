@@ -9,10 +9,10 @@ import {benchAngle,seatShape,seatBlocks} from '../src/benchPlan.ts'
 test('mapped furniture survives the PBF conversion without losing negative tags',()=>{
   const {items}:City=JSON.parse(readFileSync('data/city.json','utf8'))
   const rows=items.filter(r=>r.type==='bench')
-  assert.equal(new Set(rows.map(r=>r.node)).size,213)
+  assert.equal(new Set(rows.map(r=>r.node)).size,222)
   assert.equal(rows.filter(r=>r.seat?.backrest===false).length,31)
   assert.equal(rows.filter(r=>r.seat?.bin).length,15)
-  assert.equal(rows.filter(r=>r.seat?.seats).length,22)
+  assert.equal(rows.filter(r=>r.seat?.seats).length,26)
 })
 
 test('a bench faces a nearby walk, independently of the way direction',()=>{

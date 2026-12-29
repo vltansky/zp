@@ -220,7 +220,9 @@ test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets s
   assert.equal(top('Вахтова').label,'вулиця Вахтова')
   assert.ok(top('Щаслива вулиця').p[0]<-4114)
   assert.ok(top('Бородинський ринок').p[1]<-4820)
-  const [far]=outsideStreets(outside,'Інженерна площа')
+  assert.ok(top('Інженерна площа').p[0]<-4714)
+  // Retain a historical fixture for the outside-search fallback.
+  const [far]=outsideStreets([['Інженерна площа',40,'захід',[]]],'Інженерна площа')
   assert.deepEqual([far?.name,far?.side,far?.metres],['Інженерна площа','захід',40])
   // Streets the player can reach never come back as outside the map.
   for(const q of ['Соборний','Сталеварів','Південноукраїнська','Металургів'])
@@ -229,7 +231,7 @@ test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets s
 
 test('every outside row is a distinct city street missing from the reachable index',()=>{
   const reachable=new Set(data.streets.flatMap(([name,,,alts])=>[name,...alts]))
-  assert.ok(outside.length===248,String(outside.length))
+  assert.ok(outside.length===0,String(outside.length))
   for(const [name,metres,side] of outside){
     assert.ok(!reachable.has(name),name)
     assert.ok(metres>0&&metres<15000,name)

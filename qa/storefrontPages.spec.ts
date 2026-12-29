@@ -1,7 +1,7 @@
 import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {partyWall,pavedFronts,walls} from '../src/storefronts.ts'
+import {partyWall,pavedFronts,transferFronts,walls} from '../src/storefronts.ts'
 import type {Building} from '../src/types.ts'
 
 // The browser payload, not city.json: edge scenery only exists there.
@@ -15,18 +15,30 @@ const signs=(b:Building)=>[...pavedFronts(b)??[]].flatMap(([a,list])=>{
 })
 
 test('render pages keep every front on full edge-scenery outlines',()=>{
-  // A multipolygon may have several original footprints under one OSM id.
-  const source=new Set(world.city.buildings)
-  const originals=new Map(world.city.buildings.map(b=>[b.id,b]))
-  let copies=0
+  const outlines=new Map(world.city.scenery!.outlines)
+  const originals=new Map(world.city.buildings.filter(b=>outlines.has(b.id)).map(b=>[b.id,b]))
+  const copies=new Set<number>()
   for(const cell of world.cells.values())for(const b of cell.buildings){
     const original=originals.get(b.id)
-    if(!original||source.has(b)||!pavedFronts(original))continue
-    copies++
+    if(!original||b.p!==outlines.get(b.id))continue
+    copies.add(b.id)
     assert.deepEqual(signs(b),signs(original),String(b.id))
   }
-  // Бридж, Нова Пошта №3, Мадлен and the vacant АТБ front, as of the 2016 survey.
-  assert.ok(copies>=4,String(copies))
+  assert.ok(copies.size>0)
+  assert.deepEqual(copies,new Set(originals.keys()))
+})
+
+test('storefronts survive a copied ring with new wall keys even when the map edge has no shops',()=>{
+  // The former western seam is now inside the map. Exercise real shop
+  // fronts independently of which footprints straddle the new boundary.
+  const shops=world.city.buildings.filter(b=>pavedFronts(b)?.size).slice(0,4)
+  assert.equal(shops.length,4)
+  for(const b of shops){
+    const copy:Building={...b,p:b.p.map(([x,z])=>[x,z])}
+    transferFronts(b,copy)
+    assert.ok(signs(b).length)
+    assert.deepEqual(signs(copy),signs(b))
+  }
 })
 
 test('no front sits on a party wall',()=>{

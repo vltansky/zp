@@ -21,25 +21,25 @@ const nodes=city.items.filter(i=>i.type==='bus_stop')
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='bus_stop')
 
 test('OSM stop inventory keeps explicit no separate from absence',()=>{
-  assert.equal(nodes.length,360)
+  assert.equal(nodes.length,499)
   assert.equal(new Set(nodes.map(n=>n.node)).size,nodes.length)
-  assert.equal(nodes.filter(n=>n.stop?.shelter===false).length,48)
-  assert.equal(nodes.filter(n=>n.stop?.shelter===true).length,158)
-  assert.equal(nodes.filter(n=>n.stop?.bench===true).length,134)
-  assert.equal(nodes.filter(n=>n.stop?.bin===true).length,60)
+  assert.equal(nodes.filter(n=>n.stop?.shelter===false).length,66)
+  assert.equal(nodes.filter(n=>n.stop?.shelter===true).length,208)
+  assert.equal(nodes.filter(n=>n.stop?.bench===true).length,172)
+  assert.equal(nodes.filter(n=>n.stop?.bin===true).length,66)
 })
 test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()=>{
-  assert.equal(nodes.filter(n=>n.stop?.lit).length,37)
-  assert.equal(nodes.filter(n=>n.stop?.lit===false).length,4)
-  assert.equal(stops.filter(d=>d.stop?.lit&&d.stop.shelter).length,32)
-  assert.equal(stops.filter(d=>d.stop?.board==='timetable').length,4)
+  assert.equal(nodes.filter(n=>n.stop?.lit).length,42)
+  assert.equal(nodes.filter(n=>n.stop?.lit===false).length,6)
+  assert.equal(stops.filter(d=>d.stop?.lit&&d.stop.shelter).length,36)
+  assert.equal(stops.filter(d=>d.stop?.board==='timetable').length,5)
   assert.equal(stops.filter(d=>d.stop?.board==='realtime').length,4)
   assert.equal(stops.filter(d=>d.surface==='asphalt').length,15)
 })
 
 test('street props respect the full stop pad, including registry wings and tile edges',()=>{
   const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
-  assert.equal(sites.length,375)
+  assert.equal(sites.length,512)
   assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
   const registry=sites.filter(d=>d.kind==='shelter')
   assert.equal(registry.length,23)
@@ -91,7 +91,7 @@ test('recover Shevchenka at the kerb without moving the source or putting posts 
 test('unresolved stop inventory changes only after reviewing new placements',()=>{
   const mapped=new Set(stops.map(s=>s.id))
   const unresolved=nodes.filter(n=>!mapped.has('stop/'+n.node)).map(n=>n.node!).sort((a,b)=>a-b)
-  assert.deepEqual(unresolved,[1461011200,1735563374,3901484928,13153140565,13252537198,13690495080,13690495083,13695258539])
+  assert.deepEqual(unresolved,[1461011200,1735563374,3048499378,3048499380,3901484928,13153140565,13252537198,13690495080,13690495083,13695258539])
   for(const s of stops){
     const n=nodes.find(o=>'stop/'+o.node===s.id)!
     if(distance(n.p,s.p[0])>6){
@@ -146,7 +146,7 @@ test('Metalurhiv concrete blocks stay on the opposite pavement with walkable gap
 test('stop signs use only direct bus memberships and never borrow a nearby route or a missing name',()=>{
   const signs=stops.map(stopSign)
   const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
-  assert.equal(signs.filter(s=>s.name).length,325)
+  assert.equal(signs.filter(s=>s.name).length,453)
   assert.equal(signs.filter(s=>s.buses.length).length,62)
   assert.deepEqual(sign(622289924),{name:'вул. Сталеварів',trolley:true,electric:['3','8','14','25'],buses:'4 17 18 29 40 46 61 62 63а 68 68а 69 72 75 76 77 77а 79 80 81 85 88 89 93'.split(' ')})
   assert.deepEqual(sign(4126457164).buses,['87'])

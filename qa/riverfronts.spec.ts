@@ -42,7 +42,7 @@ test('documented twin towers have a real void above the podium, an upper crossin
 
 test('all supported skyline buildings stay within the existing single mesh budget',()=>{
   const s=skylineWalls(w.city.buildings,()=>9)
-  assert.ok(s.indices.length/3<16000)
+  assert.ok(s.indices.length/3<24500)
   assert.ok(s.positions.every(Number.isFinite)&&s.grid.every(Number.isFinite))
   assert.equal(s.positions.length/3*4,s.grid.length)
   assert.equal(s.tint.length,s.grid.length)

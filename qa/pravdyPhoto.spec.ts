@@ -70,7 +70,8 @@ test('all matching L blocks render once per level and retain their physical wall
   assert.deepEqual(new Set(family.filter(b=>b.levels===3).map(b=>b.id)),new Set([...confirmed,...unresolved]))
   for(const building of family){
     const {id,p}=building
-    if(!confirmed.has(id)&&!unresolved.has(id))assert.equal(building.levels,5)
+    if(id===378284034)assert.equal(building.levels,undefined) // no mapped floor count
+    else if(!confirmed.has(id)&&!unresolved.has(id))assert.equal(building.levels,5)
     assert.equal([...world.cells.values()].filter(c=>c.buildings.includes(building)).length,1)
     const q:Point=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]
     const interior=p.map(([x,z]):Point=>[q[0]*.9+x*.1,q[1]*.9+z*.1]).find(t=>inside(...t,p))

@@ -58,8 +58,8 @@ test('road deck profiles keep their surveyed end heights',()=>{
   for(const [r,{ends}] of w.deckProfiles)assert.deepEqual(ends,w.bridges.get(r),String(r.id))
 })
 
-test('the street below the Sichi ramp stays at street level and open',()=>{
-  const c=crossings().find(c=>c.key==='97232881/88536883')!
+for(const key of ['97232881/88536883','28655213/161909861'])test('the street below '+key+' stays at street level and open',()=>{
+  const c=crossings().find(c=>c.key===key)!
   const p=new Player(w)
   p.x=c.x;p.z=c.z;p.y=c.street
   assert.ok(Math.abs(w.ground(c.x,c.z,c.street,true)-c.street)<.5)

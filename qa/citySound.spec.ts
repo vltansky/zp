@@ -51,7 +51,8 @@ test('all roads and destinations resolve to a footfall, benches and stops carry 
   }
   const habitat=birdHabitat(w.city.areas)
   const rivers=w.city.areas.filter(a=>a.type==='water'&&a.p.length>=700)
-  assert.equal(rivers.length,3)
+  // The wider crop joins the arms around Khortytsia below the island.
+  assert.equal(rivers.length,2)
   for(const river of rivers){
     const [x,z]=river.p[Math.floor(river.p.length/2)]
     assert.equal(habitat(x,z,[],12,false,()=>0)?.clip,0)

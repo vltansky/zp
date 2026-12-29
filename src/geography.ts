@@ -17,7 +17,7 @@ import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
 import {withSerikova} from './places/scenery/serikovaPlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCentre} from './centre/plan.ts'
-import {inGlade,withOakGlade} from './oakGlade/plan.ts'
+import {withOakGlade} from './oakGlade/plan.ts'
 import {withCoast} from './places/scenery/coastPlan.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
@@ -95,7 +95,7 @@ import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
 import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
-import {liftRoadOverpasses,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
+import {liftRoadOverpasses,loopCut,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {guidePiers,lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
 import {roundArterials} from './roadBends.ts'
@@ -282,7 +282,7 @@ export class World {
     const wired=finish(world.build(city,capture))
     return {world,wired,rail:world.railApproaches,...capture}
   }
-  static *prepare(city:City,changes?:SurveyIndex['tracks']){
+  static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
     yield* expandEnvelopes(city)
     const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
@@ -350,13 +350,13 @@ export class World {
     // first buildingStyle reader (entrances, doors, mesh and the audit).
     const ways=new Set(city.places.map(p=>p.way))
     yield
-    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.
   // Keep the partial spatial index private: it has no terrain or collision plan.
   static storefrontSurvey(input:City){
-    const {city}=finish(World.prepare(input))
+    const {city}=finish(World.prepare(input,undefined,true))
     const world=new World(city,deferred)
     for(const b of city.buildings)world.visitBox(bounds(b.p),c=>c.walls.push(b))
     finish(world.indexRoads(city))
@@ -430,7 +430,7 @@ export class World {
     this.poliakSpan=hasPoliakSpan(city)
     // Entrances and all later consumers need the same bank elevation as the terrain mesh.
     yield
-    const banks=velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight))
+    const banks=loopCut(city.roads,velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight)))
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.damCrossingList=[...this.damCrossings.values()]
     this.height=buildHeight(city,banks,this.damCrossings)
@@ -1008,7 +1008,7 @@ export class World {
   // With `climb`, fences a walker can get over do not count as walls.
   wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
     const cityBounds=this.city.bounds
-    if((x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)&&!inGlade(x,z,radius))return true
+    if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
     if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
     if(actor||cameraY!==undefined){

@@ -62,7 +62,11 @@ function numberKey(value:string){
   return value.toLowerCase().replace(/[\s-]+/g,'').split(/([/,])/).map(p=>p==='/'||p===','?p:fold(p).replace(/ /g,'')).join('')
 }
 // Hyphenated abbreviations would otherwise fold into single letters.
-const expand=(text:string)=>text.replace(/(^|[\s.,])б-р(?=[\s.,]|$)/giu,'$1бульвар').replace(/(^|[\s.,])пр-к?т(?=[\s.,]|$)/giu,'$1проспект')
+// A garden association abbreviation and a conjunction inside a mapped name
+// must survive intersection parsing, including when a house number follows.
+const streetText=(text:string)=>text.replace(/(^|\s)с\/т(?=\s)/giu,'$1с т')
+  .replace(/(Аскольда)\s+та\s+(Діра)/giu,'$1 $2')
+const expand=(text:string)=>streetText(text).replace(/(^|[\s.,])б-р(?=[\s.,]|$)/giu,'$1бульвар').replace(/(^|[\s.,])пр-к?т(?=[\s.,]|$)/giu,'$1проспект')
 
 interface Key {tokens:string[];kind?:string}
 export function nameKey(name:string):Key{
@@ -73,6 +77,14 @@ export function nameKey(name:string):Key{
     const k=typeOf.get(t)
     if(k){kind??=k;continue}
     tokens.push(t)
+  }
+  // In Набережна вулиця the first word names the street.
+  if(!tokens.length){
+    const words=fold(expand(name)).split(' ')
+    if(words.some(t=>typeOf.get(t)==='street')){
+      const word=words.find(t=>typeOf.get(t)==='embankment')
+      if(word)return {tokens:[word],kind:'street'}
+    }
   }
   return {tokens,kind}
 }
@@ -144,7 +156,7 @@ export interface Query {text:string;kind?:string;tokens:string[];number?:string;
 export function parseQuery(text:string):Query{
   // House numbers like 13/13 keep their slash. Any other slash, '&', '+'
   // or the words 'перехрестя', 'угол', 'and' join two streets.
-  const guarded=text.replace(/(\d(?:\s*-?\s*[a-zа-яіїєґ])?)\s*\/\s*(\d)/giu,'$1⁄$2')
+  const guarded=streetText(text).replace(/(\d(?:\s*-?\s*[a-zа-яіїєґ])?)\s*\/\s*(\d)/giu,'$1⁄$2')
   const pieces=guarded.split(/\s*(?:[/&+×]|\s(?:x|х|та|and|угол|ріг|кут|перехрестя|перекресток)\s)\s*/iu).map(s=>s.trim()).filter(Boolean)
   if(pieces.length>=2)return {text,tokens:[],parts:pieces.slice(0,2).map(parseQuery)}
   // Some mapped detached houses carry comma-separated numbers (e.g. 12,3).
