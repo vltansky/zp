@@ -70,9 +70,7 @@ for(const b of city.buildings){
       const lettering=bespokeCafe&&!venue.mark
       const own=bespokeCafe||surveyed.has(source.node)||ownFront(b)||bespoke.get(source.node??source.id)===b.id
       // The building pin coincides with the middle of five podium bays (i % 4).
-      // The photographed bookshop portal uses the fixed fourth-index pane
-      // in stalevarivWindows.ts, independently of the current retail tag.
-      const room=source.id===60908531?2:b.id===1297695760&&shop.name==='Одиссей'?4:index
+      const room=source.id===60908531?2:index
       // Espressio has a raised display at the front of the stair landing.
       const depth=venue?.id==='espressio'?.39:.268
       targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})

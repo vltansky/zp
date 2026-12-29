@@ -21,12 +21,12 @@ function opening(f:Face,x:number,y:number,w:number,h:number,frame:number,door=fa
 
 // Domik archive, 29 March 2016. Read the two doors left to right,
 // aligning the tile courses, base and jambs across the shop boundary.
-export function twelve(f:Face,front:Frontage,y:number,near:boolean){
+export function twelve(f:Face,front:Frontage,y:number,index:number,near:boolean){
   const {center:x,width:w,name}=front,books=name==='Одиссей'
   const left=x-w/2,right=x+w/2,white=0xe1ddd2
   f.box(x,y-.64,w+.22,3.48,.23,.255,white)
   f.box(x,y-.64,w+.22,.99,.34,.24,rose)
-  displayGlass(f,x,y+.34,w,2.01,books?4:3)
+  displayGlass(f,x,y+.34,w,2.01,index)
   for(const [a,b] of [[left,x-2.16],[x-1.16,x-.55],[x+.55,right]] as const)
     f.panel((a+b)/2,y+.34,b-a,2.1,.29,white)
   f.panel(x-1.66,y+.34,1,.19,.31,rose)

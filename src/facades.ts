@@ -219,7 +219,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const cafe=front.unsigned?undefined:cafeFor(front.source)
   const style=retailStyle(front.source,seed)
   const {chain,kind,index}=front.unsigned?{chain:undefined,kind:'general',index:0}:style
-  if(front.portal)return twelve(f,front,y,near)
+  if(front.portal)return twelve(f,front,y,index,near)
   if(cafe?.id==='meet-street'||cafe?.id==='ohara')return prospectCafe(f,front,y,index,near,cafe.id==='ohara')
   if(cafe?.id==='ryno')return ryno(f,front,y,index,near)
   if(cafe?.id==='tyrlo')return tyrlo(f,front,y,near)

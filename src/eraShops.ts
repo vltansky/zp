@@ -40,13 +40,17 @@ renamed.set('w112577418','BILLA')
 renamed.set('w113194755','Сільпо')
 renamed.set('w119505544','Сільпо')
 renamed.set('w119895677','Сільпо')
-renamed.set('w426201673','Вина мира')
-renamed.set('w426202981','Оптика')
 renamed.set('w112565554','Чайка')
 renamed.set('w154736072','Альпина')
 renamed.set('w375539801','СемьЯ')
 renamed.set('w300539780','Салон BMW')
 renamed.set('w420487094','ССС')
+// These two outlines changed trade as well as name. Keep the summer
+// stock, door signs and opening hours together on the frontage copy.
+const summerShops=new Map([
+  [426201673,{name:'Вина мира',shop:'wine'}],
+  [426202981,{name:'Оптика',shop:'optician'}]
+])
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))
@@ -92,7 +96,13 @@ export function buildingTenant(b:Building){
   if(!tag||!b.name&&(b.shop||!generic[tag]))return
   const key='w'+b.id
   if(b.id>wayLimit||laterTenants.has(key))return ''
-  return label(renamed.get(key)??b.name,tag)??''
+  return summerShops.get(b.id)?.name??label(renamed.get(key)??b.name,tag)??''
+}
+
+export function frontageSource(b:Building,name:string){
+  const tenant=summerShops.get(b.id)
+  if(tenant?.name===name)return {...b,...tenant}
+  return name===b.name?b:{...b,name}
 }
 // Occupants legible on dated Commons photographs, placed on a footprint wall
 // between data vertices `from`→`to` at `at` metres from `from`. 24/41: signs

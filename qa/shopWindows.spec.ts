@@ -28,6 +28,28 @@ test('each trade with goods of its own leaves the general shelves',()=>{
   assert.ok(left.length<shops.length*.1,String(left.length))
 })
 
+test('period storefronts draw the stock of the signed tenant at both distances',async()=>{
+  const {Face,batches,storefront}=await importSource(`
+    export {Face,batches} from './src/masonry.ts'
+    export {storefront} from './src/facades.ts'`)
+  for(const [id,name,tag,room] of [
+    [426201673,'Вина мира','wine','drinks'],[426202981,'Оптика','optician','optics'],
+    [1297695760,'Одиссей','books','books'],[1297695760,'Грация','clothes','clothes']
+  ] as const){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const shop=[...shopfronts.get(b)!.values()].flat().find(s=>s.name===name)!
+    assert.equal(tenantTag(shop.source),tag,name)
+    for(const near of [false,true]){
+      const buf=batches()
+      storefront(new Face([0,0],[80,0],buf),shop,0,3,4,near)
+      const {uvs,rooms}=buf.glass
+      assert.equal(uvs.length,8,name)
+      assert.equal(interiors[Math.floor(uvs[1])],room,name)
+      if(!shop.portal)assert.equal(rooms.pack(4)[2]%16,schedule(tag,1,false),name)
+    }
+  }
+})
+
 test('door plate, door sign and window light share one schedule',()=>{
   const market=schedule('supermarket',.9,true),bank=schedule('bank',.9,true)
   assert.ok(openAt(market,20)&&!openAt(bank,20)&&openAt(bank,12))

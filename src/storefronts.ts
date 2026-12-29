@@ -4,7 +4,7 @@ import {bookshop,leshchynskyiBuilding,leshchynskyiShops,pliatskyBays,pliatskyDoo
 import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
 import {distance, inside, nearest} from './geography.ts'
-import {buildingTenant} from './eraShops.ts'
+import {buildingTenant,frontageSource} from './eraShops.ts'
 import {indexProspect,prospectBays} from './prospectBays.ts'
 // The facade renderer reads the prospect bays beside the mapped fronts.
 export {prospectFill} from './prospectBays.ts'
@@ -143,7 +143,7 @@ function match(item:Item,nearby:Nearby,exempt:Set<number>,crossesRoad:Crossing){
 function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string,nearby:Nearby) {
   let best:Candidate|undefined
   // An era name differs from the outline's current one; sign and source agree.
-  const source=name===b.name?b:{...b,name}
+  const source=frontageSource(b,name)
   for(const {a,end,length} of walls(b)){
     if(clippedWall(a,end))continue
     const center:Point=[(a[0]+end[0])/2,(a[1]+end[1])/2]
