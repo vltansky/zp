@@ -372,16 +372,32 @@ function sichGap(c:Motorist,cars:Motorist[]){
 
 // The short one-way arms on Tovaryska share a turn with Panasa Myrnoho.
 // Hold the next approach until the previous car's tail clears the junction.
-const tovaryskaJunction=[-3479.45,-4236.15] as const
-function tovaryskaDistance(c:Motorist){
+// At the divided crossings on Solidarnosti and Ivanova, reserve the
+// entire median together. A car already in it must reach the other side.
+function narrowJunction([x,z]:Point){
+  return x===-3479.45&&z===-4236.15||
+    x===4793.75&&z===446.17||x===4785.14&&z===446.97||
+    x===7513.65&&z===2018.23
+}
+function median(l:Lane){
+  return l.road.id===156582976||l.road.id===813891096||l.road.id===552443968
+}
+function junctionDistance(c:Motorist){
   const {lane,at,exit}=c
-  if(lane.b[0]===tovaryskaJunction[0]&&lane.b[1]===tovaryskaJunction[1])return lane.len-at
-  if(exit.len<12&&exit.b[0]===tovaryskaJunction[0]&&exit.b[1]===tovaryskaJunction[1])return lane.len-at+exit.len
+  if(median(lane))return 0
+  if(narrowJunction(lane.b)||median(exit))return lane.len-at
+  if(exit.len<12&&narrowJunction(exit.b))return lane.len-at+exit.len
   return Infinity
 }
-function tovaryskaCommitted(c:Motorist){
-  const d=tovaryskaDistance(c)
-  return d>=0&&d<5+overhang(c)-.25
+// At Ivanova the diagonal crosses the through lane beyond the node.
+// Even a stationary bonnet 6 m back can trap a car leaving the median.
+function junctionLine(c:Motorist){
+  const {lane,exit}=c
+  return (lane.b[0]===7513.65&&lane.b[1]===2018.23||exit.road.id===552443968?12:5)+overhang(c)
+}
+function junctionCommitted(c:Motorist){
+  const d=junctionDistance(c)
+  return d>=0&&d<junctionLine(c)-.25||narrowJunction(c.lane.a)&&c.at<8
 }
 // Level at the line, the car that arrived first goes first. The seed alone
 // let a steady stream of low seeds from one arm starve the others.
@@ -391,16 +407,16 @@ function first(o:Motorist,c:Motorist){
   const w=(c.gated??Infinity)-(o.gated??Infinity)
   return w>.5||!(w< -.5)&&o.seed<c.seed
 }
-function tovaryskaGap(c:Motorist,cars:Motorist[]){
-  const d=tovaryskaDistance(c),stop=5+overhang(c)
+function junctionGap(c:Motorist,cars:Motorist[]){
+  const d=junctionDistance(c),stop=junctionLine(c)
   if(d<stop-.25||d>28)return Infinity
   for(const o of cars){
-    if(o===c||o.lane===c.lane)continue
+    if(o===c||o.lane===c.lane||Math.abs(o.x-c.x)>60||Math.abs(o.z-c.z)>60)continue
     const {a}=o.lane
-    if(a[0]===tovaryskaJunction[0]&&a[1]===tovaryskaJunction[1]&&o.at<8+overhang(o))return Math.max(0,d-stop)
-    const remaining=tovaryskaDistance(o)
+    if(narrowJunction(a)&&o.at<(o.lane.road.id===110574339?14:8)+overhang(o))return Math.max(0,d-stop)
+    const remaining=junctionDistance(o)
     if(remaining>=0&&remaining<18&&
-      (remaining<5+overhang(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&first(o,c)))
+      (remaining<junctionLine(o)-.25||remaining<d-.8||Math.abs(remaining-d)<=.8&&first(o,c)))
       return Math.max(0,d-stop)
   }
   return Infinity
@@ -897,7 +913,7 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
       if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
-      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),tovaryskaGap(c,cars),sichGap(c,cars))
+      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),junctionGap(c,cars),sichGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
@@ -998,8 +1014,8 @@ export class Traffic {
         // Once inside the turn, clear it. After a long wait, the driver
         // released by the gate must also ignore ETA priority for cars still
         // held there, or the two rules can leave both sides stopped.
-        if(tovaryskaDistance(o)<28&&(tovaryskaCommitted(c)||
-          c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&tovaryskaGap(o,cars)<Infinity))continue
+        if(junctionDistance(o)<28&&(junctionCommitted(c)||
+          c.gated!==undefined&&this.wave+this.clock-c.gated>8&&line===Infinity&&junctionGap(o,cars)<Infinity))continue
         if(c.dash)continue
         const meet=crossing(paths,i,near[k])
         if(!meet)continue
@@ -1021,7 +1037,7 @@ export class Traffic {
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:2.34),target-c.speed))
-      c.gated=tovaryskaDistance(c)<28&&!tovaryskaCommitted(c)?c.gated??this.wave+this.clock:undefined
+      c.gated=junctionDistance(c)<28&&!junctionCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue
       let delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)

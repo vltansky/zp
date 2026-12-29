@@ -26,7 +26,7 @@ async function lampPositions(world:World){
   const response=await fetch(url,{signal:AbortSignal.timeout(20000)})
   if(!response.ok||!response.body)throw Error('Lamps HTTP '+response.status)
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return unpackLamps(new Int16Array(bytes))
+  return unpackLamps(new Int32Array(bytes))
 }
 
 const vertexShader=bankDepth+`

@@ -28,7 +28,7 @@ test('every mapped garage and garage row draws a door facade',()=>{
   const city=surveyWorld.city
   const world=surveyWorld.world
   const garages=city.buildings.filter(b=>b.type==='garage'||b.type==='garages')
-  assert.equal(garages.length,450)
+  assert.equal(garages.length,632)
   const blank=garages.filter(b=>!garageFronts(clockwise(b.p),(x,z,r)=>world.wall(x,z,r)).size).map(b=>b.id)
   assert.deepEqual(blank,[])
 })

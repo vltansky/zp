@@ -16,7 +16,8 @@ import type {Building,Point} from './types.ts'
 // Streamed pages cover the few hundred metres around the viewer; everything
 // beyond comes from here in one draw per chunk. A page mask hides a building
 // as soon as its detailed page is on screen, so the two never overlap.
-const chunkCells=8
+// A 12 × 12 block stays inside the owner byte and keeps more 16-bit indices.
+const chunkCells=12
 // Added to the packed owner cell of a surveyed home.
 const homeSlot=256
 // A one-storey home past this distance is a pixel or two.

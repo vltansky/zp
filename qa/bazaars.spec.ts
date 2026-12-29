@@ -19,10 +19,11 @@ test('mapped marketplaces retain their registry coverage and known survey gaps',
   const mapped=[...(raw.campuses??[]).filter(c=>c.type==='marketplace').map(c=>c.id),
     ...raw.buildings.filter(b=>b.amenity==='marketplace').map(b=>'w'+b.id)]
   assert.ok(mapped.length>=7)
-  // Preserve the unmapped layouts in the northern and western extension until
+  // Preserve the unmapped layouts in the outer districts until
   // period evidence supports stalls and gates inside the imported footprints.
   assert.deepEqual(mapped.filter(id=>!ids.has(id)).sort(),[
-    'w117334640','w697411070','w697411071','w82487561','w831778506','w890627375','w98944323','w98977350'
+    'w117334640','w430635632','w430636075','w440123015','w440123016','w697411070',
+    'w697411071','w82487561','w831778506','w890627375','w98944323','w98977350'
   ])
   assert.equal(ids.size,bazaars.length)
   // A copied ground must stay identical to the imported outline.

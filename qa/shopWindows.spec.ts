@@ -22,10 +22,10 @@ test('each trade with goods of its own leaves the general shelves',()=>{
     ['clothes','clothes'],['pharmacy','pharmacy'],['bank','bank'],['convenience','market'],['bakery','bake'],['dentist','studio']])assert.equal(room(tag),expected,tag)
   // The whole city class: only mixed or unclassifiable trades stay general.
   const mixed=new Set(['general','-','mall','yes','variety_store','department_store','kiosk','pet','bicycle','erotic','second_hand','health_food',
-    'tattoo','massage','funeral_directors','repair','cinema','marketplace','trade','gift','fishing'])
+    'tattoo','massage','funeral_directors','repair','cinema','marketplace','trade','gift','fishing','wholesale'])
   const left=shops.filter(s=>interiors[retailStyle(s.source,0).index]==='general').map(s=>tenantTag(s.source)??'-')
   for(const tag of left)assert.ok(mixed.has(tag),tag)
-  assert.ok(left.length<100,String(left.length))
+  assert.ok(left.length<shops.length*.1,String(left.length))
 })
 
 test('door plate, door sign and window light share one schedule',()=>{

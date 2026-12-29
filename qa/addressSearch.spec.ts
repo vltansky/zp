@@ -229,7 +229,7 @@ test('the expanded rectangle distinguishes Vakhtenna and Vakhtova from streets s
 
 test('every outside row is a distinct city street missing from the reachable index',()=>{
   const reachable=new Set(data.streets.flatMap(([name,,,alts])=>[name,...alts]))
-  assert.ok(outside.length===448,String(outside.length))
+  assert.ok(outside.length===248,String(outside.length))
   for(const [name,metres,side] of outside){
     assert.ok(!reachable.has(name),name)
     assert.ok(metres>0&&metres<15000,name)
@@ -290,4 +290,11 @@ test('short club names lead to separate doors in the same courtyard, with no inv
     assert.deepEqual(hit.p,name==='ВК'?[1054.105,247.277]:[1084.556,228.782])
   }
   assert.equal(index.search('игротека').filter(h=>h.label.startsWith('Ігротека «')).length,3)
+})
+
+test('restoring a clipped outline keeps one destination per source and house number',()=>{
+  const numbers=new Set(data.addresses.map(([,number,,,ref])=>ref+'|'+number))
+  const marks=new Set(data.landmarks.map(([name,,,,,ref])=>ref+'|'+name))
+  assert.equal(numbers.size,data.addresses.length)
+  assert.equal(marks.size,data.landmarks.length)
 })

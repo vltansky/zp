@@ -125,8 +125,8 @@ test('ZAZ wheels follow the grade break on way 799673467',()=>{
 
 const shallow=graph.filter(l=>l.road.oneway&&l.next.some(k=>!k.road.oneway&&
   l.u*k.u+l.v*k.v>.75&&l.u*k.v-l.v*k.u<-.1))
-test('shallow left merges cover all four imported sites',()=>{
-  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1280519797,34228952,351113755,87174610])
+test('shallow left merges cover all imported sites',()=>{
+  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1083796917,1280519797,34228952,351113755,797605538,87174610])
 })
 test('every one-way joining or forking from a two-way road reaches the node clear of the oncoming lane',()=>{
   const point=(l:Lane,at:number,seed:number)=>{

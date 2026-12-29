@@ -15,7 +15,8 @@ const targets:Point[]=[
   ...data.streets.map(s=>[s[1],s[2]] as Point),
   ...data.landmarks.map(m=>[m[2],m[3]] as Point),
 ]
-const footprint=(x:number,z:number)=>city.buildings.some(b=>inside(x,z,b.p))
+// Use the resolved shop footprints. The raw fuel outlines include drive-through canopies.
+const footprint=(x:number,z:number)=>world.city.buildings.some(b=>inside(x,z,b.p))
 
 test('every destination has a clear spot outside buildings, on foot and by car',()=>{
   for(const drive of [false,true]){

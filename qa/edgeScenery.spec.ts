@@ -41,7 +41,7 @@ test('each main road cut at a map edge has a matching exterior endpoint',()=>{
         Math.min(distance(p,q.p[0]),distance(p,q.p.at(-1)!))<.1))missing.push(road.id)
     }
   }
-  assert.equal(count,177)
+  assert.equal(count,133)
   assert.deepEqual(missing,[])
 })
 

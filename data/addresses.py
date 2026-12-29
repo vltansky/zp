@@ -147,6 +147,10 @@ ADDRESS_NAMES = {
     "вулиця Фєлікса Мовчановського": "вулиця Фелікса Мовчановського",
     "Безымянный переулок": "Безіменний провулок",
     "Каховська вулиця": "вулиця Каховська",
+    "Борисоглебская улица": "вулиця Борисоглібська",
+    "Днепровская улица": "вулиця Дніпровська",
+    "Институтская улица": "вулиця Інститутська",
+    "улица Базовая": "Базова вулиця",
     "Победы улица": "вулиця Перемоги",
     "Металлургов проспект": "проспект Металургів",
 }
@@ -154,6 +158,13 @@ ADDRESS_NAMES = {
 
 def localize(index, city):
     streets = index["streets"]
+    # These two outlying rows have no Ukrainian run nearby. In particular,
+    # the other Komarova is seven kilometres east in a different settlement.
+    local = {"Боровая улица": "Борова вулиця", "Комарова улица": "Комарова вулиця"}
+    for row in streets:
+        if row[0] in local:
+            row[3].append(row[0])
+            row[0] = local[row[0]]
     kept, mapping = [], {}
     by_name = defaultdict(list)
     for i, row in enumerate(streets):
@@ -167,6 +178,8 @@ def localize(index, city):
             if not candidates:
                 raise ValueError(f"Missing Ukrainian street for {name}")
             mapping[i] = min(candidates, key=lambda j: math.dist((x, z), kept[j][1:3]))
+            if name not in kept[mapping[i]][3]:
+                kept[mapping[i]][3].append(name)
     # Where a duplicate point obscures a previously reviewed footprint, keep
     # the building as the arrival target, using the current unclipped ring.
     hosts = {"n6181918774": 85388116, "n4205362039": 163568117, "n3891373309": 154159412}
@@ -428,12 +441,21 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
         name = (old if src == "old" else new)["streets"][i][0]
         return min(ids[name], key=lambda j: math.dist((x, z), table[j][0][1:3]))
 
-    sources = [("old", r) for r in old["addresses"]] + [("new", r) for r in new["addresses"] if fresh(r[2], r[3])]
+    # A clipped footprint can move its label across the seam when restored.
+    # Replace that source row, retaining distinct numbers on a shared outline.
+    def extend_rows(key, identity):
+        additions = [r for r in new[key] if fresh(r[2], r[3])]
+        replaced = {identity(r) for r in additions}
+        return ([("old", r) for r in old[key] if identity(r) not in replaced]
+                + [("new", r) for r in additions])
+
+    sources = extend_rows("addresses", lambda r: (r[4], r[1]))
     addresses = sorted(([ref(src, r[0], r[2], r[3]), *r[1:]] for src, r in sources),
                        key=lambda r: (r[0], number_key(r[1])))
     sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if fresh(r[2], r[3])]
     crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
-    landmarks = sorted(old["landmarks"] + [r for r in new["landmarks"] if fresh(r[2], r[3])], key=lambda m: (m[0], m[5]))
+    marks = extend_rows("landmarks", lambda r: (r[5], r[0]))
+    landmarks = sorted((r for _, r in marks), key=lambda m: (m[0], m[5]))
     return {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
 
 

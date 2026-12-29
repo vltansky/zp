@@ -22,7 +22,8 @@ test('the baked images and the shader agree on the same projection',()=>{
 test('the country surrounds the playable map with room to the horizon',()=>{
   const {bounds:[left,top,right,bottom]}=JSON.parse(readFileSync('data/city.json','utf8'))
   const [x,z]=country.centre
-  for(const d of [left-x,right-x,top-z,bottom-z])assert.ok(Math.abs(d)<country.reach/4)
+  // Keep at least 24 km of baked terrain beyond the furthest playable edge.
+  for(const d of [left-x,right-x,top-z,bottom-z])assert.ok(country.reach-Math.abs(d)>24000)
 })
 
 test('the ring is painted from the back and stays cheap',()=>{

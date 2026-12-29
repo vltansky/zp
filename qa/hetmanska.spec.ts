@@ -13,7 +13,7 @@ const city=JSON.parse(readFileSync('data/city.json','utf8'))
 
 test('only the surveyed three-storey bend gets the Hetmanska roof and shops, at every distance',()=>{
   const candidates=city.buildings.filter((b:Building)=>b.levels===3&&b.p.length===10&&!b.roof)
-  assert.deepEqual(candidates.map((b:Building)=>b.id),[163553678,164372278,164433950,413658749])
+  assert.deepEqual(candidates.map((b:Building)=>b.id),[163553678,164372278,164433950,413658749,195056876])
   const [[id,{facade}]]=place.buildings
   assert.equal(id,164433950)
   const building=candidates.find((b:Building)=>b.id===id)

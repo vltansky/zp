@@ -227,6 +227,8 @@ export class AddressIndex {
       for(const k of s.keys){
         let v=matchKey(q.tokens,k.tokens)
         if(v&&q.kind)v+=q.kind===k.kind?.06:-.1
+        // A current street name wins a tie with an alias in another district.
+        if(k===s.keys[0]&&v>=1)v+=.001
         best=Math.max(best,v)
       }
       if(best>=.6)scores.set(i,best)
@@ -260,8 +262,9 @@ export class AddressIndex {
     for(const h of hits){
       // A square is often a street, a landmark and a curated place at once.
       // Runs of one street show once, nearest first.
+      if(h.category==='address'&&out.some(a=>a.category==='address'&&fold(a.label)===fold(h.label)&&Math.hypot(a.p[0]-h.p[0],a.p[1]-h.p[1])<30))continue
       const key=fold(h.label)+(h.category==='street'?'':'|'+Math.round(h.p[0]/150)+','+Math.round(h.p[1]/150))
-      if(seen.has(key))continue
+      if(h.category!=='address'&&seen.has(key))continue
       seen.add(key);out.push(h)
       if(out.length>=limit)break
     }

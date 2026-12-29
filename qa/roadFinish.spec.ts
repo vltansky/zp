@@ -21,7 +21,7 @@ test('mapped surfaces override assumptions based on road hierarchy',()=>{
 })
 
 test('dirt and gravel lack asphalt lane paint and kerbs, while hand-built courts keep their finish',()=>{
-  for(const s of ['ground','unpaved','sand','gravel','dirt','compacted']){
+  for(const s of ['ground','unpaved','sand','gravel','dirt','compacted','grass','earth','fine_gravel','pebblestone','dirt/sand']){
     assert.ok(looseRoad({...byId(371204294),surface:s}))
   }
   assert.equal(finishFor(byId(528866314)),'authored')
@@ -100,7 +100,7 @@ test('yard wear stays on narrow asphalt drives and only broken cores catch a tyr
       }
     }
   }
-  assert.deepEqual([small,large,patched,damaged],[4737,8240,4078,1848])
+  assert.deepEqual([small,large,patched,damaged],[6232,10984,5427,2346])
   const lane={...byId(529213725),p:[[0,0],[200,0]] as Road['p']}
   const profile=bowls(lane)
   for(const {x,z,rim,depth} of yardMarks(lane)){
@@ -187,7 +187,7 @@ test('street treatments stay on asphalt and respect surveyed exceptions citywide
     if(profile==='yard')assert.ok(r.type==='service'&&r.w<5.4)
     if(profile==='avenue')assert.ok(r.name?.includes('Соборний'))
   }
-  assert.deepEqual(counts,{avenue:63,arterial:479,local:2012,yard:2971})
+  assert.deepEqual(counts,{avenue:63,arterial:560,local:2470,yard:3777})
   const samples=[163288101,36826483,36577573,516076220].map(byId)
   assert.deepEqual(samples.map(r=>asphaltProfile(r)),Object.keys(counts))
   assert.equal(new Set(samples.map(pavementInk)).size,4)

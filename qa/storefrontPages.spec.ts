@@ -15,11 +15,13 @@ const signs=(b:Building)=>[...pavedFronts(b)??[]].flatMap(([a,list])=>{
 })
 
 test('render pages keep every front on full edge-scenery outlines',()=>{
+  // A multipolygon may have several original footprints under one OSM id.
+  const source=new Set(world.city.buildings)
   const originals=new Map(world.city.buildings.map(b=>[b.id,b]))
   let copies=0
   for(const cell of world.cells.values())for(const b of cell.buildings){
     const original=originals.get(b.id)
-    if(!original||original===b||!pavedFronts(original))continue
+    if(!original||source.has(b)||!pavedFronts(original))continue
     copies++
     assert.deepEqual(signs(b),signs(original),String(b.id))
   }
