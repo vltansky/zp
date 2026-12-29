@@ -143,8 +143,8 @@ export function engineSound(audio:AudioContext,world?:World){
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
       spray.g.gain.setTargetAtTime(m.spray,t,.07)
-      wind.g.gain.setTargetAtTime(.049*m.wind,t,.12)
-      wind.f.frequency.setTargetAtTime(620+700*m.wind,t,.16)
+      wind.g.gain.setTargetAtTime(m.wind,t,.12)
+      wind.f.frequency.setTargetAtTime(m.windBand,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)
       rattle.gain.setTargetAtTime(m.rattle*catchUp,t,.075)
       wobble+=dt*7.3

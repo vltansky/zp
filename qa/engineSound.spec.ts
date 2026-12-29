@@ -216,3 +216,19 @@ test('desktop motor emphasises throttle, shift cuts and high speed air without l
   const muted=mix({...run,desktop:true,audible:false})
   assert.equal(muted.wind+muted.level+muted.intake,0)
 })
+
+test('straight-line wind stays soft and low even beyond motorway speed',()=>{
+  for(const desktop of [false,true]){
+    const at=(speed:number)=>mix({desktop,speed,gear:5,throttle:1})
+    assert.equal(at(0).wind,0)
+    assert.ok(at(20).wind>0&&at(20).wind<at(40).wind)
+    assert.equal(at(60).wind,at(46).wind)
+    for(const speed of [20,30,40,46,60]){
+      const m=at(speed)
+      assert.ok(m.wind<m.roll*.6&&m.windBand<=850)
+      assert.equal(m.squeal,0)
+    }
+    assert.equal(mix({desktop,speed:46,drive:false}).wind,0)
+    assert.equal(mix({desktop,speed:46,audible:false}).wind,0)
+  }
+})
