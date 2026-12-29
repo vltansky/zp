@@ -143,3 +143,37 @@ test('normal momentum breaks a light post once, with speed left over',()=>{
     }else assert.ok(p.speed<1)
   }
 })
+
+test('car rebound separates gently at parking speed and caps the kick in a head-on crash',async()=>{
+  const {advance}=await import('../src/impact.ts')
+  for(const speed of [2,15,42]){
+    const p=drive(speed)
+    p.model=1
+    let other=0
+    p.obstacle=(_,z,r)=>z-r< -2.11
+    p.vehicleTarget=()=>({mass:1,push:(_,iz)=>{other-=iz}})
+    advance(p,.008)
+    assert.ok(Math.abs(p.speed+other-speed)<1e-6)
+    const separation=other-p.speed
+    assert.ok(separation>0&&separation<=6.001)
+    if(speed===2)assert.ok(separation<.2)
+    if(speed===15)assert.ok(separation>4)
+    assert.equal(p.impact?.spin??0,0)
+  }
+})
+
+test('corner impacts kick the nose away, mirror on the other side and settle at every frame rate',()=>{
+  for(const hz of [30,60,144])for(const side of [-1,1]){
+    const p=drive(25)
+    let struck=false
+    p.obstacle=(x,z,r)=>!struck&&side*.6*x-.8*z+r>1.89
+    p.vehicleTarget=(x,z,r)=>p.obstacle(x,z,r)?{mass:1,push:()=>{struck=true}}:undefined
+    p.tick(1/hz,0,0,false,false,false)
+    assert.ok(struck&&p.side*side<0)
+    for(let i=0;i<hz;i++)p.tick(1/hz,0,0,false,false,false)
+    assert.ok(p.yaw*side<-.1&&Math.abs(p.yaw)<.25,String(p.yaw))
+    const settled=p.yaw
+    p.tick(1/hz,0,0,false,false,false)
+    assert.equal(p.yaw,settled)
+  }
+})

@@ -9,25 +9,36 @@ export function driveEffects(){
   const capacity=48
   const geometry=new T.BufferGeometry()
   const position=new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
+  const velocity=new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('velocity',velocity)
   const style=new T.BufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',position)
   geometry.setAttribute('style',style)
   const mesh=new T.Points(geometry,new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`
+      attribute vec3 velocity;
       attribute vec2 style;
+      varying vec2 streak;
       varying vec2 particle;
       void main(){
         particle=style;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=clamp((style.y<0.?20.:120.+410.*(1.-style.x))/max(1.,gl_Position.w),2.,90.);
+        float depth=max(1.,gl_Position.w);
+        vec2 travel=(modelViewMatrix*vec4(velocity,0.)).xy;
+        streak=travel/max(.001,length(travel));
+        float size=style.y<0.?42.+12.*length(travel):120.+410.*(1.-style.x);
+        gl_PointSize=clamp(size/depth,2.,90.);
       }`,
     fragmentShader:`
+      varying vec2 streak;
       varying vec2 particle;
       void main(){
-        float r=length(gl_PointCoord-.5);
+        vec2 uv=gl_PointCoord-.5;
+        float across=dot(uv,streak.yx);
+        float r=particle.y<0.?sqrt(dot(uv,uv)+12.*across*across):length(uv);
         float alpha=particle.x*(1.-smoothstep(.05,.5,r));
-        gl_FragColor=particle.y<0.?vec4(1.,.53+.36*particle.x,.12,alpha):vec4(.65,.68,.7,alpha*particle.y);
+        gl_FragColor=particle.y<0.?vec4(1.,.24+.64*particle.x,.04+.52*particle.x*particle.x,min(1.,alpha*1.8)):vec4(.65,.68,.7,alpha*particle.y);
         #include <colorspace_fragment>
       }`
   }))
@@ -62,7 +73,23 @@ export function driveEffects(){
         }
       }
     }else credit=0
-    if(hit&&p.speed>7&&hit.strength>3&&(hit.kind!=='prop'||hit.metal)){
+    if(hit&&hit.strength>3&&(hit.kind==='car'||hit.kind==='bus'||hit.kind==='tram')){
+      const x=hit.contact?.x??p.x+hit.x*.93,z=hit.contact?.z??p.z+hit.z*.93
+      const energy=Math.min(1,(hit.strength-3)/15)
+      // Fan out along both panels, even when the car has come to a stop.
+      const count=5+Math.round(20*energy)
+      for(let i=0;i<count;i++){
+        const along=(i%2?1:-1)*(.8+Math.random()*(3+6*energy))
+        const normal=(Math.random()-.5)*2
+        emit(x,p.y+.44,z,hit.z*along+hit.x*normal,.3+Math.random()*(2+4*energy),
+          -hit.x*along+hit.z*normal,-1)
+      }
+      if(!wet&&energy>.4){
+        for(const side of [-1,1]){
+          emit(x,p.y+.5,z,side*hit.z*2,1,-side*hit.x*2,.26*energy)
+        }
+      }
+    }else if(hit&&p.speed>7&&hit.strength>3&&(hit.kind!=='prop'||hit.metal)){
       for(let i=0;i<9;i++){
         const pace=Math.random()*6
         emit(p.x+hit.x*.93,p.y+.25,p.z+hit.z*.93,sin*pace-hit.x,Math.random()*2,-cos*pace-hit.z,-1)
@@ -76,12 +103,13 @@ export function driveEffects(){
       a.x+=a.vx*dt;a.y+=a.vy*dt;a.z+=a.vz*dt
       a.life=Math.max(0,a.life-dt*(a.tint<0?3.6:1.35))
       position.setXYZ(count,a.x,a.y,a.z)
+      velocity.setXYZ(count,a.vx,a.vy,a.vz)
       style.setXY(count++,a.life,a.tint)
     }
     mesh.visible=count>0
     if(!count){cursor=0;return}
     geometry.setDrawRange(0,count)
-    position.needsUpdate=style.needsUpdate=true
+    position.needsUpdate=velocity.needsUpdate=style.needsUpdate=true
     geometry.boundingSphere??=new T.Sphere()
     geometry.boundingSphere.center.set(p.x,p.y,p.z)
     geometry.boundingSphere.radius=55

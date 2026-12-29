@@ -2,7 +2,8 @@ import type {Player} from './motion.ts'
 
 // One hit that was hard enough to notice. `strength` is the speed in m/s the
 // car lost along the contact, `x` and `z` point from it into the obstacle.
-export type Impact={readonly strength:number;readonly x:number;readonly z:number;readonly metal?:boolean;readonly kind:'wall'|'car'|'bus'|'tram'|'prop'}
+type Point={readonly x:number;readonly z:number}
+export type Impact={readonly contact?:Point;readonly spin?:number;readonly strength:number;readonly x:number;readonly z:number;readonly metal?:boolean;readonly kind:'wall'|'car'|'bus'|'tram'|'prop'}
 // Every hit is a new object. The camera, the sound and the haptics each keep
 // their own reader. Whatever happened before the first look is old news.
 export function impacts(){
@@ -16,7 +17,7 @@ export function impacts(){
 
 // `push` hands a velocity change to a body that can be moved, at the
 // probe disc that touched it.
-export type Target={strike?:(power:number,nx:number,nz:number)=>boolean,metal?:boolean,mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number)=>void}
+export type Target={probe?:Point;strike?:(power:number,nx:number,nz:number)=>boolean,metal?:boolean,mass:number;vx?:number;vz?:number;axis?:readonly [number,number];push?:(ix:number,iz:number)=>void}
 
 // A body held to a line, a tram on its rails, only gives way along `axis`.
 // Seen along a contact normal its mass grows as 1/cos² of the angle between
@@ -34,8 +35,12 @@ const mass=[1.05,1,.78,1.25,.72,.65]
 // The weights in traffic.ts, trams.ts and blockContact.ts tell bodies apart.
 const kind=(t?:Target):Impact['kind']=>!t?'wall':t.axis?'tram':t.mass<.5?'prop':t.mass>=3?'bus':'car'
 
-// Restitution of a car-to-car hit: crumpled panels keep most of the energy.
-const restitution=.25
+// A parking nudge barely separates the cars. At high closing speeds the
+// panels absorb the excess instead of launching both cars apart.
+function rebound(closing:number){
+  return Math.min(6,closing*Math.min(.34,.025*closing))
+}
+const recoilTime=.25
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
   const normal=Math.max(0,vx*nx+vz*nz)
   const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)
@@ -60,8 +65,16 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   const share=Number.isFinite(weight)?weight/(mass[p.model]+weight):1
   const hit=closing*share
   if(hit>3&&!p.impactDelay){
-    p.impactDelay=.25
-    p.impact={strength:hit,x:nx,z:nz,kind:kind(target)}
+    p.impactDelay=recoilTime
+    // Keep the struck disc in world space even if the car rebounds before rendering.
+    const probe=target?.probe
+    const contact=probe&&{x:probe.x+.93*nx,z:probe.z+.93*nz}
+    const body=kind(target)
+    // Signed lever arm about the player's centre. A blow to a rear corner
+    // turns the nose the opposite way from a blow to the front corner.
+    const arm=probe?(probe.z-p.z)*nx-(probe.x-p.x)*nz:0
+    const spin=body==='car'||body==='bus'?Math.max(-1.9,Math.min(1.9,arm*(hit-3)*.32)):0
+    p.impact={strength:hit,x:nx,z:nz,kind:body,contact,spin}
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }
   if(target?.push&&Number.isFinite(weight)){
@@ -69,7 +82,8 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
     // the player follows, so the next sweep finds it gone and the push
     // continues. A body moving away already costs no speed at all.
     if(closing>0){
-      const own=mass[p.model],sum=own+weight,j=(1+restitution)*closing
+      const own=mass[p.model],sum=own+weight
+      const j=closing+(kind(target)==='car'?rebound(closing):.25*closing)
       target.push(nx*j*own/sum,nz*j*own/sum)
       const x=vx-nx*j*share,z=vz-nz*j*share
       const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
@@ -140,7 +154,22 @@ function resolve(p:Player,dx:number,dz:number,dt:number){
   if(p.clear(x,z)){p.x=x;p.z=z}
 }
 
+// Integrate a linearly fading yaw rate over the feedback window. Rotate
+// the chassis under the velocity vector, without steering the impulse.
+function recoil(p:Player,dt:number){
+  const rate=p.impact?.spin
+  if(!rate||!p.impactDelay)return
+  const t=Math.min(dt,p.impactDelay)
+  const angle=rate*t*(p.impactDelay-t*.5)/recoilTime
+  if(!p.clear(p.x,p.z,p.yaw+angle))return
+  const c=Math.cos(angle),s=Math.sin(angle),speed=p.speed
+  p.yaw+=angle
+  p.speed=c*speed+s*p.side
+  p.side=c*p.side-s*speed
+}
+
 export function advance(p:Player,dt:number){
+  recoil(p,dt)
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const steps=Math.ceil(Math.hypot(p.speed,p.side)*dt/.4)
   p.impactDelay=Math.max(0,p.impactDelay-dt)

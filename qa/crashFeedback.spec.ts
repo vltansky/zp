@@ -131,3 +131,25 @@ test('haptics drive the pad and the phone, and do nothing where there is neither
   crashHaptics(9,undefined,{...phone,userActivation:{hasBeenActive:false}})
   assert.equal(buzz.length,2)
 })
+
+test('vehicle sparks start at the struck bumper even after a rebound and scale with the hit',async()=>{
+  const {driveEffects}=await import('../src/driveEffects.ts')
+  const burst=(speed:number)=>{
+    const p=car(speed),fx=driveEffects(),sign=Math.sign(speed)
+    p.obstacle=(_,z,r)=>-sign*z+r>2.2
+    p.vehicleTarget=(x,z,r)=>p.obstacle(x,z,r)?{mass:1}:undefined
+    fx.update(p,.01,true,false)
+    for(let i=0;i<20&&!p.impact;i++)p.tick(.01,0,0,false,false,false)
+    assert.ok(p.speed*sign<=0)
+    p.z=10
+    fx.update(p,.001,true,false)
+    const g=fx.mesh.geometry,n=g.drawRange.count
+    assert.ok(fx.mesh.visible&&n<=48)
+    for(let i=0;i<n;i++)assert.ok(Math.abs(g.attributes.position.getZ(i)+sign*2.2)<.02)
+    for(let i=0;i<20;i++)fx.update(p,.05,true,false)
+    assert.ok(!fx.mesh.visible)
+    return n
+  }
+  assert.ok(burst(36)>burst(10))
+  burst(-12)
+})

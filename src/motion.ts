@@ -81,7 +81,7 @@ export class Player extends Handling {
       const target=this.vehicleTarget(px,pz,.93)
       if(!target)continue
       const {push,...body}=target
-      return push?{...body,push:(ix,iz)=>push(ix,iz,px,pz)}:body
+      return {...body,probe:{x:px,z:pz},push:push&&((ix,iz)=>push(ix,iz,px,pz))}
     }
   }
   touch(){
@@ -488,8 +488,10 @@ export class Player extends Handling {
       // gradually so releasing the handbrake doesn't snap the car straight.
       const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0
       this.yaw+=rotation
-      const limit=Math.abs(this.speed)*.68
-      const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(13-11*carry))
+      // Let the lateral impulse slide out even when the nose has stopped.
+      const struck=this.impactDelay>0&&(this.impact?.kind==='car'||this.impact?.kind==='bus')
+      const limit=Math.max(Math.abs(this.speed)*.68,struck?Math.abs(this.side):0)
+      const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(struck?6:13-11*carry))
       const dynamic=this.side+dt*lateralForce-this.speed*rotation
       this.side=clamp(legacy+(dynamic-legacy)*blend,-limit,limit)
       if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
