@@ -29,6 +29,8 @@ def main():
     parser.add_argument("cameras", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--chromium", type=Path)
+    parser.add_argument("--no-traffic", action="store_true",
+                        help="Use the game traffic-off setting to inspect an obscured view")
     args = parser.parse_args()
     out = external(args.output)
     model = json.loads((args.run / "model.json").read_text())
@@ -37,7 +39,7 @@ def main():
         requests = list(poses(list(csv.DictReader(stream)), rings))
     out.mkdir(parents=True)
     subprocess.run(["node", str(SKILL / "scripts/capture.mjs")], cwd=ROOT, check=True,
-                   input=json.dumps(dict(directory=str(out), poses=requests,
+                   input=json.dumps(dict(directory=str(out), poses=requests, traffic=not args.no_traffic,
                                          chromium=str(args.chromium.resolve()) if args.chromium else None)),
                    text=True)
 

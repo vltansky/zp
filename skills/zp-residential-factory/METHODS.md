@@ -314,6 +314,13 @@ coordinates and errors. Output pitch is in radians and fov is vertical
 in degrees. Check the build against the audited revision. This helper
 does not rebuild the game or read source photographs.
 
+If a bus or another moving vehicle obscures the wall, keep the original
+frame and repeat the same pose in a separate directory with `--no-traffic`.
+This selects the game’s existing traffic-off option for the entire batch.
+Both modes check the live traffic setting and record it in `live.traffic`.
+Label traffic-off comparisons explicitly. A stationary camera can be
+geometrically correct while traffic blocks the photograph.
+
 Inspect each frame. A missing image and nonzero exit indicate a failed
 pose or capture. Even a valid pose can face the wrong wall. Use a
 distinct reference for each trial and retain rejected angles. A matching
@@ -613,3 +620,31 @@ rejected positions separately. A camera on a wall is considered inside.
 Do not count missing measurements as zero or treat variants as independent
 photographs. This checks framing sensitivity only. It cannot establish a
 capture date, vertical visibility, occupancy or a historical entrance.
+
+### Blind readings of repeated architectural sections
+
+Choose a sample before inspecting results. Keep documentary controls and
+unresolved cases in it, including unreadable views. Independently assign
+opaque keys for each reader. Retain an external sample CSV with
+`way,first_key,second_key,document_count,document_url`. A documented count
+needs a source. Leave the count blank for unscored cases, even if a
+hypothesis exists. Use the same document definition as the transfer check.
+
+Give each reader only their images and a `key,count,reason` template.
+Count repeated architectural sections using visible groups of features.
+Use `?` for uncertain, screened or missing observations. A missing image
+does not imply zero. Freeze both readings before joining with evidence.
+Run from the repository root with all files outside Git.
+
+```sh
+python3 -B "$S/scripts/sections.py" "$W/run" "$W/sample.csv" "$W/a.csv" "$W/b.csv" "$W/scored.csv"
+```
+
+The output separates single calls, joint calls, disagreements and dual
+abstentions. The joint score requires identical numeric readings and a
+documented count. Compare the game and section estimate on this subset
+only, checking their own denominators for missing values. Count the
+unscored cases separately. Repeating vents need not correspond to stairs.
+Two people reading the same photograph test repeatability, not independent
+historical evidence. Neither a shared answer nor a successful control
+test establishes an entrance location or orientation.
