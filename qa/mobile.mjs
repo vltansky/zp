@@ -169,7 +169,7 @@ try{
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
       if(!expect){
-        assert.ok(await page.locator('#speed svg').isHidden())
+        assert.ok(await page.locator('#speed > svg').isHidden())
         await page.evaluate(()=>document.getElementById('fullHud').click())
         await dialFits(page,result.viewports['desktop'+query])
         await page.evaluate(()=>document.getElementById('fullHud').click())
