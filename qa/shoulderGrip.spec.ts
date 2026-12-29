@@ -34,10 +34,12 @@ function run(offset:number,options:Setup={}){
   return {distance:(p.x-x)*u+(p.z-z)*v,side:(p.z-z)*u-(p.x-x)*v,degrees:(p.yaw-yaw)*180/Math.PI}
 }
 
-test('braking on the mapped Dunaiska verge pulls toward asphalt',()=>{
-  const center=run(0),right=run(edge,{mapped:true}),grass=run(6)
-  assert.ok(right.side<-.1&&right.side>-.65)
-  assert.ok(right.distance>center.distance&&right.distance<grass.distance)
+test('braking on Dunaiska pulls toward asphalt only on the side without footway 1420977569',()=>{
+  const center=run(0),left=run(-edge,{mapped:true}),right=run(edge,{mapped:true}),grass=run(6)
+  assert.equal(right.side,center.side)
+  assert.equal(right.distance,center.distance)
+  assert.ok(left.side>.1&&left.side<.65)
+  assert.ok(left.distance>center.distance&&left.distance<grass.distance)
 })
 
 test('all garage cars respond symmetrically with and without wet grip',()=>{
@@ -87,4 +89,52 @@ test('a damaged engine on a mixed shoulder reduces power without weakening the b
     for(const p of [healthy,damaged])p.tick(1/60,1,0,false,false,false)
     assert.ok(damaged.speed<healthy.speed)
   }
+})
+
+// Measure the side in map order so reversing the car cannot switch verges.
+function mappedGrip(id:number,station:number,side:number,reverse=false,model=2,extra=0){
+  const w=surveyWorld.world
+  const r=w.city.roads.find(r=>r.id===id)!
+  for(let i=1;i<r.p.length;i++){
+    const [x0,z0]=r.p[i-1],[x1,z1]=r.p[i],len=Math.hypot(x1-x0,z1-z0)
+    if(station>len){station-=len;continue}
+    const u=(x1-x0)/len,v=(z1-z0)/len
+    const x=x0+station*u-side*v*(r.w/2+extra),z=z0+station*v+side*u*(r.w/2+extra)
+    const {edge,d}=w.street(x,z,false,true)
+    assert.equal(edge?.r.id,id)
+    return shoulderGrip(w,edge,d,x,z,Math.atan2(u,-v)+(reverse?Math.PI:0),model,20,true)
+  }
+  assert.fail('station outside road')
+}
+
+test('Dunaiska keeps firm grip beside an unclassified footway',()=>{
+  assert.equal(mappedGrip(80634191,5.91,1),undefined)
+})
+
+test('Pereiaslavskyi junction margin stays firm on a road explicitly without sidewalks',()=>{
+  assert.equal(mappedGrip(83903349,5.88,-1),undefined)
+})
+
+test('Pryberezhna has split grip only along the approved side and station range',()=>{
+  assert.equal(mappedGrip(859044744,650,1,false,5),undefined)
+  for(const model of [0,1,2,3,4,5])for(const reverse of [false,true]){
+    const result=mappedGrip(859044744,650,1,reverse,model,.2)
+    assert.ok(result&&(reverse?result.split>0:result.split<0))
+    assert.equal(mappedGrip(859044744,650,-1,reverse,model,.2),undefined)
+    assert.equal(mappedGrip(859044744,450,1,reverse,model,.2),undefined)
+  }
+})
+
+test('a firm path under only the front right tyre cancels split grip, a dirt path does not',()=>{
+  const line:Edge={...segment,a:[0,0],b:[100,0],len:100,total:100}
+  const crossing:Edge={a:[51,3],b:[51,6],len:3,total:3,start:0,
+    r:{id:-1,type:'footway',w:1,p:[[51,3],[51,6]]}}
+  function response(surface:string){
+    const path={...crossing,r:{...crossing.r,surface}}
+    const cell={i:0,j:0,edges:[line,path]} as Cell
+    const world={near:()=>cell} as unknown as World
+    return shoulderGrip(world,line,edge,50,edge,Math.PI/2,2,20,true)
+  }
+  assert.equal(response('asphalt'),undefined)
+  assert.equal(response('dirt')?.split,-1)
 })
