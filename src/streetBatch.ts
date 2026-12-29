@@ -12,6 +12,7 @@ import {slope} from './groundShade.ts'
 import {leaves,leafShadow,unifiedLeaves} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
 import {noWireShadow,wireMaterial,wiresLast} from './thinWires.ts'
+import {windBanner} from './flagCloth.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -112,7 +113,7 @@ export class Batch {
       // Every page draws its boxes with the wire material, so distant pages
       // still merge them into one draw.
       const lines=cull&&m===metal&&geo===box
-      const mesh=new T.InstancedMesh(geo,lines?wired:m,stamps.length)
+      const mesh=new T.InstancedMesh(geo,lines?wired:geo.userData.windBanner?windBanner(m):m,stamps.length)
       if(lines)mesh.renderOrder=1
       ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{
         mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)

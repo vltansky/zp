@@ -1,4 +1,4 @@
-import {markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
+import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contactBack,trolleyAxles,trolleyLength} from './trolleybusBody.ts'
@@ -44,9 +44,6 @@ const paintOf=(model:number,paint:number)=>{
   const list=model===3||model===6?recent:colors
   return list[Math.floor(paint*list.length)%list.length]
 }
-// Upper end of each model's share of `shape`, in the order of `fleet`.
-const bands=[.22,.47,.61,.78,.87,.93,.975,1]
-const movingModel=(shape:number)=>bands.findIndex(end=>shape<end)
 const warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()

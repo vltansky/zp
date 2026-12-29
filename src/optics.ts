@@ -10,6 +10,7 @@ import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
+import {exhaustHeat} from './driveEffects.ts'
 import {rainfall} from './wetness.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdaptation.ts'
@@ -230,7 +231,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         uv+=delta;
       }
       // Clear air and a clean lens scatter little light far from the sun.
-      float light=.9*exp(-14.*away)+.07*exp(-4.*away);
+      // Keep the bright core tight and reveal shafts through gaps in foliage.
+      float light=.89*exp(-14.*away)+.105*exp(-4.*away);
       gl_FragColor=vec4(sqrt(light*open/total),0.,0.,1.);
     }`
   })))
@@ -240,15 +242,32 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const ao=new T.WebGLRenderTarget(1,1,{format:device.mobile?T.RedFormat:T.RGBAFormat,depthBuffer:false,
     ...(device.mobile?{}:{minFilter:T.LinearFilter,magFilter:T.LinearFilter})})
   const aoSteps={value:14}
+  // A single field moves in world space across roofs, walls and roads.
+  // Reuse the half-resolution shade pass and its depth-aware upsample.
+  const cloudDrift={value:new T.Vector2()},cloudShade={value:0}
   const ambient=new T.Scene()
   if(linearDepth)ambient.add(new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture},aoSteps},
+    uniforms:{linearDepth:{value:linearDepth.texture},size:{value:dims},invProjection:{value:cam.projectionMatrixInverse},image:{value:target.texture},aoSteps,cloudDrift,cloudShade,sunDir,eyeWorld:{value:cam.matrixWorld}},
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
     uniform sampler2D image,linearDepth;
     uniform vec2 size;
     uniform mat4 invProjection;
     uniform int aoSteps;
+    uniform mat4 eyeWorld;
+    uniform vec2 cloudDrift;
+    uniform vec3 sunDir;
+    uniform float cloudShade;
+    float cloudCover(vec3 p,vec3 n){
+      vec3 site=(eyeWorld*vec4(p,1.)).xyz;
+      vec2 uv=(site.xz-site.y*sunDir.xz/max(.25,sunDir.y)-cloudDrift)/256.;
+      // Three soft ridges with different bearings. Integer frequencies
+      // keep the animation continuous across the 256 second clock wrap.
+      vec3 q=abs(2.*fract(uv.x*vec3(2.,-1.,5.)+uv.y*vec3(1.,3.,-3.))-1.);
+      float bank=dot(q*q*(3.-2.*q),vec3(.48,.34,.18));
+      float facing=dot(mat3(eyeWorld)*n,sunDir);
+      return cloudShade*smoothstep(.48,.81,bank)*smoothstep(-.12,.55,facing);
+    }
     varying vec2 st;
     vec3 linearPoint(vec2 uv){
       // Place the point where its depth was read, so a plane stays a plane.
@@ -282,14 +301,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(block>most){most=block;nearest=uv;}
       }
       float closed=min(.48,ao*(.115*14./steps))*fall;
-      if(closed<=0.)return vec4(0.,0.,0.,1.);
+      float open=1.-closed;
+      if(cloudShade>0.)open*=1.-cloudCover(p,nor)*fall;
+      if(closed<=0.)return vec4(0.,0.,0.,open);
       // Read this frame's light once, at the ray that closes the most sky. The
       // upsample blends neighbours with other rays. Water and wet film hold a
       // reflection for the eye, not light for the wall beside them.
       vec4 hit=texelFetch(image,ivec2(nearest*size),0);
       if(hit.a<.99||hit.a>1.94)hit=vec4(0.);
       // A square root spends the eight bits on dim light.
-      return vec4(sqrt(min(hit.rgb,vec3(2.))*closed),1.-closed);
+      return vec4(sqrt(min(hit.rgb,vec3(2.))*closed),open);
     }
     void main(){gl_FragColor=shade(linearPoint(st));}`
   })))
@@ -327,14 +348,16 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
+  const plume={value:new T.Vector4(0,0,0,0)}
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,rainfall,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
     ${eyeSampler}
     uniform bool rain;
     uniform float rainfall;
+    uniform vec4 plume;
     uniform mat4 eyeWorld;
     uniform samplerCube streetSky,lastSky;
     uniform vec3 streetCenter,lastCenter;
@@ -387,7 +410,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 ray=normalize(mat3(eyeWorld)*p);
       float scatter=1.-exp(-opticalDepth*opticalDepth);
       vec3 tint=sampleAtmosphere(ray).rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)};
-      return max(vec3(0.),color+(tint-horizon)*(.42*scatter));
+      return max(vec3(0.),color+(tint-horizon)*(.55*scatter));
     }
     // Summer haze: the open sky pales into the LUT's directional horizon band,
     // with richer amber/rose sunset gradients toward the sun and cool slate away.
@@ -413,9 +436,21 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${finite}
     void main(){
       vec4 pixel=texture2D(image,st);
-      pixel.rgb=finite(pixel.rgb);
       float depth=texture2D(depthMap,st).r;
       vec3 p=point(st);
+      // Keep the main colour fetch independent of depth. Only pixels
+      // inside the hot plume resample RGB, preserving surface coverage.
+      ${device.mobile?'':`
+      if(plume.w>0.&&-p.z>plume.z){
+        vec2 d=(st-plume.xy)*plume.z/vec2(waterProjection[0][0],waterProjection[1][1]);
+        float r=dot(d*d,vec2(60.,40.));
+        if(r<1.){
+          float swirl=sin(d.y*79.-waterTime*14.+sin(d.x*37.+waterTime*5.));
+          float dx=.009*swirl*(1.-r)*(1.-r)*plume.w/plume.z;
+          pixel.rgb=textureLod(image,st+vec2(dx,0.),0.).rgb;
+        }
+      }`}
+      pixel.rgb=finite(pixel.rgb);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
       ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':'vec3 color=contactLight(pixel,filteredShade(p,normal));'}
       if(pixel.a>1.94)color=waterMirror(p,color);
@@ -546,13 +581,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     try{draw()}finally{hidden?.end()}
   }
   renderer.info.autoReset=false
-  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
+  const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,cloudTime?:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
     rain.value=wet
     night.value=darkness
     airDensity.value=sun?.air??0
     sunRays.value=0
     glow.value=sun?.glow??0
     disc.value=sun?.disc??0
+    cloudShade.value=quality>1&&!frame?.reduced&&!device.mobile ? .135*disc.value*(1-darkness):0
+    if(cloudShade.value){
+      const t=sun?.cloudTime??0
+      cloudDrift.value.set(37-5*t,11+3*t)
+    }
     if(sun?.lut)atmosphereLut.value=sun.lut
     if(sun?.haze)horizon.value.copy(sun.haze)
     // Glare near the sun reads warm white, not orange: pure sunset
@@ -620,6 +660,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
           eye.render(renderer,ortho,eye.begin(cut,eyeDt,darkness,sun?.stops,high))
           eyeCut=cut;eyeHigh=high;eyeDt=0;eyeSkip=true
         }else eyeSkip=false
+      }
+      plume.value.w=0
+      if(!device.mobile&&quality>1&&!frame?.reduced&&exhaustHeat.w>0){
+        const q=plume.value.copy(exhaustHeat)
+        q.w=1
+        q.applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix)
+        const depth=q.w
+        if(depth>.75&&depth<12)q.set(.5+.5*q.x/depth,.5+.5*q.y/depth,depth,exhaustHeat.w)
+        else q.w=0
       }
       renderer.setRenderTarget(resolved&&current?current:resolved);renderer.render(post,ortho)
       if(resolved&&current){

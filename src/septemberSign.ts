@@ -11,6 +11,7 @@ const steel=0x686969,frame=0xa9aba7
 // so the unprinted side wraps around the same silhouette from the street.
 const cloth=new PlaneGeometry(1,1,32,1),lining=new BoxGeometry(1,1,1,32)
 for(const geo of [cloth,lining]){
+  geo.userData.windBanner=true
   const pos=geo.attributes.position
   for(let i=0;i<pos.count;i++){
     const t=pos.getX(i)*2,slack=1-t*t

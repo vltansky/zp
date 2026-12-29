@@ -7,6 +7,8 @@ import {zaporozhets} from './zaporozhets.ts'
 import buses from '../assets/minibuses.glb'
 import tram from '../assets/tram.glb'
 import {streetFleet} from './streetFleet.ts'
+import {bodyDust,dustLoad} from './roadDust.ts'
+import {damp,rainfall} from './wetness.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish} from './carFinish.ts'
@@ -145,6 +147,7 @@ function createGarageController(
   const car=new T.Group()
   let active=initialActive,roll=0,rearRoll=0
   const lights=driveLights(),flame=nitroFlame()
+  const deposits=choices.map(()=>1)
   const support=new WheelSupport()
   const {mesh:shade,update:placeShade}=contactPatch()
   const discs=playerDiscs()
@@ -173,6 +176,11 @@ function createGarageController(
       if(active!==target){
         // Keep inactive models out of the reflection and shadow passes.
         car.remove(choices[active],shade,lights.group,flame.group);active=target;car.add(choices[active],shade,lights.group,flame.group);roll=rearRoll=0;driven=undefined
+      }
+      if(p.drive){
+        const contact=p.roadContact
+        const metres=player.drive?Math.abs(p.speed)*dt:0
+        bodyDust.value=deposits[active]=dustLoad(deposits[active]??1,metres,contact.surface,dt,rainfall.value,damp.value)
       }
       car.visible=visible&&p.drive
       if(!car.visible)return

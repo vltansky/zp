@@ -148,3 +148,29 @@ test('passing cars sample ground only when exhaust is emitted',async()=>{
   for(let i=0;i<600;i++)street.frame(player,1/60,0,0,1,true,[],cars)
   assert.ok(samples>=18&&samples<=27,String(samples))
 })
+
+test('steam rises from nearby winter manhole lids in the existing breath pool',async()=>{
+  const {streetFittings}=await import('../src/streetFittings.ts')
+  const {winterStreet}=await import('../src/winterStreet.ts')
+  const street=winterStreet(world.height)
+  settleWetness('Clear')
+  for(const c of world.cells.values()){
+    const lid=streetFittings(world,c).find(f=>f.kind==='lid'&&f.seed%3===0)
+    if(!lid)continue
+    const {x,z}=lid,y=world.height(x,z)
+    const p={world,x,y,z,vertical:0,yaw:0} as import('../src/motion.ts').Player
+    for(let i=0;i<30;i++)street.frame(p,1/30,0,0,1,true,[],[])
+    const mesh=street.group.getObjectByName('Breath in the frost') as import('three').Mesh
+    const {powder,from,push}=mesh.geometry.attributes
+    const emitters=new Set<string>()
+    for(let i=0;i<powder.count;i++)if(powder.getX(i)<0){
+      const a=from.getX(i),b=from.getZ(i)
+      assert.ok(streetFittings(world,world.near(a,b)).some(f=>f.kind==='lid'&&Math.hypot(f.x-a,f.z-b)<.01))
+      assert.ok(push.getY(i)>.7)
+      emitters.add(a+','+b)
+    }
+    assert.ok(emitters.size>0&&emitters.size<=2)
+    return
+  }
+  assert.fail('no eligible manhole lid')
+})

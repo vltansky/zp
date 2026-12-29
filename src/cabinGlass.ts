@@ -31,7 +31,7 @@ export function windscreen(c:Cockpit){
   }
   pane.setAttribute('metres',new T.BufferAttribute(metres,2))
   const uniforms={
-    clock:{value:0},phase:{value:0},beat:{value:new T.Vector2(1.35,2.9)},wet:{value:0},heavy:{value:0},body:{value:1},
+    clock:{value:0},airflow:{value:0},travel:{value:0},phase:{value:0},beat:{value:new T.Vector2(1.35,2.9)},wet:{value:0},heavy:{value:0},body:{value:1},
     bright:{value:new T.Color()},dark:{value:new T.Color()},lamp:{value:new T.Color()},
     reach:{value:reach},slant:{value:slant}
   }
@@ -39,7 +39,7 @@ export function windscreen(c:Cockpit){
     attribute vec2 metres;
     varying vec2 at;
     void main(){at=metres;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
-    uniform float clock,phase,wet,heavy,body,reach,slant;
+    uniform float clock,airflow,travel,phase,wet,heavy,body,reach,slant;
     uniform vec2 beat;
     uniform vec3 bright,dark,lamp;
     varying vec2 at;
@@ -71,7 +71,9 @@ export function windscreen(c:Cockpit){
       vec4 sum=vec4(0.);
       for(int k=0;k<3;k++){
         float cell=k==0?.0215:k==1?.0135:.0078;
-        vec2 q=at/cell+float(k)*19.7,id=floor(q),f=fract(q)-.5;
+        // Integrate airflow outside the shader so braking slows the
+        // beads without pulling them back. Wipers stay in glass space.
+        vec2 q=(at-vec2(0.,travel*(k==0?1.:k==1?.6:.25)))/cell+float(k)*19.7,id=floor(q),f=fract(q)-.5;
         float h=hash(id),slow=clock*(.05+.09*h)+h*7.;
         // Undisturbed drops merge and run off now and then, then refill.
         vec2 turn=id+floor(slow)*3.7;
@@ -82,7 +84,7 @@ export function windscreen(c:Cockpit){
         if(h>density||grown<=0.)continue;
         float radius=(.2+.24*b)*mix(.72,1.,grown);
         vec2 n=(f-(vec2(a,b)-.5)*(.9-2.*radius)*.9)/radius;
-        n.x*=1.+.16*(a-.5);n.y*=.86;
+        n.x*=1.+.16*(a-.5);n.y*=.86-.17*airflow;
         float r2=dot(n,n);
         if(r2>1.)continue;
         vec4 drop=lens(n,r2);

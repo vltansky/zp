@@ -1,4 +1,4 @@
-import {windTime} from './breeze.ts'
+import {windGust,windTime} from './breeze.ts'
 import {leafSpray} from './leafSpray.ts'
 import {bounceShader} from './bounceLight.ts'
 import {crownLamps} from './lampGrid.ts'
@@ -111,6 +111,9 @@ const clumpSeedCode=`
 // branch between the sun's depth pass and the player's colour pass.
 export function advanceWind(dt:number,rain:boolean){
   windTime.value+=dt*(rain?1.65:1)
+  const t=windTime.value
+  const goal=(rain?1:.68)*(.68+.21*Math.sin(.73*t)+.11*Math.sin(1.83*t))
+  windGust.value+=(goal-windGust.value)*Math.min(1,dt*2)
 }
 const foliageParams=new URLSearchParams(globalThis.location?.search)
 const still=foliageParams.has('reference')

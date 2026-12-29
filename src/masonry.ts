@@ -3,6 +3,7 @@ import {flagCloth} from './flagCloth.ts'
 import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
 import {chainRows,chainAtlas} from './chains.ts'
+import {roomSeconds} from './streetSpill.ts'
 import {hoursShader,shopHour} from './shopHours.ts'
 import {plaqueStep} from './shopPrints.ts'
 import {Sheets} from './cladding.ts'
@@ -272,9 +273,10 @@ function* signAtlas(){
   material.onBeforeCompile=s=>{
     s.uniforms.signLight=signLight
     s.uniforms.shopHour=shopHour
+    s.uniforms.roomSeconds=roomSeconds
     // Repeats from 2 are door signs that turn over at closing time, from 32
     // neon tubes and from 48 lightboxes (src/shopTrim.ts).
-    s.fragmentShader='uniform float signLight;\n'+hoursShader+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader='uniform float signLight,roomSeconds;\n'+hoursShader+s.fragmentShader.replace('#include <map_fragment>',`
       float band=floor(vMapUv.x);
       float trading=band<2.?1.:shopLit(band<32.?band-2.:band<48.?band-32.:band-48.);
       vec2 printUv=vMapUv;
@@ -282,6 +284,13 @@ function* signAtlas(){
       diffuseColor*=texture2D(map,printUv);
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
+      // A failing ballast occasionally dips on a lit strip. The colour
+      // stays constant across a sign, unlike the scrolling texture UV.
+      if(band>=32.&&trading>.5&&signLight>.05){
+        float seed=fract(band*.361+dot(vColor.rgb,vec3(2.71,7.19,3.18)));
+        float pulse=abs(mod(roomSeconds+seed*59.,59.)-29.);
+        if(seed>.68)trading*=.82+.18*smoothstep(.02,.17,pulse);
+      }
       totalEmissiveRadiance+=(band<2.?step(1.0001,vMapUv.x):band<32.?.4*trading:band<48.?2.4*trading:.9*trading)*signLight*diffuseColor.rgb;
     `)
   }

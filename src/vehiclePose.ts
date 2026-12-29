@@ -40,6 +40,9 @@ export function tyreSurface({pages,world}:{pages:RoadPages;world:World}){
 // The playable 968M follows the Nexia. Traffic has three extra models in
 // between. The 965 comes last: only the player drives it.
 export const playerFleet=[0,1,2,3,7,8] as const
+// Upper end of each model's share of `shape`, in the order of `fleet`.
+const bands=[.22,.47,.61,.78,.87,.93,.975,1]
+export const movingModel=(shape:number)=>bands.findIndex(end=>shape<end)
 export const markLift=.007
 
 export type Surface=ReturnType<typeof tyreSurface>

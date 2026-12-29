@@ -121,3 +121,19 @@ test('same outline with greater depth deflects the wheel further, stopping leave
   }
   assert.ok(settle(1)<settle(.5))
 })
+
+test('side-street suspension follows the transverse repairs drawn on asphalt',async()=>{
+  const {asphaltRepairs}=await import('../src/roadFinish.ts')
+  const r={...lane.r,w:6,type:'residential'}
+  let cut:number|undefined
+  asphaltRepairs(r,m=>{if(m.kind==='cut')cut=m.x})
+  assert.ok(cut!==undefined)
+  const c=new RoadContact()
+  let pitch=0
+  for(let i=0;i<36;i++){
+    c.update({...lane,r},true,undefined,cut-3+i*.2,0,.2,0,{yaw:Math.PI/2,dt:1/60,model:2,turn:0})
+    pitch=Math.max(pitch,Math.abs(c.suspension.pitch))
+  }
+  assert.equal(c.joints,4)
+  assert.ok(pitch>.0005)
+})

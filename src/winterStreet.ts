@@ -5,6 +5,8 @@ import type {Person} from './footTraffic.ts'
 import type {Player} from './motion.ts'
 import {snowfall} from './wetness.ts'
 import {playerFleet,tracks,type Surface} from './vehiclePose.ts'
+import {streetFittings} from './streetFittings.ts'
+import {key,size} from './grid.ts'
 
 type Car={x:number;z:number;u:number;v:number}
 const hear=15
@@ -20,6 +22,26 @@ export function winterStreet(ground:Surface){
   const exhaust:Mouth={...pipe,pace:.45,sampleY:()=>ground(car.x,car.z,exhaust.y)+.3}
   const dust:Mouth={x:0,y:0,z:0,yaw:0,key:{},warm:'spray',pace:.1}
   const drift:Mouth={...dust,key:{},warm:'drift',pace:.72},branch:Mouth={...dust,key:{},warm:'branch',pace:2.8}
+  // Only a few castings vent warm air. Share the exact survey and lid
+  // coordinates with ironwork, and leave most puff slots for exhaust.
+  const vents:Mouth[]=[]
+  let lastX=Infinity,lastZ=Infinity
+  function steam(p:Player){
+    if(Math.abs(p.x-lastX)+Math.abs(p.z-lastZ)<4)return
+    lastX=p.x;lastZ=p.z
+    vents.length=0
+    for(let i=Math.floor((p.x-32)/size);i<=(p.x+32)/size;i++)for(let j=Math.floor((p.z-32)/size);j<=(p.z+32)/size;j++){
+      const cell=p.world.cells.get(key(i,j))
+      if(!cell)continue
+      for(const lid of streetFittings(p.world,cell)){
+        if(lid.kind!=='lid'||lid.seed%3||Math.hypot(lid.x-p.x,lid.z-p.z)>32)continue
+        const y=p.world.height(lid.x,lid.z)+.06
+        if(Math.abs(y-p.y)>6)continue
+        vents.push({x:lid.x,y,z:lid.z,yaw:0,key:lid,warm:'steam',pace:.24})
+        if(vents.length===2)return
+      }
+    }
+  }
   let gust=0
   function* mouths(p:Player,moved:number,heading:number,seen:boolean,people:readonly Person[],cars:readonly Car[]):Generator<Mouth>{
     if(p.drive){
@@ -39,7 +61,12 @@ export function winterStreet(ground:Surface){
       own.yaw=yaw;own.pace=moved>.05?1.5:3
       yield own
     }
-    if(snowfall.value>.2&&!p.belowStreet&&!p.inClub&&!p.passage&&!p.swim&&!p.craft?.active){
+    const outside=!p.belowStreet&&!p.inClub&&!p.passage&&!p.swim&&!p.craft?.active
+    if(outside){
+      steam(p)
+      for(const vent of vents)yield vent
+    }
+    if(snowfall.value>.2&&outside){
       // Sample terrain and nearby trees only once per gust.
       if(gust<=0){
         gust=1.35/snowfall.value

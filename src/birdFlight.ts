@@ -23,6 +23,16 @@ const traits={
 export const personReach=(speed:number)=>.9+1.15*Math.min(6,Math.abs(speed))
 export const carReach=(speed:number)=>2.4+.55*Math.min(16,Math.abs(speed))
 
+// City birds tolerate passing traffic. Only anticipate a car along its
+// heading, and start the alarm at the end of its short approach.
+export function trafficThreat(c:{x:number;z:number;u:number;v:number;speed:number},x:number,z:number):Threat|undefined{
+  const dx=x-c.x,dz=z-c.z
+  if(Math.abs(dx)+Math.abs(dz)>26)return
+  const ahead=Math.max(0,Math.min(dx*c.u+dz*c.v-1,c.speed*.7,12))
+  if(Math.abs(dx-c.u*ahead)+Math.abs(dz-c.v*ahead)>9)return
+  return {x:c.x+c.u*ahead,z:c.z+c.v*ahead,reach:2.3}
+}
+
 // A flock that feeds on the ground, flies a turn over the roofs when somebody
 // comes too close, and settles again once the place is quiet.
 export class Flock{

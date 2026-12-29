@@ -66,6 +66,15 @@ export const windowLight=`
     if(dwelling)bulb=(pick<.17?vec3(.64,1.19,5.1):pick<.36?vec3(.87,1.09,2.41):
       pick<.44?vec3(.62,.9,.75):pick<.52?vec3(1.02,.6,.62):vec3(1.,.94,.98))*(.22+1.1*dim*dim);
     else bulb=fract(seed*.619)<.36?mix(vec3(1.,1.,1.1),vec3(.62,1.13,3.7),step(.4,pick))*(.3+.8*dim):vec3(.012);
+    if(dwelling){
+      // Switch occupied flats at separate evening hours, with some
+      // night owls still awake after midnight. Morning follows daylight.
+      float onset=17.4+3.7*fract(seed*.573);
+      float bedtime=22.3+4.8*fract(seed*.413);
+      float hour=shopHour<12.?shopHour+24.:shopHour;
+      float awake=smoothstep(onset,onset+.08,hour)*(1.-smoothstep(bedtime,bedtime+.08,hour));
+      bulb*=mix(.12,1.,max(awake,step(.81,fract(seed*.763))));
+    }
     if(!dwelling){
       float evening=smoothstep(.2,1.2,emissive.r);
       bulb=mix(vec3(1.),bulb,evening);

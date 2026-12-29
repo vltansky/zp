@@ -83,6 +83,7 @@ import {winterStreet} from './winterStreet.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
 import {Player} from './motion.ts'
+import {streetSpill} from './streetSpill.ts'
 import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
 import {landingTolerance,mapApproach} from './districtTravel.ts'
@@ -444,7 +445,7 @@ async function start(){
     yield sites
   })
   progress(88)
-  const sun={dir:sky.dir,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
+  const sun={dir:sky.dir,cloudTime:0,color:sky.sun.color,rays:0,glow:0,disc:0,air:0,stops:0,haze:new T.Color(),lut:sky.atmosphereLut}
   let turnCompiling=false
   const prepareTurn=turnShaders(district.pages.values(),scene,
     material=>renderer.properties.has(material),mesh=>{
@@ -960,13 +961,16 @@ async function start(){
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
     fleet?.update(cam,optic.hidden,tracks.trace)
-    effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather))
+    effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)
     // Reference pictures are compared with photographs, so they stay without birds.
     if(!referenceCapture)birds.frame(ui.paused?0:dt,cam,p,traffic.cars,foot.people,sky)
     updatePorches(district.porches,cam.position,sky.light)
+    const ambientDt=breeze&&!calm&&!photo.active?dt:0
+    sun.cloudTime=(sun.cloudTime+ambientDt)%256
+    streetSpill(cam.position,traffic.cars,p,ambientDt,sky.quality>0&&!sky.reduced&&!wasHigh)
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false

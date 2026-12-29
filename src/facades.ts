@@ -18,6 +18,7 @@ import {cafeAwning,cafeBlade,cafeWindow,cloth,jaysBadge} from './cafeFront.ts'
 import {cafeFor} from './cafes.ts'
 import {displayGlass} from './shopGlass.ts'
 import {fascia,retailStyle} from './retail.ts'
+import {fixture} from './porchLights.ts'
 import {dressing,doorSigns,litCross,shopGlow,windowSigns} from './shopTrim.ts'
 import {collegeBays,collegeWing,station} from './campus.ts'
 import {isFlagman,shopDoor,type Frontage} from './storefronts.ts'
@@ -229,6 +230,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const film=kind==='bank'&&!chain&&w>3.6
   const office=film&&'node' in front.source&&front.source.node===6635909072
   const dress=dressing(front,seed,!!chain)
+  if(!front.unsigned)f.batches.plain.porches.push({...fixture(f,x,y+1.6,.28,'box','shop'),
+    halfSpan:Math.min(5,w*.43),shopRow:dress.row})
   const finish=cafe?.id==='surprise'?0xbf2824:cafe?.id==='villaggio'?0x593328:cafe?.id==='jays-metalurhiv'?0xeee5db:undefined
   const {tone,metal,base}=office?{tone:0x422c27,metal:0x4d302b,base:0xad8070}:finish?{...style,metal:finish,base:finish}:style
   const wood=kind==='bake'||kind==='cafe'

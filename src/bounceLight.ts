@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {layers,layerTop,probes,probeStep,windowSide,type BounceData,type BounceJob} from './bounceField.ts'
+import {spillShader,spillUniforms} from './streetSpill.ts'
 import {device} from './deviceProfile.ts'
 
 // Main-thread half of bounceField.ts. The worker traces a window of probes
@@ -43,15 +44,19 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
   const ground=on==='ground',leaf=on==='leaf'
   // The most vertices for the least change: phones keep the plain crowns.
   if(leaf&&device.mobile)return
+  const spill=on==='wall'||on==='body',wall=on==='wall'
+  const sources=wall?'beamSources':'brakeSources',axis=wall?'xy':'zw'
   Object.assign(shader.uniforms,uniforms)
+  if(spill)Object.assign(shader.uniforms,spillUniforms)
   shader.vertexShader=(ground?'attribute vec3 bounce;':'precision highp sampler3D;uniform sampler3D bounceMap;')+`
+  ${spill?spillShader(wall):''}
   uniform vec4 bounceWindow;uniform vec3 bounceSun;varying vec3 vBounce;
   `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
     vBounce=vec3(0.);
     // Fade before the window's edge. The camera stays within sixteen metres
     // of its centre, so a new window replaces the old one unseen.
     float bounceReach=1.-smoothstep(${on==='body'||on==='cabin'?'35.,60.':'70.,108.'},length(mvPosition.xyz));
-    if(bounceReach>0.&&bounceSun.r>0.){
+    if(bounceReach>0.&&(bounceSun.r>0.${spill?`||${sources}[0].w>0.||${sources}[1].w>0.`:''})){
       mat4 bounceModel=modelMatrix;
       #ifdef USE_INSTANCING
         bounceModel=bounceModel*instanceMatrix;
@@ -61,7 +66,13 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
       #ifdef FLIP_SIDED
         bounceNormal=-bounceNormal;
       #endif
+      ${spill?`if(bounceReach>.0&&(${sources}[0].w>0.||${sources}[1].w>0.)){
+        float spill=spillAt(bouncePoint,bounceNormal,${sources}[0],spillAxes[0].${axis})
+                   +spillAt(bouncePoint,bounceNormal,${sources}[1],spillAxes[1].${axis});
+        vBounce=spill*bounceReach*${wall?'vec3(1.45,1.19,.82)':'vec3(2.8,.075,.02)'};
+      }`:''}
       bouncePoint+=bounceNormal*${reach[on].toFixed(1)};`}
+      if(bounceSun.r>0.){
       vec2 bounceCell=bouncePoint.xz-bounceWindow.xy;
       vec2 bounceEdge=abs(bounceCell-bounceWindow.w);
       bounceReach*=1.-smoothstep(104.,118.,max(bounceEdge.x,bounceEdge.y));
@@ -74,7 +85,8 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
       vec3 bounceMean=textureLod(bounceMap,vec3(bounceUV,bounceLayer),0.).rgb;
       vec3 bounceToward=textureLod(bounceMap,vec3(bounceUV,bounceLayer+.5),0.).rgb;
       float bounceLuma=max(1e-5,dot(bounceMean,vec3(.2126,.7152,.0722)));
-      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*${on==='cabin'?glassShare.toFixed(1)+'*':''}bounceReach*bounceSun;`}`}
+      vBounce+=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*${on==='cabin'?glassShare.toFixed(1)+'*':''}bounceReach*bounceSun;`}`}
+      }
     }`)
   shader.fragmentShader='varying vec3 vBounce;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
     #include <aomap_fragment>

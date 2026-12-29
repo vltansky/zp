@@ -1,4 +1,5 @@
 import type {WireSpan} from './trolley.ts'
+import {centreTie} from './thinWires.ts'
 import {damMastInset} from './dniproHesPlan.ts'
 import {lens} from './lampGlow.ts'
 import type {World,Edge} from './geography.ts'
@@ -66,7 +67,7 @@ export function drawOverhead(batch:Batch,w:World,e:Edge,lod:number,inside:(x:num
         const cx=(l[0]+r[0])/2,cz=(l[2]+r[2])/2,cy=(l[1]+r[1])/2
         const high=cy+.74
         batch.rod(x,y+1.36,z,cx,high,cz,.025,steel)
-        batch.rod(cx,high,cz,...mid,.023,steel)
+        batch.rod(cx,high,cz,...mid,centreTie,steel)
         batch.rod(l[0],l[1]+.17,l[2],r[0],r[1]+.17,r[2],.052,steel)
         for(const [u,v,q] of [l,r]){
           batch.rod(u,v,q,u,v+.18,q,.031,steel)

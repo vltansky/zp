@@ -29,5 +29,5 @@ export function contact(stamped=false){
 // the cast shadow and the blob is only ambient occlusion; at night it is
 // the only thing that sets the car on the road.
 export function contactStrength(night:number){
-  return .66+.06*night
+  return .69+.075*night
 }

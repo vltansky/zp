@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bodyDust} from './roadDust.ts'
 import {device} from './deviceProfile.ts'
 import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
@@ -245,7 +246,8 @@ function grime(kind:Coat){
       fleck*=fine;
       grime=clamp(max(sill*.62,spray)*(.6+.65*cloud)+spray*fleck*.35,0.,1.)*${kind==='aged'?'.26':'.42'};
       float top=smoothstep(.72,.93,abs(face.y))*smoothstep(.62,.85,bodyPos.y);
-      float dust=top*(.04+.07*blot(bodyPos*3.1));
+      float dust=top*(.04+.07*blot(bodyPos*3.1))*bodyDust;
+      grime*=mix(1.,bodyDust,.65);
       #ifdef USE_MAP
         grime*=.55;dust*=.6;
       #endif
@@ -277,6 +279,7 @@ export function reflectCars(probe:Probe){
       Object.assign(s.uniforms,probe)
       if(kind==='fitting'){livery?.paint(s);fittingShader(s,noise);carShading(s);return}
       s.uniforms.carMetals=metals
+      s.uniforms.bodyDust=s.instancing?{value:1}:bodyDust
       // Arches and panes in the bodyPos frame, measured by fitFinish().
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
       s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
@@ -306,6 +309,7 @@ export function reflectCars(probe:Probe){
         uniform vec4 arches;
         uniform vec2 pane;
         uniform vec3 enamel;
+        uniform float bodyDust;
         uniform vec3 carMetals[4];
       `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
         float enamelled=0.;

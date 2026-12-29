@@ -7,7 +7,7 @@ export function footContact(limit:number,material:T.MeshBasicMaterial){
   // The projected planes can intersect a raised shoe on sloping ground.
   // Keep the texture alpha but never add its brown tint to dark footwear.
   material.color.setHex(0)
-  material.opacity=.55
+  material.opacity=.62
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,limit*5)
   shadows.frustumCulled=false
   const stamp=new T.Matrix4(),sample=new T.Vector3()
@@ -33,7 +33,7 @@ export function footContact(limit:number,material:T.MeshBasicMaterial){
     }
   }
   function start(){shadows.count=0}
-  function body(root:T.Matrix4){add(root,0,0,1.14,1.45,.046)}
+  function body(root:T.Matrix4){add(root,0,0,1.02,1.32,.046)}
   function finish(){
     shadows.visible=shadows.count>0
     shadows.instanceMatrix.needsUpdate=true

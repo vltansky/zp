@@ -1,7 +1,7 @@
 import {winter} from './season.ts'
 import * as T from 'three'
 import {birdShape,shapes,type BirdDetail,type Species} from './birdModel.ts'
-import {carReach,Flock,personReach,Soarers,type Bird,type Threat} from './birdFlight.ts'
+import {carReach,Flock,personReach,Soarers,trafficThreat,type Bird,type Threat} from './birdFlight.ts'
 import {birdPlan} from './birdPlan.ts'
 import {rematrix,uploadFrom0} from './instanceTint.ts'
 import {birdActive,takeoffs} from './localBirds.ts'
@@ -62,7 +62,7 @@ const coats:[upto:number,tone:number,amount:number][]=[[.62,0x808080,0],[.85,0x2
 type Pool={mesh:T.InstancedMesh;around:T.Box3;pose:T.InstancedBufferAttribute;coat:T.InstancedBufferAttribute;limit:number}
 type Person={x:number;z:number;speed?:number;y?:number}
 type Player=Person&{y:number;drive:boolean;side:number;belowStreet:boolean}
-type Car={x:number;z:number;speed:number}
+type Car={x:number;z:number;u:number;v:number;speed:number}
 type Sky={hour:number;weather:string}
 
 export class Birds{
@@ -160,9 +160,10 @@ export class Birds{
       for(const f of this.flocks.values()){
         const {x,z}=f.perch,threats:Threat[]=[]
         if(Math.abs(p.x-x)+Math.abs(p.z-z)<40&&p.y<this.world.height(p.x,p.z)+12)threats.push({x:p.x,z:p.z,reach:p.drive?carReach(speed):personReach(speed)})
-        // Traffic keeps to the road, and city birds know it. Only a wheel
-        // almost on top of them, or a passer-by among them, moves them.
-        for(const c of cars)if(Math.abs(c.x-x)+Math.abs(c.z-z)<9)threats.push({x:c.x,z:c.z,reach:2.3})
+        for(const c of cars){
+          const danger=trafficThreat(c,x,z)
+          if(danger)threats.push(danger)
+        }
         for(const w of people)if(Math.abs(w.x-x)+Math.abs(w.z-z)<7)threats.push({x:w.x,z:w.z,reach:.75})
         const before=f.mode
         f.frame(dt,this.clock,threats)

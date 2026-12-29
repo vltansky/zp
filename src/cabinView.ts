@@ -22,6 +22,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
   const hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
   const fits:(Fit|undefined)[]=[]
+  let travel=0
   let shown:Fit|undefined,phase=0,glassWater=0,rpm=0,sway=0,swayPace=0,lastSpeed=0,applied=0
   const eye=new T.Vector3(),turn=new T.Euler(0,0,0,'YXZ'),look=new T.Quaternion(),lamp=new T.Vector3()
   function fit(model:number,dash:boolean){
@@ -102,6 +103,10 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       if(crash)jolt(camera,crash,time,struck)
     }
 
+    const airflow=still||sky.reduced?0:Math.min(1,Math.max(0,(p.speed-4)/24))
+    if(glassWater>.01)travel+=airflow*airflow*.11*dt
+    else travel=0
+    uniforms.airflow.value=airflow;uniforms.travel.value=travel
     uniforms.clock.value=time%4096;uniforms.phase.value=phase
     uniforms.beat.value.set(stroke,cycle)
     uniforms.wet.value=glassWater;uniforms.heavy.value=storm?1:0

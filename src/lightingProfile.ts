@@ -59,8 +59,8 @@ export function lightingProfile(hour:number,weather:string){
   // By eight in the morning, when the game opens, the August sun stands almost
   // thirty degrees up and lights the street nearly as white as at noon.
   const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.22,.52,altitude))
-  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xf6f7f8:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.32*lowSun))
-  fogColor.lerp(new Color(0xffbb7a),.5*lowSun)
+  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xf6f7f8:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.53*lowSun))
+  fogColor.lerp(new Color(0xffb373),.56*lowSun)
   // Ease visibility at both ends of the clear morning so moving the
   // clock never switches fog abruptly or overrides an explicit weather preset.
   const hazeScale=cloud?1:1-smooth(6,7.5,hour)+smooth(9,10.5,hour)
