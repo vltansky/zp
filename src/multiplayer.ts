@@ -393,7 +393,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     else if(event.type==='chat'||event.type==='reject'){
       if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
-      if(event.id===waiting&&(event.type==='reject'||event.name===self)){
+      if(waiting&&event.id===waiting&&(event.type==='reject'||event.name===self)){
+        // Only the matching relay echo confirms a draft. A retry reuses its
+        // pending ID, while route pins and local tabs never own this slot.
+        if(event.type==='chat')telemetry?.confirmed()
         clearTimeout(ack)
         waiting=0
         chat.finish(event.type==='reject'?tr('Зачекайте й повторіть'):'')

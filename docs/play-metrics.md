@@ -1,0 +1,125 @@
+# Игра и возвраты в PostHog
+
+[Доска ZP](https://us.posthog.com/project/829905/dashboard/2558267) · [SQL](https://us.posthog.com/project/829905/sql).
+Запросы для пяти рядов доски. Сверху фильтры по дате, устройству и сборке. Для возвратов фильтруйте только день и сборку первого события, иначе новая версия оборвёт когорту.
+
+Одна загрузка страницы — `properties.run`, один анонимный браузер — `distinct_id`. Для связи с первым диалогом группируйте по паре этих полей. Для повторных визитов оставьте только второе. ID меняется через 30 дней, при недоступном хранилище на каждой загрузке. Сброс, несколько устройств, DNT, GPC и потеря событий смещают оценку. Личных профилей нет. Схема `coverage=1` отделяет новые события от старых. `run_ms` — время от начала навигации, включая фон. Порядок доставки не гарантирован.
+
+## 1. Вход и поездка
+
+Сравнивайте долю от открытий и абсолютные числа. `zp_started` включает ввод на месте. Первое движение требует 25 см с управлением пешком или за рулём. Этап показывает, где пройден порог. Активная минута в городе суммирует время из отрезков zp_play в одном запуске. `zp_first_drive` — накопленные 10 м за рулём с продольным вводом, включая задний ход, без автобуса и чужой машины с пассажиром. Переход в город сохраняет счётчик. Разные пути запуска не образуют строгую последовательность.
+
+```sql
+SELECT device, count() AS opens, sum(ready) AS ready_runs, sum(early) AS street_move,
+  sum(city) AS city_move, countIf(early+city>0) AS any_move, sum(driven) AS drives,
+  sum(minute_hit) AS active60
+FROM (
+ SELECT distinct_id, properties.run AS rid, properties.device AS device,
+   max(event='zp_ready') AS ready, max(event='zp_first_move' AND properties.stage='street') AS early,
+   max(event='zp_first_move' AND properties.stage='city') AS city,
+   max(event='zp_first_drive') AS driven,
+   max(event='zp_active60') AS minute_hit
+ FROM events WHERE timestamp >= today()-INTERVAL 8 DAY
+   AND properties.coverage=1 AND properties.probe='no' AND properties.automation='no'
+ GROUP BY distinct_id,rid,device
+ HAVING countIf(event='zp_open')>0 AND minIf(timestamp,event='zp_open')<today()
+)
+GROUP BY device
+```
+
+## 2. Загрузка
+
+Таблица устройство × последний достигнутый этап. В знаменателе все открытые запуски старше суток. Для доли потерь на этапе делите число потерь на число вошедших именно в этот этап из второго запроса. invite — ожидание жеста, accepted — жест получен, street — стартовый район, city — полный город. Прямой вход пропускает приглашение. Первый уход `zp_leave` может оказаться временным. Повторяйте расчёт с учётом поздних `zp_ready`. Без ухода или явной ошибки причина неизвестна. Игру на улице до готовности показывайте отдельно.
+
+```sql
+SELECT device, if(ready,'ready',last_stage) AS bucket, count() AS runs,
+ countIf(ready=0 AND hid=1) AS left_unready,
+ countIf(ready=0 AND hid=0) AS missing_ready, countIf(ready=1 AND hid=1) AS recovered,
+ sum(played) AS street_players
+FROM (
+ SELECT distinct_id, properties.run AS rid, properties.device AS device,
+   if(countIf(event='zp_stage')=0,'open',argMaxIf(properties.stage,toInt(properties.run_ms),event='zp_stage')) AS last_stage,
+   max(event='zp_leave') AS hid, max(event='zp_ready') AS ready, max(event='zp_first_move' AND properties.stage='street') AS played
+ FROM events WHERE timestamp>=today()-INTERVAL 8 DAY AND properties.coverage=1
+   AND properties.probe='no' AND properties.automation='no'
+ GROUP BY distinct_id,rid,device
+ HAVING countIf(event='zp_open')>0 AND minIf(timestamp,event='zp_open')<now()-INTERVAL 1 DAY
+)
+GROUP BY device,bucket
+```
+
+```sql
+SELECT properties.device, properties.stage, uniqExact(properties.run) AS entered
+FROM events WHERE event='zp_stage' AND properties.coverage=1
+ AND properties.probe='no' AND properties.automation='no'
+ AND timestamp>=today()-INTERVAL 8 DAY AND timestamp<now()-INTERVAL 1 DAY
+GROUP BY properties.device,properties.stage
+```
+
+## 3. Ресурсы и чат
+
+Карта и текстуры сообщают об окончательной ошибке после повторов. Событие DOM может означать и временный сбой. Категории могут пересекаться. URL, исключения, ник, текст, координаты и сетевые ID не отправляются. Подтверждение означает ответ сервера отправителю. Локальные вкладки, отметки маршрута, отказ и таймаут без ответа не считаются. Поздний ответ считается, пока запрос ещё ожидается. Старое `zp_use/chat` — только попытка за запуск.
+
+```sql
+SELECT properties.device, properties.build, properties.asset, properties.reason,
+ uniqExact(properties.run) AS affected
+FROM events WHERE event='zp_asset_error' AND properties.probe='no' AND properties.automation='no'
+ AND timestamp>=today()-INTERVAL 7 DAY
+GROUP BY properties.device,properties.build,properties.asset,properties.reason ORDER BY affected DESC
+```
+
+```sql
+SELECT toDate(timestamp) AS day, uniqExact(tuple(properties.run,properties.sequence)) AS messages,
+ uniqExact(distinct_id) AS senders, uniqExact(properties.run) AS sending_runs
+FROM events WHERE event='zp_chat_confirmed' AND properties.probe='no' AND properties.automation='no'
+ AND timestamp>=today()-INTERVAL 7 DAY GROUP BY day ORDER BY day
+```
+
+## 4. Возможности
+
+Показ означает пересечение кнопки с экраном хотя бы наполовину. После готовности проверяем также центр кнопки. Это приближение, смена перекрытия без закрытия диалога может остаться незамеченной. Клавиши обходят кнопки. Отчёт по первому открытию за запуск, отдельно открытия без предшествующего показа. Для заданий успех — хотя бы одно завершённое задание, для фото — сохранение, для поиска и карты — переход, для чата — подтверждение. Остальные `zp_use` показывают охват без вывода об успехе (лимит 80 сочетаний за запуск).
+
+```sql
+SELECT feature, countIf(seen>0) AS exposures,
+ countIf(seen>0 AND opened>=seen) AS opened_after_view,
+ countIf(seen>0 AND opened>=seen AND finished>=opened) AS completed,
+ countIf(opened>0 AND (seen=0 OR opened<seen)) AS direct_opens
+FROM (
+ SELECT rid, feature, minIf(ms,kind='show') AS seen, minIf(ms,kind='open') AS opened,
+   maxIf(ms,kind='finish') AS finished
+ FROM (
+  SELECT properties.run AS rid, toInt(properties.run_ms)+1 AS ms,
+   multiIf(event='zp_exposed',properties.feature,event='zp_chat_confirmed','chat',
+    event='zp_mission','games',properties.feature IN ('open','travel'),properties.choice,
+    properties.feature) AS feature,
+   multiIf(event='zp_exposed','show',event='zp_chat_confirmed' OR
+    (event='zp_mission' AND properties.outcome='done'),'finish',
+    event!='zp_use','ignore',properties.feature IN ('open','games') OR
+    (properties.feature='photo' AND properties.choice='open'),'open',
+    properties.feature='travel' OR (properties.feature='photo' AND properties.choice='saved'),'finish','ignore') AS kind
+  FROM events WHERE timestamp>=today()-INTERVAL 7 DAY AND properties.coverage=1
+   AND properties.probe='no' AND properties.automation='no'
+   AND event IN ('zp_exposed','zp_chat_confirmed','zp_mission','zp_use')
+ )
+ WHERE feature IN ('chat','games','search','map','photo') GROUP BY rid,feature
+)
+GROUP BY feature
+```
+
+## 5. Возвращение D1 и D7
+
+Когорта — первый наблюдаемый день игры в новой схеме, включая уже знакомые браузеры. Возврат — движение в точный календарный день проекта, без требования той же сборки. Пропускайте неполные дни. В первую неделю показывайте пустое значение D7. Если первый день сбора неполный, исключите его при сравнении.
+
+```sql
+SELECT cohort, count() AS browsers,
+ if(cohort+1<today(),countIf(has(days,cohort+1))/count(),NULL) AS d1,
+ if(cohort+7<today(),countIf(has(days,cohort+7))/count(),NULL) AS d7
+FROM (
+ SELECT distinct_id, min(toDate(timestamp)) AS cohort, groupUniqArray(toDate(timestamp)) AS days
+ FROM events WHERE properties.coverage=1 AND properties.probe='no' AND properties.automation='no'
+  AND event IN ('zp_first_move','zp_first_drive')
+ GROUP BY distinct_id
+)
+WHERE cohort>=today()-INTERVAL 28 DAY AND cohort<today()
+GROUP BY cohort ORDER BY cohort
+```

@@ -50,11 +50,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     chatToggle.setAttribute('aria-expanded','true')
     panel.classList.add('writing')
     form.hidden=false
+    telemetry?.used('open','chat')
     log.scrollTop=log.scrollHeight
     input.focus()
   }
   const chatToggle=button('chatToggle')
   if(ui.touch)document.getElementById('chatMenu')!.hidden=false
+  telemetry?.expose(chatToggle,'chat')
   chatToggle.onclick=()=>{
     const expanded=chatToggle.getAttribute('aria-expanded')!=='true'
     chatToggle.setAttribute('aria-expanded',String(expanded))
@@ -85,7 +87,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     close(false)
     notice.value=tr('Надсилання…')
     send(text,uncertain)
-    telemetry?.used('chat') // Only that a message was sent, never its text.
+    telemetry?.used('chat') // Legacy submit intent, including unconfirmed attempts.
   }
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{

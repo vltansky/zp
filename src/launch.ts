@@ -44,9 +44,11 @@ async function downloadMap(url:string,from:number,to:number){
     clearTimeout(timer)
     timer=setTimeout(()=>controller.abort(Error('Map timeout')),downloadTimeout)
   }
+  let http=false
   try{
     const response=await patientFetch(()=>{bump();return fetch(url,{signal:controller.signal})})
-    if(!response.ok)throw Error('Map HTTP '+response.status)
+    http=!response.ok
+    if(http)throw Error('Map HTTP '+response.status)
     // Compressed transfer sizes cannot be compared with decoded stream chunks.
     const length=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'))
     if(!response.body||typeof TransformStream==='undefined')return new Uint8Array(await response.arrayBuffer())
@@ -65,6 +67,9 @@ async function downloadMap(url:string,from:number,to:number){
       }
     }))
     return new Uint8Array(await new Response(stream).arrayBuffer())
+  }catch(error){
+    telemetry?.asset('map',controller.signal.aborted?'timeout':http?'http':'network')
+    throw error
   }finally{clearTimeout(timer)}
 }
 async function launch(){
@@ -233,7 +238,7 @@ async function open(){
     document.getElementById('loading')?.append(invite)
     telemetry?.loading('invite',0)
     await gesture()
-    telemetry?.loading('city',0,startup.began)
+    telemetry?.loading('accepted',0,startup.began)
     invite.remove()
     showKeys()
   }else if(!location.search.includes('qa'))await visible()

@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {telemetry} from './telemetry.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {SpeedView,steadyChase} from './speedView.ts'
 import {prepareWorld} from './startupWorld.ts'
@@ -179,6 +180,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       cx=Infinity
     }
     if(revealed){
+      const x=p.x,z=p.z
       const active=new Set(held.values())
       base.classList.toggle('held',thumb.id!==undefined)
       const keyboard=keyDrive(keys),pedal=active.has('Nitro'),boost=pedal||keyboard.fast
@@ -192,6 +194,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
         const n=Math.ceil(dt/.01)
         for(let i=0;i<n;i++)p.tick(dt/n,f,s,boost,active.has('Space')||keys.has('Space')||p.drive&&driftBrake(active,p.speed,s),false)
       }
+      if(!document.hidden&&(f||(!p.drive&&s)))telemetry?.move('street',p.drive?'drive':'walk',Math.hypot(p.x-x,p.z-z))
     }
     if(area&&!area.available()){
       if(!walking)speed.value=String(Math.round(Math.abs(p.speed)*3.6))

@@ -73,7 +73,7 @@ export function lagMeter(send:Send){
 }
 
 export function meter(send:Send){
-  let started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
+  let total=0, started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
   let vehicle:string|undefined, view:string|undefined
   const distance={walk:0,drive:0,ride:0}
   function flush(){
@@ -99,6 +99,8 @@ export function meter(send:Send){
       }
       if(idle>30){flush();return}
       if(!started){started=true;send('zp_started')}
+      // Vehicle, visibility and quality changes flush segments, but the minute spans the run.
+      if(total<60&&(total+=dt)>=60)send('zp_active60')
       seconds+=dt
       frames++
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
@@ -178,6 +180,78 @@ export function missionMeter(send:Send){
   }
 }
 
+// Shared across the street-to-city handoff. Callers sample only player-controlled
+// physics, excluding passengers, respawns and camera movement.
+export function movementMeter(send:Send){
+  let moved=false,travel=0,drive=0
+  return (stage:'street'|'city',mode:'walk'|'drive',meters:number)=>{
+    if(!(meters>.0001&&meters<=8)||drive>=10)return
+    travel+=meters
+    if(!moved&&travel>=.25){
+      moved=true
+      send('zp_first_move',{stage,mode})
+    }
+    if(mode==='drive'){
+      drive+=meters
+      if(drive>=10)send('zp_first_drive',{stage,mode})
+    }
+  }
+}
+
+type Asset='map'|'texture'|'script'|'image'|'media'|'link'|'other'
+function assetMeter(send:Send){
+  const seen=new Set<string>()
+  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load')=>{
+    const key=asset+reason
+    if(seen.has(key))return
+    seen.add(key)
+    send('zp_asset_error',{asset,reason})
+  }
+}
+
+// Observe the actual buttons, including menu alternatives. Shortcuts can
+// bypass exposure entirely. Stop observing a feature after its first view.
+function observe(send:Send){
+  const pending=new Map<Element,string>()
+  const seen=new Set<string>()
+  let observer:IntersectionObserver|undefined
+  let ready=false
+  // The loading poster and dialogs cover intersecting controls. Re-sample
+  // on reveal and dismissal without polling layout in the game loop.
+  function reveal(){
+    ready=true
+    if(document.hidden)return
+    for(const item of pending.keys()){
+      observer?.unobserve(item)
+      observer?.observe(item)
+    }
+  }
+  const again=()=>{if(ready)reveal()}
+  document.addEventListener('close',again,true)
+  document.addEventListener('visibilitychange',again)
+  function expose(button:Element,feature:'games'|'chat'|'photo'|'search'|'map'){
+    if(seen.has(feature)||typeof IntersectionObserver==='undefined')return
+    observer??=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        const name=pending.get(entry.target)
+        if(!name||entry.intersectionRatio<.5||document.hidden)continue
+        if(entry.target.checkVisibility&&!entry.target.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue
+        const box=entry.boundingClientRect
+        if(box&&!entry.target.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))continue
+        seen.add(name)
+        send('zp_exposed',{feature:name})
+        for(const [item,key] of pending)if(key===name){
+          observer?.unobserve(item)
+          pending.delete(item)
+        }
+      }
+    },{threshold:.5})
+    pending.set(button,feature)
+    if(ready)observer.observe(button)
+  }
+  return {reveal,expose}
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
@@ -203,7 +277,7 @@ function connect(){
   const send:Send=(event,data)=>{
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,device,probe,automation,$process_person_profile:false,$geoip_disable:true,...data}})
+        distinct_id,run,build,device,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,...data}})
       // POST survives navigation without cookies, page links or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
@@ -234,7 +308,14 @@ function connect(){
   }
   function away(){watch();lag.reset();play.flush();loading.leave(performance.now())}
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
-  window.addEventListener('error',e=>fault(e.target===window?'runtime':'resource',e.error),true)
+  const asset=assetMeter(send)
+  window.addEventListener('error',e=>{
+    if(e.target!==window){
+      const tag=(e.target as Element|null)?.tagName
+      asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other')
+    }
+    fault(e.target===window?'runtime':'resource',e.error)
+  },true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
   document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
@@ -249,8 +330,18 @@ function connect(){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)
   }
   const connection=connectionMeter(send,connected=>{online=connected;watch()})
-  return {...play,fault,lag,ping:check,pong,connection,loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
-    ready(began=0){loading.ready();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
+  const controls=observe(send)
+  let message=0
+  const stages=new Set<string>()
+  function stage(next:string,n:number,since=0){
+    loading.at(next,n,since)
+    if(stages.has(next))return
+    stages.add(next)
+    send('zp_stage',{stage:next})
+  }
+  return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
+    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,loading:stage,used:choiceMeter(send),mission:missionMeter(send),
+    ready(began=0){loading.ready();controls.reveal();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
 }
 
 function initialize(){

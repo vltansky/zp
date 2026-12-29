@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {telemetry} from './telemetry.ts'
 import {again} from './retry.ts'
 
 // Three gives up on a texture after one refused request.
@@ -10,7 +11,10 @@ export class PatientTextures extends T.TextureLoader{
       map.image=image
       map.needsUpdate=true
       onLoad?.(map)
-    },onError??(()=>{}))
+    },error=>{
+      telemetry?.asset('texture')
+      onError?.(error)
+    })
     return map
   }
 }

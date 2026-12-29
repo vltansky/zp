@@ -55,8 +55,10 @@ async function outages(browser){
   await page.evaluate(()=>{
     window.Worker=class{constructor(){throw Error('no workers')}}
     window.events=[]
+    window.confirmations=[]
     window.fetch=async(_,options)=>{
       const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
+      if(event==='zp_chat_confirmed')confirmations.push(JSON.parse(options.body).properties)
       events.push({event,code,reason,duration_ms,attempts,automation,probe})
       if(event==='zp_reconnect')window.recovery=JSON.parse(options.body).properties
       if(event==='zp_lag')window.lag=JSON.parse(options.body).properties
@@ -68,6 +70,7 @@ async function outages(browser){
       readyState=1
       constructor(){sockets.push(this)}
       send(raw){
+        if(raw!=='ping')this.last=JSON.parse(raw)
         if(raw==='ping'&&this.reply){
           this.reply=false
           setTimeout(()=>this.onmessage({data:'pong'}),150)
@@ -121,6 +124,31 @@ async function outages(browser){
     duration_ms:3125,attempts:2,automation:'yes',probe:'yes'})
   await page.evaluate(()=>document.querySelector('#connection').click())
   await page.evaluate(()=>sockets[3].welcome('before'))
+  // A repeated echo, a peer with the same sequence and rejection must not
+  // increase the confirmed count or pass any message fields to analytics.
+  await page.evaluate(()=>{
+    const socket=sockets[3]
+    const submit=()=>{
+      document.querySelector('#speak').click()
+      const input=document.querySelector('#message')
+      input.value='private-draft'
+      input.form.requestSubmit()
+    }
+    const echo=(name,type='chat')=>socket.onmessage({data:JSON.stringify({...socket.last,name,type})})
+    submit()
+    echo('other')
+    if(confirmations.length)throw Error('counted peer')
+    echo('self')
+    echo('self')
+    submit()
+    echo('self','reject')
+    submit()
+    echo('self')
+  })
+  const confirmed=await page.evaluate(()=>confirmations)
+  assert.deepEqual(confirmed.map(p=>p.sequence),[1,2])
+  assert.ok(confirmed.every(p=>!('text' in p||'name' in p||'id' in p)))
+  assert.ok(!JSON.stringify(confirmed).includes('private-draft'))
   // A room reset closes all transports together. The first retry should be
   // staggered and the old socket must never take ownership back.
   await page.evaluate(()=>{

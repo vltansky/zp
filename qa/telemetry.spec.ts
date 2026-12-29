@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
+import {movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -251,4 +251,74 @@ test('a ping spanning the reporting boundary keeps its stall, a later ping start
   assert.equal(reports[0].browser_stalls,1)
   assert.equal(reports[1].stalled_pongs,1)
   assert.equal(reports[1].network_rtt_max_ms,20)
+})
+
+test('controlled travel survives street handoff without counting jumps or duplicating city movement',()=>{
+  const records:any[]=[]
+  const m=movementMeter((event,data)=>records.push({event,...data}))
+  m('street','drive',50)
+  m('street','walk',.1)
+  assert.equal(records.length,0)
+  m('street','walk',.2)
+  for(let i=0;i<9;i++)m('street','drive',1)
+  assert.equal(records.length,1)
+  m('city','drive',1)
+  m('city','drive',1)
+  assert.deepEqual(records,[{event:'zp_first_move',stage:'street',mode:'walk'},
+    {event:'zp_first_drive',stage:'city',mode:'drive'}])
+})
+
+test('city driving counts first movement and first drive once',()=>{
+  const records:string[]=[]
+  const sample=movementMeter(event=>records.push(event))
+  sample('city','drive',6)
+  sample('city','drive',5)
+  assert.deepEqual(records,['zp_first_move','zp_first_drive'])
+})
+
+test('events share a run and send only bounded asset, exposure and stage labels',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const events:any[]=[]
+  let visible!:(entries:object[])=>void
+  class IntersectionObserver{
+    constructor(fn:typeof visible){visible=fn}
+    observe(){}
+    unobserve(){}
+  }
+  const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),
+    location:new URL('https://vltansky.com/zp/'),navigator:{},URLSearchParams,crypto,performance,IntersectionObserver,
+    fetch:async(_:string,{body}:{body:string})=>events.push(JSON.parse(body))})
+  const target={id:'private'}
+  t.expose(target,'games')
+  t.ready()
+  visible([{target,intersectionRatio:.2}])
+  assert.equal(events.length,2)
+  visible([{target,intersectionRatio:1},{target,intersectionRatio:1}])
+  t.loading('street',5)
+  t.loading('street',50)
+  t.loading('city',1)
+  t.asset('map','timeout')
+  t.asset('map','timeout')
+  t.asset('texture')
+  t.confirmed()
+  t.confirmed()
+  assert.deepEqual(events.map(e=>e.event),['zp_open','zp_ready','zp_exposed','zp_stage','zp_stage','zp_asset_error','zp_asset_error','zp_chat_confirmed','zp_chat_confirmed'])
+  assert.ok(events.every(e=>e.properties.run===events[0].properties.run&&e.properties.coverage===1))
+  assert.deepEqual(events.slice(-2).map(e=>e.properties.sequence),[1,2])
+  assert.ok(!JSON.stringify(events).includes('private'))
+})
+
+test('the active minute spans checkpoints but excludes pause and idle',()=>{
+  const records:string[]=[]
+  const sample=meter(event=>records.push(event))
+  for(let i=0;i<100;i++)sample.frame(1,false,1,'walk')
+  for(let i=0;i<100;i++)sample.frame(1,true,0,'walk')
+  for(let i=0;i<59;i++)sample.frame(1,true,1,'walk')
+  sample.flush()
+  assert.ok(!records.includes('zp_active60'))
+  for(let i=0;i<65;i++)sample.frame(1,true,1,'drive')
+  assert.equal(records.filter(e=>e==='zp_active60').length,1)
 })

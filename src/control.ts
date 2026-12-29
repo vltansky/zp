@@ -1212,6 +1212,8 @@ export class Controls{
       afterDestination(home.p,settings,()=>{select(home);jump(home);went('go-home',home.id);this.mode();atlas.goal=undefined})
     }
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
+    for(const [id,name] of [['photo','photo'],['gamesBtn','games'],['gamesMenu','games'],['find','search'],
+      ['openSearch','search'],['radar','map'],['openMap','map']] as const)telemetry?.expose(el(id),name)
     el('photo').onclick=()=>{resume(false);this.photo.toggle()}
     const roomList=el('roomList'),roomNames=el('roomNames')
     window.addEventListener('wheel',e=>{
@@ -1649,6 +1651,8 @@ export class Controls{
           if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break
         }
       }
+      if(telemetry&&(f||(!p.drive&&s))&&!p.ride&&!p.trip&&!p.craft?.active&&!document.hidden)
+        telemetry.move('city',p.drive?'drive':'walk',Math.hypot(p.x-startX,p.z-startZ))
       p.swing?.rig.draw()
       coastSwings(dt)
     }
