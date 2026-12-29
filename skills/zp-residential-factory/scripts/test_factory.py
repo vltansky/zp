@@ -213,6 +213,49 @@ class Factory(unittest.TestCase):
         row, = compare(model, [observation("1", "1")])
         self.assertEqual(row["status"], "unscored")
 
+    def test_camera_angular_spans_and_blockers(self):
+        from sightlines import photo_rays, cells
+        from collections import defaultdict
+
+        target = [[-12, -10], [12, -10], [12, -11], [-12, -11]]
+        grid = defaultdict(dict)
+        # A narrow garage splits an otherwise uninterrupted frontage.
+        for i, ring in enumerate([target, [[-1, -4], [1, -4], [1, -5], [-1, -5]]], 1):
+            for cell in cells(ring):
+                grid[cell][i] = dict(id=i, p=ring)
+        sample = dict(way=1, reference="front", x=0, z=0, heading=360, hfov=90, samples=5)
+        row, = photo_rays([sample], {1: target}, grid)
+        self.assertEqual((row["axis_first"], row["axis_m"]), (2, 4))
+        self.assertEqual((row["target_samples"], row["first_samples"]), (5, 4))
+        self.assertEqual((row["spans"], row["blockers"]), ("0-1 3-4", "2=1"))
+        row, = photo_rays([dict(sample, heading=180)], {1: target}, grid)
+        self.assertIsNone(row["axis_first"])
+        self.assertEqual((row["spans"], row["first_samples"]), ("", 0))
+        for changes in [dict(samples=0), dict(heading="nan"), dict(hfov=180),
+                        dict(reference=" "), dict(way=2), dict(z=-10)]:
+            with self.assertRaises(ValueError):
+                list(photo_rays([dict(sample, **changes)], {1: target}, grid))
+        for bad in [[], [sample, sample]]:
+            with self.assertRaises(ValueError):
+                list(photo_rays(bad, {1: target}, grid))
+
+    def test_partial_window_counts_are_one_observation(self):
+        from compare_spacing import classify, parse_interval
+
+        def counts(value):
+            return parse_interval(value, 1, "photo")
+
+        rows = [dict(call_index=i, left_windows=i, right_windows=None if i == 2 else 1)
+                for i in range(4)]
+        self.assertEqual(classify(rows, dict(left_windows=counts("1-2"))), ("1 2", ""))
+        self.assertEqual(classify(rows, dict(left_windows=counts("1+"),
+                                             right_windows=counts("1-2"))), ("1 3", "2"))
+        self.assertEqual(classify(rows, dict(left_windows=counts("3+"),
+                                             right_windows=counts("2+"))), ("", ""))
+        for value in ("0+", "1++", "2-1", "-2", "3-", "2-3+", "1.2"):
+            with self.assertRaises(ValueError):
+                counts(value)
+
     def test_facade_patterns_preserve_winding_and_floor_count(self):
         from audit import pattern_rows
 

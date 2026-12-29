@@ -3,17 +3,32 @@
 import argparse
 import csv
 import json
+import re
 from pathlib import Path
 
 from audit import external, save_csv, spacing_rows
 
 
+def parse_interval(value, way, ref):
+    """An exact count, inclusive interval or lower bound, without enumeration."""
+    match = re.fullmatch(r"(\d+)(?:-(\d+)|(\+))?", value)
+    if match:
+        count, end, plus = match.groups()
+        low = int(count)
+        high = None if plus else int(end or count)
+        if (high is None and low > 0) or (high is not None and high >= low):
+            return low, high
+    raise ValueError(f"Invalid {value} for {way} {ref}")
+
+
 def classify(rows, expected):
     """Return compatible calls and calls we cannot exclude, in call order."""
+    bounds = {field: (v, v) if isinstance(v, int) else v for field, v in expected.items()}
     compatible, uncertain = [], []
     for row in rows:
-        pairs = [(row.get(field), value) for field, value in expected.items()]
-        if any(actual is not None and actual != value for actual, value in pairs):
+        pairs = [(row.get(field), value) for field, value in bounds.items()]
+        if any(actual is not None and (actual < low or (high is not None and actual > high))
+               for actual, (low, high) in pairs):
             continue
         group = uncertain if any(actual is None for actual, _ in pairs) else compatible
         group.append(str(row["call_index"]))
@@ -33,9 +48,7 @@ def compare(model, observations):
         for field in ("left_windows", "right_windows"):
             value = r[field].strip()
             if value not in ("", "?"):
-                if not value.isdecimal():
-                    raise ValueError(f"Invalid {field} for {way} {ref}")
-                expected[field] = int(value)
+                expected[field] = parse_interval(value, way, ref)
         calls = list(spacing_rows([buildings[way]]))
         matches, unknown = classify(calls, expected) if expected else ("", "")
         if not expected or not calls:

@@ -162,11 +162,82 @@ def joints(model, grid):
                         )))
 
 
+PHOTO_FIELDS = ("way", "reference", "x", "z", "heading", "hfov", "samples",
+                "axis_first", "axis_m", "target_samples", "first_samples",
+                "first_start", "first_end", "spans", "blockers")
+
+
+def photo_rays(cameras, rings, grid):
+    """Sample horizontal sightlines. No assumptions about heights or trees."""
+    seen = set()
+    for row in cameras:
+        way = int(row["way"])
+        ref = row["reference"].strip()
+        if way not in rings or not ref or (way, ref) in seen:
+            raise ValueError(f"Invalid or repeated observation: {way} {ref}")
+        seen.add((way, ref))
+        x, z, heading, hfov = (float(row[k]) for k in ("x", "z", "heading", "hfov"))
+        samples = int(row["samples"])
+        if not (0 < hfov < 180 and 0 < samples <= 4096 and
+                all(math.isfinite(v) for v in (x, z, heading))):
+            raise ValueError(f"Invalid camera: {way} {ref}")
+        origin = x, z
+        ring = rings[way]
+        if first_hit(origin, (1, 0), ring) == 0:
+            raise ValueError(f"Camera on or inside target: {way} {ref}")
+        # Only intervening footprints matter. Limit remote mismatches before
+        # enumerating grid cells to avoid work proportional to coordinate errors.
+        if min(math.dist(origin, p) for p in ring) > 1000:
+            raise ValueError(f"Check remote camera coordinates: {way} {ref}")
+        nearby = {}
+        for cell in cells([origin] + ring):
+            nearby.update(grid.get(cell, {}))
+        obstacles = [b for b in nearby.values() if b["id"] != way]
+
+        def trace(offset):
+            angle = math.radians(heading % 360) + math.atan(offset)
+            direction = math.sin(angle), -math.cos(angle)
+            distance = first_hit(origin, direction, ring)
+            if math.isinf(distance):
+                return None, None
+            best, owner = distance, way
+            for other in obstacles:
+                hit = first_hit(origin, direction, other["p"])
+                if hit < best - 1e-7:
+                    best, owner = hit, other["id"]
+            return owner, round(best, 3)
+
+        axis, distance = trace(0)
+        visible, blocked = [], Counter()
+        scale = math.tan(math.radians(hfov / 2))
+        spans = []
+        for i in range(samples):
+            owner, _ = trace(((2*i + 1)/samples - 1) * scale)
+            if owner == way:
+                if not visible or i > visible[-1] + 1:
+                    spans.append([i, i])
+                else:
+                    spans[-1][1] = i
+                visible.append(i)
+            elif owner is not None:
+                blocked[owner] += 1
+        yield dict(zip(PHOTO_FIELDS, (
+            way, ref, x, z, heading, hfov, samples, axis, distance,
+            len(visible) + sum(blocked.values()), len(visible),
+            visible[0] if visible else "", visible[-1] if visible else "",
+            " ".join(f"{a}-{b}" for a, b in spans),
+            " ".join(f"{k}={v}" for k, v in sorted(blocked.items())),
+        )))
+    if not seen:
+        raise ValueError("Empty camera file")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--photos", type=Path, help="Test an external camera CSV against packed walls")
     mode.add_argument("--joints", action="store_true",
                       help="List coincident boundaries with opposite interiors")
     mode.add_argument("--clearance", action="store_true",
@@ -180,9 +251,9 @@ def main():
     grid = defaultdict(dict)
     # World resolves duplicate shells and shared wings before rendering.
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
-    if args.clearance or args.joints:
+    if args.clearance or args.joints or args.photos:
         model = json.loads((args.run / "model.json").read_text())
-        if args.joints and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
+        if (args.joints or args.photos) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
             parser.error("Expected model and review from the same audit")
         if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
@@ -194,14 +265,19 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if args.joints:
+    if args.joints or args.photos:
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
             parser.error("Missing or ambiguous audit footprints in the current city")
         if any(b["p"] != rings[b["id"]] for b in matched):
             parser.error("Audit footprints differ from the current city")
-        save_csv(output, joints(model, grid), JOINT_FIELDS)
+        if args.photos:
+            with args.photos.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(photo_rays(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, PHOTO_FIELDS)
+        else:
+            save_csv(output, joints(model, grid), JOINT_FIELDS)
         return
     if args.clearance:
         save_csv(output, list(conflicts(model, grid)), CLEARANCE)
