@@ -241,30 +241,35 @@ CONTEXT_FIELDS = ("way", "reference", "start", "end", "first_ids", "status")
 CONTEXT_RANGE = 120
 
 
+def context_hit(way, origin, direction, rings, grid):
+    x, z = origin
+    end = x + CONTEXT_RANGE * direction[0], z + CONTEXT_RANGE * direction[1]
+    nearby = {}
+    for cell in cells([origin, end]):
+        nearby.update(grid.get(cell, {}))
+    hits = [(first_hit(origin, direction, b["p"]), b["id"]) for b in nearby.values()]
+    best = min((d for d, _ in hits), default=math.inf)
+    owners = sorted({owner for d, owner in hits if d <= CONTEXT_RANGE and d <= best + 1e-7})
+    if not owners:
+        status = "no hit in range"
+    elif best == 0:
+        status = "camera overlap"
+    elif len(owners) > 1:
+        status = "tie"
+    elif way in owners:
+        status = "target"
+    else:
+        status = "other audit" if owners[0] in rings else "other"
+    return " ".join(map(str, owners)), status, best
+
+
 def context_spans(cameras, rings, grid):
     """Find other facades even where a ray misses the queried building."""
     for way, ref, origin, heading, hfov, samples, _, _ in camera_scenes(cameras, rings, grid):
-        x, z = origin
         previous = None
         for i, direction in enumerate(sample_directions(heading, hfov, samples)):
-            end = x + CONTEXT_RANGE * direction[0], z + CONTEXT_RANGE * direction[1]
-            nearby = {}
-            for cell in cells([origin, end]):
-                nearby.update(grid.get(cell, {}))
-            hits = [(first_hit(origin, direction, b["p"]), b["id"]) for b in nearby.values()]
-            best = min((d for d, _ in hits), default=math.inf)
-            owners = sorted({owner for d, owner in hits if d <= CONTEXT_RANGE and d <= best + 1e-7})
-            if not owners:
-                status = "no hit in range"
-            elif best == 0:
-                status = "camera overlap"
-            elif len(owners) > 1:
-                status = "tie"
-            elif way in owners:
-                status = "target"
-            else:
-                status = "other audit" if owners[0] in rings else "other"
-            key = (" ".join(map(str, owners)), status)
+            ids, status, _ = context_hit(way, origin, direction, rings, grid)
+            key = ids, status
             if key != previous:
                 if previous is not None:
                     yield dict(zip(CONTEXT_FIELDS, (way, ref, start, i - 1, *previous)))
@@ -348,6 +353,37 @@ def mark_angles(row, hfov, samples):
     return min(angles) - yaw, max(angles) + yaw
 
 
+PIXEL_FIELDS = ("way", "reference", "column", "row", "first_ids", "status",
+                "distance_m", "edge", "from_start_m", "from_end_m")
+
+
+def pixel_hits(cameras, rings, grid):
+    """Trace an observed point at its actual image row, with pitch in degrees."""
+    rows = list(cameras)
+    for row, scene in zip(rows, camera_scenes(rows, rings, grid), strict=True):
+        way, ref, origin, heading, hfov, samples, ring, _ = scene
+        column, y = float(row["column"]), float(row["row"])
+        mark = dict(row, left=column, right=column, top=y, bottom=y,
+                    hfov_min=hfov, hfov_max=hfov, yaw_error=0)
+        offset, _ = mark_angles(mark, hfov, samples)
+        angle = math.radians(heading % 360 + offset)
+        direction = math.sin(angle), -math.cos(angle)
+        ids, status, distance = context_hit(way, origin, direction, rings, grid)
+        edge = start = end = ""
+        if status == "target":
+            point = tuple(a + distance * b for a, b in zip(origin, direction))
+            index = footprint_edge(ring, *point)
+            if index is None:
+                status = "ambiguous edge"
+            else:
+                edge = index
+                start = round(math.dist(point, ring[index]), 4)
+                end = round(math.dist(point, ring[(index + 1) % len(ring)]), 4)
+        yield dict(zip(PIXEL_FIELDS, (
+            way, ref, column, y, ids, status, round(distance, 4) if ids else "", edge, start, end,
+        )))
+
+
 def mark_error(delta, distance, angles):
     """Distance to the nearest allowed ray. Ignore obstructions and camera access."""
     lo, hi = angles
@@ -407,6 +443,7 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
     mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
     mode.add_argument("--marks", type=Path, help="Bound the pose correction for each bay and image mark")
     mode.add_argument("--project", type=Path, help="Project --bays traces into external camera views")
@@ -419,7 +456,7 @@ def main():
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
     check_joints = args.joints or args.near_joints
-    cameras = args.photos or args.project or args.context or args.marks
+    cameras = args.photos or args.project or args.context or args.marks or args.pixels
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the camera check")
@@ -455,6 +492,10 @@ def main():
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks)))
             save_csv(output, rows, MARK_FIELDS if args.marks else PROJECTION_FIELDS)
+        elif args.pixels:
+            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(pixel_hits(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, PIXEL_FIELDS)
         elif args.context:
             with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(context_spans(csv.DictReader(stream), rings, grid))

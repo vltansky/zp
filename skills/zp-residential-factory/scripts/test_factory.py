@@ -379,6 +379,41 @@ class Factory(unittest.TestCase):
         wall(8, -1, 1, 0)
         self.assertEqual(spans(), [(0, 4, "8", "camera overlap")])
 
+    def test_pixel_hits_respect_pitch_blockers_and_ambiguous_corners(self):
+        from sightlines import cells, pixel_hits
+        from collections import defaultdict
+
+        grid = defaultdict(dict)
+        def wall(owner, lo, hi, depth):
+            p = [[lo, -depth], [hi, -depth], [hi, -depth-1], [lo, -depth-1]]
+            for cell in cells(p):
+                grid[cell][owner] = dict(id=owner, p=p)
+            return p
+
+        rings = {1: wall(1, -4, 4, 10)}
+        pose = dict(way=1, reference="door", x=0, z=0, heading=0, hfov=90,
+                    samples=100, height=100, column=59.5, row=49.5, pitch=0)
+        def hit(**changes):
+            result, = pixel_hits([dict(pose, **changes)], rings, grid)
+            return result
+
+        self.assertEqual(hit()["edge"], 0)
+        self.assertEqual(hit()["from_start_m"], 6)
+        self.assertEqual(hit()["from_end_m"], 2)
+        self.assertEqual(hit(pitch=45, row=74.5)["from_start_m"], 5.8856)
+        corner = hit(column=69.5)
+        self.assertEqual((corner["status"], corner["edge"]), ("ambiguous edge", ""))
+        self.assertEqual(hit(heading=180)["distance_m"], "")
+        for bad in (dict(row=100), dict(column=-1), dict(pitch=90), dict(pitch=60, row=0)):
+            with self.assertRaises(ValueError):
+                hit(**bad)
+        wall(2, -4, 4, 10)
+        self.assertEqual(hit()["status"], "tie")
+        self.assertEqual(hit()["edge"], "")
+        wall(3, -1, 1, 3)
+        self.assertEqual(hit()["first_ids"], "3")
+        self.assertEqual(hit()["from_start_m"], "")
+
     def test_camera_angular_spans_and_blockers(self):
         from sightlines import photo_rays, cells
         from collections import defaultdict

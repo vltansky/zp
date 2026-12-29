@@ -318,6 +318,19 @@ the scene unknown. Confirm the address on the image before assigning
 features. Do not count the same frame under two search terms as two
 independent observations.
 
+Use `sightlines.py RUN OUTPUT.csv --pixels POINTS.csv` for a photographed
+door or other mark. Add `height,pitch,column,row` to the camera fields.
+Use the image width for `samples`, pitch in degrees positive up and
+zero-based pixel centres from the upper left. Give each tested point
+and pose its own reference per way. This assumes a rectilinear lens.
+The first footprint test uses the same 120 m range as `--context`.
+Only a unique target hit away from an ambiguous edge gets an edge
+index and distances to its two ends. Edge i runs from vertex i to the
+next vertex in model.json, wrapping at the end. Repeat with plausible
+lens, heading, position and mark errors. Agreement across variants of
+one photograph measures sensitivity only. Plan hits ignore elevation,
+trees and fences and do not establish what a door was used for.
+
 For an audit with `--bays` and wall_run, use the same camera CSV with
 `sightlines.py RUN OUTPUT.csv --project CAMERAS.csv`. One row per bay
 per camera keeps repeated slots on separate runs. The zero-based column
