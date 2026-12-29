@@ -737,3 +737,27 @@ Separate single-wall gains and losses from two-wall choices. Report
 withheld controls apart from the pilot, with disagreements and abstentions.
 Modern markers can be incomplete or share sources with the footprints.
 This test cannot date a door. Avoid placing a door beneath a roof stack.
+
+### Check for displaced columns across two schedules
+
+When the same provider publishes annual tables, retain the printed row
+number, original address including suffix and an ordered sequence of
+comparable numeric fields. Prepare one UTF-8 CSV per edition with columns
+`row,address,vector`, for example `37,"Example, 1-A",15 16 15 - 0 -`.
+Separate unsigned counts with spaces. Keep printed dashes distinct from
+zero. Omit unreadable rows without renumbering. Check that field order
+and units agree across editions and split tables with restarted numbering.
+
+```sh
+python3 -B "$S/scripts/check_sequences.py" "$W/earlier.csv" "$W/current.csv" "$W/flags.csv"
+```
+
+The screen requires four consecutive printed rows with at least three
+different vectors and a unique occurrence of that window in each edition.
+Increase `--width` to check sensitivity. Competing matches in either
+direction break the run. The offset is earlier minus current row number.
+Only nonzero offsets with enough consecutive matches appear in the output.
+A change in pagination, ordering, address spelling or coverage can produce
+a valid shift. Review both original pages and seek independent evidence
+before using a disputed total. Never transpose records automatically or
+treat unflagged records as verified. Utility counts do not measure doors.
