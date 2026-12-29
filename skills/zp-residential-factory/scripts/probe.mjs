@@ -7,6 +7,7 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+const bays=process.argv.includes('--bays')
 const fittings=process.argv.includes('--fittings')
 const slabs=process.argv.includes('--slabs')
 const openings=process.argv.includes('--openings')
@@ -56,6 +57,18 @@ const plugin={name:'measure',setup(bundle){
       const measure='globalThis.rec.service_runs.push([f.x,f.z,f.u,f.v,.12,w-.12,h,h+.061]);'
       source=source.replace(call,measure+'\n'+call)
     }
+    if(bays&&file==='facadeWalls.ts'){
+      const line=/^      const hasBalcony=archiveRear\?.*streetRow\?balconyBay\(streetRow,i,col\):dense\?i%3===1:i%4===1\)&&!door$/gm
+      if(source.match(line)?.length!==1)throw Error('Review changed balcony selection rule')
+      source=source.replace(line,`$&
+      globalThis.rec.bays.push({
+        shell_edge:edge,slot:i,slots:layout?.length??col,
+        x:f.x+x*f.u,z:f.z+x*f.v,span:bay,door:!!door,stair:!!stair,
+        ...(door?{entry_x:f.x+entryX*f.u,entry_z:f.z+entryX*f.v}:{}),
+        rule:archiveRear?'archive':dovzhenkoRear?'dovzhenko':streetRow?'street':dense?'third':'fourth',
+        selected:!!hasBalcony
+      });`)
+    }
     if(openings&&file==='facadeWalls.ts'){
       const call='        opening(f,x,sill,width,wh,windowSeed,'
       if(source.split(call).length!==2) throw Error('Review changed opening hook')
@@ -98,6 +111,7 @@ function render(b){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
+    ...(bays?{bays:[]}:{}),
     ...(fittings?{fitting_sites:[]}:{}),
     ...(slabs?{slabs:[],contacts:[]}:{}),
     ...(openings?{opening_sites:[],service_runs:[],leaves:[]}:{}),
@@ -115,6 +129,11 @@ for(const b of w.city.buildings){
   const {mesh,rec}=render(b)
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
+  if(bays&&rec.bays.some(({shell_edge,slot,slots,x,z,span,door,entry_x,entry_z})=>
+    ![shell_edge,slot,slots,x,z,span].every(Number.isFinite)||span<=0||slot<0||slot>=slots||
+    (door&&![entry_x,entry_z].every(Number.isFinite)))){
+    throw Error('Invalid facade bay measurement for '+b.id)
+  }
   if(fittings&&rec.fitting_sites.some(([u,v,x,z,y,width,enclosed])=>
     ![u,v,x,z,y,width].every(Number.isFinite)||width<=0||typeof enclosed!=='boolean')){
     throw Error('Invalid generic balcony measurement for '+b.id)

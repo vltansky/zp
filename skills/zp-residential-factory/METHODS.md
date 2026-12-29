@@ -38,6 +38,29 @@ python3 skills/zp-residential-factory/scripts/compare_spacing.py /tmp/run /tmp/o
 
 Use an audit run with `--openings`. The comparison tests every standard entry on the building against the known sides. A conflicting known side eliminates that call. A missing model value on a required side leaves the call unresolved unless another side excludes it. Compatible calls may include more than one wall. A row is different only if every call is excluded. Observations without a readable side or buildings with no standard entries are unscored. A compatible call cannot establish the wall or prove a historical match. Repeated auction lots often reuse the same photographs. Check the image paths and file hashes before counting independent references.
 
+### Trace balcony selection
+
+Add `--bays` to audit.py to write bays.csv independently of `--openings`.
+Each row records one slot that reached the balcony decision. Porch skips
+can leave gaps. Read the zero-based slot along the generated shell edge
+(`shell_edge`) and use `edge` for the nearest original footprint edge.
+The slot centre x,z and span are in metres. A door may be offset from that
+centre. Use entry_x and entry_z to join to a unique standard entrance
+call at the exact position (call_index, blank if missing or ambiguous).
+The door and stair flags describe planning before drawing. Multiple
+shell edges can share a footprint edge and restart slot numbering.
+
+For ordinary walls the third and fourth rules target index 1 modulo 3 or 4.
+Street and archive rules have separate layouts. The dovzhenko wall uses a
+separate per-floor decision after hasBalcony. The rule identifies the
+pattern available even when a guard excludes a slot. Use `selected` for
+the actual hasBalcony decision and `apartment_calls` for the number of
+apartment balconies drawn at that exact x,z within the building, across
+floors. Check for repeated centres before summing. This excludes generic
+fittings. Compare with spacing.csv to distinguish a repeated slot pattern
+from measured window counts. A pattern alone cannot establish the real
+stair layout.
+
 ### Trace yard furniture to walks
 
 Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.

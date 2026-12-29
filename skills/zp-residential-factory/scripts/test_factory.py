@@ -179,6 +179,23 @@ class Factory(unittest.TestCase):
         row, = compare(model, [observation("1", "1")])
         self.assertEqual(row["status"], "unscored")
 
+    def test_bay_trace_separates_selection_and_rendered_calls(self):
+        from audit import bay_rows
+
+        b = dict(id=8, p=[[0, 0], [10, 0], [10, 7], [0, 7]],
+                 sides=[[1, 0, 3.8, 0], [1, 0, 3, 7], [1, 0, 3, 7]],
+                 bays=[dict(x=3, z=0, selected=True),
+                       dict(x=3.1, z=0, selected=True, entry_x=3.8, entry_z=0),
+                       dict(x=3, z=7, selected=False, entry_x=3, entry_z=7)],
+                 balcony_sites=[[1, 0, 3, 0, 3, False], [1, 0, 3, 0, 6, True]])
+        rows = list(bay_rows([b]))
+        self.assertEqual([r["edge"] for r in rows], [0, 0, 2])
+        self.assertEqual([r["apartment_calls"] for r in rows], [2, 0, 0])
+        self.assertEqual([r["call_index"] for r in rows], [None, 0, None])
+        self.assertEqual([r["selected"] for r in rows], [True, True, False])
+        with self.assertRaises(KeyError):
+            list(bay_rows([dict(id=8, balcony_sites=[])]))
+
     def test_spacing(self):
         from audit import spacing_rows
         ring = [[0, 0], [20, 0], [20, 6], [0, 6]]

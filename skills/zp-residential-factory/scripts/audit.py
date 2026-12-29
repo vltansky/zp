@@ -149,6 +149,28 @@ SPACING_FIELDS = (
 )
 
 
+BAY_FIELDS = (
+    "way", "edge", "shell_edge", "slot", "slots", "x", "z", "span", "door", "stair",
+    "entry_x", "entry_z", "call_index", "rule", "selected", "apartment_calls",
+)
+
+
+def bay_rows(model):
+    for b in model:
+        # Keep exact world positions. Nearby stacks can belong to different walls.
+        calls = {}
+        for _, _, x, z, *_ in b["balcony_sites"]:
+            calls[x, z] = calls.get((x, z), 0) + 1
+        entries = {}
+        for i, (_, _, x, z) in enumerate(b["sides"]):
+            entries[x, z] = i if (x, z) not in entries else None
+        for slot in b["bays"]:
+            x, z = slot["x"], slot["z"]
+            yield dict(way=b["id"], edge=footprint_edge(b["p"], x, z),
+                       call_index=entries.get((slot.get("entry_x"), slot.get("entry_z"))),
+                       **slot, apartment_calls=calls.get((x, z), 0))
+
+
 def spacing_rows(model):
     """Compare the second floor on either side of each standard entrance."""
     for building in model:
@@ -244,6 +266,7 @@ def run():
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
+    parser.add_argument("--bays", action="store_true", help="Trace balcony selection by facade slot")
     parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
     parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
     parser.add_argument("--yards", action="store_true", help="Trace yard furniture to entrance walks")
@@ -264,6 +287,8 @@ def run():
         command.append("--openings")
     if args.yards:
         command.append("--yards")
+    if args.bays:
+        command.append("--bays")
     if args.fittings:
         command.append("--fittings")
     if args.slabs:
@@ -361,6 +386,8 @@ def run():
         save_csv(out / "thresholds.csv", threshold_rows(model), THRESHOLD_FIELDS)
         save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
+    if args.bays:
+        save_csv(out / "bays.csv", bay_rows(model), BAY_FIELDS)
     if args.fittings:
         save_csv(out / "balcony-paths.csv", balcony_rows(model), BALCONY_FIELDS)
     if args.slabs:
