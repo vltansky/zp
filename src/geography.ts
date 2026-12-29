@@ -95,7 +95,7 @@ import {addSobornyiCourts} from './sobornyiCourts.ts'
 import {lassaliaRoads} from './lassaliaCourt.ts'
 import {pavedParking,parkingCandidates,carBlocked,type ParkedCar} from './parking.ts'
 import {isReleased} from './looseCars.ts'
-import {bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
+import {alignArchWalk,bridgeApproaches,indexBridges,joinCableBridgeDeck,modernBridgeIds,underDeck,type RiverBridge} from './bridgePlan.ts'
 import {liftRoadOverpasses,loopCut,profileHeight,stairFloor,type DeckProfile} from './roadOverpasses.ts'
 import {liftRailOverpasses,railElevation,type RailApproach} from './railOverpasses.ts'
 import {guidePiers,lockBlocked,lockBridges,lockFloor,lockGrade} from './lockPlan.ts'
@@ -350,6 +350,7 @@ export class World {
       if(changes)roads.forEach((r,i)=>{if(r!==original[i])changes.push([i,r.p])})
     }
     curveDamRoads(roads)
+    alignArchWalk(roads)
     roundArterials(roads,city)
     city={...city,buildings,roads,items:eraItems(cafeItems(city.items,buildings),buildings)}
     city=addMetalYardsCorners(addMetalYards15sv(addYard149(city)))

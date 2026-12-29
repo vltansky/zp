@@ -1,3 +1,4 @@
+import {trimmedWalk} from './bridgePlan.ts'
 import {nearBalka} from './labourParkPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import {isParkWalk} from './parkWalks.ts'
@@ -105,9 +106,13 @@ export function streetFittings(w:World,c:Cell){
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
     // Keep the established spacing on long walks. On a short residential
     // link use one midpoint measured along the whole way, never per segment.
-    const step=short?total:48+r.id%21,phase=short?total/2:12+r.id%16
-    for(let n=Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-7,start+len);n++){
-      const t=phase+n*step-start,seed=r.id<0?-r.id+n*31:r.id+n,px=a[0]+u*t,pz=a[1]+v*t
+    const trim=trimmedWalk.get(r)??0
+    const step=short?total:48+r.id%21,phase=short?total/2:12+r.id%16-trim
+    // A shortened first station may lie behind the new head of the path.
+    for(let n=trim&&start===0?0:Math.max(0,Math.ceil((start-phase)/step));phase+n*step<Math.min(total-7,start+len);n++){
+      const t=trim&&n===0?Math.max(4,phase)-start:phase+n*step-start
+      if(trim&&(t<0||t>=len))continue
+      const seed=r.id<0?-r.id+n*31:r.id+n,px=a[0]+u*t,pz=a[1]+v*t
       const residential=c.walls.some(b=>b.type==='apartments'&&b.p.some((q,i)=>
         distance([px,pz],nearest(px,pz,q,b.p[(i+1)%b.p.length]))<22))
       if(short&&!residential)continue

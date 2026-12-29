@@ -6,8 +6,10 @@ export const underDeck=2.5
 
 // OSM has separate ways for the footpath and upper tracks. Only the road
 // owns the physical deck. Span lengths are historical, offsets are estimates.
+const archTaper={start:29,end:25}
+const arch={id:31099264,ways:[553319425],first:62,span:205,count:1,centre:-2.65,half:10,curb:6.85}
 const profiles=[
-  {id:31099264,ways:[553319425],first:62,span:205,count:1,centre:-2.65,half:10,curb:6.85},
+  arch,
   {id:57016216,ways:[28655485,782623318],first:47,span:140,count:4,centre:0,half:5.74,curb:3.51},
   {id:29499474,ways:[29499427,782612208],first:54,span:228,count:1,centre:0,half:5.74,curb:3.36},
 ]
@@ -35,7 +37,7 @@ export class RiverBridge{
   offset(s:number){
     // The island approach is centred on its four-lane street. Ease the
     // displaced sidewalk survey back to the road axis before the joint.
-    return this.profile.centre*Math.max(0,Math.min(1,s/29,(this.length-s)/25))
+    return this.profile.centre*Math.max(0,Math.min(1,s/archTaper.start,(this.length-s)/archTaper.end))
   }
   pos(s:number,t:number,h=0):XYZ{
     const i=this.segments.findIndex(l=>s<=l.end),last=this.segments.length-1
@@ -90,6 +92,41 @@ export class RiverBridge{
     return Math.abs(side-3.98)<(portal?.54:.34)+r&&
       (portal||Math.abs(s-first-Math.round((s-first)/bay)*bay)<.39+r)
   }
+}
+
+export const trimmedWalk=new WeakMap<Road,number>()
+
+// The mapped Arch Bridge sidewalk starts 19 m past the abutment, outside
+// the rail. Its asphalt approach continues onto the bank under the deck.
+// Match the modelled walk to the deck bends and both ends of the offset
+// taper. Leave the source points and the onward island path intact.
+export function alignArchWalk(roads:Road[]){
+  const span=roads.find(r=>r.id===arch.id)
+  if(!span)return
+  const i=roads.findIndex(r=>r.id===arch.ways[0]),j=roads.findIndex(r=>r.id===426007142)
+  if(i<0||j<0)return
+  const walk=roads[i],approach=roads[j]
+  const [x,z]=walk.p[0]
+  if(approach.p[0][0]!==x||approach.p[0][1]!==z)return
+  const [u,v]=approach.p[1]
+  const length=Math.hypot(u-x,v-z)
+  if(length<40)return
+  const deck=new RiverBridge(arch,span,[0,0],[])
+  const t=-(arch.curb+arch.half)/2
+  const stations=[0,archTaper.start,...deck.segments.slice(1).map(e=>e.start),deck.length-archTaper.end,deck.length]
+  const p=stations.reverse().map((s):Point=>{
+    const [a,,b]=deck.pos(s,t)
+    return [a,b]
+  })
+  p.push(span.p[0])
+  roads[i]={...walk,p}
+  // Return to the surveyed path within 12 m of the abutment. Measure the
+  // cut so that fittings farther down the island keep their stations.
+  const reach=Math.hypot(p[0][0]-x,p[0][1]-z)+12
+  const knot:Point=[x+(u-x)*reach/length,z+(v-z)*reach/length]
+  const link={...approach,p:[p[0],knot,...approach.p.slice(1)]}
+  trimmedWalk.set(link,reach-Math.hypot(knot[0]-p[0][0],knot[1]-p[0][1]))
+  roads[j]=link
 }
 
 // Painted railings of the Arch Bridge and the DniproHES road, 2016 street

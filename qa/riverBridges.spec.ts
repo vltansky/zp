@@ -8,6 +8,8 @@ import {modernPlans,modernSilhouette} from '../src/modernSpanPlan.ts'
 import {damSilhouette,spillwayFace} from '../src/damSilhouette.ts'
 import {spillwaySections,spillwayWay} from '../src/dniproHesPlan.ts'
 import {skylineVisible,spanDetail,spanSilhouette} from '../src/spanSilhouette.ts'
+import {streetFittings} from '../src/streetFittings.ts'
+import {distance,nearest} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
@@ -311,4 +313,44 @@ test('each distant bay receives light from its downstream side along the curve',
     }
   }
   assert.ok(facing.getX(0)<-.9&&facing.getY(vertex-1)>.9)
+})
+
+test('a separately mapped sidewalk joins the shared deck, clear of the railing in both directions',()=>{
+  const sidewalks=w.city.roads.filter(r=>r.bridge&&r.type==='footway'&&w.riverBridges.has(r.id))
+  assert.deepEqual(sidewalks.map(r=>r.id),[553319425])
+  const walker=new Player(w)
+  for(const r of sidewalks){
+    const run=w.riverBridges.get(r.id)!
+    const approach=w.city.roads.find(o=>!o.bridge&&o.type==='footway'&&
+      o.p.some(([x,z])=>x===r.p[0][0]&&z===r.p[0][1]))
+    assert.equal(approach?.id,426007142)
+    const path=[approach!.p[1],...r.p]
+    for(const line of [path,path.slice().reverse()]){
+      walker.y=w.ground(...line[0])
+      for(let i=1;i<line.length;i++){
+        const [a,b]=line[i-1],[c,d]=line[i],steps=Math.ceil(Math.hypot(c-a,d-b)/.15)
+        for(let j=1;j<=steps;j++){
+          const x=a+(c-a)*j/steps,z=b+(d-b)*j/steps
+          const h=w.ground(x,z,walker.y),{s,t}=run.locate(x,z)
+          assert.ok(Math.abs(h-walker.y)<.32,`step ${i} at ${s},${t}`)
+          walker.y=h
+          assert.ok(!w.wet(x,z,h)&&walker.free(x,z,false),`walk at ${s},${t}`)
+          if(s>.1&&s<run.length-.1){
+            assert.ok(Math.abs(t)>run.profile.curb&&Math.abs(t)<run.profile.half-.5)
+            assert.ok(Math.abs(h-run.top(s)-.145)<.03)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('a shorter bridge approach does not restart bench spacing across the island',()=>{
+  const walk=w.city.roads.find(r=>r.id===426007142)!
+  // The first seat follows the realigned path. The next one stays beyond the first bend.
+  for(const [seed,x,z] of [[426007142,-3521.686,-1168.403],[426007143,-3511.296,-1117.659]]){
+    const seat=streetFittings(w,w.near(x,z)).find(f=>f.kind==='seat'&&f.seed===seed)
+    assert.ok(seat&&Math.hypot(seat.x-x,seat.z-z)<.01,String(seed))
+    assert.ok(walk.p.slice(1).every((b,i)=>distance([x,z],nearest(x,z,walk.p[i],b))>walk.w/2+1))
+  }
 })
