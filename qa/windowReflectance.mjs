@@ -11,6 +11,10 @@ await withBrowser(async browser=>{
     const p=gl.createProgram()
     for(const [kind,text] of [[gl.VERTEX_SHADER,'void main(){gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.;}'],
       [gl.FRAGMENT_SHADER,`uniform samplerCube laneSky,yardSky,frontSky,streetSky,lastSky;
+      #define USE_ENVMAP
+      vec3 radiance=vec3(1.);
+      struct ReflectedLight { vec3 indirectSpecular; };
+      ReflectedLight reflectedLight=ReflectedLight(vec3(0.));
       uniform vec3 cameraPosition;
       uniform float paneCoverage,light;
       uniform vec2 vMapUv;
@@ -42,10 +46,10 @@ await withBrowser(async browser=>{
     gl.bindTexture(gl.TEXTURE_CUBE_MAP,gl.createTexture())
     for(let i=0;i<6;i++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))
     gl.viewport(0,0,1,1)
-    function sample(angle,mask=1,led=0,shop=0){
+    function sample(angle,mask=1,led=0,shop=0,range=1){
       const a=angle*Math.PI/180
       const u=n=>gl.getUniformLocation(p,n)
-      gl.uniform3f(u('cameraPosition'),Math.sin(a),0,Math.cos(a))
+      gl.uniform3f(u('cameraPosition'),range*Math.sin(a),0,range*Math.cos(a))
       gl.uniform1f(u('paneCoverage'),mask)
       gl.uniform1f(u('light'),led)
       gl.uniform2f(u('vMapUv'),shop?2+30+30*256:.1,.5)
@@ -55,13 +59,15 @@ await withBrowser(async browser=>{
       if(gl.getError())throw Error('readback failed')
       return [...rgba]
     }
-    return {angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1)}
+    return {angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1),distant:sample(0,1,0,0,80)}
   },{windowLight,projection,windowDressing,hoursShader})
   console.log(values)
   assert.equal(values.frame[1],0)
+  assert.ok(values.distant[1]>30)
   assert.ok(Math.abs(values.emission[1]-values.angle[0][1]-64)<2)
-  assert.ok(Math.abs(values.shop[1]-29)<2)
-  assert.ok(Math.abs(values.angle[0][1]-36)<2)
+  assert.ok(Math.abs(values.shop[1]-45)<2)
+  assert.ok(Math.abs(values.angle[0][1]-58)<2)
+  assert.ok(Math.abs(values.angle[3][1]-77)<2)
   assert.ok(values.angle.at(-1)[1]>245)
   for(let i=1;i<values.angle.length;i++)assert.ok(values.angle[i][1]>=values.angle[i-1][1])
 })

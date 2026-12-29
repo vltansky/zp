@@ -8,7 +8,9 @@ export const windowLight=`
   // The texture footprint follows the whole bay. A long lens can fill the
   // screen with a distant facade just as a close camera can.
   vec2 footprint=fwidth(vMapUv)*vec2(512.,256.);
-  float frontReflectance=.115;
+  // Use the same coated surface for street captures and distant sky.
+  const float paneF0=.07;
+  float frontReflectance=.18;
   if(vMapUv.x>2.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
     float level=clamp(log2(max(1.,max(footprint.x,footprint.y)*.91)),0.,4.);
@@ -126,11 +128,10 @@ export const windowLight=`
     }
     // The probe already includes weather and sky. Only displace unlit
     // colour, with a stronger reflection at grazing incidence.
-    // Approximate double glazing as four air/glass interfaces. With
-    // incoherent returns, R(n)=n*R/(1+(n-1)*R). Schlick F0 for n=1.5
-    // is .04, so a frontal view admits more of the interior than before.
+    // Four interfaces in double glazing give R(n)=n*R/(1+(n-1)*R).
+    // With the coating this reflects about 23% at normal incidence.
     float edge2=edge*edge;
-    float surfaceR=.04+.96*edge2*edge2*edge;
+    float surfaceR=mix(paneF0,1.,edge2*edge2*edge);
     float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,edge2*edge2):4.*surfaceR/(1.+3.*surfaceR);
     // The outer surface is neutral. The light returning through the
     // glass carries a subtle green cast that disappears at grazing angles.

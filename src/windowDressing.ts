@@ -126,7 +126,7 @@ export const skyInGlass=`
     float sky=smoothstep(-.9,.9,there.y-roofs);
     float edge=1.-clamp(dot(toEye,N),0.,1.);
     float edge2=edge*edge;
-    float surfaceR=.04+.96*edge2*edge2*edge;
+    float surfaceR=mix(paneF0,1.,edge2*edge2*edge);
     float fresnel=4.*surfaceR/(1.+3.*surfaceR);
     // The lookup is blurred. Break it into bright cloud and deep blue.
     float cloud=.5+.5*sin(at.x*.027+2.*sin(at.y*.021+there.y*.05));

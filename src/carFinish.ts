@@ -448,7 +448,7 @@ export function reflectCars(probe:Probe){
         // Fresh, clean enamel mirrors the street crisply; film and chalk blur
         // and dull it. The horizon and occlusion fades still apply below.
         float fresh=(1.-worn)*(1.-grime);
-        float paintGloss=${aged?'.08':'mix(.1,.18,fresh)'}+.13*edge+.4*fresnel;
+        float paintGloss=${aged?'.115':'mix(.14,.26,fresh)'}+.17*edge+.4*fresnel;
         // Keep the cabin visible head-on and cap the grazing reflection.
         float glassGloss=.18+.71*fresnel;
         float gloss=mix(paintGloss,glassGloss,windowMask)*(1.-grime)*mix(1.,.75,worn);
