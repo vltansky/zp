@@ -306,6 +306,17 @@ field of view to a vertical one using the requested aspect ratio.
 python3 -B skills/zp-residential-factory/scripts/capture.py RUN CAMERAS.csv NEW_DIRECTORY
 ```
 
+Use the same footprint options as in the photo check. With a context
+audit, `--rendered` checks camera placement against restored inventory
+outlines. Add `--neighbours` to accept unique building IDs beyond that
+inventory, for example a sign across the street. This changes pose
+validation only. Verify the first visible building in the sightline CSV
+before assigning a photo to an address.
+
+```sh
+python3 -B skills/zp-residential-factory/scripts/capture.py RUN CAMERAS.csv NEW_DIRECTORY --rendered --neighbours
+```
+
 Use `--chromium PATH` for an installed Chromium executable. The script
 opens the existing standalone build in QA mode, sets clear daylight and
 hides UI controls for the screenshot. It writes numbered game PNGs and

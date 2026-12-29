@@ -7,7 +7,20 @@ from pathlib import Path
 import subprocess
 
 from audit import ROOT, SKILL, external
-from sightlines import camera_scenes
+from sightlines import camera_scenes, neighbour_rings, rendered_scene
+
+
+def capture_rings(run, *, rendered=False, neighbours=False):
+    if neighbours and not rendered:
+        raise ValueError("--neighbours requires --rendered")
+    model = json.loads((run / "model.json").read_text())
+    if not rendered:
+        return {b["id"]: b["p"] for b in model}
+    snapshot = run / "context.json"
+    if not snapshot.is_file():
+        raise ValueError("--rendered requires an audit with --context")
+    buildings, rings = rendered_scene(model, json.loads(snapshot.read_text()))
+    return neighbour_rings(buildings) if neighbours else rings
 
 
 def poses(cameras, rings):
@@ -31,10 +44,14 @@ def main():
     parser.add_argument("--chromium", type=Path)
     parser.add_argument("--no-traffic", action="store_true",
                         help="Use the game traffic-off setting to inspect an obscured view")
+    parser.add_argument("--rendered", action="store_true", help="Validate poses on render rings from a context audit")
+    parser.add_argument("--neighbours", action="store_true", help="Allow unique targets outside the rendered inventory")
     args = parser.parse_args()
     out = external(args.output)
-    model = json.loads((args.run / "model.json").read_text())
-    rings = {b["id"]: b["p"] for b in model}
+    try:
+        rings = capture_rings(args.run, rendered=args.rendered, neighbours=args.neighbours)
+    except ValueError as exc:
+        parser.error(str(exc))
     with args.cameras.open(encoding="utf-8-sig", newline="") as stream:
         requests = list(poses(list(csv.DictReader(stream)), rings))
     out.mkdir(parents=True)

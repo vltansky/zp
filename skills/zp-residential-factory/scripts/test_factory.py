@@ -334,6 +334,40 @@ class Factory(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mark_angles(dict(box, **bad), 90, 100)
 
+    def test_capture_matches_rendered_and_neighbour_targets(self):
+        import json
+        from capture import capture_rings, poses
+
+        clipped = [[1, 1], [3, 1], [3, 3], [1, 3]]
+        full = [[-1, -1], [3, -1], [3, 3], [-1, 3]]
+        row = dict(way=1, reference="end", x=0, z=0, heading=45, hfov=90,
+                   samples=500, height=240, pitch=10)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "model.json").write_text(json.dumps([dict(id=1, p=clipped)]))
+            self.assertEqual(len(list(poses([row], capture_rings(run)))), 1)
+            with self.assertRaisesRegex(ValueError, "--context"):
+                capture_rings(run, rendered=True)
+            with self.assertRaisesRegex(ValueError, "--rendered"):
+                capture_rings(run, neighbours=True)
+            restored = dict(id=1, p=full, layer="restored")
+            other = dict(id=2, p=clipped, layer="city")
+            duplicate = dict(other, id=3)
+            snap = dict(buildings=[restored, other, duplicate, duplicate],
+                        restored=[dict(restored, clipped=clipped)])
+            (run / "context.json").write_text(json.dumps(snap))
+            rings = capture_rings(run, rendered=True)
+            self.assertEqual(rings, {1: full})
+            with self.assertRaisesRegex(ValueError, "inside"):
+                list(poses([row], rings))
+            expanded = capture_rings(run, rendered=True, neighbours=True)
+            self.assertEqual(expanded, {1: full, 2: clipped})
+            self.assertEqual(len(list(poses([dict(row, way=2)], expanded))), 1)
+            snap["restored"] = []
+            (run / "context.json").write_text(json.dumps(snap))
+            with self.assertRaisesRegex(ValueError, "Unverified"):
+                capture_rings(run, rendered=True, neighbours=True)
+
     def test_photo_capture_uses_vertical_fov_and_opaque_keys(self):
         from capture import poses
         import math
