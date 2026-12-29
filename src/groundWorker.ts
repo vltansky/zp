@@ -1,3 +1,4 @@
+import {quietGrid} from './yardFluff.ts'
 import {applyDistrict,type DistrictRows} from './districtPacks.ts'
 import {groundCache} from './groundCache.ts'
 import {uploadSize} from './plantingPixels.ts'
@@ -22,6 +23,8 @@ export type GroundData={
   position:TypedArray
   normal:TypedArray
   pool:TypedArray
+  // How little traffic sweeps each vertex, for the fluff on the ground.
+  quiet?:Uint8Array<ArrayBuffer>
   skyLoss?:TypedArray
 }
 export type GroundJob={i:number;j:number;lod:0|1|2;architecture?:0|1|2;id:number;textureSize?:number}
@@ -100,9 +103,10 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     // each house instead of asphalt, paving and grass.
     const mask=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none'})
     image.width=image.height=0
+    const quiet=quietGrid(world,i,j)
     const result:GroundData={buildings,street,planting,mask,wear,
-      position:position.array,normal:normal.array,pool:pool.array,skyLoss}
-    transfer.push(result.mask,position.array.buffer,normal.array.buffer,pool.array.buffer)
+      position:position.array,normal:normal.array,pool:pool.array,skyLoss,quiet}
+    transfer.push(result.mask,quiet.buffer,position.array.buffer,normal.array.buffer,pool.array.buffer)
     slot?.write({result,transfer})
     self.postMessage({id,result},{transfer})
   }catch(error){self.postMessage({error:String(error)})}

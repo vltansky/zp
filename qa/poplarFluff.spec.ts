@@ -1,7 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import type {Cell} from '../src/geography.ts'
+import {size,type Cell,type Edge,type World} from '../src/geography.ts'
 import {banksOf,calm,poplarPlan,wake} from '../src/poplarPlan.ts'
+import {quietGrid} from '../src/yardFluff.ts'
+import {terrainStep} from '../src/lawnField.ts'
 
 test('a near street publishes repeatable deposits on the road side of both kerbs',()=>{
   function build(){
@@ -55,4 +57,14 @@ test('traffic keeps main streets almost clear and leaves quiet streets as they w
   assert.ok(middle.length>quiet.length*.35&&middle.length<quiet.length*.65)
   const places=new Set(quiet.map(b=>b.x))
   assert.ok(main.every(b=>places.has(b.x)))
+})
+
+test('fluff lies in the yards, thins beside a busy road and joins across cells',()=>{
+  const edge={a:[-40,40],b:[size+40,40],r:{w:14,type:'primary'}} as unknown as Edge
+  const w={at:()=>({edges:[edge]})} as unknown as World
+  const n=size/terrainStep+1,left=quietGrid(w,0,0),right=quietGrid(w,1,0)
+  const at=(g:Uint8Array,x:number,z:number)=>g[Math.round(z/terrainStep)*n+Math.round(x/terrainStep)]
+  assert.ok(at(left,40,40)<40)
+  assert.equal(at(left,40,100),255)
+  for(let v=0;v<n;v++)assert.equal(left[v*n+n-1],right[v*n])
 })
