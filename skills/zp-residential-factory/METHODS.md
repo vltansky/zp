@@ -257,3 +257,19 @@ Check annexes separately and use --fittings when measuring generic balconies.
 Run `python3 -B skills/zp-residential-factory/scripts/sightlines.py RUN OUTPUT.csv --photos CAMERAS.csv`. Use a fresh output file. Supply one row per view with `way,reference,x,z,heading,hfov,samples`. Keep references unique per way. Use city coordinates in metres, compass degrees clockwise from north, horizontal field of view in degrees between 0 and 180 exclusive, and 1–4096 samples. The camera must be outside the target and within 1 km of a target vertex. Preserve the source, date precision and calibration assumptions in your external ledger. Keep alternative headings from one panorama in a single observation group for any accuracy measurement.
 
 The test casts rays through evenly spaced sample centres on a horizontal perspective plane. The central axis is tested separately. If it crosses the target, axis_first and axis_m identify the first footprint along it and the distance in metres. Otherwise both are blank. target_samples counts rays reaching the target before considering blockers. first_samples counts those with no earlier footprint. spans lists contiguous ranges of those samples, zero-based and inclusive. blockers lists intervening IDs and counts. Equal-distance hits are retained as candidates. Treat the spans as a geometric screen only. Elevation, pitch, panorama projection, vegetation, vehicles, temporary structures and pose errors can all change what appears in the image. A blocked ground-level ray can still show upper floors.
+
+For an audit with `--bays` and wall_run, use the same camera CSV with
+`sightlines.py RUN OUTPUT.csv --project CAMERAS.csv`. One row per bay
+per camera keeps repeated slots on separate runs. The zero-based column
+has its origin at the centre of the first sample. Use the preview width
+for samples. Repeat at several horizontal fields of view using distinct
+reference names. Compare observed positions with this range before
+attempting to match a doorway, landing window or balcony stack.
+
+The ray terminates at the generated bay centre on the footprint, even
+for a projecting balcony or recessed door. A candidate has a clear
+horizontal segment. A self hit reaches the target's nearer wall first.
+Blocked means another footprint wins and outside is beyond the field.
+Unmatched means the ray did not meet the expected wall at that range.
+Retain unresolved cases. A projected column cannot establish camera
+calibration, visibility through trees, historical use or completeness.

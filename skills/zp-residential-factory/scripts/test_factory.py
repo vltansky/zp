@@ -213,6 +213,33 @@ class Factory(unittest.TestCase):
         row, = compare(model, [observation("1", "1")])
         self.assertEqual(row["status"], "unscored")
 
+    def test_projection_preserves_hidden_bays_and_stack_counts(self):
+        from sightlines import project_bays, cells
+        from collections import defaultdict
+
+        ring = [[-14, -10], [14, -10], [14, -12], [-14, -12]]
+        garage = [[-1, -4], [1, -4], [1, -5], [-1, -5]]
+        grid = defaultdict(dict)
+        for cell in cells(garage):
+            grid[cell][2] = dict(id=2, p=garage)
+        points = [(0, -10), (5, -10), (-6, -12), (12, -10)]
+        slots = [dict(x=x, z=z, wall_run=i, slot=0, door=i == 0, stair=i == 0)
+                 for i, (x, z) in enumerate(points)]
+        b = dict(id=1, p=ring, bays=slots, sides=[], balcony_sites=[[0, 0, 5, -10]] * 3)
+        pose = dict(way=1, reference="x", x=0, z=0, heading=360, hfov=90, samples=500)
+        rows = list(project_bays([pose], [b], grid))
+        self.assertEqual([r["status"] for r in rows], ["blocked", "candidate", "self", "outside"])
+        self.assertEqual([r["blocker"] for r in rows], [2, None, 1, None])
+        self.assertEqual([r["column"] for r in rows], [249.5, 374.5, 124.5, None])
+        self.assertEqual(rows[1]["apartment_calls"], 3)
+        self.assertTrue(rows[0]["door"])
+        self.assertEqual(rows[2]["edge"], 2)
+        self.assertEqual(rows[2]["wall_run"], 2)
+        self.assertTrue(all(r["status"] == "outside" for r in
+                            project_bays([dict(pose, heading=180)], [b], grid)))
+        with self.assertRaises(ValueError):
+            list(project_bays([pose], [dict(b, bays=[])], grid))
+
     def test_camera_angular_spans_and_blockers(self):
         from sightlines import photo_rays, cells
         from collections import defaultdict

@@ -6,7 +6,7 @@ import math
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
-from audit import ROOT, SKILL, external, footprint_edge, save_csv
+from audit import ROOT, SKILL, external, footprint_edge, save_csv, bay_rows
 
 DISTANCES = (36, 31, 27, 23, 20, 17, 14)
 
@@ -167,8 +167,8 @@ PHOTO_FIELDS = ("way", "reference", "x", "z", "heading", "hfov", "samples",
                 "first_start", "first_end", "spans", "blockers")
 
 
-def photo_rays(cameras, rings, grid):
-    """Sample horizontal sightlines. No assumptions about heights or trees."""
+def camera_scenes(cameras, rings, grid):
+    """Validate external poses and bound the footprint search."""
     seen = set()
     for row in cameras:
         way = int(row["way"])
@@ -194,17 +194,31 @@ def photo_rays(cameras, rings, grid):
             nearby.update(grid.get(cell, {}))
         obstacles = [b for b in nearby.values() if b["id"] != way]
 
+        yield way, ref, origin, heading, hfov, samples, ring, obstacles
+    if not seen:
+        raise ValueError("Empty camera file")
+
+
+def nearest_hit(origin, direction, way, distance, obstacles):
+    best, owner = distance, way
+    for other in obstacles:
+        hit = first_hit(origin, direction, other["p"])
+        if hit < best - 1e-7:
+            best, owner = hit, other["id"]
+    return owner, best
+
+
+def photo_rays(cameras, rings, grid):
+    """Sample horizontal sightlines. No assumptions about heights or trees."""
+    for way, ref, origin, heading, hfov, samples, ring, obstacles in camera_scenes(cameras, rings, grid):
+        x, z = origin
         def trace(offset):
             angle = math.radians(heading % 360) + math.atan(offset)
             direction = math.sin(angle), -math.cos(angle)
             distance = first_hit(origin, direction, ring)
             if math.isinf(distance):
                 return None, None
-            best, owner = distance, way
-            for other in obstacles:
-                hit = first_hit(origin, direction, other["p"])
-                if hit < best - 1e-7:
-                    best, owner = hit, other["id"]
+            owner, best = nearest_hit(origin, direction, way, distance, obstacles)
             return owner, round(best, 3)
 
         axis, distance = trace(0)
@@ -228,8 +242,47 @@ def photo_rays(cameras, rings, grid):
             " ".join(f"{a}-{b}" for a, b in spans),
             " ".join(f"{k}={v}" for k, v in sorted(blocked.items())),
         )))
-    if not seen:
-        raise ValueError("Empty camera file")
+
+
+PROJECTION_FIELDS = ("way", "reference", "wall_run", "slot", "edge", "door", "stair",
+                     "apartment_calls", "bearing", "range_m", "column", "status", "blocker")
+
+
+def project_bays(cameras, model, grid):
+    """Project every traced bay centre. Retain occluded and out-of-frame slots."""
+    rings = {b["id"]: b["p"] for b in model}
+    bays = defaultdict(list)
+    for slot in bay_rows(model):
+        bays[slot["way"]].append(slot)
+    for way, ref, origin, heading, hfov, samples, ring, obstacles in camera_scenes(cameras, rings, grid):
+        if not bays[way]:
+            raise ValueError(f"No bay trace for {way}")
+        scale = math.tan(math.radians(hfov / 2))
+        for bay in bays[way]:
+            x, z = bay["x"], bay["z"]
+            dx, dz = x - origin[0], z - origin[1]
+            distance = math.hypot(dx, dz)
+            bearing = math.degrees(math.atan2(dx, -dz)) % 360
+            delta = (bearing - heading % 360 + 180) % 360 - 180
+            column, blocker, status = None, None, "outside"
+            if abs(delta) <= hfov / 2:
+                column = round(samples * (1 + math.tan(math.radians(delta)) / scale) / 2 - .5, 3)
+                direction = dx / distance, dz / distance
+                target = first_hit(origin, direction, ring)
+                owner, hit = nearest_hit(origin, direction, way, target, obstacles)
+                if owner != way:
+                    status, blocker = "blocked", owner
+                elif hit < distance - 1e-6:
+                    status, blocker = "self", way
+                elif abs(hit - distance) <= 1e-6:
+                    status = "candidate"
+                else:
+                    status = "unmatched"
+            yield dict(zip(PROJECTION_FIELDS, (
+                way, ref, bay["wall_run"], bay["slot"], bay["edge"],
+                bay["door"], bay["stair"], bay["apartment_calls"],
+                round(bearing, 5), round(distance, 3), column, status, blocker,
+            )))
 
 
 def main():
@@ -237,12 +290,14 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--project", type=Path, help="Project --bays traces into external camera views")
     mode.add_argument("--photos", type=Path, help="Test an external camera CSV against packed walls")
     mode.add_argument("--joints", action="store_true",
                       help="List coincident boundaries with opposite interiors")
     mode.add_argument("--clearance", action="store_true",
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
+    cameras = args.photos or args.project
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the camera check")
@@ -251,9 +306,9 @@ def main():
     grid = defaultdict(dict)
     # World resolves duplicate shells and shared wings before rendering.
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--outlines"]
-    if args.clearance or args.joints or args.photos:
+    if args.clearance or args.joints or cameras:
         model = json.loads((args.run / "model.json").read_text())
-        if (args.joints or args.photos) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
+        if (args.joints or cameras) and (not model or Counter(b["id"] for b in model) != Counter(ids.values())):
             parser.error("Expected model and review from the same audit")
         if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
@@ -265,15 +320,21 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if args.joints or args.photos:
+    if args.joints or cameras:
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
             parser.error("Missing or ambiguous audit footprints in the current city")
         if any(b["p"] != rings[b["id"]] for b in matched):
             parser.error("Audit footprints differ from the current city")
-        if args.photos:
-            with args.photos.open(encoding="utf-8-sig", newline="") as stream:
+        if args.project:
+            if any("bays" not in b or any("wall_run" not in r for r in b["bays"]) for b in model):
+                parser.error("--project requires an audit with --bays and wall_run")
+            with cameras.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(project_bays(csv.DictReader(stream), model, grid))
+            save_csv(output, rows, PROJECTION_FIELDS)
+        elif args.photos:
+            with cameras.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(photo_rays(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, PHOTO_FIELDS)
         else:
