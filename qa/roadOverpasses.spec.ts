@@ -68,6 +68,27 @@ for(const key of ['97232881/88536883','28655213/161909861'])test('the street bel
   assert.ok(p.free(c.x,c.z,true,0))
 })
 
+test('running up the bank below a service bridge never lifts the walker onto the road',()=>{
+  const r=w.city.roads.find(r=>r.id===759611110)!
+  const [a,b]=r.p,len=distance(a,b),u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
+  // Cross the last rise in the bank 18 m along the span, as in roam under.
+  const x=a[0]+18*u,z=a[1]+18*v,half=r.w/2+9
+  const p=new Player(w)
+  p.drive=false;p.x=x+v*half;p.z=z-u*half;p.yaw=Math.atan2(-v,-u)
+  p.y=w.height(p.x,p.z)
+  const deck=w.ground(x,z)
+  assert.ok(deck-w.height(x,z)>4.5)
+  assert.equal(w.ground(x,z,deck),deck)
+  assert.equal(w.ground(x,z,deck,true),deck)
+  const across=()=>(p.x-x)*-v+(p.z-z)*u
+  for(let i=0;i<180&&across()<half-1;i++){
+    const y=p.y
+    p.tick(1/30,1,0,true,false,false)
+    assert.ok(p.y-y<=1,'lifted by '+(p.y-y)+' m at '+[p.x,p.z])
+  }
+  assert.ok(across()>=half-1,'walked through to the far bank')
+})
+
 test('deck traffic and street traffic do not block each other',()=>{
   const c=crossings().find(c=>c.key==='97232881/88536883')!
   const deck=[...w.bridges.keys()].find(r=>r.id===97232881)!

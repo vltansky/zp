@@ -910,7 +910,11 @@ export class World {
       // An actor moving below a raised deck keeps the street level. Without
       // a previous height (placement, probes) the top surface still wins.
       if(previous!==undefined&&previous<deck-underDeck)continue
-      y=Math.max(y,base+(deck-base)*weight)
+      const surface=base+(deck-base)*weight
+      // A steep bank can rise inside the under-deck margin in one stride.
+      // Only step onto a road within walking reach, including its blended edge.
+      if(!driving&&previous!==undefined&&surface>previous+.6&&isDrive(e.r))continue
+      y=Math.max(y,surface)
     }
     const piers=cell.piers
     if(piers){
