@@ -326,6 +326,13 @@ class Batch {
     if(this.rooms)g.setAttribute('aperture',new T.BufferAttribute(this.rooms.pack(this.positions.length/3),3))
     g.setIndex(this.indices)
     g.computeVertexNormals()
+    if(this.rooms){
+      // Every glass bay shares one attribute format, including worker pages.
+      // Signed normalized shorts halve the upload with < 0.000016 error per axis.
+      const src=g.attributes.normal.array,packed=new Int16Array(src.length)
+      for(let i=0;i<src.length;i++)packed[i]=Math.round(src[i]*32767)
+      g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
+    }
     const uv=maps?.coordinates.get(this)
     let material=this.material
     if(uv&&maps&&material instanceof T.MeshStandardMaterial){

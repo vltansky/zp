@@ -91,3 +91,16 @@ test('generic fronts gain signs in the shared batches, photographed and unknown 
     assert.equal(Math.floor(glass.uvs[1]),interiors.indexOf('bank'))
   }
 })
+
+test('glass normals fit six bytes per vertex without moving oblique reflections',async()=>{
+  const {batches,Group}=await importSource(`
+    export {batches} from './src/masonry.ts'
+    export {Group} from 'three'`)
+  const {glass}=batches(),group=new Group()
+  for(const [x,y,z] of [[0,0,0],[3,0,4],[3,2,4],[0,2,0]])glass.vertex(x,y,z,0xffffff,0,0)
+  glass.quad()
+  glass.add(group,false)
+  const n=group.children[0].geometry.attributes.normal
+  assert.equal(n.array.byteLength,n.count*6)
+  assert.ok(Math.abs(n.getX(0)+.8)<.00002&&Math.abs(n.getZ(0)-.6)<.00002)
+})
