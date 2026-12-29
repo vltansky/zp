@@ -1,3 +1,4 @@
+import {ownSnow} from './snowCover.ts'
 import * as T from 'three'
 import {damp,texture,time,waterWaves} from './surface.ts'
 import {nightPower} from './lampGlow.ts'
@@ -237,7 +238,7 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       vec2 runoff=vec2(dot(vDamPos.xz,vec2(.057,-.043)),y*.006);
       float stain=texture2D(map,runoff).r;
       float mineralTone=texture2D(map,runoff*vec2(.28,2.6)+.34).g;
-      float streakSeed=1.7-3.1*stain-.55*mineralTone;
+      float streakSeed=2.33-3.4*stain-.66*mineralTone;
       float streak=smoothstep(.42,1.24,streakSeed)*(1.-horiz);
       // Dark wet splash & algae band near downstream and upstream waterlines.
       float wetLow=1.-smoothstep(${(tailwater+.3).toFixed(1)},${(tailwater+5.6).toFixed(1)},y);
@@ -249,7 +250,10 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       // Bright neutral base so vertexColors or instanceColor apply exact local tint cleanly.
       weathered=mix(vec3(.82,.81,.79),weathered*1.38,.56);
       weathered*=mix(.77,1.13,smoothstep(.06,.58,mineralTone));
-      weathered*=1.-.14*lift*(1.-horiz)-.28*streak-.14*(1.-horiz);
+      weathered*=1.-.16*lift*(1.-horiz)-.39*streak-.11*(1.-horiz);
+      // Runoff cuts unevenly through the old mineral line above the splash zone.
+      float tide=1.-smoothstep(.14,.45,abs(y-${(tailwater+3.1).toFixed(1)}+.83*stain));
+      weathered+=vec3(.105,.101,.083)*tide*(1.-streak);
       weathered=mix(weathered,weathered*vec3(.31,.42,.39),wet*.93);
       diffuseColor.rgb=weathered;
     `).replace('#include <roughnessmap_fragment>',`
@@ -314,6 +318,8 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
     roughness:.67,transparent:true,depthWrite:false,side:T.DoubleSide,
   })
   m.forceSinglePass=true
+  // Active discharge carries foam, never settled snow.
+  ownSnow(m)
   m.customProgramCacheKey=()=>'dniprohes-spill-'+kind
   m.onBeforeCompile=shader=>{
     shader.uniforms.uTime=time
@@ -338,11 +344,14 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
       ${kind==='cascade'?`
         vec2 jetUV=vec2(u*1.6+dot(spillXZ,vec2(.031,.019)),v*.53-uTime*.38);
         float strands=texture2D(spillWaves,jetUV+eddy*.067).r*2.-1.;
-        froth=clamp(.47+.31*strands+.39*froth+.19*eddy.y,0.,1.);
+        // The transparent crest entrains air on the way down. The
+        // broken roller at the foot carries the opaque foam downstream.
+        float air=smoothstep(.04,.83,v+.18*eddy.x);
+        froth=smoothstep(.09,.86,.07+.41*strands+.43*froth+.36*air+.25*eddy.y);
         float jet=smoothstep(.0,.12,rim+.14*eddy.y+.07*fine.x)*smoothstep(.0,.06,v);
         float impact=smoothstep(.52,.8,v);
         float tail=1.-smoothstep(.78,.98,v+.09*eddy.x);
-        diffuseColor.rgb=mix(vec3(.045,.145,.18),vec3(.89,.97,1.),.13+.68*froth+.18*impact);
+        diffuseColor.rgb=mix(vec3(.018,.072,.091),vec3(.89,.97,1.),.04+.77*froth+.18*impact);
         diffuseColor.a=jet*tail*(.84+.16*froth);
       `:`
         float feather=smoothstep(0.,.09,rim+.05*eddy.x)*smoothstep(0.,.08,v);
@@ -356,13 +365,13 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
         float plume=1.-smoothstep(.18,.98,v+.42*eddy.y+.19*fine.x);
         float boil=smoothstep(.04,.96,.28*froth+.58*curl+.46*plumeCore-.46*travel);
         diffuseColor.rgb=mix(vec3(.023,.18,.20),vec3(.86,.96,1.),boil);
-        diffuseColor.a=feather*plume*(.23+.72*boil)*(.38+.62*plumeCore)*(1.-smoothstep(.72,1.,v));
+        diffuseColor.a=feather*plume*(.39+.61*boil)*(.57+.43*plumeCore)*(1.-smoothstep(.72,1.,v));
         // Raised spray shares the wake batch. Its V starts at two so the
         // translucent upper edge never joins the downstream foam.
         if(v>=2.){
           float height=v-2.;
           diffuseColor.rgb=vec3(.81,.91,.98);
-          diffuseColor.a=feather*(.36+.44*froth)*(.31+.69*plumeCore)*(1.-smoothstep(.0,.91,height+.58*eddy.y+.24*curl+.12*fine.x));
+          diffuseColor.a=feather*(.51+.47*froth)*(.54+.46*plumeCore)*(1.-smoothstep(.0,.91,height+.58*eddy.y+.24*curl+.12*fine.x));
         }
       `}
     `)

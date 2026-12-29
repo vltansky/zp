@@ -1,3 +1,4 @@
+import {mirrorStrip} from '../src/spillwayReflection.ts'
 import {packedWorld} from './packedWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -203,5 +204,20 @@ test('forebay opens gradually without narrowing either sidewalk',()=>{
       previous=width
     }
     assert.ok(Math.abs(previous-6.7)<.01)
+  }
+})
+
+test('reflected bays share their edges and face the downstream pool',()=>{
+  const run=w.damCrossings.get(spillwayWay)!,sections=spillwaySections(run)
+  const {xyz,idx,flow,outward}=mirrorStrip(run,sections,14.5)
+  assert.equal(idx.length,(sections.length-1)*6)
+  assert.equal(flow.filter(Boolean).length,7*4)
+  for(let i=0;i<sections.length-1;i++){
+    const offset=i*12
+    if(i)assert.deepEqual(xyz.slice(offset-6,offset),xyz.slice(offset,offset+6))
+    const [x,,z]=run.pos(sections[i].s,0)
+    assert.ok((xyz[offset]-x)*outward[i*8]+(xyz[offset+2]-z)*outward[i*8+1]>0)
+    assert.equal(xyz[offset+1],14.5)
+    assert.ok(xyz[offset+4]>14.5)
   }
 })

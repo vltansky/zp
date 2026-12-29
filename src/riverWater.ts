@@ -117,31 +117,52 @@ float bankReflection(vec2 direction,float rise){
   return smoothstep(0.,.016,ridge)*(1.-smoothstep(ridge-.018,ridge+.018,rise));
 }
 
+// Interpolated wind field breaks long sinusoidal bands without additional
+// samplers on the terrain shader, which is already at the mobile limit.
+float riverGust(vec2 p){
+  vec2 cell=floor(p),t=fract(p);
+  t=t*t*(3.-2.*t);
+  vec4 k=dot(cell,vec2(.1031,.11369))+vec4(0.,.1031,.11369,.21679);
+  k=fract(k);
+  k*=k+33.33;
+  k=fract(k*(k+k));
+  return mix(mix(k.x,k.y,t.x),mix(k.z,k.w,t.x),t.y);
+}
 vec3 riverWater(vec2 p,float d,float seconds,float altitude){
   // On a grazing view, an axis aligned with the wind can remain sharp
   // for kilometres. Filter both swells by the full world-space footprint.
-  vec2 shear=sin(vec2(dot(p,vec2(.26,.17)),dot(p,vec2(-.19,.34)))+seconds*vec2(.42,-.37));
-  vec2 phase=vec2(dot(p,vec2(.38,1.72))+seconds,dot(p,vec2(1.19,-.64))-.79*seconds);
   float footprint=max(length(dFdx(p)),length(dFdy(p)));
-  float band=1.-smoothstep(.35,2.45,footprint);
-  float wave=dot(sin(phase+shear*2.35),vec2(.005,.004))*band;
+  // Long gusts survive the horizon filter. Distort the short waves in
+  // world space so crossing trains never lock into a regular lattice.
+  vec2 drift=p+seconds*vec2(.56,-.27);
+  vec2 curl=sin(drift*.023+sin(drift.yx*.013)*2.7);
+  vec2 gust=sin(drift*vec2(.038,.061)+curl.yx*3.1);
+  float patchWind=riverGust(drift*.016+curl*.26);
+  float rough=.28+.51*patchWind+.18*curl.x*gust.y+.13*gust.x;
+  vec2 q=p+gust*4.+curl*9.;
+  vec2 shear=sin(vec2(dot(q,vec2(.26,.17)),dot(q,vec2(-.19,.34)))+seconds*vec2(.42,-.37));
+  vec2 phase=vec2(dot(q,vec2(.38,1.72))+seconds,dot(q,vec2(1.19,-.64))-.79*seconds);
+  float band=1.-smoothstep(.42,3.2,footprint);
+  float wide=1.-smoothstep(1.2,6.5,footprint);
+  float wave=dot(sin(phase+shear*2.35),vec2(.006,.004))*band*rough;
   float rise=(cameraPosition.y-altitude)/max(d,1.);
   vec2 toCam=cameraPosition.xz-p;
   vec3 viewVec=vec3(toCam.x,cameraPosition.y-altitude,toCam.y);
   vec3 viewDir=viewVec/max(length(viewVec),.001);
-  vec3 n=normalize(vec3(shear.x*band*.065+wave*3.2,1.,shear.y*band*.065-wave*2.6));
+  vec3 n=normalize(vec3(shear.x*wide*rough*.059+wave*3.2,1.,shear.y*wide*rough*.059-wave*2.6));
   float fresnel=schlickFresnel(dot(n,viewDir));
   vec3 reflected=reflect(-viewDir,n);
   // Deep Dnipro body at steep angles blending via Schlick Fresnel into sky reflection at grazing views.
-  vec3 deepBody=vec3(.048,.105,.142);
-  vec3 skyRefl=mix(vec3(.16,.265,.37),vec3(.24,.325,.41),smoothstep(320.,1850.,d));
+  vec3 deepBody=vec3(.012,.054,.067);
+  vec3 skyRefl=mix(vec3(.066,.142,.216),vec3(.19,.285,.39),smoothstep(320.,1850.,d));
   // Sunset follows the solar azimuth. Facing away leaves a cool sky.
   float warmth=riverSunColor.w*smoothstep(-.55,.95,dot(reflected,riverSun.xyz));
   skyRefl=mix(skyRefl,vec3(.34,.255,.195),warmth*.72);
-  vec3 surface=mix(deepBody,skyRefl,.34+.66*fresnel);
+  vec3 surface=mix(deepBody,skyRefl,.18+.82*fresnel);
+  surface*=.77+.41*patchWind+.065*wide*shear.x*gust.y;
   float bank=bankReflection(p-cameraPosition.xz,rise+wave*5.);
   vec3 glitter=sunGlitter(reflected,fresnel,bank)*(1.+.9*riverSunColor.w);
-  return mix(surface,vec3(.069,.106,.103),bank*.82)+wave*1.55+glitter;
+  return mix(surface,vec3(.022,.048,.054),bank*.89)+wave*1.55+glitter;
 }
 vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   color*=mix(.065,1.,daylight)*(1.-.37*rain);

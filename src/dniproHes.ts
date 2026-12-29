@@ -1,3 +1,4 @@
+import {spillwayMirror} from './spillwayMirror.ts'
 import * as T from 'three'
 import type {XYZ} from './bridgePlan.ts'
 import {approachPiers,damRailPaint,damRailInset,damWalkRise,eastPowerhouseId,forebayPavement,forebayWay,lockWay,spillwayFlow,spillwaySections,spillwayWay,type DamCrossing} from './dniproHesPlan.ts'
@@ -104,22 +105,27 @@ function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tai
     [2.6,45.8,0],
     [-2.5,41.2,.16],
     [-7.4,37.8,.30],
-    [toe*.77-.4,24.4,.58],
+    [toe*.48-4.2,32.8,.42],
+    [toe*.77-1.3,24.4,.58],
+    [toe*.92-1.7,19.6,.69],
     [toe-.6,tailwater+1.4,.78],
-    [toe-16,tailwater+.13,1.0],
+    [toe-6,tailwater+3.1,.84],
+    [toe-11,tailwater+1.05,.92],
+    [toe-19,tailwater+.13,1.0],
   ]
   const pos:number[]=[],uv:number[]=[],idx:number[]=[]
-  const cols=9
+  const cols=21
   for(let j=0;j<profile.length;j++){
     const [t,y,vc]=profile[j]
     for(let k=0;k<cols;k++){
       // The sheet accelerates down the face and spreads across the toe.
       // Derive each lip from its station so adjacent gates do not pulse in sync.
       const uf=k/(cols-1),impact=Math.max(0,(vc-.45)/.55)
-      const s=sCenter+(uf-.5)*width*(1+.46*impact)
+      const s=sCenter+(uf-.5)*width*(1+.68*impact*impact)
       const curl=Math.sin(uf*17+sCenter)*Math.sin(uf*8+sCenter*.17)
       const [x,,z]=run.pos(s,t-impact*(2.6+2.2*curl),0)
-      pos.push(x,y+impact*(1-vc)*2.8*curl,z)
+      const roller=Math.sin(uf*39+vc*23+sCenter*.29)*Math.sin(uf*13+vc*7)
+      pos.push(x,y+impact*(1-vc)*(5.6*curl+6.4*roller),z)
       uv.push(uf,vc)
       if(j>0&&k>0){
         const q=j*cols+k
@@ -347,6 +353,7 @@ function buildSpillway(
   const sections=spillwaySections(run)
   const tailwater=w.city.river?.levels[0]??14.5
   const headwater=w.city.river?.levels[1]??48.5
+  group.add(spillwayMirror(run,sections,tailwater))
   const crestHeight=42.25
   const profile=(section:typeof sections[number])=>{
     const {s,toe,head}=section,deck=run.top(s)

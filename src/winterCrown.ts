@@ -33,10 +33,29 @@ export function growCrown(species:number,twigs=1500){
     const p=nodes.at(-1)!
     put(p.x+(r()-.5)*.006+(.5-p.x)*.08,p.y+step,nodes.length-1)
   }
-  const goals=Array.from({length:twigs},()=>{
-    const t=r()**.82,v=shape.bottom+height*(.04+.955*t),side=shape.at(v),s=r()<.5?-1:1
-    const wide=(s<0?side.left:side.right)*.98,out=Math.sqrt(r())
-    return {x:.5+s*wide*out,y:v,far:out*wide+.35*t+.12*r()}
+  // Allocate twig tips to lateral sprays instead of filling the whole
+  // card. Alternating leaders keep distinct gaps even in the small mips.
+  const sprays=Array.from({length:column?18:24},(_,i)=>{
+    const t=.13+.79*(i+r())/(column?18:24)
+    const end=column?.86:1.-.58*Math.max(0,(t-.65)/.35)
+    return {t,side:i%2?1:-1,out:end*(.46+.51*r()),spread:.08+.14*r()}
+  })
+  const goals=Array.from({length:twigs},(_,i)=>{
+    // Solitary leaders soften the forks between sprays, especially on
+    // foreshortened cards viewed from above.
+    if(i%4===0){
+      const t=.08+.91*r(),v=shape.bottom+height*t,side=shape.at(v)
+      const sign=r()<.5?-1:1,dx=(sign<0?side.left:side.right)*Math.sqrt(r())*.94
+      return {x:.5+sign*dx,y:v,far:dx+.35*t+.12*r()}
+    }
+    const spray=sprays[Math.floor(i*.75)%sprays.length]
+    const angle=r()*Math.PI*2,reach=Math.sqrt(r())
+    const along=reach*Math.cos(angle),across=reach*Math.sin(angle)
+    const t=Math.max(.04,Math.min(.992,spray.t+.095*along+.046*across))
+    const v=shape.bottom+height*t,side=shape.at(v)
+    const out=Math.max(.025,Math.min(.982,spray.out+spray.spread*across+.09*along))
+    const wide=spray.side<0?side.left:side.right
+    return {x:.5+spray.side*wide*out,y:v,far:out*wide+.35*t+.12*r()}
   }).sort((a,b)=>a.far-b.far)
   for(const goal of goals){
     let best=0,least=Infinity
@@ -70,7 +89,7 @@ const css=(hex:number,light:number)=>`rgb(${[16,8,0].map(s=>Math.min(255,Math.ro
 /** Draw into a canvas whose y axis already points up, `size` pixels wide. */
 function drawCrown(g:Pen,size:number,species:number){
   const nodes=growCrown(species),r=random(77+species),heaviest=nodes[0].load
-  const wide=(load:number)=>Math.max(1.15,size*.034*(load/heaviest)**.52)
+  const wide=(load:number)=>Math.max(1.15,size*.031*(load/heaviest)**.54)
   g.lineCap='round';g.lineJoin='round'
   // Thin wood first, so the boughs lie over their twigs.
   const order=nodes.map((_,i)=>i).slice(1).sort((a,b)=>nodes[a].load-nodes[b].load)

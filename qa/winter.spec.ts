@@ -54,9 +54,14 @@ test('winter opens at dusk in falling snow and the December day is short',()=>{
 })
 
 test('bare crowns are full trees that fit their picture',()=>{
-  for(const species of [0,1,2,3]){
-    const crown=growCrown(species,500)
-    assert.ok(JSON.stringify(crown).length>5000,`species ${species}`)
+  for(const species of [0,1,2,3,5,6,7,8,9,10,11]){
+    const crown=growCrown(species)
+    assert.ok(crown.length>300,`species ${species}`)
+    assert.deepEqual(crown,growCrown(species))
+    for(const [i,node] of crown.entries()){
+      assert.ok(node.x>=0&&node.x<=1&&node.y>=0&&node.y<=1)
+      assert.ok(node.parent<i&&node.load>0)
+    }
   }
 })
 
