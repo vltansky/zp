@@ -8,6 +8,19 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_camera_candidates_use_resolved_extent_and_exclude_self(self):
+        from views import bounds, nearby
+
+        target = dict(id=1, p=[[-10, -5], [10, -5], [10, 5], [-10, 5]])
+        wall = dict(id=2, p=[[-150, 10], [150, 10], [150, 12], [-150, 12]])
+        far = dict(id=3, p=[[-1, 51], [1, 51], [1, 55]])
+        view = next(cameras(target))
+        index = list(bounds([target, wall, far]))
+        near = nearby(index, 1, view)
+        self.assertEqual(near, [wall["p"]])
+        self.assertFalse(stand(view, near)["open"])
+        self.assertTrue(stand(view, nearby(list(bounds([target, far])), 1, view))["open"])
+
     def test_frontage_map_and_calls_are_independent(self):
         from audit import frontage_rows
 

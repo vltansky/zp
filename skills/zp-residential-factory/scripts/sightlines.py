@@ -434,8 +434,8 @@ def main():
             parser.error("Expected model and review from the same audit")
         if args.clearance and (not model or any("opening_sites" not in b for b in model)):
             parser.error("--clearance requires an audit with --openings")
-        if (args.run / "yards.csv").exists():
-            command.append("--yards")
+    if (args.run / "yards.csv").exists() or (args.run / "slabs.csv").exists():
+        command.append("--yards")
     buildings = json.loads(subprocess.check_output(
         command, cwd=ROOT, input=json.dumps(list(ids.values())), text=True
     ))

@@ -8,7 +8,7 @@ import math
 import subprocess
 from pathlib import Path
 from collections import Counter
-from views import key, cameras, stand
+from views import bounds, nearby, key, cameras, stand
 from score import alternatives, counts, labels, review
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -400,7 +400,7 @@ def run():
         if args.labels[0].samefile(args.labels[1]):
             parser.error("Supply independent reviews")
         first, second = (labels(p, expected) for p in args.labels)
-    command = ["node", str(SKILL / "scripts/probe.mjs")]
+    command = ["node", str(SKILL / "scripts/probe.mjs"), "--with-outlines"]
     if args.openings:
         command.append("--openings")
     if args.yards:
@@ -413,7 +413,7 @@ def run():
         command.append("--fittings")
     if args.slabs:
         command.append("--slabs")
-    model = json.loads(
+    result = json.loads(
         subprocess.check_output(
             command,
             cwd=ROOT,
@@ -421,15 +421,12 @@ def run():
             text=True,
         )
     )
+    model = result["model"]
     if [b["id"] for b in model] != list(frozen):
         raise ValueError("Inventory drift")
     rows = []
     views = []
-    rings = [
-        (o["id"], o["p"])
-        for o in json.loads((ROOT / "data/city.json").read_text())["buildings"]
-        if len(o["p"]) > 2
-    ]
+    rings = list(bounds(result["rings"]))
     for b in model:
         way = b["id"]
         k = key(way)
@@ -439,13 +436,7 @@ def run():
             both = list(cameras(b))
             v = both[0]
             a, c = counts(b, v)
-            near = [
-                r
-                for i, r in rings
-                if i != way
-                and min(abs(x - v["x"]) for x, _ in r) < 120
-                and min(abs(y - v["y"]) for _, y in r) < 120
-            ]
+            near = nearby(rings, way, v)
             views.extend(stand(c, near) for c in both)
             status = review(a, c, first[k], second[k])
         except ValueError as error:

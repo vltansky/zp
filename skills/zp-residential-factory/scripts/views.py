@@ -60,6 +60,26 @@ def _inside(p, ring):
     return hit
 
 
+REACHES = (36, 30, 24, 42, 50, 18)
+
+
+def bounds(outlines):
+    """Index the resolved World once, including long walls with distant corners."""
+    for b in outlines:
+        if len(b["p"]) >= 3:
+            x, y = zip(*b["p"])
+            yield b["id"], min(x), max(x), min(y), max(y), b["p"]
+
+
+def nearby(index, way, view):
+    x, y = view["x"], view["y"]
+    r = max(REACHES)
+    return [
+        ring for i, left, right, top, bottom, ring in index
+        if i != way and left <= x + r and right >= x - r and top <= y + r and bottom >= y - r
+    ]
+
+
 def stand(view, rings):
     """Move a camera along its axis until no other outline hides the block.
 
@@ -67,7 +87,7 @@ def stand(view, rings):
     fences are unknown here, so an open view is still only a hint.
     """
     aim = view["x"], view["y"]
-    for reach in (36, 30, 24, 42, 50, 18):
+    for reach in REACHES:
         p = aim[0] + view["dx"] * reach, aim[1] + view["dy"] * reach
         clear = not any(
             _inside(p, r)

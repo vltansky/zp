@@ -220,6 +220,8 @@ if(yards&&!outlines){
 }
 const missing=ids.filter(id=>!out.has(id))
 if(missing.length) throw Error('Missing ways '+missing.join(', '))
-console.log(JSON.stringify(outlines
-  ?w.city.buildings.map(({id,p})=>({id,p}))
-  :ids.map(id=>out.get(id))))
+const model=ids.map(id=>out.get(id))
+if(outlines||process.argv.includes('--with-outlines')){
+  const rings=w.city.buildings.map(({id,p})=>({id,p}))
+  console.log(JSON.stringify(outlines?rings:{model,rings}))
+}else console.log(JSON.stringify(model))
