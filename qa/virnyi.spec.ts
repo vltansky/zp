@@ -2,21 +2,22 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {surveyWorld} from './surveyWorld.ts'
 import {metal17a,virnyiWidth} from '../src/quarter12.ts'
-import {bar,booths,cellar,drop,end,farBooths,chairs,passage,stoolOffset,stools} from '../src/virnyiPlan.ts'
+import {bar,booths,cellar,streetD,depthScale,drop,end,farBooths,chairs,passage,stoolOffset,stools} from '../src/virnyiPlan.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
 test('Вірний has its own descent beside the raised OVAL entrance',()=>{
   const w=surveyWorld.world,b=w.city.buildings.find(b=>b.id===metal17a)!
   const [[a,c],[p,q]]=b.p,len=Math.hypot(a-p,c-q),u=(a-p)/len,v=(c-q)/len
-  const at=(s:number,d:number):Point=>[a+u*(s-virnyiWidth/2)+d*v,c+v*(s-virnyiWidth/2)-d*u]
+  const street=(s:number,d:number):Point=>[a+u*(s-virnyiWidth/2)+d*v,c+v*(s-virnyiWidth/2)-d*u]
+  const at=(s:number,d:number)=>street(streetD-d,(cellar.right-s)*depthScale)
   const blocked=(s:number,d:number,r=.32)=>w.wall(...at(s,d),r,undefined,true)
-  const sill=w.ground(...at(0,0)),room=w.rooms.get(b)!
+  const sill=w.ground(...street(0,0)),room=w.rooms.get(b)!
   assert.ok(room.groundOpening)
-  assert.ok(blocked(0,0,.8))
-  assert.ok(blocked(.55,.05))
+  assert.ok(blocked(cellar.right,streetD,.8))
+  assert.ok(blocked(1,streetD+.55))
   let y=sill
-  for(let i=-5;i<=76;i++){
+  for(let i=11;i<=76;i++){
     const d=.1*i
     assert.ok(!blocked(0,d),'flight '+d)
     const h=w.ground(...at(0,d),y)
@@ -33,6 +34,10 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
     for(let i=0;i<=12;i++)assert.ok(!blocked(-i*.21,bar.d+side*.37))
   }
   assert.ok(blocked(0,passage.returnDepth))
+  assert.ok(blocked(-11.28,8.52)) // table in the shared room
+  assert.ok(blocked(-12,9.18)) // bench
+  assert.ok(blocked(-10.25,10.97)) // end wall
+  assert.ok(blocked(-1,streetD)) // cannot descend straight from the street
   assert.ok(!blocked(bar.x,bar.d))
   assert.ok(blocked(bar.x,bar.d+.87))
   assert.ok(blocked(bar.x,bar.d-.87))
@@ -50,35 +55,40 @@ test('Вірний has its own descent beside the raised OVAL entrance',()=>{
     assert.equal(w.ground(...at(s,d)),y)
   }
   const player=new Player(w)
-  const origin=at(0,-.93),goal=at(0,bar.d)
+  const origin=street(0,-.93),goal=at(0,streetD)
   player.place({...w.city.places[0],p:origin,target:goal})
-  const walk=(direction:number)=>{
-    for(let i=0;i<289;i++)player.tick(1/60,direction,0,false,false,false)
-    for(let i=0;i<60;i++)player.tick(1/60,0,0,false,false,false)
-  }
-  walk(1)
-  assert.ok(Math.hypot(player.x-goal[0],player.z-goal[1])<.05)
-  assert.ok(Math.abs(player.y-y)<.01)
-  const heading=player.yaw
-  // One unbroken walk from the stairs, through each door, into the
-  // service lane and around both ends. No jump or collision reset.
-  for(const [s,d] of [
-    [-2.65,bar.d],[-2.65,5.9],[-1.51,5.9],[-1.51,2.18],[-8.62,2.18],[-1.51,2.18],
-    [-1.51,5.9],[-10.25,5.9],[-10.25,5.5],[-11.28,5.5],[-10.25,5.5],
-    [-10.25,1.36],[-10.25,3.92],[-11.68,3.92],[-11.68,1.36],[-11.68,3.92],
-    [-10.25,3.92],[-10.25,5.9],[-8.33,5.9],[-8.33,bar.d],[-4.25,bar.d],
-    [-8.33,bar.d],[-8.33,10.16],[-2.65,10.16],[-2.65,bar.d],[0,bar.d]
-  ]){
-    const [x,z]=at(s,d)
+  // Street to landing, left along the façade, then right into the pub.
+  const walk=(x:number,z:number)=>{
     player.yaw=Math.atan2(x-player.x,player.z-z)
     for(let i=0;i<300&&Math.hypot(x-player.x,z-player.z)>.12;i++)
       player.tick(1/60,1,0,false,false,false)
     for(let i=0;i<60;i++)player.tick(1/60,0,0,false,false,false)
-    assert.ok(Math.hypot(x-player.x,z-player.z)<.25,'turn at '+[s,d]+' missed by '+Math.hypot(player.x-x,player.z-z))
+    assert.ok(Math.hypot(x-player.x,z-player.z)<.25,'missed '+[x,z]+' at '+[player.x,player.z])
+  }
+  walk(...goal)
+  const streetYaw=player.yaw
+  walk(...at(0,bar.d))
+  const down=player.yaw
+  assert.ok(Math.sin(down-streetYaw)<-.98)
+  assert.ok(Math.abs(player.y-y)<.01)
+  walk(...at(-2.65,bar.d))
+  assert.ok(Math.sin(player.yaw-down)>.98)
+  const entry=player.yaw
+  walk(...at(-2.65,5.9))
+  assert.ok(Math.sin(player.yaw-entry)>.98)
+  // One unbroken walk from the stairs, through each door, into the
+  // service lane and around both ends. No jump or collision reset.
+  for(const [s,d] of [
+    [-1.51,5.9],[-1.51,2.18],[-8.62,2.18],[-1.51,2.18],
+    [-1.51,5.9],[-10.25,5.9],[-10.25,9.93],[-11.24,9.93],[-10.25,9.93],[-10.25,5.5],[-11.28,5.5],[-10.25,5.5],
+    [-10.25,1.36],[-10.25,3.92],[-11.68,3.92],[-11.68,1.36],[-11.68,3.92],
+    [-10.25,3.92],[-10.25,5.9],[-8.33,5.9],[-8.33,bar.d],[-4.25,bar.d],
+    [-8.33,bar.d],[-8.33,10.16],[-2.65,10.16],[-2.65,bar.d],[0,bar.d]
+  ]){
+    walk(...at(s,d))
     assert.ok(Math.abs(player.y-y)<.01)
   }
-  player.yaw=heading
-  walk(-1)
-  assert.ok(Math.hypot(player.x-origin[0],player.z-origin[1])<.05)
+  walk(...goal)
+  walk(...origin)
   assert.ok(Math.abs(player.y-w.ground(...origin))<.01)
 })

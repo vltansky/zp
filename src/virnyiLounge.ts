@@ -63,6 +63,7 @@ export function lounge(f:Face,g:Face,at:(s:number,d:number)=>Point,y:number,lod:
     }
   }
   serviceWing(f,g,at,y)
+  commonRoom(f,at,y)
 }
 
 // The visitor places both smoking rooms and the WC on one corridor.
@@ -87,7 +88,7 @@ function serviceWing(f:Face,g:Face,at:(s:number,d:number)=>Point,y:number){
     for(let i=0;i<3;i++)reverse.panel(.064+i*.063,y+2.32,.02,.09,.006,cream)
   }
   // Continue the dark wainscot and pale trim into the corridor.
-  for(const [a,b,d] of [[10.94,12.4,4.586],[9.61,10.91,6.435]]){
+  for(const [a,b,d] of [[10.94,12.4,4.586],[11.03,12.4,6.435]]){
     f.panel(-(a+b)/2,y,b-a,.96,-d,wood)
     f.panel(-(a+b)/2,y+.96,b-a,.052,-d+.003,gold)
   }
@@ -125,4 +126,30 @@ function serviceWing(f:Face,g:Face,at:(s:number,d:number)=>Point,y:number){
     for(const leg of [-1,1])door.panel(a+leg*.029,y+2.16,.021,.065,.016,cream)
   }
   for(const d of [3.9,5.8])f.box(-10.24,y+2.49,.41,.12,-d,.24,cream,true)
+}
+
+// Shared room off the far aisle. The seating and trim are conjectural.
+function commonRoom(f:Face,at:(s:number,d:number)=>Point,y:number){
+  const wall=new Face(at(left,6.56),at(left,10.95),f.batches)
+  wall.panel(2.19,y,4.37,roof,.014,0xad825e,f.batches.brick,1.6,.7)
+  const opposite=new Face(at(hall-.1,10.95),at(hall-.1,6.56),f.batches)
+  opposite.panel(2.19,y,4.37,roof,.012,0xb4845f,f.batches.brick,1.5,.7)
+  opposite.panel(2.19,y,4.37,.96,.016,wood,f.batches.timber,1.4)
+  opposite.panel(2.19,y+.96,4.37,.034,.021,gold)
+  for(let j=0;j<22;j++)f.box(-11.02,y+.001,2.74,.007,-6.56-j*.199,.197,j%2?0x96603c:0xaa724b)
+  wall.box(2.15,y,3.34,.37,.54,.5,wood,true)
+  for(let i=0;i<3;i++){
+    const u=1.05+i*1.1
+    wall.box(u,y+.37,1.08,.13,.59,.56,0x783132,true)
+    wall.box(u,y+.5,1.08,.69,.16,.13,0x682432,true)
+    wall.box(u,y+1.84,.23,.36,.15,.14,wood,true)
+    wall.lightStrip(u,y+1.88,.18,.28,.16,0xffcc78)
+  }
+  wall.box(2.07,y,1.32,.055,1.38,.56,iron,true)
+  for(const u of [1.58,2.56])wall.box(u,y,.06,.62,1.15,.06,iron,true)
+  wall.box(2.07,y+.62,1.38,.074,1.45,.65,wood,true)
+  wall.panel(2.07,y+.65,1.38,.013,1.454,gold)
+  f.panel(-11.03,y,2.73,roof,-10.94,0x975836,f.batches.timber,1.7)
+  f.box(hall-.05,y+2.16,.13,roof-2.16,-5.33,1.13,wood,true)
+  for(const d of [5.33,6.46])f.box(hall-.05,y,.16,2.16,-d+.028,.056,wood,true)
 }

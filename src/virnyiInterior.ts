@@ -1,7 +1,7 @@
 import {cellarLight,tileFloor} from './virnyiFinish.ts'
 import {lounge} from './virnyiLounge.ts'
 import {Face,type Vertex} from './masonry.ts'
-import {bar,booths,cellar,drop,end,farBooths,hall,runs,stoolOffset,stools} from './virnyiPlan.ts'
+import {bar,booths,cellar,drop,end,streetD,toFacade,farBooths,hall,runs,stoolOffset,stools} from './virnyiPlan.ts'
 import type {Point} from './types.ts'
 
 const oak=0x542d20,red=0x902b28,leather=0x372127,iron=0x262322,cream=0xe2bb70,brass=0xba8653
@@ -10,7 +10,27 @@ const {left,right,front,back,roof,start,steps,tread,rise,landing,half}=cellar
 // 061.ua, 10 June 2016, DSC_5974–5985 and DSC_6007. Construct in the
 // door frame and its reverse so the room never stamps shadows on OVAL.
 export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
-  const at=(s:number,d=0):Point=>[wall.x+(x+s)*wall.u+d*wall.v,wall.z+(x+s)*wall.v-d*wall.u]
+  // Build in plan coordinates. Reflect only this room's new faces into
+  // the façade frame, reversing winding to keep the visible sides intact.
+  const {plain,timber,brick,basement,sign}=wall.batches
+  const slices=[plain,timber,brick,basement,sign].map(buf=>({
+    buf,vertex:buf.positions.length,index:buf.indices.length
+  }))
+  const origin=new Face([0,0],[1,0],wall.batches)
+  buildCellar(origin,sill,lod)
+  for(const {buf,vertex,index} of slices){
+    const {positions:p,indices:t}=buf
+    for(let i=vertex;i<p.length;i+=3){
+      const [w,h]=toFacade(p[i],-p[i+2])
+      p[i]=wall.x+(x+w)*wall.u+h*wall.v
+      p[i+2]=wall.z+(x+w)*wall.v-h*wall.u
+    }
+    for(let i=index;i<t.length;i+=3)[t[i],t[i+1]]=[t[i+1],t[i]]
+  }
+}
+
+function buildCellar(wall:Face,sill:number,lod:number){
+  const at=(s:number,d=0):Point=>[s,-d]
   const f=new Face(at(0),at(1),wall.batches),g=new Face(at(0),at(-1),wall.batches)
   const base=sill-drop,mid=(left+right)/2,span=right-left
   const illuminate=cellarLight(f,base)
@@ -18,24 +38,30 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
   f.box(mid,base-.12,span,.12,-front,back-front,cream,true)
   f.box(mid,base,span,roof,-back,.1,stone)
   f.box(left-.05,base,.1,roof,-front,back-front,stone)
-  f.box(right+.05,base,.1,roof,-front,back-front,stone)
+  f.box(right+.05,base,.1,roof,-end,back-end,stone,true)
   f.box(mid,base+roof,span,.12,-end,back-end,oak)
   f.box((left-half)/2,base+roof,-half-left,.12,-front,end-front,oak)
   lounge(f,g,at,base,lod)
   f.box(0,sill+2.09,2*half,.12,-front,end-front,oak)
   f.box(0,base+roof,2*half,sill+2.1-base-roof,-end,.1,oak)
-  for(const side of [-1,1]){
-    f.box(side*(half+.055),base,.11,drop+2.1,-front,end-front,stone,true)
-    f.box(side*.744,sill,.19,2.1,.02,.18,oak,true)
-  }
-  f.box(0,sill-.16,2*half,.16,.04,start+.04,oak,true)
+  const nearJamb=streetD-cellar.door,farJamb=streetD+cellar.door
+  f.box(-half-.055,base,.11,drop+2.1,-front,end-front,stone,true)
+  for(const [a,b] of [[front,nearJamb],[farJamb,end]])
+    f.box(half+.095,base,.19,drop+2.1,-a,b-a,stone,true)
+  // Close the end opposite the stairs, leaving only the side entrance.
+  f.box(0,base,2*half,drop+2.1,-front,.1,stone,true)
+  f.box(0,sill-.16,2*right,.16,-front,start-front,oak,true)
+  g.panel(0,sill,2*half,2.09,front+.105,0xac7955,g.batches.brick,1.5)
+  g.lightStrip(0,sill+1.78,.69,.08,front+.115,0xffca79)
   f.box(0,sill-steps*rise-.16,2*half,.16,-start-steps*tread,landing,oak,true)
   for(const [k,a] of runs.entries()){
     const y=sill-k*steps*rise
     for(let j=0;j<steps;j++){
       const h=y-rise*(j+1),d=a+j*tread
       f.box(0,h-rise,2*half,rise,-d,tread,oak,true)
-      f.box(0,h-.025,2*half,.025,.008-d,.034,brass)
+      // The tread itself hides a flush strip when viewed from above.
+      f.box(0,h-.019,2*half,.024,.008-d,.039,brass)
+      f.box(0,h+.002,1.24,.004,-d-.035,tread-.04,j%2?0x824635:0x72372d)
       if(j%2===0)f.box(-.74,h,.032,.94,-d,.032,iron,true)
     }
     const rail=y+.84,last=rail-steps*rise,b=a+steps*tread
@@ -44,8 +70,8 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
       f.poly([s,rail+.06,-a],[s,last+.06,-b],[s,last,-b],[s,rail,-a],iron)
     }
     f.poly([-.77,rail+.06,-a],[-.71,rail+.06,-a],[-.71,last+.06,-b],[-.77,last+.06,-b],brass)
-    f.box(.75,y+1.47,.18,.28,-a,.13,iron,true)
-    f.lightStrip(.75,y+1.49,.14,.21,-a+.008,0xffcf86)
+    f.box(.75,y+1.22,.18,.28,-a-.64,.13,iron,true)
+    f.lightStrip(.75,y+1.24,.14,.21,-a-.632,0xffcf86)
   }
   // Only the masonry lining and furniture need close-range detail.
   const lining=(s:number,a:number,b:number,height:number)=>{
@@ -53,7 +79,8 @@ export function virnyiInterior(wall:Face,x:number,sill:number,lod:number){
     side.panel(side.length/2,base,side.length,height,.005,0xb08765,side.batches.basement,1.8,.7)
   }
   lining(-half,front,end,drop+2.09)
-  lining(half,end,front,drop+2.09)
+  lining(half,end,farJamb,drop+2.09)
+  lining(half,nearJamb,front,drop+2.09)
   lining(-half-.11,end,front,roof)
   lining(left,front,back,roof)
   lining(right,back,end,roof)
@@ -196,7 +223,7 @@ function duct(g:Face,y:number){
 // The 2017 Karabas concert photo shares the coolers and linked figures
 // with the 2015 shoot. Keep the microphone beside the bar, without a stage.
 function performanceEnd(w:Face,y:number){
-  w.panel(0,y,5.12,roof,.01,0x925939,w.batches.brick,1.8,.65)
+  w.panel(.5,y,4.1,roof,.01,0x925939,w.batches.brick,1.8,.65)
   for(const x of [-.38,.38]){
     w.box(x,y,.74,2.17,.6,.57,iron,true)
     w.panel(x,y+.13,.66,1.69,.61,0x243e58)
@@ -216,7 +243,7 @@ function performanceEnd(w:Face,y:number){
   w.box(1.37,y+1.48,1.13,.76,.13,.12,iron,true)
   w.panel(1.37,y+1.53,1.03,.65,.14,0x365069)
   for(let i=0;i<5;i++){
-    const x=-2.39+i*.34
+    const x=-1.35+i*.34
     w.panel(x,y+1.79,.083,.09,.026,cream)
     w.panel(x,y+1.58,.072,.2,.026,cream)
     for(const sign of [-1,1])for(const h of [1.59,1.74])
