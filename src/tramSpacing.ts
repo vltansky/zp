@@ -83,15 +83,28 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
   const list=[...groups.values()].filter(g=>!g.pinned&&!g.held&&g.scale>0)
   for(let pass=0;pass<passes;pass++){
     // Segments by 8 m cell; a query looks one cell around the vertex.
-    const grid=new Map<number,[number,Point,Point,boolean][]>()
+    // Skip empty cells inside long diagonal bounds. Only a movable vertex
+    // can query the buckets within one cell of its current position.
+    type Segment=[number,Point,Point,boolean]
+    const grid=new Map<number,Map<number,Segment[]>>()
+    for(const g of list){
+      const [ri,vi]=g.members[0],p=points[ri][vi]
+      const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
+      for(let x=gx-1;x<=gx+1;x++){
+        let column=grid.get(x)
+        if(!column)grid.set(x,column=new Map())
+        for(let z=gz-1;z<=gz+1;z++)if(!column.has(z))column.set(z,[])
+      }
+    }
     points.forEach((pts,ri)=>{for(let j=1;j<pts.length;j++){
       const c=pts[j-1],d=pts[j]
       const x0=Math.floor(Math.min(c[0],d[0])/cell),x1=Math.floor(Math.max(c[0],d[0])/cell)
       const z0=Math.floor(Math.min(c[1],d[1])/cell),z1=Math.floor(Math.max(c[1],d[1])/cell)
-      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
-        const k=x*65536+z
-        if(!grid.has(k))grid.set(k,[])
-        grid.get(k)!.push([ri,c,d,heldAt[ri][j-1]||heldAt[ri][j]])
+      const segment:Segment=[ri,c,d,heldAt[ri][j-1]||heldAt[ri][j]]
+      for(let x=x0;x<=x1;x++){
+        const column=grid.get(x)
+        if(!column)continue
+        for(let z=z0;z<=z1;z++)column.get(z)?.push(segment)
       }
     }})
     const moves:[typeof list[number],number,number][]=[]
@@ -105,7 +118,7 @@ export function* spreadTracks(roads:Road[],platforms:readonly (readonly Point[])
       const own=new Set(g.members.map(m=>m[0]))
       let best=Infinity,nx=0,nz=0,share=.5
       const gx=Math.floor(p[0]/cell),gz=Math.floor(p[1]/cell)
-      for(let x=gx-1;x<=gx+1;x++)for(let z=gz-1;z<=gz+1;z++)for(const [o,c,d,held] of grid.get(x*65536+z)??[]){
+      for(let x=gx-1;x<=gx+1;x++)for(let z=gz-1;z<=gz+1;z++)for(const [o,c,d,held] of grid.get(x)?.get(z)??[]){
         if(own.has(o))continue
         const dx=d[0]-c[0],dz=d[1]-c[1],len=Math.hypot(dx,dz)
         if(!len||Math.abs((dx*tu+dz*tv)/len)<.95)continue
