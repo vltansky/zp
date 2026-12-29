@@ -173,3 +173,22 @@ test('a recovery includes backoff and failed attempts, and repeats are measured 
   m.welcome(9000)
   assert.deepEqual(events.at(-1),{event:'zp_connected'})
 })
+
+test('lag reports separate socket RTT from follower gaps and never bridge a host switch',async()=>{
+  const {lagMeter}=await import('../src/telemetry.ts')
+  const events:unknown[]=[]
+  const lag=lagMeter((event,data)=>events.push({event,...data}))
+  lag.pong(60,100)
+  lag.pong(160,200)
+  lag.sample('first',200)
+  lag.sample('first',400)
+  lag.sample('first',1010)
+  lag.sample('second',30100)
+  lag.reset()
+  assert.deepEqual(events,[{event:'zp_lag',pongs:2,rtt_avg_ms:110,rtt_max_ms:160,
+    gaps:2,gap_avg_ms:405,gap_max_ms:610,late:1,expired:0}])
+  lag.sample('first',31000)
+  lag.expire(32510)
+  lag.reset()
+  assert.deepEqual(events[1],{event:'zp_lag',pongs:0,gaps:1,gap_avg_ms:1510,gap_max_ms:1510,late:1,expired:1})
+})

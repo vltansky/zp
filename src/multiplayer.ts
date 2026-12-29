@@ -133,6 +133,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     let leader:string|undefined
     if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
       if(now-at<1500&&before(name,self)&&reach(name,name===crowd.host)&&(!leader||before(name,leader)))leader=name
+    if(socket&&crowd.host!==leader){
+      const last=crowd.host===undefined?undefined:hosts.get(crowd.host)
+      if(last!==undefined&&now-last>=1500)telemetry?.lag.expire(now)
+      else telemetry?.lag.leave()
+      if(leader&&!document.hidden)telemetry?.lag.sample(leader,hosts.get(leader)!)
+    }
     crowd.follow(leader)
     hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
   }
@@ -274,6 +280,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     carousels.clear()
     ui.pebble?.clear()
     bodies.clear()
+    telemetry?.lag.reset()
     hosts.clear()
     hosting=false
     crowd.follow(undefined)
@@ -337,6 +344,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pebble?.leave(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
+      if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
       chat.clearLine(event.name)
       actors.leave(event.name)
@@ -372,6 +380,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='npc'){
       const now=performance.now()
       hosts.set(event.name,now)
+      if(socket&&!document.hidden&&crowd.host===event.name)telemetry?.lag.sample(event.name,now)
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
@@ -424,7 +433,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
-      if(e.data==='pong')return budget.pong(performance.now())
+      if(e.data==='pong'){
+        const now=performance.now(),ms=budget.pong(now)
+        if(ms!==undefined)telemetry?.pong(ms,now)
+        return
+      }
       const event:Event=JSON.parse(e.data)
       if(event.type==='welcome')telemetry?.connection.welcome(performance.now())
       receive(event)

@@ -155,3 +155,24 @@ test('people with tasks stand in their places whatever the leader sends',()=>{
   assert.equal(foot.people.length,givers.length+1)
   mirror.frame(.016,1032);assert.equal(foot.people.length,givers.length+1)
 })
+
+test('a delayed snapshot and its catch-up burst neither freeze nor launch moving traffic',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  const arrivals=[0,200,400,800,840,1000,1200]
+  const xs:number[]=[]
+  for(let ms=0;ms<=1800;ms+=10){
+    const i=arrivals.indexOf(ms)
+    if(i>=0){
+      mirror.receive('1',snapshot(sim([car(1,i*2,{speed:10,braking:false})]),crowd(),i*.2,i+1),ms)
+      mirror.follow('1')
+    }
+    mirror.frame(.01,ms)
+    xs.push(traffic.cars[0].x)
+  }
+  assert.ok(xs[79]-xs[69]>.5,'keeps rolling during a delayed update')
+  assert.ok(xs[100]<=10,'a 40 ms burst must not turn 10 m/s into 50 m/s')
+  assert.ok(xs[180]<=15.1,'prediction stops after a bounded coast')
+  mirror.receive('1',snapshot(sim([car(1,15,{speed:0})]),crowd(),2,8),1800)
+  mirror.frame(.5,2300)
+  assert.ok(Math.abs(traffic.cars[0].x-15)<.01)
+})

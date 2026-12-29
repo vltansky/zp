@@ -58,6 +58,7 @@ async function outages(browser){
     window.fetch=async(_,options)=>{
       const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
       events.push({event,code,reason,duration_ms,attempts,automation,probe})
+      if(event==='zp_lag')window.lag=JSON.parse(options.body).properties
       throw Error('offline')
     }
     window.sockets=[]
@@ -65,7 +66,12 @@ async function outages(browser){
       static OPEN=1
       readyState=1
       constructor(){sockets.push(this)}
-      send(){}
+      send(raw){
+        if(raw==='ping'&&this.reply){
+          this.reply=false
+          setTimeout(()=>this.onmessage({data:'pong'}),150)
+        }
+      }
       close(){}
       welcome(){this.onmessage({data:JSON.stringify({type:'welcome',name:'self',chat:true,roster:[]})})}
     }
@@ -114,9 +120,14 @@ async function outages(browser){
     duration_ms:3125,attempts:2,automation:'yes',probe:'yes'})
   await page.evaluate(()=>document.querySelector('#connection').click())
   await page.evaluate(()=>sockets[3].welcome())
+  // Route an actual heartbeat through the browser's socket handlers and
+  // inspect the outgoing PostHog payload before the client times out.
+  await page.evaluate(()=>{sockets[3].reply=true})
+  await page.clock.runFor(10150)
   await page.clock.runFor(41000)
   await page.evaluate(()=>sockets[3].onclose({code:1006,reason:''}))
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_disconnect').at(-1).reason),'client_timeout')
+  assert.deepEqual(await page.evaluate(()=>[lag.pongs,lag.rtt_avg_ms,lag.gaps,lag.probe]),[1,150,0,'yes'])
   await page.clock.runFor(1000)
   await page.evaluate(()=>sockets[4].onclose({code:4001,reason:'version'}))
   await page.clock.runFor(31000)

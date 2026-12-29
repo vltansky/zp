@@ -56,7 +56,7 @@ export function snapshot(traffic:Pick<Traffic,'cars'>,foot:Pick<FootTraffic,'peo
 }
 
 type Sample={x:number,y:number,z:number,yaw:number}
-type Track<T>={item:T,motion:Motion,sample:Sample}
+type Track<T>={item:T,sample:Sample}
 // Mirrors have no lane or path. Only the simulation reads those, and it
 // does not run while following. Renderers read edge.crossing alone.
 const nowhere={} as FootEdge
@@ -91,7 +91,7 @@ function keyed(rows:number[][]){
 
 export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   const cars=new Map<string,Track<Motorist>>()
-  const people=new Map<string,Track<Person>>()
+  const people=new Map<string,Track<Person>&{motion:Motion}>()
   const latest=new Map<string,{packet:Npc,at:number}>()
   // People with tasks never move, so every player keeps their own. The host may
   // be streets away from them, and its packet holds only 32 people.
@@ -109,9 +109,9 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       if(!t){
         const item:Motorist={lane:noLane,exit:noLane,at:0,seed,x,z,u:Math.cos(yaw),v:Math.sin(yaw),speed:0,cruise:1,
           paint:0,shape:0,metres:0,braking:false}
-        t={item,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},sample}
+        t={item,sample}
         cars.set(key,t)
-      }else track(t.motion,t.sample,sample,now)
+      }
       t.sample=sample
       const c=t.item
       c.speed=Math.max(0,speed);c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
@@ -181,8 +181,14 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     },
     frame(dt:number,now:number){
       const k=1-Math.exp(-dt*12)
-      for(const {item:c,motion,sample} of cars.values()){
-        const p=predict(motion,sample,now)
+      // Packet spacing includes network jitter. Use the host's speed and heading
+      // for 200 ms, then brake to rest over one missed tick. Cap drift to 5 m
+      // so a stale car cannot travel indefinitely through an intersection.
+      const age=clamp((now-received)/1000,0,.4)
+      const lead=age-2.5*Math.max(0,age-.2)**2
+      for(const {item:c,sample} of cars.values()){
+        const distance=Math.min(5,c.speed*lead)
+        const p={x:sample.x+Math.cos(sample.yaw)*distance,z:sample.z+Math.sin(sample.yaw)*distance,yaw:sample.yaw}
         const far=Math.hypot(p.x-c.x,p.z-c.z)>8
         c.x=far?p.x:c.x+(p.x-c.x)*k
         c.z=far?p.z:c.z+(p.z-c.z)*k

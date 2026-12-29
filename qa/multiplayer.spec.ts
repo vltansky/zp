@@ -252,3 +252,14 @@ test('a nickname is bounded display text, never a guest ID, and respects disable
     assert.equal(room.peers.get(socket).pose.nick,CHAT==='on'?'Я'.repeat(20):undefined)
   }
 })
+
+test('ordered pongs measure the right ping even across a backlog',async()=>{
+  const {sendBudget}=await import('../src/sendBudget.ts')
+  const b=sendBudget()
+  b.sent(true,100)
+  b.sent(false)
+  b.sent(true,300)
+  assert.equal(b.pong(500),400)
+  assert.equal(b.pong(520),220)
+  assert.equal(b.pong(530),undefined)
+})
