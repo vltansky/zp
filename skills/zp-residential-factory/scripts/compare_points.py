@@ -70,16 +70,47 @@ def alignment(points, slots, tolerance, shift):
     return fixed, *best
 
 
-def runs(model, rows, tolerance, shift):
+def layouts(model, rows):
     buildings = {b["id"]: b for b in model}
     groups = defaultdict(list)
     for row in rows:
-        groups[row["way"], row["edge"]].append(row["along_m"])
+        groups[row["way"], row["edge"]].append((row["along_m"], row["reference"]))
     for (way, index), points in sorted(groups.items()):
         building = buildings[way]
         edge = next(e for e in boundary(building["p"]) if e[0] == index)
         slots = [round(project(b["x"], b["z"], edge)[2], 4)
                  for b in bay_rows([building]) if b["door"] and b["edge"] == index]
+        yield way, index, sorted(points), sorted(slots), round(math.dist(edge[1], edge[2]), 4)
+
+
+def ordered(model, rows):
+    """Pair screened positions by rank on a complete segment without fitting a shift."""
+    for way, index, points, slots, length in layouts(model, rows):
+        positions = [x for x, _ in points]
+        if len(set(positions)) != len(points) or len(set(slots)) != len(slots):
+            status = "coincident"
+        elif any(x < 0 or x > length for x in positions + slots):
+            status = "outside"
+        elif len(points) != len(slots):
+            status = "count"
+        else:
+            status = "paired"
+        for rank, (x, ref) in enumerate(points, 1):
+            slot = equal = error = baseline = ""
+            if status == "paired":
+                slot = slots[rank - 1]
+                equal = round(length * (rank - 0.5) / len(points), 4)
+                error = round(abs(x - slot), 4)
+                baseline = round(abs(x - equal), 4)
+            yield dict(way=way, edge=index, reference=ref, observations=len(points),
+                       slots=len(slots), status=status, rank=rank, length_m=length,
+                       along_m=x, slot_m=slot, equal_m=equal, error_m=error,
+                       equal_error_m=baseline)
+
+
+def runs(model, rows, tolerance, shift):
+    for way, index, observations, slots, _ in layouts(model, rows):
+        points = [x for x, _ in observations]
         fixed, hits, offset = alignment(points, slots, tolerance, shift)
         yield dict(way=way, edge=index, observations=len(points), slots=len(slots),
                    tolerance_m=tolerance, max_shift_m=shift, fixed_matches=fixed,
@@ -91,7 +122,10 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("observations", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--runs", nargs=2, type=float, metavar=("TOLERANCE_M", "MAX_SHIFT_M"),
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ordered", action="store_true",
+                      help="Compare complete screened segments to door slots and equal spacing")
+    mode.add_argument("--runs", nargs=2, type=float, metavar=("TOLERANCE_M", "MAX_SHIFT_M"),
                         help="Compare screened points to distinct slots per edge along its axis")
     args = parser.parse_args()
     model = json.loads((args.run / "model.json").read_text())
@@ -99,7 +133,9 @@ def main():
         rows = list(compare(model, csv.DictReader(stream)))
     if not rows:
         parser.error("No observations to compare")
-    if args.runs:
+    if args.ordered:
+        rows = list(ordered(model, rows))
+    elif args.runs:
         rows = list(runs(model, rows, *args.runs))
     save_csv(external(args.output), rows)
 

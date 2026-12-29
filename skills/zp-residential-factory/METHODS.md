@@ -481,6 +481,17 @@ slot. These distances do not establish a one-to-one match or a complete
 inventory. Retain competing interpretations for through passages,
 split outlines, offset maps and changes over time.
 
+Use `--ordered` on complete, screened marker rows to compare fixed layouts.
+Points and door slots are sorted separately along each observed edge.
+Each point is paired once by rank. The baseline places one point in
+the middle of each equal section of that edge. Distances are in metres
+along the wall, rounded to four decimals. Unequal counts, coincident
+positions within either list or positions beyond the segment leave
+both errors blank for the entire edge. Check corners, competing walls
+and missing edges separately. A match on a single edge can coexist with
+extra calls elsewhere. Report excluded groups as well as scored points.
+A routing marker can be several metres away from a doorway.
+
 For one acquisition per building, first retain only credible, distinct
 points on unambiguous edges. Exclude points beyond the segment ends.
 Pass this filtered input to the same command with `--runs 2 4` to

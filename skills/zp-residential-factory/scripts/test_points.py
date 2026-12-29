@@ -1,6 +1,6 @@
 import unittest
 
-from compare_points import alignment, compare, runs
+from compare_points import alignment, compare, ordered, runs
 
 
 class Points(unittest.TestCase):
@@ -57,3 +57,27 @@ class Alignment(unittest.TestCase):
         a, b = runs(model, compare(model, points), 0, 1)
         self.assertEqual((a["fixed_matches"], a["shift_m"]), (0, -1))
         self.assertEqual((b["fixed_matches"], b["shift_m"]), (1, 0))
+
+
+class Ordered(unittest.TestCase):
+    def measure(self, xs, slots=(3, 8)):
+        model = [dict(id=1, p=Points.ring, balcony_sites=[], sides=[],
+                      bays=[dict(x=x, z=0, door=True) for x in slots])]
+        points = [dict(Points.obs, reference=str(i), x=x) for i, x in enumerate(xs)]
+        return list(ordered(model, compare(model, points)))
+
+    def test_ordered_not_nearest(self):
+        a, b = self.measure([4, 2], [8, 3])
+        self.assertEqual((a["reference"], a["slot_m"], a["error_m"]), ("1", 3, 1))
+        self.assertEqual((b["rank"], b["slot_m"], b["error_m"]), (2, 8, 4))
+        self.assertEqual((b["equal_m"], b["equal_error_m"]), (7.5, 3.5))
+
+    def test_keep_unscored_rows(self):
+        for xs, slots, status in [([2], [], "count"), ([2], [3, 8], "count"),
+                                  ([1, 1], [3, 8], "coincident"),
+                                  ([1, 2], [3, 3], "coincident"),
+                                  ([1, 12], [3, 8], "outside")]:
+            rows = self.measure(xs, slots)
+            self.assertEqual(len(rows), len(xs))
+            for r in rows:
+                self.assertEqual((r["status"], r["error_m"], r["equal_m"]), (status, "", ""))
