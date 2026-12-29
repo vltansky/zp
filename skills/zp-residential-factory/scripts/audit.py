@@ -383,6 +383,7 @@ def run():
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
     parser.add_argument("--frontages", action="store_true", help="Trace storefront and streetDisplay calls")
+    parser.add_argument("--levels", action="store_true", help="Trace the selected storey count rule")
     parser.add_argument("--bays", action="store_true", help="Trace balcony selection by facade slot")
     parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
     parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
@@ -401,6 +402,8 @@ def run():
             parser.error("Supply independent reviews")
         first, second = (labels(p, expected) for p in args.labels)
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--with-outlines"]
+    if args.levels:
+        command.append("--levels")
     if args.openings:
         command.append("--openings")
     if args.yards:
@@ -510,6 +513,10 @@ def run():
     if args.yards:
         save_csv(out / "benches.csv", bench_rows(model), BENCH_FIELDS)
         save_csv(out / "yards.csv", yard_rows(model), YARD_FIELDS)
+    if args.levels:
+        fields = "way floors rule levels guess height estimated".split()
+        inputs = (dict(way=b["id"], floors=b["n"], **b["level_inputs"]) for b in model)
+        save_csv(out / "levels.csv", inputs, fields)
     save_csv(out / "review.csv", rows)
     save_csv(
         out / "blank.csv",

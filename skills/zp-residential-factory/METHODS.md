@@ -453,3 +453,26 @@ the dated result for a shift over 20 m, a best maximum corner residual over
 0.75 m or an axis change over 10 degrees. These conservative review limits
 test placement sensitivity. A switch can arise from a map alignment edit
 without any physical change to a courtyard.
+
+## Which rule supplied the storey count?
+
+Run `audit.py OUT --all --levels` for levels.csv. Each row gives the
+buildingStyle result in `floors` and the winning operand in `rule`. The
+in-memory hook follows the original short-circuit expression. It stops
+on a changed expression, missing event or result mismatch. Run
+`node --test skills/zp-residential-factory/scripts/*.test.mjs` to check
+all branches, including ties.
+
+Keep the supplied `levels`, `guess`, `height` and eligible `estimated`
+values separate. The World can already include countedFloors overrides
+in `levels`. Compare to the raw footprint before calling that a map tag.
+A populated guess need not win. A guess can also suppress plan-based
+massing even when a later estimate takes precedence. The trace describes
+the final choice and does not test what would happen without that input.
+
+For residential rows, `guess` means neighbour interpolation, `apartment`
+means the five-storey fallback, and `estimated` includes heating-based
+estimates and a guarded address exception. Other labels follow the
+corresponding buildingStyle operands. Check bespoke volumes and actual
+window rows separately. A matching register value from a source already
+used by the renderer is not independent visual confirmation.

@@ -7,6 +7,9 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+import {levelHook,measurement} from './levels.mjs'
+
+const levels=process.argv.includes('--levels')
 const frontages=process.argv.includes('--frontages')
 const bays=process.argv.includes('--bays')
 const fittings=process.argv.includes('--fittings')
@@ -30,6 +33,10 @@ const hooks=new Map([
 ])
 // Generic facades call a separate renderer. Keep its indices independent of
 // the apartment slab and finish counters used by the frozen inventory.
+if(levels){
+  globalThis.levelTrace=new WeakMap()
+  hooks.set('buildingStyle.ts',levelHook)
+}
 if(fittings)hooks.set('fittings.ts',[
   /^export function balcony\(f:Face,x:number,y:number,width:number,seed:number,detail:boolean,enclosed:boolean,painted=false\)\{$/gm,
   '$&\n globalThis.rec.fitting_sites.push([f.u,f.v,f.x+x*f.u,f.z+x*f.v,y,width,enclosed]);'
@@ -53,7 +60,7 @@ if(frontages){
 }
 const measured=new Set()
 const plugin={name:'measure',setup(bundle){
-  bundle.onLoad({filter:/\/(buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan|facades|stalevariv)\.ts$/},({path})=>{
+  bundle.onLoad({filter:/\/(buildingStyle|buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan|facades|stalevariv)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
@@ -124,9 +131,11 @@ if(!yards&&!slabs){
 }
 const w=new World(city),out=new Map()
 function render(b){
+  if(levels)globalThis.levelTrace.delete(b)
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
+    ...(levels?{level_inputs:measurement(b,style,globalThis.levelTrace)}:{}),
     ...(frontages?{frontages:[]}:{}),
     ...(bays?{bays:[],nextRun:0}:{}),
     ...(fittings?{fitting_sites:[]}:{}),
