@@ -337,6 +337,35 @@ coordinates and errors. Output pitch is in radians and fov is vertical
 in degrees. Check the build against the audited revision. This helper
 does not rebuild the game or read source photographs.
 
+### Match individual viewing directions
+
+When comparing foliage or a specific balcony across lenses, use one row
+per pixel. The input columns are `way,reference,point` (a unique triple),
+`samples,height,heading,pitch,hfov` for the perspective game frame,
+`photo_width,photo_height,photo_heading,photo_pitch,photo_hfov` for an
+upright panorama crop, then `column,row` for the input pixel. All angles
+here are degrees, headings clockwise from north and pitch positive up.
+Use the direction of each actual crop, including any vertical offset.
+Convert radians from a capture manifest first. Image coordinates start
+at the top left with pixel centres numbered from zero. Retain provenance
+columns such as a panorama ID for grouping rotations of a single capture.
+
+```sh
+python3 -B skills/zp-residential-factory/scripts/register_pixels.py GAME_POINTS.csv PHOTO_MATCHES.csv
+python3 -B skills/zp-residential-factory/scripts/register_pixels.py PHOTO_POINTS.csv GAME_MATCHES.csv --inverse
+```
+
+Use `matched_column,matched_row` only when `status=inside`. For a round
+trip copy these values into `column,row` before reversing. Do not clamp
+outside points to an edge. Directions behind the perspective camera
+have no projected coordinates. The conversion assumes square pixels in
+the game, constant degrees per pixel on both axes in the photo, no roll
+and a common optical centre. An offset between actual cameras introduces
+depth-dependent parallax. Even a perfect round trip only checks the ray
+conversion, not the building identity or image alignment.
+
+### Traffic occlusion
+
 If a bus or another moving vehicle obscures the wall, keep the original
 frame and repeat the same pose in a separate directory with `--no-traffic`.
 This selects the game’s existing traffic-off option for the entire batch.
