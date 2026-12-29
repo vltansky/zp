@@ -99,6 +99,32 @@ have different bay counts despite tiny differences in width. Look for
 independent end-wall photographs before recommending any change. Opposite
 ends can genuinely differ. Zero stacks does not establish a blank wall.
 
+### Check the first and last balcony stacks
+
+With `--bays`, stack-margins.csv keeps each wall run separate, including
+runs without apartment balconies. A missing or inconsistent trace carries
+a skip reason. A blank footprint edge means the measured centres could
+not all be assigned to one footprint edge. Use shell_edge and wall_run
+to find the slots in bays.csv.
+
+Read first_gap and last_gap as whole slots before and after the outer
+stacks in the renderer's traversal order. They are blank for zero stacks.
+The first_calls and last_calls counts cover only the two terminal slots.
+When the last slot contains a stack, adjacent_open checks the preceding
+slot for a stair, door or apartment stack. It does not check windows,
+pipes, tree cover, shops or other obstructions.
+
+For a run with apartment stacks, test whether every third or fourth slot
+starting at index one reproduces the observed stack set after excluding
+doors and stairs. Only exact matches get a period. Reindex that arithmetic
+from the opposite end, keeping the original bays and stair locations
+fixed. Compare indexed and reindexed counts and check removed and added
+locations even when the totals agree. These are counts of stack positions.
+This isolates sensitivity to the starting end. It does not simulate a
+reversed footprint or establish which end is correct. Before recommending
+a different margin, check a photograph of the specific corner, including
+balcony depth and the width of any unbroken strip of wall.
+
 ### Trace yard furniture to walks
 
 Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.

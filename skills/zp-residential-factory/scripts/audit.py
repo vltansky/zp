@@ -185,6 +185,61 @@ def bay_rows(model):
                        **slot, apartment_calls=calls.get((x, z), 0))
 
 
+MARGIN_FIELDS = (
+    "way", "wall_run", "skipped", "shell_edge", "edge", "rule", "slots", "stacks",
+    "calls", "first_gap", "last_gap", "first_calls", "last_calls", "adjacent_open",
+    "period", "indexed", "reindexed", "removed", "added",
+)
+
+
+def stack_margins(model):
+    """Measure actual stack margins and isolate the modular test from other gates."""
+    for building in model:
+        rows = list(bay_rows([building]))
+        base = dict(way=building["id"])
+        if not rows:
+            yield dict(**base, skipped="no slots")
+            continue
+        if len({(r["x"], r["z"]) for r in rows}) != len(rows):
+            yield dict(**base, skipped="repeated centre")
+            continue
+        if sum(r["apartment_calls"] for r in rows) != len(building["balcony_sites"]):
+            yield dict(**base, skipped="unmatched balcony")
+            continue
+        runs = {}
+        for row in rows:
+            runs.setdefault(row["wall_run"], []).append(row)
+        for run, wall in runs.items():
+            first, last = wall[0], wall[-1]
+            identity = dict(**base, wall_run=run)
+            n = len(wall)
+            if any(r["slots"] != n or r["slot"] != i or r["shell_edge"] != first["shell_edge"]
+                   or r["rule"] != first["rule"] for i, r in enumerate(wall)):
+                yield dict(**identity, skipped="inconsistent run")
+                continue
+            stacks = [i for i, r in enumerate(wall) if r["apartment_calls"]]
+            edge = first["edge"] if all(r["edge"] == first["edge"] for r in wall) else None
+            result = dict(**identity, shell_edge=first["shell_edge"], edge=edge, slots=n,
+                          rule=first["rule"], stacks=len(stacks), calls=sum(r["apartment_calls"] for r in wall),
+                          first_calls=first["apartment_calls"], last_calls=last["apartment_calls"])
+            if stacks:
+                result.update(first_gap=stacks[0], last_gap=n - 1 - stacks[-1])
+            if last["apartment_calls"] and n > 1:
+                prev = wall[-2]
+                result["adjacent_open"] = not (prev["door"] or prev["stair"] or prev["apartment_calls"])
+            period = {"third": 3, "fourth": 4}.get(first["rule"])
+            if period and stacks:
+                # Compare only when the index condition and fixed door mask reproduce
+                # the entire observed wall. This is not a replay of the renderer.
+                available = {i for i, r in enumerate(wall) if not r["door"] and not r["stair"]}
+                indexed = {i for i in available if i % period == 1}
+                if indexed == set(stacks):
+                    reverse = {i for i in available if (n - 1 - i) % period == 1}
+                    result.update(period=period, indexed=len(indexed), reindexed=len(reverse),
+                                  removed=len(indexed - reverse), added=len(reverse - indexed))
+            yield result
+
+
 def facade_pattern(building):
     """Return a comparable cyclic trace only for complete four-edge runs."""
     if len(building["p"]) != 4:
@@ -553,6 +608,7 @@ def run():
         save_csv(out / "frontages.csv", frontage_rows(model), FRONT_FIELDS)
     if args.bays:
         save_csv(out / "bays.csv", bay_rows(model), BAY_FIELDS)
+        save_csv(out / "stack-margins.csv", stack_margins(model), MARGIN_FIELDS)
         save_csv(out / "end-walls.csv", end_rows(model), END_FIELDS)
         save_csv(out / "patterns.csv", pattern_rows(model), ("way", "pattern", "members", "skipped"))
     if args.fittings:
