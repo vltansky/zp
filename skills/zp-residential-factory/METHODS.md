@@ -273,3 +273,18 @@ Blocked means another footprint wins and outside is beyond the field.
 Unmatched means the ray did not meet the expected wall at that range.
 Retain unresolved cases. A projected column cannot establish camera
 calibration, visibility through trees, historical use or completeness.
+
+### Retail frontage calls
+
+Add `--frontages` to audit.py to produce frontages.csv. The original
+shop flag reports whether the building has an entry in the shopfronts
+map. It can be false for a wall of generic glazed bays. Count nonblank
+call indices, including zero, for invocations of storefront and
+streetDisplay at near detail. A blank index preserves a building with
+no such calls. Edge is blank if the centre has no unique footprint edge.
+The coordinates and width describe the input to each renderer, which
+can delegate to a custom model. Named and unsigned describe input flags.
+They cannot establish the displayed wording. Custom geometry outside
+these two functions is unmeasured. Check street-facing screenshots and
+independent records before classifying an apparent missing business.
+Do not count glazed bays as tenants or residential entrances.

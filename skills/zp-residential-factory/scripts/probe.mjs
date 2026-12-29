@@ -7,6 +7,7 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+const frontages=process.argv.includes('--frontages')
 const bays=process.argv.includes('--bays')
 const fittings=process.argv.includes('--fittings')
 const slabs=process.argv.includes('--slabs')
@@ -38,9 +39,21 @@ if(openings)hooks.set('entryHardware.ts',[
   '    if(l===hinge)globalThis.rec.leaves.push([f.x,f.z,f.u,f.v,x,y,y+.157,y+.157+1.812]);\n$&'
 ])
 if(yards)hooks.set('yardPlan.ts',[/result\.push\(\{kind,x:px/g,'result.push({origin:door,kind,x:px'])
+if(frontages){
+  // Record renderer calls even for unsigned gap fill outside the shopfronts map.
+  const trace=renderer=>'$&\n globalThis.rec.frontages.push({renderer:"'+renderer+'",x:f.x+f.u*front.center,z:f.z+f.v*front.center,width:front.width,unsigned:!!front.unsigned,named:!!front.name})'
+  hooks.set('facades.ts',[
+    /^export function storefront\(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean\)\{$/gm,
+    trace('storefront')
+  ])
+  hooks.set('stalevariv.ts',[
+    /^export function streetDisplay\(f:Face,front:Frontage,y:number,id:number,near:boolean\)\{$/gm,
+    trace('streetDisplay')
+  ])
+}
 const measured=new Set()
 const plugin={name:'measure',setup(bundle){
-  bundle.onLoad({filter:/\/(buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan)\.ts$/},({path})=>{
+  bundle.onLoad({filter:/\/(buildings|balcony|fittings|facadeWalls|porchRoof|entryHardware|yardPlan|facades|stalevariv)\.ts$/},({path})=>{
     const file=path.split('/').at(-1)
     if(!hooks.has(file))return
     const [pattern,replace]=hooks.get(file)
@@ -114,6 +127,7 @@ function render(b){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
+    ...(frontages?{frontages:[]}:{}),
     ...(bays?{bays:[],nextRun:0}:{}),
     ...(fittings?{fitting_sites:[]}:{}),
     ...(slabs?{slabs:[],contacts:[]}:{}),
@@ -137,6 +151,9 @@ for(const b of w.city.buildings){
     !Number.isInteger(wall_run)||wall_run<0||![shell_edge,slot,slots,x,z,span].every(Number.isFinite)||span<=0||slot<0||slot>=slots||
     (door&&![entry_x,entry_z].every(Number.isFinite)))){
     throw Error('Invalid facade bay measurement for '+b.id)
+  }
+  if(frontages&&rec.frontages.some(({x,z,width})=>![x,z,width].every(Number.isFinite)||width<=0)){
+    throw Error('Invalid shop frontage measurement for '+b.id)
   }
   if(fittings&&rec.fitting_sites.some(([u,v,x,z,y,width,enclosed])=>
     ![u,v,x,z,y,width].every(Number.isFinite)||width<=0||typeof enclosed!=='boolean')){

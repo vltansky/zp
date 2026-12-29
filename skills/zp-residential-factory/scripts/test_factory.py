@@ -8,6 +8,18 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_frontage_map_and_calls_are_independent(self):
+        from audit import frontage_rows
+
+        shop = dict(renderer="storefront", x=2, z=0, width=4, unsigned=True, named=False)
+        b = dict(id=1, p=[[0, 0], [10, 0], [10, 4], [0, 4]], shop=False,
+                 frontages=[shop, dict(shop, x=7, unsigned=False, renderer="streetDisplay")])
+        first, second, empty = frontage_rows([b, dict(b, id=2, shop=True, frontages=[])])
+        self.assertEqual((first["shop"], first["call"], first["edge"]), (False, 0, 0))
+        self.assertTrue(first["unsigned"])
+        self.assertEqual((second["call"], second["renderer"]), (1, "streetDisplay"))
+        self.assertEqual(empty, dict(way=2, shop=True))
+
     def test_split_joint_preserves_edge_and_distance(self):
         from sightlines import joints
 

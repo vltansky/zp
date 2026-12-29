@@ -155,6 +155,20 @@ BAY_FIELDS = (
 )
 
 
+FRONT_FIELDS = "way shop call renderer edge x z width unsigned named".split()
+
+
+def frontage_rows(model):
+    """Preserve negative controls without treating the registry flag as a render count."""
+    for b in model:
+        base = dict(way=b["id"], shop=b["shop"])
+        if not b["frontages"]:
+            yield base
+        for i, front in enumerate(b["frontages"]):
+            edge = footprint_edge(b["p"], front["x"], front["z"])
+            yield dict(**base, call=i, edge=edge, **front)
+
+
 def bay_rows(model):
     for b in model:
         # Keep exact world positions. Nearby stacks can belong to different walls.
@@ -328,6 +342,7 @@ def run():
         "--all", action="store_true", help="Probe every inventory group in one World"
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
+    parser.add_argument("--frontages", action="store_true", help="Trace storefront and streetDisplay calls")
     parser.add_argument("--bays", action="store_true", help="Trace balcony selection by facade slot")
     parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
     parser.add_argument("--slabs", action="store_true", help="Test balcony slabs against nearby meshes")
@@ -350,6 +365,8 @@ def run():
         command.append("--openings")
     if args.yards:
         command.append("--yards")
+    if args.frontages:
+        command.append("--frontages")
     if args.bays:
         command.append("--bays")
     if args.fittings:
@@ -447,6 +464,8 @@ def run():
         save_csv(out / "thresholds.csv", threshold_rows(model), THRESHOLD_FIELDS)
         save_csv(out / "service.csv", service_rows(model), SERVICE_FIELDS)
         save_csv(out / "spacing.csv", spacing_rows(model), SPACING_FIELDS)
+    if args.frontages:
+        save_csv(out / "frontages.csv", frontage_rows(model), FRONT_FIELDS)
     if args.bays:
         save_csv(out / "bays.csv", bay_rows(model), BAY_FIELDS)
         save_csv(out / "patterns.csv", pattern_rows(model), ("way", "pattern", "members", "skipped"))
