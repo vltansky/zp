@@ -404,6 +404,47 @@ class Factory(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(address_points(bad, targets, grid))
 
+    def test_markers_distinguish_other_wings_corners_and_remote_points(self):
+        from sightlines import cells, marker_edges
+        from collections import defaultdict
+        grid = defaultdict(dict)
+        rings = {1: [(45, 0), (58, 0), (58, 20), (45, 20)],
+                 2: [(65, 0), (65, 20), (76, 20), (76, 0)]}
+        for way, ring in rings.items():
+            for cell in cells(ring):
+                grid[cell][way] = dict(id=way, p=ring)
+
+        def pin(x, z, angle=""):
+            return dict(way=1, reference=str((x, z)), lon=35.11+x/74800,
+                        lat=47.85-z/111180, azimuth=angle)
+
+        rows = list(marker_edges([pin(51, -1, "359"), pin(63, 6, "270"),
+                                  pin(61.5, 5), pin(43, -2), pin(110, 0), pin(51, 2)], rings, grid))
+        self.assertEqual([r["status"] for r in rows],
+                         ["target", "other", "outline tie", "edge tie", "remote", "target"])
+        self.assertEqual(rows[0]["delta_deg"], 1)
+        self.assertEqual(rows[0]["runner_up"], 2)
+        self.assertEqual(rows[1]["delta_deg"], 0)
+        self.assertEqual(rows[1]["target_wall_m"], 5)
+        self.assertEqual(rows[1]["distance_m"], 2)
+        self.assertEqual(rows[1]["margin_min_m"], 3)
+        for row in rows[2:5]:
+            self.assertNotIn("normal_deg", row)
+        self.assertEqual(rows[5]["target_wall_m"], 2)
+        self.assertNotIn("delta_deg", rows[5])
+        for bad in ("-1", "360", "nan"):
+            with self.assertRaises(ValueError):
+                list(marker_edges([pin(64, 4, bad)], rings, grid))
+
+    def test_marker_margin_censored_and_grid_duplicates(self):
+        from sightlines import cells, marker_edges
+        ring = [(-80, 0), (80, 0), (80, 80), (-80, 80)]
+        grid = {cell: {0: dict(id=1, p=ring)} for cell in cells(ring)}
+        row, = marker_edges([dict(way=1, reference="a", lon=35.11, lat=47.85+1/111180)],
+                            {1: ring}, grid)
+        self.assertNotIn("runner_up", row)
+        self.assertEqual(row["margin_min_m"], 14)
+
     def test_pixel_hits_respect_pitch_blockers_and_ambiguous_corners(self):
         from sightlines import cells, pixel_hits
         from collections import defaultdict

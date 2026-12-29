@@ -335,6 +335,30 @@ suffix and street history independently even on a unique hit. A nearby
 result can belong to a different address. Containment establishes neither
 a historical identity nor the subject of a photograph or an entrance count.
 
+Use `sightlines.py RUN OUTPUT.csv --markers POINTS.csv` to check whether
+approach markers for one address span several buildings. Use the same
+columns, this time with the actual marker coordinates and one unique
+reference per marker and target. Optionally include `azimuth` in degrees
+clockwise from north, in [0, 360), when the source gives an outward bearing.
+Preserve marker labels and the shared source ID separately. Repeating a
+card against both wings does not provide independent observations.
+
+`target_wall_m` measures the nearest outline edge even for an interior
+point. The other fields compare boundaries of all World outlines within
+15 m. `remote` means no candidate within that radius. For a unique closest
+wall, `target` and `other` distinguish the audited way from a neighbour.
+`edge` is the nearest outline's zero-based segment. `normal_deg` is its
+outward bearing and `delta_deg` is the unsigned difference from the
+supplied bearing. `edge_gap_m` is the difference to the next closest
+segment on the same outline. `margin_min_m` is the distance difference
+to the next outline, or a lower bound using 15 m when there is no
+runner-up. Gaps that round to zero at four decimal places produce an
+outline or edge tie when the competing candidate exists. Ignore the
+tie-break ordering of IDs. Withhold orientation on ties and inspect small
+margins, especially at seams. Test more than one cutoff. Before pooling
+counts check the historical footprint and whether each wing had its own
+address record. Do not transfer a whole address count to every outline.
+
 Use `sightlines.py RUN OUTPUT.csv --pixels POINTS.csv` for a photographed
 door or other mark. Add `height,pitch,column,row` to the camera fields.
 Use the image width for `samples`, pitch in degrees positive up and

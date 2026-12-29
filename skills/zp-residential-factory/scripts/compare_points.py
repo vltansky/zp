@@ -7,18 +7,7 @@ import math
 from pathlib import Path
 
 from audit import bay_rows, external, save_csv
-from sightlines import boundary
-
-
-def project(x, z, edge):
-    i, (ax, az), (bx, bz), sign = edge
-    dx, dz = bx - ax, bz - az
-    length = math.hypot(dx, dz)
-    along = ((x - ax) * dx + (z - az) * dz) / length
-    scale = min(1, max(0, along / length))
-    distance = math.hypot(x - ax - scale * dx, z - az - scale * dz)
-    outward = math.degrees(math.atan2(sign * dz, sign * dx)) % 360
-    return distance, i, along, length, outward
+from sightlines import boundary, project
 
 
 def compare(model, observations):

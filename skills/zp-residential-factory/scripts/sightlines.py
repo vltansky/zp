@@ -47,8 +47,7 @@ def cells(points):
 ADDRESS_FIELDS = ("way", "reference", "lon", "lat", "target_gap_m", "cover_ids", "status")
 
 
-def address_points(observations, rings, grid):
-    """Compare returned address locations, independently of camera or entrance pins."""
+def locations(observations, rings):
     seen = set()
     for row in observations:
         way, ref = int(row["way"]), row["reference"].strip()
@@ -58,6 +57,14 @@ def address_points(observations, rings, grid):
             raise ValueError(f"Invalid or repeated address: {way} {ref}")
         seen.add((way, ref))
         x, z = (lon - 35.11) * 74800, (47.85 - lat) * 111180
+        yield row, way, ref, lon, lat, x, z
+    if not seen:
+        raise ValueError("Empty location file")
+
+
+def address_points(observations, rings, grid):
+    """Compare returned address locations, independently of camera or entrance pins."""
+    for _, way, ref, lon, lat, x, z in locations(observations, rings):
         cell = math.floor(x / 64), math.floor(z / 64)
         owners = sorted(b["id"] for b in grid.get(cell, {}).values()
                         if first_hit((x, z), (1, 0), b["p"]) == 0)
@@ -66,18 +73,69 @@ def address_points(observations, rings, grid):
             gap = 0
         else:
             status = "other" if owners else "outside"
-            gap = math.inf
-            for _, (a, c), (b, d), _ in boundary(rings[way]):
-                dx, dz = b - a, d - c
-                t = min(1, max(0, ((x-a)*dx + (z-c)*dz) / (dx*dx + dz*dz)))
-                gap = min(gap, math.hypot(x-a-t*dx, z-c-t*dz))
+            gap = min((project(x, z, e)[0] for e in boundary(rings[way])), default=math.inf)
             if not math.isfinite(gap):
                 raise ValueError(f"Degenerate target: {way}")
         yield dict(zip(ADDRESS_FIELDS, (
             way, ref, lon, lat, round(gap, 4), " ".join(map(str, owners)), status,
         )))
-    if not seen:
-        raise ValueError("Empty address file")
+
+
+def project(x, z, edge):
+    i, (ax, az), (bx, bz), sign = edge
+    dx, dz = bx - ax, bz - az
+    length = math.hypot(dx, dz)
+    along = ((x - ax) * dx + (z - az) * dz) / length
+    scale = min(1, max(0, along / length))
+    distance = math.hypot(x - ax - scale * dx, z - az - scale * dz)
+    outward = math.degrees(math.atan2(sign * dz, sign * dx)) % 360
+    return distance, i, along, length, outward
+
+
+MARKER_FIELDS = (
+    "way", "reference", "target_wall_m", "nearest", "distance_m", "runner_up",
+    "margin_min_m", "edge", "edge_gap_m", "normal_deg", "delta_deg", "status",
+)
+
+
+def marker_edges(observations, rings, grid):
+    """Compare a routing point with walls on all nearby outlines, including other wings."""
+    radius = 15
+    for row, way, ref, _, _, x, z in locations(observations, rings):
+        azimuth = row.get("azimuth", "").strip()
+        if azimuth and not 0 <= float(azimuth) < 360:
+            raise ValueError(f"Invalid marker azimuth: {way} {ref}")
+        target = min((project(x, z, e)[0] for e in boundary(rings[way])), default=math.inf)
+        if not math.isfinite(target):
+            raise ValueError(f"Degenerate target: {way}")
+        result = dict(way=way, reference=ref, target_wall_m=round(target, 4), status="remote")
+        nearby = {}
+        for cell in cells([(x-radius, z-radius), (x+radius, z+radius)]):
+            nearby.update(grid.get(cell, {}))
+        candidates = []
+        for b in nearby.values():
+            edges = sorted(project(x, z, e) for e in boundary(b["p"]))
+            if edges and edges[0][0] <= radius:
+                candidates.append((edges[0][0], b["id"], edges))
+        if candidates:
+            candidates.sort()
+            dist, owner, edges = candidates[0]
+            margin = (candidates[1][0] if len(candidates) > 1 else radius) - dist
+            result.update(nearest=owner, distance_m=round(dist, 4), margin_min_m=round(margin, 4))
+            if len(candidates) > 1:
+                result["runner_up"] = candidates[1][1]
+            edge_gap = edges[1][0] - dist
+            if len(candidates) > 1 and round(margin, 4) == 0:
+                result["status"] = "outline tie"
+            elif round(edge_gap, 4) == 0:
+                result.update(status="edge tie", edge_gap_m=0)
+            else:
+                _, index, _, _, normal = edges[0]
+                result.update(status="target" if way == owner else "other", edge=index,
+                              edge_gap_m=round(edge_gap, 4), normal_deg=round(normal, 4) % 360)
+                if azimuth:
+                    result["delta_deg"] = round(abs((normal - float(azimuth) + 180) % 360 - 180), 4)
+        yield result
 
 
 def screen(view, owner, candidates):
@@ -480,6 +538,7 @@ def main():
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
+    mode.add_argument("--markers", type=Path, help="Compare routing points with nearby World walls")
     mode.add_argument("--addresses", type=Path, help="Check returned address points against World outlines")
     mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
     mode.add_argument("--marks", type=Path, help="Bound the pose correction for each bay and image mark")
@@ -493,7 +552,7 @@ def main():
                       help="Screen doors and ordinary windows from an --openings run instead")
     args = parser.parse_args()
     check_joints = args.joints or args.near_joints
-    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.addresses
+    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.addresses or args.markers
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the sightline check")
@@ -529,6 +588,10 @@ def main():
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(project_bays(csv.DictReader(stream), model, grid, marks=bool(args.marks)))
             save_csv(output, rows, MARK_FIELDS if args.marks else PROJECTION_FIELDS)
+        elif args.markers:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(marker_edges(csv.DictReader(stream), rings, grid))
+            save_csv(output, rows, MARKER_FIELDS)
         elif args.addresses:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(address_points(csv.DictReader(stream), rings, grid))
