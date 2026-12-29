@@ -648,3 +648,29 @@ unscored cases separately. Repeating vents need not correspond to stairs.
 Two people reading the same photograph test repeatability, not independent
 historical evidence. Neither a shared answer nor a successful control
 test establishes an entrance location or orientation.
+
+For a separate wall test, fix the rotation of each overhead crop and
+keep that orientation identical for both readers. Record the clockwise
+bearing from north towards the top of the image in degrees. Give each
+reader a fresh set of opaque keys and a `key,edge,reason` template.
+Read the long edge with stronger repeated pairs or stacks as `T` (upper)
+or `B` (lower), relative to the roof itself. Use `?` when the sides are
+similar, irregular or screened. Ignore paths, gardens and balconies.
+
+Keep a separate sample with `way,first_key,second_key,top_deg,marker_wall,marker_url`.
+Only score a marker group if all positions passed the independent
+distance, corner and competing footprint checks and indicate one wall.
+Use the audit's A or B label for that wall and record its source. Otherwise
+leave the marker fields empty. Crop B means bottom and can map to wall A.
+
+```sh
+python3 -B "$S/scripts/sections.py" --edges "$W/run" "$W/edge-sample.csv" "$W/reader1.csv" "$W/reader2.csv" "$W/edges.csv"
+```
+
+Registration uses outward normals within 12 degrees of the image axis.
+Manual geometry without wall views remains unassigned. Compare a joint
+reading against always choosing the lower edge on the same controls.
+Separate single-wall gains and losses from two-wall choices. Report
+withheld controls apart from the pilot, with disagreements and abstentions.
+Modern markers can be incomplete or share sources with the footprints.
+This test cannot date a door. Avoid placing a door beneath a roof stack.

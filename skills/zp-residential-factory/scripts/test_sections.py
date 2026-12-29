@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sections import compare, summary
+from sections import compare, compare_edges, edge_summary, summary
 
 
 class SectionChecks(unittest.TestCase):
@@ -47,3 +47,55 @@ class SectionChecks(unittest.TestCase):
             self.a.write_text(original.replace("x,3,paired", broken))
             with self.assertRaises(ValueError):
                 self.run_check()
+
+
+class EdgeChecks(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.a, self.b = (Path(tmp.name) / name for name in ("a", "b"))
+        self.a.write_text("key,edge,reason\nx,T,paired\ny,B,paired\nz,?,trees\np,T,paired\nq,B,shadow\n")
+        self.b.write_text("key,edge,reason\nX,T,pairs\nY,B,pairs\nZ,T,vents\nP,B,pairs\nQ,B,rows\n")
+        self.sample = {k: dict(first_key=k, second_key=k.upper(), top_deg="359",
+                               marker_wall=v, marker_url="map" if v else "")
+                       for k, v in zip("xyzpq", ["B", "B", "A", "B", ""], strict=True)}
+        self.review = {k: dict(key=k, entries_A="2", entries_B="0") for k in self.sample}
+        self.headings = {k + f: h for k in self.sample for f, h in zip("AB", [2, 182], strict=True)}
+
+    def run_check(self):
+        return list(compare_edges(self.review, self.sample, self.a, self.b, self.headings))
+
+    def test_rotation_and_denominators(self):
+        rows = self.run_check()
+        self.assertEqual([r["suggested"] for r in rows], ["B", "A", "", "", "A"])
+        self.assertEqual(edge_summary(rows), dict(sample=5, controls=4,
+            readers=dict(agree=3, one=1, disagree=1), tested=2, agree=1,
+            bottom_on_joint=0, dual=0, dual_agree=0, single=2, gained=1, lost=0))
+        self.review["x"]["entries_B"] = "2"
+        self.review["y"]["entries_A"] = "0"
+        self.review["y"]["entries_B"] = "3"
+        report = edge_summary(self.run_check())
+        self.assertEqual((report["dual_agree"], report["single"], report["lost"]), (1, 1, 1))
+        self.sample["x"]["top_deg"] = "181"
+        self.assertEqual(self.run_check()[0]["suggested"], "A")
+
+    def test_reject_bad_registration_label_or_marker(self):
+        for field, value in [("top_deg", "32"), ("top_deg", "nan"), ("top_deg", "-1"),
+                             ("marker_wall", "T"), ("marker_url", "")]:
+            original = self.sample["x"][field]
+            self.sample["x"][field] = value
+            with self.assertRaises(ValueError):
+                self.run_check()
+            self.sample["x"][field] = original
+        self.a.write_text(self.a.read_text().replace("x,T", "x,A"))
+        with self.assertRaises(ValueError):
+            self.run_check()
+
+    def test_manual_footprint_has_no_face(self):
+        self.review["q"].update(entries_A="", entries_B="")
+        del self.headings["qA"], self.headings["qB"]
+        row = self.run_check()[-1]
+        self.assertEqual((row["joint"], row["suggested"], row["game_match"]), ("B", "", ""))
+        self.sample["q"].update(marker_wall="A", marker_url="map")
+        with self.assertRaises(ValueError):
+            self.run_check()
