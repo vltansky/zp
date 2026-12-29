@@ -3,6 +3,11 @@ import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {bandRows} from '../src/plateAtlas.ts'
 import {interiors} from '../src/retail.ts'
+import {chainFor,markCell} from '../src/chains.ts'
+import {cafeFor} from '../src/cafes.ts'
+import {buildingTenant} from '../src/eraShops.ts'
+import {panoramaShops} from '../src/panoramaShops.ts'
+import {surveyWorld} from './surveyWorld.ts'
 import {targets,custom,periodTowers} from './shopTargets.mjs'
 
 await withBrowser(async browser=>{
@@ -119,14 +124,40 @@ await withBrowser(async browser=>{
   // The 2016 frontage survey (571688b6) replaced АНЦ and Апельмон.
   assert.ok(targets.some(t=>t.id===164033423&&t.name==='Лотос'&&!t.mark))
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
-  // Two Сільпо storefronts share the chain atlas. The other two have dedicated facades.
-  assert.deepEqual(targets.filter(t=>t.name==='Сільпо'&&t.mark).map(t=>t.id).sort((a,b)=>a-b),[92417267,162870687])
+  const silpo=targets.filter(t=>t.name==='Сільпо')
+  assert.deepEqual(silpo.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),[
+    92417267,113194755,119505544,119895677,162870687,195056824,200028071,224731164,296930077,432338037
+  ])
+  // Ukraina and Kyiashka own their signs. A second generic mark would cover them.
+  assert.deepEqual(silpo.filter(t=>!t.mark).map(t=>[t.id,t.owned,t.surveyed]).sort((a,b)=>a[0]-b[0]),[
+    [60908531,true,false],[102131678,false,true]
+  ])
   // Check the actual dated branches too, since the total includes off-avenue extensions.
   for(const [id,name] of [[162775568,'Народная аптека'],[162775560,'Аптека Жива Вода'],[163553678,'Копійка'],[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'Vodafone']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
   for(const [id,name] of [[1383635459,'Токи'],[49046997,'KINTO'],[92417267,'Coffee Life'],[92417267,'Львівська майстерня шоколаду']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,127)
+  // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
+  // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
+  assert.equal(report.brands,194)
+  // Verify each claimed atlas cell against its tenant before wall placement.
+  // A shop node, a photographed bay or a building can supply one mark.
+  const {items,buildings}=surveyWorld.world.city
+  const shops=new Map(items.filter(o=>o.type==='shop').map(o=>[o.node,o]))
+  const used=new Set()
+  for(const t of targets){
+    if(!t.mark)continue
+    const label=t.id+' '+t.name
+    const source=t.node!=null?shops.get(t.node):t.photo?panoramaShops.find(s=>s.building===t.id&&s.name===t.name):
+      buildings.find(b=>b.id===t.id)
+    assert.ok(source&&!used.has(source),label)
+    used.add(source)
+    const tenant='id' in source?{...source,name:buildingTenant(source)??source.name}:source
+    assert.equal(tenant.name,t.name,label)
+    const mark=cafeFor(tenant)?.mark??chainFor(tenant)?.id
+    assert.ok(mark,label)
+    assert.deepEqual(t.mark,markCell(mark),label)
+  }
   assert.deepEqual(targets.filter(t=>t.lettering).map(t=>t.name).sort(),['Вірний'])
   assert.deepEqual(report.wrongMarks,[])
   assert.deepEqual(report.blocked,[])
