@@ -481,27 +481,54 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // High-DPI Retina buffers (>=1.5x) and TAA already supersample edges, so skip
   // 2x MSAA on the HalfFloat scene target there; keep 2x MSAA at 1x without TAA.
   const sampleCount=(temporal:boolean)=>device.mobile||temporal||renderer.getPixelRatio()>=1.5?0:2
+  // Cache last applied target sizes so steady frames skip 10 redundant
+  // WebGLRenderTarget.setSize calls; invalidated on MSAA switches and warm().
+  let lastTargetW=0,lastTargetH=0,lastCurrentW=0,lastCurrentH=0
+  let lastPostW=0,lastPostH=0,lastPostBloom=false
+  function resizeTarget(w:number,h:number){
+    if(w===lastTargetW&&h===lastTargetH)return
+    lastTargetW=w;lastTargetH=h
+    target.setSize(w,h)
+  }
+  function resizeCurrent(w:number,h:number){
+    if(!current||(w===lastCurrentW&&h===lastCurrentH))return
+    lastCurrentW=w;lastCurrentH=h
+    current.setSize(w,h)
+  }
   function setSamples(count:number){
     if(target.samples===count)return
     target.dispose()
     target.samples=count
+    lastTargetW=0;lastTargetH=0
   }
   let unshaded=false
   // Half-rate eye adaptation scheduler: accumulates dt across skipped steady frames
   // so 3 metering/local-exposure passes run every 2nd frame with identical decay.
   let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeSkip=false
   function resizePost(){
-    aoSize.set(Math.ceil(dims.x*.5),Math.ceil(dims.y*.5))
+    const w=dims.x,h=dims.y,bloom=doBloom.value
+    if(w===lastPostW&&h===lastPostH){
+      if(bloom&&!lastPostBloom){
+        bloomTarget.setSize(Math.ceil(w*.25),Math.ceil(h*.25))
+        halo.resize()
+        lastPostBloom=true
+      }
+      return
+    }
+    lastPostW=w;lastPostH=h;lastPostBloom=bloom
+    aoSize.set(Math.ceil(w*.5),Math.ceil(h*.5))
     if(!device.mobile){
       linearDepth?.setSize(aoSize.x,aoSize.y)
-      shaftTarget?.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25))
+      shaftTarget?.setSize(Math.ceil(w*.25),Math.ceil(h*.25))
       // A resize empties the target, and empty reads as full shade.
       if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
     }
-    if(doBloom.value){bloomTarget.setSize(Math.ceil(dims.x*.25),Math.ceil(dims.y*.25));halo.resize()}
+    if(bloom){bloomTarget.setSize(Math.ceil(w*.25),Math.ceil(h*.25));halo.resize()}
   }
   // Leave out what the houses hide. From above the whole city shows.
+  const drawScene=()=>renderer.render(scene,cam)
+  const drawScreen=()=>screen.render(scene,cam)
   const city=(frame:TemporalFrame|undefined,draw:()=>void)=>{
     const hidden=frame&&!frame.high?render.hidden:undefined
     hidden?.begin(cam,frame?.cut??0)
@@ -517,6 +544,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     disc.value=sun?.disc??0
     if(sun?.lut)atmosphereLut.value=sun.lut
     if(sun?.haze)horizon.value.copy(sun.haze)
+    // Glare near the sun reads warm white, not orange: pure sunset
+    // orange over blue sky turns pink.
     if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
     if(!device.mobile&&sun&&sun.rays>0){
       // Keep beams while the sun is just outside the frame; they still
@@ -529,30 +558,27 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       const fade=Math.max(0,Math.min(1,(facing-.05)/.4))*Math.max(0,Math.min(1,(2.4-reach)/1.2))
       if(fade>0&&sunPoint.z<1){
         sunUV.value.set(sunPoint.x*.5+.5,sunPoint.y*.5+.5)
-        // Glare near the sun reads warm white, not orange: pure sunset
-        // orange over blue sky turns pink.
-        sunTint.value.copy(sun.color).lerp(glare,.5)
         sunRays.value=sun.rays*fade
         raySteps.value=quality>1?28:18
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,()=>screen.render(scene,cam));prepare?.();return}
+    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,drawScreen);prepare?.();return}
     screen.release()
     renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
     const active=mode!=='off'&&!!frame
-    if(current)current.setSize(active?dims.x:1,active?dims.y:1)
+    resizeCurrent(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
     aoSteps.value=quality>1?14:10
     setSamples(sampleCount(active))
-    target.setSize(dims.x,dims.y)
+    resizeTarget(dims.x,dims.y)
     resizePost()
     const resolved=active?temporal.begin(dims,frame):null
     if(!active)temporal.reset()
     try{
-      renderer.setRenderTarget(target);city(frame,()=>renderer.render(scene,cam))
+      renderer.setRenderTarget(target);city(frame,drawScene)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
       const needAo=!device.mobile&&!frame?.high
@@ -614,7 +640,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   render.warm=async(quality:number,shared:ReturnType<typeof streetRenderer>|undefined,ratio:()=>number,visibleOnly=false)=>{
     if(!quality||!supported)return warmScene(renderer,scene,cam,!shared||shared.coverScreen(),visibleOnly)
     try{
-      target.setSize(48,48)
+      resizeTarget(48,48)
       const compileList:Promise<unknown>[]=[]
       if(!device.mobile){
         if(linearDepth&&linearDepthScene){
@@ -643,7 +669,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(linearDepth&&linearDepthScene){renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)}
         if(shaftTarget&&shaftScene){renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)}
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
-        bloomTarget.setSize(12,12);halo.resize()
+        bloomTarget.setSize(12,12);halo.resize();lastPostBloom=false
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
         halo.render(renderer,haloShare(night.value))
         if(eye){
@@ -667,7 +693,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         shared.draw()
         dims.set(innerWidth,innerHeight).multiplyScalar(ratio()).floor()
       }else renderer.getDrawingBufferSize(dims)
-      target.setSize(dims.x,dims.y)
+      resizeTarget(dims.x,dims.y)
+      lastPostW=0;lastPostH=0;lastPostBloom=false
       resizePost()
       for(const buffer of [target,linearDepth,shaftTarget,ao])if(buffer)renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)

@@ -87,9 +87,12 @@ export function bloomPyramid(top:T.WebGLRenderTarget){
     renderer.setRenderTarget(to)
     renderer.render(scene,ortho)
   }
+  let lastW=0,lastH=0
   return {
     resize(){
       let {width,height}=top
+      if(width===lastW&&height===lastH)return
+      lastW=width;lastH=height
       for(const level of levels){
         width=Math.max(1,Math.ceil(width/2));height=Math.max(1,Math.ceil(height/2))
         level.setSize(width,height)
