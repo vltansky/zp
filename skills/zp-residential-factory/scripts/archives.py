@@ -52,6 +52,14 @@ def parse(source, data):
     return data["features"], any(i.get("rel") == "next" for i in data.get("links", []))
 
 
+def describe(data):
+    """Keep the raw response size separate from provider-deleted records."""
+    items = data["items"]
+    deleted = sum(item.get("status") == "deleted" for item in items)
+    suffix = f" ({deleted} marked deleted)" if deleted else ""
+    return f"{data['status']} {len(items)}{suffix}"
+
+
 def search(url, source):
     req = Request(
         url,
@@ -112,7 +120,7 @@ def run():
                 ) from None
             with file.open("x") as f:
                 json.dump(dict(url=url, key=key, **result), f, ensure_ascii=False)
-            print(result["status"], len(result["items"]))
+            print(describe(result))
         sent += 1
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from html import escape
 from urllib.parse import urlsplit
 from audit import external
+from archives import describe
 
 root = external(Path(sys.argv[1]))
 with (root / "review.csv").open() as f:
@@ -29,11 +30,7 @@ def render(row):
     for file in caches:
         data = json.loads(file.read_text())
         archive.append(
-            escape(file.stem)
-            + " "
-            + escape(data["status"])
-            + " "
-            + str(len(data["items"]))
+            escape(file.stem) + " " + escape(describe(data))
         )
     findings = []
     for item in observations:
@@ -63,6 +60,7 @@ def render(row):
                 if row["entries_A"]
                 else "unknown",
                 escape(row["review"]),
+                escape(row["balconies"] + " / " + row.get("enclosed", "?")),
                 "<br>".join(archive) or "unchecked",
                 "<br>".join(findings) or "unknown",
             ]
@@ -76,7 +74,7 @@ html = """<!doctype html><meta charset="utf-8"><title>ZP residential review</tit
 <h1>Residential entrance review</h1>"""
 html += f"<p>{len(rows)} blocks · {int(summary['both'])} with entries on both sides · {escape(summary['revision'][:10])}</p>"
 html += "<p>Generated counts and aerial triage only. Archive numbers are nearby records. Street verdicts are reviewer annotations.</p>"
-html += "<table><tr><th>Address / way</th><th>A + B</th><th>Triage</th><th>Metadata</th><th>Street notes</th></tr>"
+html += "<table><tr><th>Address / way</th><th>A + B</th><th>Triage</th><th>Balcony calls / enclosed</th><th>Metadata</th><th>Street notes</th></tr>"
 html += (
     "".join(
         render(r)
