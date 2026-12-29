@@ -320,13 +320,32 @@ def mark_angles(row, hfov, samples):
             and 0 <= yaw <= 180):
         raise ValueError(f"Invalid mark or camera limits: {row['reference']}")
 
-    def offset(column, field):
-        u = (2 * column + 1) / samples - 1
-        return math.degrees(math.atan(u * math.tan(math.radians(field / 2))))
+    # Optional image rectangle. The horizontal-only case has zero pitch.
+    pitch, vertical = 0, (0,)
+    if "top" in row or "bottom" in row:
+        if any(row.get(k) in ("", None) for k in ("height", "top", "bottom", "pitch")):
+            raise ValueError(f"Incomplete mark rectangle: {row['reference']}")
+        height = int(row["height"])
+        top, bottom, tilt = (float(row[k]) for k in ("top", "bottom", "pitch"))
+        if not (0 <= top <= bottom <= height - 1 and -89 < tilt < 89):
+            raise ValueError(f"Invalid mark rows or pitch: {row['reference']}")
+        pitch = math.radians(tilt)
+        vertical = tuple((height - 1 - 2 * y) / samples for y in (top, bottom))
 
-    # For a fixed column the offset is monotonic in the field of view.
-    return (min(offset(left, narrow), offset(left, wide)) - yaw,
-            max(offset(right, narrow), offset(right, wide)) + yaw)
+    # Rotate each corner about camera right. With positive forward depth
+    # the horizontal slope is monotone in each of u, v and lens scale
+    # separately, so the extrema over this box occur at corners.
+    angles = []
+    for field in (narrow, wide):
+        scale = math.tan(math.radians(field / 2))
+        for v in vertical:
+            forward = math.cos(pitch) - v * scale * math.sin(pitch)
+            if forward <= 1e-12:
+                raise ValueError(f"Mark leaves the forward hemisphere: {row['reference']}")
+            for column in (left, right):
+                u = (2 * column + 1) / samples - 1
+                angles.append(math.degrees(math.atan(u * scale / forward)))
+    return min(angles) - yaw, max(angles) + yaw
 
 
 def mark_error(delta, distance, angles):

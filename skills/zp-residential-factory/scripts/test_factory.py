@@ -301,6 +301,26 @@ class Factory(unittest.TestCase):
         self.assertGreater(far["min_shift_m"], 7)
         self.assertEqual(far["status"], "candidate")
 
+    def test_tilted_mark_bounds(self):
+        from sightlines import mark_angles
+        import math
+
+        mark = dict(left=74.5, right=74.5, hfov_min=90, hfov_max=90,
+                    yaw_error=0, reference="tilt")
+        with self.assertRaises(ValueError):
+            mark_angles(dict(mark, top=12), 90, 100)
+        box = dict(mark, height=100, top=24.5, bottom=74.5, pitch=45)
+        self.assertEqual(mark_angles(mark, 90, 100), mark_angles(dict(box, pitch=0), 90, 100))
+        lo, hi = mark_angles(box, 90, 100)
+        self.assertAlmostEqual(lo, math.degrees(math.atan(math.sqrt(2) / 3)))
+        self.assertAlmostEqual(hi, math.degrees(math.atan(math.sqrt(2))))
+        self.assertEqual((lo, hi), mark_angles(dict(box, pitch=-45), 90, 100))
+        self.assertEqual((-hi, -lo), mark_angles(dict(box, left=24.5, right=24.5), 90, 100))
+        for bad in [dict(top=-1), dict(bottom=100), dict(bottom=20), dict(pitch="nan"),
+                    dict(pitch=80), dict(hfov_max=150)]:
+            with self.assertRaises(ValueError):
+                mark_angles(dict(box, **bad), 90, 100)
+
     def test_photo_capture_uses_vertical_fov_and_opaque_keys(self):
         from capture import poses
         import math

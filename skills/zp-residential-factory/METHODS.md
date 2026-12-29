@@ -323,9 +323,18 @@ projection and visibility status refer to the nominal camera.
 origin after allowing all lenses and headings in range. Alternatively
 `min_shift_m` gives the least horizontal translation to align the bay
 centre with an allowed ray. It is a lower bound ignoring camera access,
-pitch, depth of the recess, occlusion and the need to match other marks
+depth of the recess, occlusion and the need to match other marks
 simultaneously. Zero cannot verify a match. Report how the conclusion
 changes under wider limits.
+
+Horizontal marks assume a level lens. For a tilted rectilinear image,
+supply all of `top,bottom,height,pitch` for each mark. Rows count from
+zero at the top, with inclusive pixel centres. Height is in pixels,
+pitch in degrees (positive up). The bounds assume square pixels, zero
+roll, a centred principal point and a fixed pitch. Run distinct trials
+for uncertain tilts. Marks extending behind the camera's horizontal
+forward plane are rejected. Only the angular and shift bounds use these
+rows. The nominal column and status remain level horizontal diagnostics.
 
 The ray terminates at the generated bay centre on the footprint, even
 for a projecting balcony or recessed door. A candidate has a clear
