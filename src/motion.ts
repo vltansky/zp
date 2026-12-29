@@ -9,6 +9,7 @@ import {curbSides} from './pavement.ts'
 import {advance,carProbes,type Impact,type Scrape,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
+import {roadHalfWidth,shoulderGrip} from './shoulderGrip.ts'
 import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
@@ -353,7 +354,7 @@ export class Player extends Handling {
     this.steer+=(lock-this.steer)*(1-Math.exp(-dt*8))
     this.x=to.x;this.z=to.z;this.y=to.y;this.yaw+=turn
     const {edge,d,cell}=w.street(to.x,to.z,false,true)
-    const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+    const road=edge&&d<=roadHalfWidth(edge)?edge:undefined
     this.roadContact.update(road,!!road||!!cell?.pavedLots?.some(a=>inArea(to.x,to.z,a)),cell,x,z,to.x-x,to.z-z,{
       yaw:this.yaw,world:w,dt,model:this.model,turn
     })
@@ -494,7 +495,7 @@ export class Player extends Handling {
         }
       }
       const {edge,d,cell}=w.street(this.x,this.z,false,true)
-      const road=edge&&d<=edge.r.w*.5+.4?edge:undefined
+      const road=edge&&d<=roadHalfWidth(edge)?edge:undefined
       const paved=!!road||!!cell?.pavedLots?.some(a=>inArea(this.x,this.z,a))
       const grade=w.ground(this.x+Math.sin(this.yaw),this.z-Math.cos(this.yaw),this.y,true)-this.y
       // In the car the fast input is the nitro request, on foot it runs.
@@ -506,7 +507,8 @@ export class Player extends Handling {
         this.speed*=drag;this.side*=drag
         advance(this,dt,.45)
       }else{
-        const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast)
+        const shoulder=this.sport?shoulderGrip(w,edge,d,this.x,this.z,this.yaw,this.model,this.speed,paved):undefined
+        const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast,shoulder)
         // Retain part of the old velocity across a turn. Rear grip recovers
         // gradually so releasing the handbrake doesn't snap the car straight.
         const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0

@@ -46,6 +46,15 @@ function rebound(closing:number){
 const feedbackTime=.25
 export const carProbes=[0,1.17,-1.17] as const
 
+// Use the contact normal while the heading still belongs to the collision.
+// Count only new impacts so repeated sweep probes never stack one hit.
+function recordImpact(p:Player,hit:Impact){
+  p.impact=hit
+  if(hit.kind==='prop')return
+  const front=hit.x*Math.sin(p.yaw)-hit.z*Math.cos(p.yaw)
+  p.engineDamage.strike(p.model,hit.strength*front)
+}
+
 // The cooldown filters repeated thuds from the same pair, never momentum.
 // A rear-quarter hit has a long lever arm on the victim even when the
 // striking car is still heading nearly straight.
@@ -72,7 +81,7 @@ function hitVehicle(p:Player,vx:number,vz:number,point:Patch,target:Target,hull:
   if(hit>3)tip(p,-(j.ix*c+j.iz*s)/m,target.mass>=3?14:19)
   if(hit>3&&(!p.impactDelay||p.lastVehicle!==hull.id)){
     p.impactDelay=feedbackTime;p.lastVehicle=hull.id
-    p.impact={strength:hit,x:nx,z:nz,kind:kind(target),contact:point,spin:p.collisionSpin}
+    recordImpact(p,{strength:hit,x:nx,z:nz,kind:kind(target),contact:point,spin:p.collisionSpin})
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }
   p.speed=x*s-z*c;p.side=x*c+z*s
@@ -113,7 +122,7 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
     const spin=body==='car'||body==='bus'?Math.max(-1.9,Math.min(1.9,arm*(hit-3)*.32)):0
     if(spin)p.collisionSpin=spin
     p.lastVehicle=undefined
-    p.impact={strength:hit,x:nx,z:nz,kind:body,contact,spin}
+    recordImpact(p,{strength:hit,x:nx,z:nz,kind:body,contact,spin})
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }
   if(target?.push&&Number.isFinite(weight)){

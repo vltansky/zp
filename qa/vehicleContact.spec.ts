@@ -136,3 +136,59 @@ test('only an approaching close pass at street level draws the walker’s attent
   flow.horn({...car,y:0})
   assert.ok(!far.notice&&!rider.notice&&!below.notice&&!stairs.notice&&bench.notice)
 })
+
+// Use the walking loop and all three bumper samples so a successful dodge
+// cannot be an unobserved stumble or a one-frame teleport through the car.
+function parallelPass({fps=60,right=1,gear=1,brake=0,width=2.8,level=0,wall=false,crowd=false,away=false}={}){
+  const {flow,actor,car}=scenario(x=>wall&&Math.abs(x)>.01)
+  const w=actor(0)
+  w.speed=w.cruise;w.blend=1;w.waited=true;w.edge.r.w=width
+  const other=crowd?actor(.78):undefined
+  if(other){other.x=right;other.pause=6}
+  Object.assign(car,{x:-right,z:away?4:-10,yaw:gear===1?Math.PI:0,speed:10*gear,y:level})
+  let peak=0,hit=false
+  for(let i=0;i<fps*3.2;i++){
+    car.speed=gear*Math.max(0,10-brake*i/fps)
+    car.z=Math.min(14,car.z+Math.abs(car.speed)/fps)
+    for(const d of [0,1.17,-1.17]){
+      if(flow.vehicleContact(car,car.x,car.z+d,.93,level))hit=true
+    }
+    const {x,z,metres}=w
+    flow.frame(car,1/fps)
+    if(hit)break
+    peak=Math.max(peak,Math.abs(w.x))
+    assert.ok(Math.abs(w.x)<=width/2-.31+1e-6)
+    assert.ok(Math.abs(Math.hypot(x-w.x,z-w.z)-(w.metres-metres))<1e-7)
+    if(other)assert.ok(Math.hypot(w.x-other.x,w.z-other.z)>=.83)
+    assert.equal(w.sign,1)
+  }
+  return {hit,peak,w}
+}
+
+test('near misses step away on the same path, match gait travel and recenter',()=>{
+  for(const fps of [30,60,120])for(const right of [1,-1])for(const gear of [1,-1]){
+    const {hit,peak,w}=parallelPass({fps,right,gear})
+    assert.equal(hit,false)
+    assert.ok(peak>.65&&peak<=.8)
+    assert.ok(Math.abs(w.x)<.01)
+    assert.ok(w.z>2)
+  }
+})
+test('stopping short, driving away or passing above the walker needs no step',()=>{
+  for(const args of [{brake:8},{level:4},{away:true},{right:2.8}]){
+    const {hit,peak}=parallelPass(args)
+    assert.equal(hit,false)
+    assert.equal(peak,0)
+  }
+})
+test('a wall or a very narrow path cannot be dodged through',()=>{
+  for(const args of [{wall:true},{width:.7}]){
+    const {hit,peak}=parallelPass(args)
+    assert.equal(hit,true)
+    assert.equal(peak,0)
+  }
+})
+test('a bystander retains their space when the escape side is occupied',()=>{
+  const {peak}=parallelPass({crowd:true})
+  assert.ok(peak>.1&&peak<.35)
+})
