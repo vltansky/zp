@@ -1,11 +1,9 @@
 import {shuttleMotion} from '../src/shuttleBody.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {Traffic} from '../src/traffic.ts'
-import {World} from '../src/geography.ts'
-const read=(k:string)=>JSON.parse(readFileSync('data/'+k+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals')})
+import {surveyWith} from './surveyWith.ts'
+const world=surveyWith('details','signals').world
 const p={x:-486.11253,z:-832.19822,drive:false,yaw:0}
 
 test('a right-side bus at Metalurhiv dwells, closes the doors and leaves without clipping the platform',()=>{

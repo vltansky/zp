@@ -1,5 +1,5 @@
 import {openYard} from './khortytsia/plans/horseTheatre.ts'
-import {clamp,distance,inside,isDrive,isRail,nearest,onDeck,type Cell,type Deck,type World} from './geography.ts'
+import {clamp,distance,inside,isDrive,isRail,nearest,onDeck,within,type Cell,type Deck,type World} from './geography.ts'
 import {damGap,solidGap,type Waterway} from './waterway.ts'
 import {roofDeck,roofTop} from './roofTops.ts'
 import {decodeCrowns} from './treeSurvey.ts'
@@ -46,10 +46,11 @@ const hover=2.4
 const patchReach=2*Math.SQRT2
 export const ceiling=400
 
+interface Top{top:number;eaves:number;deck?:number;box:readonly [number,number,number,number]}
 export class Airspace{
   readonly world:World
   private water:Waterway
-  private tops=new Map<Building,{top:number;eaves:number;deck?:number}>()
+  private tops=new Map<Building,Top>()
   private crowns=new WeakMap<Cell,Float32Array>()
   // Street furniture and trunks of the streamed pages, supplied by the game.
   obstacle:(x:number,z:number,r:number)=>boolean
@@ -68,7 +69,12 @@ export class Airspace{
     if(!t){
       const roof=roofTop(this.world,b),deck=roofDeck(b,roof)
       // A plain slab has nothing above it, so the machine may stand on it.
-      this.tops.set(b,t={top:deck??roof.top,eaves:roof.eaves,deck})
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+      for(const [x,z] of b.p){
+        x0=Math.min(x0,x);z0=Math.min(z0,z)
+        x1=Math.max(x1,x);z1=Math.max(z1,z)
+      }
+      this.tops.set(b,t={top:deck??roof.top,eaves:roof.eaves,deck,box:[x0-.01,z0-.01,x1+.01,z1+.01]})
     }
     return t
   }
@@ -81,11 +87,11 @@ export class Airspace{
       if(cell===last)continue
       last=cell
       for(const b of cell.walls){
-        if(openYard(b.id))continue
+        const {top:y,box}=this.top(b)
+        if(!(y>top&&y>known)||x<box[0]-r||x>box[2]+r||z<box[1]-r||z>box[3]+r)continue
         const [a,c]=b.p[0]
-        if(Math.abs(a-x)>260||Math.abs(c-z)>260)continue
-        const y=this.top(b).top
-        if(y>top&&y>known&&touches(b,x,z,r))top=y
+        if(Math.abs(a-x)>260||Math.abs(c-z)>260||openYard(b.id))continue
+        if(touches(b,x,z,r))top=y
       }
     }
     return top
@@ -252,7 +258,7 @@ function tailOver(x:number,y:number,z:number,yaw:number):[number,number,number]{
 }
 function touches(b:Building,x:number,z:number,r:number){
   if(inside(x,z,b.p))return true
-  for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)if(distance([x,z],nearest(x,z,b.p[i],b.p[j]))<r)return true
+  for(let i=0,j=b.p.length-1;i<b.p.length;j=i++)if(within(x,z,b.p[i],b.p[j],r))return true
   return false
 }
 

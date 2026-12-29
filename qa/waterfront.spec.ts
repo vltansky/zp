@@ -1,14 +1,14 @@
 import {bathers} from '../src/places/shore/swimmers.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {inside,inArea} from '../src/geography.ts'
 import {flock,huts,launch,waterfront} from '../src/places/shore/fleet.ts'
 import type {City} from '../src/types.ts'
 import type {Cell,World} from '../src/geography.ts'
 import type {Batch} from '../src/streetBatch.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const water=city.areas.filter(a=>a.type==='water')
 test('lake furniture and the river launch stay within their own mapped water polygons',()=>{
   const lake=water.find(a=>inArea(-663,1353,a))!

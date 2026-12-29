@@ -42,12 +42,14 @@ try{
   })
   await b.waitForSelector('.cityTag:visible')
   const models=await a.locator('#model option').allTextContents()
-  assert.equal(models.length,5)
+  assert.equal(models.length,6)
   const start=await a.evaluate(()=>sim.player.model)
   for(let step=0;step<models.length;step++){
     const name=models[(start+step)%models.length]
     await b.waitForFunction(name=>sim.car.parent.children.some(group=>
-      group!==sim.car&&group.visible&&group.children.some(car=>car.visible&&car.name===name)
+      group!==sim.car&&group.visible&&group.children.some(actors=>
+        actors.visible&&actors.children.some(car=>car.visible&&car.name.replace(/^VAZ-/,'ВАЗ-')===name)
+      )
     ),name,{timeout:15000})
     await a.keyboard.press('v')
     await a.keyboard.press(String((start+step+1)%models.length+2))
@@ -99,10 +101,18 @@ try{
   await b.waitForFunction(()=>document.querySelector('.cityTag span:not(:empty)')?.textContent==='До зустрічі',null,{timeout:10000})
   assert.deepEqual(await b.locator('#cityLog bdi').allTextContents(),['До зустрічі'])
   await a.bringToFront()
+  // Start sharing traffic only after chat checks so a reconnect cannot
+  // change which guest owns the simulation during this regression.
+  for(const page of [a,b])await page.evaluate(()=>{sim.ui.traffic=true})
+  await b.waitForFunction(()=>sim.traffic.cars.some(car=>!car.lane))
+  const frame=await b.evaluate(()=>sim.stats.frames)
+  await b.waitForFunction(start=>sim.stats.frames>start+5,frame)
+  await a.keyboard.press('t')
   await a.locator('#connection').click({timeout:10000})
   await b.waitForFunction(()=>!document.querySelector('.cityTag'),null,{timeout:15000})
   await b.screenshot({path:output+'/after-leave.png'})
   await b.bringToFront()
+  await b.keyboard.press('t')
   await b.locator('#connection').click({timeout:10000})
   assert.equal(await b.locator('#cityLog div').count(),0)
   assert.deepEqual(errors,[])

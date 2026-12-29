@@ -7,9 +7,10 @@ import type {City} from '../src/types.ts'
 import {nearest,distance} from '../src/geography.ts'
 import {fishCourt} from '../src/sobornyiYard.ts'
 import {drawFishBasin} from '../src/sobornyiFish.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('the photographed dry basin is separate from all mapped fountains, roads and play equipment',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const {x,z,apron}=fishCourt
   for(const it of city.items)if(it.type==='fountain')assert.ok(distance(it.p,[x,z])>apron+10)
   for(const road of city.roads)for(let i=1;i<road.p.length;i++){

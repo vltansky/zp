@@ -1,15 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
-import {World} from '../src/geography.ts'
 import {firstPerson,followCamera} from '../src/followCamera.ts'
 import {Player} from '../src/motion.ts'
 import {activeTransport,transports} from '../src/transport.ts'
 import type {Trip} from '../src/passenger.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // Walking is always first person and driving is always the chase camera.
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 const home=world.city.places[0]
 function rig(){
   const cam=new PerspectiveCamera(),follow=followCamera(cam),p=new Player(world)

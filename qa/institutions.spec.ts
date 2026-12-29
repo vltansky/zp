@@ -156,6 +156,11 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
   assert.equal(new Set(fences.map(f=>f.id)).size,fences.length)
   const rings=new Map(city.campuses!.map(c=>[c.id,c.p]))
   const drives=world.city.roads.filter(r=>!['footway','pedestrian','path','cycleway','steps','track','bridleway','tram','rail'].includes(r.type))
+    // Bounds of everything nearer than the limit below, a metre wider.
+    .map(r=>{
+      const xs=r.p.map(p=>p[0]),zs=r.p.map(p=>p[1]),m=r.w/2+1.5
+      return {r,box:[Math.min(...xs)-m,Math.min(...zs)-m,Math.max(...xs)+m,Math.max(...zs)+m]}
+    })
   let meshRuns=0
   for(const f of fences){
     const ring=rings.get(f.id.split('/')[1])!
@@ -177,7 +182,7 @@ test('campus fences follow the boundary, avoid walls and roads, and leave a gate
     }
     const mid:Point=[(f.p[0][0]+f.p[1][0])/2,(f.p[0][1]+f.p[1][1])/2]
     for(const b of world.near(...mid).walls)assert.ok(!inside(mid[0],mid[1],b.p),f.id+' inside '+b.id)
-    for(const r of drives)for(let k=1;k<r.p.length;k++)
+    for(const {r,box:[l,t,e,d]} of drives)if(mid[0]>l&&mid[0]<e&&mid[1]>t&&mid[1]<d)for(let k=1;k<r.p.length;k++)
       if(segment(mid,r.p[k-1],r.p[k])<r.w/2+.5)assert.fail(f.id+' on road '+r.id)
   }
   assert.ok(meshRuns>0)

@@ -7,13 +7,15 @@ import {hospitalWalk,kioskPlans} from '../src/kioskPlans.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {packedCity} from './packedCity.ts'
-import {World,distance,inside,isDrive,nearest} from '../src/geography.ts'
+import {distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {drawKiosk,kioskSetting} from '../src/kiosk.ts'
 import {kioskType,shawarmaKiosks,type KioskType} from '../src/kioskTypes.ts'
 import type {Batch,Blocker} from '../src/street.ts'
+import {hospitalSheet} from '../src/hospitalKiosks.ts'
+import {hospitalRow,hospitalUnits} from '../src/hospitalRow.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const w=new World(packedCity())
+const w=packedWorld.world
 const booths=[...w.cells.values()].flatMap(c=>c.details.filter(d=>d.kind==='kiosk').map(d=>({c,d})))
 
 test('kiosk trades follow size, stops and rows and stay stable',()=>{
@@ -25,7 +27,7 @@ test('kiosk trades follow size, stops and rows and stay stable',()=>{
     if(d.id.startsWith('terrace/'))assert.ok(['coffee','tobacco'].includes(type),d.id)
     if(area<6.5)assert.ok(!['pavilion','grocery','shawarma'].includes(type),d.id)
     if(area>=17)assert.ok(['pavilion','grocery','shawarma'].includes(type),d.id)
-    if(setting.row>=2)assert.ok(!['press','coffee','legacy'].includes(type),d.id)
+    if(setting.row>=2&&!hospitalRow.has(d.id))assert.ok(!['press','coffee','legacy'].includes(type),d.id)
   }
   assert.ok(booths.length>250)
   assert.ok(seen.size>=8,[...seen].join())
@@ -137,9 +139,6 @@ test('the dated shawarma pin owns one counter clear of the University Square rou
 })
 
 test('dated fast-food pins retain the reviewed counter types',()=>{
-  // Найкращий гриль (6423522086) was mapped in 2019 as Best Grill: a later
-  // tenant of the press booth ts/1284, not a 2015-2016 counter.
-  const later=new Set([6423522086])
   const pins=w.city.items.filter(i=>i.type==='shop'&&i.retail==='fast_food'&&i.node!==undefined)
   let matched=0
   for(const i of pins){
@@ -151,7 +150,6 @@ test('dated fast-food pins retain the reviewed counter types',()=>{
       assert.equal(kioskType(d,kioskSetting(w,c,d)),'grocery')
       continue
     }
-    if(later.has(i.node!)){assert.ok(!shawarmaKiosks.has(d.id),d.id);continue}
     assert.equal(shawarmaKiosks.get(d.id),i.node,`${d.id} under fast food ${i.node}`)
     assert.equal(kioskType(d,kioskSetting(w,c,d)),'shawarma',d.id)
     matched++
@@ -233,33 +231,38 @@ test('only one newsstand remains between the sixth hospital counters and the she
     c.details.some(d=>d.id==='stop/'+id&&d.stop?.shelter&&d.stop.bench)))
 })
 
-test('the sixth hospital row keeps one clear hatch per grill at all distances',()=>{
+test('the sixth hospital row has the fourteen fronts and names of the August 2016 panoramas',()=>{
   const g=new Proxy({},{get:()=>()=>({addColorStop(){}})})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>g})}})
-  const signs=new Map([['ts/1301','shawarma'],['ts/1346','doner'],['ts/1259','grill'],['ts/1324','shawarma-dog']] as const)
-  const row=booths.filter(({d})=>distance(d.p[0],[619,1035])<34)
-  assert.equal(row.length,7)
-  const counters=row.filter(({c,d})=>kioskType(d,kioskSetting(w,c,d))==='shawarma')
-  assert.deepEqual(new Set(counters.map(({d})=>d.id)),new Set(signs.keys()))
-  for(const [id,sign] of signs){
-    const {c,d}=counters.find(b=>b.d.id===id)!
-    const at=frame(d),v=kioskSize(d).depth/2
+  const row=booths.filter(({d})=>hospitalRow.has(d.id))
+  assert.equal(row.length,14)
+  assert.equal(booths.filter(({d})=>distance(d.p[0],[619,1035])<34&&!hospitalRow.has(d.id)).length,0)
+  // Fronts never overlap, and the walk to the hospital stays open.
+  const ends=hospitalUnits.map(u=>[u.from,u.to]).sort((a,b)=>a[0]-b[0])
+  for(let i=1;i<ends.length;i++)assert.ok(ends[i][0]>=ends[i-1][1])
+  assert.ok(ends.some(([from],i)=>i&&from-ends[i-1][1]>1.8))
+  const near=(node:number,id:string)=>{
+    const pin=w.city.items.find(i=>i.node===node)!,d=row.find(b=>b.d.id===id)!.d,{width,depth}=kioskSize(d)
+    const a=d.angle!,x=pin.p[0]-d.p[0][0],z=pin.p[1]-d.p[0][1]
+    assert.ok(Math.abs(x*Math.cos(a)+z*Math.sin(a))<width/2+1&&Math.abs(z*Math.cos(a)-x*Math.sin(a))<depth/2+3.5,`${node} ${id}`)
+  }
+  near(622289887,'ts/1301');near(622289888,'ts/1346');near(622289896,'ts/1259')
+  for(const {c,d} of row){
+    const unit=hospitalRow.get(d.id)!,at=frame(d),v=kioskSize(d).depth/2
     for(const lod of [0,1,2]){
-      let titles=0,slices=0
+      let titles=0
       const batch={
-        block(...args:Parameters<Batch['block']>){if(args[8]===round&&args[4]<.25&&args[3]>.2&&args[3]<.52)slices++},
-        stamp(geo:unknown){if(geo===kioskAtlas().sign.get(sign))titles++},
-        shadow(){},rod(){}
+        block(){},shadow(){},rod(){},
+        stamp(geo:unknown){if(unit.sign&&geo===hospitalSheet().sign.get(unit.sign))titles++}
       }
       const blocks:Blocker[]=[]
       drawKiosk(batch as unknown as Batch,d,w,c,lod,blocks)
-      assert.ok(titles>0,id+' sign LOD '+lod)
-      if(lod<2&&(id==='ts/1301'||id==='ts/1259'))assert.ok(blocks.some(([, ,r])=>r===.46),id+' fridge')
-      assert.equal(slices,[9,4,0][lod],id)
+      assert.equal(titles>0,!!unit.sign,d.id+' sign LOD '+lod)
+      if(lod<2&&['ts/1324','hospital/snack'].includes(d.id))assert.equal(blocks.length,1,d.id+' fridge')
       for(const step of [1,1.5,2,2.5]){
         const [x,z]=at(0,v+step)
-        assert.ok(inside(x,z,hospitalWalk)&&!w.wall(x,z,.32)&&!w.wet(x,z),id+' '+step)
-        assert.ok(blocks.every(([a,b,r])=>Math.hypot(a-x,b-z)>r+.32))
+        assert.ok(inside(x,z,hospitalWalk)&&!w.wall(x,z,.32)&&!w.wet(x,z),d.id+' '+step)
+        assert.ok(blocks.every(([a,b,r])=>Math.hypot(a-x,b-z)>r+.32),d.id+' '+step)
       }
     }
   }

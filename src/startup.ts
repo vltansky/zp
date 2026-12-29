@@ -3,6 +3,7 @@ import type {arrivalCamera} from './arrivalCamera.ts'
 import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
+import {icon} from './controlIcons.ts'
 import {telemetry} from './telemetry.ts'
 
 type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
@@ -18,7 +19,7 @@ export const startup:{
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
-let stalledTimer:number|undefined
+let hintTimer:number|undefined,slowTimer:number|undefined,stalledTimer:number|undefined
 
 function loadingMeter(){
   return document.getElementById('cityProgress')??document.querySelector<HTMLElement>('#loading .loadTrack')
@@ -57,7 +58,8 @@ function showStalledLoading(){
   telemetry?.fault('stalled',previous)
   const warning=document.createElement('div')
   warning.id='loadingWarning'
-  warning.append('Завантаження триває довше, ніж зазвичай.',retryButton())
+  document.getElementById('loadingHint')?.remove()
+  warning.append('Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.',retryButton())
   meter.append(warning)
 }
 
@@ -65,19 +67,115 @@ function showCityProgress(meter:HTMLElement){
   if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
 }
 
+const citySteps=[
+  [0,'Мапа','map','Завантажуємо мапу Запоріжжя'],
+  [30,'Моделі','cube','Готуємо моделі й текстури'],
+  [70,'Місто','blocks','Будуємо вулиці й будинки'],
+  [85,'Світло','sun','Налаштовуємо освітлення'],
+  [92,'Старт','play','Малюємо перші кадри']
+] as const
+const streetSteps=[
+  [0,'Мапа','map','Завантажуємо мапу району'],
+  [40,'Вулиця','blocks','Готуємо стартову вулицю'],
+  [75,'Деталі','cube','Додаємо деталі вулиці'],
+  [90,'Старт','play','Малюємо перші кадри']
+] as const
+
+function showSteps(meter:Element,n:number){
+  const steps=stage==='street'?streetSteps:citySteps
+  const index=n===100?steps.length:steps.filter(([start])=>n>=start).length-1
+  const detail=meter.querySelector('small')
+  const message=n===100?'Готово!':stage!=='street'&&n>=19&&n<30?'Обробляємо дані мапи':steps[index][3]
+  if(detail&&detail.textContent!==message)detail.textContent=message
+  if(!meter.matches('body>#loading .loadTrack'))return
+  let list=meter.querySelector('ol')
+  if(!list){
+    list=document.createElement('ol')
+    list.setAttribute('aria-hidden','true')
+    meter.append(list)
+  }
+  const key=steps.length+'-'+index
+  if(list.dataset.step===key)return
+  list.dataset.step=key
+  list.replaceChildren(...steps.map(([,name,pic],i)=>{
+    const item=document.createElement('li')
+    item.className=i<index?'done':i===index?'active':''
+    item.innerHTML=icon(i<index?'check':pic)
+    item.append(name)
+    return item
+  }))
+}
+
+function showStat(text:string){
+  const list=document.querySelector('.loadTrack ol')
+  if(!list)return
+  let stat=document.getElementById('loadingStat')
+  if(!stat){
+    stat=document.createElement('div')
+    stat.id='loadingStat'
+    stat.setAttribute('aria-live','off')
+    list.after(stat)
+  }
+  if(stat.textContent!==text)stat.textContent=text
+}
+
+export function mapStats(map:{buildings:unknown[];roads:unknown[]}){
+  showStat('Будівель '+map.buildings.length.toLocaleString('uk-UA')+' · Ділянок доріг '+map.roads.length.toLocaleString('uk-UA'))
+}
+
+function clearWait(){
+  clearTimeout(hintTimer)
+  clearTimeout(slowTimer)
+  clearTimeout(stalledTimer)
+  document.getElementById('loadingHint')?.remove()
+  document.getElementById('loadingWarning')?.remove()
+}
+
+function hint(message:string){
+  const meter=document.querySelector('body>#loading .loadTrack')
+  if(!meter)return
+  const note=document.getElementById('loadingHint')??document.createElement('div')
+  note.id='loadingHint'
+  note.textContent=message
+  if(!note.parentNode)meter.append(note)
+}
+
+function watchWait(){
+  clearWait()
+  if(previous<100&&document.querySelector('body>#loading .loadTrack')){
+    hintTimer=window.setTimeout(()=>hint('Перший запуск може тривати довше.'),10000)
+    slowTimer=window.setTimeout(()=>{
+      const downloading=previous<(stage==='street'?40:19)
+      hint(downloading?'Чекаємо на дані мапи. Перевірте з’єднання.':
+        previous>=85?'Підготовка графіки може зайняти кілька хвилин.':'Гра обробляє дані міста. Залиште вкладку відкритою.')
+    },20000)
+  }
+  if(previous<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
+}
+
+// A small chunk is activity even when it does not move the whole percentage.
+export function mapBytes(loaded:number,total?:number){
+  if(!document.querySelector('.loadTrack small'))return
+  watchWait()
+  const size=(bytes:number)=>bytes<1000?bytes+' Б':bytes<1e6?Math.floor(bytes/1000)+' КБ':
+    (bytes/1e6).toFixed(1).replace('.',',')+' МБ'
+  showStat('Мапа · '+size(loaded)+(total?' з '+size(total):''))
+}
+
 export function progress(n:number){
-  if(stage!==startup.stage){stage=startup.stage;previous=-1}
+  if(stage!==startup.stage){
+    stage=startup.stage;previous=-1
+    document.getElementById('loadingStat')?.remove()
+  }
   if(n<=previous)return
   previous=n
   telemetry?.loading(stage??'city',n,startup.began)
-  clearTimeout(stalledTimer)
-  document.getElementById('loadingWarning')?.remove()
-  // Street readiness is followed by a new set of milestones for mobile.
-  if(n<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
+  watchWait()
   window.zpArrival?.progress(n)
   const label=document.querySelector('.loadTrack span')
   if(label){
     label.textContent=n+'%'
+    showSteps(label.parentElement!,n)
     document.getElementById('loading')?.style.setProperty('--progress',n+'%')
   }else{
     const city=document.getElementById('cityProgress')
@@ -132,7 +230,7 @@ export async function land(){
 }
 
 export function failed(error:unknown,message?:string){
-  clearTimeout(stalledTimer)
+  clearWait()
   // A message names a cause that a new page would only meet again.
   // Never under a player already driving the starter street.
   const playing=document.getElementById('cityProgress')
@@ -142,7 +240,7 @@ export function failed(error:unknown,message?:string){
   const loading=loadingMeter()
   if(loading){
     loading.style.animation='none'
-    loading.replaceChildren(message??'Не вдалося завантажити місто. ',retryButton())
+    loading.replaceChildren(message??'Не вдалося завантажити місто. Перевірте з’єднання й спробуйте ще раз. ',retryButton())
   }
   console.error(error)
 }

@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {resolvedOutlines} from '../src/outlines.ts'
-import {World,inside} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import type {City,Building,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const data:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(data)
+const data:City=surveyWorld.city
+const w=surveyWorld.world
 const find=(id:number)=>w.city.buildings.find(b=>b.id===id)!
 
 test('a single shell owns glass, collision and the entrance in each reviewed overlap',()=>{

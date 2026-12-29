@@ -3,13 +3,12 @@ import {Player} from '../src/motion.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
-import type {Building,City,Point} from '../src/types.ts'
+import type {Building,Point} from '../src/types.ts'
 // @ts-expect-error untyped QA helper
 import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const {places,batches,cap,drawRossiya,rossiyaId,drawOlgaChapel,olgaChapelId}=await importSource(`
   export * as places from './src/places/index.ts'
   export {batches} from './src/masonry.ts'

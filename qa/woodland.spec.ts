@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {patches,summits,branchSite} from '../src/woodland.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('decode negative pages, retain foreground flag and tallest skyline per 16 m',()=>{
   const encoded=btoa(String.fromCharCode(0,4*6,33,128+4*11,255,3+4*7))
@@ -46,7 +47,7 @@ test('surveyed woodland stays sparse, with unique foreground samples and bounded
 
 test('survey peaks in public gardens and pedestrian boulevards retain nearby crown detail',async()=>{
   const {gardenPeak}=await import('../src/gardenPeaks.ts')
-  const city=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city=surveyCity
   const pages=JSON.parse(readFileSync('data/woodland.json','utf8'))
   const points=pages.flatMap(([i,j,p]:[number,number,string])=>[...patches(i,j,p)].filter(t=>!t[3]))
   const parks=city.areas.filter((a:{type:string})=>a.type==='park')

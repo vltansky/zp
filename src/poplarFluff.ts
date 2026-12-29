@@ -5,15 +5,20 @@ import {wind,windTime} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
 import {rainBlend} from './rain.ts'
 import {device} from './deviceProfile.ts'
-import {key,random,size,type World} from './geography.ts'
+import {distance,key,nearest,random,size,type Edge,type World} from './geography.ts'
 import type {Player} from './motion.ts'
-import {banksOf,wake,type Bank} from './poplarPlan.ts'
+import {banksOf,calm,wake,type Bank} from './poplarPlan.ts'
 import {poplarTexture} from './poplarTexture.ts'
 import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
-const reach=device.mobile?13:21,capacity=device.mobile?64:160
-const foreground=device.mobile?315:790,floating=device.mobile?2650:7300,bursts=device.mobile?48:120
+// Piles fade in this far ahead, where they are a few pixels tall.
+const reach=device.mobile?30:48,capacity=device.mobile?160:320
+// A few seeds at a time: a denser cloud reads as snow and hides the street.
+const foreground=device.mobile?160:420,floating=device.mobile?690:1720,bursts=device.mobile?48:120
+
+// Busy streets near the eye, enough for a wide junction in the centre.
+const busyRoads=24
 
 function deposits(map:T.Texture){
   // The gutter follows the terrain in both axes. Shadows come from the same
@@ -28,7 +33,7 @@ function deposits(map:T.Texture){
       #include <uv_vertex>
       vMapUv=vec2(.5*mod(seedPile.x,2.),.4375-.25*floor(seedPile.x*.5))+uv*vec2(.5,.25);
       fire=vec2(seedPile.z,(uv.x-.5)*length(instanceMatrix[0].xyz)-seedPile.w);
-      cover=seedPile.y*(1.-smoothstep(${reach-5}.,${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
+      cover=seedPile.y*(1.-smoothstep(${reach*.55},${reach}.,distance(cameraPosition.xz,instanceMatrix[3].xz)));
     `)
     s.fragmentShader='varying float cover; varying vec2 fire;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -53,18 +58,18 @@ function airborne(map:T.Texture){
   const shape=new T.BufferGeometry(),roll=random(19453)
   // Pack the ambient box at submillimetre resolution. Wakes use camera-relative
   // coordinates so even a distant district fits in the same 16-bit attribute.
-  const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*3),3,true).setUsage(T.DynamicDrawUsage)
+  // The unused fourth value keeps each seed on a 4-byte step. Macs convert any
+  // other step while drawing, again after every change: 1.2 ms a frame here.
+  const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*4),4,true).setUsage(T.DynamicDrawUsage)
   const style=new T.BufferAttribute(new Uint16Array((floating+bursts)*2),2,true).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<floating;i++){
-    // Preserve the foreground sequence. Tiny seeds occupy a deeper volume,
-    // fading in beyond arm’s reach instead of enlarging into nearby flakes.
-    const fine=i>=foreground,span=fine?38:24
-    position.setXYZ(i,roll()*span/38,roll()*(fine?15:9)/38,roll()*span/38)
+    position.setXYZ(i,roll(),roll()*15/44,roll())
     style.setXY(i,roll(),0)
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
   const uniforms={shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
-    atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1}}
+    atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1},
+    roads:{value:Array.from({length:busyRoads},()=>new T.Vector4())},verge:{value:Array.from({length:busyRoads},()=>new T.Vector2())},roadCount:{value:0}}
   const mesh=new T.Points(shape,new T.ShaderMaterial({
     uniforms,...rainBlend,
     vertexShader:`
@@ -72,6 +77,9 @@ function airborne(map:T.Texture){
       uniform vec2 wind;
       uniform vec3 sun,shellAt;
       uniform vec4 shell;
+      uniform vec4 roads[${busyRoads}];
+      uniform vec2 verge[${busyRoads}];
+      uniform int roadCount;
       attribute vec2 style;
       varying vec4 tint;
       varying vec3 spin;
@@ -79,11 +87,11 @@ function airborne(map:T.Texture){
         float seed=style.x,phase=seed*121.,t=clock;
         bool ambient=gl_VertexID<${floating};
         bool fine=ambient&&gl_VertexID>=${foreground};
-        vec3 p=ambient?position*38.:cameraPosition+(position-.5)*80.;
+        vec3 p=ambient?position*44.:cameraPosition+(position-.5)*80.;
         float alpha=style.y;
         if(ambient){
           // Wrap in world space so walking past a seed never drags it along.
-          vec3 box=fine?vec3(38.,15.,38.):vec3(24.,9.,24.);
+          vec3 box=vec3(44.,15.,44.);
           p.xz+=wind*t*(.63+.17*seed);
           p.y-=t*(.09+.08*seed);
           // A travelling roll in the vertical plane of the wind. Evaluate
@@ -99,12 +107,19 @@ function airborne(map:T.Texture){
           p+=.105*vec3(sin(phase+t*1.8),sin(phase+t*2.4),cos(phase+t*1.35));
           vec3 delta=mod(p-cameraPosition+box*.5,box)-box*.5;
           p=cameraPosition+delta;
-          if(fine){
-            float depth=length(delta);
-            float plume=sin(dot(p.xz,vec2(.53,.31))+t*.38)+.5*sin(p.y*1.4-p.z*.62+t*.59);
-            alpha=smoothstep(1.3,3.8,depth)*(1.-smoothstep(13.,18.8,depth))
-              *(1.-smoothstep(5.,7.45,abs(delta.y)))*(.36+.64*smoothstep(-1.,.85,plume));
-          }else alpha=(1.-smoothstep(7.,11.8,length(delta)))*(1.-smoothstep(3.,4.45,abs(delta.y)));
+          // Seeds enter and leave only at the rim, a few pixels wide there.
+          // Any fade closer than that reads as fluff appearing in mid-air.
+          alpha=(1.-smoothstep(12.,21.5,length(delta.xz)))*(1.-smoothstep(4.5,7.4,abs(delta.y)));
+          // Traffic sweeps the air over main streets. The change is spread
+          // over the verge, so a drifting seed dissolves over several metres.
+          float keep=1.;
+          for(int i=0;i<roadCount;i++){
+            vec2 along=roads[i].zw,from=p.xz-roads[i].xy;
+            float gap=length(from-along*clamp(dot(from,along)/max(dot(along,along),.01),0.,1.));
+            keep=min(keep,mix(verge[i].y,1.,smoothstep(verge[i].x,verge[i].x+18.,gap)));
+          }
+          alpha*=1.-smoothstep(keep*1.5-.5,keep*1.5,fract(seed*97.3));
+          if(fine)alpha*=.75+.25*sin(dot(p.xz,vec2(.53,.31))+t*.38);
         }
         if(shell.z>0.){
           vec3 rel=p-shellAt;
@@ -163,6 +178,7 @@ export function poplarFluff(world:World){
       }
     if(!changed&&pages.length===n)return
     pages.length=n;cx=x;cz=z
+    sweep(eye)
     nearby.length=0
     for(const plan of pages)if(plan)for(const b of plan){
       if((b.x-x)**2+(b.z-z)**2>far*far)continue
@@ -184,6 +200,23 @@ export function poplarFluff(world:World){
     ground.mesh.instanceMatrix.needsUpdate=true
     ground.mesh.boundingSphere=null
   }
+  function sweep(eye:T.Vector3){
+    const found=new Map<Edge,number>(),far=42
+    for(let i=Math.floor((eye.x-far)/size);i<=Math.floor((eye.x+far)/size);i++)
+      for(let j=Math.floor((eye.z-far)/size);j<=Math.floor((eye.z+far)/size);j++)
+        for(const e of world.cells.get(key(i,j))?.edges??[]){
+          if(calm(e.r)===1||found.has(e))continue
+          const gap=distance([eye.x,eye.z],nearest(eye.x,eye.z,e.a,e.b))-e.r.w/2
+          if(gap<far)found.set(e,gap)
+        }
+    const {roads,verge,roadCount}=air.uniforms
+    const close=[...found].sort((a,b)=>a[1]-b[1]).slice(0,busyRoads)
+    close.forEach(([{a,b,r}],n)=>{
+      roads.value[n].set(a[0],a[1],b[0]-a[0],b[1]-a[1])
+      verge.value[n].set(r.w/2,calm(r))
+    })
+    roadCount.value=close.length
+  }
   function disturb(car:typeof own){
     if(Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
     for(let i=0;i<nearby.length;i++){
@@ -192,7 +225,7 @@ export function poplarFluff(world:World){
       const side=wake(b,car)
       if(Math.abs(side)<.1)continue
       lifted.set(b,clock)
-      for(let j=0;j<3+10*Math.abs(side);j++){
+      for(let j=0;j<1+4*Math.abs(side);j++){
         const s=pool[cursor++%bursts],offset=(roll()-.5)*.65
         s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=heights[i]
         s.u=car.u*Math.sign(car.speed);s.v=car.v*Math.sign(car.speed)
@@ -224,7 +257,9 @@ export function poplarFluff(world:World){
         own.x=p.x;own.z=p.z;own.u=Math.sin(p.yaw);own.v=-Math.cos(p.yaw);own.speed=p.speed
         disturb(own)
       }
-      for(const car of cars)if(!car.lane.road.bridge)disturb(car)
+      // Mirrored traffic has no lane or deck height. Only known street cars
+      // can lift deposits without disturbing the road below a bridge.
+      for(const car of cars)if(car.lane&&!car.lane.road.bridge)disturb(car)
     }
     for(let i=0;i<nearby.length;i++){
       const b=nearby[i],age=clock-(lifted.get(b)??-10)
@@ -258,12 +293,12 @@ export function poplarFluff(world:World){
       // A teleport can put an old wake beyond the packed range.
       if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>=40)continue
       position.setXYZ(n,.5+x/80,.5+y/80,.5+z/80)
-      style.setXY(n++,s.seed,Math.min(1,(1-t)*3))
+      style.setXY(n++,s.seed,Math.min(1,(1-t)*3,t*5))
     }
     mesh.geometry.setDrawRange(0,n)
     if(n>floating){
       // The airborne seeds are immutable. Stream only the short wake tail.
-      position.addUpdateRange(floating*3,(n-floating)*3)
+      position.addUpdateRange(floating*4,(n-floating)*4)
       style.addUpdateRange(floating*2,(n-floating)*2)
       position.needsUpdate=style.needsUpdate=true
     }

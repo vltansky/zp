@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {importSource} from './mount.mjs'
 import type {Building,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 const {A,S,World,batches,buildingStyle,cap,distance,inside,isDrive,nearest,plan,serikova}=await importSource(`
   export {World,distance,inside,isDrive,nearest} from './src/geography.ts'
@@ -13,8 +14,7 @@ const {A,S,World,batches,buildingStyle,cap,distance,inside,isDrive,nearest,plan,
   export {place as S} from './src/places/serikova.ts'
   export * as plan from './src/places/scenery/anholenkoPlan.ts'
   export * as serikova from './src/places/scenery/serikovaPlan.ts'`)
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const find=(id:number):Building=>world.city.buildings.find((b:Building)=>b.id===id)
 const hooks=new Map([...A.buildings,...S.buildings] as [number,{shell:(c:object)=>boolean}][])
 const area=(p:Point[])=>Math.abs(p.reduce((s,[x,z],i)=>{const [a,c]=p[(i+1)%p.length];return s+x*c-z*a},0))/2

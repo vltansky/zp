@@ -19,9 +19,12 @@ test('Dumka has two wings of outdoor seating with a clear centre',()=>{
   for(const t of tables)assert.ok(!w.wall(...t.p,1))
 })
 test('courtyard rails and benches reach other neighbourhoods and leave walking space',()=>{
+  const ids=new Set<string>()
   let rails=0,seats=0
   for(const c of [...w.cells.values()]){
     for(const r of c.details)if(r.id.startsWith('return/')){
+      assert.ok(!ids.has(r.id),r.id)
+      ids.add(r.id)
       rails++
       const [a,b]=r.p
       for(const p of [a,b,nearest((a[0]+b[0])/2,(a[1]+b[1])/2,a,b)]){

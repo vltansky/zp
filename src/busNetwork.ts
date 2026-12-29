@@ -79,6 +79,7 @@ export function through(lane:Lane,s:Service){
 
 export class BusNetwork {
   private incoming=new Map<Lane,Lane[]>()
+  private behind=new Map<Line,Map<Lane,Lane|undefined>>()
   readonly stops=new Map<Lane,Berth[]>()
   readonly served=new Map<number,Berth>()
   readonly starts:Berth[]=[]
@@ -137,8 +138,16 @@ export class BusNetwork {
   // relation must not materialize a bus beside someone waiting at the stop.
   upstream(stop:Berth,s:Service,metres:number){
     let lane=stop.lane,at=stop.at-metres
+    // A run in service always reaches a lane the same way.
+    let known=s.outOfService?undefined:this.behind.get(s.line)
+    if(!known&&!s.outOfService)this.behind.set(s.line,known=new Map())
     while(at<0){
-      const previous=this.incoming.get(lane)?.find(l=>s.line.roads.has(l.road.id)&&through(l,s)===lane)
+      const on=lane
+      let previous=known?.get(on)
+      if(!previous&&!known?.has(on)){
+        previous=this.incoming.get(on)?.find(l=>s.line.roads.has(l.road.id)&&through(l,s)===on)
+        known?.set(on,previous)
+      }
       if(!previous)return
       lane=previous;at+=lane.len
     }

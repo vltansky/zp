@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {osnovaAreas,osnovaBeam,osnovaGoal,osnovaWallBars} from '../src/edu/osnovaPlan.ts'
 import {gorobchikShelter,gorobchikShelterApron} from '../src/gorobchikPlan.ts'
-import {inside,World} from '../src/geography.ts'
+import {inside} from '../src/geography.ts'
 import {detailBlocked,frame,type MapDetail} from '../src/mapDetail.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const details:MapDetail[]=JSON.parse(readFileSync('data/details.json','utf8'))
-const world=new World({...city,details})
+const {city,world}=surveyWith('details'),details:MapDetail[]=city.details!
 
 test('the mapped 2016 lift gate at Sobornyi 137 leaves an open passage beside its post',()=>{
   const gate=details.find(d=>d.id==='osm/n4366212136')!

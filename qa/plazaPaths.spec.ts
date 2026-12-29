@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {plazaPaths,inferredWalk} from '../src/plazaPaths.ts'
 import type {Road,Area} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('A square masks inferred path edges and fill, retaining explicit asphalt and polygon holes',()=>{
-  const {areas,roads}=JSON.parse(readFileSync('data/city.json','utf8')) as {areas:Area[];roads:Road[]}
+  const {areas,roads}=surveyCity as {areas:Area[];roads:Road[]}
   const fair=roads.find(r=>r.id===1243760476)!
   const tagged=roads.find(r=>r.id===163212239)!
   const plaza:Area={type:'pedestrian',p:[[0,0],[20,0],[20,20],[0,20]],holes:[[[2,3],[5,3],[5,7],[2,7]]]}

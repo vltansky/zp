@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance,inArea} from '../src/geography.ts'
+import {distance,inArea} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {allowsKerbParking} from '../src/parking.ts'
 import {busRoads} from '../src/busNetwork.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
-city.details=JSON.parse(readFileSync(new URL('../data/details.json',import.meta.url),'utf8'))
-const world=new World(city)
+const {city,world}=surveyWith('details')
 
 test('inferred kerb rows leave arterial roads and transit routes clear, including 7 m one-way roads',()=>{
   const main=city.roads.filter(r=>['primary','secondary','tertiary'].includes(r.type)||busRoads.has(r.id))

@@ -1,14 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {destination} from '../src/blockLayout.ts'
-import type {City} from '../src/types.ts'
-import {readFileSync} from 'node:fs'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('the unlinked opening faces the towers from the centre lane, ordinary car entry stays unchanged',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-  const world=new World(city)
+  const {city,world}=surveyWorld
   const at=destination(city.places.find(p=>p.id==='april')!)
   const p=new Player(world)
   p.place(at)

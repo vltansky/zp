@@ -175,8 +175,9 @@ export function buildingStyle(building:Building){
   const compact=!profile&&!market&&!heritage&&!survey&&type===building.type&&compactDwelling(building)
   const levels=stall?1:profile?.[0]??seen?.[0]??wing??mass?.levels??mappedRows??heritage?.[1]??(market?1:estimated)??(building.height?Math.round(building.height/3.2):typical?typical[0]:small?1:school?3:compact?1:guess??(type==='apartments'?5:2))
   const central=centralBlock(building,type,levels)
-  // Fitted paint keeps its own wall. Everything else follows the 2016 count.
-  const block=profile||heritage||survey||seen||building.material||building.colour||street||academy||school||finish||
+  // Fitted paint keeps its own wall unless a photograph names it: a corner in places/ may add only a tone.
+  // Everything else follows the 2016 count.
+  const block=profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(id,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId

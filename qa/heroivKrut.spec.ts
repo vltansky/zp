@@ -150,8 +150,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // Fanatska 19 keeps its pre-clinic shell. Its 2025 entrance was the
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
-  assert.deepEqual(panes.map(set=>set.size),[80,161,161])
-  assert.equal(visible.size,161)
+  assert.deepEqual(panes.map(set=>set.size),[112,254,254])
+  assert.equal(visible.size,254)
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===354865190),'medical university lobby')
   assert.ok([...visible].some(d=>d.b.id===163553742))
   assert.ok([...visible].some(d=>d.b.id===163553721))

@@ -1,3 +1,4 @@
+import {fronts,type Bay} from './damageFronts.ts'
 import {flagCloth} from './flagCloth.ts'
 import {finish as complete} from './startupWork.ts'
 import {type DistantWindows,occupied,skyline,windowGlow} from './distantWindows.ts'
@@ -20,6 +21,7 @@ import {marks,finish,weathering} from './rendering.ts'
 import {timberMap} from './timberMap.ts'
 import grey from '../assets/grey_plaster_02.webp'
 import * as T from 'three'
+import {floats,vertexNormals} from './meshArrays.ts'
 import type { Point } from './types.ts'
 import ivy from '../assets/hedge_diffuse.png'
 import brick from '../assets/brick_courses.webp'
@@ -305,8 +307,12 @@ class Batch {
   constructor(readonly material:T.Material,readonly sheets?:Sheets) {
     if(material===glassMaterial)this.rooms=new RoomCodes()
   }
+  private tint=NaN
+  private rgb=new T.Color()
   vertex(x:number,y:number,z:number,c:number,u:number,v:number,shade=1){
-    const rgb=linear(c)
+    // Neighbouring vertices nearly always share a colour.
+    if(c!==this.tint){this.tint=c;this.rgb=linear(c)}
+    const {rgb}=this
     this.positions.push(x,y,z)
     this.colors.push(shade*rgb.r,shade*rgb.g,shade*rgb.b)
     this.uvs.push(u,v)
@@ -318,13 +324,20 @@ class Batch {
   add(group:T.Group,cast:boolean,maps?:WallMaps){
     if(!this.positions.length)return
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
+    g.setAttribute('position',new T.BufferAttribute(floats(this.positions),3))
+    g.setAttribute('color',new T.BufferAttribute(floats(this.colors),3))
+    g.setAttribute('uv',new T.BufferAttribute(floats(this.uvs),2))
     if(this.sheets)g.setAttribute('sheetProfile',new T.BufferAttribute(this.sheets.pack(this.positions.length/3),3))
     if(this.rooms)g.setAttribute('aperture',new T.BufferAttribute(this.rooms.pack(this.positions.length/3),3))
     g.setIndex(this.indices)
-    g.computeVertexNormals()
+    vertexNormals(g)
+    if(this.rooms){
+      // Every glass bay shares one attribute format, including worker pages.
+      // Signed normalized shorts halve the upload with < 0.000016 error per axis.
+      const src=g.attributes.normal.array,packed=new Int16Array(src.length)
+      for(let i=0;i<src.length;i++)packed[i]=Math.round(src[i]*32767)
+      g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
+    }
     const uv=maps?.coordinates.get(this)
     let material=this.material
     if(uv&&maps&&material instanceof T.MeshStandardMaterial){
@@ -411,10 +424,12 @@ export function* preparePalette(){
   return palette
 }
 
-export function batches(){
+export function batches(bays?:Bay[]){
   const materials=palette??complete(preparePalette())
-  return {linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
+  const page={linen:new Batch(materials.linen),timber:new Batch(materials.timber),steel:new Batch(materials.steel,new Sheets()),leaves:new Batch(materials.leaves),rain:new Batch(materials.rain),tags:new Batch(materials.tags),basement:new Batch(materials.basement),plain:new Batch(plain),stucco:new Batch(materials.plaster),brick:new Batch(materials.brick),
     paint:new Batch(materials.paint),glass:new Batch(materials.glass),sign:new Batch(materials.sign),ivy:new Batch(materials.ivy),flag:new Batch(materials.flag)}
+  if(bays)fronts.set(page,bays)
+  return page
 }
 export type Batches=ReturnType<typeof batches>
 export type Vertex=[number,number,number]

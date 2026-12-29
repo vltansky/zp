@@ -1,27 +1,24 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import {inside} from '../src/geography.ts'
 import {institutions,onCampusPaving} from '../src/institutionPlan.ts'
 import {gorobchikWalk} from '../src/gorobchikPlan.ts'
 import type {City} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
 const {world}=surveyWorld
-const bundle=await build({stdin:{contents:`
+const graphics=await importSource(`
   export {World} from './src/geography.ts'
   export {buildBuildings} from './src/buildings.ts'
-  export {Raycaster,Vector3} from 'three'`,resolveDir:process.cwd()},
-  bundle:true,write:false,format:'esm',platform:'node',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const graphics=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  export {Raycaster,Vector3} from 'three'`)
 const house=world.city.buildings.find(b=>b.id===167771404)!
 const campus=world.city.campuses!.find(c=>c.id==='w167771407')!
 const front=institutions.get(house)!.front!
 
 test('Gorobchik has a flat canopy over a door on the wall on all three levels of detail',()=>{
   const {buildBuildings,Raycaster,Vector3}=graphics
-  const scene=new graphics.World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const scene=surveyWorld.world
   const building=scene.city.buildings.find((b:City['buildings'][number])=>b.id===house.id)
   const [x,z]=front.door,[nx,nz]=front.normal,y=world.height(x,z)
   for(const lod of [0,1,2] as const){

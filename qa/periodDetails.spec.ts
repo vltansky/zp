@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {build} from 'esbuild'
 import * as T from 'three'
-import {readFileSync} from 'node:fs'
 import {boulevardRoofs} from '../src/shevchenkoPlan.ts'
 import {markCell} from '../src/chains.ts'
 import type {City} from '../src/types.ts'
 import type {Batches} from '../src/masonry.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const bundle=await build({stdin:{contents:`
+const city:City=surveyWorld.city
+const {Face,batches,hipRoof,World,cafes,cafeKey,shopfronts,buildBuildings}=await importSource(`
   export {hipRoof} from './src/hipRoof.ts'
   export {Face,batches} from './src/masonry.ts'
   export {World} from './src/geography.ts'
   export {cafes,cafeKey} from './src/cafes.ts'
   export {shopfronts} from './src/storefronts.ts'
-  export {buildBuildings} from './src/buildings.ts'`,resolveDir:process.cwd()},
-  bundle:true,write:false,platform:'node',format:'esm',loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {Face,batches,hipRoof,World,cafes,cafeKey,shopfronts,buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  export {buildBuildings} from './src/buildings.ts'`)
 
 test('every boulevard stack keeps its cap centre and height at skyline distance',()=>{
   for(const id of boulevardRoofs){
@@ -35,7 +33,7 @@ test('every boulevard stack keeps its cap centre and height at skyline distance'
 })
 
 test('all dated café fascias survive bespoke building overrides at both shop distances',()=>{
-  const world=new World(city)
+  const world=surveyWorld.world
   for(const venue of (cafes as typeof import('../src/cafes.ts').cafes).filter(c=>c.fascia)){
     const host=(world.city as City).buildings.find(b=>[...shopfronts.get(b)?.values()??[]].flat().some(
       shop=>shop.source.node===cafeKey(venue)))

@@ -1,11 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {packedCity} from './packedCity.ts'
-import {World} from '../src/geography.ts'
 import {bustle} from '../src/bustle.ts'
 import {capacity,most,Traffic,type Motorist} from '../src/traffic.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 // The lights come with the payload, and queues at them shape this traffic.
 assert.ok(world.signals)
 const near=(t:Traffic,p:{x:number;z:number},r:number)=>t.cars.filter(c=>Math.hypot(c.x-p.x,c.z-p.z)<r).length

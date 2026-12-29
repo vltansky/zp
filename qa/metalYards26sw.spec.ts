@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {inArea,isDrive} from '../src/geography.ts'
 import type {Area,City,Point,Road} from '../src/types.ts'
 import {player,world} from './passageGeometry.mjs'
+import {surveyCity} from './surveyCity.ts'
 
-const original:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const original:City=surveyCity
 const road=(id:number):Road=>world.city.roads.find((r:Road)=>r.id===id)!
 
 function sample(r:Road,step:number){

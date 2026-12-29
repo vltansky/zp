@@ -1,10 +1,10 @@
 import {packedWorld} from './packedWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {distance,inArea,inside} from '../src/geography.ts'
 import {hallId,onTerrace,planters,quayTrees,ship,shipPoint,square,terraceDeck,terracePoint,terraceTables,withEmbankment} from '../src/places/shore/plan.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const {city,world}=packedWorld
 const radius=.3
@@ -66,7 +66,7 @@ test('kiosks taken away in June 2016 leave the walk and the new trees clear the 
 })
 
 test('a city without the restaurant passes through unchanged',()=>{
-  const other={...JSON.parse(readFileSync('data/city.json','utf8')),buildings:[]} as City
+  const other={...surveyCity,buildings:[]} as City
   assert.equal(withEmbankment(other),other)
   assert.ok(world.city.buildings.some(b=>b.id===hallId))
 })

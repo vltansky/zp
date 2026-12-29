@@ -46,6 +46,49 @@ def rectangle(points):
     return x, y, u, v
 
 
+def _side(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _inside(p, ring):
+    hit = False
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx - ax) * (p[1] - ay) / (
+            by - ay
+        ) + ax:
+            hit = not hit
+    return hit
+
+
+def stand(view, rings):
+    """Move a camera along its axis until no other outline hides the block.
+
+    rings are the neighbouring footprints without the block itself. Trees and
+    fences are unknown here, so an open view is still only a hint.
+    """
+    aim = view["x"], view["y"]
+    for reach in (36, 30, 24, 42, 50, 18):
+        p = aim[0] + view["dx"] * reach, aim[1] + view["dy"] * reach
+        clear = not any(
+            _inside(p, r)
+            or any(
+                _side(p, aim, a) * _side(p, aim, b) < 0
+                and _side(a, b, p) * _side(a, b, aim) < 0
+                for a, b in zip(r, r[1:] + r[:1])
+            )
+            for r in rings
+        )
+        if clear:
+            return dict(
+                view,
+                lon=35.11 + p[0] / 74800,
+                lat=47.85 - p[1] / 111180,
+                reach=reach,
+                open=True,
+            )
+    return dict(view, reach=36, open=False)
+
+
 def cameras(building):
     x, y, u, v = rectangle(building["p"])
     for sign, side in [(1, "A"), (-1, "B")]:

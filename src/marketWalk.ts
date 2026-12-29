@@ -70,6 +70,11 @@ function bookTable(w:World,c:Cell,batch:Batch,lod:number,blocks:Blocker[]){
   const ux=140.14/length,uz=-174.79/length
   const x=1204.35+177.1*ux+5.38*uz,z=389.57+177.1*uz-5.38*ux
   if(w.near(x,z)!==c||w.wall(x,z,1.1))return
+  const start=blocks.length
+  batch.beginProp?.('stall',x,w.height(x,z),z)
+  try{drawBooks(w,batch,lod,blocks,x,z,ux,uz)}finally{batch.endProp?.(blocks,start)}
+}
+function drawBooks(w:World,batch:Batch,lod:number,blocks:Blocker[],x:number,z:number,ux:number,uz:number){
   const {block,rod,shadow}=detailFrame(batch,[x,z],angle,w.height)
   const steel=0x606459
   for(const side of [-1,1]){

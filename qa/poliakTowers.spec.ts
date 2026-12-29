@@ -1,29 +1,24 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import type {Building,City,Point} from '../src/types.ts'
 import {World} from '../src/geography.ts'
 import {shopfronts,shopDoor,walls} from '../src/storefronts.ts'
 import {Player} from '../src/motion.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {avenueTower} from '../src/aprilPlan.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {importSource} from './mount.mjs'
 
 // The street numbers belong to wings, whereas the detached northern tower
 // has no address. Search the raw extract before World resolves its outlines.
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyWorld.city
 const candidates=city.buildings.filter(b=>/^(171|173|214)([- ]?[aAАа])?$/.test(String(b.number))||
   (b.levels??0)>=7&&b.p.some(([x,z])=>Math.hypot(x-153,z+407)<79))
 const members=candidates.filter(b=>b.p.some(([x,z])=>Math.hypot(x-153,z+407)<125))
-const world=new World(city)
+const world=surveyWorld.world
 const ensemble=members.map(b=>world.city.buildings.find(w=>w.id===b.id)!)
 const height=(x:number,z:number)=>world.height(x,z)
-const built=await build({stdin:{
-  contents:"export {buildBuildings} from './src/buildings.ts'; export {railing} from './src/poliakStone.ts'",
-  resolveDir:process.cwd()
-},bundle:true,write:false,format:'esm',platform:'node',
-  loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {buildBuildings,railing}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].contents).toString('base64'))
+const {buildBuildings,railing}=await importSource("export {buildBuildings} from './src/buildings.ts'; export {railing} from './src/poliakStone.ts'")
 
 test('middle-distance rails retain both ends and total picket coverage',()=>{
   for(const span of [1.8,2.1,2.75,3.4]){
@@ -47,7 +42,7 @@ test('middle-distance rails retain both ends and total picket coverage',()=>{
 
 test('the avenue pair includes the unnumbered tower and a bay of 171, excluding same-number buildings elsewhere',()=>{
   assert.deepEqual(candidates.filter(b=>!members.includes(b)).map(b=>b.id).sort(),
-    [52500963,52500969,60905949,60905958,92417269,163420712,387426964,964783674,1057316242,1331760801,1388873510].sort())
+    [52500963,52500969,60905949,60905958,92417269,163420712,300747994,387426964,964783674,1057316242,1323197985,1331760801,1388873510].sort())
   assert.deepEqual(ensemble.map(b=>b.id).sort(),[87150230,91461846,92417267,312042971].sort())
   assert.deepEqual(city.buildings.filter(avenueTower).map(b=>b.id).sort(),[92417267,312042971].sort())
   for(const b of ensemble){

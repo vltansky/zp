@@ -7,9 +7,10 @@ import {enclosures} from '../src/enclosures.ts'
 import {distance,nearest,type Cell,type World} from '../src/geography.ts'
 import type {Blocker} from '../src/street.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('В-195 fence keeps the service road, crossing, sidewalk and kiosk apron open',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const road=city.roads.find(r=>r.id===36577543)!
   const lane=city.roads.find(r=>r.id===516076217)!
   const crossing=city.items.find(r=>r.node===13227454606)!

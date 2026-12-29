@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
-import {World,distance,isDrive,nearest} from '../src/geography.ts'
+import {distance,isDrive,nearest} from '../src/geography.ts'
 import {wrapSlices} from '../src/anglerMural.ts'
 import {markCell,chainRows,prints,printCell,tenantTag} from '../src/chains.ts'
 import {interiors,retailStyle} from '../src/retail.ts'
@@ -11,8 +10,9 @@ import {boardRadius,shopBoards} from '../src/shopBoardPlan.ts'
 import {allDay,openAt,packHours,schedule,schedules} from '../src/shopHours.ts'
 import {hoursPlate,plaqueStep,printRects,shopPrint} from '../src/shopPrints.ts'
 import {shopfronts} from '../src/storefronts.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 const room=(retail:string)=>interiors[retailStyle({type:'shop',p:[1,1],name:'x',retail},0).index]
 
@@ -22,10 +22,10 @@ test('each trade with goods of its own leaves the general shelves',()=>{
     ['clothes','clothes'],['pharmacy','pharmacy'],['bank','bank'],['convenience','market'],['bakery','bake'],['dentist','studio']])assert.equal(room(tag),expected,tag)
   // The whole city class: only mixed or unclassifiable trades stay general.
   const mixed=new Set(['general','-','mall','yes','variety_store','department_store','kiosk','pet','bicycle','erotic','second_hand','health_food',
-    'tattoo','massage','funeral_directors','repair','cinema','marketplace','trade','gift','fishing'])
+    'tattoo','massage','funeral_directors','repair','cinema','marketplace','trade','gift','fishing','wholesale'])
   const left=shops.filter(s=>interiors[retailStyle(s.source,0).index]==='general').map(s=>tenantTag(s.source)??'-')
   for(const tag of left)assert.ok(mixed.has(tag),tag)
-  assert.ok(left.length<100,String(left.length))
+  assert.ok(left.length<shops.length*.1,String(left.length))
 })
 
 test('door plate, door sign and window light share one schedule',()=>{
@@ -90,4 +90,17 @@ test('generic fronts gain signs in the shared batches, photographed and unknown 
     assert.equal(codes[2]%16,schedule('bank',1,false))
     assert.equal(Math.floor(glass.uvs[1]),interiors.indexOf('bank'))
   }
+})
+
+test('glass normals fit six bytes per vertex without moving oblique reflections',async()=>{
+  const {batches,Group}=await importSource(`
+    export {batches} from './src/masonry.ts'
+    export {Group} from 'three'`)
+  const {glass}=batches(),group=new Group()
+  for(const [x,y,z] of [[0,0,0],[3,0,4],[3,2,4],[0,2,0]])glass.vertex(x,y,z,0xffffff,0,0)
+  glass.quad()
+  glass.add(group,false)
+  const n=group.children[0].geometry.attributes.normal
+  assert.equal(n.array.byteLength,n.count*6)
+  assert.ok(Math.abs(n.getX(0)+.8)<.00002&&Math.abs(n.getZ(0)-.6)<.00002)
 })

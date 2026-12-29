@@ -1,12 +1,11 @@
 import {importSource} from './mount.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 const player=new Player(world)
 player.obstacle=buildLandmarkObstacles(world.city)
 // Independent street survey, in metres from the right-hand doorway.

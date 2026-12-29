@@ -4,7 +4,7 @@ import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
 import {clearThreshold,facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
 import {rows} from './passageRows.ts'
-import {distance,inArea,inside,nearest,type World} from './geography.ts'
+import {distance,inArea,inside,nearest,within,type Edge,type World} from './geography.ts'
 import {precast} from './bond.ts'
 import {sobornyi155Wings} from './quarter20.ts'
 import {steps} from './islandCourt.ts'
@@ -24,7 +24,7 @@ function clear(world:World,p:Point,q:Point){
   if(Math.abs(world.height(...p)-world.height(...q))>.24*len)return false
   // The ordinary clearance radius counts as a vehicle on stairs. Probe
   // with pedestrian clearance only on the steps of this exact doorway.
-  const stairs=world.approaches.find(a=>Math.hypot(a.x-p[0],a.z-p[1])<.01)?.steps
+  const stairs=world.approaches.find(a=>Math.abs(a.x-p[0])<.011&&Math.hypot(a.x-p[0],a.z-p[1])<.01)?.steps
   const foot=stairs?stairs.landing+stairs.count*tread+.8:0
   for(let s=.85;s<=len;s+=.38){
     const x=p[0]+(q[0]-p[0])*s/len,z=p[1]+(q[1]-p[1])*s/len
@@ -32,7 +32,7 @@ function clear(world:World,p:Point,q:Point){
     const cell=world.near(x,z)
     if(cell.areas.some(a=>a.type==='parking'&&inArea(x,z,a)))return false
     if(cell.covers.some(d=>(d.kind==='pitch'||d.kind==='playground')&&inArea(x,z,{type:d.kind,p:d.p})))return false
-    if(cell.edges.some(e=>['rail','tram','primary','secondary','tertiary'].includes(e.r.type)&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+.8))return false
+    if(cell.edges.some(e=>within(x,z,e.a,e.b,e.r.w/2+.8)&&['rail','tram','primary','secondary','tertiary'].includes(e.r.type)))return false
   }
   return true
 }
@@ -75,9 +75,11 @@ function terminals(world:World,b:Building,faces:Wall[]){
   for(const f of faces){
     if(f.length<6)continue
     const center:Point=[(f.a[0]+f.end[0])/2,(f.a[1]+f.end[1])/2]
-    const edges=new Set([f.a,center,f.end].flatMap(p=>world.near(...p).edges))
-    for(const {a,b:end,r,start,total,len} of edges){
-      if(r.id<0||r.bridge||!['footway','path','steps'].includes(r.type))continue
+    const seen=new Set<Edge>()
+    for(const cell of new Set([f.a,center,f.end].map(p=>world.near(...p))))for(const edge of cell.edges){
+      const {a,b:end,r,start,total,len}=edge
+      if(r.id<0||r.bridge||!(r.type==='footway'||r.type==='path'||r.type==='steps')||seen.has(edge))continue
+      seen.add(edge)
       for(const [q,back] of [[a,end],[end,a]]){
         if(q===a?start>0:start+len<total-.01)continue
         const p=nearest(...q,f.a,f.end)
@@ -499,8 +501,8 @@ export function yardTree(world:World,x:number,z:number){
     list=world.city.buildings.filter(b=>typed(world,b)).map(b=>({p:b.p,c:centre(b.p)}))
     homes.set(world,list)
   }
-  return list.some(({c,p})=>Math.hypot(c[0]-x,c[1]-z)<yardReach+90&&
-    p.some((a,i)=>distance([x,z],nearest(x,z,a,p[(i+1)%p.length]))<yardReach))
+  return list.some(({c,p})=>within(x,z,c,c,yardReach+90)&&
+    p.some((a,i)=>within(x,z,a,p[(i+1)%p.length],yardReach)))
 }
 // Four in five yard trees are limed; the rest stand for trees skipped at
 // the spring clean-up.

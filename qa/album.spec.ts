@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World,size} from '../src/geography.ts'
+import {size} from '../src/geography.ts'
 import {album,found,framed,keep} from '../src/album.ts'
 import {yardGames} from '../src/yardGames.ts'
 import type {Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 const shot=([x,z]:Point,[a,b]:Point,turn=0)=>framed(world,{x,y:world.ground(x,z)+1.7,z,yaw:Math.atan2(a-x,-(b-z))+turn,fov:55})?.id
 
 test('every find can be framed on foot from many sides, and not by looking away',()=>{

@@ -1,11 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {Building,City,Road} from '../src/types.ts'
 import {World,nearest,distance,inside,inArea} from '../src/geography.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 test('the 5A / 7A service loop goes around the island and keeps both old junctions',()=>{
   const center:[number,number]=[171.575,-220.3]
   const drive=world.street(...center,false,true)

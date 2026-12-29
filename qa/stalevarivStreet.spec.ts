@@ -1,16 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('street signs and entrances survive all three meshes on both sides of Stalevariv',async()=>{
   const {inspect}=await importSource(`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function inspect(city,ids){
-      const world=new World(city),rows=[]
+      const world=surveyWorld.world,rows=[]
       const text=Face.prototype.text
       try{
         for(const b of city.buildings.filter(b=>ids.includes(b.id))){
@@ -29,7 +29,7 @@ test('street signs and entrances survive all three meshes on both sides of Stale
       }finally{Face.prototype.text=text}
       return rows
     }`)
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyWorld.city
   const labels=new Map([[164367176,['Shantaram']],[122638418,['РЕМОНТ ОБУВИ','SECOND HAND']],[47497167,['МЕБЕЛЬ']],
     [112577428,['ІНДУСТРІАЛБАНК']],[164367169,['ЗВЕЗДА ВОСТОКА']]])
   const rows=inspect(city,[...labels.keys()])

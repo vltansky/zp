@@ -7,13 +7,21 @@ import {readFile} from 'node:fs/promises'
 // Real browser channels, controls for chat, and Three actors without the city renderer.
 const script=await bundle(`
   import * as T from 'three'
+  import {StoneGame} from './src/skippingStone.ts'
   import {multiplayer} from './src/multiplayer.ts'
   const cam=new T.PerspectiveCamera(65,2,.1,100)
   cam.position.set(0,1,10)
   window.player={x:0,y:0,z:0,yaw:0,drive:true,model:0}
   const crowd={guests(){},follow(){},forget(){},receive(){},snapshot(){}}
-  window.session=multiplayer({player,release(){},toast(){}},crowd,new T.Scene(),cam,[new T.Group()],null,[],()=>false)
+  window.pebble=new StoneGame()
+  window.session=multiplayer({player,pebble,release(){},toast(){}},crowd,new T.Scene(),cam,[new T.Group()],null,[],()=>false)
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
+  window.throwStone=()=>{
+    player.drive=false
+    pebble.launch(player,{u:0,v:-1,speed:25,up:0})
+    session.jump()
+    session.frame(.1,now+300,true)
+  }
   tick()
 `)
 await withBrowser(async browser=>{
@@ -34,7 +42,7 @@ await withBrowser(async browser=>{
   assert.equal(await a.locator('.cityTag').count(),0)
   // No chat or remote actor can be invented by a control packet or invalid pose.
   await a.evaluate(async revision=>{
-    const channel=new BroadcastChannel('zp-tabs-'+revision)
+    const channel=new BroadcastChannel('zp-tabs-damage2-'+revision)
     for(const data of [null,'{','{"type":"welcome"}','{"type":"chat","id":1,"text":"fake"}','{"type":"pose","model":99}'])
       channel.postMessage({name:'Вкладка aaaaaaaa',data})
     channel.close()
@@ -83,6 +91,8 @@ await withBrowser(async browser=>{
   await count(a,0)
   await b.evaluate(()=>{dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));session.jump();tick()})
   await count(a,1)
+  await a.evaluate(()=>throwStone())
+  await b.waitForFunction(()=>pebble.nearby.size===1,null,{timeout:3000})
   await b.close()
   await count(a,0)
   for(const path of ['/zp/?qa','/zp/?reference']){
@@ -91,5 +101,5 @@ await withBrowser(async browser=>{
     await p.close()
   }
   assert.deepEqual(errors,[])
-  console.log('PASS distinct tabs, late join, movement, T chat, bubbles, solo, resume, exit, QA and reference')
+  console.log('PASS shared stone throw, distinct tabs, late join, movement, T chat, bubbles, solo, resume, exit, QA and reference')
 })

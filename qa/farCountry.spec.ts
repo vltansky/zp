@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {country,countryGrid,countryShare} from '../src/farGrid.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const script=readFileSync('data/far_country.py','utf8')
 const number=(name:string)=>Number(script.match(new RegExp('^'+name+' = (\\d+)','m'))![1])
@@ -20,9 +21,10 @@ test('the baked images and the shader agree on the same projection',()=>{
 })
 
 test('the country surrounds the playable map with room to the horizon',()=>{
-  const {bounds:[left,top,right,bottom]}=JSON.parse(readFileSync('data/city.json','utf8'))
+  const {bounds:[left,top,right,bottom]}=surveyCity
   const [x,z]=country.centre
-  for(const d of [left-x,right-x,top-z,bottom-z])assert.ok(Math.abs(d)<country.reach/4)
+  // Keep at least 24 km of baked terrain beyond the furthest playable edge.
+  for(const d of [left-x,right-x,top-z,bottom-z])assert.ok(country.reach-Math.abs(d)>24000)
 })
 
 test('the ring is painted from the back and stays cheap',()=>{

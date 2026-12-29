@@ -1,11 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {World,distance,nearest} from '../src/geography.ts'
-import type {Building,City,Road} from '../src/types.ts'
+import type {Building,Road} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const row=(id:number)=>world.doors.get(world.city.buildings.find(b=>b.id===id)!)??[]
 
 test('the photographed courtyard of Hvardiiskyi 30 has stairs on the parallel lane, including the far end',()=>{

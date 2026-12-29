@@ -1,5 +1,6 @@
 import {frame,kioskSize} from './mapDetail.ts'
 import {aprilKiosk,aprilKioskPoint} from './aprilPlan.ts'
+import {rowPoint} from './hospitalRow.ts'
 import {boothDepth,boothWidth,kiosk} from './blockLayout.ts'
 import type {Point} from './types.ts'
 import type {Cell} from './geography.ts'
@@ -22,9 +23,9 @@ export function kioskPlans(cells:Iterable<Cell>){
   return plans
 }
 
-// Project the line of seven booth fronts onto the pavement in the
-// Peremohy photo. Both ground tiles and roadside planting use this strip.
-export const hospitalWalk:Point[]=[[594.85,1019.53],[645.65,1060.69],[650.12,1055.14],[599.35,1014.00]]
+// The paving before the hospital row reaches the parked cars and the kerb.
+// Both ground tiles and roadside planting use this strip.
+export const hospitalWalk:Point[]=[rowPoint(-54,.4),rowPoint(42,.4),rowPoint(42,7),rowPoint(-26,7),rowPoint(-26,5.6),rowPoint(-54,5.6)]
 export function hospitalWalkCell(c:Cell){
   return (c.i===4||c.i===5)&&(c.j===7||c.j===8)
 }

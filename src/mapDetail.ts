@@ -5,6 +5,8 @@ import {latticeStop} from './platforms.ts'
 import {pavilionWalls,stopFixtures} from './stopFixtures.ts'
 import {halfWidth} from './barrierStyle.ts'
 import {fuelFixtureBlocked,type FuelCanopy} from './fuelForecourtPlan.ts'
+import type {BoothLook} from './kiosk.ts'
+import type {KioskType} from './kioskTypes.ts'
 import type {Point,StopFeatures} from './types.ts'
 
 export type PlayUnit={
@@ -30,6 +32,10 @@ export interface MapDetail {
   surface?:string
   angle?:number
   area?:number
+  /** Measured sides of a booth. Without them they follow from the area. */
+  size?:{width:number,depth:number}
+  /** A booth read from a photograph: its trade and what differs from that kind. */
+  booth?:{trade:KioskType,look:Partial<BoothLook>}
   fenceType?:string
   material?:string
   height?:number
@@ -37,6 +43,7 @@ export interface MapDetail {
 }
 
 export function kioskSize(r:MapDetail){
+  if(r.size)return r.size
   const area=r.area??8,width=Math.sqrt(area*1.38)
   return {width,depth:area/width}
 }

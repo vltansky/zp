@@ -1,14 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {aisle,aisles,arenaCampus,arenaFence,arenaLevel,arenaPoint,flightLength,rowsEnd,seatTop,stands,standWorld,tread} from '../src/arenaPlan.ts'
-import type {City,Point} from '../src/types.ts'
+import type {Point} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(file:string)=>JSON.parse(readFileSync(new URL('../data/'+file+'.json',import.meta.url),'utf8'))
-const city:City={...read('city'),details:read('details')}
-const world=new World(city),obstacle=buildLandmarkObstacles(city)
+const {city,world}=surveyWith('details'),obstacle=buildLandmarkObstacles(city)
 const shut=(x:number,z:number)=>world.wall(x,z,.32)||obstacle(x,z,.32)
 
 // Walks a line in 10 cm steps the way a pedestrian does, keeping the last height.

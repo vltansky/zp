@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World} from '../src/geography.ts'
 import {bustle} from '../src/bustle.ts'
 import {bazaars} from '../src/bazaarGrounds.ts'
 import {curbTrade} from '../src/curbPlan.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
 import type {Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
 
-const world=new World(packedCity())
+const world=packedWorld.world
 const crowd=([x,z]:Point)=>{
   const f=new FootTraffic(world)
   f.reset({x,z,drive:false,yaw:0})

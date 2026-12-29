@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
 import {importSource} from './mount.mjs'
 import {fillBays,prospectBays,prospectExceptions,prospectStretch,prospectWalls} from '../src/prospectBays.ts'
 import {shopRows} from '../src/shopRows.ts'
 import {World as IndexWorld} from '../src/geography.ts'
 import {walls as indexWalls} from '../src/storefronts.ts'
 import {shopPaving} from '../src/shopPaving.ts'
-import type {Building,City,Point} from '../src/types.ts'
+import type {Building,Point} from '../src/types.ts'
 import type {Mesh,Object3D} from 'three'
+import {surveyWorld} from './surveyWorld.ts'
 
 // Sobornyi from DniproHES to the station end: every wall facing the
 // carriageway shows shop glass along most of its ground floor (2005–2017
@@ -21,8 +21,7 @@ const {World,buildBuildings,walls,bundledBays,Face,batches,storefront}=await imp
   export {prospectBays as bundledBays} from './src/prospectBays.ts'
   export {buildBuildings} from './src/buildings.ts'
   export {walls} from './src/storefronts.ts'`,{name:'qa-prospectBays'})
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 
 interface Row {id:number;number:string;length:number;glazed:number;cells:Uint8Array}
@@ -94,7 +93,7 @@ test('every prospect wall of the stretch is glazed or owned by a surveyed front'
 
 test('bays stay on the stretch and clear of mapped doors',()=>{
   // The unbundled index: the same source, its own module state.
-  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  const index=surveyWorld.world
   const named=new Set<number>()
   for(const b of index.city.buildings){
     const fronts:Map<Point,{center:number;width:number}[]>|undefined=prospectBays.get(b)
@@ -118,7 +117,7 @@ test('bays stay on the stretch and clear of mapped doors',()=>{
 })
 
 test('the bays turn the corner where 2009–2015 photos show it',()=>{
-  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  const index=surveyWorld.world
   const front=new Set(prospectWalls(index.city,indexWalls,()=>false).map(w=>w.a))
   const turned=new Set<string>()
   for(const b of index.city.buildings)
@@ -144,7 +143,7 @@ test('the bays turn the corner where 2009–2015 photos show it',()=>{
 })
 
 test('every run of bays stands on a paved walk, most with a way to the pavement',()=>{
-  const index=new IndexWorld(JSON.parse(readFileSync('data/city.json','utf8')))
+  const index=surveyWorld.world
   let runs=0,linked=0
   const bare:string[]=[]
   for(const b of index.city.buildings){

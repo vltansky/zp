@@ -70,15 +70,39 @@ export function profileHeight({ends:[a,b],total,crests}:DeckProfile,s:number){
 // Stations along each drive bridge where it crosses a street at grade level.
 // A crossing within 3 m of the street's own end, or at one of its nodes, is
 // a junction on the deck, not a street underneath, and is left alone.
+type Street={r:Road;x0:number;z0:number;x1:number;z1:number}
+// Streets at grade with their bounds, once per road list: every bridge asks.
+const streets=new WeakMap<Road[],Street[]>()
+function streetsOf(roads:Road[]){
+  let list=streets.get(roads)
+  if(!list){
+    list=[]
+    for(const r of roads){
+      if(r.bridge||!isDrive(r))continue
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+      for(const p of r.p){
+        if(p[0]<x0)x0=p[0]
+        if(p[0]>x1)x1=p[0]
+        if(p[1]<z0)z0=p[1]
+        if(p[1]>z1)z1=p[1]
+      }
+      // Rounding inside segCross must not lose a crossing on the very edge.
+      list.push({r,x0:x0-.01,z0:z0-.01,x1:x1+.01,z1:z1+.01})
+    }
+    streets.set(roads,list)
+  }
+  return list
+}
 export function roadCrossings(roads:Road[],bridge:Road){
   const out:{s:number;x:number;z:number;under:Road;sin:number}[]=[]
-  const lower=roads.filter(r=>r!==bridge&&!r.bridge&&isDrive(r))
+  const lower=streetsOf(roads)
   let sum=0
   for(let i=1;i<bridge.p.length;i++){
     const a=bridge.p[i-1],b=bridge.p[i],len=distance(a,b)
     if(len<.01)continue
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
-    for(const r of lower)for(let j=1;j<r.p.length;j++){
+    const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),z0=Math.min(a[1],b[1]),z1=Math.max(a[1],b[1])
+    for(const s of lower)if(s.r!==bridge&&s.x0<=x1&&s.x1>=x0&&s.z0<=z1&&s.z1>=z0)for(let r=s.r,j=1;j<r.p.length;j++){
       const c=r.p[j-1],d=r.p[j],h=segCross(a,b,c,d)
       if(!h)continue
       if(Math.min(distance([h.x,h.z],r.p[0]),distance([h.x,h.z],r.p[r.p.length-1]))<3||
@@ -128,4 +152,37 @@ export function* liftRoadOverpasses(
     if(profile.crests.length)profiles.set(br,profile)
   }
   return profiles
+}
+
+// The DEM merges the Kvitkovyi crossing with the one-way loop underneath.
+// Keep the surveyed deck ends and cut the loop below it. Distance follows
+// the bend so the climb back out can use both sides of the hairpin.
+export function loopCut(roads:Road[],height:(x:number,z:number)=>number){
+  const deck=roads.find(r=>r.id===28655213&&r.bridge)
+  if(!deck)return height
+  const hit=roadCrossings(roads,deck).find(c=>c.under.id===161909861)
+  if(!hit)return height
+  const {x,z,under}=hit,[a,b]=deck.p
+  const top=height(...a)+(height(...b)-height(...a))*hit.s/distance(a,b)
+  const depth=height(x,z)+roadClear+roadSlab+.45-top
+  if(depth<=0)return height
+  let along=0,centre=0
+  const spans=under.p.slice(1).map(([bx,bz],i)=>{
+    const [ax,az]=under.p[i],len=Math.hypot(bx-ax,bz-az),start=along
+    if(Math.abs(Math.hypot(x-ax,z-az)+Math.hypot(x-bx,z-bz)-len)<.001)centre=start+Math.hypot(x-ax,z-az)
+    along+=len
+    return {ax,az,len,start,u:(bx-ax)/len,v:(bz-az)/len}
+  }).filter(e=>e.len>0)
+  const ease=(v:number)=>v<=0?1:v>=1?0:1-v*v*(3-2*v)
+  return (px:number,pz:number)=>{
+    const y=height(px,pz)
+    if(Math.abs(px-x)>160||Math.abs(pz-z)>160)return y
+    let nearest=18,s=0
+    for(const {ax,az,len,start,u,v} of spans){
+      const dx=px-ax,dz=pz-az,t=Math.max(0,Math.min(len,dx*u+dz*v))
+      const d=Math.hypot(dx-t*u,dz-t*v)
+      if(d<nearest){nearest=d;s=start+t}
+    }
+    return y-depth*ease((nearest-6)/12)*ease((Math.abs(s-centre)-7)/128)
+  }
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Texture} from 'three'
+import {local} from '../src/localExposure.ts'
 import {eye,eyeAdaptation,eyeOpen,eyeRange} from '../src/eyeAdaptation.ts'
 
 test('only desktop play meters the frame, never a phone or a ?qa page',()=>{
@@ -62,4 +63,30 @@ test('the meter never reads the pixel it writes, and the display reads the fresh
   assert.equal(uniforms.eyeExposure.value,b.texture)
   assert.equal(begin(0,.016,0),a)
   assert.deepEqual([a.width,a.height],[1,1])
+})
+
+test('areas of the frame move by day only, never over the map, and start at once after a cut',()=>{
+  const {begin,areas}=eyeAdaptation(new Texture())
+  const stops=()=>areas.state.share.value.toArray()
+  begin(1,1/60,0)
+  assert.deepEqual(stops(),[local.sun,local.shade])
+  assert.equal(areas.state.rate.value,1)
+  begin(1,1/60,0)
+  assert.ok(areas.state.rate.value<.3)
+  begin(1,1/60,1)
+  assert.deepEqual(stops(),[0,0])
+  begin(1,1/60,0,0,true)
+  assert.deepEqual(stops(),[0,0])
+  // Midday must stay sunny and warm: a third of a stop at the very most.
+  assert.ok(local.sun*local.ends<=.34&&local.shade*local.ends<=.7)
+})
+
+test('the pass never reads the image it writes, and the display reads the fresh one',()=>{
+  const {begin,uniforms,areas}=eyeAdaptation(new Texture())
+  begin(0,.016,0)
+  const a=areas.target.texture
+  assert.equal(uniforms.localLight.value,a)
+  begin(0,.016,0)
+  assert.notEqual(areas.target.texture,a)
+  assert.equal(uniforms.localLight.value,areas.target.texture)
 })

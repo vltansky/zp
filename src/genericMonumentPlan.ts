@@ -9,6 +9,8 @@ export interface GenericMonument {node:number;p:Point;yaw:number;name?:string;me
   plaque?:string;pose?:'mace'|'cross';small?:boolean;since:string}
 
 export const genericMonuments:GenericMonument[]=[
+  {node:3627918629,p:[-7368.22,-1284.44],yaw:.57,since:'mapped 2015-06-30'},
+  {node:3627919826,p:[-7599.55,-1638.26],yaw:2.19,since:'mapped 2015-06-30'},
   {node:14076500539,p:[-1190.49,-1166.2],yaw:.88,name:"Пам'ятник Богдану Хмельницькому",plaque:'Богдан Хмельницький',pose:'mace',since:'1995, park entrance'},
   {node:2995675353,p:[6636.64,2712.2],yaw:2.92,name:'Андрію Первозванному',plaque:'Андрій Первозванний',pose:'cross',since:'2003-12-24'},
   {node:7444516691,p:[5444.92,3681.57],yaw:-2.48,name:"Пам'ятник студенту",since:'listed by uk-wiki, date unknown'},
@@ -40,6 +42,12 @@ export const genericMonuments:GenericMonument[]=[
 // and are not in OSM, so the summer-2016 city shows neither.
 // `late` marks the ones installed after summer 2016.
 export const excludedMonuments:{node:number;p:Point;reason:string;late?:true}[]=[
+  {node:4604964584,p:[7668.2,8850.65],reason:'mass grave mapped in January 2017; date of the marker unconfirmed'},
+  {node:6858587810,p:[12616.53,-862.59],reason:'unnamed monument, no date or shape'},
+  {node:9088084946,p:[10166.53,-5685.61],reason:'war memorial, period unconfirmed'},
+  {node:9887514148,p:[2325.74,-5941.25],reason:'metal star, installation date unconfirmed'},
+  {node:10151314346,p:[5636.75,8306.57],reason:'Ukraine stele, installation date unconfirmed'},
+  {node:14166444504,p:[-5054.74,4024.45],reason:'unnamed memorial, no date or shape'},
   {node:6534024185,p:[-3723.57,1678.64],reason:'rebuilt from the excavation photographs in khortytsia/sanctuaries.ts'},
   {node:13269833202,p:[158.04,4246.78],reason:'rebuilt as the open iron beacon in memorySites.ts'},
   {node:3937095062,p:[5263.73,6521.39],reason:'rebuilt from photographs with its tender in childRail/model.ts'},

@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,isDrive,nearest,size} from '../src/geography.ts'
+import {distance,isDrive,nearest,size} from '../src/geography.ts'
 import {curbTrade,stallSize} from '../src/curbPlan.ts'
 import {columns,litterOf,planLitter} from '../src/litterPlan.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const read=(file:string)=>JSON.parse(readFileSync('data/'+file+'.json','utf8'))
-const world=new World({...read('city'),details:read('details'),signals:read('signals'),trees:read('trees')} as City)
+const world=surveyWith('details','signals','trees').world
 const cells=[...world.cells.values()]
 const trade=cells.map(c=>curbTrade(world,c))
 const stalls=trade.flatMap(t=>t.stalls),posts=trade.flatMap(t=>t.posts)

@@ -80,7 +80,12 @@ export function* drawBazaars(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:num
     const [l,t,r,d]=extent[i]
     if(r<x0||l>x0+size||d<z0||t>z0+size)continue
     const p=yield* plan(w,b)
-    for(const s of p.stalls)if(mine(s.x,s.z))stall(batch,w,b,s,lod,blocks)
+    for(const s of p.stalls)if(mine(s.x,s.z)){
+      const light=s.style!=='lockup'&&s.style!=='shed',start=blocks.length
+      if(light)batch.beginProp?.('stall',s.x,w.height(s.x,s.z),s.z)
+      stall(batch,w,b,s,lod,blocks)
+      if(light)batch.endProp?.(blocks,start)
+    }
     if(p.gate&&mine(p.gate.x,p.gate.z))gate(batch,w,p.gate,lod,blocks)
   }
 }

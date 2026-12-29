@@ -9,7 +9,7 @@ const {city,world:w}=surveyWorld,blocked=buildLandmarkObstacles(city)
 const fountains=city.items.filter(i=>i.type==='fountain')
 test('area fountains retain all mapped rings, including each terrace of the shared relation',()=>{
   const polygons=fountains.filter(i=>i.basin)
-  assert.equal(polygons.length,15)
+  assert.equal(polygons.length,16)
   assert.equal(polygons.filter(i=>i.basin?.relation===8332463).length,6)
   for(const {p,basin} of polygons)assert.ok(inside(...p,basin!.ring))
 })

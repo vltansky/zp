@@ -1,12 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import {forumRearPaving} from '../src/gagarinYardsSector27.ts'
 import {inside,World} from '../src/geography.ts'
 import {detailBlocked,frame,type MapDetail} from '../src/mapDetail.ts'
 import type {City} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
+// World records facts about each building object it reads. A second map needs its own objects.
 const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
 const details:MapDetail[]=JSON.parse(readFileSync('data/details.json','utf8'))
 
@@ -28,9 +29,7 @@ test('Forum paving crosses the tile seam and leaves the residential green strip 
   assert.equal(inside(2466,1349,forumRearPaving),false)
 })
 
-const bundle=await build({entryPoints:['src/buildings.ts'],bundle:true,write:false,format:'esm',platform:'node',
-  loader:{'.png':'empty','.webp':'empty','.jpg':'empty'}})
-const {buildBuildings}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {buildBuildings}=await importSource("export * from './src/buildings.ts'")
 
 for(const lod of [0,1,2])test('the ECO yard keeps its two-metre NE roof fall at LOD '+lod,()=>{
   const service=city.buildings.find(b=>b.id===414152309)!

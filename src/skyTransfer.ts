@@ -18,6 +18,9 @@ const rays=Array.from({length:12},(_,n)=>{
   })
   return {dx,dz,samples}
 })
+// The same rays laid out flat, a page reads them ninety thousand times.
+const far=rays[0].samples.length
+const offsets=Int32Array.from(rays.flatMap(r=>r.samples.map(s=>s.offset))),d2s=Float64Array.from(rays.flatMap(r=>r.samples.map(s=>s.d2)))
 
 export type Roof={p:Building['p'];height:number;tint:number}
 export function bakeSky(x0:number,z0:number,roofs:Roof[],direction?:Float32Array){
@@ -54,18 +57,20 @@ export function bakeSky(x0:number,z0:number,roofs:Roof[],direction?:Float32Array
   // Alpha stores the mean blocker height for the falloff up a facade.
   const field=new Float32Array(count*count*4)
   if(!roofs.length)return field
+  const squares=heights.map(h=>h*h)
   for(let j=0;j<count;j++)for(let i=0;i<count;i++){
     const at=(j*terrainStep/step+pad)*stride+i*terrainStep/step+pad,k=(j*count+i)*4
     let total=0,mx=0,mz=0
-    for(const {dx,dz,samples} of rays){
+    for(let ray=0,n=0;ray<rays.length;ray++){
       let blocked=0,hit=0
-      for(const {offset,d2} of samples){
-        const h=heights[at+offset]
-        if(!h)continue
-        const weight=h*h/(h*h+d2)
-        if(weight>blocked){blocked=weight;hit=at+offset}
+      for(const end=n+far;n<end;n++){
+        const h2=squares[at+offsets[n]]
+        if(h2===0)continue
+        const weight=h2/(h2+d2s[n])
+        if(weight>blocked){blocked=weight;hit=at+offsets[n]}
       }
       if(!blocked)continue
+      const {dx,dz}=rays[ray]
       total+=blocked
       mx+=dx*blocked;mz+=dz*blocked
       for(let c=0;c<3;c++){

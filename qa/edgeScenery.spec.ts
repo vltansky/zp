@@ -5,26 +5,19 @@ import {distance,isDrive,nearest} from '../src/geography.ts'
 import type {Road} from '../src/types.ts'
 
 const {city,world}=packedWorld
-test('Synenka continues past the last driveable metre without creating a new route',()=>{
-  const end=city.roads.find(r=>r.id===56234242)!.p.at(-1)!
-  assert.deepEqual(end,[-4714,-1978.39])
+test('Synenka and its formerly clipped buildings are playable west of the old seam',()=>{
+  const road=city.roads.find(r=>r.id===56234242)!
+  assert.ok(road.p.some(([x])=>x < -5400))
   const cell=world.near(-4754,-1969)
-  const road=cell.roads.find(r=>r.id===56234242&&r.p.some(([x])=>x < -4754))
-  assert.ok(road)
-  assert.deepEqual(road.p[0],end)
-  assert.ok(!cell.edges.some(e=>e.r===road))
-  assert.ok(world.wall(-4754,-1969,.3))
-})
-
-test('cut and exterior buildings have one render owner and leave map indexes unchanged',()=>{
+  assert.ok(cell.edges.some(e=>e.r.id===road.id))
+  assert.ok(!world.wall(-4754,-1969,.3))
   const buildings=[...world.cells.values()].flatMap(c=>c.buildings)
   for(const id of [98944312,98944318,98944321,98944327]){
     const matches=buildings.filter(b=>b.id===id)
     assert.equal(matches.length,1,String(id))
     assert.ok(matches[0].p.some(([x])=>x < -4714),String(id))
+    assert.ok(city.buildings.some(b=>b.id===id))
   }
-  assert.ok(!world.city.buildings.some(b=>b.id===98944327))
-  assert.ok(world.city.buildings.find(b=>b.id===98944312)!.p.every(([x])=>x>=-4714))
 })
 
 test('each main road cut at a map edge has a matching exterior endpoint',()=>{
@@ -41,18 +34,18 @@ test('each main road cut at a map edge has a matching exterior endpoint',()=>{
         Math.min(distance(p,q.p[0]),distance(p,q.p.at(-1)!))<.1))missing.push(road.id)
     }
   }
-  assert.equal(count,177)
+  assert.equal(count,40)
   assert.deepEqual(missing,[])
 })
 
-test('the Synenka sidewalk and surveyed canopy continue past the limit without a new collider',async()=>{
+test('the Synenka sidewalk and surveyed canopy are now inside the city',async()=>{
   const {pavement}=await import('../src/pavement.ts')
   const {decodeCrowns}=await import('../src/treeSurvey.ts')
   const cell=world.near(-4754,-1969)
   const bands=pavement(world,cell)
   assert.ok([...bands.walks,...bands.margins].some(s=>s.a[0]<-4730||s.b[0]<-4730))
-  assert.ok(cell.outerCrowns)
-  assert.ok([...decodeCrowns(cell.i,cell.j,cell.outerCrowns)].some(([x,z])=>x<-4714&&Math.hypot(x+4754,z+1969)<48))
+  assert.ok(cell.crowns)
+  assert.ok([...decodeCrowns(cell.i,cell.j,cell.crowns)].some(([x,z])=>x<-4714&&Math.hypot(x+4754,z+1969)<48))
 })
 
 test('outer peaks clear roads and closed footprints including restored school outlines',async()=>{

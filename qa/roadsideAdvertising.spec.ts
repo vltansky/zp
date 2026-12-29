@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World,distance,isDrive,isRail,nearest} from '../src/geography.ts'
+import {distance,isDrive,isRail,nearest} from '../src/geography.ts'
 import {avenueAdvertising} from '../src/avenueAdvertising.ts'
 import {nearAvenueTree} from '../src/avenueTrees.ts'
 import {avenueLayout} from '../src/avenueLayout.ts'
@@ -11,11 +10,9 @@ import {nearVergeTree} from '../src/vergeCrowns.ts'
 import {roadPrints,roadsideAds} from '../src/roadsideAds.ts'
 import {sobornyiAds2015} from '../src/sobornyiAds2015.ts'
 import type {Batch,Blocker} from '../src/street.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-city.details=JSON.parse(readFileSync('data/details.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWith('details')
 const batch={block(){},shadow(){}} as unknown as Batch
 
 test('every roadside sign reaches the street plan once',()=>{

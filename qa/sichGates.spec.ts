@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {sichGateSites} from '../src/sichGatePlan.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 // Gate-tagged nodes on OSM palisade way 109161124, independent of the model.
 const mapped: [Point,number,boolean][]=[
   [[-2609.23,-748.29],426011450,true],

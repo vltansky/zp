@@ -2,14 +2,11 @@ import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {visibleFronts,shopfronts} from '../src/storefronts.ts'
 import {displayKind,fascia,frontageTop,interiors,kinds,retailStyle} from '../src/retail.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
 test('retail keeps mapped names and categories at existing addresses',()=>{
@@ -47,7 +44,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Signs read on the August 2016 panoramas outnumber the later brands they replace by four.
   // Three more stand on the corner of Перемоги and Сталеварів, issue #128.
   // «НАВИТЕЛ», a later pin with a Russian brand, lost its name (docs/no-russian-content.md).
-  assert.equal(shops.length,900)
+  assert.equal(shops.length,1224)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

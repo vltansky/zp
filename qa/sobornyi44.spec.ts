@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {importSource} from './mount.mjs'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 
 test('the terracotta stacks project above shop level on alternating axes of the surveyed front',async()=>{
   const {batches,buildingHooks,windowCount}=await importSource(`

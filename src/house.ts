@@ -7,7 +7,7 @@ import {gallery,linedBay,landingWindow} from './insideCorner.ts'
 import {redBox,curvedIron} from './schoolWing.ts'
 import {vineBeds} from './vines.ts'
 import {timber,plaster,runoff,netCurtain,timberSash} from './yardWall.ts'
-import {lanePlaster,laneRepairs,laneWindows} from './laneWindows.ts'
+import {lanePlaster,laneRepairs,laneWindows,pair} from './laneWindows.ts'
 import {laneArch} from './laneArch.ts'
 import {centralBay,rose} from './frontage.ts'
 import {enclosure,ladderDetail,rim,slimRail} from './windowDetails.ts'
@@ -193,14 +193,21 @@ function laneFace(f:Face,y:number,rise:number){
       laneRepairs(f,x,y)
       condenser(f,x-.92,y+rise+2.625,true)
     }else if(i===6){
-      for(const dx of [-.74,.74])barred(f,x+dx,y+1.76,.83,2,false,1.52,0x8d8882)
+      for(const s of [-1,1])barred(f,x+s*pair.offset,y+1.76,pair.width,2,false,1.52,0x8d8882)
       condenser(f,x-1.73,y+2.57,true)
     }else if(i===3||i===2)barred(f,x,y+1.38,i===3?1.2:1.44,i===3?6:0,true,1.81,0x88786c)
     else barred(f,x,y+1.38,1.43,6+i*3)
     if(i!==5)for(let j=1;j<3;j++){
       const sy=y+rise*j
-      const planterWindow=i===6&&j===2
-      const door=i%4===2&&!planterWindow
+      if(i===6&&j===2){
+        for(const s of [-1,1]){
+          const u=x+s*pair.offset,id=s<0?32:35
+          opening(f,u,sy+1.38,pair.width,1.81,id,true)
+          rim(f,u,sy+1.38,pair.width,1.81,0xe9e7de,id)
+        }
+        continue
+      }
+      const door=i%4===2
       const upper=door&&j===2
       opening(f,x,sy+(upper?1.08:door?.55:1.38),1.43,upper?2.11:door?2.64:1.81,i*5+j,true)
       if(i===6&&j===1){
@@ -210,7 +217,7 @@ function laneFace(f:Face,y:number,rise:number){
         else if(i===2)curvedIron(f,x,sy+.58)
         else bow(f,x,sy+.58)
       }
-      if(!door)rim(f,x,sy+1.38,1.43,1.81,planterWindow?0xe9e7de:0xc9bfae,i*5+j)
+      if(!door)rim(f,x,sy+1.38,1.43,1.81,0xc9bfae,i*5+j)
       if((i===2||i===10)&&j===1||i===7&&j===2)condenser(f,x-1.14,sy+3.08,true)
     }
     for(const j of [0,1,2])if(hash(988*i+j)<.61)f.patina(x,y+rise*j+.05,2.23,1.29,.026,2)

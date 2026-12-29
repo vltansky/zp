@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {World,distance,nearest,inside} from '../src/geography.ts'
 import {typed,sectionModule} from '../src/doorPlan.ts'
 import {estimatedFloors} from '../src/residential.ts'
 import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {readFileSync} from 'node:fs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const homes=world.city.buildings.filter(b=>typed(world,b))
 
 // Avenue homes of the class left without doors: hand-built or reviewed

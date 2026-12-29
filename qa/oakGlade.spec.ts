@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {distance} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import {bandura,board,church,glade,horse,inGlade,masts,oak,oakPlace,stones,table,withOakGlade} from '../src/oakGlade/plan.ts'
+import {bandura,board,church,horse,inGlade,masts,oak,oakPlace,stones,table,withOakGlade} from '../src/oakGlade/plan.ts'
 import {oakWood} from '../src/oakGlade/tree.ts'
 import type {Point} from '../src/types.ts'
 
@@ -18,15 +18,21 @@ test('the oak is one more destination and leaves the mapped city alone',()=>{
   assert.equal(w.city.places.at(-1)!.id,'oak')
   assert.equal(w.city.places.filter(p=>p.id==='oak').length,1)
   assert.equal(withOakGlade(w.city),w.city,'a second pass adds nothing')
-  assert.ok(oak[0]<left-3000)
+  assert.ok(oak[0]>left+900)
   const cut={...w.city,places:w.city.places.slice(0,-1),bounds:[-600,-600,600,600] as typeof w.city.bounds}
   assert.equal(withOakGlade(cut),cut,'the opening district stays as it was')
 })
-test('the glade is open inside and closed around',()=>{
-  for(let a=0;a<6.28;a+=.1){
-    assert.ok(w.wall(glade.x+(glade.r+.5)*Math.sin(a),glade.z+(glade.r+.5)*Math.cos(a),.32))
-    assert.ok(w.wall(oak[0]+1500*Math.sin(a),oak[1]+1500*Math.cos(a),.32))
+test('the street continues across the former glade boundary',()=>{
+  const road=w.city.roads.find(r=>r.id===110246448)!
+  let crossed=false
+  for(const [i,b] of road.p.slice(1).entries()){
+    const a=road.p[i]
+    if(inGlade(...a)===inGlade(...b))continue
+    crossed=true
+    const n=Math.ceil(distance(a,b))
+    for(let j=0;j<=n;j++)assert.ok(open(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,.93))
   }
+  assert.ok(crossed)
   assert.ok(w.wall(left-20,-2357,.32),'the edge of the city still holds')
   assert.ok(open(...oakPlace.p)&&inGlade(...oakPlace.p))
   assert.ok(open(oakPlace.p[0],oakPlace.p[1],.93),'a car fits on the street')
@@ -36,7 +42,7 @@ test('a walker gets from the street to the alley and not over the rail fence',()
   const spot=(i:number,j:number):Point=>[oakPlace.p[0]+i*step,oakPlace.p[1]+j*step]
   while(queue.length){
     const [i,j]=queue.pop()!,k=i+','+j
-    if(seen.has(k)||!open(...spot(i,j)))continue
+    if(seen.has(k)||!inGlade(...spot(i,j))||!open(...spot(i,j)))continue
     seen.add(k)
     queue.push([i+1,j],[i-1,j],[i,j+1],[i,j-1])
   }
@@ -46,7 +52,9 @@ test('a walker gets from the street to the alley and not over the rail fence',()
 })
 test('nothing of the park stands on a street or a path',()=>{
   const roads=w.city.roads.filter(r=>r.p.some(p=>distance(p,oak)<200))
-  assert.equal(roads.length,6)
+  assert.equal(roads.length,14)
+  for(const id of [110246408,110246448,186902330,56234356,1468291729,1468291730])
+    assert.equal(roads.filter(r=>r.id===id).length,1,String(id))
   for(const p of [...stones,...masts.map(m=>({x:m.foot[0],z:m.foot[1]})),horse,bandura,table,board]){
     const [x,z]=at(p)
     for(const r of roads)for(let i=1;i<r.p.length;i++){

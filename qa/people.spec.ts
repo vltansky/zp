@@ -2,15 +2,11 @@ import {firstStepSample} from '../src/pivot.ts'
 import {Traffic} from '../src/traffic.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {publicPath} from '../src/footPaths.ts'
-import {World} from '../src/geography.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
-import type {City} from '../src/types.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const load=(s:string)=>JSON.parse(readFileSync('data/'+s+'.json','utf8'))
-const city:City={...load('city'),details:load('details'),signals:load('signals'),trees:load('trees')}
-const world=new World(city)
+const {city,world}=surveyWith('details','signals','trees')
 const p={x:34,z:-164,yaw:5.385,drive:true}
 test('mapped pedestrian routes skip crossings, stairs, tracks and vehicle lanes',()=>{
   const paths=city.roads.filter(publicPath)

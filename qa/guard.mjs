@@ -19,7 +19,7 @@ import {compareGuard,pictureStats} from './guardRules.mjs'
 const root=resolve(import.meta.dirname,'..'),limitsFile=join(root,'qa/guard.json')
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   html:{type:'string'},out:{type:'string',default:join(root,'dist/qa/guard')},update:{type:'boolean'},reason:{type:'string'}}})
-const parts=positionals.length?positionals:['files','phone','day','dark']
+const parts=positionals.length?positionals:['files','phone','day','dark','winter']
 if(opt.update&&!opt.reason?.trim()){console.error('--update needs --reason "why these numbers are right"');process.exit(2)}
 
 // Each view covers a different path: leaves and yard props, the busy avenue,
@@ -28,6 +28,12 @@ const views={
   day:[
     {id:'courtyard',x:-19,z:-162,yaw:1.64,pitch:.175,fov:62},
     {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,drive:true},
+    // In the car the street ahead is longer and passing cars lift the fluff.
+    {id:'car',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54,drive:true,car:true},
+  ],
+  // The season every new player opens in.
+  winter:[
+    {id:'avenue',x:101.476375,z:-448.955029,yaw:2.266926,pitch:.14,fov:54},
   ],
   dark:[
     {id:'rain',x:1406,z:556,yaw:-.36,pitch:.05,fov:60,weather:'Rain'},
@@ -40,7 +46,7 @@ const views={
 }
 const desktop={query:'qa',viewport:{width:640,height:400}}
 const devices={
-  day:desktop,dark:desktop,
+  day:desktop,dark:desktop,winter:{...desktop,query:'qa&season=winter'},
   phone:{query:'qa&mobile=1',viewport:{width:400,height:800},hasTouch:true,isMobile:true,deviceScaleFactor:1},
 }
 
@@ -97,6 +103,26 @@ function countDraws(){
   }
 }
 
+// Mac graphics drivers convert vertex data whose step is not a multiple of four
+// bytes, and do it again after every change. Data written once or twice while
+// streets load does not matter, data written most frames of a drive does.
+function watchVertices(){
+  const step=a=>a.isInterleavedBufferAttribute?a.data.stride*a.data.array.BYTES_PER_ELEMENT:a.itemSize*a.array.BYTES_PER_ELEMENT
+  const uneven=new Map()
+  __held.vertices=()=>{
+    let scene=sim.car;while(scene.parent)scene=scene.parent
+    scene.traverse(o=>{
+      for(const [name,a] of Object.entries(o.geometry?.attributes??{})){
+        if(!a.array||step(a)%4===0)continue
+        const version=(a.data??a).version,seen=uneven.get(a)
+        if(!seen)uneven.set(a,{name:`${o.name||o.type} ${name}, ${step(a)} bytes`,version,changes:0})
+        else if(seen.version!==version){seen.version=version;seen.changes++}
+      }
+    })
+    return [...new Set([...uneven.values()].filter(u=>u.changes>8).map(u=>u.name))]
+  }
+}
+
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
 // The second heaviest frame keeps the breeze's shadow redraws, which come every
 // few frames, and leaves out a rare full redraw that may fall in either window.
@@ -129,6 +155,8 @@ async function measure(part){
   await withBrowser(async browser=>{
     const {page,errors}=await openGame(browser,{...devices[part],file:opt.html,init:[gpuMemory,heldClock],console:true,maxLength:400,timeout:300_000})
     await page.evaluate(countDraws)
+    await page.evaluate(watchVertices)
+    let uneven=[]
     const cdp=await page.context().newCDPSession(page)
     await cdp.send('Profiler.enable')
     // Skips pixels, not work: every draw call and triangle is still issued.
@@ -137,11 +165,12 @@ async function measure(part){
       const id=`${part} ${v.id}`,started=Date.now()
       const arrive=time=>page.evaluate(({v,time})=>{
         __held.reset(time);__held.rows=[]
-        const {sky,city,jump,district}=sim
+        const {sky,city,jump,district,player}=sim
         // How long the wait took must not show in where the drops hang.
         sky.rain.offset.set(0,0,0);sky.rain.cursor=sky.rain.owed=0
         sky.hour=v.hour??14;sky.weather=v.weather??'Clear';sky.set()
         jump({...city.places[0],id:'probe',p:[v.x,v.z],target:[v.x+Math.sin(v.yaw),v.z-Math.cos(v.yaw)]},v)
+        player.drive=!!v.car
         document.body.classList.add('clean')
         district.load(Infinity)
       },{v,time})
@@ -193,11 +222,12 @@ async function measure(part){
         for(let n=0;n<40;n++){
           await page.evaluate(({x,z})=>{
             const {player,district,sky}=sim
-            player.x=x;player.z=z;district.update(x,z,player.yaw,sky.quality);district.load(Infinity)
+            player.x=x;player.z=z;district.update(x,z,player.yaw,sky.quality,player.yaw,0,1,false,player.drive);district.load(Infinity)
           },{x:v.x+Math.sin(v.yaw)*1.5*n,z:v.z-Math.cos(v.yaw)*1.5*n})
           await run(page,1)
+          uneven=await page.evaluate(()=>__held.vertices())
         }
-        report[`${part} drive`]={numbers:summary(await rows(page))}
+        report[v.car?`${part} ${v.id} drive`:`${part} drive`]={numbers:summary(await rows(page))}
       }
       await pixels(true)
       console.log(`${id}  ${Math.round((Date.now()-started)/1000)} s`)
@@ -221,6 +251,7 @@ async function measure(part){
         return (p.name||p.type||'material')+' '+p.cacheKey.slice(0,80)+': '+(gl.getShaderInfoLog(shader)||gl.getProgramInfoLog(p.program))
       })
     })
+    if(uneven.length)throw Error(`${part}: vertex data that changes while playing must take a multiple of 4 bytes, see docs/guard.md\n`+uneven.join('\n'))
     if(refused.length)throw Error(`${part}: the browser refused ${refused.length} shaders\n`+refused.slice(0,3).join('\n'))
     if(errors.length)throw Error(`${part}: errors in the page\n`+errors.slice(0,5).join('\n'))
   })

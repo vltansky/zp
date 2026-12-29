@@ -1,3 +1,4 @@
+import {rightArm} from './cafeHands.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {skyDay} from './skyLighting.ts'
@@ -142,25 +143,6 @@ function haze(){
       place.needsUpdate=look.needsUpdate=true
     }
   }
-}
-
-// The right forearm alone, on the skeleton and skin of the café view arms.
-function rightArm(arms:T.Group){
-  const group=new T.Group()
-  for(const o of arms.children){
-    if(!(o instanceof T.SkinnedMesh))continue
-    const x=o.geometry.attributes.position,index=o.geometry.index!,kept:number[]=[]
-    for(let i=0;i<index.count;i+=3)if(x.getX(index.getX(i))<0)kept.push(index.getX(i),index.getX(i+1),index.getX(i+2))
-    const geometry=new T.BufferGeometry()
-    for(const name of Object.keys(o.geometry.attributes))geometry.setAttribute(name,o.geometry.attributes[name])
-    geometry.setIndex(kept)
-    const mesh=new T.SkinnedMesh(geometry,o.material)
-    mesh.bind(o.skeleton,o.bindMatrix)
-    mesh.frustumCulled=false
-    mesh.receiveShadow=true
-    group.add(mesh)
-  }
-  return group
 }
 
 // Hand directions in the frame of the eye: x right, y up, -z ahead.

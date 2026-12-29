@@ -34,9 +34,6 @@ def extract(source, *, city=None):
             continue
         if len(way.nodes) < 2 or not way.nodes[0].location.valid():
             continue
-        x, z = prepare.xy(way.nodes[0])
-        if not (-7600 < x < 10200 and -6500 < z < 10300):
-            continue
         coords = [prepare.xy(n) for n in way.nodes if n.location.valid()]
         if building:
             if building in ("no", "roof", "construction", "ruins", "greenhouse") or len(coords) < 4 or coords[0] != coords[-1]:

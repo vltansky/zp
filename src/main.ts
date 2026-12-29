@@ -54,12 +54,15 @@ import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
+import {local} from './localExposure.ts'
 import {seasonSpot,winter} from './season.ts'
+import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
 import {followCamera} from './followCamera.ts'
 import {swimView} from './swimView.ts'
 import {swimScene} from './swimScene.ts'
+import {stoneArm} from './stoneArm.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -208,6 +211,7 @@ async function start(){
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
   const lost=drive?.shared?.lost??lostContext(canvas)
+  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale))
@@ -390,6 +394,10 @@ async function start(){
   progress(82)
   player.people=(x,z,r,y)=>foot.obstacle(x,z,r,y)
   player.damage=district.damage
+  district.damage.onBreak=prop=>{
+    if(!crowd.following)foot.scatter(prop.x,prop.y,prop.z)
+    if(player.cafe&&district.damage.tableDown(player.cafe.table))player.stand()
+  }
   player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
   player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
@@ -428,7 +436,7 @@ async function start(){
     // trading the silhouette for individual leaf clusters at each kerb.
     fineCrowns?.update(district.crowns,cam.position,!player.drive&&sky.quality>0&&!sky.reduced,dt)
   }
-  const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa'))
+  const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa')&&!params.has('eye'))
   optic.begin(sky.quality)
   // The answers arrive a few frames late, so held test pictures go without.
   if(!params.has('qa')||params.has('hide'))optic.hidden=new HiddenDraws(renderer,scene,function*(){
@@ -619,7 +627,8 @@ async function start(){
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
     renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
-  const swimmers=swimScene(vessels.group,ui.pebble,g=>optic.compileAsync(g,sky.quality))
+  let throwing:ReturnType<typeof stoneArm>|undefined
+  const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
@@ -742,7 +751,13 @@ async function start(){
   const stats={frames:0,dt:0,draws:0,triangles:0}
   let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
   const temporalFrame:TemporalFrame={key:'',seconds:0,reduced:false,blur:false,high:false,cut:0}
+  // Only an explicit QA replay owns the clock. Pause between batches while Chrome
+  // hands pixels to disk so slow writes never skip a simulation step.
+  type Replay={step?:number;hold?:boolean;pose?:()=>void;capture?:(canvas:HTMLCanvasElement)=>void}
+  const replay:Replay|undefined=params.has('qa')&&params.has('reel')?{}:undefined
   function render(now:number){
+    if(replay?.hold){requestAnimationFrame(render);return}
+    if(replay?.step)now=last+replay.step
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
@@ -900,14 +915,23 @@ async function start(){
       // overhead view. Keep the descent clock stopped until both are ready.
       else if(frames||!window.zpArrival)arrivalShot.frame(cam,p,frames<opens?0:dt)
     }
+    // Position the lens after follow/cabin controls and before camera-dependent lighting.
+    replay?.pose?.()
     club(p.inClub,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    throwing?.restore()
     smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
+    const stone=ui.pebble
+    if(!ui.paused)stone.tick(dt)
+    if((stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
+      throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
+      throwing.pose(stone,cam,now)
+    }
     tracks.update(p,ui.paused?0:dt)
     district.damage.frame(p)
     effects.update(p,ui.paused?0:dt,!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook,slippery(sky.weather))
@@ -995,6 +1019,8 @@ async function start(){
       return
     }
     overlook?.drawn()
+    // The WebGL back buffer is only readable before returning to the browser.
+    replay?.capture?.(canvas)
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
@@ -1049,7 +1075,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{birds,fluff,frost,drifts,bounce,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

@@ -172,7 +172,7 @@ export class Flock{
     // A wall ahead: climb along it instead of flying through.
     if(houseAt(this.world,b.x+b.vx*dt,b.z+b.vz*dt,b.y+1.3,0)){b.vx=b.vz=0;b.vy=Math.max(b.vy,trait.climb)}
     b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt
-    if(landing)b.y=Math.max(b.y,ground)
+    if(landing)b.y=Math.max(b.y,ground,this.world.height(b.x,b.z))
     // Rising ground: stay above it on the way out.
     else b.y=Math.max(b.y,this.world.height(b.x,b.z)+.05)
     const pace=Math.hypot(b.vx,b.vz),yaw=pace>.4?Math.atan2(b.vx,-b.vz):b.yaw,swing=wrap(yaw-b.yaw)

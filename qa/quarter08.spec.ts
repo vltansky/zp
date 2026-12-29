@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {institutions} from '../src/institutionPlan.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {surveyWith} from './surveyWith.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 test('the pre-clinic scene keeps the historic volume and suppresses the 2025 entrance',()=>{
   const source=city.buildings.find(b=>b.id===529064384)!
@@ -48,11 +48,11 @@ test('the fitted six footway runs avoid all buildings and stop at the shared ser
 })
 
 test('the later clinic perimeter is absent from the period scene and its gates leave the approach open',()=>{
-  const details:NonNullable<City['details']>=JSON.parse(readFileSync('data/details.json','utf8'))
+  const details:NonNullable<City['details']>=surveyWith('details').city.details!
   const source=details.filter(d=>d.id.startsWith('osm/w1367383863#')||
     d.id==='osm/n12663216155'||d.id==='osm/n12663216157')
   assert.equal(source.length,5)
-  const period=new World({...city,details})
+  const period=surveyWith('details').world
   for(const {id} of source)assert.ok(!period.city.details?.some(d=>d.id===id),id)
   for(const id of [529064377,529064385]){
     const route=city.roads.find(r=>r.id===id)!

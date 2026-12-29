@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {fullscreenVertex} from './temporalOptics.ts'
+import {localExposure,localStops} from './localExposure.ts'
 
 // Exposure offset in stops around the calibrated film exposure. A pupil closes
 // faster than it opens. The narrow range keeps the April look recognisable.
@@ -77,7 +78,8 @@ void main(){
 `
 
 // Goes at the top of the display grade, before tone mapping.
-export const exposeEye='gl_FragColor.rgb*=exp2(texture2D(eyeExposure,vec2(.5)).r);'
+export const eyeSampler='uniform sampler2D eyeExposure;'+localStops
+export const exposeEye='{float frame=texture2D(eyeExposure,vec2(.5)).r;gl_FragColor.rgb*=exp2(frame+localStops(gl_FragColor.rgb,st,frame));}'
 
 // Meters the linear scene on the GPU into one pixel and never reads it back.
 export function eyeAdaptation(image:T.Texture){
@@ -88,6 +90,7 @@ export function eyeAdaptation(image:T.Texture){
   let read=pixel(),write=pixel(),cut:number|undefined
   const exposure={value:read.texture},previous={value:read.texture},snap={value:true}
   const key={value:eye.key},range={value:new T.Vector2()},rates={value:new T.Vector2()}
+  const areas=localExposure(image,key)
   const quad=new T.PlaneGeometry(2,2)
   const reduceScene=new T.Scene()
   reduceScene.add(new T.Mesh(quad,new T.ShaderMaterial({
@@ -100,7 +103,7 @@ export function eyeAdaptation(image:T.Texture){
     vertexShader:fullscreenVertex,fragmentShader:meter
   })))
   return {
-    scene,uniforms:{eyeExposure:exposure},state:{key,range,rates,snap},
+    scene,uniforms:{eyeExposure:exposure,...areas.uniforms},state:{key,range,rates,snap},areas,
     // The next metered frame starts at its goal instead of easing towards it.
     reset(){cut=undefined},
     begin(cameraCut:number,seconds:number,darkness:number,stops=0,overhead=false){
@@ -110,6 +113,7 @@ export function eyeAdaptation(image:T.Texture){
       key.value=eye.key+stops
       range.value.set(...eyeRange(darkness,overhead))
       rates.value.set(1-Math.exp(-dt*eye.closing),1-Math.exp(-dt*eye.opening))
+      areas.begin(snap.value,dt,overhead?0:Math.min(1,Math.max(0,1-darkness)))
       previous.value=read.texture
       exposure.value=write.texture
       const target=write
@@ -120,13 +124,15 @@ export function eyeAdaptation(image:T.Texture){
     render(renderer:T.WebGLRenderer,ortho:T.Camera,target:T.WebGLRenderTarget){
       renderer.setRenderTarget(tiles);renderer.render(reduceScene,ortho)
       renderer.setRenderTarget(target);renderer.render(scene,ortho)
+      areas.render(renderer,ortho)
     },
     compile(renderer:T.WebGLRenderer,ortho:T.Camera){
       renderer.setRenderTarget(tiles)
       const p1=renderer.compileAsync(reduceScene,ortho)
       renderer.setRenderTarget(write)
       const p2=renderer.compileAsync(scene,ortho)
-      return [p1,p2]
+      renderer.setRenderTarget(areas.target)
+      return [p1,p2,renderer.compileAsync(areas.scene,ortho)]
     }
   }
 }

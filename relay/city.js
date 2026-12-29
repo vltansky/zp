@@ -1,4 +1,4 @@
-import {damageKey,mode,repairs} from '../src/streetDamage.ts'
+import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
@@ -24,13 +24,15 @@ const near=300,farTicks=20,crowdReach=260
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. A worker restart reconnects everyone with new identities.
+const legacy=new Set(['lamp','tree','sign','bench','board','hedge','bin','fence'])
+const supports=(p,hit)=>p.damage===2||p.damage===1&&legacy.has(hit.kind)
 export class City {
   peers=new Map()
   joins=new Map()
   damage=new Map()
   damageEvent(event){
     const raw=JSON.stringify(event)
-    for(const [socket,p] of this.peers)if(p.damage)this.send(socket,raw)
+    for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
   }
   // Fixed one-second window. A shifting array would cost O(n) per frame at 100 seats.
   room={start:0,count:0}
@@ -51,10 +53,10 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const name='Гість '+(++this.serial),peer={name,damage:new URL(request.url).searchParams.get('damage')==='1',hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const name='Гість '+(++this.serial),peer={name,damage:Number(new URL(request.url).searchParams.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
       // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit)}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -89,6 +91,9 @@ export class City {
       for(const [key,s] of this.damage)if(repairs(s.hit,now-s.start,players)){
         this.damage.delete(key)
         this.damageEvent({type:'repair',key})
+      }else if(needsWork(s.hit)&&repairs(s.hit,now-s.start,players,true)){
+        s.hit={...s.hit,via:undefined,work:'up'}
+        this.damageEvent(s.hit)
       }
     }
     const moved=[]
@@ -145,16 +150,25 @@ export class City {
       p.fresh=p.stale=true
     }else if(event.type==='strike'){
       const key=damageKey(event),old=this.damage.get(key)
-      if(!p.damage||!allow(p.hits,8)||!p.pose||p.pose.model<0||now-p.sample>1200||
-        !close(p.pose,event,14)||event.power>Math.min(80,8+1.65*p.speed)||
-        mode(event.kind,event.power)==='shake'||(old?old.hit.power>=event.power:this.damage.size>=384)){
+      // Only the driver of a confirmed falling object can spend its one
+      // follow-up. No delayed replay, extra hops or impulse amplification.
+      const parent=event.via===undefined?undefined:this.damage.get(event.via)
+      const invalid=event.via===undefined?
+        !p.pose||p.pose.model<0||now-p.sample>1200||!close(p.pose,event,14)||event.power>Math.min(80,8+1.65*p.speed):
+        !parent||parent.driver!==p.name||now-parent.start>1600||parent.spent||
+        !Number.isFinite(contactDistance(parent.hit,event))||event.angle!==parent.hit.angle||
+        event.power!==secondary(parent.hit,event).power
+      if(!supports(p,event)||!allow(p.hits,8)||invalid||
+        event.work!==undefined&&(event.work!=='folded'||!old||event.via!==undefined)||
+        mode(event.kind,event.power)==='shake'||!accepts(old?.hit,event)||!old&&this.damage.size>=384){
         // Correct only the predicting driver. Replay the accepted state
         // after a race between two drivers hitting the same object.
         this.send(socket,JSON.stringify({type:'repair',key}))
         if(old)this.send(socket,JSON.stringify(old.hit))
         return
       }
-      this.damage.set(key,{hit:event,start:now})
+      if(parent)parent.spent=true
+      this.damage.set(key,{hit:event,start:event.work?old.start:now,driver:p.name})
       this.damageEvent(event)
     }else if(event.type==='npc'){
       // Only the host's followers use these. Drop excess rather than the socket.

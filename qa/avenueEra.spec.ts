@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {eraItems} from '../src/eraShops.ts'
 import renames from '../data/eraRenames.json' with {type:'json'}
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 
 test('avenue tenants independently dated after 2016 leave an unsigned frontage',()=>{
   const later=[8374416629,8944300601,9079560914,11169813219,12105418264]

@@ -6,6 +6,7 @@ import {World,size,type Cell} from '../src/geography.ts'
 import {compactGroundLighting,groundGrid,terrainMesh} from '../src/groundGrid.ts'
 import {poolGrid} from '../src/lampField.ts'
 import {terrainStep} from '../src/lawnField.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 // The previous rotated plane is the oracle for triangle winding, mask
 // coordinates and the resulting normals at the edges of adjacent cells.
@@ -23,7 +24,7 @@ function rotatedPlane(w:World,cell:Cell){
   return geo
 }
 
-const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+const world=surveyWorld.world
 const cells=world.city.places.flatMap(({p:[x,z]})=>{
   const {i,j}=world.near(x,z)
   return [world.at(i,j),world.at(i+1,j),world.at(i,j+1)]

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {packedCity} from './packedCity.ts'
-import {World,distance} from '../src/geography.ts'
+import {distance} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {calls,start,TaxiShift} from '../src/games/taxi.ts'
 import {length,route} from '../src/games/route.ts'
 import {roadPilot} from './gamePilots.ts'
+import {packedWorld} from './packedWorld.ts'
 
 test('boarding requires one uninterrupted second parked in the circle',()=>{
   const t=new TaxiShift([1000,800,1200])
@@ -29,7 +29,7 @@ test('boarding requires one uninterrupted second parked in the circle',()=>{
 })
 
 test('a driver can serve the entire shift on mapped roads',()=>{
-  const world=new World(packedCity()),p=new Player(world),dt=1/60
+  const world=packedWorld.world,p=new Player(world),dt=1/60
   const t=new TaxiShift(calls.map(c=>length(route(world,c.from,c.to)!)))
   p.place({id:'game',name:'',current:'',note:'',p:start,target:calls[0].from})
   assert.ok(p.toggle('opening'))

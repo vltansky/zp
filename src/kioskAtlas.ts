@@ -222,8 +222,19 @@ export function kioskAtlas(){
   return sheet
 }
 
+// Another painted sheet of booth signs that lights up with this one.
+const others:T.MeshStandardMaterial[]=[]
+export function litSheet(canvas:HTMLCanvasElement){
+  const map=uploadOnce(new T.CanvasTexture(canvas))
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
+  const material=new T.MeshStandardMaterial({map,roughness:.62,metalness:.05,emissiveMap:map,emissive:0xfff0d2,emissiveIntensity:glow})
+  others.push(material)
+  return material
+}
+
 export function setKioskLight(night:number){
   glow=.62*night
+  for(const material of others)material.emissiveIntensity=glow
   if(sheet)sheet.material.emissiveIntensity=glow
 }
 

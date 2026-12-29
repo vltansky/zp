@@ -22,6 +22,7 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   reaction?:Reaction
   notice?:Notice
+  hurryUntil?:number
   chat?:{partner:number;end:number;turn:number}
   pivot?:Pivot
   // A seller or a customer who stays at one spot.
@@ -298,6 +299,16 @@ export class FootTraffic{
       break
     }
   }
+  scatter(x:number,y:number,z:number){
+    for(const w of this.people){
+      if(w.post||w.ride||w.reaction||w.edge.crossing||w.edge.access||Math.abs(w.y-y)>2)continue
+      const dx=w.x-x,dz=w.z-z,a=heading(w)
+      if(dx*dx+dz*dz>49)continue
+      if(dx*Math.sin(a)+dz*Math.cos(a)<0)w.sign*=-1
+      w.hurryUntil=this.seconds+2.4
+      w.pause=0;w.waiting=undefined;w.seated=false;w.chat=undefined;w.stop=undefined;w.look=undefined;w.waited=true
+    }
+  }
   horn(p:Observer){
     for(const w of this.people)notice(w,p,this.seconds,true)
   }
@@ -501,7 +512,7 @@ export class FootTraffic{
       }else{
         const crossing=w.edge.crossing
         const run=crossing?.run(w.x,w.z)
-        const pace=run?run.f.tread*(1.6+w.cruise*.44):w.cruise
+        const pace=run?run.f.tread*(1.6+w.cruise*.44):(w.hurryUntil??0)>this.seconds?3.3:w.cruise
         const desired=Math.min(pace,w.speed+dt*2.1)
         const steer=passing(w,people,p,desired,dt)
         const speed=steer?.speed??desired

@@ -1,5 +1,6 @@
 import {sobornyiTrades} from './sobornyiKiosks.ts'
 import {patriotychnaKiosk} from './centre/notesPlan.ts'
+import {hospitalRow} from './hospitalRow.ts'
 import type {MapDetail} from './mapDetail.ts'
 
 // Street kiosk types seen around the centre in 2015-2016. The registry gives
@@ -10,13 +11,10 @@ export const coffeePin=14189004472
 export const coffeeBooth='osm/n'+coffeePin
 export const universityShawarma='osm/n442092766'
 // Booths under a dated pre-2017 OSM fast-food pin sold shawarma: the named
-// University Square pin, and three anonymous 2010 pins over the registry row
-// at the 6-та міська лікарня stop (622289887, 622289888, 622289896).
+// University Square pin, and three anonymous 2010 pins over the row at the
+// 6-та міська лікарня stop (622289887, 622289888, 622289896).
 // Values are the source nodes; qa/kiosks.spec.ts keeps the list complete.
 export const shawarmaKiosks=new Map([[universityShawarma,442092766],['ts/1301',622289887],['ts/1346',622289888],['ts/1259',622289896]])
-// The fourth counter already sold shawarma in the scene by seeded
-// assignment. It has no dated fast-food pin and keeps a generic map label.
-export const inferredGrill='ts/1324'
 // Two stalls before the eastbound shelter. The only newsstand is ts/1284.
 export const hospitalDrinks=new Set(['osm/n1296268817','osm/n1296268886'])
 export type KioskSetting={stop:boolean,row:number}
@@ -35,11 +33,14 @@ function pick(h:number,weights:[KioskType,number][]){
 }
 
 export function kioskType(r:MapDetail,{stop,row}:KioskSetting):KioskType{
+  if(r.booth)return r.booth.trade
   const surveyed=sobornyiTrades.get(r.id)
   if(surveyed)return surveyed
   if(r.id===patriotychnaKiosk||hospitalDrinks.has(r.id))return 'grocery'
   if(r.id===coffeeBooth)return 'coffee'
-  if(r.id===inferredGrill||shawarmaKiosks.has(r.id))return 'shawarma'
+  const unit=hospitalRow.get(r.id)
+  if(unit)return unit.trade
+  if(shawarmaKiosks.has(r.id))return 'shawarma'
   if(r.pavilion)return 'pavilion'
   if(r.id==='osm/n1515188502')return 'press'
   const area=r.area??8,h=kioskHash(r.id)

@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
 import {mallArt} from '../src/ukrainaPrints.ts'
 import {digits} from '../src/plateAtlas.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
+import {importSource} from './mount.mjs'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 const ring=city.buildings.find(b=>b.id===60908531)!.p.slice().reverse()
 const edge=ring.findIndex(([x,z],i)=>{
   const [a,b]=ring[(i+1)%ring.length]
@@ -18,9 +18,7 @@ const u=Math.cos(angle),v=Math.sin(angle)
 
 test('Ukraina keeps the six four-light bays and the full shop mark at all distances',async()=>{
   // Exercise the real wall transforms and buffers, including the actual reversed OSM edge.
-  const result=await build({entryPoints:['src/ukraina.ts'],write:false,bundle:true,format:'esm',platform:'node',
-    loader:{'.png':'empty','.jpg':'empty','.webp':'empty'}})
-  const {ukraina}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const {ukraina}=await importSource("export * from './src/ukraina.ts'")
   let last=Infinity
   for(const lod of [0,1,2]){
     const points:number[][]=[]

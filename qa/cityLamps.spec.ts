@@ -5,15 +5,15 @@ import {lampPicture,lampPlan,packLamps,unpackLamps} from '../src/lampList.ts'
 import type {Cell} from '../src/geography.ts'
 import type {Point} from '../src/types.ts'
 
-test('packing keeps every lamp within a hand of its pole and rejects one off the map',()=>{
-  const lamps:Point[]=[[8130.11,-5619.23],[0,0],[-1458.02,-1327.56],[.1,64.9]]
+test('packing keeps every lamp within a hand of its pole and rejects overflow',()=>{
+  const lamps:Point[]=[[-9213.75,9426.1],[17130.1,-9919.11],[8130.11,-5619.23],[0,0],[-1458.02,-1327.56],[.1,64.9]]
   const back=unpackLamps(packLamps(lamps)),found=new Set<number>()
   for(let n=0;n<back.length;n+=2){
     const k=lamps.findIndex(([x,z])=>Math.hypot(x-back[n],z-back[n+1])<.18)
     assert.ok(k>=0);found.add(k)
   }
   assert.equal(found.size,lamps.length)
-  assert.throws(()=>packLamps([[9000,0]]))
+  assert.throws(()=>packLamps([[2**29,0]]))
 })
 
 test('the city picture lays the same pool as a street page, and its rim stays dark',()=>{

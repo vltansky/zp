@@ -1,13 +1,11 @@
 import {importSource} from './mount.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('the two documented shops at 220 face their own streets with clear approaches',async()=>{
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')) as City)
+  const world=surveyWorld.world
   const building=world.city.buildings.find(b=>b.id===163553722)!
   const {Face,batches,towerShopFront,shopMark,poster}=await importSource(`
     export {batches,Face} from './src/masonry.ts'

@@ -23,19 +23,23 @@ export const season=pickSeason(globalThis.location?.search??'',read(),globalThis
 export const winter=season==='winter'
 
 export type Spot={x:number;z:number;yaw:number}
+/** The next page opens here. */
+export function keepSpot(spot:Spot){
+  try{sessionStorage.setItem(spotKey,JSON.stringify(spot))}catch{/* Private mode: the page opens at the start. */}
+}
 /** Open the other season on the same spot. */
 export function switchSeason(next:Season,spot?:Spot){
   if(next===season)return
   try{
     localStorage.setItem(key,next)
-    if(spot)sessionStorage.setItem(spotKey,JSON.stringify(spot))
   }catch{/* Private mode: the address below still carries the choice. */}
+  if(spot)keepSpot(spot)
   const url=new URL(location.href)
   url.searchParams.set('season',next)
   url.hash=''
   location.replace(url)
 }
-/** Where the player stood when the season changed, once. */
+/** Where the player stood when the season or the release changed, once. */
 export const seasonSpot=(():Spot|undefined=>{
   try{
     const text=globalThis.sessionStorage?.getItem(spotKey)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {surveyCity} from './surveyCity.ts'
 
 // docs/city-review.md claims "Модель <id>" for objects with dedicated geometry
 // and keeps the whole place-of-worship class listed. Both drift silently when
@@ -17,7 +18,7 @@ test('every "Модель" id in city-review is referenced from src',()=>{
 })
 
 test('every place of worship in city.json is listed in city-review with its model state',()=>{
-  const {buildings}=JSON.parse(readFileSync('data/city.json','utf8')) as {buildings:{id:number;type:string;amenity?:string}[]}
+  const {buildings}=surveyCity as {buildings:{id:number;type:string;amenity?:string}[]}
   const worship=new Set(['church','chapel','cathedral','religious','mosque','synagogue','temple','kingdom_hall'])
   const expected=buildings.filter(b=>b.amenity==='place_of_worship'||worship.has(b.type)).map(b=>b.id).sort((a,b)=>a-b)
   const section=review.split('## Храмы и молитвенные дома')[1]?.split('\n## ')[0]

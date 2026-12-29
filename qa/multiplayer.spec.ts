@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {decode,endpoint} from '../src/cityWire.ts'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('every destination and driving mode can be relayed without copying client identity',()=>{
   for(const {p:[x,z]} of city.places)for(const model of [-1,0,1,2,3,4]){
@@ -107,7 +108,7 @@ test('players parked at the shared opening take separate bays on the road',async
   const {Player}=await import('../src/motion.ts')
   const {spawnSlot,spawnSlots,occupied}=await import('../src/spawnSlots.ts')
   const {readFileSync}=await import('node:fs')
-  const world=new World(JSON.parse(readFileSync('data/city.json','utf8')))
+  const world=surveyWorld.world
   const p=new Player(world)
   p.place(world.city.places.find(place=>place.id==='april')!)
   assert.ok(p.toggle('opening'))

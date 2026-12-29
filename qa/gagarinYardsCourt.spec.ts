@@ -3,10 +3,11 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import type {Point} from '../src/types.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('Dovzhenko courtyard details belong to the photographed face of 47-A', async () => {
   const {dovzhenkoFace, dovzhenkoBalcony, dovzhenkoTrees, dovzhenkoWalk} = await import('../src/gagarinYardsCourtPlan.ts')
-  const city = JSON.parse(readFileSync(new URL('../data/city.json', import.meta.url), 'utf8'))
+  const city = surveyCity
   const building = city.buildings.find((b: {id: number}) => b.id === 60908501)
   const ring = building.p as Point[]
   const edges = ring.map((a, i) => [a, ring[(i+1)%ring.length]] as const)

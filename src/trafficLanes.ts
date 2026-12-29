@@ -35,7 +35,7 @@ export function lanesFor(roads:Road[]){
     const count=road.lanes||Math.max(1,Math.round(road.w/3.4))
     const offset=road.oneway?(count%2===0?-road.w/(2*count):0):
       Math.max(1.26,road.w/(2*Math.max(2,count))*(count%2===0?1:2))
-    const lane={road,a,b,u,v,len,offset,sign,limit,next:[]}
+    const lane:Lane={road,a,b,u,v,len,offset,sign,limit,next:[],merge:undefined,tail:undefined,head:undefined}
     let row=starts.get(a[0])
     if(!row)starts.set(a[0],row=new Map())
     let bucket=row.get(a[1])

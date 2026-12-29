@@ -12,6 +12,9 @@ export class AgentGrid{
   private next=new Int32Array(0)
   private prev=new Int32Array(0)
   private bucket=new Int32Array(0)
+  // Cell of each agent. A short list is quicker to read through than to look up.
+  private ix=new Int32Array(0)
+  private iz=new Int32Array(0)
   private seen=new Uint32Array(0)
   private stamp=0
   constructor(cell:number,capacity=64,buckets=256){
@@ -25,6 +28,7 @@ export class AgentGrid{
   private grow(capacity:number){
     const copy=(a:Int32Array)=>{const b=new Int32Array(capacity);b.set(a);return b}
     this.next=copy(this.next);this.prev=copy(this.prev);this.bucket=copy(this.bucket)
+    this.ix=copy(this.ix);this.iz=copy(this.iz)
     const seen=new Uint32Array(capacity);seen.set(this.seen);this.seen=seen
   }
   private key(ix:number,iz:number){
@@ -51,11 +55,15 @@ export class AgentGrid{
   add(x:number,z:number){
     const i=this.count++
     if(i>=this.next.length)this.grow(Math.max(16,this.next.length*2))
-    this.link(i,this.key(Math.floor(x/this.cell),Math.floor(z/this.cell)))
+    const ix=this.ix[i]=Math.floor(x/this.cell),iz=this.iz[i]=Math.floor(z/this.cell)
+    this.link(i,this.key(ix,iz))
     return i
   }
   move(i:number,x:number,z:number){
-    const b=this.key(Math.floor(x/this.cell),Math.floor(z/this.cell))
+    const ix=Math.floor(x/this.cell),iz=Math.floor(z/this.cell)
+    if(ix===this.ix[i]&&iz===this.iz[i])return
+    this.ix[i]=ix;this.iz[i]=iz
+    const b=this.key(ix,iz)
     if(b===this.bucket[i])return
     this.unlink(i)
     this.link(i,b)
@@ -64,6 +72,13 @@ export class AgentGrid{
   // collisions may add distant agents; callers keep their exact test.
   query(x0:number,z0:number,x1:number,z1:number,out:Int32Array){
     const c=this.cell,a=Math.floor(x0/c),b=Math.floor(z0/c),e=Math.floor(x1/c),f=Math.floor(z1/c)
+    // Past a few cells, reading the whole short list costs less than the buckets.
+    if(this.count<=(e-a+1)*(f-b+1)*4){
+      const ix=this.ix,iz=this.iz
+      let n=0
+      for(let i=0;i<this.count;i++)if(ix[i]>=a&&ix[i]<=e&&iz[i]>=b&&iz[i]<=f)out[n++]=i
+      return n
+    }
     // Wrap the stamp before it repeats a value still stored in `seen`.
     if(++this.stamp===0xffffffff){this.seen.fill(0);this.stamp=1}
     const stamp=this.stamp

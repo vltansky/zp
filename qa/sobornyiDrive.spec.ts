@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import type {City,Point} from '../src/types.ts'
 import {distance,nearest} from '../src/geography.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyCity
 
 // Separate records for the two ends of the same lane catch corrections
 // that clear one corner by cutting through a neighbour's porch.

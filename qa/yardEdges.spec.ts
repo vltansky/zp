@@ -4,10 +4,9 @@ import {readFileSync} from 'node:fs'
 import {World,distance,nearest} from '../src/geography.ts'
 import {streetPlan,streetLimits} from '../src/streetPlan.ts'
 import {closeRoads} from '../src/paths.ts'
-import type {City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const w=new World(city)
+const {city,world:w}=surveyWorld
 test('low kerbs follow lane-side garden edges, leaving every entrance accessible across tile boundaries',()=>{
   let count=0
   const lanes=new Set<number>(),seen=new Set<string>()
@@ -43,7 +42,7 @@ test('low kerbs follow lane-side garden edges, leaving every entrance accessible
 test('low vegetation is sparse, owned once, clear of door walks and absent on distant pages',()=>{
   const trees=JSON.parse(readFileSync('data/trees.json','utf8'))
   trees.low=JSON.parse(readFileSync('data/yardCover.json','utf8'))
-  const game=new World({...city,trees})
+  const game=new World({...structuredClone(city),trees})
   const seen=new Set<string>()
   for(const c of game.cells.values()){
     if(!c.low)continue

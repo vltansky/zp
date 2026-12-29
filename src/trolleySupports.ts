@@ -1,4 +1,4 @@
-import {distance,isDrive,nearest,type Edge,type World} from './geography.ts'
+import {distance,isDrive,nearest,within,type Edge,type World} from './geography.ts'
 import {blockBands} from './blockSidewalk.ts'
 import {obstructsStopExit} from './stopWalks.ts'
 import {underCanopy} from './platforms.ts'
@@ -16,10 +16,10 @@ export function lampSite(w:World,x:number,z:number){
   const source=w.near(x,z)
   if(source.covers.some(d=>d.kind==='bus_stop'&&distance(d.p[0],[x,z])<(d.id==='stop/4126457164'?2.86:3.25)))return false
   if(source.covers.some(d=>underCanopy(d,x,z)))return false
-  if(source.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.32))return false
-  if(w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<1))return false
+  if(source.walks.some(d=>d.to&&within(x,z,d.p,d.to,1.32)))return false
+  if(w.city.places.some(p=>within(x,z,p.p,p.target,1)))return false
   if(w.wall(x,z,.5)||Math.hypot(x-18,z+161)<8)return false
-  return !source.edges.some(e=>distance(nearest(x,z,e.a,e.b),[x,z])<e.r.w*.5+(isDrive(e.r)?.55:.19))
+  return !source.edges.some(e=>within(x,z,e.a,e.b,e.r.w*.5+.55)&&(isDrive(e.r)||within(x,z,e.a,e.b,e.r.w*.5+.19)))
 }
 
 // A divided avenue has separately digitised lanes and staggered poles.

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {inArea,isDrive,nearest} from '../src/geography.ts'
 import {buildBuildings,player,world} from './passageGeometry.mjs'
 import type {Area,Building,City,Point,Road} from '../src/types.ts'
 import type {Mesh,Material} from 'three'
 import type {Door} from '../src/doorPlan.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const original:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const original:City=surveyCity
 
 test('the two courtyard aprons connect to the service road and leave the open courtyards green',()=>{
   const road:Road=world.city.roads.find((r:Road)=>r.id===37136000)!

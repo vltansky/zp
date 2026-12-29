@@ -1,19 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {Vector3,type BufferGeometry,type Mesh} from 'three'
 import {wind,windYaw} from '../src/breeze.ts'
 import {importSource} from './mount.mjs'
 import type {Building,City} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyWorld.city
 const {buildBuildings,boatShape,flagGeometry,flyFlag,Face,batches,World}=await importSource(`
   export {buildBuildings} from './src/buildings.ts'
   export {boatShape} from './src/boatModel.ts'
   export {flagGeometry,flyFlag} from './src/flagCloth.ts'
   export {Face,batches} from './src/masonry.ts'
   export {World} from './src/geography.ts'`)
-const world=new World(city),buildings:Building[]=world.city.buildings
+const world=surveyWorld.world,buildings:Building[]=world.city.buildings
 const byId=new Map(buildings.map(b=>[b.id,b]))
 type Seen={x:number;y:number;z:number;long:number;fly:[number,number]}
 // One entry per hoist: consecutive quads share the packed length and seed.

@@ -76,7 +76,14 @@ function face(label:string,sign?:ReturnType<typeof stopSign>){
 }
 
 export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamps:T.Vector3[]){
-  if(latticeStop(r.id))return latticeShelter(batch,r,height,lod)
+  const [x,z]=r.p[0]
+  if(latticeStop(r.id)){
+    batch.beginProp?.('shelter',x,height(x,z),z)
+    batch.surface?.(r,5.14,2.3)
+    latticeShelter(batch,r,height,lod)
+    batch.endProp?.()
+    return
+  }
   const registry=r.kind==='shelter'
   const special=r.stop?.shelter&&platform(r.id)
   const covered=!special&&(registry||!!r.stop?.shelter)
@@ -85,7 +92,10 @@ export function drawStop(batch:Batch,r:MapDetail,height:Elevation,lod:number,lam
   stopPlacards(batch,r,height)
   if(special)arcade(batch,r,height,lod)
   else if(covered){
+    batch.beginProp?.('shelter',x,height(x,z),z)
+    batch.surface?.(r,4.42,2.3)
     shelter(batch,r,height,lod,lamps,bench)
+    batch.endProp?.()
     septemberStop(batch,r,height)
     transportStop(batch,r,height)
   }

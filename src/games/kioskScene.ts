@@ -3,14 +3,16 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {World} from '../geography.ts'
 import type {Person} from '../footTraffic.ts'
+import {hospitalAngle,hospitalRow,unitDetail} from '../hospitalRow.ts'
 import {places,trayRoom,type Food,type Guest,type Kiosk} from './kiosk.ts'
 import {castSeed,customer,walkTo,type Look} from './customers.ts'
 import {Kit,canvas,discard,finished,grain,patch,type Vec} from './kit.ts'
 
 // The shawarma row on Peremohy Street by the hospital stop. The booth is
-// ts/1346 of the city's kiosk register. Its window is seen from inside, so
+// ts/1346 of hospitalRow.ts, the small one by the walk to the hospital. Its window is seen from inside, so
 // the counter below is staged just in front of the mapped facade.
-export const booth={x:611.47,z:1030.95,angle:3.82725}
+const mapped=unitDetail(hospitalRow.get('ts/1346')!)
+export const booth={x:mapped.p[0][0],z:mapped.p[0][1],angle:hospitalAngle}
 export const boothPoint=(u:number,v:number):[number,number]=>{
   const c=Math.cos(booth.angle),s=Math.sin(booth.angle)
   return [booth.x+u*c-v*s,booth.z+u*s+v*c]

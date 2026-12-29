@@ -1,4 +1,4 @@
-import {distance,isDrive,isRail,nearest,type Cell,type Edge,type World} from './geography.ts'
+import {distance,isDrive,isRail,nearest,within,type Cell,type Edge,type World} from './geography.ts'
 import {preobWestStubs} from './bridgePlan.ts'
 import type {Point,Road} from './types.ts'
 
@@ -21,22 +21,24 @@ export function trackBed(w:World,e:Edge,x:number,z:number){
   const points:[number,number][]=[[x,z]]
   for(const o of cell.edges){
     if(o.r.type!=='tram'||o.r===e.r||o.r.bridge)continue
-    const p=nearest(x,z,o.a,o.b)
-    if(distance(p,[x,z])>3.6)continue
     const dot=(o.b[0]-o.a[0])*(e.b[0]-e.a[0])+(o.b[1]-o.a[1])*(e.b[1]-e.a[1])
-    if(Math.abs(dot)>.975*o.len*e.len)points.push(p)
+    if(!(Math.abs(dot)>.975*o.len*e.len))continue
+    const p=nearest(x,z,o.a,o.b)
+    if(!(distance(p,[x,z])>3.6))points.push(p)
   }
   let paved=false
   for(const o of cell.edges){
     if(o.r.bridge||isRail(o.r))continue
-    const drive=isDrive(o.r)
-    let d=Infinity
-    for(const p of points)d=Math.min(d,distance(nearest(...p,o.a,o.b),p))
-    if(drive&&d<o.r.w/2+2.15){
+    const close=(limit:number)=>{
+      for(const p of points)if(within(p[0],p[1],o.a,o.b,limit))return true
+      return false
+    }
+    if(!close(o.r.w/2+2.15))continue
+    if(isDrive(o.r)){
       const dot=(o.b[0]-o.a[0])*(e.b[0]-e.a[0])+(o.b[1]-o.a[1])*(e.b[1]-e.a[1])
       if(Math.abs(dot)>.92*e.len*o.len){paved=true;continue}
     }
-    if(d<o.r.w/2+1.55)return 'crossing'
+    if(close(o.r.w/2+1.55))return 'crossing'
   }
   return paved?'paved':'open'
 }

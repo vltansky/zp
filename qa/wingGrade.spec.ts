@@ -1,10 +1,10 @@
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {fitWings,tenantSeed} from '../src/wingGrade.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import type {Building,Point} from '../src/types.ts'
 import type {Frontage} from '../src/storefronts.ts'
+import {surveyCity} from './surveyCity.ts'
 
 const p:Point[]=[[0,0],[0,54],[13,54],[13,13],[82,13],[82,0]]
 const slope=(x:number,z:number)=>50+(x+z)*.092
@@ -39,7 +39,7 @@ test('keep shop centres in world coordinates exactly once even if the second sho
 })
 
 test('replace the missing Central 25 floor count only for the known outline and respect measured levels',()=>{
-  const buildings:Building[]=JSON.parse(readFileSync('data/city.json','utf8')).buildings
+  const buildings:Building[]=surveyCity.buildings
   const tower=buildings.find(b=>b.id===117092395)!
   assert.equal(buildingStyle(tower).levels,12)
   assert.equal(buildingStyle({...tower,levels:14}).levels,14)

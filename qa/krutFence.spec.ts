@@ -1,7 +1,6 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {frontages} from '../src/enclosure-data.ts'
 import {nearest,distance} from '../src/geography.ts'
 import {polyakWalk} from '../src/polyakWalk.ts'
@@ -29,7 +28,7 @@ test('the complete metal enclosure of 3-A follows the surveyed northern return a
 })
 
 test('both access lanes, the wheelchair approach and the walk to the stop stay open',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyWorld.city
   const ways=city.roads.filter(r=>[1451573418,1451573421,529064373].includes(r.id))
   assert.equal(ways.length,3)
   for(const {p} of [...ways,{p:polyakWalk}]){

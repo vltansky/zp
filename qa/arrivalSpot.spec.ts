@@ -1,21 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World,inside,nearest} from '../src/geography.ts'
+import {inside,nearest} from '../src/geography.ts'
 import {arrivalSpot,clear,facing} from '../src/arrivalSpot.ts'
 import type {AddressData} from '../src/addressSearch.ts'
 import type {City,Point} from '../src/types.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+const city:City=surveyWorld.city
 const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
-const world=new World(city)
+const world=surveyWorld.world
 const targets:Point[]=[
   ...data.addresses.map(a=>[a[2],a[3]] as Point),
   ...data.crossings.map(c=>[c[2],c[3]] as Point),
   ...data.streets.map(s=>[s[1],s[2]] as Point),
   ...data.landmarks.map(m=>[m[2],m[3]] as Point),
 ]
-const footprint=(x:number,z:number)=>city.buildings.some(b=>inside(x,z,b.p))
+// Use the resolved shop footprints. The raw fuel outlines include drive-through canopies.
+const footprint=(x:number,z:number)=>world.city.buildings.some(b=>inside(x,z,b.p))
 
 test('every destination has a clear spot outside buildings, on foot and by car',()=>{
   for(const drive of [false,true]){
@@ -84,4 +86,13 @@ test('the live check moves the arrival off a blocked spot',()=>{
   const s=arrivalSpot(world,target,false,(x,z,d,yaw)=>!blocked(x,z)&&clear(world,x,z,d,yaw))!
   assert.ok(Math.hypot(s.x-first.x,s.z-first.z)>=3)
   assert.ok(clear(world,s.x,s.z,false,s.yaw))
+})
+
+test('industrial addresses on Dniprovske highway lead to lanes by the site boundary',()=>{
+  for(const id of ['w110450600','w110450599','w110450602']){
+    const row=data.addresses.find(a=>a[4]===id)!
+    const spot=arrivalSpot(world,[row[2],row[3]],true)!
+    assert.ok(spot.edge,id)
+    assert.ok(Math.hypot(spot.x-row[2],spot.z-row[3])<100,id)
+  }
 })

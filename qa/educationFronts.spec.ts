@@ -1,17 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
+import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
 
 test('school forecourts and the medical block retain their door through all three meshes',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {buildBuildings} from './src/buildings.ts'
     import {institutions} from './src/institutionPlan.ts'
     import {isSchool} from './src/schoolSites.ts'
     export function inspect(city){
-      const world=new World(city),rows=[]
+      const world=surveyWorld.world,rows=[]
       const original=Face.prototype.box,pane=Face.prototype.pane,text=Face.prototype.text
       const signs=new Map([[60905800,'ЗНТУ  КОРПУС №2'],[60905904,'СПОРТКОМПЛЕКС ЗНУ'],
         [353802201,'КЛАСИЧНИЙ ПРИВАТНИЙ УНІВЕРСИТЕТ'],[354865179,'ЗДМУ']])
@@ -49,10 +49,8 @@ test('school forecourts and the medical block retain their door through all thre
       }finally{Face.prototype.box=original;Face.prototype.pane=pane;Face.prototype.text=text}
       return {rows,portals}
     }`
-  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {inspect}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
-  const {rows,portals}=inspect(JSON.parse(readFileSync('data/city.json','utf8')))
+  const {inspect}=await importSource(source)
+  const {rows,portals}=inspect(surveyWorld.city)
   assert.equal(portals.length,4*3)
   for(const {id,lod,count} of portals)assert.equal(count,lod===2?0:2,id+' lettering LOD '+lod)
   // Expanding the city can add campuses. Keep the original coverage floor

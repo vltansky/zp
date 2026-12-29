@@ -49,7 +49,9 @@ function terrace(batch:Batch,blocks:Blocker[],plan:TablePlan,p:Point,angle:numbe
   if(wicker)block([0,tableTop-.032,0],.83,.064,1.04,0xe4cfaa)
   else tableSurface(batch,p,height(...p),angle,plan,wood)
   if(tavern)tavernTable(batch,p,height(...p),angle,frame,lod)
+  let chair=0
   for(const {u,v,y,yaw,napkin:[a,b],cup:[cu,cv]} of plan.chairs){
+    batch.plank=++chair
     solid(u,v,.32)
     const h=ground(u,v),dx=Math.cos(yaw),dz=Math.sin(yaw)
     const at=(side:number,up:number,back:number):[number,number,number]=>
@@ -182,16 +184,12 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       else blocks.push([x,z,.28])
     }else if(kind==='table'){
       const id=outdoor?cafeFor({node:outdoor})?.id:undefined
+      const start=blocks.length
+      batch.beginProp?.('table',x,world.height(x,z),z)
       terrace(batch,blocks,item.plan,p,angle,world.height,lod,seed,drinkFor(world,outdoor)==='beer',id==='shelest')
-      // At Tyrlo the tables stand clear of the red cellar hood.
-      if(id==='tyrlo'||id==='korova'||id==='ryno')continue
-      // These houses carry a continuous roof across both tables.
-      if(id==='teplo'||id==='dobra-kava'||id==='vulkan')continue
-      if(id==='loft'||id==='shelest'){
-        terraceRoof(batch,p,angle,world.height,id==='shelest')
-        continue
-      }
-      if(outdoor&&outdoor!==dumkaVenue){
+      batch.plank=0
+      const fixed=id==='tyrlo'||id==='korova'||id==='ryno'||id==='teplo'||id==='dobra-kava'||id==='vulkan'||id==='loft'||id==='shelest'
+      if(!fixed&&outdoor&&outdoor!==dumkaVenue){
         const {block}=detailFrame(batch,p,angle,world.height)
         const tone=seed%2?0x265449:0x965131
         // Hang the name from both sides of the canopy. Collision-only
@@ -200,16 +198,19 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
           const a=angle+(side<0?Math.PI:0)
           poster(batch,`cafe:${venue}`,x-Math.sin(a)*.89,world.height(x,z)+2.17,z+Math.cos(a)*.89,a,1.43,.31)
         }
-        if(id==='fiesta'){
-          fiestaParasol(batch,p,angle,world.height)
-          continue
+        if(id==='fiesta')fiestaParasol(batch,p,angle,world.height)
+        else{
+          block([0,1.61,0],.046,2.09,.046,steel)
+          block([0,2.36,0],2.25,.13,2.25,tone,0,round)
+          block([0,2.48,0],1.65,.13,1.65,cream,0,round)
+          block([0,2.59,0],1.03,.11,1.03,tone,0,round)
+          block([0,2.69,0],.38,.12,.38,cream,0,round)
         }
-        block([0,1.61,0],.046,2.09,.046,steel)
-        block([0,2.36,0],2.25,.13,2.25,tone,0,round)
-        block([0,2.48,0],1.65,.13,1.65,cream,0,round)
-        block([0,2.59,0],1.03,.11,1.03,tone,0,round)
-        block([0,2.69,0],.38,.12,.38,cream,0,round)
       }
+      batch.plank=undefined
+      batch.endProp?.(blocks,start)
+      // A shared canopy stays on its posts when one table tips over.
+      if(id==='loft'||id==='shelest')terraceRoof(batch,p,angle,world.height,id==='shelest')
     }else if(lod<2){
       const optics=kind==='optics'
       const y=world.height(x,z)+(optics?1.93:1.34)

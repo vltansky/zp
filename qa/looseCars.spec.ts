@@ -1,8 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
 import {targetAt,type Movers} from '../src/contactTargets.ts'
@@ -11,9 +9,9 @@ import {blockAt} from '../src/blockContact.ts'
 import {cars,eachParked,type Parked} from '../src/vehicle.ts'
 import type {ParkedCar} from '../src/parking.ts'
 import type {Blocker} from '../src/streetBatch.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 
 function rig(pages=new Map<number,{blocks:Blocker[]}>()){
   released.clear()

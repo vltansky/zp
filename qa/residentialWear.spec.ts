@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {Facades} from '../src/wallShade.ts'
@@ -7,9 +6,11 @@ import {residentialWear} from '../src/residentialWear.ts'
 import type {City} from '../src/types.ts'
 import {importSource} from './mount.mjs'
 import {readings} from '../src/housingReadings.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {surveyCity} from './surveyCity.ts'
 
 test('residential weathering stays inside mapped and register-backed housing across the entire city',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const counts=new Map<string,number>()
   for(const b of city.buildings){
     const style=buildingStyle(b)
@@ -63,8 +64,7 @@ test('the building generator delivers each finish to the near and middle wall at
     export {World} from './src/geography.ts'
     export {buildBuildings} from './src/buildings.ts'
     export {Facades} from './src/wallShade.ts'`)
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-  const world=new World(city)
+  const {city,world}=surveyWorld
   const seen=new Set<string>()
   const pack=Atlas.prototype.pack
   t.mock.method(Atlas.prototype,'pack',function(this:Facades){

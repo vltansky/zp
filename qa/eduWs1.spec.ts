@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {build} from 'esbuild'
-import city from '../data/city.json' with {type:'json'}
+import {surveyCity as city} from './surveyCity.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {universityQuarter,halls} from '../src/edu/universityQuarter.ts'
 import {eduLabels,eduProfiles,workstreams} from '../src/edu/index.ts'
 import {schoolFinishes,schools} from '../src/schoolSites.ts'
 import type {Building} from '../src/types.ts'
+import {importSource} from './mount.mjs'
 
 const buildings=city.buildings as Building[]
 const building=(id:number)=>buildings.find(b=>b.id===id)!
@@ -67,12 +67,12 @@ test('the lyceum and №15 keep the school archetype with their finishes',()=>{
 // Build the real meshes at every distance and record the lettering per footprint.
 test('WS1 meshes stay on their footprints and carry no post-2019 lettering',async()=>{
   const source=`
-    import {World} from './src/geography.ts'
+    import {surveyWorld} from './qa/surveyWorld.ts'
     import {Face} from './src/masonry.ts'
     import {institutions,plaque,fascia} from './src/institutionPlan.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function sample(city,ids){
-      const world=new World(city),rows=[]
+      const world=surveyWorld.world,rows=[]
       const names=world.city.buildings.filter(b=>institutions.has(b)&&institutions.get(b).front)
         .flatMap(b=>[...plaque(institutions.get(b)),fascia(institutions.get(b))].map(t=>[b.id,t]))
       for(const id of ids){
@@ -100,11 +100,9 @@ test('WS1 meshes stay on their footprints and carry no post-2019 lettering',asyn
       }
       return {rows,names}
     }`
-  const bundle=await build({stdin:{contents:source,resolveDir:process.cwd()},bundle:true,write:false,
-    format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {sample}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+  const {sample}=await importSource(source)
   const ids=[242350182,...halls.map(h=>h[0]),60905957,60905952]
-  const {rows,names}=sample(JSON.parse(readFileSync('data/city.json','utf8')),ids)
+  const {rows,names}=sample(city,ids)
   for(const r of rows){
     const b=building(r.id),xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1])
     const style=buildingStyle(b),height=style.levels*style.rise

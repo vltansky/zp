@@ -27,7 +27,7 @@
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
 | Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |
-| Запорожский дуб за краем карты | `src/oakGlade/plan.ts`, `src/oakGlade/tree.ts` |
+| Запорожский дуб в Верхней Хортице | `src/oakGlade/plan.ts`, `src/oakGlade/tree.ts` |
 | Козаки и «Посвята в козаки» | `src/khortytsia/cossacks.ts`, `src/cossackRite.ts`, `src/cossackCostume.ts` |
 | Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
@@ -39,6 +39,7 @@
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
+| Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/npcSync.ts`, `relay/` |
@@ -99,6 +100,7 @@
 | Проверки в Chrome, `pnpm qa` | `qa/*.mjs`, список в `qa/scripts.json` |
 | Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
 | Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
+| Что видели на снимках и сверка с игрой, `pnpm city` | `qa/seen/`, `qa/cityFacts.mjs`, `qa/city.mjs` |
 | Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
 
 Когда какую проверку запускать — в [списке команд](checks.md).

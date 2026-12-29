@@ -2,16 +2,15 @@ import * as T from 'three'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {World} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {busOffset} from '../src/busNetwork.ts'
 import {wireLateral} from '../src/trolleyContact.ts'
 import {contactBack,poleLength,poleTip,trolleyAxles,trolleyDoorSide,trolleyDoors,trolleyLength,trolleyShell,trolleyWidth,wheelRadius,wireHeight} from '../src/trolleybusBody.ts'
+import {surveyWith} from './surveyWith.ts'
 
 const read=(k:string)=>JSON.parse(readFileSync('data/'+k+'.json','utf8'))
-const city=read('city')
-const world=new World({...city,details:read('details'),signals:read('signals')})
+const {world}=surveyWith('details','signals')
 const lines:{id:number;ref:string;ways:number[];stops:number[]}[]=read('trolleybusLines')
 const roads=new Map<number,{trolley?:string;p:[number,number][]}>(world.city.roads.map(r=>[r.id,r]))
 const length=(p:[number,number][])=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0)

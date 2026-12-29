@@ -13,8 +13,13 @@ const exits=new Map<number,[number,number,number]>([
 
 // Mapped footway segments the exit walks reuse above ground. Street seats
 // keep off them; a bench there stops the subway crowd at the surface.
+// Every page asks, and the roads never change.
+const segments=new WeakMap<World,[Point,Point][]>()
 export function exitSegments(world:World){
+  const known=segments.get(world)
+  if(known)return known
   const list:[Point,Point][]=[]
+  segments.set(world,list)
   for(const [id,index] of exits.values()){
     const road=world.city.roads.find(r=>r.id===id)
     if(!road)continue

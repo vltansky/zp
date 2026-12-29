@@ -2,17 +2,15 @@ import {Matrix4,Vector3} from 'three'
 import {trafficCarPose} from '../src/vehiclePose.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
 import {Worker} from 'node:worker_threads'
-import {World} from '../src/geography.ts'
-import type {City,Road} from '../src/types.ts'
+import type {Road} from '../src/types.ts'
 import {lanesFor,type Lane} from '../src/trafficLanes.ts'
 import {Traffic,hits,lateral} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
+import {surveyWorld} from './surveyWorld.ts'
 
-const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
-const world=new World(city)
+const {city,world}=surveyWorld
 const graph=lanesFor(city.roads)
 test('directions follow imported way order, keep to the right and have a continuous exit',()=>{
   assert.ok(new Set(graph.map(l=>l.road)).size>600)
@@ -125,8 +123,8 @@ test('ZAZ wheels follow the grade break on way 799673467',()=>{
 
 const shallow=graph.filter(l=>l.road.oneway&&l.next.some(k=>!k.road.oneway&&
   l.u*k.u+l.v*k.v>.75&&l.u*k.v-l.v*k.u<-.1))
-test('shallow left merges cover all four imported sites',()=>{
-  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1280519797,34228952,351113755,87174610])
+test('shallow left merges cover all imported sites',()=>{
+  assert.deepEqual(shallow.map(l=>l.road.id).sort(),[1083796917,1280519797,34228952,351113755,488518872,797605538,87174610])
 })
 test('every one-way joining or forking from a two-way road reaches the node clear of the oncoming lane',()=>{
   const point=(l:Lane,at:number,seed:number)=>{
@@ -166,14 +164,25 @@ for(const site of shallow){
     const p=new Player(world),t=new Traffic(world)
     p.x=px;p.z=pz;p.belowStreet=true
     t.reset(p)
-    // The seeded ambient fleet can supply only two cars from this approach.
-    // Start a third on the same lane so the clearance threshold is exercised.
+    // Some short entries receive fewer than three ambient arrivals in
+    // 180 seconds. Put the remaining drivers upstream on the same stream.
+    const add=(lane:Lane,at:number,seed:number)=>{
+      const {a,u,v,offset}=lane
+      assert.ok(at>=0&&at<lane.len)
+      const x=a[0]+u*at-v*offset,z=a[1]+v*at+u*offset
+      assert.ok(t.cars.every(c=>Math.hypot(c.x-x,c.z-z)>5),String(lane.road.id))
+      t.cars.push({lane,at,seed,x,z,u,v,speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,exit:lane.next[0]})
+    }
     if(site.road.id===351113755){
-      const lane=entries.find(l=>l.road.id===213540540)
-      assert.ok(lane)
-      const at=Math.max(0,lane.len-45),{a,u,v,offset}=lane
-      t.cars.push({lane,at,seed:91000000,x:a[0]+u*at-v*offset,z:a[1]+v*at+u*offset,u,v,
-        speed:6,cruise:.83,paint:.4,shape:.5,metres:0,braking:false,exit:lane.next[0]})
+      const lane=entries.find(l=>l.road.id===213540540)!
+      const before=graph.find(l=>l.road===lane.road&&l.next.includes(lane))!
+      add(lane,0,91000000)
+      add(before,before.len-31,91000001)
+    }
+    if(site.road.id===1280519797)add(site,1,91000002)
+    if(site.road.id===488518872){
+      const lane=graph.find(l=>l.road.id===30909488&&l.next.some(k=>entries.includes(k)))!
+      for(const at of [lane.len-36,lane.len-75])add(lane,at,92000000+Math.round(at))
     }
     const stopped=new Map<number,number>()
     // Count a departure only after the centre clears the common node.

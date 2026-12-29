@@ -1,7 +1,6 @@
 import tenants from '../data/sobornyiEraTenants.json' with {type:'json'}
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {inArea} from '../src/geography.ts'
 import type {City,Point} from '../src/types.ts'
@@ -11,8 +10,9 @@ import {farAlley} from '../src/boulevard.ts'
 import {panoramaPins,panoramaShops} from '../src/panoramaShops.ts'
 import {eraItems} from '../src/eraShops.ts'
 import {bookshop,leshchynskyiShops,towerRetail} from '../src/avenueEvenPlan.ts'
+import {surveyCity} from './surveyCity.ts'
 
-const city:City=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
+const city:City=surveyCity
 const byId=new Map(city.buildings.map(b=>[b.id,b]))
 const clockwise=(p:Point[])=>T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
 

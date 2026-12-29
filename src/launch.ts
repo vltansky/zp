@@ -10,7 +10,7 @@ import rooms from '../assets/window_rooms.webp'
 import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
 import {directStart,openingId} from './menu.ts'
-import {startup,progress,failed,openingInput} from './startup.ts'
+import {startup,progress,mapBytes,mapStats,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 import {again,patientFetch} from './retry.ts'
@@ -20,9 +20,14 @@ import {visiting} from './portal/gates.ts'
 
 const downloadTimeout=30000
 
+// A full city download can overlap the last frames of the starter street.
+function visibleMap(to:number){
+  return startup.stage!=='street'||to===40
+}
 async function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
   const bytes=await cachedMap(url,download)
+  if(visibleMap(to))mapBytes(bytes.length)
   progress(to)
   return bytes
 }
@@ -38,20 +43,20 @@ async function downloadMap(url:string,from:number,to:number){
   try{
     const response=await patientFetch(()=>{bump();return fetch(url,{signal:controller.signal})})
     if(!response.ok)throw Error('Map HTTP '+response.status)
-    const length=Number(response.headers.get('content-length'))
-    // A CDN can omit Content-Length or apply transfer compression. In either
-    // case count the completed map once instead of guessing a byte total.
-    if(!length||!response.body||typeof TransformStream==='undefined'||response.headers.has('content-encoding')){
-      const bytes=new Uint8Array(await response.arrayBuffer())
-      progress(to)
-      return bytes
-    }
-    let loaded=0
+    // Compressed transfer sizes cannot be compared with decoded stream chunks.
+    const length=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'))
+    if(!response.body||typeof TransformStream==='undefined')return new Uint8Array(await response.arrayBuffer())
+    let loaded=0,lastUpdate=-Infinity
     const stream=response.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
       transform(chunk,ctrl){
         bump()
         loaded+=chunk.length
-        progress(Math.min(to,from+Math.floor((to-from)*loaded/length)))
+        const now=performance.now()
+        if(visibleMap(to)&&now-lastUpdate>=200){
+          mapBytes(loaded,length>=loaded?length:undefined)
+          lastUpdate=now
+        }
+        if(length>0)progress(Math.min(to-1,from+Math.floor((to-from)*loaded/length)))
         ctrl.enqueue(chunk)
       }
     }))
@@ -135,6 +140,7 @@ async function launch(){
       const pack=fetchMap(street,5,40).then(decodeSurvey)
       const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
+      mapStats(city)
       progress(50)
       await module.firstDrive(city,input,prepareCity,local&&ground?{...local,ground,walking:!!linked}:undefined)
       played()
@@ -152,7 +158,7 @@ async function launch(){
       telemetry?.fault('starter',error)
     }
   }
-  if(startup.stage)startup.stage='city'
+  if(startup.stage==='street'){startup.stage='city';progress(1)}
   const module=await prepareCity()
   module.startGame()
   played()

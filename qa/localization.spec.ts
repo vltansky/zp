@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {AddressIndex,type AddressData} from '../src/addressSearch.ts'
 import {destination} from '../src/blockLayout.ts'
 import type {City} from '../src/types.ts'
+import {surveyCity} from './surveyCity.ts'
 
 // Player-facing UI modules that must stay in Ukrainian (excluding search aliases
 // in addressAliases.ts/addressSearch.ts and period 2011–2016 3D shop signage).
@@ -34,7 +35,7 @@ test('player-facing UI modules contain no Russian wording',()=>{
 })
 
 test('every curated place and blockLayout override renders in Ukrainian',()=>{
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   for(const raw of city.places){
     const p=destination(raw)
     for(const field of [p.name,p.current,p.note]){
@@ -51,7 +52,7 @@ test('settings model selector localizes car names with carLabel',()=>{
 
 test('address index exposes only Ukrainian primary street names and resolves merged addresses',()=>{
   const data:AddressData=JSON.parse(readFileSync('data/addresses.json','utf8'))
-  const city:City=JSON.parse(readFileSync('data/city.json','utf8'))
+  const city:City=surveyCity
   const badStreets=data.streets.map((s,i)=>[i,s[0]] as const).filter(([,name])=>ruStreet.test(name))
   assert.deepEqual(badStreets,[])
 

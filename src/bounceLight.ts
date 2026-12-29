@@ -26,7 +26,10 @@ type Shader=Parameters<T.Material['onBeforeCompile']>[0]
 const range=.4
 // How far in front of a surface the light is read, in metres. A wall must clear
 // the probe inside it. A car or a person stands in the open air already.
-const reach={wall:3,body:.8,leaf:0}
+// A cabin gets what comes through its glass.
+const reach={wall:3,body:.8,cabin:0,leaf:0}
+// About half of what a seat or a dashboard faces is window, the rest is metal.
+const glassShare=.5
 export type Bounced=keyof typeof reach
 // A street has a million leaf vertices and none of them has a useful normal. One
 // read of the mean light at the usual height of a crown serves them all.
@@ -47,7 +50,7 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
     vBounce=vec3(0.);
     // Fade before the window's edge. The camera stays within sixteen metres
     // of its centre, so a new window replaces the old one unseen.
-    float bounceReach=1.-smoothstep(${on==='body'?'35.,60.':'70.,108.'},length(mvPosition.xyz));
+    float bounceReach=1.-smoothstep(${on==='body'||on==='cabin'?'35.,60.':'70.,108.'},length(mvPosition.xyz));
     if(bounceReach>0.&&bounceSun.r>0.){
       mat4 bounceModel=modelMatrix;
       #ifdef USE_INSTANCING
@@ -55,6 +58,9 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
       #endif
       vec3 bouncePoint=(bounceModel*vec4(transformed,1.)).xyz;
       ${ground||leaf?'':`vec3 bounceNormal=normalize(mat3(bounceModel)*objectNormal);
+      #ifdef FLIP_SIDED
+        bounceNormal=-bounceNormal;
+      #endif
       bouncePoint+=bounceNormal*${reach[on].toFixed(1)};`}
       vec2 bounceCell=bouncePoint.xz-bounceWindow.xy;
       vec2 bounceEdge=abs(bounceCell-bounceWindow.w);
@@ -62,13 +68,13 @@ export function bounceShader(shader:Shader,on:Bounced|'ground'='wall'){
       ${ground?`vBounce=bounce*${range.toFixed(2)}*bounceReach*bounceSun;`:`
       vec2 bounceUV=(bounceCell/${probeStep}.+.5)/${probes}.;
       ${leaf?`vBounce=textureLod(bounceMap,vec3(bounceUV,${layer(crownHeight.toFixed(1))}),0.).rgb*bounceReach*bounceSun;`:`
-      ${on==='body'?`float bounceLayer=${layer(bodyHeight.toFixed(1))};`:`
+      ${on==='body'||on==='cabin'?`float bounceLayer=${layer(bodyHeight.toFixed(1))};`:`
       float bounceGrade=textureLod(bounceMap,vec3(bounceUV,${(.5/layers/2).toFixed(6)}),0.).a+bounceWindow.z;
       float bounceLayer=${layer('(bouncePoint.y-bounceGrade)')};`}
       vec3 bounceMean=textureLod(bounceMap,vec3(bounceUV,bounceLayer),0.).rgb;
       vec3 bounceToward=textureLod(bounceMap,vec3(bounceUV,bounceLayer+.5),0.).rgb;
       float bounceLuma=max(1e-5,dot(bounceMean,vec3(.2126,.7152,.0722)));
-      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*bounceReach*bounceSun;`}`}
+      vBounce=bounceMean*max(0.,1.+2.*dot(bounceToward,bounceNormal)/bounceLuma)*${on==='cabin'?glassShare.toFixed(1)+'*':''}bounceReach*bounceSun;`}`}
     }`)
   shader.fragmentShader='varying vec3 vBounce;\n'+shader.fragmentShader.replace('#include <aomap_fragment>',`
     #include <aomap_fragment>

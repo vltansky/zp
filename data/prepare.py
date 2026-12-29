@@ -17,7 +17,7 @@ EAST, SOUTH = 74800, 111180
 # The Pavlo-Kichkas strip keeps every road node. Other strips retain the
 # original 18 cm simplification used for the Dec 19 map and its scenery.
 NORTH_EXTENSION_SEAM = -3336
-BOUNDS = [-4714, -5620, 8131, 7227]
+BOUNDS = [-9214, -9920, 17131, 9427]
 REGION = sh.box(*BOUNDS)
 FOCUS = [
     (
@@ -277,9 +277,20 @@ def terrain(path):
         sx, sy, _ = meta["ModelPixelScale"]
         raw = tif.asarray()
     # Keep the original 25 m grid phase so the existing height rows can be retained.
-    x, z = -4800, -5720
+    left, top, right, bottom = BOUNDS
     step = 25
-    row, col = np.mgrid[z:7350:step, x:8250:step]
+    x = (left - 86) // step * step
+    z = (top - 105) // step * step + 5
+    row, col = np.mgrid[z:bottom+123:step, x:right+119:step]
+    # West of 35°E the neighbouring Copernicus tile has the same sample spacing.
+    if 35.11 + x / EAST < lon:
+        with tifffile.TiffFile(Path(path).with_name("west.tif")) as west:
+            other = west.geotiff_metadata
+            _, _, _, origin, north, _ = other["ModelTiepoint"]
+            assert north == lat and tuple(other["ModelPixelScale"]) == tuple(meta["ModelPixelScale"])
+            assert abs(origin + west.pages[0].imagewidth * sx - lon) < 1e-8
+            raw = np.concatenate((west.asarray(), raw), axis=1)
+            lon = origin
     i = (lat - 47.85 + row / SOUTH) / sy
     j = (35.11 + col / EAST - lon) / sx
     assert min(i.min(), j.min()) >= 0 and i.max() < raw.shape[0] and j.max() < raw.shape[1]
@@ -574,9 +585,6 @@ def process(path):
             if (k not in WIDTH and not k.endswith("_link")) or t.get("area") == "yes" or t.get("tunnel") == "yes":
                 continue
             if len(o.nodes) < 2 or not o.nodes[0].location.valid():
-                continue
-            x, z = xy(o.nodes[0])
-            if not (-7600 < x < 10200 and -6500 < z < 10300):
                 continue
             coords = [xy(n) for n in o.nodes if n.location.valid()]
             if len(coords) >= 2:

@@ -272,6 +272,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     fillSeats(cars[ui.player.model],[])
     peers.clear()
     carousels.clear()
+    ui.pebble?.clear()
     bodies.clear()
     hosts.clear()
     hosting=false
@@ -295,7 +296,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
-    if(event.type==='strike')return void damage?.apply(event)
+    if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
       if(damage){
@@ -333,6 +334,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       moor(event.name)
       if(offered?.from===event.name)offered=undefined
       carousels.leave(event.name)
+      ui.pebble?.leave(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
       crowd.forget(event.name)
@@ -360,6 +362,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         }else contested=true
       }
       carousels.receive(event.name,pose,self,ui.player.swing)
+      ui.pebble?.receive(event.name,event,ui.player)
       actors.receive(event.name,pose)
       const renamed=bodies.get(event.name)?.nick!==pose.nick
       bodies.set(event.name,pose)
@@ -413,7 +416,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
-    url.searchParams.set('damage','1')
+    url.searchParams.set('damage','2')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     timedOut=false
@@ -473,7 +476,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
-          ...(!seat&&!hull&&!p.drive&&chair<0?carousels.fields(p.swing):{}),
+          ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??carousels.fields()):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.

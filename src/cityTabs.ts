@@ -11,7 +11,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   // A new channel and identity belong to one page lifetime, never shared storage.
   const bytes=crypto.getRandomValues(new Uint32Array(1))
   const name='Вкладка '+bytes[0].toString(16).padStart(8,'0')
-  const channel=new BroadcastChannel('zp-tabs-'+revision)
+  const channel=new BroadcastChannel('zp-tabs-damage2-'+revision)
   const seen=new Map<string,number>()
   let latest:Pose|undefined
   const post=(data:string)=>channel.postMessage({name,data})

@@ -47,17 +47,20 @@ export class Wall{
   }
   raster(data:Uint8Array,stride:number){
     const {w,h,x,y,scale,length,bottom}=this
-    const unit=1/scale
+    const unit=1/scale,rows=new Float64Array(h)
+    let level=NaN
     for(let i=0;i<w;i++){
       const along=i*unit
       const edge=Math.max(0,Math.min(this.left?along:8,this.right?length-along:8))
       const cornerLight=1-.34/(1+edge*.91+edge*edge*.14)
       const grade=this.base+(this.end-this.base)*along/length
-      for(let j=0,k=y*stride+x+i;j<h;j++,k+=stride){
+      // Level ground shades every column alike.
+      if(i===0||level!==grade)for(let j=0;j<h;j++){
         const up=Math.max(0,bottom+j*unit-grade)
-        const ground=1-.32/(1+up*2.25+up*up*.72)
-        data[k]=Math.round(255*ground*cornerLight)
+        rows[j]=1-.32/(1+up*2.25+up*up*.72)
       }
+      level=grade
+      for(let j=0,k=y*stride+x+i;j<h;j++,k+=stride)data[k]=Math.round(255*rows[j]*cornerLight)
     }
     for(const [cx,base,width,height,depth] of this.ledges){
       const radius=depth*1.91+.105
