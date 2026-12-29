@@ -235,6 +235,46 @@ def pattern_rows(model):
         yield dict(way=way, pattern=pattern, members=counts[pattern], skipped=reason)
 
 
+END_FIELDS = ("way", "skipped", "length_delta_m", "different_stacks") + tuple(
+    f"{side}_{key}" for side in ("shorter", "longer")
+    for key in ("edge", "length_m", "bays", "stacks", "calls", "rule")
+)
+
+
+def end_pair(building):
+    """Compare opposite short edges using actual generated slots, not predicted thresholds."""
+    p = building["p"]
+    if len(p) != 4:
+        return dict(skipped="footprint")
+    lengths = [math.dist(p[i], p[(i + 1) % 4]) for i in range(4)]
+    a, b, c, _ = sorted(range(4), key=lengths.__getitem__)
+    if lengths[a] == 0 or (b - a) % 4 != 2 or lengths[c] < 2 * lengths[b]:
+        return dict(skipped="ambiguous ends")
+    rows = list(bay_rows([building]))
+    if (any(t["edge"] is None for t in rows)
+            or len({(t["x"], t["z"]) for t in rows}) != len(rows)
+            or sum(t["apartment_calls"] for t in rows) != len(building["balcony_sites"])):
+        return dict(skipped="ambiguous slot join")
+    result = dict(length_delta_m=lengths[b] - lengths[a])
+    for side, edge in (("shorter", a), ("longer", b)):
+        wall = [t for t in rows if t["edge"] == edge]
+        if not wall or any(t["wall_run"] != wall[0]["wall_run"] or t["slots"] != len(wall)
+                           or t["slot"] != i for i, t in enumerate(wall)):
+            return dict(skipped="missing or split end")
+        result.update({side + "_edge": edge, side + "_length_m": lengths[edge],
+                       side + "_bays": len(wall),
+                       side + "_stacks": sum(t["apartment_calls"] > 0 for t in wall),
+                       side + "_calls": sum(t["apartment_calls"] for t in wall),
+                       side + "_rule": " ".join(sorted({t["rule"] for t in wall}))})
+    result["different_stacks"] = result["shorter_stacks"] != result["longer_stacks"]
+    return result
+
+
+def end_rows(model):
+    for b in model:
+        yield dict(way=b["id"], **end_pair(b))
+
+
 def spacing_rows(model):
     """Compare the second floor on either side of each standard entrance."""
     for building in model:
@@ -468,6 +508,7 @@ def run():
         save_csv(out / "frontages.csv", frontage_rows(model), FRONT_FIELDS)
     if args.bays:
         save_csv(out / "bays.csv", bay_rows(model), BAY_FIELDS)
+        save_csv(out / "end-walls.csv", end_rows(model), END_FIELDS)
         save_csv(out / "patterns.csv", pattern_rows(model), ("way", "pattern", "members", "skipped"))
     if args.fittings:
         save_csv(out / "balcony-paths.csv", balcony_rows(model), BALCONY_FIELDS)

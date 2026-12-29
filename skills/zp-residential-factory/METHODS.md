@@ -86,6 +86,19 @@ joins can all make distinct layouts appear equal. Compare each group with
 independent address totals before considering a shared change. The same
 generated pattern can represent buildings with different stair counts.
 
+The same run also writes end-walls.csv. This compares the two shortest
+edges when they are opposite and both remaining sides are at least twice
+as long as the wider end. Shorter and longer refer to those two ends,
+breaking ties by footprint edge index. Use the edge indices to locate
+them. Keep skipped rows out of the comparison.
+
+Stacks count traced bay centres with apartment balcony calls. Calls count
+all traced levels. Compare different_stacks with length_delta_m at full
+precision. In particular, dense walls straddling a multiple of 3 m can
+have different bay counts despite tiny differences in width. Look for
+independent end-wall photographs before recommending any change. Opposite
+ends can genuinely differ. Zero stacks does not establish a blank wall.
+
 ### Trace yard furniture to walks
 
 Include `--yards` on an audit run, with or without `--openings`. This option loads the full production cityPayload for tree, garden and hardscape clearance. Compare the resulting entry calls with the smaller default probe before mixing outputs. The probe records the original Door object while evaluating yardPlan in memory. It joins the walk to its owning building before reporting clotheslines (line), bin sites (bins) and carpet racks (rack). A site may be on another streaming page. Never assign it to the nearest address.

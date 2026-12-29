@@ -409,6 +409,31 @@ class Factory(unittest.TestCase):
             with self.assertRaises(ValueError):
                 counts(value)
 
+    def test_end_walls_preserve_subcentimetre_differences(self):
+        from audit import end_pair
+
+        # Regression near the 12 m denseColumns boundary on Республіканська 53.
+        ring = [(0, 0), (11.9997, 0), (12.0054, 50), (0, 50)]
+        slots = [dict(x=(i + .5) * width / n, z=z, wall_run=z, slot=i, slots=n, rule="third")
+                 for z, width, n in ((0, 11.9997, 3), (50, 12.0054, 4)) for i in range(n)]
+        site = (0, 1, slots[4]["x"], 50, 3, False)
+        building = dict(id=1, p=ring, bays=slots, balcony_sites=[site, site], sides=[])
+        for order in (ring, ring[::-1], ring[1:] + ring[:1]):
+            result = end_pair(dict(building, p=order))
+            self.assertAlmostEqual(result["length_delta_m"], .0057)
+            self.assertTrue(result["different_stacks"])
+            self.assertEqual((result["shorter_bays"], result["longer_bays"]), (3, 4))
+            self.assertEqual((result["longer_calls"], result["longer_stacks"]), (2, 1))
+        # A slot selection by itself is not proof of a generated balcony.
+        self.assertFalse(end_pair(dict(building, balcony_sites=[]))["different_stacks"])
+        for changes in [dict(p=ring[:3]), dict(p=[(0, 0), (1, 0), (1, 1), (0, 1)]),
+                        dict(bays=slots[1:]), dict(bays=slots + slots[:1]),
+                        dict(bays=[dict(slots[0], wall_run=9)] + slots[1:]),
+                        dict(balcony_sites=[(0, 1, 10, 3, 3, False)])]:
+            row = end_pair(dict(building, **changes))
+            self.assertTrue(row["skipped"])
+            self.assertNotIn("different_stacks", row)
+
     def test_facade_patterns_preserve_winding_and_floor_count(self):
         from audit import pattern_rows
 
