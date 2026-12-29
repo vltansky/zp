@@ -1,5 +1,5 @@
 import {tr} from './i18n.ts'
-import {device,recovering} from './deviceProfile.ts'
+import {device,recovering,rememberGraphicsLoss} from './deviceProfile.ts'
 import {menu} from './menu.ts'
 
 const failedKey='zp-graphics-failed',week=7*864e5
@@ -19,6 +19,7 @@ export function lostContext(canvas:HTMLCanvasElement){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault()
     lost=true
+    if(device.mobile)try{rememberGraphicsLoss(sessionStorage)}catch{/* URL retry still works. */}
     try{localStorage.setItem(failedKey,String(Date.now()))}catch{/* no storage */}
     if(document.getElementById('lost'))return
     if(menu.open)menu.close()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {again,patientFetch} from '../src/retry.ts'
+import {again,patientFetch,patientRead} from '../src/retry.ts'
 
 function host(...answers:(Response|Error)[]){
   const waits:number[]=[]
@@ -34,4 +34,18 @@ test('a file refused every time ends the start',async()=>{
   const broken=host(Error('decode'))
   await assert.rejects(again(broken.request,broken.wait),/decode/)
   assert.equal(broken.asked,4)
+})
+
+test('a dropped map body retries the entire transfer within the original request budget',async()=>{
+  const broken=()=>new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array([1]));c.error(new TypeError('terminated'))}}))
+  const h=host(broken(),new Response('complete'))
+  const read=(response:Response)=>response.text()
+  assert.equal(await patientRead(h.request,read,h.wait),'complete')
+  assert.deepEqual(h.waits,[600])
+  const exhausted=host(new TypeError(),new Response('',{status:503}),broken(),broken())
+  await assert.rejects(patientRead(exhausted.request,read,exhausted.wait),/terminated/)
+  assert.equal(exhausted.asked,4)
+  const timed=host(new Response(new ReadableStream({start(c){c.error(Error('Map timeout'))}})))
+  await assert.rejects(patientRead(timed.request,read,timed.wait),/Map timeout/)
+  assert.equal(timed.asked,1)
 })

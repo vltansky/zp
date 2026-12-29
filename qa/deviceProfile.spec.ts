@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {districtShadow,sunShadow} from '../src/sunCascade.ts'
-import {deviceBudget,mobileDevice,pixelRatio} from '../src/deviceProfile.ts'
+import {deviceBudget,mobileDevice,pixelRatio,takeGraphicsRetry,rememberGraphicsLoss} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
 import {uploadOnce} from '../src/uploadOnce.ts'
 import * as T from 'three'
@@ -135,4 +135,18 @@ test('anisotropy budget preserves desktop 8x, caps handheld at 2x and recovery a
       assert.match(line,/\.anisotropy=Math\.min\(\d+,device\.anisotropy\)/,`${file}: uncapped anisotropy "${line}"`)
     }
   }
+})
+
+test('a recent graphics loss protects just the next tab load, even without a query flag',()=>{
+  const values=new Map<string,string>()
+  const tab={getItem:(key:string)=>values.get(key)??null,removeItem:(key:string)=>{values.delete(key)},setItem:(key:string,v:string)=>{values.set(key,v)}}
+  const now=1_800_000_000_000
+  assert.equal(takeGraphicsRetry(tab,now),false)
+  rememberGraphicsLoss(tab,now)
+  assert.equal(takeGraphicsRetry(tab,now+5000),true)
+  assert.equal(takeGraphicsRetry(tab,now+6000),false)
+  rememberGraphicsLoss(tab,now)
+  assert.equal(takeGraphicsRetry(tab,now+600000),false)
+  rememberGraphicsLoss(tab,now)
+  assert.equal(takeGraphicsRetry(tab,now-1),false)
 })

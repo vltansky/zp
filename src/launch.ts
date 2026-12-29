@@ -3,7 +3,7 @@ import {registerAssetCache} from './assetCache.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
-import {device} from './deviceProfile.ts'
+import {device,recovering} from './deviceProfile.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import satellite from '../assets/satellite.jpg'
@@ -14,7 +14,7 @@ import {directStart,openingId} from './menu.ts'
 import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
-import {again,patientFetch} from './retry.ts'
+import {again,patientRead} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
 import {visiting} from './portal/gates.ts'
@@ -45,8 +45,7 @@ async function downloadMap(url:string,from:number,to:number){
     timer=setTimeout(()=>controller.abort(Error('Map timeout')),downloadTimeout)
   }
   let http=false
-  try{
-    const response=await patientFetch(()=>{bump();return fetch(url,{signal:controller.signal})})
+  async function read(response:Response){
     http=!response.ok
     if(http)throw Error('Map HTTP '+response.status)
     // Compressed transfer sizes cannot be compared with decoded stream chunks.
@@ -67,6 +66,9 @@ async function downloadMap(url:string,from:number,to:number){
       }
     }))
     return new Uint8Array(await new Response(stream).arrayBuffer())
+  }
+  try{
+    return await patientRead(()=>{bump();return fetch(url,{signal:controller.signal})},read)
   }catch(error){
     telemetry?.asset('map',controller.signal.aborted?'timeout':http?'http':'network')
     throw error
@@ -103,9 +105,10 @@ async function launch(){
           const controller=new AbortController()
           const timer=setTimeout(()=>controller.abort(Error('Cover timeout')),downloadTimeout)
           try{
-            const response=await patientFetch(()=>fetch(cover,{signal:controller.signal}))
-            if(!response.ok)throw Error('Cover HTTP '+response.status)
-            return new Uint8Array(await response.arrayBuffer())
+            return await patientRead(()=>fetch(cover,{signal:controller.signal}),async response=>{
+              if(!response.ok)throw Error('Cover HTTP '+response.status)
+              return new Uint8Array(await response.arrayBuffer())
+            })
           }finally{clearTimeout(timer)}
         }).then(async bytes=>{
           const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -153,6 +156,7 @@ async function launch(){
         ground?import('./aprilDrive.ts'):undefined])
       progress(50)
       await module.firstDrive(city,input,prepareCity,local&&ground?{...local,ground,walking:!!linked}:undefined)
+      telemetry?.street()
       played()
       // Present the controls before the full scene takes its first slice.
       if(!document.hidden)await new Promise<void>(resolve=>{
@@ -227,6 +231,7 @@ async function open(){
   }
   desktopTip()
   const retry=stored(()=>sessionStorage,'zp-retry')
+  telemetry?.boot(recovering,retry)
   if(retry)sessionStorage.removeItem('zp-retry')
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})

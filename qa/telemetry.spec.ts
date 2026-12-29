@@ -53,7 +53,7 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   const loaded=loadingMeter(send)
   loaded.ready()
   loaded.leave(9000)
-  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,waited_ms:8000}])
+  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,waited_ms:8000}])
 })
 
 test('a choice counts once per visit and cannot carry typed text',()=>{
@@ -340,4 +340,19 @@ test('chat exposure observes the composer button on desktop and the phone menu e
     create({touch},()=>{},()=>{})
     assert.ok(observed.includes(touch?'chatMenu':'#speak'),observed.join(','))
   }
+})
+
+test('a playable street is distinct from direct loading even after a background transition',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.boot(true,true)
+  load.at('street',40)
+  load.street()
+  load.at('city',20)
+  load.leave(3000)
+  assert.deepEqual(events[0],{event:'zp_street',graphics:'low',retry:1})
+  assert.equal(events[1].starter,1)
+  assert.equal(load.status().stage,'city')
+  load.ready()
+  assert.equal(load.status().stage,'ready')
 })

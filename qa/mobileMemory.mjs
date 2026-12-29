@@ -29,6 +29,7 @@ const report=await withBrowser(async browser=>{
       textures:list.sort((a,b)=>b.bytes-a.bytes),buffers:[...buffers.values()].sort((a,b)=>b.bytes-a.bytes),
       textureBytes:list.reduce((s,r)=>s+r.bytes,0),bufferBytes:[...buffers.values()].reduce((s,r)=>s+r.bytes,0)}
   })
+  const original=page.url()
   // Exercise the real browser event and navigation. The original textures
   // cannot be restored because uploadOnce releases the source canvases.
   await page.evaluate(()=>sim.renderer.getContext().getExtension('WEBGL_lose_context').loseContext())
@@ -40,6 +41,14 @@ const report=await withBrowser(async browser=>{
   await page.waitForFunction(()=>window.sim?.stats.frames>3,null,{timeout:120000})
   assert.deepEqual(await page.evaluate(()=>[sim.sky.quality,sim.renderer.capabilities.maxTextureSize,
     sim.renderer.getContext().isContextLost(),!!document.getElementById('lost')]),[0,256,false,false])
+  // Reopen the original link in this tab. file: pages cannot strip
+  // the query using replaceState, so navigate like a player using a bookmark.
+  await page.evaluate(()=>sim.renderer.getContext().getExtension('WEBGL_lose_context').loseContext())
+  await retry.waitFor({timeout:5000})
+  await page.goto(original,{waitUntil:'domcontentloaded'})
+  await page.waitForFunction(()=>window.sim?.stats.frames>3,null,{timeout:120000})
+  assert.deepEqual(await page.evaluate(()=>[sim.sky.quality,sim.renderer.capabilities.maxTextureSize,
+    sim.renderer.getContext().isContextLost(),location.search.includes('graphics')]),[0,256,false,false])
   return {errors,shots:shots.filter(Boolean),...gpu}
 },{args:['--enable-precise-memory-info']})
 

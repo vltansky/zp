@@ -64,7 +64,25 @@ export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:n
   return scale>1?Math.min(most,budget.ratios[quality]*scale):Math.min(most,budget.ratios[quality])*scale
 }
 
+// A browser refresh bypasses the in-game recovery link. Protect one load
+// in this tab, expiring the hint before an unrelated visit inherits it.
+const retryKey='zp-graphics-retry'
+export function rememberGraphicsLoss(tab:Pick<Storage,'setItem'>,now=Date.now()){
+  tab.setItem(retryKey,String(now))
+}
+export function takeGraphicsRetry(tab:Pick<Storage,'getItem'|'removeItem'>,now=Date.now()){
+  const saved=tab.getItem(retryKey)
+  if(!saved)return false
+  tab.removeItem(retryKey)
+  const age=now-Number(saved)
+  return age>=0&&age<600000
+}
+function retryGraphics(){
+  try{if(takeGraphicsRetry(sessionStorage))return true}catch{/* The explicit link works without storage. */}
+  return new URLSearchParams(location.search).get('graphics')==='low'
+}
+
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
 export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
-  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&new URLSearchParams(location.search).get('graphics')==='low')
+  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics())
 export const recovering=device===recovery

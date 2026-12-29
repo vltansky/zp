@@ -144,14 +144,19 @@ export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
 // page before the game is ready reports how far it got. A player who comes back
 // still sends zp_ready, so count a run as lost only without one.
 export function loadingMeter(send:Send){
-  let done=false, stage='open', percent=0, began=0
+  let done=false, stage='open', percent=0, began=0, starter=0
+  let graphics='normal',retry=0
+  const status=()=>({stage,percent,starter,graphics,retry})
   return {
     at(next:string,n:number,since=0){stage=next;percent=n;began=since},
-    ready(){done=true},
+    status,
+    boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
+    street(){starter=1;send('zp_street',{graphics,retry})},
+    ready(){done=true;stage='ready'},
     leave(now:number){
       if(done)return
       done=true
-      send('zp_leave',{stage,percent,waited_ms:Math.round(now-began)})
+      send('zp_leave',{...status(),waited_ms:Math.round(now-began)})
     }
   }
 }
@@ -284,15 +289,16 @@ function connect(){
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
   const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
-  function fault(issue:string,error?:unknown){
+  function fault(issue:string,error?:unknown,resource=''){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
     const detail=error instanceof Error?
       (error.constructor.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error')+' '+(error.stack?.match(/\.js:(\d+:\d+)/)?.[1]??''):
       typeof error==='number'?String(error):''
-    if(seen.has(issue+detail))return
-    seen.add(issue+detail)
-    send('zp_fault',{issue,detail})
+    const key=issue+detail+resource
+    if(seen.has(key))return
+    seen.add(key)
+    send('zp_fault',{issue,detail,...loading.status(),...resource&&{resource}})
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}
@@ -310,11 +316,11 @@ function connect(){
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
-    if(e.target!==window){
-      const tag=(e.target as Element|null)?.tagName
-      asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other')
-    }
-    fault(e.target===window?'runtime':'resource',e.error)
+    if(e.target===window)return fault('runtime',e.error)
+    // Never send asset paths, user text or arbitrary custom element names.
+    const tag=(e.target as Element|null)?.tagName??''
+    asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other')
+    fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other')
   },true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
   document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
@@ -340,8 +346,9 @@ function connect(){
     send('zp_stage',{stage:next})
   }
   return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
-    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,loading:stage,used:choiceMeter(send),mission:missionMeter(send),
-    ready(began=0){loading.ready();controls.reveal();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
+    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
+    loading:stage,street:loading.street,boot:loading.boot,used:choiceMeter(send),mission:missionMeter(send),
+    ready(began=0){loading.ready();controls.reveal();send('zp_ready',{...loading.status(),load_ms:Math.round(performance.now()-began)})}}
 }
 
 function initialize(){

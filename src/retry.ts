@@ -14,12 +14,18 @@ export async function again<T>(task:()=>Promise<T>,wait=sleep):Promise<T>{
 
 // Repeats a lost connection, 429 and server errors. A missing file and a
 // timeout are final: asking again would not help or would double the wait.
-export async function patientFetch(request:()=>Promise<Response>,wait=sleep):Promise<Response>{
+export function patientFetch(request:()=>Promise<Response>,wait=sleep){
+  return patientRead(request,response=>response,wait)
+}
+
+// Fetch resolves at the headers. Read streamed maps inside the same retry
+// budget so a mid-body disconnect cannot discard the whole startup.
+export async function patientRead<T>(request:()=>Promise<Response>,read:(response:Response)=>T|Promise<T>,wait=sleep):Promise<T>{
   for(const ms of pauses){
     let pause=ms
     try{
       const response=await request()
-      if(response.status!==429&&response.status<500)return response
+      if(response.status!==429&&response.status<500)return await read(response)
       pause=Math.max(ms,Math.min(longest,1000*Number(response.headers.get('retry-after'))||0))
       void response.body?.cancel().catch(()=>{})
     }catch(error){
@@ -27,7 +33,7 @@ export async function patientFetch(request:()=>Promise<Response>,wait=sleep):Pro
     }
     await wait(pause)
   }
-  return request()
+  return read(await request())
 }
 
 export function patientImage(url:string){
