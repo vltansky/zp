@@ -436,3 +436,20 @@ estimate. Preserve conflicts, skipped rows and empty votes. The listed IDs
 include partial hits. Inspect side streets, intervening fences, public
 entrances and through passages before assigning a stair. Packed roads are
 generator inputs and cannot independently verify a generated side.
+
+For a paired test add `--footprints OUTLINES.json --roads ROADS.json`. Use
+an array of objects with numeric `id` and open corner sequence `p` in the
+same metre grid as model.json. Both inputs should represent the same
+cutoff. Include roads within at least 32 m of both placements. Preserve
+provenance for any removed collinear nodes. A repeated snapshot ID fails
+the run. Missing, non-quadrilateral and ambiguous outlines stay unscored.
+
+The extra columns compare the same roads against both placements.
+`game_combined` uses the game outline. Hits, way IDs and `combined` use the
+dated outline in the game's A/B order. A negative normal dot product swaps
+both sides, including road IDs, and sets `reversed`. Compare four-corner
+means and try every cyclic start and winding after translation. Withhold
+the dated result for a shift over 20 m, a best maximum corner residual over
+0.75 m or an axis change over 10 degrees. These conservative review limits
+test placement sensitivity. A switch can arise from a map alignment edit
+without any physical change to a courtyard.

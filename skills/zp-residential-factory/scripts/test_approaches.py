@@ -1,6 +1,6 @@
 import unittest
 
-from approaches import approaches
+from approaches import approaches, snapshot
 
 
 def block(points):
@@ -47,3 +47,35 @@ class Approaches(unittest.TestCase):
         square = block([[0, 0], [0, 10], [10, 10], [10, 0]])
         self.assertEqual([t["skipped"] for t in approaches([triangle, square], [])],
                          ["footprint", "ambiguous axis"])
+
+    def test_shift_changes_side_with_fixed_roads(self):
+        shifted = [[x, z + 6] for x, z in self.points]
+        roads = [road(1, "service", 12), road(2, "service", -7)]
+        for points in (shifted, shifted[::-1], shifted[2:] + shifted[:2]):
+            row, = snapshot([block(self.points)], roads, [block(points)])
+            self.assertEqual((row["game_combined"], row["combined"]), ("A", "B"))
+            self.assertEqual((row["shift_m"], row["corner_error_m"]), (6, 0))
+
+    def test_nearly_vertical_axis_relabels_hits_and_ids(self):
+        def vertical(k):
+            return block([[z + k * x, x] for x, z in self.points])
+
+        roads = [dict(id=5, type="service", p=[[12, -40], [12, 40]])]
+        row, = snapshot([vertical(.001)], roads, [vertical(-.001)])
+        self.assertTrue(row["reversed"])
+        self.assertEqual((row["combined"], row["lane_vote"], row["lane_B"], row["lane_ids_B"]),
+                         ("B", "B", 9, "5"))
+
+    def test_snapshot_abstains_on_missing_or_changed_way(self):
+        model = [block(self.points)]
+        with self.assertRaises(ValueError):
+            list(snapshot(model, [], model * 2))
+        for other, reason in [
+            ([], "missing footprint"),
+            ([block(self.points[:3])], "dated footprint"),
+            ([block([[x + 21, z] for x, z in self.points])], "different geometry"),
+            ([block([[x, z * 1.2] for x, z in self.points])], "different geometry"),
+        ]:
+            row, = snapshot(model, [], other)
+            self.assertEqual(row["skipped"], reason)
+            self.assertNotIn("combined", row)
