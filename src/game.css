@@ -187,24 +187,43 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #hint,#toast{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);padding:10px 13px;display:flex;align-items:center;gap:7px;font-size:.84rem;white-space:nowrap}
 #toast{bottom:100px;color:var(--accent);max-width:90vw;white-space:normal}
 kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;padding:1px 6px;display:inline-block;border:1px solid oklch(1 0 0/.3);border-radius:4px}
-/* Key names stand on the street itself, only the keys have a ground. */
-#hint{color:var(--ink);font-weight:560;text-shadow:0 0 5px #0c0e12,0 1px 3px #0c0e12;flex-wrap:wrap;justify-content:center;gap:4px 14px;width:max-content;max-width:calc(100vw - 2 * var(--pad) - 560px)}
-#hint kbd{margin-right:3px;background:#0c0e12b3;text-shadow:none}
-#hint .prompt{color:var(--accent)}
-#hint.brief{padding:5px 9px;font-size:.76rem;color:var(--ink)}
-/* Keep immediate actions and shortcuts beside the radar on smaller screens. */
+/* The lower row stays in place when a lesson or a driving prompt appears. */
+#hint{flex-direction:column;gap:7px;padding:0;width:max-content;max-width:calc(100vw - 2 * var(--pad) - 560px);font-size:.88rem;font-weight:550;color:var(--ink)}
+#hint>div{display:flex;align-items:center;justify-content:center;gap:6px 18px;max-width:100%;flex-wrap:wrap}
+#hint [data-key]{display:inline-flex;align-items:center;gap:3px}
+#hint [data-key]>span{margin-left:4px}
+#hint kbd{display:inline-grid;place-items:center;min-width:23px;height:23px;padding:0 6px;border-radius:5px;border:1px solid #ffffff45;box-shadow:0 1px 0 #0006,inset 0 -2px #0003;background:#ffffff18;font-size:.8rem;line-height:1;font-weight:650;text-shadow:none}
+#hint .shortcuts,#hint .prompt{background:linear-gradient(#20242cf0,#101318ed);border:1px solid #ffffff30;border-radius:11px;box-shadow:0 2px 8px #0003;padding:7px 13px}
+#hint [data-key=Shift]{padding-right:16px;border-right:1px solid #ffffff38}
+#hint [data-key=Shift] kbd,#hint .prompt kbd{background:var(--accent);color:#19160f;border-color:#ffdb8e}
+#hint .lesson{font-size:.84rem;text-shadow:0 1px 3px #000,0 0 5px #000;font-weight:650}
+#hint .lesson kbd{background:#101318db}
+#hint .prompt{padding:5px 11px;border-color:#ffc24d99;font-weight:650}
+@media(prefers-reduced-motion:no-preference){
+  #hint .prompt{animation:hintIn .16s ease-out}
+  @keyframes hintIn{from{opacity:0;transform:translateY(4px)}}
+}
+@media(max-width:1499px){
+  .driving #hint .lesson :is([data-key=V],[data-key=J]){display:none}
+}
+@media(max-width:1300px){
+  #hint .lesson [data-key=G]{display:none}
+}
 @media(max-width:1199px){
   #hint .lesson{display:none}
-  #hint{padding:5px 9px;font-size:.76rem;gap:4px 10px}
+  #hint>div{column-gap:12px}
+  #hint [data-key=Shift]{padding-right:12px}
 }
-@media(max-width:1060px){
+@media(max-width:1170px){
   #hint{left:auto;right:var(--pad);transform:none;max-width:calc(100vw - 320px)}
 }
-@media(max-width:790px){
+@media(max-width:900px){
   #hint [data-key=Tab]{display:none}
-  #hint{max-width:calc(100vw - 260px)}
+  #hint{max-width:calc(100vw - 290px);font-size:.8rem}
+  #hint .shortcuts{column-gap:9px;padding:5px 8px}
+  #hint [data-key=Shift]{padding-right:9px}
 }
-@media(max-width:600px){
+@media(max-width:660px){
   #hint [data-key=M]{display:none}
   #hint{max-width:calc(100vw - 260px)}
 }
@@ -668,7 +687,24 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 @media(max-width:560px){
   body.driving:not(.touchUi) #hint{bottom:var(--pad)}
   body.compactHud.driving:not(.touchUi) #hint{bottom:calc(var(--pad) + 46px)}
-  #hint{max-width:calc(100vw - 156px)}
+  #hint{max-width:calc(100vw - 150px);gap:4px}
+  #hint .shortcuts{gap:4px 8px}
+  #hint kbd{min-width:20px;height:20px;padding:0 4px}
+  #hint [data-key]>span{margin-left:1px}
+}
+
+@media(max-width:420px){
+  #hint [data-key=Shift]{border:0;padding:0;flex-basis:100%;justify-content:center}
+  #hint .shortcuts{padding:4px 6px}
+}
+
+/* Leave room for the raised prompt even with a two-line shortcut bar. */
+body.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 176px)}
+body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 92px)}
+@media(max-width:560px){
+  body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 148px)}
+  body.driving:not(.touchUi,.compactHud) #speed{bottom:calc(var(--pad) + 98px)}
+  body.driving:not(.touchUi,.compactHud) #toast{bottom:calc(var(--pad) + 168px)}
 }
 
 /* Hold Tab to check the current room without taking focus from the game. */

@@ -3,12 +3,13 @@
 export type HintMode='foot'|'car'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
-  foot:[['W A S D','Рух'],['Shift','Біг'],['Пробіл','Стрибок'],['F','Авто'],['V','Транспорт']],
-  car:[['W S','Газ · гальмо'],['A D','Кермо'],['Z','Салон'],['G','Сигнал'],['Shift','Нітро'],['Пробіл','Ручник'],['J','Перегони'],['F','Вийти'],['V','Транспорт']],
-  swim:[['W A S D','Плисти'],['Shift','Кроль'],['E','На берег']],
+  foot:[['W A S D','Рух'],['Пробіл','Стрибок'],['F','Авто'],['V','Транспорт']],
+  car:[['W S','Газ · гальмо'],['A D','Кермо'],['Z','Салон'],['G','Сигнал'],['Пробіл','Ручник'],['J','Перегони'],['F','Вийти'],['V','Транспорт']],
+  swim:[['W A S D','Плисти'],['E','На берег']],
   passenger:[['F','Вийти'],['Миша','Огляд']],
   guest:[['E','Вийти'],['Миша','Огляд']]
 }
+const shift:Partial<Record<HintMode,Row>>={car:['Shift','Нітро'],foot:['Shift','Біг'],swim:['Shift','Кроль']}
 const shortcuts:Row[]=[['T','Чат'],['Tab','Гравці (тримати)'],['M','Мапа'],['K','Усі клавіші']]
 const prompts={rear:['Q','Вид назад'],recover:['X','На дорогу']} satisfies Record<string,Row>
 type Prompt=keyof typeof prompts
@@ -23,9 +24,12 @@ export function hintMode(p:State):HintMode{
   if(p.ride)return 'passenger'
   return p.drive?'car':p.swim?'swim':'foot'
 }
-export function hintRows(mode:HintMode,open:boolean,prompt?:Prompt):Row[]{
-  const lesson=open&&mode!=='none'?rows[mode]:[]
-  return mode==='car'&&prompt?[prompts[prompt],...lesson,...shortcuts]:[...lesson,...shortcuts]
+export function hintRows(mode:HintMode,open:boolean,prompt?:Prompt){
+  // A driving prompt takes the lesson's place without moving the shortcuts.
+  const active=mode==='car'&&prompt
+  const context=active?[prompts[active]]:open&&mode!=='none'?rows[mode]:[]
+  const action=shift[mode]
+  return {context,kind:active?'prompt':'lesson',bar:action?[action,...shortcuts]:shortcuts}
 }
 
 // Mode lessons fade, leaving common shortcuts and any immediate action.
@@ -55,11 +59,13 @@ export function keyHints(line:HTMLElement,touch:boolean){
     if(!changed&&wide===open&&prompt===previousPrompt)return
     previousPrompt=prompt
     open=wide
-    line.classList.toggle('brief',!wide||next==='none')
-    line.innerHTML=hintRows(next,wide,prompt).map(row=>{
-      const [keys,what]=row
-      const kind=shortcuts.includes(row)?'shortcut':prompt&&row===prompts[prompt]?'prompt':'lesson'
-      return '<span class="'+kind+'" data-key="'+keys+'">'+keys.split(' ').map(k=>'<kbd>'+k+'</kbd>').join('')+' '+what+'</span>'
-    }).join('')
+    const {context,kind,bar}=hintRows(next,wide,prompt)
+    line.innerHTML=(context.length?'<div class="'+kind+'">'+context.map(keyLabel).join('')+'</div>':'')+
+      '<div class="shortcuts">'+bar.map(keyLabel).join('')+'</div>'
   }
+}
+
+function keyLabel([keys,what]:Row){
+  const caps=keys.split(' ').map(k=>'<kbd>'+k+'</kbd>').join('')
+  return '<span data-key="'+keys+'">'+caps+' <span>'+what+'</span></span>'
 }
