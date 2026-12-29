@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {dipped,dippedBeam} from '../src/dippedBeam.ts'
+import {beamPitch,dipped,dippedBeam} from '../src/dippedBeam.ts'
 
 test('the spotlight chunk carries one dipped cutoff',()=>{
   dippedBeam();dippedBeam()
@@ -21,4 +21,14 @@ test('the beam is full on the road and cut near the horizon',()=>{
   assert.ok(at(10,1.3)<.06,'its rear window')
   assert.ok(at(25,4)<.06,'crowns')
   assert.ok(dipped.spill>0,'signs and faces above the cutoff keep some light')
+})
+
+test('braking lowers the beam relative to the hill, with impact pitch limited',()=>{
+  for(const grade of [-.09,0,.08]){
+    assert.equal(beamPitch(grade,0),grade)
+    assert.ok(beamPitch(grade,-.03)<grade)
+    assert.ok(beamPitch(grade,.02)>grade)
+    assert.ok(beamPitch(grade,-.5)>=grade-.025)
+    assert.ok(beamPitch(grade,.5)-dipped.drop<grade)
+  }
 })

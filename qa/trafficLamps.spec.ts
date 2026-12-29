@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {InstancedMesh,Matrix4} from 'three'
 import {flashing,indicator,lampFits,lampSlots,trafficLamps} from '../src/trafficLamps.ts'
+import {rainfall,snowfall} from '../src/wetness.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
@@ -86,4 +87,21 @@ test('the lamp shader has per-instance colour before the first vehicle is staged
   assert.equal(batches.length,1)
   assert.equal(batches[0].count,0)
   assert.equal(batches[0].instanceColor?.count,lampSlots)
+})
+
+test('precipitation lights the daytime headlights without adding brake or indicator halos',()=>{
+  const halos:number[]=[]
+  const draw=trafficLamps((g,m,n)=>new InstancedMesh(g,m,n),(_,matrix)=>{
+    if(matrix.elements[7])halos.push(matrix.elements[11])
+  })
+  for(const drops of [rainfall,snowfall]){
+    try{
+      drops.value=1
+      draw(pose,0,0,false,0,false)
+      assert.deepEqual(halos,[0,0])
+    }finally{drops.value=0}
+    halos.length=0
+    draw(pose,0,0,false,0,false)
+    assert.deepEqual(halos,[])
+  }
 })

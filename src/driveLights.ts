@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {headBeam,lightBlend,nightPower} from './lampGlow.ts'
+import {beamLevel,headBeam,lightBlend,nightPower} from './lampGlow.ts'
+import {beamPitch} from './dippedBeam.ts'
 import type {Player} from './motion.ts'
 import {lampFits,lampSlots,trafficLamps} from './trafficLamps.ts'
 
@@ -63,9 +64,10 @@ export function driveLights(){
     }
     // Retroreflectors on the street answer this beam at night.
     const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
-    headBeam.origin.value.set(p.x+sin*nose,p.y+y,p.z-cos*nose)
-    headBeam.aim.value.set(sin,0,-cos)
-    headBeam.power.value=night>.03?night:0
+    const pitch=beamPitch(tilt,p.dive),beam=beamLevel(night)
+    headBeam.origin.value.set(p.x+sin*nose,p.y+y+pitch*nose,p.z-cos*nose)
+    headBeam.aim.value.set(sin,pitch,-cos).normalize()
+    headBeam.power.value=beam>.03?beam:0
     headBeam.stamp=performance.now()
   }}
 }

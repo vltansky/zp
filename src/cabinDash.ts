@@ -1,5 +1,6 @@
 import type {windowProbes} from './reflections.ts'
 import {device} from './deviceProfile.ts'
+import {boxProjection} from './boxProjection.ts'
 import {lightBody} from './bounceLight.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -151,10 +152,19 @@ export function dashParts(street:Street,c:Cockpit){
     }`,fragmentShader:`
     uniform samplerCube streetSky,lastSky;
     uniform float streetMix,streetReady;
+    uniform vec3 streetCenter,lastCenter;
+    uniform mat3 streetBox,lastBox;
+    ${boxProjection}
     varying vec3 ray;
     void main(){
-      vec3 view=mix(textureCube(lastSky,ray).rgb,textureCube(streetSky,ray).rgb,streetMix);
-      gl_FragColor=vec4(mix(vec3(.19,.24,.29)+ray.y*.55,view,streetReady)*vec3(.77,.84,.88),1.);
+      vec3 view=vec3(.19,.24,.29)+ray.y*.55;
+      if(streetReady>.5){
+        // Anchor the street behind the driver as the car moves between captures.
+        vec3 dir=normalize(ray);
+        view=textureLod(streetSky,boxRay(cameraPosition,dir,streetCenter,streetBox,1.),.35).rgb;
+        if(streetMix<1.)view=mix(textureLod(lastSky,boxRay(cameraPosition,dir,lastCenter,lastBox,1.),.35).rgb,view,streetMix);
+      }
+      gl_FragColor=vec4(view*vec3(.8,.86,.9),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`})

@@ -72,7 +72,7 @@ export function evaluateSunGlitter(
   const s2=spec*spec,s4=s2*s2,s8=s4*s4,s16=s8*s8,s32=s16*s16,s64=s32*s32,s128=s64*s64
   const low=sunColor[3]
   const sparkle=s128*(1.45+.95*low)
-  const sheen=s16*(.08+.42*low)+s8*(.02+.16*low)
+  const sheen=s16*(.08+.50*low)+s8*(.02+.24*low)
   const gain=clarity*(.28+.72*fresnel)*(1-bankMask*.88)
   const factor=(sparkle+sheen)*gain
   const r=sunColor[0]*(1+.18*low)*factor
@@ -104,7 +104,7 @@ vec3 sunGlitter(vec3 reflected,float fresnel,float bankMask){
   float low=riverSunColor.w;
   // Tight sparkling specular core on wave facets + broader warm sheen at low sun.
   float sparkle=s128*(1.45+.95*low);
-  float sheen=s16*(.08+.42*low)+s8*(.02+.16*low);
+  float sheen=s16*(.08+.50*low)+s8*(.02+.24*low);
   vec3 tint=mix(riverSunColor.rgb,riverSunColor.rgb*vec3(1.18,.84,.52),low);
   float gain=clarity*(.28+.72*fresnel)*(1.-bankMask*.88);
   return tint*(sparkle+sheen)*gain;
@@ -135,8 +135,10 @@ vec3 riverWater(vec2 p,float d,float seconds,float altitude){
   // Deep Dnipro body at steep angles blending via Schlick Fresnel into sky reflection at grazing views.
   vec3 deepBody=vec3(.048,.105,.142);
   vec3 skyRefl=mix(vec3(.16,.265,.37),vec3(.24,.325,.41),smoothstep(320.,1850.,d));
-  skyRefl=mix(skyRefl,vec3(.34,.255,.195),riverSunColor.w*.55);
-  vec3 surface=mix(deepBody,skyRefl,.28+.72*fresnel);
+  // Sunset follows the solar azimuth. Facing away leaves a cool sky.
+  float warmth=riverSunColor.w*smoothstep(-.55,.95,dot(reflected,riverSun.xyz));
+  skyRefl=mix(skyRefl,vec3(.34,.255,.195),warmth*.72);
+  vec3 surface=mix(deepBody,skyRefl,.34+.66*fresnel);
   float bank=bankReflection(p-cameraPosition.xz,rise+wave*5.);
   vec3 glitter=sunGlitter(reflected,fresnel,bank)*(1.+.9*riverSunColor.w);
   return mix(surface,vec3(.069,.106,.103),bank*.82)+wave*1.55+glitter;
@@ -164,13 +166,13 @@ export const blendRiver=`
     float bank=bankReflection(st-cameraPosition.xz,mix(rise,reflected.y,.54))*riverLight.x;
     // Long low waves reflect wooded banks. Steeper facets catch the sky.
     // Preserve warm horizon glow at sunset and neutral sky in overcast.
-    float low=riverSunColor.w;
+    float low=riverSunColor.w*smoothstep(-.55,.95,dot(reflected,riverSun.xyz));
     vec3 horizonMul=mix(mix(vec3(.72,.84,.98),vec3(1.04,.88,.72),low),vec3(.84,.88,.92),riverLight.w);
     vec3 zenithMul=mix(mix(vec3(.28,.52,.88),vec3(.44,.54,.78),low),vec3(.58,.64,.70),riverLight.w);
     vec3 skyTint=fogColor*mix(horizonMul,zenithMul,smoothstep(0.,.42,reflected.y));
     vec3 bankTint=vec3(.056,.092,.082)*mix(.07,1.,riverLight.z);
     vec3 mirror=mix(skyTint,bankTint,bank);
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,mirror,water*(.06+.86*fresnel));
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,mirror,water*(.12+.80*fresnel));
     gl_FragColor.rgb+=sunGlitter(reflected,fresnel,bank)*water;
   }
   if(overlap>0.){

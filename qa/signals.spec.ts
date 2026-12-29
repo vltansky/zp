@@ -1,5 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Color,Matrix4,Vector3} from 'three'
+import {drawSignal,lensMaterial} from '../src/signalHeads.ts'
+import type {Batch} from '../src/street.ts'
 import {phase,period} from '../src/signalPlan.ts'
 import {Traffic} from '../src/traffic.ts'
 import {surveyWith} from './surveyWith.ts'
@@ -54,5 +57,34 @@ test('stop lines precede marked crossings by the towers and on 12 April',()=>{
     const c=world.near(...e.center).crossings.find(c=>c.id===id)!
     const distance=(c.center[0]-e.center[0])*e.lane.u+(c.center[1]-e.center[1])*e.lane.v
     assert.ok(distance>3,`crossing ${id}, clearance ${distance} m`)
+  }
+})
+
+test('the wet signal streak shares the lens phase and follows the graded approach',()=>{
+  const grade=(x:number,z:number)=>.05*x-.025*z
+  const streaks:Matrix4[]=[]
+  const e=network.entries.find(r=>r.pole&&r.width>=6.5)!
+  const batch={
+    block(){},rod(){},shadow(){},
+    stamp(...[,material,x,y,z,w,h,d,q,color]:Parameters<Batch['stamp']>){
+      const matrix=new Matrix4().compose(new Vector3(x,y,z),q,new Vector3(w,h,d))
+      if(material===lensMaterial){
+        assert.ok(color instanceof Color)
+        assert.equal(color.r,e.offset)
+        if(color.b===1)streaks.push(matrix)
+      }
+      return matrix
+    }
+  } as unknown as Batch
+  drawSignal(batch,e.pole!,grade,1,e)
+  assert.equal(streaks.length,0)
+  drawSignal(batch,e.pole!,grade,0,e)
+  assert.equal(streaks.length,1)
+  for(const u of [-.5,.5])for(const v of [-.5,.5]){
+    const {x,y,z}=new Vector3(u,v,0).applyMatrix4(streaks[0])
+    assert.ok(Math.abs(y-grade(x,z)-.045)<1e-6)
+    const dx=x-e.center[0],dz=z-e.center[1]
+    assert.ok(dx*e.lane.u+dz*e.lane.v<1e-6)
+    assert.ok(Math.abs(dx*e.lane.v-dz*e.lane.u)<e.width*.5)
   }
 })

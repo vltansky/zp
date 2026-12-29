@@ -89,7 +89,7 @@ import {landingTolerance,mapApproach} from './districtTravel.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
-import {damp,raining,slippery} from './wetness.ts'
+import {raining,slippery,wetRoads} from './wetness.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
@@ -460,7 +460,7 @@ async function start(){
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
     wireRows.value=canvas.height
-    optic(sky.quality,1-sky.light,!sky.reduced&&damp.value>.02,sun,prepare,frame)
+    optic(sky.quality,1-sky.light,!sky.reduced&&wetRoads(),sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined
   // Only an active driver needs the tiny background batches. Under the

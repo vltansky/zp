@@ -55,12 +55,21 @@ vec3 waterMirror(vec3 p,vec3 color){
         // across a silhouette in full. Keep the centre hit dominant.
         vec2 offset=vec2(.43,1.32)/size;
         vec4 a=texture2D(image,uv+offset),b=texture2D(image,uv-offset);
+        // At night let a narrow lamp spill into the two adjacent wave
+        // samples. Limit the peak as a whole so warm lights keep their hue.
+        vec3 shoulder=vec3(mix(.65,1.45,night));
         vec3 reflected=sampleColor.rgb;
-        reflected+=.20*(min(a.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,a.a));
-        reflected+=.20*(min(b.rgb,vec3(.65))-sampleColor.rgb)*(1.-step(1.4,b.a));
-        float strength=fresnel*smoothstep(.0,.035,min(border.x,border.y))
+        reflected+=.20*(min(a.rgb,shoulder)-sampleColor.rgb)*(1.-step(1.4,a.a));
+        reflected+=.20*(min(b.rgb,shoulder)-sampleColor.rgb)*(1.-step(1.4,b.a));
+        float peak=max(max(reflected.r,reflected.g),reflected.b);
+        float limit=mix(1.45,2.35,night);
+        reflected*=limit/max(limit,peak);
+        // Unresolved tilted facets keep the bridge visible from the bank.
+        // Fade their contribution on steep views and at grazing incidence.
+        float coverage=mix(fresnel,1.,.16*om);
+        float strength=coverage*smoothstep(.0,.035,min(border.x,border.y))
           *(1.-smoothstep(140.,${waterOverlapEnd}.,length(p)))*smoothstep(.004,.02,slope);
-        return mix(base,min(reflected,vec3(1.45))*.73,strength);
+        return mix(base,reflected*.84,strength);
       }
     }
     previous=f;

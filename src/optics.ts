@@ -10,6 +10,7 @@ import {mirroredWater} from './waterMirror.ts'
 import {time,waterWaves} from './surface.ts'
 import type {windowProbes} from './reflections.ts'
 import {projection} from './windowLight.ts'
+import {rainfall} from './wetness.ts'
 import {neighborhoodResolve,temporalMode,accumulate,fullscreenVertex as vertexShader,reprojection,shutter,temporalOptics,type TemporalFrame} from './temporalOptics.ts'
 import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
@@ -327,12 +328,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     fragmentShader:`${depthShader}${reprojection}${neighborhoodResolve}`
   })))
   const m=new T.ShaderMaterial({
-    uniforms:{...road,rain,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,rain,rainfall,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
     ${eyeSampler}
     uniform bool rain;
+    uniform float rainfall;
     uniform mat4 eyeWorld;
     uniform samplerCube streetSky,lastSky;
     uniform vec3 streetCenter,lastCenter;
@@ -423,19 +425,28 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         // Falling drops and aggregate tilt the film. Near the horizon that
         // draws facades and lamps out into the long streaks of a wet street.
         float gloss=1.-pixel.a;
-        vec2 tilt=textureLod(waves,pos.xz*.31+vec2(.05,-.04)*waterTime,clamp(log2(-p.z*.3),0.,6.)).rg-.5;
-        ray=normalize(ray+vec3(tilt.x,0.,tilt.y)*mix(.34,.12,gloss));
-        // After dark a film tilted towards the eye also lifts the ray, which
-        // stretches each lamp and lit wall into a streak under itself.
-        ray.y=abs(ray.y+night*dot(tilt,normalize(ray.xz))*mix(.8,.42,gloss));
-        vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),1.85).rgb;
-        if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),1.85).rgb,street,streetMix);
+        float drops=min(1.,rainfall);
+        // Wet aggregate scatters the image. As the last rings die away,
+        // standing water resolves nearby facades and individual lights.
+        float smoothFilm=smoothstep(.45,1.,gloss);
+        float mip=mix(1.85,.48+.45*drops,smoothFilm);
+        if(drops>0.){
+          vec2 tilt=textureLod(waves,pos.xz*.31+vec2(.05,-.04)*waterTime,clamp(log2(-p.z*.3),0.,6.)).rg-.5;
+          tilt*=drops;
+          ray=normalize(ray+vec3(tilt.x,0.,tilt.y)*mix(.34,.09,gloss));
+          // After dark a film tilted towards the eye also lifts the ray, which
+          // stretches each lamp and lit wall into a streak under itself.
+          ray.y+=night*dot(tilt,ray.xz)/max(.01,length(ray.xz))*mix(.8,.42,gloss);
+        }
+        ray.y=abs(ray.y);
+        vec3 street=textureLod(streetSky,streetRay(pos-streetCenter,ray),mip).rgb;
+        if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),mip).rgb,street,streetMix);
         // The probe still sees the clear panorama. Clouds have no blue to mirror.
-        street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),(1.-night)*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
+        street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),cloudLight*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
-        float fresnel=.0204+.9796*pow(edge,5.);
+        float fresnel=mix(.035+.052*smoothFilm,1.,pow(edge,5.));
         float coverage=gloss*(1.-smoothstep(35.,75.,-p.z));
-        color=mix(color,street*.92,fresnel*coverage);
+        color=mix(color,street,fresnel*coverage);
       }
       // A town at night has no black ground: haze returns a little of its light.
       // Only the deepest tones rise, so pools, lamps and windows keep contrast.

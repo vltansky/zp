@@ -140,6 +140,13 @@ export const windowLight=`
     outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
   ${skyInGlass}
+  // throughShop replaces the whole base shading with the shop interior.
+  // Keep moving headlights and streetlamps on the outside of the glass.
+  // Where no street capture is available, retain the sky highlight too.
+  if(vMapUv.x>2.){
+    outgoingLight+=recessShade*(reflectedLight.directSpecular+
+      (1.-coverage)*reflectedLight.indirectSpecular);
+  }
   #include <opaque_fragment>`
 
 

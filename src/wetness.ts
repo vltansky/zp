@@ -6,6 +6,8 @@ import {winter} from './season.ts'
 export const damp={value:0}
 // Standing water in low spots, 0..1. It gathers after the film and outlasts it.
 export const pools={value:0}
+// Street probes stay visible in the last pools after the asphalt has dried.
+export const wetRoads=()=>damp.value>.02||pools.value>0
 // Drops in the air right now: 0 dry, 1 steady rain, stormRain in a downpour.
 export const rainfall={value:0}
 

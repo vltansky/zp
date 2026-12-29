@@ -14,6 +14,12 @@ export const dipped={
   near:7
 }
 
+// Suspension pitch follows braking and throttle. Limit the response to
+// impact jolts so the cutoff stays below the oncoming driver's eyes.
+export function beamPitch(grade:number,dive:number){
+  return grade+T.MathUtils.clamp(dive*.6,-.025,.012)
+}
+
 const hook='light.color = spotLight.color * spotAttenuation;'
 const glsl=(n:number)=>n.toFixed(4)
 

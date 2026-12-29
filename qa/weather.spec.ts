@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {damp,pools,rainfall,raining,settleWetness,soak} from '../src/wetness.ts'
+import {damp,pools,rainfall,raining,settleWetness,soak,wetRoads} from '../src/wetness.ts'
 import {Lightning,farthest,flashShape,nearest,storm,type Strike} from '../src/storm.ts'
 import {lightingProfile} from '../src/lightingProfile.ts'
 import {fillAtmosphereLut} from '../src/atmosphereLut.ts'
@@ -26,8 +26,10 @@ test('streets soak before puddles gather and dry gradually, puddles last',()=>{
   run(110,'Clear')
   assert.equal(damp.value,0)
   assert.ok(pools.value>.2)
+  assert.equal(wetRoads(),true,'the street still reflects in standing water')
   run(120,'Clear')
   assert.equal(pools.value,0)
+  assert.equal(wetRoads(),false)
 })
 
 test('no wetness step pops, at any frame rate',()=>{
