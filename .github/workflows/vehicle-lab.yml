@@ -1,0 +1,25 @@
+name: Vehicle browser verification
+on:
+  push:
+    branches: [ci/vehicle-qa-834454a7]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 834454a767eb083256240103b777d67a44dd0c23
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: |
+          npm install --global pnpm@9.15.3
+          pnpm install --frozen-lockfile
+          pnpm build
+      - run: pnpm qa offline driverView carOcclusion guard mobile
+      - if: failure()
+        run: tail -n 35 dist/qa/*.log
