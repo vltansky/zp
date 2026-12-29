@@ -94,32 +94,23 @@ function connect(world:World,point:Point,paths:FootEdge[],clear:Clear,sign:numbe
       y=h
     }
     if(!ok)continue
-    // Reaching the path does not imply that the first steps along it
-    // are clear. Try the opposite direction before discarding this exit.
-    // Use the same graph traversal as the moving pedestrian.
-    if(len<2.5){
-      const room=(step:Step)=>{
-        const count=Math.ceil((2.5-len)/.22)
-        let last=y
-        for(let i=1;i<=count;i++){
-          const next=advance(world,step,(2.5-len)*i/count)
-          if(!next)return false
-          const p=sample(next),height=world.ground(...p)
-          if(!clear(...p)||Math.abs(height-last)>.18)return false
-          last=height
-        }
-        return true
+    // Check the first 2.5 m of travel, including at least one stride on
+    // the pavement. Even a long connector can meet a road edge or a step.
+    const beyond=Math.max(.83,2.5-len),count=Math.ceil(beyond/.22)
+    const room=(step:Step)=>{
+      let last=y
+      for(let i=1;i<=count;i++){
+        const next=advance(world,step,beyond*i/count)
+        if(!next)return false
+        const p=sample(next),height=world.ground(...p)
+        if(!clear(...p)||Math.abs(height-last)>.18)return false
+        last=height
       }
-      if(!room(step)){
-        step.sign*=-1
-        if(!room(step))continue
-      }
+      return true
     }
-    // A long approach can end exactly at a dead end. Keep passengers
-    // moving onto the pavement instead of reversing through the queue.
-    if(len>=2.5&&!advance(world,step,.83)){
+    if(!room(step)){
       step.sign*=-1
-      if(!advance(world,step,.83))continue
+      if(!room(step))continue
     }
     if(len<.001)return step
     // This connector belongs to one pedestrian. Splitting the mapped
