@@ -3,7 +3,7 @@ export {inCabin,cabin} from './cabinMode.ts'
 import {engineMix} from './engineMix.ts'
 import * as T from 'three'
 import type {Player} from './motion.ts'
-import {carSeats} from './driverSeat.ts'
+import {carSeats,playerGlass} from './driverSeat.ts'
 import type {Atmosphere} from './light.ts'
 import {buildDash,footwell,cockpits,dashParts,dialAngle,paneTint,type Dash} from './cabinDash.ts'
 import {armAngle,windscreen,wiperBeat} from './cabinGlass.ts'
@@ -16,7 +16,7 @@ import {impacts} from './impact.ts'
 // and transparent glass, so this adds what a chase camera never needed: a real
 // dashboard, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-type Fit={floor?:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry};parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
+type Fit={children?:number;floor?:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry};parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false){
   const hits=impacts(),trauma=crashTrauma()
@@ -33,13 +33,18 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       set.parts=dashParts(street,c)
       set.dash=buildDash(c,set.parts)
       choices[model].add(set.dash.group)
+      set.panes=playerGlass(choices[model])
+    }
+    // fitDriver can add the figure and simple interior after the first ride.
+    if(set.dash&&set.children!==choices[model].children.length){
+      set.children=choices[model].children.length
+      set.hidden.length=0
       choices[model].traverse(o=>{
-        if(c.fitted&&o instanceof T.Mesh&&o.material.name==='Body'){
+        if(!set.floor&&c.fitted&&o instanceof T.Mesh&&o.material.name==='Body'){
           const inside=footwell(o.geometry)
           if(inside)set.floor={mesh:o,outside:o.geometry,inside}
         }
         if(o.name==='Seated driver'||o.name==='Plain dash'||c.fitted&&o.name==='Plain seats')set.hidden.push(o)
-        if(o instanceof T.Mesh&&o.renderOrder===1&&o.material.opacity<1)set.panes.push(o.material)
       })
     }
     return set
@@ -72,7 +77,10 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       if(shown){seat(shown,false,p.drive);shown.screen.frame.visible=false;shown=undefined}
       return
     }
-    const set=fit(p.model,inside)
+    // A requested model may still be loading. Use the mounted body.
+    const model=choices[p.model].parent?p.model:choices.findIndex(body=>body.parent)
+    if(model<0)return
+    const set=fit(model,inside)
     if(shown&&shown!==set){seat(shown,false);shown.screen.frame.visible=false}
     shown=set
     set.screen.frame.visible=true
@@ -88,7 +96,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     const angle=armAngle(phase,stroke)
     for(const arm of arms)arm.rotation.z=angle
     if(!inside)return
-    const c=cockpits[p.model],body=choices[p.model]
+    const c=cockpits[model],body=choices[model]
     if(!lockCamera){
       body.updateMatrixWorld()
       // A passenger looks from their own seat, past the driver.

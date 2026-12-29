@@ -30,6 +30,10 @@ export function fittingShader(s:T.WebGLProgramParametersWithUniforms,noise:strin
     // of it, leaving a grey bloom instead of brown.
     float rubber=step(.79,carFinish.x);
     float film=(.1+.3*blot(bodyPos*vec3(9.,13.,11.)))*(1.-smoothstep(.45,1.05,bodyPos.y))*mix(1.,.25,lens)*mix(.5,1.25,clamp(carAge,0.,1.))*mix(.62,.3,rubber);
+    // Keep black seals dark. Dust collects on exposed trim, and stays
+    // out of the cavities behind the grille and wheel vents.
+    float exposed=smoothstep(.002,.018,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+    film*=mix(.14,1.,exposed);
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.13,.115,.095),vec3(.085,.08,.074),rubber),film);
     float bulb=0.,cap=0.;
   `).replace('#include <roughnessmap_fragment>',`
@@ -49,6 +53,20 @@ export function fittingShader(s:T.WebGLProgramParametersWithUniforms,noise:strin
       vec2 lean=clamp(n.xy/max(abs(n.z),.15)*2.4,-1.1,1.1);
       float fine=1.-smoothstep(.15,.7,fwidth(across)*420.);
       vec2 rib=vec2(sin(across*420.)*.2,sin(bodyPos.y*240.)*.1)*fine;
+      // Prismatic cells in red and amber lenses. Fade to smooth glass
+      // before the ridges become smaller than a pixel.
+      if(carFinish.y<.5){
+        vec2 grid=vec2(across,bodyPos.y)*72.;
+        vec2 facet=fract(grid)-.5;
+        float sharp=1.-smoothstep(.18,.75,max(fwidth(grid.x),fwidth(grid.y)));
+        // The recessed reflector darkens at the gasket. A broad row
+        // of prisms catches light above the bulb even at chase distance.
+        float rim=smoothstep(.56,.98,max(abs(lean.x),abs(lean.y)));
+        float glint=exp(-pow(abs(lean.y-.27)*7.,2.));
+        diffuseColor.rgb*=.93+.39*glint-.33*rim;
+        rib+=facet*.68*sharp;
+        diffuseColor.rgb*=1.-.32*sharp*smoothstep(.28,.49,max(abs(facet.x),abs(facet.y)));
+      }
       vec3 dish=vec3(rib-lean,sign(n.z));
       normal=normalize(carAxes*(along?dish.zyx:dish));
       if(carFinish.w>2.5){
@@ -93,5 +111,13 @@ export function fittingShader(s:T.WebGLProgramParametersWithUniforms,noise:strin
     // The bulb and its cap hide the middle of the reflector.
     reflectedLight.indirectSpecular*=1.-.7*bulb*(1.-cap)*step(.75,metalnessFactor);
     #include <aomap_fragment>
+  `).replace('#include <opaque_fragment>',`
+    if(carFinish.w<0.){
+      // Rotate the hub offset into world space without translation.
+      float height=dot(carAxes*bodyPos,viewMatrix[1].xyz)/(-carFinish.w);
+      float shade=.68*smoothstep(.3,1.,height)+.53*smoothstep(.66,1.,-height);
+      outgoingLight*=1.-shade;
+    }
+    #include <opaque_fragment>
   `)
 }

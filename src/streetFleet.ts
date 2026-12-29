@@ -1,3 +1,4 @@
+import {ownerParts} from './periodAccessories.ts'
 import {refit,fittingMaterial,type FinishName} from './carFittings.ts'
 import {fitWheel,tyreBox} from './carWheels.ts'
 import * as T from 'three'
@@ -301,7 +302,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     parts.push({tiers,matrix,wheel,paint,maxTier})
   }
   car.traverse(o=>{
-    if(!(o instanceof T.Mesh))return
+    if(!(o instanceof T.Mesh)||o.userData.ownerAccessory)return
     const m=o.material as T.MeshStandardMaterial
     const paint=['CarBody','ZAZ enamel','material_12','.019','primary'].includes(m.name)
     // The blue shell of the Nexia and the 2104 is one atlas with trim and
@@ -390,6 +391,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     disc.makeScale(r,r,r).setPosition(x,hub.y,hub.z)
   }
   // One shared pool of blurred rims for every model, 4 per car.
+  const extras=ownerParts(car.name).map(({mesh,chance},i)=>({batch:pool(mesh.geometry,mesh.material,1,false,true),chance,factor:[1,17,43][i]}))
   const blurred=pool(discGeometry,discMaterial,4,false,false)
   if(!discGeometry.hasAttribute('spinBlur'))blurSlots(discGeometry,blurred.instanceMatrix.count)
   const hubs=wheelList.map(w=>w.hub.z)
@@ -405,7 +407,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   })
   // `blur` (0..1) fades in the rim disc over the spinning wheel. Wheels
   // keep the body's tier: a coarser wheel pool would add a draw per model.
-  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0,covered=false)=>{
+  return (pose:T.Matrix4,color:T.Color,metres:number,tier=0,curvature=0,sweep=0,twist=0,blur=0,covered=false,owner=0)=>{
     if(occSyncs.length){
       for(const sync of occSyncs){
         let changed=false
@@ -422,6 +424,13 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     }
     stage(proxy,pose,white)
     if(covered)return
+    if(tier<=1&&extras.length){
+      local.multiplyMatrices(pose,align)
+      for(let i=0;i<extras.length;i++){
+        const {batch,chance,factor}=extras[i]
+        if((owner*factor)%1<chance)stage(batch,local,white)
+      }
+    }
     for(const {hub,spin} of wheelList){
       // Local +X is right. The inside wheel travels a shorter arc and
       // steers more sharply. Steer around the hub after rolling the tyre.

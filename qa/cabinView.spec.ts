@@ -78,3 +78,21 @@ test('airborne seeds and precipitation share the occupied vehicle envelope',asyn
     assert.equal(vehicleShell({...player,drive:false},shell),undefined)
   }finally{cabin.on=false}
 })
+
+test('early cockpit glass survives driver loading without retinting or changing traffic',async()=>{
+  const {Group,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
+  const {playerGlass,fitDriver}=await import('../src/driverSeat.ts')
+  const car=new Group(),glass=new MeshStandardMaterial(),shape=new BoxGeometry(1,.3,.02).translate(0,1,0)
+  glass.name='Glass'
+  shape.computeBoundingBox()
+  const pane=new Mesh(shape,glass)
+  car.add(pane)
+  const panes=playerGlass(car)
+  assert.equal(panes.length,1)
+  assert.notEqual(pane.material,glass)
+  pane.material.opacity=.1
+  fitDriver([car],{driver:shape,forward:shape})
+  assert.equal(playerGlass(car),panes)
+  assert.equal(pane.material.opacity,.1)
+  assert.equal(glass.opacity,1)
+})
