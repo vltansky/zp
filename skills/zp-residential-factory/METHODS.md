@@ -545,3 +545,28 @@ estimates and a guarded address exception. Other labels follow the
 corresponding buildingStyle operands. Check bespoke volumes and actual
 window rows separately. A matching register value from a source already
 used by the renderer is not independent visual confirmation.
+
+### Check what is drawn near a courtyard
+
+Run `python3 -B "$S/scripts/audit.py" "$W/context" --all --context` to export
+`context.json` from a World built with the full city payload. The snapshot
+covers the entire scene even for a subset of the inventory. It records the
+building and detail lists on render cells, separate from the clipped outlines
+used for movement and the normal audit measurements.
+
+* `bounds` gives the playable rectangle. Coordinates are game metres.
+* `buildings` records each render owner's ID, polygon `p`, layer and available
+  attributes. Layer `city` keeps the regular building, `restored` replaces a
+  clipped boundary ring, and `exterior` draws scenery outside the boundary.
+  Preserve multiple parts with the same ID. The optional `levels` field is
+  input metadata. Use the levels trace for the selected storey count.
+* `details` records ID, kind and points for each indexed detail. Check for a
+  canopy or kiosk before flagging a missing building. Points may describe a
+  line or a feature with a larger mesh. Do not assume every detail blocks a
+  view or treat a match as proof of visibility.
+
+For a historical comparison check coordinates and dates as well as IDs.
+Node edits can move an outline without changing the way version. Compare the
+rendered shape, check replacement IDs and inspect a matching game frame before
+calling a discrepancy. Keep the original access, routing and collision
+measurements separate. This export does not change those calculations.

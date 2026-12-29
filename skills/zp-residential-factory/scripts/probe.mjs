@@ -7,8 +7,10 @@ import {build} from 'esbuild'
 import {inlineWorker} from '../../../inlineWorker.mjs'
 import {applyFloorGuesses} from '../../../src/floorGuess.ts'
 
+import {renderContext} from './context.mjs'
 import {levelHook,measurement} from './levels.mjs'
 
+const context=process.argv.includes('--context')
 const levels=process.argv.includes('--levels')
 const frontages=process.argv.includes('--frontages')
 const bays=process.argv.includes('--bays')
@@ -124,8 +126,8 @@ const {entranceSeats,streetFittings,yardPlan,sectionModule,World,buildBuildings,
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 // Furniture clearance depends on the production canopy, garden patches and hardscape.
-const city=yards||slabs?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
-if(!yards&&!slabs){
+const city=context||yards||slabs?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
+if(!context&&!yards&&!slabs){
   applyFloorGuesses(city.buildings)
   city.details=JSON.parse(read('data/details.json'))
 }
@@ -232,5 +234,6 @@ if(missing.length) throw Error('Missing ways '+missing.join(', '))
 const model=ids.map(id=>out.get(id))
 if(outlines||process.argv.includes('--with-outlines')){
   const rings=w.city.buildings.map(({id,p})=>({id,p}))
-  console.log(JSON.stringify(outlines?rings:{model,rings}))
+  const snapshot=context?renderContext(w,city.scenery):undefined
+  console.log(JSON.stringify(outlines?rings:{model,rings,context:snapshot}))
 }else console.log(JSON.stringify(model))

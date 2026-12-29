@@ -383,6 +383,7 @@ def run():
     )
     parser.add_argument("--openings", action="store_true", help="Record ordinary facade openings")
     parser.add_argument("--frontages", action="store_true", help="Trace storefront and streetDisplay calls")
+    parser.add_argument("--context", action="store_true", help="Export render buildings and details")
     parser.add_argument("--levels", action="store_true", help="Trace the selected storey count rule")
     parser.add_argument("--bays", action="store_true", help="Trace balcony selection by facade slot")
     parser.add_argument("--fittings", action="store_true", help="Count generic balconies separately")
@@ -402,6 +403,8 @@ def run():
             parser.error("Supply independent reviews")
         first, second = (labels(p, expected) for p in args.labels)
     command = ["node", str(SKILL / "scripts/probe.mjs"), "--with-outlines"]
+    if args.context:
+        command.append("--context")
     if args.levels:
         command.append("--levels")
     if args.openings:
@@ -491,6 +494,8 @@ def run():
     out.mkdir(parents=True)
     (out / "references").mkdir()
     (out / "model.json").write_text(json.dumps(model))
+    if args.context:
+        (out / "context.json").write_text(json.dumps(result["context"]))
     (out / "views").write_text("".join(json.dumps(v) + "\n" for v in views))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.openings:
