@@ -26,3 +26,13 @@ test('a flash follows connected clumps, stops at gaps and never jumps to a bench
   assert.equal(fire.active.size,0)
   assert.ok(fire.spent(a)&&!fire.spent(b))
 })
+
+test('a shallow downward glance reaches fluff at the feet but not behind or beyond reach',()=>{
+  const close=bank(0),player={...p,z:.3,pitch:-.24} as Player
+  assert.equal(aim(player,[close],()=>false),close)
+  assert.equal(aim(player,[{...close,z:.6},{...close,z:-2.4}],()=>false),undefined)
+  assert.equal(aim(p,[close],()=>true,()=>true),undefined)
+  const yard=aim(player,[],()=>false,(x,z)=>Math.abs(x)<.1&&Math.abs(z)<.2)
+  assert.ok(yard&&Math.abs(yard.z)<.2)
+  assert.equal(aim({...player,drive:true} as Player,[],()=>false,()=>true),undefined)
+})

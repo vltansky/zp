@@ -16,6 +16,7 @@ import type {TypedArray} from 'three'
 export type GroundData={
   buildings:ReturnType<typeof packBuildings>
   street:ReturnType<typeof streetPlan>
+  cover?:Uint8Array
   planting?:Uint8Array
   mask:ImageBitmap
   // Wheel wear and finish map for near pages with roads, painted here too.
@@ -80,10 +81,11 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     }
     const canvas=new OffscreenCanvas(1,1)
     paint(world,cell,lod,canvas)
-    const {image,planting}=uploadSize(canvas,lod,data.textureSize??Infinity)
+    const {image,planting,cover}=uploadSize(canvas,lod,data.textureSize??Infinity)
     const geo=groundGrid(world,cell)
     const {position,normal,pool}=geo.attributes
     const transfer:Transferable[]=[]
+    if(cover)transfer.push(cover.buffer)
     if(planting)transfer.push(planting.buffer)
     const light=lod<2?pageSky(world,i,j,geo):undefined
     const skyLoss=geo.attributes.skyLoss?.array
@@ -104,7 +106,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
     const mask=await createImageBitmap(image,{imageOrientation:'flipY',premultiplyAlpha:'none'})
     image.width=image.height=0
     const quiet=quietGrid(world,i,j)
-    const result:GroundData={buildings,street,planting,mask,wear,
+    const result:GroundData={buildings,street,planting,cover,mask,wear,
       position:position.array,normal:normal.array,pool:pool.array,skyLoss,quiet}
     transfer.push(result.mask,quiet.buffer,position.array.buffer,normal.array.buffer,pool.array.buffer)
     slot?.write({result,transfer})

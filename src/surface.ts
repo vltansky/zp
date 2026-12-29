@@ -24,7 +24,7 @@ import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
 import {winter} from './season.ts'
 import {groundSnow,ownSnow} from './snowCover.ts'
-import {fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
+import {yardPages,ashCount,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_wear.webp'
 import normal from '../assets/asphalt_normal.png'
@@ -146,6 +146,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   if(!winter)geo.setAttribute('quiet',new T.BufferAttribute(data?.quiet??quietGrid(w,cell.i,cell.j),1,true))
   const rock=!!cell.stone
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
+  let cover=data?.cover
   let map:T.Texture
   if(data&&typeof ImageBitmap!=='undefined'&&data.mask instanceof ImageBitmap&&(lod>0||data.planting)){
     const mask=data.mask
@@ -167,7 +168,10 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     }else paint(w,cell,lod,canvas)
     // The synchronous fallback must retain grass coverage as well, even
     // when this page is first seen from outside the lawn radius.
-    if(device.mobile&&!lod&&!data?.planting)plantingPixels(canvas)
+    if(!lod&&!data?.planting){
+      if(!winter)cover=new Uint8Array(canvas.width**2/16)
+      if(cover||device.mobile)plantingPixels(canvas,cover)
+    }
     let upload=canvas
     if(canvas.width>device.textureSize){
       const limit=device.textureSize
@@ -178,6 +182,11 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
       canvas.width=canvas.height=0
     }
     map=uploadOnce(new T.CanvasTexture(upload))
+  }
+  if(!winter&&!lod&&cover){
+    const page={cover,quiet:geo.getAttribute('quiet').array as Uint8Array}
+    yardPages.set(cell,page)
+    map.addEventListener('dispose',()=>{if(yardPages.get(cell)===page)yardPages.delete(cell)})
   }
   map.anisotropy=Math.min(4,device.anisotropy)
   const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.88}))
@@ -251,7 +260,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
-    if(!winter)shader.uniforms.groundFluff=groundFluff
+    if(!winter)Object.assign(shader.uniforms,{groundFluff,ashCount,ashes})
     shader.uniforms.riverLight=riverLight
     shader.uniforms.riverSun=riverSun
     shader.uniforms.riverSunColor=riverSunColor
@@ -262,7 +271,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.uGroundB={value:new T.Vector4(+near,Number(!!wear),+festival,+aprilFinish)}
     shader.uniforms.uLodNear={value:lod<2?1:0}
     shader.vertexShader='uniform vec4 uGroundA;\nuniform float uLodNear;\nattribute float mineral;\nvarying float stoneCover;\nattribute float pool;\n'+(winter?'':'attribute float quiet;\nvarying float quietGround;\n')+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; '+(winter?'':'quietGround=quiet; ')+'lightingPool = pool; stoneCover = uGroundA.x>.5?mineral:0.;')
-    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':'uniform float groundFluff;\nvarying float quietGround;\n')+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':'uniform int ashCount; uniform vec3 ashes[32]; uniform float groundFluff;\nvarying float quietGround;\n')+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];

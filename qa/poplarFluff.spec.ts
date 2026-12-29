@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {size,type Cell,type Edge,type World} from '../src/geography.ts'
 import {banksOf,calm,poplarPlan,wake} from '../src/poplarPlan.ts'
-import {quietGrid} from '../src/yardFluff.ts'
+import {quietGrid,yardPages,yardPile} from '../src/yardFluff.ts'
 import {terrainStep} from '../src/lawnField.ts'
 
 test('a near street publishes repeatable deposits on the road side of both kerbs',()=>{
@@ -67,4 +67,19 @@ test('fluff lies in the yards, thins beside a busy road and joins across cells',
   assert.ok(at(left,40,40)<40)
   assert.equal(at(left,40,100),255)
   for(let v=0;v<n;v++)assert.equal(left[v*n+n-1],right[v*n])
+})
+
+test('yard targets follow the turf, shelter and traffic masks and leave with the page',()=>{
+  const c={} as Cell,w={cells:new Map([[0,c]])} as World
+  const cover=new Uint8Array(((size+2)*2)**2).fill(240)
+  const quiet=new Uint8Array((size/terrainStep+1)**2).fill(255)
+  yardPages.set(c,{cover,quiet})
+  const samples=()=>Array.from({length:100},(_,i)=>yardPile(w,5+i,20)).filter(Boolean).length
+  assert.ok(samples()>0&&samples()<100)
+  quiet.fill(25)
+  assert.equal(samples(),0)
+  quiet.fill(255);cover.fill(15)
+  assert.equal(samples(),0)
+  yardPages.delete(c)
+  assert.equal(samples(),0)
 })

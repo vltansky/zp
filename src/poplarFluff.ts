@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {aim,burnTrail,speed} from './poplarBurn.ts'
+import {aim,burnTrail,returnTime,speed} from './poplarBurn.ts'
 import {poplarFlame} from './poplarFlame.ts'
 import {wind,windTime} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
@@ -9,7 +9,7 @@ import {distance,key,nearest,random,size,type Edge,type World} from './geography
 import type {Player} from './motion.ts'
 import {banksOf,calm,wake,type Bank} from './poplarPlan.ts'
 import {poplarTexture} from './poplarTexture.ts'
-import {groundFluff} from './yardFluff.ts'
+import {groundFluff,ashes,ashCount,yardPile} from './yardFluff.ts'
 import type {Motorist} from './traffic.ts'
 import {damp,rainfall} from './wetness.ts'
 
@@ -237,18 +237,38 @@ export function poplarFluff(world:World){
       }
     }
   }
+  // A flash lasts at least 2.5 s between ignitions, so 32 slots cover
+  // the full 75 s regrowth period even if the player keeps lighting piles.
+  const burnt:Bank[]=[]
+  function available(x:number,z:number){
+    for(const b of burnt)if((x-b.x)**2+(z-b.z)**2<.81)return false
+    return yardPile(world,x,z)
+  }
   function target(p:Player){
     if(!group.visible||rainfall.value>0||damp.value>.1||trail.active.size)return
-    return aim(p,nearby,trail.spent)
+    return aim(p,nearby,trail.spent,burnt.length<ashes.value.length/3?available:undefined)
   }
   function ignite(p:Player){
     const first=target(p)
-    return !!first&&trail.ignite(first,nearby,p.x,p.z)
+    if(!first)return false
+    if(nearby.includes(first))return trail.ignite(first,nearby,p.x,p.z)
+    if(!trail.ignite(first,[],first.x,first.z))return false
+    burnt.push(first)
+    return true
   }
   function frame(eye:T.Vector3,p:Player,cars:Motorist[],dt:number,enabled:boolean,light:number,sun:T.Vector3,height:number,burnDt=dt){
     group.visible=enabled&&damp.value<1&&!p.inClub&&!p.passage&&!p.belowStreet&&!p.swim&&!p.craft?.active&&eye.y-world.height(eye.x,eye.z)<14
     groundFluff.value=enabled?1-damp.value:0
     trail.step(burnDt,!enabled||rainfall.value>0||damp.value>.1)
+    for(let i=burnt.length-1;i>=0;i--){
+      const b=burnt[i],front=trail.marks.get(b)!,age=trail.now-front.start
+      if(age>=returnTime){burnt.splice(i,1);continue}
+      if(group.visible&&trail.active.has(b))flame.add(b,front,age,world.height(b.x,b.z)+.017)
+    }
+    ashCount.value=burnt.length
+    burnt.forEach((b,i)=>{
+      ashes.value[3*i]=b.x;ashes.value[3*i+1]=b.z;ashes.value[3*i+2]=trail.now-trail.marks.get(b)!.start
+    })
     if(!group.visible){
       flame.mesh.visible=false
       if(air.mesh.visible){for(const s of pool)s.age=5;air.mesh.visible=false}
