@@ -1,6 +1,6 @@
 import unittest
 
-from compare_points import compare
+from compare_points import alignment, compare, runs
 
 
 class Points(unittest.TestCase):
@@ -33,3 +33,27 @@ class Points(unittest.TestCase):
                 self.check(rows)
         with self.assertRaises(ValueError):
             self.check([self.obs], [[0, 0], [1, 0], [2, 0]])
+
+
+class Alignment(unittest.TestCase):
+    def test_common_translation(self):
+        self.assertEqual(alignment([12, 2], [4, 14], 1, 1), (0, 2, 1))
+        self.assertEqual(alignment([4, 14], [2, 12], 1, 1), (0, 2, -1))
+        self.assertEqual(alignment([4, 14], [2, 16], 1, 1), (0, 1, -1))
+        self.assertEqual(alignment([2], [4], 1, .9), (0, 0, 0))
+
+    def test_distinct_slots(self):
+        self.assertEqual(alignment([2, 3], [3], 1, 0), (1, 1, 0))
+        self.assertEqual(alignment([2, 3], [1, 2], 1, 0), (2, 2, 0))
+        self.assertEqual(alignment([1], [], 0, 0), (0, 0, 0))
+        for n in [-1, float("inf"), float("nan")]:
+            with self.assertRaises(ValueError):
+                alignment([], [], n, 1)
+
+    def test_split_by_edge(self):
+        model = [dict(id=1, p=Points.ring, balcony_sites=[], sides=[],
+                      bays=[dict(x=4, z=0, door=True), dict(x=10, z=1, door=True)])]
+        points = [Points.obs, dict(Points.obs, reference="b", x=11, z=1)]
+        a, b = runs(model, compare(model, points), 0, 1)
+        self.assertEqual((a["fixed_matches"], a["shift_m"]), (0, -1))
+        self.assertEqual((b["fixed_matches"], b["shift_m"]), (1, 0))

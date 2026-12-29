@@ -1,5 +1,6 @@
 """Measure independent entrance points against the audited outline and door slots."""
 import argparse
+from collections import defaultdict
 import csv
 import json
 import math
@@ -46,17 +47,71 @@ def compare(model, observations):
                    nearest_axis_m=round(doors[0], 4) if doors else "")
 
 
+def alignment(points, slots, tolerance, shift):
+    """Maximum distinct along-wall matches, then smallest absolute translation."""
+    if not all(math.isfinite(n) and n >= 0 for n in (tolerance, shift)):
+        raise ValueError("Tolerance and shift must be finite and non-negative")
+    points, slots = sorted(points), sorted(slots)
+
+    def count(offset):
+        # Neither a point nor an axis can be used twice. The first feasible
+        # pair can always replace the first pair of an optimal ordered match.
+        j = hits = 0
+        for p in points:
+            while j < len(slots) and slots[j] - p < offset - tolerance - 1e-9:
+                j += 1
+            if j < len(slots) and slots[j] - p <= offset + tolerance + 1e-9:
+                hits += 1
+                j += 1
+        return hits
+
+    # A match exists on a closed interval of translations. The optimum
+    # closest to zero lies at zero or the nearer endpoint of one interval.
+    fixed = count(0)
+    best = fixed, 0.0
+    if fixed < min(len(points), len(slots)) and shift:
+        offsets = {s - p - math.copysign(tolerance, s - p)
+                   for p in points for s in slots if tolerance < abs(s - p) <= shift + tolerance + 1e-9}
+        for offset in sorted(offsets, key=lambda t: (abs(t), t)):
+            hits = count(offset)
+            if hits > best[0]:
+                best = hits, offset
+                if hits == min(len(points), len(slots)):
+                    break
+    return fixed, *best
+
+
+def runs(model, rows, tolerance, shift):
+    buildings = {b["id"]: b for b in model}
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["way"], row["edge"]].append(row["along_m"])
+    for (way, index), points in sorted(groups.items()):
+        building = buildings[way]
+        edge = next(e for e in boundary(building["p"]) if e[0] == index)
+        slots = [round(project(b["x"], b["z"], edge)[2], 4)
+                 for b in bay_rows([building]) if b["door"] and b["edge"] == index]
+        fixed, hits, offset = alignment(points, slots, tolerance, shift)
+        yield dict(way=way, edge=index, observations=len(points), slots=len(slots),
+                   tolerance_m=tolerance, max_shift_m=shift, fixed_matches=fixed,
+                   shifted_matches=hits, shift_m=round(offset, 9))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("observations", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--runs", nargs=2, type=float, metavar=("TOLERANCE_M", "MAX_SHIFT_M"),
+                        help="Compare screened points to distinct slots per edge along its axis")
     args = parser.parse_args()
     model = json.loads((args.run / "model.json").read_text())
     with args.observations.open(encoding="utf-8-sig", newline="") as stream:
         rows = list(compare(model, csv.DictReader(stream)))
     if not rows:
         parser.error("No observations to compare")
+    if args.runs:
+        rows = list(runs(model, rows, *args.runs))
     save_csv(external(args.output), rows)
 
 

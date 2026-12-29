@@ -371,3 +371,21 @@ means no comparable slot there. Two observations can pick the same
 slot. These distances do not establish a one-to-one match or a complete
 inventory. Retain competing interpretations for through passages,
 split outlines, offset maps and changes over time.
+
+For one acquisition per building, first retain only credible, distinct
+points on unambiguous edges. Exclude points beyond the segment ends.
+Pass this filtered input to the same command with `--runs 2 4` to
+compare ordered positions on each observed edge. The numbers are the
+along-wall tolerance and maximum absolute shift in metres. Choose both
+before inspecting results and repeat at other tolerances. This mode
+applies no quality filters of its own. It ignores perpendicular offset
+and azimuth and uses projected distances rounded to 0.0001 m.
+
+Each observation and each generated slot can contribute at most once.
+Compare the fixed match count with the maximum after translating **all**
+observations on the edge together. Positive shift follows vertex order.
+Ties prefer the smallest absolute shift, then the negative direction.
+An edge without observations produces no row. An edge without generated
+doors scores zero. Treat the fitted count as an optimistic diagnostic.
+Different edges may require inconsistent translations. Neither count
+establishes the completeness, provenance or age of the observations.
