@@ -8,6 +8,16 @@ from score import alternatives, counts, labels, review
 
 
 class Factory(unittest.TestCase):
+    def test_audit_rejects_changed_checkout(self):
+        from audit import check_run_state
+
+        for dirty in (True, False):
+            start = ("before", dirty)
+            check_run_state(start, start)
+            for end in [("after", dirty), ("before", not dirty)]:
+                with self.assertRaisesRegex(RuntimeError, "changed during the audit"):
+                    check_run_state(start, end)
+
     def test_generic_balconies_keep_separate_counts(self):
         from audit import balcony_rows
 

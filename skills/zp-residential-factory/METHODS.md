@@ -1,6 +1,8 @@
 # Evidence and reproducibility
 
 ## Scope
+Run in a stable checkout. Before writing the report, audit.py checks that HEAD and the clean or dirty status still match the start of the run. An already dirty checkout can change while remaining dirty. Use a clean checkout for reproducibility.
+
 
 The frozen residential inventory at 209f568914fec0bf4f7226c23cd0bd7d7303a88b uses ZP's OSM-derived way IDs and address labels. [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Numeric labels without a street are unresolved. Never join on the number alone.
 

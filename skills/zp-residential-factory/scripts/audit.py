@@ -256,6 +256,18 @@ def balcony_rows(model):
                    fitting_enclosed=sum(site[-1] for site in sites))
 
 
+def repository_state():
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+    return git("rev-parse", "HEAD"), bool(git("status", "--porcelain"))
+
+
+def check_run_state(start, end):
+    if start != end:
+        raise RuntimeError("Repository revision or dirty status changed during the audit. Rerun in a stable checkout.")
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -275,6 +287,7 @@ def run():
     out = external(args.output)
     if out.exists():
         parser.error("Choose a new directory for this run")
+    start = repository_state()
     frozen = freeze(args.inventory, None if args.all else args.group)
     expected = set(map(key, frozen))
     first = second = dict.fromkeys(expected, "?")
@@ -363,12 +376,10 @@ def run():
             )
         )
 
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
+    check_run_state(start, repository_state())
     summary = dict(
-        revision=git("rev-parse", "HEAD"),
-        dirty=bool(git("status", "--porcelain")),
+        revision=start[0],
+        dirty=start[1],
         group="all" if args.all else args.group,
         buildings=len(rows),
         both=sum(bool(r["entries_A"] and r["entries_B"]) for r in rows),
