@@ -151,7 +151,7 @@ SPACING_FIELDS = (
 
 BAY_FIELDS = (
     "way", "edge", "shell_edge", "slot", "slots", "x", "z", "span", "door", "stair",
-    "entry_x", "entry_z", "call_index", "rule", "selected", "apartment_calls",
+    "entry_x", "entry_z", "call_index", "rule", "selected", "apartment_calls", "wall_run",
 )
 
 
@@ -198,6 +198,7 @@ def facade_pattern(building):
         wall = rows[start:start + size]
         if len(wall) != size or any(
             r["shell_edge"] != edge or r["slots"] != size or r["slot"] != i
+            or r.get("wall_run") != wall[0].get("wall_run")
             for i, r in enumerate(wall)
         ):
             return "", "split or incomplete run"

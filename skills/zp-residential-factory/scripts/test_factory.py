@@ -282,9 +282,11 @@ class Factory(unittest.TestCase):
         self.assertEqual(rows[0]["pattern"], "5|../.B/.D/B.")
         self.assertEqual(rows[0]["pattern"], rows[1]["pattern"])
 
-        for change in ("zero", "gap", "repeat", "extra", "missing", "door", "balcony", "footprint"):
+        for change in ("run", "zero", "gap", "repeat", "extra", "missing", "door", "balcony", "footprint"):
             with self.subTest(change=change):
                 b = block(5, sides)
+                if change == "run":
+                    b["bays"][1]["wall_run"] = 1
                 if change == "zero":
                     b["bays"][0]["slots"] = 0
                 if change == "gap":

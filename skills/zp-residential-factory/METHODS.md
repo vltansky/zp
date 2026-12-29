@@ -51,6 +51,12 @@ centre. Use entry_x and entry_z to join to a unique standard entrance
 call at the exact position (call_index, blank if missing or ambiguous).
 The door and stair flags describe planning before drawing. Multiple
 shell edges can share a footprint edge and restart slot numbering.
+Group by (way, wall_run) before comparing consecutive slots. wall_run
+is the zero-based invocation of the slot loop within this building and
+can skip numbers when no slots are recorded. Require consecutive slot
+indices as well as positive apartment_calls for an adjacent pair.
+Never combine rows by shell_edge or edge alone. Distinct runs can use
+the same values for both, and porch skips can hide intervening slots.
 
 For ordinary walls the third and fourth rules target index 1 modulo 3 or 4.
 Street and archive rules have separate layouts. The dovzhenko wall uses a

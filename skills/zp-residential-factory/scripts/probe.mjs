@@ -58,11 +58,14 @@ const plugin={name:'measure',setup(bundle){
       source=source.replace(call,measure+'\n'+call)
     }
     if(bays&&file==='facadeWalls.ts'){
+      const loop='    for(let i=0;i<(layout?.length??col);i++){'
+      if(source.split(loop).length!==2)throw Error('Review changed facade slot loop')
+      source=source.replace(loop,'    const auditRun=globalThis.rec.nextRun++\n'+loop)
       const line=/^      const hasBalcony=archiveRear\?.*streetRow\?balconyBay\(streetRow,i,col\):dense\?i%3===1:i%4===1\)&&!door$/gm
       if(source.match(line)?.length!==1)throw Error('Review changed balcony selection rule')
       source=source.replace(line,`$&
       globalThis.rec.bays.push({
-        shell_edge:edge,slot:i,slots:layout?.length??col,
+        wall_run:auditRun,shell_edge:edge,slot:i,slots:layout?.length??col,
         x:f.x+x*f.u,z:f.z+x*f.v,span:bay,door:!!door,stair:!!stair,
         ...(door?{entry_x:f.x+entryX*f.u,entry_z:f.z+entryX*f.v}:{}),
         rule:archiveRear?'archive':dovzhenkoRear?'dovzhenko':streetRow?'street':dense?'third':'fourth',
@@ -111,7 +114,7 @@ function render(b){
   const style=buildingStyle(b)
   const rec=globalThis.rec={
     id:b.id,p:b.p,n:style.levels,module:sectionModule(style.levels),type:style.type,num:b.number,mat:b.material,
-    ...(bays?{bays:[]}:{}),
+    ...(bays?{bays:[],nextRun:0}:{}),
     ...(fittings?{fitting_sites:[]}:{}),
     ...(slabs?{slabs:[],contacts:[]}:{}),
     ...(openings?{opening_sites:[],service_runs:[],leaves:[]}:{}),
@@ -120,6 +123,7 @@ function render(b){
     plan:(w.doors.get(b)||[]).map(x=>x.source),sides:[],forms:[],balcony_sites:[],bal:0,finish:0,shared:false
   }
   const mesh=buildBuildings([b],w.height,0,w.doors,[],(x,z,r)=>w.wall(x,z,r),(x,z)=>w.wet(x,z))
+  if(bays)delete rec.nextRun
   return {mesh,rec}
 }
 for(const b of w.city.buildings){
@@ -129,8 +133,8 @@ for(const b of w.city.buildings){
   const {mesh,rec}=render(b)
   mesh.traverse(m=>m.geometry?.dispose())
   if(rec.sides.flat().some(v=>!Number.isFinite(v))) throw Error('Invalid entry coordinates for '+b.id)
-  if(bays&&rec.bays.some(({shell_edge,slot,slots,x,z,span,door,entry_x,entry_z})=>
-    ![shell_edge,slot,slots,x,z,span].every(Number.isFinite)||span<=0||slot<0||slot>=slots||
+  if(bays&&rec.bays.some(({wall_run,shell_edge,slot,slots,x,z,span,door,entry_x,entry_z})=>
+    !Number.isInteger(wall_run)||wall_run<0||![shell_edge,slot,slots,x,z,span].every(Number.isFinite)||span<=0||slot<0||slot>=slots||
     (door&&![entry_x,entry_z].every(Number.isFinite)))){
     throw Error('Invalid facade bay measurement for '+b.id)
   }
