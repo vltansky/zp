@@ -18,6 +18,16 @@ class Series(unittest.TestCase):
             self.assertEqual((r["status"], r["gaps_m"], r["clearance_m"]), ("candidate", "26.0 26.0", 20))
             self.assertEqual(len(r["nearest_edges"].split()), 1)
 
+    def test_end_gaps(self):
+        self.assertFalse(self.check()["uncovered_end"])
+        short = self.check(centres="170,130 300,130")
+        self.assertEqual((short["start_m"], short["end_m"]), (14, 40))
+        self.assertTrue(short["uncovered_end"])
+        self.assertTrue(self.check(centres="200,130 300,130 400,130")["uncovered_end"])
+        self.assertEqual(self.check(centres="")["start_m"], "")
+        self.assertEqual(self.check(centres="170,130")["uncovered_end"], "")
+        self.assertEqual(self.check(centres="95,130 210,130")["start_m"], -1)
+
     def test_different_axis(self):
         r = self.check([[z, x] for x, z in self.ring], width=300, height=600,
                        centres="150,300 150,430")

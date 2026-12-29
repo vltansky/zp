@@ -530,7 +530,12 @@ clipping the final feature even when the game polygon fits. The test
 projects onto the longest edge, reports nearest edges and flags points
 more than 3 m outside, fewer than two points, over 5 m cross-axis spread
 or any gap outside 18–31 m. These are screening settings for repeated
-sections on long nine-storey blocks. Check for uncovered ends, image
+sections on long nine-storey blocks. Signed distances `start_m` and `end_m`
+measure how far the first and last centres sit inside the chosen edge
+along its axis. Negative values indicate overshoot. For candidates only,
+`uncovered_end` flags either distance at least as large as the shortest
+interval, using unrounded distances. Keep the original status and compare
+with the subset that passes this additional test. Check for image
 shifts and adjacent buildings. A candidate can still be incomplete.
 Map marks may show lifts or service spaces. Compare door counts and
 orientation separately. Preserve the initial results when revising a test.

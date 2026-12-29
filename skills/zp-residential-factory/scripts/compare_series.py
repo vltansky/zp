@@ -60,11 +60,17 @@ def series(rings, observations, padding):
             status = "spacing"
         else:
             status = "candidate"
+        # Signed distances preserve projection beyond the chosen edge.
+        start = points[0][0] if points else None
+        end = length - points[-1][0] if points else None
         yield dict(way=way, reference=ref, axis=index, length_m=round(length, 3),
                    clearance_m=round(clearance, 3), points=len(points),
                    gaps_m=" ".join(str(round(v, 3)) for v in gaps),
                    spread_m=round(spread, 3) if cross else "",
-                   nearest_edges=" ".join(map(str, walls)), status=status)
+                   nearest_edges=" ".join(map(str, walls)), status=status,
+                   start_m=round(start, 3) if points else "",
+                   end_m=round(end, 3) if points else "",
+                   uncovered_end=max(start, end) >= min(gaps) if status == "candidate" else "")
     if not seen:
         raise ValueError("Empty plan file")
 
