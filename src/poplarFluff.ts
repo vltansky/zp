@@ -55,7 +55,9 @@ function airborne(map:T.Texture){
   const shape=new T.BufferGeometry(),roll=random(19453)
   // Pack the ambient box at submillimetre resolution. Wakes use camera-relative
   // coordinates so even a distant district fits in the same 16-bit attribute.
-  const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*3),3,true).setUsage(T.DynamicDrawUsage)
+  // The unused fourth value keeps each seed on a 4-byte step. Macs convert any
+  // other step while drawing, again after every change: 1.2 ms a frame here.
+  const position=new T.BufferAttribute(new Uint16Array((floating+bursts)*4),4,true).setUsage(T.DynamicDrawUsage)
   const style=new T.BufferAttribute(new Uint16Array((floating+bursts)*2),2,true).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<floating;i++){
     position.setXYZ(i,roll(),roll()*15/44,roll())
@@ -262,7 +264,7 @@ export function poplarFluff(world:World){
     mesh.geometry.setDrawRange(0,n)
     if(n>floating){
       // The airborne seeds are immutable. Stream only the short wake tail.
-      position.addUpdateRange(floating*3,(n-floating)*3)
+      position.addUpdateRange(floating*4,(n-floating)*4)
       style.addUpdateRange(floating*2,(n-floating)*2)
       position.needsUpdate=style.needsUpdate=true
     }

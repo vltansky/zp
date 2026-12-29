@@ -57,6 +57,20 @@ test('every texture anisotropy assignment in src/ respects device.anisotropy',()
   assert.deepEqual(bad,[],'clamp texture anisotropy with Math.min(N, device.anisotropy)')
 })
 
+test('vertex data that changes while playing takes a multiple of 4 bytes',()=>{
+  const bytes:Record<string,number>={Int8:1,Uint8:1,Uint8Clamped:1,Int16:2,Uint16:2},bad:string[]=[]
+  let seen=0
+  for(const file of srcFiles)for(const line of read(file).split('\n')){
+    if(!/(Dynamic|Stream)DrawUsage/.test(line))continue
+    for(const [,type,size] of line.matchAll(/new (\w+)Array\(.*?\),(\d+)/g)){
+      seen++
+      if(bytes[type]&&bytes[type]*+size%4)bad.push(`${file}: ${line.trim()}`)
+    }
+  }
+  assert.ok(seen>15)
+  assert.deepEqual(bad,[],'pad itemSize: Mac drivers convert other steps again after every change')
+})
+
 test('no new src/ file adds onBeforeCompile without customProgramCacheKey',()=>{
   const newlyUnkeyed:string[]=[]
   for(const file of srcFiles){

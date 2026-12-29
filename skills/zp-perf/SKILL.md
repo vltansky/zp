@@ -52,6 +52,7 @@ Run from the repository root after `pnpm build`. Save each report outside dist b
 ## Proven rules & known traps in `zp`
 
 - **Every texture anisotropy must clamp to `device.anisotropy`** (`Math.min(N, device.anisotropy)` — desktop `8`, mobile `2`, recovery `1`).
+- **Vertex data that changes while playing must take a multiple of 4 bytes per vertex** (pad `itemSize`: `Uint16` × 4, not × 3). Mac drivers convert other steps at draw time after every change. `perfInvariants` and `guard` both check this, see [docs/guard.md](../../docs/guard.md).
 - **Every procedural canvas / `DataTexture` must respect `device.textureSize`** (`512` on mobile) before painting/upload so Three.js never synchronously resizes on the main thread.
 - **Every `onBeforeCompile` hook must set a deterministic `customProgramCacheKey`** — never share a key across hooks that emit different GLSL strings (convert per-material constants to uniforms first).
 - **Never use raw image URLs as permanent `Map` keys** — in standalone `dist/Zaporizhzhia.html`, image URLs are multi-MB base64 `data:` URIs; hash long URLs (see `src/textureCache.ts`).
