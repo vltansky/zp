@@ -148,6 +148,7 @@ async function outages(browser){
   await page.evaluate(()=>sockets[4].onclose({code:1006,reason:''}))
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_disconnect').at(-1).reason),'client_timeout')
   assert.deepEqual(await page.evaluate(()=>[lag.pongs,lag.rtt_avg_ms,lag.gaps,lag.probe]),[1,150,0,'yes'])
+  assert.deepEqual(await page.evaluate(()=>[lag.network_pongs,lag.network_rtt_max_ms,lag.stalled_pongs,lag.browser_stalls]),[1,150,0,0])
   await page.clock.runFor(1000)
   await page.evaluate(()=>sockets[5].onclose({code:4001,reason:'version'}))
   await page.clock.runFor(31000)

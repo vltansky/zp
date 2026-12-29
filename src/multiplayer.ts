@@ -165,11 +165,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     chat.status(view,link==='online'?chatOn:view.online)
   }
   function post(ws:WebSocket,raw:string){
-    ws.send(raw)
-    if(budget.sent(raw==='ping')){
-      ws.send('ping')
-      budget.sent(true)
+    if(raw!=='ping'){
+      ws.send(raw)
+      if(!budget.sent())return
     }
+    // Finish any preceding stall before timing a new round trip.
+    telemetry?.ping()
+    ws.send('ping')
+    budget.sent(true)
   }
   const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
   function send(text:string,retryDraft:boolean){

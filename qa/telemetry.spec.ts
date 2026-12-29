@@ -179,6 +179,7 @@ test('lag reports separate socket RTT from follower gaps and never bridge a host
   const events:unknown[]=[]
   const lag=lagMeter((event,data)=>events.push({event,...data}))
   lag.pong(60,100)
+  lag.check(150)
   lag.pong(160,200)
   lag.sample('first',200)
   lag.sample('first',400)
@@ -186,9 +187,68 @@ test('lag reports separate socket RTT from follower gaps and never bridge a host
   lag.sample('second',30100)
   lag.reset()
   assert.deepEqual(events,[{event:'zp_lag',pongs:2,rtt_avg_ms:110,rtt_max_ms:160,
+    browser_stalls:0,stalled_pongs:0,network_pongs:2,network_rtt_avg_ms:110,network_rtt_max_ms:160,
     gaps:2,gap_avg_ms:405,gap_max_ms:610,late:1,expired:0}])
   lag.sample('first',31000)
   lag.expire(32510)
   lag.reset()
-  assert.deepEqual(events[1],{event:'zp_lag',pongs:0,gaps:1,gap_avg_ms:1510,gap_max_ms:1510,late:1,expired:1})
+  assert.deepEqual(events[1],{event:'zp_lag',pongs:0,browser_stalls:0,stalled_pongs:0,network_pongs:0,gaps:1,gap_avg_ms:1510,gap_max_ms:1510,late:1,expired:1})
+})
+
+test('a blocked browser and a slow round trip stay separate even if the pong runs before the timer',async()=>{
+  const {lagMeter}=await import('../src/telemetry.ts')
+  const reports:any[]=[]
+  const lag=lagMeter((_event,data)=>reports.push(data))
+  lag.check(0)
+  lag.pong(5880,5880)
+  // The timer caught up before a second queued reply. It was blocked by the same stall.
+  lag.check(5890)
+  lag.pong(5600,5900)
+  for(let t=5950;t<=11900;t+=50)lag.check(t)
+  lag.pong(6000,11900)
+  lag.pong(40,11940)
+  lag.reset()
+  assert.deepEqual(reports,[{pongs:4,rtt_avg_ms:4380,rtt_max_ms:6000,gaps:0,late:0,expired:0,
+    browser_stalls:1,browser_stall_max_ms:5830,stalled_pongs:2,stalled_rtt_max_ms:5880,
+    network_pongs:2,network_rtt_avg_ms:3020,network_rtt_max_ms:6000}])
+})
+
+test('a stalled reply never invents a network estimate and hidden time is discarded',async()=>{
+  const {lagMeter}=await import('../src/telemetry.ts')
+  const reports:any[]=[]
+  const lag=lagMeter((_event,data)=>reports.push(data))
+  lag.check(0)
+  lag.check(5900)
+  lag.pong(5901,5901)
+  lag.reset()
+  assert.equal(reports[0].network_pongs,0)
+  assert.equal(reports[0].network_rtt_max_ms,undefined)
+  assert.equal(reports[0].stalled_pongs,1)
+  lag.check(90000)
+  lag.pong(35,90035)
+  lag.reset()
+  assert.equal(reports[1].browser_stalls,0)
+  assert.equal(reports[1].network_rtt_avg_ms,35)
+  lag.check(91000)
+  lag.check(93500)
+  lag.reset()
+  assert.equal(reports[2].browser_stall_max_ms,2450)
+  assert.equal(reports[2].pongs,0)
+})
+
+test('a ping spanning the reporting boundary keeps its stall, a later ping starts clean',async()=>{
+  const {lagMeter}=await import('../src/telemetry.ts')
+  const reports:any[]=[]
+  const lag=lagMeter((_event,data)=>reports.push(data))
+  lag.sample('host',0)
+  lag.check(29500)
+  lag.check(30000)
+  lag.sample('host',30000)
+  lag.pong(510,30010)
+  lag.check(31000)
+  lag.pong(20,31020)
+  lag.reset()
+  assert.equal(reports[0].browser_stalls,1)
+  assert.equal(reports[1].stalled_pongs,1)
+  assert.equal(reports[1].network_rtt_max_ms,20)
 })

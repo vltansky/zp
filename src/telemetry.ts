@@ -2,15 +2,40 @@ type Send=(event:string,data?:Record<string,string|number>)=>void
 type Mode='walk'|'drive'|'ride'
 type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
 
+const clockPeriod=50
+
 // Aggregate on the client. Host identity is only used locally to avoid
 // counting the time between two unrelated traffic streams as a stall.
 export function lagMeter(send:Send){
   let host:string|undefined,last=0,start:number|undefined
   let pongs=0,rtt=0,maxRtt=0,gaps=0,total=0,maxGap=0,late=0,expired=0
+  let previous:number|undefined,stallEnd=-Infinity,stalls=0,maxDelay=0
+  let stalled=0,maxStalled=0,network=0,maxNetwork=0
+  // A socket event may run before an overdue timer. Observe both, and count
+  // one blocked interval even when several replies were waiting behind it.
+  function check(now:number){
+    if(previous!==undefined){
+      const delay=now-previous-clockPeriod
+      if(delay>=clockPeriod){
+        stallEnd=now
+        stalls++
+        maxDelay=Math.max(maxDelay,delay)
+      }
+    }
+    previous=now
+  }
   function flush(){
-    if(pongs||gaps)send('zp_lag',{pongs,gaps,late,expired,
+    const clean=pongs-stalled
+    if(pongs||gaps||stalls)send('zp_lag',{pongs,gaps,late,expired,
+      browser_stalls:stalls,stalled_pongs:stalled,network_pongs:clean,
+      ...(stalls?{browser_stall_max_ms:Math.round(maxDelay)}:{}),
+      ...(stalled?{stalled_rtt_max_ms:Math.round(maxStalled)}:{}),
+      ...(clean?{network_rtt_avg_ms:Math.round(network/clean),network_rtt_max_ms:Math.round(maxNetwork)}:{}),
       ...(pongs?{rtt_avg_ms:Math.round(rtt/pongs),rtt_max_ms:Math.round(maxRtt)}:{}),
       ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{})})
+    // A pending ping can span report windows. Only reset its overlap history
+    // when the page hides or the connection changes.
+    stalls=maxDelay=stalled=maxStalled=network=maxNetwork=0
     pongs=rtt=maxRtt=gaps=total=maxGap=late=expired=0
     start=undefined
   }
@@ -24,7 +49,13 @@ export function lagMeter(send:Send){
     if(ms>=400)late++
   }
   return {
+    check,
     pong(ms:number,now:number){
+      check(now)
+      // A freeze may overlap genuine latency. Never subtract the whole freeze
+      // from RTT or put a mixed sample into the network estimate.
+      if(stallEnd>now-ms){stalled++;maxStalled=Math.max(maxStalled,ms)}
+      else{network+=ms;maxNetwork=Math.max(maxNetwork,ms)}
       pongs++;rtt+=ms;maxRtt=Math.max(maxRtt,ms)
       tick(now)
     },
@@ -37,7 +68,7 @@ export function lagMeter(send:Send){
       if(host!==undefined){gap(now);expired++;host=undefined;tick(now)}
     },
     leave(){host=undefined},
-    reset(){host=undefined;flush()}
+    reset(){host=previous=undefined;stallEnd=-Infinity;flush()}
   }
 }
 
@@ -80,13 +111,14 @@ export function meter(send:Send){
 
 // A welcome admits the player. Failed handshakes during an outage must not
 // restart its clock or turn an initial connection into a recovery.
-export function connectionMeter(send:Send){
+export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
   let online:number|undefined
   let outage:{start:number,code:number,reason:string,attempts:number}|undefined
   return {
     welcome(now:number,roomChanged?:boolean){
       if(online!==undefined)return
       online=now
+      watch?.(true)
       if(!outage)return send('zp_connected')
       const {start,code,reason,attempts}=outage
       outage=undefined
@@ -99,9 +131,10 @@ export function connectionMeter(send:Send){
       outage={start:now,code,reason,attempts:1}
       const connected_ms=Math.round(now-online)
       online=undefined
+      watch?.(false)
       send('zp_disconnect',{code,reason,connected_ms})
     },
-    reset(){online=outage=undefined}
+    reset(){online=outage=undefined;watch?.(false)}
   }
 }
 
@@ -187,21 +220,36 @@ function connect(){
     seen.add(issue+detail)
     send('zp_fault',{issue,detail})
   }
-  let visibleSince=0
-  function away(){lag.reset();play.flush();loading.leave(performance.now())}
+  let visibleSince=0,online=false,timer:number|undefined
+  function check(){if(!document.hidden)lag.check(performance.now())}
+  // The clock belongs to one visible multiplayer session. A throttled hidden
+  // timer or a gap between reconnects must never be charged to the player.
+  function watch(){
+    if(timer!==undefined)window.clearInterval(timer)
+    timer=undefined
+    if(online&&!document.hidden){
+      check()
+      timer=window.setInterval(check,clockPeriod)
+    }
+  }
+  function away(){watch();lag.reset();play.flush();loading.leave(performance.now())}
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   window.addEventListener('error',e=>fault(e.target===window?'runtime':'resource',e.error),true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
   document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)away();else visibleSince=performance.now()})
-  window.addEventListener('pagehide',away)
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)away()
+    else{visibleSince=performance.now();watch()}
+  })
+  window.addEventListener('pagehide',()=>{online=false;away()})
   send('zp_open')
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)
   }
-  return {...play,fault,lag,pong,connection:connectionMeter(send),loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
+  const connection=connectionMeter(send,connected=>{online=connected;watch()})
+  return {...play,fault,lag,ping:check,pong,connection,loading:loading.at,used:choiceMeter(send),mission:missionMeter(send),
     ready(began=0){loading.ready();send('zp_ready',{load_ms:Math.round(performance.now()-began)})}}
 }
 
