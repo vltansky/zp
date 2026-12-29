@@ -1,3 +1,5 @@
+import {railCrossingCut} from './railCrossings.ts'
+import {crossingCut,sidewalkBands} from './pavement.ts'
 import type {Batch,Blocker} from './streetBatch.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
@@ -18,6 +20,44 @@ function wideIsland(c:Crossing,w:World){
   })
 }
 
+function available(cell:Cell,w:World,posts:Post[],p:Point){
+  const [x,z]=p
+  return w.near(x,z)===cell&&
+    !cell.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+((isDrive(e.r)||isRail(e.r)) ? .55 : .15))&&
+    !cell.crossings.some(other=>inCrossing(other,x,z,.3))&&
+    !cell.covers.some(r=>distance(p,r.p[0])<(r.kind==='signal'?7:2))&&
+    !posts.some(o=>Math.hypot(x-o.x,z-o.z)<1.6)&&
+    !w.wall(x,z,.55)&&!w.wet(x,z)
+}
+
+// Only adjust a post on a continuous inferred sidewalk. At bends and
+// junctions, a short strip alone cannot establish the walking direction.
+function besideWalk(cell:Cell,w:World,c:Crossing,side:number,p:Point,posts:Post[]){
+  if(Math.abs(c.skew)>=.45)return p
+  const road=w.street(...c.center,false,true).edge
+  if(!road)return p
+  const band=sidewalkBands(w,road).find(b=>{
+    const foot=nearest(...p,b.a,b.b)
+    return distance(foot,b.a)>9&&distance(foot,b.b)>9&&distance(p,foot)<.32+.085
+  })
+  if(!band)return p
+  // Narrow strips have space at the back, wider ones at the kerb.
+  // Keep the longitudinal station and the approach direction unchanged.
+  const shift=side*(band.width>2?-.3:.45)
+  const q:Point=[p[0]-shift*c.dz,p[1]+shift*c.dx]
+  if(!available(cell,w,posts,q))return p
+  const curb:Point=[p[0]+side*.84*c.dz,p[1]-side*.84*c.dx]
+  for(const [x,z] of [q,curb])if(cell.crossings.some(k=>inCrossing(k,x,z,.84))||
+    crossingCut(cell.edges,x,z)||railCrossingCut(cell,road.r,x,z))return p
+  if(cell.walks.some(o=>distance(q,o.to?nearest(...q,o.p,o.to):o.p)<1.5))return p
+  for(const e of cell.edges){
+    if(e.wires?.some(span=>span.poles.some(o=>Math.hypot(q[0]-o.x,q[1]-o.z)<1)))return p
+    if(distance(q,nearest(...q,e.a,e.b))<e.r.w/2+3&&
+      sidewalkBands(w,e).some(b=>distance(q,nearest(...q,b.a,b.b))<.5))return p
+  }
+  return q
+}
+
 export function signSites(cell:Cell,w:World){
   const posts:Post[]=[]
   for(const c of cell.crossings){
@@ -28,14 +68,9 @@ export function signSites(cell:Cell,w:World){
       if(c.oneway&&side<0&&!wideIsland(c,w))continue
       const direction=c.oneway?1:side
       const v=side*(c.half+.95),u=v*c.skew-direction*2.55
-      const x=c.center[0]+u*c.dx-v*c.dz,z=c.center[1]+u*c.dz+v*c.dx
-      if(w.near(x,z)!==cell)continue
-      const p:Point=[x,z]
-      if(cell.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+((isDrive(e.r)||isRail(e.r)) ? .55 : .15)))continue
-      if(cell.crossings.some(other=>inCrossing(other,x,z,.3)))continue
-      if(cell.covers.some(r=>distance(p,r.p[0])<(r.kind==='signal'?7:2)))continue
-      if(posts.some(o=>Math.hypot(x-o.x,z-o.z)<1.6))continue
-      if(w.wall(x,z,.55)||w.wet(x,z))continue
+      const p:Point=[c.center[0]+u*c.dx-v*c.dz,c.center[1]+u*c.dz+v*c.dx]
+      if(!available(cell,w,posts,p))continue
+      const [x,z]=besideWalk(cell,w,c,side,p,posts)
       posts.push({x,z,yaw:Math.atan2(-direction*c.dx,-direction*c.dz),id:c.id})
     }
   }

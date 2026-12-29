@@ -1,3 +1,8 @@
+import {surveyWith} from './surveyWith.ts'
+import {footPaths} from '../src/footPaths.ts'
+import {kerbRun} from '../src/kerbRun.ts'
+import {crossingCut} from '../src/pavement.ts'
+import {railCrossingCut} from '../src/railCrossings.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -154,4 +159,45 @@ test('half-metre kerb tolerance includes the measured path offset from the road 
       else assert.ok(Math.abs(skew(order)-.82)<1e-9)
     }
   }
+})
+
+test('zebra posts leave the centre of long sidewalk runs clear without changing traffic direction',()=>{
+  const {world:w}=surveyWith('details','signals','trees')
+  let count=0,narrow=0,wide=0
+  const adjusted=new Set<number>()
+  for(const cell of w.cells.values())for(const {x,z,yaw,id} of signSites(cell,w)){
+    count++
+    const c=cell.crossings.find(k=>k.id===id)!
+    const u=(x-c.center[0])*c.dx+(z-c.center[1])*c.dz
+    const v=(z-c.center[1])*c.dx-(x-c.center[0])*c.dz
+    const side=Math.sign(v),direction=c.oneway?1:side
+    assert.ok((Math.sin(yaw)*c.dx+Math.cos(yaw)*c.dz)*direction<-.999)
+    const setback=Math.abs(v)-c.half
+    if(Math.abs(setback-.95)<.001)continue
+    adjusted.add(id!)
+    // The original post was 95 cm off the road. Compare against the
+    // actual pedestrian graph rather than the sign placement predicate.
+    const d=side*(setback-.95)
+    const before:[number,number]=[x+d*c.dz,z-d*c.dx]
+    assert.ok(Math.abs(u-side*(c.half+.95)*c.skew+direction*2.55)<.001)
+    assert.equal(w.near(...before),cell)
+    const paths=footPaths(w,[x,z],2)
+    const path=paths.find(e=>e.source==='verge'&&distance(before,nearest(...before,e.a,e.b))<.32+.085)!
+    assert.ok(path)
+    if(path.r.w===1.625)narrow++
+    else wide++
+    const gap=distance([x,z],nearest(x,z,path.a,path.b))
+    assert.ok(gap+.085<path.r.w/2&&gap+path.r.w/2-.085>1.3)
+    assert.ok(paths.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>.5))
+    const road=w.street(...c.center,false,true).edge!
+    const {a,b}=kerbRun(road,side)
+    const curb=nearest(x,z,a,b)
+    assert.ok(distance([x,z],curb)>.53)
+    for(const [u,v] of [[x,z],curb]){
+      assert.ok(!cell.crossings.some(k=>inCrossing(k,u,v,.84)))
+      assert.ok(!crossingCut(cell.edges,u,v)&&!railCrossingCut(cell,road.r,u,v))
+    }
+    assert.ok(cell.walks.every(o=>distance([x,z],o.to?nearest(x,z,o.p,o.to):o.p)>=1.5))
+  }
+  assert.deepEqual([count,narrow,wide,adjusted.size],[465,66,30,74])
 })
