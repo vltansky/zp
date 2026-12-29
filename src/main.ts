@@ -144,8 +144,15 @@ async function start(){
   const starterTask=deferTraffic?track(starterGarage(gentle)):undefined
   const fullGarageTask=deferTraffic?undefined:garage(gentle,tick)
   const walkerModel=deferTraffic?undefined:track(preloadWalker())
+  let gestureModel:Awaited<ReturnType<typeof walker>>|undefined
+  // Prepare the hands independently of the traffic downloads and shader warmup.
   const loadLife=(starter:Awaited<ReturnType<typeof starterGarage>>)=>
-    Promise.all([starter.loadRest(true),preloadWalker()])
+    Promise.all([starter.loadRest(true),Promise.all([indexed,preloadWalker()]).then(async([{world},sam])=>{
+      if(mobileFast)await resumeLater()
+      const ped=await walker(world.height,true,Promise.resolve(sam))
+      gestureModel=ped
+      return ped
+    })])
   // The map comes first on a slow connection: nothing can be built without it.
   const lifeModels=starterTask&&!deferLifeAfterOpen?Promise.all([starterTask,mapped]).then(([starter])=>loadLife(starter)):undefined
   const horizonImage=preloadHorizon()
@@ -607,7 +614,7 @@ async function start(){
     drive.stop()
   }
   ui.drink=drink
-  const smokes=smokeBreak(ui,scene,world,cam,group=>optic.compileAsync(group,sky.quality))
+  const smokes=smokeBreak(ui,scene,world,cam)
   // A roof link offsets only the lens. Leaving photo mode restores the
   // walkable arrival and its own heading instead of dropping from the roof.
   if(prospect?.photo&&view===prospect){
@@ -644,9 +651,7 @@ async function start(){
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.
   async function cityLife(models:ReturnType<typeof loadLife>){
-    const [rest,sam]=await models
-    if(mobileFast)await resumeLater()
-    const ped=await walker(world.height,true,Promise.resolve(sam))
+    const [rest,ped]=await models
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
@@ -932,7 +937,7 @@ async function start(){
     throwing?.restore()
     smokes.restore()
     pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
-    smokes.frame(pedestrian,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
+    smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
     if((stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
