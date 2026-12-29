@@ -48,27 +48,36 @@ def cells(points):
 ADDRESS_FIELDS = ("way", "reference", "lon", "lat", "target_gap_m", "cover_ids", "status")
 
 
+def coordinates(row):
+    lon, lat = float(row["lon"]), float(row["lat"])
+    if not -180 <= lon <= 180 or not -90 <= lat <= 90:
+        raise ValueError("Invalid coordinates")
+    return lon, lat, (lon - 35.11) * 74800, (47.85 - lat) * 111180
+
+
 def locations(observations, rings):
     seen = set()
     for row in observations:
         way, ref = int(row["way"]), row["reference"].strip()
-        lon, lat = float(row["lon"]), float(row["lat"])
-        if (way not in rings or not ref or (way, ref) in seen or
-                not -180 <= lon <= 180 or not -90 <= lat <= 90):
+        lon, lat, x, z = coordinates(row)
+        if way not in rings or not ref or (way, ref) in seen:
             raise ValueError(f"Invalid or repeated address: {way} {ref}")
         seen.add((way, ref))
-        x, z = (lon - 35.11) * 74800, (47.85 - lat) * 111180
         yield row, way, ref, lon, lat, x, z
     if not seen:
         raise ValueError("Empty location file")
 
 
+def covering_ids(grid, x, z):
+    cell = math.floor(x / 64), math.floor(z / 64)
+    return sorted(b["id"] for b in grid.get(cell, {}).values()
+                  if first_hit((x, z), (1, 0), b["p"]) == 0)
+
+
 def address_points(observations, rings, grid):
     """Compare returned address locations, independently of camera or entrance pins."""
     for _, way, ref, lon, lat, x, z in locations(observations, rings):
-        cell = math.floor(x / 64), math.floor(z / 64)
-        owners = sorted(b["id"] for b in grid.get(cell, {}).values()
-                        if first_hit((x, z), (1, 0), b["p"]) == 0)
+        owners = covering_ids(grid, x, z)
         if way in owners:
             status = "target" if len(owners) == 1 else "overlap"
             gap = 0
@@ -80,6 +89,43 @@ def address_points(observations, rings, grid):
         yield dict(zip(ADDRESS_FIELDS, (
             way, ref, lon, lat, round(gap, 4), " ".join(map(str, owners)), status,
         )))
+
+
+CATALOG_FIELDS = (*ADDRESS_FIELDS, "pin_uses")
+
+
+def catalog_points(observations, rings, grid, radius=0):
+    """Return every plausible inventory target, including competing nearby outlines."""
+    if not math.isfinite(radius) or not 0 <= radius <= 100:
+        raise ValueError("Expected catalog radius between 0 and 100 metres")
+    pins = {}
+    for row in observations:
+        ref = row["reference"].strip()
+        if not ref or ref in pins:
+            raise ValueError(f"Invalid or repeated catalog reference: {ref}")
+        pins[ref] = coordinates(row)
+    if not pins:
+        raise ValueError("Empty catalog")
+    uses = Counter(pins.values())
+    for ref, pin in pins.items():
+        lon, lat, x, z = pin
+        area = [(x - radius, z - radius), (x + radius, z + radius)]
+        candidates = {b["id"] for cell in cells(area) for b in grid.get(cell, {}).values()
+                      if b["id"] in rings}
+        found = False
+        for way in sorted(candidates):
+            ring = rings[way]
+            if first_hit((x, z), (1, 0), ring) != 0 and not any(
+                    project(x, z, e)[0] <= radius for e in boundary(ring)):
+                continue
+            query = dict(way=way, reference=ref, lon=lon, lat=lat)
+            result, = address_points([query], rings, grid)
+            yield dict(result, pin_uses=uses[pin])
+            found = True
+        if not found:
+            yield dict(way="", reference=ref, lon=lon, lat=lat, target_gap_m="",
+                       cover_ids=" ".join(map(str, covering_ids(grid, x, z))),
+                       status="no_candidate", pin_uses=uses[pin])
 
 
 def project(x, z, edge):
@@ -714,6 +760,8 @@ def main():
     mode.add_argument("--verticals", type=Path, help="Estimate vertical intervals on a common wall")
     mode.add_argument("--pixels", type=Path, help="Locate marked pixels on target edges in plan")
     mode.add_argument("--markers", type=Path, help="Compare routing points with nearby World walls")
+    mode.add_argument("--catalog", type=Path, help="Find inventory candidates for unassigned address points")
+    parser.add_argument("--radius", type=float, help="Additional catalog search distance, 0 to 100 metres")
     mode.add_argument("--addresses", type=Path, help="Check returned address points against World outlines")
     mode.add_argument("--context", type=Path, help="Map first footprints across the full view within 120 m")
     mode.add_argument("--marks", type=Path, help="Bound the pose correction for each bay and image mark")
@@ -734,6 +782,8 @@ def main():
     parser.add_argument("--marker-map", type=Path,
                         help="Compare --markers with a local Overpass building way snapshot")
     args = parser.parse_args()
+    if args.radius is not None and not args.catalog:
+        parser.error("--radius requires --catalog")
     if args.marker_map and (not args.markers or args.rendered):
         parser.error("--marker-map requires --markers and excludes --rendered")
     if args.angular and not (args.photos or args.context or args.marks or args.project or args.pixels or args.verticals):
@@ -742,10 +792,10 @@ def main():
         parser.error("--neighbours requires --rendered and either --photos or --verticals")
     if args.sweep and not args.photos:
         parser.error("--sweep requires --photos")
-    if args.rendered and not (args.markers or args.addresses or args.photos or args.context or args.pixels or args.verticals):
-        parser.error("--rendered requires --markers, --addresses, --photos, --context, --pixels or --verticals")
+    if args.rendered and not (args.markers or args.catalog or args.addresses or args.photos or args.context or args.pixels or args.verticals):
+        parser.error("--rendered requires --markers, --catalog, --addresses, --photos, --context, --pixels or --verticals")
     check_joints = args.joints or args.near_joints
-    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.verticals or args.addresses or args.markers
+    observations = args.photos or args.project or args.context or args.marks or args.pixels or args.verticals or args.catalog or args.addresses or args.markers
     output = external(args.output)
     if output.exists():
         parser.error("Choose a new file for the sightline check")
@@ -795,6 +845,10 @@ def main():
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(marker_edges(csv.DictReader(stream), rings, grid))
             save_csv(output, rows, MARKER_FIELDS)
+        elif args.catalog:
+            with observations.open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(catalog_points(csv.DictReader(stream), rings, grid, args.radius or 0))
+            save_csv(output, rows, CATALOG_FIELDS)
         elif args.addresses:
             with observations.open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(address_points(csv.DictReader(stream), rings, grid))

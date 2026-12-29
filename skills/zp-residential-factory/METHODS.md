@@ -495,6 +495,19 @@ suffix and street history independently even on a unique hit. A nearby
 result can belong to a different address. Containment establishes neither
 a historical identity nor the subject of a photograph or an entrance count.
 
+For unassigned listings, use `--catalog POINTS.csv` with unique
+`reference,lon,lat` rows. The default checks containment. Add `--radius 34`
+to include every inventory outline within 34 m of each point, measured to
+the polygon rather than its centre. The supported range is 0–100 m. Use
+`--rendered` with a matching context snapshot for restored wings.
+A reference can return multiple rows. A blank way with `no_candidate`
+retains the point and any covering IDs outside the inventory. `pin_uses`
+counts distinct input references at identical coordinates before expanding
+the candidates. Repeated IDs must be reconciled before input. Check the
+street and suffix even when the pin falls inside a single outline. Several
+flats can share one automatic map position. Keep separate records of the
+source pages and avoid publishing resident details.
+
 Use `sightlines.py RUN OUTPUT.csv --markers POINTS.csv` to check whether
 approach markers for one address span several buildings. Use the same
 columns, this time with the actual marker coordinates and one unique
@@ -778,7 +791,7 @@ For a second sightline pass, run for example
 This uses the saved render buildings from that run, including exterior scenery.
 It validates target rings against the audit and the replacement trace. Keep
 the original context and model together. This mode also works with
-`--addresses`, `--photos`, `--pixels` and the camera span option `--context`.
+`--addresses`, `--catalog`, `--photos`, `--pixels` and the camera span option `--context`.
 It does not include detail meshes or vegetation as blockers. Recompute
 edge labels from the replacement polygon since vertex order may change.
 
