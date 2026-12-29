@@ -289,7 +289,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         }
       }
       wear=carWear(model,car[5],seed)
-      fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2))
+      fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2),hash(seed,car[5]+37))
       wear=0
       if(loose?.rollHit)pose.copy(groundPose)
       if(range<tyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
@@ -358,7 +358,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       motion?.track(car,pose,range,Math.max(lampFits[model].head[0],-lampFits[model].tail[0][0])+.12,1.62,tracks[model][2]+.18)
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
-      fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2))
+      fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2),hash(car.paint,car.shape+37))
       wear=0
       if(k?.rollHit)pose.copy(groundPose)
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]

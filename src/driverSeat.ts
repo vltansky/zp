@@ -1,3 +1,4 @@
+import {ownerParts} from './periodAccessories.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -34,6 +35,32 @@ export function fillSeats(car:T.Object3D,taken:readonly number[]){
   for(const [i,m] of set.people.entries())m.visible=taken.includes(i+1)
 }
 
+// A driver can switch cameras before pedestrians finish loading.
+// Clone each pane once, whichever arrives first.
+const glazing=new WeakMap<T.Group,T.Material[]>()
+export function playerGlass(body:T.Group){
+  const ready=glazing.get(body)
+  if(ready)return ready
+  const panes:T.Material[]=[]
+  body.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    const m=o.material
+    if(!['Windows','material_23','Glass'].includes(m.name))return
+    if(m.name==='Glass'&&o.geometry.boundingBox.max.y<.8)return
+    const pane=o.material=m.clone()
+    coat(pane,'glass')
+    if(body.name==='ВАЗ-2109'||body.name==='Daewoo Nexia')pane.defines={...pane.defines,REAR_FILM:1}
+    pane.transparent=true
+    pane.opacity=paneTint
+    pane.side=T.DoubleSide
+    pane.depthWrite=true
+    o.renderOrder=1
+    panes.push(pane)
+  })
+  glazing.set(body,panes)
+  return panes
+}
+
 // The fleet and parked instances already hold their own references.
 // Only the player needs a transparent cabin and a seated driver.
 export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver'|'forward'>){
@@ -47,10 +74,29 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
     return made
   }
   const parts:T.BufferGeometry[]=[],dashParts:T.BufferGeometry[]=[],low:T.BufferGeometry[]=[]
+  // Bake fabric and headrest post colours into one draw per seat set.
+  function tint(g:T.BufferGeometry,hex=0x393c40){
+    const rgb=new T.Color(hex),colors=new Float32Array(g.attributes.position.count*3)
+    for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i)
+    return g.setAttribute('color',new T.BufferAttribute(colors,3))
+  }
   for(const x of [-.32,.32]){
-    const back=new RoundedBoxGeometry(.482,.49,.113,2,.045).rotateX(.17).translate(x,.72,.213)
-    parts.push(back)
-    parts.push(new RoundedBoxGeometry(.25,.185,.116,2,.04).translate(x,1.006,.265))
+    // Sculpt the shoulders and flank the recessed centre with padded wings.
+    const back=new RoundedBoxGeometry(.478,.47,.112,3,.05)
+    const pos=back.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const shoulder=T.MathUtils.smoothstep(pos.getY(i),.06,.235)
+      pos.setX(i,pos.getX(i)*(1-.18*shoulder))
+    }
+    back.computeVertexNormals()
+    back.rotateX(.17).translate(x,.712,.213)
+    parts.push(back,new RoundedBoxGeometry(.255,.142,.108,3,.047).rotateX(.1).translate(x,1.045,.26))
+    for(const side of [-1,1]){
+      parts.push(tint(new T.CylinderGeometry(.007,.007,.068,8).translate(x+.075*side,.96,.254).toNonIndexed(),0xafb2b3),
+        new RoundedBoxGeometry(.081,.374,.112,2,.039).rotateX(.17).translate(x+.182*side,.694,.167))
+    }
+    for(let row=0;row<6;row++)parts.push(tint(new RoundedBoxGeometry(.292,.053,.028,1,.013)
+      .translate(0,row*.055-.145,-.056).rotateX(.17).translate(x,.712,.213),0x66615b))
     // The 965 has low seats without head rests, and its rear bench sits
     // between the wheel arches right in front of the engine.
     low.push(back.clone())
@@ -65,7 +111,12 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
   parts.push(new RoundedBoxGeometry(1.12,.342,.056,1,.024).translate(0,.579,1.605))
   parts.push(new RoundedBoxGeometry(1.13,.068,1.62,1,.021).translate(0,.474,.18))
   // Apart from the seats: the cabin view swaps this plain dash for a detailed one.
+  for(const g of [...parts,...low])if(!g.attributes.color)tint(g)
   const seats=mergeGeometries(parts),lowSeats=mergeGeometries(low),dash=mergeGeometries(dashParts)
+  // One mesh per seat set. Catch light on the posts and ribbed upholstery
+  // without adding material groups to the street or mirror passes.
+  const upholstery=new T.MeshStandardMaterial({vertexColors:true,roughness:.82})
+  lightBody(upholstery,'cabin')
   // Only the upper body is visible over the dashboard. Keep shoes and
   // shins within the floor pan instead of protruding under the car.
   const seated=shoeless(driver)
@@ -73,19 +124,8 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
   for(const [index,body] of choices.entries()){
     // Our own bodies show their metal from within.
     const own=!!body.userData.own,small=body.name==='ЗАЗ-965 Запорожець'
-    body.traverse(o=>{
-      if(!(o instanceof T.Mesh))return
-      const m=o.material
-      if(!['Windows','material_23','Glass'].includes(m.name))return
-      if(m.name==='Glass'&&o.geometry.boundingBox.max.y<.8)return
-      const pane=o.material=m.clone()
-      coat(pane,'glass')
-      pane.transparent=true
-      pane.opacity=paneTint
-      pane.side=T.DoubleSide
-      pane.depthWrite=true
-      o.renderOrder=1
-    })
+    playerGlass(body)
+    for(const {mesh,player} of ownerParts(body.name))if(player)body.add(mesh)
     if(own){
       // The shell is one-sided, so give the cabin its trim from within.
       const shell=body.children.find((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh&&o.material.name==='ZAZ enamel')
@@ -119,7 +159,7 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
     passenger.name='Seated driver'
     body.add(passenger)
     if(index!==0){
-      const seatsMesh=new T.Mesh(small?lowSeats:seats,cloth)
+      const seatsMesh=new T.Mesh(small?lowSeats:seats,upholstery)
       const dashMesh=new T.Mesh(dash,cloth)
       dashMesh.name='Plain dash';seatsMesh.name='Plain seats'
       if(own)seatsMesh.position.y=dashMesh.position.y=small?.05:.08

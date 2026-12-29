@@ -131,7 +131,7 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 #action,#hint,#toast,#zoom{background:var(--panel);border-radius:9px;overflow:hidden;font-size:.92rem}
 /* Desktop keeps a clean viewport: Esc opens the menu, keys drive the rest.
    Contextual prompts stay visible as readouts, not click targets. */
-body:not(.touchUi) :is(#horn,#mode,#transport){display:none}
+body:not(.touchUi) :is(#horn,#mode,#transport,#viewSeat){display:none}
 body.clubAction #mode{display:inline-flex;color:var(--accent)}
 .clubAction :is(#transport,#hint){display:none}
 body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
@@ -288,6 +288,7 @@ a{color:var(--accent)}
 .touchUi.sailing #goal{top:calc(var(--top) + 160px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}
 .touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
+.touchUi #viewSeat[aria-pressed=true]{color:var(--accent);background:oklch(.34 .038 160)}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
 .touchUi:not(.clubAction,.passenger) #mode{font-size:0;gap:0}
 .touchUi #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--edge) + 132px);max-width:94vw}
@@ -696,6 +697,8 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   .touchUi #ui #place,.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:auto;max-width:min(34vw,300px)}
   .touchUi #speed,#driveStart output{left:calc(var(--pad) + var(--safeL,0px) + var(--stick,116px) + 14px);transform:none}
   .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
+  /* Let the ride label wrap inside its button so the camera stays beside it. */
+  .touchUi #action:has(#viewSeat:not([hidden])){flex-wrap:nowrap}
   .touchUi.passenger #action{left:50%;max-width:80vw}
   .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 112px);transform:none;max-width:none;white-space:nowrap}
   .touchUi #craftHud{top:calc(var(--pad) + 46px)}

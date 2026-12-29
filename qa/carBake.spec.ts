@@ -30,3 +30,40 @@ test('a mirrored part keeps its normals outward', ()=>{
   const [roof]=bakeOcclusion([quad(.6,1,1,mirror),quad(0,.01,1)]).bytes
   assert.ok(roof[0]<10,'mirrored roof stays open: '+roof[0])
 })
+
+test('a continuous door filters sampling noise without spreading it into a folded edge',()=>{
+  const position:number[]=[],normal:number[]=[],index:number[]=[]
+  for(let i=0;i<9;i++)for(let j=0;j<9;j++){
+    position.push(0,.4+i*.03,j*.03)
+    normal.push(1,0,0)
+    const k=i*9+j
+    if(i&&j)index.push(k-10,k-1,k,k-10,k,k-9)
+  }
+  const panel:BakePart={position:new Float32Array(position),normal:new Float32Array(normal),
+    index:new Uint16Array(index),matrix:identity,wheel:false,twoSided:false,occluder:false}
+  const bake=(part:BakePart)=>bakeOcclusion([part]).bytes[0]
+  // Compare at equal heights so the natural ground gradient cancels out.
+  const variation=(b:Uint8Array)=>{
+    let total=0
+    for(let i=0;i<81;i++)if(i%9)total+=Math.abs(b[2*i]-b[2*i-2])
+    return total
+  }
+  assert.ok(variation(bake(panel))<variation(bake({...panel,index:null})))
+  const folded=panel.normal!.slice()
+  folded.set([0,1,0],0)
+  assert.equal(bake({...panel,normal:folded})[0],bake({...panel,normal:folded,index:null})[0])
+})
+
+test('the wheel shadow uses the actual tyre radius across shared wheel sizes',async()=>{
+  const {wheelGeometry}=await import('../src/carWheels.ts')
+  for(const [name,radius] of [['tavria',.272],['samara',.28],['classic',.311],['zaz',.287],['zaz965',.29],['coach',.43]] as const){
+    const g=wheelGeometry(name,radius)
+    const {position,finish}=g.attributes
+    let outer=0
+    for(let i=0;i<position.count;i++){
+      outer=Math.max(outer,Math.hypot(position.getY(i),position.getZ(i)))
+      assert.ok(Math.abs(finish.getW(i)+radius)<1e-6,name)
+    }
+    assert.ok(Math.abs(outer-radius)<.0001,name)
+  }
+})
