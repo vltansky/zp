@@ -25,7 +25,14 @@ def distance(a, b):
     )
 
 
-def compare(review, evidence, radius):
+def compare(review, evidence, radius, folds=None):
+    """Score each target without training on any member of its optional fold."""
+    if folds is not None:
+        if folds.keys() != review.keys():
+            raise ValueError("Provide one fold per review way")
+        folds = {way: (row.get("fold") or "").strip() for way, row in folds.items()}
+        if not all(folds.values()):
+            raise ValueError("Empty fold label")
     if radius < 0 or evidence.keys() - review.keys():
         raise ValueError("Check radius and evidence way IDs")
     totals = {}
@@ -44,6 +51,8 @@ def compare(review, evidence, radius):
             for other, candidate in eligible.items():
                 if other == way or other not in totals:
                     continue
+                if folds is not None and folds[way] == folds[other]:
+                    continue
                 if any(candidate[k] != row[k] for k in ("group", "floors")):
                     continue
                 if distance(row, candidate) > radius:
@@ -60,6 +69,8 @@ def compare(review, evidence, radius):
             comparison="ineligible" if not estimate else "unknown" if not count
             else "equal" if int(estimate) == count else "different",
         ))
+        if folds is not None:
+            results[-1]["fold"] = folds[way]
     return results
 
 
@@ -69,9 +80,11 @@ def main():
     parser.add_argument("evidence", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--radius", type=int, default=500)
+    parser.add_argument("--folds", type=Path, help="CSV with way,fold for every review row")
     args = parser.parse_args()
     review = indexed(args.run / "review.csv")
-    results = compare(review, indexed(args.evidence), args.radius)
+    results = compare(review, indexed(args.evidence), args.radius,
+                      indexed(args.folds) if args.folds else None)
     save_csv(external(args.output), results)
     print(dict(Counter(r["comparison"] for r in results)))
 

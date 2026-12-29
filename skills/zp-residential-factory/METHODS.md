@@ -158,6 +158,21 @@ python3 -B "$S/scripts/transfer.py" "$W/run" "$W/evidence.csv" "$W/transfer.csv"
 
 This preserves every review row. Among buildings eligible for module_estimate, exclude the target and peers within the chosen metres using a local planar approximation. Require the same inventory group and rendered floor count. Use a count only if at least five documented peers remain and at least 75% agree. Otherwise keep the section estimate. Repeat with larger radii and fresh output filenames. Inspect broken baseline matches as well as gains. Shared document sources and similar developments can correlate errors even across districts. These are exploratory count comparisons. They cannot validate a wall, date or physical bay.
 
+To withhold whole groups together, add `--folds "$W/folds.csv"` to the command above.
+Use one row per review way, including unlabelled ways, with columns `way,fold`.
+Assign nonempty group labels before checking outcomes. The output includes each
+target’s fold. A peer must be outside that fold **and** beyond the radius. The
+target count remains available for scoring. Without this option the original
+comparison and columns are unchanged.
+
+For spatial testing, put nearby buildings in the same grid square and use the
+square ID as the fold. Record the grid origin and spacing. For a single held
+cohort, label it `held`, label all other buildings `other`, and evaluate only
+the `held` output rows. Check the number of peers. Withholding an entire
+architectural family may leave no eligible peers, so the result then measures
+section width alone. Report retrospective tests separately from predictions
+made before gathering independent evidence.
+
 ### Check survey cameras before rendering
 
 ```sh

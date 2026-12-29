@@ -708,6 +708,33 @@ class Factory(unittest.TestCase):
         self.assertEqual(output[0]["comparison"], "equal")
         self.assertEqual(output[5]["comparison"], "unknown")
 
+    def test_transfer_excludes_fold_even_at_distance(self):
+        from transfer import compare
+        rows = {str(i): dict(group="1", floors="5", entries="6",
+                             module_estimate="3", lat="47.8", lon=str(35+i/100))
+                for i in range(7)}
+        docs = {w: dict(document_count="4", document_url="https://example.org")
+                for w in rows}
+        folds = {w: dict(fold=" west " if w == "0" else "west" if w == "6" else "east")
+                 for w in rows}
+        output = compare(rows, docs, 500, folds)
+        self.assertEqual(output[0]["fold"], "west")
+        self.assertEqual(output[0]["peers"], 5)
+        self.assertEqual(output[0]["peer_vote"], 4)
+        self.assertEqual(output[1]["peers"], 2)
+        self.assertEqual(output[1]["estimate"], "3")
+        docs["6"]["document_count"] = "9"
+        self.assertEqual(output[0], compare(rows, docs, 500, folds)[0])
+        self.assertEqual(compare(rows, docs, 800, folds)[0]["peers"], 4)
+        self.assertNotIn("fold", compare(rows, docs, 500)[0])
+
+    def test_transfer_requires_complete_folds(self):
+        from transfer import compare
+        for folds in [{}, {"1": {}}, {"1": {"fold": None}},
+                      {"1": {"fold": "  "}}, {"2": {"fold": "a"}}]:
+            with self.subTest(folds=folds), self.assertRaises(ValueError):
+                compare({"1": {}}, {}, 500, folds)
+
     def test_transfer_rejects_invalid_references(self):
         from transfer import compare
         with self.assertRaises(ValueError):
