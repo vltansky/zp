@@ -74,6 +74,17 @@ if(vGrid.z>0.){
   glass=mix(glass*mix(1.,mix(.35,1.3,habit.y*habit.y),detail),linen*(1.-.5*smoothstep(.75,1.,sky)),mix(.3,cloth*.85,detail)*.8);
   glass=mix(glass,vec3(.105,.125,.135),fade);
   glass=mix(glass,vec3(.46,.421,.36),frame);
+  // Facade joints and dirt follow stacks of openings. Use the bay index
+  // without the floor so adjacent rows share the same repair history.
+  uint stack=(uint(cell.x)+uint(vGrid.w+.5)*31u)*0x85ebca6bu;
+  float age=float((stack^(stack>>13u))&255u)/255.;
+  float lintel=smoothstep(.16,.26,offset.y);
+  float jamb=smoothstep(.29,.5,aside);
+  float under=1.-smoothstep(.24,.43,-offset.y);
+  float drip=under*step(offset.y,-.22)*(1.-smoothstep(.34,.63,aside));
+  float strip=1.-smoothstep(.26,.51,delta.x);
+  diffuseColor.rgb*=1.+detail*(strip*(age-.5)*.32-drip*(.24+.24*age));
+  glass*=1.-detail*(.31*jamb+.29*lintel);
   diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane);
   roughnessFactor=mix(roughnessFactor,.32+.42*frame,pane);
   vec3 glow=mix(vec3(.25,.078,.018),vec3(.54,.23,.083),tone);

@@ -1,5 +1,7 @@
 import * as T from 'three'
 import type {Batch} from './street.ts'
+import {winter} from './season.ts'
+import {winterBrush} from './winterBrush.ts'
 import {parkWalks} from './parkWalks.ts'
 import {distance,nearest,random,type Cell,type World} from './geography.ts'
 import {canopyCards} from './crownGeometry.ts'
@@ -45,7 +47,15 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
     // The riverbank understory has no trunk behind the cards. Offset
     // three tilted sprays to avoid a dark vertical seam at eye level.
     const bank=natural&&shore
-    if(bank)tint.multiplyScalar(.88/shade)
+    if(winter&&h<=5){
+      winterBrush(batch,x,base,z,width,top,a,lod===2?1:bank?3:2)
+      if(lod<2&&!c.water.length)batch.shadow(x,base,z,width*.89)
+      continue
+    }
+    // In winter the bare branches already carry shaded bark and bright snow.
+    // Summer's dark leaf tint would turn the accumulated snow charcoal.
+    if(winter)tint.multiplyScalar((.73+.26*r())/shade)
+    else if(bank)tint.multiplyScalar(.88/shade)
     if(bank&&h<=5&&lod<2){
       for(let k=0;k<3;k++){
         const t=a+2.4*k,dx=Math.sin(t)*width*.16,dz=Math.cos(t)*width*.16

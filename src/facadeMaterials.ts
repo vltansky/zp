@@ -95,8 +95,13 @@ function weather(s:Program,kind:MasonryKind){
       // Evaluate derivatives in uniform control flow before distance branching.
       float streakFootprint=fwidth(facadeSite.x)*1.7;
       float aprilFootprint=fwidth(aprilWallUV.x);
+      // Limewash fades in sections, not per brick. Keep the broad shifts
+      // across the close/skyline boundary, even after fine relief fades.
+      vec2 site=facadeSite.xy;
+      float section=facadeNoise(site*vec2(.071,.038));
+      vec3 wash=mix(vec3(.71,.74,.81),vec3(1.21,1.13,1.01),smoothstep(.23,.78,section));
+      diffuseColor.rgb*=mix(vec3(1.),wash,wall);
       if(vFacadeNear>.001){
-        vec2 site=facadeSite.xy;
         float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+facadeNoise(site*vec2(.73,.61)+17.)*.38);
         float column=facadeNoise(vec2(site.x*1.7,site.y*.055+3.1));
         float runs=facadeNoise(vec2(site.x*1.7+41.,site.y*.31));
@@ -106,6 +111,14 @@ function weather(s:Program,kind:MasonryKind){
         streak=mix(.13,streak,vFacadeNear);
         vec3 tint=mix(vec3(1.05,1.035,1.),vec3(.78,.78,.8),broad);
         tint*=mix(vec3(1.),vec3(.66,.67,.7),streak);
+        // Old render flakes around damp areas. A fine, filtered break at the
+        // edge keeps the exposed coat from looking like a blurred stain.
+        float grain=facadeNoise(site*vec2(5.8,7.2));
+        grain=mix(grain,.5,smoothstep(.09,.32,streakFootprint));
+        float scar=smoothstep(.87,1.06,broad*.7+grain*.48+streak*.32);
+        vec3 lime=mix(vec3(1.14,1.12,1.08),vec3(.64,.57,.51),smoothstep(.22,.81,scar));
+        tint*=mix(vec3(1.),lime,vFacadeNear*smoothstep(.01,.28,scar));
+        tint*=1.-.28*streak;
         diffuseColor.rgb*=mix(vec3(1.),tint,wall);
         roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak),0.,1.);
         // Rain soaks walls unevenly: the old streak paths and the weathered

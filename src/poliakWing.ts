@@ -155,6 +155,9 @@ function northernBay(f:Face,x:number,i:number,step:number,y:number,belt:number,t
 // The short return of No. 214 is partly covered by the gallery. Keep
 // both leaves and window guards beyond the measured six-metre overlap.
 export function northReturn(f:Face,y:number,top:number,lod:Lod){
+  // The north wing has only building=yes. Its surveyed apartments still
+  // need room codes. Plain shop and stair panes opt out inside Face.pane.
+  f.batches.glass.residential=lod<2
   const span=f.length-6.14
   if(span<3)return
   const m=f.length-span/2
@@ -226,6 +229,9 @@ function shopSurround(f:Face,shop:Frontage,y:number,lod:Lod){
 type Arch=(f:Face,x:number,y:number,w:number,h:number,seed:number,lod:Lod)=>void
 
 export function squareElevation(f:Face,y:number,top:number,shops:Frontage[],lod:Lod,north:boolean,long:boolean,height:Elevation,arch:Arch){
+  // The north wing has only building=yes. Its surveyed apartments still
+  // need room codes. Plain shop and stair panes opt out inside Face.pane.
+  f.batches.glass.residential=lod<2
   const w=f.length,m=w/2,n=long?24:13,unit=w/n,belt=y+(north?11.698:12.026)
   const grade=(x:number)=>height(f.x+x*f.u,f.z+x*f.v)
   f.panel(m,y+.881,w,top-y-.912,.023,north?0xf8e6cf:0xf2e1cc,f.batches.brick,2.568,.89)

@@ -46,7 +46,8 @@ export const windowDressing=`
     vec3 linen=mix(vec3(.82,.76,.65),vec3(.74,.8,.82),fract(seed*.27));
     float dye=fract(seed*.613);
     if(dye>.87)linen=dye>.95?vec3(.36,.11,.07):dye>.91?vec3(.47,.33,.13):vec3(.2,.27,.2);
-    float rail=.43+fract(seed*.193)*.43;
+    // Different lengths of rolled fabric leave the lower sash open.
+    float rail=.19+fract(seed*.193)*.72;
     float shut=step(.78,fract(seed*.32));
     float sheer=step(.72,fract(seed*.458))*.42;
     if(!home){
@@ -63,7 +64,10 @@ export const windowDressing=`
     inner=mix(inner,vec3(.33,.365,.4)*folds,daylight*netCurtain(seed)*.72);
     inner=mix(inner,linen*.8*folds,max(sheer,.92*cloth));
     float drop=shut*smoothstep(rail-max(.012,px.y),rail+max(.012,px.y),uv.y);
-    inner=mix(inner,vec3(.62,.58,.52)*(.7+.5*fract(seed*.83)),drop);
+    float slats=(1.-smoothstep(.012,.04,px.y))*.15*sin(uv.y*132.);
+    vec3 shade=mix(vec3(.47,.36,.24),vec3(.72,.77,.78),fract(seed*.83));
+    inner=mix(inner,shade*(.85+slats),drop);
+    inner*=mix(.49,1.22,smoothstep(.12,.84,fract(seed*.419)));
     // The lintel and one jamb keep the cloth behind the glass in shade.
     return inner*(1.-.55*smoothstep(.66,.93,uv.y))*(1.-.3*smoothstep(.2,.07,uv.x));
   }
@@ -88,7 +92,13 @@ export const dressedSurface=`
       vec3 dim=vec3(.046,.047,.049);
       if(roomCode.y>0.){
         float shelf=sin(along*4.3+sitePos.y*.7)*sin(along*1.7+sitePos.y*2.1);
-        dim=mix(vec3(.05,.056,.065),vec3(.19,.185,.178),smoothstep(.1,.5,shelf)*(1.-smoothstep(.55,.9,sash.y)));
+        // The sill runs behind multiple panes. Anchor the hanging fabric to
+        // the balcony span, not each mullion, and leave the returns clear.
+        float span=mix(roomCode.y,roomCode.z,sash.x)/255.;
+        float fold=.7+.18*sin(along*27.)+.12*sin(along*13.);
+        float drape=smoothstep(.45,.54,sin(sitePos.y*.19+along*.29)+span*.75);
+        dim=mix(vec3(.03,.043,.06),vec3(.27,.224,.172),smoothstep(.1,.5,shelf)*(1.-smoothstep(.55,.9,sash.y)));
+        dim=mix(dim,vec3(.48,.44,.37)*fold,drape*smoothstep(.05,.32,span));
       }else if(roomCode.w<-.5){
         dim=hallCurtain(along,sash.y,seed);
       }
@@ -97,8 +107,15 @@ export const dressedSurface=`
       dim/=max(vColor.rgb,vec3(.1));
       behind=mix(behind,dim,daylight);
     }else behind=dressedPane(sash,seed,pixel,home,daylight);
+    // Balcony frames and unheated stair glazing age independently of
+    // the rooms behind them. Keep a continuous shadow under the top rail.
+    if(bare&&roomCode.w>-.5){
+      float dust=fract(seed*.7549);
+      float head=smoothstep(.68,.99,sash.y);
+      behind*=mix(vec3(.37,.44,.51),vec3(1.84,1.62,1.32),dust)*(1.-.62*head);
+    }
     // Old painted timber next to replaced white plastic.
-    float wood=bare?0.:paintedTimber(seed,home?.36:.2);
+    float wood=paintedTimber(seed,bare?.32:home?.36:.2);
     vec3 paint=mix(vec3(bare?1.:1.25+.3*daylight),mix(vec3(.26,.155,.1),vec3(.42,.35,.27),fract(seed*.91)),wood);
     surface.rgb*=mix(paint,vec3(1.),lightsAtGlass.a);
     surface.rgb=mix(surface.rgb,behind,lightsAtGlass.a*dressed);

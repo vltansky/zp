@@ -31,6 +31,7 @@ type VegetationBundle={
   unifiedLeaves:T.MeshStandardMaterial
   shootLeaves:T.MeshStandardMaterial
   Batch:typeof import('../src/streetBatch.ts').Batch
+  winterBrush:typeof import('../src/winterBrush.ts').winterBrush
   thickets:typeof import('../src/thickets.ts').thickets
   spruceTips:typeof import('../src/squareSpruce.ts').spruceTips
 }
@@ -45,6 +46,7 @@ function loadVegetation():Promise<VegetationBundle>{
           export {crownSprays} from './src/crownGeometry.ts'
           export {fineStrength,leaves,leafShadow,shootLeaves,fineLeaves,unifiedLeaves} from './src/foliage.ts'
           export {Batch} from './src/streetBatch.ts'
+          export {winterBrush} from './src/winterBrush.ts'
           export {thickets} from './src/thickets.ts'
           export {spruceTips} from './src/squareSpruce.ts'
         `,
@@ -289,5 +291,31 @@ test('a new distant block fades both silhouettes before pooling their material',
     fades.update(1)
     assert.equal(fades.pending,false)
     assert.equal(pair.material,unifiedLeaves)
+  }finally{restore()}
+})
+
+test('winter shrub fans keep their anchor, material and leading silhouette across distances',async()=>{
+  const restore=stubDom()
+  try{
+    const {winterBrush,Batch}=await loadVegetation()
+    const fans=(count:number)=>{
+      const b=new Batch()
+      winterBrush(b,10,3,7,4,2,1,count)
+      const group=b.finish(false)
+      assert.equal(group.children.length,1)
+      const mesh=group.children[0] as T.InstancedMesh
+      assert.equal(mesh.count,count)
+      const m=new T.Matrix4()
+      mesh.getMatrixAt(0,m)
+      const foot=new T.Vector3(0,-.5,0).applyMatrix4(m)
+      assert.ok(foot.distanceTo(new T.Vector3(10,2.94,7))<1e-5)
+      return {material:mesh.material,m}
+    }
+    const distant=fans(1)
+    for(const n of [2,3]){
+      const near=fans(n)
+      assert.equal(near.material,distant.material)
+      assert.ok(near.m.equals(distant.m))
+    }
   }finally{restore()}
 })

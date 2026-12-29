@@ -177,3 +177,20 @@ test('the two shop doors beyond the 173 arch have separate approaches and raised
     }
   }
 })
+
+test('both square wings retain apartment interiors and separate non-room glass',()=>{
+  for(const b of ensemble.filter(b=>!avenueTower(b)))for(const lod of [0,1,2]){
+    const g=buildBuildings([b],height,lod,world.doors)
+    let rooms=0,other=0
+    g.traverse((m:{geometry?:{attributes:{aperture?:{array:Uint8Array}}}})=>{
+      const data=m.geometry?.attributes.aperture?.array
+      if(!data)return
+      for(let i=0;i<data.length;i+=12){
+        if(data[i]>1&&data[i+1]>0)rooms++
+        else other++
+      }
+    })
+    assert.ok(lod===2?rooms===0:rooms>12,b.id+' lod '+lod+' rooms '+rooms)
+    assert.ok(other>0)
+  }
+})

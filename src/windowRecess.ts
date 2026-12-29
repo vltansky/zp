@@ -10,14 +10,17 @@ export const recessedGlass=`
   vec2 pixel=fwidth(vMapUv)*4.;
   float sunReveal=1.;
   float revealDepth=mix(.155,.235,fract(roomCode.z*.713));
-  if(roomCode.w>.5){
+  // Custom frames already have shallow stone surrounds. Trace only the
+  // glass setback there, leaving the measured wall and jambs in place.
+  float setback=roomCode.w>.5?revealDepth:.085;
+  if(roomCode.x>0.){
     vec3 view=cameraPosition-sitePos;
     float reach=1.-smoothstep(68.,148.,length(view));
     vec3 face=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
     vec3 right=vec3(face.z,0.,-face.x);
     vec2 slope=-vec2(dot(view,right),view.y)/max(.05,dot(view,face));
     vec2 dim=.025*roomCode.xy;
-    float depth=revealDepth*reach;
+    float depth=setback*reach;
     vec2 start=(fract(vMapUv*4.)-.01)/.98;
     vec2 shift=slope*depth/dim;
     vec2 end=start+shift;
@@ -47,7 +50,7 @@ export const recessedGlass=`
     float facing=dot(key,face),near=1.-smoothstep(100.,185.,length(cameraPosition-sitePos));
     if(facing>.02&&near>0.){
       vec2 dim=.025*roomCode.xy;
-      vec2 at=(fract(glassUv*4.)-.01)/.98*dim+vec2(dot(key,vec3(face.z,0.,-face.x)),key.y)/facing*(roomCode.w>.5?revealDepth:.1);
+      vec2 at=(fract(glassUv*4.)-.01)/.98*dim+vec2(dot(key,vec3(face.z,0.,-face.x)),key.y)/facing*setback;
       vec2 soft=vec2(.012)+pixel*dim;
       vec2 lit=smoothstep(-soft,soft,min(at,dim-at));
       sunReveal=mix(1.,lit.x*lit.y,near*paneCoverage);
