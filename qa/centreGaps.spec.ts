@@ -4,7 +4,7 @@ import {distance,inArea,isDrive,isRail,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {carBlocked} from '../src/parking.ts'
 import {curbTrade} from '../src/curbPlan.ts'
-import {boards,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
+import {boards,centreBarriers,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
   tallWingId,toyCars,toyTent} from '../src/centre/plan.ts'
 import {banners,beds,buses,dealerId,fuelShopId,priceBoards,ruinWalls} from '../src/centre/worksPlan.ts'
 import type {Point} from '../src/types.ts'
@@ -37,6 +37,32 @@ test('both markets trade, and every seller has a table and room to stand',()=>{
   const at=(p:Point)=>curbTrade(world,world.near(...p)).stalls.some(s=>distance([s.x,s.z],p)<.01)
   assert.deepEqual(flowerStalls.filter(([s,t])=>!at(market(s,t))),[])
   assert.deepEqual(fairStalls.filter(({s,t})=>!at(fair(s,t))).length,0)
+})
+
+test('weekend market tents and vendors leave the mapped footways open',()=>{
+  const clear=([x,z]:Point,r:number)=>{
+    for(const e of world.near(x,z).edges){
+      if(e.r.type!=='footway'||e.r.bridge)continue
+      assert.ok(distance([x,z],nearest(x,z,e.a,e.b))>=e.r.w/2+r,`market at ${x},${z} on walk ${e.r.id}`)
+    }
+  }
+  assert.equal(fairStalls.length,26)
+  const tents=fairStalls.filter(f=>f.tent).map(f=>fair(f.s,f.t))
+  assert.equal(tents.length,8)
+  let posts=0
+  centreBarriers(world.city,(a,b,r)=>{
+    if(distance(a,b)>0||!tents.some(p=>distance(a,p)<2))return
+    clear(a,r)
+    posts++
+  })
+  assert.equal(posts,4*tents.length)
+  for(const {s,t} of fairStalls){
+    const p=fair(s,t)
+    clear(p,.78) // the table extends .42 m to each side with a .36 m collision radius
+    const vendor=curbTrade(world,world.near(...p)).posts.find(({stall})=>stall&&distance([stall.x,stall.z],p)<.01)
+    assert.ok(vendor)
+    clear([vendor.x,vendor.z],.31)
+  }
 })
 
 test('the weekend market keeps both footways at the circus end clear of parked cars',()=>{
