@@ -184,6 +184,9 @@ function verge(){
 const tufts=verge()
 export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vector3[],plan=streetPlan(w,c,lod),batch=new Batch(w.height)) {
   const near=lod===0,fluff=poplarPlan(c,near)
+  // Distant pages (>168 m) are too far for ground contact decals to read;
+  // gating off ao shadows avoids an extra transparent draw call per page.
+  if(lod===2)batch.shadow=()=>{}
   const x0=c.i*size,z0=c.j*size
   const rnd=random(key(c.i,c.j)),inside=(x:number,z:number)=>x>=x0&&x<x0+size&&z>=z0&&z<z0+size
   const avoid=(x:number,z:number,margin:number)=>w.city.places.some(p=>distance([x,z],nearest(x,z,p.p,p.target))<margin)
@@ -525,11 +528,13 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
   }
-  if(courtyard)for(const [i,[x,z]] of islandSeats.entries()){
-    if(inside(x,z)&&!w.wall(x,z,1.2)&&c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.15))
-      bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
+  if(lod<2){
+    if(courtyard)for(const [i,[x,z]] of islandSeats.entries()){
+      if(inside(x,z)&&!w.wall(x,z,1.2)&&c.edges.every(e=>distance([x,z],nearest(x,z,e.a,e.b))>e.r.w/2+1.15))
+        bench(x,z,-.676+(i%2)*Math.PI,{seats:3,backrest:true},510+i)
+    }
+    for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   }
-  for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   pintaGarden(batch,w,lod,inside,bench,tree)
   drawZlataYard(batch,w,lod,inside,bench,tree)
   drawLobanovCourtyards(batch,w,lod,inside)

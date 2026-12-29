@@ -641,9 +641,10 @@ export class Traffic {
     return this.touches(c,p)&&(p.x-body.x)**2+(p.z-body.z)**2>(p.x-c.x)**2+(p.z-c.z)**2&&this.room(body)
   }
   private room(c:Body,solid=true){
-    for(const d of anchors(c)){
-      const x=c.x+c.u*d,z=c.z+c.v*d
-      if(this.blocked(x,z,radius(c)-.05)||solid&&this.world.wall(x,z,radius(c)-.05)||this.world.wet(x,z))return false
+    const pts=anchors(c),r=radius(c)-.05
+    for(let i=0;i<pts.length;i++){
+      const d=pts[i],x=c.x+c.u*d,z=c.z+c.v*d
+      if(this.blocked(x,z,r)||solid&&this.world.wall(x,z,r)||this.world.wet(x,z))return false
     }
     return true
   }

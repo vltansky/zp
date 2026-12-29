@@ -23,13 +23,14 @@ Run from the repository root after `pnpm build`. Save each report outside dist b
    ```
    Verifies every `.anisotropy =` clamps to `device.anisotropy`, no new `onBeforeCompile` hook omits `customProgramCacheKey`, `textureCache.ts` hashes long standalone `data:` URIs, and baked `World.build()` frees dead one-shot fields without mutating caller input.
 
-2. **Guard rails (run locally before every push, CI does not — deterministic held clock):**
+2. **Guard rails & 60 FPS retina feedback loop (run locally before every merge/push — CI does not):**
    ```bash
    pnpm guard                        # full files + phone + day + dark
    pnpm guard phone                  # quick phone-only check (~15 s)
    pnpm qa:baseline guard -- phone      # compare against origin/main
+   pnpm perf:retina -- --check       # 60 FPS smoothness contract on 1440x900@2x (med/high, static + drive)
    ```
-   See [docs/guard.md](../../docs/guard.md) for `--update --reason "..."` when locking in gains.
+   Target: locked **60 FPS** (`cpuP95 < 10–12 ms`, `dtP95 ≤ 17.5–19 ms`). `--check` enforces `fps >= 55`, `dtP95 <= 19 ms` (static) / `<= 20 ms` (driving), `cpuP95 <= 12.5 ms` (static) / `<= 14.5 ms` (driving), and zero page/console errors, exiting `1` on any violation. `--retina` measures real rAF pacing without `gl.readPixels` stalls (pass `--gpu-sync` only when you explicitly want synchronous GPU readback). Run both `pnpm guard` and `pnpm perf:retina -- --check` before merging or pushing performance-sensitive or heavy scene changes. See [docs/guard.md](../../docs/guard.md) for `--update --reason "..."` when locking in gains.
 
 3. **Subsystem breakdown (deterministic held clock — draws, shaders, VRAM, LODs, resize warnings):**
    ```bash
@@ -75,7 +76,7 @@ History of `zp` (`49c45b3c`, `ab8e97a1`, `ee6c02c9`, `bfc25153`, `5f376659`, `aa
 
 ## Workflow per optimization batch
 
-1. Capture baseline with `pnpm guard` and `pnpm perf:audit` (plus `pnpm perf:mobile --throttle --cpu` for mobile boot/drive changes).
+1. Capture baseline with `pnpm guard`, `pnpm perf:retina -- --check`, and `pnpm perf:audit` (plus `pnpm perf:mobile --throttle --cpu` for mobile boot/drive changes).
 2. Implement one focused batch; keep diffs disjoint when orchestrating parallel subagents.
 3. Follow [zp-verify](../zp-verify/SKILL.md) for the full local checks, affected scripts and baseline diagnosis. Pass the guard part after `--`.
-4. Re-measure **Before** and **After**. Drop your own unverified changes and report trade-offs. Respect local-only scope and [publication rules](../../AGENTS.md#отправка).
+4. Re-measure **Before** and **After** with `pnpm guard` and `pnpm perf:retina -- --check`. Drop your own unverified changes and report trade-offs. Respect local-only scope and [publication rules](../../AGENTS.md#отправка).

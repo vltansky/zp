@@ -75,7 +75,7 @@ const wetStone=new T.MeshStandardMaterial({roughness:.42,metalness:.04})
 const water=new T.MeshStandardMaterial({roughness:.13,metalness:.17})
 const up=new T.Vector3(0,1,0)
 type Stamp=[T.Matrix4,T.Color]
-const siteCell=128,siteSplit=8000,coalesceCell=128,coalesceTriLimit=8000
+const siteCell=128,siteSplit=16000,coalesceCell=128,coalesceTriLimit=8000
 const frame=(x:number,y:number,z:number,yaw=0)=>new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z)
 
 // Frozen landmark subtrees never move; skip Three's per-pass child recursion
@@ -184,7 +184,7 @@ export class Site {
         // Drop small parts once they shrink below about two pixels. The
         // largest instance sets the range; Three's LOD switches by distance.
         const {center,radius}=mesh.boundingSphere!
-        const reach=Math.min(this.range,Math.max(90,size*700))+radius
+        const reach=Math.min(this.range,size<1.2?Math.max(70,size*550):Math.max(90,size*700))+radius
         if(reach>1200)out.add(mesh)
         else{
           const lod=new T.LOD()

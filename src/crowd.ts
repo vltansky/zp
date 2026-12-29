@@ -336,6 +336,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const real=realPeople(group,m=>animated(m,texture,false))
   // Who was drawn as which body while in view. Nobody changes close by.
   const known=new WeakMap<FootTraffic['people'][number],number>()
+  // Cached ground grade per walker: skips 5-point terrain probes when stationary
+  // or between 0.5 m steps past farWalker.
+  const graded=new WeakMap<FootTraffic['people'][number],{x:number;z:number;wy:number;h:number;tall:number;breadth:number;dy:number;gx:number;gy:number}>()
   // All crowd children are identity InstancedMeshes; transforms live in instanceMatrix.
   group.matrixAutoUpdate=false
   group.matrixWorldAutoUpdate=false
@@ -361,7 +364,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     background.start()
     real.start()
     let drawn=0
-    for(const w of flow.cast.length?[...flow.cast,...flow.people]:flow.people){
+    const cast=flow.cast,people=flow.people,total=cast.length+people.length
+    for(let wi=0;wi<total;wi++){
+      const w=wi<cast.length?cast[wi]:people[wi-cast.length]
       sphere.center.set(w.x,w.y+.9,w.z)
       const distance=sphere.center.distanceTo(cam.position)
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
@@ -383,7 +388,19 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       grade.set(0,0)
       // Stairs, seats and vehicles already have authored support heights.
       if(!w.edge.crossing&&!w.ride&&!w.seated){
-        walkGrade(grade,mat,flow.ground,height)
+        const cached=graded.get(w)
+        if(cached&&cached.tall===tall&&cached.breadth===breadth&&(
+          cached.x===w.x&&cached.z===w.z&&cached.wy===w.y&&cached.h===w.heading||
+          distance>farWalker&&(w.x-cached.x)**2+(w.z-cached.z)**2<.25&&Math.abs(w.heading-cached.h)<.15
+        )){
+          mat.elements[13]=w.y+cached.dy
+          grade.set(cached.gx,cached.gy)
+        }else{
+          walkGrade(grade,mat,flow.ground,height)
+          const dy=mat.elements[13]-w.y
+          if(cached){cached.x=w.x;cached.z=w.z;cached.wy=w.y;cached.h=w.heading;cached.tall=tall;cached.breadth=breadth;cached.dy=dy;cached.gx=grade.x;cached.gy=grade.y}
+          else graded.set(w,{x:w.x,z:w.z,wy:w.y,h:w.heading,tall,breadth,dy,gx:grade.x,gy:grade.y})
+        }
       }
       support.copy(mat)
       support.elements[1]+=grade.x*tall

@@ -2,7 +2,7 @@
 // and records draw calls, triangles, scene size, shadow casters and the
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
-//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina]
+//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina] [--check] [--gpu-sync]
 import {launch,settle} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -10,6 +10,8 @@ const args=process.argv.slice(2)
 const label=args[0]&&!args[0].startsWith('--')?args[0]:'run'
 const opt=name=>{const i=args.indexOf('--'+name);return i<0?undefined:args[i+1]}
 const retina=args.includes('--retina')
+const check=args.includes('--check')
+const gpuSync=args.includes('--gpu-sync')
 const frames=Number(opt('frames')??(retina?60:16))
 const out=opt('out')??'/workspace/zp-shots/perf'
 const shots=opt('shots')
@@ -52,16 +54,17 @@ const backend=native?[]:['--use-angle=swiftshader']
 // launch() allows software fallback without forcing Chrome to use it.
 const browser=await launch({args:[...backend,'--enable-precise-memory-info']})
 const errors=[]
-const report={label,...(retina?{retina:true,viewport:{width:1440,height:900,deviceScaleFactor:2}}:{}),taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
+const report={label,...(retina?{retina:true,gpuSync,viewport:{width:1440,height:900,deviceScaleFactor:2}}:{}),taa,sha256,frames,backend:backend.length?"swiftshader":"default",date:new Date().toISOString(),views:[]}
 try{
   const page=await browser.newPage(retina?{deviceScaleFactor:2,viewport:{width:1440,height:900}}:{deviceScaleFactor:1,viewport:{width:1280,height:800}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-  // Time every animation callback. The game has a single rAF loop.
-  // Time every animation callback (the game has a single rAF loop). After the
-  // callback a 1 px readPixels waits for the GPU process, which separates
-  // main-thread JS from rasterisation cost in SwiftShader.
-  await page.addInitScript(()=>{
+  // Time every animation callback (the game has a single rAF loop).
+  // In non-retina mode (or with --gpu-sync), a 1 px readPixels waits for the
+  // GPU process to separate main-thread JS from SwiftShader rasterisation.
+  // In --retina mode without --gpu-sync, skip readPixels so macOS ANGLE Metal
+  // does not stall the GPU pipeline and halve real rAF pacing.
+  await page.addInitScript(syncGpu=>{
     // Save raw rAF before wrapping so frame-waiting loops never double-wrap rAF.
     const raf=window.requestAnimationFrame.bind(window)
     window.__rawRaf=raf
@@ -81,16 +84,20 @@ try{
         const b=performance.now()
         if(!perf.first&&window.sim)perf.first={start:Math.round(a),ms:Math.round(b-a)}
         if(perf.on){
-          const gl=sim.renderer.getContext()
-          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
-          // Timestamp completed frames so a stalled readback is counted
-          // in its own frame, including the last one in a short sample.
-          const ts=performance.now(),info=sim.renderer.info.render
-          perf.rows.push({ts,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu:ts-b,calls:info.calls+perf.ext.calls,tris:info.triangles+perf.ext.tris})
+          let gpu=0,ts=a
+          if(syncGpu){
+            const gl=sim.renderer.getContext()
+            gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)
+            // Timestamp completed frames so a stalled readback is counted
+            // in its own frame, including the last one in a short sample.
+            ts=performance.now();gpu=ts-b
+          }
+          const info=sim.renderer.info.render
+          perf.rows.push({ts,cb:b-a,render:perf.acc,shadow:perf.sacc,gpu,calls:info.calls+perf.ext.calls,tris:info.triangles+perf.ext.tris})
         }
       }
     })
-  })
+  },!retina||gpuSync)
   const t0=Date.now()
   await page.goto('file://'+html+(frozen?'?qa&reference':'?qa')+(taa?'&taa':''),{waitUntil:'load',timeout:300000})
   const loaded=Date.now()-t0
@@ -135,9 +142,10 @@ try{
   })
   const cdp=await page.context().newCDPSession(page)
   for(const v of views){
-    await page.evaluate(v=>{
+    await page.evaluate(([v,isRetina])=>{
       const {player,sky,world,city,jump}=sim
       sky.hour=14;sky.weather='Clear';sky.quality=v.quality??1;sky.set()
+      if(isRetina)sim.resize?.()
       if(v.place){
         const pl=city.places.find(p=>p.id===v.place)
         if(!pl)throw Error('Unknown place: '+v.place)
@@ -150,7 +158,7 @@ try{
       }
       document.body.classList.add('clean')
       sim.district.update(player.x,player.z,player.yaw,sky.quality);sim.district.load(Infinity)
-    },v)
+    },[v,retina])
     // A courtyard can refresh three fixed probes before the six street faces.
     await settle(page,{frames:5,glazing:true,timeout:600000})
     if(profile===v.id)await cdp.send('Profiler.enable'),await cdp.send('Profiler.setSamplingInterval',{interval:200}),await cdp.send('Profiler.start')
@@ -220,13 +228,14 @@ try{
     const intervals=sample.slice(1).map((r,i)=>r.ts-sample[i].ts)
     const dtAvg=stat(intervals).avg
     const row=retina?{
-      id:v.id,note:v.note,quality:v.quality,
+      id:v.id,note:v.note,quality:v.quality,drive:!!v.drive,
       fps:dtAvg>0?+(1000/dtAvg).toFixed(1):0,
       dtP50:pct(intervals,.5),
       dtP95:pct(intervals,.95),
       dtMax:intervals.length?+Math.max(...intervals).toFixed(2):0,
       cpuAvg:col('cb').avg,
-      gpuAvg:col('gpu').avg,
+      cpuP95:col('cb').p95,
+      ...(gpuSync?{gpuAvg:col('gpu').avg}:{}),
       calls:Math.round(col('calls').avg),
       trisK:+(col('tris').avg/1000).toFixed(1),
       pages:scene.pages,
@@ -303,16 +312,43 @@ try{
 }finally{await browser.close()}
 report.errors=errors
 const outFile=retina?`${out}/${label}-retina.json`:`${out}/${label}.json`
+let checkSummary=null
+if(retina&&check){
+  const views=report.views.map(r=>{
+    const dtLimit=r.drive?20:19,cpuLimit=r.drive?14.5:12.5
+    const reasons=[]
+    if(r.fps<55)reasons.push(`fps ${r.fps} < 55`)
+    if(r.dtP95>dtLimit)reasons.push(`dtP95 ${r.dtP95} > ${dtLimit}`)
+    if(r.cpuP95>cpuLimit)reasons.push(`cpuP95 ${r.cpuP95} > ${cpuLimit}`)
+    return {id:r.id,status:reasons.length?'FAIL':'PASS',details:reasons.join('; ')||'ok'}
+  })
+  const failed=views.filter(c=>c.status==='FAIL').length
+  const passed=views.length-failed
+  const ok=failed===0&&errors.length===0
+  checkSummary={ok,passed,failed,errors:errors.length,views}
+  report.check=checkSummary
+}
 await writeFile(outFile,JSON.stringify(report,null,2))
 if(retina){
-  const cols=['id','fps','dtP50','dtP95','dtMax','cpuAvg','gpuAvg','calls','trisK','pages','geoms','tex','heapMB']
+  const cols=['id','fps','dtP50','dtP95','dtMax','cpuAvg','cpuP95',...(gpuSync?['gpuAvg']:[]),'calls','trisK','pages','geoms','tex','heapMB']
   const fmt=(r,c)=>r[c]==null?'-':String(r[c])
   const widths=cols.map(c=>Math.max(c.length,...report.views.map(r=>fmt(r,c).length)))
   const line=vals=>vals.map((v,i)=>i===0?v.padEnd(widths[i]):v.padStart(widths[i])).join('  ')
-  console.log(`\n${label} (retina 1440x900@2x) ${sha256} startup ${JSON.stringify(report.startup)}`)
+  console.log(`\n${label} (retina 1440x900@2x${gpuSync?', gpu-sync':''}) ${sha256} startup ${JSON.stringify(report.startup)}`)
   console.log(line(cols))
   console.log(widths.map(w=>'-'.repeat(w)).join('  '))
   for(const r of report.views)console.log(line(cols.map(c=>fmt(r,c))))
+  if(checkSummary){
+    const cCols=['id','status','details']
+    const cWidths=cCols.map(c=>Math.max(c.length,...checkSummary.views.map(r=>r[c].length)))
+    const cLine=vals=>vals.map((v,i)=>v.padEnd(cWidths[i])).join('  ')
+    console.log('\n60 FPS smoothness contract:')
+    console.log(cLine(cCols))
+    console.log(cWidths.map(w=>'-'.repeat(w)).join('  '))
+    for(const r of checkSummary.views)console.log(cLine(cCols.map(c=>r[c])))
+    console.log(`\nCHECK ${checkSummary.ok?'PASS':'FAIL'} (${checkSummary.passed}/${checkSummary.views.length} views passed, ${checkSummary.errors} errors)`)
+    if(!checkSummary.ok)process.exitCode=1
+  }
 }else{
   const cols=['id','calls','triangles','geometries','textures','programs','meshes','visibleCasters','nearRefresh','farRefresh','frame','gpu','cpu','update','render','shadow','heapMB']
   for(const r of report.views){r.nearRefresh=r.refresh?.near;r.farRefresh=r.refresh?.far}

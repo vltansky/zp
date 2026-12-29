@@ -103,10 +103,12 @@ export class FootTraffic{
   }
   private clear(x:number,z:number,who?:Person,edge=who?.edge){
     const step=edge?.crossing?.sample(x,z)
-    const floor=step?.y
-    for(const w of this.people){
-      const dx=x-w.x,dz=z-w.z
-      if(dx*dx+dz*dz<.83**2&&w!==who&&
+    const floor=step?.y,people=this.people
+    for(let i=0,n=people.length;i<n;i++){
+      const w=people[i],dx=x-w.x,dx2=dx*dx
+      if(dx2>=.6889)continue
+      const dz=z-w.z
+      if(dx2+dz*dz<.6889&&w!==who&&
         (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85))return false
     }
     // The mapped entrance occupies a solid surface footprint. Its
@@ -317,10 +319,12 @@ export class FootTraffic{
   }
   obstacle(x:number,z:number,r:number,y?:number){
     // Every car asks this several times per step. Reject by plain distance.
-    const reach=(r+.31)**2
-    for(const w of this.people){
-      const dx=w.x-x,dz=w.z-z
-      if(dx*dx+dz*dz<reach&&w.ride?.phase!=='aboard'&&
+    const reach=(r+.31)**2,people=this.people
+    for(let i=0,n=people.length;i<n;i++){
+      const w=people[i],dx=w.x-x,dx2=dx*dx
+      if(dx2>=reach)continue
+      const dz=w.z-z
+      if(dx2+dz*dz<reach&&w.ride?.phase!=='aboard'&&
         (y===undefined?!w.edge.crossing||this.world.height(x,z)-w.y<1.85:Math.abs(y-w.y)<1.85))return true
     }
     return false
