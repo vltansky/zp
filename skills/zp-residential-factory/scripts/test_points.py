@@ -81,3 +81,47 @@ class Ordered(unittest.TestCase):
             self.assertEqual(len(rows), len(xs))
             for r in rows:
                 self.assertEqual((r["status"], r["error_m"], r["equal_m"]), (status, "", ""))
+
+
+class MarkerMap(unittest.TestCase):
+    @staticmethod
+    def way(key, x):
+        geometry = [dict(lon=35.11 + (x + dx)/74800, lat=47.85 - dz/111180)
+                    for dx, dz in [(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)]]
+        return dict(type="way", id=key, tags={"building": "yes"}, geometry=geometry)
+
+    def test_preserves_missing_and_unlisted_competitors(self):
+        from collections import defaultdict
+        from sightlines import cells, map_walls, marker_edges
+
+        part = dict(self.way(3, 11), tags={"building:part": "yes"})
+        snapshot = dict(elements=[self.way(1, 0), self.way(2, 13), part])
+        buildings, rings = map_walls(snapshot, [1, 3])
+        self.assertEqual(set(rings), {1, 3})
+        self.assertEqual(len(rings[1]), 4)
+        self.assertIsNone(rings[3])
+        grid = defaultdict(dict)
+        for b in buildings:
+            for cell in cells(b["p"]):
+                grid[cell][b["id"]] = b
+        obs = [dict(way=i, reference="a", lon=35.11+12/74800, lat=47.85-5/111180)
+               for i in [1, 3]]
+        a, b = marker_edges(obs, rings, grid)
+        self.assertEqual((a["status"], a["nearest"], a["distance_m"]), ("other", 2, 1))
+        self.assertEqual(b, dict(way=3, reference="a", status="missing target"))
+
+    def test_rejects_partial_ambiguous_or_invalid_exports(self):
+        from sightlines import map_walls
+
+        way = self.way(1, 0)
+        points = way["geometry"]
+        for snapshot in [dict(elements=[]), dict(elements=[way], remark="timeout"),
+                         dict(elements=[way, way]), dict(elements=[dict(way, type="relation")]),
+                         dict(elements=[dict(way, nodes=[1, 2, 3, 4, 5])])]:
+            with self.assertRaises(ValueError):
+                map_walls(snapshot, [1])
+        for geom in [None, [None], points[:-1], [points[0]]*4,
+                     [points[0], dict(lon=0, lat=0)]+points[2:],
+                     [dict(lon=0, lat=float("nan"))]+points[1:]]:
+            with self.assertRaises(ValueError):
+                map_walls(dict(elements=[dict(way, geometry=geom)]), [1])

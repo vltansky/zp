@@ -417,6 +417,19 @@ clockwise from north, in [0, 360), when the source gives an outward bearing.
 Preserve marker labels and the shared source ID separately. Repeating a
 card against both wings does not provide independent observations.
 
+For a map-date check, repeat the identical points with
+`sightlines.py RUN OLD.csv --markers POINTS.csv --marker-map MAP.json`.
+Supply a local, dated Overpass JSON export of closed building ways with
+`out geom` or `out meta geom`. Include competing buildings around every
+point. Record the query, coverage, date and OpenStreetMap attribution
+alongside the results. This mode skips ways without a building tag,
+including standalone parts, and does not resolve multipolygon relations.
+Do not combine it with `--rendered`. A target ID outside the snapshot
+gets `missing target`, even if another ID covers the same site. Join by
+way and reference, never by edge index. Review changed assignments, ties
+and missing competitors separately. Replaying a modern marker against a
+dated polygon does not date the marker or independently verify a door.
+
 `target_wall_m` measures the nearest outline edge even for an interior
 point. The other fields compare boundaries of all World outlines within
 15 m. `remote` means no candidate within that radius. For a unique closest

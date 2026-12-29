@@ -99,6 +99,51 @@ MARKER_FIELDS = (
 )
 
 
+def map_walls(snapshot, inventory):
+    """Read closed building ways from a local Overpass out geom response."""
+    if snapshot.get("remark"):
+        raise ValueError("Incomplete Overpass response")
+    buildings = []
+    rings = dict.fromkeys(inventory)
+    seen = set()
+    for way in snapshot["elements"]:
+        if way["type"] != "way":
+            raise ValueError("Expected a ways-only snapshot")
+        if way.get("tags", {}).get("building") in (None, "", "no"):
+            continue
+        key = way["id"]
+        if type(key) is not int or key in seen:
+            raise ValueError(f"Invalid or repeated building way: {key}")
+        seen.add(key)
+        geometry = way.get("geometry")
+        if not geometry or None in geometry:
+            raise ValueError(f"Missing geometry for {key}")
+        points = []
+        for node in geometry:
+            lon, lat = node["lon"], node["lat"]
+            if not -180 <= lon <= 180 or not -90 <= lat <= 90:
+                raise ValueError(f"Invalid coordinates for {key}")
+            points.append(((lon - 35.11) * 74800, (47.85 - lat) * 111180))
+        if len(points) < 4 or points[0] != points[-1]:
+            raise ValueError(f"Expected closed building way: {key}")
+        nodes = way.get("nodes")
+        if nodes is not None and (len(nodes) != len(points) or nodes[0] != nodes[-1]):
+            raise ValueError(f"Open or truncated building way: {key}")
+        points.pop()
+        # Reject global or discontinuous boxes before indexing a local building.
+        xs, zs = zip(*points)
+        if (max(xs) - min(xs) > 10000 or max(zs) - min(zs) > 10000):
+            raise ValueError(f"Expected a local building footprint: {key}")
+        if not any(boundary(points)):
+            raise ValueError(f"Degenerate building way: {key}")
+        buildings.append(dict(id=key, p=points))
+        if key in rings:
+            rings[key] = points
+    if not buildings:
+        raise ValueError("No building ways in snapshot")
+    return buildings, rings
+
+
 def marker_edges(observations, rings, grid):
     """Compare a routing point with walls on all nearby outlines, including other wings."""
     radius = 15
@@ -106,6 +151,9 @@ def marker_edges(observations, rings, grid):
         azimuth = row.get("azimuth", "").strip()
         if azimuth and not 0 <= float(azimuth) < 360:
             raise ValueError(f"Invalid marker azimuth: {way} {ref}")
+        if rings[way] is None:
+            yield dict(way=way, reference=ref, status="missing target")
+            continue
         target = min((project(x, z, e)[0] for e in boundary(rings[way])), default=math.inf)
         if not math.isfinite(target):
             raise ValueError(f"Degenerate target: {way}")
@@ -626,7 +674,11 @@ def main():
                         help="Check 81 pose variants at 100 samples each for --photos")
     parser.add_argument("--angular", action="store_true",
                         help="Use constant degrees per column on upright panoramic previews")
+    parser.add_argument("--marker-map", type=Path,
+                        help="Compare --markers with a local Overpass building way snapshot")
     args = parser.parse_args()
+    if args.marker_map and (not args.markers or args.rendered):
+        parser.error("--marker-map requires --markers and excludes --rendered")
     if args.angular and not (args.photos or args.context or args.marks or args.project or args.pixels):
         parser.error("--angular requires a camera mode")
     if args.neighbours and not (args.rendered and args.photos):
@@ -653,7 +705,9 @@ def main():
             parser.error("--clearance requires an audit with --openings")
     if (args.run / "yards.csv").exists() or (args.run / "slabs.csv").exists():
         command.append("--yards")
-    if args.rendered:
+    if args.marker_map:
+        buildings, rings = map_walls(json.loads(args.marker_map.read_text()), ids.values())
+    elif args.rendered:
         snapshot = args.run / "context.json"
         if not snapshot.exists():
             parser.error("--rendered requires an audit with --context")
@@ -665,7 +719,7 @@ def main():
     for index, b in enumerate(buildings):
         for cell in cells(b["p"]):
             grid[cell][index] = b
-    if (check_joints or observations) and not args.rendered:
+    if (check_joints or observations) and not (args.rendered or args.marker_map):
         rings = {b["id"]: b["p"] for b in model}
         matched = [b for b in buildings if b["id"] in rings]
         if Counter(b["id"] for b in matched) != Counter(rings.keys()):
