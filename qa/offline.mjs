@@ -56,10 +56,12 @@ try{
   await tap('#music')
   assert.equal(await text('#radioStatus'),'Увімкнути радіо')
   await tap('#music')
+  // An upright phone goes from one section to another through the list.
+  if(await page.locator('#menuBack').isVisible())await tap('#menuBack')
   await tap('#tab-settings')
   await tap('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
-  await tap('#resume')
+  await tap('#closeMenu')
   Object.assign(result,await page.evaluate(()=>({
     offline:!navigator.onLine,coarsePointer:matchMedia('(pointer:coarse)').matches,
     controls:Array.from(document.querySelectorAll('#pad button,#base')).filter(b=>{

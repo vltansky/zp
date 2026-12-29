@@ -19,10 +19,7 @@ test('world, places and transport are top-level tabs, not settings',()=>{
   assert.equal(new Set(tabs.map(t=>t.label)).size,tabs.length)
 })
 
-test('phone tiles have a caption that fits, and touch help covers every way to move',()=>{
-  // Налаштування is the longest word a quarter of a 320 px screen can hold.
-  for(const t of tabs)assert.ok(t.short.length<=12&&!t.short.includes(' '),t.short)
-  assert.equal(new Set(tabs.map(t=>t.short)).size,tabs.length)
+test('touch help covers every way to move',()=>{
   const help=gestures.map(g=>g.join(' ')).join(' ')
   for(const word of ['джойстик','озирайтеся','Нітро','«Транспорт і камера»','гелікоптер'])assert.ok(help.includes(word),word)
 })

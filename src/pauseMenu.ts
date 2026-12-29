@@ -1,12 +1,11 @@
 // The pause menu groups controls by purpose. Settings keeps only technical
-// preferences. Weather, places and vehicles each have their own tab. Phones
-// caption the tiles with `short`, the label stays the accessible name.
+// preferences. Weather, places and vehicles each have their own tab.
 export const tabs=[
-  {id:'world',icon:'sun',label:'Погода і час',short:'Погода'},
-  {id:'places',icon:'map',label:'Місця',short:'Місця'},
-  {id:'transport',icon:'car',label:'Транспорт і камера',short:'Транспорт'},
-  {id:'controls',icon:'keys',label:'Керування',short:'Керування'},
-  {id:'settings',icon:'settings',label:'Налаштування',short:'Налаштування'}
+  {id:'world',icon:'sun',label:'Погода і час'},
+  {id:'places',icon:'map',label:'Місця'},
+  {id:'transport',icon:'car',label:'Транспорт і камера'},
+  {id:'controls',icon:'keys',label:'Керування'},
+  {id:'settings',icon:'settings',label:'Налаштування'}
 ] as const
 export type Tab=typeof tabs[number]['id']
 

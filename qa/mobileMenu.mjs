@@ -45,10 +45,11 @@ const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
   const safe={l:left,t:top,r:innerWidth-right,b:innerHeight-bottom}
   const box=e=>e.getBoundingClientRect(),found=[]
   const inside=(b,o)=>b.left>=o.l-.5&&b.right<=o.r+.5&&b.top>=o.t-.5&&b.bottom<=o.b+.5
-  // Pinned controls stay in view whatever the section scrolls to.
-  for(const id of ['resume','closeMenu','chatMenu','gamesMenu','requestBtn'])
-    if(!inside(box(document.getElementById(id)),safe))found.push(id+' is cut off')
-  if(menu.querySelector('[role=tablist]').scrollWidth>innerWidth||panes.scrollWidth>panes.clientWidth)found.push('scrolls sideways')
+  // The way out stays in view whatever the section scrolls to.
+  const out=['menuBack','resume','closeMenu'].map(id=>document.getElementById(id)).filter(e=>e.checkVisibility())
+  if(!out.length)found.push('no way out')
+  for(const e of out)if(!inside(box(e),safe))found.push(e.id+' is cut off')
+  if(menu.scrollWidth>innerWidth||panes.scrollWidth>panes.clientWidth)found.push('scrolls sideways')
   const all=[...menu.querySelectorAll('button,select,input,label,.links a')].filter(e=>e.checkVisibility())
   for(const e of all){
     // A switch answers to its whole row.
@@ -62,15 +63,17 @@ const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
       if(!hit||!(e===hit||e.contains(hit)||hit.contains(e)&&hit.matches('label')))found.push(name(e)+' is covered by '+(hit?.id||hit?.className||hit?.tagName))
     }
   }
-  for(const e of menu.querySelectorAll('[role=tab]')){
-    e.scrollIntoView({block:'nearest'})
+  // Everything in the list of sections can be brought into view.
+  for(const e of menu.querySelectorAll('.rail :is(button,a)')){
+    if(!e.checkVisibility())continue
+    e.scrollIntoView({block:'center'})
     if(!inside(box(e),safe))found.push(name(e)+' cannot be reached')
   }
   // Tiles and rows never touch each other.
+  menu.scrollTop=menu.querySelector('.rail').scrollTop=0
   const pressable=all.filter(e=>e.matches('button')&&!panes.contains(e)).map(e=>{
-    // The sections of a very short screen scroll under their own edge.
-    const {left,right,top,bottom}=box(e),list=e.closest('[role=tablist]'),clip=list&&getComputedStyle(list).display!=='contents'?box(list):{top:-1e9,bottom:1e9}
-    return [name(e),{left,right,top:Math.max(top,clip.top),bottom:Math.min(bottom,clip.bottom)}]
+    const {left,right,top,bottom}=box(e)
+    return [name(e),{left,right,top,bottom}]
   })
   pressable.forEach(([a,x],i)=>{for(const [b,y] of pressable.slice(i+1))
     if(x.left<y.right-.5&&y.left<x.right-.5&&x.top<y.bottom-.5&&y.top<x.bottom-.5)found.push(a+' overlaps '+b)})
@@ -83,7 +86,7 @@ await withBrowser(async browser=>{
     html:viewportTag+'<canvas id="game"></canvas><div id="ui"></div>'})
   await page.addStyleTag({content:'#game{width:100vw;height:100dvh;background:linear-gradient(#8fb2cf,#8a9a8c 55%,#555)}'})
   const cdp=await page.context().newCDPSession(page)
-  const menu=page.locator('#settings'),open=()=>page.evaluate(()=>document.getElementById('settings').open)
+  const open=()=>page.evaluate(()=>document.getElementById('settings').open)
   const still=async()=>{
     // A press lingers after the finger lifts, and its transition starts a frame later.
     await page.waitForFunction(()=>!document.querySelector('#settings :active'))
@@ -95,8 +98,18 @@ await withBrowser(async browser=>{
     await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets})
     await page.locator('#menuBtn').tap()
     await still()
-    for(const tab of tabs){
+    const upright=size.height>size.width,back=page.locator('#menuBack')
+    // An upright phone goes through the list, on its side both are in view.
+    const section=async tab=>{
+      if(await back.isVisible())await back.tap()
       await page.locator('#tab-'+tab).tap()
+    }
+    assert.equal(await page.locator('#menuPlace').innerText()!=='',true)
+    assert.deepEqual(await faults(page,insets),[],name+' list')
+    await shot(page,dir,name+'-list')
+    for(const tab of tabs){
+      await section(tab)
+      assert.equal(await back.isVisible(),upright)
       assert.deepEqual(await page.locator('[role=tabpanel]').filter({visible:true}).evaluateAll(all=>all.map(e=>e.id)),['pane-'+tab])
       assert.equal(await page.locator('#tab-'+tab).getAttribute('aria-selected'),'true')
       await still()
@@ -105,7 +118,7 @@ await withBrowser(async browser=>{
     }
     // A section opens at its heading, even after a long one was scrolled.
     await page.evaluate(()=>{document.querySelector('.panes').scrollTop=400})
-    await page.locator('#tab-transport').tap()
+    await section('transport')
     assert.equal(await page.evaluate(()=>document.querySelector('.panes').scrollTop),0)
     await page.locator('#closeMenu').tap()
     assert.equal(await open(),false,name+' closes')
@@ -113,17 +126,20 @@ await withBrowser(async browser=>{
     await page.locator('#menuBtn').tap();await still()
     await page.locator('#resume').tap()
     assert.equal(await open(),false)
-    if(size.height>size.width){
+    if(upright){
+      // The phone's own Back returns to the list first, then to the city.
       await page.locator('#menuBtn').tap();await still()
-      const top=(await menu.boundingBox()).y
-      assert.ok(top>=44,'the city stays tappable above the sheet')
-      await page.touchscreen.tap(size.width/2,top/2)
-      assert.equal(await open(),false,'a tap above the sheet closes it')
+      await section('places')
+      const cancel=()=>page.evaluate(()=>document.getElementById('settings').dispatchEvent(new Event('cancel',{cancelable:true})))
+      await cancel()
+      assert.ok(await open()&&!await back.isVisible(),'Back leaves the section')
+      await cancel()
+      assert.equal(await open(),false,'Back leaves the menu')
     }
     // The windows opened from the menu.
     for(const [from,to] of [['openMap','places'],['openSearch','search'],['gamesMenu','gameDesk'],['requestBtn','changeRequest']]){
       await page.locator('#menuBtn').tap();await still()
-      if(from.startsWith('open'))await page.locator('#tab-places').tap()
+      if(from.startsWith('open'))await section('places')
       await page.locator('#'+from).tap()
       const dialog=page.locator('#'+to)
       await dialog.waitFor();await still()

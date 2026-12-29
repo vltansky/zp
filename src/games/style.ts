@@ -20,7 +20,7 @@ export const style=`
 #gameDesk li small{display:block;line-height:1.35}
 #gameDesk li button[aria-disabled=true]{cursor:default;color:var(--muted)}
 #gameDesk li button[aria-disabled=true]:hover{background:none}
-#gameDesk li .next{background:oklch(.34 .038 160)}
+#gameDesk li .next{background:oklch(.34 .045 81)}
 #gameDesk li .next .no{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 #gameDesk .album{padding:8px 22px 14px}
 #gameDesk .album li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;padding:8px 0}
@@ -44,7 +44,7 @@ export const style=`
 #gameDesk .big .on{animation:gameStar .42s cubic-bezier(.2,.8,.3,1.25) backwards;animation-delay:calc(var(--i)*.16s)}
 @keyframes gameStar{from{transform:scale(.2) rotate(-40deg);opacity:0}}
 #gameDesk footer{display:flex;flex-wrap:wrap;gap:9px;padding:13px 22px 16px;border-top:1px solid var(--line)}
-#gameDesk footer button{flex:1 1 140px;padding:0 16px;border-radius:9px;background:oklch(.29 .012 155);font-weight:560}
+#gameDesk footer button{flex:1 1 140px;padding:0 16px;border-radius:9px;background:oklch(.29 .008 265);font-weight:560}
 #gameDesk footer button:hover{filter:brightness(1.2)}
 #gameDesk footer .main{background:var(--accent);color:var(--bg)}
 #gameHud{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:min(500px,46vw);display:grid;gap:7px;padding:10px 12px 10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 12px #0005}
@@ -78,7 +78,7 @@ export const style=`
 .kiosk .guest{display:grid;justify-content:start;justify-items:start;align-content:start;gap:3px;min-height:84px;padding:9px 11px 13px;text-align:left;font-size:.84rem;line-height:1.25}
 .kiosk .guest em{color:var(--muted);font-style:normal;font-size:.76rem}
 .kiosk .guest:disabled{visibility:hidden}
-.kiosk .guest.can{border-color:var(--accent);background:oklch(.3 .045 160/.94)}
+.kiosk .guest.can{border-color:var(--accent);background:oklch(.3 .045 81/.94)}
 .kiosk .guest.late>i{background:oklch(.72 .17 40)}
 .kiosk .order{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .kiosk .order span{padding:1px 7px;border-radius:9px;background:oklch(.87 .13 83);color:#1d1607;font-weight:600;font-size:.78rem}
@@ -99,7 +99,7 @@ export const style=`
 .touchUi.operating:not(:has(.kiosk)) #gameHud{margin:0;max-width:min(400px,50vw)}
 @media(max-aspect-ratio:1/1){.touchUi.operating:not(:has(.kiosk)) #gameHud{max-width:none}}
 .touchUi #gameDesk footer button,.touchUi #gameDesk .taxiStart{min-height:44px}
-.touchUi #gameDesk .close{flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .02 160)}
+.touchUi #gameDesk .close{flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
 .touchUi #gameHud .clock{font-size:1.05rem}
 .touchUi #gameHud .quit{width:44px;height:44px;margin:-4px 0}
 .touchUi #gameTip{max-width:88vw;bottom:auto;top:calc(var(--pad) + 104px)}

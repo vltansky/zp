@@ -273,12 +273,13 @@ export class Controls{
     <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
     <aside><header><select id="mapGroup" aria-label="Категорія місць"><option value="main">Основні місця</option><option value="culture">Пам’ятки й розваги</option><option value="food">Кафе та їжа</option><option value="market">Ринки</option></select><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="followPeer" hidden>Слідувати за гравцем</button><button id="sharePin" hidden>Поділитися точкою</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
-    <dialog id="settings" class="pause" aria-label="Меню"><nav class="rail"><h2>Запоріжжя</h2>
+    <dialog id="settings" class="pause" aria-label="Меню"><button id="menuBack">${icon('back')}Меню</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
-    <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" data-short="'+t.short+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
-    <div class="extras"><button id="chatMenu" data-short="Чат" aria-label="Чат і гравці" hidden>${icon('chat')}<span>Чат і гравці</span></button>
-    <button id="gamesMenu" data-short="Перегони">${icon('star')}<span>Перегони й завдання</span><kbd>J</kbd></button>
-    <button id="requestBtn" data-short="Зміни" aria-label="Запросити зміни">${icon('pencil')}<span>Запросити зміни</span><kbd>I</kbd></button></div></nav>
+    <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
+    <button id="gamesMenu">${icon('star')}<span>Перегони й завдання</span><kbd>J</kbd></button>
+    <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>Чат і гравці</span></button>
+    <button id="requestBtn">${icon('pencil')}<span>Є ідея?</span><kbd>I</kbd></button></div>
+    <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
     <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div>
@@ -328,7 +329,7 @@ export class Controls{
     <label>Вібрація в заносах, при зіткненнях і на мостах<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <label>Мова<output>Українська</output></label>
     <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
-    <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></div>
+    </div>
     <button id="closeMenu" class="close touch" aria-label="Закрити меню">${icon('close')}</button></dialog>`
     const fluff=el<HTMLInputElement>('poplarFluff')
     try{this.poplarFluff=fluff.checked=localStorage.getItem('zp-poplar-fluff')!=='0'}catch{}
@@ -452,14 +453,23 @@ export class Controls{
     this.paused=menu.open
     const panes=[...settings.querySelectorAll<HTMLElement>('[role=tabpanel]')],tabList=[...settings.querySelectorAll<HTMLButtonElement>('[role=tab]')]
     let current:Tab='world'
-    const show=(tab:Tab)=>{
+    // An upright phone shows either the list or one section, `inside`.
+    const show=(tab:Tab,inside=true)=>{
       current=tab
+      settings.dataset.tab=tab
+      settings.classList.toggle('inside',inside)
       for(const b of tabList){const on=b.dataset.tab===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
       for(const pane of panes)pane.hidden=pane.id!=='pane-'+tab
       // Sections share one scroller, so each starts from its heading.
       settings.querySelector('.panes')!.scrollTop=0
     }
-    show('world')
+    show('world',false)
+    const upright=matchMedia('(orientation:portrait) and (max-width:720px)')
+    const home=()=>{show('world',false);settings.scrollTop=0}
+    el('menuBack').onclick=()=>{
+      const from=el('tab-'+current)
+      home();from.focus()
+    }
     for(const b of tabList){
       b.onclick=()=>show(b.dataset.tab as Tab)
       b.onkeydown=e=>{
@@ -472,6 +482,8 @@ export class Controls{
     const pause=(tab?:Tab)=>{
       if(settings.open&&tab&&tab!==current){show(tab);return}
       if(tab)show(tab)
+      else if(this.touch&&upright.matches)home()
+      el('menuPlace').textContent=el('name').textContent||'Запоріжжя'
       open(settings)
     }
     const resume=(lock:boolean)=>{
@@ -524,7 +536,12 @@ export class Controls{
     }
     el('find').onclick=el('openSearch').onclick=()=>open(search.dialog)
     el('resume').onclick=()=>resume(true)
-    settings.oncancel=e=>{e.preventDefault();resume(false)}
+    settings.oncancel=e=>{
+      e.preventDefault()
+      // The phone's own Back leaves a section before the menu.
+      if(this.touch&&upright.matches&&settings.classList.contains('inside'))home()
+      else resume(false)
+    }
     // Losing pointer lock during play usually means the player pressed Esc,
     // which the browser consumes. Pause instead of leaving a free cursor.
     document.addEventListener('pointerlockchange',()=>{
@@ -811,6 +828,8 @@ export class Controls{
       sky.set()
       time.valueAsNumber=sky.hour
       if(document.activeElement!==hour)hour.value=clock(sky.hour)
+      time.style.setProperty('--fill',sky.hour/+time.max*100+'%')
+      el('menuClock').textContent=clock(sky.hour)
       el('weatherClock').innerHTML=icon(sky.weather!=='Clear'?'cloud':sky.light<.1?'moon':'sun')+clock(sky.hour)
       for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.setAttribute('aria-pressed',String(b.dataset.weather===sky.weather))
     }

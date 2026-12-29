@@ -133,7 +133,7 @@ const memoryStyle=`
 .memoryBar div{display:flex;gap:8px}
 .memoryBar button{border-radius:8px;padding:0 12px;font-weight:600}
 #memoryVoice{background:var(--accent);color:var(--bg);flex:1}
-#memoryText{background:oklch(.30 .014 160);flex:.4}
+#memoryText{background:oklch(.30 .008 265);flex:.4}
 @media(max-width:390px){#places.memory #zoom button{width:36px}#places.memory #zoom #layer{width:auto;padding:0 8px}#memoryBack{padding:0 8px}}
 @media(max-width:355px){#places.memory #fit{display:none}.memoryJumps button{padding:0 4px}}
 @media(max-height:440px){.memoryBar{display:flex;width:auto;align-items:center;white-space:nowrap;gap:12px;padding:6px 10px;bottom:6px}.memoryBar strong{margin:0;font-size:.85rem}}

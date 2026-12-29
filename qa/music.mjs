@@ -37,7 +37,7 @@ await withBrowser(async browser=>{
   const music=page.locator('#musicSound')
   const toggle=async(control=mute)=>{
     await page.locator('#menuBtn').tap();await page.locator('#tab-settings').tap()
-    await control.tap();await page.locator('#resume').tap()
+    await control.tap();await page.locator('#closeMenu').tap()
   }
   await toggle()
   assert.equal(await page.evaluate(()=>window.tracks[1].muted),true)

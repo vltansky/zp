@@ -42,7 +42,7 @@ await withBrowser(async browser=>{
   await click('footer button')
   assert.equal(await page.inputValue('#nickname'),'Мрія')
   await page.fill('#nickname','Мрія 7')
-  await page.click('#resume')
+  await page.click('#closeMenu')
   assert.equal(await page.inputValue('#welcome input'),'Мрія 7')
   assert.equal(await page.evaluate(()=>uiTest.paused),true)
   await click('section button:not(.tourStart)')
