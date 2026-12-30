@@ -34,7 +34,7 @@ function parallel(e:Edge,o:Edge,p:Point,untagged=false){
 
 // Map Z increases southwards. Positive offsets are right of the exported
 // way. An explicit side tag takes precedence over the default cross-section.
-export function curbSides(e:Edge,p:Point,edges:Edge[]):[boolean,boolean]{
+export function curbSides(e:Edge,p:Point,edges:Edge[],purpose:'sidewalk'|'impact'='sidewalk'):[boolean,boolean]{
   const {sidewalk:s,w}=e.r
   let left=!s||s==='left'||s==='both',right=!s||s==='right'||s==='both'
   for(const o of edges){
@@ -44,7 +44,13 @@ export function curbSides(e:Edge,p:Point,edges:Edge[]):[boolean,boolean]{
     if(!s&&left&&e.r.oneway&&e.r.name&&o.r.oneway&&o.r.name===e.r.name&&o.r!==e.r
       &&(e.b[0]-e.a[0])*(o.b[0]-o.a[0])+(e.b[1]-e.a[1])*(o.b[1]-o.a[1])<0){
       const offset=parallel(e,o,p)
-      if(offset!==undefined&&offset<0&&-offset-(w+o.r.w)/2<7)left=false
+      if(offset!==undefined&&offset<0){
+        // Between two three-lane roads even a 9 m strip can be a
+        // planted divider. Never infer across the 20 m edge index halo.
+        const gap=-offset-(w+o.r.w)/2
+        // Removing the walk leaves a physical kerb at the grass edge.
+        if(gap<7||purpose==='sidewalk'&&-offset<20&&gap<Math.min(w,o.r.w))left=false
+      }
     }
     // Only replace an inferred shoulder. A mapped, unclassified walk
     // must border a narrow verge, not a distant parallel park path.

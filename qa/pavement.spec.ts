@@ -110,3 +110,19 @@ test('inferred shoulders survive a short access spur, wide separation, crossings
   assert.deepEqual(sides(parallel,{...road,r:{...road.r,sidewalk:'both'}}),[true,true])
   assert.deepEqual(curbSides(road,[75,0],[road,make(parallel)]),[true,true])
 })
+
+test('a grass divider can be wider than 7 m on a dual three-lane avenue without two inferred pavements',()=>{
+  const axis=(id:number,z:number,reverse=false):Edge=>{
+    const a:[number,number]=[reverse?80:0,z],b:[number,number]=[reverse?0:80,z]
+    return {a,b,r:path({id,type:'primary',name:'Avenue',oneway:true,w:10.05,p:[a,b]}),len:80,start:0,total:80}
+  }
+  const e=axis(1,0),o=axis(2,-19,true)
+  assert.deepEqual(curbSides(e,[40,0],[e,o]),[false,true])
+  assert.deepEqual(curbSides(o,[40,-19],[e,o]),[false,true])
+  assert.deepEqual(curbSides(e,[40,0],[e,o],'impact'),[true,true])
+  assert.deepEqual(curbSides({...e,r:{...e.r,sidewalk:'both'}},[40,0],[e,o]),[true,true])
+  for(const other of [axis(2,-19),axis(2,-25,true),{...o,r:{...o.r,name:'Another'}},
+    {...o,r:{...o.r,bridge:true}},{...o,r:{...o.r,w:6.7}}]){
+    assert.deepEqual(curbSides(e,[40,0],[e,other]),[true,true])
+  }
+})

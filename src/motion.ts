@@ -619,7 +619,7 @@ export class Player extends Handling {
           const crossing=((this.z-z0)*u-(this.x-x0)*v)*Math.sign(offset)
           const gap=road.r.w*.5-.75-Math.abs(offset)
           if(gap>=0&&crossing>gap&&crossing>dt*8&&along>2&&along<road.len-2&&
-            curbSides(road,[x0,z0],cell.edges)[offset>0?1:0]){
+            curbSides(road,[x0,z0],cell.edges,'impact')[offset>0?1:0]){
             tip(this,-this.side,13)
             this.side*=.55
           }

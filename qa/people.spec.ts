@@ -2,7 +2,7 @@ import {firstStepSample} from '../src/pivot.ts'
 import {Traffic} from '../src/traffic.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {publicPath} from '../src/footPaths.ts'
+import {footPaths,publicPath} from '../src/footPaths.ts'
 import {FootTraffic,pedestrianLimit} from '../src/footTraffic.ts'
 import {surveyWith} from './surveyWith.ts'
 
@@ -287,5 +287,27 @@ test('conversations leave a passing lane, use planted poses, then turn and walk 
     assert.ok(looks.every(Boolean))
     for(let i=0;i<390;i++)flow.frame(observer,.05)
     for(const w of pairs)assert.ok(!w.chat&&w.metres>.5)
+  }
+})
+
+test('Sobornyi near Metalurhiv keeps walkers on the mapped outer sidewalks, off the green divider',()=>{
+  const observer={x:-331,z:-818,yaw:306*Math.PI/180,drive:true}
+  const road=world.near(observer.x,observer.z).edges.find(e=>e.r.id===57016218&&e.a[0]===-292.82)!
+  const u=(road.b[0]-road.a[0])/road.len,v=(road.b[1]-road.a[1])/road.len
+  const median=(x:number,z:number)=>{
+    const along=(x-road.a[0])*u+(z-road.a[1])*v,left=(x-road.a[0])*v-(z-road.a[1])*u
+    return along>10&&along<134&&left>road.r.w/2&&left<13
+  }
+  const routes=footPaths(world,[observer.x,observer.z],120)
+  for(const id of [115537716,1442414626])assert.ok(routes.some(e=>e.r.id===id))
+  for(const e of routes)if(e.source==='verge'){
+    for(let i=0;i<e.len;i+=2)assert.ok(!median(e.a[0]+i/e.len*(e.b[0]-e.a[0]),e.a[1]+i/e.len*(e.b[1]-e.a[1])))
+  }
+  const flow=new FootTraffic(world)
+  flow.reset(observer)
+  assert.ok(flow.people.some(w=>w.edge.r.id===115537716)&&flow.people.some(w=>w.edge.r.id===1442414626))
+  for(let tick=0;tick<260;tick++){
+    assert.ok(flow.people.every(w=>w.edge.zebra||!median(w.x,w.z)))
+    flow.frame(observer,.08)
   }
 })
