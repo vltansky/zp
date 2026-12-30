@@ -176,7 +176,7 @@
   "vehicleMotion": {},
   "walkCadence": {"timing":true},
   "walkGradeViews": {},
-  "walkGuide": {},
+  "walkGuide": {"args":["{game}","{out}"]},
   "walkPerformance": {"timing":true},
   "walks": {},
   "wheelContact": {},
