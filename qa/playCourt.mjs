@@ -77,8 +77,10 @@ await withBrowser(async browser=>{
   const built=rows.filter(r=>!r.lod&&!plans[r.id])
   const kept=Object.entries(plans).filter(([id])=>!removed.has(id))
   assert.deepEqual(built.map(r=>r.id).sort(),[
-    'krut/3-swings','labour/clearing','labour/klitschko','labour/rocket','yard/sobornyi149',
+    'krut/3-swings','labour/clearing','labour/klitschko','labour/north-swings','labour/rocket','yard/sobornyi149',
   ])
+  // The red frame in the back row has its own plot beside the clearing.
+  assert.deepEqual(rows.filter(r=>r.id==='labour/north-swings').map(r=>[r.lod,r.units]).sort(),[[0,1],[1,1]])
   assert.equal(report.sites,kept.length+built.length)
   const expected=kept.flatMap(([,units])=>units).length+built.reduce((n,r)=>n+r.units,0)
   assert.deepEqual(report.counts,[expected,expected])
