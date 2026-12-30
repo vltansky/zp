@@ -22,7 +22,7 @@
 | Голые кроны со снегом на ветках | `src/winterCrown.ts`, ветка в `src/foliage.ts` |
 | Куртки игрока и прохожих | `src/winterCoat.ts` |
 | Пар изо рта, выхлоп, следы ботинок | `src/breath.ts`, `src/footprints.ts`, `src/winterStreet.ts` |
-| Следы шин | `src/tyreTracks.ts` |
+| Следы шин: только при торможении и заносе | `src/tyreTracks.ts` |
 | Скользкая дорога | `slippery` в `src/wetness.ts`, `src/handling.ts` |
 | Хруст и приглушённый город | `src/stepSound.ts`, `src/citySound.ts` |
 | Короткий день и зимний свет | `src/lightingProfile.ts` |

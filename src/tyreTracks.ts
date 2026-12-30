@@ -9,7 +9,8 @@ import {winter} from './season.ts'
 
 // The two rear contact patches share one fixed-size ring. Each entry
 // owns its endpoints so an interrupted slide never bridges a teleport.
-// In snow every metre leaves a rut, which lasts until the ring comes round.
+// Marks in snow last until the ring comes round. Like on asphalt, only
+// sliding or braking tyres leave them.
 const capacity=winter?900:256
 const fade=winter?[150,240]:[8,17],stride=winter?.5:.16,ink=winter?'.10,.12,.16':'.004,.003,.002'
 type Spray=(x:number,y:number,z:number,u:number,v:number,slip:number,dist:number,wet:boolean)=>void
@@ -146,7 +147,7 @@ export function tyreTracks(road:Surface,spray?:Spray){
       }
       return
     }
-    if(!p.drive||!(winter||p.skid)||launchHeight.get(p)){previous=-1;return}
+    if(!p.drive||p.skid<.05||launchHeight.get(p)){previous=-1;return}
     const travel=Math.hypot(p.x-x,p.z-z)
     if(previous===p.model&&travel<stride)return
     const join=previous===p.model&&travel<4.5
@@ -167,7 +168,7 @@ export function tyreTracks(road:Surface,spray?:Spray){
       }
     }
     previous=p.model;x=p.x;z=p.z
-    const mark=winter?.5+.45*p.skid:Math.min(1,p.skid*1.2)
+    const mark=winter?Math.min(.95,.3+.65*p.skid):Math.min(1,p.skid*1.2)
     if(!join)return
     const length=travel/steps
     for(let step=steps;step>0;step--){

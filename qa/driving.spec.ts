@@ -57,15 +57,12 @@ test('the gearbox holds a shift across a small speed fluctuation and resets on f
   p.toggle()
   assert.equal(p.gear,1)
 })
-test('a loaded rear axle can slide on power, releasing the throttle recovers grip',()=>{
+test('a rear-driven car keeps its grip on power like a front-driven one',()=>{
   const classic=track(),nine=track()
   classic.model=0;nine.model=1
-  for(const p of [classic,nine]){
-    for(let i=0;i<70;i++)p.tick(.01,1,.95,false,false,false)
-  }
-  assert.ok(Math.abs(classic.side)>Math.abs(nine.side)+.45)
-  for(let i=0;i<100;i++)classic.tick(.01,0,0,false,false,false)
-  assert.ok(Math.abs(classic.side)<.1)
+  for(const p of [classic,nine])for(let i=0;i<70;i++)p.tick(.01,1,.95,false,false,false)
+  assert.ok(Math.abs(Math.abs(classic.side)-Math.abs(nine.side))<.2)
+  assert.ok(classic.slip<.01&&nine.slip<.01)
 })
 test('high speed steering respects wet grip and the weight comes forward on braking',()=>{
   const rain=track(),road=track()
@@ -318,17 +315,16 @@ function bend(steer=1,throttle=1,wet=false,handbrake=false,hz=100,speed=22){
 }
 const angle=(p:Player)=>Math.atan2(-p.side,p.speed)*180/Math.PI
 
-test('the Tavria rotates progressively on ordinary corners and catches on countersteer',()=>{
-  const p=bend(),dry=angle(p)
-  assert.ok(dry>6&&dry<9)
+test('the Tavria tracks an ordinary corner, slides on the handbrake and catches on countersteer',()=>{
+  const dry=angle(bend())
+  assert.ok(dry<3)
   assert.ok(Math.abs(angle(bend(-1))+dry)<.01)
   assert.ok(Math.abs(angle(bend(.25)))<1)
-  assert.ok(angle(bend(1,0))>dry+2)
-  assert.ok(angle(bend(1,1,true))>dry+.4)
-  assert.ok(angle(bend(1,1,false,true))>dry+5)
-  assert.ok(angle(bend(1,1,false,false,100,32))>4)
+  assert.ok(angle(bend(1,0))<5&&angle(bend(1,1,true))<5)
+  const p=bend(1,1,false,true)
+  assert.ok(angle(p)>10)
   for(let i=0;i<60;i++)p.tick(.01,1,i<12?-.55:0,false,false,false)
-  assert.ok(Math.abs(angle(p))<1)
+  assert.ok(Math.abs(angle(p))<1.5,`${angle(p)}`)
 })
 
 test('free driving keeps turn-in consistent across physics frequencies and short taps stay small',()=>{
@@ -365,17 +361,13 @@ test('five automatic gears engage in order, hold near thresholds and rev match o
   assert.equal(p.speed,0)
 })
 
-test('urban corners rotate at 40 km/h and sustained throttle carries the slide',()=>{
-  const slow=bend(1,0,false,false,100,11)
-  assert.ok(angle(slow)>3&&angle(slow)<9)
-  const p=bend(),coast=bend()
-  for(let i=0;i<80;i++){
-    p.tick(.01,1,1,false,false,false)
-    coast.tick(.01,0,0,false,false,false)
-  }
-  assert.ok(angle(p)>13&&angle(p)<23&&Math.abs(angle(coast))<1)
-  for(let i=0;i<90;i++)p.tick(.01,1,-1,false,false,false)
-  assert.ok(angle(p)<-2&&angle(p)>-25)
+test('throttle holds a slide only after the handbrake starts it',()=>{
+  const grip=bend(),drift=bend(1,1,false,true)
+  for(const p of [grip,drift])for(let i=0;i<80;i++)p.tick(.01,1,1,false,false,false)
+  assert.ok(angle(grip)<3&&grip.skid<.05)
+  assert.ok(angle(drift)>10&&angle(drift)<25&&drift.skid>.5,`${angle(drift)}`)
+  for(let i=0;i<100;i++)drift.tick(.01,0,0,false,false,false)
+  assert.ok(Math.abs(angle(drift))<1&&drift.slip<.05)
 })
 
 test('reapplying throttle on exit kicks down once and holds the lower gear',()=>{
@@ -400,4 +392,23 @@ test('a handbrake turn bites early at 60 km/h and settles on release',()=>{
     for(let i=0;i<hz;i++)p.tick(1/hz,0,0,false,false,false)
     assert.ok(Math.abs(p.side)<.05&&p.slip<.01)
   }
+})
+
+// Reference behaviour (GTA V road cars): steering is limited to what the
+// tyres hold, so a bend never slides or marks the road by itself. Only the
+// handbrake breaks the rear away.
+test('no car slides or marks the road in any bend without the handbrake',()=>{
+  for(const model of [0,1,2,3,4,5])for(const sport of [true,false])for(const wet of [false,true])
+    for(const speed of [8,11,17,22,30])for(const throttle of [0,1])for(const hz of [60,144]){
+      const p=track()
+      Object.assign(p,{model,sport,speed,gear:3})
+      for(let i=0;i<2*hz;i++){
+        p.tick(1/hz,throttle,1,false,false,wet)
+        const label=JSON.stringify({model,sport,wet,speed,throttle,hz,i,angle:angle(p),skid:p.skid})
+        assert.ok(Math.abs(angle(p))<5,label)
+        assert.ok(p.slip<.01,label)
+        if(sport)assert.ok(p.skid<.05,label)
+      }
+      if(sport)assert.ok(p.yaw>(wet?.5:.75),'still turns '+JSON.stringify({model,wet,speed,throttle,yaw:p.yaw}))
+    }
 })

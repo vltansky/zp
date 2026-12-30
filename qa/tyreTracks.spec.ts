@@ -111,3 +111,13 @@ test('loose surfaces deposit dust faster than asphalt and rain washes it off',as
   assert.ok(dustLoad(dry,0,'gravel',20,1,1)<dry)
   assert.ok(dustLoad(dry,0,'gravel',100,1,1)>=0)
 })
+
+test('rolling tyres leave no marks, below the visible slip or without any',()=>{
+  const tracks=tyreTracks(()=>1)
+  const p={x:0,y:1,z:0,yaw:0,model:1,drive:true,skid:0,world:{ground:()=>1}} as Player
+  for(const skid of [0,.04])for(let i=0;i<20;i++){p.skid=skid;p.z-=.5;tracks.update(p,.01)}
+  assert.equal(tracks.mesh.geometry.drawRange.count,0)
+  p.skid=.5
+  for(let i=0;i<2;i++){p.z-=.5;tracks.update(p,.01)}
+  assert.ok(tracks.mesh.geometry.drawRange.count>0)
+})

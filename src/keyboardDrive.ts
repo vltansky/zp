@@ -2,9 +2,9 @@ import {keyDrive} from './joystick.ts'
 import type {Player} from './motion.ts'
 
 // Initial steering input, seconds to full lock, and how much to unwind
-// during a powered slide. Garage order. The Tavria keeps its quick turn-in.
+// during a handbrake slide. Garage order. The Tavria keeps its quick turn-in.
 const response=[
-  [.90,.13,.13], // 2107, let the rear swing
+  [.90,.13,.13], // 2107, unwinds little so the slide stays wide
   [.96,.09,.32], // 2109, quick and planted
   [1,0,.25],     // Tavria
   [.72,.24,.39], // Nexia, steady on the avenue
