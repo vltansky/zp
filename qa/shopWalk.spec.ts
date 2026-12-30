@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {World,distance} from '../src/geography.ts'
+import {seatBlocks} from '../src/benchPlan.ts'
+import {entranceSeats} from '../src/entranceSeats.ts'
+import {World,distance,nearest} from '../src/geography.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {shopPaving,shopPlots,onShopPlot} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
@@ -86,4 +88,25 @@ test('follow a side approach across the tile boundary, never cross an intervenin
   const open=scene(false)
   assert.ok(open&&open.to[0]-open.from[0]>3)
   assert.equal(scene(true),undefined)
+})
+
+test('shop paths clear the full length of entrance benches without losing either blocked link',()=>{
+  const expected=new Set([-8166146760,-11803591508])
+  const blocked=new Set<number>()
+  for(const b of w.city.buildings)for(const {link} of shopPaving(w,b)){
+    if(!link)continue
+    const {from,to,source}=link
+    expected.delete(source)
+    // Test the rendered three-seat footprint, including seats owned by a neighbouring page.
+    const cells=new Set([w.near(...from),w.near(...to)])
+    for(const x of [Math.min(from[0],to[0])-2,Math.max(from[0],to[0])+2])
+      for(const z of [Math.min(from[1],to[1])-2,Math.max(from[1],to[1])+2])cells.add(w.near(x,z))
+    for(const c of cells)for(const seat of entranceSeats(w,c)){
+      for(const [x,z,r] of seatBlocks(seat.p,seat.angle,1.5)){
+        if(distance([x,z],nearest(x,z,from,to))<r+.53)blocked.add(source)
+      }
+    }
+  }
+  assert.deepEqual(blocked,new Set())
+  assert.deepEqual(expected,new Set())
 })

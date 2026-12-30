@@ -1,5 +1,6 @@
 import {laneBorder} from './laneGarden.ts'
 import {yardEquipment} from './yardEquipment.ts'
+import {entranceBench} from './benchPlan.ts'
 import {entranceSeats} from './entranceSeats.ts'
 import {yardLife} from './yardLife.ts'
 import * as T from 'three'
@@ -21,7 +22,7 @@ export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:
   yardEquipment(w,c,batch,blocks,lod)
   yardLife(w,c,batch,blocks,lod)
   if(lod<2)for(const seat of entranceSeats(w,c)){
-    drawBench(batch,w,lod,blocks,seat.p,seat.angle,roadway,{seats:3,backrest:true},seat.seed)
+    drawBench(batch,w,lod,blocks,seat.p,seat.angle,roadway,entranceBench,seat.seed)
   }
   for(const f of streetFittings(w,c)){
     const {kind,x,z,angle,seed}=f

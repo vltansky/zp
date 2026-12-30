@@ -88,7 +88,12 @@ function connect(w:World,from:Point,angle:number,source:number,width:number,reac
     const along=(to[0]-a[0])*tx+(to[1]-a[1])*tz
     for(const offset of [0,.78,-.78,1.35,1.89,2.36]){
       const p:Point=[from[0]+u*offset,from[1]+v*offset]
-      for(const step of [0,1.31,-1.31,2.28,-2.28,3.48,-3.48]){
+      // Slide both ends together where possible. A diagonal shortcut can cross the
+      // raised edge of an adjacent entrance walk instead of following its paving.
+      const shift=offset*(u*tx+v*tz)
+      const steps=[0,1.31,-1.31,2.28,-2.28,3.48,-3.48]
+      if(offset&&c.walks.some(d=>d.to&&distance(p,nearest(...p,d.p,d.to))<1))steps.sort((a,b)=>Math.abs(a-shift)-Math.abs(b-shift))
+      for(const step of steps){
         if(along+step<0||along+step>length)continue
         const q:Point=[to[0]+tx*step,to[1]+tz*step]
         if(distance(p,q)>reach+.36||shopObstruction(w,p,q)||!clear(w,p,q,width,service))continue

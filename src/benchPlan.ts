@@ -32,6 +32,9 @@ export function benchAngle([x,z]:Point,edges:Path[],fallback:number,wall?:Wall){
   return angle
 }
 
+// The ground worker and the rendered bench must reserve the same length beside a door.
+export const entranceBench={seats:3,backrest:true} as const
+
 export function seatShape(seat:Seat={}){
   return {length:seat.seats?seat.seats*.5:1.98,back:seat.backrest!==false,
     arms:seat.armrest??seat.forged??false,forged:!!seat.forged}
