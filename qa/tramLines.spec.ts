@@ -27,6 +27,17 @@ test('every mapped tram line and stop is on the running network',()=>{
   assert.ok(metres>57000,`${metres.toFixed(0)} m of running track`)
 })
 
+test('every directed segment offers the nearest stop first and keeps its name',()=>{
+  for(const t of tracks){
+    assert.equal(t.stops.length,t.names.length)
+    for(const [i,at] of t.stops.entries()){
+      if(i)assert.ok(at>=t.stops[i-1],`way ${t.road.id}: ${t.stops[i-1]} before ${at}`)
+      assert.ok(tramStops.some(s=>s.road===t.road.id&&(s.name??'')===t.names[i]&&
+        Math.hypot(t.a[0]+t.u*at-s.p[0],t.a[1]+t.v*at-s.p[1])<1.5),`misnamed stop on ${t.road.id}`)
+    }
+  }
+})
+
 test('a tram can always go on: no interior dead ends, exits only at the map edge',()=>{
   for(const t of tracks){
     assert.ok(ahead(t),`track ${t.road.id} ends without a continuation`)

@@ -79,7 +79,13 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
         const d=Math.hypot(t.a[0]+t.u*along-s.p[0],t.a[1]+t.v*along-s.p[1])
         if(d<gap){gap=d;best=t;at=along}
       }
-      if(best){best.stops.push(at);best.names.push(s.name??'')}
+      if(best){
+        // stopAhead takes the first eligible mark. Source IDs do not follow travel order.
+        const next=best.stops.findIndex(mark=>mark>at)
+        const index=next<0?best.stops.length:next
+        best.stops.splice(index,0,at)
+        best.names.splice(index,0,s.name??'')
+      }
     }
   }
   return live
