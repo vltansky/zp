@@ -32,13 +32,12 @@ body:not(.touchUi) :is(#ride,#sit) kbd{color:var(--bg);background:var(--accent);
 #fullBtn kbd{min-width:1.7em;text-align:center}
 /* The standing invitation to write to us. It stays in play in both layouts: with the mouse
    captured nobody can click it, so the desktop chip shows its key. Touch gets a short pill beside the star. */
-#requestHud{position:absolute;top:var(--pad);right:var(--pad);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 11px 0 6px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
+#requestHud{position:absolute;top:var(--pad);right:var(--pad);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
 #requestHud kbd{min-width:1.7em;text-align:center;color:var(--accent);border-color:var(--accent)}
-#requestHud i{font-style:normal}
 #requestHud:is(:hover,:focus-visible){background:oklch(.24 .008 265/.92)}
-body:not(.touchUi) :is(#requestHud,#fullBtn) svg,.touchUi #requestHud i{display:none}
+#requestHud svg{width:18px;height:18px;color:var(--accent)}
+body:not(.touchUi) #fullBtn svg{display:none}
 .touchUi #requestHud{top:calc(var(--top) + 57px);right:calc(var(--pad) + var(--safeR,0px) + 55px);height:44px;padding:0 14px 0 11px;border-radius:22px;background:var(--glass)}
-.touchUi #requestHud svg{width:18px;height:18px;color:var(--accent)}
 body:has(dialog[open]) #requestHud,.photograph #requestHud,.touchUi.gaming #requestHud{display:none}
 /* The task panel is centred and needs the corner on a narrow window. */
 @media(max-width:900px){.gaming #requestHud{display:none}}
