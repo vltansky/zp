@@ -1,3 +1,4 @@
+import {metalurhivPlaster} from './metalurhivPlaster.ts'
 import {shopMark} from '../chains.ts'
 import {steps} from '../facades.ts'
 import {floorAboveStairToe} from '../entrances.ts'
@@ -23,10 +24,11 @@ export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
     for(const [i,start] of ring.entries()){
       const f=new Face(start,ring[(i+1)%4],b),m=f.length/2
       if(i===2){
-        f.panel(m,wing-.05,2*m,top-wing+.05,0,wall)
+        metalurhivPlaster(f,wing-.05,top,wall)
         continue
       }
-      f.panel(m,y+1,2*m,top-y-1,0,wall)
+      metalurhivPlaster(f,y+1,top,wall)
+      if(lod<2)f.patina(m,top-2.14,2*m,1.33,.018,0)
       f.box(m,y+4.82,2*m+.4,.24,.2,.24,trim,true)
       for(let col=-2;col<=2;col++)f.pane(m+col*m*.39,y+3.45,1.28,1.16,.045,4+col)
       f.box(m,top-.81,2*m+.56,.4,.28,.32,trim,true)
@@ -40,6 +42,7 @@ export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
           if(col!==0){
             f.pane(x,base+.5,1.26,1.85,.045,j+col+3)
             if(lod<2){
+              f.patina(x,base-.42,1.78,.85,.016,2)
               f.box(x,base+.43,1.46,.08,.16,.17,trim,true)
               f.box(x,base+.5,.055,1.85,.073,.05,trim)
             }

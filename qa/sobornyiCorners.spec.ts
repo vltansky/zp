@@ -85,3 +85,16 @@ test('Metalurhiv 22 preserves both stone-trimmed windows and uses fine bars only
     }
   }
 })
+
+test('Metalurhiv retains textured render on the tower and corner wing at every LOD',()=>{
+  for(const id of [163553722,114520204])for(const lod of [0,1,2]){
+    const [x,z]=building(id===114520204?1464310031:id).p[0]
+    let painted=0
+    buildBuildings([building(id)],()=>0,lod).traverse((m:{isMesh:boolean;material:{name:string};geometry:{attributes:{position:{array:Float32Array}}}})=>{
+      if(!m.isMesh||m.material.name!=='paint')return
+      const p=m.geometry.attributes.position.array
+      for(let i=0;i<p.length;i+=3)if(Math.hypot(p[i]-x,p[i+2]-z)<8&&p[i+1]>18)painted++
+    })
+    assert.ok(painted>=2,`${id} LOD ${lod}`)
+  }
+})

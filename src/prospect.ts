@@ -1,3 +1,4 @@
+import {metalurhivPlaster} from './places/metalurhivPlaster.ts'
 import {dkFront,dkRear,dkPosters} from './dkPalace.ts'
 import {sideSteps,stepBase} from './dkCourt.ts'
 import {towerShopFront} from './avenueEvenTowerFront.ts'
@@ -16,6 +17,7 @@ const cream=0xf0debd,white=0xe3e2d9,iron=0x393d3c,bronze=0x98642c
 function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
   const m=f.length/2
   for(const h of [4.17,18.9,22.7,top-y-.65]){
+    if(lod<2)f.patina(m,y+h-.83,m*2-.2,.83,.015,0)
     f.box(m,y+h,m*2+.72,.29,.36,.42,cream,true)
     f.box(m,y+h+.28,m*2+.98,.12,.49,.58,0xffedce,true)
   }
@@ -24,7 +26,9 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
     for(let j=shop?1:0;j<5;j++){
       const sill=y+1.04+j*3.74
       opening(f,x,sill,1.72,2.16,3+j,!lod)
-      if(j===3||j===4&&i===0){
+      const balcony=j===3||j===4&&i===0
+      if(lod<2&&j>0)f.patina(x,sill-(balcony?1.24:.83),balcony?3.27:2.13,balcony?.97:.77,.016,2)
+      if(balcony){
         f.box(x,sill-.27,2.86,.21,.84,.93,cream,true)
         f.box(x,sill+.74,2.86,.084,.84,.15,iron)
         if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.19,sill-.07,.04,.82,.82,.045,iron)
@@ -73,7 +77,7 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
   const radius=2.48*Math.cos(Math.PI/8)
   for(const [i,a] of points.entries()){
     const f=new Face(a,points[(i+1)%8],b),m=f.length/2
-    f.panel(m,top-.14,2*m,9.76,0,0xe1d6bf)
+    metalurhivPlaster(f,top-.14,top+9.62,0xe1d6bf)
     f.box(m,top,2*m+.18,.58,.21,.26,cream,true)
     f.box(m,top+3.5,.89,3.96,.045,.06,0x483d37)
     medallion(f,m,top+8.45,.32,.103,.092,cream)
@@ -204,7 +208,8 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
   for(const [i,a] of ring.entries()){
     const end=ring[(i+1)%ring.length],f=new Face(a,end,b),m=f.length/2
     const y=elevation(f.x+m*f.u,f.z+m*f.v)
-    f.panel(m,bottom,2*m,top-bottom,0,id===163553722?0xe1d8c7:0xb9ad97,id===163553722?b.plain:b.stucco,3,.93)
+    if(id===163553722)metalurhivPlaster(f,bottom,top,0xe1d8c7)
+    else f.panel(m,bottom,2*m,top-bottom,0,0xb9ad97,b.stucco,3,.93)
     if(id===163553722){
       const row=shopfronts.get(building)?.get(a)??[]
       tower(f,top-.66-7*3.74,top,lod,row.length>0)
