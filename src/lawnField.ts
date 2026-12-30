@@ -35,14 +35,35 @@ export function terrainY(x:number,z:number,cols:number,y:(i:number)=>number){
 export const reach=10.5
 const rate=4
 export const capacity=(2*reach*rate)**2
+function lawnSeed(a:number,b:number){
+  let seed=Math.imul(a,73856093)^Math.imul(b,19349663)
+  seed=Math.imul(seed^(seed>>>16),0x7feb352d)
+  seed=Math.imul(seed^(seed>>>15),0x846ca68b)
+  return seed^(seed>>>16)
+}
+
+// Float32 instance positions on the eastern edge can round the last
+// jitter step up into the next planting cell. Keep each root in its cell.
+function rootX(a:number,seed:number,rate:number){
+  const x=Math.fround((a+(seed&255)/256)/rate)
+  return x===(a+1)/rate?x-2/(rate*256):x
+}
+
 export function lawnPoints(cx:number,cz:number,visit:(x:number,z:number,seed:number)=>void,far=reach,rate=4){
   for(let a=(cx-far)*rate;a<(cx+far)*rate;a++){
     for(let b=(cz-far)*rate;b<(cz+far)*rate;b++){
-      let seed=Math.imul(a,73856093)^Math.imul(b,19349663)
-      seed=Math.imul(seed^(seed>>>16),0x7feb352d)
-      seed=Math.imul(seed^(seed>>>15),0x846ca68b)
-      seed^=seed>>>16
-      visit((a+(seed&255)/256)/rate,(b+((seed>>>8)&255)/256)/rate,seed>>>16)
+      const seed=lawnSeed(a,b)
+      let x=rootX(a,seed,rate)
+      const z=(b+((seed>>>8)&255)/256)/rate
+      if(rate===2){
+        // Both layers are needed during the fade. If their roots coincide,
+        // move the sod half a planting cell without crossing a paving edge.
+        const i=Math.floor(x*4),j=Math.floor(z*4),near=lawnSeed(i,j)
+        if(rootX(i,near,4)===x&&(j+((near>>>8)&255)/256)/4===z){
+          x+=x-i/4<.125 ? .125 : -.125
+        }
+      }
+      visit(x,z,seed>>>16)
     }
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {lawnPoints,terrainY,plantable} from '../src/lawnField.ts'
+import {lawnPoints,sodReach,sodCapacity,terrainY,plantable} from '../src/lawnField.ts'
 
 test('asphalt, paths, water, white markings and the rim of a paved area suppress grass',()=>{
   for(const rgba of [[0,208,27,255],[0,0,228,255],[255,0,255,255],[220,220,220,255],[234,0,0,110],[186,0,35,255],[30,0,0,255]]){
@@ -35,4 +35,25 @@ test('a single strip of hard surface vetoes the grass cell even when its average
   pixels.set([0,79,118,255],4*7)
   pixels.set([190,0,0,255],4*12)
   assert.deepEqual([...plantingMask(pixels,4)],[219,0,190,219])
+})
+
+test('near turf and distant sods have distinct roots and keep full coverage during the fade',()=>{
+  for(const [cx,cz] of [[6,-146],[22,54],[-2,-2],[17000,7800]]){
+    const roots=new Set<string>()
+    const add=(x:number,z:number)=>roots.add([Math.fround(x),Math.fround(z)].join(','))
+    lawnPoints(cx,cz,add)
+    lawnPoints(cx,cz,add,sodReach,2)
+    assert.equal(roots.size,sodCapacity)
+  }
+})
+
+test('a sod shifts half a planting cell away from the entrance root without crossing the edge',()=>{
+  const xs:number[]=[]
+  const collect=(x:number,z:number)=>{
+    if(Math.floor(x*4)===-18&&Math.floor(z*4)===-552)xs.push(x)
+  }
+  lawnPoints(6,-146,collect)
+  lawnPoints(6,-146,collect,sodReach,2)
+  assert.equal(xs.length,2)
+  assert.equal(Math.abs(xs[0]-xs[1]),.125)
 })
