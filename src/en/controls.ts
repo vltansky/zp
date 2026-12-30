@@ -1,5 +1,6 @@
 export default {
   // installGame.ts
+  'Відкривайте гру в окремому вікні зі списку програм.':'Launch the game in its own window from your apps.',
   'Більше місця для гри':'More room to play',
   'Без панелей браузера видно більше міста.':'See more of the city without browser bars.',
   'Запускайте гру одним дотиком із головного екрана.':'Launch with one tap from your Home Screen.',

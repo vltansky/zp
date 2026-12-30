@@ -6,11 +6,17 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   if(location.protocol==='file:'||window.top!==window||!window.isSecureContext)return
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
-  if(!ios&&!/Android/i.test(navigator.userAgent))return
+  const desktop=!ios&&!/Android/i.test(navigator.userAgent)
   const standalone=matchMedia('(display-mode: standalone)')
   if(standalone.matches||(navigator as Navigator&{standalone?:boolean}).standalone)return
 
-  const steps=ios?[
+  // Unsupported desktop browsers never get a dead button or mobile instructions.
+  if(desktop&&!pending){
+    watchInstall(()=>{if(pending)installGame(panel,pause)})
+    return
+  }
+  const label=desktop?tr('Встановити гру'):tr('Додати гру на головний екран')
+  const steps=desktop?[]:ios?[
     tr('У Safari натисніть «Поширити». Якщо кнопки немає, відкрийте меню «…».'),
     tr('Виберіть «На Початковий екран». Якщо пункту немає, натисніть «Редагувати дії».'),
     tr('Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати».')
@@ -19,7 +25,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
     tr('Виберіть «Додати на головний екран» або «Встановити й створити ярлик».'),
     tr('Натисніть «Встановити» й підтвердьте вибір.')
   ]
-  panel.innerHTML=`<summary>${tr('Додати гру на головний екран')}</summary>
+  panel.innerHTML=`<summary>${label}</summary>
     <p>${tr('Запускайте гру з іконки без панелі браузера. Для гри потрібен інтернет.')}</p>
     <button type="button">${tr('Встановити гру')}</button>
     <ol>${steps.map(step=>'<li>'+step+'</li>').join('')}</ol>`
@@ -27,13 +33,14 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   const menu=document.getElementById('installMenu')
   const sheet=document.createElement('dialog')
   sheet.id='installSheet'
+  if(desktop)sheet.className='desktopInstall'
   sheet.setAttribute('aria-labelledby','installTitle')
   sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png">${tr('Запоріжжя')}
     <button aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <h2 id="installTitle"></h2>
     <div class="installBenefits">
       <p>${icon('full')}${tr('Без панелей браузера видно більше міста.')}</p>
-      <p>${icon('homeScreen')}${tr('Запускайте гру одним дотиком із головного екрана.')}</p>
+      <p>${icon('homeScreen')}${desktop?tr('Відкривайте гру в окремому вікні зі списку програм.'):tr('Запускайте гру одним дотиком із головного екрана.')}</p>
       <button id="installNow">${icon('install')}${tr('Встановити гру')}</button>
     </div>
     <div class="installHelp" hidden><ol>${list.innerHTML}</ol></div>
@@ -45,12 +52,12 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   const instructions=(show:boolean)=>{
     benefits.hidden=show
     help.hidden=!show
-    title.textContent=show?tr('Додати гру на головний екран'):tr('Більше місця для гри')
+    title.textContent=show?label:tr('Більше місця для гри')
     later.textContent=show?tr('Закрити'):tr('Можливо, пізніше')
     sheet.scrollTop=0
   }
   const refresh=()=>{
-    panel.hidden=installed||standalone.matches
+    panel.hidden=installed||standalone.matches||desktop&&!pending
     if(menu)menu.hidden=panel.hidden
     if(panel.hidden&&sheet.open)sheet.close()
     button.hidden=!pending
@@ -94,6 +101,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   }
   now.onclick=button.onclick=install
   watchInstall(refresh)
+  if(desktop)return
   return {
     moved(distance:number){
       // Ignore jumps and respawns. A tap on the accelerator alone isn't a drive.

@@ -49,8 +49,13 @@ await withBrowser(async browser=>{
   for(const standalone of [false,true]){
     const {page,errors}=await mount(browser,hud,{...phone,viewport:upright,userAgent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15',init:()=>{
         Object.defineProperty(navigator,'standalone',{value:location.search.includes('installed')})
+        window.checks=0
+        Object.defineProperty(navigator,'storage',{value:{
+          persisted:async()=>{window.checks++;return true},persist:async()=>{window.checks++}
+        }})
         Object.defineProperties(document,{fullscreenEnabled:{value:false},webkitFullscreenEnabled:{value:false}})
       },query:standalone?'qa&installed':'qa'})
+    assert.equal(await page.evaluate(()=>window.checks),Number(standalone))
     assert.ok(await page.locator('#fullBtn').isHidden())
     await page.locator('#menuBtn').tap()
     assert.equal(await page.locator('#installMenu').isVisible(),!standalone)
@@ -172,6 +177,44 @@ await withBrowser(async browser=>{
   assert.equal(await a.evaluate(()=>localStorage.getItem('zp-installed')),'1')
   assert.deepEqual(android.errors,[])
   await a.close()
+  // Desktop installation is available only once the browser offers it.
+  const desktop=await mount(browser,hud,{viewport:{width:1280,height:800},
+    route:req=>req.url().endsWith('/zp/zp-192.png')?{contentType:'image/png',body:icon}:undefined,
+    init:()=>{
+      window.requests=0
+      Object.defineProperty(navigator,'storage',{value:{
+        persisted:async()=>false,persist:async()=>{window.requests++;throw Error('storage denied')}
+      }})
+    }})
+  const d=desktop.page
+  await d.keyboard.press('Escape')
+  await d.locator('#settings').waitFor()
+  assert.ok(await d.locator('#installMenu').isHidden())
+  assert.equal(await d.evaluate(()=>window.requests),0)
+  for(const outcome of ['dismissed','accepted']){
+    await d.evaluate(outcome=>{
+      const event=new Event('beforeinstallprompt',{cancelable:true})
+      event.prompt=async()=>{window.prompts=(window.prompts||0)+1}
+      event.userChoice=Promise.resolve({outcome})
+      dispatchEvent(event)
+    },outcome)
+    await d.evaluate(()=>Promise.all(document.querySelector('#settings').getAnimations().map(a=>a.finished)))
+    await shot(d,dir,'desktop-menu')
+    await d.locator('#installMenu').click()
+    assert.match(await d.locator('#installSheet').innerText(),/окремому вікні/)
+    assert.equal(await d.evaluate(()=>window.requests),0)
+    await shot(d,dir,'desktop-install')
+    await d.locator('#installNow').click()
+    assert.ok(await d.locator('#installMenu').isHidden())
+    assert.ok(await d.locator('#installSheet').isHidden())
+    assert.ok(await d.locator('#settings').isVisible())
+  }
+  await d.evaluate(()=>dispatchEvent(new Event('appinstalled')))
+  await d.waitForFunction(()=>window.requests===1)
+  assert.equal(await d.evaluate(()=>window.prompts),2)
+  assert.deepEqual(desktop.errors,[])
+  await d.close()
+  if(process.argv.includes('--install-only'))return
   // Every readout at once. Phones under 800 px wide have no camera cutout to clear.
   const drive=await mount(browser,hud,{...phone,viewport:sideways}),p=drive.page
   await p.addStyleTag({content:'#game{width:100vw;height:100dvh;background:#8a9a8c}'})
@@ -272,4 +315,4 @@ await withBrowser(async browser=>{
   assert.deepEqual(drive.errors,[])
   await p.close()
 })
-console.log('Mobile tip and landscape HUD checked')
+console.log(process.argv.includes('--install-only')?'Install controls checked':'Mobile tip and landscape HUD checked')

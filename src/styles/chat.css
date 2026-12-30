@@ -228,3 +228,4 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
   #installSheet h2{font-size:23px;margin:8px 0}
   #installSheet p,#installNow{margin-top:10px}
 }
+#installSheet.desktopInstall{margin:auto;border-radius:24px;width:min(440px,94vw)}

@@ -21,7 +21,7 @@ function serveWorker(){
   }},{},bundle)
   assert.doesNotMatch(script,/^(.*(?:\.bin|\.html|\.json|unchanged\.webp))\n/)
   const stored=new Map<string,Response>(),calls:string[]=[],events=new Map<string,(event:unknown)=>void>()
-  const state={now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
+  const state={local:undefined as Response|undefined,now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
   let claimed=false
   const cache={
     match:async(request:Request)=>stored.get(request.url)?.clone(),
@@ -34,7 +34,11 @@ function serveWorker(){
     self:{navigator:{language:'en'},registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
     caches:{open:async()=>{if(state.failStorage)throw Error('storage disabled');return cache}},
     Date:class extends Date{static now(){return state.now}},
-    fetch:async(request:Request)=>{
+    fetch:async(request:Request,options?:RequestInit)=>{
+      if(options?.cache==='only-if-cached'){
+        assert.equal(options.mode,'same-origin')
+        return state.local?.clone()??new Response(null,{status:504})
+      }
       calls.push(request.url)
       if(state.transient===-1){state.transient=0;throw new TypeError('offline')}
       if(state.transient>0){state.transient--;return new Response(null,{status:state.transient===1?429:503})}
@@ -130,4 +134,30 @@ test('an offline launch offers retry without caching HTML or intercepting other 
   assert.match(await offline!.text(),/location.reload/)
   assert.equal((await worker.request(scope,{},true))!.status,200)
   assert.equal(worker.stored.size,0)
+})
+
+test('promote a browser cache hit from before worker control and retain unchanged hashes on upgrade',async()=>{
+  const worker=serveWorker()
+  const headers={date:new Date(worker.state.now).toUTCString(),'cache-control':'public,max-age=0,must-revalidate'}
+  worker.state.local=new Response('entry',{headers})
+  assert.equal(await (await worker.request(main))!.text(),'entry')
+  worker.stored.set(old,new Response('obsolete'))
+  worker.state.local=undefined
+  await worker.activate()
+  assert.equal(worker.stored.has(old),false)
+  assert.equal(await (await worker.request(main))!.text(),'entry')
+  assert.deepEqual(worker.calls,[])
+  const css=scope+'assets/index-abcdefgh.css'
+  await worker.request(css)
+  assert.deepEqual(worker.calls,[css])
+})
+
+test('ignore unusable HTTP cache entries and explicit reloads',async()=>{
+  for(const override of [{'cache-control':'private'},{'cache-control':'no-store'},{'content-type':'text/html'},
+    {date:new Date(0).toUTCString()},{}]){
+    const worker=serveWorker()
+    worker.state.local=new Response('skip',{headers:{date:new Date(worker.state.now).toUTCString(),...override}})
+    const init:RequestInit=Object.keys(override).length?{}:{cache:'reload'}
+    assert.equal(await (await worker.request(main,init))!.text(),'asset 1')
+  }
 })

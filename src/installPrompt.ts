@@ -7,8 +7,19 @@ export let pending:InstallPrompt|undefined
 export let installed=false
 let refresh=()=>{}
 
+// Ask only once the player has opted into an app. The browser may decline,
+// or not implement persistence at all. Launch never waits on storage.
+async function retainGameData(){
+  try{
+    const storage=navigator.storage
+    if(storage?.persist&&!await storage.persisted?.())await storage.persist()
+  }catch{/* Best-effort caching still works. */}
+}
+
 // Chrome may offer installation while the city and its controls are still loading.
-if(typeof window!=='undefined'&&/Android/i.test(navigator.userAgent)&&window.top===window){
+if(typeof window!=='undefined'&&window.top===window&&window.isSecureContext&&location.protocol!=='file:'){
+  if(matchMedia('(display-mode: standalone)').matches||(navigator as Navigator&{standalone?:boolean}).standalone)
+    void retainGameData()
   const key='zp-installed'
   try{installed=localStorage.getItem(key)==='1'}catch{}
   window.addEventListener('beforeinstallprompt',event=>{
@@ -20,6 +31,7 @@ if(typeof window!=='undefined'&&/Android/i.test(navigator.userAgent)&&window.top
     refresh()
   })
   window.addEventListener('appinstalled',()=>{
+    void retainGameData()
     installed=true
     try{localStorage.setItem(key,'1')}catch{}
     pending=undefined

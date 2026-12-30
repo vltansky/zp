@@ -42,23 +42,32 @@ async function download(request){
   return fetch(request)
 }
 
+function reusable(response){
+  const controls=response.headers.get('cache-control')??''
+  const type=response.headers.get('content-type')??''
+  return response.status===200&&!response.redirected&&fresh(response)&&
+    !/\b(?:no-store|private)\b/i.test(controls)&&!/^text\/html/i.test(type)
+}
+
 async function serve(event){
   const {request}=event
-  let cache
+  let cache,response
   try{
     cache=await caches.open(cacheName)
     const stored=await cache.match(request)
     if(stored){
       if(fresh(stored))return stored
       await cache.delete(request)
+    }else if(request.cache==='default'){
+      // Entry scripts, CSS and posters can load before the first worker takes
+      // control. Reuse only this release's exact hashes without a network probe.
+      const local=await fetch(request,{mode:'same-origin',cache:'only-if-cached'})
+      if(reusable(local))response=local
     }
   }catch{/* Treat unavailable storage like a cold cache. */}
 
-  const response=await download(request)
-  const controls=response.headers.get('cache-control')??''
-  const type=response.headers.get('content-type')??''
-  if(cache&&response.status===200&&!response.redirected&&fresh(response)&&
-    !/\b(?:no-store|private)\b/i.test(controls)&&!type.startsWith('text/html')){
+  response??=await download(request)
+  if(cache&&reusable(response)){
     event.waitUntil(cache.put(request,response.clone()).catch(()=>{}))
   }
   return response

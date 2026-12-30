@@ -85,6 +85,7 @@
   "lampSleeves": {},
   "landscape": {"args":["{out}"]},
   "pwa": {},
+  "cacheVisits": {"manual":"Measures cold and repeat visits against a local build"},
   "liveGuestPhoto": {"manual":"uses the public Wix game and a fresh signed-out browser"},
   "lawns": {},
   "layerAudit": {},
