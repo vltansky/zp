@@ -142,6 +142,7 @@ await withBrowser(async browser=>{
     assert.ok(panel.inside&&(height===320||panel.hidden<=1),'the vehicle choice fits '+width+' '+JSON.stringify(panel))
   }
   assert.ok(await p.locator('#pad').isHidden(),'pedals never cover the choice')
+  for(const id of ['requestHud','gamesBtn','menuBtn','fullBtn'])assert.ok(await p.locator('#'+id).isHidden(),id+' never covers a car')
   await shot(p,dir,'chooser')
   await p.keyboard.press('Escape')
   // Menus stay clear of the cutout too.

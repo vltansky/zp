@@ -175,7 +175,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #chooser button kbd{position:absolute;top:6px;left:7px;font-size:.66rem;padding:0 4px;color:var(--muted)}
 #chooser button:focus{outline:none;background:oklch(1 0 0/.12)}
 #chooser button[aria-current=true]{color:var(--accent)}
-#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud){visibility:hidden}
+#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#requestHud,#gamesBtn,#menuBtn,#fullBtn,#find){visibility:hidden}
 #chooser button:disabled{opacity:.42}
 #chooser p{margin:0;padding:6px 11px;font-size:.78rem;color:var(--ink);white-space:nowrap}
 #chooser p kbd+kbd{margin-left:3px}
