@@ -17,7 +17,7 @@ await withBrowser(async b=>{
      jump({...city.places[0],p:[x,z],target:[x,z-1]},{x,z,yaw:0,pitch:0,fov:45,hour:14})
      return stats.frames
    },[x,z]))
-   // Freeze one ordinary walker so each distance sees the same double support.
+   // Freeze one walker so each distance sees the same double support.
    await p.evaluate(([x,z,u,v])=>{
     const {foot,player}=sim
     foot.reset(player)
@@ -25,6 +25,9 @@ await withBrowser(async b=>{
     if(!w)throw Error('no walker')
     foot.frame=()=>{};player.tick=()=>{}
     foot.people=[w]
+    // A scripted outfit selects Sam's separate shoes and 18 m LOD boundary.
+    // Scanned pedestrians have a single body mesh and switch at 9 m.
+    w.garb=0
 
     Object.assign(w,{x,z,y:player.world.ground(x,z),heading:Math.atan2(u,v),pivot:undefined,starting:false,phase:.01,scale:1,blend:1})
    },[x,z,u,v])
@@ -36,7 +39,9 @@ await withBrowser(async b=>{
        return stats.frames
      },[d,yaw]))
      const view=await p.evaluate(()=>{
-       const shoe=sim.passers.group.children.find(c=>c.visible&&c.count&&c.material.name.endsWith('shoes01'))
+       const shoes=sim.passers.group.children.filter(c=>c.visible&&c.count&&c.material.name.endsWith('shoes01'))
+       if(shoes.length!==1||shoes[0].count!==1)throw Error('Expected one walker with a separate shoe mesh')
+       const [shoe]=shoes
        const attribute=shoe.geometry.getAttribute('walkSlope')
        return {indices:shoe.geometry.index.count,slope:[attribute.getX(0),attribute.getY(0)]}
      })
