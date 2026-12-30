@@ -54,7 +54,7 @@ function profile(value) {
   }
 }
 
-export function createHostedAccount({publicOrigin, currentMember, store, media}) {
+export function createHostedAccount({publicOrigin, currentMember, store, media, loginUrl}) {
   async function readyPhoto(data) {
     if (!data.fileId) return undefined
     if (data.ready) return publicPhoto(data)
@@ -99,7 +99,7 @@ export function createHostedAccount({publicOrigin, currentMember, store, media})
       if (method !== 'GET' && (request.headers.get('sec-fetch-site') === 'cross-site'
           || request.headers.get('origin') !== publicOrigin(request))) return fail(403, 'Unexpected origin')
       if (method === 'POST' && route === '/login') {
-        return json({url: '/api/auth/login?returnToUrl=' + encodeURIComponent('/zp/?account=connected')})
+        return json({url: loginUrl ?? '/api/auth/login?returnToUrl=' + encodeURIComponent('/zp/?account=connected')})
       }
 
       if (method === 'GET' && route.startsWith('/shared/')) {

@@ -23,7 +23,13 @@ jobs:
           origin=https://www.vltansky.com
           login=$(curl --fail --silent --show-error --max-time 20 \
             -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/zp/account/login")
-          login_path=$(jq -er '.url | select(startswith("/api/auth/login?"))' <<<"$login")
+          login_path=$(jq -er '.url | select(. == "/zp/sign-in" or startswith("/api/auth/login?"))' <<<"$login")
+          if [[ "$login_path" == /zp/sign-in ]]; then
+            curl --fail --silent --show-error --location --max-redirs 4 --max-time 30 \
+              --output "$RUNNER_TEMP/zp-sign-in.html" "$origin$login_path"
+            grep -Fq 'id="zp-credentials"' "$RUNNER_TEMP/zp-sign-in.html"
+            login_path='/api/auth/login?returnToUrl=%2Fzp%2F%3Faccount%3Dconnected'
+          fi
           curl --fail --silent --show-error --location --max-redirs 8 --max-time 45 \
             --output "$RUNNER_TEMP/wix-login.html" "$origin$login_path"
           grep -Eiq 'loginV2|login[^<]*Vltansky Com' "$RUNNER_TEMP/wix-login.html"

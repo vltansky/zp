@@ -195,7 +195,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
           const current=read()
           if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
           const {url}=await post<{url:string}>('/login',current)
-          if(currentView())location.assign(url)
+          if(!currentView())return
+          if(url==='/zp/sign-in'&&locale==='en-GB')location.assign(url+'?lang=en')
+          else location.assign(url)
         }catch(error){
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
           if(currentView()){
