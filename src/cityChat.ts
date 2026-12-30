@@ -14,7 +14,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
-    <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
+    <button type="button" id="sendChat">${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
@@ -76,8 +76,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     button('silence').textContent=silent?tr('Показати'):tr('Сховати')
     for(const key of lines.keys())clearLine(key)
   }
-  form.onsubmit=e=>{
-    e.preventDefault()
+  // This goes over the city socket. A sandboxed embed can block native form submission.
+  function sendDraft(){
     if(form.hidden||pending)return
     const text=input.value.trim()
     if(!text)return close()
@@ -93,6 +93,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     send(text,uncertain)
     telemetry?.used('chat') // Legacy submit intent, including unconfirmed attempts.
   }
+  button('sendChat').onclick=sendDraft
+  form.onsubmit=e=>{e.preventDefault();sendDraft()}
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{
     if(form.hidden){
@@ -105,7 +107,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       e.stopImmediatePropagation()
       if(e.isComposing)return
       if(e.key==='Escape'){e.preventDefault();close()}
-      if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
+      if(e.key==='Enter'){e.preventDefault();if(!e.repeat)sendDraft()}
     }
   },true)
   for(const type of ['pointerdown','mousemove','pointermove','wheel','click']){

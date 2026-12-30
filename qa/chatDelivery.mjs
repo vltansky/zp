@@ -5,7 +5,12 @@ import {mount} from './mount.mjs'
 // Exercise the real composer and wire callbacks without a city load or a network connection.
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,`import {multiplayer} from './src/multiplayer.ts'
-window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,height:350},html:'<div id="ui"></div>'})
+window.game={multiplayer}`,{
+    query:'qa&multiplayer=local',viewport:{width:700,height:350},
+    // Match an embed that grants scripts and origin access but blocks form navigation.
+    route:()=>({contentType:'text/html',body:'<div id="ui"></div>',
+      headers:{'content-security-policy':'sandbox allow-scripts allow-same-origin'}})
+  })
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.evaluate(()=>{
@@ -35,7 +40,9 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   const echo=()=>page.evaluate(()=>socket.emit({...sent.at(-1),name:'self'}))
   const reject=()=>page.evaluate(()=>socket.emit({type:'reject',id:sent.at(-1).id}))
   const timeout=()=>page.clock.fastForward(5001)
-  await submit('Привіт')
+  await page.keyboard.press('t')
+  await input.fill('Привіт')
+  await page.locator('#cityChat form button').first().click()
   await page.keyboard.press('Enter')
   assert.equal(await page.evaluate(()=>sent.length),1)
   await timeout()
