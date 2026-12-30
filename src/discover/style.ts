@@ -34,6 +34,16 @@ body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #fou
 #finds li b{display:block;font-weight:620}
 #finds li small{display:block;color:var(--muted);line-height:1.35;font-size:.86rem}
 #finds li .seen svg{color:#9df5cc}
+#finds .stops{margin:2px 0 6px}
+#finds .stops li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;min-height:40px;padding:0 10px}
+#finds .stops li>*{display:block;width:auto;padding:0}
+#finds .stops li>b{color:var(--accent);font-variant-numeric:tabular-nums}
+#finds .stops li>button{display:grid;place-items:center;width:40px;min-height:40px}
+#finds .when{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px}
+#finds .when label{border:0;padding:0;display:grid;gap:4px;justify-items:start;color:var(--muted);font-size:.86rem}
+#finds .when label[hidden]{display:none}
+#finds .when select,#finds .when input,#finds .link{min-height:42px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#0003;color:var(--ink);font:inherit;color-scheme:dark}
+#finds .link{width:100%;margin-bottom:6px;font-size:.88rem;color:var(--muted)}
 #finds label{border-top:1px solid var(--line);padding-top:10px}
 @media(prefers-reduced-motion:no-preference){#found{animation:hintIn .3s ease-out}}
 `

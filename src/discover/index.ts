@@ -10,6 +10,7 @@ import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
 import {ghostRunner} from './ghost.ts'
 import {load} from './trace.ts'
+import {invites} from './invite.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
 import type {Atlas,Sight} from '../map.ts'
@@ -32,6 +33,9 @@ interface Panel{
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;use():void}
   openFinds?:()=>void
+  toast(s:string,ms?:number):void
+  invite?:(p:Point)=>void
+  arrive?:(p:Point,label:string,then:()=>void)=>void
   release():void
 }
 const every=.2
@@ -191,10 +195,14 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     said.textContent=tr('Нове місце')+': '+d.title
     card=shown
   }
+  const meeting=invites(ui,dlg,page,()=>sights)
+  ui.invite=meeting.add
+  meeting.receive()
   const rival=ghostRunner(scene,ui.atlas,p)
   return {
     frame(dt:number){
       rival.frame()
+      if(!ui.paused)meeting.frame(dt)
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}

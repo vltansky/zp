@@ -210,6 +210,8 @@ export class Controls{
   openFinds?:()=>void
   /** The big map with the discoveries, at one of them if named. */
   mapFinds?:(id?:string)=>void
+  invite?:(p:Point)=>void
+  arrive?:(p:Point,label:string,then:()=>void)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
@@ -302,7 +304,7 @@ export class Controls{
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
-    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
+    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
     <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
@@ -797,6 +799,12 @@ export class Controls{
       this.convoy.start(leader,point)
       mark(point)
     }
+    el('meetHere').onclick=()=>this.invite?.(destination())
+    this.arrive=(target,label,then)=>afterDestination(target,places,()=>{
+      const hit={label,detail:'',target}
+      if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
+      this.mode();atlas.goal=undefined;this.toast(label);then()
+    })
     el('sharePin').onclick=()=>{
       const point=destination()
       if(this.crew?.share(point))mark(point)
