@@ -1,12 +1,16 @@
 import {finishPrint,wash} from './printSurface.ts'
 import {device} from './deviceProfile.ts'
 import {carPrint} from './metalistivPrint.ts'
+import {greetingOn,greetingPrint} from './greetingPrints.ts'
+import {winter} from './season.ts'
 import {isPrint2016,print2016} from './sobornyiPrints2016.ts'
 import {banners,lightboxes,type Design} from './sobornyiAds2015.ts'
 
 // Local redraws. No dates, telephone numbers or film titles inferred from
 // unreadable small print. Keep long lettering on a wide, shallow texture.
 export function archivePrint(c:HTMLCanvasElement,id:Design){
+  const greeting=greetingOn(id,winter)
+  if(greeting)return greetingPrint(c,greeting)
   if(isPrint2016(id))return print2016(c,id)
   const span=banners.some(k=>k===id),vertical=lightboxes.some(k=>k===id)
   const detail=vertical||id==='redCar'||id==='silverCar'?2:1
@@ -161,25 +165,6 @@ export function archivePrint(c:HTMLCanvasElement,id:Design){
         text(line,95,156+i*52,45,174,'#ffe545')
       }
       rect(0,260,192,28,'#246999')
-    }else if(id==='independence'){
-      // Frame 172. The pedestrian covers the right edge of the greeting.
-      g.fillStyle=wash(g,0,288,'#132d68','#5078bb','#e6ad3d','#f8d359')
-      g.fillRect(0,0,192,288)
-      for(const [i,line] of ['З ДНЕМ','НЕЗАЛЕЖНОСТІ','УКРАЇНИ!'].entries())
-        text(line,96,34+33*i,26,173,paper)
-      shape(sun,55,114,137,114,137,191,96,213,55,191)
-      shape('#164482',59,118,133,118,133,188,96,209,59,188)
-      g.strokeStyle=sun;g.lineWidth=4
-      for(const side of [-1,1]){
-        g.save();g.translate(96,126);g.scale(side,1)
-        g.beginPath();g.moveTo(0,0);g.lineTo(0,70);g.lineTo(13,55)
-        g.lineTo(18,24);g.lineTo(26,10);g.lineTo(26,55);g.lineTo(0,55)
-        g.lineTo(10,43);g.lineTo(0,30);g.stroke();g.restore()
-        for(let i=0;i<9;i++){
-          oval(96+side*(14+i*5),222-i*i*.69,12,5,'#327349',side*(1-i*.24))
-          oval(96+side*(4+i*3),222-i%3*6,5,5,i%2?'#a72021':'#d43521')
-        }
-      }
     }else{
       rect(0,0,192,288,'#0d345b')
       for(let i=0;i<3;i++)rect(19,106+i*36,147-i*11,18,paper)

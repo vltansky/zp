@@ -172,7 +172,7 @@ test('170, 172 and 222 carry median lightboxes, 230 has two benches beside the w
 
 test('a lightbox retains both prints and the full collision width at every detail level',()=>{
   const ctx=new Proxy({},{get:()=>()=>{}})
-  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>ctx})}})
+  Object.assign(globalThis,{Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})}})
   try{
     for(const [owner,list] of pages){
       const lights=list.filter(f=>f.kind==='citylight')
@@ -191,7 +191,7 @@ test('a lightbox retains both prints and the full collision width at every detai
         }
       }finally{pages.set(owner,list)}
     }
-  }finally{Reflect.deleteProperty(globalThis,'document')}
+  }finally{for(const key of ['document','Path2D'])Reflect.deleteProperty(globalThis,key)}
 })
 
 test('only the eight Dumka tables use linen runners and pairs of sofas',()=>{

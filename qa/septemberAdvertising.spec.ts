@@ -5,6 +5,7 @@ import type {Batch} from '../src/street.ts'
 import {sobornyiAds2015} from '../src/sobornyiAds2015.ts'
 import {boards2016,cases2016,cloths2016,flags2016,walls2016,sobornyiAds2016,behindBanner} from '../src/sobornyiAds2016.ts'
 import {avenueAds,boardFaces} from '../src/avenueAds.ts'
+import {greetingOn} from '../src/greetingPrints.ts'
 import {septemberSign} from '../src/septemberSign.ts'
 import {septemberStop,stationStop} from '../src/septemberStops.ts'
 
@@ -12,11 +13,11 @@ type Stamp={geo:BufferGeometry;y:number;z:number;h:number;normal:number}
 function capture(draw:(batch:Batch)=>void){
   const stamps:Stamp[]=[]
   const ctx=new Proxy({},{get:()=>()=>({addColorStop(){}})})
-  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>ctx})}})
+  Object.assign(globalThis,{Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})}})
   const batch={block(){},shadow(){},stamp(geo:BufferGeometry,_m:unknown,_x:number,y:number,z:number,_w:number,h:number,_depth:number,q:Quaternion){
     stamps.push({geo,y,z,h,normal:new Vector3(0,0,1).applyQuaternion(q).z})
   }} as unknown as Batch
-  try{draw(batch)}finally{Reflect.deleteProperty(globalThis,'document')}
+  try{draw(batch)}finally{for(const key of ['document','Path2D'])Reflect.deleteProperty(globalThis,key)}
   return stamps
 }
 
@@ -141,4 +142,12 @@ test('no stock window is drawn behind a wall banner',()=>{
     assert.ok(!behindBanner(...at(0),1.4,20,1.6,flat),'window above '+ad.art)
     assert.ok(!behindBanner(...at(0,8),1.4,ad.y-.8,1.6,flat),'window on another wall')
   }
+})
+
+test('Independence Day posters stay in summer',()=>{
+  assert.equal(greetingOn('independence',false),'independence')
+  assert.equal(greetingOn('freeborn',false),undefined)
+  assert.equal(greetingOn('independence',true),'christmas')
+  assert.equal(greetingOn('freeborn',true),'newYear')
+  assert.equal(greetingOn('flights',true),undefined)
 })
