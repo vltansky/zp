@@ -1,0 +1,14 @@
+{
+ "batch": "orbita-culture",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "https://1news.zp.ua/ru/na-rekonstruktsiyu-dk-orbita-potratyat-250-tyisyach-griven/",
+ "rights": "reference only, not stored",
+ "captured": "2016",
+ "note": "docs/places/orbita.md — рік за публікацією, точна дата зйомки невідома",
+ "items": [
+  {"way":117093256,"fact":"levels","value":3},
+  {"way":117093256,"fact":"entrances","value":null,"note":"Тильний фасад поза кадром"},
+  {"way":117093256,"fact":"wall","value":"brick"}
+ ]
+}

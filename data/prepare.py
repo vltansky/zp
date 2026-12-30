@@ -152,6 +152,9 @@ for place in PLACES:
     if place["way"] is None:
         del place["way"]
 BUILDING_IDS = {
+    # The Orbita POI nodes belong to two distinct building=yes outlines.
+    117093256: "civic",
+    117093249: "sports_centre",
     138150860: "apartments",
     47497166: "school",
     # The school POI n4878818124 and address 29 lie inside this block.
@@ -178,6 +181,9 @@ BUILDING_FORM = {
     # 16 March 2016 programme, docs/places/zavodskyi-schools.md.
     82513303: dict(number="26", name="Музична школа №4"),
     311086256: dict(number="29", name="Запорізька гімназія №46"),
+    # Estimated heights above mean grade, see docs/places/orbita.md.
+    117093256: dict(levels=3, height=12.6, roof="flat", material="brick"),
+    117093249: dict(levels=2, height=11.4, roof="flat", abandoned=True),
     60905839: dict(roof="flat"),
     60905885: dict(roof="flat"),
     112577446: dict(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»"),

@@ -1,0 +1,13 @@
+{
+ "batch": "orbita-pool",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "https://life.zp.ua/dvorec-sporta-orbita-2015/",
+ "rights": "reference only, not stored",
+ "captured": "2015",
+ "note": "docs/places/orbita.md — рік за публікацією, точна дата зйомки невідома",
+ "items": [
+  {"way":117093249,"fact":"levels","value":2},
+  {"way":117093249,"fact":"entrances","value":null,"note":"Тильний фасад поза кадром"}
+ ]
+}

@@ -156,12 +156,16 @@ ADDRESS_NAMES = {
 }
 
 
-def school_landmarks(marks, addresses):
+def period_landmarks(marks, addresses):
     # The extract uses №46 both for its POI and for the campus of №36.
     # Keep the current names searchable at the right 2016 sites, including
     # when the interior rows come from a kept index (docs/places/zavodskyi-schools.md).
     for mark in marks:
-        if mark[5] == "n4878818124":
+        if mark[5] == "n2050298876":
+            # The pool was closed before conversion, see docs/places/orbita.md.
+            mark[0] = "Колишній палац спорту «Орбіта»"
+            mark[4] = ["Басейн Орбіта", "Палац спорту Орбіта"]
+        elif mark[5] == "n4878818124":
             mark[0] = "Запорізька гімназія №46"
             mark[4] = ["Ліцей №46", "Школа №46", "Гимназия 46", "Gymnasium 46", "Запорізький академічний ліцей №46",
                        "Запорожский академический лицей №46", "Zaporizhzhia Academic Lyceum No. 46",
@@ -253,7 +257,7 @@ def localize(index, city):
     index["landmarks"] = [[names.get(r[0], r[0]), *r[1:]] for r in index["landmarks"] if names.get(r[0], r[0])]
     index["streets"] = kept
     index["addresses"] = sorted(rows.values(), key=lambda r: (r[0], number_key(r[1])))
-    index["landmarks"] = school_landmarks(index["landmarks"], index["addresses"])
+    index["landmarks"] = period_landmarks(index["landmarks"], index["addresses"])
     return music_school(index, city)
 
 
@@ -512,7 +516,7 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
     sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if fresh(r[2], r[3])]
     crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
     marks = extend_rows("landmarks", lambda r: (r[5], r[0]))
-    landmarks = school_landmarks([r for _, r in marks], addresses)
+    landmarks = period_landmarks([r for _, r in marks], addresses)
     index = {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
     return music_school(index, city)
 
