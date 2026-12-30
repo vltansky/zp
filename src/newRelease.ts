@@ -1,3 +1,4 @@
+import {platform} from './fullscreen.ts'
 import {tr} from './i18n.ts'
 import {keepSpot,type Spot} from './season.ts'
 
@@ -31,9 +32,11 @@ async function look(spot:()=>Spot){
 function offer(spot:()=>Spot){
   const note=document.createElement('div')
   note.id='release';note.setAttribute('role','status')
-  note.textContent=tr('Гра оновилася. Нові райони з’являться після перезавантаження. ')
+  note.textContent=tr('Доступне оновлення гри.')
   const reload=document.createElement('button')
-  reload.textContent=tr('Оновити тут')
+  const os=platform(navigator,document.body.classList.contains('touchUi'))
+  const hint=os==='touch'?'':os==='mac'?' (⌘R)':' (Ctrl+R)'
+  reload.textContent=tr('Оновити сторінку')+hint
   reload.onclick=()=>{
     keepSpot(spot())
     // The new page opens at once, without the starting gesture.
@@ -41,11 +44,21 @@ function offer(spot:()=>Spot){
     if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     location.reload()
   }
-  const close=document.createElement('button')
-  close.textContent=tr('Пізніше')
-  // The missing districts ask again, so give the player ten quiet minutes.
-  close.onclick=()=>{later=performance.now()+600000;note.remove()}
-  note.append(reload,close)
+  // Use the same return spot for keyboard refresh during pointer lock.
+  const refresh=(e:KeyboardEvent)=>{
+    if(e.altKey||e.shiftKey||e.repeat||e.defaultPrevented)return
+    if(e.code!=='F5'&&!(e.code==='KeyR'&&(e.ctrlKey||e.metaKey)))return
+    e.preventDefault()
+    reload.click()
+  }
+  addEventListener('keydown',refresh)
+  // Missing files can keep asking. Give the player ten quiet minutes.
+  later=performance.now()+600000
+  setTimeout(()=>{
+    removeEventListener('keydown',refresh)
+    note.remove()
+  },5000)
+  note.append(reload)
   document.getElementById('ui')!.append(note)
 }
 

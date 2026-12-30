@@ -32,9 +32,8 @@ export default {
   'Вийти з ігротеки':'Leave the computer club',
   'Увійти в ігротеку':'Enter the computer club',
   // newRelease.ts
-  'Гра оновилася. Нові райони з’являться після перезавантаження.':'The game was updated. New districts will appear after a reload.',
-  'Оновити тут':'Reload here',
-  'Пізніше':'Later',
+  'Доступне оновлення гри.':'A game update is available.',
+  'Оновити сторінку':'Refresh page',
   // overlook.ts
   'Завантажуємо квартали…':'Loading city blocks…',
   'Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання':'Click the map to move there · Drag to pan · Wheel to zoom · Shift and drag to rotate',
