@@ -34,6 +34,7 @@ import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
+import {showroomCamera} from './showroomCamera.ts'
 import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
@@ -792,7 +793,7 @@ async function start(){
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&lessonDue(firstVisit)
-  const shouldPromptArrival=directStart&&opening&&player.drive&&!params.has('trial')&&
+  const shouldPromptArrival=directStart&&opening&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
   function openArrivalSetup(){
@@ -802,6 +803,8 @@ async function start(){
       if(dueLesson)ui.firstRide()
       return
     }
+    // Keep any ghost-overlapping traffic car out of the showroom foreground.
+    traffic.cars=traffic.cars.filter(c=>Math.hypot(c.x-player.x,c.z-player.z)>9)
     ui.openArrivalSetup(()=>{if(dueLesson)ui.firstRide()})
   }
   function startRevealWork(){
@@ -831,6 +834,7 @@ async function start(){
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active,undefined,reason=>{
     if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
   })
+  const showroom=showroomCamera(sky.calm)
   // A slow download or worker must not hold the loading screen indefinitely.
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
@@ -924,7 +928,7 @@ async function start(){
       requestAnimationFrame(render);return
     }
     formDrawn=now;formWidth=canvas.width;formHeight=canvas.height
-    if(!holiday&&ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
+    if(!holiday&&ui.paused&&(!showroom.active||sky.calm)&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
       idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       const currentCar=carIndex(p)
       const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather&&!sky.turning
@@ -1039,7 +1043,9 @@ async function start(){
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
       swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,dynamicChase)))
-    const obscured=overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
+    showroom.setActive(ui.arrivalOpen()&&p.drive&&!overlook&&!photo.active&&!games.running)
+    const showingCar=!overlook&&!photo.active&&showroom.frame(cam,p,dt)
+    const obscured=showingCar?false:overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
     if(!overlook){
       if(games.trial||photo.active||ui.paused||!p.drive||p.rear)arrivalShot.stop()
       // First warm the chase view behind the flight, then draw the matching
@@ -1079,7 +1085,7 @@ async function start(){
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
     if(winter)snowTrail.flush(renderer)
-    const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
+    const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference||showingCar)
     // First person hides the walker, but the parked car stays in the world.
     const streetBody=fleet&&p.borrowed&&!traffic.worn&&!seated&&(!p.drive||!obscured)?p:undefined
     garageFleet.frame(p,!streetBody&&!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road,dynamicChase)

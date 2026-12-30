@@ -36,7 +36,9 @@ export default {
   // arrivalSetup.ts
   'Оберіть авто':'Choose your car',
   'Увійти, щоб зберегти прогрес':'Sign in to save progress',
+  'Інші способи входу':'Other sign-in options',
   'Прогрес зберігається':'Progress saved',
+  'Ви увійшли · прогрес зберігається':'Signed in · progress is saved',
   // welcome.ts
   'Дім':'Home',
   'Без зупинки':'No stop',

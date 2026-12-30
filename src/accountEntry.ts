@@ -2,14 +2,28 @@ import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
 export type AccountProfile={nickname:string;car:string}
+export const accountEntryKey='zp-account-entry'
+export const pendingProfileKey='zp-account-pending-profile'
+export const wixReturnTo='/zp/?account=connected'
+export const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new URLSearchParams({idp:provider,returnToUrl:wixReturnTo})
+
 let currentProfile=():AccountProfile=>({nickname:'',car:''})
 
-export function configurePlayerAccount(read:()=>AccountProfile){
+export function prepareHostedSignIn(entry:AccountEntry){
+  const current=currentProfile()
+  try{
+    sessionStorage.setItem(accountEntryKey,entry)
+    if(hostedAccounts)sessionStorage.setItem(pendingProfileKey,JSON.stringify(current))
+  }catch{/* Storage may be unavailable; sign-in still proceeds. */}
+  return current
+}
+
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void){
   if(!accountsEnabled)return
   currentProfile=read
   const state=new URLSearchParams(location.search).get('account')
   if(hostedAccounts||saveScope||state==='connected'||state==='ready'||state==='error'){
-    void import('./playerAccount.ts').then(account=>account.resume(read,state)).catch(console.error)
+    void import('./playerAccount.ts').then(account=>account.resume(read,state,onReady)).catch(console.error)
   }
 }
 

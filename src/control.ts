@@ -1,6 +1,6 @@
 import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
-import {accountsEnabled,chosenCarKey,playerStore,saveScope} from './playerSave.ts'
+import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {english,placeName,switchLanguage,tr,type Language} from './i18n.ts'
 import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
@@ -264,6 +264,7 @@ export class Controls{
   private gamepad!:(dt:number)=>PadFrame
   welcome!:()=>void
   openArrivalSetup!:(onDone?:()=>void)=>void
+  arrivalOpen=()=>false
   // The first drive starts at once and teaches on the way.
   firstRide!:()=>void
   private mapHint=true
@@ -512,6 +513,7 @@ export class Controls{
       get nick(){return ui.nick},
       get car(){return carIndex(player)},
       accountsEnabled,
+      hostedAccounts,
       signedIn:!!saveScope,
       setNick:this.setNick,
       selectCar(index){
@@ -532,6 +534,7 @@ export class Controls{
         finish?.()
       }
     })
+    this.arrivalOpen=()=>connect.dialog.open
     this.openArrivalSetup=(onDone?:()=>void)=>{
       if(this.operator||document.body.classList.contains('gaming')||connect.dialog.open)return
       afterArrival=onDone
@@ -1005,7 +1008,7 @@ export class Controls{
       if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}))
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000))
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{

@@ -266,46 +266,70 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount label img { width: 4.5rem; aspect-ratio: 16 / 9; object-fit: cover; }
 #playerAccount button { min-height: 44px; }
 
-/* Post-zoom arrival setup: left-side translucent scrim on desktop so the live 3D car stays visible. */
-#arrivalSetup{--edge:clamp(18px,4vw,52px);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(90deg,#0c0e12f2,#0c0e12dc 34%,#0c0e1268 48%,#0c0e1200 62%);text-shadow:0 1px 10px #0c0e1280;overflow:hidden}
+/* Post-zoom arrival setup: left-side translucent scrim on desktop, bottom sheet on portrait phones so the live 3D showroom car stays visible. */
+#arrivalSetup{--edge:clamp(18px,4vw,48px);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(90deg,#0c0e12f2,#0c0e12de 33%,#0c0e1268 46%,#0c0e1200 59%);text-shadow:0 1px 10px #0c0e1280;overflow:hidden}
 #arrivalSetup[open]{display:flex;flex-direction:column;justify-content:center;animation:menuIn .18s ease-out}
 #arrivalSetup::backdrop{background:none}
 body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
-#arrivalSetup :is(header,.scroll,footer){width:min(496px,100%);padding-inline:max(var(--edge),env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
-#arrivalSetup header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:max(clamp(12px,3vh,28px),env(safe-area-inset-top,0px));padding-bottom:8px}
+#arrivalSetup .sheet{display:flex;flex-direction:column;width:min(484px,100%);max-height:100dvh;min-height:0}
+#arrivalSetup :is(header,.scroll,footer){width:100%;box-sizing:border-box;padding-inline:max(var(--edge),env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
+#arrivalSetup header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:max(clamp(12px,2.8vh,26px),env(safe-area-inset-top,0px));padding-bottom:8px}
+#arrivalSetup .heading{min-width:0}
 #arrivalSetup header .close{width:44px;height:44px;flex:none}
-#arrivalSetup h2{margin:0;font-size:clamp(1.45rem,3.8vh,2rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
-#arrivalSetup .scroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;display:grid;align-content:start;gap:clamp(12px,1.8vh,16px);padding-block:4px}
+#arrivalSetup h2{margin:0;font-size:clamp(1.4rem,3.6vh,1.95rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
+#arrivalSetup .carSpec{margin:4px 0 0;font-size:.88rem;font-weight:600;color:var(--accent);letter-spacing:-.01em}
+#arrivalSetup .scroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;display:grid;align-content:start;gap:clamp(10px,1.6vh,14px);padding-block:4px}
 #arrivalSetup .garage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#arrivalSetup .garage button{flex-direction:column;justify-content:flex-end;gap:4px;min-height:82px;padding:6px 6px 8px;text-align:center;font-size:.82rem;line-height:1.2;color:oklch(1 0 0/.82);background:#0d141899;border:1px solid oklch(1 0 0/.14);border-radius:10px}
+#arrivalSetup .garage button{flex-direction:column;justify-content:flex-end;gap:4px;min-height:80px;padding:6px 6px 8px;text-align:center;font-size:.82rem;line-height:1.2;color:oklch(1 0 0/.82);background:#0d141899;border:1px solid oklch(1 0 0/.14);border-radius:10px}
 #arrivalSetup .garage [aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#ffb84d1f;box-shadow:0 0 0 1px var(--accent) inset}
 #arrivalSetup .garage b{font-weight:620}
-#arrivalSetup .garage img{width:min(100%,112px);aspect-ratio:480/262;object-fit:contain;filter:drop-shadow(0 5px 4px #0007)}
-#arrivalSetup .nickField{display:grid;grid-template-columns:1fr;align-items:stretch;justify-items:stretch;gap:6px;padding:0;font-size:.9rem;font-weight:620;color:var(--muted)}
+#arrivalSetup .garage img{width:min(100%,110px);aspect-ratio:480/262;object-fit:contain;filter:drop-shadow(0 5px 4px #0007)}
+#arrivalSetup .nickField{display:grid;grid-template-columns:1fr;align-items:stretch;justify-items:stretch;gap:6px;padding:0;font-size:.88rem;font-weight:620;color:var(--muted)}
 #arrivalSetup .nickField .nick{width:100%;max-width:none;box-sizing:border-box;min-height:44px;background:#0d1418c8;color:var(--ink)}
+#arrivalSetup .accountBox{display:grid;gap:7px}
+#arrivalSetup .accountLabel{font-size:.86rem;font-weight:620;color:var(--muted)}
+#arrivalSetup .socialRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#arrivalSetup [data-social-login]{display:grid;place-items:center;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid oklch(1 0 0/.22);background:#0d1418c8;color:var(--ink);font-size:.92rem;font-weight:680;text-decoration:none;text-shadow:none}
+#arrivalSetup [data-social-login=google]{border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
+#arrivalSetup .accountOther{justify-self:start;min-height:34px;padding:4px 2px;font-size:.84rem;font-weight:580;color:var(--muted);background:none;border:0}
 #arrivalSetup .accountRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 #arrivalSetup .accountRow span{font-size:.9rem;color:#b8f0c8;font-weight:600}
-#arrivalSetup [data-login-progress]{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid oklch(1 0 0/.24);background:#0d1418b8;color:var(--ink);font-size:.92rem;font-weight:620}
+#arrivalSetup .accountRow [data-login-progress]{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid oklch(1 0 0/.24);background:#0d1418b8;color:var(--ink);font-size:.92rem;font-weight:620}
 #arrivalSetup .accountRow:not([data-signed-in]) [data-login-progress]{width:100%;justify-content:center;border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
-#arrivalSetup footer{display:flex;align-items:center;padding-block:12px max(clamp(12px,3vh,28px),env(safe-area-inset-bottom,0px))}
+#arrivalSetup footer{display:flex;align-items:center;padding-block:10px max(clamp(12px,2.8vh,26px),env(safe-area-inset-bottom,0px))}
 #arrivalSetup .next{width:100%;min-height:48px;border-radius:10px;background:var(--accent);color:#1f160a;font-size:1.1rem;font-weight:760;letter-spacing:-.01em;text-shadow:none}
 #arrivalSetup .next:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(hover:hover){
   #arrivalSetup .garage button:hover{border-color:oklch(1 0 0/.4);color:var(--ink)}
   #arrivalSetup .garage [aria-pressed=true]:hover{border-color:var(--accent);color:var(--accent)}
-  #arrivalSetup [data-login-progress]:hover{background:#ffffff16;border-color:var(--accent)}
+  #arrivalSetup :is([data-social-login],.accountRow [data-login-progress]):hover{background:#ffffff16;border-color:var(--accent)}
+  #arrivalSetup .accountOther:hover{color:var(--ink);background:none}
   #arrivalSetup .next:hover{background:#ffd076}
 }
-@media(max-width:860px){
-  #arrivalSetup{background:linear-gradient(180deg,#0c0e12d8,#0c0e12ec 45%,#0c0e12f6)}
-  #arrivalSetup[open]{justify-content:flex-start}
-  #arrivalSetup :is(header,.scroll,footer){width:100%}
-  #arrivalSetup .scroll{flex:1 1 auto}
+@media(max-width:860px) and (orientation:portrait){
+  /* Keep the top third clear so the live 3D car sits brightly above the sheet. */
+  #arrivalSetup{background:linear-gradient(180deg,#0c0e1200 0%,#0c0e1200 28%,#0c0e12cc 42%)}
+  #arrivalSetup[open]{justify-content:flex-end}
+  #arrivalSetup .sheet{width:100%;max-height:66dvh;background:#0e1417eb;border-top:1px solid oklch(1 0 0/.16);border-radius:18px 18px 0 0;backdrop-filter:blur(10px);box-shadow:0 -12px 36px #0008}
+  #arrivalSetup :is(header,.scroll,footer){padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+  #arrivalSetup header{padding-top:12px;padding-bottom:6px}
+  #arrivalSetup h2{font-size:1.3rem}
+  #arrivalSetup .scroll{flex:1 1 auto;gap:10px}
+  #arrivalSetup .garage{gap:6px}
+  #arrivalSetup .garage button{min-height:66px;padding:4px 4px 6px;font-size:.76rem}
+  #arrivalSetup .garage img{width:min(100%,88px)}
+  #arrivalSetup footer{padding-block:8px max(12px,env(safe-area-inset-bottom,0px))}
+  #arrivalSetup .next{min-height:46px}
 }
-@media(max-height:440px){
+@media(max-width:860px) and (orientation:landscape), (max-height:440px){
+  #arrivalSetup{background:linear-gradient(90deg,#0c0e12f2,#0c0e12e6 58%,#0c0e1270)}
+  #arrivalSetup[open]{justify-content:flex-start}
+  #arrivalSetup .sheet{width:min(460px,100%);height:100dvh}
   #arrivalSetup header{padding-top:8px;padding-bottom:4px}
+  #arrivalSetup h2{font-size:1.25rem}
+  #arrivalSetup .scroll{flex:1 1 auto;gap:8px}
   #arrivalSetup .garage{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-  #arrivalSetup .garage button{min-height:62px;padding:4px;font-size:.74rem}
+  #arrivalSetup .garage button{min-height:58px;padding:4px;font-size:.72rem}
   #arrivalSetup footer{padding-block:8px}
   #arrivalSetup .next{min-height:42px}
 }

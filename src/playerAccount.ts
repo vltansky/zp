@@ -4,7 +4,7 @@ import {listPhotos} from './photoStore.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
-import type {AccountEntry,AccountProfile} from './accountEntry.ts'
+import {accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
@@ -12,10 +12,6 @@ type Session={member:null}|{member:string;profile?:AccountProfile;progress?:Acco
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
-const pendingProfile='zp-account-pending-profile'
-const entryKey='zp-account-entry'
-const wixReturnTo='/zp/?account=connected'
-const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new URLSearchParams({idp:provider,returnToUrl:wixReturnTo})
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
 let profile:()=>AccountProfile
 let saveTimer=0
@@ -77,7 +73,7 @@ function saveLater(event:Event){
   },700)
 }
 
-export async function resume(read:()=>AccountProfile,state:string|null){
+export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
   profile=read
   if(saveScope)window.addEventListener(playerSaveChanged,saveLater)
   if(state!=='connected'&&state!=='ready'&&state!=='error'){
@@ -99,6 +95,15 @@ export async function resume(read:()=>AccountProfile,state:string|null){
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')
+  // Returning from arrival sign-in with no guest progress to import drops straight into the car.
+  if(state==='ready'&&entry==='connect'&&saveScope){
+    const current=readProgress(saveScope)
+    const withGuest=mergeProgress(current,readProgress(null))
+    if(JSON.stringify(current)===JSON.stringify(withGuest)){
+      onReady?.(tr('Ви увійшли · прогрес зберігається'))
+      return
+    }
+  }
   await open(entry,read,state==='error'?tr('Не вдалося увійти через Wix.'):undefined,state==='connected')
 }
 
