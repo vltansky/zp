@@ -3,9 +3,9 @@ import {withBrowser,openGame,settle} from './harness.mjs'
 
 // Memory over a long drive: `node qa/streamPlateau.mjs [file] [laps]`.
 // The camera crosses the city from the avenue to the dam, the palace of
-// culture and back, streaming as in play. The first lap fills the caches that
-// pages share. Every later lap must end with the same pages, geometries and
-// textures, and its peak must not grow.
+// culture and back, streaming as in play. Shared landmark materials can
+// finish loading after the first pass. Run one full warmup in addition to
+// the requested measured laps, keeping the route and frame cadence identical.
 const file=process.argv[2],laps=Number(process.argv[3]??3)
 const stops=['april','dk','circus','damba','festival','home','april'],step=100
 await withBrowser(async browser=>{
@@ -23,8 +23,8 @@ await withBrowser(async browser=>{
       programs:sim.renderer.info.programs.length,
       objects:(()=>{let n=0;sim.fleet.group.parent.traverse(()=>n++);return n})()}))}
   }
-  const rows=[]
-  for(let lap=0;lap<=laps;lap++){
+  const measured=[]
+  for(let lap=0;lap<=laps+1;lap++){
     let peak={geometries:0,textures:0,pages:0},metres=0
     if(lap){
       const result=await page.evaluate(async({stops,step})=>{
@@ -50,11 +50,14 @@ await withBrowser(async browser=>{
     }
     await page.evaluate(id=>sim.jump(sim.city.places.find(p=>p.id===id)),stops[0])
     await settle(page,{frames:3,glazing:false,timeout:600_000})
+    // Street pages can settle before the map finishes uploading its masks
+    // one at a time. Compare the same warmed overview on every return.
+    await page.waitForFunction(()=>sim.district.mapRested)
     const row={lap,metres,...await read(),peak}
-    rows.push(row)
+    if(lap>1)measured.push(row)
     console.log(JSON.stringify(row))
   }
-  const [before,after]=[rows[1],rows.at(-1)]
+  const [before,after]=[measured[0],measured.at(-1)]
   assert.equal(after.pages,before.pages,'the same pages stay loaded')
   assert.ok(after.geometries<=before.geometries+4,'geometries plateau')
   assert.ok(after.textures<=before.textures+4,'textures plateau')
