@@ -51,10 +51,11 @@ await withBrowser(async browser=>{
     assert.deepEqual(await page.request.get(origin+'/api/zp/account/session').then(r=>r.json()),{member:null})
     stage='open Photo Mode'
     const pauseMenu=page.locator('#settings[open]')
-    // The game may ignore the menu button while the first camera flight owns input.
-    // Recheck the menu between taps so a slow renderer can finish the flight.
+    // Headless Chrome can report a mouse even with a touch viewport. Use its
+    // actual menu control and retry while the opening camera owns input.
     for(const deadline=Date.now()+timeout;Date.now()<deadline&&!await pauseMenu.isVisible();){
-      await activate('#menuBtn')
+      if(await page.locator('#menuBtn').isVisible())await activate('#menuBtn')
+      else await page.keyboard.press('Escape')
       try{await pauseMenu.waitFor({state:'visible',timeout:2_000})}catch(error){
         if(error.name!=='TimeoutError')throw error
       }
