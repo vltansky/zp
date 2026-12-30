@@ -194,3 +194,32 @@ test('both square wings retain apartment interiors and separate non-room glass',
     assert.ok(other>0)
   }
 })
+
+test('Sobornyi 173 and 212 retain paired balcony side panes matching their front at every LOD',()=>{
+  // Isolate the buildings here. The browser survey checks entire streamed pages,
+  // where another building could compensate for a missing pair.
+  for(const [id,dark,lit] of [[91461846,44,4],[680080215,40,16]])for(const lod of [0,1,2]){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const group=buildBuildings([b],height,lod,world.doors)
+    const counts=new Map<number,number>()
+    group.traverse((mesh:import('three').Mesh)=>{
+      const {aperture:a,uv}=mesh.geometry?.attributes??{}
+      if(!a)return
+      const cell=(i:number)=>Math.floor(uv.getX(i)*4)+4*(3-Math.floor(uv.getY(i)*4))
+      for(let i=0;i<a.count;i+=4){
+        // The hand-built front is a sash. Generic returns with a coded
+        // span belong to the apartment survey on the same building.
+        if(i<4||a.getY(i-4)||a.getX(i)||a.getY(i)!==1||a.getZ(i)!==1)continue
+        assert.ok(i+4<a.count)
+        const front=cell(i-4)
+        for(const j of [i,i+4]){
+          assert.deepEqual([a.getX(j),a.getY(j),a.getZ(j)],[0,1,1])
+          assert.equal(cell(j),front)
+        }
+        counts.set(front,(counts.get(front)??0)+2)
+        i+=4
+      }
+    })
+    assert.deepEqual(counts,new Map([[7,dark],[2,lit]]),id+' lod '+lod)
+  }
+})

@@ -10,9 +10,15 @@ const targets=city.buildings.filter(b=>estimatedFloors(b)).map(b=>[b.id,estimate
 const unread=targets.filter(([id])=>!readings.has(id)).map(([id])=>id)
 assert.deepEqual(unread,[117092395])
 assert.equal(targets.length,readings.size+unread.length)
+// The survey at Sobornyi 22–26 supersedes the generic 3.05 m rise.
+// Keep the original reading for 22 and check all three roofs independently
+// of the runtime override (docs/places/anholenko.md).
+const towers=[127596043,127596057,127596084]
+assert.deepEqual(targets.filter(([id])=>towers.includes(id)),[[127596084,9]])
+for(const id of towers)if(!targets.some(([target])=>target===id))targets.push([id,9])
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{viewport:{width:900,height:600},frames:3,console:true})
-  const report=await page.evaluate(async targets=>{
+  const report=await page.evaluate(async ({targets,towers})=>{
     const {world,district,renderer}=sim
     const expected=new Map(targets),rows=[],failed=[]
     function onRing(p,[x,z]){
@@ -81,7 +87,7 @@ await withBrowser(async browser=>{
           }
         })
         for(const {id,p} of buildings){
-          const levels=expected.get(id),offset=levels*(levels<4?3.44:3.05)+.66
+          const levels=expected.get(id),offset=(towers.includes(id)?27.6:levels*(levels<4?3.44:3.05))+.66
           const mean=p.reduce((sum,[x,z])=>sum+world.height(x,z),0)/p.length
           const levelsAt=new Set([mean])
           // ca370a5 splits sloped slabs into stepped shells (src/terraces.ts,
@@ -98,12 +104,12 @@ await withBrowser(async browser=>{
       if(rows.length%60===0)await new Promise(requestAnimationFrame)
     }
     return {rows,failed,lost:renderer.getContext().isContextLost()}
-  },targets)
+  },{targets,towers})
   await mkdir('dist/housing',{recursive:true})
   await writeFile('dist/housing/geometry.json',JSON.stringify({...report,errors},null,2))
   console.log({buildings:targets.length,meshes:report.rows.length,failed:report.failed.length,errors})
   assert.deepEqual(report.failed,[])
-  assert.equal(report.rows.length,targets.length*3)
+  assert.deepEqual(report.rows.map(r=>[r.id,r.lod]).sort(),targets.flatMap(([id])=>[0,1,2].map(lod=>[id,lod])).sort())
   assert.equal(report.lost,false)
   assert.deepEqual(errors,[])
   // The isolated loader queue is never shared with a user session.

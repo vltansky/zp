@@ -9,6 +9,10 @@ await withBrowser(async browser=>{
   const report=await page.evaluate(ids=>{
     const {world,district,renderer}=sim
     const estimates=new Set(ids),owners=new Map(),kinds=new Map()
+    // Each Float32 endpoint is rounded independently. Beyond 8192 m a
+    // single coordinate step is already 0.977 mm, before profile packing.
+    const halfStep=x=>2**(Math.floor(Math.log2(Math.abs(x)))-24)
+    const spanError=(a,b)=>halfStep(a)+halfStep(b)
     let count=0,fronts=0,profiled=0
     const scans=[],insetOwners=new Set(),insets=[0,0,0]
     for(const [key,{i,j,buildings}] of world.cells){
@@ -16,6 +20,9 @@ await withBrowser(async browser=>{
       // Attribute counts can balance even if a doorway and window swap
       // places. Match the physical centres across the two populated LODs.
       const rows=[],panes=new Set()
+      // poliakStone.balcony draws two returns against one matching front.
+      // Only these two surveyed pages carry them, even at skyline distance.
+      const paired=buildings.some(b=>b.id===680080215)?[40,16]:buildings.some(b=>b.id===91461846)?[44,4]:[0,0]
       district.update((i+.5)*128,(j+.5)*128,0,0)
       // Force identical page ownership. The distance-based promotion
       // logic would otherwise hide LOD changes on long buildings.
@@ -23,6 +30,7 @@ await withBrowser(async browser=>{
         district.queue=[{i,j,lod,priority:0}]
         district.load(Infinity)
         const group=district.pages.get(key).group.children[1]
+        const pairs=[0,0]
         const row={lit:0,closed:0,returns:0}
         for(const mesh of group.children){
           const a=mesh.geometry?.attributes
@@ -36,7 +44,13 @@ await withBrowser(async browser=>{
               if(![1,2,3].every(n=>profile.getZ(v+n)===pitch))throw Error('Partial profile')
               const dx=p.getX(v+1)-p.getX(v),dz=p.getZ(v+1)-p.getZ(v),w=Math.hypot(dx,dz)
               const h=p.getY(v+2)-p.getY(v)
-              if(Math.abs(w-profile.getX(v+1)/1000)>.001||Math.abs(h-profile.getY(v+2)/1000)>.001)throw Error('Wrong sheet scale')
+              // Face.panel stores local metres / 1.69 for sheet(). Check the
+              // millimetre profile there, and the mesh against the same span.
+              const local=(uv.getX(v+1)-uv.getX(v))*1.69
+              const rounding=Math.hypot(spanError(p.getX(v),p.getX(v+1)),spanError(p.getZ(v),p.getZ(v+1)))+
+                1.69*spanError(uv.getX(v),uv.getX(v+1))
+              if(!(Math.abs(w-local)<=rounding&&Math.abs(local-profile.getX(v+1)/1000)<=.001&&
+                Math.abs(h-profile.getY(v+2)/1000)<=.001))throw Error('Wrong sheet scale '+[key,lod,v,w,local])
               if(lod)continue
               profiled++
               kinds.set(pitch,(kinds.get(pitch)??0)+1)
@@ -56,6 +70,8 @@ await withBrowser(async browser=>{
             }
           }
           if(!aperture)continue
+          const cell=i=>(3-Math.floor(uv.getY(i)*4))*4+Math.floor(uv.getX(i)*4)
+          const same=(a,b)=>p.getX(a)===p.getX(b)&&p.getY(a)===p.getY(b)&&p.getZ(a)===p.getZ(b)
           let state
           for(let v=0;v<aperture.count;v+=4){
             if(aperture.getX(v)&&aperture.getY(v)>144){
@@ -84,7 +100,16 @@ await withBrowser(async browser=>{
             }
             if(aperture.getX(v)||!aperture.getY(v))continue
             const first=aperture.getY(v),last=aperture.getZ(v)
-            const idx=(3-Math.floor(uv.getY(v)*4))*4+Math.floor(uv.getX(v)*4)
+            const idx=cell(v)
+            if(first===1&&last===1&&paired[0]&&(idx===7||idx===2)&&v>=4&&v+4<aperture.count&&
+              same(v+1,v-4)&&same(v+4,v-3)){
+              if(cell(v-4)!==idx||cell(v+4)!==idx||aperture.getX(v+4)||aperture.getY(v+4)!==1||aperture.getZ(v+4)!==1)
+                throw Error('Mismatched balcony returns '+[key,lod,v])
+              pairs[idx===7?0:1]+=2
+              row.returns+=2
+              v+=4
+              continue
+            }
             if(![2,5,8,11].includes(idx))throw Error('Invalid glass cell')
             const lit=idx===2||idx===11
             if(first===last&&first===1){row.returns++;continue}
@@ -100,6 +125,7 @@ await withBrowser(async browser=>{
           }
           if(state)throw Error('Unfinished enclosure')
         }
+        if(pairs.some((n,i)=>n!==paired[i]))throw Error('Missing paired returns '+[key,lod,...pairs])
         rows.push(row)
       }
       if(panes.size)throw Error('Lost opening '+[key,...panes])
@@ -109,7 +135,7 @@ await withBrowser(async browser=>{
       // row keep glazing at skyline distance. Pin each page independently.
       const far=buildings.some(b=>b.id===164367202)?{lit:2,closed:10,returns:18}
         :buildings.some(b=>b.id===112577435)?{lit:3,closed:5,returns:8}
-        :buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:0}
+        :buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:paired[0]+paired[1]}
       if(JSON.stringify(rows[0])!==JSON.stringify(rows[1])||JSON.stringify(rows[2])!==JSON.stringify(far))throw Error('LOD mismatch '+JSON.stringify([key,rows]))
     }
     return {count,profiled,fronts,insets,insetOwners:[...insetOwners],owners:[...owners],kinds:[...kinds],scans,lost:renderer.getContext().isContextLost()}

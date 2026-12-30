@@ -20,7 +20,13 @@ const hooks=new Map([...A.buildings,...S.buildings] as [number,{shell:(c:object)
 const area=(p:Point[])=>Math.abs(p.reduce((s,[x,z],i)=>{const [a,c]=p[(i+1)%p.length];return s+x*c-z*a},0))/2
 
 test('three nine-storey towers stand between one-storey shops on Sobornyi 22 to 26 (#226)',()=>{
-  for(const id of plan.towerIds)assert.equal(buildingStyle(find(id)).levels,9)
+  assert.deepEqual(plan.towerIds,[127596043,127596057,127596084])
+  for(const id of plan.towerIds){
+    const tower=find(id),style=buildingStyle(tower)
+    assert.equal(style.levels,9)
+    assert.equal(tower.height,27.6)
+    assert.equal(style.rise*style.levels,27.6)
+  }
   for(const id of plan.pavilionIds)assert.equal(buildingStyle(find(id)).levels,1)
 })
 
