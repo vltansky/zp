@@ -140,7 +140,9 @@ export class FireworkPlay{
   private guide(paused:boolean,dt:number){
     const p=this.ui.player
     let title='',detail=''
-    if(!paused&&!this.midnight&&!this.show&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
+    // One line at a time: a new player finishes the driving lesson first.
+    const learning=document.body.classList.contains('learning')
+    if(!paused&&!learning&&!this.midnight&&!this.show&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
       const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz)
       if(this.notice>0&&this.now()<this.midnightAt){
         this.notice-=dt
