@@ -202,7 +202,7 @@ export function sunCascade(scene:T.Scene){
         shadow.map=null
       }
     },
-    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean,whole=true){
+    frame(p:T.Vector3,dir:T.Vector3,streamRevision:number,settled:boolean,whole=true,reduced=false){
       state.streamRevision=streamRevision
       if(!far.visible)return
       const target=far.target.position
@@ -216,7 +216,7 @@ export function sunCascade(scene:T.Scene){
       }
       // At 48 m spacing even the held phone view stays within 30 m per axis,
       // leaving the 130 m near pages inside the 192 m far projection.
-      const grid=wide?reach/6:device.mobile?48:24,rise=wide||device.mobile?24:12
+      const grid=wide?reach/6:device.mobile||reduced?48:24,rise=wide||device.mobile||reduced?24:12
       const hold=!whole&&!wide&&!shadow.needsUpdate&&revision===streamRevision
       const x=follow(p.x,target.x,grid,hold),y=follow(p.y,target.y,rise,hold),z=follow(p.z,target.z,grid,hold)
       const now=performance.now()

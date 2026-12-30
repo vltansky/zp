@@ -20,7 +20,7 @@ export function festival(ui:Controls,scene:T.Scene,cam:T.PerspectiveCamera,now:(
     gift=next
     try{localStorage.setItem(key,JSON.stringify(gift))}catch{/* Keep this session's parcel. */}
   }
-  const item=sparkler(),cap=festiveHat(),kit=new Kit()
+  const item=sparkler(),cap=festiveHat(),kit=new Kit(),heads=new WeakMap<T.Group,T.Object3D|undefined>()
   parcel(kit,0,-.06,0,.135,0xbc172c)
   const box=kit.mesh('Daily gift')
   box.userData.tilt=new T.Euler(.08,.35,0)
@@ -88,7 +88,11 @@ export function festival(ui:Controls,scene:T.Scene,cam:T.PerspectiveCamera,now:(
         item.raise(body)
       }else if(ui.photo.active||!spark)item.wand.visible=false
       if(spark&&item.wand.visible)item.frame(spark,cam.position)
-      const head=hat&&body?.visible?body.getObjectByName('head'):undefined
+      let head:T.Object3D|undefined
+      if(hat&&body?.visible){
+        if(!heads.has(body))heads.set(body,body.getObjectByName('head'))
+        head=heads.get(body)
+      }
       cap.visible=!!head
       if(head){head.getWorldPosition(cap.position);cap.rotation.y=body!.rotation.y}
       if(!seen&&near(ui.player,center)<14&&!ui.paused&&!ui.photo.active&&!document.getElementById('loading')){

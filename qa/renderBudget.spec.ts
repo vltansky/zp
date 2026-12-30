@@ -223,7 +223,11 @@ test('distant shadow waits for settled tiles and switches off with the preset',(
   assert.equal(far.shadow.needsUpdate,false)
   cascade.frame(eye,dir,2,true)
   assert.equal(far.shadow.needsUpdate,true)
-  cascade.set(sun,false)
+  // Reduced mode widens the far-shadow snap grid so short steps skip rebuilds.
+  far.shadow.needsUpdate=false
+  cascade.frame(new T.Vector3(20,0,0),dir,2,true,false,true)
+  assert.equal(far.shadow.needsUpdate,false)
+  cascade.set(sun,0)
   assert.equal(far.visible,false)
 })
 

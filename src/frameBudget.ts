@@ -11,9 +11,9 @@ const phoneScales=[1,1,.86,.72,.58,.47] as const
 // the draw calls of a drive, small parts save three times as much.
 const reliefs=[
   {reach:1,ring:1,parts:0},
-  {reach:.78,ring:1,parts:.012},
-  {reach:.62,ring:.75,parts:.02},
-  {reach:.5,ring:.75,parts:.032}
+  {reach:.78,ring:.86,parts:.015},
+  {reach:.62,ring:.72,parts:.025},
+  {reach:.5,ring:.6,parts:.04}
 ] as const
 export type Relief=typeof reliefs[number]
 const most=reliefs.length-1

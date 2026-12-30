@@ -250,7 +250,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       s.mEnd=s.cEnd=s.wEnd=0
     }
     const night=nightPower.value,clock=performance.now()/1000
-    const maxParkedRange=parkedRange+(parkedAfterDark-parkedRange)*night
+    const maxParkedRange=(parkedRange+(parkedAfterDark-parkedRange)*night)*(reduced?.72:1)
+    const activeParkedLimit=reduced?Math.round(parkedLimit*.55):parkedLimit
+    const activeTyreRange=reduced?tyreRange*.6:tyreRange
     maxParkedRangeSq=maxParkedRange*maxParkedRange
     // Without the sun only sky light grounds a car, so the soft blob is
     // the main cue and is drawn darker; the tyre cores stay constant.
@@ -263,7 +265,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     // Pushed-loose cars left their page's shadow behind and carry their own.
     for(const l of released.values()){drift.set(l.pose,l);visit(l.pose)}
     nearby.length=nearbyCount
-    if(nearbyCount>parkedLimit){nearby.sort(byRange);nearby.length=parkedLimit}
+    if(nearbyCount>activeParkedLimit){nearby.sort(byRange);nearby.length=activeParkedLimit}
     for(let i=0;i<nearby.length;i++){
       const [range,car,visible]=nearby[i]
       const model=parkedModel(car),seed=car[7]??car[5]
@@ -283,7 +285,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const loose=drift.size?drift.get(car):undefined
       if(loose){
         const {x,z,yaw,vx,vz,spin,rollHit:hit}=loose,u=Math.cos(yaw),v=-Math.sin(yaw)
-        if(range<tyreRange&&(vx||vz||spin))trace?.(loose,x,car[1],z,u,v,model,vz*u-vx*v,spin,Math.abs(vx*u+vz*v)*.46,hit)
+        if(range<activeTyreRange&&(vx||vz||spin))trace?.(loose,x,car[1],z,u,v,model,vz*u-vx*v,spin,Math.abs(vx*u+vz*v)*.46,hit)
         if(hit){
           groundPose.copy(pose)
           pose.multiply(rollMatrix.makeRotationX(-hit.angle));pose.elements[13]+=hit.lift
@@ -293,7 +295,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2),hash(seed,car[5]+37))
       wear=0
       if(loose?.rollHit)pose.copy(groundPose)
-      if(range<tyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
+      if(range<activeTyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
       if(loose)stamp(pose,0,.03,0,5.5,2.9,blob)
     }
     const body=player?.borrowed,at=player?.drive?player:player?.waiting
@@ -371,7 +373,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       wear=carWear(model,car.paint,car.shape)+(car===traffic.worn?0:2)
       const k=car.knock
       if(k){
-        if(range<tyreRange)trace?.(k,x,support.height,z,car.u,car.v,model,k.vz*car.u-k.vx*car.v,k.spin,Math.abs(k.vx*car.u+k.vz*car.v)*.34,k.rollHit,support)
+        if(range<activeTyreRange)trace?.(k,x,support.height,z,car.u,car.v,model,k.vz*car.u-k.vx*car.v,k.spin,Math.abs(k.vx*car.u+k.vz*car.v)*.34,k.rollHit,support)
         if(k.rollHit){
           groundPose.copy(pose)
           pose.multiply(rollMatrix.makeRotationX(-k.rollHit.angle));pose.elements[13]+=k.rollHit.lift
@@ -387,7 +389,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       transform.setPosition(x,road(x,z,support.height)+markLift,z)
       stage(shade,transform,alpha.setScalar(blob))
       if(k?.rollHit?.air)continue
-      if(range<tyreRange)tyres(pose,model,.012,true,support)
+      if(range<activeTyreRange)tyres(pose,model,.012,true,support)
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
       if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))

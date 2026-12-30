@@ -171,6 +171,7 @@ export class Atmosphere {
   private lut=new AtmosphereLut(this.hour,this.weather)
   get atmosphereLut(){return this.lut.texture}
   private shadowRevision=-1
+  private shadowTick=0
   private actorsShown=false
   private lastBreeze=0
   private shadowCache=new ShadowCache()
@@ -396,13 +397,17 @@ export class Atmosphere {
     const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
     if(moved)this.shadowCache.dirty=true
     if(moved||sway){this.shadowCache.stirred=true;this.lastBreeze=t}
-    if(actorVisible||this.actorsShown||moved||sway)
+    // In reduced mode keep static shadow snaps immediate, but pace actor-only
+    // depth blits and draws to every second frame to halve shadow overhead.
+    this.shadowTick=(this.shadowTick+1)|0
+    const actorDue=(actorVisible||this.actorsShown)&&(!this.reduced||!this.sun.shadow.map||(this.shadowTick&1)===0)
+    if(actorDue||moved||sway)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
-    this.cascade.frame(groundFocus,this.dir,streamRevision,settled,this.steady)
+    this.cascade.frame(groundFocus,this.dir,streamRevision,settled,this.steady,this.reduced)
     this.weatherFrame(p,t,driver,lens,breeze)
   }
   private readonly floor=(x:number,z:number)=>{
