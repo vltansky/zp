@@ -1,14 +1,15 @@
 import {tr,locale} from './i18n.ts'
 import {listPhotos} from './photoStore.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
-import {chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
+import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
 import type {AccountEntry,AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
-type Session={member:null}|{member:string;profile:AccountProfile;progress?:AccountProgress}
+type Session={member:null}|{member:string;profile?:AccountProfile;progress?:AccountProgress}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
-const path='/zp/__account'
+const path=hostedAccounts?'/api/zp/account':'/zp/__account'
+const pendingProfile='zp-account-pending-profile'
 const entryKey='zp-account-entry'
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
 let profile:()=>AccountProfile
@@ -20,7 +21,7 @@ let shown=0
 async function request<T>(endpoint:string,options?:RequestInit):Promise<T>{
   const headers=new Headers(options?.headers)
   // Cookies are shared across tabs. Bind requests to the account shown in this tab.
-  if(saveScope)headers.set('X-ZP-Member',saveScope)
+  if(saveScope&&!headers.has('X-ZP-Member'))headers.set('X-ZP-Member',saveScope)
   const res=await fetch(path+endpoint,{...options,headers})
   const body=await res.json()
   if(!res.ok)throw new Error(body.error)
@@ -155,13 +156,23 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         login.disabled=true
         try{
           sessionStorage.setItem(entryKey,entry)
-          const {url}=await post<{url:string}>('/login',read())
+          const current=read()
+          if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
+          const {url}=await post<{url:string}>('/login',current)
           location.assign(url)
         }catch(error){failure(error,'Не вдалося увійти через Wix.')}
         finally{login.disabled=false}
       }
       return
     }
+    if(hostedAccounts&&!session.profile){
+      await request('/initialize',{method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},
+        body:sessionStorage.getItem(pendingProfile)??JSON.stringify(read())})
+      const initialized=await request<Session>('/session')
+      if(initialized.member!==session.member)throw new Error('Wix member session changed')
+      session.profile=initialized.profile
+    }
+    if(hostedAccounts)sessionStorage.removeItem(pendingProfile)
     if(session.member!==saveScope){
       sessionStorage.setItem(entryKey,entry)
       switchAccount(session.member,session)
@@ -175,6 +186,15 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     logout.onclick=async()=>{
       logout.disabled=true
       try{
+        if(hostedAccounts){
+          nextSaveScope(null)
+          const form=document.createElement('form')
+          form.method='post'
+          form.action='/api/auth/logout?returnToUrl='+encodeURIComponent('/zp/')
+          document.body.append(form)
+          form.submit()
+          return
+        }
         const {url}=await post<{url:string}>('/logout',{})
         nextSaveScope(null)
         location.assign(url)

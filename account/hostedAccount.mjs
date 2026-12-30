@@ -1,0 +1,149 @@
+import {mergeProgress} from '../src/accountProgress.ts'
+
+const path = '/api/zp/account'
+const maxPhotoBytes = 10 * 1024 * 1024
+const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
+const photoId = /^[a-zA-Z0-9_-]{1,48}$/
+const memberId = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
+
+const json = (value, status = 200) => Response.json(value, {status, headers: {'Cache-Control': 'no-store'}})
+const fail = (status, error) => json({error}, status)
+const publicPhoto = ({photoId: id, date}) => ({id, date})
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function readBody(request, limit, type) {
+  if (request.headers.get('content-type')?.split(';')[0] !== type) throw new RequestError(415, 'Unexpected content type')
+  if (Number(request.headers.get('content-length')) > limit) throw new RequestError(413, 'Request too large')
+  const chunks = []
+  let length = 0
+  for await (const chunk of request.body ?? []) {
+    length += chunk.length
+    if (length > limit) throw new RequestError(413, 'Request too large')
+    chunks.push(chunk)
+  }
+  const body = new Uint8Array(length)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.length
+  }
+  return body
+}
+
+async function readJson(request) {
+  const bytes = await readBody(request, 64 * 1024, 'application/json')
+  try {
+    const body = JSON.parse(new TextDecoder().decode(bytes))
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body
+  } catch { /* Return the same response for malformed JSON and non-object values. */ }
+  throw new RequestError(400, 'Invalid JSON')
+}
+
+function profile(value) {
+  return {
+    nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',
+    car: typeof value?.car === 'string' ? value.car.slice(0, 80) : '',
+  }
+}
+
+export function createHostedAccount({currentMember, store, media}) {
+  async function readyPhoto(data) {
+    if (!data.fileId) return undefined
+    if (data.ready) return publicPhoto(data)
+    const file = await media.descriptor(data.fileId)
+    if (file?.private !== true || file.operationStatus !== 'READY') return undefined
+    return publicPhoto(data)
+  }
+
+  async function upload(request, owner, id, date) {
+    if (!Number.isSafeInteger(date) || date <= 0 || date > 8640000000000000) return fail(400, 'Invalid date')
+    const bytes = await readBody(request, maxPhotoBytes, 'image/png')
+    if (!pngSignature.every((byte,index) => bytes[index] === byte)) return fail(400, 'Invalid PNG')
+    const key = owner + '-photo-' + id
+    const reservation = {kind: 'photo', memberId: owner, photoId: id, date, ready: false}
+    // Wix enforces unique item IDs, so two Worker isolates cannot upload the same shot concurrently.
+    if (!await store.insertIfAbsent(key, reservation)) {
+      const old = await store.get(key)
+      const ready = await readyPhoto(old ?? {})
+      return ready ? json(ready) : fail(409, 'Wix is still processing the photo')
+    }
+
+    let file
+    try {
+      file = await media.uploadPrivate(bytes, 'Zaporizhzhia-' + id + '.png')
+    } catch (error) {
+      await store.remove(key).catch(() => {})
+      throw error
+    }
+    if (!file?.id || file.private !== true) return fail(502, 'Wix did not return a private file')
+    const record = {...reservation, fileId: file.id, ready: file.operationStatus === 'READY'}
+    await store.save(key, record)
+    const ready = await readyPhoto(record)
+    return ready ? json(ready) : fail(409, 'Wix is still processing the photo')
+  }
+
+  return async request => {
+    const url = new URL(request.url)
+    const route = url.pathname.slice(path.length)
+    if (!url.pathname.startsWith(path + '/')) return fail(404, 'Account endpoint not found')
+    const method = request.method
+    try {
+      if (method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'Unexpected origin')
+      if (method === 'POST' && route === '/login') {
+        return json({url: '/api/auth/login?returnToUrl=' + encodeURIComponent('/zp/?account=connected')})
+      }
+
+      // The ID must come from the server-side Wix session. The browser header is only a tab binding.
+      const owner = await currentMember()
+      if (method === 'GET' && route === '/session') {
+        if (!owner || !memberId.test(owner)) return json({member: null})
+        const state = await store.get(owner)
+        return json({member: owner, profile: state?.profile, progress: state?.progress})
+      }
+      if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
+      if (request.headers.get('x-zp-member') !== owner) return fail(409, 'The account changed in another tab')
+
+      if (method === 'POST' && route === '/initialize') {
+        const body = await readJson(request)
+        await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
+        return json({})
+      }
+      if (method === 'POST' && route === '/save') {
+        const change = await readJson(request)
+        const old = await store.get(owner)
+        await store.save(owner, {
+          kind: 'profile', memberId: owner,
+          profile: profile({...old?.profile, ...change.profile}),
+          progress: mergeProgress(old?.progress, change.progress),
+        })
+        return json({})
+      }
+      if (method === 'GET' && route === '/photos') {
+        const rows = await store.photos(owner)
+        const photos = await Promise.all(rows.filter(row => row.memberId === owner && row.kind === 'photo').map(readyPhoto))
+        return json({photos: photos.filter(Boolean)})
+      }
+
+      const id = route.startsWith('/photos/') ? route.slice('/photos/'.length) : ''
+      if (!photoId.test(id)) return fail(404, 'Account endpoint not found')
+      if (method === 'PUT') return await upload(request, owner, id, Number(url.searchParams.get('date')))
+      if (method === 'GET') {
+        const stored = await store.get(owner + '-photo-' + id)
+        if (stored?.memberId !== owner || stored.kind !== 'photo' || !await readyPhoto(stored)) return fail(404, 'Photo not found')
+        const download = await media.downloadPrivate(stored.fileId)
+        return json({url: download})
+      }
+      return fail(405, 'Unsupported method')
+    } catch (error) {
+      if (error instanceof RequestError) return fail(error.status, error.message)
+      console.error('Wix account request failed', method, route, error?.name)
+      return fail(502, 'Wix account request failed')
+    }
+  }
+}
