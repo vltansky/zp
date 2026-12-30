@@ -7,6 +7,7 @@ import {kerbRun} from './kerbRun.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
 import {frame,kioskSize} from './mapDetail.ts'
 import {ownSnow} from './snowCover.ts'
+import {snowTrail,trailShader,trailUniforms} from './snowTrail.ts'
 import {runFor} from './startupWork.ts'
 import type {Point} from './types.ts'
 
@@ -19,7 +20,11 @@ const reach=device.mobile?56:88
 // Beyond `sharp` a patch draws every second station and rib of the same
 // vertices, a quarter of the triangles. Nothing gets lower, only plainer.
 const patch=16,sharp=device.mobile?18:30
-type Patch={x:number;z:number;fine:number[];plain:number[]}
+// Close by, and wherever somebody broke through, a patch gets a finer skin that
+// can sink where the snow is pressed. It is built once and kept with the tile.
+const close=device.mobile?9:13,skins=device.mobile?3:6
+const keepSkin=26
+type Patch={x:number;z:number;fine:number[];plain:number[];skin?:T.Mesh<T.BufferGeometry>}
 type Bank={x:number;z:number;half:number;high:number}
 type Tile={id:number;x:number;z:number;mesh?:T.Mesh<T.BufferGeometry>;patches:Patch[];look:string;grid:Map<number,Bank[]>}
 type Clear=(x:number,z:number,half:number)=>boolean
@@ -34,6 +39,51 @@ export function lump(x:number,z:number){
   return (lattice(i,j)*(1-a)+lattice(i+1,j)*a)*(1-b)+(lattice(i,j+1)*(1-a)+lattice(i+1,j+1)*a)*b
 }
 const smooth=(v:number)=>{const t=Math.min(1,Math.max(0,v));return t*t*(3-2*t)}
+
+/** Split every triangle into n*n and round it towards the normals of its corners. */
+export function roundSkin(g:T.BufferGeometry,index:readonly number[],n:number){
+  const P=g.getAttribute('position').array,N=g.getAttribute('normal').array,C=g.getAttribute('color').array,R=g.getAttribute('rise').array
+  const per=(n+1)*(n+2)/2,faces=index.length/3,count=faces*per
+  const p=new Float32Array(count*3),q=new Float32Array(count*3),c=new Float32Array(count*3),r=new Float32Array(count)
+  // One split triangle, shared by all of them.
+  const share:number[]=[],cut:number[]=[]
+  const slot=(i:number,j:number)=>i*(n+1)-i*(i-1)/2+j
+  for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){
+    share.push((n-i-j)/n,i/n,j/n)
+    if(j<n-i)cut.push(slot(i,j),slot(i+1,j),slot(i,j+1))
+    if(j<n-i-1)cut.push(slot(i+1,j),slot(i+1,j+1),slot(i,j+1))
+  }
+  const out=new (count>65535?Uint32Array:Uint16Array)(faces*cut.length)
+  let v=0,o=0
+  for(let t=0;t<index.length;t+=3){
+    const i0=index[t],i1=index[t+1],i2=index[t+2],a=3*i0,b=3*i1,d=3*i2
+    for(let k=0;k<cut.length;k++)out[o++]=v+cut[k]
+    for(let s=0;s<share.length;s+=3,v++){
+      const u=share[s],w=share[s+1],z=share[s+2],m=3*v
+      const x0=u*P[a]+w*P[b]+z*P[d],y0=u*P[a+1]+w*P[b+1]+z*P[d+1],z0=u*P[a+2]+w*P[b+2]+z*P[d+2]
+      for(let k=0;k<3;k++){
+        q[m+k]=u*N[a+k]+w*N[b+k]+z*N[d+k]
+        c[m+k]=u*C[a+k]+w*C[b+k]+z*C[d+k]
+      }
+      const rise=u*R[i0]+w*R[i1]+z*R[i2]
+      p[m]=x0;p[m+1]=y0;p[m+2]=z0
+      // The hem stays buried where the coarse mesh put it.
+      if(rise<.02){r[v]=rise;continue}
+      // Phong tessellation: pull the flat point towards the corner planes.
+      const f=-.7*u*((x0-P[a])*N[a]+(y0-P[a+1])*N[a+1]+(z0-P[a+2])*N[a+2])
+      const h=-.7*w*((x0-P[b])*N[b]+(y0-P[b+1])*N[b+1]+(z0-P[b+2])*N[b+2])
+      const e=-.7*z*((x0-P[d])*N[d]+(y0-P[d+1])*N[d+1]+(z0-P[d+2])*N[d+2])
+      const up=f*N[a+1]+h*N[b+1]+e*N[d+1]
+      p[m]+=f*N[a]+h*N[b]+e*N[d];p[m+1]+=up;p[m+2]+=f*N[a+2]+h*N[b+2]+e*N[d+2]
+      r[v]=Math.max(.001,rise+up)
+    }
+  }
+  const skin=new T.BufferGeometry()
+  skin.setAttribute('position',new T.BufferAttribute(p,3));skin.setAttribute('normal',new T.BufferAttribute(q,3))
+  skin.setAttribute('color',new T.BufferAttribute(c,3));skin.setAttribute('rise',new T.BufferAttribute(r,1))
+  skin.setIndex(new T.BufferAttribute(out,1));skin.setDrawRange(0,o);skin.computeBoundingSphere()
+  return skin
+}
 
 /** Heights along a line of stations: a bank fades out before anything it must leave free. */
 export function crest(free:readonly boolean[],high:(i:number)=>number,openStart=false,openEnd=false){
@@ -62,12 +112,21 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
   material.customProgramCacheKey=()=>'snowdrift'
   material.onBeforeCompile=s=>{
     s.uniforms.eyeAt=eyeAt
+    Object.assign(s.uniforms,trailUniforms)
     // A bank grows out of the ground in the distance, so nothing pops up.
-    s.vertexShader='attribute float rise;uniform vec2 eyeAt;varying vec3 driftAt;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='attribute float rise;uniform vec2 eyeAt;varying vec3 driftAt;varying float driftRise;\n'+trailShader+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       transformed.y-=rise*smoothstep(${(reach*.62).toFixed(1)},${reach.toFixed(1)},distance(position.xz,eyeAt));
+      vec2 trod=trailAt(position.xz);
+      // Never below the ground: the last tenth stays as packed snow.
+      transformed.y+=rise*(.1*trod.y*(1.-trod.x)-.88*trod.x);
+      driftRise=rise;
       driftAt=position;`)
-    s.fragmentShader='varying vec3 driftAt;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+    s.fragmentShader='varying vec3 driftAt;varying float driftRise;\n'+trailShader+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 trodHere=trailAt(driftAt.xz);
+      // Less sky reaches the floor of a trench, and the lip catches it.
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.81,.90),trodHere.x*min(1.,.45+driftRise));
+      diffuseColor.rgb*=1.+.07*trodHere.y*(1.-trodHere.x);`).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       if(underRoof(driftAt))discard;
       {
@@ -76,6 +135,10 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
           vec2 p=driftAt.xz+driftAt.y*vec2(.7,.4);
           vec2 slope=.21*snowGradient(p*2.7)+.22*snowGradient(p*7.9);
           slope+=.085*snowGradient(p*21.)*close;
+          // The walls of a trench, from the same map the vertices sank by.
+          vec2 e=vec2(1.5*trailTexel,0.);
+          vec2 cut=vec2(trailAt(driftAt.xz+e.xy).x-trailAt(driftAt.xz-e.xy).x,trailAt(driftAt.xz+e.yx).x-trailAt(driftAt.xz-e.yx).x);
+          slope-=clamp(cut*driftRise*.88/(3.*trailTexel),-1.6,1.6);
           normal=normalize(normal-mat3(viewMatrix)*vec3(slope.x,0.,slope.y)*close);
         }
       }`)
@@ -129,7 +192,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       at.push(x,y,z);rise.push(up)
       // Thrown up from the road it carries sand and soot at the foot.
       // Hollows and the foot see less of the sky, which an overcast day needs.
-      const k=(.86+.14*lump(x*.7,z*.7))*(.8+.2*smooth(up/.6))
+      const k=(.92+.14*lump(x*.7,z*.7))*(.84+.18*smooth(up/.6))
       colour.push(k*(.80-.36*soil),k*(.845-.41*soil),k*(.91-.46*soil))
     }
     const remember=(b:Bank)=>{
@@ -287,17 +350,35 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     group.add(mesh)
   }
 
+  let sewn=false,late=false
   // Which triangles of a tile are drawn from where the camera stands.
   function thin(t:Tile){
     if(!t.mesh)return false
     const {x,y:z}=eyeAt.value
-    const level=t.patches.map(p=>{const d=Math.hypot(p.x-x,p.z-z)-patch*.71;return d>reach?0:d>sharp?1:2})
+    const level=t.patches.map(p=>{
+      const d=Math.hypot(p.x-x,p.z-z)-patch*.71
+      if(d>reach)return 0
+      if(d<keepSkin&&(d<close||p.skin||snowTrail.marked(p.x,p.z,patch/2+1)))return 3
+      return d>sharp?1:2
+    })
+    t.patches.forEach((p,i)=>{
+      if(level[i]<3){if(p.skin){group.remove(p.skin);p.skin.geometry.dispose();p.skin=undefined}}
+      else if(!p.skin){
+        // One a frame. Until its turn the patch keeps its ordinary triangles.
+        if(sewn||!p.fine.length){level[i]=2;late||=p.fine.length>0;return}
+        sewn=true
+        p.skin=new T.Mesh(roundSkin(t.mesh!.geometry,p.fine,skins),material)
+        p.skin.name='Snowdrift skin';p.skin.receiveShadow=true
+        p.skin.matrixAutoUpdate=p.skin.matrixWorldAutoUpdate=false
+        group.add(p.skin)
+      }
+    })
     const look=level.join('')
     if(look===t.look)return false
     t.look=look
     const index=t.mesh.geometry.index!,to=index.array
     let n=0
-    t.patches.forEach((p,i)=>{if(level[i])for(const v of level[i]>1?p.fine:p.plain)to[n++]=v})
+    t.patches.forEach((p,i)=>{if(level[i]&&level[i]<3)for(const v of level[i]>1?p.fine:p.plain)to[n++]=v})
     t.mesh.geometry.setDrawRange(0,n);t.mesh.visible=n>0
     index.clearUpdateRanges();index.addUpdateRange(0,n);index.needsUpdate=true
     return true
@@ -318,6 +399,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     wanted.sort((a,b)=>gap(a)-gap(b))
     for(const [id,t] of tiles)if(gap(t)>reach+size){
       if(t.mesh){group.remove(t.mesh);t.mesh.geometry.dispose()}
+      for(const p of t.patches)if(p.skin){group.remove(p.skin);p.skin.geometry.dispose()}
       tiles.delete(id)
     }
   }
@@ -328,8 +410,9 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       around(eye.x,eye.z)
       if(!job&&wanted.length){const t=wanted.shift()!;tiles.set(t.id,t);job=build(t)}
       if(job&&runFor(job,ms))job=undefined
-      if(!stale.length&&!(Math.hypot(eye.x-tx,eye.z-tz)<5)){tx=eye.x;tz=eye.z;stale=[...tiles.values()]}
+      if(!stale.length&&!(Math.hypot(eye.x-tx,eye.z-tz)<5&&!late)){late=false;tx=eye.x;tz=eye.z;stale=[...tiles.values()]}
       // One upload a frame.
+      sewn=false
       while(stale.length&&!thin(stale.pop()!));
     },
     /** How deep somebody standing here is in a drift, in metres. */
@@ -343,6 +426,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
           if(d<1)deep=Math.max(deep,s.high*(1-d*d))
         }
       }
-      return deep
+      // Broken snow gives way, so your own trail is the easy way back.
+      return deep&&deep*(1-.85*snowTrail.pressed(x,z))
     }}
 }

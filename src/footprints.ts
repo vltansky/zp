@@ -3,6 +3,7 @@ import {snowfall} from './wetness.ts'
 import {snowRule} from './snowCover.ts'
 import {snowRooms,snowShelter} from './snowShelter.ts'
 import type {Person} from './footTraffic.ts'
+import {snowTrail} from './snowTrail.ts'
 import {cadence} from './stepSound.ts'
 import type {Player} from './motion.ts'
 import type {Surface} from './vehiclePose.ts'
@@ -73,6 +74,9 @@ export function footprints(ground:Surface){
       const roof=room.ceiling(x,z,actor.y)
       if(roof!==undefined&&actor.y<roof)return
     }
+    // The sole points where the walker heads: a short stroke, heel to toe.
+    const u=Math.sin(heading)*.09,v=-Math.cos(heading)*.09
+    snowTrail.stroke(x-u,z-v,x+u,z+v,.07,.9,.6)
     const i=cursor++%prints
     at.setXYZW(i,x,ground(x,z,actor.y)+lift,z,side*(10+((heading%(2*Math.PI))+2*Math.PI)%(2*Math.PI)))
     born.setX(i,deposit.value);born.addUpdateRange(i,1);born.needsUpdate=true

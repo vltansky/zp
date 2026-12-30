@@ -79,6 +79,26 @@ export const groundSnow=(powder:boolean)=>`
    vec3 cover=mix(powder,pressed,hardWalk);
    cover=mix(cover,lane,carriage);
    snowLay=${powder?'protectedGround':'underRoof(terrainPosition)'}?0.:1.-smoothstep(.02,.4,water);
+   // Feet and wheels: the floor of a print lies deeper, so look it up where
+   // the ray through this pixel meets it. Lawns are soft, the road is thin.
+   vec2 trodSlope=vec2(0.);
+   if(camDist<27.&&snowRule.w<.5){
+     float thick=mix(mix(.17,.075,hardWalk),.02,carriage);
+     vec2 pit=trailAt(st);
+     if(pit.x+pit.y>.004){
+       vec2 slant=ray.xz/max(ray.y,.35*camDist+.01)*thick;
+       vec2 floorAt=st-slant*pit.x;
+       pit=trailAt(floorAt);
+       vec2 e=vec2(trailTexel,0.);
+       vec2 east=trailAt(floorAt+e.xy)-trailAt(floorAt-e.xy),south=trailAt(floorAt+e.yx)-trailAt(floorAt-e.yx);
+       float keep=1.-smoothstep(17.,27.,camDist);
+       trodSlope=clamp((vec2(east.x,south.x)-.5*vec2(east.y,south.y))*thick/(2.*trailTexel),-1.1,1.1)*keep;
+       // Pressed snow is denser and bluer, and its floor sees less sky.
+       float firm=pit.x*keep*(1.-.8*carriage);
+       cover*=mix(vec3(1.),vec3(.70,.775,.88),firm*mix(1.,.8,hardWalk));
+       cover=mix(cover,powder*1.05,.5*pit.y*keep*(1.-.6*carriage));
+     }
+   }
    diffuseColor.rgb=mix(diffuseColor.rgb,cover,snowLay);
    // Soft hollows of a metre and less. They fade before they could shimmer.
    float near=(1.-smoothstep(30.,75.,camDist))*snowLay;
@@ -105,6 +125,7 @@ export const groundSnow=(powder:boolean)=>`
      vec2 ridge=ridgeSample.yz*vec2(.12,.30)*grainFrame;
      snowSlope=-(ridge+.20*fineSample.yz
                   +.28*fine*roughSample.yz)*deep*near;
+     snowSlope+=trodSlope*snowLay;
      // A crystal stays in its cell as the eye turns. Its glint follows
      // the half-vector and fades out before the cell becomes subpixel.
      if(snowRule.w<.5&&riverSun.w>0.&&footprint<.024){
