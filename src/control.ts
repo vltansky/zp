@@ -308,7 +308,7 @@ export class Controls{
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
-    <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></nav>
+    <footer class="links">${links.map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</footer></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Погода і час')}</h3>
     <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div>

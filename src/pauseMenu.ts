@@ -44,7 +44,7 @@ export const bindings:[string,[string,string][]][]=[
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:'https://savelife.in.ua/donate/'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/'},
-  {icon:'send',label:tr('Оновлення в Telegram'),href:'https://t.me/zp_game_updates'},
+  {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/+6QYslnfalZkxYTE8',highlighted:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp'}
 ] as const
 

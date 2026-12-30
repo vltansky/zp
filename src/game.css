@@ -587,6 +587,7 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .extras{margin-top:auto;padding-top:20px}
 .rail .extras button,.links a{display:inline-flex;padding:0;border:0;border-radius:4px;background:none;width:auto;align-items:center;gap:8px;min-height:34px;color:var(--ink);font-size:.92rem;font-weight:560;text-decoration:none}
 .links a{color:var(--muted);font-weight:500;font-size:.86rem}
+.links a.highlighted{color:var(--accent);font-weight:760}
 .links a:is(:hover,:focus-visible){color:var(--accent)}
 :is(.extras,.links) svg{width:18px;height:18px}
 .panes{overflow:auto;min-height:0;padding:var(--edge);max-width:820px;scrollbar-width:thin}

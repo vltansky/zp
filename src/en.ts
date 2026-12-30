@@ -1341,7 +1341,7 @@ export default {
   'Вибір у меню':'Choose in the menu',
   'Донат фонду «Повернись живим»':'Donate to the Come Back Alive foundation',
   'Що нового':'What’s new',
-  'Оновлення в Telegram':'Updates on Telegram',
+  'Спільнота в Telegram':'Community Telegram',
   // photo.ts
   'Знахідки у фотоальбомі':'Photo album finds',
   'Налаштувати':'Adjust',
