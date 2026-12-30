@@ -73,7 +73,7 @@ const dialFits=async(page,report)=>{
 const centre=async page=>{const b=await page.locator('#base').boundingBox();return [b.x+b.width/2,b.y+b.height/2]}
 try{
   for(const [name,viewport] of phones){
-    const {context,page}=await open(viewport,true,'?qa&reel')
+    const {context,page}=await open(viewport,true,name==='landscape'?'?qa&reel&lang=en':'?qa&reel')
     const report=result.viewports[name]={viewport}
     const part=k=>only.includes(name)||only.includes(name+':'+k)
     try{
@@ -92,14 +92,21 @@ try{
         assert.equal(await page.locator('#find,#transport,#speed #nitro').filter({visible:true}).count(),0)
         await page.screenshot({path:`${dir}/${name}-drive.jpg`,type:'jpeg',quality:82})
         // A fresh launch sits in the car: the stick is throttle and wheel.
+        const gasVisible=()=>page.locator('#knob').evaluate((knob,label)=>getComputedStyle(knob,'::after').content.includes(label),name==='landscape'?'Gas':'Газ')
+        assert.ok(await gasVisible(),'idle stick identifies the throttle')
         const car=await state(page)
         const [,y]=await centre(page)
         await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:7,x:8,y}]})
-        assert.equal(await page.evaluate(()=>sim.ui.thumb.value.power),0,'edge touches start at rest')
+        assert.equal(await page.evaluate(()=>sim.ui.thumb.value.power),0,'edge touches start with no deflection')
+        assert.ok(!await gasVisible(),'held stick clears the label')
         await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
         // On software WebGL a 30-frame turn can cover 42 m before nitro.
         // Use the game's replay clock for both gestures on the same stretch.
         await page.evaluate(()=>{sim.replay.step=1000/60})
+        assert.ok(await gasVisible(),'release restores the throttle label')
+        await fingers(page,session,[[1,await centre(page),[0,0]]],1,12)
+        const straight=await state(page)
+        assert.ok(straight.speed>car.speed,'holding the centre accelerates without a swipe')
         await fingers(page,session,[[1,await centre(page),[40,-52]]],8,30)
         const drove=await state(page)
         report.drive={moved:Math.hypot(drove.x-car.x,drove.z-car.z),yaw:drove.yaw-car.yaw,drive:drove.drive}
@@ -112,6 +119,7 @@ try{
         await page.evaluate(()=>{delete sim.replay.step})
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
+        assert.ok(!await gasVisible(),'walking hides the throttle label')
         assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','cigarette','Space'],'walking shows the stick, cigarette and jump controls')
         await page.screenshot({path:`${dir}/${name}.jpg`,type:'jpeg',quality:82})
       }
