@@ -67,7 +67,7 @@ import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
 import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
-import {firstTrip,itinerary,type Places,type Stop} from './firstTrip.ts'
+import {firstTrip,itinerary,type Places} from './firstTrip.ts'
 import {coach} from './lesson.ts'
 import {arrivalSpot} from './arrivalSpot.ts'
 import {headOff} from './headOff.ts'
@@ -452,15 +452,15 @@ export class Controls{
       }
     }
     this.trip=firstTrip(atlas,text=>this.toast(text,3500))
-    const origin=atlas.city.places[0],school=atlas.city.places.find(p=>p.id==='alef')??origin
+    const origin=atlas.city.places[0]
     const april=atlas.city.places.find(p=>p.id==='april')??origin
     nameField(el<HTMLInputElement>('nickname'),this.nick,this.setNick)
     const ui=this
-    const plan=(locations:Places)=>{
-      const booths=new Set(shawarmaKiosks.values())
-      const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,school.p)-distance(b.p,school.p))[0]
+    const plan=(locations:Places,start:Point)=>{
+      const booths=new Set(shawarmaKiosks.values()),near=(locations.work??locations.school)?.target??start
+      const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,near)-distance(b.p,near))[0]
       const seat=cafeSeats(player.world).find(s=>s.venue==='Думка')
-      const stops=itinerary(locations,school,kiosk?.p,seat&&[seat.x,seat.z])
+      const stops=itinerary(locations,kiosk?.p,seat&&[seat.x,seat.z])
       // An address can point to the middle of an impassable building.
       for(const stop of stops)if(!stop.action){
         const kerb=arrivalSpot(player.world,stop.p,false)
@@ -468,7 +468,7 @@ export class Controls{
       }
       return stops
     }
-    const intro=welcome(models,origin,school,april,{
+    const intro=welcome(models,origin,april,{
       get nick(){return ui.nick},setNick:this.setNick,tour:()=>startTour(),
       get mode(){return player.drive?carIndex(player):'foot' as const}
     },()=>open(search.dialog),(locations,mode,from)=>{
@@ -486,7 +486,7 @@ export class Controls{
         this.mode()
         if(mode==='stork')wing()
         else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?tr('Поруч немає дороги. Почнемо пішки'):tr('Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут')),4200)
-        this.trip.start(plan(locations))
+        this.trip.start(plan(locations,home.target))
         capture()
       },flight)
     })
@@ -497,21 +497,8 @@ export class Controls{
       open(intro.dialog)
     }
     el('firstTrip').onclick=this.welcome
-    let ready:Stop[]=[]
-    this.coach=coach(el('ui'),this.touch,{
-      // The arrow appears once the player can follow it, and never replaces their own pin.
-      route:()=>{
-        if(!atlas.goal&&!atlas.walk)this.trip.start(ready)
-        return this.trip.current()?.name??''
-      },
-      tour:()=>startTour(),choose:this.welcome,used:step=>telemetry?.used('lesson',step)
-    })
-    this.firstRide=()=>{
-      if(!player.drive)return
-      // Planned before the first frame, so the drive does not stop for it.
-      ready=plan({})
-      this.coach.start()
-    }
+    this.coach=coach(el('ui'),this.touch,step=>telemetry?.used('lesson',step))
+    this.firstRide=()=>{if(player.drive)this.coach.start()}
     intro.dialog.addEventListener('click',e=>{if((e.target as Element).closest('button'))cancelArrival(intro.dialog)},true)
     search.dialog.addEventListener('close',intro.resetSearch)
     this.paused=menu.open

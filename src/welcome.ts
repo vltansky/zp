@@ -23,12 +23,12 @@ type Profile={nick:string;setNick:(s:string)=>void;tour:()=>void;mode:Mode}
 // The player's own route on one page: where from, where to, on what. Every choice
 // has an answer already, so «Поїхали» works at once. New players never have to
 // see it: they start at the wheel and the lesson in src/lesson.ts teaches the rest.
-export function welcome(models:string[],home:Place,school:Place,april:Place,profile:Profile,search:()=>void,start:(places:Places,mode:Mode,from:'home'|'april')=>void){
+export function welcome(models:string[],home:Place,april:Place,profile:Profile,search:()=>void,start:(places:Places,mode:Mode,from:'home'|'april')=>void){
   const dialog=document.createElement('dialog')
   dialog.id='welcome'
   dialog.setAttribute('aria-labelledby','tripTitle')
   document.getElementById('ui')!.append(dialog)
-  const fields=[['home',tr('Дім'),placeName(home.name)],['school',tr('Школа'),placeName(school.name)],['work',tr('Робота'),tr('Без зупинки')]] as const
+  const fields=[['home',tr('Дім'),placeName(home.name)],['school',tr('Школа'),tr('Без зупинки')],['work',tr('Робота'),tr('Без зупинки')]] as const
   const places:Places={}
   let from:'home'|'april'=savedStart(),mode:Mode=2
   let editing:keyof Places|undefined

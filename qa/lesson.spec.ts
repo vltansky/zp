@@ -24,11 +24,11 @@ test('steering ends its line, and a straight road does not hold the player',()=>
   const turning=ride(),straight=ride()
   for(const {run} of [turning,straight])run(1.6,{speed:8})
   turning.run(1.2,{speed:8,steer:1})
-  assert.equal(turning.l.step,'route')
+  assert.equal(turning.l.step,'more')
   straight.run(5,{speed:8})
   assert.equal(straight.l.step,'steer')
   straight.run(6,{speed:8})
-  assert.equal(straight.l.step,'route')
+  assert.equal(straight.l.step,'more')
 })
 test('a parked car keeps the steering line, and the whole lesson ends by itself',()=>{
   const {l,seen,run}=ride()
@@ -37,7 +37,7 @@ test('a parked car keeps the steering line, and the whole lesson ends by itself'
   assert.equal(l.step,'steer')
   run(40,{speed:8})
   assert.equal(l.step,undefined)
-  assert.deepEqual(seen,['gas','steer','route','more',undefined])
+  assert.deepEqual(seen,['gas','steer','more',undefined])
 })
 test('leaving the car ends the lesson at any line',()=>{
   const {l,run}=ride()
@@ -46,6 +46,7 @@ test('leaving the car ends the lesson at any line',()=>{
   run(5,{speed:8})
   assert.equal(l.step,undefined)
 })
-test('a stop named by a player cannot add markup',()=>{
-  assert.ok(!lessonHtml('route','keys','<img src=x>').includes('<img'))
+test('no line offers a button or a destination',()=>{
+  for(const step of ['gas','steer','more'] as const)for(const input of ['keys','touch','pad'] as const)
+    assert.doesNotMatch(lessonHtml(step,input),/<(button|a)\b|стріл/)
 })

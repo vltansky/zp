@@ -3,12 +3,12 @@ import {tr} from './i18n.ts'
 
 // The first minute at the wheel, one short line at a time. A line leaves when the
 // player has done what it says, so nothing has to be read, closed or skipped.
-export type Step='gas'|'steer'|'route'|'more'
-const order:Step[]=['gas','steer','route','more']
+export type Step='gas'|'steer'|'more'
+const order:Step[]=['gas','steer','more']
 // Metres to move, seconds of steering, seconds a line about the screen stays.
 const moved=5,turned=.3
 // Nobody has to turn on a straight avenue, and no line outstays its welcome.
-const patience:Record<Step,number>={gas:Infinity,steer:9,route:7,more:8}
+const patience:Record<Step,number>={gas:Infinity,steer:9,more:9}
 const praise=.6
 
 export type Drive={drive:boolean;speed:number;steer:number}
@@ -76,40 +76,34 @@ const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:
     steer:[cap(tr('Лівий стік')),tr('Кермо'),tr('Правий стік — озирнутися')]
   }
 }
-export function lessonHtml(step:Step,input:Input,stop=''){
+export function lessonHtml(step:Step,input:Input){
   if(step==='more')return input==='touch'
-    ?'<div>'+icon('menu')+'<b>'+tr('Решта — в меню')+'</b></div><p>'+tr('Інші авто, місця, автопроліт містом')+'</p>'
-    :'<div class="keys">'+([['F',tr('Вийти з авто')],['V',tr('Інший транспорт')],['Esc',tr('Меню')]] as const)
+    ?'<div>'+icon('menu')+'<b>'+tr('Решта — в меню')+'</b></div><p>'+tr('Інші авто, перегони, місця')+'</p>'
+    :'<div class="keys">'+([['F',tr('Вийти з авто')],['V',tr('Інший транспорт')],['J',tr('Перегони й завдання')],['Esc',tr('Меню')]] as const)
       .map(([key,what])=>'<span>'+cap(key)+what+'</span>').join('')+'</div>'
-  const [picture,title,note]=step==='route'?[icon('up'),tr('Їдьте за стрілкою'),stop]:lines[input][step]
-  return '<div>'+picture+'<b>'+title+'</b></div>'+(note?'<p>'+escape(note)+'</p>':'')
+  const [picture,title,note]=lines[input][step]
+  return '<div>'+picture+'<b>'+title+'</b></div>'+'<p>'+note+'</p>'
 }
-const escape=(text:string)=>text.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 
-export function coach(root:HTMLElement,touch:boolean,actions:{route:()=>string;tour:()=>void;choose:()=>void;used?:(step:string)=>void}){
-  const box=document.createElement('div'),line=document.createElement('div'),other=document.createElement('nav')
+// Words only, no buttons: a click on a computer belongs to the camera while driving.
+// The lesson names no destination either. Where to go is the player's choice.
+export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
+  const box=document.createElement('div'),line=document.createElement('div')
   box.id='coach';box.hidden=true
   line.setAttribute('role','status')
-  for(const [label,act] of [[tr('Автопроліт містом'),actions.tour],[tr('Обрати авто й маршрут'),actions.choose]] as const){
-    const b=document.createElement('button')
-    b.type='button';b.textContent=label;b.onclick=act
-    other.append(b)
-  }
-  box.append(line,other)
+  box.append(line)
   root.append(box)
-  let input:Input=touch?'touch':'keys',stop=''
+  let input:Input=touch?'touch':'keys'
   const steps=lesson(step=>{
     document.body.classList.toggle('learning',!!step)
     document.body.dataset.lesson=step??''
-    if(!step){box.hidden=true;learned();actions.used?.('end');return}
-    if(step==='route')stop=actions.route()
-    actions.used?.(step)
-    other.hidden=step!=='gas'
+    if(!step){box.hidden=true;learned();used?.('end');return}
+    used?.(step)
     draw()
   })
   function draw(){
     if(!steps.step)return
-    line.innerHTML=lessonHtml(steps.step,input,stop)
+    line.innerHTML=lessonHtml(steps.step,input)
     // Restart the entrance for every new line.
     line.style.animation='none';void line.offsetWidth;line.style.animation=''
   }

@@ -65,7 +65,7 @@ await withBrowser(async browser=>{
     ;[player.x,player.z]=atlas.goal
     document.getElementById('sit').click()
     return [...start,work,trip.current()?.action]
-  }),[true,3,6,true,'Школа «Алеф»','Робота','sip'])
+  }),[true,3,6,true,'Робота','Шаурма','sip'])
   for(const [key,index,body] of [['a',6,4],['s',7,5],['d',8,6],['5',3,null]]){
     await page.keyboard.press('v')
     await page.keyboard.press(key)

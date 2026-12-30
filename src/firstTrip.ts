@@ -1,12 +1,14 @@
-import {placeName,tr} from './i18n.ts'
+import {tr} from './i18n.ts'
 import type {Hit} from './addressSearch.ts'
-import type {Point,Place} from './types.ts'
+import type {Point} from './types.ts'
 
 export type Places=Partial<Record<'home'|'school'|'work',Pick<Hit,'label'|'detail'|'target'>>>
 export type Stop={name:string;p:Point;action?:'eat'|'sip'}
 
-export function itinerary(places:Places,school:Place,kiosk?:Point,terrace?:Point){
-  const stops:Stop[]=[{name:places.school?tr('Школа'):placeName(school.name),p:places.school?.target??school.p}]
+export function itinerary(places:Places,kiosk?:Point,terrace?:Point){
+  const stops:Stop[]=[]
+  // Only addresses the player gave. Nobody is sent to a school they never chose.
+  if(places.school)stops.push({name:tr('Школа'),p:places.school.target})
   if(places.work)stops.push({name:tr('Робота'),p:places.work.target})
   if(kiosk)stops.push({name:tr('Шаурма'),p:kiosk,action:'eat'})
   if(terrace)stops.push({name:tr('«Думка»'),p:terrace,action:'sip'})
