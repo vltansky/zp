@@ -64,7 +64,7 @@ import {benchAngle} from './benchPlan.ts'
 import {drawBench} from './benches.ts'
 import {stampGrove,stampTree,nearTrunk} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
-import {isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
+import {biryukPines,isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -550,6 +550,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   // Gymnasium №50: poplars and yard crowns stay at every distance, like surveyed crowns.
   for(const [x,z,h,species,clearance,width] of schoolTrees)if(inside(x,z))tree(x,z,h,species,clearance,undefined,width)
+  for(const [x,z,h] of biryukPines)if(inside(x,z))tree(x,z,h,Species.fir,2.5,6)
   poliakStreet(w,c,batch,lod,blocks,kerbConcrete,castStone)
   if(lod<2){
     if(c.i===3&&c.j===-1)for(const [x,z,a] of poolSeats){

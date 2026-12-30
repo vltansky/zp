@@ -1,6 +1,6 @@
 import type {Point,Seat} from './types.ts'
 
-type Path={a:Point;b:Point;r:{type:string}}
+type Path={a:Point;b:Point;r:{type:string;w?:number}}
 const walks=new Set(['footway','path','pedestrian'])
 
 type Wall=(x:number,z:number,r:number)=>boolean
@@ -23,7 +23,10 @@ export function benchAngle([x,z]:Point,edges:Path[],fallback:number,wall?:Wall){
     if(n<.1)continue
     const u=((x-a[0])*dx+(z-a[1])*dz)/n
     const side=((z-a[1])*dx-(x-a[0])*dz)/n
-    const score=Math.abs(side)+Math.max(0,-u,u-n)*2
+    // A broad pedestrian avenue may place seats more than six metres
+    // from the centreline. Rank that avenue by its near edge.
+    const width=r.w??0,extra=r.type==='pedestrian'&&width>6?width/2:0
+    const score=Math.max(0,Math.abs(side)-extra)+Math.max(0,-u,u-n)*2
     if(score>=best)continue
     best=score
     angle=Math.atan2(-dz,dx)+(side>0?Math.PI:0)

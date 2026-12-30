@@ -46,6 +46,7 @@ import {addMetalYards15sv} from './metalYards15sv.ts'
 import {addQuarter20} from './quarter20.ts'
 import {medvedevaRoads} from './metalYardsMedvedeva.ts'
 import {addYard149} from './yard149Plan.ts'
+import {withZavodskyiParks} from './places/scenery/zavodskyiParks.ts'
 import {rememberedYards} from './places/scenery/rememberedYards.ts'
 import {balkaGrade,labourParkRoad} from './labourParkPlan.ts'
 import {withMappedPitches} from './mappedPitches.ts'
@@ -381,6 +382,7 @@ export class World {
     city=addQuarter24(city)
     city=addSobornyiCourts(city)
     city=addQuarter03(addQuarter18(city))
+    city=withZavodskyiParks(city)
     city=rememberedYards(withLabourParkMemory(withFortress(addGagarina129(addQuarter21(city)))))
     city=addAcademyPaving({...city,areas:[...city.areas,...lobanovPaving(city)]})
     city=addAlefPrimary(withSchoolPitches(withMappedPitches(city)))

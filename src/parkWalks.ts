@@ -1,3 +1,5 @@
+import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
+export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
@@ -32,7 +34,7 @@ const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
 
 // The tree survey and procedural fixtures must leave both courts clear.
 export function clearParkPlanting(x:number,z:number){
-  if(islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
+  if(onZavodskyiWalk(x,z)||islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (Math.abs(x-giraffeCentre[0])<2.3&&Math.abs(z-giraffeCentre[1])<2.3)||
     (x>526&&x<556&&z>450&&z<519)||
@@ -86,6 +88,8 @@ export function parkWalks(w:World,cell:Cell){
   const known=cache.get(cell)
   if(known)return known
   const result:Fixture[]=[]
+  for(const [x,z] of palaceLamps)if(Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j)
+    result.push({kind:'lamp',x,z,a:0,seed:Math.round(x+z)})
   const parks=cell.areas.filter(a=>a.type==='park'||a.type==='wood')
   const lawns=cell.areas.some(o=>o.type==='pedestrian')?cell.areas.filter(o=>o.type==='grass'):[]
   // Both planting passes can try the opposite verge. Only inferred trees
