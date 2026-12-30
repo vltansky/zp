@@ -47,7 +47,7 @@ import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensi
 import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
 import type {ridePlay} from './ridePlay.ts'
-import {cabin} from './cabinView.ts'
+import {cabin,inCabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,focusMenuStep,padMenu} from './padMenu.ts'
 import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
@@ -238,7 +238,7 @@ export class Controls{
   steady=steadyChase()
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
   thumb=new Thumb(savedSteering())
-  look?:{id:number;at:Point}
+  look?:{id:number;at:Point;edge?:number}
   private lastLocation=''
   drink?:CafeDrink
   smoke?:Smoking
@@ -564,8 +564,12 @@ export class Controls{
     }
     const capture=()=>{
       // A launch that finished long after the click cannot lock. The next click on the scene will.
-      if(navigator.userActivation?.isActive!==false&&!this.touch&&!this.operator&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
-        canvas.requestPointerLock?.()?.catch(()=>this.toast(tr('Огляд мишею обмежено вікном')))
+      if(navigator.userActivation?.isActive!==false&&!this.touch&&!this.operator&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement){
+        const limited=()=>this.toast(player.drive&&!inCabin(player,false)?
+          tr('Для огляду навколо авто затисніть ліву кнопку миші біля краю вікна'):tr('Огляд мишею обмежено вікном'))
+        if(!canvas.requestPointerLock){limited();return}
+        try{canvas.requestPointerLock()?.catch(limited)}catch{limited()}
+      }
     }
     connectMenu(()=>{this.paused=false;this.last=0;capture()})
     for(const dlg of [places,settings]){
@@ -624,6 +628,7 @@ export class Controls{
       // The browser may grant a click's lock after a map or menu has opened.
       // It would then keep the cursor and every drag from that window.
       if(document.pointerLockElement&&document.querySelector('dialog[open]')){document.exitPointerLock();return}
+      if(document.pointerLockElement&&this.look?.edge!==undefined){this.look=undefined;this.dragging=false}
       document.body.classList.toggle('looking',document.pointerLockElement===canvas)
       if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
       pause()
@@ -1442,9 +1447,21 @@ export class Controls{
     window.addEventListener('blur',()=>this.release())
     window.addEventListener('touchcancel',()=>this.release())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.release()})
+    // Without pointer lock, movementX stops at the window boundary. Only
+    // continue an intentional primary-button hold, never a hovering cursor.
+    const edge=(e:PointerEvent)=>e.altKey||!(e.buttons&1)?0:e.clientX<8?-1:e.clientX>=innerWidth-8?1:0
     canvas.onpointerdown=e=>{
       if(this.photo.hidden&&e.pointerType!=='mouse')this.photo.bare(false)
-      if(e.pointerType==='mouse'){if(!this.photo.active)capture();else canvas.focus();return}
+      if(e.pointerType==='mouse'){
+        if(this.photo.active){canvas.focus();return}
+        if(e.button===0&&player.drive&&!inCabin(player,false)&&!this.operator&&!this.paused&&!this.look&&!document.pointerLockElement){
+          // Locking the pointer releases capture and forbids setting it again.
+          canvas.setPointerCapture(e.pointerId)
+          this.dragging=true;this.look={id:e.pointerId,at:[e.clientX,e.clientY],edge:edge(e)}
+        }
+        capture()
+        return
+      }
       if(this.look||this.paused&&!this.photo.active)return
       this.dragging=true;this.look={id:e.pointerId,at:[e.clientX,e.clientY]};canvas.setPointerCapture(e.pointerId)
     }
@@ -1455,11 +1472,12 @@ export class Controls{
     }
     canvas.onpointermove=e=>{
       const look=this.look
-      if(look?.id!==e.pointerId||this.paused&&!this.photo.active||e.pointerType==='mouse')return
+      if(look?.id!==e.pointerId||this.paused&&!this.photo.active)return
+      if(e.pointerType==='mouse'){look.edge=edge(e);return}
       this.turn((e.clientX-look.at[0])*.006*this.sensitivity,(look.at[1]-e.clientY)*.006*this.sensitivity)
       look.at=[e.clientX,e.clientY]
     }
-    canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
       if(this.look?.id===e.pointerId){this.dragging=false;this.look=undefined}
     }
     // The stick appears under the left thumb and returns to its rest place.
@@ -1728,6 +1746,8 @@ export class Controls{
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){
       if((atlas.walk||atlas.timed)&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
+      if(this.look?.edge&&p.drive&&!p.rear&&!inCabin(p,false)&&!document.pointerLockElement)
+        this.turn(this.look.edge*2.6*dt*this.sensitivity,0)
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
       if((p.drive||p.trip?.tram||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){

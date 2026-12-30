@@ -41,6 +41,7 @@ export default {
   'Позначка · x':'Mark · x',
   'Точка на мапі':'Point on the map',
   'Надсилання вимкнено: запит збережеться на цьому пристрої':'Sending is off: the request will be saved on this device',
+  'Для огляду навколо авто затисніть ліву кнопку миші біля краю вікна':'Hold the left mouse button at the window’s edge to look around the car',
   'Огляд мишею обмежено вікном':'Mouse look stops at the window’s edge',
   'Надіслано збережених запитів':'Saved requests sent',
   // changeRequests.ts

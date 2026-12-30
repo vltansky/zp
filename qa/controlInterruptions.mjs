@@ -146,6 +146,73 @@ await withBrowser(async browser=>{
   await pc.keyboard.press('h')
   await pc.locator('#ui').waitFor({state:'hidden',timeout:2000})
   await pc.keyboard.press('h')
+  await pc.setViewportSize({width:1280,height:720})
+  // #303. A host may deny pointer lock. Real mouse events stop at the edge
+  // of the viewport, so keep stepping controls with no new movement events.
+  await pc.evaluate(()=>{
+    const p=controls.player
+    controls.engine=controls.ambience=undefined
+    Object.assign(p,{drive:true,x:0,y:0,z:0,view:0,pitch:0,speed:0,side:0,tank:{},roadContact:{distance:0},tick(){},updateGhost(){}})
+    Object.assign(p.world,{crossingAt(){},near:()=>({edges:[]})})
+    controls.mode()
+    // A detached target makes Chrome reject the lock through the normal API.
+    const canvas=document.getElementById('game')
+    canvas.requestPointerLock=canvas.requestPointerLock.bind(document.createElement('canvas'))
+  })
+  const orbit=()=>pc.evaluate(()=>{
+    const p=controls.player
+    let angle=0
+    for(let i=0;i<160;i++){
+      const start=p.view
+      // Only tick the driving controls, leave the map and HUD asleep.
+      controls.last=1000+i*40
+      controls.frame(.04,controls.last)
+      const delta=p.view-start
+      angle+=Math.atan2(Math.sin(delta),Math.cos(delta))
+    }
+    return angle
+  })
+  await pc.mouse.move(640,360)
+  await pc.mouse.move(1279,360)
+  assert.equal(await orbit(),0,'hover alone never spins the camera')
+  await pc.mouse.move(640,360)
+  await pc.mouse.down()
+  await pc.mouse.move(1279,360)
+  assert.equal(await pc.evaluate(()=>document.pointerLockElement===null),true)
+  assert.match(await pc.locator('#toast').innerText(),/ліву кнопку миші/)
+  assert.ok(await orbit()>2*Math.PI,'keep orbiting right without pointer lock')
+  await pc.mouse.move(640,360)
+  assert.equal(await orbit(),0,'moving off the edge stops the orbit')
+  await pc.mouse.move(0,360)
+  assert.ok(await orbit() < -2*Math.PI,'keep orbiting left')
+  await pc.mouse.up()
+  assert.equal(await orbit(),0,'release stops the orbit')
+  await pc.mouse.down()
+  await pc.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  assert.equal(await orbit(),0,'blur clears a held edge')
+  await pc.mouse.up()
+  await pc.keyboard.press('z')
+  await pc.mouse.down()
+  assert.equal(await orbit(),0,'the cabin keeps normal mouse look')
+  await pc.mouse.up()
+  await pc.keyboard.press('z')
+  await pc.evaluate(()=>{delete document.getElementById('game').requestPointerLock})
+  await pc.mouse.down()
+  await pc.waitForFunction(()=>document.pointerLockElement===document.getElementById('game'),null,{timeout:3000})
+  assert.equal(await orbit(),0,'a locked pointer never auto-turns')
+  const turns=await pc.evaluate(()=>{
+    const p=controls.player,canvas=document.pointerLockElement
+    let angle=0
+    for(let i=0;i<48;i++){
+      const start=p.view
+      canvas.dispatchEvent(new MouseEvent('mousemove',{movementX:100}))
+      const delta=p.view-start
+      angle+=Math.atan2(Math.sin(delta),Math.cos(delta))
+    }
+    return angle
+  })
+  assert.ok(turns>4*Math.PI,'normal captured mouse deltas keep wrapping')
+  await pc.mouse.up()
   assert.deepEqual(desktop.errors,[])
   await pc.close()
   const title=await mount(browser,source,{query:'menu',html:'<canvas id="game"></canvas><div id="ui"></div><div id="loading"></div>'})
