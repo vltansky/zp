@@ -39,7 +39,8 @@ type Event=
 
 export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args:Parameters<typeof cityActors>){
   const page=new URL(location.href)
-  const host=configuredCity(page,document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??'')
+  const relay=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')
+  const host=configuredCity(page,relay?.content??'',relay?.dataset.origin)
   const address=endpoint(page,host)
   if(!address&&(!tabRoute(page,host)||typeof BroadcastChannel==='undefined'))return
   let tabs:ReturnType<typeof cityTabs>|undefined

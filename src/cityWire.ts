@@ -69,8 +69,9 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|null{
 }
 
 // The same HTML is used for local previews and the offline build. Only the
-// two deployed origins may send their players into the public city.
-export function configuredCity(url:URL,host:string){
+// deployed site and the explicitly configured partner origin can join the public city.
+export function configuredCity(url:URL,host:string,partnerOrigin?:string){
+  if(url.protocol==='https:'&&url.origin===partnerOrigin)return host
   if(url.origin==='https://vltansky.com'||url.origin==='https://www.vltansky.com')return host
   return ['localhost','127.0.0.1'].includes(url.hostname)&&host==='ws://127.0.0.1:8787/'?host:''
 }

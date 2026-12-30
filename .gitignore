@@ -8,6 +8,7 @@ qa/PERCEPTION.md
 
 node_modules/
 dist/
+/dist-gameix/
 /.qa-baseline/
 .ruff_cache/
 .DS_Store

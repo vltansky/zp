@@ -75,8 +75,8 @@ async function downloadMap(url:string,from:number,to:number){
   }finally{clearTimeout(timer)}
 }
 async function launch(){
-  const {opening,full,links,cover}=document.getElementById('data')!.dataset
-  if(full)registerAssetCache()
+  const {opening,full,links,cover,base}=document.getElementById('data')!.dataset
+  if(full&&base)registerAssetCache(base)
   // Only surveyed place ids start on foot. Curated photos, guided walks
   // and unknown fragments keep the full scene's pose selection.
   const linked=device.mobile&&links&&location.hash&&!new URLSearchParams(location.search).has('qa')

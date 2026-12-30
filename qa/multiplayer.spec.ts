@@ -56,6 +56,16 @@ test('the shipped game joins one relay only from its two production origins',asy
   }
 })
 
+test('Gameix can opt a single HTTPS game origin into the public city',async()=>{
+  const {configuredCity}=await import('../src/cityWire.ts')
+  const relay='wss://relay.test/',game='https://game.player.test'
+  assert.equal(configuredCity(new URL(game+'/'),relay,game),relay)
+  for(const url of ['https://other.player.test/','https://game.player.test:8080/','http://game.player.test/'])
+    assert.equal(configuredCity(new URL(url),relay,game),'')
+  assert.equal(configuredCity(new URL('http://game.player.test/'),relay,'http://game.player.test'),'')
+  assert.equal(configuredCity(new URL('file:///game.html'),relay,'null'),'')
+})
+
 test('the player count follows Ukrainian plural rules',async()=>{
   const {players}=await import('../src/cityHud.ts')
   const cases:[number,string][]=[[0,'гравців'],[1,'гравець'],[2,'гравці'],[3,'гравці'],[4,'гравці'],[5,'гравців'],[11,'гравців'],
