@@ -141,8 +141,17 @@ function wrap(text:string,width:number){
   }
   return lines
 }
+// Matviivka school records before 2021 and the district teachers'
+// announcements in February and November 2016 (docs/porches.md).
+const campusBoards=new Map([
+  ['w1568762909',{title:'ЗНВК «ВСЕСВІТ»',lines:['ВІЛЬНЯНСЬКА РАЙОННА РАДА','МАТВІЇВСЬКИЙ ЗНВК','«ВСЕСВІТ»','С. МАТВІЇВКА']}]
+])
+const schoolBoard=(i:Institution)=>i.kind==='school'&&i.main&&i.campus&&campusBoards.get(i.campus.id)
+
 // Board lines: owner, name wrapped to 24 characters (at most three), city.
 export function plaque(i:Institution):string[]{
+  const board=schoolBoard(i)
+  if(board)return [...board.lines]
   const name=periodName(i.name??fallback[i.kind]+(i.number?' №'+i.number:''))
   // Private clinics and institutes carry no council line.
   const owner=/приватн/i.test(name)||!/[а-яіїєґ]/i.test(name)?undefined:/обласн/i.test(name)?'Запорізька обласна рада':
@@ -151,6 +160,8 @@ export function plaque(i:Institution):string[]{
 }
 // Large fascia letters over the porch: the kind and number, readable from the street.
 export function fascia(i:Institution){
+  const board=schoolBoard(i)
+  if(board)return board.title
   const name=i.name&&periodName(i.name),n=i.number??numberIn(i.name)
   if(name&&name.length<=20)return name.toUpperCase()
   const word=words.find(w=>name?.toLowerCase().includes(w))

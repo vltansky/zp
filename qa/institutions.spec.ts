@@ -241,3 +241,13 @@ test('the entrance risalit carries the plaque and fascia within a small budget',
     assert.equal(r.texts.filter(t=>t.str.includes('ЗАПОРІЗЬКА')).length,lod===0?1:0)
   }
 })
+
+test('Matviivka school carries the district name and village from 2016',()=>{
+  const host=byId.get(21682487)!
+  const school=institutions.get(host)!
+  assert.ok(school.main&&school.front)
+  assert.equal(school.campus?.id,'w1568762909')
+  assert.equal(fascia(school),'ЗНВК «ВСЕСВІТ»')
+  assert.deepEqual(plaque(school),['ВІЛЬНЯНСЬКА РАЙОННА РАДА','МАТВІЇВСЬКИЙ ЗНВК','«ВСЕСВІТ»','С. МАТВІЇВКА'])
+  assert.equal(fascia(institutions.get(byId.get(10918594)!)!),'ШКОЛА №32')
+})
