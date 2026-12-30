@@ -192,8 +192,19 @@ class Grid{
     return out
   }
 }
-const bbox=p=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))]
-const centre=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]
+function bbox(p){
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+  for(let i=0;i<p.length;i++){
+    const x=p[i][0],z=p[i][1]
+    if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z
+  }
+  return [x0,z0,x1,z1]
+}
+function centre(p){
+  let sx=0,sz=0
+  for(let i=0;i<p.length;i++){sx+=p[i][0];sz+=p[i][1]}
+  return [sx/p.length,sz/p.length]
+}
 
 // Corridors in priority order; a point belongs to the first that matches.
 export const ZONES=[

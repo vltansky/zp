@@ -3,7 +3,7 @@
 const whole=/(?<=\n)[ \t]*\/\/[^\n]*\n/g
 
 export function dropShaderComments(code,parse){
-  if(!code.includes('//'))return null
+  if(!code.includes('//')||!code.includes('`'))return null
   const cuts=[]
   const visit=node=>{
     if(Array.isArray(node)){node.forEach(visit);return}
@@ -27,9 +27,15 @@ export const shaderComments={
   apply:'build',
   // Runs after esbuild has removed the types. Three.js is left as it is: our
   // patches look for its exact text.
-  transform(code,id){
-    if(!/\/src\/[^?]+\.ts(\?|$)/.test(id)||id.includes('node_modules'))return
-    const out=dropShaderComments(code,text=>this.parse(text))
-    return out===null?undefined:{code:out,map:null}
+  transform:{
+    filter:{
+      id:{include:/\/src\/[^?]+\.ts(\?|$)/,exclude:/node_modules/},
+      code:{include:'`'}
+    },
+    handler(code,id){
+      if(!/\/src\/[^?]+\.ts(\?|$)/.test(id)||id.includes('node_modules'))return
+      const out=dropShaderComments(code,text=>this.parse(text))
+      return out===null?undefined:{code:out,map:null}
+    }
   }
 }

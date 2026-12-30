@@ -132,6 +132,7 @@ const workerTextures={
 let maps
 export default {
   base: '/zp/',
+  build: { reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [workerTextures, shaderComments] },
   plugins: [changelog, assetCache, shaderComments, streetTextures, {

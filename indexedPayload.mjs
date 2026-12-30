@@ -2,7 +2,7 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {World} from './src/geography.ts'
 import {avenueLayout} from './src/avenueLayout.ts'
 import {institutions} from './src/institutionPlan.ts'
-import {cityPayload} from './cityPayload.mjs'
+import {cityObject} from './cityPayload.mjs'
 
 // Keep shared wire ends and pole ties shared after JSON decoding.
 function packWires(wired){
@@ -38,12 +38,18 @@ function corners({p}){
 
 // Compute once per production snapshot instead of once per JS realm.
 // Work on a separate parse so no plan mutation leaks into the raw survey.
-export function indexedPayload(payload=cityPayload(),capture){
-  let raw=gunzipSync(Buffer.from(payload,'base64')).toString()
-  const input=JSON.parse(raw)
-  if(input.surveyIndex){
-    delete input.surveyIndex
-    raw=JSON.stringify(input)
+export function indexedPayload(payload,capture){
+  let raw,input
+  if(payload===undefined){
+    raw=JSON.stringify(cityObject())
+    input=JSON.parse(raw)
+  }else{
+    raw=gunzipSync(Buffer.from(payload,'base64')).toString()
+    input=JSON.parse(raw)
+    if(input.surveyIndex){
+      delete input.surveyIndex
+      raw=JSON.stringify(input)
+    }
   }
   const {world,wired,rail,tracks,parked,gardens,counters,bulbs}=World.precompute(input)
   const {city,campus}=world

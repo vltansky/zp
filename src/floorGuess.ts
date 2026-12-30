@@ -27,20 +27,21 @@ type Shape={x:number;z:number;area:number;long:number}
 
 // Area, centroid and the long side of the minimum-area bounding rectangle.
 export function shape(p:[number,number][]):Shape{
+  const n=p.length
   let twice=0,cx=0,cz=0
-  for(let i=0;i<p.length;i++){
-    const [x,z]=p[i],[u,v]=p[(i+1)%p.length],c=x*v-u*z
+  for(let i=0;i<n;i++){
+    const a=p[i],b=p[(i+1)%n],x=a[0],z=a[1],u=b[0],v=b[1],c=x*v-u*z
     twice+=c;cx+=(x+u)*c;cz+=(z+v)*c
   }
   const area=Math.abs(twice)/2
-  const [x,z]=twice?[cx/(3*twice),cz/(3*twice)]:p[0]
+  const x=twice?cx/(3*twice):p[0][0],z=twice?cz/(3*twice):p[0][1]
   let best=Infinity,long=0
-  for(let i=0;i<p.length;i++){
-    const [ax,az]=p[i],[bx,bz]=p[(i+1)%p.length],l=Math.hypot(bx-ax,bz-az)
+  for(let i=0;i<n;i++){
+    const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
     if(l<1e-6)continue
-    const ux=(bx-ax)/l,uz=(bz-az)/l
+    const ux=dx/l,uz=dz/l
     let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity
-    for(let k=0;k<p.length;k++){
+    for(let k=0;k<n;k++){
       const px=p[k][0],pz=p[k][1],s=px*ux+pz*uz,t=-px*uz+pz*ux
       if(s<a0)a0=s
       if(s>a1)a1=s
@@ -48,7 +49,7 @@ export function shape(p:[number,number][]):Shape{
       if(t>b1)b1=t
     }
     const w=a1-a0,h=b1-b0
-    if(w*h<best){best=w*h;long=Math.max(w,h)}
+    if(w*h<best){best=w*h;long=w>h?w:h}
   }
   return {x,z,area,long}
 }
@@ -76,22 +77,27 @@ export function floorGuesses(buildings:Footprint[],
   const known=buildings.filter(b=>b.levels!=null&&b.levels>0)
   const shapes=new Map<Footprint,Shape>()
   const of=(b:Footprint)=>{let s=shapes.get(b);if(!s)shapes.set(b,s=shape(b.p));return s}
-  const grid=new Map<string,Footprint[]>()
+  const grid=new Map<number,Footprint[]>()
   for(const b of known){
-    const {x,z}=of(b),key=Math.floor(x/radius)+','+Math.floor(z/radius)
+    const {x,z}=of(b),key=Math.floor(x/radius)*65536+Math.floor(z/radius)
     let cell=grid.get(key)
     if(!cell)grid.set(key,cell=[])
     cell.push(b)
   }
+  const radiusSq=radius*radius
   const result=new Map<number,number>()
   for(const b of targets??buildings.filter(candidate)){
     const s=of(b)
     if(!s.area)continue
     const i=Math.floor(s.x/radius),j=Math.floor(s.z/radius),near:[number,number,number,Shape][]=[]
-    for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(const n of grid.get((i+di)+','+(j+dj))??[]){
-      if(n.id===b.id||skip?.(b,n))continue
-      const t=of(n),d=Math.hypot(t.x-s.x,t.z-s.z)
-      if(d<=radius&&similar(s,t)&&kin(b.type,n.type))near.push([d,n.id,n.levels!,t])
+    for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+      const cell=grid.get((i+di)*65536+(j+dj))
+      if(!cell)continue
+      for(const n of cell){
+        if(n.id===b.id||skip?.(b,n))continue
+        const t=of(n),dx=t.x-s.x,dz=t.z-s.z
+        if(dx*dx+dz*dz<=radiusSq&&similar(s,t)&&kin(b.type,n.type))near.push([Math.hypot(dx,dz),n.id,n.levels!,t])
+      }
     }
     if(near.length===2&&b.type==='apartments'){
       // Two shells of one OSM relation are only one independent vote.
