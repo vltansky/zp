@@ -3,7 +3,7 @@ import type {Controls} from './control.ts'
 import type {Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -121,22 +121,35 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!failure)input.value=''
     notice.value=failure
   }
-  function append(name:string,text:string,self:boolean,label=name){
+  function append(name:string,text:string,self:boolean,label=name,reportable=false){
     if(silent||muted.has(name))return
     const row=document.createElement('div'),sender=document.createElement('button')
     row.dataset.sender=name
     sender.textContent=label
     sender.disabled=self
     sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
-    sender.onclick=()=>{
+    const mute=(note:string)=>{
       muted.add(name)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
-      ui.toast(label+tr(' · повідомлення вимкнено'))
+      ui.toast(label+note)
     }
+    sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
     const message=document.createElement('bdi')
     message.textContent=text
     row.append(sender,' ',message)
+    if(reportable&&!self){
+      const flag=document.createElement('button')
+      flag.className='report'
+      flag.textContent='⚑'
+      flag.title=tr('Поскаржитися')
+      flag.setAttribute('aria-label',tr('Поскаржитися'))
+      flag.onclick=()=>{
+        if(report(name))mute(tr(' · скаргу надіслано, повідомлення вимкнено'))
+        else ui.toast(tr('Немає зв’язку'))
+      }
+      row.append(' ',flag)
+    }
     log.append(row)
     if(log.childElementCount>40)log.firstChild!.remove()
     log.scrollTop=log.scrollHeight

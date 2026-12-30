@@ -1,8 +1,17 @@
 // While alone the relay still needs fresh driving samples to verify impacts.
 // The first other guest restores the negotiated cadence before their first pose.
-export function posePeriod(interval:number,players:number,active:boolean){
-  return players>1?interval:Math.max(interval,active?100:1000)
+export function posePeriod(interval:number,players:number,active:boolean,company=1){
+  if(players<2)return Math.max(interval,active?100:1000)
+  // Nobody can see this player yet: enough for the map and for noticing that two
+  // of them are drawing together. The relay's capacity goes to those who meet.
+  if(!company)return Math.max(interval,active?200:1000)
+  // The relay thins a dense crowd out anyway.
+  return company>crowded?Math.max(interval,100):interval
 }
+const crowded=40
+// Positions of far players are up to 2 s old, so this exceeds the 300 m within
+// which they are drawn by what two fast cars cover meanwhile.
+export const companyReach=600
 
 // Legacy relays disconnect on frame 25 in one second. Streaming relays average
 // over ten seconds, so a larger bounded backlog can cover 20 Hz plus traffic

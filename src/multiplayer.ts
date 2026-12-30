@@ -17,8 +17,9 @@ import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
-import {posePeriod,sendBudget} from './sendBudget.ts'
+import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
+import {citySeat} from './citySeat.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
@@ -32,9 +33,10 @@ type Peer={name:string,pose?:Pose}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
+  |{type:'host',name?:string}
   |{type:'reject',id:number,reason?:'moderation'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
@@ -140,6 +142,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Last snapshot time per broadcasting player, on the performance clock.
   const hosts=new Map<string,number>()
+  // The relay's choice of host, when it makes one. `managed` is off for tabs and older relays.
+  let managed=false,assigned:string|undefined,reports=false
+  const seat=citySeat()
   let hosting=false,npcSeq=0,lastNpc=0,greeted=false
   // The earliest nearby player who is already broadcasting leads. Anyone with
   // a later player nearby and no leader broadcasts. A bus ride keeps its own
@@ -151,7 +156,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       return !!b&&!aloft(name)&&Math.hypot(b.x-p.x,b.z-p.z)<(keep?220:150)
     }
     let leader:string|undefined
-    if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
+    if(managed){
+      // Follow only somebody already broadcasting. Until a new host starts,
+      // the previous one's last snapshot carries the street.
+      const live=(name?:string)=>name!==undefined&&name!==self&&now-(hosts.get(name)??-Infinity)<1500?name:undefined
+      if(ui.traffic&&!p.trip&&assigned&&assigned!==self)leader=live(assigned)??live(crowd.host)
+    }else if(ui.traffic&&!p.trip)for(const [name,at] of hosts)
       if(now-at<1500&&before(name,self)&&reach(name,name===crowd.host)&&(!leader||before(name,leader)))leader=name
     if(socket&&crowd.host!==leader){
       const last=crowd.host===undefined?undefined:hosts.get(crowd.host)
@@ -160,7 +170,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(leader&&!document.hidden)telemetry?.lag.sample(leader,hosts.get(leader)!)
     }
     crowd.follow(leader,p,args[1])
-    hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
+    if(managed)hosting=assigned===self&&ui.traffic&&!p.craft?.flying
+    else hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
+  }
+  // How many players are near enough to need smooth motion from this one.
+  function company(p:{x:number;z:number}){
+    let count=0
+    for(const b of bodies.values())if(Math.hypot(b.x-p.x,b.z-p.z)<companyReach)count++
+    return count
   }
   function settled(){
     const p=ui.player
@@ -224,7 +241,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(address)ui.toast(tr('Ви граєте соло. «У місто» повертає до спільного міста.'))
     }else connect()
   }
-  const chat=cityChat(ui,send,toggle)
+  function report(name:string){
+    if(!socket||socket.readyState!==WebSocket.OPEN)return false
+    post(socket,JSON.stringify({type:'report',name}))
+    return true
+  }
+  const chat=cityChat(ui,send,toggle,report)
   // Use the existing ordered transport without touching the pending chat draft.
   let offered:{from:string;point:Point;until:number}|undefined
   let pendingPin=0,pinTimeout=0
@@ -311,7 +333,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     bodies.clear()
     telemetry?.lag.reset()
     hosts.clear()
-    hosting=false
+    hosting=managed=reports=false
+    assigned=undefined
     crowd.follow(undefined)
     crowd.guests([])
     // Keep outage timing through automatic retries only. Solo, pagehide
@@ -349,6 +372,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
       roomId=event.roomId
       self=event.name
+      managed=event.host===true
+      reports=event.reports===true
+      seat.keep(event.resume)
       ui.onCityJoin?.()
       fireworks=event.fireworks===true
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
@@ -373,6 +399,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const others=peers.size-1,keys=ui.touch?'':tr(' Tab — хто в місті, T — чат.')
         ui.toast((others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
       }
+    }else if(event.type==='host'){
+      assigned=event.name
     }else if(event.type==='join'){
       roster(peers,event,self)
       if(socket)show()
@@ -448,7 +476,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
             return
           }
         }
-        chat.append(event.name,event.text,event.name===self,display(event.name))
+        chat.append(event.name,event.text,event.name===self,display(event.name),reports)
       }
     }
   }
@@ -475,6 +503,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
     url.searchParams.set('stream','1')
+    url.searchParams.set('host','1')
+    const key=seat.key
+    if(key)url.searchParams.set('resume',key)
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     lastSeen=Date.now()
@@ -500,6 +531,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     telemetry?.connection.close(code,reason,now)
     telemetry?.fault('multiplayer',code)
     if(code===4001)return stop('outdated')
+    if(code===4005){
+      stop('banned')
+      return ui.toast(tr('Інші гравці поскаржилися на вас. Спробуйте за пів години.'),6500)
+    }
     if(code===4002||code===4003)return stop('full')
     // Spread the first retry after a shared shutdown. Reserve it for established
     // sessions once per 30 s so flapping links cannot exhaust the relay join limit.
@@ -578,7 +613,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       // Lone walkers need fresh positions at the launch stand for relay validation.
       const activePose=p.drive||!!p.trip||!!p.craft?.hull||!!p.craft?.called||!!p.swing||
         Math.abs(p.x-launchStand[0])<25&&Math.abs(p.z-launchStand[1])<25
-      const cadence=tabs?interval:posePeriod(interval,peers.size,activePose)
+      const cadence=tabs?interval:posePeriod(interval,peers.size,activePose,company(p))
       let motion=''
       if((jump||period!==cadence||now>=next)&&(tabs||ready(performance.now()))){
         // Keep the 50 ms phase across fractional display frames, never replay
@@ -588,7 +623,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const chair=p.cafe?seats.indexOf(p.cafe):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
-        const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
+        const canHost=managed&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
+        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),

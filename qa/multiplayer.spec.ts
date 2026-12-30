@@ -197,7 +197,7 @@ test('relay disconnects preserve 4004 and report only known reasons',async()=>{
     const socket={close:(...args:unknown[])=>closed.push(args),send(){throw Error('send failed')}}
     const now=Date.now()
     room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(240).fill(now):[]})
-    if(reason==='room_rate')room.room={start:now,count:3200}
+    if(reason==='room_rate')room.room={start:now,count:6400}
     if(reason==='idle_timeout')room.flush()
     else room.receive(socket,reason==='invalid_frame'?'{}':'ping')
     assert.deepEqual(closed,[[4004,reason]])

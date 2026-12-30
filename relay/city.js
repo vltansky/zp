@@ -3,6 +3,8 @@ import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWind
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {blockedChat} from '../src/chatFilter.ts'
+import {assignHosts} from './hosts.js'
+import {focus,nearHost,plausible,repeated,reportAge,reports,sourceOf} from './rules.js'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
 
@@ -19,7 +21,7 @@ export default {
 // One room for the whole city. Each socket gets one pose batch per tick with
 // only the players near it, so outbound traffic grows with local density, not
 // with the square of the roster.
-const seats=100
+const seats=200
 // A 20 Hz car can cross a frame boundary and send twice within 50 ms.
 // Half-period batches keep both samples without increasing the send budget.
 const poseTick=25
@@ -27,6 +29,9 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
+const midTicks=200/poseTick,choiceTicks=500/poseTick
+// A name outlives its connection this long, so a dropped player returns as themselves.
+const nameTime=600000,nameLimit=2000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. A worker restart reconnects everyone with new identities.
@@ -43,11 +48,14 @@ export class City {
     const raw=JSON.stringify(event)
     for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
   }
-  // Fixed one-second window. A shifting array would cost O(n) per frame at 100 seats.
+  // Fixed one-second window. A shifting array would cost O(n) per frame at 200 seats.
   room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
   roomId=crypto.randomUUID()
   serial=0
+  reports=reports()
+  // Resume key to guest name. The key is known only to its own browser tab.
+  names=new Map()
   ticks=0
   constructor(_state,env){this.chat=env.CHAT==='on'}
   roster(now){
@@ -60,19 +68,24 @@ export class City {
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
     const response=new Response(null,{status:101,webSocket:client})
-    const now=Date.now(),source=request.headers.get('CF-Connecting-IP')||'local'
+    const now=Date.now(),source=sourceOf(request.headers.get('CF-Connecting-IP'))
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
-    if(new URL(request.url).searchParams.get('v')!==revision)socket.close(4001,'version')
+    const params=new URL(request.url).searchParams
+    // Free the seat of the same player's dead connection before counting seats.
+    const held=params.get('v')===revision&&!this.reports.banned(source,now)?this.names.get(params.get('resume')):undefined
+    if(held?.socket)this.drop(held.socket,dropReason.replaced)
+    if(params.get('v')!==revision)socket.close(4001,'version')
+    else if(this.reports.banned(source,now))socket.close(4005,'banned')
     else if(this.peers.size>=seats)socket.close(4002,'full')
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const params=new URL(request.url).searchParams
-      const name='Гість '+(++this.serial),peer={name,source,stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const {name,key}=this.identify(held,socket,now)
+      const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -83,11 +96,22 @@ export class City {
     }
     return response
   }
-  drop(socket,reason){
+  // A returning player keeps the name but gets a fresh key, so a copied one is useless.
+  identify(held,socket,now){
+    for(const [key,n] of this.names)if(n===held||!n.socket&&n.until<=now)this.names.delete(key)
+    const name=held?.name??'Гість '+(++this.serial),key=crypto.randomUUID()
+    this.names.set(key,{name,socket,until:0})
+    // Insertion order is age. Only connected players survive a flood of joins.
+    if(this.names.size>nameLimit)for(const [old,n] of this.names)if(!n.socket){this.names.delete(old);break}
+    return {name,key}
+  }
+  drop(socket,reason,code=4004){
     const peer=this.peers.get(socket)
     if(!peer)return
     this.peers.delete(socket)
-    try{socket.close(4004,reason)}catch{/* Already closed by the browser. */}
+    const held=this.names.get(peer.key)
+    if(held){held.socket=undefined;held.until=Date.now()+nameTime}
+    try{socket.close(code,reason)}catch{/* Already closed by the browser. */}
     this.broadcast({type:'leave',name:peer.name})
     if(!this.peers.size){this.damage.clear();clearInterval(this.timer);this.timer=undefined}
   }
@@ -112,20 +136,36 @@ export class City {
         this.damageEvent(s.hit)
       }
     }
-    const moved=[]
+    if(this.ticks%choiceTicks===0){
+      this.focus()
+      for(const p of assignHosts([...this.peers.values()],now))
+        for(const [s,q] of this.peers)if(q===p){this.send(s,JSON.stringify({type:'host',name:p.host?.name}));break}
+    }
+    const moved=[],mid=this.ticks%midTicks===0,late=[]
     for(const p of this.peers.values()){
       if(p.fresh)moved.push(p)
       p.fresh=false
+      if(mid){if(p.warm)late.push(p);p.warm=false}
     }
-    if(!moved.length&&!wide)return
+    if(!moved.length&&!late.length&&!wide)return
     const far=wide?[...this.peers.values()].filter(p=>p.stale):[]
     for(const p of far)p.stale=false
     for(const [socket,me] of [...this.peers]){
       const list=[]
-      for(const p of moved)if(p!==me&&close(p.pose,me.pose,near))list.push(p.raw)
+      for(const p of moved)if(p!==me&&(!me.focus||me.focus.has(p))&&close(p.pose,me.pose,near))list.push(p.raw)
+      if(me.focus)for(const p of late)if(p!==me&&!me.focus.has(p)&&close(p.pose,me.pose,near))list.push(p.raw)
       // A recipient without a pose yet has the roster from its welcome and gets the rest on the wide tick.
       for(const p of far)if(p!==me&&!close(p.pose,me.pose,near))list.push(p.raw)
       if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
+    }
+  }
+  // Whom each player watches closely. Unset while everyone near fits.
+  focus(){
+    const all=[...this.peers.values()]
+    for(const me of all){
+      const around=all.filter(p=>p!==me&&close(p.pose,me.pose,near))
+      me.focus=around.length<=focus?undefined:new Set(around
+        .map(p=>[Math.hypot(p.pose.x-me.pose.x,p.pose.z-me.pose.z),p]).sort((a,b)=>a[0]-b[0]).slice(0,focus).map(([,p])=>p))
     }
   }
   receive(socket,raw){
@@ -154,6 +194,13 @@ export class City {
     if(!event||split>=0&&(event.type!=='pose'||traffic?.type!=='npc'))return this.drop(socket,dropReason.invalid_frame)
     if(event.type==='pose'){
       if(event.seq<=p.seq||!allow(p.moves,p.stream?23:12))return
+      // Others snap to a place nobody could have reached, and it lends no force to a hit.
+      if(!plausible(p,event,now)){
+        event.jump=true
+        if(repeated(p.leaps??=[],now))return this.drop(socket,dropReason.movement)
+      }
+      p.canHost=event.host===true
+      delete event.host
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
@@ -171,7 +218,7 @@ export class City {
       }
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
-      p.fresh=p.stale=true
+      p.fresh=p.stale=p.warm=true
       if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
       if(midnightWindow(now)||overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
@@ -217,6 +264,12 @@ export class City {
       if(parent)parent.spent=true
       this.damage.set(key,{hit:event,start:event.work?old.start:now,driver:p.name})
       this.damageEvent(event)
+    }else if(event.type==='report'){
+      const [target,q]=[...this.peers].find(([,q])=>q.name===event.name)??[]
+      // One vote per target and source. A fresh connection has not seen enough to judge.
+      if(!q||q===p||q.source===p.source||now-p.since<reportAge||p.reported.has(q.name)||p.reported.size>=10)return
+      p.reported.add(q.name)
+      if(this.reports.add(q.source,p.source,now))this.drop(target,'banned',4005)
     }else if(event.type==='npc'){
       this.traffic(socket,p,event,allow)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
@@ -236,7 +289,15 @@ export class City {
     // Only the host's followers use these. Drop excess rather than the socket.
     if(event.seq<=p.npc||!allow(p.crowds,6))return
     p.npc=event.seq
+    const now=Date.now()
+    if(!nearHost(p.pose,event)){
+      if(repeated(p.fakes??=[],now))this.drop(socket,dropReason.traffic)
+      return
+    }
+    p.npcAt=now
+    // A host that was just relieved may still have a snapshot on the way.
+    if(p.managed&&p.host!==p)return
     const raw=JSON.stringify({...event,name:p.name})
-    for(const [s,q] of [...this.peers])if(s!==socket&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
+    for(const [s,q] of [...this.peers])if(s!==socket&&(!q.managed||q.host===p)&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
   }
 }

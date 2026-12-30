@@ -14,6 +14,8 @@ export default {
   'Ви':'You',
   'Вимкнути повідомлення':'Mute messages',
   'повідомлення вимкнено':'messages muted',
+  'Поскаржитися':'Report',
+  'скаргу надіслано, повідомлення вимкнено':'report sent, messages muted',
   'У соло':'Play solo',
   'Вийти зі спільного міста й грати самому':'Leave the shared city and play alone',
   'Вийти':'Exit',
@@ -31,11 +33,13 @@ export default {
   'Відновлення…':'Reconnecting…',
   'Оновіть гру':'Update the game',
   'Місто зайняте':'The city is full',
+  'Вхід призупинено':'Access is suspended',
   'Вкладки недоступні':'Tabs are unavailable',
   'Соло':'Solo',
   // mapPeople.ts
   'Показати на мапі':'Show on the map',
   // multiplayer.ts
+  'Інші гравці поскаржилися на вас. Спробуйте за пів години.':'Other players reported you. Try again in half an hour.',
   'Немає інших вкладок':'No other tabs',
   'Ви граєте соло. «У місто» повертає до спільного міста.':'You are playing solo. “Join the city” takes you back to the shared city.',
   'Точку надіслано · друзі можуть прийняти її на мапі':'Point sent · friends can accept it on the map',

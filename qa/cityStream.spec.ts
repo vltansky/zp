@@ -45,6 +45,12 @@ test('throttle only lone walkers, resume immediately on joins and retain legacy 
   assert.equal(flow.posePeriod(50,2,false),50)
   assert.equal(flow.posePeriod(50,2,true),50)
   assert.equal(flow.posePeriod(210,2,true),210)
+  // Company within reach decides the rate, not the size of the city.
+  assert.equal(flow.posePeriod(50,150,true,0),200)
+  assert.equal(flow.posePeriod(50,150,false,0),1000)
+  assert.equal(flow.posePeriod(50,150,true,40),50)
+  assert.equal(flow.posePeriod(50,150,true,41),100)
+  assert.equal(flow.posePeriod(210,150,true,41),210)
 })
 
 test('stream budget sustains 20 Hz at 100 ms RTT and bounds the backlog during a mobile stall',()=>{

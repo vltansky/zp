@@ -8,13 +8,17 @@ const output=process.env.TMPDIR||'/tmp'
 const servers=await cityServers(process.argv[2])
 const base=new URL(servers.dev.url)
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
+// The relay gives a returning player the same name, so a new socket and the
+// restored title together prove the reconnect.
 async function reconnect(page){
-  const previous=await page.locator('#cityStatus').innerText()
-  await page.evaluate(()=>window.citySocket.close())
-  await page.waitForFunction(previous=>{
-    const title=document.querySelector('#cityStatus').innerText
-    return title.includes('Гість')&&title!==previous
-  },previous,{timeout:20000})
+  const title=await page.locator('#cityStatus').innerText()
+  await page.evaluate(()=>{
+    window.closedSocket=window.citySocket
+    window.citySocket.close()
+  })
+  await page.waitForFunction(()=>window.citySocket!==window.closedSocket&&window.citySocket.readyState===1&&
+    document.querySelector('#cityStatus').innerText.includes('Гість'),null,{timeout:20000})
+  assert.equal(await page.locator('#cityStatus').innerText(),title,'reconnect changed the name')
   await page.locator('.cityTag:visible').first().waitFor({timeout:15000})
 }
 async function player(){
@@ -82,11 +86,11 @@ try{
   console.log('walk, bubble expiry')
   // The observer loses transport while the same speaker stays in the city.
   await reconnect(b)
-  assert.equal(await b.locator('#cityLog button').count(),2,'reconnect lost the mute targets')
+  assert.equal(await b.locator('#cityLog button:not(.report)').count(),2,'reconnect lost the mute targets')
   await b.bringToFront()
   await b.keyboard.press('t')
   await b.screenshot({path:output+'/after-history.png'})
-  await b.locator('#cityLog button').first().click({timeout:5000})
+  await b.locator('#cityLog button:not(.report)').first().click({timeout:5000})
   assert.equal(await b.locator('#cityLog div').count(),0)
   await b.keyboard.press('Escape')
   await reconnect(b)

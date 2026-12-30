@@ -8,11 +8,11 @@ import {spinSpeed} from './wheelBlur.ts'
 import type {Motion} from './sampleMotion.ts'
 import type {Pose} from './cityWire.ts'
 
-// One dynamic batch for the room's 100 seats. Only active slots change each frame.
+// One dynamic batch for the room's 200 seats. Only active slots change each frame.
 export function peerLamps(scene:T.Scene){
   let mesh!:T.InstancedMesh
   const lamps=trafficLamps((geometry,material)=>{
-    mesh=new T.InstancedMesh(geometry,material,100*lampSlots)
+    mesh=new T.InstancedMesh(geometry,material,200*lampSlots)
     mesh.boundingSphere=new T.Sphere()
     mesh.count=0
     scene.add(mesh)
@@ -88,7 +88,7 @@ export function groundPeer(floor:WheelSupport,body:T.Object3D,point:T.Vector3,ya
   return true
 }
 
-// Use the traffic contact material and a single draw across all 100 seats.
+// Use the traffic contact material and a single draw across the 100 nearest-drawn cars.
 // Each car uses one soft patch and four tyre cores at the actual axle heights.
 export function peerContact(scene:T.Scene){
   const batch=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),contact(true),500)

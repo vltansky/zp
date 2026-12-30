@@ -8,13 +8,15 @@ export const revision='zp-1-map1-garage5-npc1-room100-seats2'
 // Keep 4004 retryable for older clients. Only fixed labels may cross into analytics.
 export const dropReason={
   socket_close:'socket_close',socket_error:'socket_error',send_error:'send_error',
-  idle_timeout:'idle_timeout',peer_rate:'peer_rate',room_rate:'room_rate',invalid_frame:'invalid_frame'
+  idle_timeout:'idle_timeout',peer_rate:'peer_rate',room_rate:'room_rate',invalid_frame:'invalid_frame',
+  movement:'movement',traffic:'traffic',replaced:'replaced'
 } as const
 const reasons=new Set<string>(Object.values(dropReason))
 export function closeReason(code:number,reason:string){
   if(code===4001)return 'version'
   if(code===4002)return 'full'
   if(code===4003)return 'busy'
+  if(code===4005)return 'banned'
   if(code===4004)return reasons.has(reason)?reason:'unknown'
   return 'transport'
 }
@@ -28,12 +30,14 @@ export const readGo=(v:unknown):Go|undefined=>
 // The longest one-way delay worth undoing. Past it a guess would put the car
 // on the wrong street corner more often than on the right one.
 export const longestLag=250
-export const readLag=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<=longestLag?v as number:undefined
+const readLag=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<=longestLag?v as number:undefined
 
 // A player at a terrace table adds the chair (its stable index in wireSeats) and
 // rolling counts of sips and toasts, so others replay each one.
-export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,go?:Go,lag?:number,skid?:number,nick?:string,seat?:number,sip?:number,cheer?:number}
+export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,go?:Go,lag?:number,skid?:number,host?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
+// Asks the relay to act on a guest. It carries no message text.
+export type Report={type:'report',name:string}
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
 // column order and clamps every value before it reaches the renderers.
@@ -43,7 +47,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'fireworks-request'}|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -59,6 +63,7 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'firewor
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
   if(type==='fireworks')return readFireworks(data)??null
+  if(type==='report')return typeof data.name==='string'&&/^Гість \d{1,9}$/.test(data.name)?{type,name:data.name}:null
   if(type==='strike')return readStrike(data)??null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()
@@ -79,6 +84,8 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'firewor
       if(go&&lag)pose.lag=lag
       if(Number.isFinite(data.skid)&&data.skid>0&&data.skid<=1)pose.skid=data.skid
     }
+    // This player can simulate the traffic their neighbours share.
+    if(data.host===true)pose.host=true
     // Sender time is for interpolation only. The relay validates hits on its own clock.
     if(Number.isSafeInteger(data.sent)&&data.sent>=0)pose.sent=data.sent
     const nick=nickname(data.nick)

@@ -13,6 +13,8 @@
 #cityLog{margin-top:5px;text-shadow:0 1px 3px black;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
 #cityLog>div{background:#09191caa;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content}
 #cityLog button{display:inline;min-height:0;padding:2px;color:var(--accent);font-weight:700}
+#cityLog .report{padding:2px 6px;color:var(--muted);line-height:0}
+#cityChat:not(.writing) .report{display:none}
 #cityChat:not(.writing) #cityLog>:is(.old,:nth-last-child(n+6)){display:none}
 #cityChat.writing #cityLog{pointer-events:auto;overflow:auto;touch-action:pan-y}
 #cityChat output:not(:empty){display:block;background:var(--panel);padding:6px;border-radius:6px;margin-top:4px}
