@@ -39,6 +39,21 @@ export function resolvedOutlines(buildings:Building[]){
   // return of 156 within 1 cm. Retain its lane-facing entrance plan.
   const block=byId.get(112577443),wing=byId.get(1285137003)
   const revised=new Map<Building,Building>()
+  // Both school relations retrace an outer way tagged as a separate
+  // school. Keep the address-bearing relation and the only mapped count.
+  for(const [owner,outer,number,count,levels,name] of [
+    [10918594,192423832,'15',22,3,'Школа 32'],
+    [21682487,1568762903,'73-А',4,undefined,undefined]
+  ] as const){
+    const school=byId.get(owner),wall=byId.get(outer)
+    if(!school||!wall||school.type!=='school'||wall.type!=='school'||school.number!==number||
+       wall.number||wall.name!==name||wall.levels!==levels||school.levels||school.height||
+       !plain({...wall,name:undefined})||wall.amenity||wall.tourism||wall.startDate||wall.roofLevels||wall.abandoned||
+       school.p.length!==count||wall.p.length!==count||!matches(wall,school,count))continue
+    omit.add(wall)
+    if(levels)revised.set(school,{...school,levels})
+  }
+
   const north=byId.get(87150230),tower=byId.get(312042971)
   if(north&&tower){
     const fitted=alignGallery(north,tower)

@@ -1,3 +1,5 @@
+import {institutions} from '../src/institutionPlan.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {resolvedOutlines} from '../src/outlines.ts'
@@ -49,5 +51,39 @@ test('the fitted stair row of 156 faces the service lane and never opens into th
   for(const {p,to,source} of doors){
     assert.equal(source,'lane')
     assert.ok(to&&to[0]>p[0]&&to[1]<p[1])
+  }
+})
+
+test('a school relation and its identical outer way render once with one public entrance',()=>{
+  const pairs=[
+    [10918594,192423832,'15',3,undefined,[-6134.94,2276.44]],
+    [21682487,1568762903,'73-А',4,'w1568762909',[13605.085,-5561.225]]
+  ] as const
+  const duplicates=new Map<string,number[]>()
+  for(const b of data.buildings.filter(b=>b.type==='school')){
+    const k=b.p.map(p=>p.join(',')).sort().join('|')
+    duplicates.set(k,[...duplicates.get(k)??[],b.id])
+  }
+  assert.deepEqual([...duplicates.values()].filter(g=>g.length>1).map(g=>g.sort()).sort(),
+    pairs.map(([owner,outer])=>[owner,outer].sort()).sort())
+  for(const [owner,outer,number,count,campus,[x,z]] of pairs){
+    const source=data.buildings.find(b=>b.id===owner)!,wall=data.buildings.find(b=>b.id===outer)!
+    const school=find(owner),plan=institutions.get(school)!
+    assert.deepEqual(source.p,wall.p)
+    assert.equal(source.levels,undefined)
+    assert.equal(school.levels,wall.levels)
+    assert.equal(buildingStyle(school).levels,count)
+    assert.equal(school.number,number)
+    assert.equal(school.name,source.name)
+    assert.equal(plan.kind,'school')
+    assert.ok(plan.main&&plan.front)
+    assert.equal(plan.campus?.id,campus)
+    assert.ok(Math.hypot(plan.front.door[0]-x,plan.front.door[1]-z)<.01)
+    assert.equal(find(outer),undefined)
+    assert.deepEqual(w.near(x,z).walls.filter(b=>b.id===owner||b.id===outer).map(b=>b.id),[owner])
+    for(const change of [{p:[[0,0],...wall.p.slice(1)]},{entrances:[wall.p[0]]},{levels:6},{number:'1'}]){
+      const edited={...wall,...change} as Building
+      assert.deepEqual(resolvedOutlines([edited,source]),[edited,source])
+    }
   }
 })
