@@ -1,5 +1,5 @@
 import {Color} from 'three'
-import type {Face} from '../masonry.ts'
+import type {Face} from './masonry.ts'
 
 // The shared limewash cools pale walls. Balance the scan in linear light
 // so the original limestone colours survive mip filtering across the road.

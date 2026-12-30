@@ -1,4 +1,4 @@
-import {metalurhivPlaster} from './places/metalurhivPlaster.ts'
+import {metalurhivPlaster} from './metalurhivPlaster.ts'
 import {dkFront,dkRear,dkPosters} from './dkPalace.ts'
 import {sideSteps,stepBase} from './dkCourt.ts'
 import {towerShopFront} from './avenueEvenTowerFront.ts'

@@ -1,4 +1,4 @@
-import {metalurhivPlaster} from './metalurhivPlaster.ts'
+import {metalurhivPlaster} from '../metalurhivPlaster.ts'
 import {shopMark} from '../chains.ts'
 import {steps} from '../facades.ts'
 import {floorAboveStairToe} from '../entrances.ts'
