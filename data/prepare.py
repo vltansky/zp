@@ -178,6 +178,8 @@ BUILDING_FORM = {
     60905839: dict(roof="flat"),
     60905885: dict(roof="flat"),
     112577446: dict(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»"),
+    # OSM townhall node 5160786122 and archive, docs/places/zavodskyi-administration.md.
+    311086724: dict(number="56", levels=4, roof="flat", name="Заводська районна адміністрація", amenity="townhall"),
     353744512: dict(levels=3, roof="flat"),
     354840752: dict(levels=2, roof="hipped"),
     # One-storey pavilion on the August 2016 panorama of Металлургов.
@@ -693,6 +695,10 @@ def process(path):
                 d = line.project(p)
                 a, b = line.interpolate(max(0, d - 1)), line.interpolate(d + 1)
                 item["angle"] = round(float(np.arctan2(b.y - a.y, b.x - a.x)), 4)
+    # Walk from the district hall stairs to footway 1436944001. Estimated edges.
+    if any(b["id"] == 311086724 for b in buildings):
+        areas.append(dict(id=-311086724, type="pedestrian",
+                          p=[[2990.46, -4906.13], [2995.92, -4908.21], [2988.73, -4927.09], [2983.28, -4925.01]], holes=[]))
     print(Counter(i["type"] for i in items), Counter(a["type"] for a in areas))
     print(Counter(c["type"] for c in campuses))
     return dict(roads=roads, items=items, buildings=buildings, areas=areas, campuses=campuses, places=PLACES, bounds=BOUNDS)

@@ -1,0 +1,14 @@
+{
+ "batch": "zavodskyi-administration",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "Wikimapia, zugunder, https://photos.wikimapia.org/p/00/08/38/23/43_full.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2021-07",
+ "note": "docs/places/zavodskyi-administration.md",
+ "items": [
+  {"way":311086724,"fact":"levels","value":4,"note":"Четыре ряда окон над цоколем главного корпуса."},
+  {"way":311086724,"fact":"wall","value":"render","note":"Мелкая квадратная плитка уличной стены, во дворе виден кирпич."},
+  {"way":311086724,"fact":"entrances","value":null,"note":"Деревья закрывают центр фасада, тыльная стена вне кадра."}
+ ]
+}

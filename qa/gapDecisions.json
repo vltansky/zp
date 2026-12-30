@@ -28,6 +28,7 @@
  "places": [
   {"id": 311086256, "name": "Гімназія №46", "p": [4045, -4278], "status": "drawn", "why": "Типовой школьный фасад на Павлокічкаській, 29, docs/places/zavodskyi-schools.md"},
   {"id": 1195063276, "name": "Школа №36", "p": [5712, -1394], "status": "drawn", "why": "Исправлен номер на Билкіна, 12, сохранена дверь, docs/places/zavodskyi-schools.md"},
+  {"id": 5160786122, "name": "Заводська районна адміністрація", "p": [2994, -4905], "status": "drawn", "why": "Вход со стороны трамвая и зал на w311086724, docs/places/zavodskyi-administration.md"},
   {"id": 430220907, "name": "Соборний, 179", "p": [-483, -903], "status": "drawn", "why": "Лоджия и балконы, docs/places/metalurhiv-square.md"},
   {"id": 428980449, "name": "McDonald’s", "p": [-405, -930], "status": "drawn", "why": "Галерея и МакДрайв, docs/places/metalurhiv-square.md"},
   {"id": 4126457164, "name": "Зупинка на Бабурку", "p": [-512, -840], "status": "drawn", "why": "Парные навесы у столба, docs/places/metalurhiv-square.md"},
