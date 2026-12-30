@@ -1,3 +1,4 @@
+import {spillwayLight} from './spillwayLight.ts'
 import {ownSnow} from './snowCover.ts'
 import * as T from 'three'
 import {damp,texture,time,waterWaves} from './surface.ts'
@@ -203,10 +204,13 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
     vertexColors,
     side:vertexColors?T.DoubleSide:T.FrontSide,
   })
-  m.customProgramCacheKey=()=>`dniprohes-concrete-v2-${+vertexColors}`
+  m.customProgramCacheKey=()=>`dniprohes-concrete-v3-${+vertexColors}`
   m.onBeforeCompile=shader=>{
+    shader.uniforms.uNight=nightPower
     shader.vertexShader=`
+      ${vertexColors?'attribute float lightBay;':''}
       varying vec3 vDamPos;
+      varying float bayCoord;
       varying vec3 vDamNorm;
     `+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
@@ -218,24 +222,29 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
         vec3 wn=normalize(normal);
       #endif
       vDamPos=wp.xyz;
+      bayCoord=${vertexColors?'lightBay':'-1.'};
       vDamNorm=wn;
       vec3 an=abs(wn);
       vMapUv=(an.y>.65?wp.xz:(an.x>.65?wp.zy:wp.xy))*.108;
       vNormalMapUv=vMapUv;
     `)
-    shader.fragmentShader=`
+    shader.fragmentShader=spillwayLight+`
+      uniform float uNight;
       varying vec3 vDamPos;
+      varying float bayCoord;
       varying vec3 vDamNorm;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       float y=vDamPos.y;
       float horiz=abs(vDamNorm.y);
       // Board-formed concrete pour lifts every 2.2 m.
-      float lift=1.-smoothstep(.04,.11,abs(fract(y/2.2)-.5)*2.2);
+      float lift=1.-smoothstep(.025,.09+fwidth(y),abs(fract(y/2.2)-.5)*2.2);
+      lift*=1.-smoothstep(.14,.6,fwidth(y));
       // Vertical rain/mineral runoff streaks on upright concrete faces.
       // Long damp streaks and broad mineral stains persist when the cracks
       // in the concrete scan filter down to a single pixel.
-      vec2 runoff=vec2(dot(vDamPos.xz,vec2(.057,-.043)),y*.006);
+      float span=dot(vDamPos.xz,vec2(.77,.64));
+      vec2 runoff=vec2(span*.083,y*.006);
       float stain=texture2D(map,runoff).r;
       float mineralTone=texture2D(map,runoff*vec2(.28,2.6)+.34).g;
       float streakSeed=2.33-3.4*stain-.66*mineralTone;
@@ -245,6 +254,7 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       float wetHigh=(1.-smoothstep(${(headwater+.2).toFixed(1)},${(headwater+2.6).toFixed(1)},y))
                    *smoothstep(${(headwater-5.5).toFixed(1)},${(headwater-1.5).toFixed(1)},y);
       float wet=max(wetLow,wetHigh*.72);
+      if(bayCoord>=0.)wet=max(wet,.74*(1.-smoothstep(16.,26.,y+4.*stain)));
       float luma=dot(diffuseColor.rgb,vec3(.32,.52,.16));
       vec3 weathered=mix(diffuseColor.rgb,vec3(luma),.34);
       // Bright neutral base so vertexColors or instanceColor apply exact local tint cleanly.
@@ -255,7 +265,19 @@ export function createDamConcreteMaterial(tailwater=14.5,headwater=48.5,vertexCo
       float tide=1.-smoothstep(.14,.45,abs(y-${(tailwater+3.1).toFixed(1)}+.83*stain));
       weathered+=vec3(.105,.101,.083)*tide*(1.-streak);
       weathered=mix(weathered,weathered*vec3(.31,.42,.39),wet*.93);
+      float oxide=texture2D(map,vec2(span*.39,y*.013)).g;
+      weathered*=vec3(.95,1.01,1.08)*(.76+.44*smoothstep(.08,.55,oxide));
+      if(bayCoord>=0.){
+        float edge=abs(fract(bayCoord+.5)-.5);
+        float seam=smoothstep(.001,.012,edge)*(1.-smoothstep(.11,.22,edge));
+        weathered*=1.-.48*seam;
+        weathered+=vec3(.19,.22,.24)*smoothstep(.16,.49,stain);
+        weathered*=.82+.43*smoothstep(.13,.47,mineralTone);
+      }
       diffuseColor.rgb=weathered;
+    `).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      if(bayCoord>=0.)totalEmissiveRadiance+=uNight*floodlight(bayCoord,vDamPos.y)*(.24+diffuseColor.rgb*1.65);
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float wLow=1.-smoothstep(${(tailwater+.3).toFixed(1)},${(tailwater+4.8).toFixed(1)},vDamPos.y);
@@ -322,14 +344,17 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
   ownSnow(m)
   m.customProgramCacheKey=()=>'dniprohes-spill-'+kind
   m.onBeforeCompile=shader=>{
+    shader.uniforms.uNight=nightPower
     shader.uniforms.uTime=time
     shader.uniforms.spillWaves={value:waterWaves}
-    shader.vertexShader='varying vec2 spillUV, spillXZ;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+    shader.vertexShader=(kind==='cascade'?'attribute float lightBay; varying vec2 poolLight;':'')+'varying vec2 spillUV, spillXZ;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
+      ${kind==='cascade'?'poolLight=vec2(lightBay,position.y);':''}
       spillUV=uv;
       spillXZ=position.xz;
     `)
-    shader.fragmentShader=`
+    shader.fragmentShader=spillwayLight+`
+      ${kind==='cascade'?'varying vec2 poolLight; uniform float uNight;':''}
       uniform float uTime;
       uniform sampler2D spillWaves;
       varying vec2 spillUV, spillXZ;
@@ -375,6 +400,9 @@ export function createSpillwayWaterMaterial(kind:'cascade'|'wake'){
         }
       `}
     `)
+    if(kind==='cascade')shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      totalEmissiveRadiance+=uNight*floodlight(poolLight.x,poolLight.y)*(.02+.48*froth);
+    `)
   }
   return m
 }
@@ -404,7 +432,7 @@ export function createIndustrialGlassMaterial(){
     roughness:.17,
     metalness:.46,
   })
-  m.customProgramCacheKey=()=>'dniprohes-glass-v2'
+  m.customProgramCacheKey=()=>'dniprohes-glass-v3'
   m.onBeforeCompile=shader=>{
     shader.vertexShader=`varying vec3 vGlassPos;\n`+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -414,7 +442,8 @@ export function createIndustrialGlassMaterial(){
         vGlassPos=position;
       #endif
     `)
-    shader.fragmentShader=`varying vec3 vGlassPos;\n`+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.uniforms.uNight=nightPower
+    shader.fragmentShader=`uniform float uNight; varying vec3 vGlassPos;\n`+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       float gx=abs(fract((vGlassPos.x*.78+vGlassPos.z*.62)/1.45)-.5)*1.45;
       float gy=abs(fract(vGlassPos.y/1.85)-.5)*1.85;
@@ -422,6 +451,8 @@ export function createIndustrialGlassMaterial(){
       float paneVar=fract(sin(dot(floor(vec2((vGlassPos.x*.78+vGlassPos.z*.62)/1.45,vGlassPos.y/1.85)),vec2(12.989,78.233)))*43758.545);
       vec3 skyTint=mix(vec3(.13,.24,.29),vec3(.24,.38,.44),paneVar*.55+.35*smoothstep(20.,42.,vGlassPos.y));
       diffuseColor.rgb=mix(skyTint,vec3(.07,.085,.095),mullion*.85);
+    `).replace('#include <emissivemap_fragment>',`
+      totalEmissiveRadiance+=uNight*vec3(.16,.105,.05)*(.32+.68*paneVar)*(1.-mullion);
     `).replace('#include <color_fragment>','// Glazing tinted in map_fragment.')
   }
   return m

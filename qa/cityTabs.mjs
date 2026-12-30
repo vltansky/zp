@@ -25,6 +25,12 @@ const script=await bundle(`
     session.jump()
     session.frame(.1,now+300,true)
   }
+  const tap=new BroadcastChannel('zp-tabs-damage2-${revision}')
+  window.firstPose=new Promise(resolve=>tap.onmessage=({data})=>{
+    if(!data.data.startsWith('{'))return
+    const message=JSON.parse(data.data)
+    if(message.type==='pose'){tap.close();resolve(message)}
+  })
   tick()
 `)
 await withBrowser(async browser=>{
@@ -53,6 +59,7 @@ await withBrowser(async browser=>{
     tick()
   },revision)
   assert.equal(await a.locator('#cityLog div,.cityTag').count(),0)
+  assert.equal((await a.evaluate(()=>firstPose)).sent,300,'poses use the simulation frame, independent of work before sending')
   const b=await tab('/zp/')
   const capture=async()=>{if(process.argv[2])await b.screenshot({path:process.argv[2]})}
   if(!await b.locator('#connection').count())await capture()

@@ -1,6 +1,6 @@
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
-export type AccountEntry='menu'|'album'
+export type AccountEntry='menu'|'album'|'connect'
 export type AccountProfile={nickname:string;car:string}
 let currentProfile=():AccountProfile=>({nickname:'',car:''})
 

@@ -1,22 +1,12 @@
 import {nameField,savedStart} from './playerProfile.ts'
 import {icon} from './controlIcons.ts'
+import {garagePhotos as photos} from './garagePhotos.ts'
 import {placeName,tr} from './i18n.ts'
 import {transports} from './transport.ts'
 import type {Place} from './types.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Places} from './firstTrip.ts'
-import classic from '../assets/garage-0.webp'
-import samara from '../assets/garage-1.webp'
-import tavria from '../assets/garage-2.webp'
-import nexia from '../assets/garage-3.webp'
-import zaz968 from '../assets/garage-4.webp'
-import zaz965 from '../assets/garage-5.webp'
 
-import estate from '../assets/garage-6.webp'
-import saloon from '../assets/garage-7.webp'
-import octavia from '../assets/garage-8.webp'
-
-const photos=[classic,samara,tavria,nexia,zaz968,zaz965,estate,saloon,octavia]
 type Mode=number|'foot'|'stork'
 type Profile={nick:string;setNick:(s:string)=>void;tour:()=>void;mode:Mode}
 

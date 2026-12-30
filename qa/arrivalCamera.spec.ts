@@ -107,3 +107,33 @@ test('portrait fly-in keeps the upper corners inside the mobile starter district
     shot.stop()
   }
 })
+
+test('arrival reports completion, skip and programmatic stop once',t=>{
+  const events=new EventTarget()
+  let reduced=false
+  Object.assign(globalThis,{window:events,matchMedia:()=>({matches:reduced})})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'window');Reflect.deleteProperty(globalThis,'matchMedia')})
+  const camera=new PerspectiveCamera(),p={x:10,y:31,z:6,speed:0}
+  const reasons:string[]=[]
+  const complete=arrivalCamera(true,undefined,undefined,r=>reasons.push(r))
+  assert.equal(complete.active,true)
+  complete.frame(camera,p,2.6)
+  assert.equal(complete.active,false)
+  complete.stop()
+  assert.deepEqual(reasons,['complete'])
+
+  const skipped=arrivalCamera(true,undefined,undefined,r=>reasons.push(r))
+  events.dispatchEvent(new Event('pointerdown'))
+  assert.equal(skipped.active,false)
+  skipped.frame(camera,p,2.6)
+  assert.deepEqual(reasons,['complete','skip'])
+
+  const stopped=arrivalCamera(true,undefined,undefined,r=>reasons.push(r))
+  stopped.stop()
+  assert.deepEqual(reasons,['complete','skip','stop'])
+
+  reduced=true
+  const off=arrivalCamera(true,undefined,undefined,r=>reasons.push(r))
+  assert.equal(off.active,false)
+  assert.deepEqual(reasons,['complete','skip','stop'])
+})

@@ -96,7 +96,8 @@ export async function resume(read:()=>AccountProfile,state:string|null){
     return
   }
   history.replaceState(history.state,'',accountURL())
-  const entry=sessionStorage.getItem(entryKey)==='album'?'album':'menu'
+  const storedEntry=sessionStorage.getItem(entryKey)
+  const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')
   await open(entry,read,state==='error'?tr('Не вдалося увійти через Wix.'):undefined,state==='connected')
 }

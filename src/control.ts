@@ -68,6 +68,7 @@ import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
 import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
+import {arrivalSetup} from './arrivalSetup.ts'
 import {firstTrip,itinerary,type Places} from './firstTrip.ts'
 import {coach} from './lesson.ts'
 import {arrivalSpot} from './arrivalSpot.ts'
@@ -262,6 +263,7 @@ export class Controls{
   private pad=new GamepadInput()
   private gamepad!:(dt:number)=>PadFrame
   welcome!:()=>void
+  openArrivalSetup!:(onDone?:()=>void)=>void
   // The first drive starts at once and teaches on the way.
   firstRide!:()=>void
   private mapHint=true
@@ -446,7 +448,7 @@ export class Controls{
       this.release();this.paused=true
       document.body.classList.remove('clean')
       dlg.showModal()
-      telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':'settings')
+      telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':dlg===connect.dialog?'arrival':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
         this.mapCompany()
@@ -484,7 +486,10 @@ export class Controls{
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
         if(!spot){intro.status(tr('Немає вільного місця поруч. Оберіть інший старт.'));return}
         saveStart(from)
-        if(drive)selectCar(player,model.selectedIndex=mode)
+        if(drive){
+          selectCar(player,model.selectedIndex=mode)
+          rememberCar()
+        }
         intro.dialog.close()
         this.paused=false
         this.mode()
@@ -499,6 +504,37 @@ export class Controls{
       if(settings.open)resume(false)
       intro.begin()
       open(intro.dialog)
+    }
+    let afterArrival:(()=>void)|undefined
+    const connect=arrivalSetup(models,{
+      get nick(){return ui.nick},
+      get car(){return carIndex(player)},
+      accountsEnabled,
+      signedIn:!!saveScope,
+      setNick:this.setNick,
+      selectCar(index){
+        if(player.ride)return
+        selectCar(player,model.selectedIndex=index)
+        rememberCar()
+        telemetry?.used('model','car-'+index)
+      },
+      openAccount:()=>openPlayerAccount('connect'),
+    },()=>{
+      const finish=afterArrival
+      afterArrival=undefined
+      this.paused=!!document.querySelector('dialog[open]')
+      this.last=0
+      if(!this.paused){
+        this.mode()
+        capture()
+        finish?.()
+      }
+    })
+    this.openArrivalSetup=(onDone?:()=>void)=>{
+      if(this.operator||document.body.classList.contains('gaming')||connect.dialog.open)return
+      afterArrival=onDone
+      connect.begin()
+      open(connect.dialog)
     }
     el('firstTrip').onclick=this.welcome
     this.coach=coach(el('ui'),this.touch,step=>telemetry?.used('lesson',step))
@@ -562,7 +598,7 @@ export class Controls{
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
       settings.close()
-      this.paused=menu.open||places.open||intro.dialog.open;this.last=0
+      this.paused=menu.open||places.open||intro.dialog.open||connect.dialog.open;this.last=0
       if(lock&&!this.paused)capture()
     }
     const capture=()=>{
@@ -888,16 +924,15 @@ export class Controls{
     }
     const model=el<HTMLSelectElement>('model')
     for(const name of models)model.add(new Option(carLabel(name)))
+    try{
+      const preferred=models.findIndex(name=>name===playerStore.getItem(chosenCarKey))
+      if(preferred>=0)selectCar(player,preferred)
+    }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      try{
-        const preferred=saveScope?models.findIndex(name=>name===playerStore.getItem(chosenCarKey)):-1
-        if(preferred>=0)selectCar(player,preferred)
-      }catch{/* The game can still run when storage is unavailable. */}
       configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}))
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
-      if(!saveScope)return
       try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
     }
 
@@ -1334,7 +1369,7 @@ export class Controls{
     window.addEventListener('keydown',e=>{
       if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
       if(accountsEnabled&&document.querySelector('#playerAccount[open]'))return
-      if(intro.dialog.open){
+      if(intro.dialog.open||connect.dialog.open){
         if(settings.open&&e.code==='Escape'){e.preventDefault();resume(false)}
         return
       }

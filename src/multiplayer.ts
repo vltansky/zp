@@ -586,7 +586,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         // One repeat after stopping lets receivers zero their extrapolated velocity.
         still=key===previous?still+1:0
         if(jump||still<2||now-last>5000){
-          const pose:Pose={type:'pose',...state,seq:++seq,jump,sent:Math.round(performance.now())}
+          // Position came from the frame clock. Variable CPU work before send
+          // must not change the speed and yaw rate inferred on another screen.
+          const pose:Pose={type:'pose',...state,seq:++seq,jump,sent:Math.round(now)}
           if(tabs)tabs.pose(pose)
           else if(stream)motion=JSON.stringify(pose)
           else if(socket)post(socket,JSON.stringify(pose))
@@ -615,7 +617,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
-      actors.frame(dt,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
+      actors.frame(dt,now,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

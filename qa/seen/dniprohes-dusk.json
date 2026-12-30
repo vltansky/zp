@@ -1,0 +1,11 @@
+{
+ "batch": "dniprohes-dusk",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "Олексій Толмачов https://commons.wikimedia.org/wiki/File:ДніпроГЕС_з_висоти_200_м.jpg",
+ "rights": "CC BY-SA 4.0, reference only",
+ "captured": "2016-07",
+ "items": [
+  {"way":475603736,"fact":"wall","value":null,"note":"Сумеречный вид с нижнего бьефа. Видны синие участки под дорогой, отделку восточного зала определить нельзя."}
+ ]
+}
