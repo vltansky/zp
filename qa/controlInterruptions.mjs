@@ -26,6 +26,7 @@ await withBrowser(async browser=>{
   }
   await keyFocus(pc,'Escape','resume')
   await keyFocus(pc,'ArrowDown','gamesMenu')
+  await keyFocus(pc,'ArrowDown','quickPhoto')
   await keyFocus(pc,'ArrowDown','quickTransport')
   await keyFocus(pc,'ArrowDown','tab-world')
   await keyFocus(pc,'End','tab-settings')
@@ -230,6 +231,7 @@ await withBrowser(async browser=>{
   await page.setViewportSize({width:390,height:844})
   await keyFocus(page,'Escape','resume')
   await keyFocus(page,'ArrowDown','gamesMenu')
+  await keyFocus(page,'ArrowDown','quickPhoto')
   await keyFocus(page,'ArrowDown','quickTransport')
   await keyFocus(page,'ArrowDown','tab-world')
   await keyFocus(page,'ArrowDown','tab-places')
