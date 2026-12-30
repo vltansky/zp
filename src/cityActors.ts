@@ -5,7 +5,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {aboard,code,type Rider} from './sharedRide.ts'
 import type {PeerCraft} from './craft.ts'
 import {fillSeats} from './driverSeat.ts'
-import {predict,track,type Motion} from './sampleMotion.ts'
+import {peerLamps,peerWheels} from './peerCars.ts'
+import {carBlend,predict,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -55,6 +56,7 @@ function fadeCar(car:T.Object3D){
   }
 }
 type Actor={
+  wheels?:ReturnType<typeof peerWheels>,brakeUntil?:number
   unfade?:()=>void
   pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
   motion:Motion,pitch:number,roll:number,power:number
@@ -69,6 +71,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
   const group=new T.Group()
+  let lights:ReturnType<typeof peerLamps>|undefined
   scene.add(group)
   function removeLabel(name:string){
     labels.get(name)?.remove()
@@ -99,7 +102,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const now=performance.now()
     if(actor){
       // The relay repeats far players only every two seconds, and aircraft are seen from there.
+      const speed=Math.hypot(actor.motion.vx,actor.motion.vz)
       track(actor.motion,actor.pose,p,now,p.hull?3.5:1.5)
+      // Older relays strip pedal state. Keep short decelerations visible between samples.
+      const m=actor.motion
+      if(p.model>=0&&p.braking===undefined&&m.gap>0&&m.gap<=.2&&speed-Math.hypot(m.vx,m.vz)>2.5*m.gap)
+        actor.brakeUntil=now+180
       actor.pose=p
     }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
       pitch:p.hull?.pitch??0,roll:p.hull?.roll??0,power:p.hull?.power??0})
@@ -156,14 +164,16 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     for(const a of actors.values())riding||=!!a.pose.ride
     vessels.length=0
     swimmers.length=0
+    lights?.reset()
     for(const [name,a] of actors){
       if(a.pose.ride){
         if(a.person)a.person.mesh.visible=false
         a.drink?.stand()
         continue
       }
-      const p=a.pose,blend=1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16)),ahead=predict(a.motion,p,now)
+      const p=a.pose,blend=p.model>=0?carBlend(a.motion,dt):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16)),ahead=predict(a.motion,p,now)
       const distance=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)*blend
+      const oldX=a.position.x,oldZ=a.position.z
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
       a.yaw+=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
       if(name===driver){
@@ -197,12 +207,17 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }else{
         if(!a.car){
           a.car=clone(cars[p.model])
+          a.wheels=peerWheels(a.car,p.model)
           // The original may carry this player's own passengers.
           for(const o of a.car.children.filter(o=>o.name==='Seated passenger'))a.car.remove(o)
         }
         model=a.car
         if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
         else if(a.unfade){a.unfade();a.unfade=undefined}
+        const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
+        a.wheels!(metres,dt,p,a.motion)
+        lights??=peerLamps(scene)
+        lights.add(a.position,a.yaw,p.model,p.braking??now<(a.brakeUntil??0))
         fillSeats(model,inside)
       }
       if(!model.parent)group.add(model)
@@ -243,6 +258,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }
       label(name,a.position,tall(p),lines.get(name))
     }
+    lights?.flush()
     if(!riding)return
     // Passengers have no place of their own: their names go with the vehicle.
     const rows=new Map<number,number>()
@@ -272,6 +288,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     },
     round(name:string){actors.get(name)?.drink?.round()},
     vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
+    lights?.reset()
     for(const key of actors.keys())leave(key)
     vessels.length=0
     for(const tag of labels.values())tag.remove()

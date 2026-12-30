@@ -576,6 +576,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
+          ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??ui.pastimes?.fields(performance.now())??carousels.fields()):{}),

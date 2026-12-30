@@ -263,3 +263,41 @@ test('ordered pongs measure the right ping even across a backlog',async()=>{
   assert.equal(b.pong(520),220)
   assert.equal(b.pong(530),undefined)
 })
+
+test('only drivers relay brake and steering inputs, including pedal release',()=>{
+  const pose={type:'pose',seq:1,x:0,y:0,z:0,yaw:0,model:2,jump:false}
+  for(const braking of [true,false]){
+    const state={...pose,braking,steer:-.22}
+    assert.deepEqual(decode(JSON.stringify(state)),state)
+  }
+  assert.deepEqual(decode(JSON.stringify({...pose,braking:1,steer:4})),pose)
+  assert.deepEqual(decode(JSON.stringify({...pose,model:-1,braking:true,steer:.1})),{...pose,model:-1})
+})
+
+test('all six cars roll both axles, steer only the front, stop and reverse',async()=>{
+  const {Group}=await import('three')
+  const {peerWheels}=await import('../src/peerCars.ts')
+  for(let model=0;model<6;model++){
+    const car=new Group()
+    for(const axle of ['Front','Rear'])for(const side of ['Left','Right']){
+      const wheel=new Group()
+      wheel.name='Wheel'+axle+side
+      wheel.position.y=.3
+      car.add(wheel)
+    }
+    const roll=peerWheels(car,model)
+    const pose={type:'pose' as const,model,x:0,y:0,z:0,yaw:0,seq:1,jump:false,steer:.25}
+    const m={at:0,gap:.05,vx:0,vy:0,vz:-3,spin:0}
+    roll(.05,1/60,pose,m)
+    for(const wheel of car.children){
+      const {x,y,z}=wheel.rotation
+      assert.equal(Math.sign(x),model===0?1:-1)
+      assert.equal((model===0?z:y)<0,wheel.name.startsWith('WheelFront'))
+    }
+    const angle=car.children[0].rotation.x
+    roll(0,1/60,pose,m)
+    assert.equal(car.children[0].rotation.x,angle)
+    roll(-.05,1/60,pose,m)
+    assert.ok(car.children.every(w=>Math.abs(w.rotation.x)<1e-8))
+  }
+})

@@ -14,7 +14,10 @@ const script=await bundle(`
   window.player={x:0,y:0,z:0,yaw:0,drive:true,model:0}
   const crowd={guests(){},follow(){},forget(){},receive(){},snapshot(){}}
   window.pebble=new StoneGame()
-  window.session=multiplayer({player,pebble,release(){},toast(){}},crowd,new T.Scene(),cam,[new T.Group()],null,[],()=>false)
+  const car=new T.Group(),wheel=new T.Group()
+  wheel.name='WheelFrontLeft'
+  car.add(wheel)
+  window.session=multiplayer({player,pebble,release(){},toast(){}},crowd,new T.Scene(),cam,[car],null,[],()=>false)
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
   window.throwStone=()=>{
     player.drive=false
@@ -66,6 +69,19 @@ await withBrowser(async browser=>{
   }
   await move(a,b,2)
   await move(b,a,-2)
+  await a.evaluate(()=>{Object.assign(player,{z:-1,steer:.25,braking:true});tick()})
+  await b.waitForFunction(()=>{
+    tick()
+    const w=session.group.getObjectByName('WheelFrontLeft')
+    const lamps=session.group.parent.getObjectByName('Traffic lamps')
+    return w.rotation.x>0&&w.rotation.z<-.2&&lamps.instanceColor.array.some(v=>v>1)
+  },null,{timeout:3000})
+  await a.evaluate(()=>{player.braking=false;tick()})
+  await b.waitForFunction(()=>{
+    tick()
+    const lamps=session.group.parent.getObjectByName('Traffic lamps')
+    return lamps.visible&&!lamps.instanceColor.array.subarray(0,lamps.count*3).some(v=>v>1)
+  },null,{timeout:3000})
   const say=async(from,to,text)=>{
     await from.bringToFront()
     await from.keyboard.press('t')

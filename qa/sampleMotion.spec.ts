@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {predict,track,type Motion} from '../src/sampleMotion.ts'
+import {carBlend,predict,track,type Motion} from '../src/sampleMotion.ts'
 
 const motion=():Motion=>({at:0,gap:0,vx:0,vy:0,vz:0,spin:0})
 const pose=(sent:number,x=sent*.02,yaw=0)=>({sent,x,y:0,z:0,yaw})
@@ -19,7 +19,7 @@ test('a car remains smooth at 60 fps across delayed and bunched 20 Hz updates',(
       previous=next
       sent+=50
     }
-    const step=(predict(m,previous,now).x-x)*(1-Math.exp(-16/60))
+    const step=(predict(m,previous,now).x-x)*carBlend(m,1/60)
     x+=step
     if(frame<60)continue
     peak=Math.max(peak,Math.abs(step))
@@ -27,7 +27,7 @@ test('a car remains smooth at 60 fps across delayed and bunched 20 Hz updates',(
     lag+=now-x/.02
     frames++
   }
-  assert.ok(peak<.48&&Math.sqrt(error/frames)<.06&&lag/frames<85,
+  assert.ok(peak<.48&&Math.sqrt(error/frames)<.06&&lag/frames<35,
     JSON.stringify({peak,rms:Math.sqrt(error/frames),lag:lag/frames}))
 })
 
@@ -56,4 +56,12 @@ test('a switch from distant to nearby updates immediately caps the prediction ho
   track(m,pose(0),pose(1000),1000)
   track(m,pose(1000),pose(1050),1050)
   assert.ok(predict(m,pose(1050),3000).x<=23)
+})
+
+test('legacy and sparse car samples retain the original smoothing',()=>{
+  const m=motion()
+  for(const gap of [0,.5]){
+    m.gap=gap
+    assert.equal(carBlend(m,.01),1-Math.exp(-.16))
+  }
 })

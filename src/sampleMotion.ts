@@ -23,6 +23,10 @@ export function track(m:Motion,from:Sample,to:Sample,now:number,longest=1.5){
   m.vx=(to.x-from.x)/dt;m.vy=(to.y-from.y)/dt;m.vz=(to.z-from.z)/dt
   m.spin=Math.atan2(Math.sin(to.yaw-from.yaw),Math.cos(to.yaw-from.yaw))/dt
 }
+// Timed car samples retain their phase through relay bursts. Untimed peers
+// still need the longer filter to absorb arrival jitter.
+export const carBlend=(m:Motion,dt:number)=>1-Math.exp(-dt*(m.sampleAt!==undefined&&m.gap<=.12?28:16))
+
 export function predict(m:Motion,p:Sample,now:number){
   // Cover one missing 20 Hz tick without exceeding the former 100 ms lead.
   // Untimed NPCs, older clients and distant aircraft keep a single sample gap.
