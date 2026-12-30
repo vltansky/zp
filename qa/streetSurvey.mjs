@@ -79,7 +79,7 @@ try{
       await entry.locator('button').click()
       assert.equal(await picker.inputValue(),'b60908530')
       const houses=await picker.locator('optgroup:last-child option').evaluateAll(options=>options.map(o=>o.value))
-      assert.equal(houses.length,58)
+      assert.equal(houses.length,60)
       for(const id of mobile?['b60905911','b143232568']:houses){
         await picker.selectOption(id)
         assert.ok((await entry.innerText()).includes('OSM '+id.slice(1)),id)
@@ -104,6 +104,14 @@ try{
       assert.equal(await marker.isVisible(),false)
       assert.equal(await entry.isVisible(),false)
       assert.equal(await page.locator('.outline').isVisible(),true)
+      await page.goto(url+'?survey&lang=en#b143232568/40',{timeout:90000})
+      await page.waitForSelector('#survey',{timeout:60000})
+      assert.equal(await picker.inputValue(),'b143232568')
+      assert.match(await entry.innerText(),/About 10/)
+      assert.doesNotMatch(await page.locator('#survey').innerText(),/[а-яіїєґ]/iu)
+      await picker.selectOption('festival')
+      assert.match(await page.locator('#readout').innerText(),/10\.05 m/)
+      assert.doesNotMatch(await page.locator('#survey').innerText(),/[а-яіїєґ]/iu)
       assert.deepEqual(errors,[])
       await page.close()
     }

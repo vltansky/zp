@@ -1,3 +1,4 @@
+import {decimal,placeName,tr} from './i18n.ts'
 import {World} from './geography.ts'
 import {streetPlan} from './streetProfile.ts'
 import {decodeSurvey} from './streamSurvey.ts'
@@ -33,10 +34,10 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   const north=Math.atan2(northY-sy,northX-sx)*180/Math.PI
   const initial=station&&/^\d{1,3}$/.test(station)?Number(station):festival?76:Math.round(sx)
   const heading=Math.atan2(ty-sy,tx-sx)*180/Math.PI
-  const title=festival?'Соборний · площа Фестивальна':plan.road.name??'Під’їзна дорога'
+  const title=festival?tr('Соборний · площа Фестивальна'):plan.road.name?placeName(plan.road.name):tr('Під’їзна дорога')
   const {project,at,roads,buildings,areas,walks,fountain}=plan
   const points=(p:Point[])=>p.map(q=>project(q).map(n=>n.toFixed(2)).join(',')).join(' ')
-  const names={walk:'Пішохідна смуга',plaza:'Площа',flowerbed:'Клумба',unknown:'Без даних'}
+  const names={walk:tr('Пішохідна смуга'),plaza:tr('Площа'),flowerbed:tr('Клумба'),unknown:tr('Без даних')}
   const colours={walk:'#a5cdf2',plaza:'#80d4d8',flowerbed:'#b9ca80',unknown:'#45565e'}
   const facts=houses.flatMap(h=>{
     const [x,y]=project(h.p)
@@ -81,11 +82,11 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey footer{margin-top:18px;color:#a9bec6;font-size:13px}
   @media(max-width:760px){#survey section{grid-template-columns:1fr;gap:12px}#survey aside{grid-column:auto;grid-row:auto}#survey article,#survey aside{padding:14px}#survey .pin .tap-area{r:14px}}
   </style>
-  <article><header><small>ЗАПОРІЖЖЯ　 /　 ОБМІР ВУЛИЦІ</small><a>У 3D ↗</a></header>
-  <select aria-label="Місце в місті"></select>
+  <article><header><small>${tr('ЗАПОРІЖЖЯ　 /　 ОБМІР ВУЛИЦІ')}</small><a>${tr('У 3D ↗')}</a></header>
+  <select aria-label="${tr('Місце в місті')}"></select>
   <h1></h1>
   <section><div>
-  <svg class="map" viewBox="${left} -147 400 312" aria-label="План вулиці, оберіть місце розрізу">
+  <svg class="map" viewBox="${left} -147 400 312" aria-label="${tr('План вулиці, оберіть місце розрізу')}">
   <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke="#344248" stroke-width=".45"/></pattern></defs>
   <rect x="${left}" y="-147" width="400" height="312" fill="url(#grid)"/>
   <g stroke="var(--osm)" stroke-width=".45" fill-rule="evenodd">
@@ -97,23 +98,23 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   ${roads.map(r=>`<polyline points="${points(r.p)}" stroke-dasharray="3 2"/>`).join('')}
   ${buildings.map(b=>{
     const model=b.id===podiumId||b.id<=0
-    const label=b.id===podiumId?'Стилобат «Інтуриста» · модель':model?'Модель будівлі':(b.id===hotelId?'Частина будівлі · ':'')+(festival?'OSM ':'Контур ')+b.id
+    const label=b.id===podiumId?tr('Стилобат «Інтуриста» · модель'):model?tr('Модель будівлі'):(b.id===hotelId?tr('Частина будівлі · '):'')+(festival?'OSM ':tr('Контур '))+b.id
     return `<polygon points="${points(b.p)}" stroke="var(--${model?'model':'osm'})" fill="${model?'#55422e':'#284457'}"><title>${label}</title></polygon>`
   }).join('')}
   ${fountain?.basin?`<polygon points="${points(fountain.basin.ring)}" fill="#23596d"/><circle cx="${project(fountain.p)[0]}" cy="${project(fountain.p)[1]}" r="6" stroke="var(--photo)" stroke-width="2"/>`:''}
   </g>
   <!-- Only the north wall (edge 1, places/postOffice.ts) is documented. -->
   <g stroke="var(--photo)" stroke-width="2.2">
-  ${buildings.filter(b=>festival&&b.id===60908530).map(b=>`<polyline points="${points(b.p.slice(1,3))}"><title>Північний фасад · серпень 2016</title></polyline>`).join('')}
+  ${buildings.filter(b=>festival&&b.id===60908530).map(b=>`<polyline points="${points(b.p.slice(1,3))}"><title>${tr('Північний фасад · серпень 2016')}</title></polyline>`).join('')}
   </g>
   <g font-size="9" fill="white" text-anchor="middle" stroke="#17242c" stroke-width="2" paint-order="stroke">
-  ${festival?`<text x="75" y="-113">Соборний, 164</text><text x="239" y="46">Поштамт</text><text x="75" y="89">пл. Фестивальна</text>
-  <text x="-63" y="9">просп. Соборний</text>`:''}
-  <text x="${left+38}" y="145">20 м</text></g>
+  ${festival?`<text x="75" y="-113">${tr('Соборний, 164')}</text><text x="239" y="46">${tr('Поштамт')}</text><text x="75" y="89">${tr('пл. Фестивальна')}</text>
+  <text x="-63" y="9">${tr('просп. Соборний')}</text>`:''}
+  <text x="${left+38}" y="145">20 ${tr('м')}</text></g>
   <g transform="translate(${left+375} -122)" fill="white">
     <circle r="18" fill="#10191e" opacity=".85"/>
     <path transform="rotate(${north})" d="M14 0L-8 -5L-4 0L-8 5Z"/>
-    <text y="28" font-size="9" text-anchor="middle" stroke="#10191e" stroke-width="2" paint-order="stroke">Пн</text>
+    <text y="28" font-size="9" text-anchor="middle" stroke="#10191e" stroke-width="2" paint-order="stroke">${tr('Пн')}</text>
   </g>
   <path d="M${left+28} 150v3h20v-3" stroke="white"/>
   <path d="M0 -40H${length} M0 52H${length}" stroke="#abfff2" opacity=".5" stroke-dasharray="2 3" stroke-width=".6"/>
@@ -125,57 +126,57 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
     <text fill="#10191e" y="3" font-size="9" font-weight="700" text-anchor="middle">${i+1}</text>
   </g>`).join('')}
   <g id="arrival" style="display:${focus?'none':'inline'}" transform="translate(${sx} ${sy}) rotate(${heading})" stroke="#10191e" stroke-width="1.3">
-    <title>Точка входу в 3D</title><path d="M10 0L-5 -6L-2 0L-5 6Z" fill="#fff"/>
+    <title>${tr('Точка входу в 3D')}</title><path d="M10 0L-5 -6L-2 0L-5 6Z" fill="#fff"/>
   </g>
   </svg>
-  <label for="station">Позиція вздовж вулиці <output></output></label>
+  <label for="station">${tr('Позиція вздовж вулиці')} <output></output></label>
   <input id="station" type="range" min="0" max="${length}" value="${initial}">
-  <small>Натисніть на план або пересуньте повзунок. ${focus?'Білим виділено вибраний будинок.':'Біла стрілка показує місце входу в 3D.'} Відлік зліва направо вздовж OSM ${plan.road.id}.</small>
-  </div><aside><h2>Поперечний розріз</h2>
-  <small>${festival?'У бік фонтана':'Згори вниз на плані'} · довжина 92 м</small>
+  <small>${tr('Натисніть на план або пересуньте повзунок.')} ${focus?tr('Білим виділено вибраний будинок.'):tr('Біла стрілка показує місце входу в 3D.')} ${tr('Відлік зліва направо вздовж OSM')} ${plan.road.id}.</small>
+  </div><aside><h2>${tr('Поперечний розріз')}</h2>
+  <small>${festival?tr('У бік фонтана'):tr('Згори вниз на плані')} · ${tr('довжина 92 м')}</small>
   <div id="readout"></div>
-  <p><small>Поруч з OSM — ширина в моделі. Праворуч — довжина на розрізі з кроком 0,1 м. Сірі ділянки не класифіковано.</small></p>
-  <label><strong>Джерела на плані</strong><input type="checkbox" checked></label>
+  <p><small>${tr('Поруч з OSM — ширина в моделі. Праворуч — довжина на розрізі з кроком 0,1 м. Сірі ділянки не класифіковано.')}</small></p>
+  <label><strong>${tr('Джерела на плані')}</strong><input type="checkbox" checked></label>
   <div id="key">
-  ${festival?`<p><b style="color:#72bfff">Карта OSM</b> · осі доріг, контури будівель, площі, газонів, клумб і чаші фонтана.</p>
-  <p><b style="color:#efb462">Модель</b> · стилобат «Інтуриста», смуги доріг і пішохідних шляхів. Фактичну ширину не підтверджено.</p>
-  <p><b style="color:#56ecae">Фото</b> · на <a target="_blank" rel="noreferrer" href="https://zabor.zp.ua/www/content/v-zaporozhe-na-festivalnoi-zarabotal-fontan-foto">знімку зі статті 2016 року</a> видно борт і струмені фонтана. Дата зйомки невідома. На панорамі серпня 2016 року видно мозаїку й зелені панелі поштамту.</p>`:`
-  <p><b style="color:#72bfff">Карта гри</b> · осі доріг, контури будівель і ділянок. Дані OSM доповнено вручну.</p>
-  <p><b style="color:#efb462">Модель</b> · смуги доріг і пішохідних шляхів. Фактичну ширину не підтверджено.</p>
-  <p>Показано наземні дороги без мостів. ${facts.length?'Цифри відповідають карткам під планом.':'Фотосвідчення для цієї ділянки тут не позначено.'}</p>`}
+  ${festival?`<p><b style="color:#72bfff">${tr('Карта OSM')}</b> · ${tr('осі доріг, контури будівель, площі, газонів, клумб і чаші фонтана.')}</p>
+  <p><b style="color:#efb462">${tr('Модель')}</b> · ${tr('стилобат «Інтуриста», смуги доріг і пішохідних шляхів. Фактичну ширину не підтверджено.')}</p>
+  <p><b style="color:#56ecae">${tr('Фото')}</b> · <a target="_blank" rel="noreferrer" href="https://zabor.zp.ua/www/content/v-zaporozhe-na-festivalnoi-zarabotal-fontan-foto">${tr('На знімку зі статті 2016 року')}</a> ${tr('видно борт і струмені фонтана. Дата зйомки невідома. На панорамі серпня 2016 року видно мозаїку й зелені панелі поштамту.')}</p>`:`
+  <p><b style="color:#72bfff">${tr('Карта гри')}</b> · ${tr('осі доріг, контури будівель і ділянок. Дані OSM доповнено вручну.')}</p>
+  <p><b style="color:#efb462">${tr('Модель')}</b> · ${tr('смуги доріг і пішохідних шляхів. Фактичну ширину не підтверджено.')}</p>
+  <p>${tr('Показано наземні дороги без мостів.')} ${facts.length?tr('Цифри відповідають карткам під планом.'):tr('Фотосвідчення для цієї ділянки тут не позначено.')}</p>`}
   </div></aside>
   <div id="records">
-  ${facts.length?`<h2>Будинки на панорамах</h2>
-  <small>Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.</small>`:''}
+  ${facts.length?`<h2>${tr('Будинки на панорамах')}</h2>
+  <small>${tr('Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.')}</small>`:''}
   ${facts.map(({b,rows,note,date,estimated},i)=>`<div class="entry">
   <button><b style="background:${estimated?'#efcf91':'#56ecae'}">${i+1}</b><span></span></button>
-  <small>Панорама · ${date} · OSM ${b.id}</small>
-  <table><thead><tr><th>Ознака</th><th>На знімку</th><th>У моделі</th></tr></thead>
+  <small>${tr('Панорама')} · ${date} · OSM ${b.id}</small>
+  <table><thead><tr><th>${tr('Ознака')}</th><th>${tr('На знімку')}</th><th>${tr('У моделі')}</th></tr></thead>
   <tbody>${rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table>
   ${note?'<small>'+note+'</small>':''}
   </div>`).join('')}
-  </div></section><footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Розміри в метрах за даними гри</footer></article>`
+  </div></section><footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ${tr('Розміри в метрах за даними гри')}</footer></article>`
   root.querySelector('h1')!.textContent=title
   const header=root.querySelector<HTMLAnchorElement>('header a')!
   if(focus){
-    header.textContent='Контур в OSM ↗'
+    header.textContent=tr('Контур в OSM ↗')
     header.href='https://www.openstreetmap.org/way/'+focus.id
     header.target='_blank'
     header.rel='noreferrer'
   }else header.setAttribute('href','?season=summer#'+place.id)
   const picker=root.querySelector('select')!
   const options=[...world.city.places,...houses]
-  for(const [label,items] of [['Вхід у 3D',world.city.places],['Будинки на панорамах',houses]] as const){
+  for(const [label,items] of [[tr('Вхід у 3D'),world.city.places],[tr('Будинки на панорамах'),houses]] as const){
     const group=document.createElement('optgroup')
     group.label=label
-    for(const p of items)group.append(new Option(p.name,p.id,false,p===place))
+    for(const p of items)group.append(new Option(placeName(p.name),p.id,false,p===place))
     picker.append(group)
   }
   picker.value=place.id
   const records=root.querySelector<HTMLElement>('#records')!
   const entries=records.querySelectorAll<HTMLButtonElement>('button')
   entries.forEach((button,i)=>{
-    button.querySelector('span')!.textContent=facts[i].h.name
+    button.querySelector('span')!.textContent=placeName(facts[i].h.name)
     button.onclick=()=>show(world,houses,facts[i].h)
   })
   picker.onchange=()=>{
@@ -199,7 +200,7 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   }
   function draw(){
     const s=slider.valueAsNumber,runs=plan.section(s)
-    root.querySelector('output')!.value=s+' м'
+    root.querySelector('output')!.value=s+tr(' м')
     map.querySelector('#cut')!.setAttribute('transform','translate('+s+' 0)')
     const spans=runs.map(r=>({...r,colour:typeof r.kind==='number'?'#efb462':colours[r.kind]}))
     map.querySelector('#segments')!.innerHTML=spans.map(r=>
@@ -208,13 +209,13 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
     const low=Math.min(...heights),rise=Math.max(...heights)-low
     const profile=heights.map((h,i)=>[i*4,44-36*(h-low)/Math.max(1,rise)].join(',')).join(' ')
     root.querySelector('#readout')!.innerHTML=`
-      <svg viewBox="0 0 368 72" aria-label="Рельєф і покриття вздовж розрізу">
+      <svg viewBox="0 0 368 72" aria-label="${tr('Рельєф і покриття вздовж розрізу')}">
       <polyline points="${profile}" stroke="#72e8da" stroke-width="2"/>
       ${spans.map(r=>`<rect x="${(r.from+40)*4}" y="51" width="${(r.to-r.from)*4}" height="14" fill="${r.colour}"/>`).join('')}</svg>
-      <small>Перепад рельєфу ${rise.toFixed(2)} м · вертикаль збільшено</small>
+      <small>${tr('Перепад рельєфу')} ${decimal(rise.toFixed(2))} ${tr('м')} · ${tr('вертикаль збільшено')}</small>
       ${spans.filter(r=>r.kind!=='unknown').map(r=>{
         const road=roads.find(a=>a.id===r.kind)
-        return `<div class="row" style="--surface:${r.colour}"><span>${typeof r.kind==='number'?`Проїзд <small>${r.kind>0?'OSM '+r.kind:'модель'} · ${road!.w} м</small>`:names[r.kind]}</span><b>${(r.to-r.from).toFixed(1)} м</b></div>`
+        return `<div class="row" style="--surface:${r.colour}"><span>${typeof r.kind==='number'?`${tr('Проїзд')} <small>${r.kind>0?'OSM '+r.kind:tr('модель')} · ${decimal(String(road!.w))} ${tr('м')}</small>`:names[r.kind]}</span><b>${decimal((r.to-r.from).toFixed(1))} ${tr('м')}</b></div>`
       }).join('')}`
   }
   map.onclick=e=>{
@@ -235,6 +236,6 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   slider.onchange=remember
   draw()
   remember()
-  document.title=(festival?title:place.name+' · '+title)+' · Обмір вулиці'
+  document.title=(festival?title:placeName(place.name)+' · '+title)+tr(' · Обмір вулиці')
   document.body.replaceChildren(root)
 }

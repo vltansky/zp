@@ -226,6 +226,7 @@ function showKeys(){
 async function open(){
   if(new URLSearchParams(location.search).has('survey')){
     const full=document.getElementById('data')!.dataset.full
+    await words
     const {openSurvey}=await import('./streetSurvey.ts')
     return openSurvey(full?await fetchMap(full,5,60):undefined)
   }
