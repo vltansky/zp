@@ -30,8 +30,11 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
         // Reserve the report position before any await. Pages can finish out of order.
         const t=item.value,index=nextIndex++
         const id=interiors[t.cell]+'-'+(t.node??t.id)
-        await page.evaluate(t=>{
-          const {city,world,player,jump,stats}=sim
+        await page.evaluate(async t=>{
+          const {city,world,player,jump,stats,district}=sim
+          // Web builds stream collision data. Until it arrives player.free
+          // rejects every candidate in the district, even on an open pavement.
+          await district.prefetch(t.x,t.z)
           document.body.classList.add('clean')
           const close=Math.max(3.4,t.width*.81)
           const wide=t.width>9
