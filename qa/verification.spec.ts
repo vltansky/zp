@@ -12,7 +12,7 @@ test('baseline survives a clean build and compares assertion details',t=>{
   const git=(...args:string[])=>execFileSync('git',args,{cwd})
   const qa=join(cwd,'qa')
   mkdirSync(qa)
-  for(const f of ['baseline.mjs','failure.mjs','timing.mjs'])cpSync('qa/'+f,join(qa,f))
+  for(const f of ['baseline.mjs','failure.mjs','timing.mjs','schedule.mjs'])cpSync('qa/'+f,join(qa,f))
   writeFileSync(join(qa,'scripts.json'),JSON.stringify({scripts:{probe:{}}}))
   // Streaming hashes the bundle before the first call to openGame.
   writeFileSync(join(qa,'harness.mjs'),`
@@ -29,7 +29,7 @@ test('baseline survives a clean build and compares assertion details',t=>{
   git('config','--local','core.fsmonitor','false')
   git('add','qa')
   git('-c','user.name=QA','-c','user.email=qa@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture')
-  const run=(...args:string[])=>spawnSync(process.execPath,['qa/baseline.mjs','--base','HEAD','probe',...args],{cwd,encoding:'utf8'})
+  const run=(...args:string[])=>spawnSync(process.execPath,['qa/baseline.mjs','--base','HEAD','probe',...args],{cwd,encoding:'utf8',env:{...process.env,TMPDIR:cwd}})
   const same=run()
   assert.equal(same.status,0,same.stderr+same.stdout)
   for(const label of ['base','head'])assert.match(readFileSync(join(cwd,'dist/qa/baseline/probe',label+'.log'),'utf8'),/AssertionError.*ground/)

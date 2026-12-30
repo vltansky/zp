@@ -1,3 +1,4 @@
+// Own process: drive-through purchases leave 52 in the cached wallet shared with shop.spec.ts.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DriveOrder} from '../src/pastimes/driveOrder.ts'
