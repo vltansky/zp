@@ -276,16 +276,49 @@ function observe(send:Send){
   return {reveal,expose}
 }
 
+const campaignFields=['utm_source','utm_medium','utm_campaign','utm_content','utm_term']
+
+function attribution(referrer:string,get:(key:string)=>unknown){
+  const fields:Record<string,string>={referrer:'direct',referring_domain:'direct'}
+  try{
+    const url=new URL(referrer)
+    if(url.protocol==='https:'||url.protocol==='http:'){
+      fields.referrer=url.origin+url.pathname
+      fields.referring_domain=url.hostname
+    }
+  }catch{/* Empty or invalid referrer. */}
+  for(const key of campaignFields){
+    const value=get(key)
+    if(typeof value==='string'&&value.trim())fields[key]=value.trim().slice(0,200)
+  }
+  return fields
+}
+
+function sessionAttribution(params:URLSearchParams,persist:boolean){
+  const key='zp-attribution'
+  if(persist)try{
+    const saved=JSON.parse(sessionStorage.getItem(key)??'null')
+    // Reapply the same allowlist to data read from shared origin storage.
+    if(typeof saved?.referrer==='string')return attribution(saved.referrer,name=>saved[name])
+  }catch{/* Storage blocked or corrupt. */}
+  const first=attribution(document.referrer,name=>params.get(name))
+  if(persist)try{sessionStorage.setItem(key,JSON.stringify(first))}catch{/* Keep it in memory. */}
+  return first
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
-    ||new URLSearchParams(location.search).has('qa')||navigator.doNotTrack==='1'
+    ||navigator.doNotTrack==='1'
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
-  const mode=new URLSearchParams(location.search).get('telemetry')
+  const params=new URLSearchParams(location.search)
+  if(params.has('qa'))return
+  const mode=params.get('telemetry')
   // Existing dashboards exclude probes. Automated browsers also need a separate
   // label even when testing the plain production URL without query parameters.
   const automation=mode==='automation'||navigator.webdriver?'yes':'no'
   const probe=mode==='probe'||automation==='yes'?'yes':'no'
+  const referral=sessionAttribution(params,probe==='no')
   const run=crypto.randomUUID()
   let distinct_id:string=run
   // Rotate the anonymous browser ID after 30 days. Blocked storage falls back to one visit.
@@ -301,8 +334,9 @@ function connect(){
   const send:Send=(event,data)=>{
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,device,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,...data}})
-      // POST survives navigation without cookies, page links or a preflight.
+        distinct_id,run,build,device,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
+        ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data}})
+      // POST survives navigation without cookies, a Referer header or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
         credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
     }catch{/* Blocked analytics must never interrupt rendering. */}
