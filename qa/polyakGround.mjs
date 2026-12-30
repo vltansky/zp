@@ -3,8 +3,7 @@
 import {withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {polyakWalk} from './polyakWalk.ts'
 
 const script=await bundle(`
@@ -14,7 +13,7 @@ const script=await bundle(`
 await withBrowser(async browser=>{
   const page=await browser.newPage()
   await page.addScriptTag({content:script})
-  const city=JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString())
+  const city=JSON.parse(cityJson())
   delete city.green2016
   const report=await page.evaluate(({city,path})=>{
     const {World,size,paint}=ground

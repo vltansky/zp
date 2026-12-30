@@ -15,7 +15,8 @@ import {status as classify} from './failure.mjs'
 import {build} from 'esbuild'
 import {mentionsSource} from './browserSelection.mjs'
 import {acquire,browserLimit} from './schedule.mjs'
-import {freshStandalone} from './harness.mjs'
+import {chromeArgs,freshStandalone} from './harness.mjs'
+import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const manifest=JSON.parse(await readFile(join(root,'qa/scripts.json'),'utf8'))
@@ -76,7 +77,7 @@ async function affected(base){
   return reasons
 }
 
-function run(name){
+function run(name,wsEndpoint){
   const entry=scripts.get(name)
   const out=join('dist/qa',name)
   const args=(extra??entry.args??[]).map(a=>a.replace('{out}',out).replace('{game}','dist/Zaporizhzhia.html'))
@@ -86,7 +87,8 @@ function run(name){
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
     const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
-    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env:{...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:''},stdio:['ignore','pipe','pipe']})
+    const env={...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:'',...(entry.timing?{ZP_TIMING_HELD:'1'}:wsEndpoint&&!entry.turns?{ZP_QA_WS_ENDPOINT:wsEndpoint}:{})}
+    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env,stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
     // Surface contention while the child is waiting, before its log is complete.
@@ -113,7 +115,7 @@ function run(name){
   })
 }
 
-async function pool(names,size){
+async function pool(names,size,wsEndpoint){
   const results=[]
   const queue=[...names]
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
@@ -127,7 +129,7 @@ async function pool(names,size){
       let release
       try{
         if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
-        results.push(await run(name))
+        results.push(await run(name,wsEndpoint))
       }catch(error){queue.length=0;throw error}
       finally{release?.()}
     }
@@ -166,7 +168,11 @@ try{
   await acquire('tree','qa/run.mjs')
   await mkdir(logs,{recursive:true})
   await freshStandalone()
-  results=[...await pool(regular,jobs),...await pool(timed,1)]
+  // Keep one warm Chrome server for regular scripts when running multiple checks.
+  const server=regular.length>1?await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined):undefined
+  try{
+    results=[...await pool(regular,jobs,server?.wsEndpoint()),...await pool(timed,1)]
+  }finally{await server?.close()}
 }catch(error){
   if(error.exitCode!==75)throw error
   console.error(error.message)

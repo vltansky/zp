@@ -2,8 +2,7 @@ import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 
-import {gunzipSync} from 'node:zlib'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {World,distance,nearest} from '../src/geography.ts'
 import {besideAvenue} from '../src/avenueTrees.ts'
 import {streetLimits} from '../src/streetPlan.ts'
@@ -12,7 +11,7 @@ const [game,dir='dist/crown-offsets',source='data/crownOffsets.json',mode='after
 const rows=JSON.parse(await readFile(source,'utf8'))
 // The avenue survey supersedes raster stems. New walks and roads
 // must stay clear even when a peak was shifted in the older survey.
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const w=new World(JSON.parse(cityJson()))
 const excluded=rows.filter(([,,,,,x,z])=>{
   const c=w.near(x,z)
   return besideAvenue(c.edges,x,z)||streetLimits(c,w).onWalk(x,z)||

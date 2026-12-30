@@ -72,8 +72,12 @@ export const visitor={
 const patience=process.platform==='linux'?180_000:60_000
 
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
+// When qa/run.mjs provides a shared browser server (ZP_QA_WS_ENDPOINT) and the
+// caller needs default launch flags, connect to it to skip cold Chrome startup.
 export async function withBrowser(fn,options){
-  const browser=await launch(options)
+  const ws=process.env.ZP_QA_WS_ENDPOINT
+  const canShare=ws&&(!options||(!options.args?.length&&!options.throttle&&!options.channel&&!options.executablePath&&options.headless!==false))
+  const browser=canShare?await chromium.connect(ws):await launch(options)
   try{return await fn(browser)}finally{await browser.close()}
 }
 

@@ -1,14 +1,13 @@
 // Matching isolated facade views, using the production city and collision index.
-import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {importSource,mount} from './mount.mjs'
 import {withBrowser,shot} from './harness.mjs'
 
 const {World,buildBuildings}=await importSource(`
  export {World} from './src/geography.ts'
  export {buildBuildings} from './src/buildings.ts'`)
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const world=new World(JSON.parse(cityJson()))
 const poses=[
  ['krut',14,-298,5,-278],['krut-side',-12,-268,5,-278],
  ['almazna',3237,-5375,3250,-5376],['almazna-side',3245,-5358,3250,-5376],

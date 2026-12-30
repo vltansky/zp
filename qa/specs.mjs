@@ -41,7 +41,11 @@ async function execute(selected,verbose,first,finished,seed){
   queues.sort((a,b)=>Math.min(...a.files.map(early))-Math.min(...b.files.map(early)))
   isolated.sort((a,b)=>early(a)-early(b))
   if(seed!==undefined)for(const list of [queues,...queues.map(q=>q.files)])shuffle(list,seed)
-  const pooled=queues.flatMap(q=>q.files),jobs=Math.min(4,availableParallelism())
+  const pooled=queues.flatMap(q=>q.files)
+  // Match half the logical cores (min 4, max 6) so cpuLimit=2 worktrees saturate
+  // the machine cleanly without oversubscribing V8 memory bandwidth.
+  const cap=Number(process.env.ZP_TEST_JOBS)||Math.min(6,Math.max(4,Math.floor(availableParallelism()/2)))
+  const jobs=Math.min(cap,availableParallelism())
   const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]
   // Node invalidates compiled modules when source or runtime changes. Workers still get fresh state.
   process.env.NODE_COMPILE_CACHE??='node_modules/.cache/node-tests'
@@ -54,7 +58,8 @@ async function execute(selected,verbose,first,finished,seed){
     process.env.ZP_TEST_POOL=join(dir,'pool.json')
     writeFileSync(process.env.ZP_TEST_POOL,JSON.stringify({dir:claims,queues}))
     // Small selections can read directly without paying for a city they may never use.
-    if(selected.filter(file=>/packed(?:City|World)\b/.test(readFileSync(file,'utf8'))).length>1){
+    const packedQueue=queues.find(q=>q.name==='packed')
+    if((packedQueue?.files.length??0)>1||isolated.filter(file=>/packed(?:City|World)\b/.test(readFileSync(file,'utf8'))).length>1){
       const {cityJson}=await import('./sharedPayload.ts')
       cityJson()
     }

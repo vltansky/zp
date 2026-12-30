@@ -7,6 +7,9 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 
 const path=join(tmpdir(),'zp-timing.sqlite')
+// When already admitted as an exclusive/measured job by qa/schedule.mjs,
+// skip the redundant second SQLite lock.
+if(process.env.ZP_TIMING_HELD!=='1'){
 const db=new DatabaseSync(path)
 const started=Date.now()
 let last=''
@@ -26,3 +29,4 @@ const owner='PID '+process.pid+' '+basename(process.argv[1]??'node')
 writeFileSync(path+'.owner',owner)
 console.error('qa/timing: acquired by '+owner)
 process.on('exit',()=>db.close())
+}

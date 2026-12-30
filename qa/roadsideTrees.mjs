@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import {gunzipSync} from 'node:zlib'
 import {withBrowser,openGame,settle} from './harness.mjs'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {distance,World,size} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
 import verges from '../data/vergeCrowns.json' with {type:'json'}
@@ -9,7 +8,7 @@ import avenueTrees from '../data/avenueTrees.json' with {type:'json'}
 
 // Build the control list independently of the two in-game spatial indices.
 // The inferred plans retain reservations even where a survey wins the spot.
-const world=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64'))))
+const world=new World(JSON.parse(cityJson()))
 const cells=[...world.cells.values()]
 const parks=cells.flatMap(c=>parkWalks(world,c).filter(t=>t.kind==='tree').map(t=>[t.x,t.z]))
 const near=(points,source)=>points.filter(p=>source.some(q=>distance(p,q)<3.3))

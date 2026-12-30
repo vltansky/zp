@@ -1,4 +1,4 @@
-import {browserLimit} from './schedule.mjs'
+import {browserLimit,cpuLimit} from './schedule.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,spawnSync} from 'node:child_process'
@@ -10,7 +10,7 @@ import {resolve,join} from 'node:path'
 test('worktrees share CPU and browser capacity without blocking unrelated work',{timeout:90000},async t=>{
   const dir=mkdtempSync(join(tmpdir(),'zp-schedule-'))
   t.after(()=>rmSync(dir,{force:true,recursive:true}))
-  const runner=resolve('qa/schedule.mjs'),env={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir}
+  const runner=resolve('qa/schedule.mjs'),env={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_DAEMON_IDLE_MS:'2000'}
   function start(name:string,kind:string,wait='60',code='setInterval(()=>{},1000)'){
     const cwd=join(dir,name)
     mkdirSync(cwd,{recursive:true})
@@ -27,8 +27,8 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
     }
     return {p,done,see}
   }
-  const cpu=start('one','cpu')
-  await cpu.see('running')
+  const cpus=Array.from({length:cpuLimit},(_,i)=>start('one'+i,'cpu'))
+  await Promise.all(cpus.map(c=>c.see('running')))
   assert.equal(await start('fast','quick','0','process.exit(0)').done,0)
   assert.equal(await start('slow','cpu','0','process.exit(9)').done,75)
   assert.equal(await start('measurement','measured','0','process.exit(9)').done,75)
@@ -40,10 +40,10 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
   const status=spawnSync(process.execPath,[runner,'status'],{env,encoding:'utf8'})
   assert.equal(status.status,0)
   assert.match(status.stdout,/waiting.*four/)
-  assert.match(status.stdout,/running.*one/)
+  assert.match(status.stdout,/running.*one0/)
   for(const b of browsers)b.p.kill()
-  cpu.p.kill()
-  assert.equal(await cpu.done,143)
+  for(const c of cpus)c.p.kill()
+  assert.equal(await cpus[0].done,143)
   await queued.see('qa: running exclusive')
   assert.equal(await start('parallel','build','0','process.exit(9)').done,75)
   assert.equal(await start('interactive','quick','0','process.exit(0)').done,0)
@@ -62,8 +62,6 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
 })
 
 test('surveys finish a batch, close before yielding and resume in order only under contention',{timeout:20000},t=>{
-  // Private queue, real admission. An exclusive waiter needs every browser
-  // slot even when this host supports two simultaneous scenarios.
   const dir=mkdtempSync(join(tmpdir(),'zp-turns-'))
   t.after(()=>rmSync(dir,{force:true,recursive:true}))
   const code=`
@@ -93,7 +91,7 @@ test('surveys finish a batch, close before yielding and resume in order only und
     release()
   `
   const result=spawnSync(process.execPath,['--input-type=module','-e',code],{
-    env:{...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_WAIT:'5',ZP_QA_TURNS:'retailSurvey'},
+    env:{...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_WAIT:'5',ZP_QA_TURNS:'retailSurvey',ZP_DAEMON_IDLE_MS:'2000'},
     timeout:12000,encoding:'utf8',
   })
   assert.equal(result.status,0,result.stderr)

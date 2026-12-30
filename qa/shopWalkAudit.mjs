@@ -1,14 +1,13 @@
 import {installGroundMaskReader} from './groundMask.mjs'
-import {gunzipSync} from 'node:zlib'
 import {withBrowser,openGame} from './harness.mjs'
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {cityPayload} from '../cityPayload.mjs'
+import {cityJson} from './sharedPayload.ts'
 import {World} from '../src/geography.ts'
 import {shopPaving} from '../src/shopPaving.ts'
 
 const [out='dist/shop-walks.json',game,mode]=process.argv.slice(2)
-const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
+const w=new World(JSON.parse(cityJson()))
 const links=w.city.buildings.flatMap(b=>shopPaving(w,b).flatMap(p=>p.link?[p.link]:[]))
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{init:installGroundMaskReader,file:game,viewport:{width:640,height:390},frames:4,console:true})

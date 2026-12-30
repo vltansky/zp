@@ -1,15 +1,150 @@
-// One queue per machine user, shared by independent checkouts. Only admission
-// is transactional. No SQLite transaction stays open while a command runs.
+// One queue per machine user, shared by independent checkouts.
+// Uses a tiny lock-free Go Unix-socket daemon (qa/scheduler/main.go) for
+// instant wakeups and kernel-guaranteed EOF cleanup on SIGKILL, with a
+// SQLite fallback when Go is not installed.
 import {DatabaseSync} from 'node:sqlite'
 import {availableParallelism,constants,tmpdir,totalmem} from 'node:os'
-import {join,basename} from 'node:path'
-import {spawn} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {existsSync,mkdirSync,readFileSync,renameSync} from 'node:fs'
+import {join,basename,resolve} from 'node:path'
+import {spawn,spawnSync} from 'node:child_process'
+import {createConnection} from 'node:net'
 import {setTimeout as sleep} from 'node:timers/promises'
 
-// Two software renderers alone used nine cores on a twelve-core Mac.
-// Reserve headroom for one test suite and interactive work.
-export const browserLimit=availableParallelism()>=16&&totalmem()>=32*2**30?2:1
+const cores=availableParallelism(),memGiB=totalmem()/2**30
+const envInt=(name,fallback)=>{
+  const v=Number(process.env[name])
+  return Number.isSafeInteger(v)&&v>=1?v:fallback
+}
 
+// On macOS Apple Silicon (Metal GPU), Chrome offloads rasterisation so multiple
+// browsers run cleanly without starving CPU cores. Linux software renderers stay conservative.
+export const browserLimit=envInt('ZP_BROWSER_LIMIT',
+  process.platform==='darwin'?(cores>=10&&memGiB>=24?3:cores>=6&&memGiB>=16?2:1):(cores>=16&&memGiB>=32?2:1))
+export const cpuLimit=envInt('ZP_CPU_LIMIT',cores>=10&&memGiB>=24?2:1)
+export const quickLimit=envInt('ZP_QUICK_LIMIT',Math.max(2,Math.floor(cores/4)))
+
+const root=resolve(import.meta.dirname,'..')
+const daemonSrc=join(root,'qa/scheduler/main.go')
+const cacheDir=join(root,'node_modules/.cache')
+
+let daemonBinCache
+function ensureDaemonBinary(){
+  if(daemonBinCache!==undefined)return daemonBinCache
+  if(process.env.ZP_SCHEDULE_SQLITE==='1'||!existsSync(daemonSrc))return daemonBinCache=null
+  const hash=createHash('sha256').update(readFileSync(daemonSrc)).digest('hex').slice(0,16)
+  const bin=join(cacheDir,`zp-qa-daemon-${hash}${process.platform==='win32'?'.exe':''}`)
+  if(existsSync(bin))return daemonBinCache=bin
+  mkdirSync(cacheDir,{recursive:true})
+  const tmp=bin+'.'+process.pid+'.tmp'
+  const built=spawnSync('go',['build','-o',tmp,daemonSrc],{stdio:'ignore'})
+  if(built.status===0&&existsSync(tmp)){
+    try{renameSync(tmp,bin)}catch{}
+    if(existsSync(bin))return daemonBinCache=bin
+  }
+  return daemonBinCache=null
+}
+
+const sockPath=()=>join(tmpdir(),'zp-qa-'+(process.getuid?.()??'local')+'-v2.sock')
+
+function connectDaemon(path){
+  return new Promise((resolveConn,rejectConn)=>{
+    const sock=createConnection(path)
+    const onErr=err=>{sock.destroy();rejectConn(err)}
+    sock.once('error',onErr)
+    sock.once('connect',()=>{sock.off('error',onErr);resolveConn(sock)})
+  })
+}
+
+async function openDaemon(){
+  const bin=ensureDaemonBinary()
+  if(!bin)return null
+  const path=sockPath()
+  try{return await connectDaemon(path)}catch{}
+  const idleMs=process.env.ZP_DAEMON_IDLE_MS??'30000'
+  const child=spawn(bin,[
+    '-sock',path,
+    '-browser-limit',String(browserLimit),
+    '-cpu-limit',String(cpuLimit),
+    '-quick-limit',String(quickLimit),
+    '-idle-ms',idleMs,
+  ],{stdio:'ignore',detached:true})
+  child.unref()
+  for(let i=0;i<50;i++){
+    await sleep(10)
+    try{return await connectDaemon(path)}catch{}
+  }
+  return null
+}
+
+async function daemonAcquire(sock,kind,label,tree,limitSec){
+  return new Promise((resolveGrant,rejectGrant)=>{
+    let buf='',waited=false,settled=false
+    const cleanup=()=>{
+      sock.off('data',onData);sock.off('error',onError);sock.off('close',onClose)
+    }
+    const onError=err=>{
+      if(settled)return
+      settled=true;cleanup();sock.destroy();rejectGrant(err)
+    }
+    const onClose=()=>{
+      if(settled)return
+      settled=true;cleanup()
+      rejectGrant(Object.assign(Error('QA scheduler disconnected before granting '+label),{exitCode:75}))
+    }
+    const onData=chunk=>{
+      buf+=chunk.toString('utf8')
+      for(let nl;(nl=buf.indexOf('\n'))>=0;){
+        const line=buf.slice(0,nl);buf=buf.slice(nl+1)
+        if(!line)continue
+        const msg=JSON.parse(line)
+        if(msg.event==='waiting'){
+          waited=true
+          console.error(msg.text)
+        }else if(msg.event==='granted'){
+          settled=true;cleanup()
+          if(waited||!['scenario','measured'].includes(kind))
+            console.error('qa: running '+kind+' '+label+' PID '+process.pid+' '+basename(tree))
+          // Hold socket open until release() or process exit; OS closes fd on SIGKILL.
+          sock.unref()
+          const release=()=>{process.off('exit',release);sock.destroy()}
+          process.once('exit',release)
+          resolveGrant(release)
+          return
+        }else if(msg.event==='timeout'){
+          settled=true;cleanup();sock.destroy()
+          rejectGrant(Object.assign(Error(msg.error),{exitCode:75}))
+          return
+        }
+      }
+    }
+    sock.on('data',onData);sock.on('error',onError);sock.on('close',onClose)
+    sock.write(JSON.stringify({op:'acquire',pid:process.pid,kind,tree,label,waitMs:Math.round(limitSec*1000)})+'\n')
+  })
+}
+
+async function daemonStatus(){
+  const path=sockPath()
+  if(!existsSync(path))return ''
+  let sock
+  try{sock=await connectDaemon(path)}catch{return ''}
+  return new Promise(resolveStatus=>{
+    let buf=''
+    sock.on('data',chunk=>{
+      buf+=chunk.toString('utf8')
+      const nl=buf.indexOf('\n')
+      if(nl>=0){
+        sock.destroy()
+        try{resolveStatus(JSON.parse(buf.slice(0,nl)).text??'')}catch{resolveStatus('')}
+      }
+    })
+    sock.on('error',()=>resolveStatus(''))
+    sock.on('close',()=>resolveStatus(''))
+    sock.write(JSON.stringify({op:'status'})+'\n')
+  })
+}
+
+// --- SQLite fallback (used only when Go is unavailable or ZP_SCHEDULE_SQLITE=1) ---
 let db
 function transaction(fn){
   if(!db){
@@ -18,8 +153,6 @@ function transaction(fn){
   }
   db.exec('BEGIN IMMEDIATE')
   try{
-    // SIGKILL bypasses JS cleanup. Never expire a live job just because a
-    // survey took longer than expected: it may still be reading dist.
     const rows=db.prepare('SELECT * FROM jobs ORDER BY id').all().filter(row=>{
       try{process.kill(row.pid,0);return true}
       catch(e){
@@ -34,8 +167,6 @@ function transaction(fn){
   }catch(e){db.exec('ROLLBACK');throw e}
 }
 
-// Measurements share the heavy CPU slot with builds and full suites.
-// Acquire both resources atomically so neither waits holding the other.
 const single=new Set(['exclusive','measured'])
 const cpu=new Set(['cpu','build','standalone',...single])
 const dist=new Set(['build','standalone','tree','browser','exclusive'])
@@ -44,24 +175,27 @@ function describe(row){
   return (row.running?'running':'waiting')+' PID '+row.pid+' '+row.kind+' '+row.tree+' '+row.label+' '+Math.floor((Date.now()-row.since)/1000)+'s'
 }
 
-// Respect earlier requests for the same resource, including an exclusive
-// measurement behind a short probe. Unrelated worktrees can pass a blocked build.
 function blockers(job,rows){
   const others=rows.filter(r=>r.id!==job.id&&(r.running||r.id<job.id))
-  const conflicts=others.filter(r=>job.kind==='quick'&&r.kind==='quick'||
-    job.kind==='tree'&&r.kind==='tree'&&r.tree===job.tree||
-    cpu.has(job.kind)&&cpu.has(r.kind))
+  const conflicts=[]
+  if(job.kind==='quick'){
+    const quicks=others.filter(r=>r.kind==='quick')
+    if(quicks.length>=quickLimit)conflicts.push(...quicks)
+  }
+  if(job.kind==='tree')conflicts.push(...others.filter(r=>r.kind==='tree'&&r.tree===job.tree))
+  if(cpu.has(job.kind)){
+    const cpus=others.filter(r=>cpu.has(r.kind))
+    if((single.has(job.kind)&&cpus.length)||cpus.length>=cpuLimit||cpus.some(r=>single.has(r.kind)))conflicts.push(...cpus)
+  }
   if(chrome.has(job.kind)){
     const browsers=others.filter(r=>chrome.has(r.kind))
-    if(single.has(job.kind)||browsers.length>=browserLimit||browsers.some(r=>single.has(r.kind)))conflicts.push(...browsers)
+    if((single.has(job.kind)&&browsers.length)||browsers.length>=browserLimit||browsers.some(r=>single.has(r.kind)))conflicts.push(...browsers)
   }
   return [...new Set(conflicts)]
 }
 
-export async function acquire(kind,label){
-  const tree=process.cwd(),since=Date.now(),limit=Number(process.env.ZP_WAIT??900)
-  if(!Number.isFinite(limit)||limit<0)throw Error('ZP_WAIT must be nonnegative seconds')
-  if(kind!=='quick'&&!dist.has(kind)&&!chrome.has(kind)&&!cpu.has(kind))throw Error('Unknown QA resource '+kind)
+async function sqliteAcquire(kind,label,tree,limit){
+  const since=Date.now()
   const id=transaction(()=>db.prepare('INSERT INTO jobs(pid,kind,tree,label,since,running) VALUES(?,?,?,?,?,0)').run(process.pid,kind,tree,label,since).lastInsertRowid)
   const release=()=>{
     process.off('exit',release)
@@ -91,6 +225,26 @@ export async function acquire(kind,label){
   return release
 }
 
+let localChromeWaiters=0
+export async function acquire(kind,label){
+  const tree=process.cwd(),limit=Number(process.env.ZP_WAIT??900)
+  if(!Number.isFinite(limit)||limit<0)throw Error('ZP_WAIT must be nonnegative seconds')
+  if(kind!=='quick'&&!dist.has(kind)&&!chrome.has(kind)&&!cpu.has(kind))throw Error('Unknown QA resource '+kind)
+  const isChrome=chrome.has(kind)
+  if(isChrome)localChromeWaiters++
+  try{
+    const sock=await openDaemon()
+    if(sock)return await daemonAcquire(sock,kind,label,tree,limit)
+    return await sqliteAcquire(kind,label,tree,limit)
+  }finally{if(isChrome)localChromeWaiters--}
+}
+
+function chromeWaiting(){
+  if(localChromeWaiters>0)return true
+  if(ensureDaemonBinary())return existsSync(sockPath()+'.wait')
+  return transaction(jobs=>jobs.some(j=>!j.running&&chrome.has(j.kind)))
+}
+
 // The runner keeps the worktree locked across turns. Standalone scripts
 // and baseline comparisons keep their caller's original browser ownership.
 export async function browserTurns(label,rows,visit){
@@ -101,7 +255,7 @@ export async function browserTurns(label,rows,visit){
       yield rows[index++]
       // Ten storefronts take about 26 s. Keep a warm page when nobody
       // needs Chrome, including through the last partial batch.
-      if(index<rows.length&&index%10===0&&transaction(jobs=>jobs.some(j=>!j.running&&chrome.has(j.kind))))return
+      if(index<rows.length&&index%10===0&&chromeWaiting())return
     }
   }
   while(index<rows.length){
@@ -112,8 +266,6 @@ export async function browserTurns(label,rows,visit){
 }
 
 async function command(args){
-  // The worker group includes Vite, esbuild and test children. Keep the slot
-  // until the worker exits, forwarding cancellation even outside a terminal.
   const group=process.platform!=='win32'
   const child=spawn(process.execPath,args,{stdio:'inherit',detached:group})
   const signals=['SIGINT','SIGTERM','SIGHUP']
@@ -125,9 +277,9 @@ async function command(args){
   }
   for(const signal of signals)process.on(signal,stop)
   try{
-    return await new Promise((resolve,reject)=>{
+    return await new Promise((resolveExit,reject)=>{
       child.once('error',reject)
-      child.once('exit',(code,signal)=>resolve(code??128+constants.signals[signal]))
+      child.once('exit',(code,signal)=>resolveExit(code??128+constants.signals[signal]))
     })
   }finally{
     clearTimeout(timer)
@@ -137,22 +289,20 @@ async function command(args){
 
 async function main(){
   const [resource,...args]=process.argv.slice(2)
-  // A focused edit must not queue behind twelve complete test suites.
   const near=['qa/check.mjs','qa/specs.mjs'].includes(args[0])&&args.includes('--near')
   const kind=near?'quick':resource
   if(kind==='quick')process.env.GOMAXPROCS??='2'
   if(kind==='status'){
-    console.log(transaction(rows=>rows.map(describe).join('\n'))||'QA queue empty')
+    const text=ensureDaemonBinary()?await daemonStatus():transaction(rows=>rows.map(describe).join('\n'))
+    console.log(text||'QA queue empty')
     return 0
   }
   const dry=args[0]==='qa/specs.mjs'&&args.includes('--dry')
   const label=basename(args[0]==='--import'?args[2]:args[0])
-  // Claim the worktree first. Otherwise a waiting guard can starve the
-  // scenarios of the very QA run that must finish before it may start.
   const tree=!dry&&dist.has(kind)?await acquire('tree',label):undefined
   const release=!dry&&kind!=='tree'?await acquire(kind,label):undefined
+  if(single.has(kind))process.env.ZP_TIMING_HELD='1'
   try{
-    // Vite clears dist. Keep both build stages under the same worktree lock.
     if(kind==='build'&&args[0]==='build.mjs'){
       const code=await command(['node_modules/vite/bin/vite.js','build'])
       if(code)return code
