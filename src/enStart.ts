@@ -9,6 +9,16 @@ export default {
   'Готово!':'Done!',
   // landscape.ts
   'На комп’ютері гра працює плавніше й керувати зручніше.':'The game runs smoother and is easier to control on a computer.',
+  // loadingTips.ts
+  'За кермом':'At the wheel',
+  'Натисніть Z, щоб побачити дорогу з місця водія.':'Press Z to see the road from the driver’s seat.',
+  'Торкніться камери в авто, щоб побачити дорогу з місця водія.':'Tap the camera in the car to see the road from the driver’s seat.',
+  'Пішки містом':'On foot',
+  'Зупиніться й натисніть F, щоб вийти з авто та прогулятися.':'Stop and press F to get out and explore on foot.',
+  'Зупиніться й торкніться «Вийти», щоб прогулятися містом.':'Stop and tap “Exit” to explore the city on foot.',
+  'Інше авто':'Change cars',
+  'Натисніть V, щоб вибрати іншу машину.':'Press V to choose another car.',
+  'Відкрийте «Транспорт», щоб вибрати іншу машину.':'Open “Transport” to choose another car.',
   // launch.ts
   'Натисніть будь-яку клавішу, щоб поїхати':'Press any key to go',
   'Торкніться, щоб поїхати':'Tap to go',

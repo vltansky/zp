@@ -1,3 +1,4 @@
+import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
@@ -234,6 +235,7 @@ async function open(){
     invite.remove()
     showKeys()
   }else if(!location.search.includes('qa'))await visible()
+  showLoadingTips()
   await launch()
 }
 open().catch(error=>{telemetry?.fault('launch',error);failed(error)})

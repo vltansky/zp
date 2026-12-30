@@ -17,7 +17,7 @@ try{
           const timeout=window.setTimeout
           window.waitHints={}
           window.setTimeout=(callback,ms,...args)=>{
-            if(ms===10000||ms===20000)window.waitHints[ms]=()=>callback(...args)
+            if(ms===7000||ms===10000||ms===20000)window.waitHints[ms]=()=>callback(...args)
             if(ms===60000)window.fireLoadingTimeout=()=>callback(...args)
             return timeout(callback,ms,...args)
           }
@@ -58,6 +58,13 @@ try{
       assert.ok(!requests.some(url=>/(april|opening)-.*bin$|firstDrive-.*js$/.test(url)))
       const transform=await view.evaluate(el=>getComputedStyle(el).transform)
       await page.waitForFunction(previous=>getComputedStyle(document.querySelector('.aprilView')).transform!==previous,transform)
+      const tip=page.locator('#loadingTip')
+      await tip.locator('img').evaluate(img=>img.decode())
+      const first=await tip.innerText()
+      await page.evaluate(()=>window.waitHints[7000]())
+      assert.notEqual(await tip.innerText(),first)
+      await tip.locator('img').evaluate(img=>img.decode())
+      assert.ok((await tip.boundingBox()).x>=x+width)
       await page.evaluate(()=>window.waitHints[10000]())
       assert.match(await loading.locator('#loadingHint').innerText(),/Перший запуск/)
       await page.evaluate(()=>window.waitHints[20000]())
@@ -65,6 +72,7 @@ try{
       await page.evaluate(()=>window.fireLoadingTimeout())
       assert.equal(await loading.locator('#loadingHint').count(),0)
       await page.getByRole('button',{name:'Повторити',exact:true}).waitFor()
+      assert.ok(await tip.isHidden())
       await page.keyboard.press('w')
       assert.equal(await page.locator('#driveStart').count(),0)
       city.resolve()

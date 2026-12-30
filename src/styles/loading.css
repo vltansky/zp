@@ -55,5 +55,23 @@ body>#loading:has(#invite) .loadTrack{visibility:hidden}
 #loadKeys>span{position:static!important;display:inline-flex;align-items:center;gap:7px;font:inherit!important}
 #loadKeys kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:6px;border-color:#ffffff59;background:#10131899;font-size:.85rem;font-weight:700;text-shadow:none}
 #loadKeys kbd+kbd{margin-left:-4px}
+#loadingTip{
+  position:absolute;z-index:1;right:var(--edge);bottom:max(var(--edge),env(safe-area-inset-bottom) + 20px);
+  display:flex;align-items:center;gap:14px;width:min(40vw,430px);padding:10px 16px 10px 10px;
+  background:#10151eeb;color:white;border-radius:14px;font:500 15px/1.35 system-ui;pointer-events:none
+}
+#loadingTip img{width:43%;aspect-ratio:5/3;border-radius:7px;object-fit:cover}
+#loadingTip b{display:block;color:var(--accent);font-size:17px;margin-bottom:4px}
+#loading:has(button,.landing) #loadingTip{display:none}
+@media(max-width:939px) and (min-height:511px){
+  #loadingTip{top:max(16px,env(safe-area-inset-top));bottom:auto;width:min(430px,100vw - 2*var(--edge));right:50%;transform:translateX(50%)}
+  #loading:has(#desktopTip) #loadingTip{top:calc(5dvh + 96px)}
+}
+@media(min-width:600px) and (max-width:939px) and (320px <= height <= 510px){
+  body>#loading:has(#loadingTip) .loadTrack{width:42vw}
+  #loading:has(#loadingTip) .loadTrack::before{font-size:clamp(24px,4vw,34px)}
+  body>#loading #loadingTip{width:46vw;font-size:14px;gap:10px}
+}
+@media(max-height:319px),(max-width:599px) and (max-height:510px){#loadingTip{display:none}}
 /* Skip layout and paint of hidden HUD/dialogs while the full-screen loader is up. */
 body:has(>#loading) #ui{content-visibility:hidden;visibility:hidden}
