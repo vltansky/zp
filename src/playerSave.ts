@@ -8,6 +8,8 @@ function sessionScope(){
 }
 
 declare const __ZP_WIX_ACCOUNT__:boolean
+declare const __ZP_WIX_HOSTED__:boolean
+export const hostedAccounts=typeof __ZP_WIX_HOSTED__!=='undefined'&&__ZP_WIX_HOSTED__
 export const accountsEnabled=typeof __ZP_WIX_ACCOUNT__!=='undefined'&&__ZP_WIX_ACCOUNT__
 export const saveScope=accountsEnabled?sessionScope():null
 

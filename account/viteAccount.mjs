@@ -17,8 +17,9 @@ export function wixAccount() {
         }
         settings = {origin, clientId, siteId, apiKey, collectionId}
       }
+      const hosted = command === 'build' && env.ZP_WIX_HOSTED === '1'
       return {
-        define: {__ZP_WIX_ACCOUNT__: JSON.stringify(!!settings)},
+        define: {__ZP_WIX_ACCOUNT__: JSON.stringify(!!settings || hosted), __ZP_WIX_HOSTED__: JSON.stringify(hosted)},
         // The evidence viewer HTML is not a Vite app entry and cannot be dependency-scanned.
         ...(settings && {optimizeDeps: {entries: ['index.html']}}),
       }
