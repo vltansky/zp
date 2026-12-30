@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Player} from '../src/motion.ts'
-import {Trams,type Tram} from '../src/trams.ts'
+import {Trams,tramStopState,type Tram} from '../src/trams.ts'
 import {followTram,leaveTram,nearbyTram,nearestTramStop,takeTram} from '../src/tramDrive.ts'
 import {onward} from '../src/tramTrack.ts'
 import {surveyWorld} from './surveyWorld.ts'
@@ -57,6 +57,71 @@ test('the driver follows the line, makes the stops and stays on the rails',()=>{
   assert.ok(names.length>=4,`${names.length} stops in ${far.toFixed(0)} m, missed ${missed}`)
   assert.equal(missed.length,0,missed.join())
   assert.ok(top>8&&top<=15.31,String(top))
+})
+
+// #261. Reproduce the reported centre 10 m past the northbound mark and
+// mirror the run on the other track. The bogies cross a track joint here.
+function approach(road:number){
+  const trams=new Trams(world),p=new Player(world)
+  const name='БК "Заводський"'
+  const track=trams.tracks.find(t=>t.road.id===road&&t.names.includes(name))!
+  const at=track.stops[track.names.indexOf(name)]
+  const t=trams['spawn'](track,at-25,1)!
+  assert.equal(t.line?.ref,'16')
+  trams.trams=[t]
+  takeTram(p,t)
+  const c=t.driver!
+  const step=(gas=0)=>{
+    c.gas=gas
+    trams.frame(p,dt)
+    followTram(p)
+  }
+  step()
+  assert.equal(c.next?.name,name)
+  const origin=c.next!.gap
+  const driveTo=(gap:number)=>{
+    for(let i=0;i<400&&(origin-t.metres>gap||t.speed>0);i++)step(origin-t.metres-gap>t.speed**2/(2*1.7)?1:-1)
+    assert.equal(t.speed,0)
+    assert.ok(Math.abs(origin-t.metres-gap)<.8,String(origin-t.metres))
+  }
+  return {c,t,step,driveTo}
+}
+
+test('the boarding window starts at the front doorway and ends at the rear doorway',()=>{
+  // Relative to the nose the first and last doors are 2.1 and 12.5 m back.
+  assert.equal(tramStopState(6),'ahead')
+  assert.equal(tramStopState(5.9),'at')
+  assert.equal(tramStopState(-20.5),'at')
+  assert.equal(tramStopState(-20.6),'past')
+})
+
+test('both directions of line 16 still board while the back of the tram is at the stop',()=>{
+  for(const road of [82379376,82379502]){
+    const {c,t,step,driveTo}=approach(road)
+    driveTo(-17.4)
+    if(road===82379376)assert.ok(Math.hypot(t.x-4119,t.z+4243)<1)
+    assert.equal(c.event,undefined)
+    c.open=true
+    for(let i=0;i<80;i++)step()
+    assert.equal(c.served,1)
+    assert.deepEqual(c.event,{kind:'served',name:'БК "Заводський"'})
+  }
+})
+
+test('closing the doors before boarding finishes restarts the wait',()=>{
+  const {c,step,driveTo}=approach(82379376)
+  driveTo(0)
+  c.open=true
+  for(let i=0;i<50;i++)step()
+  assert.ok(c.held>1)
+  c.open=false
+  step()
+  assert.equal(c.held,0)
+  c.open=true
+  for(let i=0;i<35;i++)step()
+  assert.equal(c.served,0)
+  for(let i=0;i<20;i++)step()
+  assert.equal(c.served,1)
 })
 
 test('a stop driven past is told once and the next one takes its place',()=>{

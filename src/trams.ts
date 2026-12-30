@@ -9,6 +9,8 @@ import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts
 export const bogieBase=6.4
 export const halfLength=7.3
 export const halfWidth=1.25
+// Middle of each door along the body, as data/makeTram.mjs cuts them.
+export const tramDoors=[5.2,0,-5.2] as const
 // Service figures for a city tram, not measured on the Zaporizhzhia network.
 // 11 m/s is about 40 km/h. 1.1 m/s² is a smooth service brake, 0.9 m/s² a
 // smooth start; lateral comfort caps curves at about 0.9 m/s².
@@ -21,9 +23,16 @@ export const tramWeight=12
 // Brakes on a pushed tram, m/s².
 const hold=1.6
 // At the player's hands: about 55 km/h, a brisker start, a service and a
-// magnetic rail brake, m/s². Game figures too. Within `zone` metres of the
-// mark, doors open for `boarding` seconds make a stop.
+// magnetic rail brake, m/s². Game figures too.
 const top=15.3,pull=1.25,service=1.7,rail=3.4,zone=8,boarding=2.5
+// gap is measured from the nose. Each doorway reaches the mark a little
+// later. Their 8 m boarding windows overlap, from the front to the rear.
+const firstDoor=halfLength-tramDoors[0],lastDoor=halfLength-tramDoors[2]
+export function tramStopState(gap:number){
+  if(gap+firstDoor>zone)return 'ahead'
+  if(gap+lastDoor < -zone)return 'past'
+  return 'at'
+}
 // Seconds a door takes, and how long a called tram waits for the player.
 const doorTime=1.2,patience=60
 // Trams near the player, the ring they enter in and the distance they leave at.
@@ -414,10 +423,14 @@ export class Trams {
       t.served=[stop.track,stop.at]
       c.next=undefined
     }
-    if(t.door===1&&Math.abs(stop.gap)<=zone){
+    const state=tramStopState(stop.gap)
+    if(state==='at'&&t.door===1){
       c.held+=dt
       if(c.held>=boarding){c.served++;done('served')}
-    }else if(stop.gap<-zone)done('missed')
+    }else{
+      c.held=0
+      if(state==='past')done('missed')
+    }
   }
   // A tram on its way to the stop at x, z, for a player who wants to drive one.
   // It comes once the player is near, from out of sight, and waits there.

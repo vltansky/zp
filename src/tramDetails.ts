@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tramDoors} from './trams.ts'
 import {device} from './deviceProfile.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -57,8 +58,6 @@ function fleetNumber(text:string){
   return new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.5})
 }
 
-// Middle of each door along the body, as data/makeTram.mjs cuts them.
-const doorways=[5.2,0,-5.2] as const
 const card=new T.Vector3(.42,.28,1)
 const white=new T.Color(),color=new T.Color(),local=new T.Matrix4(),rot=new T.Matrix4()
 export function tramDetails(pool:Pool,stage:Stage){
@@ -101,7 +100,7 @@ export function tramDetails(pool:Pool,stage:Stage){
     stage(lenses,pose,white)
     // Open doors: the dark stairwell and its lit upper step, with the leaves
     // folded to both edges. The model keeps its closed leaves behind them.
-    if(door>.02&&tier!==farthest)for(const x of doorways){
+    if(door>.02&&tier!==farthest)for(const x of tramDoors){
       box(x,1.66,1.247,1.14*door,1.5,.03,0x14171a)
       box(x,1.02,1.262,1.1*door,.05,.03,0x8c8a82)
       for(const side of [-1,1])for(const leaf of [0,1])

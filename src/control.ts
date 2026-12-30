@@ -9,7 +9,7 @@ import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
-import type {Tram} from './trams.ts'
+import {tramStopState,type Tram} from './trams.ts'
 import type {Service} from './busNetwork.ts'
 import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
@@ -1558,7 +1558,7 @@ export class Controls{
     }
     if(t.door>0&&c.gas>0&&!this.doorsTold)this.toast(tr('Спершу зачиніть двері'))
     this.doorsTold=t.door>0&&c.gas>0
-    const at=next&&Math.abs(next.gap)<=8,name=next?placeName(next.name)||tr('Без назви'):''
+    const at=next&&tramStopState(next.gap)==='at',name=next?placeName(next.name)||tr('Без назви'):''
     const left=next&&!c.end&&!at?' · '+metres(Math.max(0,next.gap)):''
     this.shown.html('goal','<strong>'+(c.end?tr('Далі колія виходить за мапу'):!next?tr('Кінцева в грі'):c.cut?tr('Перешкода на колії'):at?tr('Зупинка'):tr('Далі')+left)+'</strong>'+
       (next&&!c.end?'<span style="white-space:normal">'+name+'</span>':''))
