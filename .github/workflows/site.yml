@@ -3,15 +3,44 @@ name: Request site build
 on:
   push:
     branches: [main]
-    # changes/*.md and src/meshopt/LICENSE.md ship with the site.
-    paths-ignore:
-      - 'docs/**'
-      - 'adr/**'
-      - '*.md'
-      - '**/README.md'
-      - 'skills/**/*.md'
-      - '.vs/**/*.md'
-      - 'data/SOURCES.md'
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!adr/**'
+      - '!*.md'
+      - '!**/README.md'
+      - '!data/SOURCES.md'
+      - '!.vs/**'
+      - '!.agents/skills'
+      - '!.claude/skills'
+      - '!skills/**'
+      - '!tools/**'
+      - '!scripts/**'
+      - '!data/**/*.py'
+      - '!data/**/*.mjs'
+      - '!data/**/*.ts'
+      - '!qa/**'
+      # Re-include build and game imports after excluding the QA tree.
+      - 'qa/readCss.mjs'
+      - 'qa/archSurveyViews.json'
+      - 'qa/archViews.json'
+      - 'qa/beachViews.json'
+      - 'qa/cameras.json'
+      - 'qa/entryViews.json'
+      - 'qa/frontGardenViews.json'
+      - 'qa/layerViews.json'
+      - 'qa/monumentViews.json'
+      - 'qa/municipalViews.json'
+      - 'qa/parkViews.json'
+      - 'qa/platformViews.json'
+      - 'qa/playViews.json'
+      - 'qa/prospectViews.json'
+      - 'qa/quarterViews.json'
+      - 'qa/revealViews.json'
+      - 'qa/shoreViews.json'
+      - 'qa/sobornyiViews.json'
+      - 'qa/stalevarivCafeViews.json'
+      - 'qa/wingViews.json'
   pull_request:
     branches: [main]
   workflow_dispatch:
