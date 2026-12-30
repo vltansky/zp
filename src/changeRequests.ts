@@ -137,12 +137,12 @@ const transient=(sink:Sink,status:number)=>status===0||status===408||status===42
 
 // No destination or no network: keep the request on this device for a later send.
 // A rejected request stays in the form so the player can change it.
-export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefined,send:Send):Promise<Result>{
+export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefined,send:Send,requirePicture=false):Promise<Result>{
   const queue=()=>{
     const list=outbox(store)
     if(write(store,keys.outbox,[...list,body].slice(-50)))return {state:'queued'} as const
     // A full device keeps the words and the voice before the picture.
-    if(body.screenshot){
+    if(body.screenshot&&!requirePicture){
       const {screenshot:_,...bare}=body
       if(write(store,keys.outbox,[...list,bare].slice(-50)))return {state:'queued'} as const
     }
@@ -188,6 +188,7 @@ export function requestKey(e:Key,s:Scene):'open'|'close'|'submit'|'swallow'|'pas
       // A held Enter from the game does not send; Shift+Enter is a new line in the text.
       if(e.repeat)return 'swallow'
       const target=e.target as {matches?:(q:string)=>boolean}|null
+      if(target?.matches?.('.pickPhoto,.unphoto,.unshot'))return 'swallow'
       return e.shiftKey&&target?.matches?.('textarea')?'swallow':'submit'
     }
     // Tab walks the panel's buttons. Every other key, I included, types or stays out of the game.

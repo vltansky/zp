@@ -542,6 +542,10 @@ a{color:var(--accent)}
 #changeRequest .count{position:absolute;right:10px;bottom:8px;color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums;pointer-events:none}
 #changeRequest .chips{display:flex;flex-wrap:wrap;gap:6px}
 #changeRequest .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:0 4px 0 9px;border-radius:15px;background:oklch(1 0 0/.07);font-size:.78rem;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeRequest .pickPhoto{padding:0 10px;border:1px dashed var(--accent);color:var(--accent)}
+#changeRequest .pickPhoto span{color:var(--muted)}
+.touchUi #changeRequest .pickPhoto span{display:none}
+#changeRequest.dragging{outline:2px dashed var(--accent);outline-offset:-5px}
 #changeRequest .chip.spot,#changeRequest .textChip{display:block;padding:0 10px;line-height:30px;min-width:0;flex:0 1 auto}
 #changeRequest .textChip{font-style:italic;color:var(--muted)}
 #changeRequest .chip svg{flex:none;width:14px;height:14px}
@@ -563,8 +567,8 @@ a{color:var(--accent)}
 #changeRequest .send{color:var(--bg);background:var(--accent);font-weight:600}
 #changeRequest.busy .send{opacity:.6}
 /* Typing on a phone: the keyboard takes half the screen, so the extras step aside for the field and Send. */
-.touchUi #changeRequest:has(textarea:focus) :is(.more,.chips){display:none}
 @media(max-height:600px){
+  .touchUi #changeRequest:has(textarea:focus) :is(.more,.chips){display:none}
   #changeRequest form{gap:8px;padding:10px 14px 12px}
   #changeRequest .take{padding:9px 10px}
   #changeRequest .rec{width:48px;height:48px}

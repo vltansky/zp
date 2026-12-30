@@ -6,7 +6,7 @@ import {revision} from './cityWire.ts'
 import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
 import {requestFlow} from './requestFlow.ts'
-import {fitShot,grabFrame,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
+import {fitShot,grabFrame,readPhoto,withPhoto,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
 import {clock,dataUrl,maxAudioSec,recorderEnv,type RecState,voiceRecorder} from './voiceRecorder.ts'
 
 type Mode='voice'|'text'
@@ -42,10 +42,13 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="${tr('Опис змін')}"
       placeholder="${tr('Будинок, вивіска, магазин, баг. Що саме, де, як виглядало')}"></textarea><span class="count" hidden></span></div>
     <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>${tr('Кадр')}</span><button type="button" class="x unshot" aria-label="${tr('Не додавати кадр')}">${cross}</button></span>
+    <input type="file" accept="image/*" hidden>
+    <button type="button" class="chip pickPhoto">+ ${tr('Додати фото')}<span>${tr('або перетягніть сюди')}</span></button>
+    <span class="chip photoChip" hidden><img alt="">${tr('Фото')}<button type="button" class="x unphoto" aria-label="${tr('Видалити фото')}">${cross}</button></span>
     <span class="chip spot" title="${tr('Місце додається автоматично')}"></span>
     <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="${tr('Видалити голосове')}">${cross}</button></span>
     <button type="button" class="chip textChip" hidden></button></div>
-    <p class="public" id="changeAbout"><b>${tr('Запит буде публічним.')}</b> ${tr('Запис, текст, кадр і місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')}</p>
+    <p class="public" id="changeAbout"><b>${tr('Запит буде публічним.')}</b> ${tr('Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')}</p>
     <details class="more"><summary>${tr('Що ще додається?')}</summary><ul><li>${tr('Напрямок погляду, пішки чи авто, версія гри.')}</li>
     <li>${tr('Дані браузера бачимо тільки ми, вони не публікуються.')}</li><li>${tr('Без зв’язку запит чекає на пристрої й надішлеться пізніше.')}</li></ul></details>
     <output role="status"></output>
@@ -156,14 +159,17 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     // Without dictation the speech language is found at transcription; this is the interface language.
     const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{userAgent:navigator.userAgent,clientVersion:revision,audio})
     // The picture shrinks to the room the voice note and the text leave.
-    const shot=encode
-    return submit(sink,shot?attachShot(body,room=>fitShot(shot,room)):body,store,fetch.bind(window))
+    const shot=photo?shotEncoder(withPhoto(photo,encode?surface:undefined),scratch):encode
+    // The relay also limits the decoded image to 100 KB.
+    const outgoing=shot?attachShot(body,room=>fitShot(shot,sink?.kind==='relay'?Math.min(room,133_350):room)):body
+    if(photo&&!outgoing.screenshot)return {state:'failed',message:tr('Знімок завеликий')}
+    return submit(sink,outgoing,store,fetch.bind(window),!!photo)
   },{
     text:()=>text.value,
     method:()=>method,
     manual:()=>setMode('text',false),
     say,
-    busy(on){send.disabled=on;dlg.classList.toggle('busy',on);if(on)retry.hidden=true},
+    busy(on){send.disabled=pick.disabled=on;dlg.classList.toggle('busy',on);if(on)retry.hidden=true},
     failed(message){telemetry?.fault('request');say(message,'error');retry.hidden=false},
     sent(result){
       telemetry?.used('request',result.state==='sent'?'sent':'queued')
@@ -177,7 +183,48 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   $('.drop').onclick=()=>{hideClip();recorder.discard();showClip();rec.focus()}
   $('.again').onclick=()=>{recorder.discard();record()}
   $('.unclip').onclick=()=>{hideClip();recorder.discard();showClip();focusText()}
-  $('.unshot').onclick=()=>{forget();if(mode==='text')focusText();else take.focus()}
+  const file=$<HTMLInputElement>('input[type=file]'),pick=$<HTMLButtonElement>('.pickPhoto')
+  const photoChip=$('.photoChip'),preview=$<HTMLImageElement>('.photoChip img')
+  let photo:HTMLCanvasElement|undefined,loading:File|undefined
+  function clearPhoto(){
+    loading=photo=undefined
+    preview.removeAttribute('src')
+    photoChip.hidden=true
+    pick.hidden=send.disabled=pick.disabled=false
+    dlg.classList.remove('dragging')
+  }
+  async function attach(files:FileList){
+    if(!dlg.open||flow.sending||loading||!files.length)return
+    if(files.length!==1){say(tr('Виберіть одне фото'),'error');return}
+    const selected=loading=files[0]
+    send.disabled=pick.disabled=true
+    try{
+      const result=await readPhoto(selected)
+      if(loading!==selected)return
+      preview.src=result.toDataURL('image/jpeg',shotQuality)
+      photo=result
+      pick.hidden=true
+      photoChip.hidden=false
+      say('')
+    }catch{if(loading===selected)say(tr('Некоректний знімок'),'error')}
+    finally{if(loading===selected){loading=undefined;send.disabled=pick.disabled=false}}
+  }
+  pick.onclick=()=>file.click()
+  file.onchange=()=>{if(file.files)void attach(file.files);file.value=''}
+  dlg.ondragover=e=>{
+    if(!e.dataTransfer?.types.includes('Files'))return
+    e.preventDefault()
+    dlg.classList.add('dragging')
+  }
+  dlg.ondragleave=e=>{if(!dlg.contains(e.relatedTarget as Node|null))dlg.classList.remove('dragging')}
+  dlg.ondrop=e=>{
+    dlg.classList.remove('dragging')
+    if(!e.dataTransfer?.files.length)return
+    e.preventDefault()
+    void attach(e.dataTransfer.files)
+  }
+  $('.unphoto').onclick=()=>{if(!flow.sending){clearPhoto();pick.focus()}}
+  $('.unshot').onclick=()=>{if(flow.sending)return;forget();if(mode==='text')focusText();else take.focus()}
   textChip.onclick=()=>setMode('text')
   text.oninput=()=>{method=mergeMethod(method,'text');keep();counter()}
   function place(){
@@ -238,6 +285,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     keep()
     hideClip()
     forget()
+    clearPhoto()
     dlg.close()
     // A field left focused in the closed form would swallow the game's keys.
     if(dlg.contains(document.activeElement))(document.activeElement as HTMLElement).blur()
@@ -256,7 +304,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
       if(sent)ui.toast(tr('Надіслано збережених запитів: ')+sent)
     }).finally(()=>{flushing=undefined})
   }
-  const go=()=>flow.sending?undefined:flow.submit()
+  const go=()=>loading||flow.sending?undefined:flow.submit()
   dlg.querySelector('form')!.onsubmit=e=>{e.preventDefault();void go()}
   retry.onclick=()=>void go()
   // Capture precedes the game's shortcuts, the chat and the menus.

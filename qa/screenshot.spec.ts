@@ -112,6 +112,7 @@ test('offline requests queue with their picture, or without it when the device i
   const roomy=quota(1e6)
   assert.deepEqual(await submit(relay,body,roomy,offline),{state:'queued'})
   assert.ok((JSON.parse(roomy.data.get('zp-change-outbox')!) as Payload[])[0].screenshot)
+  assert.equal((await submit(relay,body,quota(2000),offline,true)).state,'failed','keep an explicit photo in the form for retry')
   const tight=quota(2000)
   assert.deepEqual(await submit(relay,body,tight,offline),{state:'queued'})
   const [kept]=JSON.parse(tight.data.get('zp-change-outbox')!) as Payload[]

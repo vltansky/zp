@@ -79,3 +79,32 @@ export function fitShot(encode:(scale:number,quality:number)=>Shot|undefined,roo
     if(shot&&shot.dataUrl.length<=room)return shot
   }
 }
+
+// Decode locally and redraw only the pixels, leaving filenames and camera metadata behind.
+export async function readPhoto(file:File){
+  if(!file.type.startsWith('image/'))throw Error('Expected an image')
+  const image=await createImageBitmap(file)
+  try{
+    const canvas=document.createElement('canvas')
+    const scale=Math.min(1,shotWidth/Math.max(image.width,image.height))
+    canvas.width=Math.max(1,Math.round(image.width*scale))
+    canvas.height=Math.max(1,Math.round(image.height*scale))
+    const ctx=canvas.getContext('2d')!
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(image,0,0,canvas.width,canvas.height)
+    return canvas
+  }finally{image.close()}
+}
+
+// Both destinations have a single image field. Keep the view above the player's photo.
+export function withPhoto(photo:HTMLCanvasElement,frame?:HTMLCanvasElement){
+  if(!frame)return photo
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.max(frame.width,photo.width)
+  canvas.height=frame.height+photo.height
+  const ctx=canvas.getContext('2d')!
+  ctx.drawImage(frame,Math.floor((canvas.width-frame.width)/2),0)
+  ctx.drawImage(photo,Math.floor((canvas.width-photo.width)/2),frame.height)
+  return canvas
+}
