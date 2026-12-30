@@ -156,6 +156,25 @@ ADDRESS_NAMES = {
 }
 
 
+def school_landmarks(marks, addresses):
+    # The extract uses №46 both for its POI and for the campus of №36.
+    # Keep the current names searchable at the right 2016 sites, including
+    # when the interior rows come from a kept index (docs/places/zavodskyi-schools.md).
+    for mark in marks:
+        if mark[5] == "n4878818124":
+            mark[0] = "Запорізька гімназія №46"
+            mark[4] = ["Ліцей №46", "Школа №46", "Гимназия 46", "Gymnasium 46", "Запорізький академічний ліцей №46",
+                       "Запорожский академический лицей №46", "Zaporizhzhia Academic Lyceum No. 46",
+                       "Запорізький академічний ліцей №46 Запорізької Міської Ради"]
+        elif mark[5] == "w1195035879":
+            mark[0] = "Запорізька загальноосвітня школа №36"
+            mark[4] = ["Школа №36", "ЗОШ №36", "Запорізька гімназія №36", "Запорожская гимназия №36",
+                       "Zaporizhzhia Gymnasium No. 36"]
+            # The campus centroid falls in the yard. Face the classroom block.
+            mark[2:4] = next((a[2:4] for a in addresses if a[4] == "w1195063276"), mark[2:4])
+    return sorted(marks, key=lambda m: (m[0], m[5]))
+
+
 def localize(index, city):
     streets = index["streets"]
     # These two outlying rows have no Ukrainian run nearby. In particular,
@@ -210,6 +229,7 @@ def localize(index, city):
     index["landmarks"] = [[names.get(r[0], r[0]), *r[1:]] for r in index["landmarks"] if names.get(r[0], r[0])]
     index["streets"] = kept
     index["addresses"] = sorted(rows.values(), key=lambda r: (r[0], number_key(r[1])))
+    index["landmarks"] = school_landmarks(index["landmarks"], index["addresses"])
     return index
 
 
@@ -468,7 +488,7 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
     sources = [("old", r) for r in old["crossings"]] + [("new", r) for r in new["crossings"] if fresh(r[2], r[3])]
     crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
     marks = extend_rows("landmarks", lambda r: (r[5], r[0]))
-    landmarks = sorted((r for _, r in marks), key=lambda m: (m[0], m[5]))
+    landmarks = school_landmarks([r for _, r in marks], addresses)
     return {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
 
 

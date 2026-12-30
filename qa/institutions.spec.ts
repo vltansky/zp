@@ -30,6 +30,17 @@ const segment=([x,z]:Point,a:Point,b:Point)=>{
 }
 const onRing=(p:Point,ring:Point[])=>ring.some((a,k)=>segment(p,a,ring[(k+1)%ring.length])<.02)
 
+test('school numbers on Zavodskyi plaques follow the campus and POI, not the street number',()=>{
+  assert.equal(city.campuses!.find(c=>c.id==='w1195035879')?.name,'Запорізька загальноосвітня школа №36')
+  for(const [way,number,street] of [[311086256,46,'29'],[1195063276,36,'12']] as const){
+    const b=byId.get(way)!
+    assert.equal(b.number,street)
+    const plan=institutions.get(b)!
+    assert.equal(plan.kind,'school')
+    assert.ok(plaque(plan).join(' ').includes('№'+number))
+  }
+})
+
 test('city.json keeps campus grounds and building purpose tags', () => {
   const campuses=city.campuses!
   // Five reviewed roof outlines are building volumes in the current slice.

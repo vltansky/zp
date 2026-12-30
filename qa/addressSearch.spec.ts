@@ -36,6 +36,21 @@ test('Ukrainian, Russian and Latin spellings fold to one key',()=>{
   assert.equal(fold('Вʼячеслава'),fold('Вячеслава'))
 })
 
+test('Zavodskyi schools use separate buildings for period names and modern aliases',()=>{
+  for(const [id,name,queries] of [
+    [311086256,'Запорізька гімназія №46',['Школа №46','Гімназія 46','Ліцей №46','Zaporizhzhia Academic Lyceum No. 46']],
+    [1195063276,'Запорізька загальноосвітня школа №36',['Школа 36','ЗОШ №36','Запорізька гімназія №36']],
+  ] as const){
+    const block=city.buildings.find(b=>b.id===id)!
+    for(const q of queries){
+      const hit=top(q)
+      assert.equal(hit.label,name,q)
+      assert.ok(inside(...hit.p,block.p),q)
+    }
+  }
+  assert.equal(top('вул. Шкільна 46').label,'вулиця Шкільна, 46')
+})
+
 test('street type prefixes are stripped and remembered',()=>{
   for(const [q,kind] of [['пр. Соборний','avenue'],['просп. Соборний','avenue'],['проспект Соборний','avenue'],['пр-т Соборний','avenue'],
     ['вул. Сталеварів','street'],['ул. Сталеваров','street'],['улица Сталеваров','street'],['бул. Шевченка','boulevard'],

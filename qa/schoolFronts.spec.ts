@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {isSchool,schools} from '../src/schoolSites.ts'
+import {civicLabels,isSchool,schools} from '../src/schoolSites.ts'
 import type {City} from '../src/types.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import {surveyCity} from './surveyCity.ts'
@@ -23,7 +23,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
     import {schools} from './src/schoolSites.ts'
     import {buildBuildings} from './src/buildings.ts'
     export function sample(blocks){
-      const violations=[],gable=[]
+      const violations=[],gable=[],signs=[]
       const poly=Face.prototype.poly
       const original=Face.prototype.text
       try{
@@ -35,6 +35,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
           let count=0
           Face.prototype.text=function(label){
             if(!String(label).startsWith('ШКОЛА №'))return
+            if(block.id===311086256||block.id===1195063276)signs.push([block.id,lod,label])
             const number=schools.get(block.id)
             if(!number||label!=='ШКОЛА №'+number||lod===2||++count>1)violations.push([block.id,lod,label])
           }
@@ -42,18 +43,24 @@ test('a school number on the map must not stamp a green shop fascia on every lon
           group.traverse(o=>o.geometry?.dispose())
         }
       }finally{Face.prototype.text=original;Face.prototype.poly=poly}
-      return {violations,height:Math.max(...gable)-Math.min(...gable)}
+      return {violations,signs,height:Math.max(...gable)-Math.min(...gable)}
     }`
   const {sample}=await importSource(source)
   const blocks=city.buildings.filter(isSchool)
   // Keep later identifications separate so they cannot mask a missing original wing.
-  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211).length,120)
+  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211&&b.id!==311086256).length,120)
   assert.deepEqual(blocks.filter(b=>b.id===164367211).map(b=>b.type),['yes'])
   assert.equal(schools.has(164367211),false)
   assert.deepEqual(blocks.filter(b=>b.id===354840752).map(b=>b.name),['Школа №3'])
   assert.equal(blocks.filter(b=>b.id===378530127).length,1)
   assert.equal(schools.get(378530127),70)
-  const {violations,height}=sample(blocks)
+  const {violations,height,signs}=sample(blocks)
+  const labels=civicLabels(city)
+  for(const [id,n] of [[311086256,46],[1195063276,36]]){
+    assert.equal(schools.get(id),n)
+    assert.equal(labels.filter(([,label])=>label==='№'+n).length,1)
+    assert.deepEqual(signs.filter(([way]:number[])=>way===id),[[id,0,'ШКОЛА №'+n],[id,1,'ШКОЛА №'+n]])
+  }
   assert.deepEqual(violations,[])
   assert.ok(height>.3&&height<.8,'school 23 gable below classroom windows, measured '+height)
 })

@@ -154,6 +154,8 @@ for place in PLACES:
 BUILDING_IDS = {
     138150860: "apartments",
     47497166: "school",
+    # The school POI n4878818124 and address 29 lie inside this block.
+    311086256: "school",
     475839945: "university",
     5674898: "college",
     5674899: "college",
@@ -172,6 +174,7 @@ BUILDING_IDS = {
 
 # Visible roof forms and documented storeys for the recovered footprints.
 BUILDING_FORM = {
+    311086256: dict(number="29", name="Запорізька гімназія №46"),
     60905839: dict(roof="flat"),
     60905885: dict(roof="flat"),
     112577446: dict(levels=2, roof="hipped", name="Дитячий садок №6 «Капітошка»"),
@@ -339,6 +342,11 @@ CAMPUS = (
 )
 # Purpose tags copied onto buildings. --purpose refreshes only these and campuses.
 PURPOSE = ("amenity", "tourism", "startDate", "roofLevels")
+
+
+# The 2015–16 schools at Bylkina 12 and Pavlokichkaska 29 are distinct.
+# See docs/places/zavodskyi-schools.md.
+CAMPUS_NAMES = {"w1195035879": "Запорізька загальноосвітня школа №36"}
 
 
 def campus_type(t):
@@ -646,7 +654,8 @@ def process(path):
                 if site:
                     ref = ("w" if o.from_way() else "r") + str(oid)
                     for g in clipped(poly, 0.25):
-                        campuses.append(dict(id=ref, type=site, p=points(g.exterior), **optional(name=t.get("name"))))
+                        name = CAMPUS_NAMES.get(ref, t.get("name"))
+                        campuses.append(dict(id=ref, type=site, p=points(g.exterior), **optional(name=name)))
                 if k:
                     area(poly, k, oid)
                 elif t.get("amenity") == "fountain" and REGION.contains(poly.centroid):

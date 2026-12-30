@@ -76,7 +76,9 @@ const known=(key:Key):Known=>({...key,ids:key.tokens.map(numbered)})
 export function nameKey(name:string):Key{
   let kind:string|undefined
   const tokens:string[]=[]
-  for(const t of fold(expand(name)).split(' ')){
+  // parseQuery separates № from its digits. Do the same before NFKD
+  // turns a joined number such as №46 into the token “no46”.
+  for(const t of fold(expand(name).replace(/№/g,' ')).split(' ')){
     if(!t||filler.has(t)||t.length===1&&!/\d/.test(t))continue
     const k=typeOf.get(t)
     if(k){kind??=k;continue}
