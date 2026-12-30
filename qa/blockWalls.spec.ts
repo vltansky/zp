@@ -58,3 +58,12 @@ test('painted ground floors sit on street walls of bare brick blocks, never on t
 test('Peremohy 49 and 55 are painted panels, not brick',()=>{
   for(const id of [122371491,47497174])assert.equal(buildingStyle(buildings.find(b=>b.id===id)!).block,'panel')
 })
+
+test('the high-rise rows around Rubana use panels unless a wall is documented',()=>{
+  const rows=buildings.filter(b=>b.type==='apartments'&&(b.levels===9||b.levels===10)&&!b.material&&!b.colour&&
+    b.p.every(([x,z])=>x>=-7700&&x<=-6300&&z>=1000&&z<=2400))
+  assert.ok(rows.length>=45)
+  assert.deepEqual(rows.filter(b=>buildingStyle(b).block!=='panel').map(b=>b.id),[])
+  const rubana=rows.find(b=>b.id===50884847)!
+  assert.equal(buildingStyle({...rubana,material:'brick'}).brick,true)
+})

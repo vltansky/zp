@@ -104,9 +104,14 @@ function centralBlock(b:Building,type:string,levels:number){
   const [x,z]=b.p[0]
   return Math.hypot(x-seenCenter.x,z-seenCenter.z)<seenCenter.reach
 }
-function blockWall(id:number,levels:number,central:boolean,plain=false):BlockWall|undefined{
+function blockWall(building:Building,levels:number,central:boolean,plain=false):BlockWall|undefined{
+  const {id}=building
   const known=photographedWall.get(id)
   if(known)return known
+  // Series 96 is common in Baburka 15–18. Only infer the untagged 9/10-storey
+  // rows around Rubana; mapped finishes and surveyed walls win (docs/block-walls.md).
+  if((building.levels===9||building.levels===10)&&building.type==='apartments'&&building.p.length&&
+    building.p.every(([x,z])=>x>=-7700&&x<=-6300&&z>=1000&&z<=2400))return 'panel'
   const draw=hash(id+56)
   // Fourteen of the fifteen that trees leave visible are bare brick.
   if(plain||central&&levels<5)return draw<.93?'brick':'render'
@@ -180,7 +185,7 @@ export function buildingStyle(building:Building){
   // Fitted paint keeps its own wall unless a photograph names it: a corner in places/ may add only a tone.
   // Everything else follows the 2016 count.
   const block=profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
-    avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(id,levels,central,central&&type==='yes')
+    avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(building,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
   const centre=centres.get(id)
