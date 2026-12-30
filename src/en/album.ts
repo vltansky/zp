@@ -98,4 +98,12 @@ export default {
   'У Reels вставте URL через «Додати посилання», якщо ця функція доступна.':'In Reels, paste the URL under Add link if it’s available.',
   'Готуємо відео…':'Preparing video…',
   'Не вдалося підготувати відео для Reels':'Could not prepare the Reel video',
+  'Копіювати підпис':'Copy caption',
+  'Відкрити Instagram':'Open Instagram',
+  'Мій кадр із гри «Запоріжжя»':'My shot from the game Zaporizhzhia',
+  'Підпис скопійовано':'Caption copied',
+  'Натисніть «Поділитися» й виберіть Instagram.':'Tap Share and choose Instagram.',
+  'Збережіть файл і виберіть його в Instagram.':'Save the file and select it in Instagram.',
+  'Перенесіть завантажене фото на телефон і додайте його в історію Instagram.':'Send the downloaded photo to your phone and add it to your Instagram Story.',
+  'В Instagram натисніть «Створити» → «Допис» і виберіть завантажений файл.':'In Instagram, choose Create → Post and select the downloaded file.',
 } as Readonly<Record<string,string>>

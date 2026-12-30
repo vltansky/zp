@@ -123,13 +123,20 @@ export class PhotoGallery{
       <footer hidden>
         <button data-share hidden><i>${icon('share')}</i>${tr('Поділитися')}</button>
         <button data-telegram><i>${glyph('M2.5 11.2 20.6 4c1-.4 1.6.1 1.3 1.5l-3.1 14c-.2 1-1 1.3-1.9.7l-6.2-4.6c-.7-.5-.6-.9-.1-1.4l7-6.6c.4-.4.1-.6-.4-.3L8.3 13c-.5.4-1.1.5-1.8.3l-4-1.2c-.9-.3-.8-.6 0-.9Z')}</i>Telegram</button>
-        <button data-story aria-pressed="false"><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.3 6.8h.1')}</i><span>Instagram Story</span></button>
+        <button data-post><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.3 6.8h.1')}</i><span>Instagram Post</span></button>
+        <button data-story aria-pressed="false"><i>${glyph('M7 3.5A9.5 9.5 0 1 1 3.5 17M2.5 12v-.2M3.6 7.5l.1-.1M8 12h8m-4-4v8')}</i><span>Instagram Story</span></button>
         <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM3 9h18M7 3l4 6m2-6 4 6M10 12l5 3-5 3z')}</i><span>Instagram Reel</span></button>
         <button data-copy-link><i>${glyph('M9 15l6-6M7 12l-2 2a4 4 0 0 0 5.7 5.7l2-2M17 12l2-2a4 4 0 0 0-5.7-5.7l-2 2')}</i><span>${tr('Копіювати посилання')}</span></button>
       </footer>
       <section data-telegram-help hidden role="status">
         <span></span>
         <a href="https://web.telegram.org/" target="_blank" rel="noopener noreferrer">${tr('Відкрити Telegram Web')} ↗</a>
+      </section>
+      <section data-instagram-help hidden>
+        <p></p>
+        <button data-caption>${tr('Копіювати підпис')}</button>
+        <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">${tr('Відкрити Instagram')} ↗</a>
+        <textarea hidden readonly aria-label="${tr('Копіювати підпис')}"></textarea>
       </section>
       <section data-link-box hidden>
         <div><strong data-label></strong><p data-link-help></p></div>
@@ -145,6 +152,21 @@ export class PhotoGallery{
     this.get<HTMLButtonElement>('[data-original]').onclick=()=>{
       const photo=this.list[this.index]
       downloadPhoto(photo.blob,'Zaporizhzhia-'+photo.date+'.png')
+    }
+    this.get<HTMLButtonElement>('[data-post]').onclick=()=>{
+      this.exporting?.abort()
+      this.media=undefined
+      this.setPreview(this.original)
+      this.exportControls()
+      if(this.original)this.instagram(this.original)
+    }
+    this.get<HTMLButtonElement>('[data-caption]').onclick=async()=>{
+      const input=this.get<HTMLTextAreaElement>('[data-instagram-help] textarea')
+      input.value=tr('Мій кадр із гри «Запоріжжя»')+'\n'+this.link()
+      try{
+        await navigator.clipboard.writeText(input.value)
+        this.get('[data-caption]').textContent=tr('Підпис скопійовано')
+      }catch{input.hidden=false;input.focus();input.select()}
     }
     this.get<HTMLButtonElement>('[data-story]').onclick=()=>void this.toggleExport('story')
     this.get<HTMLButtonElement>('[data-reel]').onclick=()=>void this.toggleExport('reel')
@@ -207,6 +229,7 @@ export class PhotoGallery{
 
   private setPreview(blob?:Blob){
     this.get('[data-telegram-help]').hidden=true
+    this.get('[data-instagram-help]').hidden=true
     const image=this.get<HTMLImageElement>('img')
     const video=this.get<HTMLVideoElement>('video')
     image.removeAttribute('src')
@@ -224,7 +247,28 @@ export class PhotoGallery{
     return this.published||gameUrl+(photo?.view?viewPath(photo.view,photo.winter):'')
   }
 
+  private instagram(file:File){
+    const help=this.get('[data-instagram-help]')
+    const touch=document.body.classList.contains('touchUi')
+    const canShare=!this.get('[data-share]').hidden
+    this.status('')
+    this.get('[data-caption]').textContent=tr('Копіювати підпис')
+    this.get('[data-instagram-help] textarea').hidden=true
+    this.get('[data-instagram-help] a').hidden=touch
+    this.get('[data-instagram-help] p').textContent=touch
+      ?canShare?tr('Натисніть «Поділитися» й виберіть Instagram.'):tr('Збережіть файл і виберіть його в Instagram.')
+      :file.type==='image/jpeg'
+        ?tr('Перенесіть завантажене фото на телефон і додайте його в історію Instagram.')
+        :tr('В Instagram натисніть «Створити» → «Допис» і виберіть завантажений файл.')
+    help.hidden=false
+    help.scrollIntoView({block:'nearest'})
+    if(!touch)downloadPhoto(file,file.name)
+    // Recording a Reel can outlast the gesture. Share stays available for a fresh tap.
+    else if(canShare&&navigator.userActivation?.isActive!==false)this.share()
+  }
+
   private async telegram(){
+    this.get('[data-instagram-help]').hidden=true
     const file=this.media??this.original
     if(!file)return
     const touch=document.body.classList.contains('touchUi')
@@ -358,8 +402,7 @@ export class PhotoGallery{
       this.media=media
       this.setPreview(media)
       this.exportControls()
-      this.status('')
-      if(navigator.userActivation?.isActive)this.share()
+      this.instagram(media)
     }catch{
       if(!job.signal.aborted&&this.dialog.open)this.status(reel
         ?tr('Не вдалося підготувати відео для Reels')

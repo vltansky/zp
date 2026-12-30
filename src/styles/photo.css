@@ -37,10 +37,15 @@
 #photoGallery footer svg{width:26px;height:26px}
 #photoGallery [data-share] i{color:#211604;background:var(--accent)}
 #photoGallery [data-telegram] i{background:linear-gradient(#30b8f1,#168bd3)}
+#photoGallery [data-instagram-help]{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px var(--inset);grid-column:1/-1;background:#ed518414;font-size:.9rem}
+#photoGallery [data-instagram-help] p{flex:1 1 260px}
+#photoGallery [data-instagram-help] a{color:#ffaacb;font-weight:600;padding:8px 0}
+#photoGallery [data-caption]{background:#ffffff12;border-radius:10px;padding:6px 12px;font-weight:600}
+#photoGallery textarea{flex-basis:100%;min-width:0;padding:8px;border-radius:8px;background:var(--bg);color:var(--ink)}
 #photoGallery [data-telegram-help]{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;grid-column:1/-1;padding:12px var(--inset);font-size:.92rem;background:#169bd51c}
 #photoGallery [data-telegram-help] a{color:#79d4ff;font-weight:600;padding:6px 0}
 #photoGallery [data-telegram] svg{fill:currentColor;stroke:none}
-#photoGallery :is([data-story],[data-reel]) i{background:radial-gradient(circle at 15% 100%,#ffce52,#ff4932 35%,#d81883 61%,#6545ef 96%);border-radius:15px}
+#photoGallery :is([data-post],[data-story],[data-reel]) i{background:radial-gradient(circle at 15% 100%,#ffce52,#ff4932 35%,#d81883 61%,#6545ef 96%);border-radius:15px}
 #photoGallery [aria-pressed=true] i{outline:2px solid white;outline-offset:3px}
 #photoGallery [data-link-box]{padding:14px var(--inset);background:#ffffff08;justify-content:space-between;gap:10px;flex-wrap:wrap}
 #photoGallery [data-link-box] div{flex:1 1 220px;font-size:.93rem}
@@ -54,7 +59,8 @@
   #photoGallery h2{gap:6px;font-size:1rem}
   #photoGallery :is(img,video){max-height:min(44dvh,114vw)}
   #photoGallery figcaption{font-size:.78rem}
-  #photoGallery footer{padding:12px 5px;gap:0}
+  #photoGallery footer{padding:8px 5px;gap:0;flex-wrap:wrap}
+  #photoGallery footer:has([data-share]:not([hidden])):has([data-reel]:not([hidden])) button{flex-basis:33.33%}
   #photoGallery footer button{font-size:clamp(10px,2.85vw,13px);overflow-wrap:anywhere}
   #photoGallery footer i{width:42px;height:42px}
   #photoGallery [data-publish]{width:100%}
