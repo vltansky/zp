@@ -1261,6 +1261,7 @@ export default {
   'Це спільне місто: інші гравці з’являться тут самі.':'This is a shared city: other players will appear here by themselves.',
   'Цей гелікоптер щойно взяв':'This helicopter was just taken by',
   'Зачекайте й повторіть':'Wait a little and try again',
+  'Повідомлення заблоковано. Змініть текст і спробуйте ще раз.':'Message blocked. Edit it and try again.',
   'пропонує маршрут · відкрийте мапу':'suggests a route · open the map',
   'Збережено режим соло. «У місто» повертає до спільного міста.':'Solo mode kept. “Join the city” takes you back to the shared city.',
   // newRelease.ts

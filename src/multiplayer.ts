@@ -8,6 +8,7 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {Vector3} from 'three'
 import {cityChat} from './cityChat.ts'
+import {blockedChat} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
@@ -30,7 +31,7 @@ type Event=
   |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
-  |{type:'reject',id:number}
+  |{type:'reject',id:number,reason?:'moderation'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
   |{type:'poses',list:(Pose&{name:string})[]}
@@ -177,7 +178,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     budget.sent(true)
   }
   const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
+  const moderationNotice=()=>tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
   function send(text:string,retryDraft:boolean){
+    if(blockedChat(text))return chat.finish(moderationNotice())
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish(tr('Немає інших вкладок'))
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
@@ -392,6 +395,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
+      if(event.type==='chat'&&blockedChat(event.text))return
       if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
       if(waiting&&event.id===waiting&&(event.type==='reject'||event.name===self)){
         // Only the matching relay echo confirms a draft. A retry reuses its
@@ -399,7 +403,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         if(event.type==='chat')telemetry?.confirmed()
         clearTimeout(ack)
         waiting=0
-        chat.finish(event.type==='reject'?tr('Зачекайте й повторіть'):'')
+        chat.finish(event.type==='reject'?(event.reason==='moderation'?moderationNotice():tr('Зачекайте й повторіть')):'')
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
