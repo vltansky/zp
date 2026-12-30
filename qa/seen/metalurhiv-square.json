@@ -1,0 +1,12 @@
+{
+ "batch": "metalurhiv-square",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "YDS 9162 https://commons.wikimedia.org/wiki/File:Zaporizhzhya_Lenina_218-11_%28YDS_9162%29.JPG",
+ "rights": "reference only, not stored",
+ "captured": "2014-08",
+ "items": [
+  {"way":114520204,"fact":"levels","value":5,"note":"Четыре жилых ряда над высоким торговым этажом, угловая секция над витриной."},
+  {"way":114520204,"fact":"wall","value":null,"note":"Штукатурка скрывает материал кладки."}
+ ]
+}

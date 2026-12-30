@@ -1,3 +1,4 @@
+import {metalurhivSquare} from './places/scenery/metalurhivSquare.ts'
 import {khmelnytsky,unityHill} from './unityHill.ts'
 import {champion,trio} from './labourGlory.ts'
 import {mourning,winter,voliStone,eternalBowl,grave,register} from './memorialCourts.ts'
@@ -128,26 +129,6 @@ function ladle(s:Site){
   }
 }
 
-function industry(s:Site){
-  const panels=[0xa4a8a8,0x858983,0x686c6d,0xb4af9d,0x858f97]
-  s.put(0,.57,0,2.09,.49,2.09,black)
-  s.put(0,.88,0,1.82,.16,1.82,granite)
-  const cone=new T.CylinderGeometry(.028,1.055,7.08,4,1,false,Math.PI/4)
-  s.put(0,4.47,0,1,1,1,0x61666a,cone)
-  for(let side=0;side<4;side++){
-    const a=side*Math.PI/2,c=Math.cos(a),d=Math.sin(a)
-    const angle=new T.Quaternion().setFromEuler(new T.Euler(-.102,a,0,'YXZ'))
-    for(let j=0;j<15;j++){
-      const r=.746-.0484*(j+.5),n=j<7?3:j<12?2:1
-      for(let i=0;i<n;i++){
-        const u=r*((2*i+1)/n-1)
-        s.put(u*c+r*d,1.165+j*.47,r*c-u*d,2*(r-.026)/n-.012,.455,.045,
-          panels[(j*3+i*2+side)%panels.length],undefined,undefined,0,angle)
-      }
-    }
-  }
-}
-
 const carving=new T.SphereGeometry(.5,8,6)
 const column=new T.CylinderGeometry(.5,.5,1,8,1,false,Math.PI/8)
 
@@ -255,7 +236,6 @@ function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]|typeof
   s.put(0,-.21,0,w,.78,d,granite)
   s.put(0,.26,0,w*.92,.17,d*.92,black)
   switch(form){
-    case 'industry':return industry(s)
     case 'prince':case 'steel':return statue(s,form==='prince')
     case 'ladle':return ladle(s)
     case 'aviators':return aviators(s)
@@ -321,10 +301,11 @@ export function monumentSites(w:World,site:()=>Site,add:RegisterLandmark){
       court.finish(out)
     })
   }
-  for(const m of monuments)add('monument-'+m.node,[m.p],Math.hypot(m.width,m.depth)+6,group=>{
+  for(const m of monuments)add('monument-'+m.node,[m.p],m.form==='industry'?19:Math.hypot(m.width,m.depth)+6,group=>{
     const s=site()
     s.at(m.p[0],w.ground(...m.p),m.p[1],m.yaw)
-    sculpture(s,m)
+    if(m.form==='industry')metalurhivSquare(s,w)
+    else sculpture(s,m)
     s.finish(group)
   })
 }

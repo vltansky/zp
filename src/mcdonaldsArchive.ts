@@ -16,6 +16,11 @@ function windowBand(f:Face,y:number,lod:number,upper:boolean,band?:ShopBand){
   f.box(x,y+2.78,w,.088,.338,.26,white)
   for(const h of upper?[.98,2.22]:[2.23])f.box(x,y+h,w,.067,.335,.18,white)
   f.box(.01,y,.096,2.82,.347,.27,white)
+  if(lod<2){
+    f.box(x,y+2.64,w,.13,.39,.32,0xadb5b1,true)
+    f.box(x,y-.12,w,.08,.43,.38,bronze,true)
+    f.box(.01,y,.05,2.8,.38,.06,white)
+  }
   if(lod===0)f.panel(.038,y+.05,.013,2.69,.352,0x989a96)
 }
 
@@ -43,6 +48,7 @@ function bay(f:Face,y:number,lod:number,arches:Logo){
     const x=c+side*3.54
     f.box(x,y+3.04,5.06,.15,2.19,2.23,forest,true)
     f.box(x,y+2.88,5.06,.18,2.2,.09,forest)
+    if(lod<2)for(let i=-3;i<=3;i++)f.box(x+i*.7,y+3.18,.045,.063,2.18,1.9,0x416351,true)
     if(!lod)f.text("McDonald's",x,y+2.875,.17,2.21,0xe1d3a6)
     f.box(c+side*1.33,y+.22,.095,2.77,.42,.23,white)
     f.box(c+side*.13,y+.99,.042,.64,.43,.19,white)

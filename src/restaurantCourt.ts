@@ -16,7 +16,7 @@ export const beds=[-1,1].map(side=>[local(side*2.42,4),local(side*7.4,4),local(s
 export const railings:MapDetail[]=beds.map((p,i)=>({
   id:'218a/rail/'+i,kind:'fence',height:.86,fenceType:'railing',p:[p[2],p[3]]
 }))
-export const shrubs:Point[]=[-1,1].flatMap(side=>[4.9,6.58,8.24].flatMap(v=>[3.35,4.88,6.55].map(u=>local(side*u,v))))
+export const shrubs:Point[]=[-1,1].flatMap(side=>[4.9,6.12,7.34,8.56].flatMap(v=>[3.25,4.42,5.59,6.76].map(u=>local(side*u,v))))
 export const post=local(-6.4,9.4)
 
 // Keep the single order lane of the earlier restaurant. The menu and

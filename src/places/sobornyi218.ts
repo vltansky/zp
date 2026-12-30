@@ -5,11 +5,62 @@ import {pavilion218,shopStair} from './entrances/sobornyi218.ts'
 import {Face} from '../masonry.ts'
 import {interiors} from '../retail.ts'
 import {displayGlass} from '../shopGlass.ts'
+import type {Point} from '../types.ts'
 import type {Place} from './place.ts'
 
 // The existing L-shaped footprint wraps the end of no. 218. Only the
 // avenue, Metalurhiv and the short return have street-facing displays.
-export const place:Place={name:'sobornyi-218',buildings:[[pavilion218,{
+export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
+  // The residential wing continues over the storefront. Keep the shop's own
+  // cap, stairs and collision on the ground footprint below.
+  facade:({b,building,y,top:wing,lod,cap})=>{
+    const top=y+21.4
+    const [a,d]=building.p,edge=new Face(a,d,b)
+    const extend=([x,z]:Point):Point=>[x+12.7*edge.v,z-12.7*edge.u]
+    const ring=[extend(d),extend(a),a,d]
+    const wall=0xded6c6,trim=0xeee5ce
+    cap(b,ring,top,0x77736a)
+    for(const [i,start] of ring.entries()){
+      const f=new Face(start,ring[(i+1)%4],b),m=f.length/2
+      if(i===2){
+        f.panel(m,wing-.05,2*m,top-wing+.05,0,wall)
+        continue
+      }
+      f.panel(m,y+1,2*m,top-y-1,0,wall)
+      f.box(m,y+4.82,2*m+.4,.24,.2,.24,trim,true)
+      for(let col=-2;col<=2;col++)f.pane(m+col*m*.39,y+3.45,1.28,1.16,.045,4+col)
+      f.box(m,top-.81,2*m+.56,.4,.28,.32,trim,true)
+      f.box(m,top-.42,2*m+1,.43,.5,.55,wall,true)
+      if(lod<2)for(let x=.32;x<2*m;x+=.55)f.box(x,top-1.04,.23,.25,.22,.24,trim)
+      const rise=(top-y-6.2)/4
+      for(let j=0;j<4;j++){
+        const base=y+5.23+j*rise
+        for(let col=-2;col<=2;col++){
+          const x=m+col*m*.39
+          if(col!==0){
+            f.pane(x,base+.5,1.26,1.85,.045,j+col+3)
+            if(lod<2){
+              f.box(x,base+.43,1.46,.08,.16,.17,trim,true)
+              f.box(x,base+.5,.055,1.85,.073,.05,trim)
+            }
+          }else{
+            const brown=j===1||j===3?0x754f40:0xafa694
+            f.box(x,base,2.82,.18,1.02,1.06,trim,true)
+            f.box(x,base+.18,2.67,.94,.98,1,brown,true)
+            f.pane(x,base+1.12,2.66,rise-1.13,.97,5+j)
+            for(const side of [-1,1])f.box(x+side*1.30,base+1.12,.065,rise-1.12,.97,1,0x737778)
+            for(let k=-2;k<=2;k++)f.box(x+k*.655,base+1.08,.065,rise-1.06,1,.1,brown)
+          }
+        }
+      }
+      if(!i&&lod<2){
+        for(let k=-6;k<=6;k++)f.box(m+k*.46,top,.05,2.74,-.4,.07,0x524f48)
+        for(let k=0;k<=5;k++)f.box(m,top+.42+k*.46,5.57,.048,-.37,.07,0x524f48)
+      }
+    }
+    return false
+  },
+}],[pavilion218,{
   shell:({b,building,ring,y,bottom,lod,cap,elevation})=>{
     const [corner,side,,,,front]=building.p
     const top=y+4.32,frame=0x373638

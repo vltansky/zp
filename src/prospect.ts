@@ -6,7 +6,7 @@ import {stairs} from './entrances.ts'
 import {shopfronts} from './storefronts.ts'
 import {Face,type Batches} from './masonry.ts'
 import {ring as medallion} from './poliakStone.ts'
-import {arch,curve} from './april.ts'
+import {curve} from './april.ts'
 import {opening} from './fittings.ts'
 import type {Building,Elevation,Point} from './types.ts'
 
@@ -24,21 +24,38 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
     for(let j=shop?1:0;j<5;j++){
       const sill=y+1.04+j*3.74
       opening(f,x,sill,1.72,2.16,3+j,!lod)
-      if(i===0&&j>0){
+      if(j===3||j===4&&i===0){
         f.box(x,sill-.27,2.86,.21,.84,.93,cream,true)
         f.box(x,sill+.74,2.86,.084,.84,.15,iron)
         if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.19,sill-.07,.04,.82,.82,.045,iron)
       }
     }
-    opening(f,x,y+19.63,1.72,2.13,i+4,!lod)
-    arch(f,x,y+23.04,2.29,1.91,i+4,lod)
+    if(!i){
+      opening(f,x,y+19.63,1.26,1.98,4,!lod)
+      for(const sign of [-1,1]){
+        const p:[number,number,number]=[m+sign*1.65,y+21.6,.26]
+        f.poly(p,[m,y+22.24,.26],[m,y+22.43,.26],[p[0],y+21.79,.26],cream)
+      }
+    }
+    const spring=y+24.94
+    f.panel(x,y+23.04,2.29,1.91,.08,0x211f21)
+    for(let j=0;j<12;j++){
+      const p=(k:number):[number,number,number]=>[x+1.145*Math.cos(k*Math.PI/12),spring+1.145*Math.sin(k*Math.PI/12),.08]
+      f.poly([x,spring,.08],p(j),p(j+1),[x,spring,.08],0x211f21)
+    }
+    curve(f,x,spring,1.22,.14,.18,cream)
+    for(const sign of [-1,1])f.box(x+sign*1.22,y+23.04,.15,1.93,.18,.21,cream)
   }
   for(const sign of [-1,1]){
     const x=m+sign*(m-.58)
     f.box(x,y,.94,top-y,.23,.27,cream)
     f.box(x,top-.29,.83,1.42,.22,.83,cream,true)
     f.box(x,top+1.13,.45,.72,.07,.46,bronze,true)
-    if(lod<2)for(let j=0;j<31;j++)f.box(x,y+j*.59,.96,.038,.26,.04,0xac8966)
+    if(lod<2)for(let j=0;j<4;j++){
+      const u=x+sign*-j*1.56
+      f.box(u,top+.96,.23,.63,.13,.23,cream,true)
+      f.box(u,top+1.59,.105,j?.43:.92,.07,.12,bronze,true)
+    }
   }
   f.box(m,y+23.89,2*m-1,.091,.23,.09,iron)
   if(lod!==2)for(let x=.76;x<2*m-.72;x+=.2)f.box(x,y+23.04,.038,.87,.21,.054,iron)
@@ -52,25 +69,25 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
   const cx=ring.reduce((s,p)=>s+p[0],0)/ring.length,cz=ring.reduce((s,p)=>s+p[1],0)/ring.length
   const start=Math.atan2(ring[0][1]-cz,ring[0][0]-cx)+Math.PI/8
   const points:Point[]=Array.from({length:8},(_,i)=>[
-    cx+3.35*Math.cos(start-i*Math.PI/4),cz+3.35*Math.sin(start-i*Math.PI/4)])
-  const radius=3.35*Math.cos(Math.PI/8)
+    cx+2.48*Math.cos(start-i*Math.PI/4),cz+2.48*Math.sin(start-i*Math.PI/4)])
+  const radius=2.48*Math.cos(Math.PI/8)
   for(const [i,a] of points.entries()){
     const f=new Face(a,points[(i+1)%8],b),m=f.length/2
-    f.panel(m,top-.14,2*m,5.28,0,0xdbb180)
+    f.panel(m,top-.14,2*m,9.76,0,0xe1d6bf)
     f.box(m,top,2*m+.18,.58,.21,.26,cream,true)
-    f.box(m,top+.86,1.32,2.86,.045,.06,0x483d37)
-    medallion(f,m,top+4.25,.32,.103,.092,cream)
-    for(const sign of [-1,1])f.box(m+sign*1.1,top+.56,.31,4.21,.15,.19,cream,true)
+    f.box(m,top+3.5,.89,3.96,.045,.06,0x483d37)
+    medallion(f,m,top+8.45,.32,.103,.092,cream)
+    for(const sign of [-1,1])f.box(m+sign*.83,top+.56,.24,8.69,.15,.19,cream,true)
     if(lod<2){
-      for(const dx of [-.33,0,.33])f.box(m+dx,top+.86,.05,2.86,.09,.06,bronze)
-      f.box(m,top+3.21,1.34,.07,.1,.07,bronze)
+      for(const dx of [-.33,0,.33])f.box(m+dx,top+3.5,.05,3.96,.09,.06,bronze)
+      f.box(m,top+6.7,1.34,.07,.1,.07,bronze)
     }
-    f.box(m,top+4.76,2*m+.32,.39,.36,.44,cream,true)
-    const peak:[number,number,number]=[m,top+6.24,-radius]
-    f.poly([-.16,top+5.15,.38],[2*m+.16,top+5.15,.38],peak,peak,0x944d39)
+    f.box(m,top+9.24,2*m+.32,.39,.36,.44,cream,true)
+    const peak:[number,number,number]=[m,top+10.52,-radius]
+    f.poly([-.16,top+9.63,.38],[2*m+.16,top+9.63,.38],peak,peak,0x944d39)
     if(!i){
-      f.box(m,top+6,.29,.56,.15-radius,.29,bronze,true)
-      f.box(m,top+6.45,.087,1.51,.044-radius,.087,iron,true)
+      f.box(m,top+10.4,.29,.56,.15-radius,.29,bronze,true)
+      f.box(m,top+10.85,.087,.39,.044-radius,.087,iron,true)
     }
   }
 }
@@ -187,7 +204,7 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
   for(const [i,a] of ring.entries()){
     const end=ring[(i+1)%ring.length],f=new Face(a,end,b),m=f.length/2
     const y=elevation(f.x+m*f.u,f.z+m*f.v)
-    f.panel(m,bottom,2*m,top-bottom,0,id===163553722?0xe6bf8f:0xb9ad97,b.stucco,3,.93)
+    f.panel(m,bottom,2*m,top-bottom,0,id===163553722?0xe1d8c7:0xb9ad97,id===163553722?b.plain:b.stucco,3,.93)
     if(id===163553722){
       const row=shopfronts.get(building)?.get(a)??[]
       tower(f,top-.66-7*3.74,top,lod,row.length>0)

@@ -1,3 +1,4 @@
+import {stele,fittings,squarePoint} from './places/scenery/metalurhivPlan.ts'
 import {excludedMonuments} from './genericMonumentPlan.ts'
 import type {Point} from './types.ts'
 
@@ -23,7 +24,7 @@ const bespokeMonuments:Monument[]=[
   {node:429164405,p:[704.73,-209.84],form:'kombat',yaw:-.65,width:13.5,depth:2.55},
   {node:7445160253,p:[5513.74,4433.99],form:'friendship',yaw:.425,width:7,depth:7},
   {node:8485443748,p:[5488.88,4403.44],form:'nativity',yaw:.68,width:2.15,depth:1.67},
-  {node:1072820627,p:[-465.94,-862.21],form:'industry',yaw:.69,width:2.75,depth:2.75},
+  stele,
   {node:1326448124,p:[577.91,1846.13],form:'prince',yaw:-.32,width:3.8,depth:3.4},
   {node:4471751989,p:[141.38,-1609.36],form:'steel',yaw:-.83,width:3.4,depth:2.8},
   {node:1054380551,p:[19.28,454.73],form:'aviators',yaw:-.68,width:5.3,depth:4.4},
@@ -75,6 +76,10 @@ export const labourBeds=[
 ] as const
 
 export function monumentBarriers(line:(a:Point,b:Point,r:number)=>void){
+  for(const {x,z,r} of fittings){
+    const p=squarePoint(x,z)
+    line(p,p,r)
+  }
   for(const {p:[x,z],yaw,width,depth} of [...monuments,...secondarySites,...labourBeds]){
     const half=(width-depth)/2
     const end=(d:number):Point=>[x+d*Math.cos(yaw),z-d*Math.sin(yaw)]

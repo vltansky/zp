@@ -118,3 +118,12 @@ test('The 2014 Defenders Alley frames occupy the verge and keep the mapped bend 
     }
   }
 })
+
+test('Metalurhiv twin lamps stop vehicles and leave the median crossing open',()=>{
+  for(const sign of [-1,1]){
+    const x=-460.14+sign*2.99,z=-869.35+sign*2.43
+    assert.ok(blocked(x,z,.32))
+    assert.ok(!blocked(x,z+2,.32))
+  }
+  assert.ok(!blocked(-460.14,-869.35,.95))
+})

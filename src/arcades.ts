@@ -142,6 +142,13 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     }
     // Two empty dark frames between the signs are visible above the
     // yellow coach in the 2015 view towards the Baburka platform.
+    if(baburka&&lod<2)for(const u of post){
+      for(const side of [-1,1]){
+        if(Math.abs(u+side*.56)>length/2)continue
+        rod([u,1.99,depth/2],[u+side*.56,eave,depth/2],.042,frameColor)
+        block([u+side*.23,2.34,depth/2],.46,.065,.125,paint)
+      }
+    }
     if(baburka)for(const u of [-2.93,2.93]){
       for(const side of [-1,1]){
         block([u+side*.256,2.827,1.061],.035,.9,.038,0x504e41)

@@ -127,3 +127,18 @@ test('155 flat shop occupies only the Myru wing and leaves its outer pavement cl
     assert.equal(panes,20)
   }
 })
+
+test('218 upper storeys reach the Metalurhiv corner above the recessed shop at every LOD',()=>{
+  const block=city.buildings.find(b=>b.id===114520204)!
+  const [x,z]=city.buildings.find(b=>b.id===1464310031)!.p[0]
+  for(const lod of [0,1,2]){
+    const levels=new Set<number>()
+    buildBuildings([block],()=>0,lod).traverse(m=>{
+      if(!m.isMesh)return
+      const p=m.geometry.attributes.position.array
+      for(let i=0;i<p.length;i+=3)if(Math.hypot(p[i]-x,p[i+2]-z)<10&&p[i+1]>=5)
+        levels.add(Math.floor(p[i+1]/4))
+    })
+    for(const floor of [1,2,3,4])assert.ok(levels.has(floor),`floor ${floor}, LOD ${lod}`)
+  }
+})

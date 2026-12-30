@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 1072820627, "name": "Запоріжжя промислове", "p": [-465.94, -862.21], "status": "drawn", "why": "Рельеф стелы и площадка, docs/places/metalurhiv-square.md"},
+  {"id": 114520204, "name": "Угол Соборного 218", "p": [-397, -892], "status": "drawn", "why": "Жилые этажи над витриной, docs/places/metalurhiv-square.md"},
   {"id": 118587481, "name": "Кровля бульвар Шевченка 10-А", "p": [308, -76], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
   {"id": 113560159, "name": "Кровля корпуса 46", "p": [429, -476], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
   {"id": 116446848, "name": "Кровля корпуса 42", "p": [374, -524], "status": "drawn", "why": "Поворот скатов по снимкам 2017 и 2020 годов. docs/places/peremohy-roofs.md"},
