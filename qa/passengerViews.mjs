@@ -17,14 +17,17 @@ await withBrowser(async browser=>{
     jump({...city.places[0],p:[x,z],target:[x,z-1]},{x,z,yaw:0,pitch:0,fov:45,hour:14})
     return stats.frames
   },[x,z]))
-  const ids=await p.evaluate(id=>{
+  const ids=await p.evaluate(({id,name})=>{
     // Isolate the passengers after the normal population pass. Vehicle
     // interiors can obscure the lens and gravity changes the reference height.
     sim.fleet.group.removeFromParent()
     sim.player.tick=()=>{}
     window.actors=sim.foot.people.filter(w=>w.stop===id&&!w.seated)
+    // The Metalurhiv group covers all four separate hair meshes. An outfit
+    // override selects the articulated rig. Other stops keep the scanned models.
+    if(name==='metal')for(const w of actors)w.garb=3
     return actors.map(w=>w.seed)
-  },id)
+  },{id,name})
   assert.ok(ids.length>=2,name)
   for(const [k,[actor,yaw,d,phase]] of [[0,.18,4.15,.32],[0,-.59,3.4,.69],[0,.45,3.85,.93],[1,-.22,3.9,.5],[1,1,3.7,.36],[0,-.35,17.9,.38],[0,-.35,18.1,.38]].entries()){
     await wait(await p.evaluate(([i,yaw,d,phase])=>{
@@ -43,7 +46,10 @@ await withBrowser(async browser=>{
     })
     assert(!rec.lost)
     const count=predicate=>rec.meshes.filter(([n])=>predicate(n)).reduce((sum,[,n])=>sum+n,0)
-    assert.equal(count(n=>n.endsWith('.body')),count(n=>n.endsWith('short01')||n.startsWith('Hair | ')))
+    const heads=count(n=>n.endsWith('.body'))
+    if(name==='metal')assert.ok(heads>0,'no articulated passengers')
+    else assert.ok(count(n=>n.startsWith('Real | '))>0,'no scanned pedestrians')
+    assert.equal(heads,count(n=>n.endsWith('short01')||n.startsWith('Hair | ')))
     const label=name+'-'+k
     views.push({label,ids,...rec})
     await p.screenshot({path:dir+'/'+label+'.png'})
@@ -52,6 +58,6 @@ await withBrowser(async browser=>{
  }
  await writeFile(dir+'/report.json',JSON.stringify(views))
  const cuts=new Set(views.flatMap(v=>v.meshes.map(([n])=>n)).filter(n=>n.startsWith('Hair | ')))
- assert.equal(cuts.size,4)
+ assert.deepEqual(cuts,new Set(['Hair | bob02','Hair | short03','Hair | short04','Hair | ponytail01']))
  assert.deepEqual(errors,[])
 })
