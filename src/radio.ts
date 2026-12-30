@@ -288,6 +288,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   new MutationObserver(()=>tune()).observe(menu,{attributes:true,attributeFilter:['open']})
   tune()
   return {
+    current:()=>isOn()?tuned||wanted():'',
     next:()=>step(),
     cycle:()=>step(true),
     toggle(){

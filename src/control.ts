@@ -27,6 +27,7 @@ import {gameClock} from './gameClock.ts'
 import {clusters} from './canopy.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
+import {radioWheel} from './radioWheel.ts'
 import * as ownStations from './radioOwn.ts'
 import {crossesIron} from './cabinSound.ts'
 import type {engineSound} from './engineSound.ts'
@@ -1102,6 +1103,11 @@ export class Controls{
     el('chooseMenu').onclick=()=>{resume(false);choose()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle
+    if(this.touch)radioWheel(music,active=>{
+      if(active)this.release()
+      this.paused=active||!!document.querySelector('dialog[open]')
+      this.last=0
+    })
     const time=el<HTMLInputElement>('time'),hour=el<HTMLInputElement>('hour')
     const paint=()=>{
       sky.set()

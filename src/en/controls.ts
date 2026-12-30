@@ -1,4 +1,7 @@
 export default {
+  // radioWheel.ts
+  'Хіт FM':'Hit FM','Хіт UA':'Hit UA','Наше':'Nashe','Люкс':'Lux','Інді':'Indie','Гуляй':'Huliai',
+  'Шовковиця':'Mulberry','За проїзд':'Fare',
   // installGame.ts
   'Відкривайте гру в окремому вікні зі списку програм.':'Launch the game in its own window from your apps.',
   'Більше місця для гри':'More room to play',
