@@ -1,23 +1,41 @@
 import type {Point,Road} from '../../types.ts'
 
-// The paired mapped tracks between the Preobrazhensky and Velychara
-// overpasses share a flat crown. Ease into both existing rail landings.
-function railFill(roads:Road[],base:(x:number,z:number)=>number){
-  const tracks=roads.filter(r=>r.type==='rail'&&(r.id===162780829||r.id===782623325))
-  if(!tracks.length)return base
-  const segments=tracks.flatMap(r=>r.p.slice(1).map(([x,z],i)=>{
+function railSegments(roads:Road[],first:number,second:number){
+  const tracks=roads.filter(r=>r.type==='rail'&&(r.id===first||r.id===second))
+  return tracks.flatMap(r=>r.p.slice(1).map(([x,z],i)=>{
     const [a,b]=r.p[i],u=a-x,v=b-z
     return {x,z,u,v,len2:u*u+v*v}
   }))
+}
+
+function trackDistance(segments:ReturnType<typeof railSegments>,x:number,z:number,limit:number){
+  let d2=limit*limit
+  for(const p of segments){
+    const dx=x-p.x,dz=z-p.z,t=Math.max(0,Math.min(1,(dx*p.u+dz*p.v)/p.len2))
+    d2=Math.min(d2,(dx-p.u*t)**2+(dz-p.v*t)**2)
+  }
+  return Math.sqrt(d2)
+}
+
+// The same double track runs on a bank west of the Velychara overpass
+// and in a cutting between the one-way streets east of it. Both profiles
+// die out before the existing decks. Dimensions estimated in docs/places/velychara.md.
+function railGrade(roads:Road[],base:(x:number,z:number)=>number){
+  const fill=railSegments(roads,162780829,782623325)
+  const cut=railSegments(roads,34228953,782623323)
+  if(!fill.length&&!cut.length)return base
   return (x:number,z:number)=>{
     const y=base(x,z)
-    if(x< -1590||x> -796||z< -120||z>345)return y
-    let d2=144
-    for(const p of segments){
-      const dx=x-p.x,dz=z-p.z,t=Math.max(0,Math.min(1,(dx*p.u+dz*p.v)/p.len2))
-      d2=Math.min(d2,(dx-p.u*t)**2+(dz-p.v*t)**2)
+    if(x> -722&&x< -52&&z> -550&&z< -110){
+      // Leave 5 m either side of each centreline flat for the ballast
+      // and the terrain mesh. The slope ends before either pavement.
+      const d=trackDistance(cut,x,z,16)
+      const flank=Math.min(1,(16-d)/11),run=Math.min(1,(x+722)/192,(-52-x)/143)
+      return y-3.8*flank*flank*(3-2*flank)*run*run*(3-2*run)
     }
-    const f=Math.min(1,(12-Math.sqrt(d2))/9,Math.max(0,x+1585)/90,Math.max(0,-799-x)/88)
+    if(x< -1590||x> -796||z< -120||z>345)return y
+    const d=trackDistance(fill,x,z,12)
+    const f=Math.min(1,(12-d)/9,Math.max(0,x+1585)/90,Math.max(0,-799-x)/88)
     return y+3.8*f*f*(3-2*f)
   }
 }
@@ -26,7 +44,7 @@ function railFill(roads:Road[],base:(x:number,z:number)=>number){
 // the missing fill as far as the next junction on each bank. Heights in
 // metres are interpolated for vehicle clearance, not survey observations.
 export function velycharaBanks(roads:Road[],terrain:(x:number,z:number)=>number){
-  const base=railFill(roads,terrain)
+  const base=railGrade(roads,terrain)
   const bridge=roads.find(r=>r.id===263983534&&r.bridge)
   if(!bridge||bridge.p.length!==2)return base
   const ramps=bridge.p.map(([x,z],i)=>{

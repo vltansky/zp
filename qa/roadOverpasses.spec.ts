@@ -189,6 +189,31 @@ test('both Velychara tracks ride on a common raised bank between the overpasses'
   assert.ok(w.height(-986,-3)>w.height(-986,28)+2)
 })
 
+test('the paired railway sits below both sides of Velychara without tilting the carriageways',()=>{
+  const tracks=w.city.roads.filter(r=>r.type==='rail'&&[34228953,782623323].includes(r.id))
+  assert.equal(tracks.length,2)
+  const grade=velycharaBanks(tracks,()=>0)
+  const streets=w.city.roads.filter(r=>r.name==='вулиця Величара')
+  assert.ok(streets.some(r=>r.id===162975640)&&streets.some(r=>r.id===29498063))
+  let samples=0
+  for(const r of [...tracks,...streets])for(let i=1;i<r.p.length;i++){
+    const [x,z]=r.p[i-1],[a,b]=r.p[i],len=Math.hypot(a-x,b-z)
+    const u=(a-x)/len,v=(b-z)/len
+    for(let j=0;j<len;j+=2){
+      const px=x+j*u,pz=z+j*v
+      if(r.type==='rail'){
+        if(px< -740||px> -42)assert.equal(grade(px,pz),0)
+        if(px< -530||px> -195)continue
+        assert.ok(grade(px,pz)< -3)
+        for(const side of [-2,2])assert.ok(Math.abs(grade(px+side*v,pz-side*u)-grade(px,pz))<.01)
+        samples++
+      }else for(const d of [-r.w/2-2,0,r.w/2+2])assert.equal(grade(px+d*v,pz-d*u),0)
+    }
+  }
+  assert.ok(samples>340)
+  assert.ok(w.height(-334,-322)-w.height(-334,-356)>3)
+})
+
 test('cars beside a raised bridge keep their tyres on the bank outside the rail',()=>{
   // Each line starts 4.66 m from the asphalt and converges to 3.06 m
   // over 16 m. Even the inner corner of a 4.5 by 2 m car clears the
