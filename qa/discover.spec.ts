@@ -6,6 +6,7 @@ import {diary,parse,storageKey} from '../src/discover/diary.ts'
 import {discoveries,kinds} from '../src/discover/places.ts'
 import {shape} from '../src/controlIcons.ts'
 import {album} from '../src/album.ts'
+import {atlasPois} from '../src/atlasPois.ts'
 import {arrivalSpot} from '../src/arrivalSpot.ts'
 import {route} from '../src/games/route.ts'
 import {challenges} from '../src/discover/challenges.ts'
@@ -49,6 +50,26 @@ test('every photograph names its author, licence and page, and stays small',()=>
   }
   const ids=[...code.matchAll(/^  '?([\w-]+)'?:\[\{src/gm)].map(m=>m[1])
   for(const id of ids)assert.ok([...discoveries,...album].some(d=>d.id===id),id+' has a photograph but no story')
+})
+// Named on the map, yet without a story. docs/discoveries.md tells more about the sources.
+const untold=new Map([
+  ['home','a home, not a sight'],['alef','a school'],['zieit','a private institute'],['college','a college, no sourced story'],
+  ['damba','a street'],['april','a street'],['balka','a green, no dated source'],
+  ['metalurh','no dated source'],['plane','sources disagree about the aircraft'],['bucket','too few facts'],
+  ['cross','a memorial to the dead is not for collecting'],['n6514842637','the defenders\u2019 alley, for the same reason'],
+  ['n12090441814','sources disagree about the year'],['n14076500539','sources disagree about the year'],
+  ['n6534024185','sources disagree about the stones'],['w162939766','no history found'],['w312042813','no history found']
+])
+test('every well-known place on the map tells a story, or says why not',()=>{
+  const known=[...atlasPois(world).filter(p=>p.kind==='landmark'),...world.city.places.map(p=>({id:p.id,label:p.name,p:p.target}))]
+  // A few metres of slack: a map label sits on the building, a story may start at its gate.
+  const told=(p:readonly [number,number])=>discoveries.some(d=>closest(d,p[0],p[1]).d<=d.reach+5)
+  assert.ok(known.length>40,'only '+known.length+' places looked at')
+  assert.deepEqual(known.filter(k=>!told(k.p)&&!untold.has(k.id)).map(k=>k.id+' '+k.label),[],'no story and no reason')
+  for(const id of untold.keys()){
+    const place=known.find(k=>k.id===id)
+    assert.ok(place&&!told(place.p),id+' no longer needs its excuse')
+  }
 })
 test('two places never share the ground, so none hides another',()=>{
   for(const a of discoveries)for(const b of discoveries)if(a!==b)for(const [x,z] of a.at)

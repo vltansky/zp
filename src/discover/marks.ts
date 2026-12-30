@@ -3,12 +3,12 @@ import {arrivalSpot} from '../arrivalSpot.ts'
 import {shape} from '../controlIcons.ts'
 import {device} from '../deviceProfile.ts'
 import {canvas} from '../games/kit.ts'
-import type {World} from '../geography.ts'
+import {isDrive,isRail,nearest,type World} from '../geography.ts'
 import type {Point} from '../types.ts'
 
 // A sign on a post stands beside every place with a story. Walk or drive up to
 // it, or tap it, and the story opens.
-export interface Marked{id:string;kind:string;title:string;at:readonly Point[]}
+export interface Marked{id:string;kind:string;title:string;at:readonly Point[];sign?:Point}
 export interface Mark<P extends Marked=Marked>{place:P;p:Point}
 // Metres: seen from, named from, tapped from, and near enough for E.
 const seen=170,named=48,tapped=70,close=7
@@ -16,8 +16,29 @@ const height=2.05,most=3
 // Points of one long place, like the dam, that share a sign.
 const apart=150
 
-// Beside the path where a visitor arrives, a few steps towards the place itself.
-export function markSpots(world:World,at:readonly Point[]){
+function inLane(world:World,x:number,z:number,gap:number){
+  return world.near(x,z).edges.some(({a,b,r})=>{
+    if(!isRail(r)&&(!isDrive(r)||r.type==='service'||r.type==='track'))return false
+    const [u,v]=nearest(x,z,a,b)
+    return Math.hypot(u-x,v-z)<r.w/2+gap
+  })
+}
+// A place that is itself a road, like a bridge or the dam, is reached in the middle of the lane.
+// The sign goes to the nearest clear roadside on the same level, not under the bridge.
+function roadside(world:World,p:Point):Point{
+  if(!inLane(world,...p,0))return p
+  const y=world.ground(...p)
+  for(let d=1;d<=24;d+=.5)for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,x=p[0]+Math.sin(a)*d,z=p[1]-Math.cos(a)*d
+    if(!inLane(world,x,z,.5)&&!world.wall(x,z,.4)&&!world.wet(x,z)&&Math.abs(world.ground(x,z)-y)<1)return [x,z]
+  }
+  return p
+}
+
+// Beside the path where a visitor arrives, a few steps towards the place itself. That path may end
+// at a back door, so a building can name the spot at its front.
+export function markSpots(world:World,{at,sign}:Pick<Marked,'at'|'sign'>){
+  if(sign)return [sign]
   const out:Point[]=[]
   for(const target of at){
     const spot=arrivalSpot(world,target,false)
@@ -28,6 +49,7 @@ export function markSpots(world:World,at:readonly Point[]){
       const x=spot.x+Math.sin(spot.yaw)*step,z=spot.z-Math.cos(spot.yaw)*step
       if(d>step+2&&!world.wall(x,z,.6)&&!world.wet(x,z)){p=[x,z];break}
     }
+    p=roadside(world,p)
     if(!out.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<apart))out.push(p)
   }
   return out
@@ -99,7 +121,7 @@ export function storyMarks<P extends Marked>(scene:T.Scene,world:World,camera:T.
     frame(dt:number,x:number,z:number,show:boolean){
       if(next<places.length){
         const place=places[next++]
-        for(const p of markSpots(world,place.at))spots.push({place,p})
+        for(const p of markSpots(world,place))spots.push({place,p})
         since=1
       }
       hidden=!show
