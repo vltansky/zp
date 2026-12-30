@@ -96,3 +96,22 @@ test('surveys finish a batch, close before yielding and resume in order only und
   })
   assert.equal(result.status,0,result.stderr)
 })
+
+test('default admission shares capacity with SQLite worktrees',{timeout:30000},async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zp-mixed-'))
+  t.after(()=>rmSync(dir,{force:true,recursive:true}))
+  const env:NodeJS.ProcessEnv={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_WAIT:'0',ZP_DAEMON_IDLE_MS:'1000'}
+  for(const key of ['ZP_CPU_LIMIT','ZP_SCHEDULE_SQLITE','ZP_SCHEDULE_GO'])delete env[key]
+  const runner=resolve('qa/schedule.mjs')
+  const holder=spawn(process.execPath,[runner,'cpu','-e','setInterval(()=>{},1000)'],{
+    env:{...env,ZP_SCHEDULE_SQLITE:'1'},cwd:dir,
+  })
+  t.after(()=>holder.kill())
+  for await(const chunk of holder.stderr){
+    if(!String(chunk).includes('running cpu'))continue
+    const contender=spawnSync(process.execPath,[runner,'cpu','-e','process.exit(9)'],{env})
+    assert.equal(contender.status,75,String(contender.stderr))
+    return
+  }
+  assert.fail('SQLite worker exited before admission')
+})

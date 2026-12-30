@@ -1,7 +1,5 @@
-// One queue per machine user, shared by independent checkouts.
-// Uses a tiny lock-free Go Unix-socket daemon (qa/scheduler/main.go) for
-// instant wakeups and kernel-guaranteed EOF cleanup on SIGKILL, with a
-// SQLite fallback when Go is not installed.
+// Keep the same queue across old and new worktrees regardless of Go installation.
+// The daemon is opt-in for isolated benchmarks with a separate TMPDIR.
 import {DatabaseSync} from 'node:sqlite'
 import {availableParallelism,constants,tmpdir,totalmem} from 'node:os'
 import {createHash} from 'node:crypto'
@@ -17,12 +15,11 @@ const envInt=(name,fallback)=>{
   return Number.isSafeInteger(v)&&v>=1?v:fallback
 }
 
-// On macOS Apple Silicon (Metal GPU), Chrome offloads rasterisation so multiple
-// browsers run cleanly without starving CPU cores. Linux software renderers stay conservative.
-export const browserLimit=envInt('ZP_BROWSER_LIMIT',
-  process.platform==='darwin'?(cores>=10&&memGiB>=24?3:cores>=6&&memGiB>=16?2:1):(cores>=16&&memGiB>=32?2:1))
-export const cpuLimit=envInt('ZP_CPU_LIMIT',cores>=10&&memGiB>=24?2:1)
-export const quickLimit=envInt('ZP_QUICK_LIMIT',Math.max(2,Math.floor(cores/4)))
+// Two renderers consumed nine cores on a twelve-core Mac. Leave headroom
+// for interactive work even on hosts with hardware acceleration.
+export const browserLimit=envInt('ZP_BROWSER_LIMIT',cores>=16&&memGiB>=32?2:1)
+export const cpuLimit=envInt('ZP_CPU_LIMIT',1)
+export const quickLimit=envInt('ZP_QUICK_LIMIT',1)
 
 const root=resolve(import.meta.dirname,'..')
 const daemonSrc=join(root,'qa/scheduler/main.go')
@@ -31,7 +28,7 @@ const cacheDir=join(root,'node_modules/.cache')
 let daemonBinCache
 function ensureDaemonBinary(){
   if(daemonBinCache!==undefined)return daemonBinCache
-  if(process.env.ZP_SCHEDULE_SQLITE==='1'||!existsSync(daemonSrc))return daemonBinCache=null
+  if(process.env.ZP_SCHEDULE_GO!=='1'||process.env.ZP_SCHEDULE_SQLITE==='1'||!existsSync(daemonSrc))return daemonBinCache=null
   const hash=createHash('sha256').update(readFileSync(daemonSrc)).digest('hex').slice(0,16)
   const bin=join(cacheDir,`zp-qa-daemon-${hash}${process.platform==='win32'?'.exe':''}`)
   if(existsSync(bin))return daemonBinCache=bin
@@ -144,7 +141,7 @@ async function daemonStatus(){
   })
 }
 
-// --- SQLite fallback (used only when Go is unavailable or ZP_SCHEDULE_SQLITE=1) ---
+// Production queue, also shared with worktrees without Go.
 let db
 function transaction(fn){
   if(!db){
@@ -301,7 +298,6 @@ async function main(){
   const label=basename(args[0]==='--import'?args[2]:args[0])
   const tree=!dry&&dist.has(kind)?await acquire('tree',label):undefined
   const release=!dry&&kind!=='tree'?await acquire(kind,label):undefined
-  if(single.has(kind))process.env.ZP_TIMING_HELD='1'
   try{
     if(kind==='build'&&args[0]==='build.mjs'){
       const code=await command(['node_modules/vite/bin/vite.js','build'])

@@ -36,7 +36,7 @@ function expectedEstimates(){
 }
 const estimates=expectedEstimates()
 const out=new URL('../dist/layers/',import.meta.url)
-const shards=Number(process.env.ZP_AUDIT_PAGES)||(process.platform==='darwin'?4:2)
+const shards=Number(process.env.ZP_AUDIT_PAGES)||1
 // All temporarily queued pages live only in the isolated browser context.
 await withBrowser(async browser=>{
   const authored=[...passages,...railings].map(d=>d.id)

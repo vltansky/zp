@@ -87,7 +87,7 @@ function run(name,wsEndpoint){
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
     const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
-    const env={...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:'',...(entry.timing?{ZP_TIMING_HELD:'1'}:wsEndpoint&&!entry.turns?{ZP_QA_WS_ENDPOINT:wsEndpoint}:{})}
+    const env={...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:'',...(!entry.timing&&wsEndpoint&&!entry.turns?{ZP_QA_WS_ENDPOINT:wsEndpoint}:{})}
     const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env,stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
@@ -115,7 +115,7 @@ function run(name,wsEndpoint){
   })
 }
 
-async function pool(names,size,wsEndpoint){
+async function pool(names,size,sharedEndpoint){
   const results=[]
   const queue=[...names]
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
@@ -129,7 +129,7 @@ async function pool(names,size,wsEndpoint){
       let release
       try{
         if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
-        results.push(await run(name,wsEndpoint))
+        results.push(await run(name,entry.turns?undefined:await sharedEndpoint?.()))
       }catch(error){queue.length=0;throw error}
       finally{release?.()}
     }
@@ -168,11 +168,17 @@ try{
   await acquire('tree','qa/run.mjs')
   await mkdir(logs,{recursive:true})
   await freshStandalone()
-  // Keep one warm Chrome server for regular scripts when running multiple checks.
-  const server=regular.length>1?await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined):undefined
+  // Launch only after a scenario owns a slot. Otherwise twelve queued
+  // worktrees can start twelve browsers before any is allowed to run.
+  let server
+  async function sharedEndpoint(){
+    server??=chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
+    return (await server)?.wsEndpoint()
+  }
   try{
-    results=[...await pool(regular,jobs,server?.wsEndpoint()),...await pool(timed,1)]
-  }finally{await server?.close()}
+    results=await pool(regular,jobs,regular.length>1?sharedEndpoint:undefined)
+  }finally{await (await server)?.close()}
+  results.push(...await pool(timed,1))
 }catch(error){
   if(error.exitCode!==75)throw error
   console.error(error.message)

@@ -42,9 +42,8 @@ async function execute(selected,verbose,first,finished,seed){
   isolated.sort((a,b)=>early(a)-early(b))
   if(seed!==undefined)for(const list of [queues,...queues.map(q=>q.files)])shuffle(list,seed)
   const pooled=queues.flatMap(q=>q.files)
-  // Match half the logical cores (min 4, max 6) so cpuLimit=2 worktrees saturate
-  // the machine cleanly without oversubscribing V8 memory bandwidth.
-  const cap=Number(process.env.ZP_TEST_JOBS)||Math.min(6,Math.max(4,Math.floor(availableParallelism()/2)))
+  // Packed city fixtures are memory-heavy even with one suite per host.
+  const cap=Number(process.env.ZP_TEST_JOBS)||4
   const jobs=Math.min(cap,availableParallelism())
   const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]
   // Node invalidates compiled modules when source or runtime changes. Workers still get fresh state.
