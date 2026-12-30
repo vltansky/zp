@@ -47,7 +47,19 @@ try{
   assert.equal(await page.evaluate(()=>sim.ui.atlas.selection.id),'april')
   assert.ok(Math.hypot(arrival.x-69,arrival.z+478)<3&&Math.cos(arrival.heading-2.255)>.99,'faces the two towers on Sobornyi')
   assert.ok(await page.evaluate(()=>sim.world.street(sim.player.x,sim.player.z,false,true).d<.01),'centred in the middle lane')
-  assert.ok(arrival.free&&arrival.drive,'a fresh launch starts in a collision-free car')
+  // Moving traffic may already be passing through the stationary spawn.
+  // Check the whole car against the street and static obstacles regardless.
+  assert.ok(arrival.drive&&await page.evaluate(()=>{
+    const p=sim.player
+    if(!p.ghost||!p.free(p.x,p.z,true,p.yaw,true))return false
+    let traffic=false
+    for(const d of p.discs){
+      const x=p.x+Math.sin(p.yaw)*d,z=p.z-Math.cos(p.yaw)*d
+      if(p.world.wet(x,z,p.y))return false
+      if(p.trafficAt(x,z,p.girth))traffic=true
+    }
+    return traffic||p.free(p.x,p.z)
+  }),'a fresh car is ghosted and clear of the environment')
   assert.ok(await page.evaluate(()=>sim.car.visible&&!sim.walker.body.visible))
   assert.ok(await cameraOffset()>2.15,'the car is framed on launch')
   await shot('opening')
