@@ -4,13 +4,16 @@ import {telemetry} from '../telemetry.ts'
 import type {Player} from '../motion.ts'
 import type {Point} from '../types.ts'
 import {album,found} from '../album.ts'
-import type {Sight} from '../map.ts'
 import {bestTime} from '../bestTime.ts'
 import {duration} from '../itinerary.ts'
 import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
+import {ghostRunner} from './ghost.ts'
+import {load} from './trace.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
+import type {Atlas,Sight} from '../map.ts'
+import type {Scene} from 'three'
 import {photos,type Photo} from './photos.ts'
 import {style} from './style.ts'
 
@@ -22,7 +25,7 @@ interface Panel{
   touch:boolean
   photo:{readonly active:boolean}
   overlook:{readonly active:boolean}
-  atlas:{goal:Point|undefined;sights?:()=>readonly Sight[];render(mini?:boolean):void}
+  atlas:Atlas
   story?:(id:string)=>void
   // Takes the player to the first point and starts the clock.
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
@@ -55,7 +58,7 @@ const picture=(s:Photo,title:string)=>'<figure><img src="'+esc(s.src)+'" width="
 
 // Places tell their story to whoever comes by. Nothing here sets a task, pays or
 // blocks the way: a player who ignores the card never has to touch it.
-export function discover(ui:Panel,busy:()=>boolean){
+export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
   const p=ui.player,book=diary(()=>localStorage),find=finder(discoveries),talk=ui.talk
   let taken=new Set(found())
   const total=pages.length,known=(id:string)=>book.has(id)||taken.has(id),count=()=>pages.filter(d=>known(d.id)).length
@@ -92,7 +95,7 @@ export function discover(ui:Panel,busy:()=>boolean){
     page(d.title,sort(d),(photos[d.id]??[]).map(s=>picture(s,d.title)).join('')+d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
       challenges.filter(c=>c.from===d.id||c.to===d.id).map(c=>{
         const best=bestTime(c.id)
-        return '<div class="try"><b>'+esc(c.title)+'</b><p>'+esc(c.why)+'</p><button type="button" data-run="'+c.id+'">'+icon(c.drive?'car':'walk')+tr('На час')+(best===undefined?'':tr(' · рекорд ')+duration(best))+'</button></div>'
+        return '<div class="try"><b>'+esc(c.title)+'</b><p>'+esc(c.why)+(best!==undefined&&load(c.id)?' '+tr('Поруч рухатиметься тінь вашого рекорду.'):'')+'</p><button type="button" data-run="'+c.id+'">'+icon(c.drive?'car':'walk')+tr('На час')+(best===undefined?'':tr(' · рекорд ')+duration(best))+'</button></div>'
       }).join('')+
       '<p class="source">'+(d.source?tr('Джерело')+': '+d.source.map(([name,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>').join(', ')+'<br>':'')+
       (entry?tr('Ви тут уперше')+': '+new Date(entry.at).toLocaleDateString(english?'en-GB':'uk-UA')+'<br>':'')+(taken.has(d.id)?tr('Є у фотоальбомі')+' ★':album.some(f=>f.id===d.id)?tr('Для фотоальбому: знайдіть це у фоторежимі'):'')+'</p>'+
@@ -150,7 +153,7 @@ export function discover(ui:Panel,busy:()=>boolean){
   // A place never takes the key from a person, a portal, a bus, the player's own
   // car, a tram to drive, or a rod, ball and other small thing already at hand.
   const handy=()=>ui.pastimes?.holding!==undefined||!!ui.pastimes?.look(p)?.first
-  const near=()=>ask>0&&!busy()&&Math.abs(p.speed)<2.5&&(p.drive||!p.byCar&&!p.nearbyCar?.()&&!p.nearbyTram?.()&&!handy())?find.here:undefined
+  const near=()=>ask>0&&!ui.atlas.timed&&!busy()&&Math.abs(p.speed)<2.5&&(p.drive||!p.byCar&&!p.nearbyCar?.()&&!p.nearbyTram?.()&&!handy())?find.here:undefined
   ui.talk={
     get offer(){
       const first=talk?.offer
@@ -179,7 +182,8 @@ export function discover(ui:Panel,busy:()=>boolean){
     const seen=taken.has(d.id),first=book.find(d.id)&&!seen
     if(first)telemetry?.used('find',d.id)
     if(!seen)survey()
-    if(!hints)return
+    // Against the clock the visit counts without a word.
+    if(!hints||ui.atlas.timed)return
     ask=book.entry(d.id)?.read?offered:Infinity
     if(!first)return
     chip.dataset.id=d.id
@@ -187,8 +191,10 @@ export function discover(ui:Panel,busy:()=>boolean){
     said.textContent=tr('Нове місце')+': '+d.title
     card=shown
   }
+  const rival=ghostRunner(scene,ui.atlas,p)
   return {
     frame(dt:number){
+      rival.frame()
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}

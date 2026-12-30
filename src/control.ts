@@ -67,6 +67,7 @@ import {welcome} from './welcome.ts'
 import {firstTrip,itinerary,type Places,type Stop} from './firstTrip.ts'
 import {coach} from './lesson.ts'
 import {arrivalSpot} from './arrivalSpot.ts'
+import {headOff} from './headOff.ts'
 import {shawarmaKiosks} from './kioskTypes.ts'
 import {cafeSeats,nearestSeat} from './cafeSeats.ts'
 import {clink} from './clink.ts'
@@ -769,6 +770,8 @@ export class Controls{
     this.race=({id,from,to,drive,title})=>afterDestination(from,places,()=>{
       const end=arrivalSpot(player.world,to,drive),spot=end&&arriveAt(player,jump,{label:title,detail:'',target:from},drive)
       if(!end||!spot||!!spot.drive!==drive){this.toast(tr('Немає місця для старту'));return}
+      if(drive)headOff(player,[end.x,end.z])
+      else player.yaw=Math.atan2(end.x-player.x,player.z-end.z)
       atlas.goal=[end.x,end.z]
       atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
       telemetry?.used('route','timed-'+id)

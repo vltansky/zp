@@ -13,6 +13,7 @@ export default {
   'Показати дорогу':'Show the way',
   'Джерело':'Source',
   'Ви тут уперше':'Your first visit',
+  'Поруч рухатиметься тінь вашого рекорду.':'The ghost of your best run will move beside you.',
   'На час':'Against the clock',
   ' · час пішов':' · the clock is running',
   'Бульвар до Дніпра':'Boulevard to the Dnipro',
