@@ -71,7 +71,9 @@ function trafficHorns(random:Random){
       const dt=t-state.seen
       const sudden=car.braking&&dt>0&&state.speed-speed>Math.max(1.5,dt*7)
       state.seen=t;state.speed=speed
-      const blocked=!!car.waiting&&!car.courtesy&&speed<.6
+      // A player in the way of a free road hears about it again and again.
+      const held=!!car.stalled&&speed<.6
+      const blocked=held||!!car.waiting&&!car.courtesy&&speed<.6
       if(blocked)state.patienceUntil??=t+4+random()**2*10
       else state.patienceUntil=undefined
       if(!blocked&&!car.bumped&&!sudden){state.tried=false;continue}
@@ -79,6 +81,12 @@ function trafficHorns(random:Random){
       const impatient=state.patienceUntil!==undefined&&t>=state.patienceUntil
       if(!car.bumped&&!sudden&&!impatient)continue
       state.tried=true
+      if(held&&impatient&&!chosen){
+        chosen=car
+        state.tried=false;state.patienceUntil=t+5+random()*6
+        quietUntil=Math.max(quietUntil,t+3)
+        continue
+      }
       if(chosen||t<quietUntil||t<state.quietUntil)continue
       const chance=car.bumped?.7:sudden?.32:.18
       if(random()<chance*(hour>=7&&hour<22?1:.2)){

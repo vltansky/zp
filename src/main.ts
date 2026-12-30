@@ -282,6 +282,7 @@ async function start(){
   const traffic:Traffic=new Traffic(world,(x,z,r)=>scenery(x,z,r)||stands.length>0&&parked(x,z,r)||foot.obstacle(x,z,r+.05)||trams.obstacle(x,z,r))
   if(gentle)await resumeLater()
   const foot=new FootTraffic(world,(x,z,r)=>scenery(x,z,r)||stands.length>0&&parked(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
+  traffic.crossers=foot.crossers
   // Trams stop for cars, people and the player on the track ahead. Cars and
   // people in turn never step into a tram body.
   if(gentle)await resumeLater()
@@ -887,7 +888,7 @@ async function start(){
       }else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
         for(let i=0;i<n;i++)traffic.frame(seen,dt/n,slippery(sky.weather))
-        foot.frame(seen,dt)
+        foot.frame(seen,dt,slippery(sky.weather))
         trams.frame(seen,dt)
       }
     }else if(seeded||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}

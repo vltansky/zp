@@ -2,7 +2,7 @@ import type {Person} from './footTraffic.ts'
 import {heading,sample} from './footPaths.ts'
 import type {Driver} from './trafficLook.ts'
 
-type Approach={vx:number;vz:number;speed:number;stop:number}
+export type Approach={vx:number;vz:number;speed:number;stop:number}
 
 export function approach(p:Driver,speed:number|undefined,previous:number|undefined,dt:number):Approach|undefined{
   if(speed===undefined||speed<4||previous===undefined||p.belowStreet)return
@@ -33,27 +33,29 @@ function stepAside(w:Person,p:Driver,car:Approach,fx:number,fz:number,offset:num
 // Adapted from Yuka ObstacleAvoidanceBehavior (MIT, assets/sam-pedestrian-CREDITS.txt).
 // Project expanded discs into the walker’s path frame. The route owns forward
 // progress, so steering can spend only part of the stride moving sideways.
-export function passing(w:Person,people:Person[],player:Driver,speed:number,dt:number,car?:Approach){
+export function passing(w:Person,people:Person[],player:Driver,speed:number,dt:number,car?:Approach,berth=1.02){
   const e=w.edge
-  if(e.access||e.crossing)return
+  if(e.access&&!e.zebra||e.crossing)return
   const [x,z]=sample(w),a=heading(w),fx=Math.sin(a),fz=Math.cos(a)
   const offset=(w.x-x)*fz-(w.z-z)*fx
-  const room=Math.max(0,Math.min(1.05,e.r.w/2-.31))
+  // On a crossing people only keep their distance from whoever is ahead.
+  const room=e.zebra?0:Math.max(0,Math.min(1.05,e.r.w/2-(berth<1?.24:.31)))
   const pace=speed,range=1.9+speed*1.4
   let closest=range,target=0
   function avoid(o:{x:number;z:number},moving:boolean){
     const dx=o.x-x,dz=o.z-z
     const front=dx*fx+dz*fz,side=dx*fz-dz*fx
-    if(front<-.85||front>range||Math.abs(side)>.96)return
-    const contact=front-Math.sqrt(.96**2-side**2)
+    const wide=berth-.06
+    if(front<-.85||front>range||Math.abs(side)>wide)return
+    const contact=front-Math.sqrt(wide**2-side**2)
     if(contact>=closest)return
     closest=contact
     // Facing walkers both keep right. A stationary obstacle needs the
     // entire gap on one side. Hold the offset until shoulders are clear.
-    const gap=moving?.51:1.02
+    const gap=moving?.51:berth
     target=Math.max(-room,Math.min(room,moving?gap:side+(side>.02?-gap:gap)))
   }
-  if(room){
+  if(room||e.zebra){
     for(const o of people){
       if(Math.abs(o.x-x)>range+1||Math.abs(o.z-z)>range+1)continue
       if(o===w||o.ride?.phase==='aboard'||Math.abs(o.y-w.y)>1.85)continue

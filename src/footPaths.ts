@@ -1,5 +1,6 @@
 import {forebayWay,spillwayWay} from './dniproHesPlan.ts'
 import type {Walkway} from './underpass.ts'
+import type {Gate} from './zebras.ts'
 import {distance,inArea,isDrive,isRail,nearest,size,type World,type Edge} from './geography.ts'
 import {sidewalkBands,displacedWalks,type Band} from './pavement.ts'
 import {blockSidewalk,courtPaths,gateWalk,insideWalk,unlined} from './paths.ts'
@@ -8,7 +9,10 @@ import {bazaarAisles} from './bazaars.ts'
 import type {Point,Road} from './types.ts'
 
 export type Step={edge:FootEdge;sign:number;at:number}
-export type FootEdge=Edge & {fromDoor?:boolean;access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[]}
+export type FootEdge=Edge & {fromDoor?:boolean;access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[];
+  // Part of a route over a painted crossing, see zebras.ts. `gate` marks the
+  // carriageway and `back` leads to where the walker came from.
+  zebra?:boolean;gate?:Gate;back?:Step}
 export function publicPath(r:Road){
   return !r.bridge&&r.footway!=='crossing'&&
     (r.type==='footway'||r.type==='pedestrian'||r.type==='path')
@@ -232,7 +236,7 @@ function clearTurn(world:World,step:Step){
 
 function chooseNext(world:World,w:Step){
   const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
-  if(e.access)return w.sign===1?{...e.access}:undefined
+  if(e.access)return w.sign===1?{...e.access}:e.back&&{...e.back}
   let best=-.5,found:Step|undefined,others:{step:Step;score:number}[]|undefined
   // Only shared OSM vertices connect two segments. A line crossing
   // another in projection may lie beyond a fence or on a different level.

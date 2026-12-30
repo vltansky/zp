@@ -99,7 +99,8 @@ test('turning away from an obstacle plants the feet without consuming a walking 
     flow.reset(p)
     const w=flow.people.find(a=>!a.waiting&&!a.edge.crossing)!
     const {phase,x,z,heading}=w
-    Object.assign(w,{speed:0,pause:.01,blend:0})
+    // Turned back by an obstacle that is still there.
+    Object.assign(w,{speed:0,pause:.01,blend:0,halted:w.metres})
     let frames=0,last=heading
     for(let i=0;i<2/dt;i++){
       flow.frame(p,dt)
@@ -226,7 +227,7 @@ test('opposing walkers pass on open pavement and return to their route',()=>{
     })
     // Isolate the encounter from map furniture and road exclusions.
     const open=Object.create(world)
-    Object.assign(open,{ground:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[]})})
+    Object.assign(open,{ground:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[],crossings:[]})})
     const sim=new FootTraffic(open)
     sim.reset(p)
     sim.people=walkers

@@ -428,6 +428,16 @@ test('traffic horns respond once to an incident, with separate driver and street
   assert.equal(bus.length,shotStride)
 })
 
+test('a driver stuck behind the player sounds the horn until the road is free',()=>{
+  const schedule=streetSchedule(()=>.5)
+  const car={x:8,z:3,speed:0,stalled:true,seed:3}
+  const at:number[]=[]
+  for(let t=0;t<40;t+=.125)if(schedule.tick(t,listener,[],[car],14,false))at.push(t)
+  assert.ok(at[0]>4&&at[0]<14&&at.length>=3&&at.length<8,at.join())
+  car.stalled=false
+  for(let t=40;t<80;t+=.125)assert.equal(schedule.tick(t,listener,[],[car],14,false),undefined)
+})
+
 test('a queue gets one delayed horn, with no horns from yielding cars or trams',()=>{
   const queue=Array.from({length:40},(_,seed)=>({x:seed,z:3,speed:0,seed,waiting:{} as never}))
   const run=(cars:typeof queue,hour:number)=>{

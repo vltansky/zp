@@ -23,7 +23,7 @@
 | Сигарета: рука, дым, кнопки | `src/smoking.ts` (время), `src/cigarette.ts` (вид), `src/smokeBreak.ts` (связь с игрой) |
 | Плавание | `src/swimming.ts`, `src/swimPose.ts`, `src/swimFoam.ts` |
 | Поток машин, автобусы, трамваи | `src/traffic.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
-| Прохожие | `src/crowd.ts`, `src/footTraffic.ts` |
+| Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, переходы — `src/zebras.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
 | Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |

@@ -1,11 +1,12 @@
 import {checkApproach,notice,trafficLook,type Notice} from './trafficLook.ts'
-import {contact,recover,type Reaction,type Vehicle} from './stumble.ts'
+import {contact,leap,makeWay,recover,type Reaction,type Vehicle} from './stumble.ts'
 import {passing,approach} from './passing.ts'
 import {firstStepPhase,pivotStep,type Pivot} from './pivot.ts'
 import {bustle} from './bustle.ts'
 import {giverPosts,givers} from './games/givers.ts'
 import {curbTrade,type Post} from './curbPlan.ts'
 import {crossingStarts} from './crossingStarts.ts'
+import {Zebras,carryOn,mayCross,type Crosser} from './zebras.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
 import {boardingPoint,doors,exitPath,faceService,waitingPlaces,type BoardingPoint} from './platformAccess.ts'
 import type {Guest,Motorist} from './traffic.ts'
@@ -23,6 +24,18 @@ export type Person=Step & {
   reaction?:Reaction
   notice?:Notice
   hurryUntil?:number
+  // Seconds at the kerb, seconds held up on a crossing, and where the last
+  // crossing ended.
+  kerb?:number
+  held?:number
+  crossed?:number
+  // Where they last stepped over to another pavement.
+  turned?:number
+  // Until then they turn a shoulder and slip past somebody who stands still.
+  squeeze?:number
+  // Metres walked at the last stop, and turns made without getting anywhere.
+  halted?:number
+  pacing?:number
   chat?:{partner:number;end:number;turn:number}
   pivot?:Pivot
   // A seller or a customer who stays at one spot.
@@ -82,12 +95,17 @@ export class FootTraffic{
   private cars:()=>readonly Motorist[]
   private served:BoardingPoint[]
   private crossings:ReturnType<typeof crossingStarts>
+  private zebras:Zebras
+  // People on the painted crossings. Drivers read this and stop.
+  readonly crossers:Crosser[]=[]
+  private others:{x:number;z:number;u:number;v:number;speed:number;reach:number}[]=[]
   private last:Point=[0,0]
   private observer:Observer={x:0,z:0,drive:false,yaw:0}
   constructor(world:World,blocked:Blocked=()=>false,cars:()=>readonly Motorist[]=()=>[],served?:ReadonlyMap<number,unknown>){
     this.cars=cars
     this.crossings=crossingStarts(world)
     this.world=world;this.blocked=blocked
+    this.zebras=new Zebras(world,(x,z,r)=>this.blocked(x,z,r))
     for(const c of world.cells.values())for(const s of c.details){
       if(s.kind!=='bus_stop'||s.angle===undefined)continue
       const stop=boardingPoint(world,s)
@@ -101,23 +119,56 @@ export class FootTraffic{
     this.previousSpeed=undefined
     for(const w of this.people)if(w.ride?.phase==='approach'||w.ride?.phase==='climb')w.ride.car.service!.entering=undefined
     this.people=[]
+    this.crossers.length=0
     this.populate(p,true)
   }
   private clear(x:number,z:number,who?:Person,edge=who?.edge){
     const step=edge?.crossing?.sample(x,z)
     const floor=step?.y,people=this.people
+    const apart=who?.squeeze!==undefined&&who.squeeze>this.seconds?.565**2:.6889
     for(let i=0,n=people.length;i<n;i++){
       const w=people[i],dx=x-w.x,dx2=dx*dx
       if(dx2>=.6889)continue
       const dz=z-w.z
-      if(dx2+dz*dz<.6889&&w!==who&&
+      // People leaving the underpass keep their full room.
+      if(dx2+dz*dz<(w.edge.crossing?.6889:edge?.zebra&&w.edge.zebra?.565**2:apart)&&w!==who&&
         (!step&&!w.edge.crossing||Math.abs((floor??this.world.ground(x,z))-w.y)<1.85))return false
     }
     // The mapped entrance occupies a solid surface footprint. Its
     // walkable lip, like Player.free, still checks props outside the roof.
+    if(edge?.zebra)return this.unblocked(x,z)
     if(who?.edge.fromDoor)return !this.blocked(x,z,.31)&&!this.world.wall(x,z,.31)&&!this.world.wet(x,z)
     if(step)return !step.top||!this.blocked(x,z,.35)
     return !this.blocked(x,z,.35)&&this.footway(x,z,who)
+  }
+  // Somebody who stays leaves the middle of the pavement to the others.
+  private standAside(w:Person,dt:number){
+    const [cx,cz]=sample(w),a=heading(w),fx=Math.sin(a),fz=Math.cos(a)
+    const offset=(w.x-cx)*fz-(w.z-cz)*fx,room=Math.min(1.05,w.edge.r.w/2-.31)
+    const side=Math.abs(offset)>.02?Math.sign(offset):w.seed&1?1:-1
+    const step=Math.min(dt*.55,room-Math.abs(offset)),x=w.x+side*step*fz,z=w.z-side*step*fx
+    if(step>.001&&!this.near(x,z)&&this.clear(x,z,w)){
+      const y=this.world.ground(x,z)
+      if(Math.abs(y-w.y)<.1){
+        w.x=x;w.y=y;w.z=z
+        w.phase+=step/w.scale
+        w.blend=Math.min(.4,w.blend+dt*3)
+        return
+      }
+    }
+    w.blend=Math.max(0,w.blend-dt*4)
+  }
+  private queued(w:Person){
+    const a=heading(w),s=Math.sin(a),c=Math.cos(a)
+    for(const o of this.people)if(o!==w&&o.edge.zebra&&o.sign===w.sign){
+      const dx=o.x-w.x,dz=o.z-w.z
+      if(dx*dx+dz*dz<1&&dx*s+dz*c>0&&Math.cos(heading(o)-a)>0)return true
+    }
+    return false
+  }
+  private crowded(x:number,z:number,w:Person){
+    for(const o of this.people)if(o!==w&&(o.x-x)**2+(o.z-z)**2<.6889&&Math.abs(o.y-w.y)<1.85)return true
+    return false
   }
   // Walls and kerbs never move. When nothing permanent stands within half a
   // metre more than a walker needs, the next half metre only checks for water.
@@ -142,6 +193,8 @@ export class FootTraffic{
   private populate(p:Observer,initial:boolean){
     const first=this.people.length,min=initial?7:50
     this.last[0]=p.x;this.last[1]=p.z
+    this.zebras.around(p.x,p.z,initial?118:arrivalReach)
+    if(initial)this.zebras.plan(true)
     const starts:{step:Step;seed:number;d:number;x:number;z:number;jersey?:number;seated?:boolean;face?:number;look?:number;stop?:BoardingPoint;post?:Post}[]=[]
     const radius=initial?118:arrivalReach
     const paths=footPaths(this.world,this.last,radius),tight:Point[]=[]
@@ -177,7 +230,7 @@ export class FootTraffic{
       const r=edge.r
       const spacing=edge.source==='market'?11:edge.source==='promenade'?32:edge.source==='block'?54:edge.source==='verge'?77:edge.source==='courtyard'?42:
         r.type==='path'?110:r.type==='pedestrian'?21:r.footway==='sidewalk'?31:53
-      const phase=random(r.id)()*spacing,fill=crowding(edge)
+      const phase=random(r.id)()*spacing,fill=edge.source==='verge'&&edge.total<40?1:crowding(edge)
       // Seed by distance along the entire way. Additional OSM vertices
       // or an adjacent streamed cell must not multiply the population.
       for(let k=Math.ceil((edge.start-phase)/spacing)-(fill>1?1:0);;k++){
@@ -197,6 +250,11 @@ export class FootTraffic{
           if(d>=min&&d<=radius&&present(seed,n>0,bustle(this.world,x,z)))starts.push({step,seed,d,x,z})
         }
       }
+    }
+    // Some are already on their way over the road.
+    for(const {first,id} of this.zebras.routes){
+      const {edge}=first,[x,z]=edge.a,d=Math.hypot(x-p.x,z-p.z)
+      if(d>=min&&d<=radius&&present(id,false,bustle(this.world,x,z)))starts.push({step:{...first},seed:id,x,z,d})
     }
     // Preserve subway demand. Give passengers the departure distance
     // plus one person's clearance before nearby walkers fill that space.
@@ -314,7 +372,13 @@ export class FootTraffic{
     }
   }
   horn(p:Observer){
-    for(const w of this.people)notice(w,p,this.seconds,true)
+    for(const w of this.people){
+      notice(w,p,this.seconds,true)
+      makeWay(w,p,(x,z,w)=>this.landingImpl(x,z,w))
+      // On a crossing they finish it at a run.
+      const dx=w.x-p.x,dz=w.z-p.z
+      if(w.edge.gate&&w.at>0&&dx*dx+dz*dz<16*16&&dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)>0)w.hurryUntil=this.seconds+3
+    }
   }
   vehicleContact(p:Vehicle,x:number,z:number,r:number,y:number){
     return contact(this.people,p,x,z,r,y)
@@ -385,7 +449,49 @@ export class FootTraffic{
       if(plug[0].waiting!>.01){plug[0].waiting=.01;car.service!.remaining+=2}
     }
   }
-  frame(p:Observer,dt:number){
+  // Somebody at the kerb of a painted crossing looks both ways and waits for
+  // the light, or for the drivers to stop. After a few seconds they show that
+  // they mean to cross, and drivers who can stop easily do.
+  private atKerb(w:Person,cars:readonly Motorist[],dt:number){
+    const e=w.edge,gate=e.gate!
+    if(w.kerb===undefined)w.kerb=0
+    w.kerb+=dt
+    const patience=1.4+(w.seed>>>9)%5*.7
+    if(w.kerb>.5+(w.seed%7)*.1&&mayCross(this.world,gate,cars,this.others)){
+      w.kerb=undefined
+      return false
+    }
+    w.speed=0
+    w.blend=Math.max(0,w.blend-dt*4)
+    const glance=Math.sin(w.kerb*1.7+w.seed%6)
+    w.lead=(w.lead??0)+Math.sign(glance)*Math.min(.75,Math.abs(glance)*1.6)*(1-Math.exp(-dt*8))
+    if(!gate.lights.length&&w.kerb>patience)this.crossers.push({x:w.x,z:w.z,
+      u:(e.b[0]-e.a[0])/e.len,v:(e.b[1]-e.a[1])/e.len,left:e.len,waiting:true})
+    // Nobody lets them through: walk on along the street instead.
+    if(w.kerb>70&&e.back){
+      Object.assign(w,e.back)
+      w.kerb=undefined
+    }
+    return true
+  }
+  // Leave the pavement for a crossing met on the way.
+  private takeCrossing(w:Person,before:number,offset:number){
+    if(Math.abs(offset)>.6||w.edge.access||w.metres<(w.crossed??-15)+15)return
+    const exits=this.zebras.at(w.edge)
+    if(!exits)return
+    for(const exit of exits){
+      const {at,first,id}=exit
+      if((at-before)*(at-w.at)>0)continue
+      if((Math.imul(w.seed^id^Math.floor(w.metres/40),0x2c1b3c6d)>>>0)/2**32>.8||!this.zebras.open(exit))continue
+      // Set off from where they are, which is seldom the middle of the path.
+      const {b}=first.edge,a:Point=[w.x,w.z],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+      if(len<.05)return
+      w.edge={...first.edge,a,len,total:len}
+      w.at=0;w.sign=1
+      return
+    }
+  }
+  frame(p:Observer,dt:number,wet=false){
     if(dt<=0)return
     if(!this.free){
       this.tick??=0
@@ -402,6 +508,14 @@ export class FootTraffic{
     const vehicle=approach(p,speedNow,this.previousSpeed,dt)
     this.previousSpeed=speedNow
     const cars=this.cars()
+    this.crossers.length=this.others.length=0
+    if(speedNow!==undefined&&!p.belowStreet){
+      const s=Math.sin(p.yaw),c=Math.cos(p.yaw),f=p.speed??0,k=p.side??0,v=speedNow||1
+      this.others.push({x:p.x,z:p.z,u:(f*s+k*c)/v,v:(k*s-f*c)/v,speed:speedNow,reach:2.3})
+    }
+    // The wire carries no speed for other players, so assume they are moving.
+    for(const g of this.guests)if(g.drive)this.others.push({x:g.x,z:g.z,u:Math.sin(g.yaw),v:-Math.cos(g.yaw),speed:8,reach:2.3})
+    this.zebras.plan()
     // Passengers still inside stream out with the vehicle.
     // Never reinsert that actor at the old platform as the camera moves.
     let staleRide=false
@@ -445,6 +559,7 @@ export class FootTraffic{
       // Let the shoulders catch up with the head. Ease back to neutral
       // before mounting a vehicle instead of snapping to the boarding pose.
       if(w.lead)w.lead*=Math.exp(-dt*8)
+      if(vehicle)leap(w,p,vehicle,this.landing!)
       const look=trafficLook(w,p,this.seconds)
       if(w.chat){
         const {partner,end,turn}=w.chat
@@ -512,7 +627,14 @@ export class FootTraffic{
       w.heading+=turn
       if(w.pause>0){
         w.pause-=dt
-        if(w.pause<=0&&!w.edge.crossing)w.sign*=-1
+        if(w.pause>4&&!w.edge.crossing&&!w.edge.access)this.standAside(w,dt)
+        if(w.pause>4)w.lead=(w.lead??0)+(look??checkApproach({waiting:w.pause,seed:w.seed}))*(1-Math.exp(-dt*8))
+        // Carry on when the way has cleared. Turn back only if it has not.
+        if(w.pause<=0&&!w.edge.crossing&&!w.edge.zebra){
+          const on=advance(this.world,w,.45)
+          if(w.metres-(w.halted??-9)<.6||!on||on.edge.zebra||this.near(...sample(on))||!this.clear(...sample(on),w))w.sign*=-1
+          w.halted=w.metres
+        }
       }else if(Math.cos(a)<=.76){
         // Pivot with short steps, without adding distance to the path.
         w.speed=0
@@ -521,15 +643,32 @@ export class FootTraffic{
         w.blend=Math.min(.45,w.blend+dt*3)
         continue
       }else{
+        const gate=w.edge.gate
+        if(gate){
+          if(w.at===0&&w.sign===1){
+            if(this.atKerb(w,cars,dt))continue
+          }
+          const e=w.edge
+          this.crossers.push({x:w.x,z:w.z,u:(e.b[0]-e.a[0])/e.len*w.sign,v:(e.b[1]-e.a[1])/e.len*w.sign,
+            left:w.sign===1?e.len-w.at:w.at,waiting:false})
+        }
         const crossing=w.edge.crossing
         const run=crossing?.run(w.x,w.z)
-        const pace=run?run.f.tread*(1.6+w.cruise*.44):(w.hurryUntil??0)>this.seconds?3.3:w.cruise
+        const pace=run?run.f.tread*(1.6+w.cruise*.44):(w.hurryUntil??0)>this.seconds?3.3:(gate?Math.max(1.25,w.cruise):w.cruise)*(wet?1.22:1)
         const desired=Math.min(pace,w.speed+dt*2.1)
-        const steer=passing(w,people,p,desired,dt,vehicle)
+        const steer=passing(w,people,p,desired,dt,vehicle,(w.squeeze??0)>this.seconds?.63:1.02)
         const speed=steer?.speed??desired
         const next=advance(this.world,w,steer?.forward??speed*dt)
+        const back=w.sign===-1?w.edge.back:undefined
+        if(back&&!back.edge.access&&next?.edge===back.edge){
+          // Back on the pavement they left, wherever across it that was.
+          w.edge=back.edge;w.at=back.at;w.sign=back.sign
+          continue
+        }
         let x=w.x,z=w.z
         if(next){
+          // Stop exactly at the kerb.
+          if(next.edge.gate&&next.edge!==w.edge&&next.sign===1)next.at=0
           const e=next.edge
           x=e.a[0]+(e.b[0]-e.a[0])*next.at/e.len
           z=e.a[1]+(e.b[1]-e.a[1])*next.at/e.len
@@ -542,7 +681,7 @@ export class FootTraffic{
         // An overhead car must not stop the walker after it was correctly
         // excluded from the near-miss prediction.
         const height=crossing?level?.y??w.y:p.drive&&!p.belowStreet?w.y:undefined
-        if(next&&!this.near(x,z,height)&&this.clear(x,z,w)){
+        if(next&&!this.near(x,z,height)&&this.clear(x,z,w,next.edge.zebra?next.edge:w.edge)){
           const y=level?.y??this.world.ground(x,z)
           if(Math.abs(y-w.y)<.19){
             // The right ankle rests 3 cm behind the origin. Match that
@@ -556,12 +695,39 @@ export class FootTraffic{
             // both can trip the pivot threshold and freeze a moving walker.
             if(steer?.evading)w.heading+=(angle+steer.turn)*(1-Math.exp(-dt*17))-turn
             else if(steer)w.heading+=steer.turn*(1-Math.exp(-dt*8))
+            const same=next.edge===w.edge,before=w.at
+            if(w.edge.zebra){
+              w.held=0
+              if(!next.edge.zebra)w.crossed=w.metres
+            }
             w.edge=next.edge;w.at=next.at;w.sign=next.sign
             w.x=x;w.y=y;w.z=z;w.speed=speed
             w.metres+=speed*dt
             w.phase+=speed*dt/w.scale
             if(w.starting&&(w.phase>=.75*w.stride.length||crossing))w.starting=false
             w.blend=Math.min(1,w.blend+dt*4)
+            if(same)this.takeCrossing(w,before,steer?.offset??0)
+            continue
+          }
+        }
+        if(w.edge.zebra){
+          // Wait for whoever is in the way. Go back after a while.
+          // A queue at the light is no reason to leave.
+          if(w.edge.gate&&w.at>0||!this.queued(w))w.held=(w.held??0)+dt
+          if(w.held!>5+w.seed%4){
+            w.held=0;w.sign*=-1
+            if(this.blocked(x,z,.31)&&!cars.some(c=>Math.abs(c.x-x)<7&&Math.abs(c.z-z)<7))this.zebras.again(w.edge)
+          }
+          w.speed=0
+          w.blend=Math.max(0,w.blend-dt*4)
+          continue
+        }
+        // Round the corner onto the next pavement rather than back again.
+        if(!w.edge.access&&!crossing&&!w.edge.fromDoor&&w.metres>(w.turned??-9)+9&&(!next||!clearFootway(this.world,x,z))){
+          const on=carryOn(this.world,w)
+          if(on){
+            w.turned=w.metres
+            w.edge=on.edge;w.at=on.at;w.sign=on.sign
             continue
           }
         }
@@ -581,7 +747,21 @@ export class FootTraffic{
             if(Math.cos(b-aw)>.5&&(o.x-w.x)*(sw+Math.sin(b))+(o.z-w.z)*(cw+Math.cos(b))>0){queue=true;break}
           }
         }
-        if(!queue&&!w.edge.fromDoor&&!steer?.evading)w.pause=crossing ? .18 : 1.2+(w.seed%32)*.08
+        // The first time somebody is in the way, stop short and slip past.
+        if(!queue&&!w.edge.fromDoor&&!steer?.evading&&!crossing&&(w.squeeze??-9)+6<this.seconds&&next&&this.crowded(x,z,w)){
+          w.squeeze=this.seconds+3.5+(w.seed%8)*.1
+          w.speed*=.5
+          continue
+        }
+        if(!queue&&!w.edge.fromDoor&&!steer?.evading){
+          w.pause=crossing ? .18 : .5+(w.seed%32)*.04
+          // Nobody paces a short stretch of pavement up and down. After two
+          // short legs they stay and look around for a while.
+          if(!crossing){
+            w.pacing=w.metres-(w.halted??-99)<22?(w.pacing??0)+1:0
+            if(w.pacing>1&&!this.people.some(o=>o!==w&&o.speed<.1&&Math.abs(o.x-w.x)<4&&Math.abs(o.z-w.z)<4)){w.pacing=0;w.pause+=11+w.seed%19}
+          }
+        }
       }
       w.speed=0
       w.blend=Math.max(0,w.blend-dt*4)

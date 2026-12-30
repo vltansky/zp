@@ -6,7 +6,7 @@ import {strides} from '../src/stride.ts'
 
 function scenario(blocked=(x:number,z:number,r:number)=>false){
   const world={ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[]})} as unknown as World
-  const flow=Object.assign(Object.create(FootTraffic.prototype),{world,blocked,seconds:0,last:[0,0],cars:()=>[],people:[],guests:[]}) as FootTraffic
+  const flow=Object.assign(Object.create(FootTraffic.prototype),{world,blocked,seconds:0,last:[0,0],cars:()=>[],people:[],guests:[],crossers:[],others:[],zebras:{plan(){},at(){}}}) as FootTraffic
   const actor=(z:number)=>{
     const edge={a:[0,-8],b:[0,8],len:16,r:{w:3,type:'footway'}}
     const w={edge,sign:1,at:z+8,seed:flow.people.length+1,x:0,z,y:0,heading:0,cruise:1.36,phase:0,rest:0,
@@ -97,7 +97,8 @@ test('a horn draws a glance without changing the walk, pauses cleanly and cannot
   for(const fps of [30,60,120]){
     const {flow,car,actor}=scenario(),control=scenario()
     const w=actor(0),other=control.actor(0)
-    car.speed=0;car.x=-7
+    // Beside the bonnet, not in front of it.
+    car.speed=0;car.x=-7;car.z=-2
     flow.horn(car)
     const first=w.notice
     assert.ok(first)
@@ -181,12 +182,69 @@ test('stopping short, driving away or passing above the walker needs no step',()
     assert.equal(peak,0)
   }
 })
-test('a wall or a very narrow path cannot be dodged through',()=>{
-  for(const args of [{wall:true},{width:.7}]){
-    const {hit,peak}=parallelPass(args)
-    assert.equal(hit,true)
-    assert.equal(peak,0)
+test('a wall beside the path cannot be dodged through',()=>{
+  const {hit,peak}=parallelPass({wall:true})
+  assert.equal(hit,true)
+  assert.equal(peak,0)
+})
+// Drive at somebody across their path, with the same bumper samples as the game.
+function driveAt(w:Person,flow:FootTraffic,car:ReturnType<typeof scenario>['car'],{fps=60,speed=11,z=0,narrow=false}={}){
+  if(narrow)w.edge.r.w=.7
+  // Nobody new arrives while the car travels.
+  Object.assign(flow,{populate(){}})
+  Object.assign(car,{x:-16,z:w.z+z,speed})
+  const home=[w.x,w.z]
+  let hit=false,jumped=false
+  for(let i=0;i<fps*7;i++){
+    if(car.x<30)car.x+=speed/fps
+    else car.drive=false
+    for(const d of [0,1.17,-1.17])if(car.drive&&flow.vehicleContact(car,car.x+d,car.z,.93,(car as {y?:number}).y??0))hit=true
+    flow.frame(car,1/fps)
+    if(w.reaction)jumped=true
   }
+  return {hit,jumped,home}
+}
+test('people jump clear of a car that would run them over, and come back',()=>{
+  for(const fps of [30,60,120])for(const z of [.6,-.6,.05])for(const speed of [7,11,17])for(const narrow of [false,true]){
+    const {flow,car,actor}=scenario()
+    const w=actor(0)
+    w.seed=8;w.pause=9
+    const {hit,jumped,home}=driveAt(w,flow,car,{fps,speed,z,narrow})
+    assert.ok(jumped,'nobody moved')
+    assert.equal(hit,false,`run over at ${speed} m/s, ${fps} fps, ${z}`)
+    assert.equal(w.reaction,undefined)
+    assert.ok(Math.hypot(w.x-home[0],w.z-home[1])<6)
+  }
+})
+test('nobody jumps from a car that passes by, brakes in time or cannot reach them',()=>{
+  for(const [z,y] of [[2.2,0],[0,5]] as const){
+    const {flow,car,actor}=scenario()
+    const w=actor(0)
+    w.pause=9
+    Object.assign(car,{y})
+    const {jumped}=driveAt(w,flow,car,{z:-z})
+    assert.equal(jumped,false)
+  }
+})
+test('a horn clears the way in front of a standing car and nowhere else',()=>{
+  const {flow,car,actor}=scenario()
+  const front=actor(0),beside=actor(3),behind=actor(.4),seated=actor(-1.1)
+  behind.x=-12;seated.seated=true;seated.waiting=20
+  Object.assign(car,{x:-5,speed:0})
+  flow.horn(car)
+  assert.ok(front.reaction)
+  assert.ok(!beside.reaction&&!behind.reaction&&!seated.reaction)
+  for(let i=0;i<40;i++)flow.frame(car,1/60)
+  assert.ok(Math.abs(front.z)>1.25,'still in front of the bonnet')
+})
+test('some people look up at somebody who walks towards them, once',()=>{
+  const {flow,actor}=scenario()
+  const shy=actor(-3),open=actor(-3)
+  shy.seed=8;open.seed=5;shy.x=1.5
+  const player={x:0,z:1,yaw:0,drive:false}
+  let looks=0
+  for(let i=0;i<60;i++){flow.frame(player,1/60);if(open.notice&&shy.notice===undefined)looks++}
+  assert.ok(looks>20)
 })
 test('a bystander retains their space when the escape side is occupied',()=>{
   const {peak}=parallelPass({crowd:true})

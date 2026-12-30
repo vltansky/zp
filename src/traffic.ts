@@ -2,6 +2,7 @@ import {surveyPath} from './roadBends.ts'
 import type {Point} from './types.ts'
 import {cableDeck} from './places/traffic/cable.ts'
 import {BusNetwork,busLine,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
+import type {Crosser} from './zebras.ts'
 import {phase,period,type SignalNetwork,type Approach} from './signalPlan.ts'
 import {clamp,key,random,size,type World} from './geography.ts'
 import {lanesFor,seam,type Lane,type Merge} from './trafficLanes.ts'
@@ -93,6 +94,8 @@ export type Motorist=Start&Body&{
   space?:{x:number;z:number;open:boolean}
   // When the car reached a Tovaryska approach; the gate serves it in turn.
   gated?:number
+  // Held up by the player on a free road. The horn is in streetSounds.ts.
+  stalled?:boolean
 }
 // Every car carries the same fields in the same order, whatever built it.
 // frame() reads thousands of them a second, and mixed layouts slow each read.
@@ -100,7 +103,7 @@ const motorist=(c:Motorist):Motorist=>({
   lane:c.lane,at:c.at,seed:c.seed,service:c.service,x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
   exit:c.exit,paint:c.paint,shape:c.shape,metres:c.metres,braking:c.braking,
   curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
-  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated
+  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled
 })
 type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
@@ -518,6 +521,8 @@ export class Traffic {
   readonly trolleys:BusNetwork
   readonly lanes:Lane[]
   private bins=new Map<number,Spawn[]>()
+  // People on the painted crossings, from footTraffic.ts.
+  crossers:readonly Crosser[]=[]
   private clock=0
   private wave=0
   private world:World
@@ -965,7 +970,7 @@ export class Traffic {
       const c=cars[i]
       if(c.knock){this.slide(c,i,dt,p,wet);continue}
       const berth=(c.service?.trolley?this.trolleys:this.buses).advance(c,dt)
-      if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;continue}
+      if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;c.stalled=false;continue}
       if(chase.length||c.drift){
         const drift=sidestep(c,chase,p,cars),step=dt*(c.dash?5.5:1.9)
         c.drift=(c.drift??0)+Math.max(-step,Math.min(step,drift-(c.drift??0)))
@@ -1019,6 +1024,19 @@ export class Traffic {
             }
           }
         }
+      }
+      const player=gap<line?gap:undefined
+      // Stop for whoever crosses this car's path in the next few steps, but not
+      // for somebody at the kerb when that would take hard braking.
+      if(!c.dash&&!c.lane.road.bridge)for(let k=0;k<this.crossers.length;k++){
+        const w=this.crossers[k],dx=w.x-cx,dz=w.z-cz,along=dx*cu+dz*cv
+        if(along<2.2+over||along>45)continue
+        const side=dx*cv-dz*cu,drift=w.u*cv-w.v*cu,reach=Math.min(w.left,w.waiting?7:4.5)
+        const end=side+drift*reach
+        if(Math.min(side,end)>1.7||Math.max(side,end)<-1.7)continue
+        const available=along-(3.1+over)
+        if(w.waiting&&available<c.speed*c.speed/6.4+1.5)continue
+        if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}
       }
       // A helicopter in the lane. A car it came down beside may still leave.
       if(this.stands.length){
@@ -1100,6 +1118,8 @@ export class Traffic {
       if(Number.isFinite(gap)){
         target=Math.min(target,Math.max(0,Math.sqrt(lead**2+2*brake*Math.max(0,gap-1.55)+(brake*.68)**2)-brake*.68))
       }
+      // No impatience at a red light or in a queue behind somebody else.
+      c.stalled=gap===player&&target<.15&&line===Infinity
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
       c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:2.34),target-c.speed))

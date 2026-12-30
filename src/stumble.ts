@@ -2,6 +2,8 @@ import type {Person} from './footTraffic.ts'
 import type {Player} from './motion.ts'
 import type {World} from './geography.ts'
 import {pivotStep} from './pivot.ts'
+import type {Approach} from './passing.ts'
+import type {Driver} from './trafficLook.ts'
 
 export type Vehicle=Pick<Player,'x'|'z'|'yaw'|'speed'|'side'|'drive'>
 export type Reaction={
@@ -41,6 +43,49 @@ export function contact(people:Person[],p:Vehicle,x:number,z:number,r:number,y:n
     w.starting=false
   }
   return touched
+}
+
+// Jump clear sideways: a short reaction of the walker's own, before anything
+// touches them. They walk back to their place afterwards.
+function jump(w:Person,vx:number,vz:number,off:number,wide:number,clear:Clear){
+  const side=Math.sign(off)||1
+  // The far side is only worth it from the middle of the bonnet.
+  for(const s of Math.abs(off)<.3?[side,-side]:[side]){
+    const strength=Math.min(1,(wide-off*s)/(reach*w.scale)),far=reach*w.scale*strength
+    const dx=s*vz,dz=-s*vx
+    if(!clear(w.x+dx*far*.5,w.z+dz*far*.5,w)||!clear(w.x+dx*far,w.z+dz*far,w))continue
+    w.reaction={x:w.x,z:w.z,age:0,strength,dx,dz,duration:.7+.49*strength,
+      turn:Math.atan2(dx,dz)-w.heading,blocked:false,startBlend:w.blend}
+    w.speed=w.pause=0
+    w.pivot=undefined
+    w.starting=false
+    return
+  }
+}
+const fixed=(w:Person)=>w.reaction||w.ride||w.seated||w.edge.crossing||w.post?.stall
+
+// A car about to run somebody over. Those walking along the kerb have already
+// stepped aside on their own strip where it is wide enough, see passing.ts.
+export function leap(w:Person,p:Driver,car:Approach,clear:Clear){
+  const dx=w.x-p.x,dz=w.z-p.z,{vx,vz,speed,stop}=car
+  const ahead=dx*vx+dz*vz
+  if(ahead<1||ahead>2.4+speed*.8||fixed(w)||p.y!==undefined&&Math.abs(p.y-w.y)>.9)return
+  const side=dx*vz-dz*vx,gap=ahead-2.4
+  // Quicker people jump sooner, the slowest only just make it.
+  if(Math.abs(side)>1.3||stop<gap||gap>speed*(.5+(w.seed>>>7)%6*.05))return
+  // Leave it to the step along the strip while there is time for one.
+  if(w.speed>.1&&!w.edge.access&&w.edge.r.w>1.5&&Math.abs(Math.cos(w.heading)*vz+Math.sin(w.heading)*vx)>.98&&Math.abs(side)>.08&&gap>speed*.3)return
+  jump(w,vx,vz,side,1.75,clear)
+}
+
+// A horn from a car that is standing or creeping: whoever is in front of the
+// bonnet gets out of the way.
+export function makeWay(w:Person,p:Driver,clear:Clear){
+  if(!p.drive||p.belowStreet||fixed(w)||p.y!==undefined&&Math.abs(p.y-w.y)>1.85)return
+  const vx=Math.sin(p.yaw),vz=-Math.cos(p.yaw),dx=w.x-p.x,dz=w.z-p.z
+  const ahead=dx*vx+dz*vz,side=dx*vz-dz*vx
+  if(ahead<1.5||ahead>7.5||Math.abs(side)>1.35||Math.abs(p.speed??0)>6)return
+  jump(w,vx,vz,side,1.85,clear)
 }
 
 export function recover(w:Person,world:World,dt:number,clear:Clear,occupied:(x:number,z:number)=>boolean){
