@@ -34,9 +34,12 @@ for(const [i,act] of acts.entries()){
   act.sort((a,b)=>a[0]-b[0])
 }
 
+// Linear drag applies to gravity and wind too. D is integrated velocity
+// decay, so the trajectory approaches terminal speed instead of free fall.
 const curve=`
 vec3 arc(vec3 origin,vec3 v,float t,float drag,float gravity){
-  return origin+v*((1.-exp(-drag*t))/drag)+vec3(.5,-gravity,.27)*t*t;
+  float d=(1.-exp(-drag*t))/drag;
+  return origin+v*d+vec3(1.,-2.*gravity,.54)*((t-d)/drag);
 }`
 
 // An entire continuous ribbon per ember. The vertex shader samples its flight
@@ -45,7 +48,8 @@ function trails(cues:Cue[]){
   const geometry=new T.InstancedBufferGeometry(),strip:number[]=[],index:number[]=[]
   const sections=6
   for(let i=0;i<=sections;i++){
-    strip.push(-1,i/sections,0,1,i/sections,0)
+    const t=i===0?0:i===1?.032:(i-1)/(sections-1)
+    strip.push(-1,t,0,1,t,0)
     if(i<sections){const a=i*2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
   }
   geometry.setAttribute('position',new T.Float32BufferAttribute(strip,3))
@@ -59,11 +63,13 @@ function trails(cues:Cue[]){
       times.push(start,life,width,tail);burns.push(drag,gravity,core,seed)
     }
     const launch=(i%3-1)*23+x*.22,climb=Math.min(at,1.24),k=.42,travel=(1-Math.exp(-k*climb))/k
-    add(launch,1,z,(x-launch)/travel,(y-1+2.7*climb*climb)/travel,0,new T.Color(0xffa95e),
+    const fall=(climb-travel)/k,vx=(x-launch-fall)/travel,vy=(y-1+5.4*fall)/travel,vz=-.54*fall/travel
+    add(launch,1,z,vx,vy,vz,new T.Color(0xffa95e),
       at-climb,climb,1.42,.49,k,2.7,1.95,rnd())
     for(let j=0;j<21;j++){
       const t=rnd()*climb,reach=(1-Math.exp(-k*t))/k
-      add(launch+(x-launch)*reach/travel,1+(y-1+2.7*climb*climb)*reach/travel-2.7*t*t,z,
+      const drift=(t-reach)/k
+      add(launch+vx*reach+drift,1+vy*reach-5.4*drift,z+vz*reach+.54*drift,
         (rnd()-.5)*4,2+rnd()*9,(rnd()-.5)*4,cream,at-climb+t,.26+rnd()*.5,.25+rnd()*.3,.12,2.1,6,.56,rnd())
     }
     const palm=shape==='palm',willow=shape==='willow',peony=shape==='peony'
@@ -78,13 +84,14 @@ function trails(cues:Cue[]){
       const tint=ink.clone().lerp(cream,rnd()**3*.53)
       const tail=(willow?.93:palm?.52:peony?.16:.37)*(.60+rnd()*.56)
       const velocity=[Math.cos(angle)*r*reach,(palm?h*.57+.28:h)*reach,Math.sin(angle)*r*reach]
-      const drag=(willow?1.12:1.55)+rnd()*.37,gravity=willow?2.67:5.5
+      const drag=(willow?.87:1.32)+rnd()*.37,gravity=willow?3.7:4.9
       add(x,y,z,velocity[0],velocity[1],velocity[2],tint,tick,life,.24+rnd()*.48,tail,drag,gravity,.64+rnd()*.81,rnd())
       // A few hot fragments break away independently along the cooling arc.
       if(rnd()<.4){
         const t=.17+rnd()*.49,d=(1-Math.exp(-drag*t))/drag
-        add(x+velocity[0]*d,y+velocity[1]*d-gravity*t*t,z+velocity[2]*d,
-          velocity[0]*.24+(rnd()-.5)*8,velocity[1]*.24-gravity*t,velocity[2]*.24+(rnd()-.5)*8,
+        const drift=(t-d)/drag,carry=1-drag*d
+        add(x+velocity[0]*d+drift,y+velocity[1]*d-2*gravity*drift,z+velocity[2]*d+.54*drift,
+          velocity[0]*carry+d+(rnd()-.5)*8,velocity[1]*carry-2*gravity*d,velocity[2]*carry+.54*d+(rnd()-.5)*8,
           cream,tick+t,.34+rnd()*.64,.28+rnd()*.3,.12,2.6,5.4,.50+rnd()*.61,rnd())
       }
     }
@@ -156,17 +163,17 @@ export function fireworkScene(){
         if(clip.w<=0.||prev.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec2 along=(clip.xy/clip.w-prev.xy/prev.w)*viewSize;
         vec2 across=vec2(-along.y,along.x)/max(.01,length(along));
-        float width=max(.72,timing.z*viewSize.y*2.35/clip.w);
-        width*=mix(1.,.16,pow(position.y,.72));
+        float width=max(1.15,timing.z*viewSize.y*3.0/clip.w);
+        width*=mix(1.,.16,pow(position.y,.72))*mix(.18,1.,smoothstep(0.,.032,position.y));
         clip.xy+=across*position.x*width*clip.w*2./viewSize;
         gl_Position=clip;
         float warm=clamp(t/timing.y,0.,1.);
-        float shimmer=.66+.34*sin(t*(30.+16.*burn.w)+burn.w*138.);
+        float shimmer=.83+.17*sin(t*(30.+16.*burn.w)+burn.w*138.);
         emission=burn.z*shimmer*(1.-smoothstep(.27,1.,age/timing.y))*(1.-pow(position.y,.68))*(.82+.25*night);
-        float breakup=.63+.37*sin(78.*t+burn.w*84.+sin(31.*t+burn.w)*5.);
+        float breakup=.55+.45*sin(78.*t+burn.w*84.+sin(31.*t+burn.w)*5.);
         emission*=mix(1.,breakup,smoothstep(.06,.58,position.y)*smoothstep(.1,.75,warm+.32));
         glint=pow(max(0.,sin(t*(41.+burn.w*23.)+burn.w*117.)),9.)*smoothstep(.21,.9,warm);
-        colour=mix(ink,vec3(1.,.26,.065),warm*warm*.76);
+        colour=mix(ink,vec3(1.,.26,.065),clamp(.56*warm*warm+.58*position.y,0.,1.));
       }`,
     fragmentShader:`
       varying vec3 colour;
@@ -174,7 +181,7 @@ export function fireworkScene(){
       varying float emission,glint;
       void main(){
         float r=abs(band.x);
-        float width=exp(-5.*r*r)*(1.-smoothstep(.67,1.,r));
+        float width=(exp(-8.*r*r)+.095*exp(-1.75*r*r))*(1.-smoothstep(.67,1.,r));
         float white=exp(-22.*r*r)*(1.-smoothstep(.0,.58,band.y));
         gl_FragColor=vec4(mix(colour,vec3(1.,.86,.63),white*.44)*(2.4+2.6*glint*white),emission*width);
         #include <tonemapping_fragment>

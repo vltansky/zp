@@ -34,7 +34,7 @@ export function sparkler(){
     const data=[]
     for(let i=0;i<164;i++)data.push(i,Math.random(),Math.random())
     sparks.setAttribute('position',new T.Float32BufferAttribute(data,3))
-    sparks.boundingSphere=new T.Sphere(new T.Vector3(),.55)
+    sparks.boundingSphere=new T.Sphere(new T.Vector3(),.69)
   }
   const wand=new T.Mesh(stick,wire)
   wand.name='Sparkler'
@@ -49,20 +49,24 @@ export function sparkler(){
       float age=clock*(2.55+2.1*position.z)+position.y;
       float a=position.x*2.4+floor(age)*1.7;
       float t=fract(age);
-      float speed=.06+.34*position.z*position.z;
+      float speed=.055+.28*position.z*position.z;
       vec3 direction=vec3(sin(a),cos(a),sin(a*4.)*.62);
-      vec3 p=direction*speed*t;
-      p.y-=t*t*.24;
+      // Transform the launch direction first so gravity stays vertical
+      // when the wrist turns. Short, fast sparks cool before falling far.
+      float flight=1.-exp(-1.6*t);
+      vec3 launch=mat3(modelViewMatrix)*direction*speed;
+      vec3 down=-viewMatrix[1].xyz*(1.18-.84*position.z);
+      vec3 p=launch*flight+down*(t-flight/1.6);
       halo=position.x<1.?1.:0.;
       if(position.x<2.)p=vec3(0.);
-      vec4 v=modelViewMatrix*vec4(p,1.);
+      vec4 v=modelViewMatrix[3]+vec4(p,0.);
       gl_Position=projectionMatrix*v;
       heat=position.x<2.?1.:pow(1.-t,1.15);
-      vec3 velocity=mat3(modelViewMatrix)*(direction*speed-vec3(0.,.48*t,0.));
+      vec3 velocity=launch*1.6*(1.-flight)+down*flight;
       vec2 axis=velocity.xy+v.xy*velocity.z/max(.05,-v.z);
       along=normalize(axis+vec2(.0001));
-      float pixels=size/max(.05,-v.z);
-      float extent=position.x<2.?(halo>.5?.24:.025):.002+.105*length(axis);
+      float pixels=size*.5*abs(projectionMatrix[1][1])/max(.05,-v.z);
+      float extent=position.x<2.?(halo>.5?.24:.025):.002+.084*length(axis);
       gl_PointSize=clamp(pixels*extent,1.65,156.);
       thin=position.x<2.?1.:max(1.,gl_PointSize/max(1.7,.0021*pixels));
     }`,
@@ -76,7 +80,7 @@ export function sparkler(){
       float r=dot(streak,streak);
       float hot=exp(-r*2.4)*(1.-smoothstep(.49,1.,r));
       float tail=thin>1.?.77+.58*streak.x:1.;
-      gl_FragColor=vec4(mix(ink,vec3(1.,.94,.78),heat*heat*.64),heat*(halo>.5?.34*exp(-6.*r):hot*tail*1.95));
+      gl_FragColor=vec4(mix(mix(vec3(.93,.16,.018),ink,smoothstep(.05,.48,heat)),vec3(1.,.94,.78),heat*heat*.85),heat*(halo>.5?.34*exp(-6.*r):hot*tail*1.95));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`

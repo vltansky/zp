@@ -16,7 +16,6 @@ function neighbours(){
   const group=new T.Group(),material=new T.MeshStandardMaterial({vertexColors:true})
   const body=new T.InstancedMesh(coat.geometry(),material,48),wave=new T.InstancedMesh(arm.geometry(),material,48)
   group.add(body,wave)
-  body.frustumCulled=wave.frustumCulled=false
   const m=new T.Matrix4(),rot=new T.Matrix4()
   return {group,frame(t:number,eye:T.Vector3){
     let i=0
@@ -29,6 +28,10 @@ function neighbours(){
       if(i===48)break
     }
     body.count=wave.count=i
+    group.visible=i>0
+    if(!i)return
+    body.computeBoundingSphere()
+    wave.computeBoundingSphere()
     body.instanceMatrix.needsUpdate=wave.instanceMatrix.needsUpdate=true
   }}
 }

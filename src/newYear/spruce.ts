@@ -45,7 +45,7 @@ export function foliage(){
     s.vertexShader='attribute vec4 glow;\nvarying vec4 vGlow;\nvarying vec2 vBough;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow;vBough=uv+position.xz*.7+position.y*.31;')
     // Snow sits in ragged pads on the upper side of each bough.
     s.fragmentShader='uniform float nightPower;\nvarying vec4 vGlow;\nvarying vec2 vBough;\n'+s.fragmentShader.replace('#include <lights_lambert_fragment>',
-      `float pad=.5+.25*sin(vBough.x*9.+3.*sin(vBough.y*7.))+.25*sin(vBough.y*13.+vBough.x*5.);
+      `float pad=.43+.25*sin(vBough.x*9.+3.*sin(vBough.y*7.))+.25*sin(vBough.y*13.+vBough.x*5.);
       float fluff=smoothstep(.05,.16,diffuseColor.g);
       diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder},${winter?'vGlow.a*smoothstep(.34,.66,pad*.75+fluff*.3)':'0.'});
       #include <lights_lambert_fragment>`).replace('#include <aomap_fragment>',
@@ -61,7 +61,7 @@ export type Tree={h:number;r:number;seed:number;
 export const girth=({r,made}:Pick<Tree,'r'|'made'>,t:number)=>r*(made?1-t:(1-t)**.86)*(t<.05?t/.05*.3+.7:1)
 
 export function spruce(tree:Tree){
-  const {h,r,seed,made,glow}=tree,roll=random(seed),foot=made?.02:.07
+  const {h,r,seed,made,glow}=tree,roll=random(seed),twig=random(seed+49),foot=made?.02:.07
   const xyz:number[]=[],uv:number[]=[],nor:number[]=[],rgb:number[]=[],lit:number[]=[],index:number[]=[]
   const point=(p:readonly number[],n:readonly number[],u:number,v:number,c:number,g:number,snow=0)=>{
     xyz.push(...p);nor.push(...n);uv.push(u,v);rgb.push(c,c,c);lit.push(glow.r*g,glow.g*g,glow.b*g,snow)
@@ -74,16 +74,31 @@ export function spruce(tree:Tree){
     for(let k=0;k<count;k++){
       const a=turn+(k+(roll()-.5)*(made?.2:.7))*2*Math.PI/count,len=reach*(made?1:.82+.3*roll())+.12
       const c=Math.cos(a),s=Math.sin(a),drop=len*(made?.42:.3+.16*roll()),tone=.62+.5*roll()
+      // Short sprays bend away from the parent limb. Keep the primary
+      // silhouette identical on phones and share its atlas and draw call.
+      if(!made&&len>1.1){
+        for(const side of [-1,1]){
+          const root=.54+twig()*.19,angle=a+side*(.43+twig()*.48)
+          const span=Math.min(len*.44,1.17),dx=Math.cos(angle),dz=Math.sin(angle)
+          const first=xyz.length/3
+          for(const u of [0,1])for(const v of [-1,1]){
+            const off=v*span*(.27-.13*u)
+            point([c*len*root+dx*span*u-dz*off,y-drop*(root-.12)-span*(.08+.24*twig())*u+off*.38,
+              s*len*root+dz*span*u+dx*off],[dx*.5,.81,dz*.5],u,(v+1)*.5,tone*(.65+.5*u),.45+.39*u,.18+.44*twig())
+          }
+          index.push(first,first+1,first+2,first+2,first+1,first+3)
+        }
+      }
       // One fan lies on the bough, the other hangs under it.
       for(const tilt of [roll()*.5-.25,1.25+.5*roll()]){
-        const load=made?.12:tilt<1?1:.3
+        const load=made?.12:tilt<1?.38+.48*twig():.12
         const w=wide*(.62+.2*roll()),ct=Math.cos(tilt),st=Math.sin(tilt),first=xyz.length/3
         for(const [i,e] of [0,.6,1].entries()){
           const out=len*(.12+.88*e),lift=-drop*e+(e===1?.13*len*(made?0:1):0)
           for(const q of [-1,1]){
-            const across=q*w*(i===2?.75:1)
+            const across=q*w*(i===2?.56:1)
             point([c*out-s*across*ct,y+lift+across*st,s*out+c*across*ct],
-              [c*.62,.68,s*.62],e,(q+1)/2,tone*(.5+.6*e),.25+.9*e,load*(.25+.75*e))
+              [c*.62,.68,s*.62],e,(q+1)/2,tone*(.36+.76*e),.14+.87*e,load*(.25+.75*e))
           }
         }
         index.push(first,first+1,first+2,first+2,first+1,first+3,first+2,first+3,first+4,first+4,first+3,first+5)

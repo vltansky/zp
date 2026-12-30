@@ -60,3 +60,19 @@ test('a nearby peer receives the sparkler, snowball and empty hand in order',asy
   }
   assert.deepEqual(seen,[festSeat,2501,-1])
 })
+
+test('both seasonal crowds supply the intended host faces regardless of scan order',async()=>{
+  const {hostFaces,shareFace}=await import('../src/newYear/hostFaces.ts')
+  const {BufferGeometry,Texture}=await import('three')
+  for(const [man,woman] of [['HSR0040-Body-086','HSR0081-Body-020'],['HSR0040-Body-012~HSR0040-Body-086','HSR0081-Body-004']]){
+    hostFaces.clear()
+    const male=new Texture(),female=new Texture(),other=new Texture()
+    shareFace(man,new BufferGeometry(),male)
+    shareFace(woman,new BufferGeometry(),female)
+    shareFace('HSR0042-Body-011',new BufferGeometry(),other)
+    shareFace('HSR0112-Body-062',new BufferGeometry(),other)
+    assert.equal(hostFaces.get(true)?.map,male)
+    assert.equal(hostFaces.get(false)?.map,female)
+  }
+  hostFaces.clear()
+})

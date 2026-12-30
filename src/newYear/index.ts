@@ -65,7 +65,7 @@ export function newYear(world:World,full:boolean){
       bulbs.swag([c,y(c,d)+1.08,d],[e,y(e,f)+1.08,f],.16,.24,[festive.ice,festive.blue],.3)
     }
     const ornaments=Array.from({length:84},(_,i)=>{
-      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.09)
+      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.01)
       return {at:[x,base+v,z],r:.19+.09*(1-i/84),colour:[0xd61521,0xffbd32,0xdbeeff][i%3]}
     })
     g.add(baubles(ornaments))

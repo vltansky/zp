@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../deviceProfile.ts'
 import {random} from '../geography.ts'
 import {baubles,Kit,star} from './kit.ts'
 import {Bulbs,festive} from './bulbs.ts'
@@ -12,8 +13,10 @@ export function rail(k:Kit,colour:number,r:number,points:number[][]){
 // A narrow, backlit inscription suspended from the truss.
 function inscription(){
   const c=document.createElement('canvas')
-  c.width=1536;c.height=384
+  const scale=Math.min(1,device.textureSize/1536)
+  c.width=1536*scale;c.height=384*scale
   const ctx=c.getContext('2d')!
+  ctx.scale(scale,scale)
   ctx.textAlign='center';ctx.textBaseline='middle'
   ctx.font='italic bold 99px Georgia,"Times New Roman",serif'
   ctx.lineWidth=11;ctx.strokeStyle='#542908'
@@ -49,7 +52,11 @@ export function garland(g:T.Group,h:number,k:Kit,lights:Bulbs){
   const swag=(x:number,y:number,angle:number,i:number)=>{
     for(let j=0;j<6;j++)bough(x+roll()*.23-.11,y+roll()*.2-.1,roll()*.36-.14,angle+(roll()-.5)*2.9)
     const offset=.2*Math.cos(i*.83)
-    if(i%3===0)balls.push({at:[x+offset,y+.1*Math.sin(i),.325],r:.054+roll()*.084,colour:[0x990e15,0xd39939,0xe9ce96,0xc22331][i%4]})
+    if(i%3===0){
+      const r=.054+roll()*.084,drop=.12+.125*(1+Math.cos(i*7))
+      balls.push({at:[x+offset,y-drop,.325],r,colour:[0x990e15,0xd39939,0xe9ce96,0xc22331][i%4]})
+      k.rod(.003,.003,drop,bronze,x+offset,y-drop*.5+r,.325,0,0,0,5)
+    }
     lights.add(x-offset,y+.17*Math.sin(i*.47),.39,festive.gold,.16+.15*roll(),roll(),.22)
   }
   const arch=(x:number)=>h+4.81-.061*x*x
@@ -84,5 +91,7 @@ export function garland(g:T.Group,h:number,k:Kit,lights:Bulbs){
   lettering.position.set(0,h+3.53,.45)
   for(const x of [-2.35,2.35])k.rod(.012,.012,.58,bronze,x,h+4.32,.41)
   k.box(6.2,.03,.04,bronze,0,h+3.70,.41)
-  g.add(lettering,new T.Mesh(geo,foliage()),baubles(balls))
+  const branches=new T.Mesh(geo,foliage())
+  branches.castShadow=branches.receiveShadow=true
+  g.add(lettering,branches,baubles(balls))
 }

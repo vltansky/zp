@@ -5,8 +5,21 @@ import type {World} from '../geography.ts'
 // Small painted things of a New Year square, merged into one draw per site.
 const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.78})
 paint.name='New Year paint'
-const gloss=new T.MeshStandardMaterial({roughness:.2,metalness:.55})
+const gloss=new T.MeshStandardMaterial({roughness:.23,metalness:.37})
 gloss.name='New Year baubles'
+// Lacquer reflects the bright snow below, dark crown and points of
+// light above. No environment capture or further lights per ornament.
+gloss.customProgramCacheKey=()=>'holiday-glass'
+gloss.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    float ground=1.-smoothstep(-.76,-.18,ray.y);
+    float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+    vec3 glint=ray-vec3(.48,.6,.64);
+    outgoingLight+=diffuseColor.rgb*(.09+.32*ground)+vec3(.16,.21,.28)*rim+
+      vec3(1.8,1.39,.77)*exp(-44.*dot(glint,glint));
+    #include <opaque_fragment>`)
+}
 
 export class Kit{
   private parts:T.BufferGeometry[]=[]
@@ -39,12 +52,15 @@ export class Kit{
 }
 
 export function baubles(list:{at:readonly number[];r:number;colour:number}[]){
-  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,14,10),gloss,list.length),m=new T.Matrix4()
+  const shell=new T.SphereGeometry(1,16,12)
+  const cap=new T.CylinderGeometry(.18,.23,.19,8).translate(0,1.04,0)
+  const hanger=new T.TorusGeometry(.132,.024,4,10).translate(0,1.22,0)
+  const mesh=new T.InstancedMesh(mergeGeometries([shell,cap,hanger]),gloss,list.length),m=new T.Matrix4()
   for(const [i,{at,r,colour}] of list.entries()){
     mesh.setMatrixAt(i,m.makeScale(r,r,r).setPosition(at[0],at[1],at[2]))
     mesh.setColorAt(i,new T.Color(colour))
   }
-  mesh.name='Baubles';mesh.castShadow=true
+  mesh.name='Baubles';mesh.castShadow=mesh.receiveShadow=true
   mesh.computeBoundingSphere()
   return mesh
 }
