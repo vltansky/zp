@@ -94,10 +94,11 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
     }`
   const {inspect}=await importSource(source)
   const rows=inspect(surveyWorld.city)
-  // #1 and the hand-modelled gymnasium #50 supplement the original 31
+  // #1, #46 and the hand-modelled gymnasium #50 supplement the original 31
   // numbered blocks. Require both close and middle views of each.
-  assert.equal(rows.filter(([id]:number[])=>id!==60905951&&id!==901653413).length,62)
-  for(const id of [60905951,901653413])assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
+  const added=[60905951,311086256,901653413]
+  assert.equal(rows.filter(([id]:number[])=>!added.includes(id)).length,62)
+  for(const id of added)assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
   // School 49 (98977339) now has its full doorway bay west of the old map edge.
   for(const [id,lod,n,aligned,clear] of rows){
     // The photographed school porches and gymnasium have their
