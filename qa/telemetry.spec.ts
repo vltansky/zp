@@ -155,6 +155,7 @@ test('a recovery includes backoff and failed attempts, and repeats are measured 
   const events:any[]=[]
   const m=connectionMeter((event,data)=>events.push({event,...data}))
   m.close(1006,'transport',10)
+  m.close(1006,'transport',20)
   m.welcome(100)
   m.close(4004,'idle_timeout',1100)
   m.close(1006,'transport',2400)
@@ -162,7 +163,8 @@ test('a recovery includes backoff and failed attempts, and repeats are measured 
   m.close(4004,'idle_timeout',5600)
   m.welcome(6700,false)
   assert.deepEqual(events,[
-    {event:'zp_connected'},
+    {event:'zp_join_failed',code:1006,reason:'transport'},
+    {event:'zp_connected',failed_attempts:2},
     {event:'zp_disconnect',code:4004,reason:'idle_timeout',connected_ms:1000},
     {event:'zp_reconnect',code:4004,reason:'idle_timeout',duration_ms:3500,attempts:2},
     {event:'zp_disconnect',code:4004,reason:'idle_timeout',connected_ms:1000},
@@ -308,6 +310,10 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   assert.deepEqual(events.map(e=>e.event),['zp_open','zp_ready','zp_exposed','zp_stage','zp_stage','zp_asset_error','zp_asset_error','zp_chat_confirmed','zp_chat_confirmed'])
   assert.ok(events.every(e=>e.properties.run===events[0].properties.run&&e.properties.coverage===1))
   assert.deepEqual(events.slice(-2).map(e=>e.properties.sequence),[1,2])
+  t.asset('link','load','modulepreload')
+  t.asset('link','load','modulepreload')
+  t.asset('link','load','private')
+  assert.deepEqual(events.slice(-2).map(e=>e.properties.kind),['modulepreload',undefined])
   assert.ok(!JSON.stringify(events).includes('private'))
 })
 

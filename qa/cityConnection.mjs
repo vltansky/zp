@@ -96,6 +96,7 @@ async function outages(browser){
   await event({type:'leave',name:'other'})
   assert.deepEqual(await page.evaluate(()=>ui.room.names),['self'])
   await page.evaluate(()=>{
+    Math.random=()=>.5
     sockets[0].onclose({code:4004,reason:'peer_rate'})
   })
   assert.deepEqual(await page.evaluate(()=>ui.room.names),[])
@@ -182,6 +183,44 @@ async function outages(browser){
   await page.clock.runFor(31000)
   assert.equal(await page.evaluate(()=>sockets.length),6)
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),2)
+  // A failed initial join can span multiple visibility and network changes.
+  await page.evaluate(()=>{
+    document.querySelector('#connection').click()
+    Math.random=()=>0
+    sockets[6].onclose({code:1006,reason:'private'})
+    Object.defineProperty(document,'hidden',{configurable:true,value:true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(60000)
+  assert.equal(await page.evaluate(()=>sockets.length),7)
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+    window.dispatchEvent(new Event('offline'))
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(60000)
+  assert.equal(await page.evaluate(()=>sockets.length),7)
+  await page.evaluate(()=>{
+    delete navigator.onLine
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+  })
+  await page.clock.runFor(250)
+  assert.equal(await page.evaluate(()=>sockets.length),8)
+  await page.evaluate(()=>sockets[7].onclose({code:1006,reason:'private'}))
+  await page.clock.runFor(1600)
+  assert.equal(await page.evaluate(()=>sockets.length),9)
+  assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='zp_join_failed').map(e=>e.reason)),['transport'])
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true})
+    sockets[8].onclose({code:1006,reason:'private'})
+    document.querySelector('#connection').click()
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(31000)
+  assert.equal(await page.evaluate(()=>sockets.length),9)
   assert.deepEqual(errors,[])
 }
 

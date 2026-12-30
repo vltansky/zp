@@ -21,7 +21,7 @@ export function closeReason(code:number,reason:string){
 
 // A player at a terrace table adds the chair (its stable index in wireSeats) and
 // rolling counts of sips and toasts, so others replay each one.
-export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
+export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
@@ -60,6 +60,8 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'firewor
   {
     const pose:Pose={type,seq,x,y,z,yaw,model,jump}
     if(model>=0&&data.ghost===true)pose.ghost=true
+    // Sender time is for interpolation only. The relay validates hits on its own clock.
+    if(Number.isSafeInteger(data.sent)&&data.sent>=0)pose.sent=data.sent
     const nick=nickname(data.nick)
     if(nick)pose.nick=nick
     if(model===-1&&Number.isInteger(data.seat)&&data.seat>=0&&data.seat<4096){

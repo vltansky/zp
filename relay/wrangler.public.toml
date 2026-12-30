@@ -4,7 +4,11 @@ compatibility_date = "2026-01-01"
 workers_dev = true
 preview_urls = false
 [observability]
-enabled = false
+enabled = true
+[observability.logs]
+# Keep exception diagnostics without a request log for every game connection.
+enabled = true
+invocation_logs = false
 [vars]
 ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"

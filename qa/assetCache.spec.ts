@@ -21,7 +21,7 @@ function serveWorker(){
   }},{},bundle)
   assert.doesNotMatch(script,/^(.*(?:\.bin|\.html|\.json|unchanged\.webp))\n/)
   const stored=new Map<string,Response>(),calls:string[]=[],events=new Map<string,(event:unknown)=>void>()
-  const state={now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
+  const state={now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
   let claimed=false
   const cache={
     match:async(request:Request)=>stored.get(request.url)?.clone(),
@@ -30,11 +30,14 @@ function serveWorker(){
     delete:async(request:Request)=>stored.delete(request.url)
   }
   runInNewContext(script,{
+    setTimeout:(fn:()=>void)=>fn(),
     self:{registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
     caches:{open:async()=>{if(state.failStorage)throw Error('storage disabled');return cache}},
     Date:class extends Date{static now(){return state.now}},
     fetch:async(request:Request)=>{
       calls.push(request.url)
+      if(state.transient===-1){state.transient=0;throw new TypeError('offline')}
+      if(state.transient>0){state.transient--;return new Response(null,{status:state.transient===1?429:503})}
       return new Response('asset '+calls.length,{status:state.failNetwork?404:200,headers:{
         date:new Date(state.now).toUTCString(),'content-type':state.contentType,'cache-control':state.controls
       }})
@@ -99,4 +102,20 @@ test('unavailable storage, server errors and an HTML fallback are never cached',
   worker.state.contentType='text/html'
   assert.ok((await worker.request(main))!.ok)
   assert.equal(worker.stored.size,0)
+})
+
+test('recover transient script and stylesheet failures before the module loader remembers them',async()=>{
+  for(const url of [main,scope+'assets/index-abcdefgh.css']){
+    for(const failures of [-1,2,5]){
+      const worker=serveWorker()
+      worker.state.transient=failures
+      assert.equal((await worker.request(url))!.ok,failures!==5)
+      assert.equal(worker.calls.length,failures===-1?2:3)
+      assert.equal(worker.stored.has(url),failures!==5)
+    }
+  }
+  const worker=serveWorker()
+  worker.state.failNetwork=true
+  assert.equal((await worker.request(main))!.status,404)
+  assert.equal(worker.calls.length,1)
 })

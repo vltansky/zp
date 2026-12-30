@@ -17,7 +17,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   let seat:Seat|undefined,from:Rider|undefined,speed=0,own=p.model
   let company=new Map<string,number>(),count=0
   const motion:Motion={at:0,gap:0,vx:0,vy:0,vz:0,spin:0}
-  const still=()=>{motion.gap=motion.vx=motion.vy=motion.vz=motion.spin=0}
+  const still=()=>{motion.sampleAt=undefined;motion.gap=motion.vx=motion.vy=motion.vz=motion.spin=0}
   function offer(){
     if(seat||!self()||p.drive||p.trip||p.seat||p.passage||p.inClub||p.belowStreet||p.craft?.active||Math.abs(p.vertical)>.1||
       document.body.classList.contains('gaming'))return

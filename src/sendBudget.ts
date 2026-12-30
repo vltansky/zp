@@ -1,15 +1,18 @@
-// The relay drops a player whose socket delivers more than 24 frames within a
-// second. A stalled phone connection holds frames back and then delivers them
-// together, so counting by send time is not enough: a frame counts until a
-// second after a pong proves that it arrived.
-const limit=21,period=1000,pingAfter=6
+// While alone the relay still needs fresh driving samples to verify impacts.
+// The first other guest restores the negotiated cadence before their first pose.
+export function posePeriod(interval:number,players:number,active:boolean){
+  return players>1?interval:Math.max(interval,active?100:1000)
+}
 
-export function sendBudget(){
+// Legacy relays disconnect on frame 25 in one second. Streaming relays average
+// over ten seconds, so a larger bounded backlog can cover 20 Hz plus traffic
+// and acknowledgements. Keep a second of history after confirmed delivery.
+export function sendBudget(stream=false){
+  const limit=stream?44:21,period=1000,pingAfter=stream?12:6
   // Oldest first. `done` is when the frame is known to have arrived.
   const frames:{ping:boolean,done:number,at:number}[]=[]
   return {
-    // Room for one more pose or traffic snapshot. The rest of the relay's 24
-    // stays free for the pings and chat, which never wait.
+    // Room for one more pose or traffic snapshot. Pings and chat never wait.
     free(now:number){
       while(frames.length&&frames[0].done<=now-period)frames.shift()
       return frames.length<limit

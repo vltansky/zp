@@ -114,14 +114,18 @@ export function meter(send:Send){
 // A welcome admits the player. Failed handshakes during an outage must not
 // restart its clock or turn an initial connection into a recovery.
 export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
-  let online:number|undefined
+  let online:number|undefined,failed=0
   let outage:{start:number,code:number,reason:string,attempts:number}|undefined
   return {
     welcome(now:number,roomChanged?:boolean){
       if(online!==undefined)return
       online=now
       watch?.(true)
-      if(!outage)return send('zp_connected')
+      if(!outage){
+        send('zp_connected',failed?{failed_attempts:failed}:undefined)
+        failed=0
+        return
+      }
       const {start,code,reason,attempts}=outage
       outage=undefined
       send('zp_reconnect',{code,reason,attempts,duration_ms:Math.round(now-start),
@@ -129,14 +133,19 @@ export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
     },
     close(code:number,reason:string,now:number){
       if(outage){outage.attempts++;return}
-      if(online===undefined)return
+      if(online===undefined){
+        // Report once even when the player leaves before the first welcome.
+        // Count later retries locally so an outage cannot flood analytics.
+        if(++failed===1)send('zp_join_failed',{code,reason})
+        return
+      }
       outage={start:now,code,reason,attempts:1}
       const connected_ms=Math.round(now-online)
       online=undefined
       watch?.(false)
       send('zp_disconnect',{code,reason,connected_ms})
     },
-    reset(){online=outage=undefined;watch?.(false)}
+    reset(){online=outage=undefined;failed=0;watch?.(false)}
   }
 }
 
@@ -204,13 +213,15 @@ export function movementMeter(send:Send){
 }
 
 type Asset='map'|'texture'|'script'|'image'|'media'|'link'|'other'
+const linkKinds=new Set(['modulepreload','preload','stylesheet','manifest','icon','apple-touch-icon'])
 function assetMeter(send:Send){
   const seen=new Set<string>()
-  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load')=>{
-    const key=asset+reason
+  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load',rel?:string)=>{
+    const kind=asset==='link'&&rel&&linkKinds.has(rel)?rel:undefined
+    const key=asset+reason+(kind??'')
     if(seen.has(key))return
     seen.add(key)
-    send('zp_asset_error',{asset,reason})
+    send('zp_asset_error',{asset,reason,...kind&&{kind}})
   }
 }
 
@@ -319,7 +330,7 @@ function connect(){
     if(e.target===window)return fault('runtime',e.error)
     // Never send asset paths, user text or arbitrary custom element names.
     const tag=(e.target as Element|null)?.tagName??''
-    asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other')
+    asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other','load',(e.target as HTMLLinkElement|null)?.rel)
     fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other')
   },true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))

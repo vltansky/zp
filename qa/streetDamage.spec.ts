@@ -95,7 +95,7 @@ test('room repairs wait for observers and never depend on the traffic host',asyn
   room.receive(socket,JSON.stringify(hit))
   assert.equal(events.at(-1)?.type,'strike')
   room.damage.get(damageKey(hit)).start-=181000
-  room.ticks=19
+  room.ticks=39
   room.flush()
   assert.equal(room.damage.size,1)
   move(130,3)
@@ -151,7 +151,7 @@ test('server limits a chain to one nearby, weaker hit from its own driver',async
   assert.deepEqual(b.received.at(-1),child)
   const state=room.damage.get(damageKey(child))
   state.start-=301000
-  room.ticks=19;room.flush()
+  room.ticks=39;room.flush()
   assert.equal(state.hit.work,undefined)
   for(const peer of room.peers.values())peer.pose.x=150
   room.ticks=39;room.flush()

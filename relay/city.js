@@ -19,11 +19,11 @@ export default {
 // One room for the whole city. Each socket gets one pose batch per tick with
 // only the players near it, so outbound traffic grows with local density, not
 // with the square of the roster.
-const seats=100,tick=100
+const seats=100,tick=50
 // Near players arrive every tick. Farther ones refresh every 2 s so a player
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
-const near=300,farTicks=20,crowdReach=260
+const near=300,farTicks=2000/tick,crowdReach=260
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. A worker restart reconnects everyone with new identities.
@@ -64,10 +64,10 @@ export class City {
     else{
       this.joins.set(source,entry)
       const params=new URL(request.url).searchParams
-      const name='Гість '+(++this.serial),peer={name,fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const name='Гість '+(++this.serial),peer={name,stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=this.roster(now)
-      // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -136,15 +136,19 @@ export class City {
     }
     const room=this.room
     if(now-room.start>=1000){room.start=now;room.count=0}
-    // Frames cover 10 poses/s, 5 traffic snapshots/s, chat and ping. The room budget scales with the seats.
+    // Streaming supports 20 poses/s, 5 separate traffic snapshots/s, chat and ping.
     // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
-    if(!allow(p.frames,240,10000))return this.drop(socket,dropReason.peer_rate)
-    if(++room.count>seats*24)return this.drop(socket,dropReason.room_rate)
+    if(!allow(p.frames,p.stream?320:240,10000))return this.drop(socket,dropReason.peer_rate)
+    if(++room.count>seats*32)return this.drop(socket,dropReason.room_rate)
     if(raw==='ping')return this.send(socket,'pong')
-    const event=decode(raw)
-    if(!event)return this.drop(socket,dropReason.invalid_frame)
+    // Only one pose followed by one NPC snapshot may share a frame. Decode
+    // both before touching state and retain each type's size and rate limit.
+    const split=p.stream&&typeof raw==='string'?raw.indexOf('\n'):-1
+    const event=decode(split<0?raw:raw.slice(0,split))
+    const traffic=split<0?null:decode(raw.slice(split+1))
+    if(!event||split>=0&&(event.type!=='pose'||traffic?.type!=='npc'))return this.drop(socket,dropReason.invalid_frame)
     if(event.type==='pose'){
-      if(event.seq<=p.seq||!allow(p.moves,12))return
+      if(event.seq<=p.seq||!allow(p.moves,p.stream?23:12))return
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
@@ -163,6 +167,7 @@ export class City {
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=true
+      if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
       if(midnightWindow(now)||overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
       if(this.show&&now<this.show.starts+showDuration+cooldown){
@@ -198,11 +203,7 @@ export class City {
       this.damage.set(key,{hit:event,start:event.work?old.start:now,driver:p.name})
       this.damageEvent(event)
     }else if(event.type==='npc'){
-      // Only the host's followers use these. Drop excess rather than the socket.
-      if(event.seq<=p.npc||!allow(p.crowds,6))return
-      p.npc=event.seq
-      const raw=JSON.stringify({...event,name:p.name})
-      for(const [s,q] of [...this.peers])if(s!==socket&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
+      this.traffic(socket,p,event,allow)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
       // Only the sender needs a repeated confirmation. Keep one receipt per live socket.
       this.send(socket,JSON.stringify({...event,name:p.name}))
@@ -215,5 +216,12 @@ export class City {
       p.lastText=event.text
       this.broadcast({...event,name:p.name})
     }
+  }
+  traffic(socket,p,event,allow){
+    // Only the host's followers use these. Drop excess rather than the socket.
+    if(event.seq<=p.npc||!allow(p.crowds,6))return
+    p.npc=event.seq
+    const raw=JSON.stringify({...event,name:p.name})
+    for(const [s,q] of [...this.peers])if(s!==socket&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
   }
 }

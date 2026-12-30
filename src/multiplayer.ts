@@ -1,4 +1,4 @@
-import {countdown,type Fireworks} from './newYear/showPlan.ts'
+import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
 import {Carousels} from './carousel.ts'
 import {damageKey,type Repair,type Strike} from './streetDamage.ts'
@@ -17,7 +17,7 @@ import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
-import {sendBudget} from './sendBudget.ts'
+import {posePeriod,sendBudget} from './sendBudget.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
@@ -30,7 +30,7 @@ import {sound} from './radio.ts'
 type Peer={name:string,pose?:Pose}
 type Event=
   |Strike|Repair|Fireworks
-  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number,reason?:'moderation'}
@@ -73,7 +73,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
-  let interval=legacy
+  let interval=legacy,stream=false,next=0,period=0
   try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
   // Public players share one opening spawn. A later guest still parked there
   // takes the next free bay. Solo play and QA keep the surveyed spawn.
@@ -207,7 +207,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ack=window.setTimeout(()=>chat.finish(tr('Доставку не підтверджено'),true),5000)
   }
   function toggle(){
-    solo=!!tabs||!!socket||!!retry
+    solo=!!tabs||!!socket||link==='reconnecting'
     try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
     if(solo){
       stop('solo')
@@ -287,6 +287,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     tabs=undefined
     fireworks=false
     damage?.reset()
+    stream=false
     self=previous=''
     jump=true
     actors.clear()
@@ -305,6 +306,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Keep outage timing through automatic retries only. Solo, pagehide
     // and terminal refusals end the current public session.
     if(!reconnecting){
+      attempt=0
       telemetry?.connection.reset()
       chat.resetHistory()
     }
@@ -347,7 +349,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         bodies.set(peer.name,pose)
       }
       chatOn=event.chat
-      interval=typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
+      // Negotiate both directions. Old Workers reject paired messages and
+      // old clients cannot sustain a 50 ms interval within their send budget.
+      stream=event.stream===true
+      if(stream)budget=sendBudget(true)
+      interval=stream?50:typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
       show('online')
       settle()
       if(!greeted){
@@ -456,6 +462,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('v',revision)
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
+    url.searchParams.set('stream','1')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     lastSeen=Date.now()
@@ -487,10 +494,27 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const quick=self&&code<4000&&now>=fastRetryAt
     if(quick)fastRetryAt=now+30000
     stop('reconnecting',true)
-    const delay=quick?50+Math.random()*200:Math.min(30000,1000*2**attempt)
+    const base=Math.min(30000,1000*2**attempt)
     attempt++
-    retry=window.setTimeout(connect,delay)
+    scheduleRetry(quick?50+Math.random()*200:base*(.8+.4*Math.random()))
   }
+  // Pause only pending retries. Established sockets keep their heartbeat.
+  // Check again inside the timer in case the browser froze it before hiding.
+  function scheduleRetry(delay:number){
+    clearTimeout(retry)
+    retry=0
+    if(document.hidden||!navigator.onLine)return
+    retry=window.setTimeout(()=>{
+      retry=0
+      if(link==='reconnecting'&&!document.hidden&&navigator.onLine)connect()
+    },delay)
+  }
+  function availability(){
+    if(link==='reconnecting')scheduleRetry(50+Math.random()*200)
+  }
+  document.addEventListener('visibilitychange',availability)
+  window.addEventListener('online',availability)
+  window.addEventListener('offline',availability)
   // Clock runs independently of rendering, including when the menu covers the city
   // or the tab is hidden.
   if(address)heartbeat(()=>{
@@ -538,7 +562,16 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       const p=ui.player
       rides.frame(dt,now)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
-      if(now-last>=interval&&(tabs||ready(performance.now()))){
+      // Lone walkers need fresh positions at the launch stand for relay validation.
+      const activePose=p.drive||!!p.trip||!!p.craft?.hull||!!p.craft?.called||!!p.swing||
+        Math.abs(p.x-launchStand[0])<25&&Math.abs(p.z-launchStand[1])<25
+      const cadence=tabs?interval:posePeriod(interval,peers.size,activePose)
+      let motion=''
+      if((jump||period!==cadence||now>=next)&&(tabs||ready(performance.now()))){
+        // Keep the 50 ms phase across fractional display frames, never replay
+        // missed samples after a stall. A new peer cancels the lone-walker wait.
+        next=(jump||period!==cadence||now-next>=cadence?now:next)+cadence
+        period=cadence
         const chair=p.cafe?seats.indexOf(p.cafe):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
@@ -552,8 +585,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         // One repeat after stopping lets receivers zero their extrapolated velocity.
         still=key===previous?still+1:0
         if(jump||still<2||now-last>5000){
-          const pose:Pose={type:'pose',...state,seq:++seq,jump}
+          const pose:Pose={type:'pose',...state,seq:++seq,jump,sent:Math.round(performance.now())}
           if(tabs)tabs.pose(pose)
+          else if(stream)motion=JSON.stringify(pose)
           else if(socket)post(socket,JSON.stringify(pose))
           jump=false
           previous=key
@@ -575,8 +609,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)
+        else if(motion)motion+='\n'+JSON.stringify(npc)
         else if(socket&&ready(performance.now()))post(socket,JSON.stringify(npc))
       }
+      if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
       actors.frame(dt,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
       const places=rides.places

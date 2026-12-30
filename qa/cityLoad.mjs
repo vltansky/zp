@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {revision} from '../src/cityWire.ts'
 
 const seats=100,seconds=Number(process.argv[2]??15),crowd=50
-const url='ws://127.0.0.1:8787/?v='+revision
+const url='ws://127.0.0.1:8787/?stream=1&v='+revision
 const sent=new Map()
 const lag=[]
 let bytes=0,frames=0
@@ -22,7 +22,7 @@ function open(i){
       bytes+=e.data.length;frames++
       if(e.data==='pong')return
       const event=JSON.parse(e.data)
-      if(event.type==='welcome'){bot.name=event.name;resolve(bot)}
+      if(event.type==='welcome'){assert.equal(event.stream,true);bot.name=event.name;resolve(bot)}
       else if(event.type==='poses'){
         bot.batches++
         const now=performance.now()
@@ -59,7 +59,7 @@ const poses=setInterval(()=>{
     sent.set(b.name+'#'+seq,performance.now())
     b.ws.send(JSON.stringify({type:'pose',seq,x:x+seq*.5,y:1,z,yaw:.5,model:0,jump:seq===1}))
   }
-},100)
+},50)
 const hosts=setInterval(()=>{bots[0].ws.send(npc(seq))},200)
 const pings=setInterval(()=>{for(const b of bots)b.ws.send('ping')},5000)
 await new Promise(r=>setTimeout(r,seconds*1000))
@@ -88,7 +88,7 @@ const report={
 console.log(JSON.stringify(report,null,1))
 assert.equal(report.dropped,0)
 // The crowd sees itself every tick; far players appear only through the 2 s refresh.
-assert.ok(avg(dense,b=>b.batches/elapsed)>7,'crowd batches')
+assert.ok(avg(dense,b=>b.batches/elapsed)>14,'crowd batches')
 assert.ok(avg(dense,b=>b.seen.size)>=crowd-1)
 assert.ok(avg(spread,b=>b.batches/elapsed)<1.5,'far players got near-rate batches')
 assert.ok(avg(spread,b=>b.npc)===0,'traffic snapshots leaked past the host area')

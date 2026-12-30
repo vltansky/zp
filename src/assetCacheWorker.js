@@ -22,6 +22,26 @@ async function activate(){
 
 self.addEventListener('activate',event=>event.waitUntil(activate()))
 
+// Module loaders can remember a rejected import for the page lifetime.
+// Retry before returning it to the browser. Images and maps retry in the game.
+async function download(request){
+  if(!/\.(js|css)$/.test(request.url))return fetch(request)
+  for(const delay of [600,1800]){
+    let pause=delay
+    try{
+      const response=await fetch(request)
+      if(response.status!==429&&response.status<500)return response
+      pause=Math.max(delay,Math.min(10000,Number(response.headers.get('retry-after'))*1000||0))
+      void response.body?.cancel().catch(()=>{})
+    }catch(error){
+      if(error.name!=='TypeError'||request.signal.aborted)throw error
+    }
+    await new Promise(resolve=>setTimeout(resolve,pause))
+    request.signal.throwIfAborted()
+  }
+  return fetch(request)
+}
+
 async function serve(event){
   const {request}=event
   let cache
@@ -34,7 +54,7 @@ async function serve(event){
     }
   }catch{/* Treat unavailable storage like a cold cache. */}
 
-  const response=await fetch(request)
+  const response=await download(request)
   const controls=response.headers.get('cache-control')??''
   const type=response.headers.get('content-type')??''
   if(cache&&response.status===200&&!response.redirected&&fresh(response)&&
