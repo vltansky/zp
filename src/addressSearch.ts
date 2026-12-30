@@ -188,7 +188,7 @@ function matchWords(asked:number[][],key:number[]){
 }
 
 interface Street {name:string;p:Point;keys:Known[];kind?:string;group:number;addresses:Map<string,Address[]>}
-interface Address {number:string;key:string;p:Point;inferred:boolean;street:number}
+interface Address {ref:string;number:string;key:string;p:Point;inferred:boolean;street:number}
 // A curated place also answers to its street address, at a lower weight.
 interface Landmark {name:string;kind:string;p:Point;target:Point;keys:Known[];weak:Known[];detail:string}
 export interface Query {text:string;kind?:string;tokens:string[];number?:string;parts?:Query[]}
@@ -258,11 +258,11 @@ export class AddressIndex {
     })
     // A group shares one address list, so 'Маяковського 22' and
     // 'Примаченко 14' are both found from either name.
-    for(const [s,number,x,z,,inferred] of data.addresses){
+    for(const [s,number,x,z,ref,inferred] of data.addresses){
       const street=this.streets[this.streets[s].group]
       const key=numberKey(number)
       const list=street.addresses.get(key)??[]
-      list.push({number,key,p:[x,z],inferred:!!inferred,street:s})
+      list.push({ref,number,key,p:[x,z],inferred:!!inferred,street:s})
       street.addresses.set(key,list)
       this.addressCount++
     }
@@ -309,7 +309,10 @@ export class AddressIndex {
     if(q.parts)this.crossingHits(q.parts,hits)
     else if(q.tokens.length){
       const scores=this.streetScores(q)
-      if(q.number)this.addressHits(q.number,scores,hits)
+      if(q.number)this.addressHits(q.number,scores,(a,street,score,approximate)=>hits.push({
+        category:'address',label:this.streets[a.street].name+', '+a.number,
+        detail:(approximate?'Найближчий нанесений номер':a.inferred?'Вулицю визначено за сусідніми будинками':'Будинок')+aliasNote(this.streets[a.street],street),
+        p:a.p,target:a.p,score,approximate}))
       // Without a number the street itself is a destination.
       for(const [i,score] of scores){
         const s=this.streets[i]
@@ -340,7 +343,17 @@ export class AddressIndex {
     if(english)for(const h of out){h.label=placeName(h.label);h.detail=placeName(h.detail)}
     return out
   }
-  private addressHits(number:string,scores:ReadonlyMap<number,number>,hits:Hit[]){
+  // Navigation consolidates nearby equivalent labels. Inspection needs
+  // both OSM records, including separate nodes and ways at one address.
+  addressRecords(text:string){
+    const q=parseQuery(text)
+    const rows:{ref:string;score:number;nearby:boolean}[]=[]
+    if(q.number&&q.tokens.length)this.addressHits(q.number,this.streetScores(q),(a,_,score)=>{
+      rows.push({ref:a.ref,score,nearby:a.key!==q.number})
+    })
+    return rows.sort((a,b)=>b.score-a.score)
+  }
+  private addressHits(number:string,scores:ReadonlyMap<number,number>,emit:(a:Address,street:Street,score:number,approximate:boolean)=>void){
     const groups=new Map<number,number>()
     for(const [i,score] of scores){
       const g=this.streets[i].group
@@ -349,10 +362,7 @@ export class AddressIndex {
     for(const [g,score] of groups){
       const street=this.streets[g]
       const exact=street.addresses.get(number)
-      const push=(a:Address,bonus:number,approximate=false)=>hits.push({
-        category:'address',label:this.streets[a.street].name+', '+a.number,
-        detail:(approximate?'Найближчий нанесений номер':a.inferred?'Вулицю визначено за сусідніми будинками':'Будинок')+aliasNote(this.streets[a.street],street),
-        p:a.p,target:a.p,score:score+bonus,approximate})
+      const push=(a:Address,bonus:number,approximate=false)=>emit(a,street,score+bonus,approximate)
       if(exact){for(const a of exact)push(a,.3);continue}
       // '152' also offers 152-А; a missing number offers its nearest
       // mapped neighbours on the same side of the street.

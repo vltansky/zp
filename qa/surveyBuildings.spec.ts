@@ -1,3 +1,4 @@
+import {addressOutlines,addressStoreys,surveyAddresses} from '../src/surveyAddresses.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -37,4 +38,49 @@ test('Each inspection target has a visible pin, its own footprint and exactly it
       if(!record.estimated)assert.equal(drawn,observed,h.name)
     }
   }
+})
+
+test('Survey links distinguish index points, relations and building ways even at identical coordinates',()=>{
+  const data=JSON.parse(readFileSync('data/addresses.json','utf8'))
+  const {byId,search}=surveyAddresses(data)
+  assert.equal(byId.size,data.addresses.length)
+  for(const [s,no,x,z,ref,guess] of data.addresses){
+    const hit=byId.get('a'+ref)!
+    assert.ok(search(hit.name).some(r=>r.place===hit&&!r.nearby),ref+' '+hit.name)
+    assert.equal(hit.name,data.streets[s][0]+', '+no)
+    assert.equal(!!hit.note,!!guess)
+    assert.deepEqual(hit.p,[x,z])
+    assert.equal(hit.street,data.streets[s][0])
+    assert.equal(hit.number,no)
+    assert.equal(hit.source,({n:'node',w:'way',r:'relation'} as Record<string,string>)[ref[0]]+'/'+ref.slice(1))
+  }
+  assert.equal(search('Соборний 144')[0].place.id,'an5692365490')
+  assert.equal(search('Соборний 146')[0].place.id,'aw1498754240')
+  assert.equal(search('Sobornyi 164')[0].place.source,'relation/2852676')
+  assert.equal(search('Яценка 14-А')[0].place.id,'aw143232568')
+  assert.equal(search('Соборний 110-А')[0].place.id,'aw506983650')
+  assert.equal(search('Запорізька 110-А')[0].place.id,'aw60905919')
+  assert.ok(search('Соборний 36')[0].place.note)
+  const nearby=search('Соборний 9999')
+  assert.ok(nearby.length&&nearby.every(r=>r.nearby))
+  assert.deepEqual(search('Соборний'),[])
+})
+
+test('A side street never takes the place of a nearby matching avenue, and multipart addresses retain every shell',()=>{
+  const {byId}=surveyAddresses(JSON.parse(readFileSync('data/addresses.json','utf8')))
+  for(const [ref,count] of [['ar2852676',1],['aw506983650',1],['an5692365490',0],['ar11736295',2]] as const){
+    const address=byId.get(ref)!
+    const plan=streetPlan(w,address,address.street)
+    if(ref!=='ar11736295')assert.equal(plan.road.name,address.street)
+    assert.equal(addressOutlines(address,plan.buildings).length,count,ref)
+  }
+})
+
+test('Separate map omissions, model estimates and authored floor corrections',()=>{
+  const {search}=surveyAddresses(JSON.parse(readFileSync('data/addresses.json','utf8')))
+  const inspect=(name:string)=>addressStoreys(addressOutlines(search(name)[0].place,w.city.buildings))
+  assert.deepEqual(inspect('Автобусна 17'),{input:'1',model:'3',differs:true,estimated:true})
+  assert.deepEqual(inspect('Соборний 177'),{input:'3',model:'5',differs:true,estimated:false})
+  assert.deepEqual(inspect('Парковий 11'),{input:'5',model:'4',differs:true,estimated:false})
+  assert.equal(addressStoreys([{id:1,p:[[0,0],[4,0],[4,8],[0,8]],type:'house'}]).input,'не вказано')
 })

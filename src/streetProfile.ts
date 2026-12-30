@@ -15,24 +15,27 @@ export function surveyAxes(a:Point,b:Point){
 
 // Use a named road when one is close to the arrival. Keep an unnamed
 // access lane if the alternative would put the arrival outside the plan.
-function baseline(w:World,place:Place){
+function baseline(w:World,place:Place,addressStreet?:string){
   if(place.id==='festival'){
     const road=w.city.roads.find(r=>r.id===163094772)!
     return {road,axes:surveyAxes(road.p[1],road.p[0])}
   }
   type Span={road:Road;a:Point;b:Point;gap:number}
-  let closest:Span|undefined,named:Span|undefined
+  let closest:Span|undefined,named:Span|undefined,frontage:Span|undefined
   for(const road of w.city.roads){
     if(!isDrive(road)||road.bridge||road.id<=0)continue
     for(let i=1;i<road.p.length;i++){
       const a=road.p[i-1],b=road.p[i]
       if(distance(a,b)<25)continue
       const gap=distance(place.p,nearest(...place.p,a,b))
+      // An address on a corner may be closer to the side street. Prefer
+      // the named frontage while the address can still fit the 400 m plan.
+      if(addressStreet&&road.name===addressStreet&&gap<=165&&(!frontage||gap<frontage.gap))frontage={road,a,b,gap}
       if(!closest||gap<closest.gap)closest={road,a,b,gap}
       if(road.name&&gap<=115&&(!named||gap<named.gap))named={road,a,b,gap}
     }
   }
-  const edge=named??closest
+  const edge=frontage??named??closest
   if(!edge)throw Error('Не знайдено ділянки дороги')
   const {road,a,b}=edge
   const axis=surveyAxes(a,b)
@@ -41,10 +44,10 @@ function baseline(w:World,place:Place){
   return {road,axes:surveyAxes(axis.at(start,0),axis.at(start+150,0))}
 }
 
-export function streetPlan(w:World,place:Place){
+export function streetPlan(w:World,place:Place,addressStreet?:string){
   const view=walkerView(place)
   const arrival:Place=view?{...place,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:place
-  const {road,axes}=baseline(w,arrival)
+  const {road,axes}=baseline(w,arrival,addressStreet)
   const {project,at}=axes
   const middle=axes.len/2
   const centre=at(middle,0)

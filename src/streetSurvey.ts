@@ -4,6 +4,7 @@ import {streetPlan} from './streetProfile.ts'
 import {decodeSurvey} from './streamSurvey.ts'
 import {hotelId,podiumId} from './outlines.ts'
 import {surveyHouses,compareHouse} from './surveyBuildings.ts'
+import {addressOutlines,addressStoreys,surveyAddresses,type SurveyAddresses} from './surveyAddresses.ts'
 import type {AddressData} from './addressSearch.ts'
 import {progress} from './startup.ts'
 import type {Place,Point} from './types.ts'
@@ -17,17 +18,28 @@ export async function openSurvey(bytes?:Uint8Array<ArrayBuffer>){
   const index=(await import('../data/addresses.json')).default as unknown as AddressData
   const houses=surveyHouses(world.city.buildings,index)
   progress(100)
+  const addresses=surveyAddresses(index)
   const [id,station]=location.hash.slice(1).split('/')
-  const place=[...world.city.places,...houses].find(p=>p.id===id)
-  show(world,houses,place??world.city.places.find(p=>p.id==='festival')!,place?station:undefined)
+  const place=[...world.city.places,...houses].find(p=>p.id===id)??addresses.byId.get(id)
+  show(world,houses,addresses,place??world.city.places.find(p=>p.id==='festival')!,place?station:undefined)
 }
 
-function show(world:World,houses:Place[],place:Place,station?:string,evidence=true){
-  const plan=streetPlan(world,place)
-  const focus=houses.includes(place)?plan.buildings.find(b=>b.id===place.way):undefined
+function show(world:World,houses:Place[],addresses:SurveyAddresses,place:Place,station?:string,evidence=true){
+  const address=addresses.byId.get(place.id)
+  const plan=streetPlan(world,place,address?.street)
+  // Address relations may have several separate outer rings. Match the
+  // number too, since the game stores way and relation ids in one field.
+  const outlines=address?addressOutlines(address,plan.buildings):
+    houses.includes(place)?plan.buildings.filter(b=>b.id===place.way):[]
+  const focus=outlines[0]
+  const floors=address&&focus?addressStoreys(outlines):undefined
   const festival=place.id==='festival'
   const length=Math.floor(plan.len+1e-7)
   const [sx,sy]=plan.project(plan.arrival.p)
+  // A few addresses lie beyond the default frame around a long
+  // straight stretch of road. Keep both the pin and the section in view.
+  const padX=address?Math.max(0,Math.abs(sx-plan.middle)-190):0
+  const padY=address?Math.max(0,-137-sy,sy-155):0
   const [tx,ty]=plan.project(plan.arrival.target)
   const left=plan.middle-200
   const [northX,northY]=plan.project([plan.arrival.p[0],plan.arrival.p[1]-1])
@@ -53,7 +65,17 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey article{max-width:1240px;margin:auto;padding:24px}
   #survey header,#survey label{padding:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
   #survey h1{font-size:clamp(22px,3vw,34px);letter-spacing:-.04em;margin:3px 0 16px}
-  #survey select{max-width:100%;padding:8px 12px;border:1px solid #456072;background:#19262d;color:#eef5f5;font:inherit;border-radius:8px;margin:12px 0 6px}
+  #survey .tools{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 6px}
+  #survey .tools>*{flex:1 1 290px;min-width:0}
+  #survey .lookup{position:relative}
+  #survey .matches{position:absolute;overflow:auto;max-height:50dvh;overscroll-behavior:contain;inset:calc(100% + 4px) 0 auto;z-index:1;background:#21313a;border-radius:8px;box-shadow:0 8px 28px #060c1099}
+  #survey .matches>*{display:block;width:100%;text-align:left;padding:10px 12px;border:none;background:none;color:#eef5f5;font:inherit}
+  #survey .matches button{cursor:pointer;border-bottom:1px solid #40505b}
+  #survey .matches button:hover,#survey .matches button:focus-visible{background:#395466}
+  #survey .matches small{display:block}
+  #survey .lookup input{box-sizing:border-box;appearance:none;width:100%;max-width:none;height:100%;user-select:text}
+  #survey .lookup input::placeholder{color:#b1c5cd}
+  #survey select,#survey input[type=search]{max-width:100%;padding:8px 12px;border:1px solid #456072;background:#19262d;color:#eef5f5;font:16px/1.4 system-ui;border-radius:8px}
   #survey h2{font-size:19px;margin:0 0 12px}
   #survey small{color:#a9bec6;font-size:13px}
   #survey a{color:#94d5ff;text-underline-offset:4px}
@@ -69,6 +91,8 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   #survey .pin{cursor:pointer}
   #survey .pin text{pointer-events:none}
   #survey .pin:hover circle:last-of-type{stroke:#fff}
+  #survey .levels{border-left:3px solid #72bfff;padding:4px 12px;margin:12px 0;background:#19262d}
+  #survey .levels strong{color:#efcf91}
   #survey .entry{border-top:1px solid #40505b;padding:10px 0}
   #survey .entry button{display:flex;align-items:center;gap:8px;background:none;text-align:left;border:none;padding:5px 0;color:#fff;font:600 16px system-ui;cursor:pointer}
   #survey .entry b{min-width:25px;text-align:center;border-radius:50%;line-height:25px;color:#10191e;background:#56ecae}
@@ -83,12 +107,16 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   @media(max-width:760px){#survey section{grid-template-columns:1fr;gap:12px}#survey aside{grid-column:auto;grid-row:auto}#survey article,#survey aside{padding:14px}#survey .pin .tap-area{r:14px}}
   </style>
   <article><header><small>${tr('ЗАПОРІЖЖЯ　 /　 ОБМІР ВУЛИЦІ')}</small><a>${tr('У 3D ↗')}</a></header>
-  <select aria-label="${tr('Місце в місті')}"></select>
+  <div class="tools"><select aria-label="${tr('Місце в місті')}"></select>
+  <div class="lookup" role="search">
+    <input type="search" placeholder="${tr('Адреса, наприклад Соборний 144')}" aria-label="${tr('Вулиця і номер будинку')}" autocomplete="off" aria-controls="matches">
+    <div class="matches" id="matches" aria-live="polite" hidden></div>
+  </div></div>
   <h1></h1>
   <section><div>
-  <svg class="map" viewBox="${left} -147 400 312" aria-label="${tr('План вулиці, оберіть місце розрізу')}">
+  <svg class="map" viewBox="${left-padX} ${-147-padY} ${400+padX*2} ${312+padY*2}" aria-label="${tr('План вулиці, оберіть місце розрізу')}">
   <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke="#344248" stroke-width=".45"/></pattern></defs>
-  <rect x="${left}" y="-147" width="400" height="312" fill="url(#grid)"/>
+  <rect x="${left-padX}" y="${-147-padY}" width="${400+2*padX}" height="${312+2*padY}" fill="url(#grid)"/>
   <g stroke="var(--osm)" stroke-width=".45" fill-rule="evenodd">
   ${areas.map(a=>`<path d="${[a.p,...(a.holes??[])].map(p=>'M'+points(p)+'Z').join(' ')}" fill="${a.type==='pedestrian'?'#30434a':a.type==='grass'?'#304c40':'#586440'}"/>`).join('')}
   </g>
@@ -119,19 +147,26 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   <path d="M${left+28} 150v3h20v-3" stroke="white"/>
   <path d="M0 -40H${length} M0 52H${length}" stroke="#abfff2" opacity=".5" stroke-dasharray="2 3" stroke-width=".6"/>
   <g id="cut" stroke="#abfff2"><path d="M0 -40V52" stroke-width="2.8"/><g id="segments" stroke-linecap="butt"></g><circle cy="-40" r="3" fill="#abfff2"/><circle cy="52" r="3" fill="#abfff2"/></g>
-  ${focus?`<polygon class="outline" points="${points(focus.p)}" stroke="#fff" stroke-width="1.5"/>`:''}
+  ${outlines.map(b=>`<polygon class="outline" points="${points(b.p)}" stroke="#fff" stroke-width="1.5"/>`).join('')}
   ${facts.map(({x,y,estimated},i)=>`<g class="pin" data-index="${i}" transform="translate(${x} ${y})">
     <circle class="tap-area" r="8" fill="transparent"/>
     <circle r="8" stroke="#10191e" stroke-width="1.5" fill="${estimated?'#efcf91':'#56ecae'}"/>
     <text fill="#10191e" y="3" font-size="9" font-weight="700" text-anchor="middle">${i+1}</text>
   </g>`).join('')}
-  <g id="arrival" style="display:${focus?'none':'inline'}" transform="translate(${sx} ${sy}) rotate(${heading})" stroke="#10191e" stroke-width="1.3">
+  ${address&&!focus?`<circle id="address-point" cx="${sx}" cy="${sy}" r="6" fill="#10191e" stroke="white" stroke-width="2"/>`:''}
+  <g id="arrival" style="display:${focus||address?'none':'inline'}" transform="translate(${sx} ${sy}) rotate(${heading})" stroke="#10191e" stroke-width="1.3">
     <title>${tr('Точка входу в 3D')}</title><path d="M10 0L-5 -6L-2 0L-5 6Z" fill="#fff"/>
   </g>
   </svg>
   <label for="station">${tr('Позиція вздовж вулиці')} <output></output></label>
   <input id="station" type="range" min="0" max="${length}" value="${initial}">
-  <small>${tr('Натисніть на план або пересуньте повзунок.')} ${focus?tr('Білим виділено вибраний будинок.'):tr('Біла стрілка показує місце входу в 3D.')} ${tr('Відлік зліва направо вздовж OSM')} ${plan.road.id}.</small>
+  <small>${tr('Натисніть на план або пересуньте повзунок.')} ${address&&!focus?tr('Біле коло показує адресу з покажчика.'):focus?tr('Білим виділено вибраний будинок.'):tr('Біла стрілка показує місце входу в 3D.')} ${tr('Відлік зліва направо вздовж OSM')} ${plan.road.id}.</small>
+  ${address?`<p><small>${address.note} ${tr('Адреса з сучасного покажчика.')} ${address.street!==plan.road.name?tr('Розріз прив’язано до іншої дороги поруч.'):''}</small></p>`:''}
+  ${floors?`<div class="levels">
+  <table><thead><tr><th>${tr('Поверхи')}</th><th>${tr('Дані карти')}</th><th>${tr('Модель')}</th></tr></thead>
+  <tbody><tr><td>${floors.differs?'<strong>'+tr('Розбіжність')+'</strong>':tr('Кількість')}</td><td>${floors.input}</td><td>${floors.model}</td></tr></tbody></table>
+  <small>${floors.estimated?tr('Оцінка за призначенням та формою будівлі. '):''}${tr('Порівняно дані гри з базовим об’ємом будинку. Окремі секції можуть мати різну висоту.')}</small>
+  </div>`:''}
   </div><aside><h2>${tr('Поперечний розріз')}</h2>
   <small>${festival?tr('У бік фонтана'):tr('Згори вниз на плані')} · ${tr('довжина 92 м')}</small>
   <div id="readout"></div>
@@ -158,9 +193,9 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   </div></section><footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ${tr('Розміри в метрах за даними гри')}</footer></article>`
   root.querySelector('h1')!.textContent=title
   const header=root.querySelector<HTMLAnchorElement>('header a')!
-  if(focus){
-    header.textContent=tr('Контур в OSM ↗')
-    header.href='https://www.openstreetmap.org/way/'+focus.id
+  if(focus||address){
+    header.textContent=focus?tr('Контур в OSM ↗'):tr('Адреса в OSM ↗')
+    header.href='https://www.openstreetmap.org/'+(address?.source??'way/'+focus!.id)
     header.target='_blank'
     header.rel='noreferrer'
   }else header.setAttribute('href','?season=summer#'+place.id)
@@ -172,16 +207,21 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
     for(const p of items)group.append(new Option(placeName(p.name),p.id,false,p===place))
     picker.append(group)
   }
+  if(address){
+    picker.append(new Option(placeName(address.name),address.id,true,true))
+    options.push(address)
+  }
   picker.value=place.id
+  bindLookup(root,addresses,target=>show(world,houses,addresses,target))
   const records=root.querySelector<HTMLElement>('#records')!
   const entries=records.querySelectorAll<HTMLButtonElement>('button')
   entries.forEach((button,i)=>{
     button.querySelector('span')!.textContent=placeName(facts[i].h.name)
-    button.onclick=()=>show(world,houses,facts[i].h)
+    button.onclick=()=>show(world,houses,addresses,facts[i].h)
   })
   picker.onchange=()=>{
     const next=options[picker.selectedIndex]
-    show(world,houses,next,undefined,toggle.checked||houses.includes(next))
+    show(world,houses,addresses,next,undefined,toggle.checked||houses.includes(next))
     document.querySelector<HTMLSelectElement>('#survey select')?.focus({preventScroll:true})
   }
   const map=root.querySelector<SVGSVGElement>('.map')!
@@ -190,6 +230,8 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   toggle.checked=evidence
   const reveal=()=>{
     records.hidden=!toggle.checked
+    const levels=root.querySelector<HTMLElement>('.levels')
+    if(levels)levels.hidden=!toggle.checked
     map.classList.toggle('plain',!toggle.checked)
     root.querySelector<HTMLElement>('#key')!.hidden=!toggle.checked
   }
@@ -238,4 +280,56 @@ function show(world:World,houses:Place[],place:Place,station?:string,evidence=tr
   remember()
   document.title=(festival?title:placeName(place.name)+' · '+title)+tr(' · Обмір вулиці')
   document.body.replaceChildren(root)
+}
+
+function bindLookup(root:HTMLElement,addresses:SurveyAddresses,select:(target:Place)=>void){
+  const lookup=root.querySelector<HTMLElement>('.lookup')!
+  const input=lookup.querySelector('input')!
+  const matches=lookup.querySelector<HTMLElement>('.matches')!
+  function suggest(){
+    const text=input.value.trim()
+    matches.replaceChildren()
+    matches.hidden=!text
+    if(!text)return
+    const results=addresses.search(text)
+    if(!results.length){
+      const hint=document.createElement('small')
+      hint.textContent=/[0-9]/.test(text)?tr('Адресу не знайдено'):tr('Введіть назву вулиці та номер будинку')
+      matches.append(hint)
+    }
+    for(const {place:target,nearby} of results){
+      const button=document.createElement('button')
+      button.textContent=placeName(target.name)
+      const note=document.createElement('small')
+      const source=target.source.replace('node/',tr('точка ')).replace('way/',tr('лінія ')).replace('relation/',tr('відношення '))
+      note.textContent=[nearby?tr('Найближчий нанесений номер.'):'',target.note,'OSM · '+source].filter(Boolean).join(' ')
+      button.append(note)
+      button.onclick=()=>select(target)
+      matches.append(button)
+    }
+  }
+  input.oninput=suggest
+  input.onfocus=suggest
+  const dismiss=(e:Event)=>{if(!lookup.contains(e.target as Node))matches.hidden=true}
+  root.addEventListener('pointerdown',dismiss)
+  root.addEventListener('focusin',dismiss)
+  lookup.onkeydown=e=>{
+    if(e.key==='Escape'){
+      e.preventDefault()
+      input.focus()
+      matches.hidden=true
+    }
+    if(matches.hidden)return
+    const buttons=[...matches.querySelectorAll('button')]
+    if(e.key==='Enter'&&e.target===input&&!e.isComposing){
+      e.preventDefault()
+      buttons[0]?.click()
+    }
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault()
+      const i=buttons.findIndex(b=>b===e.target)+(e.key==='ArrowDown'?1:-1)
+      if(i<0)input.focus()
+      else buttons[i]?.focus()
+    }
+  }
 }
