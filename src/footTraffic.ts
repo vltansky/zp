@@ -8,6 +8,7 @@ import {gear,handsFree,hasUmbrella,lift,type Holding} from './handheld.ts'
 import {rainfall} from './wetness.ts'
 import {giverPosts,givers} from './games/givers.ts'
 import {curbTrade,type Post} from './curbPlan.ts'
+import {exitSegments} from './subwayExits.ts'
 import {crossingStarts} from './crossingStarts.ts'
 import {Zebras,carryOn,mayCross,type Crosser} from './zebras.ts'
 import {board,invite,maxShuttleScale,type Ride} from './boarding.ts'
@@ -16,7 +17,7 @@ import type {Guest,Motorist} from './traffic.ts'
 import {device} from './deviceProfile.ts'
 import {riseDuration,strides} from './stride.ts'
 import {clearFootway} from './stopWalks.ts'
-import {key,random,size,type Cell,type World} from './geography.ts'
+import {key,random,size,within,type Cell,type World} from './geography.ts'
 import {footPaths,sample,heading,advance,type FootEdge,type Step} from './footPaths.ts'
 import type {Point,Road} from './types.ts'
 import type {Player} from './motion.ts'
@@ -338,7 +339,7 @@ export class FootTraffic{
           if(face===undefined){
             w.speed=w.cruise
             // Some are standing with a phone already.
-            if((seed>>>4)%9===0&&w.edge.r.w>=1.5&&!w.edge.access&&!w.edge.crossing&&!w.edge.zebra&&handsFree(seed)&&rainfall.value<.05){this.ring(w);w.blend=0}
+            if((seed>>>4)%9===0&&w.edge.r.w>=1.5&&!w.edge.access&&!w.edge.crossing&&!w.edge.zebra&&handsFree(seed)&&rainfall.value<.05)this.ring(w)
           }
           else {
             w.jersey=jersey
@@ -481,9 +482,16 @@ export class FootTraffic{
       }
     }
   }
+  // Keep long stops off the surface strip reserved for subway exits,
+  // just as street furniture does. Walkers on the exit loop cannot steer.
+  private onExit(w:Person){
+    return exitSegments(this.world).some(([a,b])=>within(w.x,w.z,a,b,2.4))
+  }
   private ring(w:Person){
+    if(this.onExit(w))return
     w.pause=11+(w.seed>>>5)%17
     w.doing='phone'
+    if(!w.metres)w.blend=0
     w.speed=0
   }
   private open(a:Point,b:Point,r:number){
@@ -1030,7 +1038,7 @@ export class FootTraffic{
           // short legs they stay and look around for a while.
           if(!crossing){
             w.pacing=w.metres-(w.halted??-99)<22?(w.pacing??0)+1:0
-            if(w.pacing>1&&!this.people.some(o=>o!==w&&o.speed<.1&&Math.abs(o.x-w.x)<4&&Math.abs(o.z-w.z)<4)){w.pacing=0;w.pause+=11+w.seed%19}
+            if(w.pacing>1&&!this.onExit(w)&&!this.people.some(o=>o!==w&&o.speed<.1&&Math.abs(o.x-w.x)<4&&Math.abs(o.z-w.z)<4)){w.pacing=0;w.pause+=11+w.seed%19}
           }
         }
       }
