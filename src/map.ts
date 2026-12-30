@@ -1,3 +1,4 @@
+import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
 import {shape} from './controlIcons.ts'
 import {MiniLayer} from './miniLayer.ts'
@@ -286,6 +287,17 @@ export class Atlas{
       for(const side of [-1,1])g.fillRect(side*4-1,-2,2,4)
       g.restore()
     }
+    if(!own){
+      const [sx,sz]=fireworkPlace.target
+      g.save();g.translate(sx,sz);g.scale(1/k,1/k)
+      const offset=mini?0:34
+      g.strokeStyle='#ffd279';g.lineWidth=2
+      g.beginPath();g.moveTo(0,0);g.lineTo(0,-offset);g.stroke()
+      g.beginPath();g.arc(0,-offset,mini?7:13,0,TAU)
+      g.fillStyle='#14223a';g.fill();g.stroke()
+      g.fillStyle='#ffd279';g.textAlign='center';g.font=mini?'bold 13px system-ui':'bold 21px system-ui'
+      g.fillText('✴',0,-offset+(mini?4:7));g.restore()
+    }
     g.save();g.translate(x,z);g.scale(1/k,1/k);g.rotate(yaw+view)
     if(mini){
       if(!this.cone){
@@ -389,6 +401,8 @@ export class Atlas{
     return this.sights?.().filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   hit(p:Point){
+    const [x,z]=fireworkPlace.target
+    if(!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){

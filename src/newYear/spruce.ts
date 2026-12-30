@@ -3,6 +3,7 @@ import {device} from '../deviceProfile.ts'
 import {random} from '../geography.ts'
 import {nightPower} from '../lampGlow.ts'
 import {ownSnow,snowPowder} from '../snowCover.ts'
+import {winter} from '../season.ts'
 
 // A New Year tree is seen from arm's length and from across a square, so it is
 // built of real boughs: tier over tier of bent fans round a dark core.
@@ -46,7 +47,7 @@ function foliage(){
     s.fragmentShader='uniform float nightPower;\nvarying vec4 vGlow;\nvarying vec2 vBough;\n'+s.fragmentShader.replace('#include <lights_lambert_fragment>',
       `float pad=.5+.25*sin(vBough.x*9.+3.*sin(vBough.y*7.))+.25*sin(vBough.y*13.+vBough.x*5.);
       float fluff=smoothstep(.05,.16,diffuseColor.g);
-      diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder},vGlow.a*smoothstep(.34,.66,pad*.75+fluff*.3));
+      diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder},${winter?'vGlow.a*smoothstep(.34,.66,pad*.75+fluff*.3)':'0.'});
       #include <lights_lambert_fragment>`).replace('#include <aomap_fragment>',
       '#include <aomap_fragment>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*vGlow.rgb*nightPower;')
   }

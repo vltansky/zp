@@ -25,8 +25,8 @@ import {dress} from './ownLook.ts'
 const noises:Record<Touch,Knock>={bounce:'bounce',wall:'bounce',post:'metal',net:'net',rim:'rim',goal:'net',basket:'net'}
 
 /** What the action key does here. `hold` measures strength until the release. */
-export type Deed={/** Replaces the strength of a hold on the bar under the crosshair. */charge?:number;label:string;hold?:boolean;first?:boolean;beat?:boolean;score?(power:number):string;use(power:number,now:number):void}
-type Surroundings={foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
+export type Deed={alternate?:{label:string;use():void};/** Replaces the strength of a hold on the bar under the crosshair. */charge?:number;label:string;hold?:boolean;first?:boolean;beat?:boolean;score?(power:number):string;use(power:number,now:number):void}
+type Surroundings={fireworks(p:Player):Deed|undefined;foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
   /** The player's cars, once the street has taken its copies of them. */
   cars():readonly T.Object3D[]|undefined}
 
@@ -70,7 +70,7 @@ export class Pastimes{
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
   look(p:Player):Deed|undefined{
-    this.deed=this.driveOrder.deed(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??(winter&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
+    this.deed=this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??(winter&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
       use:(power,now)=>{
         if(!this.snow.throw(p,power,now))return
         this.build()

@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {snowRooms,snowShelter} from './snowShelter.ts'
-import {winter} from './season.ts'
 import {snowPowder,snowRule} from './snowCover.ts'
 
 // Lays the snow of snowCover.ts inside Three's shader chunks. Kept apart from it
@@ -57,7 +56,7 @@ vec3 snowSample(vec2 p){
 float snowNoise(vec2 p){return snowSample(p).x;}
 vec2 snowGradient(vec2 p){return snowSample(p).yz;}
 `
-if(winter){
+{
   const chunks=T.ShaderChunk as Record<string,string>
   const patch=(kind:'physical'|'lambert',rough:string)=>{
     chunks[`lights_${kind}_fragment`]=lay(rough)+chunks[`lights_${kind}_fragment`]

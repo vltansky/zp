@@ -127,8 +127,8 @@ export class Snowfall{
   }
   // The same call as Rain.frame, so light.ts drives either.
   frame(eye:T.Vector3,clock:number,dt:number,quality:number,storm:number,tint:T.Color,body:number,
-    lamps:readonly T.PointLight[],sheltered:boolean,_fov:number,shell:Shell|undefined){
-    const amount=sheltered?0:snowfall.value
+    lamps:readonly T.PointLight[],sheltered:boolean,_fov:number,shell:Shell|undefined,_floor?:unknown,falling=snowfall.value){
+    const amount=sheltered?0:falling
     this.group.visible=amount>.01
     this.travel.subVectors(eye,this.last)
     this.last.copy(eye)

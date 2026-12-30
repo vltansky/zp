@@ -1075,3 +1075,26 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 }
 #playerAccount label img { width: 4.5rem; aspect-ratio: 16 / 9; object-fit: cover; }
 #playerAccount button { min-height: 44px; }
+#fireworkStatus{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  padding:7px 14px;border:1px solid #ffdb8e80;border-radius:8px;background:#161d2aed;color:#ffe3a3;
+  font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#fireworkHint{position:absolute;top:calc(var(--top) + 58px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:90vw;padding:10px 18px;border:1px solid #ffdb8e70;border-radius:12px;
+  color:#f2f5ff;background:linear-gradient(115deg,#14223afa,#101724ed);box-shadow:0 4px 20px #0003;
+  font-size:.88rem;line-height:1.55;text-align:center;white-space:pre-line;pointer-events:none}
+#fireworkHint::first-line{color:#ffda85;font-size:1.04rem;font-weight:700}
+#alternate{border-right:1px solid var(--line);color:#bbdeff}
+#alternate kbd{background:#bbdeff;color:#14223a;margin-left:6px}
+@media(max-width:700px),(max-height:500px){
+  #fireworkHint{font-size:.76rem;padding:5px 10px;top:calc(var(--top) + 44px)}
+  #fireworkHint::first-line{font-size:.9rem}
+  #action:has(#alternate:not([hidden])){flex-wrap:wrap;justify-content:center;width:max-content;max-width:94vw}
+}
+#fireworkMap,#overlook #fireworkTravel,#overlook .overlook-places [data-place=fireworks]{
+  --pin:#ffda85;color:#ffda85;background:#14223afa;border:1px solid #ffda8580;border-radius:12px;font-weight:650}
+#fireworkMap{margin:0 12px 6px;min-height:40px;font-size:.9rem}
+#overlook #fireworkTravel{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap;min-height:44px;gap:10px}
+#fireworkMap:is(:hover,:focus-visible,[aria-pressed=true]),#overlook #fireworkTravel:is(:hover,:focus-visible){background:#354461}
+#overlook:has(.tourBar) #fireworkTravel{display:none}
+#overlook[aria-busy=true] #fireworkTravel{visibility:hidden}
+.touchUi #fireworkTravel kbd{display:none}

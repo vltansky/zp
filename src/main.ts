@@ -20,6 +20,7 @@ import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
+import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
 import {dniproHes} from './dniproHes.ts'
@@ -278,9 +279,9 @@ async function start(){
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
   const noSwimmers:[]=[]
-  const newYear=winter?(await import('./newYear/index.ts')).newYear(world):undefined
+  const newYear=winter||!params.has('qa')||params.has('fireworks')?(await import('./newYear/index.ts')).newYear(world,winter):undefined
   if(newYear)scene.add(newYear.group)
-  const drifts=newYear?(await import('./snowdrifts.ts')).snowdrifts(world,newYear.solid):undefined
+  const drifts=winter&&newYear?(await import('./snowdrifts.ts')).snowdrifts(world,newYear.solid):undefined
   if(drifts)scene.add(drifts.group)
   const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))||!!newYear?.solid(x,z,r)
   const surface=(x:number,y:number,z:number)=>{
@@ -613,7 +614,7 @@ async function start(){
       target:[px+Math.sin(angle),pz-Math.cos(angle)]},undefined,true)
     player.drive=driving
     player.rear=false
-    player.pitch=driving?-.035:.07
+    player.pitch=driving?-.035:place?.id==='fireworks'?.01:.07
     player.y=world.ground(player.x,player.z,probe.y,driving)
     ui.atlas.goal=undefined
     ui.mode()
@@ -648,6 +649,10 @@ async function start(){
     ui.photo.yaw=shot.yaw
     ui.photo.pitch=shot.pitch
   }
+  const fireworks=newYear?new FireworkPlay(ui,scene,()=>session?.startFireworks()??false):undefined
+  ui.onCityJoin=()=>fireworks?.welcome()
+  ui.onFireworksClock=now=>fireworks?.sync(now)
+  ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
@@ -662,7 +667,7 @@ async function start(){
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const pastimes=new Pastimes(ui,{foot,still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
-    traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+    fireworks:p=>fireworks?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
   scene.add(pastimes.group)
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
@@ -798,6 +803,8 @@ async function start(){
   // hands pixels to disk so slow writes never skip a simulation step.
   type Replay={step?:number;hold?:boolean;pose?:()=>void;capture?:(canvas:HTMLCanvasElement)=>void}
   const replay:Replay|undefined=params.has('qa')&&params.has('reel')?{}:undefined
+  let holidayLast=false
+  const ambientBefore=new T.Color()
   function render(now:number){
     if(replay?.hold){requestAnimationFrame(render);return}
     if(replay?.step)now=last+replay.step
@@ -819,6 +826,12 @@ async function start(){
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
+    const holiday=(!params.has('qa')||params.has('fireworks'))&&(fireworks?.schedule()??false)
+    if(holiday!==holidayLast){
+      grass.mesh.visible=rubbish.mesh.visible=!winter&&!holiday
+    }
+    if(holiday||holidayLast)sky.newYear(holiday,fireworks?.manualWinter)
+    holidayLast=holiday
     games.frame(dt,Math.max(0,elapsed))
     frameBus(player,traffic,ui.paused?0:dt)
     finds?.frame(dt)
@@ -852,11 +865,11 @@ async function start(){
     }
     // The request form covers the city while the player types. A full frame, or
     // loading a queued page, between two letters is what a slow phone feels as lag.
-    if(requestForm?.open&&ui.paused&&frames>=opens&&!params.has('qa')&&canvas.width===formWidth&&canvas.height===formHeight&&now-formDrawn<1000){
+    if(!holiday&&requestForm?.open&&ui.paused&&frames>=opens&&!params.has('qa')&&canvas.width===formWidth&&canvas.height===formHeight&&now-formDrawn<1000){
       requestAnimationFrame(render);return
     }
     formDrawn=now;formWidth=canvas.width;formHeight=canvas.height
-    if(ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
+    if(!holiday&&ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
       idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather&&!sky.turning
         &&canvas.width===idleWidth&&canvas.height===idleHeight
@@ -959,7 +972,7 @@ async function start(){
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
     // devices keep pace; the 1 s cap drops gaps after a hidden tab.
-    if(!games.trial&&!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
+    if(!holiday&&!games.trial&&!referenceCapture&&!params.has('qa')&&!reference&&!ui.paused)ui.passTime(Math.min(elapsed,1))
     const breeze=(!ui.paused||!!overlook)&&!referenceCapture&&!params.has('reference')
     if(breeze)advanceWind(dt,raining(sky.weather))
     if(world.signals){
@@ -983,7 +996,7 @@ async function start(){
     club(p.inClub&&!p.room,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    if(!winter){grass.frame(cam);rubbish.frame(cam.position)}
+    if(!winter&&!holiday){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     throwing?.restore()
     smokes.restore()
@@ -1001,6 +1014,7 @@ async function start(){
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
+    fireworks?.frame(ui.paused,cam.position,dt)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
@@ -1085,7 +1099,20 @@ async function start(){
     temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     temporalFrame.high=wasHigh
     temporalFrame.cut=cameraCut
-    draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
+    const pulse=fireworks?.light,ambient=sky.ambient,power=ambient.intensity
+    if(pulse?.strength){
+      ambientBefore.copy(ambient.color)
+      ambient.color.lerp(pulse.colour,pulse.strength*.41)
+      ambient.intensity+=pulse.strength*.58
+    }
+    try{
+      draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
+    }finally{
+      if(pulse?.strength){
+        ambient.color.copy(ambientBefore)
+        ambient.intensity=power
+      }
+    }
     if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
@@ -1158,7 +1185,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

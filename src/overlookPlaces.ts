@@ -1,3 +1,4 @@
+import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {placeName,tr} from './i18n.ts'
 import {Matrix4,Vector3,type PerspectiveCamera} from 'three'
 import {atlasPois} from './atlasPois.ts'
@@ -40,8 +41,9 @@ export class OverlookPlaces{
     this.layer.setAttribute('role','group')
     this.layer.setAttribute('aria-label',tr('Місця на мапі'))
     this.layer.hidden=true
-    this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom')]
+    this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom, #fireworkTravel')]
     this.hints=world.city.places.map(place=>this.hint(place.id,'place',place.name,place.p,place))
+    this.hints.push(this.hint(fireworkPlace.id,'place',tr('Пульт салюту'),fireworkPlace.target,fireworkPlace))
     if(this.measure)this.measure.font='600 13px system-ui'
     dialog.append(this.layer)
   }
@@ -77,7 +79,7 @@ export class OverlookPlaces{
       const x=(1+view.x)*width/2,y=(1-view.y)*height/2
       if(x<10||x>width-10||y<10||y>height-10)return []
       return [{hint,x,y,centre:(x-width/2)**2+(y-height/2)**2}]
-    }).sort((a,b)=>rank[a.hint.kind]-rank[b.hint.kind]||a.centre-b.centre)
+    }).sort((a,b)=>Number(b.hint.place===fireworkPlace)-Number(a.hint.place===fireworkPlace)||rank[a.hint.kind]-rank[b.hint.kind]||a.centre-b.centre)
 
     const blocked=[...this.covered]
     const visible=new Set<Hint>(),names=new Set<string>()
@@ -137,7 +139,7 @@ export class OverlookPlaces{
     button.onpointercancel=e=>{if(press?.id===e.pointerId)press.cancelled=true}
     button.onclick=e=>{
       if(e.detail>0&&press?.cancelled)return
-      this.navigate(hint.point,hint.place)
+      this.navigate(hint.place?.p??hint.point,hint.place)
     }
     this.layer.append(button)
     return button

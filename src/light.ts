@@ -18,13 +18,13 @@ import {random} from './geography.ts'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import sky from '../assets/sky.webp'
 import radiance from '../assets/sky-light.hdr'
-import {damp,time} from './surface.ts'
-import {falls,settleWetness,soak} from './wetness.ts'
+import {time} from './surface.ts'
+import {damp,pools,rainfall,snowfall,falls,settleWetness,soak} from './wetness.ts'
 import {Rain,type Shell} from './rain.ts'
 import {winter} from './season.ts'
 import {Snowfall} from './snowfall.ts'
 import {nearbyRoofs} from './snowShelter.ts'
-import {layoutSnow} from './snowCover.ts'
+import {holidaySnow,layoutSnow,snowRule} from './snowCover.ts'
 import './snowLay.ts'
 import {Lightning} from './storm.ts'
 import {inCabin,vehicleShell} from './cabinMode.ts'
@@ -82,6 +82,36 @@ export class Atmosphere {
   drops=new T.Group()
   // Test pictures need the same drops however many random numbers came before.
   private rain=new (winter?Snowfall:Rain)(new URLSearchParams(globalThis.location?.search).has('qa')?random(7):Math.random)
+  private eventFlakes?:Snowfall
+  private savedWeather?:{hour:number;weather:string;wet:number[];nightHour:number;timeOnly:boolean}
+  /** A visual winter interlude without replacing the city or saving a preference. */
+  newYear(active:boolean,manual=false){
+    const wet=[damp,pools,rainfall,snowfall]
+    if(active){
+      if(!this.savedWeather){
+        // A player who already has winter only asked to move the clock.
+        this.savedWeather={hour:this.hour,weather:this.weather,wet:wet.map(u=>u.value),
+          nightHour:manual&&this.light<.1?this.hour:0,timeOnly:manual&&winter}
+        holidaySnow.value=1
+        if(!this.savedWeather.timeOnly){
+          for(const u of wet)u.value=0
+          this.rain.group.visible=false
+        }
+      }
+      const {nightHour,timeOnly,weather}=this.savedWeather
+      const target=timeOnly?weather:'Clear'
+      if(this.hour!==nightHour||this.weather!==target){
+        this.hour=nightHour;this.weather=target;this.set()
+      }
+    }else if(this.savedWeather){
+      const {hour,weather,wet:values}=this.savedWeather
+      this.savedWeather=undefined
+      holidaySnow.value=0
+      if(this.eventFlakes)this.eventFlakes.group.visible=false
+      this.hour=hour;this.weather=weather;this.set()
+      wet.forEach((u,i)=>{u.value=values[i]})
+    }
+  }
   private bolt=stormBolt()
   lightning=new Lightning()
   // Frame-exact captures switch wetness at once and keep the sky quiet.
@@ -376,7 +406,7 @@ export class Atmosphere {
     // Real time, also on slow devices; a hidden tab counts as one second.
     const dt=Number.isNaN(this.last)?0:Math.min(1,Math.max(0,t-this.last))
     this.last=t;this.driver=driver
-    if(!this.steady)soak(dt,weather)
+    if(!this.steady&&!this.savedWeather)soak(dt,weather)
     const storm=weather==='Storm'
     this.squall=this.steady?Number(storm):this.squall+(Number(storm)-this.squall)*(1-Math.exp(-dt*.5))
     this.lightning.frame(dt,!winter&&storm&&breeze&&!this.steady,this.calm)
@@ -398,12 +428,20 @@ export class Atmosphere {
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
-    if(winter)layoutSnow(sheltered,!this.photo&&(!!driver.trip&&!driver.trip.tram||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
+    if(winter||this.savedWeather||snowRule.value[0])layoutSnow(sheltered,!this.photo&&(!!driver.trip&&!driver.trip.tram||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
-    this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
-      this.lights,sheltered,lens,this.photo?undefined:vehicleShell(driver,this.cabin),this.floor)
+    const shell=this.photo?undefined:vehicleShell(driver,this.cabin)
+    if(this.savedWeather&&!this.savedWeather.timeOnly){
+      if(!this.eventFlakes){
+        this.eventFlakes=new Snowfall(random(2027))
+        this.drops.add(this.eventFlakes.group)
+      }
+      this.rain.group.visible=false
+      this.eventFlakes.frame(eye,t,dt,this.quality,0,this.rainTint,.72,this.lights,sheltered,lens,shell,undefined,.36)
+    }else this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
+      this.lights,sheltered,lens,shell,this.floor)
   }
   private advanceTurn(dt:number){
     const turn=this.turn!

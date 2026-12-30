@@ -23,7 +23,7 @@ import * as T from 'three'
 import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
 import {winter} from './season.ts'
-import {groundSnow,ownSnow} from './snowCover.ts'
+import {groundSnow,holidaySnow,ownSnow} from './snowCover.ts'
 import {trailShader,trailUniforms} from './snowTrail.ts'
 import {yardPages,ashShader,ashOrigin,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
 import grass from '../assets/grass_diffuse.png'
@@ -265,7 +265,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
-    if(!winter)Object.assign(shader.uniforms,{groundFluff,ashOrigin,ashes})
+    if(!winter)Object.assign(shader.uniforms,{groundFluff,ashOrigin,ashes,holidaySnow})
     shader.uniforms.riverLight=riverLight
     shader.uniforms.riverSun=riverSun
     shader.uniforms.riverSunColor=riverSunColor
@@ -276,7 +276,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.uGroundB={value:new T.Vector4(+near,Number(!!wear),+festival,+aprilFinish)}
     shader.uniforms.uLodNear={value:lod<2?1:0}
     shader.vertexShader='uniform vec4 uGroundA;\nuniform float uLodNear;\nattribute float mineral;\nvarying float stoneCover;\nattribute float pool;\n'+(winter?'':'attribute float quiet;\nvarying float quietGround;\n')+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; '+(winter?'':'quietGround=quiet; ')+'lightingPool = pool; stoneCover = uGroundA.x>.5?mineral:0.;')
-    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff;\nvarying float quietGround;\n')+vert+read.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff,holidaySnow;\nvarying float quietGround;\n')+vert+read.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];
@@ -659,7 +659,16 @@ ${pavingYears}
    ${stoneWash}
  }
  `}
- ${winter?groundSnow(powder):fluffGround}
+ ${winter?groundSnow(powder):fluffGround+`
+ // Brief holiday cover uses the same surface masks and keeps water and shelter clear.
+ if(holidaySnow>0.&&!underRoof(terrainPosition)){
+   float road=smoothstep(.1,.82,m.g+paint);
+   float grain=snowNoise(st*1.3);
+   vec3 powder=mix(vec3(.69,.76,.85),vec3(.86,.90,.96),grain);
+   vec3 packed=mix(diffuseColor.rgb,vec3(.49,.55,.63),.55+.28*grain);
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(powder,packed,road),holidaySnow*(1.-smoothstep(.03,.51,water)));
+ }
+ `}
  `).replace('#include <aomap_fragment>',`
  #include <aomap_fragment>
  float exposure=mix(groundMask.a,1.,water);

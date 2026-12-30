@@ -1,5 +1,6 @@
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
 import {accountsEnabled,chosenCarKey,playerStore,saveScope} from './playerSave.ts'
+import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {english,placeName,switchLanguage,tr,type Language} from './i18n.ts'
 import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
@@ -113,6 +114,9 @@ export class Controls{
   private canSkip=false
   // Snowballs, the ball and other small things to do on foot.
   pastimes?:Pastimes
+  onCityJoin?:()=>void
+  onFireworksClock?:(now:number)=>void
+  onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -298,7 +302,7 @@ export class Controls{
     <button id="menuBtn" class="touch" title="${tr('Меню')}" aria-label="${tr('Меню')}">${icon('menu')}</button><button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
     <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<kbd>U</kbd>'}<span>${tr('На весь екран')}</span></button>
     <button id="requestHud" title="${this.touch?tr('Написати нам'):tr('Написати нам (I)')}">${icon('pencil')}<kbd>I</kbd><span>${tr('Є ідея')}<i> ${tr('чи зауваження')}</i>?</span></button>
-    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
+    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="alternate" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>${tr('км/год')}</small><span id="gear" title="${tr('Передача')}">N</span><span id="nitro" title="${tr('Нітро (Shift)')}"><i></i></span></div>
     <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span></button>
     <div id="hint"></div>
@@ -308,6 +312,7 @@ export class Controls{
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
+    <button id="fireworkMap">✴ ${fireworkPlace.name}</button>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
@@ -414,7 +419,7 @@ export class Controls{
       }
       void ready.then(()=>settle(action),()=>settle(failure))
     }
-    const search=addressPanel(el('ui'),player.world.city.places,()=>[player.x,player.z],hit=>{
+    const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(intro.select(hit)){search.dialog.close();return}
       afterDestination(hit.target,search.dialog,()=>{
         const spot=arriveAt(player,jump,hit)
@@ -669,6 +674,7 @@ export class Controls{
         group.value='main'
         fillList()
       }
+      el('fireworkMap').setAttribute('aria-pressed',String(p===fireworkPlace))
       atlas.selection=p
       ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.destinations[i].id===p.id)))
       const timed=el('timedRoute')
@@ -690,6 +696,11 @@ export class Controls{
       el('tell').hidden=!sight
       el('tell').onclick=()=>{if(sight)this.story?.(sight.id)}
       el('address').textContent=placeName(p.current);el('note').textContent=placeName(p.note);atlas.render()
+    }
+    el('fireworkMap').onclick=()=>{
+      atlas.cx=fireworkPlace.p[0];atlas.cz=fireworkPlace.p[1];atlas.zoom=1.25
+      select(fireworkPlace)
+      el('go').focus()
     }
     function fillList(){
       atlas.group(group.value)
@@ -1233,6 +1244,9 @@ export class Controls{
       this.last=0
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
+    el('alternate').onclick=()=>{
+      if(!this.paused&&!this.photo.active&&this.near==='sit')this.deed?.alternate?.use()
+    }
     const changeMode=(fromGarage=false)=>{
       if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
       if(player.swim){
@@ -1386,7 +1400,7 @@ export class Controls{
       if(!e.repeat){
         if(e.code==='Slash'){e.preventDefault();open(search.dialog);return}
         if(e.code==='KeyP'){this.photo.toggle();return}
-        // Y and B were separate keys once. They still work, nothing names them.
+        if(e.code==='KeyY'&&this.deed?.alternate){el('alternate').click();return}
         if(e.code==='KeyE'&&this.canSkip&&this.near==='sit'){
           this.pebble.begin(e.code,performance.now());return
         }
@@ -1525,7 +1539,7 @@ export class Controls{
         if(this.paused||!chooser.hidden)break
         if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
-        else if(action==='chooser'){if(this.player.cafe)el('cheer').click();else choose()}
+        else if(action==='chooser'){if(this.deed?.alternate)el('alternate').click();else if(this.player.cafe)el('cheer').click();else choose()}
         else if(action==='ride')this.act(true)
         else if(action==='horn')el('horn').click()
         else if(action==='smoke')el('puff').click()
@@ -1855,12 +1869,15 @@ export class Controls{
       this.shown.html('stoneScore',label+(holding||charging?'<i style="width:'+pct+'%"></i>':''))
     }
     el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip&&!deed&&!wheel&&!bell
-    this.shown.html('sit',bell?tr('Дзвінок'):wheel?tr('За кермо'):deed?(charging?tr('Відпустити'):deed.label)+' <kbd>E</kbd>':skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
+    this.shown.html('sit',bell?tr('Дзвінок'):wheel?tr('За кермо'):deed?(charging?tr('Відпустити'):deed.label)+(this.padUsed?' <kbd>B / ○</kbd>':' <kbd>E</kbd>'):skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!wheel&&!bell&&!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
     // One key cannot offer two things. Fingers can press either button.
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit';el('mode').hidden=!!p.room&&this.near==='ride'}
+    const alternate=this.near==='sit'?deed?.alternate:undefined
+    el('alternate').hidden=!alternate
+    if(alternate)this.shown.html('alternate',alternate.label+(this.padUsed?' <kbd>X / □</kbd>':' <kbd>Y</kbd>'))
     // Behind the arrival questions nobody reads it yet.
     if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'),
       p.drive&&!p.ride?drivingPrompt(p.speed,now,this.recoverHintUntil):undefined)

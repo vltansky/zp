@@ -1,3 +1,4 @@
+import {cooldown,countdown,launchReach,launchStand,overlapsMidnight,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {blockedChat} from '../src/chatFilter.ts'
@@ -31,6 +32,7 @@ export class City {
   peers=new Map()
   joins=new Map()
   damage=new Map()
+  show=undefined
   damageEvent(event){
     const raw=JSON.stringify(event)
     for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
@@ -54,10 +56,11 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const name='Гість '+(++this.serial),peer={name,damage:Number(new URL(request.url).searchParams.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const params=new URL(request.url).searchParams
+      const name='Гість '+(++this.serial),peer={name,fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
       // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -149,6 +152,18 @@ export class City {
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=true
+    }else if(event.type==='fireworks-request'){
+      if(overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
+      if(this.show&&now<this.show.starts+showDuration+cooldown){
+        if(now<this.show.starts)this.send(socket,JSON.stringify(this.show))
+        return
+      }
+      this.show={type:'fireworks',starts:now+countdown,name:p.name}
+      const raw=JSON.stringify(this.show)
+      for(const [target,peer] of [...this.peers])if(peer.fireworks)this.send(target,raw)
+    }else if(event.type==='fireworks'){
+      // The relay chooses the show time. Clients can only request one.
+      return
     }else if(event.type==='strike'){
       const key=damageKey(event),old=this.damage.get(key)
       // Only the driver of a confirmed falling object can spend its one

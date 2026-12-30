@@ -1,3 +1,4 @@
+import {countdown,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
 import {Carousels} from './carousel.ts'
 import {damageKey,type Repair,type Strike} from './streetDamage.ts'
@@ -27,8 +28,8 @@ import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose}
 type Event=
-  |Strike|Repair
-  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number}
+  |Strike|Repair|Fireworks
+  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'reject',id:number,reason?:'moderation'}
@@ -63,7 +64,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>()
-  let roomId:string|undefined
+  let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
@@ -278,6 +279,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     old?.close()
     tabs?.close()
     tabs=undefined
+    fireworks=false
     damage?.reset()
     self=previous=''
     jump=true
@@ -312,6 +314,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
+    if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
@@ -326,6 +329,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
       roomId=event.roomId
       self=event.name
+      ui.onCityJoin?.()
+      fireworks=event.fireworks===true
+      if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
+      if(event.show)receive(event.show)
       attempt=0
       roster(peers,event,self)
       for(const peer of event.roster)if(peer.pose){
@@ -431,6 +438,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           receive(event)
           if(before!==peers.size)show('tabs')
         },()=>damage?.snapshot()??[])
+        ui.onCityJoin?.()
         self=tabs.name
         interval=fast
         peers.set(self,0)
@@ -441,6 +449,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const url=new URL(address)
     url.searchParams.set('v',revision)
     url.searchParams.set('damage','2')
+    url.searchParams.set('fireworks','1')
     const ws=socket=new WebSocket(url)
     budget=sendBudget()
     lastSeen=Date.now()
@@ -497,6 +506,20 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   },{once:true})
   else connect()
   return {
+    startFireworks(){
+      if(tabs){
+        const show:Fireworks={type:'fireworks',starts:Date.now()+countdown,name:tabs.name}
+        tabs.fireworks(show)
+        receive(show)
+        return true
+      }
+      if(socket&&fireworks){
+        if(ready(performance.now()))post(socket,JSON.stringify({type:'fireworks-request'}))
+        else ui.toast(tr('Салют не запустився. Спробуйте ще раз.'))
+        return true
+      }
+      return false
+    },
     group:actors.group,
     swimmers:actors.swimmers,
     jump(){

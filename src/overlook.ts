@@ -1,3 +1,4 @@
+import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
 import {CityTour,tourStops} from './cityTour.ts'
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
@@ -87,6 +88,11 @@ export class Overlook{
     this.footer=dialog.querySelector('footer')!
     this.marks=new MapPeople(dialog,(x,z)=>{if(!this.flight)this.glide.go(x,z)},()=>this.footer.querySelector('button'))
     if(navigation){
+      const launch=document.createElement('button')
+      launch.id='fireworkTravel'
+      launch.innerHTML='✴ '+tr('До ялинки · Запустити салют')+' <kbd>F</kbd>'
+      launch.onclick=()=>{if(!this.tour)this.travel(fireworkPlace.p,fireworkPlace)}
+      dialog.append(launch)
       this.places=new OverlookPlaces(dialog,world,(point,place)=>this.travel(point,place))
       this.marker.className='overlook-spawn'
       this.marker.setAttribute('aria-hidden','true')
@@ -171,6 +177,11 @@ export class Overlook{
         return
       }
       if(this.flight||this.tour)return
+      if(e.code==='KeyF'&&navigation){
+        e.preventDefault()
+        if(!e.repeat)this.travel(fireworkPlace.p,fireworkPlace)
+        return
+      }
       switch(e.key){
         case 'ArrowLeft':this.glide.pan(.065,0);break
         case 'ArrowRight':this.glide.pan(-.065,0);break
@@ -244,7 +255,7 @@ export class Overlook{
     const hint=this.places?.at(element)
     if(!hint&&element!==this.dialog)return
     const {width,height,left,top}=this.dialog.getBoundingClientRect()
-    const point=hint?.point??this.under(x,y)
+    const point=hint?.place?.p??hint?.point??this.under(x,y)
     const spot=point&&this.navigation.landing(...point,hint?.place)
     let px=x-left,py=y-top
     if(spot){

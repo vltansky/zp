@@ -1,3 +1,4 @@
+import type {Fireworks} from './newYear/showPlan.ts'
 import type {Strike} from './streetDamage.ts'
 import {decode,revision,type Npc,type Pose} from './cityWire.ts'
 
@@ -6,7 +7,7 @@ export function tabRoute(url:URL,host:string){
     !['qa','reference','benchmark','multiplayer'].some(key=>url.searchParams.has(key))
 }
 
-type TabEvent={type:'leave',name:string}|(NonNullable<ReturnType<typeof decode>>&{name:string})
+type TabEvent={type:'leave',name:string}|(Exclude<NonNullable<ReturnType<typeof decode>>,{type:'fireworks-request'}>&{name:string})
 export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   // A new channel and identity belong to one page lifetime, never shared storage.
   const bytes=crypto.getRandomValues(new Uint32Array(1))
@@ -32,7 +33,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
     }
     const event=decode(raw)
     // Only a validated position admits a peer. Match the relay's 12-player limit.
-    if(!event||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
+    if(!event||event.type==='fireworks-request'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
     seen.set(peer,Date.now())
     receive({...event,name:peer})
   }
@@ -50,6 +51,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   discover()
   return {name,
     pose(p:Pose){latest=p;post(JSON.stringify(p))},
+    fireworks(show:Fireworks){post(JSON.stringify(show))},
     strike(hit:Strike){post(JSON.stringify(hit))},
     npc(n:Npc){post(JSON.stringify(n))},
     chat(id:number,text:string){

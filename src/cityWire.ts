@@ -1,5 +1,6 @@
 import {readStrike,type Strike} from './streetDamage.ts'
 import {nickname} from './playerProfile.ts'
+import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
 
 // Bump when coordinates, seat indices or garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
@@ -31,7 +32,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -45,6 +46,8 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|null{
     return null
   }
   if(raw.length>2048||size(raw)>2048)return null
+  if(type==='fireworks-request')return {type}
+  if(type==='fireworks')return readFireworks(data)??null
   if(type==='strike')return readStrike(data)??null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()

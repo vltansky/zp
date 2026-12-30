@@ -8,12 +8,13 @@ import {winter} from './season.ts'
 
 // x how much lies, y where it begins to fade out near the eye, so hands and a
 // dashboard stay clean. A typed array stays shared when Three copies uniforms.
-const rule=new Float32Array([1,.55,0,0])
+export const holidaySnow={value:0}
+const rule=new Float32Array([Number(winter),.55,0,0])
 export const snowRule={value:rule}
 
 /** Indoors nothing lies on the floor, and in a cabin nothing on the wheel. */
 export function layoutSnow(indoors:boolean,cabin:boolean,rooms:number,reduced=false){
-  rule[0]=indoors?0:1
+  rule[0]=indoors?0:Math.max(Number(winter),holidaySnow.value)
   rule[1]=cabin?1.9:.55
   rule[2]=rooms
   rule[3]=Number(reduced) // The frame budget can recover without recompiling shaders.
@@ -23,7 +24,7 @@ export const snowPowder='vec3(.80,.845,.91)'
 
 /** Mark a material whose shader lays its own snow, or none at all. */
 export function ownSnow<M extends T.Material>(m:M):M{
-  if(winter)m.defines={...m.defines,SNOW_OWN:''}
+  m.defines={...m.defines,SNOW_OWN:''}
   return m
 }
 
