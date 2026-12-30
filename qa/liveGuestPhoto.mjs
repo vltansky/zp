@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import {withBrowser,visitor} from './harness.mjs'
+
+const origin=new URL(process.env.ZP_LIVE_ORIGIN??'https://www.vltansky.com').origin
+const timeout=45_000
+
+await withBrowser(async browser=>{
+  const page=await browser.newPage({
+    viewport:{width:1280,height:800},
+    userAgent:visitor.userAgent,
+    reducedMotion:'reduce',
+  })
+  await page.addInitScript(visitor.init)
+  const failedScripts=[]
+  page.on('response',response=>{
+    if(response.status()>=400&&response.url().startsWith(origin+'/zp/')&&response.request().resourceType()==='script'){
+      failedScripts.push({status:response.status(),url:response.url()})
+    }
+  })
+  page.on('requestfailed',request=>{
+    if(request.url().startsWith(origin+'/zp/')&&request.resourceType()==='script'){
+      failedScripts.push({error:request.failure()?.errorText,url:request.url()})
+    }
+  })
+
+  let stage='open game'
+  try{
+    const response=await page.goto(origin+'/zp/',{waitUntil:'domcontentloaded',timeout})
+    assert.ok(response?.ok(),'The game page did not return a successful response')
+    stage='start as a guest'
+    await page.mouse.click(30,30)
+    await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
+    if(await page.locator('#playCity').isVisible())await page.locator('#playCity').click({timeout})
+    if(await page.locator('#resume').isVisible())await page.locator('#resume').click({timeout})
+    assert.deepEqual(await page.request.get(origin+'/api/zp/account/session').then(r=>r.json()),{member:null})
+    stage='capture guest photo'
+    await page.keyboard.press('p')
+    await page.locator('#shutter').click({timeout})
+    stage='read the local photo album'
+    await page.locator('#openPhotoGallery').click({timeout})
+    await page.locator('#photoGallery img').waitFor({state:'visible',timeout})
+    assert.equal(await page.locator('#photoGallery output').textContent(),'1 / 1')
+    const image=await page.locator('#photoGallery img').evaluate(async img=>{
+      if(!img.src.startsWith('blob:'))return null
+      const blob=await fetch(img.src).then(response=>response.blob())
+      return {type:blob.type,size:blob.size}
+    })
+    assert.equal(image?.type,'image/png')
+    assert.ok(image?.size>8,'The saved photo PNG is empty')
+    assert.deepEqual(failedScripts,[])
+    console.log('Guest entered the live game and captured one local photo.')
+  }catch(error){
+    const details=await page.evaluate(()=>({
+      loading:document.querySelector('#loading')?.textContent,
+      gallery:document.querySelector('#photoGallery')?.textContent,
+      toast:document.querySelector('#toast')?.textContent,
+    })).catch(()=>undefined)
+    console.error(JSON.stringify({stage,failedScripts,details}))
+    throw error
+  }
+})

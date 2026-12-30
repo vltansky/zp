@@ -82,6 +82,7 @@
   "landmarkReach": {},
   "lampSleeves": {},
   "landscape": {"args":["{out}"]},
+  "liveGuestPhoto": {"manual":"uses the public Wix game and a fresh signed-out browser"},
   "lawns": {},
   "layerAudit": {},
   "layerLinks": {},

@@ -1,5 +1,6 @@
 import {tr,locale} from './i18n.ts'
 import {listPhotos} from './photoStore.ts'
+import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
 import type {AccountEntry,AccountProfile} from './accountEntry.ts'
@@ -78,7 +79,8 @@ export async function resume(read:()=>AccountProfile,state:string|null){
   if(state!=='connected'&&state!=='ready'&&state!=='error')return
   history.replaceState(history.state,'',accountURL())
   const entry=sessionStorage.getItem(entryKey)==='album'?'album':'menu'
-  await open(entry,read,state==='error'?tr('Не вдалося увійти через Wix.'):undefined)
+  if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')
+  await open(entry,read,state==='error'?tr('Не вдалося увійти через Wix.'):undefined,state==='connected')
 }
 
 function dropThumbnails(){
@@ -111,7 +113,7 @@ function setup(){
   return panel
 }
 
-export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string){
+export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string,returningFromWix=false){
   profile=read
   const panel=dialog??=setup()
   if(panel.open)return
@@ -141,17 +143,19 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   rows.replaceChildren();downloads.replaceChildren()
   status(initialMessage??tr('Завантаження…'))
   panel.showModal()
+  let checkingSignIn=hostedAccounts&&returningFromWix
   try{
     const session=await request<Session>('/session')
     if(!currentView())return
     if(!session.member){
+      if(checkingSignIn)telemetry?.fault('wix_sign_in_return')
       if(saveScope){
         nextSaveScope(null)
         location.replace(accountURL('ready'))
         return
       }
       guest.hidden=false
-      status(initialMessage??tr('Увійдіть, щоб зберігати прогрес і копії фото.'))
+      status(initialMessage??tr(checkingSignIn?'Не вдалося увійти через Wix.':'Увійдіть, щоб зберігати прогрес і копії фото.'))
       login.onclick=async()=>{
         login.disabled=true
         try{
@@ -160,7 +164,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
           if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
           const {url}=await post<{url:string}>('/login',current)
           location.assign(url)
-        }catch(error){failure(error,'Не вдалося увійти через Wix.')}
+        }catch(error){
+          if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
+          failure(error,'Не вдалося увійти через Wix.')
+        }
         finally{login.disabled=false}
       }
       return
@@ -179,6 +186,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       return
     }
 
+    checkingSignIn=false
     status(initialMessage??'')
     member.hidden=false
     const displayed=read()
@@ -277,7 +285,11 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
           check.checked=false
           label.remove()
           addDownload(backup)
-        }catch(error){failed++;console.error('Wix photo backup:',error)}
+        }catch(error){
+          failed++
+          if(hostedAccounts)telemetry?.fault('wix_photo_backup',error)
+          console.error('Wix photo backup:',error)
+        }
       }
       if(!currentView())return
       status(tr(failed?'Деякі фото не скопійовано. Спробуйте ще раз.':'Вибрані фото скопійовано.'))
@@ -285,5 +297,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       for(const choice of choices)choice.check.disabled=false
       copy.disabled=!choices.some(choice=>choice.check.checked)
     }
-  }catch(error){failure(error,'Не вдалося завантажити обліковий запис.')}
+  }catch(error){
+    if(checkingSignIn)telemetry?.fault('wix_sign_in_return',error)
+    failure(error,'Не вдалося завантажити обліковий запис.')
+  }
 }

@@ -1,0 +1,46 @@
+name: Monitor live Zaporizhzhia
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-live-zp
+  cancel-in-progress: false
+
+jobs:
+  wix-login:
+    name: Wix sign-in availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Follow the production sign-in redirect to Wix
+        run: |
+          origin=https://www.vltansky.com
+          login=$(curl --fail --silent --show-error --max-time 20 \
+            -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/zp/account/login")
+          login_path=$(jq -er '.url | select(startswith("/api/auth/login?"))' <<<"$login")
+          curl --fail --silent --show-error --location --max-redirs 8 --max-time 45 \
+            --output "$RUNNER_TEMP/wix-login.html" "$origin$login_path"
+          grep -Eiq 'loginV2|login[^<]*Vltansky Com' "$RUNNER_TEMP/wix-login.html"
+
+  guest-photo:
+    name: Guest play and local photo capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the live game in a clean browser, retrying once
+        run: node qa/liveGuestPhoto.mjs || node qa/liveGuestPhoto.mjs
