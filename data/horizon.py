@@ -15,9 +15,9 @@ from shapely import Polygon
 
 
 if __package__:
-    from .river_grade import apply_horizon
+    from .river_grade import apply_horizon, serednia
 else:
-    from river_grade import apply_horizon
+    from river_grade import apply_horizon, serednia
 
 ROOT = Path(__file__).parent
 STEP = 10
@@ -53,6 +53,10 @@ def field(city, tiles):
     # to half metres. The blue channel fades to zero at 1050 m inland.
     strength = np.clip((1050-distance)/375, 0, 1)
     trees = np.where(wet, 255, np.minimum(32, trees))
+    crossing = serednia(city)
+    if crossing:
+        channel, _, _ = crossing
+        trees[(wet & mask([channel.buffer(6, cap_style='flat')])) > 0] = 0
     return np.stack([np.rint(altitude*2), trees, np.rint(strength*255)], axis=-1).astype('uint8')
 
 

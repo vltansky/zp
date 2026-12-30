@@ -148,6 +148,47 @@ def rock_roads(city, raised, left, top, weight, rim, fixed, setback, wet, neares
             tile[adjust] = np.clip(tile[adjust]+blend[adjust]*delta/(pool[adjust]-base[adjust]), 0, 1)
 
 
+def serednia(city):
+    # OSM culvert mouths. Continue the buried reach under the east pavement.
+    source = json.loads(Path(__file__).with_name('serednia.json').read_text())
+    roads = {r.get('id'): r['p'] for r in city.get('roads', [])}
+    if source['road'] not in roads or source['south'] not in roads:
+        return None
+    west, east = np.asarray(source['west']), np.asarray(source['east'])
+    axis = (east-west)/np.linalg.norm(east-west)
+    return (LineString([west, east+source['extension']*axis]),
+            LineString(roads[source['road']]+roads[source['south']][1:2]), source['extension'])
+
+
+def grade_serednia(city, left, top, weight, fixed, pool):
+    crossing = serednia(city)
+    if not crossing:
+        return
+    channel, road, extension = crossing
+    (a, b), (c, d) = channel.coords
+    u, v = (c-a)/channel.length, (d-b)/channel.length
+    i, j = int((b-top)//STEP), int((a-left)//STEP)
+    span = np.s_[max(i-25, 0):i+26, max(j-25, 0):j+26]
+    tile = weight[span]
+    z, x = np.indices(tile.shape)
+    x, z = left+(x+span[1].start)*STEP, top+(z+span[0].start)*STEP
+    along = (x-a)*u+(z-b)*v
+    side = (z-b)*u-(x-a)*v
+    offset = road.distance(points(x, z))
+    # Inferred fill and grades between the dry approaches, not surveyed heights.
+    # Leave a full vertex step at the open mouths. Flare the protected strip
+    # on either bank so no raised triangle reaches the exposed stream.
+    dry = (along >= STEP) & (along <= channel.length-extension-STEP)
+    bank = smooth((abs(side)-8-np.maximum(0, offset-10)*.6)/3)
+    blend = smooth((90-abs(side)-np.maximum(0, offset-8))/18)*smooth((30-offset)/22)
+    blend *= np.where(dry, 1, bank)
+    target = pool+.4+np.maximum(0, abs(side)-10)*np.where(side < 0, .215, .265)
+    base = sample(city, x, z)
+    adjust = (blend > 0) & (fixed[span] == 1) & (base > pool)
+    goal = (base[adjust]-target[adjust])/(base[adjust]-pool)
+    tile[adjust] = np.clip(tile[adjust]+blend[adjust]*(goal-tile[adjust]), 0, 1)
+
+
 def grade(city, rocks=None):
     groups = pools(city)
     if not groups:
@@ -205,6 +246,7 @@ def grade(city, rocks=None):
         # The pool and bridge exclusions must be final before solving the traverses.
         grade_trails(city, weight, rim, fixed, setback, i*PAGE, j*PAGE, STEP, sample)
         rock_roads(city, raised, i*PAGE, j*PAGE, weight, rim, fixed, setback, wet, nearest, [v for v, _ in groups])
+        grade_serednia(city, i*PAGE, j*PAGE, weight, fixed, groups[0][0])
     codes = np.rint(weight*127).astype(np.uint8)
     codes[(codes > 0) & (wet[tuple(nearest)] == 2)] |= 128
     return i, j, codes, [v for v, _ in groups], stone

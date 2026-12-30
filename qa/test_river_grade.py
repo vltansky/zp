@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from shapely import Point, Polygon
+from shapely import LineString, Point, Polygon, STRtree
 
 from data.river_grade import PAGE, STEP, N, pools, core_level
 
@@ -66,7 +66,28 @@ class RiverGradeTest(unittest.TestCase):
         transform = from_origin(x*PAGE-STEP/2, z*PAGE-STEP/2, STEP, -STEP)
         for k, (_, group) in enumerate(groups):
             wet = rasterize(group, out_shape=grid.shape, transform=transform)
-            self.assertTrue(np.all(grid[wet>0] == 127+128*k))
+            changed = np.nonzero((wet > 0) & (grid != 127+128*k))
+            covered = [(x*PAGE+j*STEP, z*PAGE+i*STEP) for i, j in zip(*changed)]
+            # The unsplit OSM ring includes the buried part of the stream.
+            # Only one raw water vertex is raised, entirely inside the fill.
+            self.assertEqual(covered, [(-504, 6140)] if k == 0 else [])
+            for a, b in covered:
+                self.assertEqual(grid[changed].item(), 124)
+                fan = Polygon([(a+u*STEP, b+v*STEP) for u, v in
+                               [(-1, 0), (-1, 1), (0, 1), (1, 0), (1, -1), (0, -1)]])
+                # Independent mouth planes from the OSM nodes (no sidewalk extension).
+                channel = LineString([(-509.24588, 6138.91488), (-499.31992, 6141.516492)])
+                for poly in group:
+                    self.assertTrue(poly.difference(channel.buffer(6, cap_style='flat')).disjoint(fan))
+
+    def test_carriageways_across_water(self):
+        water = [Polygon(a['p'], a.get('holes')) for a in self.city['areas'] if a['type'] == 'water']
+        index = STRtree(water)
+        paths = {'tram', 'rail', 'footway', 'pedestrian', 'path', 'cycleway', 'steps', 'track', 'bridleway'}
+        overlaps = {r['id'] for r in self.city['roads'] if not r.get('bridge') and r['type'] not in paths
+                    and index.query(LineString(r['p']), predicate='intersects').size}
+        # One embankment, a lock and four inland service roads. Review any additions.
+        self.assertEqual(overlaps, {850894368, 387694545, 128646794, 128646797, 128646804, 128646871})
 
     def test_narrow_inlet_cannot_define_a_stage(self):
         strip = Polygon([(0, 0), (2000, 0), (2000, 60), (0, 60)])
