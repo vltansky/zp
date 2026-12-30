@@ -209,3 +209,32 @@ export function streetNameCorner(w:World,c:Cell,e:Edge,p:Point,blocks:Blocker[],
   if(blocks.some(([u,v,r])=>distance([u,v],nearest(u,v,a,b))<r+.5))return
   return {q,dx,dz}
 }
+
+// A short first edge can end right on a track. Check both ends of the
+// 2.05 m plate as well as the post, including a railway crossing at grade.
+export function streetNameSite(w:World,c:Cell,e:Edge,p:Point,blocks:Blocker[],reserved:(x:number,z:number)=>boolean){
+  const corner=streetNameCorner(w,c,e,p,blocks,reserved)
+  if(corner)return {...corner,corner:true}
+  const q=streetNamePost(w,c,e,p,blocks,reserved)
+  const dx=(e.b[0]-e.a[0])/e.len,dz=(e.b[1]-e.a[1])/e.len
+  if(!c.edges.some(o=>{
+    if(!isRail(o.r)||o.r.bridge)return false
+    const gap=o.r.w/2+.35
+    return within(...q,o.a,o.b,gap)||within(q[0]-dx*1.025,q[1]-dz*1.025,o.a,o.b,gap)||
+      within(q[0]+dx*1.025,q[1]+dz*1.025,o.a,o.b,gap)
+  }))return {q,dx,dz,corner:false}
+
+  // Follow the same side past both tracks, staying in the original
+  // tile. Omit the sign if the next stretch of pavement is occupied.
+  for(const edge of c.edges){
+    if(edge.r!==e.r||edge.start>24)continue
+    const dx=(edge.b[0]-edge.a[0])/edge.len,dz=(edge.b[1]-edge.a[1])/edge.len
+    const inset=edge.r.w>7?2:1.4,offset=edge.r.w/2+inset
+    for(let t=Math.max(2,7-edge.start);t<edge.len-2&&t+edge.start<=24;t++){
+      const x=edge.a[0]+dx*t-dz*offset,z=edge.a[1]+dz*t+dx*offset
+      const q:Point=[x,z],curb:Point=[x+dz*(inset-.11),z-dx*(inset-.11)]
+      if(!sidewalkBands(w,edge).some(b=>distance(q,nearest(x,z,b.a,b.b))<b.width/2-.15))continue
+      if(clearPost(w,c,edge,q,curb,blocks,reserved,1.2))return {q,dx,dz,corner:false}
+    }
+  }
+}

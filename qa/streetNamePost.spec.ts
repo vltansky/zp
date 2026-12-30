@@ -6,7 +6,7 @@ import {inCrossing} from '../src/crossings.ts'
 import {crossingCut} from '../src/pavement.ts'
 import {railCrossingCut} from '../src/railCrossings.ts'
 import {kerbRun} from '../src/kerbRun.ts'
-import {streetNamePost,streetNameCorner,streetLimits} from '../src/streetPlan.ts'
+import {streetNamePost,streetNameCorner,streetNameSite,streetLimits} from '../src/streetPlan.ts'
 import {footPaths} from '../src/footPaths.ts'
 import type {Point} from '../src/types.ts'
 
@@ -93,4 +93,42 @@ test('street names beyond a mapped crossing follow its continuing kerb and clear
   }
   assert.deepEqual(changed,blocked)
   assert.deepEqual(changed.sort((a,b)=>a-b),[82397524,82405080,82444818,164681438,186799373])
+})
+
+test('the full street-name plate and its post clear rail traffic, even without a free relocation site',()=>{
+  const conflicts=new Set<number>(),moved=new Set<number>()
+  for(const {w,c,e,r,p,dx,dz} of streetStarts()){
+    const tracks=c.edges.filter(o=>isRail(o.r)&&!o.r.bridge)
+    if(!tracks.length||c.edges.some(o=>isDrive(o.r)&&distance(p,nearest(...p,o.a,o.b))<o.r.w/2+.46))continue
+    const {onWalk,onPlatform}=streetLimits(c,w)
+    const avoid=(x:number,z:number)=>w.city.places.some(k=>distance([x,z],nearest(x,z,k.p,k.target))<2)
+    if(onPlatform(...p)||avoid(...p))continue
+    const reserved=(x:number,z:number)=>onWalk(x,z)||onPlatform(x,z)||avoid(x,z)
+    // Sample the entire face independently of the planner's three probes.
+    const clips=(q:Point,u:number,v:number)=>tracks.some(o=>{
+      for(let k=-20;k<=20;k++){
+        const tip:Point=[q[0]+u*1.025*k/20,q[1]+v*1.025*k/20]
+        if(distance(tip,nearest(...tip,o.a,o.b))<o.r.w/2+.25)return true
+      }
+      return false
+    })
+    const conflict=clips(p,dx,dz)
+    if(conflict)conflicts.add(r.id)
+    const site=streetNameSite(w,c,e,p,[],reserved)
+    if(site)assert.ok(!clips(site.q,site.dx,site.dz),r.id+' obstructs a track')
+    if(!conflict)continue
+    assert.equal(streetNameSite(w,c,e,p,[],()=>true),undefined,r.id+' unsafe fallback')
+    if(!site)continue
+    moved.add(r.id)
+    const q=site.q
+    assert.equal(w.near(...q),c)
+    assert.ok(!w.wall(...q,.65)&&!w.wet(...q)&&!reserved(...q))
+    assert.ok(footPaths(w,q,2).every(o=>distance(q,nearest(...q,o.a,o.b))>.5),r.id+' walking line')
+    assert.ok(c.edges.filter(o=>isDrive(o.r)).every(o=>distance(q,nearest(...q,o.a,o.b))>o.r.w/2+.55))
+    assert.ok(c.edges.some(o=>o.r===r&&Math.abs((o.b[0]-o.a[0])*site.dz-(o.b[1]-o.a[1])*site.dx)<.001&&
+      Math.abs(distance(q,nearest(...q,o.a,o.b))-r.w/2-(r.w>7?2:1.4))<.01),r.id+' along the same kerb')
+  }
+  assert.ok(conflicts.size>=18,conflicts.size+' conflicting signs')
+  assert.ok(moved.has(82378041),'Perspektyvna beyond the two tracks of tram 16')
+  assert.ok(moved.has(82404147),'Respublikanska beyond the railway')
 })

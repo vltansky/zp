@@ -57,7 +57,7 @@ import {drawKerbRun} from './kerbDetail.ts'
 import {allowsKerbParking} from './parking.ts'
 import {avenueStreet} from './avenueStreet.ts'
 import {forecourtSeats,restaurantCourt,shrubs as restaurantShrubs} from './restaurantCourt.ts'
-import {streetLimits,streetPlan,streetNamePost,streetNameCorner} from './streetPlan.ts'
+import {streetLimits,streetPlan,streetNameSite} from './streetPlan.ts'
 import {instituteSeats,instituteEdge} from './instituteCourt.ts'
 import {instituteId,instituteTrees} from './institutePlan.ts'
 import {benchAngle} from './benchPlan.ts'
@@ -700,11 +700,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
       if(near&&start===0&&r.name&&e.total>55&&!blockRoad){
         const p=at(Math.min(len,7),r.w*.5+1.15)
-        if(inside(...p)&&!onPlatform(...p)&&!roadway(...p,.46)&&!avoid(...p,2)){
-          const reserved=(u:number,v:number)=>onPlatform(u,v)||onWalk(u,v)||avoid(u,v,2)
-          const corner=streetNameCorner(w,c,e,p,blocks,reserved)
-          const [x,z]=corner?.q??streetNamePost(w,c,e,p,blocks,reserved)
-          const ux=corner?.dx??dx,uz=corner?.dz??dz,yaw=corner?-Math.atan2(uz,ux):ang
+        const site=inside(...p)&&!onPlatform(...p)&&!roadway(...p,.46)&&!avoid(...p,2)&&
+          streetNameSite(w,c,e,p,blocks,(u,v)=>onPlatform(u,v)||onWalk(u,v)||avoid(u,v,2))
+        if(site){
+          const {q:[x,z],dx:ux,dz:uz,corner}=site,yaw=-Math.atan2(uz,ux)
           const y=w.ground(x,z)
           batch.beginProp?.('sign',x,y,z)
           // Clear low foliage at the bend while retaining 2.30 m below the plate.
