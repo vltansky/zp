@@ -12,7 +12,10 @@ export type Step={edge:FootEdge;sign:number;at:number}
 export type FootEdge=Edge & {fromDoor?:boolean;access?:Step;source?:'courtyard'|'verge'|'block'|'subway'|'promenade'|'market';crossing?:Walkway;chain?:FootEdge[];
   // Part of a route over a painted crossing, see zebras.ts. `gate` marks the
   // carriageway and `back` leads to where the walker came from.
-  zebra?:boolean;gate?:Gate;back?:Step}
+  zebra?:boolean;gate?:Gate;back?:Step
+  // A short way to a bench, a kiosk or a sight, see errands.ts: the free room
+  // a walker needs there.
+  errand?:number}
 export function publicPath(r:Road){
   return !r.bridge&&r.footway!=='crossing'&&
     (r.type==='footway'||r.type==='pedestrian'||r.type==='path')

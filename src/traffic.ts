@@ -13,7 +13,7 @@ import {settle,tip,type CrashRoll} from './crashRoll.ts'
 import {carInertia,contactPatch,passShove,rotationGain,type Hull} from './carContact.ts'
 import {railMass} from './impact.ts'
 import {coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,trolleyRadius} from './bulk.ts'
-import {bustle} from './bustle.ts'
+import {awake,bustle,outdoors} from './bustle.ts'
 import {device} from './deviceProfile.ts'
 
 // Subdividing a bend must not re-roll traffic on every subsequent street.
@@ -675,7 +675,8 @@ export class Traffic {
     const a=Math.floor(p.x/size),b=Math.floor(p.z/size)
     const candidates:Motorist[]=[]
     const busy=bustle(this.world,p.x,p.z)
-    const crowded=busy>.5
+    // Buses keep their timetable. Everybody else goes home for the night.
+    const crowded=busy>.5,share=outdoors()
     this.limit=Math.round(capacity+(most-capacity)*busy)
     // Metres since the last refill a second ago. A longer step is a jump.
     let mx=p.x-(this.last?.x??p.x),mz=p.z-(this.last?.z??p.z),pace=Math.hypot(mx,mz)
@@ -700,6 +701,7 @@ export class Traffic {
         // Coming towards the player, or ahead of a player who will catch up.
         const caught=pace>0&&r>=overtaken&&-(dx*mx+dz*mz)>r*.7&&l.u*mx+l.v*mz>.7
         if(!initial&&(!caught&&dx*l.u+dz*l.v<r*.38||!due))continue
+        if(!awake(seed,share))continue
         const rnd=random(seed),cruise=.76+.24*rnd()
         // New arrivals must not bypass a closed approach.
         if(l.merge&&Math.hypot(pt.x-l.merge.x,pt.z-l.merge.z)<mergeLine(l))continue

@@ -50,7 +50,7 @@ export function newYear(world:World){
       g.add(top)
     }
     // A low board fence with garlands keeps the crowd off the boughs.
-    const ring=7.6,n=28
+    const ring=places[0].out!,n=28
     for(let i=0;i<n;i++){
       const a=i/n*2*Math.PI,b=(i+1)/n*2*Math.PI,c=Math.cos(a)*ring,d=Math.sin(a)*ring,e=Math.cos(b)*ring,f=Math.sin(b)*ring
       const l=Math.hypot(e-c,f-d),yaw=-Math.atan2(f-d,e-c),h=y((c+e)/2,(d+f)/2)
@@ -111,7 +111,7 @@ export function newYear(world:World){
       g.add(top)
     }
     // A crowd barrier outside the boulders of the fountain.
-    const ring=12.4
+    const ring=places[1].out!
     fence(kit,y,ring,36,{colour:0xaeb6bd,h:1.05,rails:[.2,1.02],pales:7,thin:.02})
     solid(X,Z,ring+.1)
     // Eight timber huts of the fair, beyond the round walk. Their row and

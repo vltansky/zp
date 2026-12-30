@@ -6,7 +6,7 @@ import {inCrossing} from './crossings.ts'
 import {footPaths,type FootEdge} from './footPaths.ts'
 import {distance,isDrive,isRail,key,nearest,size,type Cell,type World} from './geography.ts'
 import {kioskHash} from './kioskTypes.ts'
-import {frame,kioskSize,type MapDetail} from './mapDetail.ts'
+import {kioskSize} from './mapDetail.ts'
 import {nearStem} from './stemClearance.ts'
 import type {Point} from './types.ts'
 
@@ -18,7 +18,7 @@ type Goods='vegetables'|'fruit'|'melons'|'flowers'|'dairy'|'seeds'|'household'
 export interface CurbStall {x:number;z:number;angle:number;goods:Goods;seed:number;
   // Set while drawing when a lamp or a sign already stands here.
   taken?:boolean}
-// Somebody who stays at a spot: a seller or a customer. `heading` is the
+// Somebody who stays at a spot: a seller or a person with a task. `heading` is the
 // walking direction angle of footPaths.ts, atan2(dx,dz).
 export interface Post {x:number;z:number;heading:number;seed:number;edge:FootEdge;stall?:CurbStall;named?:true}
 export interface CurbTrade {stalls:CurbStall[];posts:Post[]}
@@ -107,21 +107,6 @@ function plannedTrade(w:World):CurbTrade{
   return out
 }
 
-// In a busy place about half the booths have somebody at the hatch, one in
-// twelve in a quiet street.
-function customer(w:World,r:MapDetail):Post|undefined{
-  const h=kioskHash(r.id+'/customer')
-  if(h>.08+.42*bustle(w,...r.p[0]))return
-  const at=frame(r),v=kioskSize(r).depth/2+.86,[x,z]=at((h-.25)*.8,v),p=r.p[0]
-  if(w.wall(x,z,.34)||w.wet(x,z))return
-  const c=w.near(x,z)
-  if(c.edges.some(e=>(isDrive(e.r)||isRail(e.r))&&!e.r.bridge&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+.7))return
-  const paths=footPaths(w,[x,z],6)
-  // A shopper in the middle of a narrow walk would hold everyone up.
-  if(!paths.length||paths.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<1.05))return
-  return {x,z,heading:Math.atan2(p[0]-x,p[1]-z),seed:Math.floor(h*0x7fffffff),edge:paths[0]}
-}
-
 function source(w:World,id:string,make:()=>CurbTrade){
   let known=plans.get(w)
   if(!known)plans.set(w,known=new Map())
@@ -166,11 +151,6 @@ export function* curbSteps(w:World,c:Cell):Generator<void,CurbTrade>{
   }
   if(planned.some(p=>mine(p.x,p.z))){
     take(source(w,'planned',()=>plannedTrade(w)))
-    yield
-  }
-  for(const r of c.details)if(r.kind==='kiosk'){
-    const post=customer(w,r)
-    if(post)result.posts.push(post)
     yield
   }
   byCell.set(c,result)

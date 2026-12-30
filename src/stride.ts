@@ -167,7 +167,7 @@ function holdRail({t,coach}:Entry,arm:Object3D,elbow:Object3D,hand:Object3D,palm
   reachFor(arm,elbow,hand,palm,target,new Vector3(.095,-.56,-1),new Vector3(.055,.051,.043),grip)
 }
 
-function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D,target:Vector3,pole:Vector3,fingers:Vector3,grip:number){
+export function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D,target:Vector3,pole:Vector3,fingers:Vector3,grip:number){
   const shoulder=pos(arm),wrist=pos(hand)
   const axis=target.sub(shoulder),d=axis.length()
   const a=shoulder.distanceTo(pos(elbow)),b=wrist.distanceTo(pos(elbow))

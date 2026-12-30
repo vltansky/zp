@@ -99,6 +99,7 @@ import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
 import {raining,slippery,wetRoads} from './wetness.ts'
+import {clock} from './bustle.ts'
 import {polyakWalk} from './polyakWalk.ts'
 import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
@@ -427,6 +428,7 @@ async function start(){
   if(handoff)await resumeLater()
   if(view){
     sky.hour=view.hour??14
+    clock.hour=sky.hour
     if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
   }
@@ -874,6 +876,7 @@ async function start(){
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
     traffic.stands=stands=vessels.stands
+    clock.hour=sky.hour
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&fleet&&pedestrian&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)

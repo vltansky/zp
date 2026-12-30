@@ -5,8 +5,8 @@ import type {World} from '../src/geography.ts'
 import {strides} from '../src/stride.ts'
 
 function scenario(blocked=(x:number,z:number,r:number)=>false){
-  const world={ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[]})} as unknown as World
-  const flow=Object.assign(Object.create(FootTraffic.prototype),{world,blocked,seconds:0,last:[0,0],cars:()=>[],people:[],guests:[],crossers:[],others:[],zebras:{plan(){},at(){}}}) as FootTraffic
+  const world={ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,near:()=>({edges:[]}),cells:new Map()} as unknown as World
+  const flow=Object.assign(Object.create(FootTraffic.prototype),{world,blocked,seconds:0,last:[0,0],cars:()=>[],people:[],guests:[],crossers:[],others:[],spots:[],zebras:{plan(){},at(){}}}) as FootTraffic
   const actor=(z:number)=>{
     const edge={a:[0,-8],b:[0,8],len:16,r:{w:3,type:'footway'}}
     const w={edge,sign:1,at:z+8,seed:flow.people.length+1,x:0,z,y:0,heading:0,cruise:1.36,phase:0,rest:0,

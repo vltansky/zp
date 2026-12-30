@@ -22,8 +22,8 @@ export type Site={
 }
 const shiny=[0xd8dde4,0xd9a21b,0xf2f4f7],bright=[0xb3121d,0xd9a21b,0x1c4fb8,0xe9edf2,0x8a3f9a]
 export const sites:readonly Site[]=[
-  {id:'festival',name:'Ялинка на площі Фестивальній',at:[2156,1311],h:24,r:5.6,seed:1915},
-  {id:'fair',name:'Ялинка на площі Маяковського',at:[1400.34,519.45],h:22,r:5.5,seed:77,made:true},
+  {id:'festival',name:'Ялинка на площі Фестивальній',at:[2156,1311],h:24,r:5.6,seed:1915,out:7.6},
+  {id:'fair',name:'Ялинка на площі Маяковського',at:[1400.34,519.45],h:22,r:5.5,seed:77,made:true,out:12.4},
   {id:'boulevard',name:'Світлова ялинка на бульварі Шевченка',at:[404,-26],h:9,r:2.8,seed:3,coils:true,out:3.4,yaw:.89},
   {id:'glory',name:'Ялинка в парку Трудової слави',at:[488.5,268],h:2.3,r:.95,seed:8,fence:'rail',out:2.7,yaw:.3,hang:true,
     toys:{count:5,kinds:['ball'],colours:[0x1c4fb8,0xb3121d]},top:0xe0641c},

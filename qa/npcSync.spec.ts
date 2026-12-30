@@ -213,3 +213,17 @@ test('a vehicle the follower took stays out of the mirror while the host goes on
     assert.deepEqual(traffic.cars.map(c=>c.seed),[2])
   }
 })
+
+test('followers see who sits down, holds a phone or an umbrella',()=>{
+  const people=[walker(1,1,{seated:true,settling:1,waiting:40,blend:0}),walker(2,3,{doing:'phone',raise:1,blend:0}),
+    walker(3,5,{doing:'photo',raise:1,blend:0}),walker(4,7,{cover:1})]
+  const packet=decode(JSON.stringify(snapshot(sim(),crowd(people),1,1)))
+  assert.ok(packet?.type==='npc')
+  const foot=crowd(),sync=npcSync(world(),sim(),foot)
+  sync.receive('host',packet,0);sync.follow('host')
+  for(let i=1;i<=60;i++)sync.frame(1/60,i*16)
+  const [sitting,phone,photo,wet]=foot.people
+  assert.ok(sitting.seated&&sitting.settling!>0&&sitting.settling!<1)
+  assert.equal(phone.doing,'phone');assert.ok(phone.raise!>.9)
+  assert.equal(photo.doing,'photo');assert.equal(wet.cover,1);assert.ok(!wet.doing)
+})

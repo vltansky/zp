@@ -5,9 +5,10 @@ import {standing,type FootTraffic,type Person} from './footTraffic.ts'
 import {allGiverPosts} from './games/givers.ts'
 import type {FootEdge} from './footPaths.ts'
 import type {World} from './geography.ts'
+import {lift} from './handheld.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
 import {period} from './signalPlan.ts'
-import {strides} from './stride.ts'
+import {riseDuration,strides} from './stride.ts'
 import type {Guest,Motorist,Traffic} from './traffic.ts'
 import type {Lane} from './trafficLanes.ts'
 
@@ -16,7 +17,7 @@ import type {Lane} from './trafficLanes.ts'
 //   car:    seed x z yaw speed shape paint kind line door flags curvature sweep
 //   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stopPose
 // kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta, 5 trolleybus. Car flags: 1 braking, 2 out of service, 4 alternate livery.
-// Person flags: 1 seated, 2 starting, 4 waiting.
+// Person flags: 1 seated, 2 starting, 4 waiting, 8 sitting down, 16 on the phone, 32 taking a picture, 64 under an umbrella.
 const round=(v:number,k=100)=>Math.round(v*k)/k
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v))
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -38,7 +39,7 @@ function personRow(w:Person):number[]{
   const stopPose=w.stop===undefined?-1:w.stop%3
   return [w.seed,round(w.x),round(w.y),round(w.z),round(wrap(w.heading),1000),round(w.speed),Math.max(0,strides.indexOf(w.stride)),
     round(w.phase,1000),round(w.blend),round(w.rest,1000),round(w.scale,1000),w.jersey??-1,
-    (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0),round(w.waiting??0),round(w.lead??0,1000),stopPose]
+    (w.seated?1:0)|(w.starting?2:0)|(w.waiting!==undefined?4:0)|(w.settling?8:0)|(w.doing==='phone'?16:w.doing==='photo'?32:0)|((w.cover??0)>.5?64:0),round(w.waiting??0),round(w.lead??0,1000),stopPose]
 }
 
 // The wire holds 64 cars and 32 people, and the middle of Sobornyi has more.
@@ -140,7 +141,10 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       w.speed=Math.max(0,speed);w.stride=strides[clamp(Math.round(stride),0,strides.length-1)]
       w.blend=clamp(blend,0,1);w.rest=clamp(rest,0,.999);w.scale=clamp(scale,.5,1.5)
       w.jersey=jersey>=0?Math.round(jersey):undefined
+      if(flags&8&&!w.seated)w.settling=riseDuration
       w.seated=!!(flags&1);w.starting=!!(flags&2)
+      w.doing=flags&16?'phone':flags&32?'photo':undefined
+      w.cover=flags&64?1:0
       w.waiting=flags&4?Math.max(0,waiting):undefined
       w.lead=lead;w.stop=stop>=0?stop:undefined
     }
@@ -212,6 +216,8 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
         w.heading+=far?wrap(p.yaw-w.heading):wrap(p.yaw-w.heading)*k
         w.phase+=w.speed*dt/w.scale
         w.metres+=w.speed*dt
+        if(w.settling)w.settling=Math.max(0,w.settling-dt)
+        if(w.doing||w.raise)lift(w,dt)
         if(w.waiting)w.waiting=Math.max(0,w.waiting-dt)
         // A local bump plays out here; the host never hears about it.
         if(w.reaction&&(w.reaction.age+=dt)>=w.reaction.duration)w.reaction=undefined

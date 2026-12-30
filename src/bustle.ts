@@ -48,3 +48,20 @@ export function bustle(w:World,x:number,z:number){
   }
   return v
 }
+
+// The hour the streets live by, set from the sky every frame. There are no
+// counts by the hour, so the curve is estimated: full from morning till the
+// evening, a passer-by or two before dawn. Full hours change nothing.
+export const clock={hour:14}
+const day:readonly [hour:number,share:number][]=[[0,.16],[1.5,.07],[4.5,.06],[6,.35],[8,1],[19,1],[21,.7],[22.5,.38],[24,.16]]
+export function outdoors(hour=clock.hour){
+  const h=((hour%24)+24)%24
+  for(let i=1;i<day.length;i++)if(h<=day[i][0]){
+    const [a,p]=day[i-1],[b,q]=day[i]
+    return p+(q-p)*(h-a)/(b-a)
+  }
+  return 1
+}
+// The same people and drivers stay out as the city empties, and the first to
+// leave are the last to come back.
+export const awake=(seed:number,share:number)=>share>=1||(Math.imul(seed^(seed>>>13),0x5bd1e995)>>>0)/2**32<share

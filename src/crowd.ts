@@ -1,3 +1,5 @@
+import {holdFrames,holdRow,holdRows,holdStrips} from './handheldPose.ts'
+import {handheld} from './handheldProps.ts'
 import {stumbleRows,stumbleStrips,stumbleView} from './stumblePose.ts'
 import {walkGrade} from './walkGrade.ts'
 import {entryPlacement} from './boarding.ts'
@@ -32,7 +34,7 @@ const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
 const exitStart=vanStart+entryFrames+1
 const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
-const atlasRows=stumbleStart+stumbleRows
+const holdStart=stumbleStart+stumbleRows,atlasRows=holdStart+holdRows
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
 const models=new Map(Object.entries(shapes).map(([part,bytes])=>
@@ -68,6 +70,7 @@ function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
 // mixer. All parts of Sam share one skeleton with an identity bind matrix.
 function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   const stumble=stumbleStrips(body,stumbleStart)
+  const hold=holdStrips(body,holdStart)
   const turns=pivotStrips(body,pivotStart)
   const stairs=stairStrips(body,height,stairsStart)
   const mixer=new T.AnimationMixer(body)
@@ -118,6 +121,8 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   yield
   turns.bake((row,fit)=>sample(row,0,fit))
   stumble((row,fit)=>sample(row,0,fit))
+  const idle=T.AnimationClip.findByName(clips,'Idle')!.duration
+  hold((row,t,fit)=>sample(row,t*idle,fit))
   mixer.stopAllAction()
   const easy=T.AnimationClip.findByName(clips,'WalkEasy')!
   mixer.clipAction(easy).play()
@@ -238,6 +243,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const skins:Skin[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&parts.some(p=>p.name===o.material.name))skins.push(o as Skin)})
   const {texture,data,stairs,turns}=yield* bake(body,skins[0],clips,height)
+  const held=handheld(group,skins[0].skeleton,data)
   const effects=personalEffects(group,skins[0].skeleton,data,contact())
   const shadows=new Map<string,T.MeshDepthMaterial>()
   // Batch the torso separately so a short sleeve adds no hidden sweater
@@ -360,6 +366,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       for(const b of level.batches){b.colorStart=Infinity;b.colorEnd=0}
     }
     effects.start()
+    held.start()
     cuts.start()
     background.start()
     real.start()
@@ -407,14 +414,17 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       support.elements[9]+=grade.y*tall
       const si=strides.indexOf(w.stride),cycle=w.stride.length,offset=si*(frames+1)
       let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
-      let r=restStart+w.rest*restFrames
+      const cover=w.ride||w.seated?0:w.cover??0,raise=w.seated?0:w.raise??0
+      let r=cover?holdRow(holdStart,'umbrella',w.rest):restStart+w.rest*restFrames
       if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
       else if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
       else if(w.starting)t=startRow+si*startFrames+(firstStepSample(w)-.25)*frames
       else if(climbing)r=(w.ride!.exit?exitStart:w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames
       else if(w.seated){
         const remaining=w.waiting!-riseDuration
-        if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames
+        // Sitting down is getting up in reverse.
+        if(w.settling)r=riseStart+Math.min(.99999,w.settling/riseDuration)*riseFrames
+        else if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames
         else r=riseStart+Math.min(.99999,-remaining/riseDuration)*riseFrames
       }else if(!w.reaction&&(w.waiting||w.ride?.phase==='approach')){
         // During an approach the walk slot is already in use. Keep the
@@ -428,6 +438,12 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
           t=pose
           blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
         }
+      }
+      else if(raise&&!w.reaction){
+        // The hands come up from the resting pose.
+        t=restStart+w.rest*restFrames
+        r=holdRow(holdStart,w.doing??w.did??'phone',w.rest)
+        blend=1-T.MathUtils.smoothstep(raise,0,1)
       }
       const run=w.edge.crossing?.run(w.x,w.z)
       if(run){
@@ -449,11 +465,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       // Bound to a bench, a step or a stumble, the body keeps Sam's posture.
       const free=!w.ride&&!w.seated&&!run&&!w.reaction
       const stoop=free?look.stoop:0
-      const left=free?look.left:1,right=free?look.right:1
+      const both=raise&&!w.reaction
+      const left=free&&!both?look.left:1,right=both?1:(free?look.right:1)*(1-cover)
       const swing=Math.round(left*32)+Math.round(right*31)/32
       const build=Math.floor(look.frame*64)+Math.min(.98,look.tone)
       pose.frame=Math.floor(look.frame*64)/64;pose.stoop=stoop;pose.right=Math.round(right*31)/31;pose.bag=own&&free?look.bag:0;pose.hair=look.hair
       pose.real=body>=0
+      if((cover||raise)&&distance<farWalker*2)held.fit(mat,w.seed,t,blend*pose.right,r,cover,raise,w.doing??w.did,distance,pose)
       if(body>=0){
         pose.frame=1;pose.stoop=0;pose.pack=real.look(body).pack
         // A third keeps the shirt of the scan, the rest wear the game's cottons.
@@ -525,6 +543,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       }
     }
     effects.finish()
+    held.finish()
     cuts.finish()
     background.finish()
     real.finish()
