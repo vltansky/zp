@@ -6,6 +6,9 @@ import {diary,parse,storageKey} from '../src/discover/diary.ts'
 import {discoveries,kinds} from '../src/discover/places.ts'
 import {shape} from '../src/controlIcons.ts'
 import {album} from '../src/album.ts'
+import {arrivalSpot} from '../src/arrivalSpot.ts'
+import {route} from '../src/games/route.ts'
+import {challenges} from '../src/discover/challenges.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const world=packedWorld.world
@@ -78,4 +81,18 @@ test('the diary survives a reload, another tab, a spoiled record and blocked sto
   assert.deepEqual([parse('{'),parse('[]'),parse('null'),parse(null)],[{},{},{},{}])
   const none=diary(()=>{throw new Error('blocked')})
   assert.equal(none.saved,false);assert.equal(none.find('dam'),true);assert.equal(none.has('dam'),true);assert.equal(none.saved,false)
+})
+test('every timed route joins two places far enough apart to be worth a run',()=>{
+  const pages=[...discoveries,...album]
+  assert.equal(new Set(challenges.map(c=>c.id)).size,challenges.length)
+  for(const c of challenges){
+    assert.ok(!['home','april','damba'].includes(c.id),c.id+' shares its record with a route of the map')
+    const from=pages.find(d=>d.id===c.from)!.at[0],to=pages.find(d=>d.id===c.to)!.at.at(-1)!
+    const far=Math.hypot(from[0]-to[0],from[1]-to[1])
+    assert.ok(far>(c.drive?500:400)&&far<(c.drive?10000:1200),c.id+': '+far)
+    const [a,b]=[from,to].map(p=>arrivalSpot(world,p,c.drive))
+    assert.ok(a&&b,c.id+' has no place to stop')
+    // The station square, for one, has no mapped way out for a car.
+    if(c.drive)assert.ok(route(world,[a.x,a.z],[b.x,b.z]),c.id+' has no road')
+  }
 })

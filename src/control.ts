@@ -211,6 +211,7 @@ export class Controls{
   mapFinds?:(id?:string)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
+  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
   // The door in front of a walker, or something to touch behind it.
@@ -747,6 +748,16 @@ export class Controls{
         this.mode();places.close();menu.close()
       })
     }
+    // A route between two places, against the player's own best time.
+    this.race=({id,from,to,drive,title})=>afterDestination(from,places,()=>{
+      const end=arrivalSpot(player.world,to,drive),spot=end&&arriveAt(player,jump,{label:title,detail:'',target:from},drive)
+      if(!end||!spot||!!spot.drive!==drive){this.toast(tr('Немає місця для старту'));return}
+      atlas.goal=[end.x,end.z]
+      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
+      telemetry?.used('route','timed-'+id)
+      this.mode();places.close();menu.close()
+      this.toast(title+tr(' · час пішов'))
+    })
     const destination=():Point=>{
       const p=atlas.selection
       const spot=p.id.startsWith('poi/')?arrivalSpot(player.world,p.target,false):undefined
@@ -1635,7 +1646,7 @@ export class Controls{
     if(this.operator&&!this.paused){
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){
-      if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
+      if((atlas.walk||atlas.timed)&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
       if((p.drive||p.trip?.tram||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
@@ -1661,7 +1672,8 @@ export class Controls{
         // slower HUD refresh can run during pause or after a second rolls over.
         if(atlas.timed&&atlas.goal){
           atlas.timed.elapsed+=step
-          if(atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
+          const {reach}=atlas.timed
+          if(reach?distance([p.x,p.z],atlas.goal)<reach:atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
             this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
             telemetry?.used('route','finished-'+atlas.timed.route)
             atlas.goal=undefined;this.last=0

@@ -5,6 +5,9 @@ import type {Player} from '../motion.ts'
 import type {Point} from '../types.ts'
 import {album,found} from '../album.ts'
 import type {Sight} from '../map.ts'
+import {bestTime} from '../bestTime.ts'
+import {duration} from '../itinerary.ts'
+import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
@@ -21,6 +24,8 @@ interface Panel{
   overlook:{readonly active:boolean}
   atlas:{goal:Point|undefined;sights?:()=>readonly Sight[];render(mini?:boolean):void}
   story?:(id:string)=>void
+  // Takes the player to the first point and starts the clock.
+  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;use():void}
   openFinds?:()=>void
@@ -85,10 +90,19 @@ export function discover(ui:Panel,busy:()=>boolean){
     telemetry?.used('story',d.id)
     const entry=book.entry(d.id)
     page(d.title,sort(d),(photos[d.id]??[]).map(s=>picture(s,d.title)).join('')+d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
+      challenges.filter(c=>c.from===d.id||c.to===d.id).map(c=>{
+        const best=bestTime(c.id)
+        return '<div class="try"><b>'+esc(c.title)+'</b><p>'+esc(c.why)+'</p><button type="button" data-run="'+c.id+'">'+icon(c.drive?'car':'walk')+tr('На час')+(best===undefined?'':tr(' · рекорд ')+duration(best))+'</button></div>'
+      }).join('')+
       '<p class="source">'+(d.source?tr('Джерело')+': '+d.source.map(([name,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>').join(', ')+'<br>':'')+
       (entry?tr('Ви тут уперше')+': '+new Date(entry.at).toLocaleDateString(english?'en-GB':'uk-UA')+'<br>':'')+(taken.has(d.id)?tr('Є у фотоальбомі')+' ★':album.some(f=>f.id===d.id)?tr('Для фотоальбому: знайдіть це у фоторежимі'):'')+'</p>'+
       '<div class="acts"><button type="button" class="all">'+icon('back')+tr('Цікаві місця')+'</button>'+(d.at.length?'<button type="button" class="see">'+icon('map')+tr('На мапі')+'</button><button type="button" class="way">'+icon('turn')+tr('Показати дорогу')+'</button>':'')+'</div>',back)
     dlg.querySelector<HTMLButtonElement>('.all')!.onclick=()=>list(d.id)
+    for(const b of dlg.querySelectorAll<HTMLButtonElement>('[data-run]'))b.onclick=()=>{
+      const c=challenges.find(c=>c.id===b.dataset.run)!,start=pages.find(d=>d.id===c.from)!.at[0],end=pages.find(d=>d.id===c.to)!.at.at(-1)!
+      dlg.close()
+      ui.race?.({...c,from:start,to:end})
+    }
     const see=dlg.querySelector<HTMLButtonElement>('.see'),way=dlg.querySelector<HTMLButtonElement>('.way')
     if(see)see.onclick=()=>{dlg.close();ui.mapFinds?.(pin+d.id)}
     if(way)way.onclick=()=>{

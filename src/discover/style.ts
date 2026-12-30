@@ -22,6 +22,10 @@ body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #fou
 #finds figcaption a{color:inherit}
 #finds .body>.source{color:var(--muted);font-size:.84rem}
 #finds .source a{color:inherit}
+#finds .try{margin:14px 0;padding:11px 14px;border:1px solid var(--line);border-radius:11px}
+#finds .try p{margin:3px 0 4px;color:var(--muted);font-size:.92rem;line-height:1.4}
+#finds .try button{color:var(--accent);gap:8px;padding-left:0}
+#finds .try svg{width:20px;height:20px}
 #finds .acts{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}
 #finds .acts svg{width:19px;height:19px;color:var(--accent)}
 #finds ol{list-style:none;margin:6px -10px 10px;padding:0}

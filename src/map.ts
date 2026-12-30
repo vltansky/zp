@@ -66,7 +66,8 @@ export class Atlas{
   private exploring=false
   private readonly badges=new Map<string,Path2D>()
   private marks?:MapPeople
-  timed?:{route:string;drive:boolean;elapsed:number}
+  // `reach` is the finish radius of a route between places, in metres.
+  timed?:{route:string;drive:boolean;elapsed:number;reach?:number}
   // A driving route follows the streets and is drawn as a solid line.
   guide?:ReturnType<typeof walkGuide>&{road?:true}
   get goal(){return this.pin}
