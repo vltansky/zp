@@ -78,7 +78,10 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))
   blocks.setAttribute('tint',new T.BufferAttribute(walls.tint,4))
-  blocks.setIndex(new T.BufferAttribute(walls.indices,1))
+  const active=new Uint32Array(walls.indices.length)
+  const index=new T.BufferAttribute(active,1).setUsage(T.DynamicDrawUsage)
+  blocks.setIndex(index)
+  blocks.setDrawRange(0,0)
   // Inland streets need the same distant ground as the skyline. Otherwise
   // the sky shows through below the walls where streamed road tiles end.
   const silhouette=new T.ShaderMaterial({
@@ -117,6 +120,17 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     const clear=farView(sky.weather)
     mesh.visible=clear
     towers.visible=clear&&!covered
+    if(towers.visible){
+      const count=walls.select(x,z,active)
+      if(count!==undefined){
+        blocks.setDrawRange(0,count)
+        index.clearUpdateRanges()
+        if(count){
+          index.addUpdateRange(0,count)
+          index.needsUpdate=true
+        }
+      }
+    }
     uniforms.strength.value=clear?1:0
     const nearShore=clear&&strength>.002
     woods.mesh.visible=nearShore

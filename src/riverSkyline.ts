@@ -6,7 +6,7 @@ import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
 import type {Building,Point} from './types.ts'
 import {key} from './grid.ts'
 
-type Block={first:number;ring:Point[];top:number}
+type Block={first:number;start:number;ring:Point[];top:number}
 
 // Approximate blocked sky at the lower and upper corners of each wall.
 // Use the largest apparent elevation of a neighbouring roof, so a single
@@ -80,7 +80,7 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
     const ground=b.p.map(([x,z])=>height(x,z))
     const y=ground.reduce((sum,v)=>sum+v,0)/ground.length
     const bottom=Math.min(...ground)-2
-    blocks.push({first:positions.length/3,ring:b.p,top:y+levels*rise+.66})
+    blocks.push({first:positions.length/3,start:indices.length,ring:b.p,top:y+levels*rise+.66})
     if(b.id===palaceId){
       const modes={tower:2,wing:3,podium:4,bridge:5,penthouse:6,crown:7}
       for(const {kind,ring,low,high,floors,tint} of palaceParts(b)){
@@ -149,6 +149,38 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
     }
   }
   shelter(blocks,positions,tint)
-  return {positions:new Float32Array(positions),indices:new Uint32Array(indices),
+  const vertices=new Float32Array(positions),faces=new Uint32Array(indices)
+  return {positions:vertices,indices:faces,select:wallSelector(blocks,vertices,faces),
     grid:new Float32Array(grid),tint:new Float32Array(tint)}
+}
+
+export const skylineReach=4390
+
+function wallSelector(blocks:Block[],positions:Float32Array,indices:Uint32Array){
+  // Projecting roofs and wings can extend past a footprint. Bound the actual
+  // mesh, keeping each building's indices contiguous for transparent blending.
+  const spans=blocks.map(({first,start},i)=>{
+    const next=blocks[i+1]
+    let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity
+    for(let j=3*first;j<(next?3*next.first:positions.length);j+=3){
+      const x=positions[j],z=positions[j+2]
+      left=Math.min(left,x);right=Math.max(right,x)
+      near=Math.min(near,z);far=Math.max(far,z)
+    }
+    return {left,right,near,far,start,end:next?.start??indices.length}
+  })
+  // Keep a buffer around the shader cutoff so short moves reuse the upload.
+  const step=64,reach=skylineReach+step
+  let lastX=Infinity,lastZ=Infinity
+  return (x:number,z:number,target:Uint32Array)=>{
+    if((x-lastX)**2+(z-lastZ)**2<step*step)return
+    lastX=x;lastZ=z
+    let count=0
+    for(const {left,right,near,far,start,end} of spans){
+      const dx=Math.max(0,left-x,x-right),dz=Math.max(0,near-z,z-far)
+      if(dx*dx+dz*dz>reach*reach)continue
+      for(let j=start;j<end;j++)target[count++]=indices[j]
+    }
+    return count
+  }
 }

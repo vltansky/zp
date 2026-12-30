@@ -20,7 +20,9 @@ await withBrowser(async browser=>{
     const read=()=>page.evaluate(()=>{
       const {sky,district,player:p,renderer,stats}=sim
       const land=sky.scene.getObjectByName('distant-shore')
-      return {crowns:land.getObjectByName('distant-woodland')?.geometry.instanceCount,on:land.visible,triangles:land.geometry.index.count/3,skyline:sky.scene.getObjectByName('distant-skyline').geometry.index.count/3,towers:sky.scene.getObjectByName('distant-skyline').visible,
+      const towers=sky.scene.getObjectByName('distant-skyline')
+      return {crowns:land.getObjectByName('distant-woodland')?.geometry.instanceCount,on:land.visible,triangles:land.geometry.index.count/3,
+        skyline:towers.geometry.drawRange.count/3,total:towers.geometry.index.count/3,towers:towers.visible,
         density:sky.scene.fog.density,pages:district.pages.size,frame:stats.frames,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
@@ -35,6 +37,7 @@ await withBrowser(async browser=>{
     assert.ok(end.density>0&&end.free&&!end.lost)
     if(on){
       assert.ok(end.crowns>0&&end.crowns<50000)
+      assert.ok(end.total>=end.skyline&&end.total<24500)
       assert.ok(end.skyline>0&&end.skyline<14000)
       assert.ok(end.triangles<=[15000,43000,76000][q])
     }

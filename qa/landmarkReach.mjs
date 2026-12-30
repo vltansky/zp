@@ -23,7 +23,9 @@ await withBrowser(async browser=>{
       const yaw=Math.atan2(-cam.matrixWorld.elements[8],cam.matrixWorld.elements[10])
       let ahead=0
       // Count wall corners past the faded edge inside the horizontal view.
-      if(pos)for(let i=0;i<pos.count;i++){
+      // The vertex buffer stores the whole city. Only submitted indices count.
+      const active=towers?.geometry.index.array.subarray(0,towers.geometry.drawRange.count)
+      if(pos)for(const i of new Set(active)){
         const dx=pos.getX(i)-cam.position.x,dz=pos.getZ(i)-cam.position.z,d=Math.hypot(dx,dz)
         if(d<edge||d>3460)continue
         const a=Math.atan2(dx,-dz)-yaw

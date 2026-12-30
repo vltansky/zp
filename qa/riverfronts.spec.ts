@@ -65,3 +65,24 @@ test('the palace entrance shares terrain and obstacles with the walking world',(
   assert.equal(w.wall(...atriumPoint(0,6.3),.36),false)
   assert.equal(w.wall(...atriumPoint(0,5.9),.36),true)
 })
+
+test('skyline draws every wall in range in source order across short moves and jumps',()=>{
+  const s=skylineWalls(w.city.buildings,w.height)
+  const active=new Uint32Array(s.indices.length)
+  let count=0
+  for(const [x,z] of [[450,2174],[509,2174],[6200,6300],[0,0],[450,2174]]){
+    count=s.select(x,z,active)??count
+    assert.ok(count>0&&count/3<14000)
+    let j=0
+    for(let i=0;i<s.indices.length;i+=3){
+      const [a,b,c]=s.indices.subarray(i,i+3)
+      if(j<count&&active[j]===a&&active[j+1]===b&&active[j+2]===c){j+=3;continue}
+      // An omitted triangle must lie entirely past the shader's outer fade.
+      const p=s.positions
+      const gap=(k:number,v:number)=>Math.max(0,Math.min(p[a*3+k],p[b*3+k],p[c*3+k])-v,
+        v-Math.max(p[a*3+k],p[b*3+k],p[c*3+k]))
+      assert.ok(Math.hypot(gap(0,x),gap(2,z))>4390)
+    }
+    assert.equal(j,count)
+  }
+})

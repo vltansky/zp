@@ -1,3 +1,4 @@
+import {skylineReach} from './riverSkyline.ts'
 import {riverWater,waterOverlapEnd} from './riverWater.ts'
 import {aerialSampling} from './aerialSampling.ts'
 import {farLamplight} from './farLamplight.ts'
@@ -169,7 +170,7 @@ void main(){
   float d=length(cameraPosition.xz-location.xz);
   vec2 uv=survey(location.xz);
   vec2 margin=min(uv,1.-uv)*region.zw;
-  float visibility=strength*smoothstep(edge,edge+120.,d)*smoothstep(0.,185.,min(margin.x,margin.y))*(1.-smoothstep(3460.,4390.,d));
+  float visibility=strength*smoothstep(edge,edge+120.,d)*smoothstep(0.,185.,min(margin.x,margin.y))*(1.-smoothstep(3460.,${skylineReach}.,d));
   if(visibility<.005)discard;
   float x=bays.x,y=bays.y;
   float side=.51+(.61-.28*rain)*max(dot(n,sunVector),0.);
