@@ -28,7 +28,9 @@ await withBrowser(async browser=>{
     const response=await page.goto(origin+'/zp/',{waitUntil:'domcontentloaded',timeout})
     assert.ok(response?.ok(),'The game page did not return a successful response')
     stage='start as a guest'
-    await page.mouse.click(30,30)
+    // A cold guest gets an invitation after the launch module installs its gesture listener.
+    await page.locator('#invite, #shutter').first().waitFor({state:'attached',timeout})
+    if(await page.locator('#invite').isVisible())await page.mouse.click(30,30)
     await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
     if(await page.locator('#playCity').isVisible())await page.locator('#playCity').click({timeout})
     if(await page.locator('#resume').isVisible())await page.locator('#resume').click({timeout})
