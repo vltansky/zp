@@ -35,8 +35,12 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
   #hint [data-key]>span{margin-left:1px}
 }
 
-@media(max-width:420px){
-  #hint [data-key=Shift]{border:0;padding:0;flex-basis:100%;justify-content:center}
+@media(max-width:460px){
+  #hint [data-key=Shift]{border:0;padding:0}
+  #hint [data-key=Shift]>span{display:none}
+}
+@media(max-width:400px){
+  #hint [data-key=K]>span{display:none}
   #hint .shortcuts{padding:4px 6px}
 }
 
