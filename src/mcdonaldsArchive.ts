@@ -107,7 +107,7 @@ function driveTerrace(f:Face,y:number,lod:number,arches:Logo){
     for(let i=0;i<=10;i++)f.box(.06+(edge-.11)*i/10,y+4.86,.049,.45,1.85,.049,bronze,true)
   }
   // The overhang shades the service lane, including when dynamic shadows are off.
-  f.panel(edge/2,y+.32,edge,3.46,.057,0x938251,f.batches.plain,3,1.48)
+  f.panel(edge/2,y+.32,edge,3.46,.057,0xb8a36c,f.batches.steel,3.7,1.27)
   const x=edge-.46
   f.box(x,y+.86,3.54,2.65,.29,.32,white)
   for(const side of [-1,1])f.pane(x+.86*side,y+.99,1.6,2.39,.31,4)
@@ -138,7 +138,7 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
   cap(b,ring,base+10.1,0x786945)
   for(const [i,a] of ring.entries()){
     const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length,c=w/2
-    f.panel(c,bottom,w,base+10.1-bottom,0,sand)
+    f.panel(c,bottom,w,base+10.1-bottom,0,0xffe88b,b.steel,3.7,1.08)
     if(lod<2){
       const panels=Math.ceil(w/2.22)
       for(let j=1;j<panels;j++)f.panel(j*w/panels,base+.3,.018,9.73,.009,0xc1a451)
@@ -150,7 +150,7 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
     if(i===4||i===6){
       const x=i===4?c:4.2
       f.box(x,base+.84,3.22,2.37,.16,.22,bronze)
-      for(const side of [-1,1])f.pane(x+side*.73,base+1.04,1.36,1.97,.18,4)
+      for(const side of [-1,1])displayGlass(f,x+side*.73,base+1.04,1.36,1.97,restaurant,[side<0?0:1,2,2.92],false,.18)
       f.box(x,base+.91,3.45,.14,.58,.65,white,true)
       f.box(x,base+3.16,4.19,.66,1.39,1.44,0x164431,true)
       f.text(i===4?'1  КАСА':'2  ВИДАЧА',x,base+3.28,.42,1.41,white)
@@ -163,6 +163,19 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
       flank.text(i===4?'1':'2',.69,base+3.24,.5,.015,0xffc523,true)
       f.box(x,base+3.73,4.24,.07,1.42,1.46,0x36654e,true)
       if(lod<2){
+        f.panel(x,base+3.17,4.18,.55,1.398,0x23573f,b.steel,1.8)
+        f.panel(x,base+.32,3.22,.52,.171,0x6c6054,b.basement,2)
+        f.panel(x,base+.92,3.45,.119,.584,0xd3d4c8,b.steel,1.55)
+        f.box(x,base+1.056,3.49,.026,.61,.67,0xe6e2d4,true)
+        // Sliding pass-through, with the inner sash behind the counter lip.
+        const hatch=x-.73
+        for(const offset of [-.65,.65])f.box(hatch+offset,base+1.07,.054,1.51,.255,.08,0xadafa6)
+        f.box(hatch,base+2.52,1.35,.065,.26,.092,0xd2d1c8)
+        f.box(hatch+.49,base+1.42,.04,.32,.326,.093,bronze,true)
+        f.box(x+.83,base+1.07,.82,.39,.295,.19,0x252b28,true)
+        f.panel(x+.83,base+1.12,.72,.28,.302,0x0e1916)
+        f.text(i===4?'КАСА':'ВИДАЧА',x+.83,base+1.17,.17,.31,0xffcb39,true)
+        f.lightStrip(x,base+3.12,1.75,.038,.882,0xffecc4)
         f.box(x,base+.85,3.48,.064,.6,.65,bronze,true)
         for(const offset of [-1.48,0,1.48])f.box(x+offset,base+1.04,.068,1.97,.225,.092,white)
         f.box(x,base+2.59,3.03,.08,.23,.11,white)

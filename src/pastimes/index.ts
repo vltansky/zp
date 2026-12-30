@@ -16,6 +16,7 @@ import {knock,type Knock} from './thud.ts'
 import {bump} from '../stumble.ts'
 import {Yard} from './yardPlay.ts'
 import {Angler} from './fishPlay.ts'
+import {DriveOrder} from './driveOrder.ts'
 import {Coffee} from './coffee.ts'
 import {changes} from './wallet.ts'
 import {dress} from './ownLook.ts'
@@ -43,6 +44,7 @@ export class Pastimes{
   private asked=false
   readonly yard:Yard
   readonly angler:Angler
+  private readonly driveOrder:DriveOrder
   private readonly coffee:Coffee
   private dressed=0
   private surveyed={x:Infinity,z:Infinity}
@@ -54,6 +56,7 @@ export class Pastimes{
     ui.pastimes=this
     this.yard=new Yard(ui,this.group,around.compile)
     this.angler=new Angler(ui,this.group,around.compile)
+    this.driveOrder=new DriveOrder(message=>ui.toast(message,4800))
     this.coffee=new Coffee(ui)
   }
   get holding(){return this.held?.id}
@@ -66,7 +69,7 @@ export class Pastimes{
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
   look(p:Player):Deed|undefined{
-    this.deed=this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??(winter&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
+    this.deed=this.driveOrder.deed(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??(winter&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
       use:(power,now)=>{
         if(!this.snow.throw(p,power,now))return
         this.build()

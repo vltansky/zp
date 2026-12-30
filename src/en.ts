@@ -2,6 +2,11 @@
 // the code. Separators at the ends of a text (' · рекорд ') are left out. i18n.ts
 // puts them back. qa/english.spec.ts names a missing or an unused line.
 export default {
+  'Замовити бургер':'Order a burger',
+  'Оплатити й забрати':'Pay and collect',
+  'Бракує грошей. Виконайте завдання, щоб заробити гривні.':'Not enough money. Complete a mission to earn hryvnias.',
+  'Бургер замовлено. Їдьте до вікна 2 у бік Соборного.':'Burger ordered. Drive towards Sobornyi to window 2.',
+  'Смачного! 5 хвилин швидшої ходьби · Залишок':'Enjoy! Walk faster for 5 minutes · Balance',
   // discover/
   'Історія':'History',
   'Архітектура':'Architecture',
