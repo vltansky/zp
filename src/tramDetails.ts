@@ -57,6 +57,8 @@ function fleetNumber(text:string){
   return new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.5})
 }
 
+// Middle of each door along the body, as data/makeTram.mjs cuts them.
+const doorways=[5.2,0,-5.2] as const
 const card=new T.Vector3(.42,.28,1)
 const white=new T.Color(),color=new T.Color(),local=new T.Matrix4(),rot=new T.Matrix4()
 export function tramDetails(pool:Pool,stage:Stage){
@@ -70,7 +72,7 @@ export function tramDetails(pool:Pool,stage:Stage){
     if(!signs.has(key))signs.set(key,pool(new T.PlaneGeometry(),make(),3,false))
     return signs.get(key)!
   }
-  return (pose:T.Matrix4,ref:string|undefined,night:number,braking:boolean,tier:number,seed=0)=>{
+  return (pose:T.Matrix4,ref:string|undefined,night:number,braking:boolean,tier:number,seed=0,door=0)=>{
     function box(x:number,y:number,z:number,l:number,h:number,d:number,c:number,angle=0){
       local.makeScale(l,h,d)
       if(angle)local.premultiply(rot.makeRotationX(angle))
@@ -97,6 +99,14 @@ export function tramDetails(pool:Pool,stage:Stage){
       if(braking||night>.03)stage(lamps,local.makeScale(1,.76,.76).setPosition(-6.903,1.1,side*.7).premultiply(pose),color.setHex(braking?0xff351e:0xd82d1b))
     }
     stage(lenses,pose,white)
+    // Open doors: the dark stairwell and its lit upper step, with the leaves
+    // folded to both edges. The model keeps its closed leaves behind them.
+    if(door>.02&&tier!==farthest)for(const x of doorways){
+      box(x,1.66,1.247,1.14*door,1.5,.03,0x14171a)
+      box(x,1.02,1.262,1.1*door,.05,.03,0x8c8a82)
+      for(const side of [-1,1])for(const leaf of [0,1])
+        box(x+side*(.57-leaf*.05),1.66,1.31,.03,1.44,.15*door,leaf?0xb52c22:0x6c7f8a)
+    }
     if(tier===farthest)return
     if(!ref)return
     // Digits painted on the front and the tail.

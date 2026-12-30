@@ -398,7 +398,7 @@ export class Atmosphere {
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
-    if(winter)layoutSnow(sheltered,!this.photo&&(!!driver.trip||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
+    if(winter)layoutSnow(sheltered,!this.photo&&(!!driver.trip&&!driver.trip.tram||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)

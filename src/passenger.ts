@@ -3,9 +3,11 @@ import {opening,stance} from './boarding.ts'
 import {vehiclePose} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 import type {Motorist} from './traffic.ts'
+import type {Tram} from './trams.ts'
 import type {Point} from './types.ts'
 
-export type Trip={car:Motorist;origin:Point;requested:boolean}
+// With `tram` the player drives it, see tramDrive.ts, and `car` only mirrors its pose.
+export type Trip={car:Motorist;origin:Point;requested:boolean;tram?:Tram}
 function open(c:Motorist){
   const s=c.service
   // The trolleybus has no boarding geometry yet: doors open, nobody boards.
@@ -62,6 +64,7 @@ export function followService(p:Player){
 }
 export function releaseSeat(p:Player){
   if(p.trip)p.trip.car.service!.passenger=false
+  if(p.trip?.tram)p.trip.tram.driver=undefined
   p.trip=undefined
 }
 export function leaveService(p:Player){

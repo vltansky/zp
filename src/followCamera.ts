@@ -9,7 +9,7 @@ import {impacts,type Impact} from './impact.ts'
 // On foot the camera is always at eye level and in a car it is always the
 // chase boom, so every switch between them follows the player's state.
 // Transit rides and fixed reference views also stay at eye level.
-export const firstPerson=(p:Pick<Player,'drive'|'trip'>,fixed=false)=>fixed||!!p.trip||!p.drive
+export const firstPerson=(p:Pick<Player,'drive'|'trip'>,fixed=false)=>fixed||(p.trip?!p.trip.tram:!p.drive)
 
 // Hits add up to at most one and drain within about half a second. The
 // shake is the square, so a nudge is barely seen and a crash is not.
@@ -150,7 +150,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const angle=p.yaw+drift-heading
       heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
     }
-    const chase=dynamic&&!still&&!framed&&!minibus&&!p.rear
+    const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
     const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
@@ -180,10 +180,12 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
 
     // Apply the lower chase position before the wall and road sweep.
     time+=dt
-    const boom=p.bulk?.boom??(minibus?9.2:6.85+speedView.pull)
-    const elevation=clamp((chase?.205:.265)-p.pitch*.68,.12,1.12)
-    anchor.set(p.x,p.y+(p.bulk?.lift??(minibus?1.9:1.05)),p.z)
+    // Under the overhead wire and beside it: along the lens it is a black wedge.
+    const boom=rail?17.5:p.bulk?.boom??(minibus?9.2:6.85+speedView.pull)
+    const elevation=clamp((chase?.205:rail?.15:.265)-p.pitch*.68,.12,1.12)
+    anchor.set(p.x,p.y+(rail?1.9:p.bulk?.lift??(minibus?1.9:1.05)),p.z)
     offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation)-speedView.drop,-forwardZ*boom*Math.cos(elevation))
+    if(rail){offset.x-=forwardZ*1.5;offset.z+=forwardX*1.5}
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.
     const suspension=p.roadContact.suspension

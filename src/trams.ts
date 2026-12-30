@@ -20,6 +20,12 @@ const nose=halfLength-bogieBase/2
 export const tramWeight=12
 // Brakes on a pushed tram, m/s².
 const hold=1.6
+// At the player's hands: about 55 km/h, a brisker start, a service and a
+// magnetic rail brake, m/s². Game figures too. Within `zone` metres of the
+// mark, doors open for `boarding` seconds make a stop.
+const top=15.3,pull=1.25,service=1.7,rail=3.4,zone=8,boarding=2.5
+// Seconds a door takes, and how long a called tram waits for the player.
+const doorTime=1.2,patience=60
 // Trams near the player, the ring they enter in and the distance they leave at.
 const tramCapacity=12
 const enter=[420,760],leave=900
@@ -33,6 +39,15 @@ type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowS
 const levelGap=3
 const carDiscs=[0,1.17,-1.17]
 type Blocked=(x:number,z:number,r:number)=>boolean
+// `gas` from -1, the service brake, to 1. `next` is the stop ahead, null past
+// the last one, and `gap` the metres its driver still has. `held` counts the
+// seconds with open doors there, `served` the stops made. `cut` tells that the
+// tram brakes by itself for an obstacle, `end` that the track leaves the map.
+export type TramDriver={
+  gas:number;brake:boolean;open:boolean;served:number;held:number;cut:boolean;end:boolean
+  next?:{track:Track;at:number;name:string;gap:number}|null
+  event?:{kind:'served'|'missed';name:string}
+}
 export type Tram={
   tram:true
   seed:number;line?:TramLine
@@ -48,6 +63,10 @@ export type Tram={
   pace?:number
   // Seconds left at the current stop, and the stop last served.
   dwell:number;blocked?:boolean;served?:[Track,number]
+  // How far the doors stand open, 0 to 1.
+  door:number
+  // The player at the controls, see tramDrive.ts.
+  driver?:TramDriver
   // Body centre, heading and the two bogie pivots, refreshed each step,
   // with the rail head height under each pivot.
   x:number;z:number;u:number;v:number
@@ -76,7 +95,7 @@ function setPivot(out:Pivot,track:Track,at:number){
   out.x=track.a[0]+track.u*at;out.z=track.a[1]+track.v*at
   out.u=track.u;out.v=track.v;out.track=track;out.at=at
 }
-const stopHit={gap:0,track:null! as Track,at:0}
+const stopHit={gap:0,track:null! as Track,at:0,name:''}
 function tramHit(t:Tram,x:number,z:number,r:number,y?:number){
   if(y!==undefined&&Math.abs((t.yFront+t.yRear)/2-y)>levelGap)return false
   const dx=x-t.x,dz=z-t.z,lim=halfLength+r+1
@@ -96,6 +115,7 @@ export class Trams {
   private clock=0
   private wave=0
   private calls:TramCalls
+  private wanted?:{x:number;z:number;sent?:Tram}
   private world:World
   private blocked:Blocked
   constructor(world:World,blocked:Blocked=()=>false){
@@ -111,7 +131,8 @@ export class Trams {
     }
   }
   reset(p:Observer){
-    this.trams=[];this.clock=0;this.wave=0
+    this.trams=this.trams.filter(t=>t.driver);this.clock=0;this.wave=0
+    this.wanted=undefined
     this.calls.reset()
     this.seed(p,true)
     this.call(p,true)
@@ -138,7 +159,7 @@ export class Trams {
       if(!from)return
       trail.unshift(from);need-=from.len;k=from
     }
-    const t:Tram={tram:true,seed,line:lineFor(track,seed),track,at,trail,speed:0,metres:0,braking:false,dwell:0,
+    const t:Tram={tram:true,seed,line:lineFor(track,seed),track,at,trail,speed:0,metres:0,braking:false,dwell:0,door:0,
       x:0,z:0,u:1,v:0,front:pivot(track,at),rear:pivot(track,at),yFront:0,yRear:0}
     this.place(t)
     return t
@@ -226,13 +247,13 @@ export class Trams {
     return ground+(bed==='open'?.148:bed==='paved'||bed==='bridge'?.058:.052)+.0185
   }
   // Distance to the next stop ahead of the front bogie, within `reach`.
-  private stopAhead(t:Tram,reach:number){
+  private stopAhead(t:Tram,reach:number,hops=40){
     let track=t.track,d=-t.at
-    for(let hop=0;hop<40&&d<reach;hop++){
-      for(const s of track.stops){
-        const gap=d+s-nose
+    for(let hop=0;hop<hops&&d<reach;hop++){
+      for(let i=0;i<track.stops.length;i++){
+        const s=track.stops[i],gap=d+s-nose
         if(gap<-.5||t.served?.[0]===track&&Math.abs(t.served[1]-s)<1)continue
-        stopHit.gap=gap;stopHit.track=track;stopHit.at=s
+        stopHit.gap=gap;stopHit.track=track;stopHit.at=s;stopHit.name=track.names[i]
         return stopHit
       }
       if(track.exit)break
@@ -337,6 +358,104 @@ export class Trams {
     if(!d){t.drift=undefined;return true}
     return this.roll(t,d)
   }
+  // Keep only the tracks the rear bogie and tail still cover.
+  private trim(t:Tram){
+    let need=bogieBase+halfLength-t.at,keep=0
+    for(let i=t.trail.length-1;i>=0&&need>0;i--){need-=t.trail[i].len;keep++}
+    if(keep<t.trail.length)t.trail.splice(0,t.trail.length-keep)
+  }
+  // The most the rails ahead allow: slow enough for each curve when it comes,
+  // and a halt before the track leaves the map.
+  private allowed(t:Tram,c:TramDriver,reach:number){
+    let track=t.track,d=track.len-t.at,most=top
+    for(let hop=0;hop<60&&d<reach;hop++){
+      if(track.exit){
+        const left=Math.max(0,d-nose-2)
+        most=Math.min(most,Math.sqrt(2*service*left))
+        c.end=left<3
+        break
+      }
+      const k=onward(track,t.line),bend=sharpness(track,k)
+      if(bend>1e-4)most=Math.min(most,Math.sqrt(bendSpeed(bend)**2+2*service*Math.max(0,d)))
+      d+=k.len;track=k
+    }
+    return most
+  }
+  private driven(t:Tram,c:TramDriver,dt:number,p:Observer){
+    if(c.next===undefined){
+      const stop=this.stopAhead(t,6000,900)
+      c.next=stop?{track:stop.track,at:stop.at,name:stop.name,gap:stop.gap}:null
+      c.held=0
+    }
+    // The bell and the door clips of the street follow this clock.
+    t.dwell=c.open?9:0
+    c.end=false
+    const stopping=t.speed*t.speed/(2*service)
+    const clear=this.clearAhead(t,t.speed*t.speed/(2*rail)+8,p)
+    let most=t.door>0?0:this.allowed(t,c,stopping+30)
+    const safe=clear<Infinity?Math.sqrt(2*rail*.8*Math.max(0,clear-1.2)):Infinity
+    c.cut=safe<Math.min(most,t.speed+.5)
+    most=Math.min(most,safe)
+    const pace=c.brake?-rail:c.gas>0?pull*c.gas:c.gas<0?service*c.gas:-.1
+    const wish=t.speed+pace*dt
+    t.speed=Math.max(0,wish>most?Math.max(most,t.speed-(c.cut?rail*1.4:service*1.5)*dt):wish)
+    t.braking=pace<-.5||wish>most+.3||t.speed===0
+    const d=Math.min(t.speed*dt,Math.max(0,clear-.3))
+    if(d<t.speed*dt)t.speed=0
+    if(d>1e-4){
+      if(!this.roll(t,d)){t.speed=0;t.at=t.track.len}
+      this.trim(t)
+    }
+    const stop=c.next
+    if(!stop)return
+    stop.gap-=d
+    const done=(kind:'served'|'missed')=>{
+      c.event={kind,name:stop.name}
+      t.served=[stop.track,stop.at]
+      c.next=undefined
+    }
+    if(t.door===1&&Math.abs(stop.gap)<=zone){
+      c.held+=dt
+      if(c.held>=boarding){c.served++;done('served')}
+    }else if(stop.gap<-zone)done('missed')
+  }
+  // A tram on its way to the stop at x, z, for a player who wants to drive one.
+  // It comes once the player is near, from out of sight, and waits there.
+  order(x:number,z:number){this.wanted={x,z}}
+  private send(p:Observer){
+    const w=this.wanted
+    if(!w)return
+    if(w.sent){if(!this.trams.includes(w.sent)||w.sent.driver)this.wanted=undefined;return}
+    const away=Math.hypot(p.x-w.x,p.z-w.z)
+    if(away>1500)this.wanted=undefined
+    if(away>350)return
+    const goals=this.tracks.flatMap(track=>track.stops.map(at=>({track,at}))).filter(({track,at})=>
+      Math.hypot(track.a[0]+track.u*at-w.x,track.a[1]+track.v*at-w.z)<45)
+    for(const goal of goals)for(let seed=0;seed<7;seed++){
+      // Back along the track that a tram of this line would come by.
+      let track=goal.track,d=goal.at
+      for(let hop=0;hop<200&&d<150;hop++){
+        const from=track.prev[seed%Math.max(1,track.prev.length)]
+        if(!from)break
+        track=from;d+=from.len
+      }
+      if(d<150)continue
+      const at=Math.min(track.len,d-150),x=track.a[0]+track.u*at,z=track.a[1]+track.v*at
+      if(Math.hypot(p.x-x,p.z-z)<110||this.trams.some(o=>Math.hypot(o.x-x,o.z-z)<45))continue
+      const t=this.spawn(track,at,Math.floor(this.wave*7+seed))
+      if(!t||this.blockedHull(t))continue
+      let k=track
+      for(let hop=0;hop<220&&k!==goal.track&&!k.exit;hop++)k=onward(k,t.line)
+      if(k!==goal.track)continue
+      if(this.trams.length>=tramCapacity){
+        const far=this.trams.filter(o=>!o.driver).reduce((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)>Math.hypot(b.x-p.x,b.z-p.z)?a:b)
+        this.trams=this.trams.filter(o=>o!==far)
+      }
+      t.speed=cruise*.8
+      this.trams.push(w.sent=t)
+      return
+    }
+  }
   frame(p:Observer,dt:number){
     this.clock+=dt
     if(this.clock>=1){
@@ -345,10 +464,14 @@ export class Trams {
       this.wave++
       this.seed(p,false)
       this.call(p,false)
+      this.send(p)
     }
     let exited=false
     for(const t of this.trams){
+      const open=t.driver?t.driver.open:t.dwell>1.4
+      t.door=Math.max(0,Math.min(1,t.door+(open?dt:-dt)/doorTime))
       if(t.drift&&!this.slip(t,dt,p)){t.speed=-1;exited=true;continue}
+      if(t.driver){this.driven(t,t.driver,dt,p);continue}
       if(t.dwell>0){
         t.dwell-=dt;t.speed=0;t.braking=true
         continue
@@ -371,18 +494,14 @@ export class Trams {
       let d=t.speed*dt
       if(stop&&stop.gap>=0&&stop.gap<.4&&t.speed<.6){
         // Arrived: doors open for 12 to 25 s.
-        t.speed=0;t.dwell=12+13*random(t.seed+t.metres)();t.served=[stop.track,stop.at]
+        t.speed=0;t.dwell=t===this.wanted?.sent&&Math.hypot(t.x-this.wanted.x,t.z-this.wanted.z)<60?patience:12+13*random(t.seed+t.metres)();t.served=[stop.track,stop.at]
         continue
       }
       if(stop&&stop.gap>=0)d=Math.min(d,stop.gap)
       d=Math.min(d,Math.max(0,clear))
       if(d<1e-4)continue
       if(!this.roll(t,d)){t.speed=-1;exited=true;continue}
-      // Keep only the tracks the rear bogie and tail still cover.
-      let need=bogieBase+halfLength-t.at
-      let keep=0
-      for(let i=t.trail.length-1;i>=0&&need>0;i--){need-=t.trail[i].len;keep++}
-      if(keep<t.trail.length)t.trail.splice(0,t.trail.length-keep)
+      this.trim(t)
     }
     // Past a map exit the tram leaves with the line.
     if(exited)this.trams=this.trams.filter(t=>t.speed>=0)

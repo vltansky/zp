@@ -9,6 +9,8 @@ export type Track={
   edge:Edge;reversed:boolean;next:Track[];prev:Track[]
   // Distances from `a` where a tram halts, from OSM stop positions.
   stops:number[]
+  // Their names, in the same order.
+  names:string[]
   // The track leaves the map here. A tram that reaches the end leaves with it.
   exit?:boolean
 }
@@ -40,7 +42,7 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
     }
   }
   function add(road:Road,a:Point,b:Point,len:number,edge:Edge,reversed:boolean){
-    const t:Track={id:tracks.length,road,a,b,u:(b[0]-a[0])/len,v:(b[1]-a[1])/len,len,edge,reversed,next:[],prev:[],stops:[]}
+    const t:Track={id:tracks.length,road,a,b,u:(b[0]-a[0])/len,v:(b[1]-a[1])/len,len,edge,reversed,next:[],prev:[],stops:[],names:[]}
     tracks.push(t)
     const key=a.join(',')
     if(!starts.has(key))starts.set(key,[])
@@ -77,7 +79,7 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
         const d=Math.hypot(t.a[0]+t.u*along-s.p[0],t.a[1]+t.v*along-s.p[1])
         if(d<gap){gap=d;best=t;at=along}
       }
-      best?.stops.push(at)
+      if(best){best.stops.push(at);best.names.push(s.name??'')}
     }
   }
   return live

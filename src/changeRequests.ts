@@ -22,10 +22,10 @@ export function geo(x:number,z:number){
 }
 
 // Player yaw is a clockwise bearing from north in radians.
-export function spot(p:{x:number,z:number,yaw:number,drive:boolean,trip?:unknown},vehicle?:string,street?:string,district?:string):Spot{
+export function spot(p:{x:number,z:number,yaw:number,drive:boolean,trip?:{tram?:unknown}},vehicle?:string,street?:string,district?:string):Spot{
   const heading=round(((p.yaw*180/Math.PI)%360+360)%360,1)
   return {x:round(p.x,2),z:round(p.z,2),...geo(p.x,p.z),heading,mode:p.drive?'car':'foot',
-    vehicleModel:p.trip?tr('Автобус'):p.drive?vehicle:undefined,street:street||undefined,district:district&&district!==street?district:undefined}
+    vehicleModel:p.trip?p.trip.tram?tr('Трамвай'):tr('Автобус'):p.drive?vehicle:undefined,street:street||undefined,district:district&&district!==street?district:undefined}
 }
 
 export function placeLine(s:Spot){

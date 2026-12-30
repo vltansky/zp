@@ -16,6 +16,7 @@ import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
+import type {Tram} from './trams.ts'
 import {bulkOf} from './bulk.ts'
 import {mouthAt,stairPace,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
@@ -49,6 +50,7 @@ export class Player extends Handling {
   // takes the wheel at the kerb.
   get girth(){return this.bulk?this.bulk.radius-.06:.93}
   nearbyCar?:()=>Pickup|undefined
+  nearbyTram?:()=>Tram|undefined
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   readonly roadContact=new RoadContact()
   rear=false
@@ -485,6 +487,8 @@ export class Player extends Handling {
       this.x=swing.x;this.z=swing.z;this.y=swing.y-cushion
       return
     }
+    const driver=this.trip?.tram?.driver
+    if(driver){driver.gas=f;driver.brake=brake}
     if(this.trip||this.seat)return
     if(this.vault&&!this.drive){this.climbOver(this.vault,dt);return}
     const w=this.world

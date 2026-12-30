@@ -60,7 +60,7 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage){
   }
   return (t:Tram,pose:T.Matrix4,front:number,rear:number,tier=0,night=0)=>{
     if(glazing)glazing.emissive.setRGB(night*1.85,night*.94,night*.46)
-    details(pose,t.line?.ref,night,t.braking,tier,t.seed)
+    details(pose,t.line?.ref,night,t.braking,tier,t.seed,t.door)
     const pitch=Math.atan2(front-rear,bogieBase)
     stage(proxy,pose,white)
     for(const {tiers,node} of parts){

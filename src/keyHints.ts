@@ -1,12 +1,13 @@
 import {tr} from './i18n.ts'
 // The key line at the bottom of the desktop screen, and the names of the
 // round buttons on a phone. Both follow what the player is doing right now.
-export type HintMode='foot'|'car'|'bus'|'swim'|'passenger'|'guest'|'none'
+export type HintMode='foot'|'car'|'bus'|'tram'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
   foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['V',tr('Транспорт')]],
   car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['Z',tr('Салон')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
   bus:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['G',tr('Сигнал')],['F',tr('Вийти')],['V',tr('Транспорт')]],
+  tram:[['W S',tr('Хід · гальмо')],['E',tr('Двері')],['G',tr('Дзвінок')],[tr('Пробіл'),tr('Екстрене гальмо')],['F',tr('Вийти')]],
   swim:[['W A S D',tr('Плисти')],['E',tr('На берег')]],
   passenger:[['F',tr('Вийти')],[tr('Миша'),tr('Огляд')]],
   guest:[['E',tr('Вийти')],[tr('Миша'),tr('Огляд')]]
@@ -18,11 +19,11 @@ type Prompt=keyof typeof prompts
 export function drivingPrompt(speed:number,now:number,recoverUntil:number):Prompt|undefined{
   return now<recoverUntil?'recover':speed<-.1?'rear':undefined
 }
-type State={drive:boolean;bulk?:unknown;swim?:unknown;seat?:unknown;trip?:unknown;ride?:unknown;clubAction?:unknown;craft?:{active?:unknown}}
+type State={drive:boolean;bulk?:unknown;swim?:unknown;seat?:unknown;trip?:{tram?:unknown};ride?:unknown;clubAction?:unknown;craft?:{active?:unknown}}
 // Boats, the helicopter and the stork carry their keys on their own panel.
 export function hintMode(p:State):HintMode{
   if(p.craft?.active||p.seat||p.clubAction)return 'none'
-  if(p.trip)return 'guest'
+  if(p.trip)return p.trip.tram?'tram':'guest'
   if(p.ride)return 'passenger'
   return p.drive?p.bulk?'bus':'car':p.swim?'swim':'foot'
 }

@@ -1,0 +1,131 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Player} from '../src/motion.ts'
+import {Trams,type Tram} from '../src/trams.ts'
+import {followTram,leaveTram,nearbyTram,nearestTramStop,takeTram} from '../src/tramDrive.ts'
+import {onward} from '../src/tramTrack.ts'
+import {surveyWorld} from './surveyWorld.ts'
+
+// The player drives a tram of the street (#250). Rails, lines and stops are
+// the mapped ones, so the bot below drives real pieces of real routes.
+const {world}=surveyWorld
+const dt=.05
+function depart(blocked:(x:number,z:number,r:number)=>boolean=()=>false,spot=nearestTramStop({x:1300,z:-300})!.p){
+  const trams=new Trams(world,blocked),p=new Player(world)
+  p.x=spot[0];p.z=spot[1];p.y=world.ground(p.x,p.z)
+  trams.reset(p)
+  const t=trams.trams.filter(t=>t.line).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
+  const step=(gas:number,brake=false)=>{
+    p.tick(dt,gas,0,false,brake,false)
+    trams.frame(p,dt)
+    if(p.trip)followTram(p,trams.trams)
+  }
+  return {trams,p,t,step}
+}
+const beside=(p:Player,t:Tram,side=1.8)=>{p.x=t.x-t.v*side;p.z=t.z+t.u*side;p.y=world.ground(p.x,p.z,t.yFront)}
+
+test('a standing tram can be boarded from either side, a passing one cannot',()=>{
+  const {p,t}=depart()
+  t.speed=0
+  for(const side of [1.8,-1.8]){beside(p,t,side);assert.equal(nearbyTram(p,[t]),t)}
+  t.speed=5;assert.equal(nearbyTram(p,[t]),undefined)
+  t.speed=0;p.y+=6;assert.equal(nearbyTram(p,[t]),undefined,'boarded from another level')
+  p.y-=6;p.x+=9;p.z+=9;assert.equal(nearbyTram(p,[t]),undefined)
+})
+
+test('the driver follows the line, makes the stops and stays on the rails',()=>{
+  const {p,t,step}=depart()
+  beside(p,t);takeTram(p,t)
+  const names:string[]=[],missed:string[]=[]
+  let top=0,far=0,x=t.x,z=t.z
+  for(let i=0;i<20*420;i++){
+    const c=t.driver!
+    const gap=c.next?.gap
+    if(c.end)break
+    // Brake for the mark like a careful driver, then wait for the passengers.
+    const stopping=t.speed**2/(2*1.4)
+    if(gap!==undefined&&Math.abs(gap)<3&&t.speed<.05&&!c.open)c.open=true
+    else if(c.event){(c.event.kind==='served'?names:missed).push(c.event.name);c.event=undefined;c.open=false}
+    step(c.open?0:gap!==undefined&&gap<stopping+1?(gap<.8||t.speed>1.2?-1:.3):1)
+    top=Math.max(top,t.speed);far+=Math.hypot(t.x-x,t.z-z)
+    assert.ok(Math.hypot(t.x-x,t.z-z)<1.2,'the tram jumped')
+    assert.ok(Math.abs(t.track.v*(t.front.x-t.track.a[0])-t.track.u*(t.front.z-t.track.a[1]))<.01,'off the rails')
+    x=t.x;z=t.z
+    if(t.door>0)assert.equal(t.speed,0,'moved with open doors')
+    assert.deepEqual([p.x,p.z],[t.x,t.z])
+  }
+  assert.ok(names.length>=4,`${names.length} stops in ${far.toFixed(0)} m, missed ${missed}`)
+  assert.equal(missed.length,0,missed.join())
+  assert.ok(top>8&&top<=15.31,String(top))
+})
+
+test('a stop driven past is told once and the next one takes its place',()=>{
+  const {p,t,step}=depart()
+  beside(p,t);takeTram(p,t)
+  step(1)
+  const first=t.driver!.next!
+  assert.ok(first?.gap>0)
+  for(let i=0;i<20*200&&!t.driver!.event;i++)step(1)
+  assert.equal(t.driver!.event?.kind,'missed')
+  step(1)
+  assert.ok(t.driver!.next===null||t.driver!.next!.at!==first.at||t.driver!.next!.track!==first.track)
+  assert.equal(t.driver!.served,0)
+})
+
+test('the tram halts by itself before somebody on the track, whatever the driver holds',()=>{
+  let wall:{x:number;z:number}|undefined
+  const {p,t,step}=depart((x,z,r)=>!!wall&&Math.hypot(x-wall.x,z-wall.z)<r+.4)
+  beside(p,t);takeTram(p,t)
+  for(let i=0;i<20*12;i++)step(1)
+  assert.ok(t.speed>4,String(t.speed))
+  const ahead=t.speed**2/(2*2.4)+18
+  // On the rails ahead, round the bends too.
+  let track=t.track,at=t.at+ahead
+  while(at>track.len){at-=track.len;track=onward(track,t.line)}
+  wall={x:track.a[0]+track.u*at,z:track.a[1]+track.v*at}
+  for(let i=0;i<20*15;i++){
+    step(1)
+    if(wall&&Math.abs((wall.x-t.x)*t.v-(wall.z-t.z)*t.u)<1)assert.ok((wall.x-t.x)*t.u+(wall.z-t.z)*t.v>7.3,'hit')
+  }
+  assert.ok(t.speed<.1,String(t.speed))
+  assert.ok(t.driver!.cut)
+  // Space is the quicker way to a halt than S.
+  wall=undefined
+  const halt=(gas:number,brake:boolean)=>{for(let i=0;i<20*10;i++)step(1);let s=0;while(t.speed>.05){step(gas,brake);s+=dt}return s}
+  assert.ok(halt(0,true)<halt(-1,false))
+})
+
+test('getting out needs a halt, and the next driver takes the tram away',()=>{
+  const {p,t,trams,step}=depart()
+  beside(p,t);takeTram(p,t)
+  for(let i=0;i<60;i++)step(1)
+  assert.equal(leaveTram(p),'speed')
+  while(t.speed>.05)step(-1)
+  assert.equal(leaveTram(p),undefined)
+  assert.ok(!p.trip&&!t.driver&&!p.drive&&p.free(p.x,p.z))
+  p.x+=120
+  const at=t.metres
+  for(let i=0;i<20*40;i++)trams.frame(p,dt)
+  assert.ok(t.metres>at+20,'it stayed there')
+  // A jump on the map leaves the controls at once.
+  const other=depart()
+  beside(other.p,other.t);takeTram(other.p,other.t)
+  other.p.place({p:[0,0],target:[0,1]} as never)
+  assert.ok(!other.p.trip&&!other.t.driver)
+})
+
+test('a tram ordered to a stop comes from afar and waits there',()=>{
+  const stop=nearestTramStop({x:1300,z:-300})!
+  const {trams,p}=depart(undefined,stop.p)
+  trams.trams=[];trams.order(...stop.p)
+  const near=()=>trams.trams.find(t=>t.speed<.01&&Math.hypot(t.x-stop.p[0],t.z-stop.p[1])<60)
+  let waited=0
+  p.x+=6
+  for(let i=0;i<20*90;i++){
+    const known=new Set(trams.trams)
+    trams.frame(p,dt)
+    for(const t of trams.trams)if(!known.has(t))assert.ok(Math.hypot(t.x-p.x,t.z-p.z)>100,'appeared beside the player')
+    if(near())waited+=dt
+  }
+  assert.ok(waited>30,`waited ${waited.toFixed(0)} s`)
+})

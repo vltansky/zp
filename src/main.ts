@@ -1,6 +1,7 @@
 import {tr} from './i18n.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
+import {followTram,nearbyTram} from './tramDrive.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
@@ -323,7 +324,7 @@ async function start(){
   if(winter)grass.mesh.visible=rubbish.mesh.visible=false
   progress(75)
   let session:ReturnType<typeof multiplayer>
-  let seeded=false
+  let seeded=false,railed=false
   // Traffic driving on out of sight before an arrival, and the frames it has held.
   let preroll:ReturnType<Traffic['preroll']>|undefined,held=0
   let reference=false
@@ -635,6 +636,8 @@ async function start(){
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
   const frameBus=takenBus()
+  player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
+  ui.orderTram=(x,z)=>trams.order(x,z)
   const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
@@ -870,6 +873,10 @@ async function start(){
     // A follower mirrors the host's traffic. It reseeds its own when the host goes.
     if(ui.traffic&&fleet&&pedestrian&&crowd.following){
       if(!ui.paused&&!referenceCapture)crowd.frame(dt,now)
+      // Nobody sends trams, so every player keeps their own.
+      if(!railed)trams.reset(p)
+      else if(!ui.paused&&!referenceCapture)trams.frame(seen,dt)
+      railed=true
       seeded=false;preroll=undefined
     }else if(ui.traffic&&fleet&&pedestrian){
       if(!seeded){
@@ -887,14 +894,14 @@ async function start(){
             preroll.return();ready=true
           }
         }
-        if(ready){foot.reset(p);trams.reset(p);seeded=true;preroll=undefined}
+        if(ready){foot.reset(p);trams.reset(p);seeded=railed=true;preroll=undefined}
       }else if(!ui.paused&&!referenceCapture){
         const n=Math.ceil(dt/.04)
         for(let i=0;i<n;i++)traffic.frame(seen,dt/n,slippery(sky.weather))
         foot.frame(seen,dt,slippery(sky.weather))
         trams.frame(seen,dt)
       }
-    }else if(seeded||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=false}
+    }else if(seeded||railed||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=railed=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
@@ -902,12 +909,12 @@ async function start(){
     skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
       ui.paused||document.hidden)
     if(p.trip&&!ui.paused){
-      followService(p)
-      ui.checkExit()
+      if(!p.trip.tram){followService(p);ui.checkExit()}
+      else if(!followTram(p,trams.trams))ui.mode()
     }
     telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
       Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
-      p.trip?'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
+      p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
       budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1])
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
@@ -940,7 +947,7 @@ async function start(){
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     throwing?.restore()
     smokes.restore()
-    pedestrian?.frame(p,!obscured,photo.active?0:dt,p.x-x,p.z-z,drink)
+    pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)

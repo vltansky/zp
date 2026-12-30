@@ -6,7 +6,10 @@ import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
+import type {Tram} from './trams.ts'
 import type {Service} from './busNetwork.ts'
+import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
+import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
@@ -97,6 +100,7 @@ const pinnedHint=2.5
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 // «Маршрутка 93», or the bare word where the line has no number.
 const serviceName=(s:Service)=>(s.trolley||s.trolleybus?tr('Тролейбус'):s.coach?tr('Автобус'):tr('Маршрутка'))+(s.line.stops.length?' '+s.line.ref:'')
+const tramName=(ref?:string)=>tr('Трамвай')+(ref?' '+ref:'')
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
@@ -253,6 +257,7 @@ export class Controls{
   private clock=gameClock()
   private showHour=()=>{}
   onHorn?:()=>void
+  orderTram?:(x:number,z:number)=>void
   // Seats in the vehicles of other players, from multiplayer.
   rides?:ReturnType<typeof ridePlay>
   vessels?:ReturnType<typeof craftPlay>
@@ -816,8 +821,8 @@ export class Controls{
       if(player.trip||player.ride||player.craft?.active){this.toast(tr('Спершу вийдіть: F'));return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
-      const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
-      enabled=list.map(t=>t.kind!=='bus'||bus)
+      const active=activeTransport(list,player)
+      enabled=list.map(()=>true)
       list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
     }
@@ -829,7 +834,16 @@ export class Controls{
       if(i===activeTransport(list,player))return
       if(player.swim&&t.model!==undefined){this.toast(tr('Спершу вийдіть на берег'));return}
       telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
-      if(t.kind==='bus'){el('ride').click();return}
+      if(t.kind==='bus'){
+        if(this.traffic&&boardable(player,flow.cars)||player.nearbyTram?.()){el('ride').click();return}
+        // From anywhere else: the closest tram stop, where a tram will come.
+        const stop=nearestTramStop(player)
+        if(!stop)return
+        if(stop.away>12)atlas.goal=stop.p
+        if(this.traffic)this.orderTram?.(...stop.p)
+        this.toast(tr('Трамвайна зупинка «')+placeName(stop.name)+(this.traffic?tr('». Трамвай уже їде туди'):'»'),4200)
+        return
+      }
       if(t.kind==='foot'){el('mode').click();return}
       if(t.kind==='stork'){wing();return}
       if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast(tr('Ще мить: місто завантажується'));return}
@@ -987,10 +1001,11 @@ export class Controls{
     for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
     engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
     el('horn').onclick=()=>{
-      if(!player.drive||player.ride||this.paused)return
+      const tram=!!player.trip?.tram
+      if(!player.drive&&!tram||player.ride||this.paused)return
       if(sound.muted){this.toast(tr('Звук вимкнено'));return}
       this.onHorn?.()
-      honk().catch(()=>this.toast(tr('Сигнал недоступний')))
+      ;(tram?ring():honk()).catch(()=>this.toast(tr('Сигнал недоступний')))
     }
     el('recover').onclick=()=>{
       if(!player.drive||player.ride)return
@@ -1003,6 +1018,12 @@ export class Controls{
     }
     el('ride').onclick=()=>{
       if(this.paused||this.rides?.leave()||this.rides?.board()||this.vessels?.use())return
+      const driver=player.trip?.tram?.driver
+      if(driver){
+        if(player.speed>.1){this.toast(tr('Спершу зупиніть трамвай'));return}
+        driver.open=!driver.open;this.last=0
+        return
+      }
       if(player.trip){
         const service=player.trip.car.service!
         if(service.outOfService||service.noMoreStops){this.toast(finalStop);return}
@@ -1011,7 +1032,7 @@ export class Controls{
       }else{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
-        if(!car&&(player.byCar||player.nearbyCar?.())){el('mode').click();return}
+        if(!car&&(player.byCar||player.nearbyCar?.()||player.nearbyTram?.())){el('mode').click();return}
         if(!car||!boardPlayer(player,car)){this.toast(tr('Підійдіть до відчинених дверей на зупинці'));return}
         telemetry?.used('ride','bus')
         atlas.goal=undefined;this.release()
@@ -1037,6 +1058,7 @@ export class Controls{
       // focused button and gamepad clicks still get a quick throw.
       if(e.detail&&this.canSkip)return
       if(this.paused)return
+      if(player.trip?.tram){el('horn').click();return}
       if(this.wheel){el('mode').click();return}
       if(this.lightFluff){
         if(this.poplarFluff&&this.fluff?.ignite(player)){this.lightFluff=false;el('sit').hidden=true}
@@ -1113,6 +1135,22 @@ export class Controls{
       if(player.visitClub()){
         this.release();this.mode()
         if(player.inClub){telemetry?.used('club');this.toast(tr('Ігротека · спогад'))}
+        return
+      }
+      if(player.trip?.tram){
+        const refused=leaveTram(player)
+        if(refused)this.toast(refused==='speed'?tr('Спершу зупиніть трамвай'):tr('Тут не вийти. Проїдьте трохи далі'))
+        else{this.release();this.toast(tr('Ви вийшли з трамвая'))}
+        this.mode()
+        return
+      }
+      const tram=!fromGarage&&!player.drive&&!player.byCar&&!player.nearbyCar?.()&&player.nearbyTram?.()
+      if(tram){
+        takeTram(player,tram)
+        telemetry?.used('ride','tram')
+        atlas.goal=undefined
+        this.release();this.mode()
+        this.toast(this.touch?tr('Ви водій трамвая. Джойстик уперед — хід, назад — гальмо'):tr('Ви водій трамвая. W — хід, S — гальмо, E — двері, G — дзвінок'),5200)
         return
       }
       if(player.trip){
@@ -1244,7 +1282,7 @@ export class Controls{
           return
         }
         // Many players reach for Enter at the door of a car (#225).
-        if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar||player.nearbyCar?.())&&!target?.closest?.('button,a')){el('mode').click();return}
+        if((e.code==='Enter'||e.code==='NumpadEnter')&&(player.drive||player.byCar||player.nearbyCar?.()||player.nearbyTram?.())&&!target?.closest?.('button,a')){el('mode').click();return}
         if(e.code==='KeyO'){
           // A press takes a drag, a long one throws the cigarette away.
           clearTimeout(this.tossing)
@@ -1254,7 +1292,7 @@ export class Controls{
         }
         if(e.code==='KeyG'&&player.cafe){el('cheer').click();return}
         if(e.code==='Space'&&player.cafe){el('sip').click();return}
-        if(e.code==='KeyG'&&player.drive)el('horn').click()
+        if(e.code==='KeyG'&&(player.drive||player.trip?.tram))el('horn').click()
         if(e.code==='KeyG'&&this.vessels?.call())return
         if(e.code==='KeyL'){wing();return}
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
@@ -1377,6 +1415,24 @@ export class Controls{
       return input
     }
   }
+  // The driver's line where a route shows its next turn: the stop ahead, its
+  // distance, and why the tram will not move.
+  private tramBoard(t:Tram){
+    const c=t.driver
+    if(!c)return
+    const {next,event}=c
+    if(event){
+      c.event=undefined
+      this.toast(event.kind==='served'?tr('Посадку закінчено. Зачиніть двері · зупинок: ')+c.served:tr('Ви проїхали зупинку «')+placeName(event.name)+'»',3200)
+    }
+    if(t.door>0&&c.gas>0&&!this.doorsTold)this.toast(tr('Спершу зачиніть двері'))
+    this.doorsTold=t.door>0&&c.gas>0
+    const at=next&&Math.abs(next.gap)<=8,name=next?placeName(next.name)||tr('Без назви'):''
+    const left=next&&!c.end&&!at?' · '+metres(Math.max(0,next.gap)):''
+    this.shown.html('goal','<strong>'+(c.end?tr('Далі колія виходить за мапу'):!next?tr('Кінцева в грі'):c.cut?tr('Перешкода на колії'):at?tr('Зупинка'):tr('Далі')+left)+'</strong>'+
+      (next&&!c.end?'<span style="white-space:normal">'+name+'</span>':''))
+  }
+  private doorsTold=false
   checkExit(){
     const p=this.player
     if(!p.trip||!p.trip.requested&&!p.trip.car.service?.terminal)return false
@@ -1410,7 +1466,9 @@ export class Controls{
   }
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+tr('Вийти')+' <kbd>F</kbd>':icon('car')+tr('Сісти в авто')+' <kbd>F</kbd>'
-    if(this.player.trip)el('mode').innerHTML=tr('Назад до посадки')+' <kbd>F</kbd>'
+    const tram=!!this.player.trip?.tram
+    if(tram)el('mode').innerHTML=icon('walk')+tr('Вийти')+' <kbd>F</kbd>'
+    else if(this.player.trip)el('mode').innerHTML=tr('Назад до посадки')+' <kbd>F</kbd>'
     const craft=this.vessels?.active
     if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+tr('Стати людиною')+' <kbd>E</kbd>':icon('down')+tr('Сісти')+' <kbd>E</kbd>':icon(craft)+tr('Вийти')+' <kbd>E</kbd>'
     document.body.classList.toggle('sailing',!!craft)
@@ -1423,8 +1481,9 @@ export class Controls{
     const {ride}=this.player
     if(ride&&!this.player.drive)el('mode').innerHTML=icon('walk')+tr('Вийти')+' <kbd>E</kbd>'
     el('viewSeat').hidden=!this.player.drive
-    el('horn').hidden=el('recover').hidden=!this.player.drive||!!ride
-    el('speed').hidden=!this.player.drive;this.last=0
+    el('recover').hidden=!this.player.drive||!!ride
+    el('horn').hidden=el('recover').hidden&&!tram
+    el('speed').hidden=!this.player.drive&&!tram;this.last=0
     document.body.classList.toggle('driving',this.player.drive)
     const drive=this.player.drive,photo=this.photo.active||craft==='heli'||craft==='stork'
     el('Space').hidden=(drive||craft==='boat'||this.swimming)&&!photo
@@ -1432,17 +1491,17 @@ export class Controls{
       const key=el(id)
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
     }
-    action('Space',photo?'up':'jump',photo?tr('Вище'):tr('Стрибок'))
+    action('Space',photo?'up':tram?'down':'jump',photo?tr('Вище'):tram?tr('Гальмо'):tr('Стрибок'))
     el('KeyQ').hidden=!photo
     el('pad').classList.toggle('pedals',drive&&!photo)
     el('FootBrake').hidden=!drive||photo
     // Buses have no nitro.
     el('Nitro').hidden=!drive||photo||!!this.player.bulk
-    el('nitro').style.visibility=this.player.bulk?'hidden':''
+    el('nitro').style.visibility=this.player.bulk||tram?'hidden':''
     el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
-    document.body.classList.toggle('passenger',!!this.player.trip||!!ride)
+    document.body.classList.toggle('passenger',!!this.player.trip&&!tram||!!ride)
   }
   private touchExit(){
     if(!this.touch)return
@@ -1529,7 +1588,7 @@ export class Controls{
       if(atlas.walk&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
-      if((p.drive||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
+      if((p.drive||p.trip?.tram||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
         const follow=1-Math.exp(-dt*4)
         p.view*=1-follow
         p.pitch+=(-.035-p.pitch)*follow
@@ -1623,23 +1682,26 @@ export class Controls{
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
-    const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.()
+    const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     // An open door offers a seat first. Fingers get a second button for the wheel.
     const wheel=this.wheel=this.touch&&!p.trip&&!!car&&!!free?.body.bus
+    const bell=this.touch&&!!tram
     ride.hidden=!car
     if(car){
       const service=car.service!
       const action=p.trip?p.trip.requested?tr('Вихід замовлено'):tr('Вийти'):serviceName(service)
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
-      this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>'+(free?.body.bus&&!this.touch?' '+tr('За кермо')+' <kbd>F</kbd>':''))
+      if(tram){ride.hidden=p.speed>.1;this.shown.html('ride',(tram.driver?.open?tr('Зачинити двері'):tr('Відчинити двері'))+' <kbd>E</kbd>')}
+      else this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>'+(free?.body.bus&&!this.touch?' '+tr('За кермо')+' <kbd>F</kbd>':''))
     }
     const offer=this.vessels?.offer
     const lift=this.rides?.prompt
     const said=lift?.label??offer??(car?undefined:this.talk?.offer)
-    const own=!said&&!car&&(p.byCar||!!free)
+    const rail=!said&&!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
+    const own=!said&&!car&&(p.byCar||!!free||!!rail)
     const bus=(free?free.body:p.borrowed)?.bus
     const carKey=own||lift?.kind==='car'
-    if(said||own){ride.hidden=false;this.shown.html('ride',(said??(bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
+    if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -1664,11 +1726,11 @@ export class Controls{
         tr('Утримуйте для сили · Рекорд ')+game.best
       this.shown.html('stoneScore',label+(holding?'<i style="width:'+pct+'%"></i>':''))
     }
-    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip&&!wheel
-    this.shown.html('sit',wheel?tr('За кермо'):skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
+    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip&&!wheel&&!bell
+    this.shown.html('sit',bell?tr('Дзвінок'):wheel?tr('За кермо'):skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
-    this.near=!wheel&&!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
+    this.near=!wheel&&!bell&&!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
     // One key cannot offer two things. Fingers can press either button.
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
     // Behind the arrival questions nobody reads it yet.
@@ -1707,6 +1769,7 @@ export class Controls{
       }else detail=service.outOfService||service.noMoreStops?tr('Кінець маршруту'):street??tr('Запоріжжя')
     }
     if(p.drive&&p.borrowed?.bus)detail=tr('За кермом')+(english?': ':' ')+serviceName(p.borrowed.bus.service!)
+    if(tram){title=tramName(tram.line?.ref);detail=street??tr('Запоріжжя')}
     if(p.ride&&this.rides?.driver)detail=tr('За кермом')+(english?': ':' ')+this.rides.driver
     else if(this.vessels?.active){
       detail=title===tr('Запоріжжя')?'':title
@@ -1747,9 +1810,9 @@ export class Controls{
       atlas.guide=way?.guide
       if(!p.drive||!atlas.goal)this.gps.reset()
     }
-    if(p.drive){
+    if(p.drive||tram){
       const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
-      this.shown.text('kmh',String(kmh));this.shown.text('gear',gear)
+      this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
       el('gear').classList.toggle('reverse',gear==='R')
       el('dial').style.strokeDasharray=dial*100+' 100'
       this.nitroGauge()
@@ -1763,8 +1826,9 @@ export class Controls{
       this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
-    el('goal').hidden=!atlas.goal
-    if(atlas.goal){
+    el('goal').hidden=!atlas.goal&&!tram
+    if(tram)this.tramBoard(tram)
+    else     if(atlas.goal){
       const mission=this.trip.label(distance(pos,atlas.goal)<(p.drive||p.craft?.active?55:9)||!!way?.arrived,p.seat?.venue==='Думка',p.drive||!!p.craft?.active)
       const left=metres(atlas.guide?.metres??distance(pos,atlas.goal))
       let [sign,pose]=signs[way?.turn??'ahead']

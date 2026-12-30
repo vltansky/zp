@@ -8,12 +8,14 @@ export const cabin={on:false}
 export const inCabin=(p:Pick<Player,'drive'|'rear'>&{bulk?:unknown},still:boolean)=>cabin.on&&p.drive&&!p.rear&&!still&&!p.bulk
 
 type Seat=Pick<Player,'x'|'y'|'z'|'yaw'|'drive'|'rear'>&{
-  trip?:{car:{x:number;z:number;u:number;v:number;service?:{coach?:boolean}}}
+  trip?:{tram?:unknown;car:{x:number;z:number;u:number;v:number;service?:{coach?:boolean}}}
 }
 
 // Each particle pass owns its scratch shell. Never retain the other pass's
 // position across a camera change or a transfer from a coach to a car.
 export function vehicleShell(p:Seat,c:Shell){
+  // A tram is driven from outside, with the rain all around the lens.
+  if(p.trip?.tram)return
   if(p.trip){
     const {car}=p.trip
     c.x=car.x;c.z=car.z;c.yaw=Math.atan2(car.u,-car.v);c.half=1.32;c.length=car.service?.coach?6.2:3.3
