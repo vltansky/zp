@@ -24,14 +24,14 @@ function distantShell(audio:AudioContext){
   return pcm
 }
 
-export function fireworkSound(audio:AudioContext|undefined,cue:number){
-  if(!audio||audio.state!=='running'||sound.muted)return
+export function fireworkSound(audio:AudioContext|undefined,cue:number,level=1){
+  if(!audio||audio.state!=='running'||sound.muted||level<=.01)return
   if(recording?.sampleRate!==audio.sampleRate)recording=distantShell(audio)
   const source=audio.createBufferSource(),gain=audio.createGain(),pan=audio.createStereoPanner()
   source.buffer=recording
   source.playbackRate.value=.80+(cue*7%13)*.033
   pan.pan.value=Math.sin(cue*2.4)*.44
-  gain.gain.value=.43+(cue*5%7)*.019
+  gain.gain.value=(.43+(cue*5%7)*.019)*level
   source.connect(gain).connect(pan).connect(audio.destination)
   source.start()
   source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect()}

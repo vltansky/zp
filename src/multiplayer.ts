@@ -30,6 +30,7 @@ import {sound} from './radio.ts'
 type Peer={name:string,pose?:Pose}
 type Event=
   |Strike|Repair|Fireworks
+  |{type:'fireworks-wait',until:number}
   |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
@@ -53,12 +54,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   ui.spinCarousel=name=>carousels.push(name)
   // Never replace the protocol ID used for ownership, muting or seat codes.
   function display(name:string){
-    const nick=name===self?ui.nick:bodies.get(name)?.nick
+    const raw=name===self?ui.nick:bodies.get(name)?.nick
+    const nick=raw&&!blockedChat(raw)?raw:''
     const shown=name.replace(/^(?:Гість|Вкладка)/,tr)
     return nick?nick+' · '+shown:shown
   }
   // Names of other players seated at the local table.
-  ui.fireworkStarter=display
+  ui.fireworkStarter=name=>name===self||chat.allows(name)?display(name):''
   ui.company=()=>{
     const me=ui.player.cafe
     if(!me)return []
@@ -324,6 +326,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
+    if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){

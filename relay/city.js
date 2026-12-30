@@ -1,5 +1,5 @@
 import {overlappingCars,staleCar} from '../src/driveGhost.ts'
-import {cooldown,countdown,launchReach,launchStand,midnightWindow,overlapsMidnight,showDuration} from '../src/newYear/showPlan.ts'
+import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWindow,overlapsMidnight,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {blockedChat} from '../src/chatFilter.ts'
@@ -36,6 +36,7 @@ export class City {
   static get tick(){return poseTick}
   peers=new Map()
   joins=new Map()
+  launchers=new Map()
   damage=new Map()
   show=undefined
   damageEvent(event){
@@ -68,7 +69,7 @@ export class City {
     else{
       this.joins.set(source,entry)
       const params=new URL(request.url).searchParams
-      const name='Гість '+(++this.serial),peer={name,stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const name='Гість '+(++this.serial),peer={name,source,stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
       socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
@@ -156,7 +157,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      if(!this.chat)delete event.nick
+      if(!this.chat||event.nick&&blockedChat(event.nick))delete event.nick
       // Bound the claimed normal impulse by recent displacement. Never use
       // the jump to a map destination as evidence of driving speed.
       if(p.pose&&!event.jump&&now-p.sample<1500){
@@ -174,11 +175,21 @@ export class City {
       if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
       if(midnightWindow(now)||overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
-      if(this.show&&now<this.show.starts+showDuration+cooldown){
+      const shared=this.peers.size>1,gap=shared?roomCooldown:cooldown
+      if(this.show&&now<this.show.starts+showDuration+gap){
         if(now<this.show.starts)this.send(socket,JSON.stringify(this.show))
+        else this.send(socket,JSON.stringify({type:'fireworks-wait',until:this.show.starts+showDuration+gap}))
+        return
+      }
+      for(const [ip,until] of this.launchers)if(until<=now)this.launchers.delete(ip)
+      // Key personal cooldown by IP so reconnecting cannot bypass it; keep solo play snappy.
+      const ip=p.source??p.name,until=shared?this.launchers.get(ip)??0:0
+      if(until>now){
+        this.send(socket,JSON.stringify({type:'fireworks-wait',until}))
         return
       }
       this.show={type:'fireworks',starts:now+countdown,name:p.name}
+      this.launchers.set(ip,this.show.starts+showDuration+launcherCooldown)
       const raw=JSON.stringify(this.show)
       for(const [target,peer] of [...this.peers])if(peer.fireworks)this.send(target,raw)
     }else if(event.type==='fireworks'){

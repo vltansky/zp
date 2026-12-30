@@ -250,7 +250,7 @@ export function fireworkScene(){
     layers.push({smokeLayer,embers})
     sector.add(smokeLayer,embers);sky.add(sector)
   }
-  return {sky,preload,midnightBursts:acts.flatMap((act,i)=>act.map(c=>i*actLength+c[0]+.48)),bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false,scheduled=false){
+  return {sky,preload,midnightBursts:acts.flatMap((act,i)=>act.map(c=>i*actLength+c[0]+.48)),bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false,scheduled=false,flashScale=1){
     if(scheduled)preload()
     const part=scheduled?Math.min(acts.length-1,Math.floor(seconds/actLength)):0
     age=seconds-part*actLength
@@ -290,6 +290,8 @@ export function fireworkScene(){
         radiance.value.copy(colour).multiplyScalar(glow*4)
       }
     }
+    light.w*=flashScale
+    pulse.strength*=flashScale
     return pulse
   }}
 }

@@ -122,6 +122,8 @@ export class Controls{
   fireworkStarter?:(name:string)=>string
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
+  onFireworksWait?:(until:number)=>void
+  onFireworksDismiss?:()=>boolean
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -132,6 +134,7 @@ export class Controls{
     this.onNick?.()
   }
   private roomView={...hud('solo'),names:[] as string[]}
+  get roomSize(){return this.roomView.names.length}
   set room(view:Hud & {names:string[]}){
     this.roomView=view
     if(!el('roomList').hidden)this.renderRoom()
@@ -1499,6 +1502,7 @@ export class Controls{
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
+      if((e.code==='Digit0'||e.code==='Numpad0')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&this.onFireworksDismiss?.())return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||

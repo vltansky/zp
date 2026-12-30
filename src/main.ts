@@ -683,6 +683,8 @@ async function start(){
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.onFireworksClock=now=>fireworks?.sync(now)
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
+  ui.onFireworksWait=until=>fireworks?.wait(until)
+  ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})

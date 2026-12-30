@@ -6,6 +6,18 @@ export const launchReach=5
 export const countdown=10_000
 export const showDuration=17_000
 export const cooldown=35_000
+export const roomCooldown=120_000
+export const launcherCooldown=600_000
+
+/** Fade sound and ambient flash with distance from Festyvalna Square while keeping the 360° sky visible. */
+export function fireworkFalloff(distance:number){
+  const d=Math.max(0,distance)
+  const soundFade=d>=2000?0:d>1600?(2000-d)/400:1
+  const sound=soundFade/(1+Math.max(0,d-200)/350)
+  const flashFade=d>=1200?0:d>900?(1200-d)/300:1
+  const flash=flashFade/(1+Math.max(0,d-150)/220)
+  return {sound,flash}
+}
 
 export type Fireworks={type:'fireworks';starts:number;name:string}
 
