@@ -40,13 +40,13 @@ function accountURL(state?:string){
   return url
 }
 
-function switchAccount(member:string,state:SessionProfile){
+function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
-  writeSave('zp-nick',state.profile?.nickname??'',member)
-  writeSave(chosenCarKey,state.profile?.car??'',member)
+  if(!restore||readSave('zp-nick',member)===null)writeSave('zp-nick',state.profile?.nickname??'',member)
+  if(!restore||readSave(chosenCarKey,member)===null)writeSave(chosenCarKey,state.profile?.car??'',member)
   nextSaveScope(member)
-  location.replace(accountURL('ready'))
+  location.replace(accountURL(restore?undefined:'ready'))
 }
 
 const dirty=new Set<string>()
@@ -76,7 +76,21 @@ function saveLater(event:Event){
 export async function resume(read:()=>AccountProfile,state:string|null){
   profile=read
   if(saveScope)window.addEventListener(playerSaveChanged,saveLater)
-  if(state!=='connected'&&state!=='ready'&&state!=='error')return
+  if(state!=='connected'&&state!=='ready'&&state!=='error'){
+    if(!hostedAccounts)return
+    try{
+      const session=await request<Session>('/session',{signal:AbortSignal.timeout(5000)})
+      if(dialog?.open||session.member===saveScope)return
+      // Wix cookies survive a new tab, but the game's save scope is tab-local.
+      // Reload only when that scope changes so progress loads under the right member.
+      if(session.member)switchAccount(session.member,session,true)
+      else{
+        nextSaveScope(null)
+        location.replace(accountURL())
+      }
+    }catch(error){console.warn('Wix account restore:',error)}
+    return
+  }
   history.replaceState(history.state,'',accountURL())
   const entry=sessionStorage.getItem(entryKey)==='album'?'album':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')

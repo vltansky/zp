@@ -1,4 +1,4 @@
-import {accountsEnabled,saveScope} from './playerSave.ts'
+import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'
 export type AccountProfile={nickname:string;car:string}
@@ -8,7 +8,7 @@ export function configurePlayerAccount(read:()=>AccountProfile){
   if(!accountsEnabled)return
   currentProfile=read
   const state=new URLSearchParams(location.search).get('account')
-  if(saveScope||state==='connected'||state==='ready'||state==='error'){
+  if(hostedAccounts||saveScope||state==='connected'||state==='ready'||state==='error'){
     void import('./playerAccount.ts').then(account=>account.resume(read,state)).catch(console.error)
   }
 }
