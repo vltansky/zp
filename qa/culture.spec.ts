@@ -98,3 +98,48 @@ test('the three cinema transoms retain their September lettering at each detail 
     assert.ok(stream.includes(expected.sign.uvs.join(',')))
   }
 })
+
+test('city hall keeps its light portico and engineering relief inside the pediment at every detail level',async()=>{
+  const {importSource}=await import('./mount.mjs')
+  const {buildingHooks,batches,Face}=await importSource(`
+    export {buildingHooks} from './src/places/registry.ts'
+    export {batches,Face} from './src/masonry.ts'`)
+  const hall=city.buildings.find(b=>b.id===52501583)!
+  const [a,b]=hall.p.slice(13,15)
+  for(const lod of [0,1,2]){
+    const scene=batches(),face=new Face(b,a,scene)
+    assert.ok(buildingHooks.get(hall.id).replace({b:scene,building:hall,elevation:()=>0,lod,cap:()=>{}}))
+    const painted=scene.stucco
+    // Sample the upper corner of the portico wall, clear of the ground shade.
+    const i=painted.positions.findIndex((x:number,i:number)=>i%3===0&&Math.abs(x-a[0])<.001&&
+      Math.abs(painted.positions[i+1]-16.11)<.001&&Math.abs(painted.positions[i+2]-a[1])<.001)
+    assert.ok(i>=0)
+    const [red,green,blue]=painted.colors.slice(i,i+3)
+    assert.ok(red>green&&green>blue&&blue>.75,'light cream even behind the columns')
+    const panes=[]
+    for(let i=0;i<scene.glass.positions.length;i+=12){
+      const [x,y,z]=scene.glass.positions.slice(i,i+3)
+      const u=(x-b[0])*face.u+(z-b[1])*face.v
+      const d=(z-b[1])*face.u-(x-b[0])*face.v
+      if(Math.abs(d-.056)<.001&&u>0&&u<face.length&&y>7)panes.push(u)
+    }
+    // Two short outer windows and three full-height, three-part casements.
+    assert.equal(panes.length,11)
+    // The ribbons project beyond the triangular face on both sides of the tools.
+    const ribbons=new Set<number>()
+    for(let i=0;i<scene.plain.positions.length;i+=3){
+      const [x,y,z]=scene.plain.positions.slice(i,i+3)
+      const u=(x-b[0])*face.u+(z-b[1])*face.v-face.length/2
+      const d=(z-b[1])*face.u-(x-b[0])*face.v
+      if(Math.abs(Math.abs(u)-6.63)<.001&&d>2&&d<2.06&&Math.abs(y-17.15)<.001)ribbons.add(Math.sign(u))
+    }
+    assert.equal(ribbons.size,2)
+    // The high rolled plan must also be present on the actual street face.
+    const rolled=scene.plain.positions.some((x:number,i:number)=>{
+      if(i%3!==0||Math.abs(scene.plain.positions[i+1]-19.02)>.001)return false
+      const z=scene.plain.positions[i+2]
+      return Math.abs((z-b[1])*face.u-(x-b[0])*face.v-2.12)<.001
+    })
+    assert.ok(rolled)
+  }
+})

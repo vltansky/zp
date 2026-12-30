@@ -4,6 +4,7 @@ import {Vector3,type BufferGeometry,type Mesh} from 'three'
 import {wind,windYaw} from '../src/breeze.ts'
 import {importSource} from './mount.mjs'
 import type {Building,City} from '../src/types.ts'
+import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 const city:City=surveyWorld.city
@@ -37,6 +38,20 @@ const flying=(ids:number[],lod:0|1|2)=>{
   return found
 }
 
+test('City Hall retains the rooftop flag and the pair beside the front steps at every detail level',()=>{
+  const blocked=buildLandmarkObstacles(city)
+  for(const lod of [0,1,2] as const){
+    const flags=flying([52501583],lod).sort((a,b)=>a.y-b.y)
+    assert.equal(flags.length,3)
+    const [a,b,roof]=flags
+    assert.ok(roof.y>a.y+10)
+    assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-3.5)<.01)
+    for(const f of [a,b]){
+      assert.ok(blocked(f.x,f.z,.25))
+    }
+  }
+})
+
 test('every building with a flag flies it as waving cloth',()=>{
   for(const [name,id,free] of [['college',5674898,false],['palace',52501583,true],['sports school',312042888,true],['lyceum',118587605,false],['gymnasium',901653413,false]] as const){
     const flags=flying([id],0)
@@ -59,6 +74,21 @@ test('a flag beside a wall runs along it or away from it, never into it',()=>{
       const out=-positions[k]*f.v+positions[k+2]*f.u
       assert.ok(out>.3-1e-9)
     }
+  }
+})
+
+test('the municipal shield stays centred on the same sheet of cloth at both scales',()=>{
+  for(const width of [2.1,4]){
+    const {position:p,color,uv}=flagGeometry(width,width/1.5,'city',14).attributes
+    let green=0
+    for(let i=0;i<p.count;i++){
+      assert.ok(Math.abs(p.getX(i)-width*uv.getX(i))<1e-5)
+      if(color.getY(i)>color.getX(i)){
+        green++
+        assert.ok(Math.abs(uv.getX(i)-.5)<.12)
+      }
+    }
+    assert.ok(green>0)
   }
 })
 

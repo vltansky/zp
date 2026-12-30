@@ -1,0 +1,14 @@
+{
+ "batch": "city-hall",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "Nataliya Shestakova, https://commons.wikimedia.org/wiki/File:Zaporizhzhya_Lenina_206_Metalurgiyniy_Tekhnikum_(YDS_9294).JPG",
+ "rights": "CC BY-SA 4.0, reference only",
+ "captured": "2014-08",
+ "note": "docs/culture.md",
+ "items": [
+  {"way":52501583,"fact":"levels","value":4,"accepted":"У мэрии отдельная модель в src/culture.ts с четырьмя этажами. Общая оценка этажности не задаёт её фасад."},
+  {"way":52501583,"fact":"wall","value":"render","note":"Светлая кремовая штукатурка, белые колонны, более тёмный песочный руст первого этажа."},
+  {"way":52501583,"fact":"entrances","value":null,"note":"Между колоннами видны три двустворчатые двери, задний фасад не виден."}
+ ]
+}

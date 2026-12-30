@@ -44,7 +44,6 @@ import {wallMaps,type WallCache} from './wallMaps.ts'
 import type {DoorPlan} from './doorPlan.ts'
 import {HOME,delegated,quarterColors} from './profiles.ts'
 import {studentHalls,stairs as schoolStairs} from './entrances.ts'
-import {culture} from './culture.ts'
 import {avenueTower} from './aprilPlan.ts'
 import {towerStone} from './towerLight.ts'
 import {spire,twin} from './april.ts'
@@ -89,7 +88,6 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const hooks=buildingHooks.get(id)
     const base={b,building,elevation,lod,cap,group}
     if(hooks?.replace?.(base))continue
-    if(culture(b,building,elevation,lod,cap))continue
     const schoolBlock=isSchool(building)
     const finish=schoolBlock||id===gorobchikBuilding||id===sonechkoBuilding?schoolFinishes.get(id):undefined
     const tower=avenueTower(building)

@@ -89,7 +89,31 @@ function patch(sink:Sink,{at:[x,y,z],fly:[u,v],w,seed,steps,lean=[0,0]}:Hoist,{f
     sink.quad()
   }
 }
-function bands(sink:Sink,hoist:Hoist,colors:readonly number[]){
+// The city flag carries a gold-framed green and crimson shield on both faces.
+// Tile it into the cloth so its edges follow the same wave, without decals.
+function cityCloth(sink:Sink,hoist:Hoist){
+  const red=0xa4213d,gold=0xe2bc61,green=0x26673a
+  // The wave also depends on height. Share every row across the whole
+  // width so neighbouring panels still meet when the material bends.
+  const edges=[0,.36,.39,.61,.64,1]
+  const rows=[
+    [0,.24,red,red],
+    [.24,.31,red,gold],
+    [.31,.50,gold,green],
+    [.50,.68,gold,red],
+    [.68,.73,red,gold],
+    [.73,1,red,red],
+  ]
+  for(const [top,bottom,rim,field] of rows){
+    const colors=[red,rim,field,rim,red]
+    for(const [i,color] of colors.entries()){
+      patch(sink,hoist,{from:edges[i],to:edges[i+1],top:top*hoist.h,bottom:bottom*hoist.h,color})
+    }
+  }
+}
+type Design=readonly number[]|'city'
+function bands(sink:Sink,hoist:Hoist,colors:Design){
+  if(colors==='city')return cityCloth(sink,hoist)
   const h=hoist.h/colors.length
   for(const [i,color] of colors.entries())patch(sink,hoist,{from:0,to:1,top:i*h,bottom:(i+1)*h,color})
 }
@@ -105,7 +129,7 @@ type Options={
   lean?:number
   marks?:readonly Patch[]}
 /** Flag on a building. `x`, `top` and `d` place the upper corner at the pole. */
-export function flyFlag(f:Face,x:number,top:number,d:number,w:number,h:number,colors:readonly number[],lod:number,{wall,lean=0,marks=[]}:Options={}){
+export function flyFlag(f:Face,x:number,top:number,d:number,w:number,h:number,colors:Design,lod:number,{wall,lean=0,marks=[]}:Options={}){
   const px=f.x+x*f.u-d*f.v,pz=f.z+x*f.v+d*f.u
   const side=f.u*wind[0]+f.v*wind[1]<0?-1:1,away=f.u*wind[1]-f.v*wind[0]
   const hoist:Hoist={at:[px,top,pz],fly:wall&&(away<0||wall==='porch')?[f.u*side,f.v*side]:wind,w,h,seed:seedAt(px,pz),steps:[10,6,3][lod],lean:[f.u*lean,f.v*lean]}
@@ -116,7 +140,7 @@ export function flyFlag(f:Face,x:number,top:number,d:number,w:number,h:number,co
 
 const tone=new T.Color()
 /** Flag geometry with the upper pole corner at the origin, flying along +x. */
-export function flagGeometry(w:number,h:number,colors:readonly number[],steps=12,seed=0){
+export function flagGeometry(w:number,h:number,colors:Design,steps=12,seed=0){
   const position:number[]=[],color:number[]=[],uv:number[]=[],index:number[]=[]
   bands({
     vertex(x,y,z,c,u,v){position.push(x,y,z);color.push(...tone.set(c).toArray());uv.push(u,v)},
@@ -133,7 +157,7 @@ export function flagGeometry(w:number,h:number,colors:readonly number[],steps=12
   return g
 }
 /** Flag on a free-standing pole of a landmark. It casts a moving shadow. */
-export function hoistFlag(s:Site,x:number,top:number,z:number,w:number,h:number,colors:readonly number[],seed=0){
+export function hoistFlag(s:Site,x:number,top:number,z:number,w:number,h:number,colors:Design,seed=0){
   const g=flagGeometry(w,h,colors,14,seed),e=s.local.elements
   // Its shadow is redrawn with the leaves, see shadowCache.ts.
   g.userData.sway=true

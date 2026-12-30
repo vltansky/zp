@@ -31,9 +31,13 @@ export function stairGrade(x:number,z:number,base:number,height:Elevation){
   return base+(height(f.x,f.z)+f.rise-base)*rise*edge
 }
 
+// Local metres along and out from the centre of the portico, looking at the doors.
+export const hallPlinth={centre:10.62,halfSpan:2.54,depth:3.6,radius:.55,poleOffset:1.75}
 export function hallBeds(line:(p:Point,q:Point,r:number)=>void){
   const a=Math.cos(hall.angle),b=Math.sin(hall.angle)
   const point=(u:number,d:number):Point=>[hall.x+u*a-d*b,hall.z+u*b+d*a]
+  const {centre,halfSpan,depth,radius}=hallPlinth
+  line(point(centre-halfSpan+radius,depth),point(centre+halfSpan-radius,depth),radius)
   for(const side of [-1,1]){
     const x=side*11.03
     for(const d of [6.54,7.16,7.78])line(point(x-1.84,d),point(x+1.84,d),.41)
