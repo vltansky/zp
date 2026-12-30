@@ -1,11 +1,13 @@
 import {finishPrint,wash} from './printSurface.ts'
 import {device} from './deviceProfile.ts'
 import {carPrint} from './metalistivPrint.ts'
+import {isPrint2016,print2016} from './sobornyiPrints2016.ts'
 import {banners,lightboxes,type Design} from './sobornyiAds2015.ts'
 
 // Local redraws. No dates, telephone numbers or film titles inferred from
 // unreadable small print. Keep long lettering on a wide, shallow texture.
 export function archivePrint(c:HTMLCanvasElement,id:Design){
+  if(isPrint2016(id))return print2016(c,id)
   const span=banners.some(k=>k===id),vertical=lightboxes.some(k=>k===id)
   const detail=vertical||id==='redCar'||id==='silverCar'?2:1
   const w=span?1024:vertical?192:512,h=span?80:vertical?288:256

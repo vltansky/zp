@@ -2,7 +2,8 @@ import type {Display} from './sobornyiAds2015.ts'
 import {septemberSign} from './septemberSign.ts'
 import type {Roadside} from './roadsideAds.ts'
 import {roadsideSign} from './roadsideSign.ts'
-import type {Ad} from './avenueAds.ts'
+import {boardFaces,hasFaces,type Ad} from './avenueAds.ts'
+import {flagSize} from './sobornyiAds2016.ts'
 import {poster,type AdPrint} from './avenuePosters.ts'
 import {detailFrame,dome,round} from './detailPlay.ts'
 import type {Batch,Blocker} from './street.ts'
@@ -11,7 +12,7 @@ import type {Elevation,Point} from './types.ts'
 const steel=0x62676c,green=0x224935
 
 export function avenueAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:Point,angle:number,height:Elevation,lod:number){
-  const free=typeof ad==='string'?['welcome','landscape','miraton'].includes(ad):['board','prism','billboard'].includes(ad.form)
+  const free=typeof ad==='string'?hasFaces(ad)||ad==='miraton':['board','prism','billboard'].includes(ad.form)
   const start=blocks.length
   if(free)batch.beginProp?.('billboard',p[0],height(...p),p[1],undefined,angle)
   drawAdvertising(batch,blocks,ad,p,angle,height,lod)
@@ -28,6 +29,17 @@ function drawAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:P
     if(!lod)for(const x of [-.31,-4.73])block([x,center,0],.055,1.44,.08,0x665848)
     if(typeof document!=='undefined')poster(batch,ad.art,p[0]+u*Math.cos(angle)-.041*Math.sin(angle),
       height(...p)+center,p[1]+u*Math.sin(angle)+.041*Math.cos(angle),angle,4.35,1.32)
+    return
+  }
+  if(typeof ad!=='string'&&ad.form==='arm'){
+    // Below the trolley bracket, above the roof of a trolleybus.
+    const {block}=detailFrame(batch,p,angle,height),[w,h]=flagSize(ad.art),y=5.3,u=ad.side*(w/2+.16)
+    if(lod===2)block([0,5.35,0],.197,10.7,.197,0xa8a69c,0,round)
+    for(const v of [y-h/2,y+h/2])block([ad.side*(w+.16)/2,v,0],w+.16,.045,.05,steel)
+    block([u,y,0],w,h,.05,0xd9d6cc)
+    if(typeof document!=='undefined')for(const side of [1,-1])
+      poster(batch,`sep:${ad.art}`,p[0]+u*Math.cos(angle)-side*.034*Math.sin(angle),height(...p)+y,
+        p[1]+u*Math.sin(angle)+side*.034*Math.cos(angle),side>0?angle:angle+Math.PI,w-.04,h-.04)
     return
   }
   if(typeof ad!=='string'&&(ad.form==='board'||ad.form==='prism'||ad.form==='cloth'||ad.form==='flag'||ad.form==='stele'))
@@ -78,12 +90,21 @@ function drawAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:P
     block([0,1.42,0],1.14,2.84,1.14,0x472e47,0,round)
     for(const y of [.19,2.81])block([0,y,0],1.3,.4,1.3,steel,0,round)
     for(const y of [.61,2.43])block([0,y,0],1.16,.11,1.16,0xd8b671,0,round)
+  }else if(ad==='caesar'){
+    // Three faces on one core, one of them square to the avenue.
+    block([0,.2,0],1.05,.4,1.05,steel,0,round)
+    for(let i=0;i<3;i++){
+      const a=angle+Math.PI+i*2*Math.PI/3,out=.36
+      block([Math.sin(a-angle)*-out,1.5,Math.cos(a-angle)*out],1.26,2.2,.09,0x2d2a2c,-(a-angle))
+      if(typeof document!=='undefined')poster(batch,'sep:caesar',x-Math.sin(a)*(out+.055),height(x,z)+1.5,z+Math.cos(a)*(out+.055),a,1.18,2.1)
+    }
   }else if(ad==='bank'){
     block([0,.45,0],1.16,.94,.54,steel)
     panel(2.25,1.21,2.86,.41,steel,'bank')
   }else{
     block([0,.17,0],1.08,.39,.81,0xaaa395)
     block([0,1.63,0],.39,3.21,.39,steel,0,round)
-    panel(4.05,4.53,2.27,.21,steel,ad==='landscape'?'skyline':ad,'field')
+    const [front,back]=hasFaces(ad)?boardFaces[ad]:['miraton','field'] as const
+    panel(4.05,4.53,2.27,.21,steel,front,back)
   }
 }

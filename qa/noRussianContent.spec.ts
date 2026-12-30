@@ -77,7 +77,7 @@ test('no mapped name or search result is tied to Russia',()=>{
 
 test('advertising is in Ukrainian',()=>{
   const found:string[]=[]
-  for(const file of ['src/sobornyiPrints.ts','src/roadsidePrints.ts','src/transportPrints.ts','src/stopPrints.ts','src/avenuePosters.ts','src/metalistivPrint.ts'])
+  for(const file of ['src/sobornyiPrints.ts','src/sobornyiPrints2016.ts','src/roadsidePrints.ts','src/transportPrints.ts','src/stopPrints.ts','src/avenuePosters.ts','src/metalistivPrint.ts'])
     for(const s of literals(read(file)))if(/[ыэёъ]/i.test(s))found.push(`${file}: ${s}`)
   assert.deepEqual(found,[])
 })

@@ -1,4 +1,5 @@
 import type {TerraceRail} from './terraceFurniture.ts'
+import {sobornyiAds2016} from './sobornyiAds2016.ts'
 import {sobornyiAds2015,type Display} from './sobornyiAds2015.ts'
 import {roadsideAds,type Roadside} from './roadsideAds.ts'
 import {avenueAds,type Ad} from './avenueAds.ts'
@@ -212,7 +213,7 @@ function plan(world:World){
         add({kind:'bench',seed:230,p,angle:.695})
     }
   }
-  for(const [seed,site] of [...sobornyiAds2015,...roadsideAds].entries())add({kind:'advert',seed,...site})
+  for(const [seed,site] of [...sobornyiAds2015,...roadsideAds,...sobornyiAds2016].entries())add({kind:'advert',seed,...site})
   return pages
 }
 

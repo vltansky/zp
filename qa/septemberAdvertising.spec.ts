@@ -3,6 +3,8 @@ import {test} from 'node:test'
 import {Vector3,type Quaternion,type BufferGeometry} from 'three'
 import type {Batch} from '../src/street.ts'
 import {sobornyiAds2015} from '../src/sobornyiAds2015.ts'
+import {boards2016,cases2016,cloths2016,flags2016,sobornyiAds2016} from '../src/sobornyiAds2016.ts'
+import {avenueAds,boardFaces} from '../src/avenueAds.ts'
 import {septemberSign} from '../src/septemberSign.ts'
 import {septemberStop,stationStop} from '../src/septemberStops.ts'
 
@@ -20,7 +22,7 @@ function capture(draw:(batch:Batch)=>void){
 
 test('each photographed span hangs below both ties but clears the trolley line across all levels',()=>{
   let count=0
-  for(const {ad} of sobornyiAds2015){
+  for(const {ad} of [...sobornyiAds2015,...sobornyiAds2016]){
     if(ad.form!=='span')continue
     count++
     for(const lod of [0,1,2]){
@@ -41,7 +43,7 @@ test('each photographed span hangs below both ties but clears the trolley line a
       assert.ok(Math.max(...middle)+.09<Math.max(...edge))
     }
   }
-  assert.equal(count,19)
+  assert.equal(count,23)
 })
 
 test('Avtovokzal tea cloth clears the curved roof and ends above the boarding path',()=>{
@@ -94,8 +96,8 @@ test('photographed stop placards stay on the four selected platforms',async()=>{
 })
 
 test('median prints face both approaches and clear the housing at all distances',()=>{
-  const signs=sobornyiAds2015.filter(({ad})=>ad.form==='median')
-  assert.equal(signs.length,44)
+  const signs=[...sobornyiAds2015,...sobornyiAds2016].filter(({ad})=>ad.form==='median')
+  assert.equal(signs.length,65)
   for(const {ad} of signs)for(const lod of [0,1,2]){
     const prints=capture(batch=>septemberSign(batch,[],ad,[0,0],0,()=>0,lod))
     assert.equal(prints.length,2)
@@ -106,4 +108,25 @@ test('median prints face both approaches and clear the housing at all distances'
     assert.equal(front.h,back.h)
     assert.equal(front.y,back.y)
   }
+})
+
+test('flags of 2016 stay between the trolleybus roof and the contact line, with a print on both sides',async()=>{
+  const {avenueAdvertising}=await import('../src/avenueAdvertising.ts')
+  const flags=sobornyiAds2016.filter(({ad})=>ad.form==='arm')
+  assert.equal(flags.length,14)
+  for(const {ad} of flags)for(const lod of [0,1,2]){
+    const prints=capture(batch=>avenueAdvertising(batch,[],ad,[0,0],0,()=>0,lod))
+    assert.deepEqual(prints.map(q=>q.normal),[1,-1])
+    for(const {y,h} of prints)assert.ok(y-h/2>4.2&&y+h/2<6.12)
+  }
+})
+
+test('every print read in 2016 hangs somewhere on the avenue, away from other signs',()=>{
+  const faces=avenueAds.flatMap(([ad])=>ad in boardFaces?boardFaces[ad as keyof typeof boardFaces]:['sep:'+ad])
+  const used=new Set([...faces,...[...sobornyiAds2015,...sobornyiAds2016].flatMap(({ad})=>
+    ad.form==='median'?['sep:'+ad.art,'sep:'+ad.reverse]:'art' in ad?['sep:'+ad.art]:[])])
+  for(const id of [...cases2016,...boards2016,...cloths2016,...flags2016])assert.ok(used.has('sep:'+id),id)
+  const standing=[...avenueAds.map(([,p])=>p),...[...sobornyiAds2015,...sobornyiAds2016].filter(({ad})=>ad.form!=='span'&&ad.form!=='arm').map(({p})=>p)]
+  for(const {ad,p} of sobornyiAds2016)if(ad.form!=='span'&&ad.form!=='arm')
+    for(const q of standing)if(q!==p)assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])>5,p+' overlaps '+q)
 })

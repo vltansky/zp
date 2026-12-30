@@ -14,8 +14,8 @@ import {device} from './deviceProfile.ts'
 const plate=new T.PlaneGeometry(),up=new T.Vector3(0,1,0)
 // Each print is bound to a documented location in avenueLayout. Its texture
 // outlives individual tiles and contains no third-party photograph.
-export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'skyline'|'field'
-type Print=StreetPrint|StopPrint|`sep:${Design}`|`road:${RoadPrint}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
+export type AdPrint='demos'|'jewellery'|'bank'|'welcome'|'miraton'|'field'|`sep:${Design}`
+type Print=StreetPrint|StopPrint|`road:${RoadPrint}`|AdPrint|Artwork|'red-ad'|'yellow-ad'|`cafe:${string}`|'menu'
 const stock=new Map<Print,T.MeshStandardMaterial>()
 function print(kind:Print){
   const existing=stock.get(kind)
@@ -63,7 +63,7 @@ function print(kind:Print){
     label('25',256,485,316,'#255078')
     label('років',256,622,117,'#ba812f')
     rect(0,722,512,46,'#255078')
-  }else if(kind==='welcome'||kind==='miraton'||kind==='skyline'||kind==='field'){
+  }else if(kind==='welcome'||kind==='miraton'||kind==='field'){
     // Horizontal prints share the stock sheet, with square lettering on a 2:1 face.
     g.scale(1,3)
     if(kind==='miraton'){
@@ -72,7 +72,7 @@ function print(kind:Print){
       rect(0,164,512,92,'#242125')
       label('MIRATON',256,231,62)
     }else{
-      rect(0,0,512,256,kind==='skyline'?'#f3cc51':'#619ccd')
+      rect(0,0,512,256,'#619ccd')
       for(let i=0;i<18;i++)rect(i*29,178+(i*41)%54,28,90,kind==='field'?'#456134':'#294867')
       if(kind==='welcome'){
         label('Вас вітає місто',256,85,43)

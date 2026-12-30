@@ -1,4 +1,5 @@
 import {axis,damContact,outside} from './damba.ts'
+import type {Board2016,Case2016,Cloth2016,Flag2016,Print2016} from './sobornyiAds2016.ts'
 import type {Point} from './types.ts'
 
 // Photographs from 2015. Frame numbers refer to the Mylenko walk, not to modern
@@ -10,8 +11,8 @@ const boards=['redCar','silverCar','fashion','pink','yellowBlue','family','choic
 type Banner=typeof banners[number]
 type Light=typeof lightboxes[number]
 type Board=typeof boards[number]
-export type Design=Banner|Light|Board
-export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner;wire:number}|{form:'median';art:Light;reverse:Light}|{form:'billboard';art:Board}|
+export type Design=Banner|Light|Board|Print2016
+export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner|Cloth2016;wire:number}|{form:'median';art:Light|Case2016;reverse:Light|Case2016}|{form:'billboard';art:Board|Board2016}|{form:'arm';art:Flag2016;side:1|-1}|
   {form:'pole';art:Board;side:number;small:boolean}|{form:'ukravto'}
 type Site={p:Point;angle:number;ad:Display}
 const sites:Site[]=[]
@@ -21,7 +22,8 @@ function span([x,z]:Point,[u,v]:Point,art:Banner){
 }
 // Unseen faces reuse a legible 2015 print from the avenue. This is a
 // reconstruction of the rotation, not evidence of a specific pairing.
-const median=(p:Point,angle:number,art:Light,reverse:Light=art)=>sites.push({p,angle,ad:{form:'median',art,reverse}})
+// Prints from sobornyiAds2016 were read on that face in August 2016.
+const median=(p:Point,angle:number,art:Light,reverse:Light|Case2016=art)=>sites.push({p,angle,ad:{form:'median',art,reverse}})
 const avenue=.682-Math.PI/2
 
 // 17, 19. Two sides of one pylon, then the adjoining pair and the red
@@ -86,27 +88,28 @@ median([-782,-1173.39],avenue,'independence','flights')
 median([-807,-1193.75],avenue,'flights','lease')
 median([-832,-1214.11],avenue,'flights','independence')
 median([-857,-1234.46],avenue,'flights','independence')
-median([-882,-1254.82],avenue,'flights','lease')
+median([-882,-1254.82],avenue,'flights','freeborn')
 median([-907,-1275.18],avenue,'lease','flights')
 
 // Annex 48, marks 1–8 from Metalurhiv. No. 4 is already the citylight
 // at Sobornyi 222 in avenueLayout. The wider gap between 6 and 7 is real.
 median([-477,-926.8],avenue,'lease','flights')
 median([-503,-947.77],avenue,'lease','flights')
-median([-528,-967.96],avenue,'independence','lease')
+median([-528,-967.96],avenue,'independence','goldWedding')
 median([-579,-1009.44],avenue,'independence','lease')
 median([-605,-1030.71],avenue,'independence','flights')
 median([-668,-1081.65],avenue,'flights','independence')
 median([-694,-1102.37],avenue,'flights','independence')
 
 // Wadco2, 7 April. Three different Yabloki panels beside No. 200.
-median([824,128.28],avenue,'phone')
-median([799,108.39],avenue,'tablet')
-median([774,88.51],avenue,'laptop')
+median([824,128.28],avenue,'phone','yabluko')
+median([799,108.39],avenue,'tablet','brainAcademy')
+median([774,88.51],avenue,'laptop','brainAcademy')
 
 // Fotobus 2097557. Separate faces in the direction of Metalurhiv.
 for(const p of [[-208,-710.6],[-236,-733.5],[-264,-756.5],[-292,-779.3],[-320,-801.9],[-348,-824.3]] as Point[]){
-  median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed','flights')
+  median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed',
+    p[0]===-348?'traveller':p[0]===-320?'bakery':p[0]===-236?'cosmetics':'flights')
 }
 span([-573.99,-984.26],[-546.52,-1001.86],'birthday')
 

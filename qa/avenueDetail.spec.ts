@@ -231,7 +231,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
   const ads=[...pages.values()].flat().filter(f=>f.kind==='advert')
   const batch={block(){},shadow(){}} as unknown as Batch
   const sides:string[][]=[[],[]]
-  const totals={bracket:0,median:0,span:0,pole:0,billboard:0,ukravto:0}
+  const totals={bracket:0,median:0,span:0,pole:0,billboard:0,ukravto:0,arm:0}
   const poles=[...new Set([...w.cells.values()].flatMap(c=>c.edges))]
     .filter(e=>e.r.name==='Соборний проспект').flatMap(e=>e.wires?.flatMap(s=>s.poles)??[])
   const placements=new Set<string>()
@@ -255,6 +255,14 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
         assert.ok(poles.some(m=>Math.hypot(m.x-x,m.z-z)<.015&&lampSite(w,m.x,m.z)))
         continue
       }
+      if(ad.form==='arm'){
+        // Shares the standard with the lamp and hangs over the kerb lane.
+        assert.deepEqual(bounds,[])
+        assert.ok(poles.some(m=>Math.hypot(m.x-x,m.z-z)<.015&&lampSite(w,m.x,m.z)),'flag without a standard '+p)
+        const tip:Point=[x+ad.side*3.16*Math.cos(angle),z+ad.side*3.16*Math.sin(angle)]
+        assert.ok(w.near(...tip).edges.some(e=>isDrive(e.r)&&distance(tip,nearest(...tip,e.a,e.b))<e.r.w/2),'flag points away from the road '+p)
+        continue
+      }
       if(ad.form==='span'){
         assert.deepEqual(bounds,[])
         for(const side of [-1,1]){
@@ -276,6 +284,8 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
         assert.ok(!w.wall(u,v,r)&&!w.wet(u,v)&&!nearVergeTree(u,v,r+.4),ad.form+' '+p)
         const cell=w.near(u,v)
         assert.ok(!cell.crossings.some(q=>inCrossing(q,u,v,r+1)))
+        for(const f of cell.details)if(f.kind==='fence')for(let i=1;i<f.p.length;i++)
+          assert.ok(distance([u,v],nearest(u,v,f.p[i-1],f.p[i]))>r+.05,'fence through '+ad.form+' '+p)
         for(const e of cell.edges)if(isDrive(e.r)||e.r.type==='tram'){
           assert.ok(distance([u,v],nearest(u,v,e.a,e.b))>e.r.w/2+r,ad.form+' '+p)
         }
@@ -295,8 +305,8 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     for(const e of c.edges)if(isDrive(e.r))assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,ad+' '+p)
     sides[(z-.81*x)*.777 < -418?0:1].push(ad)
   }
-  assert.deepEqual(totals,{bracket:2,median:44,span:19,pole:12,billboard:4,ukravto:1})
+  assert.deepEqual(totals,{bracket:2,median:65,span:23,pole:12,billboard:10,ukravto:1,arm:14})
   assert.equal(ads.filter(a=>a.ad==='banner').length,1)
-  assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','landscape','landscape','landscape','miraton'])
-  assert.deepEqual(sides[1].sort(),['demos','demos','demos','demos','drum','landscape','landscape','plain-demos','welcome'])
+  assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','eva','giordano','miraton','white','wog'])
+  assert.deepEqual(sides[1].sort(),['arista','caesar','clinic','cucinelli','demos','demos','demos','demos','dentist','drum','lisod','plain-demos','welcome'])
 })
