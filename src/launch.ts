@@ -1,3 +1,4 @@
+import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'

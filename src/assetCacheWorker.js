@@ -64,9 +64,33 @@ async function serve(event){
   return response
 }
 
+// Keep navigations network-first. Never cache the HTML across game releases.
+async function launch(request){
+  try{return await fetch(request)}
+  catch{
+    const en=self.navigator.language.startsWith('en')
+    const title=en?'Can’t connect to the city':'Не вдалося з’єднатися з містом'
+    const hint=en?'Check your internet connection and try again.':'Перевірте підключення до інтернету й спробуйте ще раз.'
+    return new Response(`<!doctype html><html lang="${en?'en':'uk'}"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Запоріжжя</title><style>
+      body{background:#11191e;color:white;font:1rem/1.5 system-ui;display:grid;place-items:center;min-height:100vh;margin:0}
+      main{padding:24px;max-width:24rem}h1{font-size:1.5rem}
+      button{font:inherit;font-weight:bold;padding:14px 24px;border:0;border-radius:12px;background:#ffc14d;color:#11191e}
+      </style><main>Запоріжжя<h1>${title}</h1><p>${hint}</p>
+      <button onclick="location.reload()">${en?'Retry':'Спробувати ще'}</button></main></html>`,
+      {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})
+  }
+}
+
 self.addEventListener('fetch',event=>{
   const {request}=event
-  if(request.method!=='GET'||request.mode==='navigate'||request.cache==='no-store'||
+  if(request.mode==='navigate'){
+    const path=request.url.split('?')[0]
+    if(request.method==='GET'&&(path===scope||path===scope+'index.html'))event.respondWith(launch(request))
+    return
+  }
+  if(request.method!=='GET'||request.cache==='no-store'||
     request.headers.has('Range')||request.headers.has('Authorization')||!owns(request.url))return
   event.respondWith(serve(event))
 })

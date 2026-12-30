@@ -27,7 +27,7 @@ export const chromeArgs=['--enable-unsafe-swiftshader','--disable-background-tim
 
 // throttle:true keeps Chrome's default timer throttling, for frame-rate and
 // cadence measurements whose baselines were recorded without the two flags.
-export function launch({args=[],throttle=false,...options}={}){
+function chromeConfig({args=[],throttle=false,...options}={}){
   const base=throttle?chromeArgs.slice(0,1):chromeArgs
   const executablePath=process.env.ZP_CHROME_PATH
   const config={channel:'chrome',headless:true,...options,args:[...base,...args]}
@@ -36,7 +36,16 @@ export function launch({args=[],throttle=false,...options}={}){
     else if(process.platform==='linux'&&!existsSync('/opt/google/chrome/chrome')&&existsSync('/usr/bin/chromium'))
       config.executablePath='/usr/bin/chromium'
   }
-  return chromium.launch(config)
+  return config
+}
+
+export function launch(options){
+  return chromium.launch(chromeConfig(options))
+}
+
+// Installation is disabled in private Playwright contexts. Use a new temporary profile.
+export function launchProfile(options){
+  return chromium.launchPersistentContext('',chromeConfig(options))
 }
 
 // Inspect the actual game context. Chrome can silently fall back to CPU rendering.

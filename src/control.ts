@@ -1,3 +1,4 @@
+import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
 import {accountsEnabled,chosenCarKey,playerStore,saveScope} from './playerSave.ts'
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
@@ -264,6 +265,7 @@ export class Controls{
   // The first drive starts at once and teaches on the way.
   firstRide!:()=>void
   private mapHint=true
+  private installation:ReturnType<typeof installGame>
   private coach!:ReturnType<typeof coach>
   private padUsed=false
   prepareFlight!:()=>Promise<void>
@@ -320,8 +322,9 @@ export class Controls{
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
+    <button id="installMenu" hidden aria-haspopup="dialog">${icon('install')}${tr('Встановити гру')}</button>
     <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
-    <button id="quickPhoto">${icon('camera')}<span>${tr('Фоторежим')}</span><kbd>P</kbd></button>
+    <button id="quickPhoto" aria-label="${tr('Фоторежим')}">${icon('camera')}<span>${tr('Фоторежим')}</span><kbd>P</kbd></button>
     <button id="quickTransport"  aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
@@ -356,6 +359,7 @@ export class Controls{
     <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
     <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>${tr('Налаштування')}</h3>
+    <details id="homeScreen" hidden></details>
     <label>${tr('Нік у грі')}<input class="nick" id="nickname" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
     <h4>${tr('Графіка')}</h4>
@@ -364,8 +368,6 @@ export class Controls{
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
     <label id="hudOption">${tr('Повний інтерфейс')}<input id="fullHud" type="checkbox"></label>
     <label id="fullOption">${tr('Повноекранний режим')}<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
-    <details id="homeScreen" hidden><summary>${tr('Грати без панелі Safari')}</summary>
-    <p>${tr('У Safari натисніть «Поширити» → «На Початковий екран». Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати». Запустіть гру з іконки.')}</p></details>
     <h4>${tr('Звук')}</h4>
     <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
@@ -555,6 +557,7 @@ export class Controls{
       if(!settings.open)return
       const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
       el(focus).focus()
+      if(!tab&&player.drive)this.installation?.finish()
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
@@ -636,20 +639,19 @@ export class Controls{
     // Arrivals leave every menu layer, including the pause menu under the map.
     const arrive=jump
     jump=(p,view)=>{cancelArrival();settings.close();arrive(p,view)}
+    this.installation=installGame(el('homeScreen'),active=>{
+      if(active)this.release()
+      this.paused=active||!!document.querySelector('dialog[open]')
+      this.last=0
+    })
     // The corner button offers fullscreen only where the page can take it,
     // and steps aside once the game fills the screen, by this button or by
     // the browser's own shortcut. Some browsers fire the change event late,
     // so the toggle and resizes recheck it too.
-    // A Home Screen launch already hides Safari. Keep the game in the
-    // player's orientation across both fullscreen and standalone sessions.
-    const installed=matchMedia('(display-mode: standalone)').matches||
-      (navigator as Navigator&{standalone?:boolean}).standalone
-    const iphone=/iPhone|iPod/.test(navigator.userAgent)&&location.protocol!=='file:'
     const fullBtn=()=>{
       const native=fullscreenSupported(document)
       el('fullBtn').hidden=!showFullscreenButton(document)||matchMedia('(display-mode: fullscreen)').matches
       el('fullOption').hidden=!native
-      el('homeScreen').hidden=!!installed||native||!iphone
     }
     const fullscreen=el('full').onclick=el('fullBtn').onclick=async()=>{
       try{
@@ -1248,6 +1250,7 @@ export class Controls{
       if(!this.paused&&!this.photo.active&&this.near==='sit')this.deed?.alternate?.use()
     }
     const changeMode=(fromGarage=false)=>{
+      const wasDriving=player.drive&&!player.ride&&!player.trip
       // The player's own car, whatever else stands beside them.
       if(this.rides?.leave()||!fromGarage&&(!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use()))return
       if(player.swim){
@@ -1294,6 +1297,7 @@ export class Controls{
         this.toast(tr('Авто чекає тут. ')+(this.touch?tr('Кнопка «Авто» поверне вас за кермо'):tr('F або Enter біля нього — сісти, здалеку F викликає авто')),4200)
       }
       this.mode()
+      if(wasDriving&&!player.drive&&!this.paused)this.installation?.finish()
     }
     el('mode').onclick=()=>changeMode()
     el('myCar').onclick=()=>{if(!this.paused){telemetry?.used('shortcut','my-car');changeMode(true)}}
@@ -1789,8 +1793,11 @@ export class Controls{
           if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break
         }
       }
-      if(telemetry&&(f||(!p.drive&&s))&&!p.ride&&!p.trip&&!p.craft?.active&&!document.hidden)
-        telemetry.move('city',p.drive?'drive':'walk',Math.hypot(p.x-startX,p.z-startZ))
+      if((telemetry||this.installation)&&(f||(!p.drive&&s))&&!p.ride&&!p.trip&&!p.craft?.active&&!document.hidden){
+        const moved=Math.hypot(p.x-startX,p.z-startZ)
+        telemetry?.move('city',p.drive?'drive':'walk',moved)
+        if(p.drive)this.installation?.moved(moved)
+      }
       p.swing?.rig.draw()
       coastSwings(dt)
     }

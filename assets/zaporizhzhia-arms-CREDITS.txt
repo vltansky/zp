@@ -1,4 +1,4 @@
-Favicon (assets/zaporizhzhia-arms.svg, assets/zaporizhzhia-arms-180.png):
+Favicon (assets/zaporizhzhia-arms.svg, assets/zaporizhzhia-arms-180.png, public/zp-*.png):
 simplified redrawing of the coat of arms of the city of Zaporizhzhia (2003),
 Zaporizhzhia City Council. Source: Wikimedia Commons,
 https://commons.wikimedia.org/wiki/File:Герб_Запорожья_2003_года.svg

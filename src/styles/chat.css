@@ -187,6 +187,10 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .keymap kbd{color:var(--ink)}
 #homeScreen summary{display:list-item;cursor:pointer;line-height:44px;color:var(--accent)}
 #homeScreen p{margin:0 0 12px;line-height:1.5}
+#homeScreen ol{padding-left:22px;margin:0 0 16px;line-height:1.5}
+#homeScreen li+li{margin-top:8px}
+#homeScreen li::marker{color:var(--accent);font-weight:700}
+#settings #homeScreen button{min-height:48px;width:100%;border-radius:12px;margin-bottom:14px;background:var(--accent);color:#11191e;font-weight:700}
 #full{padding:0 4px;min-height:36px}
 #soundSlot #theme{width:40px;height:40px}
 #pane-settings small{display:block;margin-top:26px;font-size:.74rem}
@@ -199,4 +203,28 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 @media(max-width:720px){
   #settings[open]{grid-template-columns:minmax(200px,42%) minmax(0,1fr)}
   .actions{grid-template-columns:1fr}
+}
+
+.rail #installMenu{min-height:48px;padding:0 4px;color:var(--accent);font-size:18px;font-weight:650;text-align:left}
+#installSheet{width:min(100%,480px);max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);margin:auto auto 0;
+  padding:24px max(24px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  background:linear-gradient(150deg,#1c2027,#101215 70%);border:0;border-top:1px solid var(--line);border-radius:27px 27px 0 0;
+  box-shadow:0 -12px 55px #0005;font:inherit;font-size:16px;line-height:1.35;touch-action:pan-y;overscroll-behavior:contain}
+#installSheet header,#installSheet p{display:flex;align-items:center;gap:14px}
+#installSheet header{padding:0;font-size:18px;font-weight:700}
+#installSheet img{border-radius:13px;border:1px solid var(--line)}
+#installSheet header button{margin-left:auto;margin-right:-10px;width:44px;height:44px;color:#ccc;border-radius:50%}
+#installSheet h2{font-size:29px;line-height:1.15;letter-spacing:-.035em;margin:23px 0 18px}
+#installSheet p{margin:16px 0 0;color:#e3e5e8;font-size:16px;line-height:1.35}
+#installSheet svg{width:24px;height:24px;flex:none}
+#installSheet p svg,#installSheet li::marker{color:var(--accent)}
+#installSheet ol{padding-left:22px;line-height:1.45}
+#installSheet li+li{margin-top:14px}
+#installNow{width:100%;min-height:55px;border-radius:15px;font-size:18px;font-weight:700;background:var(--accent);color:#131516;margin-top:26px}
+#installLater{width:100%;min-height:48px;color:#c6c9ce;margin-top:3px}
+@media(max-height:440px){
+  #installSheet{padding-block:10px max(8px,env(safe-area-inset-bottom))}
+  #installSheet header img{width:38px;height:38px}
+  #installSheet h2{font-size:23px;margin:8px 0}
+  #installSheet p,#installNow{margin-top:10px}
 }

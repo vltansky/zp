@@ -30,8 +30,8 @@ function serveWorker(){
     delete:async(request:Request)=>stored.delete(request.url)
   }
   runInNewContext(script,{
-    setTimeout:(fn:()=>void)=>fn(),
-    self:{registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
+    Response,setTimeout:(fn:()=>void)=>fn(),
+    self:{navigator:{language:'en'},registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
     caches:{open:async()=>{if(state.failStorage)throw Error('storage disabled');return cache}},
     Date:class extends Date{static now(){return state.now}},
     fetch:async(request:Request)=>{
@@ -43,10 +43,11 @@ function serveWorker(){
       }})
     }
   })
-  async function request(url:string,init?:RequestInit){
+  async function request(url:string,init?:RequestInit,navigate=false){
     const tasks:Promise<void>[]=[],event={request:new Request(url,init),
       waitUntil:(task:Promise<void>)=>tasks.push(task),respondWith:(value:Promise<Response>)=>response=value}
     let response:Promise<Response>|undefined
+    if(navigate)Object.defineProperty(event.request,'mode',{value:'navigate'})
     events.get('fetch')!(event)
     const result=await response
     await Promise.all(tasks)
@@ -118,4 +119,15 @@ test('recover transient script and stylesheet failures before the module loader 
   worker.state.failNetwork=true
   assert.equal((await worker.request(main))!.status,404)
   assert.equal(worker.calls.length,1)
+})
+
+test('an offline launch offers retry without caching HTML or intercepting other pages',async()=>{
+  const worker=serveWorker()
+  worker.state.transient=-1
+  assert.equal(await worker.request(scope+'changelog/',{},true),undefined)
+  const offline=await worker.request(scope+'?en',{},true)
+  assert.equal(offline!.status,503)
+  assert.match(await offline!.text(),/location.reload/)
+  assert.equal((await worker.request(scope,{},true))!.status,200)
+  assert.equal(worker.stored.size,0)
 })

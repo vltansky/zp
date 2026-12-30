@@ -53,16 +53,125 @@ await withBrowser(async browser=>{
       },query:standalone?'qa&installed':'qa'})
     assert.ok(await page.locator('#fullBtn').isHidden())
     await page.locator('#menuBtn').tap()
+    assert.equal(await page.locator('#installMenu').isVisible(),!standalone)
     await page.locator('#tab-settings').tap()
     assert.ok(await page.locator('#fullOption').isHidden())
     assert.equal(await page.locator('#homeScreen').isVisible(),!standalone)
     if(!standalone){
       await page.locator('#homeScreen summary').tap()
-      assert.match(await page.locator('#homeScreen p').innerText(),/На Початковий екран/)
+      assert.match(await page.locator('#homeScreen ol').innerText(),/На Початковий екран/)
+      assert.ok(await page.locator('#homeScreen button').isHidden())
+      await shot(page,dir,'install-ios')
     }
     assert.deepEqual(errors,[])
     await page.close()
   }
+  // The first meaningful drive ends on a deliberate exit or pause, never mid-drive.
+  const icon=await readFile('public/zp-192.png')
+  const ios=await mount(browser,`
+    import {addWords} from './src/i18n.ts'
+    import words from './src/en.ts'
+    addWords(words)
+    ${hud}
+    player.visitClub=()=>false
+    player.toggle=()=>{player.drive=!player.drive;return true}
+  `,{...phone,html:'<html lang="en">'+phone.html+'</html>',viewport:upright,userAgent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15',
+    route:req=>req.url().endsWith('/zp/zp-192.png')?{contentType:'image/png',body:icon}:undefined})
+  const game=ios.page,sheet=game.locator('#installSheet')
+  await game.evaluate(()=>{
+    controls.installation.moved(1000)
+    controls.installation.moved(1)
+    controls.installation.finish()
+  })
+  assert.ok(await sheet.isHidden())
+  await game.evaluate(()=>{
+    for(let i=0;i<24;i++)controls.installation.moved(1)
+  })
+  assert.ok(await sheet.isHidden())
+  await game.evaluate(()=>document.querySelector('#mode').click())
+  await sheet.waitFor({timeout:5000})
+  assert.equal(await game.evaluate(()=>controls.paused),true)
+  assert.equal(await game.locator('#installNow').innerText(),'Install game')
+  await shot(game,dir,'first-drive')
+  await game.locator('#installLater').tap()
+  await game.waitForFunction(()=>!controls.paused)
+  assert.equal(await game.evaluate(()=>localStorage.getItem('zp-install-shown')),'1')
+  await game.evaluate(()=>controls.installation.finish())
+  assert.ok(await sheet.isHidden())
+  await game.locator('#menuBtn').tap()
+  await game.evaluate(()=>Promise.all(document.querySelector('#settings').getAnimations().map(a=>a.finished)))
+  await shot(game,dir,'install-menu')
+  await game.locator('#installMenu').tap()
+  await game.locator('#installNow').tap()
+  assert.match(await sheet.innerText(),/Open as Web App/)
+  await shot(game,dir,'install-steps')
+  await game.setViewportSize(sideways)
+  await game.locator('#installLater').tap()
+  assert.ok(await game.locator('#settings').isVisible())
+  await game.setViewportSize({width:667,height:375})
+  const bounds=await game.locator('#installMenu').boundingBox()
+  const camera=await game.locator('#quickPhoto').boundingBox()
+  assert.ok(bounds.height>=44&&bounds.x+bounds.width<=camera.x)
+  for(const id of ['chatMenu','requestBtn']){
+    const box=await game.locator('#'+id).boundingBox()
+    assert.ok(box.y+box.height<=375&&box.x+box.width<=camera.x+camera.width+1)
+  }
+  await shot(game,dir,'install-sideways')
+  assert.equal(await game.evaluate(()=>controls.paused),true)
+  assert.deepEqual(ios.errors,[])
+  await game.close()
+  // iPadOS can use a desktop Safari user agent and support fullscreen.
+  const ipad=await mount(browser,`
+    import {addWords} from './src/i18n.ts'
+    import words from './src/en.ts'
+    import {installGame} from './src/installGame.ts'
+    addWords(words)
+    installGame(document.querySelector('details'))
+  `,{...phone,html:'<html lang="en"><details hidden></details></html>',init:()=>{
+    Object.defineProperties(navigator,{platform:{value:'MacIntel'},maxTouchPoints:{value:5}})
+  }})
+  await ipad.page.locator('summary').tap()
+  assert.match(await ipad.page.locator('details ol').innerText(),/Open as Web App/)
+  assert.deepEqual(ipad.errors,[])
+  await ipad.page.close()
+  const android=await mount(browser,hud,{...phone,viewport:upright,userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile'})
+  const a=android.page
+  await a.evaluate(()=>{for(let i=0;i<30;i++)controls.installation.moved(1)})
+  await a.locator('#menuBtn').tap()
+  await a.locator('#installNow').tap()
+  assert.match(await a.locator('#installSheet').innerText(),/Chrome/)
+  await a.locator('#installLater').tap()
+  await a.locator('#tab-settings').tap()
+  await a.locator('#homeScreen summary').tap()
+  const install=a.locator('#homeScreen button')
+  assert.ok(await install.isHidden())
+  assert.match(await a.locator('#homeScreen ol').innerText(),/Chrome/)
+  for(const outcome of ['dismissed','accepted']){
+    assert.equal(await a.evaluate(outcome=>{
+      const event=new Event('beforeinstallprompt',{cancelable:true})
+      event.prompt=async()=>{window.prompts=(window.prompts||0)+1}
+      event.userChoice=Promise.resolve({outcome})
+      return window.dispatchEvent(event)
+    },outcome),false)
+    if(outcome==='accepted')await a.locator('#homeScreen summary').tap()
+    assert.ok(await install.isVisible())
+    assert.ok(await a.locator('#homeScreen ol').isHidden())
+    await shot(a,dir,'install-android')
+    if(outcome==='accepted'){
+      await a.locator('#menuBack').tap()
+      await a.locator('#installMenu').tap()
+      await a.locator('#installNow').tap()
+      assert.ok(await a.locator('#installMenu').isHidden())
+      assert.ok(await a.locator('#installSheet').isHidden())
+    }else await install.tap()
+    assert.ok(await install.isHidden())
+    assert.equal(await a.locator('#homeScreen').isHidden(),outcome==='accepted')
+  }
+  assert.equal(await a.evaluate(()=>window.prompts),2)
+  await a.evaluate(()=>window.dispatchEvent(new Event('appinstalled')))
+  assert.equal(await a.evaluate(()=>localStorage.getItem('zp-installed')),'1')
+  assert.deepEqual(android.errors,[])
+  await a.close()
   // Every readout at once. Phones under 800 px wide have no camera cutout to clear.
   const drive=await mount(browser,hud,{...phone,viewport:sideways}),p=drive.page
   await p.addStyleTag({content:'#game{width:100vw;height:100dvh;background:#8a9a8c}'})

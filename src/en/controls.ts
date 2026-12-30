@@ -1,4 +1,18 @@
 export default {
+  // installGame.ts
+  'Більше місця для гри':'More room to play',
+  'Без панелей браузера видно більше міста.':'See more of the city without browser bars.',
+  'Запускайте гру одним дотиком із головного екрана.':'Launch with one tap from your Home Screen.',
+  'Можливо, пізніше':'Maybe later',
+  'Додати гру на головний екран':'Add game to Home Screen',
+  'Запускайте гру з іконки без панелі браузера. Для гри потрібен інтернет.':'Launch from the icon without browser controls. Playing requires an internet connection.',
+  'У Safari натисніть «Поширити». Якщо кнопки немає, відкрийте меню «…».':'In Safari, tap Share. If it’s hidden, open the “…” menu.',
+  'Виберіть «На Початковий екран». Якщо пункту немає, натисніть «Редагувати дії».':'Choose Add to Home Screen. If it’s missing, tap Edit Actions.',
+  'Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати».':'Turn on Open as Web App if shown, then tap Add.',
+  'Відкрийте гру в Chrome і натисніть «⋮».':'Open the game in Chrome and tap “⋮”.',
+  'Виберіть «Додати на головний екран» або «Встановити й створити ярлик».':'Choose Add to Home screen or Install and create shortcut.',
+  'Натисніть «Встановити» й підтвердьте вибір.':'Tap Install and confirm.',
+  'Встановити гру':'Install game',
   // contextLoss.ts
   'Браузер зупинив 3D-графіку.':'The browser stopped 3D graphics.',
   'Запустити з нижчою якістю':'Start with lower quality',
@@ -99,8 +113,6 @@ export default {
   'Тополиний пух':'Poplar fluff',
   'Повний інтерфейс':'Full interface',
   'Повноекранний режим':'Full-screen mode',
-  'Грати без панелі Safari':'Play without the Safari bar',
-  'У Safari натисніть «Поширити» → «На Початковий екран». Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати». Запустіть гру з іконки.':'In Safari tap “Share” → “Add to Home Screen”. Turn on “Open as Web App” if you see it, then tap “Add”. Start the game from its icon.',
   'Звук':'Sound',
   'Звук гри':'Game sound',
   'Музика й радіо':'Music and radio',
