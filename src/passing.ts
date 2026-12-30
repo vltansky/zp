@@ -1,5 +1,5 @@
 import type {Person} from './footTraffic.ts'
-import {heading,sample} from './footPaths.ts'
+import {cornerDistance,heading,sample} from './footPaths.ts'
 import type {Driver} from './trafficLook.ts'
 
 export type Approach={vx:number;vz:number;speed:number;stop:number}
@@ -69,7 +69,7 @@ export function passing(w:Person,people:Person[],player:Driver,speed:number,dt:n
     if(!player.drive&&(player.y===undefined?!player.belowStreet:Math.abs(player.y-w.y)<1.85))avoid(player,false)
   }
   // Centre before a corner so changing the edge normal cannot teleport us.
-  const left=w.sign===1?e.len-w.at:w.at
+  const left=cornerDistance(w)
   // Queueing and person-to-person passing take priority. Use the same
   // diagonal gait and clearance checks as ordinary passing, never a warp.
   const escape=car&&left>3&&closest===range&&speed===pace?

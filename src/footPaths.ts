@@ -125,10 +125,20 @@ function aroundBend(world:World,e:Edge,b:Band){
   })
   return fragments.get(b)!
 }
+// Keep the original strips and their population seeds. Only a walker
+// reaching a bend needs the connection to the neighbouring strip.
+type Verge={world:World;road:Edge;before?:FootEdge|null;after?:FootEdge|null}
+const verges=new WeakMap<FootEdge,Verge>()
+const bends=new WeakMap<FootEdge,{from:FootEdge;to:FootEdge}>()
 function sides(world:World,e:Edge){
   let list=kerbs.get(e)
   if(!list){
-    list=sidewalkBands(world,e).flatMap(b=>distance(b.a,b.b)<9?aroundBend(world,e,b):strip([b.a,b.b],b.width,'verge'))
+    list=sidewalkBands(world,e).flatMap(b=>{
+      if(distance(b.a,b.b)<9)return aroundBend(world,e,b)
+      const [edge]=strip([b.a,b.b],b.width,'verge')
+      verges.set(edge,{world,road:e})
+      return edge
+    })
     kerbs.set(e,list)
   }
   return list
@@ -237,9 +247,62 @@ function clearTurn(world:World,step:Step){
   return true
 }
 
+// Inside a bend the two offset lines overlap, outside it they separate.
+// Cut back both by two metres and walk the chord in either direction.
+// Never connect across a road boundary, a missing band or a sharp corner.
+const cut=2
+function bend(e:FootEdge,sign:number){
+  const side=verges.get(e)
+  if(!side)return
+  const forward=sign===1,key=forward?'after':'before'
+  if(side[key]!==undefined)return side[key]
+  side[key]=null
+  const {world,road}=side,p=forward?road.b:road.a
+  const next=world.near(...p).edges.find(o=>o.r===road.r&&
+    (forward?o.a===p&&o.start>road.start:o.b===p&&o.start<road.start))
+  if(!next||next.len<9)return
+  const other=sides(world,next).find(o=>verges.has(o)&&
+    distance(forward?e.b:e.a,forward?o.a:o.b)<e.r.w)
+  if(!other)return
+  const from=forward?e:other,to=forward?other:e
+  const back={edge:from,sign:-1,at:from.len-cut},ahead={edge:to,sign:1,at:cut}
+  if(Math.cos(heading(ahead)-heading(back))>-.94)return
+  const a=sample(back),b=sample(ahead),len=distance(a,b)
+  // Each painted strip has round caps. If the midpoint fits on both,
+  // each half of the chord has room for the entire walking radius.
+  const mid:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+  for(const edge of [from,to]){
+    if(distance(mid,nearest(...mid,edge.a,edge.b))+.35>edge.r.w/2)return
+  }
+  const n=Math.ceil(len/.2)
+  let y=world.ground(...a)
+  for(let i=0;i<=n;i++){
+    const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n
+    const h=world.ground(x,z)
+    if(!clearFootway(world,x,z,.03)||Math.abs(h-y)>.16)return
+    y=h
+  }
+  if(!clearTurn(world,back)||!clearTurn(world,ahead))return
+  const link:FootEdge={a,b,len,r:from.r,start:0,total:len,source:'verge'}
+  bends.set(link,{from,to})
+  verges.get(from)!.after=verges.get(to)!.before=link
+  return link
+}
+
+// Steering recentres before the next edge. Only the last three metres
+// affect its lateral limit or eligibility to step aside for a car.
+export function cornerDistance({edge,sign,at}:Step){
+  const left=sign===1?edge.len-at:at
+  return edge.source==='verge'&&left>=cut-1e-8&&left<=cut+3&&bend(edge,sign)?Math.max(0,left-cut):left
+}
+
 function chooseNext(world:World,w:Step){
   const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
   if(e.access)return w.sign===1?{...e.access}:e.back&&{...e.back}
+  if(e.source==='verge'){
+    const link=bends.get(e)
+    if(link)return w.sign===1?{edge:link.to,sign:1,at:cut}:{edge:link.from,sign:-1,at:link.from.len-cut}
+  }
   let best=-.5,found:Step|undefined,others:{step:Step;score:number}[]|undefined
   // Only shared OSM vertices connect two segments. A line crossing
   // another in projection may lie beyond a fence or on a different level.
@@ -273,6 +336,14 @@ export function advance(world:World,w:Step,metres:number):Step|undefined{
   let next:Step={edge:w.edge,sign:w.sign,at:w.at}
   while(metres>0){
     const left=next.sign===1?next.edge.len-next.at:next.at
+    if(next.edge.source==='verge'&&left>=cut-1e-8&&left<metres+cut){
+      const link=bend(next.edge,next.sign)
+      if(link){
+        metres-=Math.max(0,left-cut)
+        next={edge:link,sign:next.sign,at:next.sign===1?0:link.len}
+        continue
+      }
+    }
     if(left>=metres){
       next.at+=metres*next.sign
       break
