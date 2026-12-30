@@ -296,6 +296,56 @@ export function cornerDistance({edge,sign,at}:Step){
   return edge.source==='verge'&&left>=cut-1e-8&&left<=cut+3&&bend(edge,sign)?Math.max(0,left-cut):left
 }
 
+// Simplifying a straight footway can remove a T junction from its middle.
+// Only recover a real path end on a single transverse strip within the
+// map's centimetre precision. A nearby crossing in projection isn't enough.
+const starts=new WeakMap<Edge,Step|null>(),ends=new WeakMap<Edge,Step|null>()
+const receiving=new WeakMap<FootEdge,Edge>()
+function tee(world:World,e:Edge,p:Point,sign:number):Step|undefined{
+  if(e.len<5||e.r.id<=0||!publicPath(e.r)||p!==(sign===1?e.r.p.at(-1):e.r.p[0]))return
+  const tips=sign===1?ends:starts,known=tips.get(e)
+  if(known!==undefined)return known?{...known}:undefined
+  tips.set(e,null)
+  let target:Edge|undefined,at=0
+  for(const o of world.near(...p).edges){
+    if(o===e)continue
+    const hit=nearest(...p,o.a,o.b),gap=distance(p,hit)
+    // Stay outside junction approaches even if both paths look clear.
+    if((o.r.bridge||isDrive(o.r)||isRail(o.r))&&gap<o.r.w/2+8)return
+    if(gap>=.25)continue
+    if(target||gap>.01||o.r.id<=0||o.r.id===e.r.id||!publicPath(o.r))return
+    at=distance(o.a,hit)
+    if(at<5||distance(hit,o.b)<5)return
+    target=o
+  }
+  if(!target||world.wall(...p,6)||world.wet(...p))return
+  const dot=sign*((e.b[0]-e.a[0])*(target.b[0]-target.a[0])+(e.b[1]-e.a[1])*(target.b[1]-target.a[1]))/(e.len*target.len)
+  if(Math.abs(dot)>.6)return
+  // Both arms must be on the same clear, continuous walking surface.
+  const clearRun=(q:Point,metres:number)=>{
+    const n=distance(p,q),steps=Math.floor(Math.min(n,metres)*5)
+    let y=world.ground(...p)
+    for(let i=1;i<=steps;i++){
+      const x=p[0]+(q[0]-p[0])*i*.2/n,z=p[1]+(q[1]-p[1])*i*.2/n
+      const h=world.ground(x,z)
+      if(!clearFootway(world,x,z,.05)||Math.abs(h-y)>.1)return (i-1)*.2
+      y=h
+    }
+    return Infinity
+  }
+  const left=clearRun(target.a,12),right=clearRun(target.b,12)
+  if(Math.min(left,right,clearRun(sign===1?e.a:e.b,5))<5)return
+  // Take the shallower turn unless it soon hits an obstacle. Retain a
+  // reversible angle and start the receiving segment exactly at the tip.
+  const forward=right===left||Math.abs(dot)>.45?dot>=0:right>left
+  const a=forward?p:target.a,b=forward?target.b:p,len=distance(a,b)
+  const edge={...target,a,b,len,start:target.start+(forward?at:0)}
+  const step={edge,sign:forward?1:-1,at:forward?0:len}
+  receiving.set(edge,target)
+  tips.set(e,step)
+  return {...step}
+}
+
 function chooseNext(world:World,w:Step){
   const e=w.edge,p=w.sign===1?e.b:e.a,angle=heading(w)
   if(e.access)return w.sign===1?{...e.access}:e.back&&{...e.back}
@@ -304,8 +354,7 @@ function chooseNext(world:World,w:Step){
     if(link)return w.sign===1?{edge:link.to,sign:1,at:cut}:{edge:link.from,sign:-1,at:link.from.len-cut}
   }
   let best=-.5,found:Step|undefined,others:{step:Step;score:number}[]|undefined
-  // Only shared OSM vertices connect two segments. A line crossing
-  // another in projection may lie beyond a fence or on a different level.
+  // Shared vertices always take priority over an inferred junction.
   for(const edge of e.chain??world.near(...p).edges){
     if(edge===e||!publicPath(edge.r))continue
     const sign=edge.a[0]===p[0]&&edge.a[1]===p[1]?1:edge.b[0]===p[0]&&edge.b[1]===p[1]?-1:0
@@ -330,6 +379,7 @@ function chooseNext(world:World,w:Step){
       for(const {step} of others)if(clearTurn(world,step))return step
     }
   }
+  if(!found&&!e.chain&&!e.source&&!e.crossing&&!e.fromDoor)return tee(world,receiving.get(e)??e,p,w.sign)
   return found
 }
 export function advance(world:World,w:Step,metres:number):Step|undefined{
