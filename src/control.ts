@@ -46,7 +46,7 @@ import type {craftPlay} from './craftPlay.ts'
 import type {ridePlay} from './ridePlay.ts'
 import {cabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
-import {dismiss,padMenu} from './padMenu.ts'
+import {dismiss,focusMenuStep,padMenu} from './padMenu.ts'
 import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
 import {deckTremor} from './deckTremor.ts'
 import {swimSound} from './swimSound.ts'
@@ -54,7 +54,7 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,stepTab,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {keepSpot,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
@@ -514,26 +514,43 @@ export class Controls{
     }
     show('world',false)
     const upright=matchMedia('(orientation:portrait) and (max-width:720px)')
+    const singlePane=()=>this.touch&&upright.matches
     const home=()=>{show('world',false);settings.scrollTop=0}
     el('menuBack').onclick=()=>{
       const from=el('tab-'+current)
       home();from.focus()
     }
-    for(const b of tabList){
-      b.onclick=()=>show(b.dataset.tab as Tab)
-      b.onkeydown=e=>{
-        const next=stepTab(tabList.indexOf(b),e.key,tabList.length)
-        if(next===undefined)return
-        e.preventDefault();tabList[next].focus();tabList[next].click()
+    for(const b of tabList)b.onclick=()=>{
+      show(b.dataset.tab as Tab)
+      if(singlePane())el('menuBack').focus()
+    }
+    settings.onkeydown=e=>{
+      if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return
+      const target=e.target as HTMLElement
+      if(target.closest('input:not([type=checkbox]),select,textarea,[contenteditable=true]'))return
+      const pane=el('pane-'+current)
+      if(e.key==='ArrowRight'&&!singlePane()&&target.closest('.rail')){
+        if(focusMenuStep(pane,1))e.preventDefault()
+      }else if(e.key==='ArrowLeft'&&!singlePane()&&pane.contains(target)){
+        e.preventDefault();el('tab-'+current).focus()
+      }else if(e.key==='ArrowDown'||e.key==='ArrowUp'||target.matches('[role=tab]')&&(e.key==='Home'||e.key==='End')){
+        e.preventDefault()
+        const end=e.key==='Home'?tabList[0]:e.key==='End'?tabList.at(-1):undefined
+        end?.focus()
+        const next=end??focusMenuStep(settings,e.key==='ArrowDown'?1:-1)
+        if(next?.dataset.tab&&!singlePane())show(next.dataset.tab as Tab)
       }
     }
     // Toggle the pause menu, or switch tabs while it stays open.
     const pause=(tab?:Tab)=>{
-      if(settings.open&&tab&&tab!==current){show(tab);return}
+      const switching=settings.open&&tab&&tab!==current
       if(tab)show(tab)
-      else if(this.touch&&upright.matches)home()
+      else if(singlePane())home()
       el('menuPlace').textContent=el('name').textContent||tr('Запоріжжя')
-      open(settings)
+      if(!switching)open(settings)
+      if(!settings.open)return
+      const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
+      el(focus).focus()
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)

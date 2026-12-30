@@ -2,6 +2,7 @@ import {tr} from './i18n.ts'
 import {savedStart} from './playerProfile.ts'
 import {titleMusic} from './radio.ts'
 import {visiting} from './portal/gates.ts'
+import {focusMenuStep} from './padMenu.ts'
 
 // Keep the original title available explicitly. Default launches go straight to the street.
 export const menu=document.createElement('dialog')
@@ -72,9 +73,10 @@ export function connectMenu(play:()=>void){
     play()
   }
   menu.onkeydown=e=>{
-    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
+    if(e.altKey||e.ctrlKey||e.metaKey||choices.hidden)return
+    const step=e.key==='ArrowDown'||e.key==='ArrowRight'?1:e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:0
+    if(!step)return
     e.preventDefault()
-    const index=buttons.indexOf(document.activeElement as HTMLButtonElement)
-    buttons[(index+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
+    focusMenuStep(choices,step)
   }
 }

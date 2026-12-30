@@ -62,11 +62,3 @@ export function escapeAction(s:Layers):'native'|'resume'|'play'|'show'|'pause'{
   if(s.clean)return 'show'
   return 'pause'
 }
-
-// Vertical tabs follow the WAI-ARIA keyboard pattern and wrap at the ends.
-export function stepTab(index:number,key:string,count:number){
-  if(key==='Home')return 0
-  if(key==='End')return count-1
-  if(key!=='ArrowDown'&&key!=='ArrowUp')return undefined
-  return (index+(key==='ArrowDown'?1:-1)+count)%count
-}

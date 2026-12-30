@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,stepTab,tabs} from '../src/pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,sensitivity,tabs} from '../src/pauseMenu.ts'
 
 const closed={sub:false,pause:false,title:false,clean:false}
 test('escape closes the topmost layer before opening the pause menu',()=>{
@@ -22,15 +22,6 @@ test('world, places and transport are top-level tabs, not settings',()=>{
 test('touch help covers every way to move',()=>{
   const help=gestures.map(g=>g.join(' ')).join(' ')
   for(const word of ['джойстик','озирайтеся','Нітро','«Транспорт і камера»','гелікоптер'])assert.ok(help.includes(word),word)
-})
-
-test('tab keys wrap and jump to the ends',()=>{
-  assert.equal(stepTab(0,'ArrowUp',5),4)
-  assert.equal(stepTab(4,'ArrowDown',5),0)
-  assert.equal(stepTab(2,'ArrowDown',5),3)
-  assert.equal(stepTab(3,'Home',5),0)
-  assert.equal(stepTab(1,'End',5),4)
-  assert.equal(stepTab(1,'Enter',5),undefined)
 })
 
 test('time presets and forecasts stay within what the sky accepts',()=>{

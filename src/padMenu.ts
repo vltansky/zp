@@ -24,6 +24,13 @@ function nudge(e:Element,step:number){
 export function dismiss(dlg:Pick<HTMLDialogElement,'dispatchEvent'|'close'>){
   if(dlg.dispatchEvent(new Event('cancel',{cancelable:true})))dlg.close()
 }
+export function focusMenuStep(root:HTMLElement,step:number){
+  const list=[...root.querySelectorAll<HTMLElement>('button,input,select,a[href],summary')].filter(shown)
+  const active=list.findIndex(control=>control===document.activeElement)
+  const next=list[focusStep(list.length,active,step)]
+  next?.focus()
+  return next
+}
 export function padMenu(root:HTMLElement,nav:'up'|'down'|'left'|'right'|'confirm'){
   const focused=document.activeElement
   const active=focused instanceof HTMLElement&&root.contains(focused)&&focused!==root?focused:undefined
@@ -37,7 +44,5 @@ export function padMenu(root:HTMLElement,nav:'up'|'down'|'left'|'right'|'confirm
   }
   const step=nav==='up'||nav==='left'?-1:1
   if((nav==='left'||nav==='right')&&active&&nudge(active,step))return
-  const list=[...root.querySelectorAll<HTMLElement>('button,input,select,a[href]')].filter(shown)
-  const next=list[focusStep(list.length,active?list.indexOf(active):-1,step)]
-  next?.focus();next?.scrollIntoView?.({block:'nearest'})
+  focusMenuStep(root,step)?.scrollIntoView?.({block:'nearest'})
 }
