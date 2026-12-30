@@ -188,6 +188,9 @@ async function start(){
   const canvas=document.querySelector<HTMLCanvasElement>('#game')!
   if(gentle)await resumeLater()
   const renderer=drive?.shared?.renderer??await cityRenderer(canvas)
+  // Install before yielding to the browser. A loss during setup would
+  // otherwise miss both the recovery prompt and the next-load hint.
+  const lost=drive?.shared?.lost??lostContext(canvas)
   // Skip blocking gl.getProgramInfoLog / gl.getShaderInfoLog sync IPC calls on ANGLE/Metal.
   renderer.debug.checkShaderErrors=false
   // Three counts vertex and fragment bindings together against the fragment
@@ -236,7 +239,6 @@ async function start(){
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
-  const lost=drive?.shared?.lost??lostContext(canvas)
   watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared

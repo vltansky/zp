@@ -1,13 +1,13 @@
 import {tr} from './i18n.ts'
-import {device,recovering,rememberGraphicsLoss} from './deviceProfile.ts'
+import {device,graphicsLossKey,recovering,rememberGraphicsLoss} from './deviceProfile.ts'
 import {menu} from './menu.ts'
 
-const failedKey='zp-graphics-failed',week=7*864e5
+const week=7*864e5
 
 // A card that has lost the picture once may lack the memory for the largest
 // buffers. It keeps the ordinary size for a week.
 export function graphicsFailed(now=Date.now()){
-  try{return now-Number(localStorage.getItem(failedKey)??-week)<week}catch{return false}
+  try{return now-Number(localStorage.getItem(graphicsLossKey)??-week)<week}catch{return false}
 }
 
 // The browser drops the WebGL context when the GPU or the tab runs out of
@@ -20,7 +20,7 @@ export function lostContext(canvas:HTMLCanvasElement){
     e.preventDefault()
     lost=true
     if(device.mobile)try{rememberGraphicsLoss(sessionStorage)}catch{/* URL retry still works. */}
-    try{localStorage.setItem(failedKey,String(Date.now()))}catch{/* no storage */}
+    try{localStorage.setItem(graphicsLossKey,String(Date.now()))}catch{/* no storage */}
     if(document.getElementById('lost'))return
     if(menu.open)menu.close()
     const note=document.createElement('div')

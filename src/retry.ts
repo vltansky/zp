@@ -44,3 +44,37 @@ export function patientImage(url:string){
     return image
   })
 }
+
+// A cached CDN miss or a stalled transfer gets one fresh attempt. Keep this
+// outside the normal network backoff so it cannot restart the retry budget.
+export async function readPack<T>(
+  request:(options:{signal:AbortSignal;cache:RequestCache})=>Promise<Response>,
+  read:(response:Response,bump:()=>void)=>Promise<T>,timeout:number
+){
+  const stale=Error('Stale pack'),idle=Error('Map timeout')
+  let cache:RequestCache='default'
+  for(;;){
+    const controller=new AbortController()
+    let timer:ReturnType<typeof setTimeout>|undefined
+    const bump=()=>{
+      clearTimeout(timer)
+      timer=setTimeout(()=>controller.abort(idle),timeout)
+    }
+    const fetchPack=()=>{
+      bump()
+      return request({signal:controller.signal,cache})
+    }
+    try{
+      if(cache==='reload')return await read(await fetchPack(),bump)
+      return await patientRead(fetchPack,response=>{
+        if(response.status!==404)return read(response,bump)
+        void response.body?.cancel().catch(()=>{})
+        throw stale
+      })
+    }catch(error){
+      if(cache==='reload'||error!==stale&&!controller.signal.aborted)
+        throw controller.signal.aborted?idle:error
+      cache='reload'
+    }finally{clearTimeout(timer)}
+  }
+}

@@ -49,3 +49,36 @@ test('a dropped map body retries the entire transfer within the original request
   await assert.rejects(patientRead(timed.request,read,timed.wait),/Map timeout/)
   assert.equal(timed.asked,1)
 })
+
+test('a stale map miss gets one fresh download, without retrying a permanent refusal',async()=>{
+  const {readPack}=await import('../src/retry.ts')
+  for(const status of [404,403]){
+    const caches:RequestCache[]=[]
+    const task=readPack(async options=>{
+      caches.push(options.cache)
+      return caches.length===1?new Response('',{status}):new Response('city')
+    },async response=>{
+      if(!response.ok)throw Error(String(response.status))
+      return response.text()
+    },30000)
+    if(status===404)assert.equal(await task,'city')
+    else await assert.rejects(task,/403/)
+    assert.deepEqual(caches,status===404?['default','reload']:['default'])
+  }
+})
+
+test('an idle pack gets a new signal once and clears its deadline after completion',async()=>{
+  const {readPack}=await import('../src/retry.ts')
+  for(const recover of [true,false]){
+    const signals:AbortSignal[]=[]
+    const task=readPack(async({signal})=>{
+      signals.push(signal)
+      if(recover&&signals.length===2)return new Response('city')
+      return new Promise<Response>((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
+    },response=>response.text(),10)
+    if(recover)assert.equal(await task,'city')
+    else await assert.rejects(task,/timeout/)
+    await new Promise(resolve=>setTimeout(resolve,20))
+    assert.deepEqual(signals.map(s=>s.aborted),[true,!recover])
+  }
+})

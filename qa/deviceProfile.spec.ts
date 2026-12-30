@@ -160,3 +160,20 @@ test('native desktop promotion is bounded and never overrides a cut or handheld 
   assert.equal(pixelRatio(desktop,3,2,2880,1800,1,true),1)
   assert.equal(pixelRatio(deviceBudget(true),3,2,390,844,1,true),1.9)
 })
+
+test('a replacement phone tab can see a recent loss without inheriting it permanently',async()=>{
+  const profile=await import('../src/deviceProfile.ts')
+  const now=1700000000000
+  const storage={getItem:(key:string)=>key==='zp-graphics-failed'?String(now):null}
+  assert.equal(profile.recentGraphicsLoss(storage,now+30000),true)
+  assert.equal(profile.recentGraphicsLoss(storage,now+600000),false)
+  assert.equal(profile.recentGraphicsLoss(storage,now-1),false)
+  assert.equal(profile.recentGraphicsLoss({getItem:()=>null},now),false)
+})
+
+test('only phones reporting at most 2 GB start with recovery allocations before a loss',()=>{
+  assert.equal(deviceBudget(true,false,2),deviceBudget(true,true))
+  assert.equal(deviceBudget(true,false,4),deviceBudget(true))
+  assert.equal(deviceBudget(true,false,undefined),deviceBudget(true))
+  assert.equal(deviceBudget(false,false,2),deviceBudget(false))
+})

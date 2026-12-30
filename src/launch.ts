@@ -14,7 +14,7 @@ import {directStart,openingId} from './menu.ts'
 import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
-import {again,patientRead} from './retry.ts'
+import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
 import {visiting} from './portal/gates.ts'
@@ -36,16 +36,8 @@ async function fetchMap(url:string,from:number,to:number){
   return bytes
 }
 async function downloadMap(url:string,from:number,to:number){
-  const controller=new AbortController()
-  let timer:ReturnType<typeof setTimeout>|undefined
-  // Reset inactivity deadline on each chunk so slow active links finish while
-  // stalled mobile connections fail cleanly before the 60s stalled banner.
-  const bump=()=>{
-    clearTimeout(timer)
-    timer=setTimeout(()=>controller.abort(Error('Map timeout')),downloadTimeout)
-  }
   let http=false
-  async function read(response:Response){
+  async function read(response:Response,bump:()=>void){
     http=!response.ok
     if(http)throw Error('Map HTTP '+response.status)
     // Compressed transfer sizes cannot be compared with decoded stream chunks.
@@ -68,11 +60,11 @@ async function downloadMap(url:string,from:number,to:number){
     return new Uint8Array(await new Response(stream).arrayBuffer())
   }
   try{
-    return await patientRead(()=>{bump();return fetch(url,{signal:controller.signal})},read)
+    return await readPack(options=>fetch(url,options),read,downloadTimeout)
   }catch(error){
-    telemetry?.asset('map',controller.signal.aborted?'timeout':http?'http':'network')
+    telemetry?.asset('map',error instanceof Error&&error.message==='Map timeout'?'timeout':http?'http':'network')
     throw error
-  }finally{clearTimeout(timer)}
+  }
 }
 async function launch(){
   const {opening,full,links,cover}=document.getElementById('data')!.dataset
@@ -101,16 +93,10 @@ async function launch(){
       // The satellite mask is identical across city revisions. Only the
       // renderer needs it, so fetch it alongside the worker's city graph.
       if(cover){
-        startup.cover=cachedMap(cover,async()=>{
-          const controller=new AbortController()
-          const timer=setTimeout(()=>controller.abort(Error('Cover timeout')),downloadTimeout)
-          try{
-            return await patientRead(()=>fetch(cover,{signal:controller.signal}),async response=>{
-              if(!response.ok)throw Error('Cover HTTP '+response.status)
-              return new Uint8Array(await response.arrayBuffer())
-            })
-          }finally{clearTimeout(timer)}
-        }).then(async bytes=>{
+        startup.cover=cachedMap(cover,()=>readPack(options=>fetch(cover,options),async response=>{
+          if(!response.ok)throw Error('Cover HTTP '+response.status)
+          return new Uint8Array(await response.arrayBuffer())
+        },downloadTimeout)).then(async bytes=>{
           const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
           return new Uint8Array(await new Response(input).arrayBuffer())
         })

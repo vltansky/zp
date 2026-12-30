@@ -54,8 +54,11 @@ export function mobileDevice(search:string,agent:string,points:number,coarse:boo
   return /iPhone|iPad|iPod|Android|Mobile/i.test(agent)||/Macintosh/.test(agent)&&points>1||coarse&&!hover
 }
 
-export function deviceBudget(mobile:boolean,retry=false):DeviceBudget{
-  return mobile?(retry?recovery:handheld):desktop
+export function deviceBudget(mobile:boolean,retry=false,memoryGB?:number):DeviceBudget{
+  // The preview already treats 2 GB as constrained. Select before decoding
+  // models and lighting, since lowering the frame scale cannot release them.
+  if(!mobile)return desktop
+  return retry||memoryGB!==undefined&&memoryGB<=2?recovery:handheld
 }
 
 export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:number,height:number,scale=1,native=false){
@@ -79,12 +82,22 @@ export function takeGraphicsRetry(tab:Pick<Storage,'getItem'|'removeItem'>,now=D
   const age=now-Number(saved)
   return age>=0&&age<600000
 }
+// A replacement tab loses sessionStorage. Use the existing loss timestamp
+// only during the same short recovery window, not the week-long Retina cap.
+export const graphicsLossKey='zp-graphics-failed'
+export function recentGraphicsLoss(storage:Pick<Storage,'getItem'>,now=Date.now()){
+  const saved=storage.getItem(graphicsLossKey)
+  const age=now-Number(saved)
+  return saved!==null&&age>=0&&age<600000
+}
 function retryGraphics(){
   try{if(takeGraphicsRetry(sessionStorage))return true}catch{/* The explicit link works without storage. */}
+  try{if(recentGraphicsLoss(localStorage))return true}catch{/* Storage can be blocked. */}
   return new URLSearchParams(location.search).get('graphics')==='low'
 }
 
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
 export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
-  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics())
+  matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics(),
+  browser?(navigator as Navigator&{deviceMemory?:number}).deviceMemory:undefined)
 export const recovering=device===recovery
