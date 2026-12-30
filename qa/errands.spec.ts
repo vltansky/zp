@@ -4,7 +4,8 @@ import {awake,clock,outdoors} from '../src/bustle.ts'
 import {clearFootway,sample} from '../src/footPaths.ts'
 import {FootTraffic,type Person} from '../src/footTraffic.ts'
 import {handsFree,hasUmbrella} from '../src/handheld.ts'
-import {homePath,pastimes,type Spot} from '../src/errands.ts'
+import {seatBlocks,seatShape} from '../src/benchPlan.ts'
+import {elbow,homePath,pastimes,type Spot} from '../src/errands.ts'
 import {rainfall} from '../src/wetness.ts'
 import {surveyWith} from './surveyWith.ts'
 
@@ -39,6 +40,22 @@ test('spots stand on free ground and queues lead to a hatch',()=>{
     const [x,z]=sample(home)
     for(let t=.3;t<=1;t+=.1)assert.ok(clearFootway(world,x+(s.x-x)*t,z+(s.z-z)*t))
   }
+})
+
+test('a sitter clears the seat boards inside the normal walking radius',()=>{
+  const lengths=new Map([...world.cells.values()].flatMap(c=>c.items.filter(o=>o.type==='bench').map(o=>[o.p,seatShape(o.seat).length] as const)))
+  let checked=0
+  for(const s of spots){
+    if(s.kind!=='bench'||!s.seat)continue
+    const length=lengths.get(s.seat)
+    if(!length)continue
+    const blocks=seatBlocks(s.seat,s.heading,length)
+    const clearance=Math.min(...blocks.map(([x,z,r])=>Math.hypot(s.x-x,s.z-z)-r))
+    assert.equal(elbow(s),.18)
+    assert.ok(clearance>=elbow(s)&&clearance<.3,`Seat clearance ${clearance} m`)
+    checked++
+  }
+  assert.ok(checked>0)
 })
 
 test('people come, stay, and walk on',()=>{

@@ -101,7 +101,12 @@ await withBrowser(async b=>{
             continue
           }
           if(traffic.obstacle(w.x,w.z,.31,host))overlap++
-          if(world.wall(w.x,w.z,.3)||world.wet(w.x,w.z)||district.obstacle(w.x,w.z,.3))blocked++
+          // The seat boards are within the usual 30 cm of the feet. Match
+          // errands.elbow only at a real seat, including the step away.
+          const spot=w.visit?.spot
+          const bench=spot?.kind==='bench'&&spot.seat&&(w.seated||w.edge.errand===.18)&&
+            Math.hypot(w.x-spot.x,w.z-spot.z)<.5&&district.obstacle(...spot.seat,.05)
+          if(world.wall(w.x,w.z,.3)||world.wet(w.x,w.z)||district.obstacle(w.x,w.z,bench?.18:.3))blocked++
           if(host){
             const e=ride.mount.elements
             const h=(w.x-host.x)*e[4]+(w.y-world.ground(host.x,host.z)-.012)*e[5]+(w.z-host.z)*e[6]
