@@ -668,7 +668,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,drawScreen);prepare?.();return}
     screen.release()
     renderer.getDrawingBufferSize(dims)
-    const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial)
+    const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial,frame?.seated)
     const active=mode!=='off'&&!!frame
     resizeCurrent(active?dims.x:1,active?dims.y:1)
     useHistory.value=active

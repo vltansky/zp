@@ -1064,6 +1064,7 @@ async function start(){
     temporalFrame.key=frameKey
     temporalFrame.seconds=elapsed
     temporalFrame.reduced=sky.reduced
+    temporalFrame.seated=seated
     temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     temporalFrame.high=wasHigh
     temporalFrame.cut=cameraCut

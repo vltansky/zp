@@ -148,3 +148,10 @@ test('motion uniforms stay bounded and retain the nearest traffic regardless of 
   assert.equal(uniforms.movingCount.value,6)
   assert.deepEqual(uniforms.bodyLocal.value.map(m=>m.elements[14]).sort(),[1,2,3,4,5,6])
 })
+
+test('the cabin cannot accumulate windshield or dashboard trails on high or trial quality',()=>{
+  for(const trial of [false,true]){
+    assert.equal(temporalMode(2,false,false,trial,true),'off')
+    assert.notEqual(temporalMode(2,false,false,trial,false),'off')
+  }
+})

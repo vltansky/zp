@@ -139,13 +139,15 @@ void main(){
 }
 `
 
-export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial:boolean){
-  if(!quality||mobile||reduced)return 'off'
+export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial:boolean,seated=false){
+  // Glass and dashboard move with the lens. Reprojecting them as street geometry
+  // drags previous frames across the windshield even with the shutter off.
+  if(!quality||mobile||reduced||seated)return 'off'
   if(trial)return 'neighborhood'
   return quality>1?'high':'off'
 }
 
-export type TemporalFrame={key:string,seconds:number,blur:boolean,reduced:boolean,high?:boolean,cut?:number}
+export type TemporalFrame={key:string,seconds:number,blur:boolean,seated?:boolean,reduced:boolean,high?:boolean,cut?:number}
 
 // Render history is owned by the full city camera. Startup, probe and
 // shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.
