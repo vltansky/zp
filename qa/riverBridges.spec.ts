@@ -354,3 +354,19 @@ test('a shorter bridge approach does not restart bench spacing across the island
     assert.ok(walk.p.slice(1).every((b,i)=>distance([x,z],nearest(x,z,walk.p[i],b))>walk.w/2+1))
   }
 })
+
+test('distant floodlights follow the same continuous bay coordinates as the water reflection',()=>{
+  const mesh=spillwaySkyline(w,{},'')
+  const bays=mesh.geometry.getAttribute('lightBay')
+  assert.ok(bays)
+  let vertex=0,index=0
+  for(const {left} of spillwayFace(w)){
+    for(const _point of left){
+      assert.equal(bays.getX(vertex++),index)
+      assert.equal(bays.getX(vertex++),index+1)
+    }
+    index++
+  }
+  assert.equal(index,47)
+  for(;vertex<bays.count;vertex++)assert.equal(bays.getX(vertex),-1)
+})

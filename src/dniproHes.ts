@@ -34,6 +34,7 @@ type Strip=[station:number,offset:number,height:number]
 class ConcreteShell {
   vertices:number[]=[]
   colors:number[]=[]
+  bays:number[]=[]
   triangle(a:XYZ,b:XYZ,c:XYZ,tint:number){
     const color=new T.Color(tint)
     for(const p of [a,b,c]){
@@ -41,18 +42,21 @@ class ConcreteShell {
       this.colors.push(color.r,color.g,color.b)
     }
   }
-  quad(a:XYZ,b:XYZ,c:XYZ,d:XYZ,tint:number){
+  quad(a:XYZ,b:XYZ,c:XYZ,d:XYZ,tint:number,left=-1,right=-1){
+    this.bays.push(left,right,right,left,right,left)
     this.triangle(a,b,c,tint)
     this.triangle(a,c,d,tint)
   }
   // Cross-sections share their endpoints so bends never show cracks or daylight.
-  strip(run:DamCrossing,a:Strip,b:Strip,c:Strip,d:Strip,tint:number){
-    this.quad(run.pos(...a),run.pos(...b),run.pos(...d),run.pos(...c),tint)
+  strip(run:DamCrossing,a:Strip,b:Strip,c:Strip,d:Strip,tint:number,left=-1,right=-1){
+    this.quad(run.pos(...a),run.pos(...b),run.pos(...d),run.pos(...c),tint,left,right)
   }
   finish(mat:T.Material){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.vertices,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
+    // Negative coordinates exclude the deck and upstream apron from the wash.
+    g.setAttribute('lightBay',new T.Float32BufferAttribute(this.bays,1))
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat)
     mesh.receiveShadow=true
@@ -100,7 +104,7 @@ function buildDeckRibbon(
 }
 
 // Active animated foaming whitewater cascade draped down an open spillway bay.
-function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tailwater:number,mat:T.Material){
+function buildCascade(run:DamCrossing,bay:number,sCenter:number,width:number,toe:number,tailwater:number,mat:T.Material){
   const profile:[t:number,y:number,v:number][]=[
     [2.6,45.8,0],
     [-2.5,41.2,.16],
@@ -114,6 +118,7 @@ function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tai
     [toe-19,tailwater+.13,1.0],
   ]
   const pos:number[]=[],uv:number[]=[],idx:number[]=[]
+  const lightBays:number[]=[]
   const cols=21
   for(let j=0;j<profile.length;j++){
     const [t,y,vc]=profile[j]
@@ -127,6 +132,7 @@ function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tai
       const roller=Math.sin(uf*39+vc*23+sCenter*.29)*Math.sin(uf*13+vc*7)
       pos.push(x,y+impact*(1-vc)*(5.6*curl+6.4*roller),z)
       uv.push(uf,vc)
+      lightBays.push(bay+.1+.8*uf)
       if(j>0&&k>0){
         const q=j*cols+k
         idx.push(q-cols-1,q-cols,q,q-cols-1,q,q-1)
@@ -136,6 +142,7 @@ function buildCascade(run:DamCrossing,sCenter:number,width:number,toe:number,tai
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('lightBay',new T.Float32BufferAttribute(lightBays,1))
   geo.setIndex(idx)
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,mat)
@@ -365,8 +372,11 @@ function buildSpillway(
     const left=sections[i-1],right=sections[i]
     const a=profile(left),b=profile(right)
     for(let j=1;j<a.length;j++){
-      const color=j===1||j===5?0x625f58:i%3===0?0x918e88:0x9e9b94
-      shell.strip(run,a[j-1],b[j-1],a[j],b[j],color)
+      const color=j===5?0x625f58:i%3===0?0x918e88:0x9e9b94
+      // Face the lower pool. Reversed normals bias the shadow lookup into
+      // the slab, leaving horizontal bands even on a double-sided surface.
+      if(j<=3)shell.strip(run,b[j-1],a[j-1],b[j],a[j],color,i,i-1)
+      else shell.strip(run,a[j-1],b[j-1],a[j],b[j],color)
     }
     // Weathered concrete upstream service apron & crane track deck.
     const apron=({s,head}:typeof left,k:number):Strip=>{
@@ -423,7 +433,7 @@ function buildSpillway(
 
     // Active foaming whitewater cascade pouring down the open central river bays.
     if(flow){
-      group.add(buildCascade(run,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.cascade))
+      group.add(buildCascade(run,i-1,s,bayWidth-3.4,(left.toe+right.toe)*.5,tailwater,mats.cascade))
       const baseIdx=foamPos.length/3
       const l0=run.pos(left.s,left.toe-.5,0),r0=run.pos(right.s,right.toe-.5,0)
       // Evaluate both edges by station so neighbouring gates share the same seam.
@@ -450,7 +460,7 @@ function buildSpillway(
     group.add(fm)
   }
 
-  for(const {s,toe} of sections){
+  for(const [bay,{s,toe}] of sections.entries()){
     const top=run.top(s)
     // Tapered spillway piers proud of the curved concrete face + cantilevered deck corbels.
     const lip:[number,number][]=[[toe-2.1,tailwater-1.2],[toe*.77-2.5,24],[-9.6,38],
@@ -462,11 +472,12 @@ function buildSpillway(
       const edge=(u:number,t:number):[Strip,Strip]=>[[s+u,a+t,h-top],[s+u,b+t,k-top]]
       const band=(u:number,t:number,v:number,d:number,tint:number)=>{
         const [l,r]=edge(u,t),[m,n]=edge(v,d)
-        shell.strip(run,l,m,r,n,tint)
+        if(u<v)shell.strip(run,m,l,n,r,tint,bay,bay)
+        else shell.strip(run,l,m,r,n,tint,bay,bay)
       }
-      band(-1.31,0,1.31,0,i===1?0x797875:0xc9c4b9)
+      band(-1.31,0,1.31,0,0xc9c4b9)
       for(const side of [-1,1]){
-        band(side*1.31,0,side*1.68,.4,i===1?0x595856:0x9c988e)
+        band(side*1.31,0,side*1.68,.4,0x9c988e)
         band(side*1.68,.4,side*1.68,4.4,0x585654)
       }
     }

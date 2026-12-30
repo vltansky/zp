@@ -1,3 +1,4 @@
+import {spillwayLight} from './spillwayLight.ts'
 import {appendHalls,hallGlazing} from './powerhouseSkyline.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
@@ -9,13 +10,15 @@ import {project} from './horizonShader.ts'
 export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmosphere:string){
   const vertices:number[]=[],coords:number[]=[],indices:number[]=[]
   const downstream:number[]=[]
-  for(const {left,right,flow} of spillwayFace(w)){
+  const bays:number[]=[]
+  for(const [bay,{left,right,flow}] of spillwayFace(w).entries()){
     // Use the crest direction through the whole profile. The apron and
     // overhang would otherwise reverse the pier shadow at the folds.
     const dx=right[3][0]-left[3][0],dz=right[3][2]-left[3][2]
     const length=Math.hypot(dx,dz)
     const x=dz/length,z=-dx/length
     for(let i=0;i<left.length;i++){
+      bays.push(bay,bay+1)
       downstream.push(x,z,x,z)
       const j=vertices.length/3
       vertices.push(...left[i],...right[i])
@@ -27,6 +30,8 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
   // Halls share the draw but use their own glazing shader.
   while(downstream.length<vertices.length/3*2)downstream.push(0,0)
   const geometry=new T.BufferGeometry()
+  while(bays.length<vertices.length/3)bays.push(-1)
+  geometry.setAttribute('lightBay',new T.Float32BufferAttribute(bays,1))
   geometry.setAttribute('downstream',new T.Float32BufferAttribute(downstream,2))
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geometry.setAttribute('station',new T.Float32BufferAttribute(coords,3))
@@ -36,19 +41,23 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
     vertexShader:project+`
       uniform vec3 sunVector;
       attribute vec3 station;
+      attribute float lightBay;
       attribute vec2 downstream;
       varying vec2 exposure;
+      varying float bayCoord;
       varying vec3 bay,location;
       void main(){
         bay=station;
+        bayCoord=lightBay;
         exposure=vec2(dot(downstream,sunVector.xz),dot(vec2(-downstream.y,downstream.x),sunVector.xz));
         location=position;
         gl_Position=projectBank(location,length(location.xz-cameraPosition.xz));
       }`,
-    fragmentShader:atmosphere+hallGlazing+`
+    fragmentShader:atmosphere+hallGlazing+spillwayLight+`
       uniform float seconds;
       varying vec3 bay;
       varying vec2 exposure;
+      varying float bayCoord;
       vec3 gateColor(){
         float across=abs(bay.x-.5)*2.;
         float aa=clamp(fwidth(bay.x),.012,.45);
@@ -80,6 +89,12 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         if(bay.z<0.&&!gl_FrontFacing)discard;
         vec3 color=bay.z<0.?hallColor(bay.xy,bay.z> -1.5)*.32:gateColor();
         gl_FragColor=crossingAir(color);
+        float night=pow(1.-daylight,1.4)*exp(-.00042*distance(location,cameraPosition));
+        if(bayCoord>=0.)gl_FragColor.rgb+=night*floodlight(bayCoord,location.y)*(.34+.52*color);
+        else if(bay.y>=2.&&bay.y<3.){
+          float glazing=smoothstep(.055,.1,abs(fract(bay.x+.5)-.5));
+          gl_FragColor.rgb+=night*vec3(.09,.06,.028)*glazing;
+        }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`

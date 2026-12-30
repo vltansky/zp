@@ -1,3 +1,5 @@
+import {intakeEnd} from './powerhousePlan.ts'
+import {spillwayLight} from './spillwayLight.ts'
 import * as T from 'three'
 import {time,waterWaves} from './surface.ts'
 import {nightPower} from './lampGlow.ts'
@@ -8,6 +10,7 @@ import {mirrorStrip} from './spillwayReflection.ts'
 // lower pool. A shared strip keeps the reflection continuous around the bend.
 export function spillwayMirror(run:DamCrossing,sections:ReturnType<typeof spillwaySections>,level:number){
   const {xyz,uv,idx,flow,outward}=mirrorStrip(run,sections,level)
+  const firstOpen=(intakeEnd-sections[0].s)/(sections[1].s-sections[0].s)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -42,7 +45,7 @@ export function spillwayMirror(run:DamCrossing,sections:ReturnType<typeof spillw
         visibility*=smoothstep(.04,.31,dot(cameraPosition.xz-position.xz,downstream)/max(reach,1.));
         gl_Position=projectionMatrix*viewMatrix*vec4(at.x,pool+.09,at.y,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:spillwayLight+`
       uniform sampler2D wind;
       uniform float clock,night;
       varying vec2 at,grid;
@@ -57,7 +60,9 @@ export function spillwayMirror(run:DamCrossing,sections:ReturnType<typeof spillw
         vec3 shade=mix(vec3(.042,.038,.033),vec3(.105,.103,.091),pier+lintel*.48);
         shade=mix(shade,vec3(.42,.51,.55),foam);
         float fade=(1.-smoothstep(.16,.83,q.y))*(1.-smoothstep(.71,1.,grid.y));
-        gl_FragColor=vec4(shade*mix(1.,.06,night),visibility*fade*(.77-.22*grid.y));
+        // The intake terrace hides the eastern bays from the lower pool.
+        vec3 reflected=floodlight(q.x,15.+q.y*45.)*smoothstep(${firstOpen.toFixed(3)},${(firstOpen+1).toFixed(3)},grid.x);
+        gl_FragColor=vec4(shade*mix(1.,.06,night)+night*reflected*.53,visibility*fade*(.77-.22*grid.y));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
