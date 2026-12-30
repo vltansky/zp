@@ -23,7 +23,7 @@ await withBrowser(async browser=>{
   const trips=[
     {from:'https://gamebro-ua.itch.io/brovary3d',says:/Бровари \(gamebro-ua\.itch\.io\)/},
     {from:'https://ivanbashkirov.com/odessa/',says:/Одеса \(ivanbashkirov\.com\)/},
-    {from:'https://reb1ss.itch.io/gtu7-lviv-city',says:/Львів \(reb1ss\.itch\.io\)/},
+    {from:'https://lviver.com/play',says:/Львів \(lviver\.com\)/},
     {from:'https://town.invalid/play/?a=<b>x</b>',says:/town\.invalid/}]
   for(const {from,says} of trips){
     const asked=[]

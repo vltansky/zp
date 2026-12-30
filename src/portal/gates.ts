@@ -9,7 +9,7 @@ export const self:Town={name:'Zaporizhzhia',url:'https://www.vltansky.com/zp/'}
 // Games set in Ukrainian cities, in the order of the rings. None of them has a
 // portal of its own. Nothing is loaded from the other towns while playing.
 const towns:readonly [Town,Town,Town]=[
-  {name:tr('Львів'),url:'https://reb1ss.itch.io/gtu7-lviv-city',image:lviv},
+  {name:tr('Львів'),url:'https://lviver.com/play',image:lviv},
   {name:tr('Одеса'),url:'https://ivanbashkirov.com/odessa/?lang='+(english?'en':'uk'),image:odesa},
   {name:tr('Бровари'),url:'https://gamebro-ua.itch.io/brovary3d',image:brovary}]
 
