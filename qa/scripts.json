@@ -39,6 +39,7 @@
   "changeRequestPanel": {},
   "chatDelivery": {},
   "cityConnection": {},
+  "ghostRelaySmoke": {"manual":"two Chrome clients and local Wrangler, explicit --production for the public city"},
   "cityDamage": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityRelay": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityRound": {"args":["{out}"]},
