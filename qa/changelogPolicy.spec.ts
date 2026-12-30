@@ -1,17 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {addChange,readChanges} from '../changelog.mjs'
 import {checkRange,gameplay} from './changelogPolicy.mjs'
 
-test('each gameplay commit needs its own surviving entry or a reason', () => {
+test('each gameplay commit needs its own surviving entry or a reason', t => {
   const cwd = mkdtempSync(join(tmpdir(),'zp-policy-'))
+  // Each invocation owns its temporary repo, including on assertion failures.
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
   const git = (...args:string[]) => execFileSync('git', ['-c','user.name=Test','-c','user.email=test@example.invalid',
     '-c','commit.gpgsign=false',...args], {cwd,encoding:'utf8'}).trim()
   git('init','-q','-b','main')
+  // A disposable fixture must not start a long-lived watcher on the user's Mac.
+  git('config','--local','core.fsmonitor','false')
   const commit = (message:string) => {
     git('add','.')
     git('commit','-qm',message)

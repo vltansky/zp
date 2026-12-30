@@ -25,6 +25,8 @@ test('baseline survives a clean build and compares assertion details',t=>{
   const probe=(n:number)=>writeFileSync(join(qa,'probe.mjs'),`import {readFileSync} from 'node:fs';readFileSync('dist/Zaporizhzhia.html');import assert from 'node:assert/strict';assert.equal(${n},0,'ground')`)
   probe(1)
   git('init','-q')
+  // Keep both this fixture and its baseline worktree free of background watchers.
+  git('config','--local','core.fsmonitor','false')
   git('add','qa')
   git('-c','user.name=QA','-c','user.email=qa@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture')
   const run=(...args:string[])=>spawnSync(process.execPath,['qa/baseline.mjs','--base','HEAD','probe',...args],{cwd,encoding:'utf8'})
