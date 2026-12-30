@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import {pathToFileURL} from 'node:url'
-import {launch,standalone} from './harness.mjs'
+import {launch,loadGame,standalone} from './harness.mjs'
 import {previewServer} from './servers.mjs'
 
 const server=await previewServer()
@@ -11,8 +10,9 @@ try{
       const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:860},hasTouch:mobile})
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
-      const url=mobile?pathToFileURL(standalone).href:server.url+'/zp/'
-      await page.goto(url+'?survey',{timeout:90000})
+      page.setDefaultNavigationTimeout(90000)
+      const target=mobile?{file:standalone}:{base:server.url}
+      await loadGame(page,{...target,query:'survey',frames:false})
       await page.waitForSelector('#survey',{timeout:60000})
       const section=await page.locator('#readout').innerText()
       for(const way of [163094772,163094766])assert.ok(section.includes(String(way)))
@@ -156,7 +156,7 @@ try{
       if(process.argv[2])await page.screenshot({path:process.argv[2]+'-address-'+(mobile?'phone':'desktop')+'.png',fullPage:true})
       await picker.selectOption('festival')
       assert.equal(await link.getAttribute('href'),'?season=summer#festival')
-      await page.goto(url+'?survey&lang=en#b143232568/40',{timeout:90000})
+      await loadGame(page,{...target,query:'survey&lang=en',hash:'b143232568/40',frames:false})
       await page.waitForSelector('#survey',{timeout:60000})
       assert.equal(await picker.inputValue(),'b143232568')
       assert.match(await entry.innerText(),/About 10/)
