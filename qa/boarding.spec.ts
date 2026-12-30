@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {opening,stance} from '../src/boarding.ts'
 import {Traffic} from '../src/traffic.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
 import {surveyWith} from './surveyWith.ts'
@@ -95,6 +96,49 @@ test('a longer clear walk along the platform can reach a door near the end of th
     const car=traffic.cars.find(c=>c.service?.atStop===id)!
     flow.frame(observer,.04)
     assert.ok(flow.people.some(w=>w.ride?.car===car),String(id))
+  }
+})
+
+test('a coach or trolley holds its doors for the far end of the platform, then leaves with its rider',()=>{
+  const traffic:Traffic=new Traffic(world,(x,z,r)=>foot.obstacle(x,z,r+.05))
+  const foot=new FootTraffic(world,(x,z,r)=>traffic.obstacle(x,z,r),()=>traffic.cars,traffic.buses.served)
+  for(const id of [1012848663,1738581397,5028826021,1750215373]){
+    const stop=[...world.cells.values()].flatMap(c=>c.details).find(s=>s.id==='stop/'+id)!
+    const [x,z]=stop.p[0],yaw=stop.angle!
+    const player={x:x+17*Math.cos(yaw),z:z+17*Math.sin(yaw),yaw,drive:false}
+    traffic.reset(player)
+    foot.reset(player)
+    const bus=traffic.cars.find(c=>c.service?.atStop===id&&c.service.coach)!
+    const s=bus.service!
+    const w=foot.people.find(w=>w.stop===id&&!w.seated)!
+    // A car cutting across the walk still prevents a boarding invitation.
+    const doorX=bus.x+bus.u*opening(true)-bus.v*stance(true)
+    const doorZ=bus.z+bus.v*opening(true)+bus.u*stance(true)
+    foot.frame({x:(w.x+doorX)/2,z:(w.z+doorZ)/2,yaw,drive:true},.04)
+    assert.equal(w.ride,undefined)
+    assert.equal(s.entering,undefined)
+    const distance=Math.hypot(doorX-w.x,doorZ-w.z)
+    assert.ok(distance>5&&distance<6.35)
+    const phases=new Set<string>()
+    for(let i=0;i<300;i++){
+      traffic.frame(player,.04)
+      foot.frame(player,.04)
+      const ride=w.ride
+      assert.ok(ride&&ride.car===bus,String(id))
+      phases.add(ride.phase)
+      assert.ok(!traffic.obstacle(w.x,w.z,.3,bus))
+      if(ride.phase==='aboard'){
+        assert.deepEqual(s.onboard,[w.seed])
+        assert.equal(s.entering,undefined)
+        if(bus.speed>.1)break
+      }else{
+        assert.equal(bus.speed,0)
+        assert.equal(s.entering,w.seed)
+        assert.equal(s.door,1)
+      }
+    }
+    assert.deepEqual([...phases],['approach','climb','aboard'])
+    assert.ok(bus.speed>.1&&s.door===0)
   }
 })
 

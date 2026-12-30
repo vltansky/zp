@@ -94,7 +94,8 @@ export function invite(cars:readonly Motorist[],people:Person[],world:World,free
       }
     }
     if((service.onboard?.length??0)>=(service.coach?1:2))continue
-    let best=5,chosen:Person|undefined
+    // For the rear coach door allow the same walk as boardable() does for the player.
+    let best=service.coach?6.35:5,chosen:Person|undefined
     for(const w of people){
       if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1)continue
       // The shuttle has a lower headliner and a horizontal rail at the
