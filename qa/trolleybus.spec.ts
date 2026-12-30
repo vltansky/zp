@@ -113,3 +113,25 @@ test('trolleybuses are dispatched on their routes, stop and are not boardable',(
   console.log('trolleybus dispatch stops',trolleyStops.length,'frames',seen,'at stops',stopped)
   assert.ok(seen>0&&stopped>0,`${seen} trolleybus frames, ${stopped} at stops`)
 })
+
+test('the grid sees both ends of a ZiU across cell boundaries, including another long vehicle',()=>{
+  const t=new Traffic(world)
+  const stop=t.buses.starts.find(s=>t.buses.serves(s,true))!
+  const {lane,at}=stop
+  const bus={lane,at,exit:lane.next[0],seed:1,x:-.3,z:0,u:1,v:0,speed:0,cruise:1,
+    paint:0,shape:0,metres:0,braking:true,service:t.buses.trolleyDeparture(stop,1,0)}
+  // Its centre is in the previous 24 m cell. A pedestrian is about six
+  // metres from the centre but within a hand's breadth of the bumper.
+  for(const u of [-1,1]){
+    t.cars=[{...bus,u}]
+    assert.ok(t.obstacle(5.75,0,.2))
+    assert.ok(!t.obstacle(5.85,0,.2))
+  }
+  const follower={...bus,seed:2,x:11.6,u:-1}
+  t.cars=[bus,follower]
+  assert.ok(!t.obstacle(follower.x-4.67,0,1.25,follower))
+  // One 20 cm step brings the two noses together. Check normal motion
+  // and a body sliding after an impact against the same grid state.
+  assert.equal(t['bumps'](follower,11.4,0,-1,0),bus)
+  assert.equal(t['touching'](follower,11.4,0,-1,0),bus)
+})

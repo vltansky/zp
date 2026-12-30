@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {bustle,clock} from '../src/bustle.ts'
-import {capacity,most,Traffic,type Motorist} from '../src/traffic.ts'
+import {capacity,hits,most,Traffic,trafficHull,type Motorist} from '../src/traffic.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const world=packedWorld.world
@@ -108,4 +108,56 @@ test('checking open space once per stretch never lets a car into a wall',()=>{
     return t.cars.map(c=>[c.seed,c.x,c.z,c.speed])
   }
   assert.deepEqual(run(new Traffic(world)),run(new Careful(world)))
+})
+
+test('through traffic leaves room for the turn from Sobornyi into Nezalezhnoi Ukrainy',()=>{
+  const t=new Traffic(world),signals=world.signals!,time=signals.time,hour=clock.hour
+  const p={x:145,z:-419,y:world.ground(145,-419),drive:true,yaw:133*Math.PI/180}
+  try{
+    signals.time=40;clock.hour=14
+    t.reset(p)
+    // At this phase a straight car used to pin the turning car at 21 s.
+    // On the next green a bus and a car overlapped by almost a metre.
+    const through=new Set<number>(),turned=new Set<number>()
+    for(let tick=0;tick<2500;tick++){
+      t.frame(p,.04)
+      for(const c of t.cars){
+        if(Math.abs(c.x-102.53)>15||Math.abs(c.z+466.86)>15)continue
+        if(c.at>7){
+          if(c.lane.road.id===160348220)through.add(c.seed)
+          if(c.lane.road.id===32591156)turned.add(c.seed)
+        }
+        // Check actual body discs without querying the broad-phase grid.
+        const {discs,radius}=trafficHull(c)
+        for(const o of t.cars){
+          if(c===o||Math.abs(c.x-o.x)>12||Math.abs(c.z-o.z)>12)continue
+          for(const d of discs)assert.ok(!hits(o,c.x+d*c.u,c.z+d*c.v,radius-.001),
+            `overlap between ${c.seed} and ${o.seed} at step ${tick}`)
+        }
+      }
+    }
+    assert.ok(through.size>=3&&turned.size>=2,`only ${through.size} passed and ${turned.size} turned`)
+  }finally{signals.time=time;clock.hour=hour}
+})
+
+test('the Heroiv Krut median keeps its own priority when a minibus enters Sobornyi',()=>{
+  const t=new Traffic(world),signals=world.signals!,time=signals.time,hour=clock.hour
+  const p={x:145,z:-419,y:world.ground(145,-419),drive:true,yaw:133*Math.PI/180}
+  try{
+    signals.time=50;clock.hour=14
+    t.reset(p)
+    const held=new Map<Motorist,number>()
+    let busiest=0
+    for(let i=0;i<2600;i++){
+      t.frame(p,.05)
+      for(const c of t.cars){
+        if(Math.hypot(c.x-94.19,c.z+457.39)>22)continue
+        const ticks=c.speed<.15?(held.get(c)??0)+1:0
+        held.set(c,ticks)
+        busiest=Math.max(busiest,ticks)
+      }
+    }
+    assert.ok(held.size>=10)
+    assert.ok(busiest*.05<80,`blocked for ${busiest*.05} s`)
+  }finally{signals.time=time;clock.hour=hour}
 })

@@ -142,9 +142,11 @@ const upstreams=[222,242,262,...Array.from({length:20},(_,i)=>300+i*20),200,180,
 const levelGap=3
 // No lane position lies further than this from the road's axis.
 const aside=60
-const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
+const dot=(a:Pick<Body,'u'|'v'>,b:Pick<Body,'u'|'v'>)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24]
+// AgentGrid indexes vehicle centres. Search out to the longest bumper.
+const longest=trolleyDiscs[trolleyDiscs.length-1]+trolleyRadius
 const anchors=(b:Body)=>b.service?.trolleybus?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:compact
 const radius=(b:Body)=>b.service?.trolleybus?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:.97
 const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.service?.75:0
@@ -584,13 +586,12 @@ export class Traffic {
     for(const c of cars)this.grid.add(c.x,c.z)
     if(this.near.length<cars.length){this.near=new Int32Array(cars.length*2);this.hit=new Int32Array(cars.length*2)}
   }
-  // `hits` never reaches beyond r + 2.25 m plus the longest coach overhang.
   // With `y`, a car on a road deck and one on the street below it stop
   // blocking each other: overpasses clear crossed streets by 5.2 m (issue #20).
   obstacle=(x:number,z:number,r:number,except?:Motorist,y?:number)=>!!this.carAt(x,z,r,except,y)
   carAt(x:number,z:number,r:number,except?:Motorist,y?:number){
     this.index()
-    const reach=r+3.68,cars=this.cars,out=this.hit
+    const reach=r+longest,cars=this.cars,out=this.hit
     const n=this.grid.query(x-reach,z-reach,x+reach,z+reach,out)
     for(let k=0;k<n;k++){
       const c=cars[out[k]]
@@ -868,8 +869,8 @@ export class Traffic {
   }
   private touching(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit,pts=anchors(c),r=radius(c)
-    const extent=r+pts[pts.length-1]
-    const n=this.grid.query(x-8,z-8,x+8,z+8,out)
+    const extent=r+pts[pts.length-1],span=extent+longest
+    const n=this.grid.query(x-span,z-span,x+span,z+span,out)
     for(let k=0;k<n;k++){
       const o=cars[out[k]]
       if(o===c)continue
@@ -957,7 +958,8 @@ export class Traffic {
   // Would car c, moved to x, z with heading u, v, overlap another car?
   private bumps(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit,pts=anchors(c),r=radius(c),hasGhosts=this.ghosts.length>0
-    const n=this.grid.query(x-8,z-8,x+8,z+8,out)
+    const span=r+pts[pts.length-1]+longest
+    const n=this.grid.query(x-span,z-span,x+span,z+span,out)
     for(let k=0;k<n;k++){
       const o=cars[out[k]]
       // The car further behind keeps its own distance. When a leader's
@@ -966,7 +968,7 @@ export class Traffic {
       if(o===c||hasGhosts&&this.ghosts.includes(o))continue
       const behind=(o.x-c.x)*u+(o.z-c.z)*v
       if(behind<0&&behind<(c.x-o.x)*o.u+(c.z-o.z)*o.v)continue
-      if(Math.abs(o.x-x)<8&&Math.abs(o.z-z)<8){
+      if(Math.abs(o.x-x)<span&&Math.abs(o.z-z)<span){
         for(let j=0;j<pts.length;j++){
           const a=pts[j]
           if(hits(o,x+u*a,z+v*a,r))return o
@@ -1104,11 +1106,28 @@ export class Traffic {
           }
         }
       }
+      // A merge arm already queues in one lane. A reserved junction
+      // approach has its own stop line and must not yield a second time.
+      const approach=c.lane.road.oneway&&!c.lane.merge&&c.lane.next.length>1&&
+        c.lane.len-c.at<28&&!narrowJunction(c.lane.b)
+      const stop=c.lane.len-c.at-9-over
       const n=grid.query(cx-42,cz-42,cx+42,cz+42,near)
       for(let k=0;k<n;k++){
         const o=cars[near[k]]
         const dx=o.x-cx,dz=o.z-cz
         if(o===c||Math.abs(dx)>42||Math.abs(dz)>42)continue
+        // On a multilane approach, a neighbouring driver can turn across
+        // our path before their tail ever enters the following corridor.
+        if(approach&&stop>=0&&stop<gap){
+          const shared=o.lane===c.lane&&o.at>c.at&&dot(c.exit,o.exit)<=.75
+          const leaving=o.at<7+overhang(o)&&c.lane.next.includes(o.lane)&&
+            (dot(c.exit,o.lane)<=.75||dot(c.lane,c.exit)<=.75)
+          // Short connectors can form a cycle of yields. Release the same
+          // single driver as for other courtesy waits, keeping body checks.
+          if((shared||leaving)&&!waitsOn(c,o)){
+            gap=stop;lead=0;waiting=o;courtesy=true
+          }
+        }
         const cosine=dot(c,o)
         if(cosine>.72){
           const rear=-anchors(o)[0]
