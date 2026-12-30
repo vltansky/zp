@@ -124,6 +124,45 @@ test('browser events omit private values and respect storage, privacy and offlin
   assert.ok(!bodies.join('').includes('private-text'))
 })
 
+test('PostHog keeps sanitized first-touch attribution for the tab and only the play funnel',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const store=new Map<string,string>()
+  const storage={getItem:(key:string)=>store.get(key),setItem:(key:string,value:string)=>store.set(key,value)}
+  function visit(referrer:string,search='',sessionStorage:unknown=storage){
+    const events:string[]=[]
+    const location=new URL('https://vltansky.com/zp/'+search)
+    const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage,
+      document:Object.assign(new EventTarget(),{referrer,querySelector:()=>null}),URL,URLSearchParams,crypto,performance,
+      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    location.search='?utm_source=changed'
+    t.frame(.1,true,1,'walk')
+    t.flush()
+    t.ready()
+    assert.doesNotMatch(events.join('')+[...store.values()].join(''),/secret|changed/)
+    const sent=events.map(body=>JSON.parse(body))
+    assert.deepEqual(sent.map(e=>e.event),['zp_open','zp_started','zp_play','zp_ready'])
+    const fields=sent.map(e=>Object.fromEntries(Object.entries(e.properties).filter(([k])=>/^(referrer|referring_domain|utm_)/.test(k))))
+    assert.deepEqual(fields,[fields[0],fields[0],fields[0],{}])
+    return fields[0]
+  }
+  const tagged=visit('https://user:secret@News.example/story?token=secret#secret',
+    '?utm_source=mail&utm_medium=email&utm_campaign=summer+trip&utm_content=photo&utm_term=map&utm_id=secret&key=secret')
+  assert.deepEqual(tagged,{referrer:'https://news.example/story',referring_domain:'news.example',
+    utm_source:'mail',utm_medium:'email',utm_campaign:'summer trip',utm_content:'photo',utm_term:'map'})
+  const direct={referrer:'direct',referring_domain:'direct'}
+  assert.deepEqual(visit('','?telemetry=probe'),direct)
+  assert.deepEqual(visit('https://vltansky.com/zp/','?utm_source=other'),tagged)
+  store.clear()
+  assert.deepEqual(visit(''),direct)
+  assert.deepEqual(visit('https://other.example/'),direct)
+  const blocked={getItem(){throw Error()},setItem(){throw Error()}}
+  assert.deepEqual(visit('invalid','?utm_source=link',blocked),{...direct,utm_source:'link'})
+  assert.deepEqual(visit('data:text/plain,secret','',blocked),direct)
+})
+
 test('a check that passes for a person is still labelled as automation on the live site',async()=>{
   const {runInNewContext}=await import('node:vm')
   const {stripTypeScriptTypes}=await import('node:module')
