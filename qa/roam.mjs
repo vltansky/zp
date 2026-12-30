@@ -7,33 +7,11 @@
 // a gate, a doorway or a cliff on a mapped line can be right.
 //   node qa/roam.mjs [out.json] [--parts drive,walk,wild,land,under] [--shares N]
 import {writeFile} from 'node:fs/promises'
-import {availableParallelism} from 'node:os'
-import {isMainThread,parentPort,Worker,workerData} from 'node:worker_threads'
-import {fileURLToPath} from 'node:url'
+import {isMainThread,parentPort,workerData} from 'node:worker_threads'
+import {defaultWorkers,loadHeadless,runWorkers} from './headlessDom.mjs'
 
 if(!isMainThread){
-  await import('./fastMath.mjs')
-  const {sourceHooks}=await import('./sourceHooks.mjs')
-  // Street/foliage modules create dummy procedural textures at import time.
-  // Nothing is rendered during roam, so a minimal headless DOM/canvas stub suffices.
-  const noop=()=>{}
-  const ctx=new Proxy({
-    measureText:t=>({width:String(t).length*8}),
-    getImageData:(_,__,w,h)=>({data:new Uint8ClampedArray((w||1)*(h||1)*4)}),
-    createImageData:(w,h)=>({data:new Uint8ClampedArray((w||1)*(h||1)*4)}),
-    createLinearGradient:()=>({addColorStop:noop}),
-    createRadialGradient:()=>({addColorStop:noop}),
-    createPattern:()=>({}),
-  },{get:(t,k)=>k in t?t[k]:noop})
-  const el=()=>({width:1,height:1,style:{},getContext:()=>ctx,toDataURL:()=>'',addEventListener:noop,removeEventListener:noop,setAttribute:noop})
-  globalThis.document={createElement:el,createElementNS:el}
-  globalThis.Image=class{width=1;height=1;naturalWidth=1;naturalHeight=1;complete=true;addEventListener=noop;removeEventListener=noop;decode(){return Promise.resolve()}set src(_){}}
-  globalThis.window=globalThis
-  sourceHooks()
-  const warn=console.warn
-  console.warn=(...a)=>{if(String(a[0]).startsWith('Decoding scans on the main thread'))return;warn(...a)}
-  const {roam}=await import('./roamPilot.ts')
-  console.warn=warn
+  const {roam}=await loadHeadless(()=>import('./roamPilot.ts'))
   const {share,shares,parts,city}=workerData
   const result=await roam(JSON.parse(city),share,shares,parts)
   parentPort.postMessage({...result,errors:[]})
@@ -43,17 +21,10 @@ if(!isMainThread){
   const option=name=>{const i=args.indexOf('--'+name);return i<0?undefined:args[i+1]}
   const out=args[0]?.startsWith('--')?undefined:args[0]
   const parts=(option('parts')??'drive,walk,wild,land,under').split(',')
-  const shares=Number(option('shares')??Math.min(8,Math.max(4,availableParallelism()-2)))
+  const shares=Number(option('shares')??defaultWorkers())
   const city=cityJson()
   const started=performance.now()
-  const self=fileURLToPath(import.meta.url)
-  const results=await Promise.all(Array.from({length:shares},(_,share)=>new Promise((resolve,reject)=>{
-    const w=new Worker(self,{workerData:{share,shares,parts,city}})
-    let done=false
-    w.once('message',msg=>{done=true;w.terminate();resolve(msg)})
-    w.once('error',reject)
-    w.once('exit',code=>{if(!done)reject(Error(`roam worker ${share} exited with code ${code}`))})
-  })))
+  const results=await runWorkers(import.meta.url,Array.from({length:shares},(_,share)=>({share,shares,parts,city})))
   const faults=results.flatMap(r=>r.faults),errors=results.flatMap(r=>r.errors)
   const metres=results.reduce((m,r)=>({drive:m.drive+r.metres.drive,walk:m.walk+r.metres.walk}),{drive:0,walk:0})
   const tally={}

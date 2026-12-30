@@ -6,6 +6,7 @@ import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {createRequire,registerHooks,stripTypeScriptTypes} from 'node:module'
 import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {threadId} from 'node:worker_threads'
 
 const root=new URL('../',import.meta.url),rootPath=fileURLToPath(root)
 const scheme='zp-source:',snippets=new Map()
@@ -28,8 +29,10 @@ function compile(url,text){
   code??=esbuild.transformSync(text,{loader:'ts',format:'esm',target:'esnext',sourcefile:url,
     tsconfigRaw:{compilerOptions:{target:'es2022',useDefineForClassFields:true}}}).code
   mkdirSync(cache,{recursive:true})
-  writeFileSync(file+'.'+process.pid,code)
-  renameSync(file+'.'+process.pid,file)
+  // Include threadId so parallel worker_threads in one process never race on the same temp file.
+  const tmp=file+'.'+process.pid+'.'+threadId
+  writeFileSync(tmp,code)
+  renameSync(tmp,file)
   return code
 }
 

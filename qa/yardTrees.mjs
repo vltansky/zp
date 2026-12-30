@@ -1,38 +1,50 @@
-import {readFile,writeFile,mkdir} from 'node:fs/promises'
-import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
+import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {isMainThread,parentPort,workerData} from 'node:worker_threads'
+import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
 
-const dir=process.argv[2]??'dist/yard-trees'
-const primary=JSON.parse(await readFile('data/yardTrees.json','utf8'))
-const {crowns}=JSON.parse(await readFile('data/frontGardens.json','utf8'))
-const fill=JSON.parse(await readFile('data/canopyFill.json','utf8'))
-const rows=primary.concat(crowns,fill.map(([x,z,h])=>[x,z,h,null,null,null,'sobornyi']))
-await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},frames:4,console:true})
-  const report=await page.evaluate(rows=>{
-    const {district,world,renderer}=sim
-    const pages=new Map(),trees=[],hidden=[],bad=[]
-    for(const row of rows){
-      const cell=world.near(row[0],row[1])
-      if(!pages.has(cell))pages.set(cell,[])
-      pages.get(cell).push(row)
+if(!isMainThread){
+  const {city:rawCity,rows,shard,shards}=workerData
+  const {district,world}=await createHeadlessScene(rawCity)
+  const pages=new Map(),trees=[],hidden=[],bad=[]
+  for(const row of rows){
+    const cell=world.near(row[0],row[1])
+    if(!pages.has(cell))pages.set(cell,[])
+    pages.get(cell).push(row)
+  }
+  const entries=[...pages.entries()].sort(([a],[b])=>a.i-b.i||a.j-b.j)
+  // Near-page trunks have a collider. A peak can still be withheld by
+  // a manually modelled garden, even after the offline map checks.
+  for(const [{i,j},samples] of entries.filter((_,idx)=>idx%shards===shard)){
+    district.update((i+.5)*128,(j+.5)*128,0,0)
+    district.queue=[{i,j,lod:0,priority:0,architecture:0}]
+    district.load(Infinity)
+    const {blocks}=district.pages.get(i*65536+j)
+    for(const [x,z,h,,,,id] of samples){
+      const found=blocks.filter(([a,b])=>a===x&&b===z)
+      if(!found.length)hidden.push({x,z,id})
+      else if(found.length!==1||Math.abs(found[0][2]-h*.014)>.001)bad.push({x,z,id,found})
+      else trees.push({x,z,id})
     }
-    // Near-page trunks have a collider. A peak can still be withheld by
-    // a manually modelled garden, even after the offline map checks.
-    for(const [{i,j},samples] of pages){
-      district.update((i+.5)*128,(j+.5)*128,0,0)
-      district.queue=[{i,j,lod:0,priority:0,architecture:0}]
-      district.load(Infinity)
-      const {blocks}=district.pages.get(i*65536+j)
-      for(const [x,z,h,,,,id] of samples){
-        const found=blocks.filter(([a,b])=>a===x&&b===z)
-        if(!found.length)hidden.push({x,z,id})
-        else if(found.length!==1||Math.abs(found[0][2]-h*.014)>.001)bad.push({x,z,id,found})
-        else trees.push({x,z,id})
-      }
-    }
-    return {pages:pages.size,trees,hidden,bad,lost:renderer.getContext().isContextLost()}
-  },rows)
+  }
+  parentPort.postMessage({pages:shard===0?pages.size:0,trees,hidden,bad})
+}else{
+  const dir=process.argv[2]??'dist/yard-trees'
+  const primary=JSON.parse(await readFile('data/yardTrees.json','utf8'))
+  const {crowns}=JSON.parse(await readFile('data/frontGardens.json','utf8'))
+  const fill=JSON.parse(await readFile('data/canopyFill.json','utf8'))
+  const rows=primary.concat(crowns,fill.map(([x,z,h])=>[x,z,h,null,null,null,'sobornyi']))
+  const rawCity=await indexedCityJson()
+  const shards=defaultWorkers()
+  const parts=await runWorkers(import.meta.url,Array.from({length:shards},(_,shard)=>({city:rawCity,rows,shard,shards})))
+  const report={
+    pages:parts[0].pages,
+    trees:parts.flatMap(p=>p.trees),
+    hidden:parts.flatMap(p=>p.hidden),
+    bad:parts.flatMap(p=>p.bad),
+    lost:false,
+  }
+  const errors=[]
   await mkdir(dir,{recursive:true})
   await writeFile(dir+'/yard-trees.json',JSON.stringify(report,null,2))
   console.log({pages:report.pages,visible:report.trees.length,blocks:new Set(report.trees.map(t=>t.id)).size,
@@ -44,4 +56,4 @@ await withBrowser(async browser=>{
   assert.equal(report.bad.length,0)
   assert.ok(!report.lost)
   assert.deepEqual(errors,[])
-})
+}

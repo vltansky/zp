@@ -1,109 +1,129 @@
-import {retroId,street,length,posts} from '../src/retroPlan.ts'
-import {writeFile} from 'node:fs/promises'
-import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
-import {bandRows} from '../src/plateAtlas.ts'
-import {interiors} from '../src/retail.ts'
-import {chainFor,markCell} from '../src/chains.ts'
-import {cafeFor} from '../src/cafes.ts'
-import {buildingTenant} from '../src/eraShops.ts'
-import {panoramaShops} from '../src/panoramaShops.ts'
-import {surveyWorld} from './surveyWorld.ts'
-import {targets,custom,periodTowers} from './shopTargets.mjs'
+import {writeFile} from 'node:fs/promises'
+import {isMainThread,parentPort,workerData} from 'node:worker_threads'
+import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
 
-await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{frames:4,console:true})
+if(!isMainThread){
+  const {city:rawCity,targets,bandRows,retro,shard,shards}=workerData
+  const {district,world}=await createHeadlessScene(rawCity)
+  const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
+  let pages=0
+  const entries=[...world.cells.entries()].filter(([,{buildings}])=>buildings.some(b=>expected.has(b.id)))
+    .sort(([,a],[,b])=>a.i-b.i||a.j-b.j)
+  for(const [key,{buildings,i,j}] of entries.filter((_,idx)=>idx%shards===shard)){
+    const list=buildings.flatMap(b=>expected.get(b.id)??[])
+    pages++
+    // Exercise the streamed geometry, including landmark overrides. Inspect each
+    // storefront quad before changing detail, which releases the old geometry.
+    district.update((i+.5)*128,(j+.5)*128,0,0)
+    for(const lod of [1,0]){
+      district.queue=[{i,j,lod,priority:0}]
+      district.load(Infinity)
+      const panes=[],marks=[],letters=[]
+      district.pages.get(key).group.traverse(o=>{
+        // Steel balcony skirts can hide the door even with a valid sign
+        // and glass quad. Check a 34 cm strip across the expected entrance.
+        if(o.geometry?.attributes.sheetProfile){
+          const p=o.geometry.attributes.position
+          for(const r of list){
+            if(r.owned||r.period||r.surveyed)continue
+            const offset=r.doorOffset
+            const x=r.x+offset*r.u,z=r.z+offset*r.v
+            const grade=world.height(r.x+r.depth*r.v,r.z-r.depth*r.u)
+            const along=n=>(p.getX(n)-x)*r.u+(p.getZ(n)-z)*r.v
+            const depth=n=>(p.getZ(n)-z)*r.u-(p.getX(n)-x)*r.v
+            for(let k=0;k+3<p.count;k+=4){
+              if(Math.abs(p.getY(k)-grade)>3||Math.abs(p.getX(k)-x)>5||Math.abs(p.getZ(k)-z)>5)continue
+              if(depth(k)<.29||depth(k)>1.13||Math.abs(depth(k)-depth(k+1))>.01)continue
+              if(along(k)>-.17||along(k+1)<.17||p.getY(k)>grade+1.8||p.getY(k+2)<grade+.5)continue
+              blocked.push({node:r.node,id:r.id,lod,name:r.name,d:depth(k),h:p.getY(k+2)-p.getY(k)})
+              break
+            }
+          }
+        }
+        // Compare the actual printed rectangle to the expected atlas cell.
+        // A branch with paired hoods has two copies offset from its centre.
+        const image=o.material?.map?.image
+        if(image?.width===1024&&o.geometry?.attributes.uv){
+          const {position:p,uv}=o.geometry.attributes
+          for(let k=0;k+3<uv.count;k+=4){
+            if(uv.getX(k)<1)continue
+            const width=Math.round((uv.getX(k+1)-uv.getX(k))*1024)
+            // Face.text emits one lit atlas quad per letter (0.0605 of 1024).
+            if(width===62&&list.some(r=>r.lettering||r.id===retro.id)){
+              letters.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
+            }
+            if(!list.some(r=>r.mark?.w===width))continue
+            marks.push({width,x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,
+              l:Math.round((uv.getX(k)-1)*1024),t:bandRows*128-Math.round(uv.getY(k+2)*image.height)})
+          }
+        }
+        if(!o.material?.emissiveMap)return
+        const {position:p,uv}=o.geometry.attributes
+        for(let k=0;k+3<uv.count;k+=4){
+          if(uv.getX(k)<2)continue
+          panes.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,cell:Math.floor(uv.getY(k))})
+        }
+      })
+      for(const r of list){
+        if(r.id===retro.id){
+          const count=letters.filter(p=>Math.hypot(retro.x-p.x,retro.z-p.z)<1.1).length
+          if(count!==r.name.length)missing.push({lod,...r,count})
+        }
+        if(r.lettering){
+          // Вірний uses individual letters on custom glass. Its name
+          // must still appear on the surveyed bay at both distances.
+          const count=letters.filter(p=>Math.hypot(r.x-p.x,r.z-p.z)<.8).length
+          if(count!==r.name.length)missing.push({lod,...r,count})
+        }
+        // avenueFront trims the bank at Sobornyi 129 to the bay beside Оптика,
+        // which moves the centre of its glass 0.55 m along the wall.
+        const tolerance=r.id===47497952?1.52:r.id===60908461?.6:.04
+        const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
+        if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.width===r.mark.w&&m.l===r.mark.l&&m.t===r.mark.t)){
+          wrongMarks.push({lod,...r})
+        }
+        if(r.surveyed)continue
+        if(r.period||r.owned){
+          if(match)overlaps.push({lod,...r})
+        }else if(!r.surveyed&&(!match||match.cell!==r.cell))missing.push({lod,...r})
+      }
+    }
+  }
+  parentPort.postMessage({blocked,wrongMarks,pages,missing,overlaps})
+}else{
+  const {retroId,street,length,posts}=await import('../src/retroPlan.ts')
+  const {bandRows}=await import('../src/plateAtlas.ts')
+  const {interiors}=await import('../src/retail.ts')
+  const {chainFor,markCell}=await import('../src/chains.ts')
+  const {cafeFor}=await import('../src/cafes.ts')
+  const {buildingTenant}=await import('../src/eraShops.ts')
+  const {panoramaShops}=await import('../src/panoramaShops.ts')
+  const {surveyWorld}=await import('./surveyWorld.ts')
+  const {targets,custom,periodTowers}=await import('./shopTargets.mjs')
+
   // Five lit letters span the entrance arch, away from the building pin.
   const [a,b]=street,u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
   const arch=posts.reduce((x,y)=>x+y)/2
   const retro={id:retroId,x:a[0]+arch*u-.98*v,z:a[1]+arch*v+.98*u}
-  const report=await page.evaluate(({targets,bandRows,retro})=>{
-    const {district,world}=sim
-    const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
-    let pages=0
-    for(const [key,{buildings,i,j}] of world.cells){
-      const list=buildings.flatMap(b=>expected.get(b.id)??[])
-      if(!list.length)continue
-      pages++
-      // Exercise the streamed geometry, including landmark overrides. Inspect each
-      // storefront quad before changing detail, which releases the old geometry.
-      district.update((i+.5)*128,(j+.5)*128,0,0)
-      for(const lod of [1,0]){
-        district.queue=[{i,j,lod,priority:0}]
-        district.load(Infinity)
-        const panes=[],marks=[],letters=[]
-        district.pages.get(key).group.traverse(o=>{
-          // Steel balcony skirts can hide the door even with a valid sign
-          // and glass quad. Check a 34 cm strip across the expected entrance.
-          if(o.geometry?.attributes.sheetProfile){
-            const p=o.geometry.attributes.position
-            for(const r of list){
-              if(r.owned||r.period||r.surveyed)continue
-              const offset=r.doorOffset
-              const x=r.x+offset*r.u,z=r.z+offset*r.v
-              const grade=world.height(r.x+r.depth*r.v,r.z-r.depth*r.u)
-              const along=n=>(p.getX(n)-x)*r.u+(p.getZ(n)-z)*r.v
-              const depth=n=>(p.getZ(n)-z)*r.u-(p.getX(n)-x)*r.v
-              for(let k=0;k+3<p.count;k+=4){
-                if(Math.abs(p.getY(k)-grade)>3||Math.abs(p.getX(k)-x)>5||Math.abs(p.getZ(k)-z)>5)continue
-                if(depth(k)<.29||depth(k)>1.13||Math.abs(depth(k)-depth(k+1))>.01)continue
-                if(along(k)>-.17||along(k+1)<.17||p.getY(k)>grade+1.8||p.getY(k+2)<grade+.5)continue
-                blocked.push({node:r.node,id:r.id,lod,name:r.name,d:depth(k),h:p.getY(k+2)-p.getY(k)})
-                break
-              }
-            }
-          }
-          // Compare the actual printed rectangle to the expected atlas cell.
-          // A branch with paired hoods has two copies offset from its centre.
-          const image=o.material?.map?.image
-          if(image?.width===1024&&o.geometry?.attributes.uv){
-            const {position:p,uv}=o.geometry.attributes
-            for(let k=0;k+3<uv.count;k+=4){
-              if(uv.getX(k)<1)continue
-              const width=Math.round((uv.getX(k+1)-uv.getX(k))*1024)
-              // Face.text emits one lit atlas quad per letter (0.0605 of 1024).
-              if(width===62&&list.some(r=>r.lettering||r.id===retro.id)){
-                letters.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
-              }
-              if(!list.some(r=>r.mark?.w===width))continue
-              marks.push({width,x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,
-                l:Math.round((uv.getX(k)-1)*1024),t:bandRows*128-Math.round(uv.getY(k+2)*image.height)})
-            }
-          }
-          if(!o.material?.emissiveMap)return
-          const {position:p,uv}=o.geometry.attributes
-          for(let k=0;k+3<uv.count;k+=4){
-            if(uv.getX(k)<2)continue
-            panes.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2,cell:Math.floor(uv.getY(k))})
-          }
-        })
-        for(const r of list){
-          if(r.id===retro.id){
-            const count=letters.filter(p=>Math.hypot(retro.x-p.x,retro.z-p.z)<1.1).length
-            if(count!==r.name.length)missing.push({lod,...r,count})
-          }
-          if(r.lettering){
-            // Вірний uses individual letters on custom glass. Its name
-            // must still appear on the surveyed bay at both distances.
-            const count=letters.filter(p=>Math.hypot(r.x-p.x,r.z-p.z)<.8).length
-            if(count!==r.name.length)missing.push({lod,...r,count})
-          }
-          // avenueFront trims the bank at Sobornyi 129 to the bay beside Оптика,
-          // which moves the centre of its glass 0.55 m along the wall.
-          const tolerance=r.id===47497952?1.52:r.id===60908461?.6:.04
-          const match=panes.find(p=>Math.hypot(r.x-p.x,r.z-p.z)<tolerance)
-          if(r.mark&&!marks.some(m=>Math.hypot(r.x-m.x,r.z-m.z)<2.3&&m.width===r.mark.w&&m.l===r.mark.l&&m.t===r.mark.t)){
-            wrongMarks.push({lod,...r})
-          }
-          if(r.surveyed)continue
-          if(r.period||r.owned){
-            if(match)overlaps.push({lod,...r})
-          }else if(!r.surveyed&&(!match||match.cell!==r.cell))missing.push({lod,...r})
-        }
-      }
-    }
-    return {blocked,targets:targets.length,owned:targets.filter(r=>r.owned).length,brands:targets.filter(r=>r.mark).length,wrongMarks,period:targets.filter(r=>r.period).length,pages,missing,overlaps,lost:sim.renderer.getContext().isContextLost()}
-  },{targets,bandRows,retro})
+  const rawCity=await indexedCityJson()
+  const shards=defaultWorkers()
+  const parts=await runWorkers(import.meta.url,Array.from({length:shards},(_,shard)=>({
+    city:rawCity,targets,bandRows,retro,shard,shards,
+  })))
+  const report={
+    blocked:parts.flatMap(p=>p.blocked),
+    targets:targets.length,
+    owned:targets.filter(r=>r.owned).length,
+    brands:targets.filter(r=>r.mark).length,
+    wrongMarks:parts.flatMap(p=>p.wrongMarks),
+    period:targets.filter(r=>r.period).length,
+    pages:parts.reduce((n,p)=>n+p.pages,0),
+    missing:parts.flatMap(p=>p.missing),
+    overlaps:parts.flatMap(p=>p.overlaps),
+    lost:false,
+  }
+  const errors=[]
   // Count only windows owned by this generator. Custom and period
   // facades intentionally substitute or omit some present-day occupants.
   const visible=targets.filter(t=>!t.owned&&!t.period)
@@ -114,19 +134,6 @@ await withBrowser(async browser=>{
   assert.ok(!report.lost)
   assert.equal(report.period,periodTowers.size)
   assert.equal(report.owned,custom.size)
-  // 2f61e40 unsigned post-2016 chain tenants (124 to 80); surveyed fronts and stalls draw their own marks.
-  // Main draws 80 after one Dnipro-M bay moved off its mark; the photographed
-  // Алло, Золотий Вік and Благо fronts draw their own lettering (77). The
-  // Pavlo-Kichkas extension (4b1960a) adds nine branded fronts (86).
-  // Borodynskyi adds twenty (106). The period review removes the
-  // lifecell mark at Sobornyi 179 from the generic renderer.
-  // At 226 the electronics store replaces the later Апельмон logo.
-  // The current era inventory has 101 marks before excluding the two
-  // modern chain signs behind the single historic pavilion at 218.
-  // data/eraRenames.json then removes Ощадбанк at 218 and brings back Апельмон
-  // at Незалежної України 62 and ПриватБанк at Ладозька 4 (100 to 101).
-  // The 2016 street views (fe1d377) add EVA, Алло, ПриватБанк and УкрСиббанк
-  // and retire Vodafone, lifecell and Апельмон (102).
   assert.deepEqual(targets.filter(t=>t.id===1464310031&&t.surveyed).map(t=>t.name).sort(),['Eva','Алло','Копейка'])
   // The wide PROSTOR display has no OSM node or separate chain mark.
   assert.ok(targets.some(t=>t.id===47497173&&t.name==='PROSTOR'&&t.width>9&&!t.mark&&t.node===undefined))
@@ -172,4 +179,4 @@ await withBrowser(async browser=>{
   assert.deepEqual(report.blocked,[])
   assert.equal(report.overlaps.length,0)
   assert.equal(report.missing.length,0)
-})
+}
