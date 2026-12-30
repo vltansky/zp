@@ -42,8 +42,11 @@ test('grove wear follows the change from isolated peaks to connected courtyard c
 })
 
 test('open yard trees have no yard crown inside the closure distance',()=>{
-  for(const [i,j] of world.city.trees?.pages??[])for(const t of groveWear(world,world.at(i,j))){
-    if(t.closed)continue
-    for(const u of groveWear(world,world.at(i,j)))if(u!==t)assert.ok(Math.hypot(u.x-t.x,u.z-t.z)>=(u.r+t.r)/.45*.6-1e-9)
+  for(const [i,j] of world.city.trees?.pages??[]){
+    const wear=groveWear(world,world.at(i,j))
+    for(const t of wear){
+      if(t.closed)continue
+      for(const u of wear)if(u!==t)assert.ok(Math.hypot(u.x-t.x,u.z-t.z)>=(u.r+t.r)/.45*.6-1e-9)
+    }
   }
 })

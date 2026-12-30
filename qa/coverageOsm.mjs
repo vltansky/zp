@@ -1,6 +1,5 @@
 // Usage: node qa/coverageOsm.mjs <scratch OSM inventory.json> [scratch report.json]
-import {mkdtempSync,readFileSync,rmdirSync,unlinkSync,writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {mkdirSync,readFileSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {build} from 'esbuild'
@@ -27,7 +26,7 @@ function inside(p,ring){
 }
 
 export async function runtime(){
-  const result=await build({absWorkingDir:root,entryPoints:['qa/coverageRuntime.ts'],bundle:true,
+  const result=await build({absWorkingDir:root,entryPoints:['qa/coverageRuntime.ts'],bundle:true,packages:'external',
     platform:'node',format:'esm',write:false,plugins:[inlineWorker],loader:{'.png':'empty','.jpg':'empty','.webp':'empty','.svg':'empty','.glb':'empty'}})
   // Three.js uses canvas for generated textures. Stub only the raster surface
   // here. Geometry and atlas operations are exercised by the real functions.
@@ -39,7 +38,8 @@ export async function runtime(){
   const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
   context=new Proxy({measureText:s=>({width:s.length*7}),createImageData:pixels,getImageData:(_x,_y,w,h)=>pixels(w,h)},
     {get:(obj,k)=>obj[k]??(()=>context)})
-  const dir=mkdtempSync(join(tmpdir(),'zp-coverage-')),file=join(dir,'runtime.mjs')
+  const dir=join(root,'node_modules/.cache'),file=join(dir,`zp-coverage-${process.pid}-${Date.now()}.mjs`)
+  mkdirSync(dir,{recursive:true})
   writeFileSync(file,result.outputFiles[0].contents)
   try{
     const {collect}=await import(pathToFileURL(file))
@@ -47,7 +47,6 @@ export async function runtime(){
   }finally{
     // Keep stack traces readable without leaving a generated bundle behind.
     unlinkSync(file)
-    rmdirSync(dir)
   }
 }
 
