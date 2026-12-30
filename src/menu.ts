@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {savedStart} from './playerProfile.ts'
 import {titleMusic} from './radio.ts'
 import {visiting} from './portal/gates.ts'
@@ -5,7 +6,7 @@ import {visiting} from './portal/gates.ts'
 // Keep the original title available explicitly. Default launches go straight to the street.
 export const menu=document.createElement('dialog')
 menu.id='cityMenu'
-menu.setAttribute('aria-label','Запоріжжя')
+menu.setAttribute('aria-label',tr('Запоріжжя'))
 menu.innerHTML=`
   <div class="menuContent">
     <svg aria-hidden="true" viewBox="0 0 260 155">
@@ -15,13 +16,13 @@ menu.innerHTML=`
         <use href="#zpLetters" fill="#fff7df" stroke="#070f16" stroke-width="9" paint-order="stroke"/>
       </g>
     </svg>
-    <div class="cityTitle" lang="uk">Запоріжжя</div>
+    <div class="cityTitle">${tr('Запоріжжя')}</div>
     <div class="choices" hidden>
-      <button id="playCity" disabled>Грати</button>
-      <button id="cityRequest" class="minor" disabled>Запросити зміни</button>
+      <button id="playCity" disabled>${tr('Грати')}</button>
+      <button id="cityRequest" class="minor" disabled>${tr('Запросити зміни')}</button>
     </div>
   </div>
-  <a id="cityCode" href="https://github.com/vltansky/zp" target="_blank" rel="noopener" title="Код гри на GitHub" aria-label="Код гри на GitHub">
+  <a id="cityCode" href="https://github.com/vltansky/zp" target="_blank" rel="noopener" title="${tr('Код гри на GitHub')}" aria-label="${tr('Код гри на GitHub')}">
     <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
   </a>
   <button id="theme" hidden>

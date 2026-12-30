@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {Vector3,type PerspectiveCamera} from 'three'
 import {clamp} from './geography.ts'
 import type {Atmosphere} from './light.ts'
@@ -24,13 +25,13 @@ export class Photo {
     const panel=document.createElement('section')
     panel.id='photoPanel'
     panel.hidden=true
-    panel.setAttribute('aria-label','Фоторежим')
+    panel.setAttribute('aria-label',tr('Фоторежим'))
     panel.innerHTML=`
-      <output id="albumCount" title="Знахідки у фотоальбомі" hidden></output><label><output id="degrees"></output><input aria-label="Кут огляду" type="range" id="lens" min="8" max="95"></label>
-      <input type="time" id="lightTime" aria-label="Час зйомки">
-      <select id="forecast" aria-label="Погода"></select>
-      <button id="shutter">Зберегти PNG</button>
-      <button id="closePhoto" aria-label="Закрити фоторежим">Вийти</button>`
+      <output id="albumCount" title="${tr('Знахідки у фотоальбомі')}" hidden></output><label><output id="degrees"></output><input aria-label="${tr('Кут огляду')}" type="range" id="lens" min="8" max="95"></label>
+      <input type="time" id="lightTime" aria-label="${tr('Час зйомки')}">
+      <select id="forecast" aria-label="${tr('Погода')}"></select>
+      <button id="shutter">${tr('Зберегти PNG')}</button>
+      <button id="closePhoto" aria-label="${tr('Закрити фоторежим')}">${tr('Вийти')}</button>`
     field('ui').append(panel)
     field('forecast').innerHTML=field('weather').innerHTML
     field('photo').onclick=field('closePhoto').onclick=()=>this.toggle()
@@ -67,7 +68,7 @@ export class Photo {
       field('degrees').textContent=Math.round(camera.fov)+'°'
       field('forecast').value=sky.weather
       field('lightTime').valueAsNumber=Math.round(sky.hour*60)%1440*60000
-      if(!ui.touch)ui.toast('WASD · Потягніть для огляду · Q / E — висота · P — вийти')
+      if(!ui.touch)ui.toast(tr('WASD · Потягніть для огляду · Q / E — висота · P — вийти'))
     }
     if(this.active){
       this.since=0;this.aimed=''
@@ -94,7 +95,7 @@ export class Photo {
     const seen=framed(p.world,{x:c.x,y:c.y,z:c.z,yaw:this.yaw,fov},id=>had.includes(id))
     if(seen&&seen.id===this.aimed){
       telemetry?.used('album',seen.id)
-      this.ui.toast('У фотоальбомі: '+seen.title+' · '+keep(seen.id)+' з '+album.length)
+      this.ui.toast(tr('У фотоальбомі: ')+seen.title+' · '+keep(seen.id)+tr(' з ')+album.length)
       this.aimed='';this.count()
     }else this.aimed=seen?.id??''
   }
@@ -130,7 +131,7 @@ export class Photo {
     if(!this.pending)return
     this.pending=false
     canvas.toBlob(blob=>{
-      if(!blob){telemetry?.fault('photo');this.ui.toast('Не вдалося зберегти кадр');return}
+      if(!blob){telemetry?.fault('photo');this.ui.toast(tr('Не вдалося зберегти кадр'));return}
       const link=document.createElement('a')
       link.href=URL.createObjectURL(blob)
       link.download='Zaporizhzhia-'+Date.now()+'.png'

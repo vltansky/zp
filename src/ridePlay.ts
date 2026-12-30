@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Controls} from './control.ts'
 import type {PeerCraft} from './craft.ts'
 import {aboard,follow,kindOf,nearestLift,places,type Rider,type RideKind,type Seat} from './sharedRide.ts'
@@ -7,7 +8,7 @@ import {telemetry} from './telemetry.ts'
 // The player's side of riding together: the offer to get in, the seat, the
 // way out and taking over from a driver who has gone. The rules are in
 // sharedRide.ts, the vehicles move through Player.carry and craft.carry.
-const where:Record<RideKind,string>={car:'авто',boat:'човен',heli:'гелікоптер'}
+const where:Record<RideKind,string>={car:tr('авто'),boat:tr('човен'),heli:tr('гелікоптер')}
 const el=(id:string)=>document.getElementById(id)!
 
 export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>string,
@@ -58,7 +59,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     const lift=offer()
     if(!lift)return false
     const pose=bodies.get(lift.name)!
-    if(!lift.place){ui.toast('Усі місця зайняті');return true}
+    if(!lift.place){ui.toast(tr('Усі місця зайняті'));return true}
     if(lift.kind==='car'){own=p.model;p.board(pose.model);p.x=pose.x;p.y=pose.y;p.z=pose.z;p.yaw=pose.yaw}
     else{
       const {kind}=lift,{index}=pose.hull!,{x,y,z,yaw}=pose
@@ -70,7 +71,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     p.ride={step,end}
     telemetry?.used('ride','with-'+lift.kind)
     ui.release();ui.mode()
-    ui.toast('Ви пасажир · за кермом '+lift.name+(ui.touch?'':lift.kind==='car'?'. Вийти — F':'. Вийти — E'),3600)
+    ui.toast(tr('Ви пасажир · за кермом ')+lift.name+(ui.touch?'':lift.kind==='car'?tr('. Вийти — F'):tr('. Вийти — E')),3600)
     return true
   }
   // Leaves the seat. `anyway` is for a wish that does not need the ground.
@@ -85,14 +86,14 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     else{
       const refused=p.craft?.leave(p)
       if(refused){
-        const wings=ui.touch?'':' Або злетіть лелекою: L'
-        ui.toast((refused==='air'?'Зачекайте, поки гелікоптер сяде.':refused==='speed'?'Зачекайте, поки човен зупиниться.':'Зачекайте на причал або вільний берег.')+wings,3600)
+        const wings=ui.touch?'':tr(' Або злетіть лелекою: L')
+        ui.toast((refused==='air'?tr('Зачекайте, поки гелікоптер сяде.'):refused==='speed'?tr('Зачекайте, поки човен зупиниться.'):tr('Зачекайте на причал або вільний берег.'))+wings,3600)
         return true
       }
       done()
     }
     ui.release();ui.mode()
-    if(!anyway)ui.toast('Ви вийшли')
+    if(!anyway)ui.toast(tr('Ви вийшли'))
     return true
   }
   function take(why:string){
@@ -105,14 +106,14 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(kind!=='car')p.craft?.take()
     else{p.speed=speed;wheel()}
     ui.release();ui.mode()
-    ui.toast(why+' Тепер керуєте ви'+(kind==='car'?'':': '+where[kind]),5000)
+    ui.toast(why+tr(' Тепер керуєте ви')+(kind==='car'?'':': '+where[kind]),5000)
   }
   // Greets and misses the passengers of a driver.
   function greet(){
     const now=new Map<string,number>()
     if(!seat&&(p.drive||p.craft?.active))for(const {name,place} of aboard(bodies,self()))now.set(name,place)
-    for(const name of now.keys())if(!company.has(name))ui.toast('З вами їде '+name,3200)
-    for(const name of company.keys())if(!now.has(name)&&p.drive)ui.toast(name+' вже не з вами',2400)
+    for(const name of now.keys())if(!company.has(name))ui.toast(tr('З вами їде ')+name,3200)
+    for(const name of company.keys())if(!now.has(name)&&p.drive)ui.toast(name+tr(' вже не з вами'),2400)
     company=now
   }
   return {
@@ -121,7 +122,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     get seat(){return seat},
     get prompt(){
       const lift=offer()
-      return lift&&{kind:lift.kind,label:(lift.place?'Сісти до: ':'Місць немає: ')+lift.name}
+      return lift&&{kind:lift.kind,label:(lift.place?tr('Сісти до: '):tr('Місць немає: '))+lift.name}
     },
     get offered(){return offer()?.kind},
     board,leave,
@@ -140,12 +141,12 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
       if(pose.model>=0&&pose.model!==p.model){p.model=pose.model;wheel()}
     },
     // The connection is closing: nobody will move this vehicle any more.
-    lost(){take('Зв’язок зник.');company=new Map();count=0},
+    lost(){take(tr('Зв’язок зник.'));company=new Map();count=0},
     frame(dt:number,now:number){
       if(seat){
         const name=seat.name,next=follow(seat,bodies,before,now)
-        if(next==='take')take('Водій залишив вас.')
-        else if(next==='move'){ui.toast('Місце вже зайняте');leave();if(seat)seat.place=places[seat.kind]+1}
+        if(next==='take')take(tr('Водій залишив вас.'))
+        else if(next==='move'){ui.toast(tr('Місце вже зайняте'));leave();if(seat)seat.place=places[seat.kind]+1}
         else if(seat.name!==name){still();const pose=bodies.get(seat.name);if(pose&&kindOf(pose)===seat.kind)from=pose}
         // The city stops behind a menu or a photo, the driver does not.
         else if(ui.paused||ui.photo.active)step(dt)

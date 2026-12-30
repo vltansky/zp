@@ -1,17 +1,18 @@
+import {tr} from './i18n.ts'
 // The key line at the bottom of the desktop screen, and the names of the
 // round buttons on a phone. Both follow what the player is doing right now.
 export type HintMode='foot'|'car'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
-  foot:[['W A S D','Рух'],['Пробіл','Стрибок'],['F','Авто'],['V','Транспорт']],
-  car:[['W S','Газ · гальмо'],['A D','Кермо'],['Z','Салон'],['G','Сигнал'],['Пробіл','Ручник'],['J','Перегони'],['F','Вийти'],['V','Транспорт']],
-  swim:[['W A S D','Плисти'],['E','На берег']],
-  passenger:[['F','Вийти'],['Миша','Огляд']],
-  guest:[['E','Вийти'],['Миша','Огляд']]
+  foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['V',tr('Транспорт')]],
+  car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['Z',tr('Салон')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
+  swim:[['W A S D',tr('Плисти')],['E',tr('На берег')]],
+  passenger:[['F',tr('Вийти')],[tr('Миша'),tr('Огляд')]],
+  guest:[['E',tr('Вийти')],[tr('Миша'),tr('Огляд')]]
 }
-const shift:Partial<Record<HintMode,Row>>={car:['Shift','Нітро'],foot:['Shift','Біг'],swim:['Shift','Кроль']}
-const shortcuts:Row[]=[['T','Чат'],['Tab','Гравці (тримати)'],['M','Мапа'],['K','Усі клавіші']]
-const prompts={rear:['Q','Вид назад'],recover:['X','На дорогу']} satisfies Record<string,Row>
+const shift:Partial<Record<HintMode,Row>>={car:['Shift',tr('Нітро')],foot:['Shift',tr('Біг')],swim:['Shift',tr('Кроль')]}
+const shortcuts:Row[]=[['T',tr('Чат')],['Tab',tr('Гравці (тримати)')],['M',tr('Мапа')],['K',tr('Усі клавіші')]]
+const prompts={rear:['Q',tr('Вид назад')],recover:['X',tr('На дорогу')]} satisfies Record<string,Row>
 type Prompt=keyof typeof prompts
 export function drivingPrompt(speed:number,now:number,recoverUntil:number):Prompt|undefined{
   return now<recoverUntil?'recover':speed<-.1?'rear':undefined

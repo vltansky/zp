@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
 import {hits,type Motorist,type Traffic} from './traffic.ts'
 
@@ -184,7 +185,7 @@ export function drivingHud(){
     if(last!==key){
       last=key
       path.setAttribute('d',label?icons[label]:'')
-      panel.setAttribute('aria-label',[label,total,factor].filter(Boolean).join(' · '))
+      panel.setAttribute('aria-label',[label&&tr(label),total,factor].filter(Boolean).join(' · '))
       panel.classList.toggle('record',label==='Новий рекорд')
       panel.classList.toggle('lost',!total)
       points.textContent=total

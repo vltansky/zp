@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {ilyushin} from './labourParkMemory.ts'
 import {panelCentre} from './labourRecreationPlan.ts'
 import {balkaCentre} from './labourParkPlan.ts'
@@ -30,15 +31,15 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
   const side=atlas.map.parentElement!
   const root=document.createElement('div')
   root.id='memoryTools'
-  root.innerHTML=`<style>${memoryStyle}</style><button id="mapMemory">${mic} Додати спогад</button>
+  root.innerHTML=`<style>${memoryStyle}</style><button id="mapMemory">${mic} ${tr('Додати спогад')}</button>
     <div class="memoryPicker" hidden>
-      <button id="memoryBack">‹ До мапи</button>
+      <button id="memoryBack">${tr('‹ До мапи')}</button>
       <span class="memoryPin" aria-hidden="true"></span>
       <div class="memoryBar">
         <div class="memoryJumps"></div>
-        <strong id="memoryHint" role="status">Торкніться місця на мапі</strong>
-        <div><button id="memoryText">Текст</button><button id="memoryVoice">${mic} Записати голос</button></div>
-        <small>Після надсилання спогад буде публічним на GitHub</small>
+        <strong id="memoryHint" role="status">${tr('Торкніться місця на мапі')}</strong>
+        <div><button id="memoryText">${tr('Текст')}</button><button id="memoryVoice">${mic} ${tr('Записати голос')}</button></div>
+        <small>${tr('Після надсилання спогад буде публічним на GitHub')}</small>
       </div>
     </div>`
   side.append(root)
@@ -48,7 +49,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
   let previous:{cx:number,cz:number,zoom:number,satellite:boolean}|undefined
   function move([x,z]:Point){
     atlas.cx=x;atlas.cz=z;atlas.render()
-    hint.textContent='Перетягніть мапу, щоб уточнити місце'
+    hint.textContent=tr('Перетягніть мапу, щоб уточнити місце')
   }
   // Shortcuts use the game's landmarks. A tap or drag can correct their estimated positions.
   const jumps=root.querySelector<HTMLElement>('.memoryJumps')!
@@ -56,7 +57,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
     jumps.replaceChildren()
     const dk=atlas.city.places.find(place=>place.id==='dk')
     if(!dk||Math.abs(atlas.cx-balkaCentre[0])>230||atlas.cz<dk.p[1]-120||atlas.cz>ilyushin.p[1]+120)return
-    const stops:[string,Point][]=[['ДК',dk.p],['Фонтан',balkaCentre],['Кличко',panelCentre],['Іл-18',ilyushin.p]]
+    const stops:[string,Point][]=[[tr('ДК'),dk.p],[tr('Фонтан'),balkaCentre],[tr('Кличко'),panelCentre],[tr('Іл-18'),ilyushin.p]]
     for(const [name,p] of stops){
       const button=document.createElement('button')
       button.textContent=name
@@ -75,7 +76,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
     // An overview has no usable metre scale. Preserve a deliberate close-up.
     if(zoom<.4){atlas.cx=player.x;atlas.cz=player.z;atlas.zoom=2}
     nearby()
-    hint.textContent='Торкніться місця на мапі'
+    hint.textContent=tr('Торкніться місця на мапі')
     atlas.render()
     el('memoryBack').focus({preventScroll:true})
   }
@@ -83,7 +84,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
     if(!previous)return
     ui.memoryTap=undefined
     Object.assign(atlas,previous);previous=undefined
-    document.getElementById('layer')!.textContent=atlas.satellite?'Вулиці':'Супутник'
+    document.getElementById('layer')!.textContent=atlas.satellite?tr('Вулиці'):tr('Супутник')
     places.classList.remove('memory')
     start.hidden=false;picker.hidden=true
     if(places.open){atlas.refreshSize(false);atlas.render();start.focus({preventScroll:true})}
@@ -91,9 +92,9 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
   function note(mode:Mode){
     const {cx:x,cz:z,city}=atlas
     const [l,t,r,b]=city.bounds
-    if(x<l||x>r||z<t||z>b){hint.textContent='Виберіть точку в межах міста';return}
+    if(x<l||x>r||z<t||z>b){hint.textContent=tr('Виберіть точку в межах міста');return}
     const street=player.world.street(x,z,true,true).edge?.r.name
-    const place=spot({x,z,yaw:0,drive:player.drive},undefined,street,'Позначка на мапі')
+    const place=spot({x,z,yaw:0,drive:player.drive},undefined,street,tr('Позначка на мапі'))
     open({place,mode,frame:()=>markedMap(atlas.map)})
   }
   start.onclick=enter

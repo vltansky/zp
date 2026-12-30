@@ -1,5 +1,7 @@
+import {tr} from './i18n.ts'
 import type {Point} from './types.ts'
 
+// The pin travels between players, so its text is the same in every language.
 // The chat relay is room-wide. Only companions at the same table or in
 // the same vehicle offer the pin, and accepting it is always a local choice.
 export function pinMessage(p:Point){
@@ -20,7 +22,7 @@ export function convoy(){
   return {
     altitude(y:number){
       const delta=Math.round(height-y)
-      return Math.abs(delta)<3?' · ≈':(delta>0?' · ↑':' · ↓')+Math.abs(delta)+' м'
+      return Math.abs(delta)<3?' · ≈':(delta>0?' · ↑':' · ↓')+Math.abs(delta)+tr(' м')
     },
     start(id:string,point:Point){
       peer=id;pin=point;next=0

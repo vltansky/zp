@@ -1,3 +1,4 @@
+import {decimal,tr} from './i18n.ts'
 import {distance,nearest,type World} from './geography.ts'
 import {route} from './games/route.ts'
 import type {Point} from './types.ts'
@@ -37,7 +38,7 @@ export function along(path:readonly Point[],left:number):Point{
 
 export const metres=(m:number)=>{
   const near=m<100?Math.round(m):Math.round(m/10)*10
-  return near<1000?near+' м':(m/1000).toFixed(1).replace('.',',')+' км'
+  return near<1000?near+tr(' м'):decimal((m/1000).toFixed(1))+tr(' км')
 }
 
 // Compare the street on both sides of a corner, not its two edges. A kerb

@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {random} from '../geography.ts'
 import type {Goals,Result} from './types.ts'
 import {clock} from './delivery.ts'
@@ -7,10 +8,10 @@ export interface Dish{name:string;short:string;price:number;time:number;slots:nu
 // Hryvnia prices are estimates for a street kiosk in summer 2016, not a
 // surveyed menu. Preparation times are for the game.
 export const menu:{[k in Food]:Dish}={
-  pie:{name:'Пиріжок',short:'пиріжок',price:7,time:.7,slots:1},
-  kvass:{name:'Квас 0,5 л',short:'квас',price:9,time:2.1,slots:1},
-  coffee:{name:'Кава',short:'кава',price:12,time:3.4,slots:2},
-  shawarma:{name:'Шаурма',short:'шаурма',price:32,time:5.2,slots:2,burns:6.5}
+  pie:{name:tr('Пиріжок'),short:tr('пиріжок'),price:7,time:.7,slots:1},
+  kvass:{name:tr('Квас 0,5 л'),short:tr('квас'),price:9,time:2.1,slots:1},
+  coffee:{name:tr('Кава'),short:tr('кава'),price:12,time:3.4,slots:2},
+  shawarma:{name:tr('Шаурма'),short:tr('шаурма'),price:32,time:5.2,slots:2,burns:6.5}
 }
 export interface Day{
   seed:number
@@ -29,7 +30,7 @@ export const days:readonly Day[]=[
   {seed:5,foods:['pie','kvass','coffee'],guests:10,every:[8.5,6.2],patience:30,most:2,likes:{pie:3,coffee:3,kvass:1},hour:8.5,weather:'Clear',need:7},
   {seed:14,foods:['pie','kvass','coffee','shawarma'],guests:13,every:[7.6,5.6],patience:30,most:2,likes:{shawarma:4,pie:2,kvass:2,coffee:1},hour:13,weather:'Overcast',need:9}
 ]
-export const goals=(d:Day):Goals=>['Обслужити щонайменше '+d.need+' з '+d.guests,'Ніхто не пішов, не дочекавшись',d.foods.includes('shawarma')?'Не спалити шаурму й не затягувати чергу':'Не затягувати чергу']
+export const goals=(d:Day):Goals=>[tr('Обслужити щонайменше ')+d.need+tr(' з ')+d.guests,tr('Ніхто не пішов, не дочекавшись'),d.foods.includes('shawarma')?tr('Не спалити шаурму й не затягувати чергу'):tr('Не затягувати чергу')]
 
 // A line belongs to its speaker. One with a food is only said by somebody who
 // orders it, the first line fits any order. Nobody mentions what the scene
@@ -38,24 +39,24 @@ type Age='young'|'adult'|'old'
 interface Person{name:string;woman:boolean;age:Age;says:[string,Food?][]}
 const she=(name:string,age:Age,...says:[string,Food?][]):Person=>({name,woman:true,age,says}),he=(name:string,age:Age,...says:[string,Food?][]):Person=>({name,woman:false,age,says})
 export const people:readonly Person[]=[
-  he('Студент','young',['Щось таке, щоб до стипендії вистачило.'],['Шаурму, тільки без цибулі.','shawarma']),
-  she('Медсестра','adult',['Я з лікарні, маю п’ять хвилин.'],['Каву, бо ще пів зміни попереду.','coffee']),
-  he('Таксист','adult',['Машину на зупинці лишив, тож хутенько.'],['Квас холодний? Бо в машині як у печі.','kvass']),
-  she('Абітурієнтка','young',['Несу документи до приймальної комісії.']),
-  he('Металург','adult',['Щойно зі зміни на «Запоріжсталі».'],['Квасу. Біля печі сьогодні гаряче.','kvass']),
-  he('Дачник','old',['Їду на дачу, а там магазину немає.'],['Пиріжки в дорогу загорніть.','pie']),
-  she('Бібліотекарка','adult',['Вийшла подихати, у читальні душно.']),
-  he('Рибалка','old',['На Хортиці сьогодні не клює.']),
-  he('Двірник','adult',['Увесь двір обійшов, тепер можна й перепочити.']),
-  she('Бабуся','old',['Порахуйте самі, я окуляри вдома лишила.'],['Пиріжок для онука. Сьогоднішній?','pie']),
-  he('Кур’єр','young',['Ще три адреси, тому поспішаю.'],['Шаурму загорніть, з’їм дорогою.','shawarma']),
-  she('Продавчиня','adult',['Я із сусіднього кіоска, мене підмінили.']),
-  he('Водій тролейбуса','adult',['До рейсу сім хвилин.'],['Каву, і знову за кермо.','coffee']),
-  she('Студентка','young',['Останній іспит здала!']),
-  he('Пенсіонер','old',['З поліклініки йду, тиск міряли.']),
-  she('Пасажирка','adult',['Якщо можна, швидко, бо мій тролейбус іде.']),
-  he('Лікар','adult',['Вискочив між обходами.'],['Каву міцну, якщо можна.','coffee']),
-  she('Молода мама','young',['Малий заснув у бабусі, маю хвилинку.'])
+  he(tr('Студент'),'young',[tr('Щось таке, щоб до стипендії вистачило.')],[tr('Шаурму, тільки без цибулі.'),'shawarma']),
+  she(tr('Медсестра'),'adult',[tr('Я з лікарні, маю п’ять хвилин.')],[tr('Каву, бо ще пів зміни попереду.'),'coffee']),
+  he(tr('Таксист'),'adult',[tr('Машину на зупинці лишив, тож хутенько.')],[tr('Квас холодний? Бо в машині як у печі.'),'kvass']),
+  she(tr('Абітурієнтка'),'young',[tr('Несу документи до приймальної комісії.')]),
+  he(tr('Металург'),'adult',[tr('Щойно зі зміни на «Запоріжсталі».')],[tr('Квасу. Біля печі сьогодні гаряче.'),'kvass']),
+  he(tr('Дачник'),'old',[tr('Їду на дачу, а там магазину немає.')],[tr('Пиріжки в дорогу загорніть.'),'pie']),
+  she(tr('Бібліотекарка'),'adult',[tr('Вийшла подихати, у читальні душно.')]),
+  he(tr('Рибалка'),'old',[tr('На Хортиці сьогодні не клює.')]),
+  he(tr('Двірник'),'adult',[tr('Увесь двір обійшов, тепер можна й перепочити.')]),
+  she(tr('Бабуся'),'old',[tr('Порахуйте самі, я окуляри вдома лишила.')],[tr('Пиріжок для онука. Сьогоднішній?'),'pie']),
+  he(tr('Кур’єр'),'young',[tr('Ще три адреси, тому поспішаю.')],[tr('Шаурму загорніть, з’їм дорогою.'),'shawarma']),
+  she(tr('Продавчиня'),'adult',[tr('Я із сусіднього кіоска, мене підмінили.')]),
+  he(tr('Водій тролейбуса'),'adult',[tr('До рейсу сім хвилин.')],[tr('Каву, і знову за кермо.'),'coffee']),
+  she(tr('Студентка'),'young',[tr('Останній іспит здала!')]),
+  he(tr('Пенсіонер'),'old',[tr('З поліклініки йду, тиск міряли.')]),
+  she(tr('Пасажирка'),'adult',[tr('Якщо можна, швидко, бо мій тролейбус іде.')]),
+  he(tr('Лікар'),'adult',[tr('Вискочив між обходами.')],[tr('Каву міцну, якщо можна.'),'coffee']),
+  she(tr('Молода мама'),'young',[tr('Малий заснув у бабусі, маю хвилинку.')])
 ]
 export interface Guest{id:number;name:string;woman:boolean;age:Age;line:string;order:Food[];got:boolean[];wait:number;patience:number;place:number;look:number}
 export interface Burner{food:Food;t:number;state:'cook'|'ready'|'burnt'}
@@ -181,27 +182,27 @@ export class Kiosk{
   // What the counter should do now, for the strip above it.
   get todo():string{
     const ready=this.queue[this.nextGuest]
-    if(ready)return 'Віддайте замовлення: '+ready.name.toLowerCase()
+    if(ready)return tr('Віддайте замовлення: ')+ready.name.toLowerCase()
     const waiting=this.queue.filter(g=>!!g).sort((a,b)=>b.wait-a.wait)
-    if(!waiting.length)return 'Зараз хтось підійде'
+    if(!waiting.length)return tr('Зараз хтось підійде')
     const stock:Food[]=[...this.tray]
     for(const b of this.burners){
-      if(b.state!=='cook'&&menu[b.food].burns)return b.state==='burnt'?'Приберіть згоріле з гриля':'Зніміть шаурму з гриля'
+      if(b.state!=='cook'&&menu[b.food].burns)return b.state==='burnt'?tr('Приберіть згоріле з гриля'):tr('Зніміть шаурму з гриля')
       stock.push(b.food)
     }
     for(const g of waiting)for(const [i,f] of g.order.entries()){
       if(g.got[i])continue
       const at=stock.indexOf(f)
-      if(at<0)return 'Приготуйте: '+menu[f].short
+      if(at<0)return tr('Приготуйте: ')+menu[f].short
       stock.splice(at,1)
     }
-    return 'Готується, хвилинку'
+    return tr('Готується, хвилинку')
   }
   drop(i:number){this.tray.splice(i,1)}
   private say(e:KioskEvent){this.events.push(e)}
   result():Result{
     const mood=this.served?this.mood/this.served:0,all=this.finished&&this.served>=this.day.need
     return {met:[all,all&&!this.lost,all&&!this.burnt&&mood>=.5],
-      rows:[['Обслужено',this.served+' з '+this.day.guests],['Каса',this.sales+' грн'],['Чайові',this.tips+' грн'],['Спалено',String(this.burnt)],['Час',clock(this.elapsed)]]}
+      rows:[[tr('Обслужено'),this.served+tr(' з ')+this.day.guests],[tr('Каса'),this.sales+tr(' грн')],[tr('Чайові'),this.tips+tr(' грн')],[tr('Спалено'),String(this.burnt)],[tr('Час'),clock(this.elapsed)]]}
   }
 }

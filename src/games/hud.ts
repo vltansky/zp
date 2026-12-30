@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {icon} from '../controlIcons.ts'
 import {clock} from './delivery.ts'
 import type {Hud,Run,TouchKey} from './types.ts'
@@ -9,14 +10,14 @@ const put=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 // only where it differs, so it never competes with the frame.
 export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:()=>void,restart?:()=>void){
   const box=make('section'),top=make('div','top'),line=make('div','line'),time=make('div','clock'),leave=make('button','quit'),meters=make('div','meters')
-  box.id='gameHud';box.setAttribute('aria-label','Завдання')
+  box.id='gameHud';box.setAttribute('aria-label',tr('Завдання'))
   line.setAttribute('role','status');time.setAttribute('role','timer')
-  leave.type='button';leave.innerHTML=icon('star');leave.title='Завдання (J)';leave.setAttribute('aria-label','Меню завдання (J)');leave.onclick=quit
+  leave.type='button';leave.innerHTML=icon('star');leave.title=tr('Завдання (J)');leave.setAttribute('aria-label',tr('Меню завдання (J)'));leave.onclick=quit
   top.append(line,time)
   if(restart){
     const retry=make('button','quit restart')
     retry.type='button';retry.textContent=touch?'↻':'↻  Backspace'
-    retry.title='З початку';retry.setAttribute('aria-label','З початку')
+    retry.title=tr('З початку');retry.setAttribute('aria-label',tr('З початку'))
     retry.onclick=()=>{retry.blur();restart()}
     top.append(retry)
   }

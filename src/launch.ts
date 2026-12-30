@@ -1,3 +1,4 @@
+import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
@@ -17,6 +18,9 @@ import {again,patientFetch} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
 import {visiting} from './portal/gates.ts'
+
+// Only English players download the dictionary. Without it the game still starts, in Ukrainian.
+const words=english?again(()=>import('./en.ts')).then(m=>addWords(m.default)).catch(()=>{}):undefined
 
 const downloadTimeout=30000
 
@@ -117,6 +121,8 @@ async function launch(){
   let scene:Promise<typeof import('./main.ts')>|undefined
   async function loadScene(){
     if(street)deferPaint()
+    // The scene builds its labels while it loads, so its words come first.
+    await words
     const module=await again(()=>import('./main.ts'))
     if(street)await inSlices(paintCity())
     return module
@@ -138,7 +144,7 @@ async function launch(){
     const ground=linked?new GroundQueue('local'):undefined
     try{
       const pack=fetchMap(street,5,40).then(decodeSurvey)
-      const [module,city,local]=await Promise.all([import('./firstDrive.ts'),pack,
+      const [module,city,local]=await Promise.all([words?.then(()=>import('./firstDrive.ts'))??import('./firstDrive.ts'),pack,
         ground?import('./aprilDrive.ts'):undefined])
       progress(50)
       await module.firstDrive(city,input,prepareCity,local&&ground?{...local,ground,walking:!!linked}:undefined)
@@ -203,8 +209,8 @@ function showKeys(){
   const keys=document.createElement('div')
   keys.id='loadKeys'
   const rows=matchMedia('(hover:hover)').matches
-    ?[['W A S D','Їхати'],['Миша','Озиратися'],['F','Вийти з авто'],['M','Мапа']]
-    :[['','Зліва джойстик: газ і кермо'],['','Справа гальмо й огляд']]
+    ?[['W A S D',tr('Їхати')],[tr('Миша'),tr('Озиратися')],['F',tr('Вийти з авто')],['M',tr('Мапа')]]
+    :[['',tr('Зліва джойстик: газ і кермо')],['',tr('Справа гальмо й огляд')]]
   keys.innerHTML=rows.map(([caps,what])=>'<span>'+caps.split(' ').filter(Boolean).map(key=>'<kbd>'+key+'</kbd>').join('')+what+'</span>').join('')
   track.append(keys)
 }
@@ -223,7 +229,7 @@ async function open(){
     // The aerial poster drifts behind the invitation.
     const invite=document.createElement('p')
     invite.id='invite'
-    invite.textContent=matchMedia('(hover:hover)').matches?'Натисніть будь-яку клавішу, щоб поїхати':'Торкніться, щоб поїхати'
+    invite.textContent=matchMedia('(hover:hover)').matches?tr('Натисніть будь-яку клавішу, щоб поїхати'):tr('Торкніться, щоб поїхати')
     document.getElementById('loading')?.append(invite)
     telemetry?.loading('invite',0)
     await gesture()

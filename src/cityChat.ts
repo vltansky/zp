@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Controls} from './control.ts'
 import type {Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
@@ -7,13 +8,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   panel.id='cityChat'
   panel.innerHTML=`
     <div class="cityBar">
-    <button id="chatToggle" class="touch" aria-label="Чат і гравці" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
+    <button id="chatToggle" class="touch" aria-label="${tr('Чат і гравці')}" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
     <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
-    <button id="speak">Чат <kbd>T</kbd></button><button id="silence" aria-label="Сховати чат">Сховати</button>
+    <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
     <button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
-    <form hidden><input id="message" aria-label="Усім" placeholder="Усім" autocomplete="off" dir="auto">
-    <button>Надіслати</button><button type="button" id="cancelChat">Esc</button></form>
+    <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
+    <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
@@ -40,8 +41,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   function open(){
     if(ui.paused||document.querySelector('dialog[open],#loading'))return
     document.body.classList.remove('clean')
-    if(!available){ui.toast('Чат недоступний');return}
-    if(pending){ui.toast('Очікуємо підтвердження');return}
+    if(!available){ui.toast(tr('Чат недоступний'));return}
+    if(pending){ui.toast(tr('Очікуємо підтвердження'));return}
     if(silent)button('silence').click()
     ui.release()
     relock=!!document.pointerLockElement
@@ -66,7 +67,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     silent=!silent
     close(false)
     log.hidden=silent
-    button('silence').textContent=silent?'Показати':'Сховати'
+    button('silence').textContent=silent?tr('Показати'):tr('Сховати')
     for(const key of lines.keys())clearLine(key)
   }
   form.onsubmit=e=>{
@@ -75,14 +76,14 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     const text=input.value.trim()
     if(!text)return close()
     if([...text].length>140||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text)){
-      notice.value='До 140 символів без керівних знаків'
+      notice.value=tr('До 140 символів без керівних знаків')
       return
     }
-    if(!available){notice.value='Немає зв’язку';return}
+    if(!available){notice.value=tr('Немає зв’язку');return}
     // Keep the exact input until the relay confirms the trimmed wire text.
     pending=true
     close(false)
-    notice.value='Надсилання…'
+    notice.value=tr('Надсилання…')
     send(text,uncertain)
     telemetry?.used('chat') // Only that a message was sent, never its text.
   }
@@ -120,12 +121,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     row.dataset.sender=name
     sender.textContent=label
     sender.disabled=self
-    sender.title=self?'Ви':'Вимкнути повідомлення'
+    sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
     sender.onclick=()=>{
       muted.add(name)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
-      ui.toast(name+' · повідомлення вимкнено')
+      ui.toast(name+tr(' · повідомлення вимкнено'))
     }
     const message=document.createElement('bdi')
     message.textContent=text
@@ -147,18 +148,18 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       log.hidden=!online||silent
       available=online
       const status=panel.querySelector<HTMLElement>('#cityStatus')!
-      chatToggle.setAttribute('aria-label','Чат і гравці · '+view.status)
+      chatToggle.setAttribute('aria-label',tr('Чат і гравці · ')+view.status)
       status.dataset.tone=view.tone
       status.querySelector('b')!.textContent=view.status
       status.querySelector('small')!.textContent=view.name
-      status.title=view.name?'Ви: '+view.name:''
+      status.title=view.name?tr('Ви: ')+view.name:''
       button('connection').textContent=view.action
-      button('connection').title=view.action==='У соло'?'Вийти зі спільного міста й грати самому':
-        view.action==='Вийти'?'Завершити гру з другом':'Приєднатися до спільного міста'
+      button('connection').title=view.action===tr('У соло')?tr('Вийти зі спільного міста й грати самому'):
+        view.action===tr('Вийти')?tr('Завершити гру з другом'):tr('Приєднатися до спільного міста')
       button('speak').hidden=button('silence').hidden=!online
       if(!online){
         close(false)
-        if(pending)finish('Доставку не підтверджено',true)
+        if(pending)finish(tr('Доставку не підтверджено'),true)
         for(const name of lines.keys())clearLine(name)
       }
     }}

@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Point} from '../types.ts'
 import {busLine} from '../busNetwork.ts'
@@ -43,8 +44,8 @@ function create(stage:Stage,level:number):Run{
       const ux=p.drive?p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw):0,uz=p.drive?p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw):0
       const before=shift.cargo.condition,crash=placed||!p.drive?0:shift.cargo.ride(vx,vz,ux,uz,dt)
       vx=ux;vz=uz
-      if(crash>4)stage.toast('«Не дрова везете!»')
-      else if(Math.floor(before*5)>Math.floor(shift.cargo.condition*5)&&shift.cargo.condition<.8)stage.toast('«Водію, легше на поворотах!»')
+      if(crash>4)stage.toast(tr('«Не дрова везете!»'))
+      else if(Math.floor(before*5)>Math.floor(shift.cargo.condition*5)&&shift.cargo.condition<.8)stage.toast(tr('«Водію, легше на поворотах!»'))
       const halt=shift.halt!,event=shift.frame(dt,x,z,p.drive?p.speed:9)
       if(p.drive)follow(dt)
       if(event==='served'||event==='done')stage.toast(halt.say)
@@ -57,15 +58,15 @@ function create(stage:Stage,level:number):Run{
         if(since>4){path=route(world,[x,z],shift.halt!.at);since=0}
         stage.guide([x,z],path??[[x,z],shift.halt!.at])
       }
-      if(!warned&&distance([x,z],shift.halt!.at)<reach&&Math.abs(p.speed)>still){warned=true;stage.toast('Зупиніться в колі, двері відчиняться самі')}
+      if(!warned&&distance([x,z],shift.halt!.at)<reach&&Math.abs(p.speed)>still){warned=true;stage.toast(tr('Зупиніться в колі, двері відчиняться самі'))}
       mark.frame(dt,shift.held/shift.stay)
     },
     hud:()=>({left:Math.max(0,shift.left),
-      line:!shift.halt?'Маршрут закінчено':!p.drive?'Поверніться за кермо':shift.held?'Посадка · '+shift.halt.name:(shift.leg+1)+' з '+round.halts.length+' · '+shift.halt.name,
-      meters:[{label:'Спокій у салоні',value:shift.cargo.condition,low:shift.cargo.condition<round.keep},{label:'Пасажири',value:shift.riders/18,text:String(shift.riders)}]}),
+      line:!shift.halt?tr('Маршрут закінчено'):!p.drive?tr('Поверніться за кермо'):shift.held?tr('Посадка · ')+shift.halt.name:(shift.leg+1)+tr(' з ')+round.halts.length+' · '+shift.halt.name,
+      meters:[{label:tr('Спокій у салоні'),value:shift.cargo.condition,low:shift.cargo.condition<round.keep},{label:tr('Пасажири'),value:shift.riders/18,text:String(shift.riders)}]}),
     probe:()=>shift,
     dispose(){mark.dispose();stage.wear(undefined)}
   }
 }
 export const game:Game={goals:l=>goals(shifts[l]),create,
-  help:touch=>(touch?'Джойстик веде маршрутку.':'W A S D ведуть маршрутку, пробіл гальмує ручником.')+' Зупиняйтеся в колі біля зупинки. Гальмуйте короткими натисками: різкі гальма, повороти й удари дратують пасажирів.'}
+  help:touch=>(touch?tr('Джойстик веде маршрутку.'):tr('W A S D ведуть маршрутку, пробіл гальмує ручником.'))+tr(' Зупиняйтеся в колі біля зупинки. Гальмуйте короткими натисками: різкі гальма, повороти й удари дратують пасажирів.')}

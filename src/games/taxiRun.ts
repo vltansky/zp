@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Person} from '../footTraffic.ts'
 import type {Game,Hud,Result,Run,Stage} from './types.ts'
@@ -11,13 +12,13 @@ const key='zp-taxi-best'
 export function best(){
   try{return Math.max(0,Number(localStorage.getItem(key))||0)}catch{return 0}
 }
-const cash=(n:number)=>n+' грн'
+const cash=(n:number)=>n+tr(' грн')
 function receipt(shift:TaxiShift):Result{
   const record=best()
-  const rows:Result['rows']=[['За поїздки',cash(shift.fares)],['Чайові',cash(shift.tips)],['Усього',cash(shift.total)]]
+  const rows:Result['rows']=[[tr('За поїздки'),cash(shift.fares)],[tr('Чайові'),cash(shift.tips)],[tr('Усього'),cash(shift.total)]]
   try{
     if(shift.total>record)localStorage.setItem(key,String(shift.total))
-    rows.push([shift.total>record?'Новий рекорд':'Найкраща зміна',cash(Math.max(record,shift.total))])
+    rows.push([shift.total>record?tr('Новий рекорд'):tr('Найкраща зміна'),cash(Math.max(record,shift.total))])
   }catch{/* Private browsing may disable storage. */}
   return {met:[true,shift.tips>0,shift.total>record],rows}
 }
@@ -51,13 +52,13 @@ function create(stage:Stage):Run{
     captures:false,
     frame(dt){
       const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
-      if(shift.riding&&p.drive&&shift.passenger.ride(vx,vz,ux,uz,dt)>4)stage.toast(shift.call.name+' · Обережніше, будь ласка!')
+      if(shift.riding&&p.drive&&shift.passenger.ride(vx,vz,ux,uz,dt)>4)stage.toast(shift.call.name+tr(' · Обережніше, будь ласка!'))
       vx=ux;vz=uz
       const before=shift.total
       const event=shift.stop(dt,distance([p.x,p.z],shift.target),Math.hypot(p.speed,p.side),p.drive)
       if(shift.done)return receipt(shift)
       if(event){
-        stage.toast(event==='pickup'?shift.call.name+' · '+shift.call.request:'Поїздку завершено · +'+cash(shift.total-before))
+        stage.toast(event==='pickup'?shift.call.name+' · '+shift.call.request:tr('Поїздку завершено · +')+cash(shift.total-before))
         next()
       }
       ticks+=dt;since+=dt
@@ -69,13 +70,13 @@ function create(stage:Stage):Run{
       mark.frame(dt,shift.held/dwell)
     },
     hud():Hud{
-      if(shift.done)return {line:'Зміну завершено',meters:[]}
+      if(shift.done)return {line:tr('Зміну завершено'),meters:[]}
       const {name,pickup,destination}=shift.call
       const action=shift.riding?destination:pickup
       const near=distance([p.x,p.z],shift.target)<=radius
-      const line=!p.drive?'Поверніться в авто':near?(shift.held?'Зачекайте…':'Зупиніться в колі'):(shift.riding?'Висадка':'Посадка')+' · '+action
-      const meters:Hud['meters']=[{label:name,text:cash(shift.fare)},{label:'Зміна',text:cash(shift.total)}]
-      if(shift.riding)meters.push({label:'Чайові',text:'+'+cash(shift.tip),value:shift.passenger.condition,low:shift.passenger.condition<.5})
+      const line=!p.drive?tr('Поверніться в авто'):near?(shift.held?tr('Зачекайте…'):tr('Зупиніться в колі')):(shift.riding?tr('Висадка'):tr('Посадка'))+' · '+action
+      const meters:Hud['meters']=[{label:name,text:cash(shift.fare)},{label:tr('Зміна'),text:cash(shift.total)}]
+      if(shift.riding)meters.push({label:tr('Чайові'),text:'+'+cash(shift.tip),value:shift.passenger.condition,low:shift.passenger.condition<.5})
       return {line:(shift.index+1)+'/'+calls.length+' · '+line,meters}
     },
     probe:()=>shift,
@@ -83,5 +84,5 @@ function create(stage:Stage):Run{
   }
 }
 export const game:Game={create,
-  goals:()=>['Виконайте три замовлення','Гальмуйте плавно й уникайте зіткнень, щоб отримати чайові','Побийте рекорд заробітку за зміну'],
-  help:()=>'Зупиніться в колі на секунду для посадки й висадки.'}
+  goals:()=>[tr('Виконайте три замовлення'),tr('Гальмуйте плавно й уникайте зіткнень, щоб отримати чайові'),tr('Побийте рекорд заробітку за зміну')],
+  help:()=>tr('Зупиніться в колі на секунду для посадки й висадки.')}

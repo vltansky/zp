@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
 import {myruStart} from './drive.ts'
 import type {World} from '../geography.ts'
@@ -111,7 +112,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   const invitation=document.createElement('button')
   invitation.id='myruStart'
   invitation.hidden=true
-  invitation.textContent='Коло на час · Квартал Миру'+(ui.touch?'':' · Shift + J')
+  invitation.textContent=tr('Коло на час · Квартал Миру')+(ui.touch?'':' · Shift + J')
   invitation.onclick=()=>void open(undefined,true)
   stage.root.append(invitation)
   const mark=giverMark(scene,world,stage.calm,compile)
@@ -125,7 +126,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     for(const g of givers)if(at(g)<earshot(p.drive)&&(!near||at(g)<at(near)))near=g
   }
   ui.talk={
-    get offer(){return near&&!desk?.running?'Поговорити · '+near.who:undefined},
+    get offer(){return near&&!desk?.running?tr('Поговорити · ')+near.who:undefined},
     use(){if(near)void open(near)}
   }
   const open=async(who?:Giver,trial=false)=>{
@@ -138,7 +139,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       else if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
-    catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast('Завдання не завантажилися. Перевірте з’єднання')}
+    catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
   ui.openGames=()=>void open()

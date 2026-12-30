@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import * as T from 'three'
 import {Race,courses,time} from './race.ts'
 import {seat} from './drive.ts'
@@ -102,18 +103,18 @@ function create(stage:Stage,level:number):Run{
         drifts=p.driftExits
         const gain=Math.min(.15,1-p.tank.level)
         p.tank.level+=gain
-        notice=gain>.005?'Дрифт · +'+Math.round(gain*100)+' % нітро':'Дрифт!'
+        notice=gain>.005?tr('Дрифт · +')+Math.round(gain*100)+tr(' % нітро'):tr('Дрифт!')
         until=race.elapsed+1.2
       }
       if(previous!==race.passed){
         target()
         p.tank.level=Math.min(1,p.tank.level+.22)
         if(race.passed%race.perLap===0){
-          notice='Коло '+race.lapTimes.length+' · '+time(race.lapTimes.at(-1)!)
+          notice=tr('Коло ')+race.lapTimes.length+' · '+time(race.lapTimes.at(-1)!)
           until=race.elapsed+2
         }
       }
-      const message=race.elapsed<0?String(Math.ceil(-race.elapsed)):race.elapsed<.85?'РУШ!':race.elapsed<until?notice:''
+      const message=race.elapsed<0?String(Math.ceil(-race.elapsed)):race.elapsed<.85?tr('РУШ!'):race.elapsed<until?notice:''
       if(signal.textContent!==message)signal.textContent=message
       cars.forEach((car,i)=>{
         const d=race.rivals[i],g=race.gates.find(k=>k.distance>d)
@@ -136,10 +137,10 @@ function create(stage:Stage,level:number):Run{
       const g=race.gate??race.gates.at(-1)!,dx=g.x-p.x,dz=g.z-p.z
       const dist=Math.round(Math.hypot(dx,dz)),lap=Math.min(course.laps,1+Math.floor(race.passed/race.perLap))
       const wrong=dist>12&&dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)<0
-      const arrow=wrong?'↶ Поверніться':Math.abs(g.turn)>.5?(g.turn>0?'↱ Праворуч':'↰ Ліворуч'):race.passed===race.gates.length-1?'Фініш':'↑'
-      return {line:arrow+' · '+dist+' м',left:race.limit-Math.max(0,race.elapsed),
-        meters:[{label:'Місце',text:race.place+'/4'},{label:course.laps>1?'Коло '+lap:'Ворота',text:race.passed+'/'+race.gates.length,value:race.progress/race.total},
-          {label:'Час',text:time(Math.max(0,race.elapsed))}]}
+      const arrow=wrong?tr('↶ Поверніться'):Math.abs(g.turn)>.5?(g.turn>0?tr('↱ Праворуч'):tr('↰ Ліворуч')):race.passed===race.gates.length-1?tr('Фініш'):'↑'
+      return {line:arrow+' · '+dist+tr(' м'),left:race.limit-Math.max(0,race.elapsed),
+        meters:[{label:tr('Місце'),text:race.place+'/4'},{label:course.laps>1?tr('Коло ')+lap:tr('Ворота'),text:race.passed+'/'+race.gates.length,value:race.progress/race.total},
+          {label:tr('Час'),text:time(Math.max(0,race.elapsed))}]}
     },
     probe:()=>race,
     dispose(){
@@ -151,5 +152,5 @@ function create(stage:Stage,level:number):Run{
 }
 
 export const game:Game={create,
-  goals:l=>[l===2?'Виграти фінал':'Фінішувати в першій трійці',l===2?'Перемогти за '+time(courses[l].gold+20):'Посісти перше місце','Час до '+time(courses[l].gold)],
-  help:touch=>(touch?'Джойстик і кнопка нітро.':'WASD або стрілки · Shift для нітро · пробіл для ручника.')+' Проїжджайте ворота по черзі. Ворота дають 22 % нітро. У повороті '+(touch?'торкніться «Гальмо» й вирівняйте джойстик':'торкніться ручника, тримайте газ і вирівняйте авто')+'. За дрифт ще 15 %.'}
+  goals:l=>[l===2?tr('Виграти фінал'):tr('Фінішувати в першій трійці'),l===2?tr('Перемогти за ')+time(courses[l].gold+20):tr('Посісти перше місце'),tr('Час до ')+time(courses[l].gold)],
+  help:touch=>(touch?tr('Джойстик і кнопка нітро.'):tr('WASD або стрілки · Shift для нітро · пробіл для ручника.'))+tr(' Проїжджайте ворота по черзі. Ворота дають 22 % нітро. У повороті ')+(touch?tr('торкніться «Гальмо» й вирівняйте джойстик'):tr('торкніться ручника, тримайте газ і вирівняйте авто'))+tr('. За дрифт ще 15 %.')}

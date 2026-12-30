@@ -1,3 +1,4 @@
+import {placeName,tr} from './i18n.ts'
 import {Matrix4,Vector3,type PerspectiveCamera} from 'three'
 import {atlasPois} from './atlasPois.ts'
 import type {World} from './geography.ts'
@@ -37,7 +38,7 @@ export class OverlookPlaces{
   constructor(private dialog:HTMLDialogElement,private world:World,private navigate:(point:Point,place?:Place)=>void){
     this.layer.className='overlook-places'
     this.layer.setAttribute('role','group')
-    this.layer.setAttribute('aria-label','Місця на мапі')
+    this.layer.setAttribute('aria-label',tr('Місця на мапі'))
     this.layer.hidden=true
     this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom')]
     this.hints=world.city.places.map(place=>this.hint(place.id,'place',place.name,place.p,place))
@@ -112,6 +113,7 @@ export class OverlookPlaces{
 
   private hint(id:string,kind:Kind,label:string,point:Point,place?:Place):Hint{
     const [x,z]=point
+    label=placeName(label)
     return {id,kind,label,point,position:new Vector3(x,this.world.height(x,z)+.5,z),place}
   }
 
@@ -121,7 +123,7 @@ export class OverlookPlaces{
     button.type='button'
     button.dataset.place=hint.id
     button.dataset.kind=hint.kind
-    button.title=hint.place?.current??hint.label
+    button.title=placeName(hint.place?.current??hint.label)
     label.textContent=hint.label
     button.append(label)
     button.onpointerdown=e=>{

@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 const icons=new Map([
  ['camera','M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
  ['map','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15'],
@@ -33,8 +34,8 @@ export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" ti
 
 // The opening street and full city share the same two touch controls.
 export function pedals(){
-  return `<button id="FootBrake" aria-label="Гальмо й задній хід"><span>Гальмо</span></button>
-    <button id="Nitro" aria-label="Нітро">${icon('nitro')}<span>Нітро</span></button>`
+  return `<button id="FootBrake" aria-label="${tr('Гальмо й задній хід')}"><span>${tr('Гальмо')}</span></button>
+    <button id="Nitro" aria-label="${tr('Нітро')}">${icon('nitro')}<span>${tr('Нітро')}</span></button>`
 }
 
 // Pointer capture keeps one thumb on the pad. Crossing a gap retains the

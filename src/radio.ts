@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import themeUrl from '../assets/khorta-menu.mp3'
 import type {Player} from './motion.ts'
 import {telemetry} from './telemetry.ts'
@@ -5,8 +6,8 @@ import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuT
 
 // Live broadcasts on the internet. The game's own stations are in radioOwn.ts.
 const stations=[
-  ['Хіт FM · Українські хіти','https://online.hitfm.ua/HitFM_Ukr'],
-  ['KISS FM · Українська музика','https://online.kissfm.ua/KissFM_Ukr'],
+  [tr('Хіт FM · Українські хіти'),'https://online.hitfm.ua/HitFM_Ukr'],
+  [tr('KISS FM · Українська музика'),'https://online.kissfm.ua/KissFM_Ukr'],
   ['Radio ROKS','https://online.radioroks.ua/RadioROKS']
 ] as const
 
@@ -32,7 +33,7 @@ export function titleMusic(menu:HTMLDialogElement){
   const theme=new Audio()
   const show=()=>{
     button.setAttribute('aria-pressed',String(sound.muted))
-    button.title=sound.muted?'Увімкнути звук':'Вимкнути звук'
+    button.title=sound.muted?tr('Увімкнути звук'):tr('Вимкнути звук')
     button.setAttribute('aria-label',button.title)
   }
   const finish=()=>{
@@ -121,7 +122,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  for(const [label,list] of [['Прямий ефір',stations.map(([name],i)=>[name,'live-'+i])],['Станції гри',ownStations.map(s=>[s.name,s.id])]] as const){
+  for(const [label,list] of [[tr('Прямий ефір'),stations.map(([name],i)=>[name,'live-'+i])],[tr('Станції гри'),ownStations.map(s=>[s.name,s.id])]] as const){
     const group=document.createElement('optgroup')
     group.label=label
     for(const [name,id] of list)group.append(new Option(name,id))
@@ -129,15 +130,15 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   }
   const next=document.createElement('button')
   next.id='nextStation'
-  next.innerHTML='Наступна станція <kbd>N</kbd>'
+  next.innerHTML=tr('Наступна станція')+' <kbd>N</kbd>'
   const now=document.createElement('small')
   now.id='radioNow'
   toggle.after(next,now)
   const title=(id:string)=>[...select.options].find(o=>o.value===id)?.text??''
   const own=ownRadio(({kind,station,text})=>{
     if(kind==='track'){
-      now.textContent=station+' · «'+text+'»'
-      if(place!=='parked')notify((place==='transit'?'У водія грає ':'')+station+' · «'+text+'»',3600)
+      now.textContent=station+' · '+tr('«')+text+tr('»')
+      if(place!=='parked')notify((place==='transit'?tr('У водія грає '):'')+station+' · '+tr('«')+text+tr('»'),3600)
     // The host never talks over a message the player needs.
     }else if(place!=='parked'&&!paused&&document.getElementById('toast')!.hidden)notify(station+': '+text,5200)
   },reserved)
@@ -182,8 +183,8 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const tune=(attempt=0,dial=false,id=wanted())=>{
     stop()
     select.disabled=toggle.disabled=next.disabled=!musicOn
-    if(!musicOn){own.close();tuned=now.textContent='';status.textContent='Музику вимкнено в налаштуваннях';return}
-    status.textContent=isOn()?'Вимкнути радіо':'Увімкнути радіо'
+    if(!musicOn){own.close();tuned=now.textContent='';status.textContent=tr('Музику вимкнено в налаштуваннях');return}
+    status.textContent=isOn()?tr('Вимкнути радіо'):tr('Увімкнути радіо')
     if(!enabled||menu.open||intro||!near){silence();return}
     if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
     if(!navigator.onLine){fallBack();return}
@@ -211,7 +212,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       if(error.name!=='NotAllowedError'){failed();return}
       stop()
       enabled=false
-      status.textContent='Увімкнути радіо'
+      status.textContent=tr('Увімкнути радіо')
       window.addEventListener('pointerup',retry,{once:true})
       window.addEventListener('keydown',retry,{once:true})
     })
@@ -221,7 +222,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     telemetry?.fault('radio')
     stop()
     spare=ownStations[0].id
-    notify('Прямий ефір недоступний · грає '+ownStations[0].name,3600)
+    notify(tr('Прямий ефір недоступний · грає ')+ownStations[0].name,3600)
     tune()
   }
   const retry=(event:Event)=>{
@@ -243,7 +244,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     keep()
     telemetry?.used('radio','off')
     tune()
-    notify('Радіо вимкнено')
+    notify(tr('Радіо вимкнено'))
   }
   const step=(includeOff=false)=>{
     if(!musicOn){notify(status.textContent!);return}

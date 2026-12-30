@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
@@ -216,7 +217,7 @@ export class Atlas{
     }
     if(!mini){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
-      for(const [name,px,pz] of [['ХОРТИЦЯ',-2380,2010],['ДНІПРО',-580,2450],['ЗАПОРІЖЖЯ',2740,-810]] as const)g.fillText(name,px,pz)
+      for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       if(k>.29){
@@ -247,7 +248,7 @@ export class Atlas{
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
       g.beginPath();g.arc(0,0,mini?6:7,0,TAU);g.fillStyle=m.kind==='heli'?'#ffd27a':'#8fd8ff';g.fill()
       g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
-      g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?'Г':'Ч',0,3.2)
+      g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?tr('Г'):tr('Ч'),0,3.2)
       g.restore()
     }
     if(mini)this.drawPeople(g,cx,cz,radius,k)

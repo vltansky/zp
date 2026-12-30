@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {device} from './deviceProfile.ts'
 
 export function desktopTip(){
@@ -5,6 +6,6 @@ export function desktopTip(){
   // The loading screen owns the tip so it disappears before the controls appear.
   const tip=document.createElement('p')
   tip.id='desktopTip'
-  tip.textContent='На комп’ютері гра працює плавніше й керувати зручніше.'
+  tip.textContent=tr('На комп’ютері гра працює плавніше й керувати зручніше.')
   document.getElementById('loading')?.append(tip)
 }

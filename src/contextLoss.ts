@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {device,recovering} from './deviceProfile.ts'
 import {menu} from './menu.ts'
 
@@ -23,10 +24,10 @@ export function lostContext(canvas:HTMLCanvasElement){
     if(menu.open)menu.close()
     const note=document.createElement('div')
     note.id='lost';note.setAttribute('role','alert')
-    note.textContent='Браузер зупинив 3D-графіку. '
+    note.textContent=tr('Браузер зупинив 3D-графіку. ')
     const reload=document.createElement('button')
     const lighter=device.mobile&&!recovering
-    reload.textContent=lighter?'Запустити з нижчою якістю':'Перезавантажити'
+    reload.textContent=lighter?tr('Запустити з нижчою якістю'):tr('Перезавантажити')
     reload.onclick=()=>{
       if(!lighter)return location.reload()
       const url=new URL(location.href)

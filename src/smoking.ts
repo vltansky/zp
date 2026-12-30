@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
 
 // One cigarette, as timing only: Three.js, sound and buttons read this state.
@@ -17,13 +18,13 @@ const hump=(t:number,a:number,b:number,c:number,d:number)=>ramp(t,a,b)*(1-ramp(t
 
 // Where nobody smokes, and why, so the button can say it.
 export function noSmoking(p:Pick<Player,'drive'|'trip'|'seat'|'inClub'|'craft'|'swim'>){
-  if(p.swim)return 'У воді не покуриш'
-  if(p.drive)return 'Спершу вийдіть з авто'
-  if(p.trip)return 'У салоні не курять'
-  if(p.craft?.active)return 'Зараз руки зайняті'
-  if(p.seat&&'rig' in p.seat)return 'Спершу злізьте з гойдалки'
-  if(p.seat)return 'Спершу встаньте з-за столика'
-  if(p.inClub)return 'В ігротеці не курять'
+  if(p.swim)return tr('У воді не покуриш')
+  if(p.drive)return tr('Спершу вийдіть з авто')
+  if(p.trip)return tr('У салоні не курять')
+  if(p.craft?.active)return tr('Зараз руки зайняті')
+  if(p.seat&&'rig' in p.seat)return tr('Спершу злізьте з гойдалки')
+  if(p.seat)return tr('Спершу встаньте з-за столика')
+  if(p.inClub)return tr('В ігротеці не курять')
 }
 
 export function smoking(cue:(name:SmokeCue)=>void=()=>{}){

@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Point} from '../types.ts'
 import type {Goals,Result} from './types.ts'
@@ -35,17 +36,17 @@ const kerb=([x,z]:Point,[u,v]:Point):Point=>[x-v*3.4,z+u*3.4]
 const halt=(name:string,at:Point,way:Point,on:number,off:number,say:string):Halt=>({name,at:kerb(at,way),way,on,off,say})
 export const shifts:readonly Shift[]=[
   {ref:'93',start:kerb([-1003.6,-1343.9],[.752,.659]),way:[.752,.659],riders:6,hour:8.5,weather:'Clear',limit:420,gold:270,fragile:.05,calm:6,keep:.75,halts:[
-    halt('Проспект Металургів',[-309,-781],[.779,.627],4,1,'«Передайте за двох! І здачу назад передайте»'),
-    halt('Площа Маяковського',[174.5,-390.8],[.784,.62],3,3,'«На зупинці, будь ласка!» «Так ми вже на зупинці»'),
-    halt('Бульвар Шевченка',[534.5,-95.7],[.787,.617],5,4,'«До базару їде?» «Ні, це дев’яносто третя»'),
-    halt('Вулиця Миру',[905.8,201.6],[.784,.621],2,5,'«Двері тихіше зачиняйте, не холодильник»'),
-    halt('Вулиця Сталеварів',[1131.2,383.4],[.775,.632],0,7,'«Дякуємо, рівно везли!» Далі за кермо сідає напарник')]}
+    halt(tr('Проспект Металургів'),[-309,-781],[.779,.627],4,1,tr('«Передайте за двох! І здачу назад передайте»')),
+    halt(tr('Площа Маяковського'),[174.5,-390.8],[.784,.62],3,3,tr('«На зупинці, будь ласка!» «Так ми вже на зупинці»')),
+    halt(tr('Бульвар Шевченка'),[534.5,-95.7],[.787,.617],5,4,tr('«До базару їде?» «Ні, це дев’яносто третя»')),
+    halt(tr('Вулиця Миру'),[905.8,201.6],[.784,.621],2,5,tr('«Двері тихіше зачиняйте, не холодильник»')),
+    halt(tr('Вулиця Сталеварів'),[1131.2,383.4],[.775,.632],0,7,tr('«Дякуємо, рівно везли!» Далі за кермо сідає напарник'))]}
 ]
 // Metres to the mark, m/s that count as standing, seconds for the doors and
 // for every passenger.
 export const reach=9,still=.4
 const doors=.9,step=.38
-export const goals=(r:Shift):Goals=>['Провести маршрут до кінця','Упоратися за '+clock(r.gold),'Спокій у салоні не нижче '+Math.round(r.keep*100)+' %']
+export const goals=(r:Shift):Goals=>[tr('Провести маршрут до кінця'),tr('Упоратися за ')+clock(r.gold),tr('Спокій у салоні не нижче ')+Math.round(r.keep*100)+' %']
 
 export class Drive{
   round:Shift
@@ -78,6 +79,6 @@ export class Drive{
   result():Result{
     const {round,cargo}=this,all=!this.halt
     return {met:[all,all&&this.elapsed<=round.gold,all&&cargo.condition>=round.keep],
-      rows:[['Час',clock(this.elapsed)],['Пасажирів',String(round.riders+this.served)],['Спокій у салоні',Math.round(cargo.condition*100)+' %'],['Удари',String(cargo.crashes)]]}
+      rows:[[tr('Час'),clock(this.elapsed)],[tr('Пасажирів'),String(round.riders+this.served)],[tr('Спокій у салоні'),Math.round(cargo.condition*100)+' %'],[tr('Удари'),String(cargo.crashes)]]}
   }
 }

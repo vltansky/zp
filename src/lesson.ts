@@ -1,4 +1,5 @@
 import {icon} from './controlIcons.ts'
+import {tr} from './i18n.ts'
 
 // The first minute at the wheel, one short line at a time. A line leaves when the
 // player has done what it says, so nothing has to be read, closed or skipped.
@@ -63,24 +64,24 @@ type Input='keys'|'touch'|'pad'
 const cap=(key:string,code='')=>'<kbd'+(code?' data-code="'+code+'"':'')+'>'+key+'</kbd>'
 const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:string]>>={
   keys:{
-    gas:[cap('W','KeyW ArrowUp'),'Газ','S — гальмо й задній хід'],
-    steer:[cap('A','KeyA ArrowLeft')+cap('D','KeyD ArrowRight'),'Кермо','Миша — озирнутися']
+    gas:[cap('W','KeyW ArrowUp'),tr('Газ'),tr('S — гальмо й задній хід')],
+    steer:[cap('A','KeyA ArrowLeft')+cap('D','KeyD ArrowRight'),tr('Кермо'),tr('Миша — озирнутися')]
   },
   touch:{
-    gas:[icon('up'),'Джойстик угору','Це газ. Гальмо — праворуч'],
-    steer:[icon('swap'),'Джойстик убік','Так авто повертає']
+    gas:[icon('up'),tr('Джойстик угору'),tr('Це газ. Гальмо — праворуч')],
+    steer:[icon('swap'),tr('Джойстик убік'),tr('Так авто повертає')]
   },
   pad:{
-    gas:[cap('RT'),'Газ','LT — гальмо й задній хід'],
-    steer:[cap('Лівий стік'),'Кермо','Правий стік — озирнутися']
+    gas:[cap('RT'),tr('Газ'),tr('LT — гальмо й задній хід')],
+    steer:[cap(tr('Лівий стік')),tr('Кермо'),tr('Правий стік — озирнутися')]
   }
 }
 export function lessonHtml(step:Step,input:Input,stop=''){
   if(step==='more')return input==='touch'
-    ?'<div>'+icon('menu')+'<b>Решта — в меню</b></div><p>Інші авто, місця, автопроліт містом</p>'
-    :'<div class="keys">'+([['F','Вийти з авто'],['V','Інший транспорт'],['Esc','Меню']] as const)
+    ?'<div>'+icon('menu')+'<b>'+tr('Решта — в меню')+'</b></div><p>'+tr('Інші авто, місця, автопроліт містом')+'</p>'
+    :'<div class="keys">'+([['F',tr('Вийти з авто')],['V',tr('Інший транспорт')],['Esc',tr('Меню')]] as const)
       .map(([key,what])=>'<span>'+cap(key)+what+'</span>').join('')+'</div>'
-  const [picture,title,note]=step==='route'?[icon('up'),'Їдьте за стрілкою',stop]:lines[input][step]
+  const [picture,title,note]=step==='route'?[icon('up'),tr('Їдьте за стрілкою'),stop]:lines[input][step]
   return '<div>'+picture+'<b>'+title+'</b></div>'+(note?'<p>'+escape(note)+'</p>':'')
 }
 const escape=(text:string)=>text.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -89,7 +90,7 @@ export function coach(root:HTMLElement,touch:boolean,actions:{route:()=>string;t
   const box=document.createElement('div'),line=document.createElement('div'),other=document.createElement('nav')
   box.id='coach';box.hidden=true
   line.setAttribute('role','status')
-  for(const [label,act] of [['Автопроліт містом',actions.tour],['Обрати авто й маршрут',actions.choose]] as const){
+  for(const [label,act] of [[tr('Автопроліт містом'),actions.tour],[tr('Обрати авто й маршрут'),actions.choose]] as const){
     const b=document.createElement('button')
     b.type='button';b.textContent=label;b.onclick=act
     other.append(b)

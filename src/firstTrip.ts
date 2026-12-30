@@ -1,3 +1,4 @@
+import {placeName,tr} from './i18n.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Point,Place} from './types.ts'
 
@@ -5,10 +6,10 @@ export type Places=Partial<Record<'home'|'school'|'work',Pick<Hit,'label'|'detai
 export type Stop={name:string;p:Point;action?:'eat'|'sip'}
 
 export function itinerary(places:Places,school:Place,kiosk?:Point,terrace?:Point){
-  const stops:Stop[]=[{name:places.school?'Школа':school.name,p:places.school?.target??school.p}]
-  if(places.work)stops.push({name:'Робота',p:places.work.target})
-  if(kiosk)stops.push({name:'Шаурма',p:kiosk,action:'eat'})
-  if(terrace)stops.push({name:'«Думка»',p:terrace,action:'sip'})
+  const stops:Stop[]=[{name:places.school?tr('Школа'):placeName(school.name),p:places.school?.target??school.p}]
+  if(places.work)stops.push({name:tr('Робота'),p:places.work.target})
+  if(kiosk)stops.push({name:tr('Шаурма'),p:kiosk,action:'eat'})
+  if(terrace)stops.push({name:tr('«Думка»'),p:terrace,action:'sip'})
   return stops
 }
 
@@ -23,8 +24,8 @@ export function firstTrip(map:{goal:Point|undefined},notify:(text:string)=>void)
     const stop=current()
     if(!stop)return
     map.goal=stops[++index]?.p
-    notify((stop.action==='eat'?'Смачного!':stop.action==='sip'?'Будьмо!':'✓ '+stop.name)+
-      (map.goal?'  →  '+stops[index].name:'  ·  Маршрут пройдено!'))
+    notify((stop.action==='eat'?tr('Смачного!'):stop.action==='sip'?tr('Будьмо!'):'✓ '+stop.name)+
+      (map.goal?'  →  '+stops[index].name:tr('  ·  Маршрут пройдено!')))
   }
   return {
     start(route:Stop[]){stops=route;index=0;map.goal=stops[0]?.p},
@@ -42,8 +43,8 @@ export function firstTrip(map:{goal:Point|undefined},notify:(text:string)=>void)
     label(near:boolean,seated:boolean,riding:boolean){
       const stop=current()
       if(!stop)return ''
-      const next=!near||!stop.action?stop.name:riding?'Далі пішки':
-        stop.action==='eat'?'Візьміть шаурму':seated?'Зробіть ковток':'Сядьте за столик'
+      const next=!near||!stop.action?stop.name:riding?tr('Далі пішки'):
+        stop.action==='eat'?tr('Візьміть шаурму'):seated?tr('Зробіть ковток'):tr('Сядьте за столик')
       return (index+1)+'/'+stops.length+' · '+next
     }
   }

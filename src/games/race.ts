@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {myruStart as block} from './drive.ts'
 import type {Point} from '../types.ts'
 import type {Mission,Result} from './types.ts'
@@ -5,15 +6,15 @@ import type {Mission,Result} from './types.ts'
 // Carriageway centrelines from city.json. Start each loop midway along
 // Sobornyi so there is room to line up and brake before the first turn.
 export const races:readonly Mission[]=[
-  {id:'race-1',kind:'race',level:0,title:'Спринт на Соборному',who:'Оленка',place:'Спринт · 1,3 км',pay:200,
-    intro:['Три суперники залишили свої тіні на трасі. Їдь крізь них сміливо. Пройди всі ворота й випереди хоча б одну тінь.'],
-    win:'Перший подіум! Тепер спробуй утримати темп у поворотах.',lose:'Додай нітро на прямій. Кожні ворота поповнюють запас.'},
-  {id:'race-2',kind:'race',level:1,title:'Квартал Миру',who:'Оленка',place:'Кільце · 2 × 790 м',pay:350,
-    intro:['Два кола вулицями Гончаренка, Жаботинського й Миру. Гальмуй перед поворотом, а нітро бережи для виходу.'],
-    win:'Є подіум! Лишився фінал під дощем.',lose:'Пригальмуй ще до воріт зі стрілкою. Друге коло вже знайоме.'},
-  {id:'race-3',kind:'race',level:2,title:'Вечірній фінал',who:'Оленка',place:'Дощ · 2 × 2,06 км',pay:500,
-    intro:['Останні два кола вулицею Незалежної України. Мокрий асфальт пробачає менше. Щоб здобути кубок, фінішуй першим.'],
-    win:'Кубок Запоріжжя твій!',lose:'На мокрій дорозі вмикай нітро, коли вирівняєш кермо.'}
+  {id:'race-1',kind:'race',level:0,title:tr('Спринт на Соборному'),who:tr('Оленка'),place:tr('Спринт · 1,3 км'),pay:200,
+    intro:[tr('Три суперники залишили свої тіні на трасі. Їдь крізь них сміливо. Пройди всі ворота й випереди хоча б одну тінь.')],
+    win:tr('Перший подіум! Тепер спробуй утримати темп у поворотах.'),lose:tr('Додай нітро на прямій. Кожні ворота поповнюють запас.')},
+  {id:'race-2',kind:'race',level:1,title:tr('Квартал Миру'),who:tr('Оленка'),place:tr('Кільце · 2 × 790 м'),pay:350,
+    intro:[tr('Два кола вулицями Гончаренка, Жаботинського й Миру. Гальмуй перед поворотом, а нітро бережи для виходу.')],
+    win:tr('Є подіум! Лишився фінал під дощем.'),lose:tr('Пригальмуй ще до воріт зі стрілкою. Друге коло вже знайоме.')},
+  {id:'race-3',kind:'race',level:2,title:tr('Вечірній фінал'),who:tr('Оленка'),place:tr('Дощ · 2 × 2,06 км'),pay:500,
+    intro:[tr('Останні два кола вулицею Незалежної України. Мокрий асфальт пробачає менше. Щоб здобути кубок, фінішуй першим.')],
+    win:tr('Кубок Запоріжжя твій!'),lose:tr('На мокрій дорозі вмикай нітро, коли вирівняєш кермо.')}
 ]
 interface Course{path:Point[];laps:number;pace:number;gold:number;hour:number;weather:string}
 const avenue:Point=[457,-178]
@@ -90,7 +91,7 @@ export class Race{
     const finish=!this.gate&&this.elapsed<=this.limit,win=finish&&this.place===1
     const final=this.course===courses.at(-1)
     return {seconds:finish?this.elapsed:undefined,met:[final?win:finish&&this.place<=3,final?win&&this.elapsed<=this.course.gold+20:win,finish&&this.elapsed<=this.course.gold],
-      rows:[['Місце',finish?this.place+' / 4':'Не фінішували'],['Час',time(Math.max(0,this.elapsed))],['Ворота',this.passed+' / '+this.gates.length],
-        ...this.lapTimes.map((t,i):[string,string]=>['Коло '+(i+1),time(t)])]}
+      rows:[[tr('Місце'),finish?this.place+' / 4':tr('Не фінішували')],[tr('Час'),time(Math.max(0,this.elapsed))],[tr('Ворота'),this.passed+' / '+this.gates.length],
+        ...this.lapTimes.map((t,i):[string,string]=>[tr('Коло ')+(i+1),time(t)])]}
   }
 }

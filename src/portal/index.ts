@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Player} from '../motion.ts'
 import type {Place} from '../types.ts'
 import {telemetry} from '../telemetry.ts'
@@ -10,14 +11,14 @@ interface Panel {player:Player;paused:boolean;talk?:{readonly offer:string|undef
 
 const stand=spot(rings[entry],step)
 /** Where a visitor from another town starts, facing away from the ring. */
-export const arrivalPlace:Place|undefined=visiting?{id:'portal',name:'Портал міст',current:'',note:'',p:stand,
+export const arrivalPlace:Place|undefined=visiting?{id:'portal',name:tr('Портал міст'),current:'',note:'',p:stand,
   target:[stand[0]+Math.sin(outward),stand[1]-Math.cos(outward)]}:undefined
 
 // The label is written as HTML, and the address may come from a stranger's link.
 const host=(url:string)=>safeUrl(url)!.host.replace(/[^\w.:-]/g,'')
 const label=(i:number)=>{
   const {name,url}=gates[i],site=host(url)
-  return 'Крок у портал · '+(gates[i].image?name+' ('+site+')':site)
+  return tr('Крок у портал · ')+(gates[i].image?name+' ('+site+')':site)
 }
 
 const splash=1.4
@@ -72,7 +73,7 @@ export function townPortals(ui:Panel,calm:boolean,busy:()=>boolean){
       white(0,1.1)
       setTimeout(()=>{if(leaving<0){veil?.remove();veil=undefined}},1300)
       telemetry?.used('travel','portal-arrival')
-      ui.toast('Вітаємо у Запоріжжі! Портал за спиною веде назад',5200)
+      ui.toast(tr('Вітаємо у Запоріжжі! Портал за спиною веде назад'),5200)
     }
   }
 }

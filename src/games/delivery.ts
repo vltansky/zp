@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Point} from '../types.ts'
 import type {Goals,Result} from './types.ts'
@@ -24,15 +25,15 @@ export interface Round{
 // checks each against the map, the road network and the car's own hull.
 const kiosk:Point=[620,1020.5]
 export const rounds:readonly Round[]=[
-  {cargo:'Абрикоси',start:kiosk,hour:16,weather:'Clear',limit:410,gold:255,fragile:.045,keep:.8,stops:[
-    {name:'ДК «Дніпроспецсталь»',p:[360.5,5.8],say:'Вахтерка: «Ой, які стиглі! Галі привіт»'},
-    {name:'Правди, 6',p:[26.9,-168.1],say:'Сестра: «Буде варення. Сьогодні ж і закрию»'},
-    {name:'Стадіон «Металург»',p:[-109.3,-197],say:'Кум: «Дякую! Відро потім завезу»'}]},
-  {cargo:'Торт',start:[2208,1242.2],hour:18,weather:'Rain',limit:560,gold:350,fragile:.07,calm:7,keep:.8,stops:[
-    {name:'Каскад «Райдуга»',p:[454.9,1572.2],say:'Фотограф: «Сідаю ззаду, торт притримаю»'},
-    {name:'Електротехнічний коледж',p:[947.9,215.6],say:'Наречена: «Цілий! Дякую, ви нас врятували»'}]}
+  {cargo:tr('Абрикоси'),start:kiosk,hour:16,weather:'Clear',limit:410,gold:255,fragile:.045,keep:.8,stops:[
+    {name:tr('ДК «Дніпроспецсталь»'),p:[360.5,5.8],say:tr('Вахтерка: «Ой, які стиглі! Галі привіт»')},
+    {name:tr('Правди, 6'),p:[26.9,-168.1],say:tr('Сестра: «Буде варення. Сьогодні ж і закрию»')},
+    {name:tr('Стадіон «Металург»'),p:[-109.3,-197],say:tr('Кум: «Дякую! Відро потім завезу»')}]},
+  {cargo:tr('Торт'),start:[2208,1242.2],hour:18,weather:'Rain',limit:560,gold:350,fragile:.07,calm:7,keep:.8,stops:[
+    {name:tr('Каскад «Райдуга»'),p:[454.9,1572.2],say:tr('Фотограф: «Сідаю ззаду, торт притримаю»')},
+    {name:tr('Електротехнічний коледж'),p:[947.9,215.6],say:tr('Наречена: «Цілий! Дякую, ви нас врятували»')}]}
 ]
-export const goals=(r:Round):Goals=>['Доставити все вчасно','Упоратися за '+clock(r.gold),'Уберегти щонайменше '+Math.round(r.keep*100)+' % вантажу']
+export const goals=(r:Round):Goals=>[tr('Доставити все вчасно'),tr('Упоратися за ')+clock(r.gold),tr('Уберегти щонайменше ')+Math.round(r.keep*100)+tr(' % вантажу')]
 export const clock=(s:number)=>{const n=Math.max(0,Math.ceil(s-1e-6));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 
 // The physics caps braking at about 17 m/s² with the drag of a fast car. A
@@ -93,6 +94,6 @@ export class Trip{
   result():Result{
     const {round,cargo}=this,all=!this.stop
     return {met:[all,all&&this.elapsed<=round.gold,all&&cargo.condition>=round.keep],
-      rows:[['Час',clock(this.elapsed)],[round.cargo,Math.round(cargo.condition*100)+' %'],['Удари',String(cargo.crashes)]]}
+      rows:[[tr('Час'),clock(this.elapsed)],[round.cargo,Math.round(cargo.condition*100)+' %'],[tr('Удари'),String(cargo.crashes)]]}
   }
 }

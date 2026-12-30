@@ -1,11 +1,12 @@
+import {tr} from './i18n.ts'
 // Voice-first change requests: I starts recording, Enter sends and returns to the game, Escape drops it.
 import {compose,type InputMethod,type Result} from './changeRequests.ts'
 import type {Clip,VoiceRecorder} from './voiceRecorder.ts'
 
 // Enter right after opening would send a breath: the recording keeps going until it holds a word.
 export const minAudioSec=1
-export const unsupportedNote='Запис голосу недоступний у цьому браузері. Напишіть текст і натисніть Enter'
-export const silentNote='Запис без звуку: мікрофон нічого не почув. Перевірте, який мікрофон вибрано, перезапишіть або напишіть текст'
+export const unsupportedNote=tr('Запис голосу недоступний у цьому браузері. Напишіть текст і натисніть Enter')
+export const silentNote=tr('Запис без звуку: мікрофон нічого не почув. Перевірте, який мікрофон вибрано, перезапишіть або напишіть текст')
 export type Outgoing={text:string,method:InputMethod,clip?:Clip}
 type Mic=Pick<VoiceRecorder,'supported'|'state'|'clip'|'seconds'|'start'|'stop'|'cancel'|'discard'>
 export type FlowView={
@@ -44,18 +45,18 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
     async submit(){
       if(!active||sending)return
       const typed=!!view.text().trim()
-      if(!typed&&mic.state==='starting'){view.say('Вмикаємо мікрофон…');return}
-      if(!typed&&mic.state==='recording'&&mic.seconds<minAudioSec){view.say('Говоріть: запис уже йде');return}
+      if(!typed&&mic.state==='starting'){view.say(tr('Вмикаємо мікрофон…'));return}
+      if(!typed&&mic.state==='recording'&&mic.seconds<minAudioSec){view.say(tr('Говоріть: запис уже йде'));return}
       sending=true;view.busy(true)
       const clip=await mic.stop()
       const ready=compose(view.text(),view.method(),!!clip)
       if('error' in ready){sending=false;view.busy(false);view.say(ready.error,'error');view.manual();return}
       // The player can edit the text while the recorder flushes its last chunk.
       if(clip?.silent&&!ready.text){sending=false;view.busy(false);view.say(silentNote,'error');return}
-      view.say('Надсилання…')
+      view.say(tr('Надсилання…'))
       let result:Result
       try{result=await send({text:ready.text,method:ready.method,clip})}
-      catch{result={state:'failed',message:'Не вдалося надіслати. Спробуйте ще раз'}}
+      catch{result={state:'failed',message:tr('Не вдалося надіслати. Спробуйте ще раз')}}
       sending=false;view.busy(false)
       // The clip stays for Enter or «Повторити».
       if(result.state==='failed'){view.failed(result.message);return}

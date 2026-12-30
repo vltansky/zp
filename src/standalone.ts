@@ -1,3 +1,4 @@
+import './standaloneWords.ts'
 import {startGame} from './main.ts'
 import {failed} from './startup.ts'
 

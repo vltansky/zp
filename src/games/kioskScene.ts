@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -28,6 +29,8 @@ const foods:Food[]=['pie','kvass','coffee','shawarma']
 const wear:{[name:string]:Pick<Look,'cap'|'shirt'>}={
   Медсестра:{shirt:1},Лікар:{shirt:1},Таксист:{cap:true},Металург:{shirt:0},Дачник:{cap:true,shirt:7},Рибалка:{cap:true,shirt:7},Двірник:{shirt:4},'Кур’єр':{cap:true}
 }
+// The shop calls its customers in the player's language.
+const worn=Object.fromEntries(Object.entries(wear).map(([name,look])=>[tr(name),look]))
 
 const steel=0xb4aea4,dark=0x23272a
 const slab=(w:number,h:number,d:number,r=.02)=>new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.01,h/2.01,d/2.01))
@@ -241,7 +244,7 @@ export function kioskScene(scene:T.Scene,world:World,game:Kiosk,cast:Person[]){
         const x=at(g),spot=boothPoint(x,line+.05*Math.sin(g.id*2.1))
         let p=people.get(g.id)
         if(!p){
-          const look:Look={...wear[g.name],woman:g.woman,age:g.age},side=g.place>1?-1:1,start=calm?spot:boothPoint(side*edge,back)
+          const look:Look={...worn[g.name],woman:g.woman,age:g.age},side=g.place>1?-1:1,start=calm?spot:boothPoint(side*edge,back)
           p={w:customer(world,castSeed(g.look,look),start[0],start[1],facing(x),look.shirt),side,leave:0}
           people.set(g.id,p);cast.push(p.w)
         }

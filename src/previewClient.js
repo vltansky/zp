@@ -7,6 +7,36 @@ function dress(initial){
   try{season||=localStorage.getItem('zp-season')}catch{}
   document.documentElement.classList.toggle('winter',(season||initial)==='winter')
 }
+// Choose the language before the first paint. i18n.ts reads it from the page.
+// A choice in the menu wins, then the language of an earlier visit. Whoever
+// played before English existed keeps Ukrainian. A new player gets it with a
+// Ukrainian, Russian or Belarusian browser or a clock set in Ukraine, English
+// otherwise. Checks and search robots see the original.
+function speak(){
+  const params=new URLSearchParams(location.search),known=value=>value==='uk'||value==='en'
+  let language=params.get('lang')
+  if(!known(language))language=undefined
+  if(!language&&(params.has('qa')||navigator.webdriver||/bot|crawl|spider/i.test(navigator.userAgent)))language='uk'
+  if(!language)try{
+    const saved=localStorage.getItem('zp-lang')
+    if(known(saved))language=saved
+    else if(localStorage.getItem('zp-played'))language='uk'
+  }catch{}
+  if(!language){
+    let zone=''
+    try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch{}
+    const spoken=navigator.languages?.length?navigator.languages:[navigator.language||'']
+    language=spoken.some(l=>/^(uk|ru|be)\b/i.test(l))||/^Europe\/(Kyiv|Kiev|Zaporozhye|Uzhgorod|Simferopol)$/.test(zone)?'uk':'en'
+    try{localStorage.setItem('zp-lang',language)}catch{}
+  }
+  if(language!=='en')return
+  document.documentElement.lang='en'
+  document.title='Zaporizhzhia · The city we remember'
+  const track=document.querySelector('.loadTrack')
+  if(!track)return
+  track.querySelector('strong').textContent='Loading…'
+  track.querySelector('small').textContent='Starting the game'
+}
 // Street and buildings share a projection. During loading the compositor only
 // moves small crops of the four sheets. No second game scene or animation loop.
 function launch({zoom,tilt,shift,cityTilt,streetTilt},layouts){

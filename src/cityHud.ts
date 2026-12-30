@@ -1,7 +1,8 @@
+import {tr} from './i18n.ts'
 // Ukrainian count of people: 1 гравець, 2 гравці, 5 гравців, 21 гравець.
 export function players(n:number){
   const ten=n%10,hundred=n%100
-  const word=ten===1&&hundred!==11?'гравець':ten>=2&&ten<=4&&(hundred<12||hundred>14)?'гравці':'гравців'
+  const word=ten===1&&hundred!==11?tr('гравець'):ten>=2&&ten<=4&&(hundred<12||hundred>14)?tr('гравці'):tr('гравців')
   return n+' '+word
 }
 
@@ -10,16 +11,16 @@ export type Hud={status:string,action:string,tone:'online'|'pending'|'offline',o
 
 // The status names the session, the button names what pressing it does.
 export function hud(link:Link,count=0,name=''):Hud{
-  const off=(status:string,action='У місто')=>({status,action,tone:'offline' as const,online:false,name:''})
+  const off=(status:string,action=tr('У місто'))=>({status,action,tone:'offline' as const,online:false,name:''})
   switch(link){
-  case 'online':return {status:'Онлайн · '+players(count),action:'У соло',tone:'online',online:true,name}
-  case 'tabs':return {status:'Вкладки · '+players(count),action:'У соло',tone:count>1?'online':'pending',online:count>1,name}
-  case 'connecting':return {status:'З’єднання…',action:'У соло',tone:'pending',online:false,name:''}
-  case 'reconnecting':return {status:'Відновлення…',action:'У соло',tone:'pending',online:false,name:''}
-  case 'outdated':return off('Оновіть гру','Повторити')
-  case 'full':return off('Місто зайняте','Повторити')
-  case 'noTabs':return off('Вкладки недоступні','Повторити')
-  case 'solo':return off('Соло')
+  case 'online':return {status:tr('Онлайн · ')+players(count),action:tr('У соло'),tone:'online',online:true,name}
+  case 'tabs':return {status:tr('Вкладки · ')+players(count),action:tr('У соло'),tone:count>1?'online':'pending',online:count>1,name}
+  case 'connecting':return {status:tr('З’єднання…'),action:tr('У соло'),tone:'pending',online:false,name:''}
+  case 'reconnecting':return {status:tr('Відновлення…'),action:tr('У соло'),tone:'pending',online:false,name:''}
+  case 'outdated':return off(tr('Оновіть гру'),tr('Повторити'))
+  case 'full':return off(tr('Місто зайняте'),tr('Повторити'))
+  case 'noTabs':return off(tr('Вкладки недоступні'),tr('Повторити'))
+  case 'solo':return off(tr('Соло'))
   }
 }
 

@@ -1,5 +1,6 @@
 import {nameField,savedStart} from './playerProfile.ts'
 import {icon} from './controlIcons.ts'
+import {placeName,tr} from './i18n.ts'
 import {transports} from './transport.ts'
 import type {Place} from './types.ts'
 import type {Hit} from './addressSearch.ts'
@@ -23,7 +24,7 @@ export function welcome(models:string[],home:Place,school:Place,april:Place,prof
   dialog.id='welcome'
   dialog.setAttribute('aria-labelledby','tripTitle')
   document.getElementById('ui')!.append(dialog)
-  const fields=[['home','Дім',home.name],['school','Школа',school.name],['work','Робота','Без зупинки']] as const
+  const fields=[['home',tr('Дім'),placeName(home.name)],['school',tr('Школа'),placeName(school.name)],['work',tr('Робота'),tr('Без зупинки')]] as const
   const places:Places={}
   let from:'home'|'april'=savedStart(),mode:Mode=2
   let editing:keyof Places|undefined
@@ -35,34 +36,34 @@ export function welcome(models:string[],home:Place,school:Place,april:Place,prof
   }
   function begin(){
     mode=profile.mode
-    dialog.innerHTML=`<header><h2 id="tripTitle">Мій маршрут</h2></header>
-      <div class="scroll"><h3>Звідки</h3><div class="from"></div><div class="stops"></div>
-      <h3>На чому</h3><div class="garage"></div>
-      <label>Нік у грі<input class="nick" maxlength="20" placeholder="Гість" autocomplete="off"></label></div>
+    dialog.innerHTML=`<header><h2 id="tripTitle">${tr('Мій маршрут')}</h2></header>
+      <div class="scroll"><h3>${tr('Звідки')}</h3><div class="from"></div><div class="stops"></div>
+      <h3>${tr('На чому')}</h3><div class="garage"></div>
+      <label>${tr('Нік у грі')}<input class="nick" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label></div>
       <footer><div role="status"></div></footer>`
-    button(dialog.querySelector('header')!,icon('close'),()=>dialog.close()).setAttribute('aria-label','Закрити')
+    button(dialog.querySelector('header')!,icon('close'),()=>dialog.close()).setAttribute('aria-label',tr('Закрити'))
     nameField(dialog.querySelector('input')!,profile.nick,profile.setNick)
     const footer=dialog.querySelector('footer')!
-    const go=button(footer,'Поїхали',()=>start(places,mode,from))
+    const go=button(footer,tr('Поїхали'),()=>start(places,mode,from))
     go.className='next';go.autofocus=true
-    button(footer,icon('play')+'Автопроліт містом',profile.tour).className='tourStart'
+    button(footer,icon('play')+tr('Автопроліт містом'),profile.tour).className='tourStart'
     stops();garage()
   }
   function stops(){
     const origin=dialog.querySelector('.from')!,list=dialog.querySelector('.stops')!
     origin.replaceChildren();list.replaceChildren()
     for(const id of ['april','home'] as const)
-      button(origin,id==='home'?'Від дому':april.name,()=>{from=id;stops()}).setAttribute('aria-pressed',String(id===from))
+      button(origin,id==='home'?tr('Від дому'):placeName(april.name),()=>{from=id;stops()}).setAttribute('aria-pressed',String(id===from))
     for(const [key,name,hint] of fields){
       if(key==='home'&&from==='april')continue
       const row=document.createElement('div')
       const b=button(row,icon('search')+'<b>'+name+'</b><span></span>',()=>{editing=key;search()})
       b.querySelector('span')!.textContent=places[key]?.label??hint
-      if(places[key])button(row,icon('close'),()=>{delete places[key];stops()}).setAttribute('aria-label','Скинути · '+name)
+      if(places[key])button(row,icon('close'),()=>{delete places[key];stops()}).setAttribute('aria-label',tr('Скинути · ')+name)
       list.append(row)
     }
     const after=document.createElement('p')
-    after.textContent='Далі — шаурма й пиво в «Думці»'
+    after.textContent=tr('Далі — шаурма й пиво в «Думці»')
     list.append(after)
   }
   function garage(){
@@ -82,8 +83,8 @@ export function welcome(models:string[],home:Place,school:Place,april:Place,prof
       b.querySelector('img')!.src=photos[t.model]
       b.querySelector('b')!.textContent=t.name
     }
-    add('stork',icon('stork')+'<b>Лелекою</b>')
-    add('foot',icon('walk')+'<b>Пішки</b>')
+    add('stork',icon('stork')+'<b>'+tr('Лелекою')+'</b>')
+    add('foot',icon('walk')+'<b>'+tr('Пішки')+'</b>')
   }
   return {dialog,begin,
     status(text:string){dialog.querySelector('[role=status]')!.textContent=text},

@@ -1,3 +1,4 @@
+import {placeName,tr} from './i18n.ts'
 import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
@@ -15,7 +16,7 @@ const countFrom=1600
 // A recording this short when the player switches to text was the automatic start, not something said.
 const strayAudioSec=2
 // Shown while recording when the microphone delivers only silence; cleared once the voice is heard.
-const quietNote='Мікрофон не чує звуку. Перевірте, який мікрофон вибрано в браузері чи системі'
+const quietNote=tr('Мікрофон не чує звуку. Перевірте, який мікрофон вибрано в браузері чи системі')
 const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
 const cross='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'
 
@@ -32,23 +33,23 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   dlg.setAttribute('aria-describedby','changeAbout')
   // The copy describes what the code really does: sync.mjs publishes the voice note, text, picture and place as a GitHub issue
   // without the player name and user agent; the outbox waits for a connection.
-  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">Запросити зміни</h2><p class="lead">Чого бракує, що зламалося, що покращити?</p></div>
-    <button type="button" class="close" aria-label="Скасувати (Esc)">${cross}</button></header>
-    <div class="modes" role="group" aria-label="Спосіб запиту"><button type="button" data-mode="voice" aria-pressed="true">Голос</button><button type="button" data-mode="text" aria-pressed="false">Текст</button></div>
+  dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">${tr('Запросити зміни')}</h2><p class="lead">${tr('Чого бракує, що зламалося, що покращити?')}</p></div>
+    <button type="button" class="close" aria-label="${tr('Скасувати (Esc)')}">${cross}</button></header>
+    <div class="modes" role="group" aria-label="${tr('Спосіб запиту')}"><button type="button" data-mode="voice" aria-pressed="true">${tr('Голос')}</button><button type="button" data-mode="text" aria-pressed="false">${tr('Текст')}</button></div>
     <div class="voicePane"><div class="take" tabindex="-1" data-state="idle"><button type="button" class="rec">${mic}<i aria-hidden="true"></i></button>
-    <div><b class="status" aria-live="polite"></b><span class="hint">До хвилини. Що саме, де, як виглядало</span><span class="timer" aria-live="off"></span></div></div>
-    <div class="clip" hidden><audio controls preload="metadata"></audio><div class="voice"><button type="button" class="again">Перезаписати</button><button type="button" class="drop">Видалити</button></div></div></div>
-    <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="Опис змін"
-      placeholder="Будинок, вивіска, магазин, баг. Що саме, де, як виглядало"></textarea><span class="count" hidden></span></div>
-    <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>Кадр</span><button type="button" class="x unshot" aria-label="Не додавати кадр">${cross}</button></span>
-    <span class="chip spot" title="Місце додається автоматично"></span>
-    <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="Видалити голосове">${cross}</button></span>
+    <div><b class="status" aria-live="polite"></b><span class="hint">${tr('До хвилини. Що саме, де, як виглядало')}</span><span class="timer" aria-live="off"></span></div></div>
+    <div class="clip" hidden><audio controls preload="metadata"></audio><div class="voice"><button type="button" class="again">${tr('Перезаписати')}</button><button type="button" class="drop">${tr('Видалити')}</button></div></div></div>
+    <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="${tr('Опис змін')}"
+      placeholder="${tr('Будинок, вивіска, магазин, баг. Що саме, де, як виглядало')}"></textarea><span class="count" hidden></span></div>
+    <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>${tr('Кадр')}</span><button type="button" class="x unshot" aria-label="${tr('Не додавати кадр')}">${cross}</button></span>
+    <span class="chip spot" title="${tr('Місце додається автоматично')}"></span>
+    <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="${tr('Видалити голосове')}">${cross}</button></span>
     <button type="button" class="chip textChip" hidden></button></div>
-    <p class="public" id="changeAbout"><b>Запит буде публічним.</b> Запис, текст, кадр і місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.</p>
-    <details class="more"><summary>Що ще додається?</summary><ul><li>Напрямок погляду, пішки чи авто, версія гри.</li>
-    <li>Дані браузера бачимо тільки ми, вони не публікуються.</li><li>Без зв’язку запит чекає на пристрої й надішлеться пізніше.</li></ul></details>
+    <p class="public" id="changeAbout"><b>${tr('Запит буде публічним.')}</b> ${tr('Запис, текст, кадр і місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')}</p>
+    <details class="more"><summary>${tr('Що ще додається?')}</summary><ul><li>${tr('Напрямок погляду, пішки чи авто, версія гри.')}</li>
+    <li>${tr('Дані браузера бачимо тільки ми, вони не публікуються.')}</li><li>${tr('Без зв’язку запит чекає на пристрої й надішлеться пізніше.')}</li></ul></details>
     <output role="status"></output>
-    <div class="row"><small class="keys"></small><button type="button" class="retry" hidden>Повторити</button><button type="submit" class="send">Надіслати</button></div></form>`
+    <div class="row"><small class="keys"></small><button type="button" class="retry" hidden>${tr('Повторити')}</button><button type="submit" class="send">${tr('Надіслати')}</button></div></form>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
   const text=$<HTMLTextAreaElement>('textarea'),notice=$('output'),count=$('.count'),field=$('.field'),voicePane=$('.voicePane')
@@ -75,8 +76,8 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     textChip.hidden=mode==='text'||!snippet
     textChip.textContent=snippet.length>28?snippet.slice(0,27)+'…':snippet
   }
-  const labels:Record<RecState,[string,string]>={starting:['Вмикаємо мікрофон…','Скасувати запис'],recording:['Слухаю','Зупинити запис'],
-    ready:['Голосове готове',''],idle:['Натисніть і розкажіть','Записати голос']}
+  const labels:Record<RecState,[string,string]>={starting:[tr('Вмикаємо мікрофон…'),tr('Скасувати запис')],recording:[tr('Слухаю'),tr('Зупинити запис')],
+    ready:[tr('Голосове готове'),''],idle:[tr('Натисніть і розкажіть'),tr('Записати голос')]}
   const recorder=voiceRecorder(recorderEnv(window),{
     state:paint,
     tick(sec){timer.textContent=clock(sec)+' / '+clock(maxAudioSec)},
@@ -86,14 +87,14 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     level(v){take.setAttribute('data-metered','');take.style.setProperty('--level',v.toFixed(2))},
     quiet(on){
       take.toggleAttribute('data-quiet',on)
-      status.textContent=on?'Не чую звуку':labels[recorder.state][0]
+      status.textContent=on?tr('Не чую звуку'):labels[recorder.state][0]
       if(on)say(quietNote,'error')
       else if(notice.textContent===quietNote)say('')
     }
   })
   function paint(state:RecState){
     take.dataset.state=state
-    status.textContent=state==='ready'&&recorder.clip?.silent?'Запис без звуку':labels[state][0]
+    status.textContent=state==='ready'&&recorder.clip?.silent?tr('Запис без звуку'):labels[state][0]
     rec.setAttribute('aria-label',labels[state][1])
     rec.hidden=state==='ready'
     if(state!=='recording')timer.textContent=''
@@ -104,7 +105,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     clipBox.hidden=!clip
     clipChip.hidden=!clip||mode==='voice'
     if(!clip){player.removeAttribute('src');player.load?.();return}
-    clipLen.textContent='Голосове '+clock(clip.durationSec)
+    clipLen.textContent=tr('Голосове ')+clock(clip.durationSec)
     if(mode!=='voice')return
     const url=recorder.preview()
     if(url&&player.getAttribute('src')!==url)player.src=url
@@ -145,7 +146,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   }
   for(const b of modeButtons)b.onclick=()=>setMode(b.dataset.mode as Mode)
   paint(recorder.state)
-  if(!recorder.supported){modeButtons[0].disabled=true;modeButtons[0].title='Запис голосу недоступний у цьому браузері'}
+  if(!recorder.supported){modeButtons[0].disabled=true;modeButtons[0].title=tr('Запис голосу недоступний у цьому браузері')}
   const flow=requestFlow(recorder,async request=>{
     here??=place()
     keep()
@@ -168,7 +169,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
       telemetry?.used('request',result.state==='sent'?'sent':'queued')
       text.value='';method=undefined;keep();counter()
       close()
-      ui.toast(result.state==='sent'?'Запит надіслано. Дякуємо!':'Запит збережено на пристрої. Надішлемо, коли буде зв’язок')
+      ui.toast(result.state==='sent'?tr('Запит надіслано. Дякуємо!'):tr('Запит збережено на пристрої. Надішлемо, коли буде зв’язок'))
     }
   })
   const record=()=>{hideClip();say('');void recorder.start()}
@@ -182,7 +183,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   function place(){
     const p=ui.player,street=p.world.street(p.x,p.z,true,true).edge?.r.name
     const hud=document.getElementById('name')?.textContent??''
-    return spot(p,models[p.model],street,hud==='Запоріжжя'?undefined:hud)
+    return spot(p,models[p.model],street,hud===tr('Запоріжжя')||hud===placeName(street??'')?undefined:hud)
   }
   // The scene is drawn and copied before the panel opens, so the picture shows the view and not the form.
   function snap(source=frame){
@@ -201,23 +202,23 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   // A/B only mean something with a pad in hand.
   function hints(){
     const pad=[...navigator.getGamepads?.()??[]].some(Boolean)
-    keys.innerHTML=pad?'<kbd>A</kbd> надіслати · <kbd>B</kbd> скасувати':'<kbd>Enter</kbd> надіслати · <kbd>Esc</kbd> скасувати'
+    keys.innerHTML=pad?'<kbd>A</kbd> '+tr('надіслати ·')+' <kbd>B</kbd> '+tr('скасувати'):'<kbd>Enter</kbd> '+tr('надіслати ·')+' <kbd>Esc</kbd> '+tr('скасувати')
   }
   function open(mark?:MemoryMark){
     if(dlg.open||document.getElementById('loading'))return
     snap(mark?.frame)
     // Capture where the player stands now, not where the car rolls to.
     here=mark?.place??place()
-    $('#changeTitle').textContent=mark?'Спогад про місце':'Запросити зміни'
-    $('.spot').textContent=mark?'Позначка · x '+here.x+', z '+here.z:placeLine(here)
-    $('.spot').title=mark?'Точка на мапі':'Місце додається автоматично'
-    $('.shotChip span').textContent=mark?'Мапа':'Кадр'
+    $('#changeTitle').textContent=mark?tr('Спогад про місце'):tr('Запросити зміни')
+    $('.spot').textContent=mark?tr('Позначка · x ')+here.x+', z '+here.z:placeName(placeLine(here))
+    $('.spot').title=mark?tr('Точка на мапі'):tr('Місце додається автоматично')
+    $('.shotChip span').textContent=mark?tr('Мапа'):tr('Кадр')
     ui.release()
     relock=!!document.pointerLockElement
     if(relock)document.exitPointerLock()
     wasPaused=ui.paused;ui.paused=true
     document.body.classList.remove('clean')
-    say(sink?'':'Надсилання вимкнено: запит збережеться на цьому пристрої');retry.hidden=true
+    say(sink?'':tr('Надсилання вимкнено: запит збережеться на цьому пристрої'));retry.hidden=true
     hints()
     mode=mark?.mode??chosen
     paintMode()
@@ -242,7 +243,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
     if(dlg.contains(document.activeElement))(document.activeElement as HTMLElement).blur()
     // Resume at once: the next key after Escape already drives.
     ui.paused=wasPaused||!!document.querySelector('dialog[open]');ui.last=0
-    if(relock&&!ui.paused&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>ui.toast('Огляд мишею обмежено вікном'))
+    if(relock&&!ui.paused&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>ui.toast(tr('Огляд мишею обмежено вікном')))
     relock=false
   }
   dlg.oncancel=e=>{e.preventDefault();close()}
@@ -252,7 +253,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   // One pass at a time so a queued request is never sent twice.
   function deliver(){
     return flushing??=flush(sink,store,fetch.bind(window)).then(sent=>{
-      if(sent)ui.toast('Надіслано збережених запитів: '+sent)
+      if(sent)ui.toast(tr('Надіслано збережених запитів: ')+sent)
     }).finally(()=>{flushing=undefined})
   }
   const go=()=>flow.sending?undefined:flow.submit()

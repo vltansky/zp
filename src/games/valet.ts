@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Point} from '../types.ts'
 import {clock} from './delivery.ts'
 import type {Goals,Result} from './types.ts'
@@ -25,7 +26,7 @@ export const yards:readonly Yard[]=[
   {start:{x:-287,z:-1247.5,yaw:-2.47},bay:{x:-294.25,z:-1216.55,yaw:.68,w:1.3,l:2.6,nose:true},hour:19.3,limit:170,gold:80,
     cones:[[-294.5,-1219.1],[-295.6,-1217.65],[-296.75,-1216.25]]}
 ]
-export const goals=(y:Yard):Goals=>['Стати в розмітку'+(y.bay.nose?' багажником до будинку':''),'Нікого не зачепити','Упоратися за '+clock(y.gold)]
+export const goals=(y:Yard):Goals=>[tr('Стати в розмітку')+(y.bay.nose?tr(' багажником до будинку'):''),tr('Нікого не зачепити'),tr('Упоратися за ')+clock(y.gold)]
 
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 // The body is the three discs that Player.free tests, 4.2 by 1.86 m.
@@ -81,6 +82,6 @@ export class Parking{
   }
   result():Result{
     return {met:[this.done,this.done&&!this.contacts,this.done&&this.elapsed<=this.yard.gold],
-      rows:[['Час',clock(this.elapsed)],['Дотики',String(this.contacts)]]}
+      rows:[[tr('Час'),clock(this.elapsed)],[tr('Дотики'),String(this.contacts)]]}
   }
 }

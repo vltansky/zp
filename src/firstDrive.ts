@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {SpeedView,steadyChase} from './speedView.ts'
 import {prepareWorld} from './startupWorld.ts'
@@ -100,7 +101,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const hud=document.createElement('div')
   hud.id='driveStart'
   hud.innerHTML=`<div id="stick"><div id="base"><div id="knob"></div></div></div>
-    <div id="pad" class="${walking?'':'pedals'}">${walking?button('Space','jump','Стрибок'):pedals()}</div>
+    <div id="pad" class="${walking?'':'pedals'}">${walking?button('Space','jump',tr('Стрибок')):pedals()}</div>
     <output></output>`
   const shared=area||device.mobile?streetRenderer(renderer,scene,camera,hud,lostContext(canvas),!!area):undefined
   if(!shared)hud.prepend(canvas)
@@ -245,7 +246,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     }
     const [left,top,right,bottom]=world.city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
-    if(!walking)speed.value=edge<15?'Межа району':String(Math.round(Math.abs(p.speed)*3.6))
+    if(!walking)speed.value=edge<15?tr('Межа району'):String(Math.round(Math.abs(p.speed)*3.6))
     knob.style.transform='translate('+thumb.offset[0]+'px,'+thumb.offset[1]+'px)'
     camera.updateMatrix();vehicle.updateMatrix();chassis.updateMatrix()
     // A busy GPU can take several input frames to present one street

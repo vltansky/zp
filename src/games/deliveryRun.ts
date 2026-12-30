@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Point} from '../types.ts'
 import {beacon} from './marks.ts'
@@ -28,7 +29,7 @@ function create(stage:Stage,level:number):Run{
       const ux=p.drive?p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw):0,uz=p.drive?p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw):0
       const crash=placed||!p.drive?0:trip.cargo.ride(vx,vz,ux,uz,dt)
       vx=ux;vz=uz
-      if(crash>4)stage.toast(trip.cargo.condition>.5?'Обережно, '+round.cargo.toLowerCase()+'!':'Вантаж ледве живий')
+      if(crash>4)stage.toast(trip.cargo.condition>.5?tr('Обережно, ')+round.cargo.toLowerCase()+'!':tr('Вантаж ледве живий'))
       const stop=trip.stop,event=trip.frame(dt,x,z,p.drive?p.speed:9)
       if(event==='delivered'||event==='done')stage.toast(stop.say)
       if(event==='delivered'){mark.at(trip.stop.p);plan();warned=false}
@@ -39,11 +40,11 @@ function create(stage:Stage,level:number):Run{
         if(since>3&&path&&Math.min(...path.map((q,i)=>i?segment([x,z],path![i-1],q):Infinity))>off)plan()
         stage.guide([x,z],path??[[x,z],trip.stop.p])
       }
-      if(!warned&&trip.stop&&distance([x,z],trip.stop.p)<near&&Math.abs(p.speed)>.8){warned=true;stage.toast('Зупиніться в колі')}
+      if(!warned&&trip.stop&&distance([x,z],trip.stop.p)<near&&Math.abs(p.speed)>.8){warned=true;stage.toast(tr('Зупиніться в колі'))}
       mark.frame(dt,trip.held/wait)
     },
     hud:()=>({left:Math.max(0,trip.left),
-      line:!trip.stop?'Усе доставлено':p.drive?(trip.leg+1)+' з '+round.stops.length+' · '+trip.stop.name:'Поверніться в авто',
+      line:!trip.stop?tr('Усе доставлено'):p.drive?(trip.leg+1)+tr(' з ')+round.stops.length+' · '+trip.stop.name:tr('Поверніться в авто'),
       meters:[{label:round.cargo,value:trip.cargo.condition,low:trip.cargo.condition<round.keep}]}),
     probe:()=>trip,
     dispose(){mark.dispose()}
@@ -54,4 +55,4 @@ function segment([x,z]:Point,a:Point,b:Point){
   return Math.hypot(a[0]+dx*t-x,a[1]+dz*t-z)
 }
 export const game:Game={goals:l=>goals(rounds[l]),create,
-  help:touch=>touch?'Джойстик веде авто. Зупиніться в колі біля адреси, і вантаж заберуть.':'W A S D ведуть авто, пробіл гальмує ручником. Зупиніться в колі біля адреси, і вантаж заберуть.'}
+  help:touch=>touch?tr('Джойстик веде авто. Зупиніться в колі біля адреси, і вантаж заберуть.'):tr('W A S D ведуть авто, пробіл гальмує ручником. Зупиніться в колі біля адреси, і вантаж заберуть.')}

@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Point} from '../types.ts'
 import {Cargo} from './delivery.ts'
 
@@ -7,12 +8,12 @@ interface Call{
 }
 export const start:Point=[-375,-830]
 export const calls:Call[]=[
-  {name:'Ірина',woman:true,waiting:[-312.4,-776.8],from:[-311.13,-778.35],pickup:'Проспект Металургів',
-    to:[172.39,-388.13],destination:'Площа Маяковського',request:'До фонтану на Маяковського, будь ласка!'},
-  {name:'Роман',woman:false,waiting:[531.2,-91.4],from:[532.4,-93.02],pickup:'Бульвар Шевченка',
-    to:[360.5,5.8],destination:'ДК «Дніпроспецсталь»',request:'До палацу культури. Сьогодні репетиція!'},
-  {name:'Ольга',woman:true,waiting:[24.7,-165.4],from:[26.9,-168.1],pickup:'Правди, 6',
-    to:[903.69,204.27],destination:'Вулиця Миру',request:'На Миру, будь ласка. У мене в коробці торт!'}
+  {name:tr('Ірина'),woman:true,waiting:[-312.4,-776.8],from:[-311.13,-778.35],pickup:tr('Проспект Металургів'),
+    to:[172.39,-388.13],destination:tr('Площа Маяковського'),request:tr('До фонтану на Маяковського, будь ласка!')},
+  {name:tr('Роман'),woman:false,waiting:[531.2,-91.4],from:[532.4,-93.02],pickup:tr('Бульвар Шевченка'),
+    to:[360.5,5.8],destination:tr('ДК «Дніпроспецсталь»'),request:tr('До палацу культури. Сьогодні репетиція!')},
+  {name:tr('Ольга'),woman:true,waiting:[24.7,-165.4],from:[26.9,-168.1],pickup:tr('Правди, 6'),
+    to:[903.69,204.27],destination:tr('Вулиця Миру'),request:tr('На Миру, будь ласка. У мене в коробці торт!')}
 ]
 export const radius=9,dwell=1
 const comfort=()=>new Cargo({fragile:.04,calm:7})

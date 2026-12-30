@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Pickup,StreetCar} from './takeCar.ts'
 import {PlayProbe} from './playClimb.ts'
 import type {DamageScene} from './damageScene.ts'
@@ -212,10 +213,10 @@ export class Player extends Handling {
   constructor(w:World){super();this.world=w}
   inClub=false
   get clubAction(){
-    if(this.inClub)return 'Вийти з ігротеки'
+    if(this.inClub)return tr('Вийти з ігротеки')
     if(this.drive||this.trip||this.seat||this.passage||this.craft?.active)return
     const [x,z]=club.landing
-    if(Math.abs(this.x-x)<1.25&&Math.abs(this.z-z)<1.24&&this.y>this.world.height(x,z)+3)return 'Увійти в ігротеку'
+    if(Math.abs(this.x-x)<1.25&&Math.abs(this.z-z)<1.24&&this.y>this.world.height(x,z)+3)return tr('Увійти в ігротеку')
   }
   visitClub(){
     if(!this.clubAction)return false

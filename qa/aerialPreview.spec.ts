@@ -49,7 +49,7 @@ test('both posters retain the cover aspect ratios and photographic detail',async
 
 test('inline script fits the opening page and skips excluded launches without allocating a canvas',()=>{
   const script=previewScript()
-  assert.ok(script.length<6000)
+  assert.ok(script.length<7000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   assert.doesNotMatch(script,/<\/script/i)
   for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter']){
@@ -57,7 +57,7 @@ test('inline script fits the opening page and skips excluded launches without al
     const window={},dressed=new Set<string>()
     const documentElement={classList:{toggle:(name:string,on:boolean)=>{if(on)dressed.add(name)}}}
     runInNewContext(script,{window,location:{hash,search},URLSearchParams,
-      matchMedia:()=>({matches:option==='reduced'}),document:{documentElement,getElementById:()=>({})}})
+      navigator:{webdriver:true},matchMedia:()=>({matches:option==='reduced'}),document:{documentElement,getElementById:()=>({})}})
     assert.ok(!('zpArrival' in window))
     // The loading picture and the game agree on the season.
     assert.equal(dressed.has('winter'),pickSeason(search,undefined)==='winter')

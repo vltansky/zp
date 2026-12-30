@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 // Fullscreen corner button: platform, shortcut hint and visibility.
 // Kept free of the HUD so tests can pass plain objects for document
 // and navigator.
@@ -27,7 +28,7 @@ export function shortcutHint(p:Platform){
 
 export function fullscreenLabel(p:Platform){
   const hint=shortcutHint(p)
-  return 'На весь екран'+(hint?' ('+hint+')':'')
+  return tr('На весь екран')+(hint?' ('+hint+')':'')
 }
 
 export const inFullscreen=(doc:Doc)=>!!(doc.fullscreenElement||doc.webkitFullscreenElement)

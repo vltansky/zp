@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {courses,gates} from './race.ts'
 
 export const loop=gates({...courses[1],laps:1})
@@ -77,8 +78,8 @@ export class Lap{
     const before=(this.last.x-g.x)*u+(this.last.z-g.z)*v
     const after=(x-g.x)*u+(z-g.z)*v
     const crossed=before<=0&&after>=0&&after>before&&Math.hypot(x-g.x,z-g.z)<9
-    if(side>11||along< -12||along>g.len+12)this.invalid='Поза трасою'
-    if(Math.hypot(dx,dz)>dt*58+1)this.invalid='Стрибок позиції'
+    if(side>11||along< -12||along>g.len+12)this.invalid=tr('Поза трасою')
+    if(Math.hypot(dx,dz)>dt*58+1)this.invalid=tr('Стрибок позиції')
     if(crossed)this.passed++
     const fraction=this.gate?1:-before/(after-before)
     this.elapsed+=dt*fraction
@@ -86,7 +87,7 @@ export class Lap{
     this.distance=Math.max(this.distance,crossed?g.distance:Math.min(g.distance-.001,projected))
     this.delta=best&&!this.invalid&&side<9&&forward>=0&&projected>=this.distance-1
       ?this.elapsed-sampleAt(best,'d',this.distance).t:undefined
-    if(this.elapsed>=360)this.invalid='Ліміт часу'
+    if(this.elapsed>=360)this.invalid=tr('Ліміт часу')
     if(!this.invalid&&(crossed||this.elapsed-this.samples.at(-1)!.t>=.04999)){
       this.samples.push({t:this.elapsed,d:this.distance,x:this.last.x+dx*fraction,z:this.last.z+dz*fraction,yaw})
     }

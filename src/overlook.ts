@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {CityTour,tourStops} from './cityTour.ts'
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
 import {clamp,type World} from './geography.ts'
@@ -64,7 +65,7 @@ export class Overlook{
   constructor(private camera:PerspectiveCamera,private world:World,private closed:()=>void,private navigation?:MapTravel){
     const dialog=this.dialog=document.createElement('dialog')
     dialog.id='overlook'
-    dialog.innerHTML='<p class="overlook-status" role="status" hidden>Завантажуємо квартали…</p><footer><p>Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання</p><button autofocus>Повернутися до гри <kbd>M</kbd></button></footer><div class="overlook-zoom" role="group" aria-label="Масштаб"><button aria-label="Наблизити">+</button><button aria-label="Віддалити">−</button></div>'
+    dialog.innerHTML='<p class="overlook-status" role="status" hidden>'+tr('Завантажуємо квартали…')+'</p><footer><p>'+tr('Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання')+'</p><button autofocus>'+tr('Повернутися до гри')+' <kbd>M</kbd></button></footer><div class="overlook-zoom" role="group" aria-label="'+tr('Масштаб')+'"><button aria-label="'+tr('Наблизити')+'">+</button><button aria-label="'+tr('Віддалити')+'">−</button></div>'
     this.status=dialog.querySelector('.overlook-status')!
     this.view=camera.clone()
     this.glide=new OverlookGlide(world.city.bounds)
@@ -74,7 +75,7 @@ export class Overlook{
     closer.onclick=()=>{if(!this.flight)this.zoom(-.25)}
     farther.onclick=()=>{if(!this.flight)this.zoom(.25)}
     this.bar.className='tourBar'
-    this.bar.innerHTML='<div aria-live="polite"><small></small><strong></strong><span></span></div><nav><button>Пауза</button><button>Далі →</button><button>Вийти</button></nav>'
+    this.bar.innerHTML='<div aria-live="polite"><small></small><strong></strong><span></span></div><nav><button>'+tr('Пауза')+'</button><button>'+tr('Далі →')+'</button><button>'+tr('Вийти')+'</button></nav>'
     const [pause,next,exit]=this.bar.querySelectorAll('button')
     pause.onclick=()=>{
       if(!this.tour)return
@@ -189,12 +190,12 @@ export class Overlook{
   private describeTour(){
     const {index,stops,paused}=this.tour!
     const stop=stops[index]
-    this.bar.querySelector('small')!.textContent='Запоріжжя з висоти · '+(index+1)+' / '+stops.length
+    this.bar.querySelector('small')!.textContent=tr('Запоріжжя з висоти · ')+(index+1)+' / '+stops.length
     this.bar.querySelector('strong')!.textContent=stop.name
     this.bar.querySelector('span')!.textContent=stop.caption
     const [pause,next]=this.bar.querySelectorAll('button')
-    pause.textContent=paused?'Продовжити':'Пауза'
-    next.textContent=index+1===stops.length?'Завершити':'Далі →'
+    pause.textContent=paused?tr('Продовжити'):tr('Пауза')
+    next.textContent=index+1===stops.length?tr('Завершити'):tr('Далі →')
   }
   private advanceTour(){
     if(!this.tour)return
@@ -291,8 +292,8 @@ export class Overlook{
     this.failureUntil=0
     this.status.hidden=true
     const stops=touring?tourStops(this.world.city.places):[]
-    this.dialog.setAttribute('aria-label',stops.length?'Автопроліт містом':'Тривимірна мапа міста')
-    this.dialog.setAttribute('aria-description',stops.length?'Камера автоматично показує місто. Після огляду ви повернетеся до гри.':'Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.')
+    this.dialog.setAttribute('aria-label',stops.length?tr('Автопроліт містом'):tr('Тривимірна мапа міста'))
+    this.dialog.setAttribute('aria-description',stops.length?tr('Камера автоматично показує місто. Після огляду ви повернетеся до гри.'):tr('Стрілки переміщують мапу, плюс і мінус змінюють масштаб, Q і E повертають камеру. Виберіть місце, щоб перейти до нього.'))
     if(stops.length){
       this.tour=new CityTour(stops,[x,z],this.glide.now.heading)
       this.dialog.append(this.bar)
@@ -381,7 +382,7 @@ export class Overlook{
   private showStatus(ready:boolean){
     const failed=this.failureUntil>performance.now()
     this.status.hidden=ready&&!failed
-    const text=failed?'Тут немає вільного місця. Виберіть іншу точку.':'Завантажуємо квартали…'
+    const text=failed?tr('Тут немає вільного місця. Виберіть іншу точку.'):tr('Завантажуємо квартали…')
     if(this.status.textContent!==text)this.status.textContent=text
   }
 

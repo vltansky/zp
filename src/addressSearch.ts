@@ -1,3 +1,4 @@
+import {decimal,english,placeName,tr} from './i18n.ts'
 import {gameClubs} from './gameClubs.ts'
 import type {Place,Point} from './types.ts'
 import {streetAliases} from './addressAliases.ts'
@@ -217,6 +218,9 @@ export function parseQuery(text:string):Query{
 
 const leading=(n:string)=>parseInt(n,10)
 
+// An English player may type the English name of a landmark.
+const spoken=(name:string)=>english?[name,placeName(name)]:[name]
+
 export class AddressIndex {
   streets:Street[]=[]
   landmarks:Landmark[]=[]
@@ -263,13 +267,13 @@ export class AddressIndex {
       this.addressCount++
     }
     this.crossings=data.crossings.map(([a,b,x,z])=>({a,b,p:[x,z]}))
-    this.landmarks=data.landmarks.map(([name,kind,x,z,alts])=>({name,kind,p:[x,z],target:[x,z],keys:[name,...alts].map(nameKey).filter(k=>k.tokens.length).map(known),weak:[],detail:landmarkKinds[kind]??'Орієнтир'}))
+    this.landmarks=data.landmarks.map(([name,kind,x,z,alts])=>({name,kind,p:[x,z],target:[x,z],keys:[...spoken(name),...alts].map(nameKey).filter(k=>k.tokens.length).map(known),weak:[],detail:landmarkKinds[kind]??'Орієнтир'}))
     for(const {name:club,p,detail} of gameClubs){
       const name=`Ігротека «${club}»`
       this.landmarks.push({name,kind:'club',p,target:p,detail,
         keys:[club,name,`Комп’ютерний клуб ${club}`].map(n=>known(nameKey(n))),weak:[]})
     }
-    for(const p of places)this.landmarks.push({name:p.name,kind:'place',p:p.p,target:p.target,keys:[nameKey(p.name)].filter(k=>k.tokens.length).map(known),weak:[known(nameKey(p.current))],detail:p.current})
+    for(const p of places)this.landmarks.push({name:p.name,kind:'place',p:p.p,target:p.target,keys:spoken(p.name).map(nameKey).filter(k=>k.tokens.length).map(known),weak:[known(nameKey(p.current))],detail:p.current})
   }
   // Streets that match, for the last few names asked about. Typing a house
   // number repeats the same street name with every key.
@@ -333,6 +337,7 @@ export class AddressIndex {
       seen.add(key);out.push(h)
       if(out.length>=limit)break
     }
+    if(english)for(const h of out){h.label=placeName(h.label);h.detail=placeName(h.detail)}
     return out
   }
   private addressHits(number:string,scores:ReadonlyMap<number,number>,hits:Hit[]){
@@ -408,5 +413,5 @@ function streetDetail(s:Street,all:Street[]){
 }
 
 export function formatDistance(m:number){
-  return m<950?Math.round(m/10)*10+' м':(m/1000).toFixed(m<9500?1:0).replace('.',',')+' км'
+  return m<950?Math.round(m/10)*10+tr(' м'):decimal((m/1000).toFixed(m<9500?1:0))+tr(' км')
 }

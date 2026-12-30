@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import type {createCraft,CraftKind} from './craft.ts'
@@ -11,7 +12,7 @@ import {clamp,distance} from './geography.ts'
 // height readout, help for the current device and sound. Controls calls it
 // through ui.vessels; the simulation itself lives in craft.ts.
 type Craft=ReturnType<typeof createCraft>
-const names:Record<CraftKind,string>={boat:'Моторний човен',heli:'Гелікоптер',stork:'Лелека'}
+const names:Record<CraftKind,string>={boat:tr('Моторний човен'),heli:tr('Гелікоптер'),stork:tr('Лелека')}
 const el=(id:string)=>document.getElementById(id)!
 const keys=(...list:[string,string][])=>list.map(([k,what])=>'<kbd>'+k+'</kbd> '+what).join(' ')
 
@@ -19,20 +20,20 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
   const p=ui.player
   const panel=document.createElement('div')
   panel.id='craftHud';panel.hidden=true
-  panel.innerHTML='<div><b id="craftSpeed">0</b><small>км/год</small></div><div id="craftHeight"><b id="craftAltitude">0</b><small>м над землею</small></div><p id="craftNote" role="status"></p><p id="craftKeys"></p>'
+  panel.innerHTML='<div><b id="craftSpeed">0</b><small>'+tr('км/год')+'</small></div><div id="craftHeight"><b id="craftAltitude">0</b><small>'+tr('м над землею')+'</small></div><p id="craftNote" role="status"></p><p id="craftKeys"></p>'
   el('ui').append(panel)
   let sounds:ReturnType<typeof craftSound>|undefined,note='',shown='',since=0,chatter=0,perched=false
   function leave(){
     if(craft.active==='stork'){
       const high=p.y
-      if(craft.leave(p)==='air')ui.toast('Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»',3200)
-      else{ui.release();ui.toast(p.roof?'Ви на даху. Знову злетіти — V, «Лелека»':high-p.y>2.5?'Ви знову людина, вже внизу на землі':'Ви знову людина')}
+      if(craft.leave(p)==='air')ui.toast(tr('Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»'),3200)
+      else{ui.release();ui.toast(p.roof?tr('Ви на даху. Знову злетіти — V, «Лелека»'):high-p.y>2.5?tr('Ви знову людина, вже внизу на землі'):tr('Ви знову людина'))}
       ui.mode()
       return true
     }
     const flew=craft.active==='heli',refused=craft.leave(p)
-    ui.toast(refused==='speed'?'Спершу зупиніть човен':refused==='shore'?'Підійдіть до причалу або вільного берега':
-      refused==='air'?'Спершу посадіть гелікоптер':flew?p.roof?'Ви на даху. Гелікоптер чекає поруч':'Ви вийшли з гелікоптера':p.swim?'Ви у воді. Човен чекає поруч':'Ви вийшли на берег')
+    ui.toast(refused==='speed'?tr('Спершу зупиніть човен'):refused==='shore'?tr('Підійдіть до причалу або вільного берега'):
+      refused==='air'?tr('Спершу посадіть гелікоптер'):flew?p.roof?tr('Ви на даху. Гелікоптер чекає поруч'):tr('Ви вийшли з гелікоптера'):p.swim?tr('Ви у воді. Човен чекає поруч'):tr('Ви вийшли на берег'))
     if(!refused)ui.release()
     ui.mode()
     return true
@@ -46,7 +47,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     telemetry?.used('ride',offer.kind)
     ui.atlas.goal=undefined
     ui.release();ui.mode()
-    if(offer.kind==='heli')ui.toast('Гвинт розкручується. Зачекайте кілька секунд',3200)
+    if(offer.kind==='heli')ui.toast(tr('Гвинт розкручується. Зачекайте кілька секунд'),3200)
     return true
   }
   // Into a stork from anywhere under the sky, and back.
@@ -54,9 +55,9 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     if(ui.paused)return
     if(craft.active==='stork'){leave();return}
     ui.rides?.leave(true)
-    if(craft.active){ui.toast('Спершу вийдіть: F');return}
+    if(craft.active){ui.toast(tr('Спершу вийдіть: F'));return}
     if(p.trip||p.inClub||p.passage||p.belowStreet||document.body.classList.contains('gaming')){
-      ui.toast(document.body.classList.contains('gaming')?'Спершу завершіть завдання':'Вийдіть надвір, щоб злетіти');return
+      ui.toast(document.body.classList.contains('gaming')?tr('Спершу завершіть завдання'):tr('Вийдіть надвір, щоб злетіти'));return
     }
     if(p.drive)p.toggle()
     p.stand()
@@ -64,7 +65,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     telemetry?.used('ride','stork')
     if(ui.atlas.timed)ui.atlas.goal=undefined
     ui.release();ui.mode()
-    ui.toast(ui.touch?'Джойстик — поворот. Кнопки праворуч — вище й піке':'A D — поворот, Пробіл — вище, Q — піке',4200)
+    ui.toast(ui.touch?tr('Джойстик — поворот. Кнопки праворуч — вище й піке'):tr('A D — поворот, Пробіл — вище, Q — піке'),4200)
   }
   function call(){
     if(craft.active!=='stork')return false
@@ -77,35 +78,35 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     const near=craft.markers().filter(m=>m.kind==='boat').sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
     if(!near)return
     ui.atlas.goal=[near.x,near.z]
-    ui.toast('Найближчий човен позначено на мапі',3200)
+    ui.toast(tr('Найближчий човен позначено на мапі'),3200)
   }
   // The helicopter card: a free one comes to stand beside the player.
   function summon(){
     if(craft.nearby(p)?.kind==='heli'){use();return}
-    if(document.body.classList.contains('gaming')){ui.toast('Спершу завершіть завдання');return}
-    if(p.trip||p.inClub||p.passage||p.belowStreet){ui.toast('Вийдіть надвір, щоб викликати гелікоптер');return}
-    if(p.drive&&Math.abs(p.speed)>2){ui.toast('Спершу зупиніться');return}
+    if(document.body.classList.contains('gaming')){ui.toast(tr('Спершу завершіть завдання'));return}
+    if(p.trip||p.inClub||p.passage||p.belowStreet){ui.toast(tr('Вийдіть надвір, щоб викликати гелікоптер'));return}
+    if(p.drive&&Math.abs(p.speed)>2){ui.toast(tr('Спершу зупиніться'));return}
     const to=craft.call(p,ui.others?.()??[])
-    if(to==='taken'){ui.toast('Усі гелікоптери зараз зайняті іншими гравцями',3200);return}
-    if(to==='nowhere'){ui.toast('Тут гелікоптеру немає де стати. Підійдіть до двору, площі чи ширшої вулиці',4200);return}
+    if(to==='taken'){ui.toast(tr('Усі гелікоптери зараз зайняті іншими гравцями'),3200);return}
+    if(to==='nowhere'){ui.toast(tr('Тут гелікоптеру немає де стати. Підійдіть до двору, площі чи ширшої вулиці'),4200);return}
     if(!to.here)telemetry?.used('ride','call-heli')
     const turn=Math.atan2(to.x-p.x,p.z-to.z)-p.yaw-p.view,ahead=Math.cos(turn)
-    ui.toast((to.here?'Гелікоптер уже поруч: ':'Гелікоптер стоїть ')+(ahead>.7?'попереду':ahead<-.7?'позаду':Math.sin(turn)>0?'праворуч':'ліворуч')+', '+Math.round(to.away)+' м',3600)
+    ui.toast((to.here?tr('Гелікоптер уже поруч: '):tr('Гелікоптер стоїть '))+(ahead>.7?tr('попереду'):ahead<-.7?tr('позаду'):Math.sin(turn)>0?tr('праворуч'):tr('ліворуч'))+', '+Math.round(to.away)+tr(' м'),3600)
   }
   function status(){
     const r=craft.readout
-    if(craft.led)return 'Ви пасажир'
+    if(craft.led)return tr('Ви пасажир')
     if(r?.kind==='stork'){
-      if(r.landed)return ui.touch?'«Вище» — злетіти':'Пробіл — злетіти · E — стати людиною'
-      if(r.seeking)return 'Шукаємо місце й сідаємо'
-      if(craft.stork.soaring)return 'Тепле повітря несе вгору. Кружляйте тут'
-      if(r.altitude>r.ceiling-60)return 'Вище лелеки тут не літають'
+      if(r.landed)return ui.touch?tr('«Вище» — злетіти'):tr('Пробіл — злетіти · E — стати людиною')
+      if(r.seeking)return tr('Шукаємо місце й сідаємо')
+      if(craft.stork.soaring)return tr('Тепле повітря несе вгору. Кружляйте тут')
+      if(r.altitude>r.ceiling-60)return tr('Вище лелеки тут не літають')
       return ''
     }
-    if(r?.kind!=='heli')return r&&craft.boat.shallow>.35?'Мілина':''
-    if(r.landed)return craft.heli.rotor<.94?'Розкручування гвинта':'Готовий до зльоту'
-    if(r.altitude>r.ceiling-110)return 'Гранична висота близько'
-    return r.above<16?r.open?'Можна сідати':r.seeking?'Сідаємо на вільне місце поруч':'Тут не сісти. Тримайте «Нижче», знайдемо місце поруч':''
+    if(r?.kind!=='heli')return r&&craft.boat.shallow>.35?tr('Мілина'):''
+    if(r.landed)return craft.heli.rotor<.94?tr('Розкручування гвинта'):tr('Готовий до зльоту')
+    if(r.altitude>r.ceiling-110)return tr('Гранична висота близько')
+    return r.above<16?r.open?tr('Можна сідати'):r.seeking?tr('Сідаємо на вільне місце поруч'):tr('Тут не сісти. Тримайте «Нижче», знайдемо місце поруч'):''
   }
   // Runs with the 9 Hz interface refresh.
   function hud(){
@@ -117,9 +118,9 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
       since=performance.now()
       shown=seat
       el('craftHeight').hidden=active==='boat'
-      el('craftKeys').innerHTML=craft.led?keys(['E','Вийти']):active==='boat'?keys(['W S','Газ · назад'],['A D','Кермо'],['E','Вийти']):active==='stork'?
-        keys(['A D','Поворот'],['Пробіл','Вище'],['Q','Піке'],['W S','Швидше · гальмо'],['E','Сісти']):
-        keys(['Пробіл','Вище'],['Q','Нижче'],['W S','Вперед · назад'],['A D','Поворот'],['E','Вийти'])
+      el('craftKeys').innerHTML=craft.led?keys(['E',tr('Вийти')]):active==='boat'?keys(['W S',tr('Газ · назад')],['A D',tr('Кермо')],['E',tr('Вийти')]):active==='stork'?
+        keys(['A D',tr('Поворот')],[tr('Пробіл'),tr('Вище')],['Q',tr('Піке')],['W S',tr('Швидше · гальмо')],['E',tr('Сісти')]):
+        keys([tr('Пробіл'),tr('Вище')],['Q',tr('Нижче')],['W S',tr('Вперед · назад')],['A D',tr('Поворот')],['E',tr('Вийти')])
     }
     if(active==='stork'&&perched!==craft.stork.landed){perched=craft.stork.landed;ui.mode()}
     // The keys are a reminder, not a permanent panel over the view.
@@ -172,7 +173,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     other,!ui.paused&&!ui.photo.active&&!sound.muted)
     if(stork.clatter>chatter&&!ui.paused&&!sound.muted)sounds.clatter()
     chatter=stork.clatter
-    if(boat.hit>1.2||heli.hit>1.2)ui.toast(active==='heli'?'Обережно: перешкода':'Обережно: берег',1200)
+    if(boat.hit>1.2||heli.hit>1.2)ui.toast(active==='heli'?tr('Обережно: перешкода'):tr('Обережно: берег'),1200)
     boat.hit=heli.hit=0
   }
   return {
@@ -181,7 +182,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     get name(){return craft.active?names[craft.active]:''},
     get offer(){
       const kind=craft.nearby(p)?.kind
-      return kind&&(kind==='boat'?'Сісти в човен':'Сісти в гелікоптер')
+      return kind&&(kind==='boat'?tr('Сісти в човен'):tr('Сісти в гелікоптер'))
     },
     get presence(){return craft.presence},
     markers:craft.markers

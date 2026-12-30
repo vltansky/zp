@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {MeshBasicMaterial} from 'three'
 import {distance} from '../geography.ts'
 import type {Point} from '../types.ts'
@@ -20,13 +21,13 @@ const key='zp-turbo-taxi-best'
 export function best(){
   try{return Math.max(0,Number(localStorage.getItem(key))||0)}catch{return 0}
 }
-const cash=(n:number)=>n+' грн'
+const cash=(n:number)=>n+tr(' грн')
 function results(t:Turbo):Result{
   const record=best()
-  const rows:Result['rows']=[['Ранг',t.rank],['Поїздки',String(t.trips)],['Тарифи',cash(t.fares)],[t.longest?'Трюки · макс. ×'+t.longest:'Трюки',cash(t.bonuses)],['Усього',cash(t.total)]]
+  const rows:Result['rows']=[[tr('Ранг'),t.rank],[tr('Поїздки'),String(t.trips)],[tr('Тарифи'),cash(t.fares)],[t.longest?tr('Трюки · макс. ×')+t.longest:tr('Трюки'),cash(t.bonuses)],[tr('Усього'),cash(t.total)]]
   try{
     if(t.total>record)localStorage.setItem(key,String(t.total))
-    rows.push([t.total>record?'Новий рекорд':'Рекорд',cash(Math.max(record,t.total))])
+    rows.push([t.total>record?tr('Новий рекорд'):tr('Рекорд'),cash(Math.max(record,t.total))])
   }catch{/* Storage unavailable. */}
   return {met:[t.trips>0,t.longest>1,t.total>record],rows}
 }
@@ -79,7 +80,7 @@ function create(stage:Stage):Run{
   next()
   const trick=(name:string,amount:number)=>{
     const gain=t.trick(amount)
-    say((t.combo>1?'Ого! ':'')+name+' ×'+t.combo+' · +'+cash(gain))
+    say((t.combo>1?tr('Ого! '):'')+name+' ×'+t.combo+' · +'+cash(gain))
   }
   return {
     captures:false,
@@ -90,13 +91,13 @@ function create(stage:Stage):Run{
       const pos:Point=[p.x,p.z],d=distance(pos,t.target)
       const crash=p.contacts!==contacts||p.touching||p.impactDelay>0
       if(!p.drive||crash||pose!==p.poseVersion){
-        if(t.riding&&p.contacts!==contacts)say(t.ride.name+' · Гей, обережніше!')
+        if(t.riding&&p.contacts!==contacts)say(t.ride.name+tr(' · Гей, обережніше!'))
         if(t.combo||air||p.contacts!==contacts||pose!==p.poseVersion)passes=new Passes()
         air=0;t.breakChain()
       }else if(t.riding){
-        if(exits!==p.driftExits)trick('Дрифт',8)
+        if(exits!==p.driftExits)trick(tr('Дрифт'),8)
         const count=passes.check(p,stage.traffic,dt)
-        for(let i=0;i<count;i++)trick('Впритул',10)
+        for(let i=0;i<count;i++)trick(tr('Впритул'),10)
         if(pad.visible&&p.speed>=12&&Math.hypot(p.x-pad.position.x,p.z-pad.position.z)<5){
           pad.visible=false;air=.86
         }
@@ -104,7 +105,7 @@ function create(stage:Stage):Run{
           air=Math.max(0,air-dt)
           if(!air){
             if(Math.abs(p.side)>9)tip(p,-p.side,12)
-            trick('Стрибок',12)
+            trick(tr('Стрибок'),12)
           }
         }
       }
@@ -113,7 +114,7 @@ function create(stage:Stage):Run{
       const fare=t.fare,event=t.stop(dt,d,Math.hypot(p.speed,p.side),p.drive)
       if(event){
         if(event==='pickup')say(t.ride.name+' · '+t.ride.request)
-        else say('+'+cash(fare)+' · +'+t.extra+' с')
+        else say('+'+cash(fare)+' · +'+t.extra+tr(' с'))
         passes=new Passes()
         next()
       }
@@ -135,9 +136,9 @@ function create(stage:Stage):Run{
     },
     hud(){
       const near=distance([p.x,p.z],t.target)<=radius
-      const line=!p.drive?'Поверніться в авто':near?'Пригальмуйте в колі':notice>0?reaction:t.riding?t.ride.destination:'Заберіть пасажира · '+t.ride.name
-      return {line,left:t.left,meters:[{label:'Каса',text:cash(t.total)},{label:'Тариф',text:cash(t.fare)},
-        {label:'Серія',text:'×'+Math.max(1,t.combo),value:t.window/5}]}
+      const line=!p.drive?tr('Поверніться в авто'):near?tr('Пригальмуйте в колі'):notice>0?reaction:t.riding?t.ride.destination:tr('Заберіть пасажира · ')+t.ride.name
+      return {line,left:t.left,meters:[{label:tr('Каса'),text:cash(t.total)},{label:tr('Тариф'),text:cash(t.fare)},
+        {label:tr('Серія'),text:'×'+Math.max(1,t.combo),value:t.window/5}]}
     },
     probe:()=>t,
     dispose(){
@@ -148,5 +149,5 @@ function create(stage:Stage):Run{
   }
 }
 export const game:Game={create,
-  goals:()=>['Відвозьте пасажирів і отримуйте додатковий час','Поєднуйте дрифт, близькі обгони та стрибки за 5 с · до ×5','Заробіть якнайбільше до кінця відліку'],
-  help:()=>'Коло · до 10 км/год. Бірюзові стрілки · від 44 км/год.'}
+  goals:()=>[tr('Відвозьте пасажирів і отримуйте додатковий час'),tr('Поєднуйте дрифт, близькі обгони та стрибки за 5 с · до ×5'),tr('Заробіть якнайбільше до кінця відліку')],
+  help:()=>tr('Коло · до 10 км/год. Бірюзові стрілки · від 44 км/год.')}

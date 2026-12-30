@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 // Change requests in the Wix CMS of vltansky.com: collection ZpChangeRequests.
 // The site's public app id grants an anonymous visitor token. Visitors may only insert; reading needs the dashboard.
 import type {Payload} from './changeRequests.ts'
@@ -46,7 +47,7 @@ export function wixClient(now=()=>Date.now()){
       // A 200 without an id is not a stored item.
       if(response.status===200&&id)return {status:200,id}
       // WDE0009: the item crosses the 500 KB document limit.
-      return {status:response.status===200?502:response.status,...(/WDE0009|too large/i.test(data.message??'')?{error:'Запит завеликий. Скоротіть голосове повідомлення'}:{})}
+      return {status:response.status===200?502:response.status,...(/WDE0009|too large/i.test(data.message??'')?{error:tr('Запит завеликий. Скоротіть голосове повідомлення')}:{})}
     }catch{return {status:0}}
   }
   return {

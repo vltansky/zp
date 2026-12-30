@@ -1,12 +1,13 @@
+import {tr} from './i18n.ts'
 import type {Place,Point} from './types.ts'
 import {entryAltitude} from './overlookZoom.ts'
 
 // From the island across the river, then along the avenue to the park.
 const visits=[
-  ['island','Запорозька Січ'],['slavutych','Стадіон над Дніпром'],
-  ['april','Перехрестя із Соборним проспектом'],['city-hall','Початок бульвару Шевченка'],
-  ['circus','Круглий купол на Рекордній'],['festival','У центрі міста'],
-  ['damba','Спуск через балку Капустянку'],['rainbow','Вознесенівський парк']
+  ['island',tr('Запорозька Січ')],['slavutych',tr('Стадіон над Дніпром')],
+  ['april',tr('Перехрестя із Соборним проспектом')],['city-hall',tr('Початок бульвару Шевченка')],
+  ['circus',tr('Круглий купол на Рекордній')],['festival',tr('У центрі міста')],
+  ['damba',tr('Спуск через балку Капустянку')],['rainbow',tr('Вознесенівський парк')]
 ] as const
 
 export function tourStops(places:readonly Place[]){

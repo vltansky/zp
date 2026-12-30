@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {Carousels} from './carousel.ts'
 import {damageKey,type Repair,type Strike} from './streetDamage.ts'
 import type {Point} from './types.ts'
@@ -49,7 +50,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Never replace the protocol ID used for ownership, muting or seat codes.
   function display(name:string){
     const nick=name===self?ui.nick:bodies.get(name)?.nick
-    return nick?nick+' · '+name:name
+    const shown=name.replace(/^(?:Гість|Вкладка)/,tr)
+    return nick?nick+' · '+shown:shown
   }
   // Names of other players seated at the local table.
   ui.company=()=>{
@@ -177,29 +179,29 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
   function send(text:string,retryDraft:boolean){
     if(tabs){
-      if(!tabs.chat(++request,text))return chat.finish('Немає інших вкладок')
+      if(!tabs.chat(++request,text))return chat.finish(tr('Немає інших вкладок'))
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
       chat.finish()
       chat.append(self,text,true,display(self))
       return
     }
-    if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish('Немає зв’язку')
+    if(!socket||socket.readyState!==WebSocket.OPEN)return chat.finish(tr('Немає зв’язку'))
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
     if(!retryDraft||!waiting)waiting=++request
     try{post(socket,JSON.stringify({type:'chat',text,id:waiting}))}
     catch{
       waiting=0
-      return chat.finish('Немає зв’язку')
+      return chat.finish(tr('Немає зв’язку'))
     }
-    ack=window.setTimeout(()=>chat.finish('Доставку не підтверджено',true),5000)
+    ack=window.setTimeout(()=>chat.finish(tr('Доставку не підтверджено'),true),5000)
   }
   function toggle(){
     solo=!!tabs||!!socket||!!retry
     try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
     if(solo){
       stop('solo')
-      if(address)ui.toast('Ви граєте соло. «У місто» повертає до спільного міста.')
+      if(address)ui.toast(tr('Ви граєте соло. «У місто» повертає до спільного міста.'))
     }else connect()
   }
   const chat=cityChat(ui,send,toggle)
@@ -216,7 +218,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function finishPin(ok:boolean){
     clearTimeout(pinTimeout)
     pendingPin=0
-    ui.toast(ok?'Точку надіслано · друзі можуть прийняти її на мапі':'Точку не доставлено. Спробуйте ще раз.')
+    ui.toast(ok?tr('Точку надіслано · друзі можуть прийняти її на мапі'):tr('Точку не доставлено. Спробуйте ще раз.'))
   }
   const available=()=>!!(tabs||chatOn&&socket)&&[...bodies.keys()].some(companion)
   ui.crew={
@@ -253,7 +255,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(!friend||!companion(friend))return false
     ui.drink.round()
     actors.round(friend)
-    ui.toast('Будьмо разом · '+display(friend)+(seat.drink==='coffee'?' · ще кава й торт!':' · ще по келиху!'))
+    ui.toast(tr('Будьмо разом · ')+display(friend)+(seat.drink==='coffee'?tr(' · ще кава й торт!'):tr(' · ще по келиху!')))
     return true
   }
   ui.toastTogether=()=>raise('')
@@ -333,8 +335,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       settle()
       if(!greeted){
         greeted=true
-        const others=peers.size-1,keys=ui.touch?'':' Tab — хто в місті, T — чат.'
-        ui.toast((others?'Ви у спільному місті, зараз '+players(peers.size)+'.':'Це спільне місто: інші гравці з’являться тут самі.')+keys,6500)
+        const others=peers.size-1,keys=ui.touch?'':tr(' Tab — хто в місті, T — чат.')
+        ui.toast((others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
       }
     }else if(event.type==='join'){
       roster(peers,event,self)
@@ -360,7 +362,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       const me=ui.player.cafe,prev=bodies.get(event.name),them=seatAtPose(seats,pose)
       const cheered=prev&&prev.seat===pose.seat?prev.cheer:undefined
       if(me&&them&&event.cheer!==undefined&&cheered!==undefined&&event.cheer!==cheered&&me.table===them.table){
-        if(!raise(event.name))ui.toast(event.name+': Будьмо!')
+        if(!raise(event.name))ui.toast(event.name+tr(': Будьмо!'))
         clink(ui.audio,sound.muted)
       }
       if(!pose.hull)moor(event.name)
@@ -369,7 +371,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(own&&pose.hull?.kind==='heli'&&pose.hull.index===own.index){
         if(!shownFrom||before(event.name,self)){
           ui.player.craft!.announced()
-          if(shownFrom)ui.toast('Цей гелікоптер щойно взяв '+event.name,3200)
+          if(shownFrom)ui.toast(tr('Цей гелікоптер щойно взяв ')+event.name,3200)
         }else contested=true
       }
       carousels.receive(event.name,pose,self,ui.player.swing)
@@ -391,7 +393,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(event.id===waiting&&(event.type==='reject'||event.name===self)){
         clearTimeout(ack)
         waiting=0
-        chat.finish(event.type==='reject'?'Зачекайте й повторіть':'')
+        chat.finish(event.type==='reject'?tr('Зачекайте й повторіть'):'')
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
@@ -400,7 +402,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           if(point){
             if(companion(event.name)){
               offered={from:event.name,point,until:performance.now()+90000}
-              ui.toast(display(event.name)+' пропонує маршрут · відкрийте мапу',4200)
+              ui.toast(display(event.name)+tr(' пропонує маршрут · відкрийте мапу'),4200)
             }
             return
           }
@@ -479,7 +481,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // The title must not claim a public seat.
   if(solo){
     stop('solo')
-    if(address)ui.toast('Збережено режим соло. «У місто» повертає до спільного міста.')
+    if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
   }else if(address&&menu?.open)menu.addEventListener('close',()=>{
     if(!solo&&!socket)connect()
   },{once:true})

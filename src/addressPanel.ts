@@ -1,3 +1,4 @@
+import {placeName,tr} from './i18n.ts'
 import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
 import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
 import {outsideStreets,type OutsideRow} from './outsideStreets.ts'
@@ -5,8 +6,8 @@ import {icon} from './controlIcons.ts'
 import type {Player} from './motion.ts'
 import type {Place,Point} from './types.ts'
 
-const badges:Record<Category,string>={address:'Адреса',street:'Вулиця',crossing:'Перехрестя',landmark:'Місце'}
-const examples=['Соборний 152','пр. Леніна 166','Маяковського 11','Сталеварів 15','пл. Фестивальна','Соборний / Сталеварів']
+const badges:Record<Category,string>={address:tr('Адреса'),street:tr('Вулиця'),crossing:tr('Перехрестя'),landmark:tr('Місце')}
+const examples=[tr('Соборний 152'),tr('пр. Леніна 166'),tr('Маяковського 11'),tr('Сталеварів 15'),tr('пл. Фестивальна'),tr('Соборний / Сталеварів')]
 
 // Arrive at a search result. The static survey picks a first spot so the
 // right cells stream in; the spot is then checked again against parked
@@ -32,12 +33,12 @@ export function travel(player:Player,jump:(p:Place)=>void,hit:Pick<Hit,'label'|'
 }
 
 export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(hit:Hit)=>void){
-  ui.insertAdjacentHTML('beforeend',`<dialog id="search" aria-label="Пошук адреси">
+  ui.insertAdjacentHTML('beforeend',`<dialog id="search" aria-label="${tr('Пошук адреси')}">
     <div id="searchBar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5 21 21"/></svg>
-    <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Адреса, вулиця, перехрестя або місце"><kbd>Esc</kbd><button class="close touch" aria-label="Закрити пошук">${icon('close')}</button></div>
-    <ul id="searchList" role="listbox" aria-label="Результати"></ul>
+    <input id="searchInput" type="search" role="combobox" aria-expanded="true" aria-controls="searchList" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="${tr('Адреса, вулиця, перехрестя або місце')}"><kbd>Esc</kbd><button class="close touch" aria-label="${tr('Закрити пошук')}">${icon('close')}</button></div>
+    <ul id="searchList" role="listbox" aria-label="${tr('Результати')}"></ul>
     <p id="searchBeyond" role="status" hidden></p>
-    <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> вибір · <kbd>Enter</kbd> перейти</span><span>Назви 2015–2016 · укр · рос · lat</span></footer></dialog>`)
+    <footer id="searchHint"><span><kbd>↑</kbd><kbd>↓</kbd> ${tr('вибір ·')} <kbd>Enter</kbd> ${tr('перейти')}</span><span>${tr('Назви 2015–2016 · укр · рос · lat')}</span></footer></dialog>`)
   const dialog=ui.querySelector<HTMLDialogElement>('#search')!
   const input=dialog.querySelector<HTMLInputElement>('#searchInput')!
   const list=dialog.querySelector<HTMLUListElement>('#searchList')!
@@ -80,14 +81,14 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     if(!query){
       hits=[]
       list.dataset.state='examples'
-      examples.forEach((q,i)=>option('searchOpt'+i,'<span class="badge">Приклад</span><span class="what"><b>'+text(q)+'</b></span>',()=>{input.value=q;render();input.focus()}))
+      examples.forEach((q,i)=>option('searchOpt'+i,'<span class="badge">'+tr('Приклад')+'</span><span class="what"><b>'+text(q)+'</b></span>',()=>{input.value=q;render();input.focus()}))
       mark();return
     }
     if(!index){
       hits=[]
       list.dataset.state='loading'
       input.removeAttribute('aria-activedescendant')
-      const li=document.createElement('li');li.className='none';li.textContent='Завантаження адрес…'
+      const li=document.createElement('li');li.className='none';li.textContent=tr('Завантаження адрес…')
       list.append(li)
       void loadIndex().then(()=>{
         if(dialog.open&&input.value.trim())render()
@@ -95,7 +96,7 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
         if(dialog.open&&input.value.trim()){
           list.replaceChildren()
           list.dataset.state='empty'
-          const err=document.createElement('li');err.className='none';err.textContent='Не вдалося завантажити базу адрес.'
+          const err=document.createElement('li');err.className='none';err.textContent=tr('Не вдалося завантажити базу адрес.')
           list.append(err)
         }
       })
@@ -107,19 +108,19 @@ export function addressPanel(ui:HTMLElement,places:Place[],from:()=>Point,pick:(
     const far=outsideStreets(outsideData!,query).filter(o=>!hits.length||o.score>hits[0].score)
     for(const o of far){
       const line=document.createElement('span')
-      line.textContent=`${o.name} — за межею мапи, ${formatDistance(o.metres)} на ${o.side} від краю`
+      line.textContent=`${placeName(o.name)} ${tr('— за межею мапи,')} ${formatDistance(o.metres)} ${tr('на')} ${placeName(o.side)} ${tr('від краю')}`
       beyond.append(line)
     }
     beyond.hidden=!far.length
     list.dataset.state=hits.length?'hits':'empty'
     if(!hits.length&&far.length){list.hidden=true;return}
     if(!hits.length){
-      const li=document.createElement('li');li.className='none';li.textContent='Нічого не знайдено. Спробуйте іншу назву або номер будинку.'
+      const li=document.createElement('li');li.className='none';li.textContent=tr('Нічого не знайдено. Спробуйте іншу назву або номер будинку.')
       list.append(li);return
     }
     hits.forEach((h,i)=>{
       const li=option('searchOpt'+i,`<span class="badge ${h.category}">${badges[h.category]}</span>`+
-        `<span class="what"><b>${text(h.label)}${h.approximate?' <i title="Номер не нанесено на мапу">≈</i>':''}</b><small>${text(h.detail)}</small></span>`+
+        `<span class="what"><b>${text(h.label)}${h.approximate?' <i title="'+tr('Номер не нанесено на мапу')+'">≈</i>':''}</b><small>${text(h.detail)}</small></span>`+
         `<span class="far">${h.distance===undefined?'':formatDistance(h.distance)}</span>`,()=>pick(h))
       li.onpointermove=()=>{if(selected!==i){selected=i;mark()}}
     })

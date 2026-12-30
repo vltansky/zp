@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import type {KeyboardDrive} from './keyboardDrive.ts'
 import type {arrivalCamera} from './arrivalCamera.ts'
 import type {streetRenderer} from './streetRenderer.ts'
@@ -43,7 +44,7 @@ function reloadOnce(){
 
 function retryButton(){
   const retry=document.createElement('button')
-  retry.textContent='Повторити'
+  retry.textContent=tr('Повторити')
   retry.onclick=()=>{
     telemetry?.fault('retry',previous)
     reload()
@@ -58,33 +59,33 @@ function showStalledLoading(){
   const warning=document.createElement('div')
   warning.id='loadingWarning'
   document.getElementById('loadingHint')?.remove()
-  warning.append('Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.',retryButton())
+  warning.append(tr('Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.'),retryButton())
   meter.append(warning)
 }
 
 function showCityProgress(meter:HTMLElement){
-  if(stage==='city')meter.textContent='Завантаження міста '+previous+'%'
+  if(stage==='city')meter.textContent=tr('Завантаження міста ')+previous+'%'
 }
 
 const citySteps=[
-  [0,'Завантажуємо мапу Запоріжжя'],
-  [30,'Готуємо моделі й текстури'],
-  [70,'Будуємо вулиці й будинки'],
-  [85,'Налаштовуємо освітлення'],
-  [92,'Малюємо перші кадри']
+  [0,tr('Завантажуємо мапу Запоріжжя')],
+  [30,tr('Готуємо моделі й текстури')],
+  [70,tr('Будуємо вулиці й будинки')],
+  [85,tr('Налаштовуємо освітлення')],
+  [92,tr('Малюємо перші кадри')]
 ] as const
 const streetSteps=[
-  [0,'Завантажуємо мапу району'],
-  [40,'Готуємо стартову вулицю'],
-  [75,'Додаємо деталі вулиці'],
-  [90,'Малюємо перші кадри']
+  [0,tr('Завантажуємо мапу району')],
+  [40,tr('Готуємо стартову вулицю')],
+  [75,tr('Додаємо деталі вулиці')],
+  [90,tr('Малюємо перші кадри')]
 ] as const
 
 function showStep(meter:Element,n:number){
   const steps=stage==='street'?streetSteps:citySteps
   const index=steps.filter(([start])=>n>=start).length-1
   const detail=meter.querySelector('small')
-  const message=n===100?'Готово!':stage!=='street'&&n>=19&&n<30?'Обробляємо дані мапи':steps[index][1]
+  const message=n===100?tr('Готово!'):stage!=='street'&&n>=19&&n<30?tr('Обробляємо дані мапи'):steps[index][1]
   if(detail&&detail.textContent!==message)detail.textContent=message
 }
 
@@ -108,11 +109,11 @@ function hint(message:string){
 function watchWait(){
   clearWait()
   if(previous<100&&document.querySelector('body>#loading .loadTrack')){
-    hintTimer=window.setTimeout(()=>hint('Перший запуск може тривати довше.'),10000)
+    hintTimer=window.setTimeout(()=>hint(tr('Перший запуск може тривати довше.')),10000)
     slowTimer=window.setTimeout(()=>{
       const downloading=previous<(stage==='street'?40:19)
-      hint(downloading?'Чекаємо на дані мапи. Перевірте з’єднання.':
-        previous>=85?'Підготовка графіки може зайняти кілька хвилин.':'Гра обробляє дані міста. Залиште вкладку відкритою.')
+      hint(downloading?tr('Чекаємо на дані мапи. Перевірте з’єднання.'):
+        previous>=85?tr('Підготовка графіки може зайняти кілька хвилин.'):tr('Гра обробляє дані міста. Залиште вкладку відкритою.'))
     },20000)
   }
   if(previous<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
@@ -200,7 +201,7 @@ export function failed(error:unknown,message?:string){
   const loading=loadingMeter()
   if(loading){
     loading.style.animation='none'
-    loading.replaceChildren(message??'Не вдалося завантажити місто. Перевірте з’єднання й спробуйте ще раз. ',retryButton())
+    loading.replaceChildren(message??tr('Не вдалося завантажити місто. Перевірте з’єднання й спробуйте ще раз. '),retryButton())
   }
   console.error(error)
 }

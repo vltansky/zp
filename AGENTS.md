@@ -37,6 +37,7 @@
 - Код конкретного места — в `src/places/<name>.ts` и одна отсортированная строка в `src/places/index.ts`, лестницы и подходы — в `src/places/entrances/`. Не добавляйте ветку по id в файлы движка ([ADR 0001](adr/0001-place-registry.md)). Так параллельные правки не сталкиваются.
 - Точки перехода меняйте согласованно в `data/prepare.py`, `data/city.json`, `qa/cameras.json` и проверках списка.
 - Границы карты и список мест читайте из `data/city.json`, не копируйте числом. Скрипты с прежней границей потеряли в поиске 134 улицы.
+- Текст интерфейса пишите по-украински через `tr()` и добавляйте перевод в `src/en.ts` ([docs/english.md](docs/english.md)). Вывески в городе не переводите.
 - Не редактируйте сгенерированные `dist/` и `.wix/`.
 - Производительность (`qa/perfInvariants.spec.ts`, [zp-perf](skills/zp-perf/SKILL.md)): ограничивайте `anisotropy` через `Math.min(N, device.anisotropy)`, масштабируйте процедурные `CanvasTexture` > 512 px под `device.textureSize`, грузите общие сканы через `src/textureCache.ts`, задавайте `customProgramCacheKey` для каждого `onBeforeCompile`, не отключайте `frustumCulled` у статичных мешей и не делайте DOM-reflow / `getObjectByName` / синхронных вызовов `gl.getParameter` в кадре.
 

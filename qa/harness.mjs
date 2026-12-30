@@ -56,6 +56,8 @@ export const visitor={
   userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   init:()=>{
     Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})
+    // Headless Chrome speaks English, and the scripts read Ukrainian texts.
+    try{if(!localStorage.getItem('zp-lang'))localStorage.setItem('zp-lang','uk')}catch{/* A page without storage. */}
     // Hiding webdriver would count this check as a player in src/telemetry.ts.
     // Label it after the request, so the site still serves the plain shared URL.
     const url=new URL(location.href)

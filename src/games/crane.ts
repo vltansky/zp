@@ -1,3 +1,4 @@
+import {decimal,tr} from '../i18n.ts'
 import {random} from '../geography.ts'
 import {clock} from './delivery.ts'
 import type {Goals,Input,Result} from './types.ts'
@@ -37,8 +38,8 @@ export const shifts:readonly Shift[]=[
   {cargo:'sand',seed:37,wind:.5,damping:.19,hour:18.5,weather:'Clear',limit:420,gold:290,target:30,grab:5.4,boxes:[],slots:[]}
 ]
 export const goals=(s:Shift):Goals=>s.cargo==='container'?
-  ['Поставити всі контейнери','Без ударів і з точністю до 45 см','Упоратися за '+clock(s.gold)]:
-  ['Завантажити '+s.target+' т','Розсипати не більше 6 % і сипати рівно, без гори','Упоратися за '+clock(s.gold)]
+  [tr('Поставити всі контейнери'),tr('Без ударів і з точністю до 45 см'),tr('Упоратися за ')+clock(s.gold)]:
+  [tr('Завантажити ')+s.target+tr(' т'),tr('Розсипати не більше 6 % і сипати рівно, без гори'),tr('Упоратися за ')+clock(s.gold)]
 
 export interface Load extends Box{y:number;state:'wait'|'held'|'done';slot?:number;miss:number}
 export type CraneEvent='grab'|'far'|'high'|'swing'|'slot'|'place'|'bump'|'pour'|'empty'|'done'|'late'
@@ -233,14 +234,14 @@ export class Crane{
     if(this.loads.every(o=>o.state==='done')){this.finished=true;say('done')}
   }
   result():Result{
-    const all=this.finished&&this.left>0,fast=all&&this.elapsed<=this.shift.gold,rows:[string,string][]=[['Час',clock(this.elapsed)]]
+    const all=this.finished&&this.left>0,fast=all&&this.elapsed<=this.shift.gold,rows:[string,string][]=[[tr('Час'),clock(this.elapsed)]]
     if(this.bulk){
       const share=this.spilled/Math.max(.1,this.spilled+this.loaded)
-      rows.push(['На баржі',this.loaded.toFixed(1).replace('.',',')+' т'],['Розсипано',Math.round(share*100)+' %'],['Насипано',this.uneven?'горою':'рівно'])
+      rows.push([tr('На баржі'),decimal(this.loaded.toFixed(1))+tr(' т')],[tr('Розсипано'),Math.round(share*100)+' %'],[tr('Насипано'),this.uneven?tr('горою'):tr('рівно')])
       return {met:[all,all&&share<=.06&&!this.uneven,fast],rows}
     }
     const miss=Math.max(0,...this.loads.map(l=>l.miss))
-    rows.push(['Найбільша похибка',Math.round(miss*100)+' см'],['Удари',String(this.bumps)])
+    rows.push([tr('Найбільша похибка'),Math.round(miss*100)+tr(' см')],[tr('Удари'),String(this.bumps)])
     return {met:[all,all&&miss<=.45&&!this.bumps,fast],rows}
   }
 }

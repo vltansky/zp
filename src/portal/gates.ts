@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import warsaw from '../../assets/portals/warsaw.webp'
 import vienna from '../../assets/portals/vienna.webp'
 import {readArrival,throughPortal,wayBack,type Town} from './protocol.ts'
@@ -7,8 +8,8 @@ export const self:Town={name:'Zaporizhzhia',url:'https://www.vltansky.com/zp/'}
 // Our own copy of the list at https://github.com/wzs/town-portals#places, in the
 // order of the rings. Nothing is loaded from the other towns while playing.
 const towns:readonly [Town,Town]=[
-  {name:'Варшава',url:'https://warsaw.pawelwrzosek.com',image:warsaw},
-  {name:'Відень',url:'https://vienna.homemade.dev',image:vienna}]
+  {name:tr('Варшава'),url:'https://warsaw.pawelwrzosek.com',image:warsaw},
+  {name:tr('Відень'),url:'https://vienna.homemade.dev',image:vienna}]
 
 /** This visit came through another town's portal. A link to a place wins. */
 export const visiting=throughPortal(location.search)&&!location.hash

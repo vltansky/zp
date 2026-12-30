@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import * as T from 'three'
 import {defaultModel} from '../handling.ts'
 import {seat} from './drive.ts'
@@ -8,8 +9,8 @@ import {Lap,Records,grid,loop,sampleAt} from './timeTrial.ts'
 import type {Game,Mission,Run,Stage} from './types.ts'
 
 const records=new Records()
-export const trial:Mission={id:'myru-trial',kind:'race',level:1,title:'Коло на час',place:'Квартал Миру',who:'',intro:[],win:'',lose:'',pay:0}
-const difference=(n:number)=>(n<-.005?'−':'+')+Math.abs(n).toFixed(2)+' с'
+export const trial:Mission={id:'myru-trial',kind:'race',level:1,title:tr('Коло на час'),place:tr('Квартал Миру'),who:'',intro:[],win:'',lose:'',pay:0}
+const difference=(n:number)=>(n<-.005?'−':'+')+Math.abs(n).toFixed(2)+tr(' с')
 
 function create(stage:Stage):Run{
   const {player:p,world}=stage,previous=p.model
@@ -47,8 +48,8 @@ function create(stage:Stage):Run{
   return {
     captures:false,restart,
     frame(dt){
-      if(!p.drive||p.model!==defaultModel||p.poseVersion!==version)lap.invalid='Зміна авто або позиції'
-      if(p.impactDelay>0)lap.invalid='Зіткнення'
+      if(!p.drive||p.model!==defaultModel||p.poseVersion!==version)lap.invalid=tr('Зміна авто або позиції')
+      if(p.impactDelay>0)lap.invalid=tr('Зіткнення')
       if(!lap.invalid&&(lap.elapsed||p.speed>0)){
         const before=lap.passed
         lap.step(dt,p,records.best)
@@ -57,10 +58,10 @@ function create(stage:Stage):Run{
       if(lap.invalid||!lap.gate){
         const prior=records.best?.at(-1)?.t
         const improved=!lap.invalid&&records.save(lap.samples)
-        const rows:[string,string][]=[['Час кола',time(lap.elapsed)]]
-        if(lap.invalid)rows.push(['Спроба не зарахована',lap.invalid])
-        else if(prior)rows.push(['Різниця',difference(lap.elapsed-prior)])
-        if(records.best)rows.push([records.saved?'Рекорд':'Рекорд цієї сесії',time(records.best.at(-1)!.t)])
+        const rows:[string,string][]=[[tr('Час кола'),time(lap.elapsed)]]
+        if(lap.invalid)rows.push([tr('Спроба не зарахована'),lap.invalid])
+        else if(prior)rows.push([tr('Різниця'),difference(lap.elapsed-prior)])
+        if(records.best)rows.push([records.saved?tr('Рекорд'):tr('Рекорд цієї сесії'),time(records.best.at(-1)!.t)])
         return {met:[!lap.invalid,improved,false],rows}
       }
       const best=records.best
@@ -83,12 +84,12 @@ function create(stage:Stage):Run{
     },
     hud(){
       const g=lap.gate??loop.at(-1)!,distance=Math.round(Math.hypot(g.x-p.x,g.z-p.z))
-      const direction=lap.passed===loop.length-1?'Фініш':Math.abs(g.turn)<.5?'↑':g.turn>0?'↱ Праворуч':'↰ Ліворуч'
+      const direction=lap.passed===loop.length-1?tr('Фініш'):Math.abs(g.turn)<.5?'↑':g.turn>0?tr('↱ Праворуч'):tr('↰ Ліворуч')
       const best=records.best?.at(-1)?.t
-      return {line:!lap.elapsed?'Газ для старту':direction+' · '+distance+' м',meters:[
-        {label:'Час',text:time(lap.elapsed)},
-        {label:'Різниця',text:lap.delta===undefined?'–':difference(lap.delta),low:(lap.delta??0)>.005},
-        {label:'Рекорд',text:best?time(best):'–'}]}
+      return {line:!lap.elapsed?tr('Газ для старту'):direction+' · '+distance+tr(' м'),meters:[
+        {label:tr('Час'),text:time(lap.elapsed)},
+        {label:tr('Різниця'),text:lap.delta===undefined?'–':difference(lap.delta),low:(lap.delta??0)>.005},
+        {label:tr('Рекорд'),text:best?time(best):'–'}]}
     },
     probe:()=>lap,
     dispose(){
@@ -99,5 +100,5 @@ function create(stage:Stage):Run{
     }
   }
 }
-export const game:Game={create,goals:()=>['Одне коло · 790 м','Пройдіть усі ворота без зіткнень','Випередьте тінь свого рекорду'],
-  help:touch=>(touch?'↻ для перезапуску.':'Backspace для перезапуску.')+' Таврія · суха дорога · один бак нітро.'}
+export const game:Game={create,goals:()=>[tr('Одне коло · 790 м'),tr('Пройдіть усі ворота без зіткнень'),tr('Випередьте тінь свого рекорду')],
+  help:touch=>(touch?tr('↻ для перезапуску.'):tr('Backspace для перезапуску.'))+tr(' Таврія · суха дорога · один бак нітро.')}

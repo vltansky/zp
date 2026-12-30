@@ -1,3 +1,4 @@
+import {english,placeName,switchLanguage,tr,type Language} from './i18n.ts'
 import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
@@ -49,7 +50,7 @@ import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,stepTab,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
-import {season,switchSeason,winter,type Season} from './season.ts'
+import {keepSpot,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -78,17 +79,17 @@ export function arrivalView(p:Place){
   return photo?.arrival&&photo.x===p.p[0]&&photo.z===p.p[1]?photo:undefined
 }
 const homeViews:[string,Pick<View,'x'|'z'|'yaw'|'pitch'|'fov'>][]=[
-  ['Арка з плющем',photos.get('home')!],
-  ['Ворота',{x:0,z:-105.04,yaw:-.768,pitch:.105,fov:68}],
-  ['Подвір’я',{x:-24,z:-123.5,yaw:.85,pitch:.105,fov:62}],
-  ['Кіоск',{x:-6,z:-194,yaw:2.84,pitch:.025,fov:54}],
-  ['Лоза',{x:-.13,z:-153.11,yaw:-.22,pitch:.053,fov:49}],
-  ['Бордові двері',{x:-6.225,z:-136.76,yaw:2.237,pitch:-.025,fov:55}],
-  ['Подвір’я будинку 4А',{x:-58.92,z:-154.76,yaw:2.25,pitch:.36,fov:51}],
-  ['Під’їзд № 2',second],['Вежі',square],['Дамба',damArrival]
+  [tr('Арка з плющем'),photos.get('home')!],
+  [tr('Ворота'),{x:0,z:-105.04,yaw:-.768,pitch:.105,fov:68}],
+  [tr('Подвір’я'),{x:-24,z:-123.5,yaw:.85,pitch:.105,fov:62}],
+  [tr('Кіоск'),{x:-6,z:-194,yaw:2.84,pitch:.025,fov:54}],
+  [tr('Лоза'),{x:-.13,z:-153.11,yaw:-.22,pitch:.053,fov:49}],
+  [tr('Бордові двері'),{x:-6.225,z:-136.76,yaw:2.237,pitch:-.025,fov:55}],
+  [tr('Подвір’я будинку 4А'),{x:-58.92,z:-154.76,yaw:2.25,pitch:.36,fov:51}],
+  [tr('Під’їзд № 2'),second],[tr('Вежі'),square],[tr('Дамба'),damArrival]
 ]
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
-const finalStop='Кінець маршруту · E — назад до посадки'
+const finalStop=tr('Кінець маршруту · E — назад до посадки')
 // Seconds of throttle against an obstacle before the way out is named.
 const pinnedHint=2.5
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
@@ -124,7 +125,7 @@ export class Controls{
       row.append(label)
       if(player===name){
         const self=document.createElement('small')
-        self.textContent='Ви'
+        self.textContent=tr('Ви')
         row.append(self)
       }
       return row
@@ -265,78 +266,78 @@ export class Controls{
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
-    <button id="menuBtn" class="touch" title="Меню" aria-label="Меню">${icon('menu')}</button><button id="gamesBtn" class="touch" title="Перегони й завдання" aria-label="Перегони й завдання">${icon('star')}</button><button id="find" class="touch" title="Пошук адреси (/)" aria-label="Пошук адреси (/)">${icon('search')}</button>
-    <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<kbd>U</kbd>'}<span>На весь екран</span></button>
-    <button id="requestHud" title="${this.touch?'Написати нам':'Написати нам (I)'}">${icon('pencil')}<kbd>I</kbd><span>Є ідея<i> чи зауваження</i>?</span></button>
-    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="Вид із салону" title="Вид із салону">${icon('camera')}</button><button id="horn" aria-label="Сигнал (G)" title="Сигнал (G)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="Транспорт (V)" aria-label="Вибір транспорту (V)" aria-haspopup="dialog">${icon('swap')}<span>Транспорт</span><kbd>V</kbd></button><button id="mode"></button></div>
-    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>км/год</small><span id="gear" title="Передача">N</span><span id="nitro" title="Нітро (Shift)"><i></i></span></div>
-    <button id="radar" title="Мапа місць (Shift+M)" aria-label="Відкрити мапу міста"><canvas id="mini"></canvas><span id="north">Пн</span></button>
+    <button id="menuBtn" class="touch" title="${tr('Меню')}" aria-label="${tr('Меню')}">${icon('menu')}</button><button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
+    <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<kbd>U</kbd>'}<span>${tr('На весь екран')}</span></button>
+    <button id="requestHud" title="${this.touch?tr('Написати нам'):tr('Написати нам (I)')}">${icon('pencil')}<kbd>I</kbd><span>${tr('Є ідея')}<i> ${tr('чи зауваження')}</i>?</span></button>
+    <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
+    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>${tr('км/год')}</small><span id="gear" title="${tr('Передача')}">N</span><span id="nitro" title="${tr('Нітро (Shift)')}"><i></i></span></div>
+    <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span></button>
     <div id="hint"></div>
-    <button id="goal" title="Прибрати позначку" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
-    <div id="chooser" role="dialog" aria-label="Вибір транспорту" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> або <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> Вибрати <kbd>Esc</kbd> Закрити</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear','Вид назад')}${button('cigarette','cigarette','Закурити')}${button('Space','jump','Стрибок')}${pedals()}</div>
-    <dialog id="places" aria-label="Мапа міста"><div id="mapSide"><canvas id="atlas"></canvas>
-    <div id="zoom"><button id="layer">Супутник</button>${button('minus','minus','Віддалити')}${button('plus','plus','Наблизити')}${button('fit','full','Усе місто')}</div></div>
-    <aside><header><select id="mapGroup" aria-label="Категорія місць"><option value="main">Основні місця</option><option value="culture">Пам’ятки й розваги</option><option value="food">Кафе та їжа</option><option value="market">Ринки</option></select><button aria-label="Закрити мапу" class="close">${icon('close')}</button></header>
-    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">Позначити</button><button id="pose" title="Стати на місце зйомки" aria-label="Ракурс знімка">${icon('camera')} Ракурс</button><button id="go">Перейти</button></div><button id="followPeer" hidden>Слідувати за гравцем</button><button id="sharePin" hidden>Поділитися точкою</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
-    <dialog id="settings" class="pause" aria-label="Меню"><button id="menuBack">${icon('back')}Меню</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
-    <button id="resume">${icon('play')}Продовжити<kbd>Esc</kbd></button>
-    <div role="tablist" aria-label="Розділи меню" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
-    <button id="gamesMenu">${icon('star')}<span>Перегони й завдання</span><kbd>J</kbd></button>
-    <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>Чат і гравці</span></button>
-    <button id="requestBtn">${icon('pencil')}<span>Є ідея?</span><kbd>I</kbd></button></div>
+    <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
+    <div id="chooser" role="dialog" aria-label="${tr('Вибір транспорту')}" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> ${tr('або')} <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> ${tr('Вибрати')} <kbd>Esc</kbd> ${tr('Закрити')}</p></div>
+    <div id="pad" class="touch">${button('KeyQ','rear',tr('Вид назад'))}${button('cigarette','cigarette',tr('Закурити'))}${button('Space','jump',tr('Стрибок'))}${pedals()}</div>
+    <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
+    <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
+    <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
+    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
+    <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
+    <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
+    <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
+    <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
+    <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
+    <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
     <footer class="links">${links.map(l=>'<a href="'+l.href+'" target="_blank" rel="noopener">'+icon(l.icon)+l.label+'</a>').join('')}</footer></nav>
     <div class="panes">
-    <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>Погода і час</h3>
+    <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Погода і час')}</h3>
     <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div>
-    <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="Точний час"></div>
-    <input id="time" type="range" aria-label="Час доби" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
+    <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
+    <input id="time" type="range" aria-label="${tr('Час доби')}" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
     <div class="chips" id="presets">${(winter?winterPresets:presets).map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
-    <h4>Погода й атмосфера</h4>
+    <h4>${tr('Погода й атмосфера')}</h4>
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
-    <select id="weather" hidden aria-label="Погода">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
-    <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>Місця</h3>
-    <div class="actions"><button id="openMap">${icon('map')}Мапа міста<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}Пошук адреси<kbd>/</kbd></button><button id="goHome">${icon('walk')}Додому</button><button id="firstTrip">${icon('star')}Мій маршрут</button><button id="tour">${icon('play')}Автопроліт містом</button></div>
-    <h4>Перейти до місця</h4><div class="grid" id="travel"></div>
-    <h4>Швидкі ракурси</h4><div class="grid" id="views"></div></section>
-    <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>Транспорт і камера</h3>
-    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}Змінити транспорт<kbd>V</kbd></button><button id="photo">${icon('camera')}Фоторежим<kbd>P</kbd></button></div>
-    <h4>Авто</h4>
-    <label>Модель<select id="model"></select></label>
-    <label>Вид із салону <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
-    <button id="recover">Повернути авто на дорогу <kbd>X</kbd></button>
-    <h4>Місто</h4>
-    <label>Дорожній рух і перехожі<input type="checkbox" id="traffic"></label>
-    <h4>Радіо</h4>
-    <label>Станція<select id="station"></select></label>
+    <select id="weather" hidden aria-label="${tr('Погода')}">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
+    <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>${tr('Місця')}</h3>
+    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
+    <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
+    <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
+    <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
+    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button></div>
+    <h4>${tr('Авто')}</h4>
+    <label>${tr('Модель')}<select id="model"></select></label>
+    <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
+    <button id="recover">${tr('Повернути авто на дорогу')} <kbd>X</kbd></button>
+    <h4>${tr('Місто')}</h4>
+    <label>${tr('Дорожній рух і перехожі')}<input type="checkbox" id="traffic"></label>
+    <h4>${tr('Радіо')}</h4>
+    <label>${tr('Станція')}<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
-    <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>Керування</h3>
-    <p><b>Разом у місті.</b> На мапі виберіть гравця, щоб їхати чи летіти за ним. У транспорті й за столиком можна поділитися точкою. Натисніть «Будьмо!» з різницею до 3 секунд, щоб обом долили напої.</p>
+    <section role="tabpanel" id="pane-controls" aria-labelledby="tab-controls"><h3>${tr('Керування')}</h3>
+    <p><b>${tr('Разом у місті.')}</b> ${tr('На мапі виберіть гравця, щоб їхати чи летіти за ним. У транспорті й за столиком можна поділитися точкою. Натисніть «Будьмо!» з різницею до 3 секунд, щоб обом долили напої.')}</p>
     <div class="gestures touch">${gestures.map(([pic,what,how])=>'<p>'+icon(pic)+'<b>'+what+'</b>'+how+'</p>').join('')}</div>
     <div class="keymap">${bindings.map(([group,keys])=>'<dl><dt class="group">'+group+'</dt>'+keys.map(([k,what])=>'<dt>'+what+'</dt><dd>'+k.split(' · ').map(x=>'<kbd>'+x+'</kbd>').join(' ')+'</dd>').join('')+'</dl>').join('')}</div></section>
-    <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>Налаштування</h3>
-    <label>Нік у грі<input class="nick" id="nickname" maxlength="20" placeholder="Гість" autocomplete="off"></label>
-    <h4>Графіка</h4>
-    <label>Якість і тіні<select id="quality"><option>Низька</option><option selected>Середня</option><option>Висока</option></select></label>
-    ${this.touch?'':'<label>Стабільна камера за авто<input type="checkbox" id="steadyChase"></label>'}
-    <label${winter?' hidden':''}>Тополиний пух<input id="poplarFluff" type="checkbox" checked></label>
-    <label id="hudOption">Повний інтерфейс<input id="fullHud" type="checkbox"></label>
-    <label id="fullOption">Повноекранний режим<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
-    <details id="homeScreen" hidden><summary>Грати без панелі Safari</summary>
-    <p>У Safari натисніть «Поширити» → «На Початковий екран». Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати». Запустіть гру з іконки.</p></details>
-    <h4>Звук</h4>
-    <label>Звук гри<span id="soundSlot"></span></label>
-    <label>Музика й радіо<input type="checkbox" id="musicSound" checked></label>
-    <label>Звук двигуна<input type="checkbox" id="sound" checked></label>
-    <label>Звуки міста<input type="checkbox" id="citySound" checked></label>
-    <h4>Чутливість і мова</h4>
-    <label>Чутливість ${this.touch?'огляду':'миші'}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
-    <label class="touch">Чутливість керма<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
-    <label>Вібрація в заносах, при зіткненнях і на мостах<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
-    <label>Мова<output>Українська</output></label>
-    <small>Мапа © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">учасники OpenStreetMap</a> · ODbL<br>Контури гаражів © <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>Персонаж Сем від <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>Авто адаптовано для гри · <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">Самара від Broniev</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">Nexia від vsevolod_smoki</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>ВАЗ-2107 за моделлю <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>Розташування дерев за даними Meta та WRI <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
+    <section role="tabpanel" id="pane-settings" aria-labelledby="tab-settings"><h3>${tr('Налаштування')}</h3>
+    <label>${tr('Нік у грі')}<input class="nick" id="nickname" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
+    <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
+    <h4>${tr('Графіка')}</h4>
+    <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
+    ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
+    <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
+    <label id="hudOption">${tr('Повний інтерфейс')}<input id="fullHud" type="checkbox"></label>
+    <label id="fullOption">${tr('Повноекранний режим')}<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
+    <details id="homeScreen" hidden><summary>${tr('Грати без панелі Safari')}</summary>
+    <p>${tr('У Safari натисніть «Поширити» → «На Початковий екран». Увімкніть «Відкрити як вебпрограму», якщо є така опція, і натисніть «Додати». Запустіть гру з іконки.')}</p></details>
+    <h4>${tr('Звук')}</h4>
+    <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
+    <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
+    <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
+    <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
+    <h4>${tr('Чутливість')}</h4>
+    <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
+    <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
+    <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
+    <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
-    <button id="closeMenu" class="close touch" aria-label="Закрити меню">${icon('close')}</button></dialog>`
+    <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
     const fluff=el<HTMLInputElement>('poplarFluff')
     try{this.poplarFluff=fluff.checked=localStorage.getItem('zp-poplar-fluff')!=='0'}catch{}
     fluff.onchange=()=>{
@@ -368,8 +369,8 @@ export class Controls{
       cancelArrival()
       const failure=()=>{
         telemetry?.fault('place')
-        if(dialog===intro.dialog)intro.status('Не вдалося завантажити маршрут. Спробуйте ще раз.')
-        else this.toast('Не вдалося завантажити місце')
+        if(dialog===intro.dialog)intro.status(tr('Не вдалося завантажити маршрут. Спробуйте ще раз.'))
+        else this.toast(tr('Не вдалося завантажити місце'))
       }
       let ready:Promise<unknown>|undefined
       try{ready=prefetch?.(...p)}catch{failure();return}
@@ -390,7 +391,7 @@ export class Controls{
         telemetry?.used('travel',spot?'search':'search-blocked')
         search.dialog.close();menu.close()
         this.mode();atlas.goal=undefined
-        this.toast(spot?hit.label:'Немає вільного місця поруч')
+        this.toast(spot?hit.label:tr('Немає вільного місця поруч'))
       })
     })
     search.dialog.addEventListener('input',()=>cancelArrival(search.dialog))
@@ -434,25 +435,25 @@ export class Controls{
       get mode(){return player.drive?player.model:'foot' as const}
     },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
-      intro.status(flight?'Готуємо політ…':'Будуємо маршрут…')
-      const home=from==='april'?{label:april.name,detail:april.current,target:april.p}:locations.home??{label:origin.name,detail:origin.current,target:origin.p}
+      intro.status(flight?tr('Готуємо політ…'):tr('Будуємо маршрут…'))
+      const home=from==='april'?{label:placeName(april.name),detail:placeName(april.current),target:april.p}:locations.home??{label:placeName(origin.name),detail:placeName(origin.current),target:origin.p}
       afterDestination(home.target,intro.dialog,()=>{
         const drive=typeof mode==='number'
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
-        if(!spot){intro.status('Немає вільного місця поруч. Оберіть інший старт.');return}
+        if(!spot){intro.status(tr('Немає вільного місця поруч. Оберіть інший старт.'));return}
         saveStart(from)
         if(drive)player.model=model.selectedIndex=mode
         intro.dialog.close()
         this.paused=false
         this.mode()
         if(mode==='stork')wing()
-        else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут'),4200)
+        else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?tr('Поруч немає дороги. Почнемо пішки'):tr('Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут')),4200)
         this.trip.start(plan(locations))
         capture()
       },flight)
     })
     this.welcome=()=>{
-      if(this.operator||document.body.classList.contains('gaming')){this.toast('Спершу завершіть завдання');return}
+      if(this.operator||document.body.classList.contains('gaming')){this.toast(tr('Спершу завершіть завдання'));return}
       if(settings.open)resume(false)
       intro.begin()
       open(intro.dialog)
@@ -508,7 +509,7 @@ export class Controls{
       if(settings.open&&tab&&tab!==current){show(tab);return}
       if(tab)show(tab)
       else if(this.touch&&upright.matches)home()
-      el('menuPlace').textContent=el('name').textContent||'Запоріжжя'
+      el('menuPlace').textContent=el('name').textContent||tr('Запоріжжя')
       open(settings)
     }
     const resume=(lock:boolean)=>{
@@ -520,7 +521,7 @@ export class Controls{
     const capture=()=>{
       // A launch that finished long after the click cannot lock. The next click on the scene will.
       if(navigator.userActivation?.isActive!==false&&!this.touch&&!this.operator&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)
-        canvas.requestPointerLock?.()?.catch(()=>this.toast('Огляд мишею обмежено вікном'))
+        canvas.requestPointerLock?.()?.catch(()=>this.toast(tr('Огляд мишею обмежено вікном')))
     }
     connectMenu(()=>{this.paused=false;this.last=0;capture()})
     for(const dlg of [places,settings]){
@@ -544,7 +545,7 @@ export class Controls{
       overlook.enter(player.x,player.z,player.yaw,touring)
     }
     const startTour=()=>{
-      if(this.operator||document.body.classList.contains('gaming')){this.toast('Спершу завершіть завдання');return}
+      if(this.operator||document.body.classList.contains('gaming')){this.toast(tr('Спершу завершіть завдання'));return}
       if(settings.open)resume(false)
       intro.dialog.close()
       showOverlook(true)
@@ -599,7 +600,7 @@ export class Controls{
       try{
         await toggleFullscreen()
         telemetry?.used('fullscreen')
-      }catch{this.toast('У цьому вікні повноекранний режим недоступний')}
+      }catch{this.toast(tr('У цьому вікні повноекранний режим недоступний'))}
       fullBtn()
     }
     fullBtn()
@@ -620,19 +621,19 @@ export class Controls{
       ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.destinations[i].id===p.id)))
       const timed=el('timedRoute')
       timed.hidden=p.id!=='home'&&p.id!=='april'&&p.id!=='damba'
-      timed.textContent=p.id==='damba'?'Заїзд на час · Спуск Дамбою':'Пройти на час'
+      timed.textContent=p.id==='damba'?tr('Заїзд на час · Спуск Дамбою'):tr('Пройти на час')
       const best=bestTime(p.id)
-      if(best!==undefined)timed.textContent+=' · рекорд '+duration(best)
+      if(best!==undefined)timed.textContent+=tr(' · рекорд ')+duration(best)
       const walk=el('walkRoute')
       walk.hidden=p.id!=='home'&&p.id!=='april'
-      walk.innerHTML=icon('walk')+(p.id==='home'?'Від під’їзду до зупинки':'Від зупинки до Правди, 6')
+      walk.innerHTML=icon('walk')+(p.id==='home'?tr('Від під’їзду до зупинки'):tr('Від зупинки до Правди, 6'))
       const view=photos.get(p.id)
       el('pose').hidden=el('creditRow').hidden=!view
       if(view){
         const a=el<HTMLAnchorElement>('reference')
-        a.textContent='Фото · '+view.credit;a.href=view.source
+        a.textContent=tr('Фото · ')+placeName(view.credit);a.href=view.source
       }
-      el('address').textContent=p.current;el('note').textContent=p.note;atlas.render()
+      el('address').textContent=placeName(p.current);el('note').textContent=placeName(p.note);atlas.render()
     }
     function fillList(){
       atlas.group(group.value)
@@ -641,7 +642,7 @@ export class Controls{
       atlas.destinations.forEach((p,i)=>{
         const b=document.createElement('button')
         const n=document.createElement('b');n.textContent=String(i+1)
-        b.append(n,p.name)
+        b.append(n,placeName(p.name))
         b.onclick=()=>{
           if(group.value!=='main'){
             atlas.cx=p.p[0];atlas.cz=p.p[1];atlas.zoom=Math.max(.55,atlas.zoom)
@@ -660,7 +661,7 @@ export class Controls{
     fillList()
     select(arrival)
     for(const p of atlas.city.places){
-      const b=document.createElement('button');b.textContent=p.name
+      const b=document.createElement('button');b.textContent=placeName(p.name)
       b.onclick=()=>{select(p);el('go').click()}
       el('travel').append(b)
     }
@@ -669,9 +670,9 @@ export class Controls{
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
         if(p.id.startsWith('poi/')){
-          const hit={label:p.name,detail:p.current,target:p.target}
+          const hit={label:placeName(p.name),detail:placeName(p.current),target:p.target}
           if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){
-            this.toast('Немає вільного місця поруч');return
+            this.toast(tr('Немає вільного місця поруч'));return
           }
         }else jump(p,view)
         went('map',p.id);this.mode();atlas.goal=undefined;places.close();menu.close()
@@ -703,7 +704,7 @@ export class Controls{
       afterDestination(descent[0],places,()=>{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
-        else{atlas.goal=undefined;this.toast('Немає місця для старту')}
+        else{atlas.goal=undefined;this.toast(tr('Немає місця для старту'))}
         if(atlas.walk){atlas.timed={route:p.id,drive:true,elapsed:0};telemetry?.used('route','timed-'+p.id)}
         this.mode();places.close();menu.close()
       })
@@ -722,7 +723,7 @@ export class Controls{
     el('followPeer').onclick=()=>{
       if(!leader)return
       const who=this.findPeer(leader)
-      if(!who){el('note').textContent='Гравець уже вийшов із міста.';return}
+      if(!who){el('note').textContent=tr('Гравець уже вийшов із міста.');return}
       const point:Point=[who.x,who.z]
       this.convoy.start(leader,point)
       mark(point)
@@ -730,14 +731,14 @@ export class Controls{
     el('sharePin').onclick=()=>{
       const point=destination()
       if(this.crew?.share(point))mark(point)
-      else el('note').textContent='Не вдалося надіслати точку. Спробуйте ще раз.'
+      else el('note').textContent=tr('Не вдалося надіслати точку. Спробуйте ще раз.')
     }
     el('takePin').onclick=()=>{
       const pin=this.crew?.offered(true)
       if(pin)mark(pin.point)
     }
     el('goal').onclick=()=>{atlas.goal=undefined}
-    el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?'Вулиці':'Супутник';atlas.render()}
+    el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
     el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
@@ -759,30 +760,30 @@ export class Controls{
       const place=atlas.hit(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
-        select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:'Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.'},who.peer)
+        select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
         return
       }
       if(place){select(place);return}
       if(caller){
         const [x,z]=caller.p
-        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:'Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.'})
+        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
         return
       }
       const [l,t,r,b]=atlas.city.bounds
       const inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
       if(inside&&player.craft?.active&&player.world.wet(...p)){
-        select({id:'water',name:'На воді',current:'На воді',p,target:[p[0],p[1]-12],note:'Точка для навігації на воді.'})
+        select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
       }
       if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
-        el('note').textContent='Виберіть вільне місце на суші. Попередня точка залишається вибраною.';return
+        el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
       }
       const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
       if(who){
-        select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:'Гравець онлайн. Точка залишається там, де ви його вибрали.'})
+        select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:tr('Гравець онлайн. Точка залишається там, де ви його вибрали.')})
         return
       }
-      select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:'Вибрана точка. Погляд на північ.'})
+      select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:tr('Вибрана точка. Погляд на північ.')})
     }
     const model=el<HTMLSelectElement>('model')
     for(const name of models)model.add(new Option(carLabel(name)))
@@ -808,8 +809,8 @@ export class Controls{
     const hide=()=>{chooser.hidden=true;this.last=0;if(!this.paused)capture()}
     const choose=()=>{
       if(this.paused||this.photo.active)return
-      if(player.clubAction){this.toast(player.inClub?'Спершу вийдіть з ігротеки':'Спустіться сходами до алеї');return}
-      if(player.trip||player.ride||player.craft?.active){this.toast('Спершу вийдіть: F');return}
+      if(player.clubAction){this.toast(player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
+      if(player.trip||player.ride||player.craft?.active){this.toast(tr('Спершу вийдіть: F'));return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
       const bus=!!(this.traffic&&boardable(player,flow.cars)),active=activeTransport(list,player)
@@ -818,17 +819,17 @@ export class Controls{
       chooser.hidden=false;card(active).focus()
     }
     // The river and the air are built after the first streets.
-    const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast('Ще мить: місто завантажується')}
+    const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast(tr('Ще мить: місто завантажується'))}
     const pick=(i:number)=>{
       const t=list[i]
       hide()
       if(i===activeTransport(list,player))return
-      if(player.swim&&t.model!==undefined){this.toast('Спершу вийдіть на берег');return}
+      if(player.swim&&t.model!==undefined){this.toast(tr('Спершу вийдіть на берег'));return}
       telemetry?.used('chooser',t.model===undefined?t.kind:models[t.model])
       if(t.kind==='bus'){el('ride').click();return}
       if(t.kind==='foot'){el('mode').click();return}
       if(t.kind==='stork'){wing();return}
-      if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast('Ще мить: місто завантажується');return}
+      if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast(tr('Ще мить: місто завантажується'));return}
       // Every model shares one collision footprint, so a swap on the road
       // keeps position, heading and speed. From foot, F finds a free lane.
       const was=player.model
@@ -872,6 +873,11 @@ export class Controls{
       switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
     }
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
+    el<HTMLSelectElement>('language').onchange=e=>{
+      const next=(e.currentTarget as HTMLSelectElement).value as Language
+      telemetry?.used('language',next)
+      switchLanguage(next,()=>keepSpot({x:player.x,z:player.z,yaw:player.yaw}))
+    }
     const look=el<HTMLInputElement>('sensitivity')
     look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
     if(!this.touch){
@@ -942,7 +948,7 @@ export class Controls{
         city.checked=false
         this.ambience?.close()
         this.ambience=undefined
-        this.toast('Звуки міста недоступні')
+        this.toast(tr('Звуки міста недоступні'))
       }
     }
     city.onchange=()=>{
@@ -979,18 +985,18 @@ export class Controls{
     engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
     el('horn').onclick=()=>{
       if(!player.drive||player.ride||this.paused)return
-      if(sound.muted){this.toast('Звук вимкнено');return}
+      if(sound.muted){this.toast(tr('Звук вимкнено'));return}
       this.onHorn?.()
-      honk().catch(()=>this.toast('Сигнал недоступний'))
+      honk().catch(()=>this.toast(tr('Сигнал недоступний')))
     }
     el('recover').onclick=()=>{
       if(!player.drive||player.ride)return
       if(settings.open)settings.close()
       telemetry?.used('recover')
-      if(!player.recover()){this.toast('Немає вільної смуги поруч');return}
+      if(!player.recover()){this.toast(tr('Немає вільної смуги поруч'));return}
       if(atlas.timed)atlas.goal=undefined
       this.recoverHintUntil=0
-      this.release();this.toast('Авто відновлено')
+      this.release();this.toast(tr('Авто відновлено'))
     }
     el('ride').onclick=()=>{
       if(this.paused||this.rides?.leave()||this.rides?.board()||this.vessels?.use())return
@@ -998,12 +1004,12 @@ export class Controls{
         const service=player.trip.car.service!
         if(service.outOfService||service.noMoreStops){this.toast(finalStop);return}
         player.trip.requested=true
-        if(!this.checkExit())this.toast('Вихід на наступній зупинці')
+        if(!this.checkExit())this.toast(tr('Вихід на наступній зупинці'))
       }else{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
         if(!car&&(player.byCar||player.nearbyCar?.())){el('mode').click();return}
-        if(!car||!boardPlayer(player,car)){this.toast('Підійдіть до відчинених дверей на зупинці');return}
+        if(!car||!boardPlayer(player,car)){this.toast(tr('Підійдіть до відчинених дверей на зупинці'));return}
         telemetry?.used('ride','bus')
         atlas.goal=undefined;this.release()
       }
@@ -1012,7 +1018,7 @@ export class Controls{
     const skipButton=el('sit')
     const finishThrow=(id:string|number)=>{
       if(this.paused||this.photo.active||this.operator){this.pebble.cancel();return}
-      if(this.pebble.finish(player,id,performance.now())===false)this.toast('Поверніться до відкритої води')
+      if(this.pebble.finish(player,id,performance.now())===false)this.toast(tr('Поверніться до відкритої води'))
     }
     skipButton.onpointerdown=e=>{
       if(!this.canSkip||this.paused||e.button!==0)return
@@ -1035,50 +1041,50 @@ export class Controls{
       if(this.trip.eat(this.hungry()))return
       const d=this.drink
       if(player.seat){
-        if(!player.stand()){this.toast('Немає вільного місця поруч');return}
+        if(!player.stand()){this.toast(tr('Немає вільного місця поруч'));return}
         this.release();d?.stand();this.mode();return
       }
       const swing=player.offeredSwing()
       if(swing?.rig.guest&&this.spinCarousel){
         this.spinCarousel(swing.rig.guest)
-        this.toast('Ви розкрутили карусель')
+        this.toast(tr('Ви розкрутили карусель'))
         return
       }
       if(swing&&player.sit(swing)){
         this.release();this.mode()
-        if(!this.touch)this.toast(swing.rig.kind==='disc'?'W крутить швидше, S — в інший бік':swing.rig.kind==='board'?'Для розгону тримайте W або S':'W уперед, S назад. Змінюйте напрямок у крайніх точках')
+        if(!this.touch)this.toast(swing.rig.kind==='disc'?tr('W крутить швидше, S — в інший бік'):swing.rig.kind==='board'?tr('Для розгону тримайте W або S'):tr('W уперед, S назад. Змінюйте напрямок у крайніх точках'))
         return
       }
       if(byFigure(player)){
         const n=leaveCoin()
-        this.toast(n===1?'Ви залишили монету':'Ви залишили монету · тут уже '+n)
+        this.toast(n===1?tr('Ви залишили монету'):tr('Ви залишили монету · тут уже ')+n)
         return
       }
       if(!player.craft?.active&&byOtaman(player)){
         const worn=rite()
-        this.toast(worn?'Отаман посвятив вас у козаки! Стрій видно у фоторежимі':'Ви повернули козацький стрій отаману')
+        this.toast(worn?tr('Отаман посвятив вас у козаки! Стрій видно у фоторежимі'):tr('Ви повернули козацький стрій отаману'))
         return
       }
       const seat=player.drive||player.trip||player.swim?undefined:nearestSeat(player.world,[player.x,player.z],1.3,s=>!!player.damage?.tableDown(s.table))
       if(!seat&&this.canSkip){this.pebble.throw(player);return}
-      if(!seat||!player.sit(seat)){this.toast('Підійдіть до стільця на терасі кафе');return}
+      if(!seat||!player.sit(seat)){this.toast(tr('Підійдіть до стільця на терасі кафе'));return}
       this.release();d?.sit(seat)
       telemetry?.used('cafe','sit')
-      const where=seat.venue?'«'+seat.venue+'»':'Кафе'
-      this.toast(where+(seat.drink==='beer'?' · ось ваше пиво':' · ось ваша кава'))
+      const where=seat.venue?tr('«')+placeName(seat.venue)+tr('»'):tr('Кафе')
+      this.toast(where+(seat.drink==='beer'?tr(' · ось ваше пиво'):tr(' · ось ваша кава')))
       this.mode()
     }
     el('sip').onclick=()=>{
       if(this.paused||!player.cafe)return
       const result=this.drink?.sip()
       if(result==='sip')this.trip.sip(player.cafe.venue)
-      if(result==='empty')this.toast(player.cafe.drink==='beer'?'Келих порожній · несуть ще пива':'Чашка порожня · несуть ще кави та «Іній»')
+      if(result==='empty')this.toast(player.cafe.drink==='beer'?tr('Келих порожній · несуть ще пива'):tr('Чашка порожня · несуть ще кави та «Іній»'))
     }
     el('cheer').onclick=()=>{
       if(this.paused||!player.cafe||!this.drink?.cheer())return
       const names=this.company()
       telemetry?.used('cafe',names.length?'cheer-together':'cheer')
-      if(!this.toastTogether?.())this.toast(names.length?'Будьмо! · '+names.join(', '):'Будьмо!')
+      if(!this.toastTogether?.())this.toast(names.length?tr('Будьмо! · ')+names.join(', '):tr('Будьмо!'))
       // The glass across the table rings only with someone sitting there.
       if(names.length)clink(this.audio,sound.muted)
     }
@@ -1086,7 +1092,7 @@ export class Controls{
       if(this.paused||this.photo.active||this.operator||!this.smoke)return
       const why=noSmoking(player)
       if(why)this.toast(why)
-      else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?'Закурюємо':'Закурюємо · O — затяжка, тримайте O — викинути')
+      else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?tr('Закурюємо'):tr('Закурюємо · O — затяжка, тримайте O — викинути'))
       this.last=0
     }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
@@ -1095,14 +1101,14 @@ export class Controls{
       if(player.swim){
         if(player.ashore()){
           if(atlas.timed)atlas.goal=undefined
-          this.release();this.toast('Ви на березі')
+          this.release();this.toast(tr('Ви на березі'))
         }
         this.mode()
         return
       }
       if(player.visitClub()){
         this.release();this.mode()
-        if(player.inClub){telemetry?.used('club');this.toast('Ігротека · спогад')}
+        if(player.inClub){telemetry?.used('club');this.toast(tr('Ігротека · спогад'))}
         return
       }
       if(player.trip){
@@ -1110,14 +1116,14 @@ export class Controls{
         // the boarding platform stays available even in a traffic jam.
         const p=player.trip.origin
         jump({...atlas.selection,id:'return',p,target:[p[0]+1,p[1]]})
-        this.toast('Повернення на зупинку')
-      }else if(!player.toggle(fromGarage?'garage':undefined))this.toast('Щоб сісти в авто, знайдіть просторіше місце')
+        this.toast(tr('Повернення на зупинку'))
+      }else if(!player.toggle(fromGarage?'garage':undefined))this.toast(tr('Щоб сісти в авто, знайдіть просторіше місце'))
       // A second toggle can restore the original mode before another frame.
       else if(atlas.walk)atlas.goal=undefined
       model.selectedIndex=player.model
       if(player.waiting&&!this.shownWaiting){
         this.shownWaiting=true
-        this.toast('Авто чекає тут. '+(this.touch?'Підійдіть до нього, щоб сісти':'F або Enter біля нього — сісти, здалеку F викликає авто'),4200)
+        this.toast(tr('Авто чекає тут. ')+(this.touch?tr('Підійдіть до нього, щоб сісти'):tr('F або Enter біля нього — сісти, здалеку F викликає авто')),4200)
       }
       this.mode()
     }
@@ -1315,8 +1321,8 @@ export class Controls{
     // Browsers expose a pad after its first button press. Until then the
     // frame never touches the API, so play without one is unchanged.
     let pads=!!connectedPad(navigator)
-    window.addEventListener('gamepadconnected',()=>{pads=true;this.toast('Геймпад підключено')})
-    window.addEventListener('gamepaddisconnected',()=>{this.pad.reset();this.toast('Геймпад відключено')})
+    window.addEventListener('gamepadconnected',()=>{pads=true;this.toast(tr('Геймпад підключено'))})
+    window.addEventListener('gamepaddisconnected',()=>{this.pad.reset();this.toast(tr('Геймпад відключено'))})
     this.feel=strength=>crashHaptics(strength,pads?connectedPad(navigator):undefined,this.touch?navigator:undefined)
     this.deck=deckTremor(this.player.world)
     const pulse=deckHaptics()
@@ -1377,7 +1383,7 @@ export class Controls{
       return false
     }
     if(!leaveService(p))return false
-    this.release();this.mode();this.toast('Ви вийшли на зупинці')
+    this.release();this.mode();this.toast(tr('Ви вийшли на зупинці'))
     return true
   }
   private pinned=0
@@ -1398,19 +1404,19 @@ export class Controls{
     else if(p.trip||p.swim||p.clubAction||p.craft?.active||pad&&p.ride)el('mode').click()
   }
   mode(){
-    el('mode').innerHTML=this.player.drive?icon('walk')+'Вийти <kbd>F</kbd>':icon('car')+'Сісти в авто <kbd>F</kbd>'
-    if(this.player.trip)el('mode').innerHTML='Назад до посадки <kbd>F</kbd>'
+    el('mode').innerHTML=this.player.drive?icon('walk')+tr('Вийти')+' <kbd>F</kbd>':icon('car')+tr('Сісти в авто')+' <kbd>F</kbd>'
+    if(this.player.trip)el('mode').innerHTML=tr('Назад до посадки')+' <kbd>F</kbd>'
     const craft=this.vessels?.active
-    if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+'Стати людиною <kbd>E</kbd>':icon('down')+'Сісти <kbd>E</kbd>':icon(craft)+'Вийти <kbd>E</kbd>'
+    if(craft)el('mode').innerHTML=craft==='stork'?this.player.craft!.stork.landed?icon('walk')+tr('Стати людиною')+' <kbd>E</kbd>':icon('down')+tr('Сісти')+' <kbd>E</kbd>':icon(craft)+tr('Вийти')+' <kbd>E</kbd>'
     document.body.classList.toggle('sailing',!!craft)
     this.swimming=!!this.player.swim
-    if(this.swimming&&!craft)el('mode').innerHTML=icon('walk')+'На берег <kbd>E</kbd>'
+    if(this.swimming&&!craft)el('mode').innerHTML=icon('walk')+tr('На берег')+' <kbd>E</kbd>'
     this.clubAction=this.player.clubAction
     document.body.classList.toggle('clubAction',!!this.clubAction)
     if(this.clubAction)el('mode').innerHTML=icon('walk')+this.clubAction+' <kbd>E</kbd>'
     el('modeMenu').innerHTML=el('mode').innerHTML
     const {ride}=this.player
-    if(ride&&!this.player.drive)el('mode').innerHTML=icon('walk')+'Вийти <kbd>E</kbd>'
+    if(ride&&!this.player.drive)el('mode').innerHTML=icon('walk')+tr('Вийти')+' <kbd>E</kbd>'
     el('viewSeat').hidden=!this.player.drive
     el('horn').hidden=el('recover').hidden=!this.player.drive||!!ride
     el('speed').hidden=!this.player.drive;this.last=0
@@ -1421,13 +1427,13 @@ export class Controls{
       const key=el(id)
       key.innerHTML=icon(symbol);key.title=label;key.setAttribute('aria-label',label)
     }
-    action('Space',photo?'up':'jump',photo?'Вище':'Стрибок')
+    action('Space',photo?'up':'jump',photo?tr('Вище'):tr('Стрибок'))
     el('KeyQ').hidden=!photo
     el('pad').classList.toggle('pedals',drive&&!photo)
     el('FootBrake').hidden=el('Nitro').hidden=!drive||photo
     el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
-    action('KeyQ',photo?'down':'rear',photo?'Нижче':'Вид назад')
+    action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
     document.body.classList.toggle('passenger',!!this.player.trip||!!ride)
   }
   private touchExit(){
@@ -1481,7 +1487,7 @@ export class Controls{
     const share=el('sharePin'),hide=!this.crew?.available()
     if(share.hidden!==hide)share.hidden=hide
     if(take.hidden===!!pin)take.hidden=!pin
-    if(pin)this.shown.text('takePin','Прийняти точку · '+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
+    if(pin)this.shown.text('takePin',tr('Прийняти точку · ')+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
   }
   toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
@@ -1531,7 +1537,7 @@ export class Controls{
         if(p.tick(step,gas,turn,sprint,brake,wet)==='rescued'){
           if(atlas.timed)atlas.goal=undefined
           this.release()
-          this.toast('Авто затонуло. Вас повернуто на берег')
+          this.toast(tr('Авто затонуло. Вас повернуто на берег'))
           return false
         }
         // Settle on the first active movement tick inside the finish. The
@@ -1561,15 +1567,15 @@ export class Controls{
     if(pinned)this.pinned+=dt
     else if(Math.abs(p.speed)>3)this.pinned=0
     if(pinned&&this.pinned>=pinnedHint&&this.pinned-dt<pinnedHint)
-      this.toast(this.touch?'Застрягли? У меню є «Повернути авто на дорогу»':'Застрягли? Натисніть X, і авто повернеться на дорогу',4200)
+      this.toast(this.touch?tr('Застрягли? У меню є «Повернути авто на дорогу»'):tr('Застрягли? Натисніть X, і авто повернеться на дорогу'),4200)
     const swim=p.swim
     if(swim?.floating&&!this.taught){
       this.taught=true
       telemetry?.used('ride','swim')
-      this.toast(this.touch?'Джойстик — плисти, до краю — кролем. Виходьте на берег де завгодно':'WASD — плисти, Shift — кролем. Виходьте на берег де завгодно',4800)
+      this.toast(this.touch?tr('Джойстик — плисти, до краю — кролем. Виходьте на берег де завгодно'):tr('WASD — плисти, Shift — кролем. Виходьте на берег де завгодно'),4800)
     }
     if(swim&&swim.held>=2.5&&swim.held-dt<2.5)
-      this.toast(this.touch?'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'Тут не вилізти. Пливіть уздовж або натисніть E',4200)
+      this.toast(this.touch?tr('Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною'):tr('Тут не вилізти. Пливіть уздовж або натисніть E'),4200)
     const hit=this.hits(p.impact)
     if(!p.drive||p.ride)this.recoverHintUntil=0
     else if(hit&&hit.strength>=6)this.recoverHintUntil=now+8000
@@ -1613,9 +1619,9 @@ export class Controls{
     ride.hidden=!car
     if(car){
       const service=car.service!
-      const name=service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка'
+      const name=service.trolley?tr('Тролейбус'):service.coach?tr('Автобус'):tr('Маршрутка')
       const line=service.line.stops.length?' '+service.line.ref:''
-      const action=p.trip?p.trip.requested?'Вихід замовлено':'Вийти':name+line
+      const action=p.trip?p.trip.requested?tr('Вихід замовлено'):tr('Вийти'):name+line
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
       this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>')
     }
@@ -1624,7 +1630,7 @@ export class Controls{
     const said=lift?.label??offer??(car?undefined:this.talk?.offer)
     const own=!said&&!car&&(p.byCar||!!p.nearbyCar?.())
     const carKey=own||lift?.kind==='car'
-    if(said||own){ride.hidden=false;this.shown.html('ride',(said??'Сісти в авто')+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
+    if(said||own){ride.hidden=false;this.shown.html('ride',(said??tr('Сісти в авто'))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -1644,13 +1650,13 @@ export class Controls{
     if(showScore){
       const pct=Math.round(game.charge(performance.now())*100)
       const angle=Math.round(releaseAngle(p.pitch)*180/Math.PI)
-      const label=holding?'Сила '+pct+'% · Кут '+angle+'°':
-        game.airborne||game.result>0?'Відскоки '+game.skips+(game.record?' · Новий рекорд!':' · Рекорд '+game.best):
-        'Утримуйте для сили · Рекорд '+game.best
+      const label=holding?tr('Сила ')+pct+tr('% · Кут ')+angle+'°':
+        game.airborne||game.result>0?tr('Відскоки ')+game.skips+(game.record?tr(' · Новий рекорд!'):tr(' · Рекорд ')+game.best):
+        tr('Утримуйте для сили · Рекорд ')+game.best
       this.shown.html('stoneScore',label+(holding?'<i style="width:'+pct+'%"></i>':''))
     }
     el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip
-    this.shown.html('sit',skip?(holding?'Відпустити':'Пустити жабку')+' <kbd>E</kbd>':this.lightFluff?'Підпалити пух <kbd>E</kbd>':hungry?'З’їсти шаурму <kbd>E</kbd>':stone?'Залишити монету <kbd>E</kbd>':host?(isCossack()?'Повернути козацький стрій':'Посвята в козаки')+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?'Злізти':seat.rig.guest?'Розкрутити':seat.rig.kind==='disc'?'Покататися':'Гойдатися')+' <kbd>E</kbd>':p.seat?'Встати <kbd>E</kbd>':'Сісти за столик <kbd>E</kbd>')
+    this.shown.html('sit',skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
@@ -1661,23 +1667,23 @@ export class Controls{
       p.drive&&!p.ride?drivingPrompt(p.speed,now,this.recoverHintUntil):undefined)
     el('sip').hidden=!p.cafe
     el('cheer').hidden=!p.cafe
-    this.shown.html('cheer',p.cafe?'Будьмо! <kbd>G</kbd>':'')
-    this.shown.html('sip',!p.cafe?'':(p.cafe.drink==='beer'?'Ковток пива':this.drink?.cake.left===0?'Ковток кави':'Кава й торт «Іній»')+' <kbd>Пробіл</kbd>')
+    this.shown.html('cheer',p.cafe?tr('Будьмо!')+' <kbd>G</kbd>':'')
+    this.shown.html('sip',!p.cafe?'':(p.cafe.drink==='beer'?tr('Ковток пива'):this.drink?.cake.left===0?tr('Ковток кави'):tr('Кава й торт «Іній»'))+' <kbd>'+tr('Пробіл')+'</kbd>')
     const lit=!!this.smoke?.lit
     // The round button already takes the drags on a phone.
     el('puff').hidden=!lit||this.touch
     el('stub').hidden=!lit
-    this.shown.html('puff',lit?'Затяжка <kbd>O</kbd>':'')
-    this.shown.html('stub',lit?'Викинути <kbd>тримайте O</kbd>':'')
+    this.shown.html('puff',lit?tr('Затяжка')+' <kbd>O</kbd>':'')
+    this.shown.html('stub',lit?tr('Викинути')+' <kbd>'+tr('тримайте O')+'</kbd>':'')
     const pos:Point=[p.x,p.z],place=atlas.city.places.find(a=>distance(pos,a.p)<(a.id==='home'?38:33))
     const atStop=!p.trip&&!p.drive&&distance(pos,polyakWalk.at(-1)!)<9
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30
-    const street=p.world.street(p.x,p.z,true,true).edge?.r.name
-    let title=atStop?'Площа ім. О.В. Поляка':place?.name||(nearHome?'Правди, 6':street||'Запоріжжя')
-    let detail=atStop?'Зупинка · Соборний проспект':place?.current||(nearHome?atlas.city.places[0].current:street?'Запоріжжя':'')
+    const road=p.world.street(p.x,p.z,true,true).edge?.r.name,street=road&&placeName(road)
+    let title=atStop?tr('Площа ім. О.В. Поляка'):(place&&placeName(place.name))||(nearHome?tr('Правди, 6'):street||tr('Запоріжжя'))
+    let detail=atStop?tr('Зупинка · Соборний проспект'):(place&&placeName(place.current))||(nearHome?placeName(atlas.city.places[0].current):street?tr('Запоріжжя'):'')
     if(p.trip){
       const service=p.trip.car.service!
-      title=(service.trolley?'Тролейбус':service.coach?'Автобус':'Маршрутка')+(service.line.stops.length?' '+service.line.ref:'')
+      title=(service.trolley?tr('Тролейбус'):service.coach?tr('Автобус'):tr('Маршрутка'))+(service.line.stops.length?' '+service.line.ref:'')
       if(service.trolley){
         if(!this.stopNames){
           this.stopNames=new Map()
@@ -1685,32 +1691,32 @@ export class Controls{
         }
         const {stops,to}=service.line
         const next=service.atStop??stops[stops.indexOf(service.last??-1)+1]
-        const name=this.stopNames.get(next)??([1747507055,4282998690].includes(next)?'Філармонія':'Без назви')
-        const prefix=service.atStop?'Зупинка':next===stops.at(-1)?'Кінцева в грі':'Далі'
-        detail=prefix+' · '+name
-        if(to)title+=' → '+to
-      }else detail=service.outOfService||service.noMoreStops?'Кінець маршруту':street??'Запоріжжя'
+        const name=this.stopNames.get(next)??([1747507055,4282998690].includes(next)?tr('Філармонія'):tr('Без назви'))
+        const prefix=service.atStop?tr('Зупинка'):next===stops.at(-1)?tr('Кінцева в грі'):tr('Далі')
+        detail=prefix+' · '+placeName(name)
+        if(to)title+=' → '+placeName(to)
+      }else detail=service.outOfService||service.noMoreStops?tr('Кінець маршруту'):street??tr('Запоріжжя')
     }
-    if(p.ride&&this.rides?.driver)detail='За кермом '+this.rides.driver
+    if(p.ride&&this.rides?.driver)detail=tr('За кермом')+(english?': ':' ')+this.rides.driver
     else if(this.vessels?.active){
-      detail=title==='Запоріжжя'?'':title
+      detail=title===tr('Запоріжжя')?'':title
       title=this.vessels.name
     }
     if(p.swim&&!this.vessels?.active){
-      title='Вплав'
-      detail='Запоріжжя'
+      title=tr('Вплав')
+      detail=tr('Запоріжжя')
     }
     if(p.swing){
-      title=p.swing.rig.kind==='disc'?'Карусель':'Гойдалка'
-      detail=p.swing.rig.kind==='swing'?(this.touch?'Джойстик у такт вперед-назад':'W / S у такт для сонечка'):
-        this.touch?'Розгін — джойстик уперед':street??'Запоріжжя'
+      title=p.swing.rig.kind==='disc'?tr('Карусель'):tr('Гойдалка')
+      detail=p.swing.rig.kind==='swing'?(this.touch?tr('Джойстик у такт вперед-назад'):tr('W / S у такт для сонечка')):
+        this.touch?tr('Розгін — джойстик уперед'):street??tr('Запоріжжя')
     }else if(p.seat){
-      title=p.seat.venue??'Тераса кафе'
-      detail=p.seat.venue?'Тераса кафе':street??'Запоріжжя'
+      title=p.seat.venue?placeName(p.seat.venue):tr('Тераса кафе')
+      detail=p.seat.venue?tr('Тераса кафе'):street??tr('Запоріжжя')
     }
     if(p.inClub){
-      title='Ігротека'
-      detail='Комп’ютерний клуб · спогад'
+      title=tr('Ігротека')
+      detail=tr('Комп’ютерний клуб · спогад')
     }
     this.shown.text('name',title);this.shown.text('addr',detail)
     this.touchExit()
@@ -1744,7 +1750,7 @@ export class Controls{
       if(previous!==atlas.goal)way=undefined
     }else if(!following&&!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
       telemetry?.used('goal','reached')
-      this.toast('Ви на місці'+(way&&way.walk>25?' · далі пішки '+metres(distance(pos,atlas.goal)):''))
+      this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
     el('goal').hidden=!atlas.goal
@@ -1756,7 +1762,7 @@ export class Controls{
         const target=atlas.guide?.next??atlas.goal
         pose='rotate('+(Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view)+'rad)'
       }
-      this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>ще '+left+'</small>')+
+      this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
         (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
         (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
       el('goal').querySelector('svg')!.style.transform=pose

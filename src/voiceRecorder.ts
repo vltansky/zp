@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 // Real voice notes with MediaRecorder behind a small controller so tests can drive it with fakes.
 // Wix CMS rejects items from 500 KB; a base64 data URL grows by 4/3, so 255 KB of audio (340 KB encoded)
 // leaves room for the screenshot and the text inside the request budget of changeRequests.ts.
@@ -95,7 +96,7 @@ export const clock=(sec:number)=>{
   const s=Math.max(0,Math.floor(sec))
   return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 }
-export const kilobytes=(bytes:number)=>Math.max(1,Math.round(bytes/1024))+' КБ'
+export const kilobytes=(bytes:number)=>Math.max(1,Math.round(bytes/1024))+tr(' КБ')
 
 // Base64 without FileReader so Node tests run the same code as the browser.
 export async function dataUrl(blob:Blob,mime=blob.type){
@@ -106,13 +107,13 @@ export async function dataUrl(blob:Blob,mime=blob.type){
 }
 
 const failures:Record<string,string>={
-  NotAllowedError:'Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера',
-  SecurityError:'Браузер не дозволяє запис на цій сторінці',
-  NotFoundError:'Мікрофон не знайдено',
-  NotReadableError:'Мікрофон зайнятий іншою програмою',
-  AbortError:'Запис перервано. Спробуйте ще раз'
+  NotAllowedError:tr('Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера'),
+  SecurityError:tr('Браузер не дозволяє запис на цій сторінці'),
+  NotFoundError:tr('Мікрофон не знайдено'),
+  NotReadableError:tr('Мікрофон зайнятий іншою програмою'),
+  AbortError:tr('Запис перервано. Спробуйте ще раз')
 }
-export const unsupportedMessage='Запис голосу недоступний у цьому браузері. Перейдіть на «Текст» і напишіть'
+export const unsupportedMessage=tr('Запис голосу недоступний у цьому браузері. Перейдіть на «Текст» і напишіть')
 
 export type VoiceRecorder=ReturnType<typeof voiceRecorder>
 export function voiceRecorder(env:RecorderEnv,on:Events){
@@ -162,8 +163,8 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     const blob=new Blob(chunks,{type})
     chunks=[]
     if(quiet){set('idle');settle(undefined);return}
-    if(!blob.size){set('idle');on.error('Запис порожній. Спробуйте ще раз');settle(undefined);return}
-    if(blob.size>maxAudioBytes){set('idle');on.error('Запис завеликий. Скоротіть до '+clock(maxAudioSec*maxAudioBytes/blob.size*.9));settle(undefined);return}
+    if(!blob.size){set('idle');on.error(tr('Запис порожній. Спробуйте ще раз'));settle(undefined);return}
+    if(blob.size>maxAudioBytes){set('idle');on.error(tr('Запис завеликий. Скоротіть до ')+clock(maxAudioSec*maxAudioBytes/blob.size*.9));settle(undefined);return}
     clip={blob,mime:type,durationSec,sizeBytes:blob.size,...(silent?{silent}:{})}
     set('ready')
     settle(clip)
@@ -193,7 +194,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     catch(e){
       if(mine!==session)return
       set('idle')
-      on.error(failures[(e as {name?:string})?.name??'']??'Не вдалося ввімкнути мікрофон')
+      on.error(failures[(e as {name?:string})?.name??'']??tr('Не вдалося ввімкнути мікрофон'))
       return
     }
     // Closed or cancelled while the permission prompt was open.
@@ -214,9 +215,9 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
       if(bytes>=softBytes)void stop()
     }
     r.onstop=()=>finish(r,mime)
-    r.onerror=()=>{if(r===rec){on.error('Запис перервано');void stop()}}
+    r.onerror=()=>{if(r===rec){on.error(tr('Запис перервано'));void stop()}}
     try{r.start(1000)}
-    catch{rec=undefined;release();set('idle');on.error('Не вдалося почати запис');return}
+    catch{rec=undefined;release();set('idle');on.error(tr('Не вдалося почати запис'));return}
     began=now()
     set('recording')
     on.tick(0)

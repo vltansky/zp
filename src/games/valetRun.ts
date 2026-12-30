@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {bayMarks} from './marks.ts'
 import {seat} from './drive.ts'
 import {Parking,fit,goals,parked,settle,yards} from './valet.ts'
@@ -17,8 +18,8 @@ function create(stage:Stage,level:number):Run{
       // The impact code leaves a blocked car within a hair of what it met.
       const touch=p.drive&&reach.some(([a,b])=>!p.free(x+a,z+b))
       const event=park.frame(dt,p,p.drive?p.speed:9,touch)
-      if(event==='hit')stage.toast('Дотик! Сусіди все бачили')
-      if(event==='cone')stage.toast('Конус лежить. Дядько вже йде')
+      if(event==='hit')stage.toast(tr('Дотик! Сусіди все бачили'))
+      if(event==='cone')stage.toast(tr('Конус лежить. Дядько вже йде'))
       if(park.down.size>down)for(const i of [...park.down].slice(down)){marks.fall(i,p.yaw,p.speed);down++}
       marks.frame(p.drive&&parked(bay,p),dt)
       stage.guide([x,z],[[x,z],[bay.x,bay.z]])
@@ -27,14 +28,14 @@ function create(stage:Stage,level:number):Run{
     hud(){
       const f=fit(bay,p),close=Math.hypot(p.x-bay.x,p.z-bay.z)<6,deg=Math.round(Math.abs(f.angle)*180/Math.PI)
       return {left:Math.max(0,park.left),
-        line:!p.drive?'Поверніться в авто':parked(bay,p)?'Стійте рівно…':bay.nose?'Заїдьте в розмітку задом':'Заїдьте в розмітку',
-        meters:[{label:'Кут',value:close?Math.max(0,1-Math.abs(f.angle)/.8):0,text:close?deg+'°':'–',low:deg>8},
-          {label:'У місці',value:parked(bay,p)?Math.min(1,.5+park.held/settle/2):close?Math.max(0,Math.min(.5,1-f.out/2)):0,low:!parked(bay,p)},
-          {label:'Дотики',value:park.contacts?1:0,text:String(park.contacts),low:park.contacts>0}]}
+        line:!p.drive?tr('Поверніться в авто'):parked(bay,p)?tr('Стійте рівно…'):bay.nose?tr('Заїдьте в розмітку задом'):tr('Заїдьте в розмітку'),
+        meters:[{label:tr('Кут'),value:close?Math.max(0,1-Math.abs(f.angle)/.8):0,text:close?deg+'°':'–',low:deg>8},
+          {label:tr('У місці'),value:parked(bay,p)?Math.min(1,.5+park.held/settle/2):close?Math.max(0,Math.min(.5,1-f.out/2)):0,low:!parked(bay,p)},
+          {label:tr('Дотики'),value:park.contacts?1:0,text:String(park.contacts),low:park.contacts>0}]}
     },
     probe:()=>park,
     dispose(){marks.dispose()}
   }
 }
 export const game:Game={goals:l=>goals(yards[l]),create,
-  help:touch=>touch?'Легкий нахил джойстика рухає авто повільно. Кнопка «Гальмо» зупиняє авто, а потім дає задній хід.':'W і S уперед і назад, A і D кермо, Q показує вид назад. Станьте між лініями й зупиніться на секунду.'}
+  help:touch=>touch?tr('Легкий нахил джойстика рухає авто повільно. Кнопка «Гальмо» зупиняє авто, а потім дає задній хід.'):tr('W і S уперед і назад, A і D кермо, Q показує вид назад. Станьте між лініями й зупиніться на секунду.')}

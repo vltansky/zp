@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Point} from '../types.ts'
 import {calls} from './taxi.ts'
 
@@ -8,15 +9,15 @@ interface Ride{
 }
 export const rides:Ride[]=[
   {...calls[0],to:[123.2,-433.2]},
-  {name:'Данило',woman:false,from:calls[0].to,waiting:[171.2,-386.6],to:[482.8,-137.7],destination:'Бульвар Шевченка',request:'До бульвару! Я вже запізнююсь!'},
-  {...calls[1],to:[853.8,160],destination:'Вулиця Миру',request:'На Миру! Встигнемо до початку матчу?'},
-  {name:'Марта',woman:true,from:calls[2].to,waiting:[902.4,205.8],to:[1079.6,341.3],destination:'Сталеварів',request:'До Сталеварів, тут зовсім близько!'},
-  {name:'Павло',woman:false,from:[1129.05,386.03],waiting:[1127.8,387.6],to:[999.7,259.9],destination:'Електротехнічний коледж',request:'До коледжу! Знаєте коротку дорогу?'},
-  {name:'Ніна',woman:true,from:[947.9,215.6],waiting:[950.1,212.9],to:[402.7,-48.5],destination:'ДК «Дніпроспецсталь»',request:'До палацу культури! Я сьогодні на сцені!'},
-  {name:'Єгор',woman:false,from:calls[1].to,waiting:[356.6,2.7],to:[-150.1,-141.7],destination:'Стадіон «Металург»',request:'На стадіон! Там уже другий тайм!'},
-  {name:'Катя',woman:true,from:[-109.3,-197],waiting:[-111.7,-198.8],to:[123.2,-433.2],destination:'Площа Маяковського',request:'На площу! Покажіть, як ви їздите!'}
+  {name:tr('Данило'),woman:false,from:calls[0].to,waiting:[171.2,-386.6],to:[482.8,-137.7],destination:tr('Бульвар Шевченка'),request:tr('До бульвару! Я вже запізнююсь!')},
+  {...calls[1],to:[853.8,160],destination:tr('Вулиця Миру'),request:tr('На Миру! Встигнемо до початку матчу?')},
+  {name:tr('Марта'),woman:true,from:calls[2].to,waiting:[902.4,205.8],to:[1079.6,341.3],destination:tr('Сталеварів'),request:tr('До Сталеварів, тут зовсім близько!')},
+  {name:tr('Павло'),woman:false,from:[1129.05,386.03],waiting:[1127.8,387.6],to:[999.7,259.9],destination:tr('Електротехнічний коледж'),request:tr('До коледжу! Знаєте коротку дорогу?')},
+  {name:tr('Ніна'),woman:true,from:[947.9,215.6],waiting:[950.1,212.9],to:[402.7,-48.5],destination:tr('ДК «Дніпроспецсталь»'),request:tr('До палацу культури! Я сьогодні на сцені!')},
+  {name:tr('Єгор'),woman:false,from:calls[1].to,waiting:[356.6,2.7],to:[-150.1,-141.7],destination:tr('Стадіон «Металург»'),request:tr('На стадіон! Там уже другий тайм!')},
+  {name:tr('Катя'),woman:true,from:[-109.3,-197],waiting:[-111.7,-198.8],to:[123.2,-433.2],destination:tr('Площа Маяковського'),request:tr('На площу! Покажіть, як ви їздите!')}
 ]
-const ranks=['Стажер','Водій','Профі','Ас','Легенда міста']
+const ranks=[tr('Стажер'),tr('Водій'),tr('Профі'),tr('Ас'),tr('Легенда міста')]
 export const radius=11,dwell=.22
 export class Turbo{
   left=90

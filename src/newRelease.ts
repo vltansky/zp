@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {keepSpot,type Spot} from './season.ts'
 
 // A release replaces every hashed file on the site. A page opened before it
@@ -30,9 +31,9 @@ async function look(spot:()=>Spot){
 function offer(spot:()=>Spot){
   const note=document.createElement('div')
   note.id='release';note.setAttribute('role','status')
-  note.textContent='Гра оновилася. Нові райони з’являться після перезавантаження. '
+  note.textContent=tr('Гра оновилася. Нові райони з’являться після перезавантаження. ')
   const reload=document.createElement('button')
-  reload.textContent='Оновити тут'
+  reload.textContent=tr('Оновити тут')
   reload.onclick=()=>{
     keepSpot(spot())
     // The new page opens at once, without the starting gesture.
@@ -41,7 +42,7 @@ function offer(spot:()=>Spot){
     location.reload()
   }
   const close=document.createElement('button')
-  close.textContent='Пізніше'
+  close.textContent=tr('Пізніше')
   // The missing districts ask again, so give the player ten quiet minutes.
   close.onclick=()=>{later=performance.now()+600000;note.remove()}
   note.append(reload,close)

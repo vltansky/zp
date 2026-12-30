@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 // Player change requests: pure logic shared by the panel and its tests.
 import {wixClient,type Reply} from './wixRequests.ts'
 import type {Shot} from './screenshot.ts'
@@ -24,12 +25,12 @@ export function geo(x:number,z:number){
 export function spot(p:{x:number,z:number,yaw:number,drive:boolean,trip?:unknown},vehicle?:string,street?:string,district?:string):Spot{
   const heading=round(((p.yaw*180/Math.PI)%360+360)%360,1)
   return {x:round(p.x,2),z:round(p.z,2),...geo(p.x,p.z),heading,mode:p.drive?'car':'foot',
-    vehicleModel:p.trip?'Автобус':p.drive?vehicle:undefined,street:street||undefined,district:district&&district!==street?district:undefined}
+    vehicleModel:p.trip?tr('Автобус'):p.drive?vehicle:undefined,street:street||undefined,district:district&&district!==street?district:undefined}
 }
 
 export function placeLine(s:Spot){
-  const where=[s.street,s.district].filter(Boolean).join(' · ')||'Запоріжжя'
-  const mode=s.mode==='car'?'авто'+(s.vehicleModel?' '+s.vehicleModel:''):s.vehicleModel?s.vehicleModel:'пішки'
+  const where=[s.street,s.district].filter(Boolean).join(' · ')||tr('Запоріжжя')
+  const mode=s.mode==='car'?tr('авто')+(s.vehicleModel?' '+s.vehicleModel:''):s.vehicleModel?s.vehicleModel:tr('пішки')
   return where+' · '+mode+' · x '+Math.round(s.x)+', z '+Math.round(s.z)+' · '+s.lat.toFixed(5)+', '+s.lng.toFixed(5)
 }
 
@@ -58,8 +59,8 @@ export function mergeMethod(current:InputMethod|undefined,next:'text'|'voice'):I
 // What the form sends: text, a voice note or both. A recording counts as voice input.
 export function compose(text:string,method:InputMethod|undefined,hasAudio:boolean):{error:string}|{text:string,method:InputMethod}{
   const body=text.trim()
-  if(!body&&!hasAudio)return {error:'Опишіть або запишіть голосом, що додати чи виправити'}
-  if([...body].length>maxText)return {error:'Не більше '+maxText+' символів'}
+  if(!body&&!hasAudio)return {error:tr('Опишіть або запишіть голосом, що додати чи виправити')}
+  if([...body].length>maxText)return {error:tr('Не більше ')+maxText+tr(' символів')}
   return {text:body,method:hasAudio?mergeMethod(body?method:undefined,'voice'):method??'text'}
 }
 
@@ -146,15 +147,15 @@ export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefi
       if(write(store,keys.outbox,[...list,bare].slice(-50)))return {state:'queued'} as const
     }
     // A voice note can exceed the localStorage quota. The form keeps the text and the clip for a retry.
-    return {state:'failed',message:body.audio?'Немає зв’язку, а запис завеликий для збереження на пристрої. Спробуйте надіслати пізніше':
-      'Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше'} as const
+    return {state:'failed',message:body.audio?tr('Немає зв’язку, а запис завеликий для збереження на пристрої. Спробуйте надіслати пізніше'):
+      tr('Не вдалося зберегти. Скопіюйте текст і спробуйте пізніше')} as const
   }
   if(!sink)return queue()
   const reply=await sink.post(body,send)
   if(success(sink,reply.status))return {state:'sent',id:reply.id}
   if(sink.kind==='wix'?transient(sink,reply.status):reply.status===0||reply.status>=500)return queue()
-  if(reply.status===429)return {state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'}
-  return {state:'failed',message:reply.error||'Сервер не прийняв запит ('+reply.status+')'}
+  if(reply.status===429)return {state:'failed',message:tr('Забагато запитів. Спробуйте за кілька хвилин')}
+  return {state:'failed',message:reply.error?tr(reply.error):tr('Сервер не прийняв запит (')+reply.status+')'}
 }
 
 // Sends queued requests in order. Permanent rejections are dropped; the rest wait.

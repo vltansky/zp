@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import type {Goals,Result} from './types.ts'
 import type {Point} from '../types.ts'
 import {Cargo,clock} from './delivery.ts'
@@ -23,10 +24,10 @@ export interface Pursuit{
 }
 export const pursuits:readonly Pursuit[]=[
   {start:[357.3,-241.7],way:[.771,.637],
-    streets:['Соборний проспект','бульвар Шевченка','вулиця Патріотична','вулиця Якова Пункіна','вулиця Перемоги','вулиця Героїв Крут'],
+    streets:[tr('Соборний проспект'),tr('бульвар Шевченка'),tr('вулиця Патріотична'),tr('вулиця Якова Пункіна'),tr('вулиця Перемоги'),tr('вулиця Героїв Крут')],
     hour:15,weather:'Clear',pace:20,need:60,limit:240,gold:95,knocks:2},
   {start:[1895.2,991.2],way:[-.781,-.625],
-    streets:['Соборний проспект','вулиця Якова Новицького','вулиця Незалежної України','вулиця Вʼячеслава Зайцева','вулиця Леоніда Жаботинського','вулиця Південноукраїнська'],
+    streets:[tr('Соборний проспект'),tr('вулиця Якова Новицького'),tr('вулиця Незалежної України'),tr('вулиця Вʼячеслава Зайцева'),tr('вулиця Леоніда Жаботинського'),tr('вулиця Південноукраїнська')],
     hour:20.5,weather:'Overcast',pace:22,need:70,limit:300,gold:150,knocks:2}
 ]
 export const close=60,away=190,patience=9
@@ -34,8 +35,8 @@ export const close=60,away=190,patience=9
 // of the road block a bump is worth.
 const beside=12
 export const blocked=1.6,bump=.1
-const times=(n:number)=>n===1?'удару':'ударів'
-export const goals=(r:Pursuit):Goals=>['Зупинити втікача й стати поруч','Упоратися за '+clock(r.gold),'Не більше '+r.knocks+' '+times(r.knocks)+' об інших']
+const times=(n:number)=>n===1?tr('удару'):tr('ударів')
+export const goals=(r:Pursuit):Goals=>[tr('Зупинити втікача й стати поруч'),tr('Упоратися за ')+clock(r.gold),tr('Не більше ')+r.knocks+' '+times(r.knocks)+tr(' об інших')]
 
 export class Chase{
   round:Pursuit
@@ -76,6 +77,6 @@ export class Chase{
   result():Result{
     const all=this.stopped,{crashes}=this.car
     return {met:[all,all&&this.elapsed<=this.round.gold,all&&crashes<=this.round.knocks],
-      rows:[['Час',clock(this.elapsed)],['Дорогу перекрито',Math.round(this.closed*100)+' %'],['Зачепили втікача',String(this.rams)],['Удари об інших',String(crashes)]]}
+      rows:[[tr('Час'),clock(this.elapsed)],[tr('Дорогу перекрито'),Math.round(this.closed*100)+' %'],[tr('Зачепили втікача'),String(this.rams)],[tr('Удари об інших'),String(crashes)]]}
   }
 }

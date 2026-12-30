@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {nearbyCar} from './takeCar.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
@@ -1108,6 +1109,6 @@ async function start(){
 function failStartup(error:unknown){
   const blind=error instanceof NoGraphics
   telemetry?.fault(blind?'nowebgl':'startup',error)
-  failed(error,blind?'Браузер не зміг запустити 3D-графіку. Повністю закрийте його й відкрийте знову. Якщо не допоможе, увімкніть апаратне прискорення в налаштуваннях браузера. ':undefined)
+  failed(error,blind?tr('Браузер не зміг запустити 3D-графіку. Повністю закрийте його й відкрийте знову. Якщо не допоможе, увімкніть апаратне прискорення в налаштуваннях браузера. '):undefined)
 }
 export function startGame(){void start().catch(failStartup)}

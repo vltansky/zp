@@ -1,3 +1,4 @@
+import {tr} from './i18n.ts'
 import {players} from './cityHud.ts'
 import {distance} from './geography.ts'
 import {metres} from './navigation.ts'
@@ -133,7 +134,7 @@ export class MapPeople{
     if(self&&mine){
       dot(mine[0],mine[1],self,true)
       // Below the mark: others who stand here are named above it.
-      texts.push({x:mine[0],y:mine[1]+33,text:'Ви',me:true})
+      texts.push({x:mine[0],y:mine[1]+33,text:tr('Ви'),me:true})
     }
     for(const [key,el] of this.dots)if(!seen.has(key)){el.remove();this.dots.delete(key)}
     texts.forEach(({x,y,text,me},i)=>{
@@ -151,7 +152,7 @@ export class MapPeople{
       const [{x,y,angle,far,who}]=group,button=this.rims[i]??=this.rimButton(i)
       const text=(group.length>1?players(group.length):who.name)+' · '+metres(far)
       const [arrow,name]=button.children as unknown as HTMLElement[]
-      if(name.textContent!==text){name.textContent=text;button.title='Показати на мапі'}
+      if(name.textContent!==text){name.textContent=text;button.title=tr('Показати на мапі')}
       place(arrow,`rotate(${angle.toFixed(2)}rad)`)
       place(button,`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`)
       this.targets[i]=[who.x,who.z]

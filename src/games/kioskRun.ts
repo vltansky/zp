@@ -1,9 +1,10 @@
+import {tr} from '../i18n.ts'
 import {padMenu} from '../padMenu.ts'
 import {Kiosk,days,goals,menu,places,type KioskEvent} from './kiosk.ts'
 import {boothPoint,kioskScene} from './kioskScene.ts'
 import type {Game,Run,Stage} from './types.ts'
 
-const words:{[k in KioskEvent]?:string}={leave:'Покупець не дочекався й пішов',wrong:'На таці нема того, що просять',full:'Таця повна',busy:'Уже готується',burn:'Згоріло! Приберіть з гриля',serve:'Смачного!'}
+const words:{[k in KioskEvent]?:string}={leave:tr('Покупець не дочекався й пішов'),wrong:tr('На таці нема того, що просять'),full:tr('Таця повна'),busy:tr('Уже готується'),burn:tr('Згоріло! Приберіть з гриля'),serve:tr('Смачного!')}
 const text=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 const node=(tag:string,cls='')=>{const e=document.createElement(tag);if(cls)e.className=cls;return e}
 const key=(b:HTMLElement,k:string)=>{const e=node('kbd');e.textContent=k;b.append(e)}
@@ -17,9 +18,9 @@ function create(stage:Stage,level:number):Run{
   // Plain buttons carry the whole game, so a mouse, a finger, Tab, digits
   // and a pad all work the same counter.
   const panel=node('div','kiosk'),queue=node('div','guests'),counter=node('div','counter'),tray=node('ul','tray')
-  queue.setAttribute('role','group');queue.setAttribute('aria-label','Черга')
-  counter.setAttribute('role','group');counter.setAttribute('aria-label','Прилавок')
-  tray.setAttribute('aria-label','Таця')
+  queue.setAttribute('role','group');queue.setAttribute('aria-label',tr('Черга'))
+  counter.setAttribute('role','group');counter.setAttribute('aria-label',tr('Прилавок'))
+  tray.setAttribute('aria-label',tr('Таця'))
   const cooks=day.foods.map((f,i)=>{
     const b=node('button','cook') as HTMLButtonElement,name=node('b'),state=node('small'),bar=node('i')
     b.type='button';name.textContent=menu[f].name
@@ -49,7 +50,7 @@ function create(stage:Stage,level:number):Run{
       const own=game.burners.filter(x=>x.food===f),hot=own.find(x=>x.state==='burnt')??own.find(x=>x.state==='ready')??own[0]
       const d=menu[f]
       b.dataset.state=hot?.state??'idle'
-      text(state,!hot?d.price+' грн':hot.state==='burnt'?'Згоріло, прибрати':hot.state==='ready'?d.burns?'Зняти з гриля':'Нема місця на таці':own.length>1?'Готується ×2':'Готується')
+      text(state,!hot?d.price+tr(' грн'):hot.state==='burnt'?tr('Згоріло, прибрати'):hot.state==='ready'?d.burns?tr('Зняти з гриля'):tr('Нема місця на таці'):own.length>1?tr('Готується ×2'):tr('Готується'))
       const v=!hot?0:hot.state==='cook'?hot.t/d.time:hot.state==='ready'&&d.burns?1-(hot.t-d.time)/d.burns:1
       bar.style.transform='scaleX('+Math.max(0,Math.min(1,v)).toFixed(3)+')'
     }
@@ -62,7 +63,7 @@ function create(stage:Stage,level:number):Run{
         w.last=now
         text(w.name,g?.name??'');text(w.line,g?.line??'')
         w.order.replaceChildren(...(g?.order.map((f,k)=>{const o=node('span',g.got[k]?'got':'');o.textContent=menu[f].short;return o})??[]))
-        w.b.setAttribute('aria-label',g?g.name+': '+g.order.map((f,k)=>menu[f].short+(g.got[k]?' видано':'')).join(', '):'Вільно')
+        w.b.setAttribute('aria-label',g?g.name+': '+g.order.map((f,k)=>menu[f].short+(g.got[k]?tr(' видано'):'')).join(', '):tr('Вільно'))
       }
       const mood=g?1-g.wait/g.patience:0
       w.bar.style.transform='scaleX('+mood.toFixed(3)+')';w.b.classList.toggle('late',mood<.35)
@@ -72,11 +73,11 @@ function create(stage:Stage,level:number):Run{
       trayText=now
       tray.replaceChildren(...(game.tray.length?game.tray.map((f,i)=>{
         const li=node('li'),b=node('button') as HTMLButtonElement
-        b.type='button';b.textContent=menu[f].short;b.title='Прибрати з таці';b.setAttribute('aria-label',menu[f].short+', прибрати з таці')
+        b.type='button';b.textContent=menu[f].short;b.title=tr('Прибрати з таці');b.setAttribute('aria-label',menu[f].short+tr(', прибрати з таці'))
         b.onclick=()=>{game.drop(i)}
         li.append(b)
         return li
-      }):[Object.assign(node('li'),{textContent:'Таця порожня'})]))
+      }):[Object.assign(node('li'),{textContent:tr('Таця порожня')})]))
     }
   }
   paint()
@@ -98,13 +99,13 @@ function create(stage:Stage,level:number):Run{
       paint();view.frame(dt,stage.calm)
       if(game.finished)return game.result()
     },
-    hud:()=>({line:game.finished?'Зміну закінчено':level===0?game.todo:'Лишилося покупців: '+game.left,
-      meters:[{label:'Обслужено',value:game.served/day.guests,text:game.served+' / '+day.guests},{label:'Каса',text:game.sales+game.tips+' грн'},
-        ...(game.lost?[{label:'Пішли',value:1,text:String(game.lost),low:true}]:[])]}),
+    hud:()=>({line:game.finished?tr('Зміну закінчено'):level===0?game.todo:tr('Лишилося покупців: ')+game.left,
+      meters:[{label:tr('Обслужено'),value:game.served/day.guests,text:game.served+' / '+day.guests},{label:tr('Каса'),text:game.sales+game.tips+tr(' грн')},
+        ...(game.lost?[{label:tr('Пішли'),value:1,text:String(game.lost),low:true}]:[])]}),
     look(camera){view.look(camera)},
     probe:()=>game,
     dispose(){removeEventListener('keydown',digit);view.dispose();panel.remove()}
   }
 }
 export const game:Game={goals:l=>goals(days[l]),create,
-  help:(touch,level)=>(touch?'Торкніться страви, щоб приготувати, а потім покупця, щоб віддати.':'Клацніть страву, щоб приготувати, а потім покупця, щоб віддати. Можна цифрами на кнопках. Пробіл обслуговує того, хто чекає найдовше.')+(days[level].foods.includes('shawarma')?' Шаурму треба вчасно зняти з гриля.':'')}
+  help:(touch,level)=>(touch?tr('Торкніться страви, щоб приготувати, а потім покупця, щоб віддати.'):tr('Клацніть страву, щоб приготувати, а потім покупця, щоб віддати. Можна цифрами на кнопках. Пробіл обслуговує того, хто чекає найдовше.'))+(days[level].foods.includes('shawarma')?tr(' Шаурму треба вчасно зняти з гриля.'):'')}

@@ -1,3 +1,4 @@
+import {english,tr} from './i18n.ts'
 import {rearDriven} from './handling.ts'
 
 // Entries for the V chooser. Walking comes first, then the garage in
@@ -5,15 +6,15 @@ import {rearDriven} from './handling.ts'
 // for discovery but only works beside the open doors at a stop. A boat
 // out of reach marks the closest one on the map, a helicopter comes over.
 export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli'|'stork';name:string;note:string;icon:string;model?:number}
-export const carLabel=(name:string)=>name.replace(/^VAZ-/,'ВАЗ-')
+export const carLabel=(name:string)=>english?tr(name):name.replace(/^VAZ-/,'ВАЗ-')
 export function transports(models:string[]):Transport[]{
   return [
-    {kind:'foot',name:'Пішки',note:'Біг — Shift',icon:'walk'},
-    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?'Задній привід':'Передній привід',icon:'car',model})),
-    {kind:'bus',name:'Міський транспорт',note:'Тролейбус · автобус · маршрутка',icon:'bus'},
-    {kind:'boat',name:'Моторний човен',note:'Біля причалів Дніпра',icon:'boat'},
-    {kind:'heli',name:'Гелікоптер',note:'Стане поруч із вами',icon:'heli'},
-    {kind:'stork',name:'Лелека',note:'Злетіти просто звідси',icon:'stork'}
+    {kind:'foot',name:tr('Пішки'),note:tr('Біг — Shift'),icon:'walk'},
+    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?tr('Задній привід'):tr('Передній привід'),icon:'car',model})),
+    {kind:'bus',name:tr('Міський транспорт'),note:tr('Тролейбус · автобус · маршрутка'),icon:'bus'},
+    {kind:'boat',name:tr('Моторний човен'),note:tr('Біля причалів Дніпра'),icon:'boat'},
+    {kind:'heli',name:tr('Гелікоптер'),note:tr('Стане поруч із вами'),icon:'heli'},
+    {kind:'stork',name:tr('Лелека'),note:tr('Злетіти просто звідси'),icon:'stork'}
   ]
 }
 export function activeTransport(list:Transport[],p:{drive:boolean;model:number;trip?:unknown}){

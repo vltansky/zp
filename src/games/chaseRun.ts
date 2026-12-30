@@ -1,3 +1,4 @@
+import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import {Chase,close,goals,pursuits} from './chase.ts'
 import {chaseMarks} from './chaseScene.ts'
@@ -36,7 +37,7 @@ function create(stage:Stage,level:number):Run{
         waited+=dt
         if(traffic.cars.length)enter()
         if(!thief&&waited>4){
-          stage.toast('Погоня зараз не може початися. У спільному місті спробуйте наодинці')
+          stage.toast(tr('Погоня зараз не може початися. У спільному місті спробуйте наодинці'))
           return chase.result()
         }
         return
@@ -50,13 +51,13 @@ function create(stage:Stage,level:number):Run{
       // A bump of the runaway is the player's own doing and costs no star.
       if(slides&&!sliding&&gap<8){
         chase.ram()
-        if(!chase.stopped)stage.toast('Є! Він втрачає швидкість')
+        if(!chase.stopped)stage.toast(tr('Є! Він втрачає швидкість'))
       }
       sliding=slides
       if(!placed&&p.drive&&!(slides&&gap<8))chase.car.ride(vx,vz,ux,uz,dt)
       const stopped=chase.stopped,event=chase.frame(dt,gap,p.drive?p.speed:0,slides?Infinity:thief.speed,(p.x-thief.x)*thief.u+(p.z-thief.z)*thief.v>1)
       if(chase.stopped&&!stopped){
-        stage.toast('Йому нікуди їхати! Станьте поруч')
+        stage.toast(tr('Йому нікуди їхати! Станьте поруч'))
         if(police?.dash)police.dash.siren=false
       }
       thief.dash!.pace=chase.pace(gap)
@@ -64,7 +65,7 @@ function create(stage:Stage,level:number):Run{
       if(event)return chase.result()
       if(!chase.stopped&&near!==gap<close){
         near=!near
-        if(chase.elapsed>3)stage.toast(near?'Бачимо його! Тримайтеся поруч':'Відстаєте, наздоганяйте')
+        if(chase.elapsed>3)stage.toast(near?tr('Бачимо його! Тримайтеся поруч'):tr('Відстаєте, наздоганяйте'))
       }
       ticks+=dt
       if(ticks>.25){
@@ -75,8 +76,8 @@ function create(stage:Stage,level:number):Run{
       marks!.frame(dt,thief,police)
     },
     hud:()=>({left:Math.max(0,chase.left),
-      line:chase.stopped?'Зупиніться поруч із дев’яткою':!p.drive?'Поверніться в авто':near?'Тримайтеся поруч або заблокуйте йому шлях':'Наздоженіть вишневу дев’ятку',
-      meters:[{label:'Патруль перекриває дорогу',value:chase.stopped?1:chase.closed}]}),
+      line:chase.stopped?tr('Зупиніться поруч із дев’яткою'):!p.drive?tr('Поверніться в авто'):near?tr('Тримайтеся поруч або заблокуйте йому шлях'):tr('Наздоженіть вишневу дев’ятку'),
+      meters:[{label:tr('Патруль перекриває дорогу'),value:chase.stopped?1:chase.closed}]}),
     probe:()=>({chase,thief,police}),
     dispose(){
       marks?.dispose()
@@ -87,4 +88,4 @@ function create(stage:Stage,level:number):Run{
   }
 }
 export const game:Game={goals:l=>goals(pursuits[l]),create,
-  help:touch=>(touch?'Джойстик веде авто.':'W A S D ведуть авто, пробіл гальмує ручником.')+' Тримайтеся ближче ніж за '+close+' метрів від утікача. Щоб упоратися швидше, підштовхніть його або станьте впоперек дороги.'}
+  help:touch=>(touch?tr('Джойстик веде авто.'):tr('W A S D ведуть авто, пробіл гальмує ручником.'))+tr(' Тримайтеся ближче ніж за ')+close+tr(' метрів від утікача. Щоб упоратися швидше, підштовхніть його або станьте впоперек дороги.')}
