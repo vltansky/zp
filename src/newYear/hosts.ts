@@ -1,8 +1,11 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {ownSnow} from '../snowCover.ts'
 import {device} from '../deviceProfile.ts'
 import {Kit} from './kit.ts'
-import {hostFaces} from './hostFaces.ts'
+import portraits from '../../assets/festive-faces.webp'
+import {sharedTexture} from '../textureCache.ts'
+import {portrait} from './hostFaces.ts'
 import {random} from '../geography.ts'
 
 type Ring=[height:number,width:number,depth:number]
@@ -20,19 +23,23 @@ function robe(k:Kit,rings:Ring[],colour:number,z=0,fold=.04){
   k.put(geo,colour,0,0,0)
 }
 // Taper each lock along the curve, keeping the root inside the hairline.
-function lock(k:Kit,points:number[][],radius:number,colour:number){
+function lock(parts:T.BufferGeometry[],points:number[][],radius:number,old:boolean){
   const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3().fromArray(p)))
   const n=points.length*(device.mobile?1:2),g=new T.TubeGeometry(curve,n,radius,5),p=g.attributes.position
   const v=new T.Vector3()
+  // Use strips of the actual beard and braids, mirrored around each lock.
+  const root=old?190+parts.length*73%450:1028+parts.length*11%27
   for(let i=0;i<=n;i++){
     const center=curve.getPointAt(i/n)
     for(let j=i*6;j<i*6+6;j++){
-      v.fromBufferAttribute(p,j).lerp(center,(i/n)**3)
+      v.fromBufferAttribute(p,j).lerp(center,Math.max((i/n)**3,(1-i/n)**9))
       p.setXYZ(j,v.x,v.y,v.z)
+      const across=Math.abs((j%6)/5-.5)*2
+      g.attributes.uv.setXY(j,(root+across*(old?77:55))/1774,1-(old?675+196*i/n:611+250*i/n)/887)
     }
   }
   g.computeVertexNormals()
-  k.put(g,colour,0,0,0)
+  parts.push(g)
 }
 // Object-space grain follows the garments without an extra texture or pass.
 const cloth=ownSnow(new T.MeshStandardMaterial({vertexColors:true,roughness:.94}))
@@ -60,7 +67,7 @@ cloth.onBeforeCompile=shader=>{
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.r>diffuseColor.b?vec3(.72,.39,.085):vec3(.58,.75,.93),embroidery);
     }`)
 }
-function coat(old:boolean){
+function coat(old:boolean,parts:T.BufferGeometry[]){
   const k=new Kit(),fur=0xf3ebdc,trim=old?0xe8af48:0xd5eaff,velvet=old?0x74122a:0x235582
   const rnd=random(old?93:88),hem=old?.354:.296,waist=old?.208:.151
   const profile:Ring[]=[[.1,hem,.28],[.26,hem-.02,.265],[.64,hem-.088,.225],[.99,waist,.158],
@@ -122,7 +129,7 @@ function coat(old:boolean){
   k.rod(.088,.11,.092,velvet,0,1.49,.024)
   const scarf=old?0x5a1624:0x34658a
   for(let j=0;j<3;j++)k.put(new T.TorusGeometry(.102-j*.006,.027,9,36),scarf,0,1.466+j*.03,.034,j%2?.34:-.19,1.49+j*.04,0)
-  const brim=old?1.715:1.696
+  const brim=old?1.724:1.709
   robe(k,[[brim,.115,.127],[brim+.054,.113,.12],[brim+.098,.096,.101],
     [brim+.125,.065,.066],[brim+.134,.001,.001]],velvet,.042,.11)
   robe(k,[[brim+.04,.118,.126],[brim+.049,.116,.125]],trim,.042)
@@ -133,58 +140,42 @@ function coat(old:boolean){
     k.rod(.013,.016,2.04,0x80501e,.43,1.025,.32)
     for(const y of [.06,1.125,1.32,2.01])k.rod(.023,.022,.035,trim,.43,y,.32)
     k.put(new T.OctahedronGeometry(.075).scale(1,1.55,1),0x9edfff,.43,2.105,.32)
-    const locks=device.mobile?55:92
+    const locks=device.mobile?60:104
     for(let i=0;i<locks;i++){
-      const u=2*i/locks-1,a=Math.abs(u),x=u*.094,depth=rnd()*.032,phase=rnd()*6
-      const start=1.565+.087*a*a,end=1.284+.149*a*a+rnd()*.087
+      const u=2*i/locks-1,a=Math.abs(u),x=u*.084,depth=rnd()*.022,phase=rnd()*6
+      const start=1.586+.059*a*a,end=1.284+.149*a*a+rnd()*.087
       const path=Array.from({length:9},(_,j)=>{
         const t=j/8
-        return [x*(1+.15*Math.sin(t*3.8))+.007*Math.sin(phase+t*14),start+(end-start)*t,
-          .155-.094*a*a+depth+(.081+.023*a)*Math.sin(t*2.35)+.007*Math.cos(phase+t*12)]
+        return [x*(1+.21*Math.sin(t*3.8))+.005*Math.sin(phase+t*14),start+(end-start)*t,
+          .122-.088*a*a+depth+(.094+.018*a)*Math.sin(t*2.35)+.007*Math.cos(phase+t*12)]
       })
-      lock(k,path,.009+rnd()*.008,[0xd8d3ca,0xfff8ef,0xbab6ab,0xeae5de][i%4])
-    }
-    for(const s of [-1,1])for(let i=0;i<10;i++){
-      const y=1.578+i*.002
-      lock(k,[[0,y,.161],[s*.026,y-.005,.173],[s*.055,y-.024,.161],[s*.076,y-.043-rnd()*.03,.143]],.007,fur)
+      lock(parts,path,.007+rnd()*.007,old)
     }
   }else for(const s of [-1,1]){
     for(let i=0;i<16;i++){
       const x=s*(.078+rnd()*.032),z=rnd()*.068
-      lock(k,[[x,1.718,z],[x,1.61,z+.035],[x*1.18,1.54,.072+z*.6],[x*1.25,1.458,.156+z*.54],[x,1.334+rnd()*.04,.228]],.008,[0x673921,0x995d34,0x804521][i%3])
+      lock(parts,[[x,1.738,z],[x,1.61,z+.035],[x*1.18,1.54,.072+z*.6],[x*1.25,1.458,.156+z*.54],[x,1.334+rnd()*.04,.228]],.008,old)
     }
-    lock(k,[[s*.09,1.69,.01],[s*.095,1.58,.072],[s*.115,1.455,.18],[s*.105,1.34,.219],[s*.08,1.14,.2]],.027,0x693619)
-    for(let i=0;i<3;i++)lock(k,Array.from({length:30},(_,j)=>{
+    lock(parts,[[s*.09,1.74,.01],[s*.095,1.58,.072],[s*.115,1.455,.18],[s*.105,1.34,.219],[s*.08,1.14,.2]],.027,old)
+    for(let i=0;i<3;i++)lock(parts,Array.from({length:30},(_,j)=>{
       const a=j*.86+i*2*Math.PI/3,t=j/29
       return [s*(.113-.031*t+.015*Math.sin(a)),1.398-.263*t,.226+.009*Math.cos(2*a)-.021*t]
-    }),.014,[0x844828,0xa76a3c,0x693619][i])
+    }),.014,old)
   }
   const mesh=k.mesh(old?'Father Frost':'Snow Maiden')
   mesh.material=cloth
   return mesh
 }
 
-// The GLB stores bind-space positions in eighths of a millimetre. Use
-// only triangles above the scarf and inside the hat, preserving scan UVs.
 export function hostsAt(g:T.Group,h:number){
   const group=new T.Group()
+  const map=sharedTexture(portraits,true,'#d6a48a',device.textureSize)
+  const skin=ownSnow(new T.MeshStandardMaterial({map,roughness:.86}))
   for(const old of [true,false]){
-    const scan=hostFaces.get(old)
-    if(!scan)return
-    const {geometry,map}=scan,index=geometry.index!,pos=geometry.getAttribute('position')
-    const face=new T.BufferGeometry(),ids:number[]=[]
-    for(let i=0;i<index.count;i+=3){
-      const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
-      const y=(pos.getY(a)+pos.getY(b)+pos.getY(c))/24000
-      if(y>(old?1.576:1.49)&&y<(old?1.8:1.735))ids.push(a,b,c)
-    }
-    for(const attr of ['position','normal','uv'])face.setAttribute(attr,geometry.getAttribute(attr))
-    face.setIndex(ids)
-    const head=new T.Mesh(face,ownSnow(new T.MeshStandardMaterial({map,roughness:.84})))
-    head.scale.setScalar(1/8000)
-    head.position.y=old?-.044:0
+    const parts=[portrait(old)]
+    const dressed=coat(old,parts)
+    const head=new T.Mesh(mergeGeometries(parts),skin)
     head.castShadow=head.receiveShadow=true
-    const dressed=coat(old)
     dressed.add(head)
     dressed.rotation.y=old?.19:-.16
     dressed.position.set(old?-4.26:-2.96,h,.88)

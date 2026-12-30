@@ -1,4 +1,3 @@
-import {shareFace} from './newYear/hostFaces.ts'
 import * as T from 'three'
 import summerWear from '../assets/people.glb'
 import winterWear from '../assets/people-winter.glb'
@@ -82,7 +81,6 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         look??={shirt:new T.Color(...shirt),legs:new T.Color(...legs),hair:new T.Color(...hair),female:sex==='female',
           rare:tags.includes('rare'),dyed:tags.includes('shirt')||tags.includes('coat'),grey:tags.includes('hair'),pack:tags.includes('pack')}
         const map=loaded.map!
-        if(!pools.length)shareFace(node.name,o.geometry,map)
         map.anisotropy=Math.min(4,device.anisotropy)
         // The folds of a real jacket would catch snow in shreds.
         const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.82,side:T.FrontSide}))

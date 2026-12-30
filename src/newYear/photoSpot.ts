@@ -5,7 +5,6 @@ import {Bulbs,festive} from './bulbs.ts'
 import {atSleigh,photoYaw} from './gifts.ts'
 import {garland,rail} from './garland.ts'
 import {hostsAt} from './hosts.ts'
-import {hostFaces} from './hostFaces.ts'
 
 export function parcel(k:Kit,x:number,y:number,z:number,w:number,colour:number){
   const gold=0xffcf65
@@ -76,7 +75,7 @@ export function photoSpot(g:T.Group,h:number,solid:(x:number,z:number,r:number)=
   }
   let dressed:T.Group|undefined
   return ()=>{
-    if(!dressed&&hostFaces.size===2){
+    if(!dressed){
       dressed=hostsAt(g,h)
       standins.visible=!dressed
     }

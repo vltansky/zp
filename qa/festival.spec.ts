@@ -61,18 +61,16 @@ test('a nearby peer receives the sparkler, snowball and empty hand in order',asy
   assert.deepEqual(seen,[festSeat,2501,-1])
 })
 
-test('both seasonal crowds supply the intended host faces regardless of scan order',async()=>{
-  const {hostFaces,shareFace}=await import('../src/newYear/hostFaces.ts')
-  const {BufferGeometry,Texture}=await import('three')
-  for(const [man,woman] of [['HSR0040-Body-086','HSR0081-Body-020'],['HSR0040-Body-012~HSR0040-Body-086','HSR0081-Body-004']]){
-    hostFaces.clear()
-    const male=new Texture(),female=new Texture(),other=new Texture()
-    shareFace(man,new BufferGeometry(),male)
-    shareFace(woman,new BufferGeometry(),female)
-    shareFace('HSR0042-Body-011',new BufferGeometry(),other)
-    shareFace('HSR0112-Body-062',new BufferGeometry(),other)
-    assert.equal(hostFaces.get(true)?.map,male)
-    assert.equal(hostFaces.get(false)?.map,female)
+test('each sculpted face samples its own half of the portrait sheet',async()=>{
+  const {portrait}=await import('../src/newYear/hostFaces.ts')
+  for(const old of [true,false]){
+    const {position,normal,uv}=portrait(old).attributes
+    let nose=0
+    for(let i=0;i<uv.count;i++){
+      assert.ok(uv.getX(i)>(old?0:.5)&&uv.getX(i)<(old?.5:1))
+      assert.ok(uv.getY(i)>0&&uv.getY(i)<1)
+      if(position.getZ(i)>position.getZ(nose))nose=i
+    }
+    assert.ok(position.getZ(nose)>.17&&normal.getZ(nose)>.9)
   }
-  hostFaces.clear()
 })
