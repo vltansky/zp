@@ -18,10 +18,18 @@ await withBrowser(async browser=>{
     requestAnimationFrame(more)
   }),n)
   await page.evaluate(()=>{sim.sky.hour=14;sim.sky.weather='Clear';sim.sky.set()})
+  // M opens the aerial view. Its hidden places list still accepts DOM
+  // clicks, so require the visible picker before enumerating or choosing.
+  const openPlaces=async()=>{
+    await key('Shift+m')
+    assert.ok(await page.locator('#places #list button').first().isVisible(),'places list did not open')
+  }
   const choose=async id=>{
-    await key('m')
+    await openPlaces()
     const i=await page.evaluate(id=>sim.city.places.findIndex(p=>p.id===id),id)
+    assert.ok(i>=0,id)
     await page.locator('#list button').nth(i).click()
+    assert.equal(await page.evaluate(()=>sim.ui.atlas.selection.id),id)
   }
   const start=async id=>{
     await choose(id)
@@ -34,7 +42,7 @@ await withBrowser(async browser=>{
     return !a.goal&&!a.walk&&!a.timed&&!a.guide
   })
   // Discover the offered choices independently of the test matrix.
-  await key('m')
+  await openPlaces()
   const available=await page.evaluate(()=>{
     const buttons=document.querySelectorAll('#list button')
     return sim.city.places.filter((_,i)=>{
@@ -43,7 +51,7 @@ await withBrowser(async browser=>{
     }).map(p=>p.id).sort()
   })
   assert.deepEqual(available,['april','damba','home'])
-  await key('m')
+  await key('Escape')
   await page.waitForFunction(()=>!sim.ui.paused)
   for(const id of ['damba','home','april']){
     await start(id)
@@ -52,14 +60,14 @@ await withBrowser(async browser=>{
       const {ui:{atlas:a},player:p}=sim
       return p.drive===d&&a.timed.drive===d&&a.walk.length>2&&a.guide.metres>(d?700:400)
     },drive))
-    for(const mode of ['Escape','m','c','p']){
+    for(const mode of ['Escape','m','Shift+m','c','p']){
       await key(mode)
       await page.waitForFunction(()=>sim.ui.paused)
       const initial=await page.evaluate(()=>sim.ui.atlas.timed.elapsed)
       await frames(4)
       check(id+' freeze '+mode,await page.evaluate(t=>sim.ui.paused&&sim.ui.atlas.timed?.elapsed===t,initial))
       if(mode==='Escape')await page.locator('#resume').evaluate(b=>b.click())
-      else await key(mode)
+      else await key(mode==='Shift+m'?'Escape':mode)
       await page.waitForFunction(()=>!sim.ui.paused)
       await frames(2)
       check(id+' resume '+mode,await page.evaluate(t=>sim.ui.atlas.timed?.elapsed>t,initial))
