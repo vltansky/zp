@@ -170,11 +170,10 @@ export function newYear(world:World,full:boolean){
         bulbs.add(x-s*.2,h+2.1,z-c*.2,festive.white,2.6)
         solid(X+x,Z+z,1.75)
       }
-      // Дід Мороз and Снігуронька wait by the barrier, facing the huts.
-      for(const [a,robe,old] of [[-.95,0x9c1a22,true],[-.83,0x3d7fc4,false]] as const){
-        const x=Math.cos(a)*13.4,z=Math.sin(a)*13.4,yaw=Math.PI/2-a
-        figure(kit,x,y(x,z),z,yaw,robe,old)
-        if(old)bulbs.add(x+Math.cos(yaw)*.47+Math.sin(yaw)*.22,y(x,z)+2,z-Math.sin(yaw)*.47+Math.cos(yaw)*.22,festive.ice,.6)
+      // Saint Nicholas faces the market stalls.
+      {
+        const a=-.95,x=Math.cos(a)*13.4,z=Math.sin(a)*13.4,yaw=Math.PI/2-a
+        figure(kit,x,y(x,z),z,yaw)
         solid(X+x,Z+z,.5)
       }
       g.add(kit.mesh('Mayakovskoho square'),bulbs.points('Fair garlands'),pool(world,X,Z,21,shine([.5,.25,1],[.9,.5,.35])))
@@ -192,8 +191,8 @@ export function newYear(world:World,full:boolean){
 
   }
 
-  let dressHosts:ReturnType<typeof photoSpot>|undefined
-  site({name:'Новорічна фотозона',at:[...atSleigh(0,0)]},(g,_,y)=>{dressHosts=photoSpot(g,y(0,0),solid)})
+  let dressHost:ReturnType<typeof photoSpot>|undefined
+  site({name:'Новорічна фотозона',at:[...atSleigh(0,0)]},(g,_,y)=>{dressHost=photoSpot(g,y(0,0),solid)})
   site({name:'Пульт салюту',at:[...launchStand]},(g,kit,y)=>{
     const base=y(0,0)
     const stand=new T.Group()
@@ -236,7 +235,7 @@ export function newYear(world:World,full:boolean){
     },
     solid:(x:number,z:number,r:number)=>solids.some(s=>Math.abs(s.x-x)<s.r+r&&Math.abs(s.z-z)<s.r+r&&Math.hypot(s.x-x,s.z-z)<s.r+r),
     frame(seconds:number,eye:{x:number;z:number},heads:readonly number[]){
-      if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHosts?.(seconds)
+      if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHost?.(seconds)
       tickBulbs(seconds)
       for(const s of sites)s.group.visible=Math.hypot(s.x-eye.x,s.z-eye.z)<620
       lights?.frame(heads,eye)

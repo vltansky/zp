@@ -13,7 +13,7 @@ export default {
   'Запалити бенгальський вогонь':'Light sparkler',
   'Загасити вогонь':'Put out sparkler',
   'Бенгальський вогонь горітиме хвилину.':'Your sparkler lasts one minute.',
-  'Подарунки у Діда Мороза · Вогні біля саней · Фото під написом':'Gifts from Father Frost · Sparklers by the sleigh · Photos under the sign',
+  'Подарунки у Святого Миколая · Вогні біля саней · Фото під написом':'Gifts from Saint Nicholas · Sparklers by the sleigh · Photos under the sign',
   'Меню МакДрайв':'McDrive menu',
   'МакДрайв':'McDrive',
   'Замовити':'Order',

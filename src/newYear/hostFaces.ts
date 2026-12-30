@@ -1,9 +1,9 @@
 import * as T from 'three'
 
-// Both portraits share a 1774 × 887 source. Measurements are relative to
+// The portrait is on a 1774 × 887 source. Measurements are relative to
 // the eye line, so the expression stays registered as the skull turns away.
-export function portrait(old:boolean){
-  const center=old?466:1342,eye=old?336:374,height=old?1.658:1.645
+export function portrait(){
+  const center=466,eye=336,height=1.658
   const xyz:number[]=[],uv:number[]=[],indices:number[]=[],rgb:number[]=[]
   const {sin,cos,PI,abs}=Math,{smoothstep}=T.MathUtils
   const rows=52,cols=80
@@ -17,9 +17,9 @@ export function portrait(old:boolean){
     if(i&&j)indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
   }
   for(let i=0;i<=rows;i++){
-    const t=i/rows,dy=t*(old?.206:.194)-.077
+    const t=i/rows,dy=t*.206-.077
     const jaw=smoothstep(dy,.029,.114),chin=smoothstep(dy,.094,.119)
-    const width=(old?.087:.078)*(1-(old?.22:.35)*jaw-.25*chin
+    const width=.087*(1-.22*jaw-.25*chin
       -.022*Math.cos((dy+.009)*66)-.08*smoothstep(-dy,.04,.08))
     for(let j=0;j<=cols;j++){
       const a=(j/cols-.5)*PI*2,c=cos(a),x=width*sin(a)
@@ -38,7 +38,7 @@ export function portrait(old:boolean){
       // Keep the portrait on the front. Tuck the UV transition under the
       // hair instead of projecting the ear across the back of the skull.
       const wrap=smoothstep(abs(a),1.16,1.52)
-      const u=T.MathUtils.lerp(x*4000,old?216:185,wrap)
+      const u=T.MathUtils.lerp(x*4000,216,wrap)
       const v=T.MathUtils.lerp(eye+dy*4000,eye+92,wrap)
       const brim=smoothstep(dy,-.063,-.027)
       const side=smoothstep(abs(a),.72,1.34)
@@ -49,7 +49,7 @@ export function portrait(old:boolean){
   // A recessed neck overlaps the jaw and runs inside the scarf. Sample a
   // small patch of forehead in shadow, away from the lips and beard.
   for(let i=0;i<=6;i++)for(let j=0;j<=32;j++){
-    const t=i/6,a=j*PI/16,r=(old?.066:.051)+.012*t
+    const t=i/6,a=j*PI/16,r=.066+.012*t
     vertex(r*sin(a),height-.064-.126*t,.026+r*cos(a),
       22*sin(a),eye-169+33*t,(.34+.16*cos(a))*(.6+.4*smoothstep(t,.22,.56)))
     quad(i,j,32)

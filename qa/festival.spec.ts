@@ -61,68 +61,53 @@ test('a nearby peer receives the sparkler, snowball and empty hand in order',asy
   assert.deepEqual(seen,[festSeat,2501,-1])
 })
 
-test('each sculpted face samples its own half of the portrait sheet',async()=>{
+test('Saint Nicholas samples the left half of the portrait sheet',async()=>{
   const {portrait}=await import('../src/newYear/hostFaces.ts')
-  for(const old of [true,false]){
-    const head=portrait(old)
-    const {position,normal,uv,color}=head.attributes
-    assert.equal(color.count,position.count)
-    head.computeBoundingBox()
-    assert.ok(head.boundingBox!.min.y<1.48,'neck must extend inside the scarf')
-    // A triangle spanning both temples paints a strip of face behind the ear.
-    const index=head.index!
-    for(let i=0;i<index.count;i+=3){
-      const u=[0,1,2].map(j=>uv.getX(index.getX(i+j)))
-      assert.ok(Math.max(...u)-Math.min(...u)<.12)
-    }
-    let nose=0
+  const head=portrait()
+  const {position,normal,uv,color}=head.attributes
+  assert.equal(color.count,position.count)
+  head.computeBoundingBox()
+  assert.ok(head.boundingBox!.min.y<1.48,'neck must extend inside the scarf')
+  // A triangle spanning both temples paints a strip of face behind the ear.
+  const index=head.index!
+  for(let i=0;i<index.count;i+=3){
+    const u=[0,1,2].map(j=>uv.getX(index.getX(i+j)))
+    assert.ok(Math.max(...u)-Math.min(...u)<.12)
+  }
+  let nose=0
+  for(let i=0;i<uv.count;i++){
+    assert.ok(uv.getX(i)>0&&uv.getX(i)<.5)
+    assert.ok(uv.getY(i)>0&&uv.getY(i)<1)
+    if(position.getZ(i)>position.getZ(nose))nose=i
+  }
+  assert.ok(position.getZ(nose)>.17&&normal.getZ(nose)>.9)
+})
+
+test('beard stays in its atlas panel with fewer flyaways on phones',async()=>{
+  const {hair}=await import('../src/newYear/hostHair.ts')
+  const full=hair(false),phone=hair(true)
+  assert.ok(phone.index!.count<full.index!.count)
+  for(const g of [full,phone]){
+    const {uv,position}=g.attributes
+    assert.ok(position.array.every(Number.isFinite))
     for(let i=0;i<uv.count;i++){
-      assert.ok(uv.getX(i)>(old?0:.5)&&uv.getX(i)<(old?.5:1))
-      assert.ok(uv.getY(i)>0&&uv.getY(i)<1)
-      if(position.getZ(i)>position.getZ(nose))nose=i
-    }
-    assert.ok(position.getZ(nose)>.17&&normal.getZ(nose)>.9)
-  }
-})
-
-test('beard and plaits stay in their atlas panels with fewer flyaways on phones',async()=>{
-  const {hair}=await import('../src/newYear/hostHair.ts')
-  for(const old of [true,false]){
-    const full=hair(old,false),phone=hair(old,true)
-    assert.ok(phone.index!.count<full.index!.count)
-    for(const g of [full,phone]){
-      const {uv,position}=g.attributes
-      assert.ok(position.array.every(Number.isFinite))
-      for(let i=0;i<uv.count;i++){
-        const x=uv.getX(i),y=uv.getY(i)
-        assert.ok(old?x>0&&x<410/768:x>412/768&&x<1)
-        assert.ok(y>0&&y<1)
-      }
+      const x=uv.getX(i),y=uv.getY(i)
+      assert.ok(x>0&&x<410/768)
+      assert.ok(y>0&&y<1)
     }
   }
 })
 
-test('the fitted plaits replace the temporary weave and stay on both shoulders',async()=>{
-  const {readFileSync}=await import('node:fs')
-  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
-  const {Mesh}=await import('three')
-  const {hair}=await import('../src/newYear/hostHair.ts')
-  const bytes=readFileSync('assets/festive-braids.glb')
-  const {scene}=await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'')
-  const plaits=scene.children[0]
-  assert.ok(plaits instanceof Mesh)
-  const g=plaits.geometry
+test('the distant Saint Nicholas faces the same way with the crook in his hand',async()=>{
+  const {Kit}=await import('../src/newYear/kit.ts')
+  const {figure}=await import('../src/newYear/figures.ts')
+  const kit=new Kit()
+  figure(kit,3,1,4,Math.PI/2)
+  const g=kit.geometry()
   g.computeBoundingBox()
-  assert.ok(g.boundingBox.min.x<-.1&&g.boundingBox.max.x>.1)
-  assert.ok(g.boundingBox.min.y>1.1&&g.boundingBox.max.y<1.49)
-  for(const mobile of [true,false]){
-    const fitted=hair(false,mobile,g),fallback=hair(false,mobile)
-    assert.ok(fitted.index!.count<fallback.index!.count+g.index.count)
-    assert.ok(fitted.index!.count>g.index.count)
-    const {uv,position}=fitted.attributes
-    for(let i=position.count-g.attributes.position.count;i<position.count;i++){
-      assert.ok(uv.getX(i)>.54&&uv.getX(i)<.82)
-      assert.ok(uv.getY(i)>0&&uv.getY(i)<1)
-    }
-  }
+  const {min,max}=g.boundingBox!
+  assert.ok(max.y>2.99&&max.y<3.05)
+  assert.ok(min.z<3.38&&min.z>3.33)
+  assert.ok(max.z<4.55)
+  assert.ok(g.attributes.position.array.every(Number.isFinite))
 })

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {loadModel} from '../models.ts'
-import braids from '../../assets/festive-braids.glb'
+import {regalia} from './figures.ts'
+import {hostX,hostZ} from './gifts.ts'
 import textiles from '../../assets/festive-cloth.webp'
 import hairSheet from '../../assets/festive-hair.webp'
 import {ownSnow} from '../snowCover.ts'
@@ -31,8 +31,8 @@ function robe(k:Kit,rings:Ring[],colour:number,z=0,fold=.04){
   k.put(geo,colour,0,0,0)
 }
 const fur=0xfff8eb
-// Single fabric atlas shared across both costumes. Use garment coordinates
-// so the embroidery follows the folds and stays put when the actors move.
+// Use garment coordinates
+// so the embroidery follows the folds and stays put when the wearer moves.
 const cloth=ownSnow(new T.MeshStandardMaterial({vertexColors:true,roughness:.91}))
 cloth.customProgramCacheKey=()=>'holiday-velvet'
 cloth.onBeforeCompile=shader=>{
@@ -58,15 +58,20 @@ cloth.onBeforeCompile=shader=>{
       diffuseColor.rgb*=.24+1.04*strand*strand+.19*grain;
     }else{
       diffuseColor.rgb*=.93+.24*grain;
-      bool red=vColor.r>vColor.b;
-      vec3 thread=red?vec3(.93,.56,.19):vec3(.87,.95,1.);
+      vec3 thread=vec3(.93,.56,.19);
       float band=(y-.214)/.18;
       if(band>0. && band<1. && length(seam.xz)>.205 && x<.4){
         float u=atan(seam.x,seam.z)*.795775;
         float stitch=texture2D(fabric,vec2(u,.008+.484*band)).r;
         diffuseColor.rgb=mix(diffuseColor.rgb,thread,smoothstep(.12,.91,stitch));
       }
-      if(x>.029 && x<.072 && seam.z>.124 && y>.38 && y<1.36){
+      if(x>.066 && x<.126 && seam.z>.112 && y>.38 && y<1.36){
+        // Ivory embroidered stole with gold edging and woven crosses.
+        float u=abs(x-.096);
+        float v=abs(mod(y-.43,.176)-.088);
+        bool crossMotif=(u<.005 && v<.032)||(u<.02 && v<.005);
+        diffuseColor.rgb=(u>.026||crossMotif?vec3(.77,.38,.06):vec3(.97,.84,.59))*(.9+.2*grain);
+      }else if(x>.029 && x<.066 && seam.z>.124 && y>.38 && y<1.36){
         float stitch=texture2D(fabric,vec2(y*7.,.014+10.95*(x-.029))).r;
         diffuseColor.rgb=mix(diffuseColor.rgb,thread,.84*smoothstep(.14,.9,stitch));
       }
@@ -84,18 +89,18 @@ cloth.onBeforeCompile=shader=>{
     outgoingLight+=fuzz*(diffuseColor.rgb*.22+vec3(.018,.023,.032));
     #include <opaque_fragment>`)
 }
-function coat(old:boolean){
-  const k=new Kit(),trim=old?0xe8af48:0xd5eaff,velvet=old?0x89122c:0x6bbaff
-  const hem=old?.354:.296,waist=old?.208:.151
+function coat(){
+  const k=new Kit(),trim=0xe8af48,velvet=0x89122c
+  const hem=.354,waist=.208
   const profile:Ring[]=[[.1,hem,.28],[.26,hem-.02,.265],[.43,hem-.055,.246],[.64,hem-.088,.225],
     [.81,waist+.037,.193],[.93,waist+.025,.18],[.994,waist,.158],
     [1.026,waist,.156],[1.055,waist+.018,.164],
-    [1.07,waist+.015,.166],[1.13,waist+.02,.17],[1.26,old?.238:.196,.178],
-    [1.35,old?.236:.195,.146],[1.41,old?.215:.18,.128],[1.47,.115,.102]]
+    [1.07,waist+.015,.166],[1.13,waist+.02,.17],[1.26,.238,.178],
+    [1.35,.236,.146],[1.41,.215,.128],[1.47,.115,.102]]
   robe(k,profile,velvet,0,.109)
   robe(k,[[.065,hem,.29],[.088,hem+.019,.305],[.14,hem+.016,.3],[.18,hem+.009,.288],[.213,hem-.005,.279]],fur,0,.087)
 
-  robe(k,[[.971,waist+.029,.185],[.992,waist+.025,.182],[1.019,waist+.022,.18],[1.044,waist+.025,.18]],old?0x591623:0x386994)
+  robe(k,[[.971,waist+.029,.185],[.992,waist+.025,.182],[1.019,waist+.022,.18],[1.044,waist+.025,.18]],0x591623)
   const front=profile.filter(([h])=>h<=1.41).map(([h,,d])=>new T.Vector3(0,h,d+.003))
   const placket=new T.TubeGeometry(new T.CatmullRomCurve3(front),30,.034,10)
   k.put(placket.scale(1,1,.94),fur,0,0,.016)
@@ -105,13 +110,13 @@ function coat(old:boolean){
     k.rod(.076,.082,.19,0x311e1b,.135*s,.105,0)
     k.put(new T.SphereGeometry(.09,12,8).scale(1,.62,1.64),0x271d1c,.135*s,.061,.045)
     // Bent elbows, separate mittens and fur cuffs.
-    const arm=new T.Vector3((old?.204:.166)*s,1.343+.012*s,0),elbow=new T.Vector3((old?.303:.264)*s,1.025+.023*s,.034)
-    const hand=old&&s===1?new T.Vector3(.43,1.22,.32):new T.Vector3(s*(old?.162:.033),old?.979:1.068+.019*s,.299-.021*s)
+    const arm=new T.Vector3(.204*s,1.343+.012*s,0),elbow=new T.Vector3(.303*s,1.025+.023*s,.034)
+    const hand=s===1?new T.Vector3(.43,1.22,.32):new T.Vector3(s*.162,.979,.299-.021*s)
     const segment=(a:T.Vector3,b:T.Vector3,r:number,r2:number,c:number)=>{
       const v=b.clone().sub(a),mid=a.clone().lerp(b,.5)
       k.put(new T.CylinderGeometry(r2,r,v.length(),18).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())),c,...mid.toArray())
     }
-    const width=old?.099:.081
+    const width=.099
     k.ball(width,velvet,...arm.toArray())
     // Ease the sleeves into the shoulder and gather the cloth at the elbow.
     const sleeve=new T.CatmullRomCurve3([arm,arm.clone().lerp(elbow,.63),arm.clone().lerp(elbow,.83),elbow])
@@ -135,8 +140,8 @@ function coat(old:boolean){
     segment(along(.61),along(.66),width*.94,width*1.03,fur)
     segment(along(.66),along(.82),width*1.03,width*.96,fur)
     segment(along(.82),along(.84),width*.96,width*.72,fur)
-    const mitten=old?0x72142a:0xd3e9f5
-    const grip=old&&s===1
+    const mitten=0x72142a
+    const grip=s===1
     const palm=new T.SphereGeometry(1,16,12).scale(.044,.053,grip?.072:.101)
     const direction=hand.clone().sub(elbow).normalize()
     palm.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),direction))
@@ -147,7 +152,7 @@ function coat(old:boolean){
   // Rounded shawl collar, high at the nape and open below the chin.
   const collar=Array.from({length:24},(_,i)=>{
     const a=i*Math.PI/12
-    return new T.Vector3((old?.147:.132)*Math.sin(a),1.447-(old?.108:.057)*Math.cos(a)+.016*Math.sin(a),.014+.153*Math.cos(a))
+    return new T.Vector3(.147*Math.sin(a),1.447-.108*Math.cos(a)+.016*Math.sin(a),.014+.153*Math.cos(a))
   })
   const shawl=new T.CatmullRomCurve3(collar,true)
   const lapel=new T.TubeGeometry(shawl,64,.061,14,true),pos=lapel.attributes.position
@@ -162,45 +167,19 @@ function coat(old:boolean){
   lapel.computeVertexNormals()
   k.put(lapel,fur,0,0,0)
   k.rod(.072,.108,.092,velvet,0,1.471,.024)
-  const scarf=old?0x4f1019:0x4988bc
+  const scarf=0x4f1019
   // Crossed folds of knitted fabric under the chin.
   for(const side of [-1,1]){
-    const fold=new T.TorusGeometry(.102,.031,10,36).scale(1.03,1,1.32)
-    k.put(fold,scarf,0,(old?1.458:1.471)+.023*side,old?.003:.031,0,1.48,.245*side)
+    const fold=new T.TorusGeometry(.085,.024,10,36).scale(1,1,1.07)
+    k.put(fold,scarf,0,1.448+.015*side,.003,0,1.48,.245*side)
   }
-  const brim=old?1.716:1.702
-  robe(k,[[brim,.115,.127],[brim+.054,.113,.12],[brim+.098,.096,.101],
-    [brim+.125,.065,.066],[brim+.134,.001,.001]],velvet,.042,.11)
-  robe(k,[[brim+.04,.118,.126],[brim+.049,.116,.125]],trim,.042)
-  robe(k,[[brim-.012,.077,.085],[brim-.013,.106,.118],[brim-.005,.122,.138],[brim+.014,.128,.14],
-    [brim+.035,.123,.135],[brim+.043,.11,.119]],fur,.042,.09)
-  k.ball(.035,fur,-.019,brim+.133,.032)
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4
-    k.rod(.002,.003,.024,trim,.012*Math.sin(a),brim+.078+.012*Math.cos(a),.156-.005*Math.cos(a),0,-.42,-a,6)
-  }
-  k.ball(.007,trim,0,brim+.078,.156)
-  if(old){
-    k.rod(.013,.016,2.04,0x80501e,.43,1.025,.32)
-    for(const y of [.06,1.125,1.32,2.01])k.rod(.023,.022,.035,trim,.43,y,.32)
-    k.put(new T.TorusGeometry(.093,.006,6,32),trim,.43,2.11,.32)
-    for(let i=0;i<6;i++){
-      const a=i*Math.PI/3
-      k.rod(.005,.008,.098,0xc3e9ff,.43+.049*Math.sin(a),2.11+.049*Math.cos(a),.32,0,0,-a,6)
-      for(const side of [-1,1]){
-        const b=a+side*.85
-        k.rod(.003,.004,.034,trim,.43+.051*Math.sin(a)+.017*Math.sin(b),2.11+.051*Math.cos(a)+.017*Math.cos(b),.32,0,0,-b,6)
-      }
-    }
-    k.put(new T.OctahedronGeometry(.032),0x9edfff,.43,2.11,.32)
-  }
-  const mesh=k.mesh(old?'Father Frost':'Snow Maiden')
+  regalia(k,0,0,0,0)
+  const mesh=k.mesh('Saint Nicholas')
   mesh.material=cloth
   return mesh
 }
 
-export function hostsAt(g:T.Group,h:number){
-  const group=new T.Group()
+export function mykolai(h:number){
   const map=sharedTexture(portraits,true,'#d6a48a',device.textureSize)
   const skin=ownSnow(new T.MeshStandardMaterial({map,vertexColors:true,roughness:.86}))
   const fibres=ownSnow(new T.MeshStandardMaterial({
@@ -246,26 +225,14 @@ export function hostsAt(g:T.Group,h:number){
         diffuseColor.rgb=mix(stubble,diffuseColor.rgb,edge);
       }`)
   }
-  for(const old of [true,false]){
-    const dressed=coat(old)
-    const head=new T.Mesh(portrait(old),skin)
-    const strands=new T.Mesh(hair(old,device.mobile),fibres)
-    if(!old)void loadModel(braids).then(({scene})=>{
-      const plaits=scene.children[0]
-      if(!(plaits instanceof T.Mesh))return
-      const fallback=strands.geometry
-      strands.geometry=hair(false,device.mobile,plaits.geometry)
-      fallback.dispose()
-    }).catch(error=>console.warn('Holiday braids',error))
-    strands.castShadow=strands.receiveShadow=true
-    head.castShadow=head.receiveShadow=true
-    dressed.add(head,strands)
-    dressed.rotation.y=old?.19:-.16
-    dressed.position.set(old?-4.26:-2.96,h,.88)
-    dressed.scale.setScalar(old?1.045:.946)
-    group.add(dressed)
-  }
-  g.add(group)
-  group.updateMatrixWorld(true)
-  return group
+  const dressed=coat()
+  const head=new T.Mesh(portrait(),skin)
+  const strands=new T.Mesh(hair(device.mobile),fibres)
+  strands.castShadow=strands.receiveShadow=true
+  head.castShadow=head.receiveShadow=true
+  dressed.add(head,strands)
+  dressed.rotation.y=.12
+  dressed.position.set(hostX,h,hostZ)
+  dressed.scale.setScalar(1.045)
+  return dressed
 }

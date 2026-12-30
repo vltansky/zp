@@ -2,9 +2,9 @@ import * as T from 'three'
 import {Kit} from './kit.ts'
 import {figure} from './figures.ts'
 import {Bulbs,festive} from './bulbs.ts'
-import {atSleigh,photoYaw} from './gifts.ts'
+import {atSleigh,photoYaw,hostX,hostZ} from './gifts.ts'
 import {garland,rail} from './garland.ts'
-import {hostsAt} from './hosts.ts'
+import {mykolai} from './hosts.ts'
 
 export function parcel(k:Kit,x:number,y:number,z:number,w:number,colour:number){
   const gold=0xffcf65
@@ -30,11 +30,10 @@ export function photoSpot(g:T.Group,h:number,solid:(x:number,z:number,r:number)=
     for(let j=0;j<4;j++)parcel(kit,sign*(4.4-j*.48),h,.2+j%2*.38,.42,[red,pine,0x1459ae,gold][j])
   }
   const fallback=new Kit()
-  figure(fallback,-4.26,h,.88,.23,red,true)
-  figure(fallback,-2.96,h,.88,-.14,0x248bdd,false)
-  const standins=fallback.mesh('Holiday hosts')
-  g.add(standins)
-  for(const x of [-4.26,-2.96])block(x,.88,.45)
+  figure(fallback,hostX,h,hostZ,.12)
+  const standin=fallback.mesh('Saint Nicholas stand-in')
+  g.add(standin)
+  block(hostX,hostZ,.45)
   // Gilded runners curl up around the red wooden sleigh.
   for(const side of [-1,1]){
     const z=.85+side*.42
@@ -68,22 +67,20 @@ export function photoSpot(g:T.Group,h:number,solid:(x:number,z:number,r:number)=
   gradient.addColorStop(0,'#000d');gradient.addColorStop(.4,'#0008');gradient.addColorStop(1,'#0000')
   ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128)
   const shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-2})
-  for(const [x,z,w,d] of [[-4.26,.88,1.51,1.02],[-2.96,.88,1.43,.95],[2.62,.83,4.52,2.13],[-3.5,.14,4,1.2]]){
+  for(const [x,z,w,d] of [[hostX,hostZ,1.51,1.02],[2.62,.83,4.52,2.13],[-3.5,.14,4,1.2]]){
     const shadow=new T.Mesh(new T.PlaneGeometry(w,d),shade)
     shadow.position.set(x,h+.03,z);shadow.rotation.x=-Math.PI/2
     g.add(shadow)
   }
-  let dressed:T.Group|undefined
+  let dressed:T.Mesh|undefined
   return (seconds:number)=>{
     if(!dressed){
-      dressed=hostsAt(g,h)
-      standins.visible=!dressed
+      dressed=mykolai(h)
+      g.remove(standin)
+      standin.geometry.dispose()
+      g.add(dressed)
+      dressed.updateMatrixWorld(true)
     }
-    // Small independent breathing cycles, keeping boots and staff planted.
-    for(let i=0;i<dressed.children.length;i++){
-      const actor=dressed.children[i]
-      const breath=Math.sin(seconds*(i?1.59:1.32)+i*2)
-      actor.scale.y=actor.scale.x*(1+.0018*breath)
-    }
+    dressed.scale.y=dressed.scale.x*(1+.0018*Math.sin(seconds*1.32))
   }
 }

@@ -4,7 +4,7 @@ import type {Controls} from '../control.ts'
 import type {Player} from '../motion.ts'
 import type {Deed} from '../pastimes/index.ts'
 import {afoot} from '../pastimes/solid.ts'
-import {atSleigh,hosts,sleigh,claimGift,openGift,readGift,giftDay,partyFields,type Gift} from './gifts.ts'
+import {atSleigh,mykolaiAt,sleigh,claimGift,openGift,readGift,giftDay,partyFields,type Gift} from './gifts.ts'
 import {sparkler,festiveHat} from './sparkler.ts'
 import {parcel} from './photoSpot.ts'
 import {Kit} from './kit.ts'
@@ -68,7 +68,7 @@ export function festival(ui:Controls,scene:T.Scene,cam:T.PerspectiveCamera,now:(
         else light(gift.prize)
         ui.toast(prizes[gift.prize]+' · '+tr('Колекція')+' '+prizes.filter((_,i)=>gift.collection&(1<<i)).length+'/4',4200)
       }}
-      if(near(p,hosts)<2.55){
+      if(near(p,mykolaiAt)<2.55){
         if(gift.day<giftDay(now()))return {first:true,label:tr('Взяти подарунок'),use:()=>{
           load()
           const next=claimGift(gift,now(),Math.random())
@@ -98,7 +98,7 @@ export function festival(ui:Controls,scene:T.Scene,cam:T.PerspectiveCamera,now:(
       if(!seen&&near(ui.player,center)<14&&!ui.paused&&!ui.photo.active&&!document.getElementById('loading')){
         seen=true
         void compile(item.wand).catch(error=>console.warn('sparkler material',error))
-        ui.toast(tr('Подарунки у Діда Мороза · Вогні біля саней · Фото під написом'),6200)
+        ui.toast(tr('Подарунки у Святого Миколая · Вогні біля саней · Фото під написом'),6200)
       }
     }
   }

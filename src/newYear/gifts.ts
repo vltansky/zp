@@ -4,7 +4,8 @@ export const photoYaw=Math.atan2(.6,-.8)
 export function atSleigh(u:number,v:number){
   return [festivalTree.at[0]+16-.8*u+.6*v,festivalTree.at[1]-12-.6*u-.8*v] as const
 }
-export const hosts=atSleigh(-3.6,.7),sleigh=atSleigh(2.7,.65)
+export const hostX=-3.6,hostZ=.88
+export const mykolaiAt=atSleigh(hostX,hostZ),sleigh=atSleigh(2.7,.65)
 const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'})
 export const giftDay=(now:number)=>calendar.format(now)
 
