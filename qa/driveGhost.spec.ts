@@ -45,21 +45,31 @@ test('idle requires a minute stopped without driving controls and cannot start w
   p.updateGhost(300000,false)
   assert.ok(!p.ghost)
 })
-test('a bot can pass through the spawning car',()=>{
+function approachDriver(ghost:boolean){
   const p=new Player(world),traffic=new Traffic(world)
   p.place(city.places[0])
   traffic.reset(p)
   const car=traffic.cars.find(c=>c.lane.len-c.at>32)!
   traffic.cars=[car]
   p.x=car.x+car.u*21;p.z=car.z+car.v*21
-  p.drive=true;p.protection.spawn()
+  p.drive=true
+  if(ghost)p.protection.spawn()
   let nearest=Infinity
   for(let i=0;i<150;i++){
     traffic.frame(p,.04)
     nearest=Math.min(nearest,Math.hypot(car.x-p.x,car.z-p.z))
   }
+  return {nearest,distance:Math.hypot(car.x-p.x,car.z-p.z),speed:car.speed}
+}
+test('a bot can pass through the spawning car',()=>{
+  const {nearest,distance}=approachDriver(true)
   assert.ok(nearest<1)
-  assert.ok(Math.hypot(car.x-p.x,car.z-p.z)>3)
+  assert.ok(distance>3)
+})
+test('a bot still queues behind an active driver stopped in its lane',()=>{
+  const {nearest,speed}=approachDriver(false)
+  assert.ok(nearest>3&&nearest<10)
+  assert.ok(speed<.1)
 })
 test('only a literal true on a car pose enables ghosting',()=>{
   const pose={type:'pose',seq:1,x:0,y:0,z:0,yaw:0,jump:false,model:0}
@@ -101,4 +111,29 @@ test('a suspended tab can keep its connection without blocking the avenue',async
   p.updateGhost(5000,false)
   p.updateGhost(65000,true)
   assert.ok(p.ghost,'first input after a suspended frame must not bypass protection')
+})
+
+test('a tab suspended at speed resumes with grace and waits for clearance',()=>{
+  const p=new Player(world)
+  p.drive=true
+  p.speed=8
+  p.updateGhost(100,false)
+  p.updateGhost(60100,false)
+  p.updateGhost(62099,false)
+  assert.ok(p.ghost)
+  p.peerOverlap=()=>true
+  p.updateGhost(62100,false)
+  assert.ok(p.ghost)
+  p.peerOverlap=()=>false
+  p.updateGhost(62101,false)
+  assert.ok(!p.ghost)
+})
+
+test('late arrivals see suspended cars as ghosts immediately',async()=>{
+  const {City}=await import('../relay/city.js')
+  const room=new City({},{}),car={model:0},walker={model:-1}
+  for(const pose of [car,walker])room.peers.set({},{pose,sample:100})
+  assert.deepEqual(room.roster(60099).map(p=>p.pose),[car,walker])
+  assert.deepEqual(room.roster(60100).map(p=>p.pose),[{model:0,ghost:true},walker])
+  assert.deepEqual(car,{model:0})
 })

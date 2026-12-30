@@ -11,10 +11,15 @@ export function staleCar(now:number,lastPose:number){
 // Start the grace period on movement, using elapsed time even in a background tab.
 export class DriveGhost {
   private idleSince?:number
+  private lastFrame?:number
   private until=0
   get active(){return this.until!==0}
   spawn(){this.until=Infinity}
   update(now:number,speed:number,input:boolean,blocked:()=>boolean){
+    // A frozen tab retains the speed of its last frame, even while traffic
+    // has been passing through its stationary network pose.
+    if(this.lastFrame!==undefined&&staleCar(now,this.lastFrame))this.spawn()
+    this.lastFrame=now
     const moving=speed>=1/3.6
     this.idleSince??=now
     if(!moving&&now-this.idleSince>=idleMs)this.spawn()
@@ -22,7 +27,7 @@ export class DriveGhost {
     if(this.until===Infinity&&moving)this.until=now+2000
     if(this.active&&now>=this.until&&!blocked())this.until=0
   }
-  stop(now:number){this.until=0;this.idleSince=now}
+  stop(now:number){this.until=0;this.idleSince=now;this.lastFrame=undefined}
 }
 
 type CarPose={x:number;y:number;z:number;yaw:number}

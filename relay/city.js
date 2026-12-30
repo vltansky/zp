@@ -1,4 +1,4 @@
-import {overlappingCars} from '../src/driveGhost.ts'
+import {overlappingCars,staleCar} from '../src/driveGhost.ts'
 import {cooldown,countdown,launchReach,launchStand,midnightWindow,overlapsMidnight,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
@@ -45,6 +45,12 @@ export class City {
   serial=0
   ticks=0
   constructor(_state,env){this.chat=env.CHAT==='on'}
+  roster(now){
+    // A new observer has no local pose history to detect a suspended tab.
+    return Array.from(this.peers.values(),({name,pose,sample})=>({
+      name,pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+    }))
+  }
   fetch(request){
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
@@ -59,7 +65,7 @@ export class City {
       this.joins.set(source,entry)
       const params=new URL(request.url).searchParams
       const name='Гість '+(++this.serial),peer={name,fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
-      const roster=Array.from(this.peers.values(),p=>({name:p.name,pose:p.pose}))
+      const roster=this.roster(now)
       // rate is the pose interval in ms. Older clients ignore it and keep 210 ms.
       socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:tick,...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
