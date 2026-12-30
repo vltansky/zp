@@ -2,8 +2,29 @@
 // probe cost early, keeping the same shader variants as resolution falls.
 // The first step only reduces shadows, reflections and light effects.
 const scales=[1,1,.92,.82,.70,.60] as const
-const reachSteps=[1,.78,.62] as const
-const recoverySeconds=2
+// A phone starts from 1.9 pixels per CSS pixel, so it has more to give and
+// needs larger steps to get a playable rate before the street has passed.
+const phoneScales=[1,1,.86,.72,.58,.47] as const
+// What a device drops when its processor holds the frames up: parts too small
+// to notice (a share of the view's height), then distant streets and the ring
+// of full detail. Pixels cannot help there. A shorter view alone saved 9% of
+// the draw calls of a drive, small parts save three times as much.
+const reliefs=[
+  {reach:1,ring:1,parts:0},
+  {reach:.78,ring:1,parts:.012},
+  {reach:.62,ring:.75,parts:.02},
+  {reach:.5,ring:.75,parts:.032}
+] as const
+export type Relief=typeof reliefs[number]
+const most=reliefs.length-1
+// New streets load after each step. Let that pass before judging the frames.
+const reliefRest=1.5
+// The processor is the limit when script fills this share of a frame.
+const scriptBound=.6
+// Once anything is reduced, aim for more than 43 frames a second and give
+// back only from 51. The old limits of 36 to 45 ms parked phones at 25 fps.
+const wanted=.0235,spare=.0195
+const recoverySeconds=2,failedSeconds=20
 // A cut to .82 or below removes a third to two thirds of the pixels. When
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
 const helped=.93
@@ -25,7 +46,10 @@ const smallestGain=1.12
 
 export class FrameBudget{
   private step=0
-  private reachStep=0
+  private level=0
+  private rest=0
+  private busy=0
+  private failed=failedSeconds
   private frames=0
   private elapsed=0
   private misses=0
@@ -58,21 +82,25 @@ export class FrameBudget{
   private readonly most:number
   private readonly first:number
   private ceiling:number
-  constructor(most=1){
+  private readonly scales:readonly number[]
+  constructor(most=1,phone=false){
+    this.scales=phone?phoneScales:scales
     const half=1+(most-1)/2
     this.most=most
     this.ceiling=this.first=half>smallestGain?half:most
   }
   startReduced(){
     this.reset()
-    this.step=scales.length-1
+    this.step=this.scales.length-1
   }
-  get scale(){return this.sharp?this.ceiling:scales[this.step]}
+  get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}
-  get reach(){return reachSteps[this.reachStep]}
+  get relief():Relief{return reliefs[this.level]}
+  // For the anonymous frame statistics: resolution step and relief level.
+  get steps(){return [this.step,this.level] as const}
 
   private clearWindow(){
-    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=0
+    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=this.busy=0
   }
   pause(){
     this.clearWindow()
@@ -80,8 +108,9 @@ export class FrameBudget{
     this.resumed=true
   }
   reset(){
-    this.step=this.reachStep=this.trial=this.settled=this.full=this.hold=this.stuck=this.back=0
+    this.step=this.level=this.rest=this.trial=this.settled=this.full=this.hold=this.stuck=this.back=0
     this.recovery=recoverySeconds
+    this.failed=failedSeconds
     this.wait=firstWait
     this.sharp=false
     this.ceiling=this.first
@@ -89,6 +118,21 @@ export class FrameBudget{
     this.slow=this.paced=0
     this.locked=false
     this.pause()
+  }
+  private relieve(){
+    this.level++
+    this.rest=reliefRest
+    this.fast=this.settled=0
+    this.miss()
+    return true
+  }
+  // A step back that failed at once waits longer before the next try.
+  private miss(){
+    if(this.trial>0){
+      this.recovery=this.failed
+      this.failed=Math.min(longestWait,this.failed*2)
+    }
+    this.trial=0
   }
   // Back to every pixel, with the reduced effects kept.
   private restore(mean:number){
@@ -154,14 +198,15 @@ export class FrameBudget{
       this.ceiling=this.first
       return true
     }
-    this.calm=this.step===0&&this.reachStep===0&&mean<sharpMean?this.calm+span:0
+    this.calm=this.step===0&&this.level===0&&mean<sharpMean?this.calm+span:0
     if(this.ceiling<=1||this.calm<this.sharpWait)return false
     this.sharp=true
     this.normal=mean
     this.settled=this.slow=0
     return true
   }
-  sample(seconds:number,active=true){
+  // `work` is the time the script itself took, when it is known.
+  sample(seconds:number,active=true,work=0){
     if(!active){this.pause();return false}
     // A resumed tab can report the entire hidden interval as one frame.
     if(this.resumed){this.resumed=false;return false}
@@ -174,6 +219,7 @@ export class FrameBudget{
     this.peak=Math.max(this.peak,dt)
     this.total+=seconds
     this.longest=Math.max(this.longest,seconds)
+    this.busy+=Math.min(work,seconds)
     if(dt>.029)this.misses++
     this.frames++
     if(this.elapsed<.5)return false
@@ -181,17 +227,22 @@ export class FrameBudget{
     // Comparisons need the real length of frames beyond the cap.
     const real=(this.total-this.longest)/(this.frames-1)
     const uneven=this.misses*3>=this.frames
+    const busy=this.busy/this.frames
+    const script=busy>scriptBound*this.total/this.frames
+    // Battery saving on an iPhone paces every frame at 33 ms. Giving up detail
+    // cannot change that, so leave the street alone unless script fills them.
+    const capped=!script&&busy>0&&real>.0325&&this.longest<.0355
     this.clearWindow()
     if(this.sharpen(real,span))return true
     if(this.sharp)return false
     this.hold=Math.max(0,this.hold-span)
+    this.rest=Math.max(0,this.rest-span)
 
-    // Hold full resolution at 30 Hz. Reserve the last two steps for
-    // sustained frame times over 45 ms, even after effects were reduced.
-    const limit=this.step===0 ? (uneven ? .023 : .029) : (this.step<3 ? .036 : .045)
+    // Steady 40 Hz keeps the full picture. Below it a smooth street matters more.
+    const limit=this.step===0 ? (uneven ? wanted : .029) : wanted
     // Reclaim pixels before restoring expensive effects. Mixed 60/30
     // cadence must not immediately undo the first reduction.
-    const ready=this.step===1 ? !uneven&&mean<.024 : mean<.034
+    const ready=mean<spare&&!uneven
     this.fast=ready?this.fast+span:0
     if(this.back){
       // The load may have changed between the cut and its verdict.
@@ -204,42 +255,44 @@ export class FrameBudget{
         return true
       }
     }else if(this.step===1&&this.hold&&(real*worthIt>this.full||real<this.full*worthIt))this.hold=0
-    const cut=mean>limit&&this.step<scales.length-1&&!(this.step&&this.hold)
+    // Try the lighter street first when script fills the frame. A full command
+    // queue can look the same, so pixels still get their turn afterwards.
+    if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
+    const floor=this.step===this.scales.length-1
+    if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
+    const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){
       this.settled++
       this.stuck=ready?0:this.stuck+span
       const judged=this.step>=judgedStep?this.settled>=1:!cut&&this.settled>=2
       if(!ready&&judged&&real>this.full*helped){
-        if(this.reachStep<reachSteps.length-1)this.reachStep++
+        if(this.level<most&&!capped){this.level++;this.rest=reliefRest}
         this.restore(real)
         return true
       }
       // The scene that needed the cut may be long gone.
       if(this.stuck>=this.wait){this.restore(real);return true}
     }else if(this.step===1&&this.hold>0){
-      if(mean>limit&&this.reachStep<reachSteps.length-1){
+      if(mean>limit&&this.level<most&&!capped){
         this.settled++
-        if(this.settled>=2){
-          this.reachStep++
-          this.settled=0
-          if(this.trial>0)this.recovery=20
-          this.trial=0
-          return true
-        }
+        if(this.settled>=2&&!this.rest)return this.relieve()
       }else if(mean<=limit)this.settled=0
     }
     if(cut){
       this.fast=this.settled=0
       if(this.step===1)this.full=real
       this.step++
-      if(this.trial>0)this.recovery=20
-      this.trial=0
+      // Judge the smallest picture before thinning the street as well.
+      if(this.step===this.scales.length-1)this.rest=reliefRest
+      this.miss()
       return true
     }
     this.trial=Math.max(0,this.trial-span)
-    if(this.fast<this.recovery)return false
-    if(this.step<=1&&this.reachStep>0){
-      this.reachStep--
+    // Returning streets have to load again. Hurry only with script to spare.
+    const patience=this.step<=1&&this.level&&busy>.008?3*recoverySeconds:0
+    if(this.fast<Math.max(this.recovery,patience))return false
+    if(this.step<=1&&this.level>0){
+      this.level--
       this.fast=this.settled=0
       this.trial=3
       this.recovery=recoverySeconds
@@ -249,6 +302,7 @@ export class FrameBudget{
     // Back off when a promotion immediately misses budget. Repeated
     // reallocations of the same render targets would stall the drive.
     this.step--
+    if(!this.step)this.failed=failedSeconds
     this.fast=this.settled=0
     this.trial=3
     this.recovery=recoverySeconds

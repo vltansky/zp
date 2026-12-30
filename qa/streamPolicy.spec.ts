@@ -357,3 +357,16 @@ test('road catch-up tapers outside collision range without throttling a fast app
   assert.ok(ahead>1.2&&ahead<2.5)
   assert.equal(drivingBudget(42,1/60,true,false,100),42*4/60)
 })
+
+test('a tighter detail ring lightens the drive but keeps the street under the player',()=>{
+  let light=0,heavy=0
+  for(const [x,z] of [[64,64],[2,2],[126,64]]){
+    const at=(ring:number)=>select(world,new Map(),x,z,0,1,0,130,0,.62,Infinity,true,ring).queue
+    const full=at(1),tight=at(.75),near=(list:typeof full)=>list.filter(r=>r.lod===0).length
+    assert.equal(tight.length,full.length)
+    light+=near(tight);heavy+=near(full)
+    for(const r of tight)if(rectDistance(x,z,r.i,r.j)<anchor)assert.equal(r.lod,0)
+  }
+  // At a corner the four nearest pages stay full either way.
+  assert.ok(light<heavy,`${light} of ${heavy} full pages`)
+})

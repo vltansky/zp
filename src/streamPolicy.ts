@@ -103,7 +103,7 @@ export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=f
 // Which pages the viewer needs, and which of them must be (re)built. Pages
 // missing from keep are released. Ahead holds worker-only prefetches.
 // nearLimit caps the circular detail band outside the driving corridor.
-export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1,limit=Infinity,driving=false){
+export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:number,yaw:number,quality:number,travel=yaw,nearLimit=Infinity,altitude=0,reachScale=1,limit=Infinity,driving=false,ring=1){
   const keep=new Set<number>(),queue:Request[]=[],ahead:Request[]=[]
   const east=Math.sin(travel),north=Math.cos(travel)
   const s=MathUtils.clamp(reachScale,.5,1)
@@ -117,7 +117,7 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
   const close=low?closeFacades(world,x,z):none
   // A promoted frontage keeps full architecture until we are clearly past it.
   const wide=low?closeFacades(world,x,z,hold):none
-  const detail=Math.min([130,168,194][quality],nearLimit)
+  const detail=Math.min([130,168,194][quality],nearLimit)*ring
   // The ordinary view ends at radius + 52. Build actual street pages
   // beyond it along the road, including when the driver looks sideways.
   const handheld=Number.isFinite(nearLimit)
@@ -139,8 +139,9 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     // The nearest corner can be 91 m closer than the centre. Allow for
     // that and a 20 m planning stride before shoots become visible at 120 m.
     const onRoute=road&&lateral<size*Math.SQRT1_2+(prev?.lod===0?hold:0)
-    const full=onRoute?Math.max(detail,handheld?220:240):detail
-    const lod=lodAt(altitude?Math.hypot(d,altitude):d,full,prev?.lod)
+    const full=onRoute?Math.max(detail,(handheld?220:240)*ring):detail
+    // A tighter ring must not take the street from under the player.
+    const lod=ring<1&&!altitude&&rectDistance(x,z,i,j)<anchor?0:lodAt(altitude?Math.hypot(d,altitude):d,full,prev?.lod)
     const forward=along/(d||1)
     if(lod===1&&forward>.45&&d-full<stride*1.5*forward){
       ahead.push({i,j,lod:0,architecture:0,priority:d})

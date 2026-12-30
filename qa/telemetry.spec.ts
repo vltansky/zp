@@ -40,6 +40,11 @@ test('time splits by vehicle and picture quality, and stutter shows beside the a
   m.flush()
   assert.deepEqual(records.map(r=>[r.vehicle,r.view,r.slow_s,r.worst_ms]),
     [['foot','high',0,17],['VAZ-2101','high',.4,400],['VAZ-2101','reduced',0,20]])
+  // The script share tells a busy processor from a busy graphics card.
+  records.length=0
+  for(const script of [.03,.02])m.frame(.05,true,1,'drive','VAZ-2101','reduced',{script,steps:[1,2]})
+  m.flush()
+  assert.deepEqual([records[0].script_ms,records[0].pixel_step,records[0].relief],[25,1,2])
 })
 
 test('an abandoned load reports its last milestone once, and a finished load never does',()=>{

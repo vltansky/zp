@@ -1,4 +1,4 @@
-import {cityPass} from './sceneCull.ts'
+import {cityPass,partLimit} from './sceneCull.ts'
 import {tr} from './i18n.ts'
 import {carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
@@ -223,7 +223,7 @@ async function start(){
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const failedGraphics=graphicsFailed()
-  const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1])
+  const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
   if(drive?.player.drive||flying){
@@ -818,6 +818,8 @@ async function start(){
   const buildingEnds=bootStart+60_000
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
+  // Script time of the last drawn frame, in seconds.
+  let script=0
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -872,7 +874,7 @@ async function start(){
     budget.pace(pacer.locked)
     // Judge native pixels separately. Mixing their slower cadence into the
     // base window could cut effects and resize the canvas at the same stop.
-    const changed=budget.sample(elapsed,active&&!retina.native)
+    const changed=budget.sample(elapsed,active&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
     if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
@@ -922,7 +924,7 @@ async function start(){
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
       const travel=driving?p.yaw+(p.speed<-.15?Math.PI:0):p.trip?p.yaw:undefined
-      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,device.mobile?budget.reach:1,vessels.flying,driving)
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,budget.relief.reach,vessels.flying,driving,budget.relief.ring)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
         const car=p.trip?.car
         district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)
@@ -995,7 +997,7 @@ async function start(){
     telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
       Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
-      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1])
+      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1],{script,steps:budget.steps})
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -1069,6 +1071,7 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
+    partLimit.value=photo.active||overlook?0:budget.relief.parts
     optic.motion.start()
     const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
     if(motion&&p.drive&&garageFleet.car.visible){
@@ -1142,7 +1145,9 @@ async function start(){
         ambient.intensity=power
       }
     }
-    if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
+    const spent=performance.now()-frameStart
+    script=spent/1000
+    if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
       progress(94)
@@ -1214,7 +1219,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }
