@@ -164,10 +164,10 @@ function transaction(fn){
   }catch(e){db.exec('ROLLBACK');throw e}
 }
 
-const single=new Set(['exclusive','measured'])
-const cpu=new Set(['cpu','build','standalone',...single])
-const dist=new Set(['build','standalone','tree','browser','exclusive'])
-const chrome=new Set(['browser','exclusive','scenario','measured'])
+const single=new Set(['exclusive','measured','guard'])
+const cpu=new Set(['cpu','build','standalone','exclusive','measured'])
+const dist=new Set(['build','standalone','tree','browser','exclusive','guard'])
+const chrome=new Set(['browser','exclusive','scenario','measured','guard'])
 function describe(row){
   return (row.running?'running':'waiting')+' PID '+row.pid+' '+row.kind+' '+row.tree+' '+row.label+' '+Math.floor((Date.now()-row.since)/1000)+'s'
 }

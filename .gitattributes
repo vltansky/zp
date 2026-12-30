@@ -1,0 +1,5 @@
+# Append-only / sorted index files: auto-union concurrent additions on rebase/merge.
+# Structured object/JSON files (e.g. src/en.ts, qa/scripts.json) stay on normal 3-way merge.
+docs/README.md merge=union
+docs/places/README.md merge=union
+src/places/index.ts merge=union

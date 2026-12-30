@@ -54,9 +54,9 @@ type daemonMsg struct {
 }
 
 var (
-	singleKinds = map[string]bool{"exclusive": true, "measured": true}
+	singleKinds = map[string]bool{"exclusive": true, "measured": true, "guard": true}
 	cpuKinds    = map[string]bool{"cpu": true, "build": true, "standalone": true, "exclusive": true, "measured": true}
-	chromeKinds = map[string]bool{"browser": true, "exclusive": true, "scenario": true, "measured": true}
+	chromeKinds = map[string]bool{"browser": true, "exclusive": true, "scenario": true, "measured": true, "guard": true}
 )
 
 func describe(j *job, now time.Time) string {

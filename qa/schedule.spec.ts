@@ -59,6 +59,15 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
   assert.equal(await start('one','scenario','0','process.exit(0)').done,0)
   tree.p.kill()
   assert.equal(await delayed.done,0)
+  // guard drains browsers and locks its own tree, without blocking cpu/build in other worktrees.
+  const guard=start('one','guard')
+  await guard.see('qa: running guard')
+  assert.equal(await start('two','browser','0','process.exit(9)').done,75)
+  assert.equal(await start('one','build','0','process.exit(9)').done,75)
+  assert.equal(await start('two','cpu','1','process.exit(0)').done,0)
+  assert.equal(await start('two','build','1','process.exit(0)').done,0)
+  guard.p.kill()
+  await guard.done
 })
 
 test('surveys finish a batch, close before yielding and resume in order only under contention',{timeout:20000},t=>{

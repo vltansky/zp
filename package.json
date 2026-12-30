@@ -27,7 +27,7 @@
     "offline": "node qa/schedule.mjs browser qa/offline.mjs",
     "mobile": "node qa/schedule.mjs exclusive qa/mobile.mjs",
     "routeHome": "node qa/schedule.mjs browser qa/routeHome.mjs",
-    "guard": "node qa/schedule.mjs exclusive qa/guard.mjs",
+    "guard": "node qa/schedule.mjs guard qa/guard.mjs",
     "perf": "node qa/schedule.mjs exclusive --import ./qa/timing.mjs skills/zp-reel/perf.mjs",
     "perf:audit": "node qa/schedule.mjs exclusive --import ./qa/timing.mjs qa/perfBreakdown.mjs",
     "perf:mobile": "node qa/schedule.mjs exclusive --import ./qa/timing.mjs qa/mobileBootProfile.mjs",
@@ -44,7 +44,8 @@
     "qa": "node qa/run.mjs",
     "qa:baseline": "node qa/schedule.mjs exclusive qa/baseline.mjs",
     "qa:live": "node qa/live.mjs",
-    "qa:status": "node qa/schedule.mjs status"
+    "qa:status": "node qa/schedule.mjs status",
+    "land": "node qa/land.mjs"
   },
   "dependencies": {
     "@wix/sdk": "1.21.20",
