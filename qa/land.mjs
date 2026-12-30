@@ -57,7 +57,14 @@ export function needsReverify(ours,theirs,graphInputs){
   return theirs.some(f=>downstream.has(f)||upstream.has(f))
 }
 
+function ensureJsonMergeDriver(){
+  const desired='node qa/mergeJson.mjs %O %A %B'
+  const current=gitRun('config','--get','merge.zpjson.driver').stdout?.trim()
+  if(current!==desired)gitRun('config','merge.zpjson.driver',desired)
+}
+
 async function main(){
+  ensureJsonMergeDriver()
   const dirty=lines(git('status','--porcelain'))
   if(dirty.length){
     console.error('land: working tree is not clean. Commit or stash changes first:\n'+dirty.join('\n'))

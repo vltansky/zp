@@ -5,12 +5,13 @@ import {indexedPayload} from './indexedPayload.mjs'
 import {cachedPayload} from './payloadCache.mjs'
 import {browserTarget} from './browserTarget.mjs'
 import {inlineWorker} from './inlineWorker.mjs'
+import {readGameCss} from './qa/readCss.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
 const profile=process.env.ZP_PROFILE==='1'
 const result=await build({plugins:[inlineWorker],entryPoints:['src/standalone.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl','.hdr':'dataurl'},legalComments:'inline'})
 const data=await cachedPayload(indexedPayload)
-let styles=await read('src/game.css')
+let styles=await readGameCss('src/game.css')
 for(const file of ['april-menu.webp',...['','-winter','-portrait','-winter-portrait'].flatMap(set=>['','-1','-2','-3','-4'].map(n=>'arrival'+set+n+'.webp'))]){
   const image=await readFile('assets/'+file,'base64')
   styles=styles.replaceAll('../assets/'+file,'data:image/webp;base64,'+image)

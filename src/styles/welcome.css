@@ -1,0 +1,188 @@
+/* First trip */
+.nick{font-size:16px;min-height:42px;max-width:65%;width:230px;border-radius:9px;background:#0003;border:1px solid var(--line);padding:0 12px;user-select:text}
+/* The player's own route: the pause menu's look, one page, every choice made in advance. */
+#welcome{--edge:clamp(20px,5vw,72px);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(90deg,#0c0e12f0,#0c0e12c4 45%,#0c0e1240 80%),linear-gradient(0deg,#0c0e12a6,#0c0e1200 60%);text-shadow:0 1px 10px #0c0e1280;overflow:hidden}
+#welcome[open]{display:flex;flex-direction:column;animation:menuIn .16s ease-out}
+#welcome::backdrop{background:none}
+body:has(#welcome[open]) #ui>:not(dialog){visibility:hidden}
+#welcome :is(header,.scroll,footer){width:min(760px,100%);padding-inline:max(var(--edge),env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
+#welcome header{padding-top:max(clamp(14px,4vh,40px),env(safe-area-inset-top,0px));padding-bottom:4px}
+#welcome header button{width:44px;height:44px}
+#welcome h2{font-size:clamp(1.7rem,5vh,2.5rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
+#welcome h3{margin:clamp(12px,2.6vh,24px) 0 2px;font-size:.92rem;font-weight:600;color:var(--muted)}
+#welcome .scroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#welcome button{border-radius:6px}
+@media(hover:hover){#welcome button:hover{background:none;color:var(--accent)}}
+#welcome .from{display:flex;flex-wrap:wrap;gap:0 26px}
+#welcome .from button{min-height:46px;font-size:1.3rem;font-weight:640;letter-spacing:-.02em;color:oklch(1 0 0/.7)}
+#welcome [aria-pressed=true]{color:var(--accent)!important}
+#welcome .stops>div{display:flex;border-bottom:1px solid oklch(1 0 0/.14)}
+#welcome .stops button{min-height:46px;min-width:44px}
+#welcome .stops button:first-child{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+#welcome .stops svg{color:var(--accent);flex:none}
+#welcome .stops span{margin-left:auto;text-align:right;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
+#welcome p{margin:8px 0 0}
+#welcome .garage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+#welcome .garage button{flex-direction:column;justify-content:flex-end;gap:3px;min-height:84px;padding:4px 0 8px;text-align:center;font-size:.84rem;line-height:1.2;color:oklch(1 0 0/.8);border-bottom:3px solid transparent;border-radius:0}
+#welcome .garage [aria-pressed=true]{border-color:var(--accent)}
+#welcome .garage b{font-weight:600}
+#welcome .garage img{width:min(100%,118px);aspect-ratio:480/262;object-fit:contain;filter:drop-shadow(0 6px 4px #0006)}
+#welcome .garage svg{width:38px;height:38px;margin-bottom:8px}
+#welcome footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 34px;padding-block:10px max(clamp(12px,3vh,32px),env(safe-area-inset-bottom,0px))}
+#welcome .next{min-height:52px;color:var(--accent);font-size:clamp(1.7rem,4.6vh,2.3rem);font-weight:760;letter-spacing:-.03em}
+#welcome .tourStart{min-height:44px;font-weight:600}
+#welcome [role=status]{flex-basis:100%;color:var(--accent)}
+#welcome [role=status]:empty{display:none}
+@media(max-height:440px){#welcome .next{min-height:44px;font-size:1.45rem}}
+@media(prefers-reduced-motion:reduce){#welcome[open]{animation:none}}
+#goal:has(strong){flex-wrap:wrap;max-width:210px;row-gap:3px}
+#goal strong{flex-basis:100%;font-size:.82rem;color:var(--ink)}
+/* The first drive: one large line over the road, no panel and nothing to click. */
+#coach{position:absolute;left:50%;top:clamp(104px,21vh,220px);transform:translateX(-50%);z-index:3;width:min(860px,calc(100vw - 2*var(--pad)));display:grid;justify-items:center;gap:14px;text-align:center;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000b,0 2px 16px #000c}
+#coach[hidden]{display:none}
+#coach div>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px}
+#coach b{font-size:clamp(1.55rem,4.4vh,2.3rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
+#coach p{margin:8px 0 0;color:#fff;font-size:1rem;font-weight:560}
+#coach kbd{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 12px;border-radius:9px;border:1px solid #ffffff66;background:#101318d9;box-shadow:0 3px 0 #0009;font-size:1.25rem;font-weight:700;text-shadow:none;transition:background .12s,color .12s,transform .12s}
+.touchUi #coach kbd{display:inline-grid}
+#coach kbd+kbd{margin-left:-6px}
+#coach kbd.down{transform:translateY(2px);box-shadow:0 1px 0 #0009}
+#coach :is(kbd.down),#coach.done kbd{background:var(--accent);border-color:#ffdb8e;color:#19160f}
+#coach div>div>svg{width:36px;height:36px;color:var(--accent);filter:drop-shadow(0 1px 4px #000b);stroke-width:2.4}
+#coach.done b{color:var(--accent)}
+#coach .keys{gap:12px 26px;font-size:1.05rem;font-weight:650}
+#coach .keys span{display:inline-flex;align-items:center;gap:9px}
+#coach .keys kbd{min-width:34px;height:34px;padding:0 9px;font-size:.95rem}
+.touchUi #coach{top:clamp(76px,26vh,230px)}
+.learning #hint .lesson{display:none}
+@media(max-height:440px){#coach,.touchUi #coach{top:64px;gap:4px}#coach p{margin-top:3px;font-size:.92rem}}
+@media(prefers-reduced-motion:no-preference){
+  #coach>[role=status]{animation:hintIn .24s ease-out}
+  .touchUi[data-lesson=gas] #base{animation:beckon 1.5s ease-in-out infinite}
+}
+@keyframes beckon{50%{box-shadow:0 0 0 10px #ffc24d40;border-color:var(--accent)}}
+#overlook:has(.tourBar){cursor:default}
+#overlook:has(.tourBar) :is(footer,.overlook-zoom){display:none}
+.tourBar{position:absolute;bottom:max(var(--pad),env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:94%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 30px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;box-shadow:0 8px 28px #071c1e44}
+.tourBar small{color:var(--accent);letter-spacing:.05em}
+.tourBar strong{display:block;font-size:1.2rem;margin:3px 0}
+.tourBar span{color:var(--muted);font-size:.88rem}
+.tourBar nav{display:flex;gap:6px}
+#overlook .tourBar button{padding:6px 10px;min-height:44px;font-size:14px}
+#overlook .tourBar button:nth-child(2){background:var(--accent);color:#1b1405}
+@media(max-width:400px){.tourBar{padding:10px}#overlook .tourBar button{padding:6px}}
+
+#myruStart{position:absolute;top:22%;left:50%;transform:translateX(-50%);padding:10px 16px;background:#123740ee;color:#acfaff;border:1px solid #54e4ee99;border-radius:10px;font-weight:600}
+body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
+
+/* The lower right corner stays clear above the two thumb targets. */
+.touchUi #pad.pedals{gap:10px}
+.touchUi #pad.pedals button{
+  width:var(--pedal);height:var(--pedal);margin:0;gap:0;
+  font:650 clamp(11px,2.9vw,13px)/1 system-ui;text-shadow:0 1px 3px #000;
+}
+.touchUi #pad.pedals #Nitro{
+  width:var(--pedal);height:var(--pedal);margin:0;gap:0;
+  background:#123f41a8;color:#a7ffef;border:2px solid #71e4d6cc;
+}
+.touchUi #pad.pedals #Nitro svg{width:23px;height:23px}
+.touchUi #pad #FootBrake{background:#482427a8;border:2px solid #ff9788cc;color:white}
+.touchUi #pad.pedals button:is(.pressed,.on){filter:brightness(1.35);transform:scale(.94)}
+/* Both the starter and the full HUD switch the pad out of pedal mode on foot.
+   Keep the cue inside the existing target so it never blocks a second touch. */
+.touchUi #stick:has(~ #pad.pedals) #base:not(.held){
+  opacity:1;background:var(--glass);
+  & #knob{display:grid;place-items:center;background:#fff}
+  & #knob::after{content:"Газ";color:#15232b;font:700 13px/1 system-ui}
+  html[lang=en] & #knob::after{content:"Gas"}
+  &::before,&::after{
+    content:"";position:absolute;width:8px;height:8px;
+    border:solid white;border-width:2px 2px 0 0;
+  }
+  &::before{left:11%;transform:rotate(-135deg)}
+  &::after{right:11%;transform:rotate(45deg)}
+}
+
+/* Only shown during a desktop free-drive skill chain. */
+#drivingSkills{
+  position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);
+  display:flex;align-items:center;gap:5px;color:white;white-space:nowrap;
+  font:700 15px/1 system-ui;font-variant-numeric:tabular-nums;
+  filter:drop-shadow(0 1px 2px #000b);text-shadow:0 1px 3px #0009
+}
+#drivingSkills span{
+  position:relative;display:grid;place-items:center;width:24px;height:26px;
+  clip-path:polygon(50% 0,98% 14%,94% 64%,78% 84%,50% 100%,22% 84%,6% 64%,2% 14%);
+  background:#b8c7cd;color:var(--accent)
+}
+#drivingSkills i{position:absolute;inset:0;background:currentColor;transform-origin:bottom}
+#drivingSkills svg{position:relative;width:16px;height:16px;bottom:1px;color:#122b2a;stroke-width:2.5}
+#drivingSkills b{font-size:12px;color:#ffd167}
+#drivingSkills.record span{color:#ffd167}
+#drivingSkills.lost span{color:#edac9b}
+#drivingSkills :empty:is(strong,b){display:none}
+.compactHud #drivingSkills{left:0;top:auto;bottom:calc(100% + 6px);transform:none}
+@media(max-width:560px){
+  body:not(.compactHud) #drivingSkills{left:auto;right:0;top:calc(100% + 6px);transform:none}
+}
+
+#stoneScore{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 16px;overflow:hidden;white-space:nowrap;font-size:.87rem;font-variant-numeric:tabular-nums}
+#stoneScore i{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);transition:width .1s linear}
+
+/* Snow in the face. The middle stays clear, so nobody loses the road. */
+.snowFace{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;animation:snowFace 2.6s ease-in;
+  background:radial-gradient(circle at 16% 24%,#eef3f8 0 9%,#eef3f800 17%),radial-gradient(circle at 86% 15%,#e6edf4 0 7%,#e6edf400 15%),
+    radial-gradient(circle at 78% 82%,#eef3f8 0 12%,#eef3f800 21%),radial-gradient(circle at 27% 91%,#e6edf4 0 8%,#e6edf400 17%),
+    radial-gradient(circle at 50% 50%,#eef3f800 45%,#eef3f8b0 100%)}
+@keyframes snowFace{0%{opacity:.95}35%{opacity:.8}100%{opacity:0}}
+
+#driveMenu{width:min(620px,94vw);padding:clamp(12px,2vw,22px);background:#10211e;color:#fffaf0;border:1px solid #ffffff32;box-shadow:0 16px 65px #0008}
+#driveMenu::backdrop{background:#07100fcc}
+#driveMenu header,#driveMenu footer{display:flex;align-items:center;gap:12px}
+#driveMenu header strong{margin-right:auto;font-size:1.35rem}
+#driveMenu header span{color:#ffcd51;font-weight:600}
+#driveMenu header button{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#ffffff16;color:inherit;font-size:23px}
+#driveMenu div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.5vw,14px);margin:18px 0}
+#driveMenu div button{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0 0 12px;border:none;border-radius:10px;overflow:hidden;background:#223632;color:inherit;gap:4px;font-size:clamp(12px,2.6vw,17px)}
+#driveMenu img{width:100%;height:min(28vw,178px,36dvh);object-fit:cover;margin-bottom:8px}
+#driveMenu div button:focus{outline:3px solid #ffca37;outline-offset:2px;background:#ffca37;color:#201600}
+#driveMenu div kbd{position:absolute;top:8px;left:8px;background:#10211ee8;color:white;border:none;border-radius:5px;padding:3px 7px;font-weight:700}
+#driveMenu footer{justify-content:center;flex-wrap:wrap;font-size:13px;color:#d1dcd8}
+#driveMenu footer span{white-space:nowrap}
+.touchUi #driveMenu footer,.touchUi #driveMenu kbd{display:none}
+
+#playerAccount {
+  max-width: min(36rem, calc(100vw - 2rem));
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+  overflow: auto;
+  color: #eee9d9;
+  background: #212925;
+  border: 1px solid #627166;
+  border-radius: .6rem;
+}
+#playerAccount::backdrop { background: #101813a8; }
+#playerAccount header, #playerAccount [data-account-actions] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+#playerAccount h2, #playerAccount h3 { margin: 0; }
+#playerAccount p:empty { display: none; }
+#playerAccount fieldset, #playerAccount [data-cloud] { margin-top: 1rem; }
+#playerAccount [data-choices], #playerAccount [data-downloads] {
+  display: grid;
+  gap: .4rem;
+  margin: .5rem 0;
+}
+#playerAccount label {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 44px;
+}
+#playerAccount label img { width: 4.5rem; aspect-ratio: 16 / 9; object-fit: cover; }
+#playerAccount button { min-height: 44px; }

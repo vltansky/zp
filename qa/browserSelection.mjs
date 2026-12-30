@@ -4,7 +4,7 @@ const ui=new Set(['arrival','changeRequestPanel','chatDelivery','controlInterrup
   'firstDrive','games','launchGate','mapDrag','mobile','mobileMenu','mobileShare'])
 const layout=/game\.css|getComputedStyle|getBoundingClientRect|\.boundingBox\(|\b(?:client|scroll|offset)(?:Width|Height)\b/
 export function mentionsSource(file,name,text){
-  if(file==='src/game.css')return ui.has(name)||layout.test(text)
+  if(file==='src/game.css'||file.startsWith('src/styles/'))return ui.has(name)||layout.test(text)
   const parts=file.split('/')
   let stem=parts.pop().replace(/\.[^.]+$/,'')
   if(text.includes(file))return true

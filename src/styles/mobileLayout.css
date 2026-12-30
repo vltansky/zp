@@ -1,0 +1,118 @@
+/* Phone on its side. The corners belong to the thumbs, the top edge to the
+   map and messages, and the road in the middle stays clear. A cutout replaces
+   the usual margin instead of adding to it. */
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi{--pad:clamp(12px,2.2vw,20px);--safeL:max(0px,env(safe-area-inset-left,0px) + 6px - var(--pad));--safeR:max(0px,env(safe-area-inset-right,0px) + 6px - var(--pad));--safeB:max(0px,env(safe-area-inset-bottom,0px) - var(--pad));--stick:clamp(100px,30vh,124px);--pedal:clamp(56px,17.5vh,72px)}
+  .touchUi #stick{width:42%;height:62%}
+  .touchUi #ui #place,.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:auto;max-width:min(34vw,300px)}
+  .touchUi #speed,#driveStart output{left:calc(var(--pad) + var(--safeL,0px) + var(--stick,116px) + 14px);transform:none}
+  .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
+  /* Let the ride label wrap inside its button so the camera stays beside it. */
+  .touchUi #action:has(#viewSeat:not([hidden])){flex-wrap:nowrap}
+  .touchUi.passenger #action{left:50%;max-width:80vw}
+  .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 112px);transform:none;max-width:none;white-space:nowrap}
+  .touchUi #craftHud{top:calc(var(--pad) + 46px)}
+  .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
+  .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
+  .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
+  /* Fit five cards between cutouts before wrapping. Short screens keep vertical scrolling. */
+  .touchUi #chooser button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}
+  .touchUi #chooser button svg{width:24px;height:24px;margin-bottom:0}
+  .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
+}
+
+/* Pause menu under thumbs. */
+.touchUi #settings{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.touchUi :is(.panes,.rail,#settings){overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.touchUi #settings kbd{display:none}
+.touchUi #settings :is(button,select,input:not([type=checkbox]),.links a){min-height:44px}
+.touchUi #settings :is(select,#hour){font-size:16px}
+.touchUi #settings button:active{color:var(--accent)}
+.touchUi #settings #closeMenu{display:inline-flex!important;position:absolute;top:8px;right:max(10px,env(safe-area-inset-right,0px));z-index:2;width:44px;height:44px}
+.touchUi .panes{touch-action:pan-y}
+.touchUi [role=tabpanel] label{min-height:52px;padding:4px 0}
+.touchUi #settings select{max-width:62%}
+.touchUi #settings :is(#full,#soundSlot #theme){width:48px;height:44px;padding:0}
+.touchUi #settings input[type=checkbox]{width:50px;height:30px;border-radius:15px}
+.touchUi #settings input[type=checkbox]::before{width:24px;height:24px}
+.touchUi #settings input[type=checkbox]:checked::before{transform:translateX(20px)}
+.touchUi #settings :is(#presets,#forecasts){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.touchUi #settings :is(#presets,#forecasts) button{min-height:54px;font-size:clamp(.74rem,2.2vw,.88rem)}
+.touchUi .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 22px}
+.touchUi .grid button{min-height:48px;line-height:1.25;overflow-wrap:anywhere}
+.gestures{color:var(--ink)}
+.gestures p{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;margin:0;padding:12px 0;color:oklch(.9 .006 265);font-size:.92rem}
+.gestures p+p{border-top:1px solid oklch(1 0 0/.1)}
+.gestures :is(svg,b){color:var(--accent)}
+.gestures b{align-self:center;font-weight:640}
+.gestures svg{grid-row:1/3}
+.touchUi #pane-settings small{line-height:1.9}
+/* The windows it opens: the map, the address search and the request form. */
+/* On short screens the event shortcut leaves room for one list row above the travel controls. */
+.touchUi #places #list{min-height:44px}
+.touchUi :is(#list,#searchList,#changeRequest form){overscroll-behavior:contain;touch-action:pan-y}
+.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.voice button,.chips button,.send,.retry)){min-height:44px}
+.touchUi #changeRequest .chip .x{width:44px;flex:none}
+.touchUi :is(#places,#search,#changeRequest) .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
+.touchUi #searchBar{padding:8px 8px 8px 16px}
+.touchUi :is(#searchBar kbd,#searchHint span:first-child){display:none}
+.touchUi #searchHint span+span{display:inline}
+.touchUi #changeRequest .row{position:sticky;bottom:-12px;margin-bottom:-12px;padding:6px 0 2px;background:var(--bg)}
+
+/* Phone on its side: both columns scroll on their own, the cross stays put. */
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi #settings[open]{grid-template-columns:calc(clamp(210px,36vw,250px) + env(safe-area-inset-left,0px)) minmax(0,1fr)}
+  .touchUi .rail{position:relative;padding:0 0 max(10px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));touch-action:pan-y}
+  .touchUi .rail h2{display:none}
+  .touchUi .rail :is([role=tab],#gamesMenu,#quickTransport){font-size:1.12rem;letter-spacing:-.01em}
+  .touchUi #settings .rail #resume{margin:0;min-height:56px;font-size:clamp(1.2rem,3.3vw,1.4rem)}
+  /* Keep chat and feedback above the fold on short phones by sharing the resume row. */
+  .touchUi .rail #quickTransport{position:absolute;right:0;top:6px;width:44px;height:44px;justify-content:center}
+  .touchUi .rail #quickTransport svg{display:block}
+  .touchUi .rail #quickTransport span{display:none}
+  .touchUi .extras{flex-wrap:nowrap;gap:12px;margin-top:0;padding-top:6px;white-space:nowrap}
+  .touchUi .panes{padding:14px max(24px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) clamp(12px,3vw,24px)}
+  .touchUi [role=tabpanel] h3{margin:0 56px 6px 0;font-size:1.3rem;line-height:32px}
+  .touchUi #places{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);border:0;border-radius:0}
+  .touchUi #places :is(#walkRoute,#walkRoute:not([hidden])+#timedRoute){width:calc(50% - 3px);vertical-align:top;margin-top:6px;font-size:.84rem;line-height:1.2}
+  .touchUi #walkRoute:not([hidden])+#timedRoute{margin-left:6px}
+  .touchUi #zoom{bottom:max(16px,env(safe-area-inset-bottom,0px) + 4px)}
+  .touchUi #places header{padding:4px 8px 4px 16px}
+  .touchUi #places #detail{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))}
+  .touchUi #places #note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 4px}
+  .touchUi #search{margin-top:8px;max-height:calc(100dvh - 16px)}
+  .gestures{columns:2;column-gap:28px}
+  .gestures p{break-inside:avoid;border:0!important}
+}
+
+/* Phone upright: one thing at a time. First the words with the light and the
+   weather under them, then the section that was tapped, with a way back. */
+@media(orientation:portrait) and (max-width:720px){
+  .touchUi #places{width:100vw;max-width:none;height:min(100dvh - max(64px,env(safe-area-inset-top,0px) + 44px),780px);max-height:none;margin:auto 0 0;border-width:1px 0 0;border-radius:22px 22px 0 0;background:var(--bg);animation:sheetUp .22s cubic-bezier(.2,.8,.3,1)}
+  .touchUi #places #detail{padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+  .touchUi #settings{background:linear-gradient(#0c0e12a6,#0c0e1299 45%,#0c0e12f2 82%)}
+  .touchUi #settings[open]{display:flex;flex-direction:column;overflow:hidden auto}
+  .touchUi #settings>*{flex:none}
+  .touchUi .rail{display:contents}
+  .touchUi #settings:not(.inside) #closeMenu{display:none!important}
+  .touchUi .rail>*{margin-inline:var(--edge)}
+  .touchUi .rail h2{margin-block:max(28px,env(safe-area-inset-top,0px) + 14px) auto}
+  #menuClock{display:block}
+  .touchUi .rail :is([role=tab],#gamesMenu,#quickTransport){min-height:clamp(44px,6.1dvh,54px);font-size:clamp(1.25rem,3.1dvh,1.6rem);color:var(--ink)}
+  .touchUi .rail [role=tab][aria-selected=true]::after{content:none}
+  .touchUi .rail #resume{font-size:clamp(1.5rem,3.9dvh,2.05rem);margin-top:16px}
+  .touchUi .panes{order:1;margin-top:auto;padding:12px var(--edge) 0;max-width:none;overflow:visible}
+  .touchUi #settings[data-tab=world] .panes{align-self:stretch;width:auto;max-height:none}
+  .touchUi #settings:not(.inside) #pane-world>:not(#time,#forecasts){display:none}
+  .touchUi .extras{order:2;justify-content:space-between;margin-top:0;padding-top:clamp(8px,2.4dvh,22px)}
+  .touchUi .links{order:3;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+  .touchUi #settings.inside{background:#0c0e12d9}
+  .touchUi #settings.inside .rail{display:none}
+  .touchUi #settings.inside .panes{flex:1 1 0;min-height:0;margin:0;overflow:hidden auto;padding:0 var(--edge) max(24px,env(safe-area-inset-bottom,0px))}
+  .touchUi #settings.inside #menuBack{display:inline-flex;align-self:flex-start;gap:4px;margin:max(10px,env(safe-area-inset-top,0px)) 0 0 calc(var(--edge) - 6px);font-weight:600;color:var(--accent)}
+  .touchUi #settings.inside #closeMenu{top:max(10px,env(safe-area-inset-top,0px));right:12px}
+  .touchUi .grid,.touchUi .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@keyframes sheetUp{from{transform:translateY(60px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){.touchUi #places,.touchUi #settings,.touchUi #settings *{animation:none!important;transition:none!important}}
+

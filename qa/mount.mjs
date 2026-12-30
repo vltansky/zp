@@ -13,6 +13,7 @@ import {readFile} from 'node:fs/promises'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {importSnippet} from './sourceHooks.mjs'
+import {readGameCss} from './readCss.mjs'
 import {inlineWorker} from '../inlineWorker.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -58,7 +59,7 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
   })
   for(const fn of [init].flat())if(fn)await page.addInitScript(fn)
   await page.goto('http://localhost/zp/?'+query)
-  if(css)await page.addStyleTag({content:await readFile(resolve(root,'src/game.css'),'utf8')})
+  if(css)await page.addStyleTag({content:await readGameCss(resolve(root,'src/game.css'))})
   await page.addScriptTag({content:script})
   return {page,errors}
 }

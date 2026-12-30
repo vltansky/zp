@@ -1,0 +1,36 @@
+#gamesBtn{position:absolute;top:calc(var(--top) + 56px);right:calc(var(--pad) + var(--safeR,0px) + 1px);width:46px;height:46px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid var(--line)}
+.touchUi #gamesBtn.touch{display:inline-flex!important}
+.touchUi:is(.photograph,.passenger,.gaming) #gamesBtn.touch,.touchUi:has(dialog[open]) #gamesBtn.touch{display:none!important}
+#changeRequest form>*{min-width:0}
+#changeRequest .where{display:flex;align-items:center;gap:8px;min-width:0}
+#changeRequest .where .spot{flex:1;min-width:0}
+#changeRequest .shot{flex:none;width:56px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
+#changeRequest .shot[hidden]{display:none}
+#search{width:min(600px,94vw);max-height:min(560px,80dvh);margin:11vh auto auto;padding:0;overflow:hidden;flex-direction:column}
+#search[open]{display:flex}
+#searchBar{display:flex;align-items:center;gap:11px;padding:13px 16px;border-bottom:1px solid var(--line)}
+#searchBar svg{flex-shrink:0;color:var(--accent)}
+#searchInput{flex:1;min-width:0;background:none;border:0;outline:0;font-size:1.08rem;padding:4px 0;user-select:text}
+#searchInput::placeholder{color:var(--muted);opacity:.75}
+#searchInput::-webkit-search-cancel-button{display:none}
+#searchBar kbd,#searchHint kbd{font:500 .72rem/1 inherit;border:1px solid var(--line);border-radius:5px;padding:3px 5px;color:var(--muted)}
+#searchList{list-style:none;margin:0;padding:6px;overflow:auto;flex:1;min-height:0}
+#searchList li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:9px;cursor:pointer}
+#searchList li[aria-selected=true]{background:oklch(.34 .045 81)}
+#searchList li[aria-selected=true] b{color:var(--accent)}
+#searchList .what{flex:1;min-width:0;display:flex;flex-direction:column}
+#searchList b{font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#searchList b i{font-style:normal;color:var(--muted);font-weight:400}
+#searchList small{font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#searchList .far{color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+#searchList .none{cursor:default;color:var(--muted);font-size:.9rem;padding:14px 10px}
+#searchBeyond{display:flex;flex-direction:column;gap:4px;margin:0;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+#searchBeyond[hidden]{display:none}
+.badge{flex-shrink:0;width:86px;text-align:center;font-size:.7rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;padding:3px 0;border-radius:6px;background:oklch(1 0 0/.08);color:var(--muted)}
+.badge.address{background:oklch(.42 .045 81/.55);color:oklch(.92 .08 81)}
+.badge.street{background:oklch(.42 .08 245/.5);color:oklch(.9 .06 245)}
+.badge.crossing{background:oklch(.45 .1 70/.5);color:oklch(.92 .09 80)}
+.badge.landmark{background:oklch(.42 .09 330/.45);color:oklch(.9 .07 330)}
+#searchHint{display:flex;justify-content:space-between;gap:12px;padding:9px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.76rem}
+@media(max-width:520px){#search{margin-top:5vh}.badge{width:68px;font-size:.62rem}#searchHint span+span{display:none}}
+
