@@ -1,14 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {World} from '../src/geography.ts'
-import {trackGraph,tramLines,tramStops,type Track} from '../src/tramTrack.ts'
+import {callsAt,onward,trackGraph,tramLines,tramStops,type Track} from '../src/tramTrack.ts'
 import {trackSpacing} from '../src/tramSpacing.ts'
 import {halfLength,halfWidth,Trams,type Tram} from '../src/trams.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 // The whole tram class, city wide: every mapped line, every stop, every
 // double-track section. Figures come from data/tramLines.json (OSM extract
-// of 2026-12-19) and the spread geometry the World builds.
+// of 2026-12-19), the line 16 supplement and the spread geometry the World builds.
 const {city,world}=surveyWorld
 const bounds=city.bounds
 const tracks=trackGraph(world.city.roads,bounds)
@@ -35,6 +35,39 @@ test('every directed segment offers the nearest stop first and keeps its name',(
       assert.ok(tramStops.some(s=>s.road===t.road.id&&(s.name??'')===t.names[i]&&
         Math.hypot(t.a[0]+t.u*at-s.p[0],t.a[1]+t.v*at-s.p[1])<1.5),`misnamed stop on ${t.road.id}`)
     }
+  }
+})
+
+test('line 16 calls at 38 stops towards Pavlo-Kichkas and 39 towards the station',()=>{
+  const north=[
+    'Вокзал "Запоріжжя-1"','ЗАЗ','Автовокзал','Пл. Соборна','вул. Троїцька','майдан Волі',
+    'вул. 1-а Ливарна','вул. Фортечна','Малий ринок','Майдан Вернадського','вул. Шкільна',
+    'Вулиця Перемоги','Бульв. Центральний','вул. Патріотична','Вул. Якова Новицького',
+    'Універмаг "Україна"','Запоріжцирк','вул. Заводська','вул. Діагональна','Завод склофлюсів',
+    'Запоріжкокс','Завод феросплавів','Автоколона','Північне шосе',"Шлаковий кар'єр",'Мартени',
+    'Листопрокат','Сталеварний з-д','Водолікарня','Шлакоблочний завод','ПрАТ "Запоріжвогнетрив"',
+    'вул. Павла Глазового','БК "Заводський"','вул. Фільтрова','Молодіжна','вул. Мирослава Симчича',
+    'вул. Вроцлавська','Павло-Кічкас',
+  ]
+  const south=[...north].reverse()
+  south.splice(south.indexOf('вул. Шкільна'),0,'Парк "Перемоги"')
+  const line=tramLines.find(l=>l.ref==='16')!
+  const start=tracks.find(t=>t.road.id===1193075796&&t.names.includes(north[0]))!
+  const seen=new Set<Track>(),calls:string[]=[]
+  let t=start
+  while(!seen.has(t)){
+    seen.add(t)
+    for(const [i,s] of t.service.entries())if(callsAt(s,line))calls.push(t.names[i])
+    t=onward(t,line)
+  }
+  assert.equal(t.id,start.id)
+  assert.deepEqual(calls,[...north,...south])
+})
+
+test('supplementary calls do not change the service on other lines sharing the track',()=>{
+  for(const line of tramLines.filter(l=>l.ref!=='16')){
+    const served=tracks.filter(t=>line.roads.has(t.road.id)).flatMap(t=>t.service)
+    assert.deepEqual(served.filter(s=>callsAt(s,line)).map(s=>s.id),served.filter(s=>typeof s.id==='number').map(s=>s.id))
   }
 })
 

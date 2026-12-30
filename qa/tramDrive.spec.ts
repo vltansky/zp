@@ -61,12 +61,12 @@ test('the driver follows the line, makes the stops and stays on the rails',()=>{
 
 // #261. Reproduce the reported centre 10 m past the northbound mark and
 // mirror the run on the other track. The bogies cross a track joint here.
-function approach(road:number){
+function approach(road:number,name='БК "Заводський"'){
   const trams=new Trams(world),p=new Player(world)
-  const name='БК "Заводський"'
-  const track=trams.tracks.find(t=>t.road.id===road&&t.names.includes(name))!
-  const at=track.stops[track.names.indexOf(name)]
-  const t=trams['spawn'](track,at-25,1)!
+  let track=trams.tracks.find(t=>t.road.id===road&&t.names.includes(name))!
+  let at=track.stops[track.names.indexOf(name)]-25
+  while(at<0){track=track.prev[0];at+=track.len}
+  const t=trams['spawn'](track,at,1)!
   assert.equal(t.line?.ref,'16')
   trams.trams=[t]
   takeTram(p,t)
@@ -105,6 +105,19 @@ test('both directions of line 16 still board while the back of the tram is at th
     for(let i=0;i<80;i++)step()
     assert.equal(c.served,1)
     assert.deepEqual(c.event,{kind:'served',name:'БК "Заводський"'})
+  }
+})
+
+test('Vodolikarnia can be found at the reported position and served on both tracks',()=>{
+  const stop=nearestTramStop({x:4911,z:-3312})!
+  assert.equal(stop.name,'Водолікарня')
+  assert.ok(stop.away<10)
+  for(const road of [839629305,199832656]){
+    const {c,step,driveTo}=approach(road,stop.name)
+    driveTo(0)
+    c.open=true
+    for(let i=0;i<80;i++)step()
+    assert.deepEqual(c.event,{kind:'served',name:stop.name})
   }
 })
 

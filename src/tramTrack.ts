@@ -1,4 +1,5 @@
 import routes from '../data/tramLines.json' with {type:'json'}
+import {tram16Skip,tram16Stops,tramStopNames} from './places/traffic/tram16.ts'
 import type {Edge} from './geography.ts'
 import type {Point,Road} from './types.ts'
 
@@ -7,16 +8,25 @@ import type {Point,Road} from './types.ts'
 export type Track={
   id:number;road:Road;a:Point;b:Point;u:number;v:number;len:number
   edge:Edge;reversed:boolean;next:Track[];prev:Track[]
-  // Distances from `a` where a tram halts, from OSM stop positions.
+  // Distances from `a` to each potential halt, including estimated positions.
   stops:number[]
-  // Their names, in the same order.
+  // Names and line restrictions in the same order.
   names:string[]
+  service:Stop[]
   // The track leaves the map here. A tram that reaches the end leaves with it.
   exit?:boolean
 }
 export type TramLine={id:number;ref:string;ways:number[];roads:Set<number>}
 export const tramLines:TramLine[]=routes.lines.map(l=>({...l,roads:new Set(l.ways)}))
-export const tramStops=routes.stops
+type Stop={id:number|string;road:number;p:number[];name:string|null;only?:string;except?:string}
+export const tramStops:Stop[]=[
+  ...routes.stops.map(s=>({...s,name:s.name??tramStopNames.get(s.id)??null,except:tram16Skip.has(s.id)?'16':undefined})),
+  ...tram16Stops,
+]
+
+export function callsAt(stop:Stop,line?:TramLine){
+  return stop.only?stop.only===line?.ref:!stop.except||stop.except!==line?.ref
+}
 
 // A switch diverges at a few degrees, and OSM splits curves into short pieces.
 // Never continue through a sharper angle than this: it is a crossing, not a turnout.
@@ -42,7 +52,7 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
     }
   }
   function add(road:Road,a:Point,b:Point,len:number,edge:Edge,reversed:boolean){
-    const t:Track={id:tracks.length,road,a,b,u:(b[0]-a[0])/len,v:(b[1]-a[1])/len,len,edge,reversed,next:[],prev:[],stops:[],names:[]}
+    const t:Track={id:tracks.length,road,a,b,u:(b[0]-a[0])/len,v:(b[1]-a[1])/len,len,edge,reversed,next:[],prev:[],stops:[],names:[],service:[]}
     tracks.push(t)
     const key=a.join(',')
     if(!starts.has(key))starts.set(key,[])
@@ -85,6 +95,7 @@ export function trackGraph(roads:Road[],bounds?:readonly number[]){
         const index=next<0?best.stops.length:next
         best.stops.splice(index,0,at)
         best.names.splice(index,0,s.name??'')
+        best.service.splice(index,0,s)
       }
     }
   }
