@@ -1,0 +1,269 @@
+import {tr,locale} from './i18n.ts'
+import {listPhotos} from './photoStore.ts'
+import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
+import {chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
+import type {AccountEntry,AccountProfile} from './accountEntry.ts'
+
+type Backup={id:string;date:number}
+type Session={member:null}|{member:string;profile:AccountProfile;progress?:AccountProgress}
+type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
+
+const path='/zp/__account'
+const entryKey='zp-account-entry'
+const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
+let profile:()=>AccountProfile
+let saveTimer=0
+let dialog:HTMLDialogElement|undefined
+let previewUrls:string[]=[]
+let shown=0
+
+async function request<T>(endpoint:string,options?:RequestInit):Promise<T>{
+  const headers=new Headers(options?.headers)
+  // Cookies are shared across tabs. Bind requests to the account shown in this tab.
+  if(saveScope)headers.set('X-ZP-Member',saveScope)
+  const res=await fetch(path+endpoint,{...options,headers})
+  const body=await res.json()
+  if(!res.ok)throw new Error(body.error)
+  return body as T
+}
+
+const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+})
+
+function accountURL(state?:string){
+  const url=new URL(location.href)
+  if(state)url.searchParams.set('account',state)
+  else url.searchParams.delete('account')
+  return url
+}
+
+function switchAccount(member:string,state:SessionProfile){
+  const merged=mergeProgress(readProgress(member),state.progress)
+  storeProgress(member,merged)
+  writeSave('zp-nick',state.profile?.nickname??'',member)
+  writeSave(chosenCarKey,state.profile?.car??'',member)
+  nextSaveScope(member)
+  location.replace(accountURL('ready'))
+}
+
+const dirty=new Set<string>()
+function saveLater(event:Event){
+  dirty.add((event as CustomEvent<string>).detail)
+  clearTimeout(saveTimer)
+  saveTimer=window.setTimeout(async()=>{
+    const keys=new Set(dirty)
+    dirty.clear()
+    const change:{progress?:AccountProgress}={}
+    const updates:Partial<AccountProfile>={}
+    if(keys.delete('zp-nick'))updates.nickname=profile().nickname
+    if(keys.delete(chosenCarKey))updates.car=readSave(chosenCarKey)??profile().car
+    if(keys.size)change.progress=readProgress(saveScope)
+    try{
+      await post('/save',{...change,profile:updates})
+    }catch(error){
+      for(const key of keys)dirty.add(key)
+      if(updates.nickname!==undefined)dirty.add('zp-nick')
+      if(updates.car!==undefined)dirty.add(chosenCarKey)
+      console.error('Wix account save:',error)
+      dialog?.querySelector('[data-note]')?.replaceChildren(tr('Не вдалося синхронізувати прогрес.'))
+    }
+  },700)
+}
+
+export async function resume(read:()=>AccountProfile,state:string|null){
+  profile=read
+  if(saveScope)window.addEventListener(playerSaveChanged,saveLater)
+  if(state!=='connected'&&state!=='ready'&&state!=='error')return
+  history.replaceState(history.state,'',accountURL())
+  const entry=sessionStorage.getItem(entryKey)==='album'?'album':'menu'
+  await open(entry,read,state==='error'?tr('Не вдалося увійти через Wix.'):undefined)
+}
+
+function dropThumbnails(){
+  for(const url of previewUrls)URL.revokeObjectURL(url)
+  previewUrls=[]
+}
+
+function setup(){
+  const panel=document.createElement('dialog')
+  panel.id='playerAccount'
+  panel.setAttribute('aria-labelledby','playerAccountTitle')
+  panel.innerHTML=`
+    <header><h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2><button type="button" data-close>${tr('Закрити')}</button></header>
+    <p data-note role="status"></p>
+    <div data-guest hidden><button type="button" data-login>${tr('Увійти через Wix')}</button></div>
+    <section data-member hidden>
+      <p data-profile></p>
+      <div data-account-actions>
+        <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
+        <button type="button" data-logout>${tr('Вийти')}</button>
+      </div>
+      <fieldset data-local hidden><legend>${tr('Фото на цьому пристрої')}</legend><div data-choices></div>
+        <button type="button" data-copy disabled>${tr('Копіювати вибрані фото')}</button>
+      </fieldset>
+      <section data-cloud hidden><h3>${tr('Фото в хмарі')}</h3><div data-downloads></div></section>
+    </section>`
+  panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick=()=>panel.close()
+  panel.addEventListener('close',()=>{if(!panel.open)dropThumbnails()})
+  document.getElementById('ui')!.append(panel)
+  return panel
+}
+
+export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string){
+  profile=read
+  const panel=dialog??=setup()
+  if(panel.open)return
+  const view=++shown
+  const currentView=()=>panel.open&&view===shown
+  dropThumbnails()
+  const get=<T extends HTMLElement=HTMLElement>(s:string)=>panel.querySelector<T>(s)!
+  const note=get('[data-note]')
+  const guest=get('[data-guest]')
+  const member=get('[data-member]')
+  const importProgress=get<HTMLButtonElement>('[data-import]')
+  const logout=get<HTMLButtonElement>('[data-logout]')
+  const login=get<HTMLButtonElement>('[data-login]')
+  const local=get('[data-local]')
+  const rows=get('[data-choices]')
+  const cloud=get('[data-cloud]')
+  const downloads=get('[data-downloads]')
+  const copy=get<HTMLButtonElement>('[data-copy]')
+  const status=(message:string)=>{if(view===shown)note.textContent=message}
+  const failure=(error:unknown,message:string)=>{
+    console.error('Wix account:',error)
+    status(tr(message))
+  }
+
+  guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
+  importProgress.hidden=true
+  rows.replaceChildren();downloads.replaceChildren()
+  status(initialMessage??tr('Завантаження…'))
+  panel.showModal()
+  try{
+    const session=await request<Session>('/session')
+    if(!currentView())return
+    if(!session.member){
+      if(saveScope){
+        nextSaveScope(null)
+        location.replace(accountURL('ready'))
+        return
+      }
+      guest.hidden=false
+      status(initialMessage??tr('Увійдіть, щоб зберігати прогрес і копії фото.'))
+      login.onclick=async()=>{
+        login.disabled=true
+        try{
+          sessionStorage.setItem(entryKey,entry)
+          const {url}=await post<{url:string}>('/login',read())
+          location.assign(url)
+        }catch(error){failure(error,'Не вдалося увійти через Wix.')}
+        finally{login.disabled=false}
+      }
+      return
+    }
+    if(session.member!==saveScope){
+      sessionStorage.setItem(entryKey,entry)
+      switchAccount(session.member,session)
+      return
+    }
+
+    status(initialMessage??'')
+    member.hidden=false
+    const displayed=read()
+    get('[data-profile]').textContent=[displayed.nickname,displayed.car].filter(Boolean).join(' · ')
+    logout.onclick=async()=>{
+      logout.disabled=true
+      try{
+        const {url}=await post<{url:string}>('/logout',{})
+        nextSaveScope(null)
+        location.assign(url)
+      }catch(error){failure(error,'Не вдалося вийти з облікового запису.')}
+      finally{logout.disabled=false}
+    }
+    const guestProgress=readProgress(null)
+    const current=readProgress(session.member)
+    const merged=mergeProgress(mergeProgress(current,session.progress),guestProgress)
+    importProgress.disabled=false
+    logout.disabled=false
+    importProgress.hidden=JSON.stringify(mergeProgress(current,session.progress))===JSON.stringify(merged)
+    importProgress.onclick=async()=>{
+      importProgress.disabled=true
+      try{
+        const result=mergeProgress(mergeProgress(readProgress(session.member),session.progress),readProgress(null))
+        await post('/save',{progress:result})
+        storeProgress(session.member,result)
+        sessionStorage.setItem(entryKey,entry)
+        location.replace(accountURL('ready'))
+      }catch(error){failure(error,'Не вдалося синхронізувати прогрес.')}
+      finally{importProgress.disabled=false}
+    }
+
+    const [{photos:backups},localPhotos]=await Promise.all([request<{photos:Backup[]}>('/photos'),listPhotos()])
+    if(!currentView())return
+    const saved=new Set(backups.map(photo=>photo.id))
+    function addDownload(photo:Backup){
+      if(!currentView())return
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=tr('Завантажити PNG')+' · '+dateFormat.format(photo.date)
+      button.onclick=async()=>{
+        button.disabled=true
+        try{
+          const {url}=await request<{url:string}>('/photos/'+encodeURIComponent(photo.id))
+          const link=document.createElement('a')
+          link.href=url
+          link.download='Zaporizhzhia-'+photo.date+'.png'
+          link.click()
+        }catch(error){failure(error,'Не вдалося завантажити фото.')}
+        finally{button.disabled=false}
+      }
+      downloads.append(button)
+      cloud.hidden=false
+    }
+    backups.forEach(addDownload)
+    local.hidden=false
+    const pending=localPhotos.filter(photo=>!saved.has(photo.id)).sort((a,b)=>b.date-a.date)
+    const choices=pending.map(photo=>{
+      const label=document.createElement('label')
+      const check=document.createElement('input')
+      check.type='checkbox'
+      const image=document.createElement('img')
+      image.alt=''
+      image.loading='lazy'
+      const url=URL.createObjectURL(photo.blob)
+      previewUrls.push(url)
+      image.src=url
+      const text=document.createTextNode(dateFormat.format(photo.date))
+      label.append(check,image,text)
+      rows.append(label)
+      check.onchange=()=>{copy.disabled=!choices.some(choice=>choice.check.checked)}
+      return {label,check,photo}
+    })
+    copy.disabled=true
+    if(!choices.length)rows.textContent=tr('Немає нових фото для копіювання.')
+    copy.onclick=async()=>{
+      const selected=choices.filter(choice=>choice.check.checked)
+      if(!selected.length)return
+      copy.disabled=true;logout.disabled=true
+      for(const choice of choices)choice.check.disabled=true
+      status(tr('Копіюємо вибрані фото…'))
+      let failed=0
+      for(const {photo,label,check} of selected){
+        try{
+          const backup=await request<Backup>('/photos/'+encodeURIComponent(photo.id)+'?date='+photo.date,{
+            method:'PUT',headers:{'Content-Type':'image/png'},body:photo.blob,
+          })
+          check.checked=false
+          label.remove()
+          addDownload(backup)
+        }catch(error){failed++;console.error('Wix photo backup:',error)}
+      }
+      if(!currentView())return
+      status(tr(failed?'Деякі фото не скопійовано. Спробуйте ще раз.':'Вибрані фото скопійовано.'))
+      logout.disabled=false
+      for(const choice of choices)choice.check.disabled=false
+      copy.disabled=!choices.some(choice=>choice.check.checked)
+    }
+  }catch(error){failure(error,'Не вдалося завантажити обліковий запис.')}
+}

@@ -1,3 +1,4 @@
+import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
 import {myruStart} from './drive.ts'
@@ -108,7 +109,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   const stars=(id:string)=>desk?desk.progress.stars(id):saved0?.best[id]?.stars??0
   let callers:Giver[]=[],near:Giver|undefined,since=1
   const ask=()=>{callers=givers.filter(g=>waiting(g,stars))}
-  try{saved0=parse(localStorage.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
+  try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
   ask()
   ui.atlas.callers=()=>callers
   const invitation=document.createElement('button')

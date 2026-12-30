@@ -1,10 +1,11 @@
+import {playerStore} from './playerSave.ts'
 // Display text only. Guest IDs remain the authority for rides, chat and sync.
 export function nickname(value:unknown){
   if(typeof value!=='string')return ''
   return [...value.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} _.’'-]/gu,'').trim().replace(/ +/g,' ')].slice(0,20).join('')
 }
 export function savedNick(){
-  try{return nickname(localStorage.getItem('zp-nick'))}catch{return ''}
+  try{return nickname(playerStore.getItem('zp-nick'))}catch{return ''}
 }
 export function savedStart(){
   try{if(localStorage.getItem('zp-start')==='home')return 'home'}catch{/* unavailable */}
@@ -23,7 +24,7 @@ export function nameField(input:HTMLInputElement,value:string,apply:(nick:string
   }
   input.onchange=()=>{
     const nick=input.value=nickname(input.value)
-    try{localStorage.setItem('zp-nick',nick)}catch{/* session only */}
+    try{playerStore.setItem('zp-nick',nick)}catch{/* session only */}
     apply(nick)
   }
 }

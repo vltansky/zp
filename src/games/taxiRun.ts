@@ -1,3 +1,4 @@
+import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import {distance} from '../geography.ts'
 import type {Person} from '../footTraffic.ts'
@@ -10,14 +11,14 @@ import {calls,dwell,radius,start,TaxiShift} from './taxi.ts'
 
 const key='zp-taxi-best'
 export function best(){
-  try{return Math.max(0,Number(localStorage.getItem(key))||0)}catch{return 0}
+  try{return Math.max(0,Number(playerStore.getItem(key))||0)}catch{return 0}
 }
 const cash=(n:number)=>n+tr(' грн')
 function receipt(shift:TaxiShift):Result{
   const record=best()
   const rows:Result['rows']=[[tr('За поїздки'),cash(shift.fares)],[tr('Чайові'),cash(shift.tips)],[tr('Усього'),cash(shift.total)]]
   try{
-    if(shift.total>record)localStorage.setItem(key,String(shift.total))
+    if(shift.total>record)playerStore.setItem(key,String(shift.total))
     rows.push([shift.total>record?tr('Новий рекорд'):tr('Найкраща зміна'),cash(Math.max(record,shift.total))])
   }catch{/* Private browsing may disable storage. */}
   return {met:[true,shift.tips>0,shift.total>record],rows}

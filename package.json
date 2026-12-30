@@ -47,6 +47,7 @@
     "qa:status": "node qa/schedule.mjs status"
   },
   "dependencies": {
+    "@wix/sdk": "1.21.20",
     "three": "0.187.0"
   },
   "devDependencies": {
