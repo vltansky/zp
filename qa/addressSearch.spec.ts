@@ -38,6 +38,7 @@ test('Ukrainian, Russian and Latin spellings fold to one key',()=>{
 
 test('Zavodskyi schools use separate buildings for period names and modern aliases',()=>{
   for(const [id,name,queries] of [
+    [82513303,'Запорізька дитяча музична школа №4',['Музична школа №4','ДМШ 4','Music School 4']],
     [311086256,'Запорізька гімназія №46',['Школа №46','Гімназія 46','Ліцей №46','Zaporizhzhia Academic Lyceum No. 46']],
     [1195063276,'Запорізька загальноосвітня школа №36',['Школа 36','ЗОШ №36','Запорізька гімназія №36']],
   ] as const){
@@ -48,6 +49,7 @@ test('Zavodskyi schools use separate buildings for period names and modern alias
       assert.ok(inside(...hit.p,block.p),q)
     }
   }
+  assert.deepEqual(top('Павлокічкаська 26').p,top('Музична школа №4').p)
   assert.equal(top('вул. Шкільна 46').label,'вулиця Шкільна, 46')
 })
 

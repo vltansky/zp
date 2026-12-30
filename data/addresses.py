@@ -175,6 +175,27 @@ def school_landmarks(marks, addresses):
     return sorted(marks, key=lambda m: (m[0], m[5]))
 
 
+def music_school(index, city):
+    # Neither the address nor the school node was present in the extract.
+    # Apply after keep_south too, since the old index supplies this district.
+    block = next((b for b in city["buildings"] if b["id"] == 82513303), None)
+    if not block:
+        return index
+    street = next((i for i, s in enumerate(index["streets"]) if s[0] == "вулиця Павлокічкаська"), None)
+    if street is None:
+        return index
+    x, z = map(r1, centroid(sh.Polygon(block["p"])))
+    ref = "w82513303"
+    number = block["number"]
+    rows = [a for a in index["addresses"] if a[:2] != [street, number]]
+    rows.append([street, number, x, z, ref])
+    marks = [m for m in index["landmarks"] if m[5] != ref]
+    marks.append(["Запорізька дитяча музична школа №4", "school", x, z, [block["name"], "ДМШ №4", "Music School 4"], ref])
+    index["addresses"] = sorted(rows, key=lambda r: (r[0], number_key(r[1])))
+    index["landmarks"] = sorted(marks, key=lambda m: (m[0], m[5]))
+    return index
+
+
 def localize(index, city):
     streets = index["streets"]
     # These two outlying rows have no Ukrainian run nearby. In particular,
@@ -230,7 +251,7 @@ def localize(index, city):
     index["streets"] = kept
     index["addresses"] = sorted(rows.values(), key=lambda r: (r[0], number_key(r[1])))
     index["landmarks"] = school_landmarks(index["landmarks"], index["addresses"])
-    return index
+    return music_school(index, city)
 
 
 def build(source, city):
@@ -489,7 +510,8 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
     crossings = [[ref(src, r[0], r[2], r[3]), ref(src, r[1], r[2], r[3]), r[2], r[3]] for src, r in sources]
     marks = extend_rows("landmarks", lambda r: (r[5], r[0]))
     landmarks = school_landmarks([r for _, r in marks], addresses)
-    return {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
+    index = {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
+    return music_school(index, city)
 
 
 if __name__ == "__main__":
