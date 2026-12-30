@@ -10,6 +10,7 @@
 | Все документы по темам | [docs/README.md](docs/README.md) |
 | Устройство мира, генераторы, загрузка | [docs/architecture.md](docs/architecture.md) |
 | Обновить карту или данные | [docs/data.md](docs/data.md) |
+| Обмер улицы, источники, разрез, проверка всех точек | [docs/street-survey.md](docs/street-survey.md), [zp-city](skills/zp-city/SKILL.md) |
 | Жалоба на вид места, список заметок | [docs/places/README.md](docs/places/README.md) |
 | Найти, чего ещё нет в городе | [docs/gap-census.md](docs/gap-census.md) |
 | Сравнить сцену с фотографией | [docs/realism.md](docs/realism.md) |
@@ -42,6 +43,8 @@
 - Производительность (`qa/perfInvariants.spec.ts`, [zp-perf](skills/zp-perf/SKILL.md)): ограничивайте `anisotropy` через `Math.min(N, device.anisotropy)`, масштабируйте процедурные `CanvasTexture` > 512 px под `device.textureSize`, грузите общие сканы через `src/textureCache.ts`, задавайте `customProgramCacheKey` для каждого `onBeforeCompile`, не отключайте `frustumCulled` у статичных мешей и не делайте DOM-reflow / `getObjectByName` / синхронных вызовов `gl.getParameter` в кадре.
 
 ## Правка места
+
+Для улицы откройте `/zp/?survey#festival/76`, выберите нужное место и сохраните ссылку с положением разреза. Сверьте название дороги и id. Проверить все входы можно из корня командой `node skills/zp-city/scripts/survey.mjs places`. [Адреса и карточки](docs/street-survey.md#какие-режимы-есть-в-текущей-версии) зависят от версии. Отдельно подтвердите исторические размеры и проходимость в 3D.
 
 В игре лето 2015–2016 годов. OSM и большинство фото показывают более поздний город, поэтому год проверяйте у каждой вывески, ворот и постройки. Пустое место не заполняйте выдуманным узнаваемым объектом: игроки не раз просили убрать то, чего там не было. Если источника нет, оставьте пусто и запишите вопрос.
 

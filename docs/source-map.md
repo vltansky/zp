@@ -6,6 +6,7 @@
 
 | Задача | Начните с |
 | --- | --- |
+| [Обмер улицы](street-survey.md), разрез и проверка всех точек | `src/streetSurvey.ts`, `src/streetProfile.ts`, `qa/streetProfile.spec.ts`, `qa/streetSurvey.mjs`, `skills/zp-city/scripts/survey.mjs` |
 | Изменить конкретный дом или место | `src/places/index.ts`, затем файл этого места. Контракт — `src/places/place.ts` |
 | Лестница или подход к двери | `src/places/entrances/`, `src/entrances.ts`, `src/doorPlan.ts` |
 | Школа, вуз и их дворы | `src/edu/index.ts` |

@@ -1,11 +1,13 @@
 ---
 name: zp-place
-description: Reconstruct or correct a ZP location from historical evidence, investigate a missing object, or compare a scene with a real view. Use for place work and visual audits, including read-only ones.
+description: Reconstruct or correct a ZP location from historical evidence, investigate a missing object, or compare a scene with a real view. Use for place work and visual audits, including read-only ones. Includes street cross-sections, matching camera pairs and passage clearance.
 ---
 
 # Проверить место
 
 ## Найдите опору
+
+- Если важна привязка к улице, [откройте обмер](../../docs/street-survey.md#первый-обмер). Сохраните ссылку, номер оси, сторону и два ориентира. Различайте ширину модели и длину пересечения. Перепроверьте дорогу у углового дома и тип OSM у совпадающих адресов. Для прохода под домом или мостом проверьте оба уровня в игре.
 
 - Сначала найдите прежнее решение по адресу, старому названию и id в [заметках](../../docs/places/README.md), [указателе](../../docs/README.md), `qa/gapDecisions.json`, `qa/cameras.json`, `src/places/` и локальных `references/`. Сверьте генератор с [картой кода](../../docs/source-map.md). В новом worktree проверьте, где доступны локальные снимки.
 - Сформулируйте одно видимое расхождение. Сверьте год съёмки отдельно от публикации, сторону улицы и ориентиры на двух глубинах. Укажите источник, права, дату или интервал, таймкод и степень уверенности. Для лета 2015–2016 поздняя панорама годится лишь для подтверждённых неизменных деталей. При конфликте оставьте спорное открытым. Соблюдайте [ограничения контента](../../docs/no-russian-content.md).

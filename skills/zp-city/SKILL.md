@@ -1,6 +1,6 @@
 ---
 name: zp-city
-description: The loop for building and improving the ZP city. Use to choose what to work on next, research a house or place, record what a photo shows, check the game against it, and measure whether the city got closer to 2016.
+description: The loop for building and improving the ZP city. Use to choose what to work on next, research a house or place, record what a photo shows, check the game against it, and measure whether the city got closer to 2016. Use for the street survey inspector, address coverage, section sweeps and evidence overlays.
 ---
 
 # Улучшать город по кругу
@@ -9,6 +9,7 @@ description: The loop for building and improving the ZP city. Use to choose what
 
 | Шаг | Команда или навык |
 | --- | --- |
+| Разрез, адрес, расхождение с моделью | [Обмер улицы](../../docs/street-survey.md) и `node skills/zp-city/scripts/survey.mjs places festival` |
 | Что делать дальше | `pnpm city next`, рядом с точкой `--near x,z,r` |
 | Всё о доме и откуда смотреть | `pnpm city look <way>` или `x,z` |
 | Подъезды и балконы серии домов | [zp-residential-factory](../zp-residential-factory/SKILL.md) |
@@ -21,6 +22,8 @@ description: The loop for building and improving the ZP city. Use to choose what
 | Проверки и отправка | [zp-verify](../zp-verify/SKILL.md) |
 
 ## 1. Выбрать
+
+Для улицы откройте `/zp/?survey#festival/76`. Для всех входов запустите `node skills/zp-city/scripts/survey.mjs places`, для всех адресов при наличии `src/surveyAddresses.ts` — `node skills/zp-city/scripts/survey.mjs addresses`. Сохраните JSON и SHA до правки. Отберите строки с ошибками, другой улицей или расхождением этажей и откройте их `url`. Разделяйте неверный выбор дороги, отсутствие данных и историческую поправку. Повторите тот же набор после правки и сравните по id. [Формат отчёта](../../docs/street-survey.md#проверить-геометрию-без-браузера).
 
 `pnpm city next` ставит первыми расхождения с уже увиденным, затем открытые пробелы, затем дома, где догадка вероятнее всего неверна и заметна с улицы. Возьмите один класс ошибки, а не один дом. Безымянные промышленные корпуса в список не попадают намеренно. Не ищите, что в них, и не возвращайте в игру убранные имена.
 

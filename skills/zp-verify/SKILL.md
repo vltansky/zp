@@ -1,6 +1,6 @@
 ---
 name: zp-verify
-description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, compare against main, and verify a candidate before and after publication. Use for verification and release tasks, including local-only checks.
+description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, compare against main, and verify a candidate before and after publication. Use for verification and release tasks, including local-only checks. Includes survey regression checks and shared timing slots across worktrees.
 ---
 
 # Проверка ZP
@@ -13,6 +13,8 @@ description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, 
 
 ## Проверить кандидата
 
+Для [обмера улиц](../../docs/street-survey.md#проверить-интерфейс-и-сохранить-результат) проверьте `node --test qa/streetProfile.spec.ts` и после сборки `pnpm qa streetSurvey`. Для снимков вызовите сценарий напрямую с префиксом вне `dist/`. Сравните веб и автономный HTML, открытие ссылки заново, переключатель источников и касания. При правке городской геометрии [выберите проверки по типу сбоя](../../docs/street-survey.md#проверить-весь-класс-объектов).
+
 Выполните [обязательные проверки](../../AGENTS.md#проверки) последовательно на одной ревизии. После `pnpm typecheck && pnpm lint && pnpm test:affected "$base" && pnpm build` выполните `pnpm qa --affected "$base"`. Для игры нужен отдельный полный `pnpm guard`. Для графики, управления, памяти и интерфейса добавьте `pnpm mobile`. Проверьте обычный вход без ?qa, машины и прохожих. Запишите SHA, незакоммиченные изменения, коды выхода и пропуски.
 
 ## Если остановилось
@@ -22,5 +24,7 @@ description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, 
 - **Сбой сценария.** Сохраните summary.json до нового запуска. Сверьте expected и got даже для known. Выполните `pnpm qa:baseline --base "$base" --serial <имя>`. Аргументы после `--` заменяют весь набор из манифеста. Для [guard](../../docs/guard.md) укажите часть явно, например `pnpm qa:baseline --base "$base" guard -- dark`. Сверьте оба лога, место, значения и условия. Логи лежат в `dist/qa/baseline/<имя>/{base,head}.log`. Если обе версии упали, код 2 означает, что совпадение не доказано. Код 0 возможен и при совпавшем сбое. Прочитайте итог и оба лога. Для повреждённого служебного дерева проверьте `git worktree list` и после сохранения результатов используйте `pnpm qa:baseline --clean`. Не удаляйте чужое дерево.
 
 ## Отправка
+
+При параллельной работе закрепите за каждым деревом свой набор файлов. Записывайте исходный SHA, команды, кадры, число проверенных и исключённых случаев. Сводите проверенные коммиты в отдельном чистом дереве и повторяйте проверки на общем результате. Для замеров используйте команды проекта с очередью `qa/timing.mjs`. Ожидание очереди не входит во время кадра. Если при сравнении Vite пересобрал веб-версию и очистил логи, сохраните оставшиеся отчёты, проверьте обе сборки и повторите сравнение без смены ревизий.
 
 При локальной задаче остановитесь на отчёте. При отправке следуйте [правилам проекта](../../AGENTS.md#отправка). Обновите main, сравните `git diff --name-only "$base" origin/main` с изменениями кандидата. После переноса повторите затронутые проверки, обновите base и запишите проверенный SHA. При отказе push повторите сверку без force. Раздельно подтвердите попадание SHA в main, запрос и [сборку сайта](../../docs/deploy.md). Соседний успешный запуск не доказывает, что сайт содержит этот SHA.
