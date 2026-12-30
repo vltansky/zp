@@ -61,6 +61,14 @@ export function playerGlass(body:T.Group){
   return panes
 }
 
+// Only the upper body is visible over the dashboard. Keep shoes and
+// shins above the floor pan without changing the shared bus and tram rider.
+export function carOccupant(g:T.BufferGeometry){
+  const made=g.clone(),pos=made.getAttribute('position')
+  for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
+  return made
+}
+
 // The fleet and parked instances already hold their own references.
 // Only the player needs a transparent cabin and a seated driver.
 export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver'|'forward'>){
@@ -68,11 +76,6 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
   const occupant=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,color:0x999b9e})
   const trim=new T.MeshStandardMaterial({color:0x6d675d,roughness:.94,side:T.BackSide})
   for(const m of [cloth,occupant,trim])lightBody(m,'cabin')
-  const shoeless=(g:T.BufferGeometry)=>{
-    const made=g.clone(),pos=made.getAttribute('position')
-    for(let i=0;i<pos.count;i++)pos.setY(i,Math.max(-.21,pos.getY(i)))
-    return made
-  }
   const parts:T.BufferGeometry[]=[],dashParts:T.BufferGeometry[]=[],low:T.BufferGeometry[]=[]
   // Bake fabric and headrest post colours into one draw per seat set.
   function tint(g:T.BufferGeometry,hex=0x393c40){
@@ -117,10 +120,8 @@ export function fitDriver(choices:T.Group[],{driver,forward}:Pick<Riders,'driver
   // without adding material groups to the street or mirror passes.
   const upholstery=new T.MeshStandardMaterial({vertexColors:true,roughness:.82})
   lightBody(upholstery,'cabin')
-  // Only the upper body is visible over the dashboard. Keep shoes and
-  // shins within the floor pan instead of protruding under the car.
-  const seated=shoeless(driver)
-  figure={shape:shoeless(forward),cloth:occupant}
+  const seated=carOccupant(driver)
+  figure={shape:carOccupant(forward),cloth:occupant}
   for(const [index,body] of choices.entries()){
     // Our own bodies show their metal from within.
     const own=!!body.userData.own,small=body.name==='ЗАЗ-965 Запорожець'

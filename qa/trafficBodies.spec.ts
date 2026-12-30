@@ -25,7 +25,7 @@ function build(){
   return car
 }
 // Everything one traffic car draws at `pose`, shadow hull included.
-function drawn(car:InstanceType<typeof T.Group>,pose=new T.Matrix4()){
+function drawn(car:InstanceType<typeof T.Group>,pose=new T.Matrix4(),driver=new T.BoxGeometry(.1,.1,.1)){
   const rows:number[][]=[],box=new T.Box3()
   let on=false
   const draw=trafficModel(car,(g:object,m:object)=>new T.InstancedMesh(g,m,1),(batch:{geometry:InstanceType<typeof T.BufferGeometry>},m:InstanceType<typeof T.Matrix4>)=>{
@@ -35,7 +35,7 @@ function drawn(car:InstanceType<typeof T.Group>,pose=new T.Matrix4()){
     const part=g.boundingBox!.clone().applyMatrix4(m)
     box.union(part)
     rows.push([...part.min.toArray(),...part.max.toArray()].map(v=>Math.round(v*1e3)/1e3+0))
-  },new T.BoxGeometry(.1,.1,.1))
+  },driver)
   on=true
   draw(pose,new T.Color(),0)
   return {rows,box}
@@ -70,4 +70,18 @@ test('copying the shape leaves the player\'s car where it stands',()=>{
   const before=poses()
   drawn(car)
   assert.deepEqual(poses(),before)
+})
+
+// The Octavia is the street body even when chosen in the garage (#306).
+test('Octavia keeps feet above its floor without moving the shared bus driver or the head',()=>{
+  const car=build(),rider=new T.BoxGeometry(.4,1.32,.38)
+  car.name='Skoda Octavia'
+  drawn(car,new T.Matrix4(),rider)
+  const driver=car.getObjectByName('Driver')!
+  const box=new T.Box3().setFromObject(driver,true)
+  // The floor under the driver's seat is 0.305 m above the tyre contact plane.
+  assert.ok(box.min.y>.305&&box.min.y<.4,String(box.min.y))
+  assert.ok(Math.abs(box.max.y-(.55+.87*.66))<1e-5)
+  rider.computeBoundingBox()
+  assert.ok(rider.boundingBox!.min.y<-.65)
 })

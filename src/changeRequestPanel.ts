@@ -1,3 +1,4 @@
+import {carIndex,carNames} from './carChoice.ts'
 import {placeName,tr} from './i18n.ts'
 import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
@@ -23,7 +24,8 @@ const cross='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 
 // I, the HUD chip, the menu, settings or R3 open the form for what is missing on the map.
 // Two remembered modes: «Голос» records at once, «Текст» opens the field. Enter sends.
 // `frame` draws the scene once and returns the WebGL canvas, so the request carries a picture of the view.
-export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCanvasElement){
+export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCanvasElement){
+  const models=carNames(garage)
   let store:Storage|undefined
   try{store=localStorage}catch{/* Private mode: the form still sends, nothing persists. */}
   const sink=sinkFor(requestsDestination(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-requests"]')?.content??''))
@@ -230,7 +232,7 @@ export function changeRequestPanel(ui:Controls,models:string[],frame?:()=>HTMLCa
   function place(){
     const p=ui.player,street=p.world.street(p.x,p.z,true,true).edge?.r.name
     const hud=document.getElementById('name')?.textContent??''
-    return spot(p,models[p.model],street,hud===tr('Запоріжжя')||hud===placeName(street??'')?undefined:hud)
+    return spot(p,models[carIndex(p)],street,hud===tr('Запоріжжя')||hud===placeName(street??'')?undefined:hud)
   }
   // The scene is drawn and copied before the panel opens, so the picture shows the view and not the form.
   function snap(source=frame){

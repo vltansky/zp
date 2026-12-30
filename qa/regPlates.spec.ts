@@ -92,3 +92,33 @@ test('baked plates in third-party car textures are the repainted Zaporizhzhia on
     if(!listed&&!/atlases reviewed/.test(baked.clean[asset]))assert.equal(images(asset).length,0,asset)
   }
 })
+
+test('Octavia plates sit in the two imported holders, facing out with the slope of each rim',async()=>{
+  const restore=Object.getOwnPropertyDescriptor(globalThis,'document')
+  const pen={fillRect(){},fillText(){}}
+  Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>pen})}})
+  try{
+    const {coachwork}=await import('../src/coachwork.ts')
+    const {Group,Vector3}=await import('three')
+    const car=new Group()
+    car.name='Skoda Octavia'
+    coachwork(car)
+    const plates=car.children.filter(o=>o.name==='Plate')
+    assert.equal(plates.length,2)
+    // Outer corners of the black GLB rims in metres after streetFleet normalisation.
+    for(const [side,bottom,top,lowZ,highZ] of [[-1,.3957,.5127,-2.245,-2.242],[1,.7355,.8527,2.1532,2.1457]]){
+      const plate=plates.find(o=>Math.sign(o.position.z)===side)!
+      assert.ok(plate.getWorldDirection(new Vector3()).z*side>.99)
+      for(const x of [-.24,.24])for(const y of [-.052,.052]){
+        const point=plate.localToWorld(new Vector3(x,y,-.006))
+        assert.ok(point.x>-.242&&point.x<.248)
+        assert.ok(point.y>bottom&&point.y<top)
+        const rim=lowZ+(highZ-lowZ)*(point.y-bottom)/(top-bottom)
+        assert.ok(Math.abs(point.z-rim)<.002,JSON.stringify(point))
+      }
+    }
+  }finally{
+    if(restore)Object.defineProperty(globalThis,'document',restore)
+    else Reflect.deleteProperty(globalThis,'document')
+  }
+})

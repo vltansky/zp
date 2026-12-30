@@ -1,3 +1,4 @@
+import {carOccupant} from './driverSeat.ts'
 import {ownerParts} from './periodAccessories.ts'
 import {refit,fittingMaterial,type FinishName} from './carFittings.ts'
 import {fitWheel,tyreBox} from './carWheels.ts'
@@ -140,9 +141,9 @@ async function load(url:string,length:number,name:string){
       }
     }
   }
-  if(url===saloon||url===octavia){
-    const tag=plate(fleetPlates[url===saloon?'VAZ-2101':'Skoda Octavia'])
-    tag.position.set(0,url===saloon?.34:.4,url===saloon?-2.045:-2.25)
+  if(url===saloon){
+    const tag=plate(fleetPlates['VAZ-2101'])
+    tag.position.set(0,.34,-2.045)
     car.add(tag)
   }
   return car
@@ -280,7 +281,7 @@ export function trafficModel(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGe
 function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   if(car.name==='Skoda Octavia'){
     // Keep the rider separate from passengers in the bus instance pool.
-    const seated=new T.Mesh(driver.clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))
+    const seated=new T.Mesh(carOccupant(driver),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}))
     seated.name='Driver'
     seated.rotation.y=Math.PI/2
     seated.scale.setScalar(.87)
