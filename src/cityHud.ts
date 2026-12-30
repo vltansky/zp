@@ -1,4 +1,13 @@
 import {tr} from './i18n.ts'
+import {blockedChat} from './chatFilter.ts'
+
+// A nickname replaces the guest number. One that copies a number is ignored,
+// so nobody can pass for another guest.
+export function shownName(id:string,nick=''){
+  if(nick&&!blockedChat(nick)&&!/^(?:Гість|Guest|Вкладка|Tab) ?\d+$/i.test(nick))return nick
+  return id.replace(/^(?:Гість|Вкладка)/,tr)
+}
+
 // Ukrainian count of people: 1 гравець, 2 гравці, 5 гравців, 21 гравець.
 export function players(n:number){
   const ten=n%10,hundred=n%100

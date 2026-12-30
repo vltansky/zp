@@ -21,7 +21,7 @@ import {posePeriod,sendBudget} from './sendBudget.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
-import {hud,players,roster,type Link} from './cityHud.ts'
+import {hud,players,roster,shownName,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
@@ -54,10 +54,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   ui.spinCarousel=name=>carousels.push(name)
   // Never replace the protocol ID used for ownership, muting or seat codes.
   function display(name:string){
-    const raw=name===self?ui.nick:bodies.get(name)?.nick
-    const nick=raw&&!blockedChat(raw)?raw:''
-    const shown=name.replace(/^(?:Гість|Вкладка)/,tr)
-    return nick?nick+' · '+shown:shown
+    return shownName(name,name===self?ui.nick:bodies.get(name)?.nick)
   }
   // Names of other players seated at the local table.
   ui.fireworkStarter=name=>name===self||chat.allows(name)?display(name):''

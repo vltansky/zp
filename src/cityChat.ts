@@ -132,7 +132,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       muted.add(name)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
-      ui.toast(name+tr(' · повідомлення вимкнено'))
+      ui.toast(label+tr(' · повідомлення вимкнено'))
     }
     const message=document.createElement('bdi')
     message.textContent=text
