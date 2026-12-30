@@ -1,6 +1,6 @@
 // Keep one atomic checkpoint per checkout outside dist. Several worktrees
 // can share node_modules, but never a running plan or its output paths.
-import {execFileSync} from 'node:child_process'
+import {dependencies} from './browserSelection.mjs'
 import {createHash} from 'node:crypto'
 import {mkdirSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs'
 import {release} from 'node:os'
@@ -18,28 +18,43 @@ export function readProgress(file){
   }
 }
 
-// Include runtime-read fixtures as well as imports. A rebase with identical
-// inputs is safe. The Git commit alone misses unstaged and untracked files.
-export function inputKey(root,build,env=process.env){
+// Audited mount/bundle-only checks. Default to the full game for new scenarios.
+const isolated=new Set(['changeRequestPanel','chatDelivery','cityConnection','controlInterruptions','mobileMenu'])
+
+// Hash each shared dependency once per invocation, including dirty files.
+export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
+  const hashes=new Map()
+  function fingerprint(file){
+    if(!hashes.has(file)){
+      const path=join(root,file)
+      hashes.set(file,statSync(path,{throwIfNoEntry:false})?.isFile()?digest(readFileSync(path)):null)
+    }
+    return [file,hashes.get(file)]
+  }
   const settings=Object.keys(env).sort().filter(k=>/^(ZP_|PLAYWRIGHT_|NODE_OPTIONS$|CI$|GAME$|BASE$|LANG$|TZ$|CHROME_BIN$)/.test(k)&&k!=='ZP_WAIT')
   const chrome=[env.ZP_CHROME_PATH,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/opt/google/chrome/chrome','/usr/bin/chromium',env.PROGRAMFILES&&join(env.PROGRAMFILES,'Google/Chrome/Application/chrome.exe')]
     .filter(Boolean).map(path=>[path,statSync(path,{throwIfNoEntry:false})?.mtimeMs])
-  const web=join(root,'dist/index.html')
-  const index=statSync(web,{throwIfNoEntry:false})?.isFile()?digest(readFileSync(web)):null
-  const hash=createHash('sha256').update(JSON.stringify([build,index,process.version,process.arch,release(),chrome,settings.map(k=>[k,env[k]])]))
-  const paths=execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{cwd:root,encoding:'utf8',maxBuffer:1<<24})
-  for(const file of new Set(paths.split('\0').sort())){
-    if(!file||/^(docs|adr|skills)\//.test(file)||file.endsWith('.md'))continue
-    const path=join(root,file)
-    if(statSync(path,{throwIfNoEntry:false})?.isFile())hash.update(file+'\0'+digest(readFileSync(path)))
+  const shared=['package.json','pnpm-lock.yaml','tsconfig.json','qa/run.mjs','qa/browserProgress.mjs',
+    'qa/browserSelection.mjs','qa/affectedSpecs.mjs','qa/graph/main.go','qa/failure.mjs','qa/schedule.mjs','qa/harness.mjs']
+  const key=digest(JSON.stringify([process.version,process.arch,release(),chrome,
+    settings.map(k=>[k,env[k]]),shared.map(fingerprint)]))
+  const keys={}
+  for(const name of names){
+    const entry='qa/'+name+'.mjs'
+    if(!inputs?.[entry])continue
+    const files=dependencies(entry,inputs)
+    const component=isolated.has(name)&&files.has('qa/mount.mjs')
+    if(!component&&http(name))files.add('dist/index.html')
+    keys[name]=digest(JSON.stringify([key,component?null:build,scripts.get(name),[...files].sort().map(fingerprint)]))
   }
-  return hash.digest('hex')
+  return {key,keys}
 }
 
-export function reusable(previous,key,names,scripts){
-  if(!key||previous?.key!==key)return []
+export function reusable(previous,keys,names,scripts){
+  if(!previous||!keys)return []
   return previous.results.filter(r=>r.status==='pass'&&r.code===0&&names.includes(r.name)&&
+    keys[r.name]&&previous.keys?.[r.name]===keys[r.name]&&
     !scripts.get(r.name).timing&&!scripts.get(r.name).manual).map(r=>({...r,reused:true}))
 }
 

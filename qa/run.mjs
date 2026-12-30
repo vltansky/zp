@@ -16,10 +16,10 @@ import {dirname,extname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
 import {changedFiles,importGraph} from './affectedSpecs.mjs'
-import {browserPlan} from './browserSelection.mjs'
+import {browserPlan,runtimeFiles} from './browserSelection.mjs'
 import {acquire,browserLimit} from './schedule.mjs'
 import {chromeArgs,freshStandalone,hashStandalone,standalone,staleBuild} from './harness.mjs'
-import {checkpointPath,inputKey,readProgress,remainingWork,reusable,saveProgress} from './browserProgress.mjs'
+import {checkpointPath,inputKeys,readProgress,remainingWork,reusable,saveProgress} from './browserProgress.mjs'
 import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -46,12 +46,26 @@ function list(){
   }
 }
 
+let scan
+async function browserInputs(){
+  return scan??=scanInputs().catch(error=>{
+    console.warn('Browser import scan failed, widening selection and disabling reuse:',error.message)
+  })
+}
+async function scanInputs(){
+  const entries=[...scripts].filter(([,e])=>!e.manual).map(([n])=>'qa/'+n+'.mjs')
+  const inputs=await importGraph()(entries)
+  for(const [file,input] of Object.entries(inputs)){
+    if(!/^qa\/.*\.(mjs|ts)$/.test(file))continue
+    for(const path of runtimeFiles(await readFile(join(root,file),'utf8'),file))input.imports.push({path})
+  }
+  return inputs
+}
+
 async function affected(base){
   const changed=changedFiles(base)
   const runnable=[...scripts].filter(([,e])=>!e.manual).map(([n])=>n)
-  const inputs=await importGraph()(runnable.map(n=>'qa/'+n+'.mjs')).catch(error=>{
-    console.warn('Browser import scan failed, widening selection:',error.message)
-  })
+  const inputs=await browserInputs()
   const sources=new Map(await Promise.all(runnable.map(async n=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])))
   console.log(`${changed.length} changed files since ${base}`)
   return browserPlan(scripts,changed,inputs,sources)
@@ -63,9 +77,13 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; ch
   '.json':'application/json','.bin':'application/octet-stream','.webp':'image/webp','.png':'image/png',
   '.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json'}
 
+function usesHttp(name){
+  const entry=scripts.get(name)
+  return !entry.timing&&!standaloneOnly.has(name)&&!entry.args?.some(a=>a.includes('{game}'))
+}
+
 async function startDistServer(){
-  const distDir=join(root,'dist'),indexFile=join(distDir,'index.html')
-  if(!existsSync(indexFile)||await staleBuild(indexFile))return undefined
+  const distDir=join(root,'dist')
   const server=createServer(async(req,res)=>{
     const clean=decodeURIComponent((req.url??'/').split('?')[0])
     const rel=clean.startsWith('/zp/')?clean.slice(4):clean.slice(1)
@@ -89,8 +107,7 @@ function run(name,wsEndpoint,distUrl){
   const args=(extra??entry.args??[]).map(a=>a.replace('{out}',out).replace('{game}','dist/Zaporizhzhia.html'))
   const log=join(logs,name+'.log')
   const started=Date.now()
-  const usesGameArg=(entry.args??[]).some(a=>a.includes('{game}'))
-  const useHttp=distUrl&&!entry.timing&&!standaloneOnly.has(name)&&!usesGameArg
+  const useHttp=distUrl&&usesHttp(name)
   return new Promise((resolveRun,reject)=>{
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
@@ -195,14 +212,18 @@ try{
   const waiting=Date.now()
   if(!dry)await acquire('tree','qa/run.mjs')
   const treeWaitMs=Date.now()-waiting
-  let key
+  let fingerprints={}
   const file=dry?standalone:await freshStandalone()
+  const indexFile=join(root,'dist/index.html')
+  const serve=(!dry||resume)&&existsSync(indexFile)&&!(await staleBuild(indexFile))
   if(!custom&&(!dry||(resume&&!(await staleBuild(file))))){
-    key=inputKey(root,(await hashStandalone(file)).sha256)
+    const build=(await hashStandalone(file)).sha256
+    fingerprints=inputKeys(root,build,await browserInputs(),names,scripts,n=>serve&&usesHttp(n))
   }
-  const passes=resume?reusable(last,key,names,scripts):[]
+  const {key,keys}=fingerprints
+  const passes=resume?reusable(last,keys,names,scripts):[]
   const done=new Set(passes.map(r=>r.name))
-  if(resume)console.log(`Resume: ${done.size} reusable, ${names.length-done.size} to run`+(last?.key!==key?' (inputs changed or build unavailable)':''))
+  if(resume)console.log(`Resume: ${done.size} reusable, ${names.length-done.size} to run`+(!key?' (build unavailable)':!Object.keys(keys).length?' (missing dependency graph)':''))
   for(const n of names)console.log(`  ${n.padEnd(22)} ${done.has(n)?'reused pass':plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
   const durations={...last?.durations}
   function progress(){
@@ -226,14 +247,14 @@ try{
       done.add(result.name)
       if(result.status==='pass')durations[result.name]=result.seconds
     }
-    const record={key,base,all,known,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
+    const record={key,keys,base,all,known,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
     if(!custom)saveProgress(checkpoint,record)
     saveProgress(join(logs,'summary.json'),record)
     progress()
   }
   commit()
   const pending=regular.filter(n=>!done.has(n))
-  const distServer=pending.length?await startDistServer():undefined
+  const distServer=serve&&pending.length?await startDistServer():undefined
   try{
     await pool(pending,jobs,pending.length>1,commit,distServer?.url)
     await pool(timed,1,false,commit)

@@ -24,6 +24,35 @@ const coverage=new Map([
 
 const gameInputs=/^(src|assets|data)\/|^(index\.html|build\.mjs|cityPayload\.mjs|indexedPayload\.mjs|payloadCache\.mjs|aerialPreview\.mjs|openingCity\.mjs|browserTarget\.mjs|inlineWorker\.mjs)$/
 
+// esbuild cannot see paths inside mount snippets or filesystem reads.
+const computed=new Map([
+  ['qa/hairCards.mjs',['bob02','short03','short04','ponytail01'].map(n=>'assets/'+n+'.webp')],
+  ['qa/facadeBake.mjs',['assets/brick_wall_diffuse.webp',
+    ...['brick_n','brick_r','plaster_n','plaster_r','stone_r'].map(n=>'assets/masonry_'+n+'.webp')]]
+])
+export function runtimeFiles(text,entry=''){
+  const files=new Set(computed.get(entry))
+  // Ignore usage examples in mount.mjs without dropping embedded imports.
+  text=text.replace(/^\s*\/\/.*$/gm,'')
+  for(const [,file] of text.matchAll(/['"`](?:\.\.?\/)?((?:src|data|qa|assets)\/[\w./-]+|index\.html)['"`]/g)){
+    if(!file.includes('..')&&/\.\w+$/.test(file))files.add(file)
+  }
+  for(const [,file] of text.matchAll(/new URL\(['"`](?:\.\/)?([\w.-]+\.json)['"`]/g))files.add('qa/'+file)
+  // lawns and porches assemble qa/<name>.json from literal arguments.
+  if(text.includes("'qa/'+name+'.json'")){
+    for(const [,name] of text.matchAll(/(?:read|list)\('([\w-]+)'\)/g))files.add('qa/'+name+'.json')
+  }
+  return files
+}
+
+export function dependencies(entry,inputs){
+  const reachable=new Set([entry])
+  for(const file of reachable){
+    for(const dep of inputs[file]?.imports??[])if(!dep.external)reachable.add(dep.path)
+  }
+  return reachable
+}
+
 export function browserPlan(scripts,changed,inputs,sources){
   const reasons=new Map()
   const add=(name,why)=>{if(!reasons.has(name))reasons.set(name,why)}
@@ -34,10 +63,8 @@ export function browserPlan(scripts,changed,inputs,sources){
       if(changed.some(f=>gameInputs.test(f)||f.startsWith('qa/')))add(name,'incomplete import graph')
       continue
     }
-    const reachable=new Set([entry])
-    for(const file of reachable){
+    for(const file of dependencies(entry,inputs)){
       if(files.has(file)){add(name,'imports '+file);break}
-      for(const dep of inputs[file]?.imports??[])if(!dep.external)reachable.add(dep.path)
     }
     for(const file of changed){
       if(reasons.has(name))break
