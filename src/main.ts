@@ -943,7 +943,7 @@ async function start(){
       if(idleFrames>45&&idleFrames%12!==0){requestAnimationFrame(render);return}
     }else idleFrames=0
     // Curated photo angles stay fixed until gameplay resumes.
-    if(reference&&(p.drive||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
+    if(reference&&(p.drive||p.trip?.tram||Math.abs(p.speed)+Math.abs(p.side)>.1||Math.abs(p.vertical)>.15)){
       reference=false
       cam.fov=62;cam.updateProjectionMatrix()
     }

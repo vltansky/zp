@@ -362,6 +362,7 @@ export default {
   'Двері':'Doors',
   'Дзвінок':'Bell',
   'Екстрене гальмо':'Emergency brake',
+  'Прискорення':'Accelerate faster',
   'Відчинити двері':'Open the doors',
   'Зачинити двері':'Close the doors',
   'Спершу зачиніть двері':'Close the doors first',

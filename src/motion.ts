@@ -539,7 +539,7 @@ export class Player extends Handling {
       return
     }
     const driver=this.trip?.tram?.driver
-    if(driver){driver.gas=f;driver.brake=brake}
+    if(driver){driver.gas=f;driver.fast=fast;driver.brake=brake}
     if(this.trip||this.seat)return
     if(this.grip&&!this.drive){
       const g=this.grip

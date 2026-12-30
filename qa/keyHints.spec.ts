@@ -27,7 +27,7 @@ test('chat, players, map and help stay after lessons fade',()=>{
   }
 })
 test('Shift stays with the shortcuts only when it has a movement action',()=>{
-  for(const [mode,label] of [['car','Нітро'],['foot','Біг'],['swim','Кроль']] as const){
+  for(const [mode,label] of [['car','Нітро'],['tram','Прискорення'],['foot','Біг'],['swim','Кроль']] as const){
     assert.deepEqual(hintRows(mode,false).bar[0],['Shift',label])
     assert.ok(!hintRows(mode,true).context.some(([key])=>key==='Shift'))
   }

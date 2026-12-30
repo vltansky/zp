@@ -24,7 +24,7 @@ export function nearbyTram(p:Player,trams:readonly Tram[]){
 }
 
 export function takeTram(p:Player,t:Tram){
-  t.driver={gas:0,brake:false,open:false,served:0,held:0,cut:false,end:false}
+  t.driver={gas:0,fast:false,brake:false,open:false,served:0,held:0,cut:false,end:false}
   t.dwell=0;t.blocked=false
   const service={coach:true,line:{id:0,ref:t.line?.ref??'',stops:[],ways:[]},door:0,remaining:0,outOfService:false} as unknown as Service
   p.trip={tram:t,origin:[p.x,p.z],requested:false,car:{service,seed:t.seed,x:t.x,z:t.z,u:t.u,v:t.v,speed:0} as NonNullable<Player['trip']>['car']}

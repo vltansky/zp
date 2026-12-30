@@ -25,6 +25,9 @@ const hold=1.6
 // At the player's hands: about 55 km/h, a brisker start, a service and a
 // magnetic rail brake, m/s². Game figures too.
 const top=15.3,pull=1.25,service=1.7,rail=3.4,zone=8,boarding=2.5
+// Extra power on straight track, up to 60 km/h. The curve and braking
+// limits below apply to both power settings.
+const fastTop=60/3.6,fastPull=1.7
 // gap is measured from the nose. Each doorway reaches the mark a little
 // later. Their 8 m boarding windows overlap, from the front to the rear.
 const firstDoor=halfLength-tramDoors[0],lastDoor=halfLength-tramDoors[2]
@@ -53,7 +56,7 @@ type Blocked=(x:number,z:number,r:number)=>boolean
 // seconds with open doors there, `served` the stops made. `cut` tells that the
 // tram brakes by itself for an obstacle, `end` that the track leaves the map.
 export type TramDriver={
-  gas:number;brake:boolean;open:boolean;served:number;held:number;cut:boolean;end:boolean
+  gas:number;fast:boolean;brake:boolean;open:boolean;served:number;held:number;cut:boolean;end:boolean
   next?:{track:Track;at:number;name:string;gap:number}|null
   event?:{kind:'served'|'missed';name:string}
 }
@@ -377,7 +380,7 @@ export class Trams {
   // The most the rails ahead allow: slow enough for each curve when it comes,
   // and a halt before the track leaves the map.
   private allowed(t:Tram,c:TramDriver,reach:number){
-    let track=t.track,d=track.len-t.at,most=top
+    let track=t.track,d=track.len-t.at,most=c.fast?fastTop:top
     for(let hop=0;hop<60&&d<reach;hop++){
       if(track.exit){
         const left=Math.max(0,d-nose-2)
@@ -406,7 +409,7 @@ export class Trams {
     const safe=clear<Infinity?Math.sqrt(2*rail*.8*Math.max(0,clear-1.2)):Infinity
     c.cut=safe<Math.min(most,t.speed+.5)
     most=Math.min(most,safe)
-    const pace=c.brake?-rail:c.gas>0?pull*c.gas:c.gas<0?service*c.gas:-.1
+    const pace=c.brake?-rail:c.gas>0?(c.fast?fastPull:pull)*c.gas:c.gas<0?service*c.gas:-.1
     const wish=t.speed+pace*dt
     t.speed=Math.max(0,wish>most?Math.max(most,t.speed-(c.cut?rail*1.4:service*1.5)*dt):wish)
     t.braking=pace<-.5||wish>most+.3||t.speed===0
