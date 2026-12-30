@@ -1,11 +1,12 @@
 import {tr} from './i18n.ts'
 import {blockedChat} from './chatFilter.ts'
 
-// A nickname replaces the guest number. One that copies a number is ignored,
-// so nobody can pass for another guest.
-export function shownName(id:string,nick=''){
-  if(nick&&!blockedChat(nick)&&!/^(?:Гість|Guest|Вкладка|Tab) ?\d+$/i.test(nick))return nick
-  return id.replace(/^(?:Гість|Вкладка)/,tr)
+// A nickname replaces the guest number, unless someone else has the same one.
+// One that copies a number is ignored, so nobody can pass for another guest.
+export function shownName(id:string,nick='',shared=false){
+  const guest=id.replace(/^(?:Гість|Вкладка)/,tr)
+  if(!nick||blockedChat(nick)||/^(?:Гість|Guest|Вкладка|Tab) ?\d+$/i.test(nick))return guest
+  return shared?nick+' · '+guest:nick
 }
 
 // Ukrainian count of people: 1 гравець, 2 гравці, 5 гравців, 21 гравець.

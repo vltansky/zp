@@ -258,6 +258,7 @@ test('a nickname is bounded display text, never a guest ID, and respects disable
 test('a nickname replaces the guest number, which stays for everyone else',async()=>{
   const {shownName}=await import('../src/cityHud.ts')
   assert.equal(shownName('Гість 7','Мрія'),'Мрія')
+  assert.equal(shownName('Гість 7','Мрія',true),'Мрія · Гість 7')
   // No nickname, a blocked one, or one posing as another guest.
   for(const nick of [undefined,'','хохол','Гість 1','guest 1'])assert.equal(shownName('Гість 7',nick),'Гість 7')
 })

@@ -52,9 +52,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   if(ui.player.world)actors.setRoad((x,z,y)=>ui.player.world.ground(x,z,y,true))
   const carousels=new Carousels()
   ui.spinCarousel=name=>carousels.push(name)
+  // Runs for every visible tag each frame, so lengths are compared first.
+  function twin(name:string,nick:string){
+    const same=(other?:string)=>other?.length===nick.length&&other.toLowerCase()===nick.toLowerCase()
+    if(name!==self&&same(ui.nick))return true
+    for(const [peer,body] of bodies)if(peer!==name&&same(body.nick))return true
+    return false
+  }
   // Never replace the protocol ID used for ownership, muting or seat codes.
   function display(name:string){
-    return shownName(name,name===self?ui.nick:bodies.get(name)?.nick)
+    const nick=name===self?ui.nick:bodies.get(name)?.nick
+    return shownName(name,nick,!!nick&&twin(name,nick))
   }
   // Names of other players seated at the local table.
   ui.fireworkStarter=name=>name===self||chat.allows(name)?display(name):''
