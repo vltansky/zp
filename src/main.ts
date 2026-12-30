@@ -86,6 +86,7 @@ import {updateUnityFlag} from "./unityHill.ts"
 import {pole as unityFlagpole} from "./unityPlan.ts"
 import * as T from 'three'
 import {Birds} from './birds.ts'
+import {snowTrail} from './snowTrail.ts'
 import {winterStreet} from './winterStreet.ts'
 import {clamp} from './geography.ts'
 import {targetAt,type Movers} from './contactTargets.ts'
@@ -974,6 +975,7 @@ async function start(){
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
+    if(winter)snowTrail.flush(renderer)
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference)
     // First person hides the walker, but the parked car stays in the world.
     const streetBody=fleet&&p.borrowed&&!traffic.worn&&!seated&&(!p.drive||!obscured)?p:undefined
@@ -1125,7 +1127,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

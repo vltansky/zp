@@ -24,6 +24,7 @@ import type {Cell} from './geography.ts'
 import {World,size} from './geography.ts'
 import {winter} from './season.ts'
 import {groundSnow,ownSnow} from './snowCover.ts'
+import {trailShader,trailUniforms} from './snowTrail.ts'
 import {yardPages,ashShader,ashOrigin,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_wear.webp'
@@ -239,6 +240,9 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
   m.onBeforeCompile=shader=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
+    // Snow hides the asphalt grain. Its sampler carries the trail, because
+    // this shader already uses all 16 that WebGL2 promises.
+    const read=winter?names.filter(n=>n!=='grit'):names
     let padData=emptyPads
     if(pads.length){
       padData=new Float32Array(padCap*4)
@@ -256,7 +260,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.streetWear={value:wear??blankWear}
     shader.uniforms.scans=localColor
     shader.uniforms.normals=localNormal
-    names.forEach((name,i)=>shader.uniforms[name]={value:diffuse[i]})
+    names.forEach((name,i)=>{if(read.includes(name))shader.uniforms[name]={value:diffuse[i]}})
+    if(winter)Object.assign(shader.uniforms,trailUniforms)
     shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
@@ -271,7 +276,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.uGroundB={value:new T.Vector4(+near,Number(!!wear),+festival,+aprilFinish)}
     shader.uniforms.uLodNear={value:lod<2?1:0}
     shader.vertexShader='uniform vec4 uGroundA;\nuniform float uLodNear;\nattribute float mineral;\nvarying float stoneCover;\nattribute float pool;\n'+(winter?'':'attribute float quiet;\nvarying float quietGround;\n')+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; '+(winter?'':'quietGround=quiet; ')+'lightingPool = pool; stoneCover = uGroundA.x>.5?mineral:0.;')
-    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff;\nvarying float quietGround;\n')+vert+names.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff;\nvarying float quietGround;\n')+vert+read.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];
@@ -281,6 +286,7 @@ uniform float clockSec;
 ${windCoordinates}
 uniform float nightPower;
 ${groundNoise}
+${winter?trailShader:''}
 ${paverTone}
 ${puddleFunctions}
 ${aerialSampling}
@@ -724,9 +730,9 @@ ${pavingYears}
  gl_FragColor.a=(uGroundA.z>.5&&water>.92)?2.:1.-film;`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec2 grain=vec2(0.);
- if(microFade>0.){
+ ${winter?'':`if(microFade>0.){
    grain=(textureGrad(grit,st*.21,stDx*.21,stDy*.21).rg-.5)*.39*microFade;
- }
+ }`}
  ${powder?'vec2 bump=grain;':`
  if(uGroundB.x>.5&&_nearBlock>0.&&microFade>0.){
    vec2 nTar=textureGrad(normals,vec3(_nearRuv,0.),camberDx/3.24,camberDy/3.24).rg-.5;

@@ -55,8 +55,13 @@ test('drifts are tall and leave carriageways, doors and the middle of paths free
       for(let i=0;i<n.count;i++)assert.ok(n.getY(i)>0,'every face of a drift looks up')
     }
     // Far ones are plainer, which is what keeps winter as fast as before.
-    let drawn=0,whole=0
-    for(const m of drifts.group.children as Mesh[]){drawn+=m.visible?m.geometry.drawRange.count:0;whole+=m.geometry.index!.count}
+    // Only the few patches around the player wear the fine skin.
+    let drawn=0,whole=0,skins=0
+    for(const m of drifts.group.children as Mesh[]){
+      if(m.name==='Snowdrift skin'){skins++;continue}
+      drawn+=m.visible?m.geometry.drawRange.count:0;whole+=m.geometry.index!.count
+    }
+    assert.ok(skins<=16,`${skins} fine patches`)
     assert.ok(drawn>0&&drawn<whole*.4,`${drawn} of ${whole} indices drawn`)
     assert.ok(top>.8,`the tallest near ${x},${z} is ${top}`)
     assert.ok(deep>20,`${deep} deep spots near ${x},${z}`)
@@ -87,7 +92,8 @@ test('both detail levels bury every boundary of an isolated middle section',()=>
   const flat={city:{bounds:[1025,1025,1151,1151]},at:()=>cell,near:()=>cell,
     wall:()=>false,wet:()=>false,ground:()=>.15,height:()=>0} as unknown as World
   const banks=snowdrifts(flat,(_x,_z,r)=>r>2.1)
-  for(const x of [1080,1130]){
+  // From 26 m every rib is drawn, from 50 m every second. Closer the skin takes over.
+  for(const x of [1106,1130]){
     do banks.frame({x,z:1080},50);while(banks.busy)
     const g=(banks.group.children[0] as Mesh).geometry
     const vertices=g.getAttribute('position'),indices=g.index!,edges=new Set<number>()

@@ -5,8 +5,8 @@ import {rainBlend} from './rain.ts'
 
 // Frost makes breath and exhaust visible. One small ring of soft puffs serves
 // the player, the people around and the cars; nothing is allocated per puff.
-const slots=96
-export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch'|'steam';pace:number;track?:number;sampleY?:()=>number}
+const slots=160
+export type Mouth={x:number;y:number;z:number;yaw:number;key:object;warm:'breath'|'exhaust'|'spray'|'drift'|'branch'|'steam'|'burst';pace:number;track?:number;force?:number;sampleY?:()=>number}
 
 export class Breath{
   readonly group=new T.Group()
@@ -48,10 +48,13 @@ export class Breath{
           thin*=.64;
         }else if(powder>0.){
           at=from.xyz+push.xyz*age;
+          // Heavy lumps of a broken drift fall back, light powder hangs.
+          if(powder>=3.)at.y-=(powder>3.5?.9:2.6)*age*age;
           if(underRoof(at)||underRoof(from.xyz))return;
           bool low=powder==2.;
           radius=(low?vec2(2.4,.22):vec2(.58,.38))*(.5+age);
-          thin=(low?.38:.88)*smoothstep(0.,.16,age)*(1.-smoothstep(.18,1.,age))*smoothstep(.6,2.,length(cameraPosition-at));
+          if(powder>=3.)radius=vec2(powder>3.5?.62:.26)*(.45+1.5*age);
+          thin=(low?.38:powder>=3.?2.3:.88)*smoothstep(0.,.16,age)*(1.-smoothstep(.18,1.,age))*smoothstep(.6,2.,length(cameraPosition-at));
         }
         vec4 eye=viewMatrix*vec4(at,1.);
         eye.xy+=position.xy*radius;
@@ -82,18 +85,27 @@ export class Breath{
     for(const m of mouths){
       if(first){this.geometry.boundingSphere!.center.set(m.x,m.y,m.z);first=false}
       const due=this.next.get(m.key)
-      if(due===undefined){this.next.set(m.key,this.seconds+Math.random()*m.pace);continue}
-      if(this.seconds<due)continue
+      // A burst answers a blow, so it never waits for its turn.
+      if(due===undefined&&m.pace){this.next.set(m.key,this.seconds+Math.random()*m.pace);continue}
+      if(due!==undefined&&this.seconds<due)continue
       this.next.set(m.key,this.seconds+m.pace*(.85+.3*Math.random()))
       const y=m.sampleY?m.sampleY():m.y
       const s=Math.sin(m.yaw),c=-Math.cos(m.yaw),back=m.warm==='exhaust'
-      const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch',steam=m.warm==='steam'
-      for(let k=0;k<(spray?2:back||drift||branch||steam?1:3);k++){
+      const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch',steam=m.warm==='steam',burst=m.warm==='burst'
+      for(let k=0;k<(burst?m.force?6:2:spray?2:back||drift||branch||steam?1:3);k++){
         const i=this.cursor++%slots,speed=(back?-.7:.42)*(.8+.4*Math.random())
-        this.powder.setX(i,steam?-1:drift?2:spray||branch?1:0)
+        this.powder.setX(i,steam?-1:burst?m.force&&k%2?4:3:drift?2:spray||branch?1:0)
         if(steam){
           this.from.setXYZW(i,m.x,y,m.z,this.seconds)
           this.push.setXYZW(i,-.13+Math.random()*.18,.76+Math.random()*.35,.12-Math.random()*.17,2.45)
+          continue
+        }
+        if(burst){
+          // Force runs from a slow push to a fast car; its sign is the way it goes.
+          const f=m.force??0,wide=f?1.7:.5,across=(Math.random()-.5)*wide,up=f?.9+2.3*Math.abs(f)*Math.random():.35+.4*Math.random()
+          this.from.setXYZW(i,m.x-c*across,y,m.z+s*across,this.seconds)
+          const ahead=f*4.5+(f?0:.35),out=across*(f?1.9:1.2)
+          this.push.setXYZW(i,s*ahead-c*out,up,c*ahead+s*out,f?1.05:.7)
           continue
         }
         if(spray||drift||branch){
