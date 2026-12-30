@@ -29,7 +29,7 @@ export const lawnTone=`
 export const lawnDetail=`
  float cover=turf*(1.-smoothstep(37.,105.,camDist));
  float campusGrass=lawn*smoothstep(.55,.86,m.r)*(1.-smoothstep(.03,.25,max(m.g,m.b)));
- float living=0.;
+ float living=0.,trodden=0.,turfRise=0.;
  // Roads and walks take nothing from the turf detail. Keep the pixels beside
  // it, because lawnRelief reads the slope of 'living' across neighbours.
  if(fwidth(cover)>0.||cover>0.||campusGrass>0.){
@@ -63,26 +63,33 @@ export const lawnDetail=`
  // out and the brown litter that the scan already holds.
  float tuft=.55*smoothstep(.66,1.36,2.*tarWide.r)+.45*smoothstep(.6,1.4,2.*tar.r);
  float blade=clamp(leafDust.g*8.5,.3,2.3);
- ground*=mix(1.,blade*mix(.38,1.62,tuft),cover*.85);
+ ground*=mix(1.,mix(1.,blade,.65)*mix(.38,1.62,tuft),cover*.85);
  float parched=smoothstep(.42,.72,macro+(tuft-.5)*.5)*(1.-.6*verdure);
  ground=mix(ground,vec3(.185,.15,.082)*mix(.45,1.55,tuft)*mix(1.,blade,.8),cover*parched*.6);
  float litter=smoothstep(1.05,1.5,leafDust.r/max(leafDust.g,.01));
- ground=mix(ground,vec3(.17,.105,.052),cover*litter*.45);
+ ground=mix(ground,vec3(.17,.105,.052),cover*litter*.25);
  // Dry August turf is never one carpet: green survives in clumps a step
  // across, and grey dust shows where it was trodden bare. Lush turf stays.
- float parchedTurf=cover*smoothstep(.8,1.05,ground.r/max(ground.g,.001));
- float clump=groundNoise(st*1.35)*.6+groundNoise(st*3.7+11.)*.4+(tuft-.5)*.22;
+ // Half the city's turf shares its texels with soil, so thin cover counts whole.
+ float parchedTurf=smoothstep(0.,.4,cover)*smoothstep(.8,1.05,ground.r/max(ground.g,.001));
+ // Patches five metres across still read from the far side of a yard, where
+ // the clumps have merged. 'sow' in lawns.ts plants by the same formulas.
+ float patchy=groundNoise(st*.21+17.)-.5;
+ float clump=groundNoise(st*1.35)*.6+groundNoise(st*3.7+11.)*.4+(tuft-.5)*.22+patchy*.55;
  float bare=smoothstep(.5,.68,groundNoise(st*.58+23.)*.7+groundNoise(st*2.9)*.3+(tuft-.5)*.16);
  float tone=dot(ground,vec3(.2126,.7152,.0722));
- ground=mix(vec3(tone),ground,1.-.26*parchedTurf);
- ground=mix(ground,tone*vec3(.6,1.04,.42),parchedTurf*.72*smoothstep(.42,.64,clump));
+ // Between the clumps the turf is sunburnt straw, not brown mud.
+ ground=mix(ground,tone*vec3(1.13,1.08,.52),parchedTurf*.62);
+ ground=mix(ground,tone*vec3(.72,1.2,.33),parchedTurf*.86*smoothstep(.36,.6,clump));
  ground=mix(ground,vec3(.2,.176,.142)*mix(.62,1.38,tuft),parchedTurf*.7*bare);
+ trodden=parchedTurf*bare;
  // Sods stand a few centimetres proud of the hollows between them. Without
  // that shade the lawn reads as a printed carpet.
  float sodPixel=max(length(stDx),length(stDy));
- float hollow=cover*(1.-smoothstep(.05,.17,sodPixel));
+ float hollow=max(cover,campusGrass)*(1.-smoothstep(.05,.17,sodPixel));
  if(hollow>.01){
    float sods=groundNoise(st*5.3)*.62+groundNoise(st*13.7+5.)*.38;
+   turfRise=sods*hollow*(1.-.6*trodden);
    ground*=mix(1.,mix(.6,1.36,smoothstep(.3,.7,sods)),hollow);
  }
  // Underfoot the scans end in a blur. Draw single blades: each cell roots two,
@@ -123,6 +130,33 @@ export const lawnDetail=`
  }
 `
 
+// Bare soil, both open yards and the trodden gaps in a lawn: clods with dark
+// gaps, and pale pebbles pressed between them. Needs 'trodden' from lawnDetail.
+export const soilDetail=`
+ // Yards are grey steppe dust, not orange clay: pale where feet pack it,
+ // darker in the damp hollows, with knotgrass creeping in from the sides.
+ float yard=smoothstep(.1,.4,loose)*(1.-smoothstep(.05,.3,m.g+m.b))*(1.-water)*(1.-customBlock)*(1.-smoothstep(60.,130.,camDist));
+ if(yard>.01){
+   float packed=groundNoise(st*.19+41.)*.6+groundNoise(st*.71+13.)*.4;
+   float speck=groundNoise(st*2.3+7.)*.55+groundNoise(st*6.1)*.45;
+   float dust=dot(dry,vec3(.2126,.7152,.0722));
+   vec3 soot=mix(dry,dust*vec3(1.16,.99,.77),.7)*mix(.74,1.36,smoothstep(.3,.7,packed))*mix(.86,1.12,speck);
+   float weeds=smoothstep(.5,.66,speck+(.47-packed)*1.1);
+   soot=mix(soot,dust*vec3(.76,1.08,.4),weeds*.72);
+   dry=mix(dry,soot,yard);
+ }
+ float soilShare=max(trodden,loose*(1.-smoothstep(.05,.3,m.g+m.b)))*(1.-water)*(1.-customBlock);
+ float crumbs=soilShare*(1.-smoothstep(.02,.075,max(length(stDx),length(stDy))));
+ if(crumbs>.01){
+   float clod=groundNoise(st*17.)*.6+groundNoise(st*41.+9.)*.4;
+   float pebble=smoothstep(.84,.92,groundNoise(st*53.+3.))*smoothstep(.45,.6,groundNoise(st*1.7+31.));
+   turfRise+=(.55*clod+.9*pebble)*crumbs;
+   float grime=mix(.62,1.32,smoothstep(.28,.7,clod));
+   ground=mix(ground,mix(ground*grime,vec3(.2,.19,.17),pebble),crumbs*step(.001,trodden));
+   dry=mix(dry,mix(dry*grime,vec3(.2,.19,.17),pebble),crumbs*step(.001,loose));
+ }
+`
+
 // Follow the high-frequency leaf and earth relief in view space. Bound
 // the gradient at grazing angles instead of lighting soil as asphalt.
 export const lawnRelief=`
@@ -132,4 +166,7 @@ export const lawnRelief=`
  vec2 delta=dFdx(relief)*vec2(dy.y,-dy.x)+dFdy(relief)*vec2(-dx.y,dx.x);
  vec2 bladeNormal=-.018*delta*sign(determinantXZ)/max(abs(determinantXZ),.000032);
  grain=mix(grain,clamp(bladeNormal,vec2(-.18),vec2(.18)),cover);
+ // Sods, clods and pebbles rise about 2 cm.
+ vec2 rising=dFdx(_turfRise)*vec2(dy.y,-dy.x)+dFdy(_turfRise)*vec2(-dx.y,dx.x);
+ grain+=clamp(-.022*rising*sign(determinantXZ)/max(abs(determinantXZ),.000032),vec2(-.3),vec2(.3));
 `

@@ -10,6 +10,12 @@ import {aerial} from './aerial.ts'
 import {upright} from './foliage.ts'
 import {uploadFrom0} from './instanceTint.ts'
 
+// The same circle as 'lawn' in surface.ts.
+function campusLawn(x:number,z:number){
+  const t=Math.min(1,Math.max(0,(Math.hypot(x+3170,z+2391)-18)/8))
+  return 1-t*t*(3-2*t)
+}
+
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
 }
@@ -152,13 +158,15 @@ export function lawns(district:District){
     const green=coverAt(data,width,height,(x+4114)/11445,1-(z+3336)/10563)
     const word=Math.imul(seed^0x713f,0x7feb352d),form=(word^(word>>>16))>>>0
     const bare=groundNoise(x*.58+23,z*.58+23)*.7+groundNoise(x*2.9,z*2.9)*.3
-    const thin=Math.min(1,Math.max(0,(bare-.47)*7))*(1.2-.7*green)
+    const thin=Math.min(1,Math.max(0,(bare-.47)*7))*(1.2-.7*green)*(1-campusLawn(x,z))
     if((seed&255)>255*(rim?1.1:.97+.2*green)-240*thin)return
-    const clump=groundNoise(x*1.35,z*1.35)*.6+groundNoise(x*3.7+11,z*3.7+11)*.4
+    const clump=groundNoise(x*1.35,z*1.35)*.6+groundNoise(x*3.7+11,z*3.7+11)*.4+(groundNoise(x*.21+17,z*.21+17)-.5)*.55
     const lush=Math.min(1,Math.max(0,(clump-.42)/.22))*.75+.5*(green-.35)
-    const fresh=Math.min(1,Math.max(0,lush))
+    // The institute's tended lawn is painted bright by hand in the shader.
+    const tended=campusLawn(x,z)
+    const fresh=Math.max(tended,Math.min(1,Math.max(0,lush)))
     // The mower misses the last hand's breadth beside a kerb.
-    const h=(.034+.05*((form>>>8)&255)/255)*(.7+.75*fresh)*(.75+.5*green)*(rim?1.35:1)*(1-.45*Math.min(1,thin))
+    const h=(.042+.062*((form>>>8)&255)/255)*(.7+.85*fresh)*(.75+.5*green)*(rim?1.35:1)*(1-.45*Math.min(1,thin))
     const w=(sod?.62+.2*((form>>>16)&255)/255:.3+.09*((form>>>16)&255)/255)
     const angle=(form&255)*.02454,dx=w*Math.cos(angle),dz=w*Math.sin(angle)
     const o=count<<4
@@ -167,9 +175,9 @@ export function lawns(district:District){
     matrices[o+8]=dz;matrices[o+9]=0;matrices[o+10]=dx;matrices[o+11]=0
     matrices[o+12]=x;matrices[o+13]=terrainY(u,v,cols,tile.y)-.006;matrices[o+14]=z;matrices[o+15]=1
     const gain=.8+.42*(form>>>24)/255,c=count*3
-    colors[c]=gain*(.158-.078*fresh)
-    colors[c+1]=gain*(.128-.017*fresh)
-    colors[c+2]=gain*(.06-.026*fresh)
+    colors[c]=gain*(.17-.085*fresh+.03*tended)
+    colors[c+1]=gain*(.143-.005*fresh+.05*tended)
+    colors[c+2]=gain*(.062-.032*fresh)
     count++
   }
   const inner=(x:number,z:number,seed:number)=>sow(x,z,seed,false)

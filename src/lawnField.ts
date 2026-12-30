@@ -123,11 +123,11 @@ export function turfPatch(){
   for(let i=0;i<10;i++){
     const a=2.39996*i,r=.47*Math.sqrt((i+.4)/10),x=r*Math.cos(a),z=r*Math.sin(a)
     const turn=a*1.7+1.1*Math.sin(i*5.1),lean=.1+.24*Math.abs(Math.sin(i*3.3))
-    const w=.024+.009*Math.cos(i*4.1),h=.78+.34*Math.sin(i*7.9)
+    const w=.03+.01*Math.cos(i*4.1),h=.78+.34*Math.sin(i*7.9)
     const c=Math.cos(turn),s=Math.sin(turn)
     positions.push(x-w*s,0,z+w*c, x+w*s,0,z-w*c, x+lean*c,h,z+lean*s)
-    const tip=1.28+.3*Math.cos(i*2.3)
-    colors.push(.5,.52,.46, .5,.52,.46, tip,tip,tip*.94)
+    const tip=1.62+.34*Math.cos(i*2.3)
+    colors.push(.5,.54,.44, .5,.54,.44, tip,tip*1.02,tip*.9)
     indices.push(i*3,i*3+1,i*3+2)
   }
   return {positions,colors,indices}

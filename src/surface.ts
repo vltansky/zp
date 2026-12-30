@@ -35,7 +35,7 @@ import dirt from '../assets/dirt_road_diffuse.png'
 import pavers from '../assets/herringbone_diffuse.png'
 import {aerial} from './aerial.ts'
 import {aerialSampling} from './aerialSampling.ts'
-import {lawnTone,lawnDetail,lawnRelief,lawnRim} from './lawnShader.ts'
+import {lawnTone,lawnDetail,lawnRelief,lawnRim,soilDetail} from './lawnShader.ts'
 import waves from '../assets/water_normal.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {damp} from './wetness.ts'
@@ -518,7 +518,7 @@ ${pavingYears}
  }
  float lawn=1.-smoothstep(18.,26.,length(st-vec2(-3170.,-2391.)));
  ground=mix(ground,ground*vec3(1.42,1.74,1.04),lawn);
- float _fade=0.,_roughPatch=0.,_bandWear=0.,_spall=0.,_resurfaced=0.,_loose=0.,_cover=0.,_living=0.;
+ float _fade=0.,_roughPatch=0.,_bandWear=0.,_spall=0.,_resurfaced=0.,_loose=0.,_cover=0.,_living=0.,_turfRise=0.;
  vec3 _wear=vec3(0.),_exposed=vec3(0.),_leafDust=vec3(0.),_earth=vec3(0.);
  vec2 _laneUV=vec2(0.),_stoneUV=vec2(0.),_laneDx=vec2(0.),_laneDy=vec2(0.),_stoneDx=vec2(0.),_stoneDy=vec2(0.);
  vec2 _courtRelief=vec2(0.),_padRelief=vec2(0.);
@@ -551,8 +551,9 @@ ${pavingYears}
  ${lawnTone}
  if(uGroundB.y>.5){
    vec3 leafDust=_leafDust,earth=_earth;
-   ${lawnDetail}
-   _cover=cover;_living=living;
+   float loose=_loose;
+   ${lawnDetail+soilDetail}
+   _cover=cover;_living=living;_turfRise=turfRise;
  }
  if(uGroundB.z>.5){
    ${festivalPaving}
