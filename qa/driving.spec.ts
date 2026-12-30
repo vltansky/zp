@@ -394,6 +394,49 @@ test('a handbrake turn bites early at 60 km/h and settles on release',()=>{
   }
 })
 
+// Reference behaviour (GTA III-era source, carphysics2d): the handbrake locks
+// the rear wheels only. It slows the car far less than the pedal, and a locked
+// axle keeps swinging until the car has turned round.
+test('the handbrake slows a straight car far less than the pedal',()=>{
+  const stop=(throttle:number,brake:boolean)=>{
+    const p=track()
+    Object.assign(p,{sport:true,speed:60/3.6,gear:3})
+    let t=0
+    while(p.speed>.3&&t<8){p.tick(1/60,throttle,0,false,brake,false);t+=1/60}
+    return t
+  }
+  const ratio=stop(0,true)/stop(-1,false)
+  assert.ok(ratio>1.6&&ratio<3,`${ratio}`)
+})
+
+test('a held handbrake turns the car round without adding momentum',()=>{
+  for(const model of [0,1,2,3,4,5])for(const wet of [false,true])for(const kmh of [60,80,100])for(const hz of [60,144]){
+    const p=track()
+    Object.assign(p,{model,sport:true,speed:kmh/3.6,gear:3})
+    let before=p.speed
+    for(let i=0;i<6*hz;i++){
+      p.tick(1/hz,0,1,false,true,wet)
+      const now=Math.hypot(p.speed,p.side)
+      assert.ok(now<=before+1e-6,JSON.stringify({model,wet,kmh,hz,i,before,now}))
+      before=now
+    }
+    const turned=p.yaw*180/Math.PI
+    assert.ok(turned>135,JSON.stringify({model,wet,kmh,hz,turned}))
+  }
+})
+
+test('a short handbrake tap at speed gives a slide that settles by itself',()=>{
+  for(const model of [0,2])for(const kmh of [60,80,100]){
+    const p=track()
+    Object.assign(p,{model,sport:true,speed:kmh/3.6,gear:3})
+    for(let i=0;i<24;i++)p.tick(1/60,0,1,false,true,false)
+    const slide=Math.abs(angle(p))
+    assert.ok(slide>15&&slide<35,JSON.stringify({model,kmh,slide}))
+    for(let i=0;i<60;i++)p.tick(1/60,0,0,false,false,false)
+    assert.ok(Math.abs(angle(p))<1,JSON.stringify({model,kmh,left:angle(p)}))
+  }
+})
+
 // Reference behaviour (GTA V road cars): steering is limited to what the
 // tyres hold, so a bend never slides or marks the road by itself. Only the
 // handbrake breaks the rear away.

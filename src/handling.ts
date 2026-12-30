@@ -108,7 +108,7 @@ export class Handling{
     if(!brake&&!holding)this.slideDirection=0
     const counter=s*lateral>.015
     const sustain=this.sport?.14+.42*f:.65+.15*f
-    const drift=brake?clamp((speed-3)/7,0,1):holding?sustain:0
+    const drift=brake?clamp((speed-2)/4,0,1):holding?sustain:0
     const recovery=counter?(this.sport?16:10):6
     // Quicker breakaway on paved turns only. Keep straight stops, the
     // sustained slide target and the recovery rate unchanged.
@@ -157,7 +157,7 @@ export class Handling{
     // and full pressure on digital brakes.
     const pressure=1-pace*(1-Math.abs(f))*.78
     if(this.braking){
-      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13*pressure)*(bulk?.stop??1)*grip+drag))
+      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?5.5:13*pressure)*(bulk?.stop??1)*grip+drag))
       if(!this.speed&&stopping){
         this.shiftDirection=Math.sign(f)
         this.shiftDelay=.18
@@ -215,7 +215,7 @@ export class Handling{
       // tyre crossing the verge changes turn-in before the rear follows.
       const bias=shoulder?(shoulder.front-shoulder.rear)*.135*weather:0
       const axle=this.axles.step(dt,this.speed,this.side,this.steer,wheelbase,grip,
-        this.acceleration,pedal,this.slip,yawRate,bias)
+        this.acceleration,pedal,this.slip,yawRate,bias,brake?this.slip:0)
       yawRate+=(axle.yaw-yawRate)*blend
       lateralForce=axle.force
     }else this.axles.yaw=yawRate

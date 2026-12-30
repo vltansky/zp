@@ -602,10 +602,17 @@ export class Player extends Handling {
         this.yaw+=rotation
         // Let the lateral impulse slide out even when the nose has stopped.
         const struck=!!this.rollHit||!!this.collisionSpin||this.impactDelay>0&&(this.impact?.kind==='car'||this.impact?.kind==='bus')
-        const limit=Math.max(Math.abs(this.speed)*.68,struck?Math.abs(this.side):0)
+        const momentum=Math.hypot(this.speed,this.side)
+        const limit=Math.max(Math.abs(this.speed)*(.68+1.1*carry),struck?Math.abs(this.side):0)
         const legacy=(this.side-this.speed*rotation*(.16+.84*carry))*Math.exp(-dt*grip*(struck?6:13-11*carry))
         const dynamic=this.side+dt*lateralForce-this.speed*rotation
         this.side=clamp(legacy+(dynamic-legacy)*blend,-limit,limit)
+        // Turning only feeds side speed. Without this cap a held handbrake
+        // would gain momentum from the spin itself.
+        if(this.handbrake){
+          const keep=momentum/Math.hypot(this.speed,this.side)
+          if(keep<1){this.speed*=keep;this.side*=keep}
+        }
         if(this.drift&&this.speed)this.speed*=Math.exp(-dt*2.2*Math.min(1,this.drift(this.x,this.z)))
         advance(this,dt,grip,s)
         if(this.impactDelay>0)this.cancelSlide()
