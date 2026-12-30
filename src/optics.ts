@@ -44,7 +44,6 @@ const displayLook=`
 // Lamps are tiny and lose most of their light on the way down the pyramid, so
 // the night share is large. The square keeps a bright dusk sky from hazing.
 const haloShare=(darkness:number)=>.13+4.4*darkness**2
-const keptColor=new T.Color()
 // Three's material dither is half a step of an 8-bit screen. In the linear HDR
 // target the same half step is a fifth of a dark window's light: it drew dots
 // over cars and glass. Keep it only where a material writes to the screen.
@@ -76,9 +75,10 @@ const squareTaps=`
 // bilinear taps answers for the outer corner that it blends in.
 const contactShade=`
     uniform sampler2D linearDepth;
+    uniform bool useAo;
     ${squareTaps}
     vec4 filteredShade(vec3 p,vec3 normal){
-      if(-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
+      if(!useAo||-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
       float tolerance=max(.018,-p.z*.002);
       // Shade pixel n was measured at city pixel 2n, even when the canvas is larger.
       vec2 at=(st*size+.5)*.5,cell=floor(at),f=at-cell,last=aoSize-1.;
@@ -128,15 +128,6 @@ const contactShade=`
       return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
     }
 `
-// Occlusion lives in alpha, so an open sky is black with full alpha.
-function clearShade(renderer:T.WebGLRenderer){
-  const alpha=renderer.getClearAlpha()
-  renderer.getClearColor(keptColor)
-  renderer.setClearColor(0x000000,1)
-  renderer.clear(true,false,false)
-  renderer.setClearColor(keptColor,alpha)
-}
-
 // Reuse the scene depth. A small sample radius keeps window recesses and
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false,qa=false){
@@ -349,7 +340,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ...(supported?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{type:T.HalfFloatType}),
     depthBuffer:false
   })
-  const bloomScene=new T.Scene(),doBloom={value:false},halo=bloomPyramid(bloomTarget)
+  const bloomScene=new T.Scene(),doBloom={value:false},useAo={value:true},halo=bloomPyramid(bloomTarget)
   bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -378,7 +369,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   const plume={value:new T.Vector4(0,0,0,0)}
   const m=new T.ShaderMaterial({
-    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useAo,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -571,9 +562,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       ${displayLook}
     }`
   })))
-  // High-DPI Retina buffers (>=1.5x) and TAA already supersample edges, so skip
-  // 2x MSAA on the HalfFloat scene target there; keep 2x MSAA at 1x without TAA.
-  const sampleCount=(temporal:boolean)=>device.mobile||temporal||renderer.getPixelRatio()>=1.5?0:2
+  // High-DPI Retina buffers (>=1.5x), TAA, and reduced-quality mode skip 2x
+  // MSAA on the HalfFloat scene target; keep 2x MSAA at 1x without TAA.
+  const sampleCount=(temporal:boolean,reduced:boolean)=>device.mobile||temporal||reduced||renderer.getPixelRatio()>=1.5?0:2
   // Cache last applied target sizes so steady frames skip 10 redundant
   // WebGLRenderTarget.setSize calls; invalidated on MSAA switches and warm().
   let lastTargetW=0,lastTargetH=0,lastCurrentW=0,lastCurrentH=0
@@ -594,10 +585,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     target.samples=count
     lastTargetW=0;lastTargetH=0
   }
-  let unshaded=false
-  // Half-rate eye adaptation scheduler: accumulates dt across skipped steady frames
-  // so 3 metering/local-exposure passes run every 2nd frame with identical decay.
-  let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeSkip=false
+  // Half-rate eye adaptation scheduler (quarter-rate in reduced mode):
+  // accumulates dt across skipped frames so exposure decay stays identical.
+  let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeWait=0
   function resizePost(){
     const w=dims.x,h=dims.y,bloom=doBloom.value
     if(w===lastPostW&&h===lastPostH){
@@ -613,8 +603,6 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     if(!device.mobile){
       linearDepth?.setSize(aoSize.x,aoSize.y)
       shaftTarget?.setSize(Math.ceil(w*.25),Math.ceil(h*.25))
-      // A resize empties the target, and empty reads as full shade.
-      if(ao.width!==aoSize.x||ao.height!==aoSize.y)unshaded=false
       ao.setSize(aoSize.x,aoSize.y)
     }
     if(bloom){bloomTarget.setSize(Math.ceil(w*.25),Math.ceil(h*.25));halo.resize()}
@@ -665,7 +653,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,drawScreen);prepare?.();return}
+    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
     screen.release()
     if(render.internal)dims.copy(render.internal)
     else renderer.getDrawingBufferSize(dims)
@@ -675,7 +663,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
     aoSteps.value=quality>1?14:10
-    setSamples(sampleCount(active))
+    setSamples(sampleCount(active,!!frame?.reduced))
     resizeTarget(dims.x,dims.y)
     resizePost()
     const resolved=active?temporal.begin(dims,frame):null
@@ -684,19 +672,15 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       renderer.setRenderTarget(target);city(frame,drawScene)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
-      const needAo=!device.mobile&&!frame?.high
+      const needAo=!device.mobile&&!frame?.high&&!frame?.reduced
+      useAo.value=needAo
       const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
       if(linearDepth&&linearDepthScene&&(needAo||needShafts)){
         renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
       }
-      if(!device.mobile){
-        // Contact shade ends 92 m from the eye. Overhead the map stays open.
-        if(!frame?.high||!unshaded){
-          renderer.setRenderTarget(ao)
-          if(frame?.high)clearShade(renderer)
-          else renderer.render(ambient,ortho)
-        }
-        unshaded=!!frame?.high
+      if(needAo){
+        renderer.setRenderTarget(ao)
+        renderer.render(ambient,ortho)
       }
       if(shaftTarget&&shaftScene&&needShafts){
         renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)
@@ -708,10 +692,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       if(eye){
         const cut=frame?.cut??0,high=!!frame?.high
         eyeDt+=frame?.seconds??0
-        if(eyeCut!==cut||eyeHigh!==high||!eyeSkip){
+        if(eyeCut!==cut||eyeHigh!==high||eyeWait<=0){
           eye.render(renderer,ortho,eye.begin(cut,eyeDt,darkness,sun?.stops,high))
-          eyeCut=cut;eyeHigh=high;eyeDt=0;eyeSkip=true
-        }else eyeSkip=false
+          eyeCut=cut;eyeHigh=high;eyeDt=0;eyeWait=frame?.reduced?3:1
+        }else eyeWait--
       }
       plume.value.w=0
       if(!device.mobile&&quality>1&&!frame?.reduced&&exhaustHeat.w>0){

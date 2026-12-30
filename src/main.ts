@@ -1,4 +1,4 @@
-import {cityPass} from './sceneCull.ts'
+import {cityPass,partLimit} from './sceneCull.ts'
 import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
 import {carIndex,carNames} from './carChoice.ts'
@@ -224,7 +224,7 @@ async function start(){
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
   const failedGraphics=graphicsFailed()
-  const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1])
+  const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
   if(drive?.player.drive||flying){
@@ -807,7 +807,9 @@ async function start(){
   function startRevealWork(){
     revealed=true
     portals.reveal()
-    void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
+    const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
+    if(mobileFast)setTimeout(startDiscover,1500)
+    else startDiscover()
     if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
@@ -840,6 +842,8 @@ async function start(){
   const buildingEnds=bootStart+60_000
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
+  // Script time of the last drawn frame, in seconds.
+  let script=0,birdDt=0,birdSkip=false
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -861,8 +865,8 @@ async function start(){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
-    const active=!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
-    if(frames>=opens&&pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
+    const active=frames>=opens&&!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
+    if(pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
     const frameStart=performance.now()
     const elapsed=(now-last)/1000;last=now
     const rehearsal=frames<opens&&now<buildingEnds,incomplete=leftOut(renderer)
@@ -895,7 +899,7 @@ async function start(){
     budget.pace(pacer.locked)
     // Judge native pixels separately. Mixing their slower cadence into the
     // base window could cut effects and resize the canvas at the same stop.
-    const changed=budget.sample(elapsed,active&&!retina.native)
+    const changed=budget.sample(elapsed,active&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
     if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
@@ -946,7 +950,7 @@ async function start(){
     }else if(photo.active)district.update(cam.position.x,cam.position.z,photo.yaw,sky.quality)
     else{
       const travel=driving?p.yaw+(p.speed<-.15?Math.PI:0):p.trip?p.yaw:undefined
-      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,device.mobile?budget.reach:1,vessels.flying,driving)
+      district.update(p.x,p.z,p.yaw+(p.drive&&p.rear?Math.PI:p.view),sky.quality,travel,vessels.altitude,budget.relief.reach,vessels.flying,driving,budget.relief.ring)
       if(frames>2&&dt>0&&!ui.paused&&!document.hidden){
         const car=p.trip?.car
         district.prefetchTravel(p.x,p.z,car?car.u*car.speed:(p.x-x)/dt,car?car.v*car.speed:(p.z-z)/dt)
@@ -1016,10 +1020,10 @@ async function start(){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()
     }
-    telemetry?.frame(elapsed,!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
+    telemetry?.frame(elapsed,frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
       Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
-      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1])
+      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1],{script,steps:budget.steps})
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -1096,6 +1100,7 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
+    partLimit.value=photo.active||overlook?0:budget.relief.parts
     optic.motion.start()
     const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
     if(motion&&p.drive&&garageFleet.car.visible){
@@ -1106,13 +1111,21 @@ async function start(){
       }
     }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace,motion,device.mobile&&sky.reduced,streetBody,ui.paused?0:dt)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion,sky.reduced,streetBody,ui.paused?0:dt)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
     pedestrian?.passers.update(foot,cam)
     // Reference pictures are compared with photographs, so they stay without birds.
-    if(!referenceCapture)birds.frame(ui.paused?0:dt,cam,p,traffic.cars,foot.people,sky)
+    if(!referenceCapture){
+      const bdt=ui.paused?0:dt
+      if(budget.relief.parts>0&&birdSkip){birdDt+=bdt;birdSkip=false}
+      else{
+        birds.frame(bdt+birdDt,cam,p,traffic.cars,foot.people,sky)
+        birdDt=0
+        birdSkip=budget.relief.parts>0
+      }
+    }
     updatePorches(district.porches,cam.position,sky.light)
     const ambientDt=breeze&&!calm&&!photo.active?dt:0
     sun.cloudTime=(sun.cloudTime+ambientDt)%256
@@ -1171,7 +1184,9 @@ async function start(){
         ambient.intensity=power
       }
     }
-    if(active&&frames>=opens)pacer.record(performance.now()-frameStart,elapsed*1000)
+    const spent=performance.now()-frameStart
+    script=spent/1000
+    if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
       progress(94)
@@ -1229,6 +1244,7 @@ async function start(){
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
           startRevealWork()
+          budget.pause()
           last=performance.now()
           requestAnimationFrame(render)
         }).catch(failStartup)
@@ -1237,13 +1253,14 @@ async function start(){
       progress(100)
       menuReady();telemetry?.ready(startup.began)
       startRevealWork()
+      budget.pause()
     }
     requestAnimationFrame(frames<opens?firstFrame:render)
   }
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

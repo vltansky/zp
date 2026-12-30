@@ -223,16 +223,16 @@ export class District{
     this.airborne=up
     return up
   }
-  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false,driving=false){
+  update(x:number,z:number,yaw:number,quality:number,travel=yaw,altitude=0,reachScale=1,flying=false,driving=false,ring=1){
     const up=this.fly(x,z,travel,altitude,flying)
     if(!up)reachScale=streetReach(device.mobile,quality,reachScale)
-    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*(driving?10:4)),quality,Math.round(altitude/(up?16:32)),up,driving,Math.round(reachScale*100)].join(',')
+    const id=[Math.floor(x/stride),Math.floor(z/stride),Math.round(yaw*4),Math.round(travel*(driving?10:4)),quality,Math.round(altitude/(up?16:32)),up,driving,Math.round(reachScale*100),ring].join(',')
     if(this.last===id)return
     this.last=id
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying,ring))
     if(this.map&&!up)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){

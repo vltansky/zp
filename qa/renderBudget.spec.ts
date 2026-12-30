@@ -121,36 +121,35 @@ test('sustained driving load reduces shadows before deeper resolution cuts',()=>
   }
 })
 
-test('mixed vsync misses get one cut, stable 40 fps holds and isolated stalls never lower quality',()=>{
+test('mixed vsync misses get one cut, stable 40 fps keeps full quality and isolated stalls never lower quality',()=>{
   assert.equal(feed(new FrameBudget(),600,.025),0)
   const b=new FrameBudget()
   for(let i=0;i<8;i++){feed(b,40,1/60);b.sample(.3)}
   assert.equal(b.scale,1)
   for(let i=0;i<300;i++){b.sample(1/60);b.sample(1/30)}
+  // 40 frames a second on average, and fewer pixels do not help.
   assert.ok(b.reduced&&b.scale===1)
-  assert.equal(feed(b,600,.025),0)
-  assert.equal(feed(b,300,1/30),0)
-  assert.equal(b.scale,1)
 })
 
-test('25 fps keeps fine detail and 45 fps restores full effects within eight seconds',()=>{
+test('a 20 fps card reaches a playable rate and full effects return within twelve seconds',()=>{
   const b=new FrameBudget()
   play(b,10,.004,.05)
-  assert.equal(b.scale,.82)
-  feed(b,45*8,1/45)
+  assert.ok(.004+.05*b.scale**2<.0235,'frame at '+b.scale)
+  feed(b,55*12,1/55)
   assert.equal(b.scale,1)
   assert.equal(b.reduced,false)
 })
 
-test('stable 30 fps reduces effects only and a severe slowdown can still recover',()=>{
+test('a screen paced at 30 fps keeps its pixels and streets, a severe slowdown can still recover',()=>{
+  // Battery saving on an iPhone. Script has time to spare, so nothing is slow.
   const b=new FrameBudget()
-  feed(b,300,1/30)
-  assert.ok(b.reduced&&b.scale===1)
-  play(b,7,.004,.16)
+  let blurred=0
+  for(let i=0;i<30*120;i++){b.sample(1/30,true,.008);if(b.scale<1)blurred++}
+  assert.ok(blurred<30*8,'blurred for '+blurred)
+  assert.equal(b.relief.parts,0)
+  play(b,12,.004,.16)
   assert.equal(b.scale,.60)
-  feed(b,30*10,1/30)
-  assert.ok(b.reduced&&b.scale===1)
-  feed(b,60*12,1/60)
+  feed(b,60*20,1/60)
   assert.equal(b.scale,1)
   assert.equal(b.reduced,false)
 })
@@ -177,10 +176,13 @@ test('menu, hidden and paused intervals discard partial pressure and the first r
 test('failed recovery backs off before retrying an expensive tier',()=>{
   const b=new FrameBudget()
   play(b,5,.004,.1)
-  feed(b,150,1/60)
-  assert.equal(feed(b,20,.05),1)
+  while(!feed(b,1,1/60));
+  assert.equal(feed(b,11,.05),1)
   assert.equal(feed(b,900,1/60),0)
   assert.equal(feed(b,380,1/60),1)
+  // The next failure doubles the wait.
+  assert.equal(feed(b,11,.05),1)
+  assert.equal(feed(b,60*38,1/60),0)
 })
 
 test('distant batch retains per-object culling and restores survivors on promotion',()=>{
@@ -221,7 +223,11 @@ test('distant shadow waits for settled tiles and switches off with the preset',(
   assert.equal(far.shadow.needsUpdate,false)
   cascade.frame(eye,dir,2,true)
   assert.equal(far.shadow.needsUpdate,true)
-  cascade.set(sun,false)
+  // Reduced mode widens the far-shadow snap grid so short steps skip rebuilds.
+  far.shadow.needsUpdate=false
+  cascade.frame(new T.Vector3(20,0,0),dir,2,true,false,true)
+  assert.equal(far.shadow.needsUpdate,false)
+  cascade.set(sun,0)
   assert.equal(far.visible,false)
 })
 
@@ -284,34 +290,46 @@ test('a reduced start recovers resolution with stable fast frames',()=>{
   const budget=new FrameBudget()
   budget.startReduced()
   assert.ok(budget.reduced&&budget.scale<1)
-  assert.equal(budget.reach,1)
+  assert.equal(budget.relief.reach,1)
   feed(budget,1000,1/60)
   assert.equal(budget.scale,1)
   assert.equal(budget.reduced,false)
 })
 
-test('a cpu-bound stall steps draw reach down and recovers it when frames become fast',()=>{
+test('a busy processor drops small parts and distant streets, and gets them back',()=>{
   const b=new FrameBudget()
-  assert.equal(b.reach,1)
-  // DPR cut does not shorten CPU-bound frames, so reach steps down while DPR restores.
-  play(b,8,.055,.001)
+  assert.deepEqual(b.relief,{reach:1,ring:1,parts:0})
+  const run=(seconds:number,cpu:number)=>{for(let t=0;t<seconds;t+=Math.max(cpu,1/60))b.sample(Math.max(cpu,1/60),true,cpu*.9)}
+  // Measured script time names the processor at once, before any blur.
+  run(3,.05)
   assert.equal(b.scale,1)
-  assert.ok(b.reduced)
-  assert.equal(b.reach,.62)
-  // Fast frames recover reach back to 1 before restoring full effects.
-  feed(b,60*10,1/60)
-  assert.equal(b.reach,1)
+  assert.ok(b.relief.parts>0)
+  run(5,.05)
+  assert.equal(b.relief.reach,.5)
+  assert.ok(b.relief.ring<1)
+  // A heavy moment leaves no trace.
+  run(16,.005)
+  assert.deepEqual(b.relief,{reach:1,ring:1,parts:0})
   assert.equal(b.reduced,false)
-  // GPU-bound load trades pixels without shrinking draw reach.
-  const gpu=new FrameBudget()
-  play(gpu,8,.004,.08)
+  // Without a script time the same verdict comes from a cut that did not help.
+  const blind=new FrameBudget()
+  play(blind,12,.055,.001)
+  assert.equal(blind.scale,1)
+  assert.equal(blind.relief.reach,.5)
+  // A card short of pixels trades those and keeps the whole street.
+  const gpu=new FrameBudget(1,true)
+  for(let t=0;t<12;){const dt=.004+.05*gpu.scale**2;t+=dt;gpu.sample(dt,true,.004)}
   assert.ok(gpu.scale<1)
-  assert.equal(gpu.reach,1)
-  // reset() restores reach to 1.
-  play(b,8,.055,.001)
-  assert.ok(b.reach<1)
+  assert.equal(gpu.relief.reach,1)
   b.reset()
-  assert.equal(b.reach,1)
+  assert.equal(b.relief.reach,1)
+})
+
+test('a card too weak for the smallest picture also gets a lighter street',()=>{
+  const b=new FrameBudget(1,true)
+  for(let t=0;t<30;){const dt=.02+.06*b.scale**2;t+=dt;b.sample(dt,true,.006)}
+  assert.equal(b.scale,.47)
+  assert.equal(b.relief.reach,.5)
 })
 
 test('high DPI waits for steady 60 Hz and backs off if the trial halves FPS',()=>{

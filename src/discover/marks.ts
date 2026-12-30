@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {arrivalSpot} from '../arrivalSpot.ts'
 import {shape} from '../controlIcons.ts'
+import {device} from '../deviceProfile.ts'
 import {canvas} from '../games/kit.ts'
 import type {World} from '../geography.ts'
 import type {Point} from '../types.ts'
@@ -67,7 +68,9 @@ export function storyMarks<P extends Marked>(scene:T.Scene,world:World,camera:T.
     return s
   }
   function write(place:P){
-    const map=canvas(640,140,g=>{
+    const s=Math.min(1,device.textureSize/640)
+    const map=canvas(Math.round(640*s),Math.round(140*s),g=>{
+      g.scale(s,s)
       g.font='600 46px Inter,Arial,sans-serif'
       const width=Math.min(620,Math.max(g.measureText(place.title).width,260)+56)
       g.fillStyle='#152321e6';g.beginPath();g.roundRect(320-width/2,4,width,132,26);g.fill()
