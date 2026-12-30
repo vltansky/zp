@@ -18,6 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Check Wix's inline credential route
+        run: |
+          origin=https://www.vltansky.com
+          response=$(curl --silent --show-error --max-time 20 \
+            --output "$RUNNER_TEMP/wix-credential-route.json" --write-out '%{http_code}' \
+            -H "Origin: $origin" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            -d '{"returnToUrl":"/zp/?account=connected"}' "$origin/api/auth/login")
+          test "$response" = 400
+          jq -e '.error == "INVALID_REQUEST"' "$RUNNER_TEMP/wix-credential-route.json"
       - name: Follow the production sign-in redirect to Wix
         run: |
           origin=https://www.vltansky.com
