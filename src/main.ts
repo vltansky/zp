@@ -371,13 +371,19 @@ async function start(){
       district.load(Infinity,true)
     }
     player.place(p)
-    player.protection.spawn()
+    player.protection.stop(performance.now())
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     session?.jump()
     pedestrian?.resetHeading(player.yaw)
     reference=!!view
     if(!prepared){cam.fov=view?.fov??62;cam.updateProjectionMatrix()}
+  }
+  // Only arrivals in free play get protection. A mission also positions
+  // its driver with jump(), but needs active traffic from the first frame.
+  function spawn(place:Place,pose?:View,prepared=false){
+    jump(place,pose,prepared)
+    player.protection.spawn()
   }
   // Load the arrival cell only after the static and streamed collision queries are live.
   // Gallery links refer to reviewed, walkable poses. Only use a known id
@@ -570,7 +576,7 @@ async function start(){
     }else if(!moving.drive){
       jump(boot,view)
     }else if(!player.recover()){
-      jump(boot,view);player.toggle('opening')
+      spawn(boot,view);player.toggle('opening')
     }
     const floor=world.ground(player.x,player.z,player.y,player.drive)
     player.y=player.drive?floor:Math.max(floor,player.y)
@@ -582,7 +588,7 @@ async function start(){
   }else{
     jump(boot,view)
     if(!walk&&!view&&opening){
-      player.toggle('opening')
+      if(player.toggle('opening'))player.protection.spawn()
       if(directStart){
         progress(90)
         await district.warmStart(player,sky.quality)
@@ -622,7 +628,7 @@ async function start(){
     const {x:px,z:pz,yaw:angle}=spot
     arrivalShot.stop()
     player.y=probe.y
-    jump({id:'map',name:place?.name??'',current:'',note:'',p:[px,pz],
+    spawn({id:'map',name:place?.name??'',current:'',note:'',p:[px,pz],
       target:[px+Math.sin(angle),pz-Math.cos(angle)]},undefined,true)
     player.drive=driving
     player.rear=false
@@ -638,7 +644,7 @@ async function start(){
     }
     return {x:player.x,y:player.y,z:player.z}
   }
-  const ui:Controls=new Controls(player,sky,jump,resize,arrival,carNames(garageFleet.choices.map(c=>c.name)),cam,traffic,{landing,teleport},district.prefetch)
+  const ui:Controls=new Controls(player,sky,spawn,resize,arrival,carNames(garageFleet.choices.map(c=>c.name)),cam,traffic,{landing,teleport},district.prefetch)
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
