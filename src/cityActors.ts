@@ -7,7 +7,8 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {aboard,code,type Rider} from './sharedRide.ts'
 import type {PeerCraft} from './craft.ts'
 import {fillSeats} from './driverSeat.ts'
-import {peerLamps,peerWheels} from './peerCars.ts'
+import type {Surface} from './vehiclePose.ts'
+import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
@@ -74,6 +75,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
   const group=new T.Group()
+  let road:Surface=(_x,_z,y)=>y,contact:ReturnType<typeof peerContact>|undefined
   let lights:ReturnType<typeof peerLamps>|undefined
   scene.add(group)
   function removeLabel(name:string){
@@ -171,6 +173,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     vessels.length=0
     swimmers.length=0
     lights?.reset()
+    contact?.reset()
     for(const [name,a] of actors){
       if(a.spark){a.spark.restore();a.spark.wand.visible=false}
       if(a.hat)a.hat.visible=false
@@ -233,14 +236,20 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
         a.wheels!(metres,dt,p,a.motion)
-        lights??=peerLamps(scene)
-        lights.add(a.position,a.yaw,p.model,p.braking??now<(a.brakeUntil??0))
         fillSeats(model,inside)
       }
       if(!model.parent)group.add(model)
       model.visible=true
       model.position.copy(a.position)
       model.rotation.set(0,(p.model<0?Math.PI:0)-a.yaw,0)
+      if(p.model>=0){
+        if(cam.position.distanceToSquared(a.position)<60*60){
+          contact??=peerContact(scene)
+          contact.add(model,a.position,a.yaw,p.model,road,!!a.unfade)
+        }
+        lights??=peerLamps(scene)
+        lights.add(model,p.model,p.braking??now<(a.brakeUntil??0))
+      }
       if(p.carousel&&a.person){
         const s=p.carousel
         if(a.drink?.seat)a.drink.stand()
@@ -288,6 +297,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }
       label(name,a.position,tall(p),lines.get(name))
     }
+    contact?.flush()
     lights?.flush()
     if(!riding)return
     // Passengers have no place of their own: their names go with the vehicle.
@@ -312,6 +322,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,pace,swimmers,
+    setRoad(surface:Surface){road=surface},
     stale(name:string,now:number){
       const actor=actors.get(name)
       return actor&&staleCar(now,actor.motion.at)
@@ -319,6 +330,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     round(name:string){actors.get(name)?.drink?.round()},
     vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
     lights?.reset()
+    contact?.reset()
     for(const key of actors.keys())leave(key)
     vessels.length=0
     for(const tag of labels.values())tag.remove()

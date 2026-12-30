@@ -303,3 +303,19 @@ test('all six cars roll both axles, steer only the front, stop and reverse',asyn
     assert.ok(car.children.every(w=>Math.abs(w.rotation.x)<1e-8))
   }
 })
+
+test('remote cars follow both road slopes without snapping to a different deck',async()=>{
+  const {Group,Vector3}=await import('three')
+  const {WheelSupport}=await import('../src/vehiclePose.ts')
+  const {groundPeer}=await import('../src/peerCars.ts')
+  const floor=new WheelSupport(),body=new Group(),point=new Vector3(0,5,0)
+  for(let model=0;model<6;model++){
+    groundPeer(floor,body,point,0,model,(x,z)=>5+.03*x-.1*z)
+    assert.ok(Math.abs(body.rotation.x-Math.atan(.1))<1e-6)
+    assert.ok(Math.abs(body.rotation.z-.03)<.001)
+    assert.equal(point.y,5)
+    groundPeer(floor,body,point,1,model,()=>20)
+    assert.equal(body.position.y,5)
+    assert.equal(body.rotation.y,-1)
+  }
+})

@@ -74,6 +74,7 @@ await withBrowser(async browser=>{
     await from.evaluate(x=>{player.x=x;session.jump();tick()},x)
     await to.waitForFunction(x=>{tick();return session.group.children[0]?.position.x===x},x,{timeout:3000})
   }
+  assert.equal(await b.evaluate(()=>session.group.parent.getObjectByName('Peer tyre contact')?.count),5)
   await move(a,b,2)
   await move(b,a,-2)
   await a.evaluate(()=>{Object.assign(player,{z:-1,steer:.25,braking:true});tick()})
@@ -103,6 +104,7 @@ await withBrowser(async browser=>{
   await say(b,a,'Вітаю!')
   await b.locator('#connection').click()
   await count(a,0)
+  assert.equal(await a.evaluate(()=>session.group.parent.getObjectByName('Peer tyre contact').visible),false)
   const c=await tab('/zp/index.html')
   assert.equal(await c.locator('#speak').isVisible(),false)
   await c.close()

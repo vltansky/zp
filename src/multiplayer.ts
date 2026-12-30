@@ -48,6 +48,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
+  if(ui.player.world)actors.setRoad((x,z,y)=>ui.player.world.ground(x,z,y,true))
   const carousels=new Carousels()
   ui.spinCarousel=name=>carousels.push(name)
   // Never replace the protocol ID used for ownership, muting or seat codes.

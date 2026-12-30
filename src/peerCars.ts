@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {nightPower} from './lampGlow.ts'
 import {lampSlots,trafficLamps} from './trafficLamps.ts'
-import {playerFleet,tracks} from './vehiclePose.ts'
+import {contact,contactStrength} from './contact.ts'
+import {markLift,playerFleet,tracks,WheelSupport,type Surface} from './vehiclePose.ts'
 import {spinSpeed} from './wheelBlur.ts'
 import type {Motion} from './sampleMotion.ts'
 import type {Pose} from './cityWire.ts'
@@ -16,13 +17,13 @@ export function peerLamps(scene:T.Scene){
     scene.add(mesh)
     return mesh
   },(batch,m,color)=>{batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)})
-  const pose=new T.Matrix4()
+  const pose=new T.Matrix4(),axis=new T.Matrix4().makeRotationY(Math.PI/2)
   return {
     reset(){mesh.visible=false;mesh.count=0;mesh.boundingSphere!.makeEmpty()},
-    add(position:T.Vector3,yaw:number,model:number,braking:boolean){
+    add(body:T.Object3D,model:number,braking:boolean){
       if(mesh.count+lampSlots>mesh.instanceMatrix.count)return
-      mesh.boundingSphere!.expandByPoint(position)
-      lamps(pose.makeRotationY(Math.PI/2-yaw).setPosition(position),playerFleet[model],nightPower.value,braking,0,false)
+      mesh.boundingSphere!.expandByPoint(body.position)
+      lamps(pose.makeRotationFromQuaternion(body.quaternion).multiply(axis).setPosition(body.position),playerFleet[model],nightPower.value,braking,0,false)
     },
     flush(){
       mesh.visible=mesh.count>0
@@ -62,6 +63,63 @@ export function peerWheels(car:T.Object3D,model:number){
       // The classic's source pivots are Z-up, the other five are Y-up.
       if(classic)wheel.rotation.set(roll,0,turn,'ZXY')
       else wheel.rotation.set(-roll,turn,0,'ZYX')
+    }
+  }
+}
+
+// Ground only the visual clone. The network position must remain independent
+// of the local road so curves and bridge transitions do not feed back into motion.
+export function groundPeer(floor:WheelSupport,body:T.Object3D,point:T.Vector3,yaw:number,model:number,road:Surface){
+  floor.fit(road,point.x,point.y,point.z,Math.sin(yaw),-Math.cos(yaw),playerFleet[model])
+  const limit=Math.atan(.21)
+  body.position.copy(point)
+  if(Math.abs(floor.height-point.y)>.21||Math.abs(floor.pitch)>limit||Math.abs(floor.bank)>limit){
+    body.rotation.set(0,-yaw,0)
+    return false
+  }
+  body.position.y=floor.height
+  body.rotation.set(floor.pitch,-yaw,floor.bank,'YXZ')
+  return true
+}
+
+// Use the traffic contact material and a single draw across all 100 seats.
+// Each car uses one soft patch and four tyre cores at the actual axle heights.
+export function peerContact(scene:T.Scene){
+  const batch=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),contact(true),500)
+  batch.name='Peer tyre contact'
+  batch.count=0
+  batch.boundingSphere=new T.Sphere()
+  scene.add(batch)
+  const sides=[-1,1] as const
+  const pose=new T.Matrix4(),stamp=new T.Matrix4(),alpha=new T.Color(),floor=new WheelSupport()
+  const mark=(side:number,axle:number,width:number,length:number,h:number,strength:number)=>{
+    stamp.makeScale(width,1,length).setPosition(side,0,-axle).premultiply(pose)
+    stamp.elements[13]=h
+    batch.setMatrixAt(batch.count,stamp)
+    batch.setColorAt(batch.count++,alpha.setScalar(strength))
+  }
+  return {
+    reset(){batch.visible=false;batch.count=0;batch.boundingSphere!.makeEmpty()},
+    add(body:T.Object3D,point:T.Vector3,yaw:number,model:number,road:Surface,ghost:boolean){
+      if(!groundPeer(floor,body,point,yaw,model,road)||batch.count+5>batch.instanceMatrix.count)return
+      const [front,rear,half]=tracks[playerFleet[model]],opacity=ghost?.45:1
+      batch.boundingSphere!.expandByPoint(body.position)
+      pose.makeRotationFromQuaternion(body.quaternion).setPosition(body.position)
+      mark(0,0,half*2+.7,front+rear+2.6,floor.height+markLift,contactStrength(nightPower.value)*opacity)
+      for(const side of sides){
+        mark(side*half,front,.38,.66,floor.contact(front,side),opacity)
+        mark(side*half,-rear,.38,.66,floor.contact(-rear,side),opacity)
+      }
+    },
+    flush(){
+      batch.visible=batch.count>0
+      if(!batch.visible)return
+      batch.boundingSphere!.radius+=3
+      for(const attr of [batch.instanceMatrix,batch.instanceColor!]){
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0,batch.count*attr.itemSize)
+        attr.needsUpdate=true
+      }
     }
   }
 }
