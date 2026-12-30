@@ -177,3 +177,17 @@ test('only phones reporting at most 2 GB start with recovery allocations before 
   assert.equal(deviceBudget(true,false,undefined),deviceBudget(true))
   assert.equal(deviceBudget(false,false,2),deviceBudget(false))
 })
+
+test('medium and high keep the presentation surface while the city scales down and recovers',async()=>{
+  const {presentationRatio}=await import('../src/frameBudget.ts')
+  const desktop=deviceBudget(false)
+  for(const quality of [1,2])for(const dpr of [1,2]){
+    const full=pixelRatio(desktop,dpr,quality,960,540)
+    for(const scale of [1,.92,.82,.70,.60,1]){
+      const city=pixelRatio(desktop,dpr,quality,960,540,scale)
+      assert.equal(presentationRatio(city,full,true),full)
+      assert.equal(presentationRatio(city,full,false),city,'direct rendering must still shed pixels')
+    }
+  }
+  assert.equal(presentationRatio(1.6,1.13,true),1.6,'preserve earned sharpness')
+})

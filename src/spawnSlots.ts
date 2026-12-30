@@ -44,6 +44,9 @@ export function occupied(slot:Spot,others:Body[]){
 }
 
 // The first free bay. When every bay is taken, the origin keeps the player on the road.
-export function spawnSlot(slots:Spot[],others:Body[]){
+export function spawnSlot(slots:Spot[],others:Body[],parked?:Spot){
+  // An earlier guest leaving frees a bay for a newcomer. Moving an observer
+  // into that gap would teleport their camera as the other car accelerates.
+  if(parked&&!occupied(parked,others))return parked
   return slots.find(s=>!occupied(s,others))??slots[0]
 }

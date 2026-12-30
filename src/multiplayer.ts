@@ -162,7 +162,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const mine=serial(self),p=ui.player
     // Only earlier guests hold a bay, so two simultaneous arrivals never both yield.
     const others=[...bodies].filter(([name])=>serial(name)<mine).map(([,body])=>body)
-    const slot=spawnSlot(spawnSlots(p,origin),others)
+    const slot=spawnSlot(spawnSlots(p,origin),others,parked)
     if(slot.x===parked!.x&&slot.z===parked!.z)return
     p.x=slot.x;p.z=slot.z;p.y=p.world.ground(slot.x,slot.z,p.y,true)
     parked=slot

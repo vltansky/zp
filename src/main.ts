@@ -35,7 +35,7 @@ import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
-import {FrameBudget,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
+import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -243,6 +243,7 @@ async function start(){
   watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')
   const retinaEnabled=!params.has('qa')&&!device.mobile&&!failedGraphics
   const ratio=(native=retina.native)=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale),native)
   // After the menu, a jump or another preset almost every mesh needs a new
@@ -267,16 +268,13 @@ async function start(){
     // Resizing clears the shared screen. Do it in the same callback
     // as the first city draw, after the opening animation has stopped.
     if(streetOwnsSize)return
-    if(device.mobile||sky.quality===2){
-      // Changing the canvas size stalls Chrome while it replaces the swap
-      // chain. Keep presentation native and resize only the city buffers.
-      const output=adaptive?ratio(true):shownRatio
-      if(renderer.getPixelRatio()!==output||canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output))
-        renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
-      return
-    }
-    renderer.setPixelRatio(shownRatio)
-    renderer.setSize(innerWidth,innerHeight,false)
+    // The swap chain can block the entire driving frame for seconds. Only the
+    // offscreen targets follow load. Low and fallback draw directly to the screen.
+    const native=retinaEnabled&&sky.quality===2&&devicePixelRatio>device.ratios[2]
+    const base=pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,1,native)
+    const output=presentationRatio(shownRatio,base,sky.quality>0&&hdr)
+    if(renderer.getPixelRatio()!==output||canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output))
+      renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
   }
   resize();window.addEventListener('resize',resize)
   progress(72)
@@ -516,8 +514,8 @@ async function start(){
     sun.air=scene.fog instanceof T.FogExp2?sky.light*scene.fog.density*sky.clearAir:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
-    wireRows.value=adaptive?internal.y:canvas.height
-    optic.internal=adaptive?internal:undefined
+    wireRows.value=internal.y
+    optic.internal=internal
     optic(sky.quality,1-sky.light,!sky.reduced&&wetRoads(),sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined

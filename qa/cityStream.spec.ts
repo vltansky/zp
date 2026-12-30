@@ -65,3 +65,20 @@ test('stream budget sustains 20 Hz at 100 ms RTT and bounds the backlog during a
   assert.ok(frames.filter(t=>t>=20000).length>=200)
   for(const t of frames)assert.ok(frames.filter(u=>u>t-10000&&u<=t).length<=320)
 })
+
+test('nearby drivers keep unevenly spaced samples while the distant map stays at two seconds',()=>{
+  const room=new City(null,{CHAT:'on'}),source={},near:number[]=[],far:number[]=[]
+  room.peers.set(source,{name:'a',stream:true,seq:0,npc:0,moves:[],crowds:[],frames:[],last:Date.now()})
+  for(const [x,out] of [[1,near],[900,far]] as const){
+    room.peers.set({send:(raw:string)=>out.push(JSON.parse(raw).list[0].seq)},{pose:{...pose,x},last:Date.now()})
+  }
+  // A 20 Hz driver crossing frame boundaries can send twice within 50 ms.
+  const input=[5,38,104,138,204,238]
+  for(let ms=1;ms<=2000;ms++){
+    if(input.includes(ms))room.receive(source,packet(input.indexOf(ms)+1))
+    if(ms%City.tick===0)room.flush()
+    if(ms<2000)assert.equal(far.length,0)
+  }
+  assert.deepEqual(near,[1,2,3,4,5,6])
+  assert.deepEqual(far,[6])
+})

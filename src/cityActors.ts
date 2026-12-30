@@ -171,8 +171,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.drink?.stand()
         continue
       }
-      const p=a.pose,blend=p.model>=0?carBlend(a.motion,dt):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16)),ahead=predict(a.motion,p,now)
-      const distance=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)*blend
+      const p=a.pose,ahead=predict(a.motion,p,now,p.model>=0)
+      const gap=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)
+      const blend=p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
+      const distance=gap*blend
       const oldX=a.position.x,oldZ=a.position.z
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
       a.yaw+=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend

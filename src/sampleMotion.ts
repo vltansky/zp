@@ -25,12 +25,26 @@ export function track(m:Motion,from:Sample,to:Sample,now:number,longest=1.5){
 }
 // Timed car samples retain their phase through relay bursts. Untimed peers
 // still need the longer filter to absorb arrival jitter.
-export const carBlend=(m:Motion,dt:number)=>1-Math.exp(-dt*(m.sampleAt!==undefined&&m.gap<=.12?28:16))
+export function carBlend(m:Motion,dt:number,distance=0){
+  const blend=1-Math.exp(-dt*(m.sampleAt!==undefined&&m.gap<=.12?28:16))
+  // A burst may contain metres of corrections. Spend them over several
+  // frames at road speed plus a bounded catch-up allowance.
+  if(m.sampleAt===undefined||distance<.1)return blend
+  const speed=Math.hypot(m.vx,m.vz)
+  return Math.min(blend,(speed+Math.min(14,3+distance*2))*dt/distance)
+}
 
-export function predict(m:Motion,p:Sample,now:number){
+export function predict(m:Motion,p:Sample,now:number,car=false){
   // Cover one missing 20 Hz tick without exceeding the former 100 ms lead.
   // Untimed NPCs, older clients and distant aircraft keep a single sample gap.
   const limit=m.sampleAt===undefined?m.gap:Math.max(m.gap,Math.min(.1,m.gap*2))
-  const lead=Math.min(Math.max((now-(m.sampleAt??m.at))/1000,0),limit)
+  const age=Math.max((now-(m.sampleAt??m.at))/1000,0)
+  let lead=Math.min(age,limit)
+  if(car&&m.sampleAt!==undefined){
+    // Keep coasting through two missing ticks, then taper velocity to zero
+    // by 240 ms. Never project a full sparse interval into an intersection.
+    const tail=Math.min(.14,Math.max(0,age-.1))
+    lead=Math.min(age,.1)+tail*(1-tail/.28)
+  }
   return {x:p.x+m.vx*lead,y:p.y+m.vy*lead,z:p.z+m.vz*lead,yaw:p.yaw+m.spin*lead}
 }

@@ -19,17 +19,21 @@ export default {
 // One room for the whole city. Each socket gets one pose batch per tick with
 // only the players near it, so outbound traffic grows with local density, not
 // with the square of the roster.
-const seats=100,tick=50
+const seats=100
+// A 20 Hz car can cross a frame boundary and send twice within 50 ms.
+// Half-period batches keep both samples without increasing the send budget.
+const poseTick=25
 // Near players arrive every tick. Farther ones refresh every 2 s so a player
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
-const near=300,farTicks=2000/tick,crowdReach=260
+const near=300,farTicks=2000/poseTick,crowdReach=260
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. A worker restart reconnects everyone with new identities.
 const legacy=new Set(['lamp','tree','sign','bench','board','hedge','bin','fence'])
 const supports=(p,hit)=>p.damage===2||p.damage===1&&legacy.has(hit.kind)
 export class City {
+  static get tick(){return poseTick}
   peers=new Map()
   joins=new Map()
   damage=new Map()
@@ -71,7 +75,7 @@ export class City {
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
-      this.timer??=setInterval(()=>this.flush(),tick)
+      this.timer??=setInterval(()=>this.flush(),City.tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
       socket.addEventListener('close',()=>this.drop(socket,dropReason.socket_close))
       socket.addEventListener('error',()=>this.drop(socket,dropReason.socket_error))
