@@ -16,7 +16,7 @@ import {roadsideLights} from './tramSupports.ts'
 import type {Blocker} from './streetBatch.ts'
 import type {Point} from './types.ts'
 import {pavement,walkWidth,onPaving,crossingCut,sidewalkBands} from './pavement.ts'
-import {size,distance,inArea,inside as inPolygon,isDrive,isRail,nearest,type Edge,type Cell,type World} from './geography.ts'
+import {size,distance,inArea,inside as inPolygon,isDrive,isRail,nearest,within,type Edge,type Cell,type World} from './geography.ts'
 import {lowCover} from './lowCover.ts'
 import {yardEdges,type Strip} from './yardWalk.ts'
 
@@ -55,14 +55,25 @@ function clipped(w:World,c:Cell){
   // the same exclusions before assigning each stone to its midpoint.
   const exclude=(page:Cell)=>{
     const {onPlatform,exits,shops}=streetLimits(page,w),{walks,margins}=pavement(w,page)
-    return (x:number,z:number)=>onPlatform(x,z)||onPaving(exits,x,z)||onShopPlot(shops,x,z)||paved(x,z)||
-      frontCourt(x,z)||forecourt(x,z)||onPaving(walks,x,z)||onPaving(margins,x,z)||
-      page.crossings.some(cross=>inCrossing(cross,x,z,1.6))
+    return (x:number,z:number)=>{
+      if(onPlatform(x,z)||onPaving(exits,x,z)||onShopPlot(shops,x,z)||paved(x,z)||
+        frontCourt(x,z)||forecourt(x,z)||onPaving(walks,x,z)||onPaving(margins,x,z))return true
+      const crossings=page.crossings
+      for(let i=0;i<crossings.length;i++)if(inCrossing(crossings[i],x,z,1.6))return true
+      return false
+    }
   }
   const local=exclude(c)
+  let otherCache:Map<Cell,(x:number,z:number)=>boolean>|undefined
   const result=yardEdges(w,c,(x,z)=>{
     const owner=w.near(x,z)
-    return (owner===c?local:exclude(owner))(x,z)
+    if(owner===c)return local(x,z)
+    let fn=otherCache?.get(owner)
+    if(!fn){
+      if(!otherCache)otherCache=new Map()
+      otherCache.set(owner,fn=exclude(owner))
+    }
+    return fn(x,z)
   })
   const inside=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   // The low edge belongs to the planted side of the avenue. Leave breaks
@@ -72,10 +83,19 @@ function clipped(w:World,c:Cell){
     if(!inside((a[0]+b[0])/2,(a[1]+b[1])/2))continue
     const stones=vergeStones(a,b,(x,z)=>{
       if(onWalk(x,z)||onPlatform(x,z)||paved(x,z)||frontCourt(x,z)||forecourt(x,z))return true
-      if(c.crossings.some(cross=>inCrossing(cross,x,z,1.6)))return true
-      if(c.edges.some(e=>e.r!==road&&!e.r.bridge&&distance(nearest(x,z,e.a,e.b),[x,z])<
-        (isDrive(e.r)?e.r.w/2+.74:walkWidth(e.r,false)/2+.24)))return true
-      return c.areas.some(o=>['parking','pedestrian','water'].includes(o.type)&&inArea(x,z,o))
+      const crossings=c.crossings
+      for(let i=0;i<crossings.length;i++)if(inCrossing(crossings[i],x,z,1.6))return true
+      const edges=c.edges
+      for(let i=0;i<edges.length;i++){
+        const e=edges[i]
+        if(e.r!==road&&!e.r.bridge&&within(x,z,e.a,e.b,isDrive(e.r)?e.r.w/2+.74:walkWidth(e.r,false)/2+.24))return true
+      }
+      const areas=c.areas
+      for(let i=0;i<areas.length;i++){
+        const o=areas[i]
+        if((o.type==='parking'||o.type==='pedestrian'||o.type==='water')&&inArea(x,z,o))return true
+      }
+      return false
     })
     if(stones.length)result.push({yaw:-Math.atan2(b[1]-a[1],b[0]-a[0]),stones})
   }

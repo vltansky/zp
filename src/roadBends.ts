@@ -36,12 +36,27 @@ export function roundArterials(roads:Road[],city:Pick<City,'items'|'signals'>){
   // Only count vertices belonging to a candidate way. Shared coordinates
   // also include rail crossings, footways and self-intersections.
   // Centimetre grid, with room for over 40 km on the second axis.
-  const keyOf=([x,z]:Point)=>Math.round(x*100)*4194304+Math.round(z*100)
+  const keyOf=(p:Point)=>Math.round(p[0]*100)*4194304+Math.round(p[1]*100)
   const uses=new Map<number,number>()
-  for(const r of roads)if(arterial(r))for(const p of r.p)uses.set(keyOf(p),0)
-  for(const r of roads)for(const p of r.p){
-    const key=keyOf(p),n=uses.get(key)
-    if(n!==undefined)uses.set(key,n+1)
+  let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
+  for(let i=0;i<roads.length;i++){
+    const r=roads[i]
+    if(!arterial(r))continue
+    const pts=r.p
+    for(let j=0;j<pts.length;j++){
+      const p=pts[j],x=p[0],z=p[1]
+      if(x<minX)minX=x;if(z<minZ)minZ=z;if(x>maxX)maxX=x;if(z>maxZ)maxZ=z
+      uses.set(keyOf(p),0)
+    }
+  }
+  for(let i=0;i<roads.length;i++){
+    const pts=roads[i].p
+    for(let j=0;j<pts.length;j++){
+      const p=pts[j],x=p[0],z=p[1]
+      if(x<minX||x>maxX||z<minZ||z>maxZ)continue
+      const key=keyOf(p),n=uses.get(key)
+      if(n!==undefined)uses.set(key,n+1)
+    }
   }
   // Index controls in 32 m strips. Each bend only needs to look at
   // crossings, signals and bus stops inside its own short approach.

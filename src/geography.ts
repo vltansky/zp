@@ -194,8 +194,10 @@ export function inArea(x:number,z:number,a:Area) {
   if(holes)for(let i=0;i<holes.length;i++)if(inside(x,z,holes[i]))return false
   return true
 }
-const pathTypes=new Set(['footway','pedestrian','path','cycleway','steps','track','bridleway'])
-const isPath=(r:Road)=>pathTypes.has(r.type)
+const isPath=(r:Road)=>{
+  const t=r.type
+  return t==='footway'||t==='pedestrian'||t==='path'||t==='cycleway'||t==='steps'||t==='track'||t==='bridleway'
+}
 export const isRail=(r:Road)=>r.type==='tram'||r.type==='rail'
 export const isDrive=(r:Road)=>!isRail(r)&&!isPath(r)
 function bounds(ps:Point[]) {
@@ -204,15 +206,28 @@ function bounds(ps:Point[]) {
   return [l,t,r,b]
 }
 export interface Edge {wires?:WireSpan[];a:Point;b:Point;r:Road;start:number;len:number;total:number}
-export type Cell={lots?:string;railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rockShelves?:Point[][];rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number}
+interface WallIndex {count:number;epoch:number;boxes:Float64Array;verts:Float64Array;offsets:Int32Array;special:Uint8Array|null}
+interface SortedEdges {count:number;bridges:Edge[];drives:Edge[]}
+// Private symbols keep Cell's enumerable shape identical for fingerprint/JSON
+// checks while avoiding WeakMap hash lookups on every wall/ground query.
+const wallIndexSym=Symbol('wallIndex')
+const fenceBoxesSym=Symbol('fenceBoxes')
+const sortedEdgesSym=Symbol('sortedEdges')
+export type Cell={lots?:string;railEdges?:Edge[];guardEdges?:Edge[];pavedLots?:Area[];outerCrowns?:string;outerEdges?:Edge[];stone?:Uint8Array;rockShelves?:Point[][];rocks?:Boulder[];boulders?:Boulder[];piers?:Pier[];decks?:Pier[];beach?:BeachSite[];bulbs?:Point[];tramTies?:TramTie[];treeRows?:TreeRow[];low?:LowCover[];gardens?:GardenPatch[];casters:Building[];water:ReturnType<typeof shoreline>[];walks:Door[];parked:ParkedCar[];crossings:Crossing[];crowns?:string;woodland?:string;details:MapDetail[];covers:MapDetail[];solids:MapDetail[];buildings:Building[];walls:Building[];roads:Road[];edges:Edge[];areas:Area[];items:Item[];i:number;j:number;[wallIndexSym]?:WallIndex;[fenceBoxesSym]?:Float64Array;[sortedEdgesSym]?:SortedEdges}
 // Few of a cell's edges are bridges, and movement asks about those at every
 // step. Sort a list out once and again only after it has grown.
-const sorted=new WeakMap<Edge[],{count:number;bridges:Edge[];drives:Edge[]}>()
-function sortEdges(edges:Edge[]){
-  let kinds=sorted.get(edges)
+function sortEdges(cell:Cell){
+  const edges=cell.edges
+  let kinds=cell[sortedEdgesSym]
   if(!kinds||kinds.count!==edges.length){
-    kinds={count:edges.length,bridges:edges.filter(e=>e.r.bridge),drives:edges.filter(e=>isDrive(e.r))}
-    sorted.set(edges,kinds)
+    const bridges:Edge[]=[],drives:Edge[]=[]
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
+      if(e.r.bridge)bridges.push(e)
+      if(isDrive(e.r))drives.push(e)
+    }
+    kinds={count:edges.length,bridges,drives}
+    cell[sortedEdgesSym]=kinds
   }
   return kinds
 }
@@ -258,6 +273,13 @@ function buildForebayFloor(damCrossings:Map<number,DamCrossing>):((x:number,z:nu
 export class World {
   formations:Boulder[]=[]
   cells=new Map<number,Cell>()
+  // Flat 256x256 cell table for i,j in [-128, 127], avoiding Map hashing on
+  // millions of near(x, z) lookups while keeping `cells` Map in sync.
+  private cellGrid:(Cell|undefined)[]=new Array(65536)
+  // Bumped when streamed district packs replace placeholder building envelopes
+  // with real footprints so cached WallIndex vertex buffers rebuild.
+  private wallEpoch=0
+  invalidateWalls(){this.wallEpoch++}
   bridges=new Map<Road,[number,number]>()
   private railApproaches=new Map<Road,RailApproach>()
   // Road bridges raised over the streets they cross (issue #20). A way
@@ -271,9 +293,6 @@ export class World {
   private damCrossingList:(ReturnType<typeof indexDamCrossings> extends Map<number,infer V>?V:never)[]=[]
   private forebayFloor?:(x:number,z:number)=>number|undefined
   private waterWalks=new Set<Road>()
-  // Raw surveys fill the footprint bounds on the first collision query.
-  private wallBoxes=new WeakMap<Cell,Float64Array|number[]>()
-  private fenceBoxes=new WeakMap<Cell,Float64Array>()
   readonly recoveredTrees=new Set<string>()
   treeNodes=new Map<string,[string,number,number|null]>()
   readonly owners=new WeakMap<Building,number>()
@@ -525,15 +544,8 @@ export class World {
       owner.buildings.push(b)
       this.owners.set(b,key(owner.i,owner.j))
       for(let ci=Math.floor((l-3)/size);ci<=(r+3)/size;ci++)
-        for(let cj=Math.floor((t-3)/size);cj<=(h+3)/size;cj++){
-          const c=this.at(ci,cj)
-          c.walls.push(b)
-          if(baked){
-            let boxes=this.wallBoxes.get(c)
-            if(!boxes)this.wallBoxes.set(c,boxes=[])
-            if(Array.isArray(boxes))boxes.push(l,t,r,h)
-          }
-        }
+        for(let cj=Math.floor((t-3)/size);cj<=(h+3)/size;cj++)
+          this.at(ci,cj).walls.push(b)
       for(let ci=Math.floor((l-casterMargin)/size);ci<=(r+casterMargin)/size;ci++)
         for(let cj=Math.floor((t-casterMargin)/size);cj<=(h+casterMargin)/size;cj++)
           this.at(ci,cj).casters.push(b)
@@ -616,8 +628,9 @@ export class World {
     const academy=!baked&&buildings.find(b=>b.id===academy226)
     const plaza=academy&&academyApronExcludesCar(academy)
     yield
+    let parkedIdx=0
     for(const car of baked?.parked??parkingCandidates(this)){
-      yield
+      if((parkedIdx++&127)===127)yield
       if(plaza&&plaza(car.x,car.z))continue
       capture?.parked.push(car)
       visit([[car.x,car.z]],c=>c.parked.push(car),5)
@@ -635,9 +648,9 @@ export class World {
     // Plot the short rails after all entrance routes are fixed. Only
     // their final segments belong in the spatial collision index.
     yield
-    if(baked)for(const d of baked.gardens){
-      yield
-      indexDetail(d)
+    if(baked)for(let gi=0;gi<baked.gardens.length;gi++){
+      if((gi&127)===127)yield
+      indexDetail(baked.gardens[gi])
     }
     else yield* gardenRails(this,d=>{capture?.gardens.push(d);indexDetail(d)})
     // Mapped and inferred entrances both take priority over end-wall finishes.
@@ -647,9 +660,9 @@ export class World {
     yield
     if(baked){
       for(const [i,j,ties] of baked.trams)this.at(i,j).tramTies=ties
-      for(const bulb of baked.bulbs){
-        yield
-        placeBulb(this,bulb)
+      for(let bi=0;bi<baked.bulbs.length;bi++){
+        if((bi&127)===127)yield
+        placeBulb(this,baked.bulbs[bi])
       }
     }else{
       yield* planSupports(this,wired)
@@ -663,8 +676,9 @@ export class World {
     // The talus edge probe reaches four metres into the adjacent tile.
     for(const p of city.rockShelves??[])visit(p,c=>(c.rockShelves??=[]).push(p),4)
     const blocks:Boulder[]=[]
-    for(const [i,j,mask] of city.river?.stone??[]){
-      yield
+    for(let si=0;si<(city.river?.stone?.length??0);si++){
+      if((si&7)===7)yield
+      const [i,j,mask]=city.river!.stone![si]
       const cell=this.at(i,j)
       cell.stone=typeof mask==='number'?new Uint8Array(1089).fill(mask):Uint8Array.from(atob(mask),c=>c.charCodeAt(0))
       talus(this,cell,random(key(i,j)),stone=>{
@@ -690,8 +704,9 @@ export class World {
     yield
     if(city.scenery){
       const outlines=new Map(city.scenery.outlines)
-      for(const b of city.buildings){
-        yield
+      for(let bi=0;bi<city.buildings.length;bi++){
+        if((bi&127)===127)yield
+        const b=city.buildings[bi]
         const p=outlines.get(b.id)
         if(!p)continue
         const [l,t,r,h]=bounds(b.p)
@@ -701,16 +716,18 @@ export class World {
         owner.buildings[index]={...b,p}
         transferFronts(b,owner.buildings[index])
       }
-      for(const b of city.scenery.buildings){
-        yield
+      for(let bi=0;bi<city.scenery.buildings.length;bi++){
+        if((bi&127)===127)yield
+        const b=city.scenery.buildings[bi]
         const [l,t,r,h]=bounds(b.p)
         this.near((l+r)/2,(t+h)/2).buildings.push(b)
       }
       // Ground paint reads roads. Edges would also advertise these segments
       // to route selection and allow a car to spawn outside the map.
       for(const [i,j,code] of city.scenery.crowns)this.at(i,j).outerCrowns=code
-      for(const r of city.scenery.roads){
-        yield
+      for(let ri=0;ri<city.scenery.roads.length;ri++){
+        if((ri&127)===127)yield
+        const r=city.scenery.roads[ri]
         const total=r.p.reduce((s,p,i)=>i?s+distance(p,r.p[i-1]):0,0)
         const touched=new Set<Cell>()
         let start=0
@@ -759,12 +776,31 @@ export class World {
     return wired
   }
   at(i:number,j:number):Cell {
+    const ii=i+128,jj=j+128
+    if(((ii|jj)&~255)===0){
+      const slot=(ii<<8)|jj
+      let c=this.cellGrid[slot]
+      if(!c){
+        c={i,j,casters:[],water:[],walks:[],parked:[],crossings:[],details:[],covers:[],solids:[],buildings:[],walls:[],roads:[],edges:[],areas:[],items:[]}
+        this.cellGrid[slot]=c
+        this.cells.set(key(i,j),c)
+      }
+      return c
+    }
     const k=key(i,j)
     let c=this.cells.get(k)
     if(!c){c={i,j,casters:[],water:[],walks:[],parked:[],crossings:[],details:[],covers:[],solids:[],buildings:[],walls:[],roads:[],edges:[],areas:[],items:[]};this.cells.set(k,c)}
     return c
   }
-  near(x:number,z:number){return this.at(Math.floor(x/size),Math.floor(z/size))}
+  near(x:number,z:number){
+    const i=Math.floor(x/size),j=Math.floor(z/size)
+    const ii=i+128,jj=j+128
+    if(((ii|jj)&~255)===0){
+      const c=this.cellGrid[(ii<<8)|jj]
+      if(c)return c
+    }
+    return this.at(i,j)
+  }
   height!:(x:number,z:number)=>number
   private originalHeight=(x:number,z:number)=>{
     const {x:x0,z:z0,step,nx,nz,h}=this.city.terrain
@@ -800,7 +836,7 @@ export class World {
     const dam=this.damCrossingAt(x,z)
     if(dam)return dam
     if(x> -1450)return
-    const edges=sortEdges((cell??this.near(x,z)).edges).bridges
+    const edges=sortEdges(cell??this.near(x,z)).bridges
     for(let i=0;i<edges.length;i++){
       const run=this.riverBridges.get(edges[i].r.id)
       if(run)return run
@@ -852,7 +888,8 @@ export class World {
     y=metalYardGround(x,z,y,this.height)
     if(!driving)y=arenaFloor(x,z,y,previous)
     if(this.steel)y=steelGround(this.steel,x,z,y,this.height)
-    for(const a of this.approachesAt(x,z,0))y=a.ground(x,z,y)
+    const apps=this.approachesAt(x,z,0)
+    for(let i=0;i<apps.length;i++)y=apps[i].ground(x,z,y)
     // A nearest-point radius makes a rounded cap several metres beyond a deck.
     // Blend at the actual abutment, keeping the centre of the deck full height.
     if(x>2730&&x<3190&&z>1640&&z<2020)y=damGround(x,z,y,previous)
@@ -872,7 +909,7 @@ export class World {
     if(quay!==undefined&&(!crossing||previous!==undefined&&previous<quay+underDeck))return quay
     const floor=crossing?.floor(x,z,previous),joint=this.forebayFloor?.(x,z)
     if(floor!==undefined||joint!==undefined)return Math.max(y,floor??-Infinity,joint??-Infinity)
-    const base=y,edges=sortEdges(cell.edges).bridges
+    const base=y,edges=sortEdges(cell).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
       if(onPoliakSpan(e.r)||(crossing&&this.riverBridges.has(e.r.id))||e.r.name===damName||e.len<=0)continue
@@ -954,7 +991,7 @@ export class World {
   }
   street(x:number,z:number,named=false,drive=false){
     let best:Edge|undefined,d2=Infinity,qx=x,qz=z
-    const cell=this.near(x,z),edges=drive?sortEdges(cell.edges).drives:cell.edges
+    const cell=this.near(x,z),edges=drive?sortEdges(cell).drives:cell.edges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
       if(named&&!e.r.name)continue
@@ -998,7 +1035,7 @@ export class World {
     for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
     if(!inWater||lockFloor(x,z)!==undefined)return false
     if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
-    const edges=sortEdges(c.edges).bridges
+    const edges=sortEdges(c).bridges
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
       if(!this.riverBridges.has(e.r.id)){
@@ -1034,26 +1071,46 @@ export class World {
     const run=this.damCrossingAt(x,z,0)
     return !!run&&(level===undefined||level>run.top(run.locate(x,z).s)-underDeck)
   }
-  private boxes(cell:Cell){
-    const cached=this.wallBoxes.get(cell)
-    if(cached?.length===cell.walls.length*4)return cached
-    const boxes=new Float64Array(cell.walls.length*4)
-    const walls=cell.walls
-    for(let n=0,k=0;n<walls.length;n++,k+=4){
-      const p=walls[n].p
+  private wallIndex(cell:Cell){
+    const walls=cell.walls,count=walls.length
+    const cached=cell[wallIndexSym]
+    if(cached&&cached.count===count&&cached.epoch===this.wallEpoch)return cached
+    let totalVerts=0
+    for(let n=0;n<count;n++)totalVerts+=walls[n].p.length
+    const boxes=new Float64Array(count*4)
+    const verts=new Float64Array(totalVerts*2)
+    const offsets=new Int32Array(count+1)
+    let special:Uint8Array|null=null
+    let v=0
+    for(let n=0,k=0;n<count;n++,k+=4){
+      const w=walls[n],p=w.p
+      let flag=0
+      if(w.id===palaceId)flag|=1
+      else if(w.id===aristokratId)flag|=2
+      else if(w.id===roundHouseId)flag|=4
+      if(courtArches.has(w))flag|=8
+      if(this.rooms.has(w))flag|=16
+      if(flag){
+        if(!special)special=new Uint8Array(count)
+        special[n]=flag
+      }
+      offsets[n]=v
       let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
       for(let i=0;i<p.length;i++){
         const x=p[i][0],z=p[i][1]
+        verts[v++]=x;verts[v++]=z
         if(x<a)a=x;if(z<b)b=z;if(x>c)c=x;if(z>d)d=z
       }
       boxes[k]=a;boxes[k+1]=b;boxes[k+2]=c;boxes[k+3]=d
     }
-    this.wallBoxes.set(cell,boxes)
-    return boxes
+    offsets[count]=v
+    const idx:WallIndex={count,epoch:this.wallEpoch,boxes,verts,offsets,special}
+    cell[wallIndexSym]=idx
+    return idx
   }
   private fences(cell:Cell){
-    let boxes=this.fenceBoxes.get(cell)
-    if(!boxes||boxes.length!==cell.solids.length*4)this.fenceBoxes.set(cell,boxes=barrierBoxes(cell.solids))
+    let boxes=cell[fenceBoxesSym]
+    if(!boxes||boxes.length!==cell.solids.length*4)cell[fenceBoxesSym]=boxes=barrierBoxes(cell.solids)
     return boxes
   }
   // `level` is the moving body's own height for deck rails, so a street
@@ -1069,7 +1126,8 @@ export class World {
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(bed.p[0],bed.p[1])+bed.height))return true
     }
-    for(const a of this.approachesAt(x,z,radius))if(a.blocked(x,z,radius))return true
+    const apps=this.approachesAt(x,z,radius)
+    for(let i=0;i<apps.length;i++)if(apps[i].blocked(x,z,radius))return true
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
@@ -1141,39 +1199,53 @@ export class World {
     if(fences&&cell.lots&&lotBlocked(cell,x,z,radius,climb))return true
     const walls=cell.walls
     if(walls.length){
-      const boxes=this.boxes(cell),r2=radius>0?radius*radius:-1
+      const {boxes,verts,offsets,special}=this.wallIndex(cell),r2=radius>0?radius*radius:-1
       for(let n=0,k=0;n<walls.length;n++,k+=4){
-        const w=walls[n]
-        if(w.id===palaceId&&palaceDoor(x,z,radius))return true
-        // The pavilion's passage and open colonnade stay walkable.
-        if(w.id===aristokratId){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
-        if(w.id===roundHouseId&&(cameraY===undefined||cameraY<this.height(x,z)+3)&&inGallery(w.p,x,z,radius))continue
-        const arch=courtArches.get(w)
-        if(arch){
-          if(arch.grand&&steelBlocked(arch,x,z,radius))return true
-          if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
-          const group=rows.get(w)
-          if(group){
-            let inRow=false
-            for(let g=1;g<group.length;g++)if(inCourtArch(group[g],x,z,radius,this.height,cameraY)){inRow=true;break}
-            if(inRow)continue
+        const flag=special?special[n]:0
+        if(flag){
+          const w=walls[n]
+          if((flag&1)&&palaceDoor(x,z,radius))return true
+          // The pavilion's passage and open colonnade stay walkable.
+          if(flag&2){if(aristokratBlocked(w.p,x,z,radius))return true;continue}
+          if((flag&4)&&(cameraY===undefined||cameraY<this.height(x,z)+3)&&inGallery(w.p,x,z,radius))continue
+          if(flag&8){
+            const arch=courtArches.get(w)!
+            if(arch.grand&&steelBlocked(arch,x,z,radius))return true
+            if(inCourtArch(arch,x,z,radius,this.height,cameraY))continue
+            const group=rows.get(w)
+            if(group){
+              let inRow=false
+              for(let g=1;g<group.length;g++)if(inCourtArch(group[g],x,z,radius,this.height,cameraY)){inRow=true;break}
+              if(inRow)continue
+            }
           }
         }
         // Outside the grown footprint bounds neither the polygon nor an edge can hit.
         if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
-        if(actor||cameraY!==undefined){
-          const blocked=this.rooms.get(w)?.blocked(x,z,radius,level)
+        if((flag&16)&&(actor||cameraY!==undefined)){
+          const blocked=this.rooms.get(walls[n])?.blocked(x,z,radius,level)
           if(blocked!==undefined){
             if(blocked)return true
             continue
           }
         }
-        const p=w.p
-        if(inside(x,z,p))return true
-        for(let i=0,j=p.length-1;i<p.length;j=i++){
-          const a=p[i],b=p[j],ax=a[0],az=a[1],bx=b[0],bz=b[1]
-          if(x<(ax<bx?ax:bx)-radius||x>(ax>bx?ax:bx)+radius||z<(az<bz?az:bz)-radius||z>(az>bz?az:bz)+radius)continue
-          if(distSegSq(x,z,a,b)<r2)return true
+        const start=offsets[n],end=offsets[n+1]
+        let yes=false
+        for(let vi=start,vj=end-2;vi<end;vj=vi,vi+=2){
+          const ax=verts[vi],az=verts[vi+1],bx=verts[vj],bz=verts[vj+1]
+          if((az>z)!==(bz>z)&&x<ax+(bx-ax)*(z-az)/(bz-az))yes=!yes
+        }
+        if(yes)return true
+        if(r2>0){
+          for(let vi=start,vj=end-2;vi<end;vj=vi,vi+=2){
+            const ax=verts[vi],az=verts[vi+1],bx=verts[vj],bz=verts[vj+1]
+            if(x<(ax<bx?ax:bx)-radius||x>(ax>bx?ax:bx)+radius||z<(az<bz?az:bz)-radius||z>(az>bz?az:bz)+radius)continue
+            const dx=bx-ax,dz=bz-az
+            let u=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)
+            if(u<0)u=0;else if(u>1)u=1
+            const ox=x-ax-dx*u,oz=z-az-dz*u
+            if(ox*ox+oz*oz<r2)return true
+          }
         }
       }
     }

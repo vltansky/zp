@@ -28,6 +28,7 @@ export function applyDistrict(world:World,rows:DistrictRows){
         if(building.id!==id)throw Error('Mismatched district building')
         building.p=p
       }
+      world.invalidateWalls()
     }else world.at(i,j)[field]=code
   }
 }

@@ -1,5 +1,5 @@
 import {towerLane,towerKerbs} from './sobornyiYard.ts'
-import {size,random,distance,nearest,inArea,isDrive,type World,type Cell} from './geography.ts'
+import {size,random,distance,nearest,inArea,isDrive,within,type World,type Cell} from './geography.ts'
 import {kerbStones} from './kerbRun.ts'
 import {vergeStones} from './vergeStones.ts'
 import {closeRoads} from './paths.ts'
@@ -96,6 +96,8 @@ export function paintApproach(g:CanvasRenderingContext2D,w:World,d:Door,lod:numb
 
 export interface Strip {yaw:number;stones:[Point,Point][];yard?:number;paint?:number}
 
+const yardAreaTypes=new Set(['parking','water','pitch','pedestrian','playground'])
+
 export function yardEdges(w:World,c:Cell,excluded:(x:number,z:number)=>boolean){
   const lanes=approaches(w),out:Strip[]=[]
   for(const e of c.edges){
@@ -116,11 +118,23 @@ export function yardEdges(w:World,c:Cell,excluded:(x:number,z:number)=>boolean){
         (p[0]-to[0])*(x-q[0])+(p[1]-to[1])*(z-q[1])>0))continue
       const a:Point=[x-dx/2,z-dz/2],b:Point=[x+dx/2,z+dz/2]
       const stones=vergeStones(a,b,(u,v)=>{
-        const p:Point=[u,v],cell=w.near(u,v)
-        if(cell.walks.some(d=>d.to&&distance(p,nearest(u,v,d.p,d.to))<1.73))return true
-        if(cell.edges.some(o=>o!==e&&!o.r.bridge&&distance(p,nearest(u,v,o.a,o.b))<
-          (o.r===e.r?radius+.08:isDrive(o.r)?o.r.w/2+.48:walkWidth(o.r,false)/2+.44)))return true
-        if(cell.areas.some(o=>['parking','water','pitch','pedestrian','playground'].includes(o.type)&&inArea(u,v,o)))return true
+        const cell=w.near(u,v)
+        const walks=cell.walks
+        for(let i=0;i<walks.length;i++){
+          const d=walks[i]
+          if(d.to&&within(u,v,d.p,d.to,1.73))return true
+        }
+        const edges=cell.edges
+        for(let i=0;i<edges.length;i++){
+          const o=edges[i]
+          if(o!==e&&!o.r.bridge&&within(u,v,o.a,o.b,
+            o.r===e.r?radius+.08:isDrive(o.r)?o.r.w/2+.48:walkWidth(o.r,false)/2+.44))return true
+        }
+        const areas=cell.areas
+        for(let i=0;i<areas.length;i++){
+          const o=areas[i]
+          if(yardAreaTypes.has(o.type)&&inArea(u,v,o))return true
+        }
         return excluded(u,v)||w.wall(u,v,.45)
       // A clear centre can still leave a cut end inside an oblique wall.
       }).filter(([p,q])=>w.near((p[0]+q[0])/2,(p[1]+q[1])/2)===c&&

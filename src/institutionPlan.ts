@@ -275,7 +275,7 @@ function fence(c:Campus,gates:Point[],roads:Segments<Road>,walls:Segments<Buildi
 // Asphalt walks and forecourts as polygons with bounds, for ground paint and
 // for keeping grass tufts and shrubs off the paving.
 type Paving=[x0:number,z0:number,x1:number,z1:number,p:Point[]]
-let paving:Paving[]=[]
+let pavingGrid=new Map<number,Paving[]>()
 export function walkRing({a,b,width}:Walk):Point[]{
   const l=dist(a,b)||1,nx=-(b[1]-a[1])/l*width/2,nz=(b[0]-a[0])/l*width/2
   return [[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]]
@@ -283,7 +283,15 @@ export function walkRing({a,b,width}:Walk):Point[]{
 export function campusPaving(plan:CampusPlan,x0=-Infinity,z0=-Infinity,x1=Infinity,z1=Infinity){
   return [...plan.walks.map(walkRing),...plan.courts].filter(p=>p.some(([x,z])=>x>=x0-4&&x<=x1+4&&z>=z0-4&&z<=z1+4))
 }
-export const onCampusPaving=(x:number,z:number)=>paving.some(([a,b,c,d,p])=>x>=a&&x<=c&&z>=b&&z<=d&&inside(x,z,p))
+export function onCampusPaving(x:number,z:number){
+  const list=pavingGrid.get(Math.floor(x/128)*65536+Math.floor(z/128))
+  if(!list)return false
+  for(let i=0;i<list.length;i++){
+    const entry=list[i]
+    if(x>=entry[0]&&x<=entry[2]&&z>=entry[1]&&z<=entry[3]&&inside(x,z,entry[4]))return true
+  }
+  return false
+}
 
 export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=false){
   const plan:CampusPlan={fences:[],walks:[],courts:[]}
@@ -404,8 +412,9 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
     plan.fences.push(...runs)
   }
   // Stand-alone civic buildings face the street from their own outline.
-  for(const b of city.buildings){
-    yield
+  for(let bi=0;bi<city.buildings.length;bi++){
+    if((bi&127)===127)yield
+    const b=city.buildings[bi]
     const i=institutions.get(b)
     if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
   }
@@ -413,6 +422,20 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
 }
 
 export function publishCampus(plan:CampusPlan){
-  paving=campusPaving(plan).map(p=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1])),p])
+  const grid=new Map<number,Paving[]>()
+  for(const p of campusPaving(plan)){
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+    for(let i=0;i<p.length;i++){
+      const x=p[i][0],z=p[i][1]
+      if(x<x0)x0=x;if(z<z0)z0=z;if(x>x1)x1=x;if(z>z1)z1=z
+    }
+    const entry:Paving=[x0,z0,x1,z1,p]
+    for(let i=Math.floor(x0/128);i<=Math.floor(x1/128);i++)
+      for(let j=Math.floor(z0/128);j<=Math.floor(z1/128);j++){
+        const k=i*65536+j,list=grid.get(k)
+        if(list)list.push(entry);else grid.set(k,[entry])
+      }
+  }
+  pavingGrid=grid
   return plan
 }

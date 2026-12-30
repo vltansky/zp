@@ -87,6 +87,25 @@ const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p
 const squares=[rainbowApron,rainbowFoot,[-2884,-1095.4,3.45,13,-.25],[5435,4374,21,34,-.676],[5470,4346,20,32,-.676],...avenuePaving,...memorialPaving,dumkaApron,
   [405.1,34.35,81,17,-.917],[1123.45,810.93,5.5,13,-.905],[1002,1053,7,11,-.88],collegeForecourt,[5763,6104,122,54,1.3],...institutePaving,
   [471,-108,17,27,.68]]
+// Precompute trig + AABB for every oriented paving rectangle so paved(px, pz)
+// avoids per-call Math.cos/Math.sin across the whole array.
+const squareData=new Float64Array(squares.length*10)
+for(let i=0;i<squares.length;i++){
+  const [x,z,a,b,angle]=squares[i],c=Math.cos(angle),s=Math.sin(angle),ha=a/2+.5,hb=b/2+.5
+  const rx=Math.abs(c)*ha+Math.abs(s)*hb,rz=Math.abs(s)*ha+Math.abs(c)*hb,k=i*10
+  squareData[k]=x-rx;squareData[k+1]=z-rz;squareData[k+2]=x+rx;squareData[k+3]=z+rz
+  squareData[k+4]=x;squareData[k+5]=z;squareData[k+6]=c;squareData[k+7]=s;squareData[k+8]=ha;squareData[k+9]=hb
+}
+const polyBox=(p:readonly Point[]):readonly [number,number,number,number]=>{
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+  for(let i=0;i<p.length;i++){
+    const x=p[i][0],z=p[i][1]
+    if(x<x0)x0=x;if(z<z0)z0=z;if(x>x1)x1=x;if(z>z1)z1=z
+  }
+  return [x0,z0,x1,z1]
+}
+const yardSurfaceBoxes=yardSurfaces.map(p=>[...polyBox(p),p] as const)
+const palaceBox=polyBox(palaceCourt),promenadeBox=polyBox(promenade),aprilKioskBox=polyBox(aprilKioskApron)
 export function onDkCourt(px:number,pz:number){
   return px>=351&&px<=451&&pz>=77&&pz<=170&&(inside(px,pz,dkApron)||inside(px,pz,dkWalk))
 }
@@ -118,13 +137,27 @@ export function paved(px:number,pz:number){
     if(Math.hypot(px-summit[0],pz-summit[1])<deckRadius+.35)return true
     if(displays.some(({p})=>Math.hypot(px-p[0],pz-p[1])<1.85))return true
   }
-  return px>972&&px<1064&&pz>48&&pz<167&&collegeWalks.some(p=>inside(px,pz,p))||yardSurfaces.some(p=>inside(px,pz,p))||pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
+  if(px>972&&px<1064&&pz>48&&pz<167&&collegeWalks.some(p=>inside(px,pz,p)))return true
+  for(let i=0;i<yardSurfaceBoxes.length;i++){
+    const b=yardSurfaceBoxes[i]
+    if(px>=b[0]&&px<=b[2]&&pz>=b[1]&&pz<=b[3]&&inside(px,pz,b[4]))return true
+  }
+  if(pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
     onMemorialCourt(px,pz)||islandPaved(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
-    px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||Math.hypot(px-1400.34,pz-519.45)<18.8||inside(px,pz,palaceCourt)||inside(px,pz,promenade)||inside(px,pz,farAlley)||inside(px,pz,aprilKioskApron)||pavedAtPoliak(px,pz)||squares.some(([x,z,a,b,angle])=>{
-    const dx=px-x,dz=pz-z
-    return Math.abs(dx*Math.cos(angle)+dz*Math.sin(angle))<a/2+.5&&Math.abs(-dx*Math.sin(angle)+dz*Math.cos(angle))<b/2+.5
-  })
+    px>2314&&px<2388&&pz>1238&&pz<1295&&inside(px,pz,cinemaCourt)||
+    (px-1400.34)**2+(pz-519.45)**2<18.8**2||
+    px>=palaceBox[0]&&px<=palaceBox[2]&&pz>=palaceBox[1]&&pz<=palaceBox[3]&&inside(px,pz,palaceCourt)||
+    px>=promenadeBox[0]&&px<=promenadeBox[2]&&pz>=promenadeBox[1]&&pz<=promenadeBox[3]&&inside(px,pz,promenade)||
+    px>=alleyBox[0]&&px<=alleyBox[2]&&pz>=alleyBox[1]&&pz<=alleyBox[3]&&inside(px,pz,farAlley)||
+    px>=aprilKioskBox[0]&&px<=aprilKioskBox[2]&&pz>=aprilKioskBox[1]&&pz<=aprilKioskBox[3]&&inside(px,pz,aprilKioskApron)||
+    pavedAtPoliak(px,pz))return true
+  for(let k=0;k<squareData.length;k+=10){
+    if(px<squareData[k]||px>squareData[k+2]||pz<squareData[k+1]||pz>squareData[k+3])continue
+    const dx=px-squareData[k+4],dz=pz-squareData[k+5],c=squareData[k+6],s=squareData[k+7]
+    if(Math.abs(dx*c+dz*s)<squareData[k+8]&&Math.abs(-dx*s+dz*c)<squareData[k+9])return true
+  }
+  return false
 }
 const pointPath=(c:CanvasRenderingContext2D,p:Point[],closed=false)=>{
   c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i]);if(closed)c.closePath()

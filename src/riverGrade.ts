@@ -25,7 +25,12 @@ function sichGates(x:number,z:number,h:number,water:number){
 export function riverGrade(data:RiverGrade,base:Elevation):Elevation{
   const levels=data.levels
   const pages=new Map<number,number|string|Uint8Array>()
-  for(const [i,j,block] of data.pages)pages.set(i*65536+j,block)
+  const pageGrid:(number|string|Uint8Array|undefined)[]=new Array(65536)
+  for(const [i,j,block] of data.pages){
+    pages.set(i*65536+j,block)
+    const ii=i+128,jj=j+128
+    if(((ii|jj)&~255)===0)pageGrid[(ii<<8)|jj]=block
+  }
 
   function vertex(x:number,z:number,code:number){
     const weight=code&127
@@ -37,26 +42,31 @@ export function riverGrade(data:RiverGrade,base:Elevation):Elevation{
   }
 
   return (x,z)=>{
-    const i=Math.floor(x/128),j=Math.floor(z/128),key=i*65536+j
-    let page=pages.get(key)
+    const i=Math.floor(x/128),j=Math.floor(z/128)
+    const ii=i+128,jj=j+128,inGrid=((ii|jj)&~255)===0
+    let page=inGrid?pageGrid[(ii<<8)|jj]:pages.get(i*65536+j)
     if(page===undefined)return base(x,z)
     if(typeof page==='number')return vertex(x,z,page)
     if(typeof page==='string'){
       // Decode only when this worker or the main thread first needs the tile.
       // Adjacent pages share samples so eviction cannot change their seam.
       page=Uint8Array.from(atob(page),c=>c.charCodeAt(0))
-      pages.set(key,page)
+      if(inGrid)pageGrid[(ii<<8)|jj]=page
+      pages.set(i*65536+j,page)
     }
     const u=Math.floor(x/4)*4,v=Math.floor(z/4)*4
     const n=((v-j*128)*stride+u-i*128)/4
+    const c0=page[n],c1=page[n+1],c2=page[n+stride],c3=page[n+stride+1]
+    // Open water tiles have all four quad corners pinned to the same pool level.
+    if(c0===c1&&c0===c2&&c0===c3&&(c0&127)===127)return levels[c0>>7]
     const a=(x-u)/4,b=(z-v)/4
-    if(!a&&!b)return vertex(u,v,page[n])
-    if(!(page[n]|page[n+1]|page[n+stride]|page[n+stride+1])&&
+    if(!a&&!b)return vertex(u,v,c0)
+    if(!(c0|c1|c2|c3)&&
       (x< -2948||x> -2912||z< -1408||z> -1360))return base(x,z)
     // Interpolate the actual PlaneGeometry triangle, including on land.
     // Sampling only the smooth DEM here can put a walker inside the bank.
-    const l=vertex(u+4,v,page[n+1]),r=vertex(u,v+4,page[n+stride])
-    return a+b<=1?vertex(u,v,page[n])*(1-a-b)+l*a+r*b:
-      vertex(u+4,v+4,page[n+stride+1])*(a+b-1)+l*(1-b)+r*(1-a)
+    const l=vertex(u+4,v,c1),r=vertex(u,v+4,c2)
+    return a+b<=1?vertex(u,v,c0)*(1-a-b)+l*a+r*b:
+      vertex(u+4,v+4,c3)*(a+b-1)+l*(1-b)+r*(1-a)
   }
 }

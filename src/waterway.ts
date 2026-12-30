@@ -1,6 +1,6 @@
 import {workSolids} from './works/plan.ts'
 import type {World} from './geography.ts'
-import {nearest,distance,inside} from './geography.ts'
+import {nearest,distance,inside,within} from './geography.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import {modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
 import {mastHeight,mastSpread,riverMastSites,riverCrossingPaths} from './riverMastPlan.ts'
@@ -147,7 +147,8 @@ export function solidGap(s:Solid,x:number,z:number){
   return Math.hypot(Math.max(0,Math.abs(dx*s.u+dz*s.v)-s.a),Math.max(0,Math.abs(dz*s.u-dx*s.v)-s.b))
 }
 
-const rim=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
+const rimX=Float64Array.from({length:8},(_,i)=>Math.cos(i*Math.PI/4))
+const rimZ=Float64Array.from({length:8},(_,i)=>Math.sin(i*Math.PI/4))
 const [damLeft,damTop,damRight,damBottom]=[
   Math.min(...damFootprint.map(p=>p[0])),Math.min(...damFootprint.map(p=>p[1])),
   Math.max(...damFootprint.map(p=>p[0])),Math.max(...damFootprint.map(p=>p[1]))]
@@ -187,30 +188,41 @@ export class Waterway{
   }
   // Height of the water surface at a point, or undefined off open water.
   level(x:number,z:number){
-    const w=this.world,[l,t,r,b]=w.city.bounds
-    if(x<l+2||x>r-2||z<t+2||z>b-2)return
-    if(!w.near(x,z).water.some(hit=>hit(x,z)))return
+    const w=this.world,bounds=w.city.bounds
+    if(x<bounds[0]+2||x>bounds[2]-2||z<bounds[1]+2||z>bounds[3]-2)return
+    const water=w.near(x,z).water
+    let hit=false
+    for(let i=0;i<water.length;i++)if(water[i](x,z)){hit=true;break}
+    if(!hit)return
     const y=w.height(x,z)
-    for(const pool of [pools.lower,pools.upper])if(y>pool-.05&&y<pool+shoal)return y
+    if(y>pools.lower-.05&&y<pools.lower+shoal||y>pools.upper-.05&&y<pools.upper+shoal)return y
   }
   // Is a disc of radius r clear for a hull that stands `tall` above water?
   free(x:number,z:number,r:number,tall=2){
     const y=this.level(x,z)
     if(y===undefined||damGap(x,z)<damExclusion)return false
-    for(const [u,v] of rim){
-      const edge=this.level(x+u*r,z+v*r)
+    for(let i=0;i<8;i++){
+      const edge=this.level(x+rimX[i]*r,z+rimZ[i]*r)
       if(edge===undefined||Math.abs(edge-y)>shoal)return false
     }
-    for(const s of this.nearSolids(x,z))if(s.low<y+tall&&s.high>y&&solidGap(s,x,z)<r)return false
-    const w=this.world,cell=w.near(x,z)
-    for(const d of cell.piers??[]){
-      if(inside(x,z,d.p))return false
-      for(let i=0;i<d.p.length;i++)if(distance([x,z],nearest(x,z,d.p[i],d.p[(i+1)%d.p.length]))<r)return false
+    const solids=this.cells.get(key(Math.floor(x/size),Math.floor(z/size)))
+    if(solids)for(let i=0;i<solids.length;i++){
+      const s=solids[i]
+      if(s.low<y+tall&&s.high>y&&solidGap(s,x,z)<r)return false
+    }
+    const w=this.world,cell=w.near(x,z),piers=cell.piers
+    if(piers)for(let pi=0;pi<piers.length;pi++){
+      const pts=piers[pi].p
+      if(inside(x,z,pts))return false
+      for(let i=0;i<pts.length;i++)if(within(x,z,pts[i],pts[(i+1)%pts.length],r))return false
     }
     // Low footbridges and the forebay deck sit just above the water.
-    for(const e of cell.edges)if(e.r.bridge&&!w.riverBridges.has(e.r.id)&&!modernBridgeIds.has(e.r.id)){
-      const d=distance([x,z],nearest(x,z,e.a,e.b))
-      if(d<e.r.w/2+1.5+r&&(w.bridges.get(e.r)?.[0]??y)-1<y+tall+2)return false
+    const edges=cell.edges
+    for(let i=0;i<edges.length;i++){
+      const e=edges[i]
+      if(e.r.bridge&&!w.riverBridges.has(e.r.id)&&!modernBridgeIds.has(e.r.id)){
+        if(within(x,z,e.a,e.b,e.r.w/2+1.5+r)&&(w.bridges.get(e.r)?.[0]??y)-1<y+tall+2)return false
+      }
     }
     return !w.wall(x,z,r)
   }
