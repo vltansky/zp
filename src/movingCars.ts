@@ -411,17 +411,20 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))
       if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
     }
+    // A borrowed car or a mission vehicle can be the only draw on an empty street.
+    let visible=false
     for(let i=0;i<poolList.length;i++){
       const s=poolList[i],m=s.mesh
       // Far tiers simplify some small parts down to nothing.
       m.visible=m.count>0&&m.geometry.index?.count!==0
       if(m.count){
+        visible||=m.visible
         if(s.mEnd)uploadSlice(m.instanceMatrix,s.mStart*16,s.mEnd*16)
         if(s.cEnd)uploadSlice(m.instanceColor!,s.cStart*3,s.cEnd*3)
         if(s.wEnd)uploadSlice(s.wearAttr!,s.wStart,s.wEnd)
       }
     }
-    group.visible=traffic.cars.length+nearby.length+trams.trams.length>0
+    group.visible=visible
   }
   return {group,update,glass,nearby}
 }

@@ -115,6 +115,36 @@ await withBrowser(async b=>{
   })
   // Vehicle selection weights change the order in which models first appear.
   assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець']))
+  // Away from other cars and trams the player can be the only fleet draw.
+  // Keep the city at home and the camera in Dubovyi Hai, outside parked pages.
+  await p.evaluate(()=>{
+    const {traffic,fleet,trams,player,world}=sim,cam=sim.cam.clone()
+    const x=4382,z=4612,y=world.ground(x,z),yaw=153*Math.PI/180
+    cam.position.set(x-3,y+3,z-6);cam.lookAt(x,y+1,z)
+    const saved=traffic.cars,rails=trams.trams,worn=traffic.worn
+    const check=(name,driver)=>{
+      fleet.update(cam,undefined,undefined,undefined,false,driver)
+      const visible=fleet.group.visible&&fleet.group.children.some(m=>m.visible&&m.count&&m.name&&m.layers.isEnabled(0))
+      if(visible!==!!name)throw new Error('Unexpected fleet visibility for '+(name||'empty street'))
+    }
+    try{
+      traffic.cars=[];trams.trams=[];traffic.worn=undefined
+      check()
+      for(let model=0;model<8;model++){
+        const borrowed={model,paint:.45,seed:.25,metres:0,parked:false}
+        const car={x,y,z,yaw,borrowed,speed:0,roadContact:player.roadContact,compression:0,lean:0,dive:0,steer:0,wheelbase:2.5}
+        check('driving '+model,{...car,drive:true})
+        check('parked '+model,{...car,drive:false,waiting:car})
+      }
+      traffic.worn={x,y,z,u:1,v:0,shape:.3,paint:.45,speed:0,metres:0}
+      check('mission vehicle')
+      traffic.worn=undefined
+      check()
+    }finally{
+      traffic.cars=saved;trams.trams=rails;traffic.worn=worn
+      fleet.update(sim.cam)
+    }
+  })
   for(const id of ['pravda','sobornyi','hall-106','damba','station','night-hall-106','pair']){
     const v=q.find(o=>o.id===id)
     const f=await p.evaluate(c=>{
