@@ -16,6 +16,10 @@ body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #fou
 #finds .eyebrow{margin:0 0 3px;color:var(--accent);font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
 #finds .body{overflow:auto;min-height:0;padding:0 22px 18px;overscroll-behavior:contain;touch-action:pan-y}
 #finds .body>p{margin:0 0 11px;color:var(--ink);font-size:1.02rem;line-height:1.55;max-width:60ch}
+#finds figure{margin:0 0 14px}
+#finds figure img{display:block;width:100%;height:auto;max-height:44dvh;object-fit:contain;border-radius:11px;background:#0004}
+#finds figcaption{margin-top:5px;color:var(--muted);font-size:.78rem;line-height:1.4}
+#finds figcaption a{color:inherit}
 #finds .body>.source{color:var(--muted);font-size:.84rem}
 #finds .source a{color:inherit}
 #finds .acts{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}

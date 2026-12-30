@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync,statSync} from 'node:fs'
 import {test} from 'node:test'
 import {closest,dwell,finder} from '../src/discover/finder.ts'
 import {diary,parse,storageKey} from '../src/discover/diary.ts'
 import {discoveries,kinds} from '../src/discover/places.ts'
 import {shape} from '../src/controlIcons.ts'
+import {album} from '../src/album.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const world=packedWorld.world
@@ -29,6 +30,20 @@ test('every place can be reached on foot, and tells a sourced story',()=>{
     }
     assert.ok(free>=8,d.id+' has no free ground: '+free)
   }
+})
+test('every photograph names its author, licence and page, and stays small',()=>{
+  const code=readFileSync('src/discover/photos.ts','utf8'),lines=code.split('\n').filter(l=>/\{src:\w+,/.test(l))
+  const files=[...code.matchAll(/from '\.\.\/\.\.\/(assets\/places\/[\w-]+\.webp)'/g)].map(m=>m[1])
+  assert.equal(files.length,lines.length)
+  assert.deepEqual(readdirSync('assets/places').map(f=>'assets/places/'+f).sort(),[...files].sort(),'a picture nobody shows')
+  for(const f of files)assert.ok(statSync(f).size<220_000,f+' is too heavy')
+  for(const l of lines){
+    assert.match(l,/year:(1[89]|20)\d\d,author:['"].+['"],licence:'(CC BY(-SA)? \d\.\d|CC0|Public domain)'/,l)
+    assert.match(l,/page:'https:\/\/commons\.wikimedia\.org\/wiki\/File:/,l)
+    if(l.includes("licence:'CC"))assert.match(l,/terms:'https:\/\/creativecommons\.org\//,l)
+  }
+  const ids=[...code.matchAll(/^  '?([\w-]+)'?:\[\{src/gm)].map(m=>m[1])
+  for(const id of ids)assert.ok([...discoveries,...album].some(d=>d.id===id),id+' has a photograph but no story')
 })
 test('two places never share the ground, so none hides another',()=>{
   for(const a of discoveries)for(const b of discoveries)if(a!==b)for(const [x,z] of a.at)

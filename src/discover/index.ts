@@ -8,6 +8,7 @@ import type {Sight} from '../map.ts'
 import {diary} from './diary.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
+import {photos,type Photo} from './photos.ts'
 import {style} from './style.ts'
 
 interface Panel{
@@ -41,6 +42,11 @@ const pages:readonly Shot[]=[...discoveries,...shots]
 const mark=(d:Shot)=>d.kind??'camera'
 const sort=(d:Shot)=>d.kind?kinds[d.kind]:tr('Фотоальбом')
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
+
+// The licences ask for the author, the licence and a word about changes.
+const link=(name:string,url:string)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'
+const picture=(s:Photo,title:string)=>'<figure><img src="'+esc(s.src)+'" width="'+s.size[0]+'" height="'+s.size[1]+'" alt="'+esc(title)+'"><figcaption>'+
+  tr('Фото')+' '+s.year+': '+esc(s.author)+' · '+(s.terms?link(s.licence,s.terms):esc(s.licence))+' · '+link('Wikimedia Commons',s.page)+', '+tr('зменшено')+'</figcaption></figure>'
 
 // Places tell their story to whoever comes by. Nothing here sets a task, pays or
 // blocks the way: a player who ignores the card never has to touch it.
@@ -78,7 +84,7 @@ export function discover(ui:Panel,busy:()=>boolean){
     book.read(d.id);ask=0
     telemetry?.used('story',d.id)
     const entry=book.entry(d.id)
-    page(d.title,sort(d),d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
+    page(d.title,sort(d),(photos[d.id]??[]).map(s=>picture(s,d.title)).join('')+d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
       '<p class="source">'+(d.source?tr('Джерело')+': '+d.source.map(([name,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>').join(', ')+'<br>':'')+
       (entry?tr('Ви тут уперше')+': '+new Date(entry.at).toLocaleDateString(english?'en-GB':'uk-UA')+'<br>':'')+(taken.has(d.id)?tr('Є у фотоальбомі')+' ★':album.some(f=>f.id===d.id)?tr('Для фотоальбому: знайдіть це у фоторежимі'):'')+'</p>'+
       '<div class="acts"><button type="button" class="all">'+icon('back')+tr('Цікаві місця')+'</button>'+(d.at.length?'<button type="button" class="see">'+icon('map')+tr('На мапі')+'</button><button type="button" class="way">'+icon('turn')+tr('Показати дорогу')+'</button>':'')+'</div>',back)
