@@ -105,7 +105,10 @@ const polyBox=(p:readonly Point[]):readonly [number,number,number,number]=>{
   return [x0,z0,x1,z1]
 }
 const yardSurfaceBoxes=yardSurfaces.map(p=>[...polyBox(p),p] as const)
-const palaceBox=polyBox(palaceCourt),promenadeBox=polyBox(promenade),aprilKioskBox=polyBox(aprilKioskApron)
+const palaceBox=polyBox(palaceCourt),promenadeBox=polyBox(promenade)
+// April also imports the world. Cache its bounds on first use, after both
+// modules have initialized regardless of which one the audit imports first.
+let aprilKioskBox:ReturnType<typeof polyBox>|undefined
 export function onDkCourt(px:number,pz:number){
   return px>=351&&px<=451&&pz>=77&&pz<=170&&(inside(px,pz,dkApron)||inside(px,pz,dkWalk))
 }
@@ -142,6 +145,7 @@ export function paved(px:number,pz:number){
     const b=yardSurfaceBoxes[i]
     if(px>=b[0]&&px<=b[2]&&pz>=b[1]&&pz<=b[3]&&inside(px,pz,b[4]))return true
   }
+  aprilKioskBox??=polyBox(aprilKioskApron)
   if(pintaPaved(px,pz)||onCampusPaving(px,pz)||px>92&&px<171&&pz> -389&&pz< -336&&onPaving(polyakLinks,px,pz)||
     px>=-2909&&px<=-2862&&pz>=-1187&&pz<=-1151&&inside(px,pz,museumCourt)||
     onMemorialCourt(px,pz)||islandPaved(px,pz)||px>4184&&px<4251&&pz>2646&&pz<2712&&inside(px,pz,libraryCourt)||
