@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cockpits,dialAngle} from '../src/cabinDash.ts'
+import * as T from 'three'
+import {cockpits,gutted} from '../src/cabinDash.ts'
+import {cabins,furnish} from '../src/cabinCars.ts'
+import {dialAngle} from '../src/cabinDials.ts'
+import {leaves,shadeCabin} from '../src/cabinLight.ts'
 import {armAngle,pivots,reachOf,wiperBeat} from '../src/cabinGlass.ts'
 import {cabin,inCabin} from '../src/cabinView.ts'
 import {playerFleet} from '../src/vehiclePose.ts'
@@ -29,8 +33,12 @@ test('blades stay on the glass through the whole stroke',()=>{
   }
 })
 test('needles run clockwise and stay on the dial',()=>{
-  assert.ok(dialAngle(0)<0&&dialAngle(.5)===0&&dialAngle(1)>0)
-  assert.equal(dialAngle(7),dialAngle(1))
+  for(const c of cabins){
+    const {speed}=furnish(c).face
+    assert.ok(dialAngle(speed,0)<dialAngle(speed,60)&&dialAngle(speed,60)<dialAngle(speed,120))
+    assert.equal(dialAngle(speed,900),dialAngle(speed,9000))
+    assert.equal(dialAngle(speed,0),dialAngle(speed,-5))
+  }
 })
 test('looking back, walking and fixed frames keep the outside camera',()=>{
   cabin.on=true
@@ -43,24 +51,56 @@ test('looking back, walking and fixed frames keep the outside camera',()=>{
   assert.equal(inCabin({drive:true,rear:false},false),false)
 })
 
-test('every driver gets a distinct binnacle and the complete dial face clears the dash',()=>{
-  assert.equal(new Set(cockpits.map(c=>c.cluster.style)).size,playerFleet.length)
-  for(const c of cockpits){
-    const {faceZ,lip}=c.cluster
-    // The face tilts back 0.3 radians. Even its upper edge must clear the lip.
-    assert.ok(faceZ-.075*Math.sin(.3)>lip)
+test('every car has its own dashboard and nothing but the wheel hides its dials',()=>{
+  assert.equal(new Set(cabins.map(c=>c.style)).size,playerFleet.length)
+  for(const [i,c] of cabins.entries()){
+    const made=furnish(c),eye=new T.Vector3(...cockpits[i].eye),mesh=new T.Mesh(made.solid,new T.MeshBasicMaterial({side:T.DoubleSide}))
+    const {at,w,h,tilt}=c.face
+    for(const dial of [made.face.speed,made.face.rev])if(dial)for(const dy of [-.6,0,.6]){
+      const on=new T.Vector3((dial.x/1024-.5)*w,(.5-(dial.y+dy*dial.r)/384)*h,.004).applyAxisAngle(new T.Vector3(1,0,0),tilt).add(new T.Vector3(...at))
+      const way=on.clone().sub(eye),far=way.length()
+      const [hit]=new T.Raycaster(eye,way.normalize(),0,far-.002).intersectObject(mesh)
+      assert.ok(!hit,`${c.style}: ${hit?.point.toArray().map(v=>v.toFixed(3))} stands before the dial at ${dy}`)
+    }
   }
 })
 
-test('the Nexia exterior cover drops below the pedals without moving nearby door panels',async()=>{
-  const {footwell}=await import('../src/cabinDash.ts')
-  const {BufferGeometry,Float32BufferAttribute}=await import('three')
-  const source=new BufferGeometry()
-  source.setAttribute('position',new Float32BufferAttribute([-.7644,.7014,-.8494,.7645,.7014,-.8494,-.7644,.7014,1.5732,.7645,.7014,1.5732,-.806,.701,.16],3))
-  const inside=footwell(source)!
-  assert.ok(inside.attributes.position.getY(0)<.45)
-  assert.equal(inside.attributes.position.getY(4),source.attributes.position.getY(4))
-  assert.ok(source.attributes.position.getY(0)>.7)
+test('a cabin stays light enough to draw and its daylight is traced to the end',()=>{
+  for(const c of cabins){
+    const {solid,wheel}=furnish(c),position=solid.attributes.position
+    const triangles=(position.count+wheel.attributes.position.count)/3
+    assert.ok(triangles<70000,`${c.style}: ${triangles}`)
+    assert.ok(!Array.from(position.array).some(Number.isNaN))
+  }
+  const g=furnish(cabins[2]).solid,out=g.attributes.shade.array as Uint8Array
+  // Every fortieth triangle is enough to see that light and shade differ.
+  const pick=(a:ArrayLike<number>)=>Float32Array.from({length:Math.floor(a.length/360)*9},(_,i)=>a[Math.floor(i/9)*360+i%9])
+  const few=new Uint8Array(out.length)
+  const step=shadeCabin(cabins[2].tub.openings,[{position:pick(g.attributes.position.array),normal:pick(g.attributes.normal.array),out:few,stride:4,solid:true}])
+  let slices=0
+  while(!step(20))assert.ok(++slices<3000)
+  const seen=few.filter((_,i)=>i%4===1)
+  assert.ok(seen.some(v=>v>110)&&seen.some(v=>v>0&&v<60))
+})
+
+test('daylight enters a cabin through glass and nowhere else',()=>{
+  for(const [i,{tub:{openings:o}}] of cabins.entries()){
+    const [x,y,z]=cockpits[i].eye
+    assert.ok(leaves(o,[x,y,z],[0,0,-1]),'ahead through the windscreen')
+    assert.ok(leaves(o,[x,y-.03,z-.1],[-1,0,0]),'through the door glass')
+    assert.ok(!leaves(o,[x,y,z],[0,1,0]),'the roof is shut')
+    assert.ok(!leaves(o,[x,.6,z],[-1,0,0]),'the door is shut')
+    assert.ok(!leaves(o,[x,.6,z],[0,0,-1]),'the firewall is shut')
+  }
+})
+
+test('the Nexia loses its old cabin and keeps its doors and roof',()=>{
+  const source=new T.BufferGeometry(),tri=(x:number,y:number,z:number)=>[x-.01,y,z,x+.01,y,z,x,y,z-.01]
+  source.setAttribute('position',new T.Float32BufferAttribute([...tri(0,.6,0),...tri(-.33,1,-.4),...tri(.82,.7,0),...tri(0,1.36,.3),0,1.3,.3,.02,1.3,.3,0,1.3,.32],3))
+  const cut=gutted(source)!,kept=[...cut.inside.getIndex()!.array]
+  assert.deepEqual(kept,[6,7,8,9,10,11])
+  assert.equal(cut.lining.attributes.position.count,3)
+  assert.equal(source.getIndex(),null)
 })
 
 test('airborne seeds and precipitation share the occupied vehicle envelope',async()=>{

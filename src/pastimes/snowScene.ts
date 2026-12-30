@@ -4,7 +4,8 @@ import type {Hit,Snowball} from './snowball.ts'
 // Balls in the air, the powder of a hit and the lumps left on walls share one
 // instanced mesh: a snowball fight is a single draw call.
 const lumps=48,grains=160,balls=24,melts=90
-type Lump={m:T.Matrix4;born:number}
+type Anchor=()=>{x:number;y:number;z:number;yaw:number}
+type Lump={m:T.Matrix4;born:number;follow?:()=>boolean}
 type Grain={x:number;y:number;z:number;vx:number;vy:number;vz:number;size:number;floor:number;left:number}
 export function snowScene(){
   const shape=new T.IcosahedronGeometry(1,2),at=shape.getAttribute('position')
@@ -25,13 +26,30 @@ export function snowScene(){
   return {
     mesh,
     get busy(){return left.length+dust.length>0},
-    hit(h:Hit,floor:number){
+    hit(h:Hit,floor:number,anchor?:Anchor){
       const count=h.what==='water'?0:16
       for(let i=0;i<count&&dust.length<grains;i++){
         const a=Math.random()*Math.PI*2,b=.5+Math.random()*1.7
         dust.push({x:h.x+h.nx*.06,y:h.y+h.ny*.05,z:h.z+h.nz*.06,
           vx:Math.sin(a)*b+h.nx*1.3,vy:.4+Math.random()*1.7,vz:Math.cos(a)*b+h.nz*1.3,
           size:.008+Math.random()*.017,floor,left:.5+Math.random()*.6})
+      }
+      if(anchor){
+        const {x,y,z,yaw}=anchor(),dx=h.x-x,dz=h.z-z,dy=h.y-y,mark=new T.Matrix4()
+        const body=h.what==='body',fit=body?.215/(Math.hypot(dx,dz)||1):1
+        const face=Math.atan2(h.nx,h.nz),axis=new T.Vector3(0,1,0)
+        let prevX=x,prevZ=z
+        if(left.length>=lumps)left.shift()
+        left.push({m:mark,born:time,follow:()=>{
+          const target=anchor(),angle=yaw-target.yaw,c=Math.cos(angle),sin=Math.sin(angle)
+          if(Math.hypot(target.x-prevX,target.z-prevZ)>4)return false
+          prevX=target.x;prevZ=target.z
+          p.set(target.x+fit*(c*dx+sin*dz),target.y+dy,target.z+fit*(c*dz-sin*dx))
+          q.setFromAxisAngle(axis,face+angle)
+          mark.compose(p,q,s.set(.113,.093,body?.078:.118))
+          return true
+        }})
+        return
       }
       if(h.what!=='wall'&&h.what!=='ground')return
       n.set(h.nx,h.ny,h.nz)
@@ -46,7 +64,11 @@ export function snowScene(){
       while(left.length&&time-left[0].born>melts)left.shift()
       let i=0
       bounds.makeEmpty()
-      for(const l of left){mesh.setMatrixAt(i++,l.m);bounds.expandByPoint(p.setFromMatrixPosition(l.m))}
+      for(let j=left.length-1;j>=0;j--){
+        const l=left[j]
+        if(l.follow&&(time-l.born>9||!l.follow())){left.splice(j,1);continue}
+        mesh.setMatrixAt(i++,l.m);bounds.expandByPoint(p.setFromMatrixPosition(l.m))
+      }
       q.identity()
       for(let k=dust.length;k--;){
         const g=dust[k]

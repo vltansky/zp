@@ -1,5 +1,5 @@
 import {tramCalls} from './places/traffic/tramCalls.ts'
-import {onward,type Track} from './tramTrack.ts'
+import {callsAt,onward,type Track,type TramLine} from './tramTrack.ts'
 import {curveSpeed,type Tram} from './trams.ts'
 
 // Metres from the place at which a player starts to matter, and the distance
@@ -28,10 +28,10 @@ type Call={x:number;z:number;legs:Map<Track,Leg>;starts:Start[];last?:number;clo
 type Spawn=(track:Track,at:number,seed:number)=>boolean
 
 // Metres and seconds from a point of a track to the gate, stopping at stops.
-function trip(leg:Leg,track:Track,at:number,served=-1):Trip{
+function trip(leg:Leg,track:Track,at:number,served=-1,line?:TramLine):Trip{
   const end=track===leg.gate.track&&leg.metres<0?leg.gate.at:track.len
   const metres=leg.metres+track.len-at
-  const halts=track.stops.filter(s=>s>at+4&&s<=end&&Math.abs(s-served)>1).length
+  const halts=track.stops.filter((s,i)=>callsAt(track.service[i],line)&&s>at+4&&s<=end&&Math.abs(s-served)>1).length
   return {metres,seconds:metres/usual+leg.extra+halt*halts+Math.min(track.len-at,leg.left)*(1/leg.speed-1/usual)}
 }
 // The trip of a live tram, or nothing when its route turns off before the gate.
@@ -39,7 +39,7 @@ function coming(legs:Map<Track,Leg>,t:Tram):Trip&{t:Tram}|undefined{
   const leg=legs.get(t.track)
   if(!leg||leg.metres+t.track.len-t.at<0)return
   for(let k=t.track;k!==leg.gate.track;k=onward(k,t.line))if(k.exit||!legs.has(k))return
-  const way=trip(leg,t.track,t.at,t.served?.[0]===t.track?t.served[1]:-1)
+  const way=trip(leg,t.track,t.at,t.served?.[0]===t.track?t.served[1]:-1,t.line)
   if(t.dwell>0)way.seconds+=away
   return {t,...way}
 }

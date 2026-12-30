@@ -1,7 +1,7 @@
 export default {
   // changeRequestPanel.ts
   'Мікрофон не чує звуку. Перевірте, який мікрофон вибрано в браузері чи системі':'The microphone hears nothing. Check which microphone is selected in the browser or system',
-  'Чого бракує, що зламалося, що покращити?':'What is missing, broken or could be better?',
+  'У грі — Запоріжжя 2015–2016 років. Чого бракує або що не працює?':'The game depicts Zaporizhzhia in 2015–2016. What’s missing or broken?',
   'Скасувати (Esc)':'Cancel (Esc)',
   'Спосіб запиту':'Request type',
   'Голос':'Voice',

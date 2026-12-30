@@ -65,3 +65,20 @@ test('legacy and sparse car samples retain the original smoothing',()=>{
     assert.equal(carBlend(m,.01),1-Math.exp(-.16))
   }
 })
+
+test('a bunched car update cannot fling the body forward or coast for a whole stale interval',()=>{
+  const m=motion()
+  track(m,pose(0),pose(500),500)
+  const dt=1/60
+  assert.ok(10*carBlend(m,dt,10)<=.6,'catch-up was faster than a driving car')
+  assert.ok(predict(m,pose(500),1100,true).x<=13.5,'stale car coasted past the intersection')
+  assert.equal(predict(m,pose(500),1100).x,20,'aircraft and walkers keep their own horizon')
+})
+test('a timed driving car covers a short missed tick, then gently runs out of prediction',()=>{
+  const m=motion()
+  track(m,pose(0),pose(50),50)
+  const x=(age:number)=>predict(m,pose(50),50+age,true).x
+  assert.ok(x(150)>x(100)+.5)
+  assert.ok(x(200)-x(150)<x(150)-x(100))
+  assert.equal(x(250),x(1000))
+})

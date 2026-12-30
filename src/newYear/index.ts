@@ -1,3 +1,7 @@
+import {localLamp} from '../lampGlow.ts'
+import {festival} from './festival.ts'
+import {atSleigh} from './gifts.ts'
+import {photoSpot} from './photoSpot.ts'
 import * as T from 'three'
 import {random,type World} from '../geography.ts'
 import {avenueLights} from './avenue.ts'
@@ -61,7 +65,7 @@ export function newYear(world:World,full:boolean){
       bulbs.swag([c,y(c,d)+1.08,d],[e,y(e,f)+1.08,f],.16,.24,[festive.ice,festive.blue],.3)
     }
     const ornaments=Array.from({length:84},(_,i)=>{
-      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.09)
+      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.01)
       return {at:[x,base+v,z],r:.19+.09*(1-i/84),colour:[0xd61521,0xffbd32,0xdbeeff][i%3]}
     })
     g.add(baubles(ornaments))
@@ -188,6 +192,8 @@ export function newYear(world:World,full:boolean){
 
   }
 
+  let dressHosts:ReturnType<typeof photoSpot>|undefined
+  site({name:'Новорічна фотозона',at:[...atSleigh(0,0)]},(g,_,y)=>{dressHosts=photoSpot(g,y(0,0),solid)})
   site({name:'Пульт салюту',at:[...launchStand]},(g,kit,y)=>{
     const base=y(0,0)
     const stand=new T.Group()
@@ -209,15 +215,28 @@ export function newYear(world:World,full:boolean){
     solid(...launchStand,.4)
   })
 
+  const booth=[-3.5,3.5].map(u=>{
+    const [x,z]=atSleigh(u,2.8)
+    return localLamp(x,world.height(x,z)+3.2,z)
+  })
+  const lit:T.Vector3[]=[]
   const lights=full?avenueLights(world):undefined
   if(lights)group.add(lights.group)
   group.updateMatrixWorld(true)
   for(const {group:g} of sites){
     g.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
   }
-  return {group,spectators,
+  return {group,spectators,festival,
+    lamps(street:T.Vector3[],eye:T.Vector3){
+      if(eye.distanceToSquared(booth[0])>48**2)return street
+      lit.length=0
+      for(const lamp of street)lit.push(lamp)
+      lit.push(...booth)
+      return lit
+    },
     solid:(x:number,z:number,r:number)=>solids.some(s=>Math.abs(s.x-x)<s.r+r&&Math.abs(s.z-z)<s.r+r&&Math.hypot(s.x-x,s.z-z)<s.r+r),
     frame(seconds:number,eye:{x:number;z:number},heads:readonly number[]){
+      if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHosts?.(seconds)
       tickBulbs(seconds)
       for(const s of sites)s.group.visible=Math.hypot(s.x-eye.x,s.z-eye.z)<620
       lights?.frame(heads,eye)

@@ -8,3 +8,13 @@ posture, reduced to two levels of detail and repacked into smaller textures;
 two men in winter jackets were put together from two scans each; the game dyes
 some shirts, jackets and hair. See data/scan_people.mjs. Digital Reality Lab
 does not endorse this game.
+
+Snow Maiden's plaits: Double MH Braid by Elvaerwyn, MakeHuman Community,
+hair01 CC0 asset pack (elvs_double_mh_braid).
+The catalog lists CC0, but the bundled OBJ header says AGPL3.
+Verify this discrepancy before distribution.
+https://static.makehumancommunity.org/assets/assetpacks/hair01.html
+https://files.makehumancommunity.org/asset_packs/hair01/hair01_cc0.zip
+https://creativecommons.org/publicdomain/zero/1.0/
+The plaits were separated from the scalp, brought forward around the
+collar, fitted to the coat, triangulated and remapped to original hair art.

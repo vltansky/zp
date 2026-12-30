@@ -175,7 +175,8 @@ export class Photo {
         document.body.classList.add('photoLearned')
         try{localStorage.setItem('zp-photo-learned','1')}catch{/* Session only. */}
       }
-      this.saved={hour:sky.hour,weather:sky.weather,fov:camera.fov,clean:document.body.classList.contains('clean')}
+      const previous=sky.beforeHoliday??sky
+      this.saved={hour:previous.hour,weather:previous.weather,fov:camera.fov,clean:document.body.classList.contains('clean')}
       document.body.classList.remove('clean')
       camera.getWorldDirection(direction)
       this.yaw=Math.atan2(direction.x,-direction.z);this.pitch=Math.asin(clamp(direction.y,-1,1))

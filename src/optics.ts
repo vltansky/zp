@@ -80,8 +80,8 @@ const contactShade=`
     vec4 filteredShade(vec3 p,vec3 normal){
       if(-p.z>=92.||-p.z<=.8)return vec4(0.,0.,0.,1.);
       float tolerance=max(.018,-p.z*.002);
-      // Shade pixel n was measured at full pixel 2n.
-      vec2 at=(gl_FragCoord.xy+.5)*.5,cell=floor(at),f=at-cell,last=aoSize-1.;
+      // Shade pixel n was measured at city pixel 2n, even when the canvas is larger.
+      vec2 at=(st*size+.5)*.5,cell=floor(at),f=at-cell,last=aoSize-1.;
       // Distance from the plane is linear in the position on screen.
       vec2 scale=vec2(invProjection[0].x,invProjection[1].y),across=normal.xy*scale*4./size;
       float ahead=dot(normal.xy,(1./size-1.)*scale+invProjection[3].xy)-normal.z,plane=dot(normal,p);

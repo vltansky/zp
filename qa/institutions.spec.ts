@@ -32,7 +32,7 @@ const onRing=(p:Point,ring:Point[])=>ring.some((a,k)=>segment(p,a,ring[(k+1)%rin
 
 test('school numbers on Zavodskyi plaques follow the campus and POI, not the street number',()=>{
   assert.equal(city.campuses!.find(c=>c.id==='w1195035879')?.name,'Запорізька загальноосвітня школа №36')
-  for(const [way,number,street] of [[311086256,46,'29'],[1195063276,36,'12']] as const){
+  for(const [way,number,street] of [[82513303,4,'26'],[311086256,46,'29'],[1195063276,36,'12']] as const){
     const b=byId.get(way)!
     assert.equal(b.number,street)
     const plan=institutions.get(b)!

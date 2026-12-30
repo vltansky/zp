@@ -9,18 +9,21 @@ const source=`
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
+  import {carNames,selectCar} from './src/carChoice.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
   const world={cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
-  const player={drive:true,model:0,x:74.8,z:-111.18,yaw:Math.PI/2,world}
-  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],new PerspectiveCamera(),{})
+  const garage=['VAZ-2107','ВАЗ-2109','Таврія','Daewoo Nexia','ЗАЗ-968М','ЗАЗ-965']
+  const player={drive:true,model:2,x:74.8,z:-111.18,yaw:Math.PI/2,world}
+  window.chooseCar=i=>selectCar(player,i)
+  window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,carNames(garage),new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status('Онлайн',true)
   // A WebGL canvas like the game's: no preserved drawing buffer, so only a copy right after a draw holds the frame.
   const game=document.getElementById('game')
   game.width=1280;game.height=720
   const gl=game.getContext('webgl',{preserveDrawingBuffer:false})
   window.draws=0
-  changeRequestPanel(controls,['Таврія'],()=>{
+  changeRequestPanel(controls,garage,()=>{
     window.draws++
     gl.clearColor(.2,.45,.7,1);gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,1280,240);gl.clearColor(.35,.33,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST)
@@ -107,7 +110,7 @@ try{
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
   // The panel says what it is for, that the request is public, and what else travels with it, without pushing the controls away.
   const about=await page.locator('#changeRequest').evaluate(d=>d.querySelector('header').textContent+' '+d.querySelector('.public').textContent+' '+d.querySelector('.more').textContent)
-  for(const phrase of [/Чого бракує/,/публічним/,/GitHub/,/без вашого імені/,/Не називайте себе/,/Напрямок погляду/,/не публікуються/,/надішлеться/])
+  for(const phrase of [/Запоріжжя 2015–2016 років/,/Чого бракує/,/публічним/,/GitHub/,/без вашого імені/,/Не називайте себе/,/Напрямок погляду/,/не публікуються/,/надішлеться/])
     assert.match(about,phrase)
   assert.equal(await page.locator('#changeRequest .public').isVisible(),true,'the public notice is always on screen')
   assert.equal(await page.locator('#changeRequest .keys').textContent(),'Enter надіслати · Esc скасувати','no gamepad, no A/B')
@@ -191,6 +194,8 @@ try{
   assert.equal(await page.evaluate(()=>controls.paused),false,'back to the game')
   assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)
 
+  // The selected Octavia borrows Nexia handling. Reports need its visible body.
+  await page.evaluate(()=>window.chooseCar(8))
   // The remembered text mode opens without the microphone; «Голос» starts it.
   // Then stop by hand, preview, re-record, and Enter sends at once.
   await k.press('i')
@@ -214,6 +219,8 @@ try{
   await page.waitForFunction(()=>!document.getElementById('changeRequest').open)
   assert.equal(posts.length,2)
   assert.equal(posts[1].inputMethod,'voice')
+  assert.equal(posts[1].vehicleModel,'Škoda Octavia')
+  await page.evaluate(()=>window.chooseCar(2))
 
   // «Текст» right after opening drops the automatic start; the draft survives Escape.
   await k.press('i')
@@ -313,6 +320,9 @@ try{
   const mobile=await mount({width:390,height:760})
   await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
   await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
+  const era=mobile.page.locator('#changeRequest .lead')
+  assert.ok(await era.isVisible())
+  assert.match(await era.textContent(),/2015–2016/)
   await inView(mobile.page,'phone')
   if(shots){
     await mobile.page.waitForTimeout(1200)

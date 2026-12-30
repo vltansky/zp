@@ -44,6 +44,10 @@ const fastFrame=1/120
 // Less than this is not worth a new size of every buffer.
 const smallestGain=1.12
 
+// Only an offscreen city can change resolution without replacing the visible canvas.
+// Keep the preset floor for presentation and let earned extra sharpness through.
+export const presentationRatio=(city:number,base:number,offscreen:boolean)=>offscreen?Math.max(city,base):city
+
 export class FrameBudget{
   private step=0
   private level=0

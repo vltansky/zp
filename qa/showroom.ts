@@ -3,7 +3,7 @@ import {garage} from '../src/garage.ts'
 import {walker} from '../src/walker.ts'
 import {movingCars} from '../src/movingCars.ts'
 import {fitDriver} from '../src/driverSeat.ts'
-import {buildDash,cockpits,dashParts} from '../src/cabinDash.ts'
+import {cabinView} from '../src/cabinView.ts'
 import {reflectCars} from '../src/carFinish.ts'
 import {cars,type Parked} from '../src/vehicle.ts'
 import {Atmosphere,skyReady} from '../src/light.ts'
@@ -121,16 +121,11 @@ if(mode!=='player'){
 fitDriver(fleet.choices,people.riders)
 // &cabin sits the camera behind the wheel, with the dashboard of that model.
 if(mode==='player'&&q.has('cabin')){
-  const c=cockpits[model],car=fleet.choices[model]
-  const sky={value:new T.CubeTexture()},parts=dashParts({streetSky:sky,lastSky:sky,streetMix:{value:0},streetReady:{value:0}} as unknown as Parameters<typeof dashParts>[0],c)
-  car.add(buildDash(c,parts).group)
-  car.traverse(o=>{
-    if(o.name==='Seated driver'||o.name==='Plain dash')o.visible=false
-    if(o instanceof T.Mesh&&o.renderOrder===1&&o.material.opacity<1)o.material.opacity=.1
-  })
-  // The car faces +X here.
-  const [x,y,z]=c.eye
-  Object.assign(window,{showroomEye:[-z,y,x,-z+5,y-.7,x,71]})
+  const probe={value:cube.texture}
+  const drive=cabinView(fleet.choices,{streetSky:probe,lastSky:probe,streetMix:{value:1},streetReady:{value:0}} as unknown as Parameters<typeof cabinView>[1])
+  // &steer turns the wheel, &look and &tilt the driver's head.
+  const p={model,drive:true,speed:speed||40/3.6,steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
+  addEventListener('frame',()=>drive(p,camera,sky,1,performance.now()/1000,true))
 }
 
 sky.frame(new T.Vector3(),0,{world,drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)

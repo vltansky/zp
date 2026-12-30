@@ -156,6 +156,7 @@ BUILDING_IDS = {
     47497166: "school",
     # The school POI n4878818124 and address 29 lie inside this block.
     311086256: "school",
+    82513303: "school",
     475839945: "university",
     5674898: "college",
     5674899: "college",
@@ -174,6 +175,8 @@ BUILDING_IDS = {
 
 # Visible roof forms and documented storeys for the recovered footprints.
 BUILDING_FORM = {
+    # 16 March 2016 programme, docs/places/zavodskyi-schools.md.
+    82513303: dict(number="26", name="Музична школа №4"),
     311086256: dict(number="29", name="Запорізька гімназія №46"),
     60905839: dict(roof="flat"),
     60905885: dict(roof="flat"),

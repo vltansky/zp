@@ -84,6 +84,13 @@ export const windowLight=`
       totalEmissiveRadiance*=bulb;
     }
   }
+  if(dwelling && pane>.01 && festivalTime>0.){
+    float rise=fract(floor(roomCode.z+.5)*.3571)*.72;
+    float welcome=smoothstep(rise,rise+.24,festivalTime);
+    vec3 glow=vec3(.54,.31,.12)*welcome*pane;
+    bulb+=glow;
+    outgoingLight+=glow*.46;
+  }
   if(dwelling && pane>.01 && rangeToGlass>=47.){
     outgoingLight+=totalEmissiveRadiance*(bulb-1.);
     totalEmissiveRadiance*=bulb;
@@ -167,6 +174,7 @@ export const windowLight=`
 // uncorrected direction before panes reach the sphere's boundary.
 export const projection=`
   ${shellReflection}
+  uniform float festivalTime;
   ${glassMotion}
   vec3 streetRay(vec3 offset,vec3 ray){
     float q=dot(offset,ray);

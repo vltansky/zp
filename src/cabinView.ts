@@ -5,7 +5,7 @@ import * as T from 'three'
 import type {Player} from './motion.ts'
 import {carSeats,playerGlass} from './driverSeat.ts'
 import type {Atmosphere} from './light.ts'
-import {buildDash,footwell,cockpits,dashParts,dialAngle,paneTint,type Dash} from './cabinDash.ts'
+import {buildDash,gutted,cockpits,dashParts,paneTint,type Dash} from './cabinDash.ts'
 import {armAngle,windscreen,wiperBeat} from './cabinGlass.ts'
 import {nightPower} from './lampGlow.ts'
 import {damp,rainfall} from './wetness.ts'
@@ -13,10 +13,10 @@ import {crashTrauma,jolt} from './followCamera.ts'
 import {impacts} from './impact.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces
-// and transparent glass, so this adds what a chase camera never needed: a real
-// dashboard, water on the windscreen and working wipers. Each model's set is
+// and transparent glass, so this adds what a chase camera never needed: a
+// furnished cabin, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-type Fit={children?:number;floor?:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry};parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
+type Fit={children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false){
   const hits=impacts(),trauma=crashTrauma()
@@ -27,11 +27,20 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
   const eye=new T.Vector3(),turn=new T.Euler(0,0,0,'YXZ'),look=new T.Quaternion(),lamp=new T.Vector3()
   function fit(model:number,dash:boolean){
     const c=cockpits[model]
-    const set:Fit=fits[model]??={screen:windscreen(c),hidden:[],panes:[]}
+    const set:Fit=fits[model]??={screen:windscreen(c),hidden:[],panes:[],cut:[]}
     if(!set.screen.frame.parent)choices[model].add(set.screen.frame)
     if(dash&&!set.parts){
       set.parts=dashParts(street,c)
-      set.dash=buildDash(c,set.parts)
+      let lining:T.BufferGeometry|undefined
+      if(c.gut)choices[model].updateMatrixWorld(true)
+      if(c.gut)choices[model].traverse(o=>{
+        if(!(o instanceof T.Mesh&&o.material.name===c.gut)||o.parent instanceof T.Group&&o.parent!==choices[model])return
+        const cut=gutted(o.geometry,c.gut==='CarBody'?choices[model].matrixWorld.clone().invert().multiply(o.matrixWorld):undefined)
+        if(!cut)return
+        set.cut.push({mesh:o,outside:o.geometry,inside:cut.inside})
+        lining=cut.lining
+      })
+      set.dash=buildDash(c,set.parts,lining)
       choices[model].add(set.dash.group)
       set.panes=playerGlass(choices[model])
     }
@@ -40,18 +49,14 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       set.children=choices[model].children.length
       set.hidden.length=0
       choices[model].traverse(o=>{
-        if(!set.floor&&c.fitted&&o instanceof T.Mesh&&o.material.name==='Body'){
-          const inside=footwell(o.geometry)
-          if(inside)set.floor={mesh:o,outside:o.geometry,inside}
-        }
-        if(o.name==='Seated driver'||o.name==='Plain dash'||c.fitted&&o.name==='Plain seats')set.hidden.push(o)
+        if(o.name==='Seated driver'||o.name==='Plain dash'||o.name==='Plain seats'||o instanceof T.Mesh&&c.spare?.includes(o.material.name))set.hidden.push(o)
       })
     }
     return set
   }
   const seat=(set:Fit|undefined,inside:boolean,occupied=true)=>{
     if(!set)return
-    if(set.floor)set.floor.mesh.geometry=inside?set.floor.inside:set.floor.outside
+    for(const {mesh,outside,inside:cut} of set.cut)mesh.geometry=inside?cut:outside
     if(set.dash)set.dash.group.visible=inside
     set.screen.glass.visible=inside
     for(const o of set.hidden)o.visible=!inside&&(occupied||o.name!=='Seated driver')
@@ -129,15 +134,14 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     uniforms.lamp.value.setRGB(1.5,.82,.3).multiplyScalar(Math.min(1.4,near))
 
     if(!set.dash)return
-    const {needles,turn:wheel,swing}=set.dash
+    const {turn:wheel,swing}=set.dash
     set.parts!.night(nightPower.value)
-    if(wheel)wheel.rotation.z=-p.steer*5.2
-    needles[0].rotation.z=-dialAngle(Math.abs(p.speed)*3.6/160)
+    wheel.rotation.z=-p.steer*5.2
+    set.dash.light(body,sky.dir,dt)
     // Match the gearing and shift drop of the audible engine, even on mute.
     const revs=engineMix({speed:p.speed,gear:p.gear,throttle:0,shifting:p.shiftTime>0,downshift:p.downshift,skid:0,drive:true,audible:false}).rpm/1000
     rpm+=(revs-rpm)*(1-Math.exp(-dt*6))
-    needles[1].rotation.z=-dialAngle(rpm/8)
-    if(!swing)return
+    set.dash.read(Math.abs(p.speed)*3.6,rpm)
     // A damped pendulum driven by braking and the bends.
     const push=dt>0?Math.max(-6,Math.min(6,(p.speed-lastSpeed)/dt)):0
     lastSpeed=p.speed

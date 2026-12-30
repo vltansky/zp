@@ -92,6 +92,7 @@ export class Atmosphere {
     return this.eventFlakes
   }
   private savedWeather?:{hour:number;weather:string;wet:number[];nightHour:number;timeOnly:boolean}
+  get beforeHoliday(){return this.savedWeather}
   /** A visual winter interlude without replacing the city or saving a preference. */
   newYear(active:boolean,manual=false){
     const wet=[damp,pools,rainfall,snowfall]

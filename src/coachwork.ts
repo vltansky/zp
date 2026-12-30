@@ -130,9 +130,17 @@ export function coachwork(car:T.Group){
       lamps('Glass','headlamp',-1,-.0015,[0,.62])
       lamps('Glass','amber',-1,-.0015,[.62,1])
       break
-    case 'Skoda Octavia':
-      tag(.698,2.155)
-      break
+    case 'Skoda Octavia':{
+      // The GLB already has both frames. Their centres sit 3 mm off
+      // the body axis, and the hatch and bumper have different slopes.
+      const front=plate(fleetPlates[car.name]),rear=front.clone()
+      front.position.set(.003,.454,-2.2486)
+      front.rotation.set(.025,Math.PI,0)
+      rear.position.set(.003,.794,2.1545)
+      rear.rotation.x=-.065
+      car.add(front,rear)
+      return
+    }
     case 'ВАЗ-2109':
       flaps(.6,1.64)
       aerial(-.42,1.272,-.12,.5)

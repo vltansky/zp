@@ -141,6 +141,8 @@ test('players parked at the shared opening take separate bays on the road',async
     taken.push(slot)
   }
   assert.equal(spawnSlot(slots,taken),slots[0],'a full room falls back to the road spawn')
+  assert.equal(spawnSlot(slots,[],slots[1]),slots[1],'a parked observer stays put when a driver pulls away')
+  assert.equal(spawnSlot(slots,[slots[1]],slots[1]),slots[0],'yield a contested bay to the earlier guest')
   // A player who drove off frees the origin for the next arrival.
   assert.equal(spawnSlot(slots,[{x:p.x+40,z:p.z}]),slots[0])
   // A wall beside the lane removes that bay, never leaving a car inside it.

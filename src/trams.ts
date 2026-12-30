@@ -2,7 +2,7 @@ import {random,type World} from './geography.ts'
 import type {Bulk} from './bulk.ts'
 import {trackBed} from './tramPlan.ts'
 import {TramCalls} from './tramCalls.ts'
-import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
+import {callsAt,lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
 
 // Tatra T3 geometry from assets/tram.glb: bogie pivots 6.4 m apart,
 // 14.6 m over the couplers and 2.5 m wide.
@@ -260,6 +260,7 @@ export class Trams {
     let track=t.track,d=-t.at
     for(let hop=0;hop<hops&&d<reach;hop++){
       for(let i=0;i<track.stops.length;i++){
+        if(!callsAt(track.service[i],t.line))continue
         const s=track.stops[i],gap=d+s-nose
         if(gap<-.5||t.served?.[0]===track&&Math.abs(t.served[1]-s)<1)continue
         stopHit.gap=gap;stopHit.track=track;stopHit.at=s;stopHit.name=track.names[i]
@@ -442,7 +443,7 @@ export class Trams {
     const away=Math.hypot(p.x-w.x,p.z-w.z)
     if(away>1500)this.wanted=undefined
     if(away>350)return
-    const goals=this.tracks.flatMap(track=>track.stops.map(at=>({track,at}))).filter(({track,at})=>
+    const goals=this.tracks.flatMap(track=>track.stops.map((at,i)=>({track,at,stop:track.service[i]}))).filter(({track,at})=>
       Math.hypot(track.a[0]+track.u*at-w.x,track.a[1]+track.v*at-w.z)<45)
     for(const goal of goals)for(let seed=0;seed<7;seed++){
       // Back along the track that a tram of this line would come by.
@@ -456,7 +457,7 @@ export class Trams {
       const at=Math.min(track.len,d-150),x=track.a[0]+track.u*at,z=track.a[1]+track.v*at
       if(Math.hypot(p.x-x,p.z-z)<110||this.trams.some(o=>Math.hypot(o.x-x,o.z-z)<45))continue
       const t=this.spawn(track,at,Math.floor(this.wave*7+seed))
-      if(!t||this.blockedHull(t))continue
+      if(!t||!callsAt(goal.stop,t.line)||this.blockedHull(t))continue
       let k=track
       for(let hop=0;hop<220&&k!==goal.track&&!k.exit;hop++)k=onward(k,t.line)
       if(k!==goal.track)continue
