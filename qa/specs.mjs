@@ -4,7 +4,7 @@ import {join,relative} from 'node:path'
 import {run} from 'node:test'
 import {spec} from 'node:test/reporters'
 import {pipeline} from 'node:stream/promises'
-import {spawnSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 import {changedFiles,importGraph,nearest,selectSpecs} from './affectedSpecs.mjs'
 import {bench,cacheable,recordPasses,stillPassing,treeId} from './passes.mjs'
 import {quietReport} from './quietReport.mjs'
@@ -118,12 +118,26 @@ if(import.meta.main){
   }else{
     const verbose=flags.has('--verbose')||!!process.env.CI,passed=[...good]
     // Save as files finish: a run stopped halfway keeps what it has proved.
+    // If unrelated files were edited mid-run, still record every passing spec
+    // whose inputs did not change between the start tree and now.
     let saved=Date.now()
-    const remember=failed=>{
+    const remember=async failed=>{
       saved=Date.now()
-      if(treeId()!==tree)return false
-      recordPasses(tree,passed.filter(f=>cacheable(f)),{failed})
-      return true
+      const now=treeId()
+      const cacheablePassed=passed.filter(f=>cacheable(f))
+      if(now===tree){
+        recordPasses(tree,cacheablePassed,{failed})
+        return true
+      }
+      try{
+        const edited=execFileSync('git',['diff','--no-renames','--name-only','-z',tree,now],{encoding:'utf8',maxBuffer:1<<26}).split('\0').filter(Boolean)
+        const touched=await selectSpecs(specs,edited,graph)
+        const dirty=new Set(touched.files)
+        if(touched.bench)dirty.add(bench)
+        const safe=cacheablePassed.filter(f=>!dirty.has(f))
+        if(safe.length)recordPasses(tree,safe,{failed})
+        return false
+      }catch{return false}
     }
     // Only this timed audit needs the CPU before any other tests start.
     if(timed){
@@ -137,12 +151,13 @@ if(import.meta.main){
       const result=await execute(files,verbose,close.slice(0,nearby),file=>{
         if(!files.includes(file))return
         passed.push(file)
-        if(Date.now()-saved>5000)remember()
+        if(Date.now()-saved>5000)void remember()
       },order&&Number(order.split('=')[1]))
       passed.push(...result.passed)
       failed=result.failed
     }
-    // Editing during the run leaves it unclear which version each spec read.
-    if(!remember(failed))console.log('Files changed during the run, so these passes are not remembered.')
+    // Editing during the run leaves it unclear which version edited specs read;
+    // unaffected passes are still saved under the starting tree.
+    if(!await remember(failed))console.log('Files changed during the run; only unaffected passes were remembered.')
   }
 }

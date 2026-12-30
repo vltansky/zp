@@ -77,9 +77,22 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; ch
   '.json':'application/json','.bin':'application/octet-stream','.webp':'image/webp','.png':'image/png',
   '.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json'}
 
+const headlessCache=new Map()
+function isHeadlessNode(name){
+  if(headlessCache.has(name))return headlessCache.get(name)
+  const file=join(root,'qa',name+'.mjs')
+  let ok=false
+  if(existsSync(file)){
+    const txt=readFileSync(file,'utf8')
+    ok=txt.includes('./headlessDom.mjs')&&!txt.includes('./harness.mjs')&&!txt.includes('./mount.mjs')
+  }
+  headlessCache.set(name,ok)
+  return ok
+}
+
 function usesHttp(name){
   const entry=scripts.get(name)
-  if(entry.timing||standaloneOnly.has(name)||entry.args?.some(a=>a.includes('{game}')))return false
+  if(entry.timing||standaloneOnly.has(name)||entry.args?.some(a=>a.includes('{game}'))||isHeadlessNode(name))return false
   // Scripts that synchronously force district.load(Infinity) across arbitrary cells
   // assume all districts are resident (standalone), not streamed lazily over HTTP dist/.
   const file=join(root,'qa',name+'.mjs')
@@ -159,14 +172,17 @@ async function pool(names,size,useServer,complete,distUrl){
         let release
         try{
           const waiting=Date.now()
-          if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
+          const headless=!entry.timing&&!entry.turns&&isHeadlessNode(name)
+          // Headless Node audits do not launch Chrome; admit them under cpu so they
+          // neither wait behind nor block Chrome scenario slots.
+          if(!entry.turns)release=await acquire(entry.timing?'measured':headless?'cpu':'scenario',name)
           const waitMs=Date.now()-waiting
           let ws
-          if(useServer&&!entry.turns){
+          if(useServer&&!entry.turns&&!headless){
             server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
             ws=server?.wsEndpoint()
           }
-          complete({...await run(name,ws,distUrl),waitMs})
+          complete({...await run(name,ws,headless?undefined:distUrl),waitMs})
         }catch(error){queue.length=0;throw error}
         finally{release?.()}
       }
@@ -258,9 +274,10 @@ try{
   }
   commit()
   const pending=regular.filter(n=>!done.has(n))
-  const distServer=serve&&pending.length?await startDistServer():undefined
+  const browserPending=pending.filter(n=>!isHeadlessNode(n))
+  const distServer=serve&&browserPending.some(usesHttp)?await startDistServer():undefined
   try{
-    await pool(pending,jobs,pending.length>1,commit,distServer?.url)
+    await pool(pending,jobs,browserPending.length>1,commit,distServer?.url)
     await pool(timed,1,false,commit)
   }finally{await distServer?.close()}
 }catch(error){

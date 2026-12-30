@@ -16,14 +16,19 @@ function quiet(name,file,args=[]){
     })
   })
 }
-// Both start at once. The specs wait: their timed audit needs a free processor.
-const good=await Promise.all([
+const rawArgs=process.argv.slice(2)
+const withBuild=rawArgs.includes('--build')
+const specArgs=rawArgs.filter(a=>a!=='--build')
+// Run static checks (and optional Vite+standalone build) concurrently before affected specs.
+const tasks=[
   quiet('typecheck','node_modules/typescript/bin/tsc',['--noEmit']),
   quiet('lint','node_modules/knip/bin/knip.js'),
-])
+]
+if(withBuild)tasks.push(quiet('vite','node_modules/vite/bin/vite.js',['build']).then(ok=>ok?quiet('standalone','build.mjs'):false))
+const good=await Promise.all(tasks)
 if(good.includes(false))process.exit(1)
 const code=await new Promise((resolve,reject)=>{
-  const child=spawn(process.execPath,['qa/specs.mjs','--affected',...process.argv.slice(2)],{stdio:'inherit'})
+  const child=spawn(process.execPath,['qa/specs.mjs','--affected',...specArgs],{stdio:'inherit'})
   child.on('error',reject);child.on('close',resolve)
 })
 console.log(`${code?'FAIL':'ok  '} check ${seconds(started)}`)
