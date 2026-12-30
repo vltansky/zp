@@ -29,6 +29,11 @@ function needles(){
       }
     }
   }
+  // Finish the leader with fine needles instead of a bare cut end.
+  for(let j=0;j<52;j++){
+    const x=356+j*2.7,side=j%2?1:-1
+    line(x,128,x+12+r()*12,128+side*(7+r()*18),2.1,j%3?'#42784b':'#326043')
+  }
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=Math.min(8,device.anisotropy)
@@ -49,7 +54,7 @@ export function foliage(){
       float fluff=smoothstep(.05,.16,diffuseColor.g);
       diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder},${winter?'vGlow.a*smoothstep(.34,.66,pad*.75+fluff*.3)':'0.'});
       #include <lights_lambert_fragment>`).replace('#include <aomap_fragment>',
-      '#include <aomap_fragment>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*vGlow.rgb*nightPower;')
+      '#include <aomap_fragment>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*vGlow.rgb*nightPower*.67;')
   }
   return m
 }
@@ -59,6 +64,13 @@ export type Tree={h:number;r:number;seed:number;
   made?:boolean;glow:T.Color}
 /** Radius of the crown at a share `t` of the height. */
 export const girth=({r,made}:Pick<Tree,'r'|'made'>,t:number)=>r*(made?1-t:(1-t)**.86)*(t<.05?t/.05*.3+.7:1)
+
+// The outer contour follows clusters of long branches. Hang ornaments on
+// this same contour so they stay near the tips as the crown narrows.
+export function radiusAt(t:Tree,h:number,a:number){
+  const edge=t.made?1:1+.048*Math.sin(5*a+9*h)+.037*Math.cos(9*a-17*h)+.022*Math.sin(17*a+31*h)
+  return girth(t,h)*edge
+}
 
 export function spruce(tree:Tree){
   const {h,r,seed,made,glow}=tree,roll=random(seed),twig=random(seed+49),foot=made?.02:.07
@@ -72,29 +84,31 @@ export function spruce(tree:Tree){
     const t=y/h,reach=girth(tree,t),wide=made?.55*Math.sqrt(h/9):(.34+.36*Math.sqrt(h/9))*(1-.5*t)
     const count=Math.max(5,Math.ceil(2*Math.PI*reach/(wide*1.05))),turn=roll()*7
     for(let k=0;k<count;k++){
-      const a=turn+(k+(roll()-.5)*(made?.2:.7))*2*Math.PI/count,len=reach*(made?1:.82+.3*roll())+.12
+      const a=turn+(k+(roll()-.5)*(made?.2:.7))*2*Math.PI/count,len=radiusAt(tree,t,a)*(made?1:.83+.28*roll())+.12
       const c=Math.cos(a),s=Math.sin(a),drop=len*(made?.42:.3+.16*roll()),tone=.62+.5*roll()
       // Short sprays bend away from the parent limb. Keep the primary
       // silhouette identical on phones and share its atlas and draw call.
       if(!made&&len>1.1){
         for(const side of [-1,1]){
-          const root=.54+twig()*.19,angle=a+side*(.43+twig()*.48)
-          const span=Math.min(len*.44,1.17),dx=Math.cos(angle),dz=Math.sin(angle)
+          const root=.6+twig()*.19,angle=a+side*(.43+twig()*.48)
+          const span=Math.min(len*.39,1.3),dx=Math.cos(angle),dz=Math.sin(angle)
           const first=xyz.length/3
-          for(const u of [0,1])for(const v of [-1,1]){
+          const fall=span*(.09+.34*twig()),bank=twig()*1.9-.95
+          const anchor=y-drop*(root-.12)/.88+.13*len*Math.max(0,(root-.648)/.352)
+          for(const u of [0,.62,1])for(const v of [-1,1]){
             const off=v*span*(.27-.13*u)
-            point([c*len*root+dx*span*u-dz*off,y-drop*(root-.12)-span*(.08+.24*twig())*u+off*.38,
+            point([c*len*root+dx*span*u-dz*off,anchor-fall*u+.14*span*u**4+off*bank,
               s*len*root+dz*span*u+dx*off],[dx*.5,.81,dz*.5],u,(v+1)*.5,tone*(.65+.5*u),.45+.39*u,.18+.44*twig())
           }
-          index.push(first,first+1,first+2,first+2,first+1,first+3)
+          index.push(first,first+1,first+2,first+2,first+1,first+3,first+2,first+3,first+4,first+4,first+3,first+5)
         }
       }
       // One fan lies on the bough, the other hangs under it.
       for(const tilt of [roll()*.5-.25,1.25+.5*roll()]){
-        const load=made?.12:tilt<1?.38+.48*twig():.12
+        const load=made?.12:tilt<1?.28+.48*twig():.065
         const w=wide*(.62+.2*roll()),ct=Math.cos(tilt),st=Math.sin(tilt),first=xyz.length/3
         for(const [i,e] of [0,.6,1].entries()){
-          const out=len*(.12+.88*e),lift=-drop*e+(e===1?.13*len*(made?0:1):0)
+          const out=len*(.12+.88*e),lift=-drop*e+(e===1&&!made?.13*len:0)
           for(const q of [-1,1]){
             const across=q*w*(i===2?.56:1)
             point([c*out-s*across*ct,y+lift+across*st,s*out+c*across*ct],

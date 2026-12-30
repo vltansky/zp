@@ -1,3 +1,4 @@
+import {market,marketSites} from './market.ts'
 import {localLamp} from '../lampGlow.ts'
 import {festival} from './festival.ts'
 import {atSleigh} from './gifts.ts'
@@ -24,6 +25,7 @@ type Site={group:T.Group;x:number;z:number}
 export function newYear(world:World,full:boolean){
   const group=new T.Group(),sites:Site[]=[],solids:Solid[]=[]
   group.name='New Year'
+  let marketDetail:T.Group|undefined
   const site=(place:Pick<Place,'name'|'at'>,build:(g:T.Group,kit:Kit,y:(dx:number,dz:number)=>number)=>void)=>{
     const {name,at:[x,z]}=place,g=new T.Group(),kit=new Kit()
     g.name=name
@@ -40,12 +42,12 @@ export function newYear(world:World,full:boolean){
     crown.position.y=base
     g.add(crown)
     const bulbs=new Bulbs()
-    wind(bulbs,t,base,[{colour:[festive.blue,festive.ice],turns:11,from:0,wide:.62},{colour:[festive.white],turns:9,from:2.1,wide:.58},{colour:[festive.blue],turns:10,from:4.2,wide:.6}],.42)
+    wind(bulbs,t,base,[{colour:[festive.blue,festive.ice],turns:11,from:0,wide:.43},{colour:[festive.white],turns:9,from:2.1,wide:.38},{colour:[festive.blue],turns:10,from:4.2,wide:.4}],.42)
     // White snowflakes as in the photograph of that December.
-    const flakes=new T.InstancedMesh(flake(.62,.07),new T.MeshBasicMaterial({color:new T.Color(1.9,2.3,3),side:T.DoubleSide}),46)
+    const flakes=new T.InstancedMesh(flake(.53,.034),new T.MeshBasicMaterial({color:new T.Color(1.15,1.5,2.1),side:T.DoubleSide}),46)
     const m=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),p=new T.Vector3(),s=new T.Vector3()
     for(let i=0;i<46;i++){
-      const h=.07+.86*(i/46)**1.15,a=i*2.39996,[x,v,z]=spot(t,h,a,1.07),k=1.25-.65*h
+      const h=.07+.86*(i/46)**1.15,a=i*2.39996,[x,v,z]=spot(t,h,a,1.07),k=(1.15-.55*h)*(.95+.14*Math.sin(i*13))
       flakes.setMatrixAt(i,m.compose(p.set(x,base+v,z),q.setFromAxisAngle(up,Math.PI/2-a),s.set(k,k,k)))
     }
     flakes.computeBoundingSphere();flakes.name='Snowflakes'
@@ -60,15 +62,29 @@ export function newYear(world:World,full:boolean){
     for(let i=0;i<n;i++){
       const a=i/n*2*Math.PI,b=(i+1)/n*2*Math.PI,c=Math.cos(a)*ring,d=Math.sin(a)*ring,e=Math.cos(b)*ring,f=Math.sin(b)*ring
       const l=Math.hypot(e-c,f-d),yaw=-Math.atan2(f-d,e-c),h=y((c+e)/2,(d+f)/2)
-      kit.box(.09,1.05,.09,0xdfe6ee,c,y(c,d)+.5,d)
+      const ground=y(c,d)
+      kit.box(.105,1.08,.105,0xdfe6ee,c,ground+.52,d,yaw)
+      kit.box(.15,.05,.15,0x1d4d70,c,ground+1.065,d,yaw)
+      kit.rod(.024,.095,.086,0xdfe6ee,c,ground+1.125,d,yaw,0,0,4)
       for(const v of [.35,.85])kit.box(l,.12,.04,0x2f6fae,(c+e)/2,h+v,(d+f)/2,yaw)
       bulbs.swag([c,y(c,d)+1.08,d],[e,y(e,f)+1.08,f],.16,.24,[festive.ice,festive.blue],.3)
     }
     const ornaments=Array.from({length:84},(_,i)=>{
-      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.01)
-      return {at:[x,base+v,z],r:.19+.09*(1-i/84),colour:[0xd61521,0xffbd32,0xdbeeff][i%3]}
+      const a=i*2.39996+.13*Math.cos(i*7),level=.065+.76*(i+.46*Math.sin(i*3))/84
+      const [x,v,z]=spot(t,level,a,1.025)
+      return {at:[x,base+v,z],r:(.17+.08*(1-i/84))*(1+.15*Math.sin(i*13)),colour:[0xd61521,0xffbd32,0xdbeeff][i%3]}
     })
     g.add(baubles(ornaments))
+    // The caps hang from short wires, smaller warm pin lights nestle in
+    // the gaps between the cool spiral strings.
+    const scatter=random(177)
+    for(const {at:[x,y,z],r} of ornaments){
+      kit.rod(.004,.004,.22,0x595339,x,y+r*1.22+.11,z,0,0,0,4)
+    }
+    for(let i=0;i<360;i++){
+      const [x,v,z]=spot(t,.07+.9*scatter()**1.5,scatter()*2*Math.PI,.94+scatter()*.09)
+      bulbs.add(x,base+v,z,i%3?festive.gold:festive.white,.19+.14*scatter(),scatter(),.25)
+    }
     // Hang scalloped lights from the fence posts, clear of the approach.
     for(let i=0;i<7;i++){
       const post=(j:number)=>{
@@ -78,7 +94,13 @@ export function newYear(world:World,full:boolean){
       const [a,h,b]=post(i)
       kit.box(.085,3.4,.085,0x244778,a,h-1.7,b)
       const [u,v,w]=post(i+1)
-      bulbs.swag([a,h,b],[u,v,w],.82,.15,[festive.gold,festive.white,festive.red],.42)
+      const wire=Array.from({length:11},(_,j)=>{
+        const f=j/10
+        return new T.Vector3(a+(u-a)*f,h+(v-h)*f-3.28*f*(1-f)+.035,b+(w-b)*f)
+      })
+      kit.put(new T.TubeGeometry(new T.CatmullRomCurve3(wire),20,.012,4),0x203035,0,0,0)
+      kit.rod(.055,.066,.13,0xc6974d,a,h,b)
+      bulbs.swag([a,h,b],[u,v,w],.82,.15,[festive.gold,festive.white,festive.red],.26)
     }
     solid(X,Z,ring+.1)
     if(!full){
@@ -88,11 +110,40 @@ export function newYear(world:World,full:boolean){
     // The stage stood beside the tree. Its size and place here are estimates.
     const sx=13.5,sz=11,yaw=Math.PI-.686,c=Math.cos(yaw),n2=Math.sin(yaw),floor=Math.max(y(sx,sz),y(sx+4,sz),y(sx-4,sz))
     const place=(u:number,v:number)=>[sx+c*u+n2*v,sz-n2*u+c*v] as const
-    const put=(w:number,h:number,d:number,colour:number,u:number,v:number,e:number)=>{const [a,b]=place(u,e);kit.box(w,h,d,colour,a,floor+v,b,yaw)}
+    const put=(w:number,h:number,d:number,colour:number,u:number,v:number,e:number,roll=0)=>{const [a,b]=place(u,e);kit.box(w,h,d,colour,a,floor+v,b,yaw,0,roll)}
     put(10,1.4,6,0x2a3442,0,.35,0);put(10.2,.1,6.2,0x6b5a49,0,1.08,0)
-    for(const u of [-5,5])for(const e of [-2.9,2.9])put(.28,6,.28,0x9aa3ad,u,4,e)
-    put(10.4,.3,.3,0x9aa3ad,0,6.9,2.9);put(10.4,.3,.3,0x9aa3ad,0,6.9,-2.9)
-    for(const u of [-5,5])put(.3,.3,6,0x9aa3ad,u,6.9,0)
+    // Aluminium box truss, with cross bracing and a shallow weather canopy.
+    const alloy=0xabb6c2
+    for(const side of [-1,1]){
+      const u=side*5
+      for(const edge of [-1,1]){
+        const v=edge*2.9
+        for(const dx of [-.14,.14])for(const dz of [-.14,.14])put(.055,5.92,.055,alloy,u+dx,4.06,v+dz)
+        for(let i=0;i<14;i++)put(.035,.5,.035,alloy,u,1.32+i*.405,v+edge*.14,i%2?.6:-.6)
+        put(.46,.16,.46,0x343f49,u,1.19,v)
+        put(.41,.4,.41,alloy,u,6.91,v)
+      }
+      for(const v of [6.72,7.05]){
+        put(10,.055,.055,alloy,0,v,side*2.9)
+        put(.055,.055,5.8,alloy,u,v,0)
+      }
+      for(let i=0;i<24;i++)put(.035,.53,.035,alloy,-4.79+i*10/24,6.885,side*2.9,i%2?.91:-.91)
+      // Flown speaker array and front wash lights.
+      for(let i=0;i<4;i++){
+        put(.68,.34,.53,0x10161b,side*4.39,6.49-.35*i,2.53)
+        put(.61,.278,.02,0x36404a,side*4.39,6.49-.35*i,2.81)
+      }
+      for(let i=1;i<=3;i++){
+        const x=side*(i*1.22-.56),[u,w]=place(x,2.8)
+        put(.065,.28,.065,alloy,x,6.63,2.78)
+        put(.27,.25,.34,0x232732,x,6.46,2.78)
+        bulbs.add(u+n2*.19,floor+6.46,w+c*.19,i===2?festive.ice:festive.gold,.79)
+      }
+      for(let i=0;i<3;i++)put(1.03,.18,.65,0x323640,side*3.44,1.21+i*.18,2.55-i*.08)
+    }
+    put(10.63,.12,6.36,0x303747,0,7.14,0)
+    for(let i=0;i<20;i++)put(.485,1.05,.045,i%2?0x273447:0x212a39,-4.75+.5*i,.54,3.012)
+    for(let i=0;i<8;i++)put(.12,4.98,.08,0x46515b,-4.55+1.3*i,3.91,-2.96)
     put(10,5.2,.14,0x1b2430,0,3.9,-2.85)
     const screen=new T.Mesh(new T.PlaneGeometry(9.6,4.8),new T.MeshBasicMaterial({map:board(['З Новим роком,','Запоріжжя!',String(celebrationYear)],'#ffffff','#12316e'),color:new T.Color(1.25,1.25,1.25)}))
     const [bx,bz]=place(0,-2.72)
@@ -143,33 +194,9 @@ export function newYear(world:World,full:boolean){
       solid(X,Z,ring+.1)
       // Eight timber huts of the fair, beyond the round walk. Their row and
       // sizes are estimates.
-      const wood=[0x7d6650,0x6f5a48,0x8a7259]
-      const lit=new T.MeshBasicMaterial({color:new T.Color(1.5,.92,.42)})
-      for(let i=0,j=0;i<8&&j<28;j++){
-        const a=-.9+(j%2?1:-1)*Math.ceil(j/2)*.2,R=25.5,x=Math.cos(a)*R,z=Math.sin(a)*R,yaw=Math.PI/2-a+Math.PI,c=Math.cos(yaw),s=Math.sin(yaw),h=y(x,z)
-        if(world.wall(X+x,Z+z,2)||world.wet(X+x,Z+z)||world.street(X+x,Z+z).d<3.4)continue
-        i++
-        const put=(w:number,v:number,d:number,colour:number,u:number,e:number,f:number,roll=0)=>kit.box(w,v,d,colour,x+c*u+s*f,h+e,z-s*u+c*f,yaw,0,roll)
-        const tint=wood[i%3]
-        put(3,.95,2.2,tint,0,.47,0);put(3,2.4,.1,tint,0,1.2,-1.05)
-        for(const u of [-1.45,1.45])put(.1,2.4,2.2,tint,u,1.2,0)
-        put(3,.42,.1,tint,0,2.19,1.05);put(3.3,.08,.5,0xa89274,0,1,1.2)
-        for(const q of [-1,1])put(1.95,.09,2.9,0x584838,q*.84,2.83,0,-q*.52)
-        // Battens over the board joints, and a band of fir along the eaves.
-        for(let k=0;k<11;k++)put(.045,2.36,.03,0x54463a,-1.5+k*.3,1.2,-1.11)
-        for(const u of [-1.51,1.51])for(let k=0;k<8;k++)put(.03,2.36,.045,0x54463a,u,1.2,-1.05+k*.3)
-        put(3.36,.2,.16,0x24402c,0,2.36,1.3);put(3.36,.16,.12,0x24402c,0,2.36,-1.3)
-        const inside=new T.Mesh(new T.PlaneGeometry(2.8,1.24),lit)
-        inside.position.set(x-s*.96,h+1.58,z-c*.96);inside.rotation.y=yaw;inside.name='Hut lamp'
-        g.add(inside)
-        // Things to buy: knitted, painted, poured.
-        for(let k=0;k<9;k++)put(.2,.16+.16*r(),.18,[0xb3121d,0xf0e6d4,0x2f5a3c,0x1c4fb8,0xd9a21b][Math.floor(r()*5)],-1.2+k*.3,1.14,1.02)
-        const left=[x-c*1.62+s*1.35,h+2.45,z+s*1.62+c*1.35],right=[x+c*1.62+s*1.35,h+2.45,z-s*1.62+c*1.35],peak=[x+s*1.45,h+3.3,z+c*1.45]
-        bulbs.swag(left,peak,.02,.22,[festive.gold,festive.red],.32);bulbs.swag(peak,right,.02,.22,[festive.gold,festive.green],.32)
-        bulbs.swag([x-c*1.62-s*1.38,h+2.4,z+s*1.62-c*1.38],[x+c*1.62-s*1.38,h+2.4,z-s*1.62-c*1.38],.1,.22,[festive.gold,festive.white],.3)
-        bulbs.add(x-s*.2,h+2.1,z-c*.2,festive.white,2.6)
-        solid(X+x,Z+z,1.75)
-      }
+      const huts=marketSites(world,X,Z)
+      marketDetail=market(g,kit,bulbs,huts,y)
+      for(const {x,z} of huts)solid(X+x,Z+z,1.75)
       // Saint Nicholas faces the market stalls.
       {
         const a=-.95,x=Math.cos(a)*13.4,z=Math.sin(a)*13.4,yaw=Math.PI/2-a
@@ -198,17 +225,38 @@ export function newYear(world:World,full:boolean){
     const stand=new T.Group()
     stand.position.y=base
     stand.rotation.y=Math.atan2(launchStand[0]-festivalTree.at[0],launchStand[1]-festivalTree.at[1])
-    kit.box(.7,.12,.55,0x273448,0,.06,0)
-    kit.box(.14,1.15,.14,0x26374d,0,.64,0)
-    kit.box(.78,.37,.29,0x305071,0,1.15,0,0,-.3)
-    kit.box(.07,.4,.06,0x26374d,0,1.46,-.035)
+    const steel=0x667586,navy=0x10304a,brass=0xe3aa4b
+    kit.box(.7,.12,.55,steel,0,.06,0)
+    kit.box(.36,.14,.32,navy,0,.17,0)
+    kit.box(.2,1.05,.18,steel,0,.65,0)
+    kit.box(.15,.95,.02,navy,0,.63,.095)
+    kit.box(.78,.32,.48,navy,0,1.12,0)
+    kit.box(.81,.055,.51,steel,0,1.28,0)
+    kit.box(.07,.42,.06,steel,0,1.45,-.18)
+    kit.box(.75,.4,.045,brass,0,1.64,-.125)
+    kit.box(.725,.375,.045,navy,0,1.64,-.117)
+    kit.rod(.14,.15,.042,brass,0,1.324,.04,0,0,0,28)
+    kit.rod(.116,.128,.025,0x242a32,0,1.353,.04,0,0,0,28)
+    kit.box(.69,.225,.022,steel,0,1.12,.245)
+    kit.box(.65,.192,.02,0x162331,0,1.12,.26)
+    for(const side of [-1,1]){
+      for(const y of [1.05,1.19])kit.rod(.012,.012,.024,brass,side*.3,y,.275,0,Math.PI/2,0,6)
+      for(let i=0;i<6;i++)kit.box(.012,.115,.014,steel,side*(.17+.019*i),1.12,.27)
+      for(const z of [-.14,.17])kit.rod(.016,.016,.012,brass,side*.35,1.309,z,0,0,0,6)
+    }
+    const indicators=new Bulbs()
+    for(let i=0;i<5;i++){
+      kit.box(.035,.054,.016,steel,(i-2)*.052,1.12,.273)
+      indicators.add((i-2)*.052,1.12,.287,i===4?festive.gold:festive.green,.087)
+    }
+    stand.add(indicators.points('Console indicators'))
     const panel=new T.Mesh(new T.PlaneGeometry(.69,.34),new T.MeshBasicMaterial({map:board(['САЛЮТ'],'#fff6d6','#162e4d')}))
-    panel.position.set(0,1.62,.02)
+    panel.position.set(0,1.64,-.09)
     stand.add(panel,kit.mesh('Пульт салюту'))
-    const button=new T.Mesh(new T.CylinderGeometry(.115,.14,.065,24),new T.MeshStandardMaterial({
-      color:0xf5b54a,emissive:0xea730d,emissiveIntensity:.8,roughness:.36
+    const button=new T.Mesh(new T.CylinderGeometry(.091,.108,.06,28),new T.MeshStandardMaterial({
+      color:0xf5b54a,emissive:0xea730d,emissiveIntensity:1.5,roughness:.36
     }))
-    button.position.set(0,1.35,.03)
+    button.position.set(0,1.39,.04)
     stand.add(button)
     g.add(stand)
     solid(...launchStand,.4)
@@ -236,6 +284,7 @@ export function newYear(world:World,full:boolean){
     solid:(x:number,z:number,r:number)=>solids.some(s=>Math.abs(s.x-x)<s.r+r&&Math.abs(s.z-z)<s.r+r&&Math.hypot(s.x-x,s.z-z)<s.r+r),
     frame(seconds:number,eye:{x:number;z:number},heads:readonly number[]){
       if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHost?.(seconds)
+      if(marketDetail)marketDetail.visible=Math.hypot(eye.x-places[1].at[0],eye.z-places[1].at[1])<105
       tickBulbs(seconds)
       for(const s of sites)s.group.visible=Math.hypot(s.x-eye.x,s.z-eye.z)<620
       lights?.frame(heads,eye)

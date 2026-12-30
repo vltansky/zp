@@ -18,6 +18,10 @@ gloss.onBeforeCompile=shader=>{
     vec3 glint=ray-vec3(.48,.6,.64);
     outgoingLight+=diffuseColor.rgb*(.09+.32*ground)+vec3(.16,.21,.28)*rim+
       vec3(1.8,1.39,.77)*exp(-44.*dot(glint,glint));
+    vec3 streak=ray-vec3(-.67,.54,.5);
+    vec3 lamp=ray-vec3(.06,.19,.98);
+    outgoingLight+=vec3(.95,.68,.32)*exp(-130.*dot(streak,streak))+
+      vec3(.86,.92,1.)*exp(-65.*dot(lamp,lamp));
     #include <opaque_fragment>`)
 }
 

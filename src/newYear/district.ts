@@ -4,7 +4,7 @@ import {Bulbs,festive} from './bulbs.ts'
 import {baubles,Kit,pool,star} from './kit.ts'
 import type {Site} from './plan.ts'
 import {board,shine} from './signs.ts'
-import {girth,spruce,type Tree} from './spruce.ts'
+import {radiusAt,spruce,type Tree} from './spruce.ts'
 
 // The smaller trees of the districts, each with the fence and toys it had.
 
@@ -31,14 +31,14 @@ export function wind(bulbs:Bulbs,t:Tree,y:number,strands:{colour:T.Color[];turns
   for(const [k,{colour,turns,from,wide}] of strands.entries()){
     let a=from,s=.98,i=0
     while(s>.05){
-      const r=girth(t,s)+.08
-      bulbs.add(Math.cos(a)*r,y+t.h*s-.12*r,Math.sin(a)*r,colour[i%colour.length],wide,(i*.21+k*.3)%1,.45)
+      const r=radiusAt(t,s,a)+.05
+      bulbs.add(Math.cos(a)*r,y+t.h*s-.12*r+(t.made?0:.15*Math.sin(5*a+k)+.07*Math.cos(11*a)),Math.sin(a)*r,colour[i%colour.length],wide,(i*.21+k*.3)%1,.45)
       const da=gap/Math.max(r,.35)
       a+=da;s-=da/(2*Math.PI*turns);i++
     }
   }
 }
-export const spot=(t:Tree,s:number,a:number,out=1.02)=>{const r=girth(t,s)*out;return [Math.cos(a)*r,t.h*s-.1*r,Math.sin(a)*r] as const}
+export const spot=(t:Tree,s:number,a:number,out=1.02)=>{const r=radiusAt(t,s,a)*out;return [Math.cos(a)*r,t.h*s-.1*r,Math.sin(a)*r] as const}
 
 /** Balls of light tube piled into a cone, as on the boulevard. */
 function coils({h,r}:Site,kit:Kit,bulbs:Bulbs,base:number){

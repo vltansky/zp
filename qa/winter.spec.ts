@@ -199,3 +199,19 @@ test('winter light crosses the southern sky and keeps long shadows through noon'
   }
   assert.ok(east<-.75)
 })
+
+test('eight market huts leave room for park lanterns and each other',async()=>{
+  const {marketSites}=await import('../src/newYear/market.ts')
+  const {parkWalks}=await import('../src/parkWalks.ts')
+  const [x,z]=sites.find(t=>t.id==='fair')!.at
+  const huts=marketSites(world,x,z)
+  assert.equal(huts.length,8)
+  for(const [i,hut] of huts.entries()){
+    const u=x+hut.x,v=z+hut.z
+    for(const p of parkWalks(world,world.near(u,v))){
+      if(p.kind==='lamp')assert.ok(Math.hypot(p.x-u,p.z-v)>=3)
+    }
+    for(const other of huts.slice(i+1))assert.ok(Math.hypot(hut.x-other.x,hut.z-other.z)>4.5)
+    assert.ok(hut.x*Math.sin(hut.yaw)+hut.z*Math.cos(hut.yaw)<0,'counter must face the fountain')
+  }
+})
