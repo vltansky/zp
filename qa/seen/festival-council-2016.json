@@ -1,0 +1,13 @@
+{
+ "batch": "festival-council-2016",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "Андрій Глущенко, РепортерUA, 05.10.2016, кадры 8606, 8610 и 8615. https://reporter-ua.com/ru/2016/10/05/302458_v-zaporozhe-pochti-zavershili-rekonstrukciyu-ploshchadi-pered-oga-foto",
+ "rights": "Права автора, только для сверки",
+ "captured": "2016-10",
+ "items": [
+  {"way":2852676,"fact":"levels","value":7,"note":"Два нижних яруса, пять рядов окон выше. Перед правой частью фасада два флагштока, на левом флаг Украины, правый малиновый, герб не прочитать."},
+  {"way":2852676,"fact":"wall","value":"render","note":"Каменная облицовка, частые вертикальные рёбра."},
+  {"way":2852676,"fact":"entrances","value":null,"note":"На фасаде две группы дверей. Обратной стороны здания не видно."}
+ ]
+}

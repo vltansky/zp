@@ -51,14 +51,16 @@ export function emptyFountain(w:World,s:Site){
 }
 
 export function flags(w:World,s:Site){
-  for(const {p:[x,z],height,flag} of flagpoles){
+  for(const {p:[x,z],height,flag,lawn} of flagpoles){
     s.at(x,w.ground(x,z),z,-.5)
-    s.put(0,.2,0,1.1,.4,1.1,0x9a9a96)
+    if(lawn){
+      // The steel sleeves disappear into the grass beside the raised bed.
+      s.put(0,1.4,0,.38,3,.38,0xaeb6bc,round)
+    }else s.put(0,.2,0,1.1,.4,1.1,0x9a9a96)
     s.put(0,height/2,0,.3,height,.3,0xdfe1e2,taper)
-    s.put(0,height+.1,0,.22,.22,.22,0xc9a63f,round)
-    if(flag==='state'){
-      hoistFlag(s,0,height-.25,0,4.2,2.8,[0x2f6fc4,0xf0cd2e])
-    }else hoistFlag(s,0,height-.3,0,4,2.6,[0xb2203a],1)
+    if(!lawn)s.put(0,height+.1,0,.22,.22,.22,0xc9a63f,round)
+    if(flag==='city')hoistFlag(s,0,height-.3,0,4,2.6,'city',1)
+    else hoistFlag(s,0,height-.25,0,4.2,2.8,flag==='state'?[0x2f6fc4,0xf0cd2e]:[0xa21e46],flag==='state'?0:1)
   }
   s.at(0,0,0)
 }

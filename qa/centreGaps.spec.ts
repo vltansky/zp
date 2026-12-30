@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {distance,inArea,isDrive,isRail,nearest} from '../src/geography.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
+import {gardenType,festivalXY} from '../src/plantingPlan.ts'
+import {planterBlocked} from '../src/civicPlan.ts'
 import {carBlocked} from '../src/parking.ts'
 import {curbTrade} from '../src/curbPlan.ts'
 import {boards,centreBarriers,cross,dryPool,dryPoolSize,fair,fairStalls,flagpoles,flowerId,flowerPosts,flowerStalls,lowWingId,drumId,market,marketSize,
@@ -24,6 +26,23 @@ test('nothing near the centre stands on a carriageway or a tram track',()=>{
     ...fairStalls.map(({s,t})=>fair(s,t)),...world.city.buildings.filter(b=>ids.includes(b.id)).flatMap(b=>b.p),
     ...world.city.details!.filter(r=>r.id.startsWith('dorm/fence')).flatMap(r=>r.p)]
   assert.deepEqual(points.filter(p=>gap(p)<.4),[])
+})
+
+test('Festival Square retains both pairs across Sobornyi and keeps the right lawn walkable',()=>{
+  const lawn=world.city.areas.find(a=>gardenType(a)==='civic'&&inArea(...festivalXY(42,34),a))!
+  const pair=flagpoles.filter(f=>f.lawn),avenue=flagpoles.filter(f=>!f.lawn)
+  assert.deepEqual(avenue.map(f=>f.flag),['state','city'])
+  assert.deepEqual(pair.map(f=>f.flag),['state','crimson'])
+  for(const {p} of flagpoles)assert.ok(solid(p),'missing pole at '+p)
+  for(const [i,{p,height}] of pair.entries()){
+    assert.ok(inArea(...p,lawn)&&!planterBlocked(...p,.5))
+    assert.ok(distance(p,festivalXY(38+6*i,42))<.1)
+    assert.ok(height>17&&height<20)
+    for(const e of world.near(...p).edges)if(e.r.type==='footway')
+      assert.ok(distance(p,nearest(...p,e.a,e.b))>e.r.w/2+.5)
+  }
+  assert.ok(!solid(festivalXY(41,42)))
+  assert.ok(distance(avenue[0].p,pair[0].p)>80)
 })
 
 test('the new buildings do not cross their neighbours',()=>{

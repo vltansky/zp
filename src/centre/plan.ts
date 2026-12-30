@@ -65,9 +65,14 @@ export const toyTent:Point=[1424.2,482.4]
 export const dryPool=frame([2057.9,1242.4],unit(13.2,10))
 export const dryPoolSize={width:16.5,depth:20.4,rim:1.3}
 
-// ---- Flagpoles on the avenue side of Фестивальна ----
-export const flagpoles:readonly {p:Point;height:number;flag:'state'|'city'}[]=[
-  {p:[2194,1272.8],height:27,flag:'state'},{p:[2192.2,1275.2],height:25,flag:'city'}]
+// Separate pairs across Соборний. The right lawn is on the administration
+// side. Its crimson flag is folded in the 2015–16 views. See centre-gaps.md.
+type Pole={p:Point;height:number;flag:'state'|'city'|'crimson';lawn?:boolean}
+export const flagpoles:readonly Pole[]=[
+  {p:[2194,1272.8],height:27,flag:'state'},{p:[2192.2,1275.2],height:25,flag:'city'},
+  {p:[2268.94,1226.70],height:18.7,flag:'state',lawn:true},
+  {p:[2273.61,1230.48],height:18.7,flag:'crimson',lawn:true},
+]
 
 // ---- Cross in the park on Центральний бульвар ----
 export const cross={p:[1979.8,1520.5] as Point,height:6.6,yaw:.72}
@@ -143,13 +148,14 @@ export const centreRegions=[...worksRegions,...notesRegions,
   {id:'weekend-market',points:[fair(0,-14),fair(fairLength,14)],margin:4},
   {id:'vernissage',points:[...boards.map(([x,z]):Point=>[x,z]),toyTent],margin:4}] as const satisfies readonly Region[]
 
-const cleared:readonly Disc[]=[[...market(8.5,9),12.5],[...dryPool(8.2,10.2),13],[2193,1274,2.5],[...cross.p,2],
+const cleared:readonly Disc[]=[[...market(8.5,9),12.5],[...dryPool(8.2,10.2),13],[2193,1274,2.5],
+  ...flagpoles.filter(f=>f.lawn).map(({p}):Disc=>[...p,1]),[...cross.p,2],
   [1845,311,14],...[14,24,34].map((s):Disc=>[...dorm(s,-2),13]),...[42,51,60].map((s):Disc=>[...dorm(s,8),12]),
   ...[-14,0,14].map((s):Disc=>[...field(s,0),15]),...boards.map(([x,z]):Disc=>[x,z,1.5]),...toyCars.map(([x,z]):Disc=>[x,z,1.2])]
 /** No surveyed or inferred tree may stand here. */
 export function centreClear(x:number,z:number){
   if(worksClear(x,z)||notesClear(x,z))return true
-  if(x<1230||x>2200||z<250||z>1530)return false
+  if(x<1230||x>2275||z<250||z>1530)return false
   for(const [u,v,r] of cleared)if((x-u)**2+(z-v)**2<r*r)return true
   return false
 }
