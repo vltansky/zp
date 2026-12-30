@@ -47,6 +47,15 @@ export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
               f.box(x,base+.5,.055,1.85,.073,.05,trim)
             }
           }else{
+            // The corner photograph shows open rails mixed with glazed loggias.
+            if((i===1&&j%2===0)||(i===0&&j===2)){
+              f.box(x,base,2.8,.18,1.02,1.06,trim,true)
+              f.pane(x,base+.18,1.83,2.26,.04,3+j)
+              f.box(x,base+1.16,2.73,.07,1,.105,0x46413d,true)
+              if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.185,base+.18,.042,1,.96,.055,0x54504a)
+              for(const side of [-1,1])f.box(x+side*1.33,base+.18,.065,1.03,1,.98,0x817969,true)
+              continue
+            }
             const brown=j===1||j===3?0x754f40:0xafa694
             f.box(x,base,2.82,.18,1.02,1.06,trim,true)
             f.box(x,base+.18,2.67,.94,.98,1,brown,true)
@@ -73,6 +82,8 @@ export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
       f.panel(w/2,bottom,w,top-bottom,0,0x736c62)
       if(from!==corner&&from!==side&&from!==front)continue
       f.box(w/2,y+3.4,w,.92,.16,.16,frame)
+      f.box(w/2,top-.075,w+.12,.088,.24,.27,0x898784,true)
+      f.box(w/2,y+3.35,w,.06,.205,.21,0x151519)
       const count=from===corner?10:Math.round(w/2.1),span=w/count
       const c=w*shopStair.center
       const floor=from===corner?floorAboveStairToe(f.x+c*f.u,f.z+c*f.v,f.u,f.v,elevation,shopStair):y
@@ -84,11 +95,28 @@ export const place:Place={name:'sobornyi-218',buildings:[[114520204,{
         const x=(j+.5)*span
         const door=from===corner&&j===5
         const sill=door?floor-y:.54
-        displayGlass(f,x,y+sill,span-.1,3.38-sill,interiors.indexOf('clothes'),undefined,false,.045)
+        // Each display spans several panes. Restart at the double doors
+        // to avoid slicing the same rack across two different sill heights.
+        const start=from===corner&&j>5?6:0
+        const end=from===corner&&j<5?5:count
+        const n=door?1:Math.min(4,end-start-Math.floor((j-start)/4)*4)
+        displayGlass(f,x,y+sill,span-.1,3.38-sill,interiors.indexOf('clothes'),[door?0:(j-start)%4,n,n*span],false,.045)
+        if(!door){
+          f.box(x,bottom,span,.49+y-bottom,.076,.1,0x655e57)
+          f.box(x,y+.48,span,.062,.136,.15,0x272626,true)
+        }
         if(lod<2){
           f.box(x,y+3.03,span,.065,.085,.06,frame)
           f.box(x-span/2+.05,y+.1,.1,3.3,.09,.09,frame)
-          if(door)f.box(x,y+sill,.07,3.03-sill,.09,.09,frame)
+          if(door){
+            f.box(x,y+sill,.07,3.03-sill,.09,.09,frame)
+            for(const side of [-1,1]){
+              f.box(x+side*.14,y+sill+.76,.046,.68,.154,.09,0xccc9c1,true)
+              f.box(x+side*span*.25,y+sill,span*.48,.14,.118,.11,frame,true)
+            }
+          }else{
+            f.box(x-span/2+.04,bottom,.024,y+.48-bottom,.082,.045,0x383532)
+          }
         }
       }
     }

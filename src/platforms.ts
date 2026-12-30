@@ -3,7 +3,7 @@ import type {Point} from './types.ts'
 
 // Counts are fitted, not OSM attributes. Keys distinguish individual
 // boarding points at the junction, including the unroofed northbound pole.
-type Platform={bays:number,counterEnd?:number,style:'lemon'|'ivory'|'steel'}
+type Platform={bays:number,opening?:number,counterEnd?:number,style:'lemon'|'ivory'|'steel'}
 const platforms=new Map<string,Platform>([
   ['stop/442086694',{bays:2,style:'steel'}],
   ['stop/622289924',{bays:2,style:'steel'}],
@@ -11,7 +11,9 @@ const platforms=new Map<string,Platform>([
   ['stop/1054380500',{bays:2,style:'lemon',counterEnd:8.13}],
   ['stop/1738581407',{bays:2,style:'ivory'}],
   ['stop/3828659729',{bays:2,style:'lemon'}],
-  ['stop/4126457164',{bays:4,style:'lemon'}],
+  // Mylenko 190: two barrel ends flank the central trolley pole. The
+  // estimated gap belongs to both the weather mask and the support plan.
+  ['stop/4126457164',{bays:4,opening:2.12,style:'lemon'}],
   ['stop/4281115356',{bays:3,style:'ivory'}],
   ['stop/13432089245',{bays:2,style:'lemon'}]
 ])
@@ -38,7 +40,11 @@ export const avenueShelter=(id:string)=>avenueStops.get(id)
 export const latticeStop=(id:string)=>id==='stop/1747386719'
 export const bayWidth=4.32
 export function supports(r:MapDetail){
-  const bays=platform(r.id)?.bays
+  const spec=platform(r.id),bays=spec?.bays
+  if(spec?.opening){
+    const end=spec.bays*bayWidth/2-.19,start=spec.opening/2+.16,mid=(end+start)/2
+    return [-end,-mid,-start,start,mid,end]
+  }
   return bays?Array.from({length:bays+1},(_,i)=>i*bayWidth-bays*bayWidth/2+.19*(1-i*2/bays)):[-1.93,1.93]
 }
 
@@ -79,6 +85,7 @@ export function underCanopy(r:MapDetail,x:number,z:number){
   const roof=r.portal??(spec?{length:bayWidth*spec.bays,depth:2.16}:shelterSize(r))
   const offset=spec||r.portal?0:.08
   const along=u*Math.cos(a)+v*Math.sin(a),out=v*Math.cos(a)-u*Math.sin(a)
+  if(spec?.opening&&Math.abs(along)<spec.opening/2-.21)return false
   if(spec?.counterEnd&&along>roof.length/2-.21&&along<spec.counterEnd+.21&&Math.abs(out+.23)<1.36+.21)return true
   return Math.abs(along)<roof.length/2+.21&&Math.abs(out-offset)<roof.depth/2+.21
 }

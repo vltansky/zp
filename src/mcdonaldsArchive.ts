@@ -46,9 +46,18 @@ function bay(f:Face,y:number,lod:number,arches:Logo){
   arches(f,c,y+7.99,1.77,1.456,lod,sand)
   for(const side of [-1,1]){
     const x=c+side*3.54
-    f.box(x,y+3.04,5.06,.15,2.19,2.23,forest,true)
+    // The front awnings slope down over the entrance. Close the end cheeks
+    // so they stay solid in the oblique view from the drive.
+    const l=x-2.53,r=x+2.53
+    f.poly([l,y+3.06,2.2],[r,y+3.06,2.2],[r,y+3.74,.32],[l,y+3.74,.32],forest)
+    f.poly([l,y+3.06,.32],[r,y+3.06,.32],[r,y+3.06,2.2],[l,y+3.06,2.2],0x173a2a)
+    f.poly([l,y+3.06,.32],[l,y+3.06,2.2],[l,y+3.74,.32],[l,y+3.74,.32],forest)
+    f.poly([r,y+3.06,2.2],[r,y+3.06,.32],[r,y+3.74,.32],[r,y+3.74,.32],forest)
     f.box(x,y+2.88,5.06,.18,2.2,.09,forest)
-    if(lod<2)for(let i=-3;i<=3;i++)f.box(x+i*.7,y+3.18,.045,.063,2.18,1.9,0x416351,true)
+    if(lod<2)for(let i=-3;i<=3;i++){
+      const u=x+i*.7
+      f.poly([u,y+3.069,2.2],[u+.031,y+3.069,2.2],[u+.031,y+3.749,.32],[u,y+3.749,.32],0x547153)
+    }
     if(!lod)f.text("McDonald's",x,y+2.875,.17,2.21,0xe1d3a6)
     f.box(c+side*1.33,y+.22,.095,2.77,.42,.23,white)
     f.box(c+side*.13,y+.99,.042,.64,.43,.19,white)
@@ -78,6 +87,12 @@ function driveTerrace(f:Face,y:number,lod:number,arches:Logo){
   f.panel(recess/2,y+4.14,recess,3.84,.44,0x24261d)
   for(let i=0;i<4;i++){
     const x=.18+i*(recess-.36)/3
+    if(i<3){
+      const span=(recess-.36)/3,m=x+span/2
+      f.pane(m,y+5.02,span-.34,2.84,.465,5+i,0x7c8985)
+      f.box(m,y+5.02,.072,2.84,.51,.075,bronze)
+      f.box(m,y+7.11,span-.34,.076,.51,.075,bronze)
+    }
     f.box(x,y+4.14,.36,3.85,.89,.94,0x6b5a37)
     f.panel(x,y+4.14,.36,3.85,.9,sand)
   }
@@ -124,6 +139,11 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
   for(const [i,a] of ring.entries()){
     const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length,c=w/2
     f.panel(c,bottom,w,base+10.1-bottom,0,sand)
+    if(lod<2){
+      const panels=Math.ceil(w/2.22)
+      for(let j=1;j<panels;j++)f.panel(j*w/panels,base+.3,.018,9.73,.009,0xc1a451)
+      for(const h of [3.82,5.12,7.97])f.panel(c,base+h,w,.021,.011,0xbfa455)
+    }
     f.box(c,bottom,w,base+.3-bottom,.135,.18,0x6b6054)
     if(i===7){bay(f,base,lod,arches);continue}
     f.box(c,base+10.046,w,.095,.15,.26,bronze)
@@ -134,6 +154,20 @@ export function archiveRestaurant(b:Batches,ring:Point[],y:number,bottom:number,
       f.box(x,base+.91,3.45,.14,.58,.65,white,true)
       f.box(x,base+3.16,4.19,.66,1.39,1.44,0x164431,true)
       f.text(i===4?'1  КАСА':'2  ВИДАЧА',x,base+3.28,.42,1.41,white)
+      // Continue the existing numbered canopy across its end; its broad
+      // face is almost edge-on on the approach to each service window.
+      const u=x-2.095,v=x+2.095
+      const outer=(t:number):Point=>[f.x+f.u*t-f.v*1.39,f.z+f.v*t+f.u*1.39]
+      const inner=(t:number):Point=>[f.x+f.u*t,f.z+f.v*t]
+      const flank=i===4?new Face(outer(v),inner(v),b):new Face(inner(u),outer(u),b)
+      flank.text(i===4?'1':'2',.69,base+3.24,.5,.015,0xffc523,true)
+      f.box(x,base+3.73,4.24,.07,1.42,1.46,0x36654e,true)
+      if(lod<2){
+        f.box(x,base+.85,3.48,.064,.6,.65,bronze,true)
+        for(const offset of [-1.48,0,1.48])f.box(x+offset,base+1.04,.068,1.97,.225,.092,white)
+        f.box(x,base+2.59,3.03,.08,.23,.11,white)
+        f.box(x,base+3.11,1.83,.051,.87,.28,0xf3ead1,true)
+      }
       if(i===6)driveTerrace(f,base,lod,arches)
       continue
     }

@@ -142,3 +142,19 @@ test('218 upper storeys reach the Metalurhiv corner above the recessed shop at e
     for(const floor of [1,2,3,4])assert.ok(levels.has(floor),`floor ${floor}, LOD ${lod}`)
   }
 })
+
+test('218 windows share a continuous display across panes on both street fronts',()=>{
+  const pavilion=city.buildings.find(b=>b.id===1464310031)!
+  for(const lod of [0,1,2]){
+    const sides=new Set<string>()
+    buildBuildings([pavilion],()=>0,lod).traverse(m=>{
+      if(!m.isMesh)return
+      const {position,uv}=m.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        const u=uv.getX(i)
+        if(u>256&&u%1>.1&&u%1<.9)sides.add(position.getZ(i)<-890?'side':'front')
+      }
+    })
+    assert.equal(sides.size,2)
+  }
+})

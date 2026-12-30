@@ -27,3 +27,26 @@ test('a walker reaches the double doors from Sobornyi and stops at the glass',()
     assert.ok(world.wall(x-v*.2,z+u*.2,.3))
   }
 })
+
+test('the McDrive speaker follows its own kerb height on the single order lane',async()=>{
+  const {importSource}=await import('./mount.mjs')
+  const {driveAt}=await import('../src/restaurantCourt.ts')
+  const {mcDrive}=await importSource("export {mcDrive} from './src/mcDrive.ts'")
+  const [x,z]=driveAt(6.5,2.53)
+  const speaker=(u:number,v:number)=>Math.hypot(u-x,v-z)<.8
+  for(const lod of [0,1,2]){
+    let top=-Infinity
+    const letters:[number,number][]=[]
+    const batch={vertex(u:number,h:number,v:number){
+      if(speaker(u,v))top=Math.max(top,h)
+    },quad(){}}
+    const sign={vertex(u:number,h:number,v:number){
+      if(speaker(u,v)&&h>3.12&&h<3.6)letters.push([u,v])
+    },quad(){}}
+    mcDrive({plain:batch,sign},(u:number,v:number)=>speaker(u,v)?2:0,lod)
+    assert.equal(letters.length,4)
+    const [[a,b],[c,d]]=letters,[px,pz]=driveAt(1,0)
+    assert.ok((c-a)*(pz-b)-(d-b)*(px-a)>0,'speaker faces the approaching driver')
+    assert.ok(Math.abs(top-4)<.01,`speaker top at LOD ${lod}: ${top}`)
+  }
+})

@@ -8,7 +8,7 @@ import {shopfronts} from './storefronts.ts'
 import {Face,type Batches} from './masonry.ts'
 import {ring as medallion} from './poliakStone.ts'
 import {curve} from './april.ts'
-import {opening} from './fittings.ts'
+import {disc,opening} from './fittings.ts'
 import type {Building,Elevation,Point} from './types.ts'
 
 type Lod=0|1|2
@@ -25,12 +25,26 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
     const x=m+i*3.57
     for(let j=shop?1:0;j<5;j++){
       const sill=y+1.04+j*3.74
+      if(shop&&j===1&&!i){
+        disc(f,x,sill+.98,.395,0x282828,.048)
+        medallion(f,x,sill+.98,.47,.105,.147,cream,Math.PI*2,8)
+        f.box(x,sill+.42,1.16,.084,.19,.21,cream,true)
+        continue
+      }
       opening(f,x,sill,1.72,2.16,3+j,!lod)
       const balcony=j===3||j===4&&i===0
       if(lod<2&&j>0)f.patina(x,sill-(balcony?1.24:.83),balcony?3.27:2.13,balcony?.97:.77,.016,2)
       if(balcony){
         f.box(x,sill-.27,2.86,.21,.84,.93,cream,true)
         f.box(x,sill+.74,2.86,.084,.84,.15,iron)
+        for(const side of [-1,1]){
+          f.box(x+side*1.405,sill+.74,.06,.084,.83,.86,iron,true)
+          if(lod<2){
+            for(let k=1;k<=4;k++)f.box(x+side*1.4,sill-.07,.042,.82,k*.18,.045,iron)
+            f.box(x+side*.89,sill-.46,.31,.2,.61,.65,cream,true)
+            f.box(x+side*.89,sill-.76,.22,.31,.32,.37,cream,true)
+          }
+        }
         if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.19,sill-.07,.04,.82,.82,.045,iron)
       }
     }
@@ -48,6 +62,11 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
       f.poly([x,spring,.08],p(j),p(j+1),[x,spring,.08],0x211f21)
     }
     curve(f,x,spring,1.22,.14,.18,cream)
+    if(lod<2){
+      curve(f,x,spring,1.39,.13,.055,cream)
+      f.box(x,spring+1.09,.265,.38,.246,.26,cream,true)
+      for(const side of [-1,1])f.box(x+side*1.22,spring-.09,.46,.13,.26,.32,cream,true)
+    }
     for(const sign of [-1,1])f.box(x+sign*1.22,y+23.04,.15,1.93,.18,.21,cream)
   }
   for(const sign of [-1,1]){

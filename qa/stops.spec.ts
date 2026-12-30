@@ -4,7 +4,7 @@ import {distance,nearest} from '../src/geography.ts'
 import {frontCourt} from '../src/civicPlan.ts'
 import {lampSite} from '../src/trolleySupports.ts'
 import {streetLimits} from '../src/streetPlan.ts'
-import {apron,shelterSize} from '../src/platforms.ts'
+import {apron,shelterSize,underCanopy} from '../src/platforms.ts'
 import {stopWalks,clearFootway} from '../src/stopWalks.ts'
 import {earthShoulder} from '../src/stopPlan.ts'
 import {pavilionWalls,stopFixtures} from '../src/stopFixtures.ts'
@@ -312,4 +312,15 @@ test('September prints only attach to three covered boarding points and stay out
     }
   }
   assert.deepEqual(seen,new Map([['stop/2085527472',2],['stop/1738581410',3],['stop/1748616261',4]]))
+})
+
+
+test('Baburka has two yellow canopies separated by an opening at the pole',()=>{
+  const stop=stops.find(r=>r.id==='stop/4126457164')!,at=frame(stop)
+  assert.ok(!underCanopy(stop,...at(0,0)))
+  assert.equal(supports(stop).length,6)
+  for(const side of [-1,1]){
+    for(const u of [1.5,3,5,8])assert.ok(underCanopy(stop,...at(side*u,0)))
+    assert.ok(!world.wall(...at(side*.45,.65),.32))
+  }
 })

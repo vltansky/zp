@@ -41,9 +41,11 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const portal=r.portal,spec=platform(r.id)
   const lemon=spec?.style==='lemon',steel=spec?.style==='steel'
   const bays=spec?.bays??1,length=portal?.length??bays*bayWidth
-  const depth=portal?.depth??2.16,rise=portal?.depth?depth*.172:lemon?.24:.36
-  const eave=portal?2.51:2.39,frameColor=portal?0x605c54:steel?0x405761:lemon?0x80632f:0xa69875
-  const paint=portal?0xc9bba6:steel?0x405761:lemon?0xe1b343:0xddd4ae
+  const opening=spec?.opening??0,baburka=opening>0
+  const roofs=opening?[-1,1].map(side=>({u:side*(length+opening)/4,w:(length-opening)/2})):[{u:0,w:length}]
+  const depth=portal?.depth??2.16,rise=portal?.depth?depth*.172:baburka?.44:lemon?.24:.36
+  const eave=portal?2.51:2.39,frameColor=portal?0x605c54:steel?0x405761:baburka?0x674f32:lemon?0x80632f:0xa69875
+  const paint=portal?0xc9bba6:steel?0x405761:baburka?0xe7c574:lemon?0xe1b343:0xddd4ae
   const post=portal?Array.from({length:Math.round(length/2.7)+1},(_,i)=>i*(length-.3)/Math.round(length/2.7)-length/2+.15):supports(r)
   const label=(u:number,y:number,v:number,w:number,h:number,line:string,dir:number,paper:string,ink:string)=>{
     block([u,y,v],w+.028,h+.032,.071,frameColor)
@@ -62,13 +64,16 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       const [x,z]=at(u,v)
       batch.stamp(stopSheet,portal?(w===length?roofSkin:metal):enamel,x,level+y,z,w,h,Math.hypot(dv,dh)+.014,q,tint)
     }
-    stamp(0,length,.057,lemon?0xe5be59:steel?0xb9bab2:0xd9d3bb)
+    for(const {u,w} of roofs){
+      stamp(u,w,.057,baburka?0xffde8b:lemon?0xe5be59:steel?0xb9bab2:0xd9d3bb)
+      if(baburka)for(const side of [-1,1])stamp(u+side*(w/2-.04),.085,.14,paint)
+    }
     if(portal&&lod<2)for(const dir of [-1,1])stamp(dir*length*.49,.081,.101,frameColor)
     if(lod<2)for(const u of post)stamp(u,.063,.103,frameColor)
   }
-  for(const dir of [1,-1]){
-    block([0,eave,dir*depth/2],length+.07,.123,.075,paint)
-    if(lod<2)block([0,eave-.059,dir*depth/2],length,.028,.084,frameColor)
+  for(const {u,w} of roofs)for(const dir of [1,-1]){
+    block([u,eave,dir*depth/2],w+.07,.123,.075,paint)
+    if(lod<2)block([u,eave-.059,dir*depth/2],w,.028,.084,frameColor)
   }
   for(const u of post){
     const v=portal?depth/2-.13:-.87
@@ -131,36 +136,37 @@ export function arcade(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   }
   if(portal)entrance(batch,r,height,lod)
   if(lod>1)return
-  if(!portal)shadow(0,0,length*1.27,depth*1.52)
+  if(!portal)for(const {u,w} of roofs)shadow(u,0,w*1.27,depth*1.52)
   if(!portal){
-    const baburka=r.id==='stop/4126457164',count=bays>2?2:1
+    const count=bays>2?2:1
     for(let j=0;j<count;j++){
       const u=count===1?0:(j-.5)*length*(baburka?.74:.52)
       const line=baburka?'пр. МЕТАЛУРГІВ-САМИЙ СМАК':spec?.counterEnd?'УНІВЕРМАГ «УКРАЇНА»':(r.name??'').toUpperCase()
-      label(u,baburka?2.806:2.668,depth/2+(spec?.counterEnd?.185:.067),baburka?3.79:3.47,baburka?.62:.485,line,1,lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
+      label(u,baburka?2.895:2.668,depth/2+(spec?.counterEnd?.185:.067),baburka?3.79:3.47,baburka?.75:.485,line,1,baburka?'#fffcf3':lemon?'#f3efde':'#184570',lemon?'#175093':'#faf7e9')
       for(const off of [-1.12,1.12])block([u+off,2.56,depth/2],.046,.4,.045,frameColor)
     }
-    // Two empty dark frames between the signs are visible above the
-    // yellow coach in the 2015 view towards the Baburka platform.
-    if(baburka&&lod<2)for(const u of post){
+    // Return each brace into its own span, leaving the pole opening free.
+    if(baburka)for(const u of post){
       for(const side of [-1,1]){
-        if(Math.abs(u+side*.56)>length/2)continue
-        rod([u,1.99,depth/2],[u+side*.56,eave,depth/2],.042,frameColor)
+        if(Math.abs(u+side*.56)>length/2||Math.abs(u+side*.56)<opening/2)continue
+        rod([u,1.99,-.87],[u+side*.56,eave,-.87],.042,frameColor)
         block([u+side*.23,2.34,depth/2],.46,.065,.125,paint)
       }
     }
+    // Two empty dark frames above the yellow coach in Mylenko frame 190.
     if(baburka)for(const u of [-2.93,2.93]){
       for(const side of [-1,1]){
         block([u+side*.256,2.827,1.061],.035,.9,.038,0x504e41)
         block([u,2.85+side*.403,1.061],.548,.031,.036,0x514d3f)
       }
     }
-    if(!lod)for(const side of [-1,1]){
-      block([0,eave+.065,side*1.09],length+.042,.024,.096,0x968f77)
-      block([0,eave-.084,side*1.064],length+.026,.03,.086,0x4a4436)
+    if(!lod)for(const {u,w} of roofs)for(const side of [-1,1]){
+      block([u,eave+.065,side*1.09],w+.042,.024,.096,0x968f77)
+      block([u,eave-.084,side*1.064],w+.026,.03,.086,0x4a4436)
     }
-    for(let i=0;i<bays;i++){
+    for(let i=0;i<post.length-1;i++){
       const x=(post[i]+post[i+1])/2
+      if(Math.abs(x)<opening/2)continue
       block([x,2.29,-.87],post[i+1]-post[i],.12,.07,frameColor)
       if(!lod)block([x,2.314,0],1.38,.06,.145,0xcac7b7)
     }
