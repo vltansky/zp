@@ -108,6 +108,8 @@ export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:g.attributes
 // cap transient copies. A failed worker leaves the detailed tier in place.
 let worker:Worker|undefined
 let pending=lodReady
+// Snapshot after buildFleet has registered every tier and its cleanup.
+export const fleetReady=()=>pending
 export async function buildFleet<T>(WorkerType:new()=>Worker,build:()=>Promise<T>){
   try{worker=new WorkerType()}catch{return build()}
   try{return await build()}finally{

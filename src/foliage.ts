@@ -661,7 +661,7 @@ function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
       console.warn('Leaf array texture decode failed',err)
     })
   }
-  const uniform:{value:T.DataArrayTexture;ready:Promise<void>;start:()=>void}={value:placeholder,ready:Promise.resolve(),start:()=>{void start()}}
+  const uniform:{value:T.DataArrayTexture;ready:Promise<void>;start:()=>Promise<void>}={value:placeholder,ready:Promise.resolve(),start}
   if(!defer)uniform.ready=start()
   return uniform
 }
@@ -669,9 +669,8 @@ function leafArrayStack(paths:readonly string[],srgb:boolean,defer=false){
 const deferMobileNormals=device.mobile&&!eagerLeafPack
 const leafDiffuseArray=leafArrayStack(diffuseSrcs,true)
 const leafNormalArray=leafArrayStack(maps,false,deferMobileNormals)
-// Defer mobile normal-map decode/readback until after boot reveal so boot
-// avoids decoding and canvas-packing 12 normal maps alongside first frame.
-export function startLeafNormals(){leafNormalArray.start()}
+// Start mobile normal maps separately once the city has been built.
+export function startLeafNormals(){return leafNormalArray.start()}
 export const leafArraysReady=(deferMobileNormals
   ?leafDiffuseArray.ready
   :Promise.all([leafDiffuseArray.ready,leafNormalArray.ready])).then(()=>{})

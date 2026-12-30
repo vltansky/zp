@@ -269,10 +269,10 @@ test('reduced mobile traffic spends fewer triangles at distance and restores det
 })
 
 test('the fleet transfers each surface once for all distance tiers, even with shared wheels',async()=>{
-  const {buildFleet}=await import('../src/vehicleLod.ts')
+  const {buildFleet,fleetReady}=await import('../src/vehicleLod.ts')
   const {reduceSurface}=await import('../src/vehicleReduction.ts')
   await lodReady
-  const {promise,resolve}=Promise.withResolvers<void>()
+  let terminated=false
   const surface=new T.SphereGeometry(1,48,32),bytes=surface.index!.count*4+surface.attributes.position.count*32
   const transfers:number[]=[]
   class WorkerStub{
@@ -282,11 +282,12 @@ test('the fleet transfers each surface once for all distance tiers, even with sh
       const output=data.errors?data.errors.map(e=>reduceSurface(data,e)):reduceSurface(data,data.error)
       this.onmessage?.({data:output})
     }
-    terminate(){resolve()}
+    terminate(){terminated=true}
   }
   const create=(g:T.BufferGeometry)=>new T.InstancedMesh(g,undefined,1)
   const [one,two]=await buildFleet(WorkerStub as unknown as new()=>Worker,async()=>[lodPools(surface,create),lodPools(surface,create)])
-  await promise
+  await fleetReady()
+  assert.ok(terminated)
   assert.deepEqual(transfers,[bytes])
   for(const [i,error] of carErrors.entries()){
     assert.equal(one[i].geometry,two[i].geometry)

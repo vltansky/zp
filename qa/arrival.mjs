@@ -186,7 +186,8 @@ try{
         await p.addInitScript(()=>new MutationObserver(()=>{
           if(document.querySelector('#driveStart'))window.sawStarter=true
           if(!window.landing&&document.querySelector('.aprilView.landing'))window.landing=[window.sim?.stats.frames,
-            document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length]
+            document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length,
+            sim.traffic.cars.length>0&&sim.foot.people.length>0]
         }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}))
       }})
     try{
@@ -207,13 +208,12 @@ try{
       assert.equal(await p.locator('#driveStart').count(),0)
       assert.ok(await p.locator('#loading .loadTrack').isVisible())
       // The zoom waits for the map itself, however long the download takes,
-      // then for two city frames. Mobile streams traffic after reveal.
+      // then for two city frames and two with traffic and pedestrians.
       await p.waitForTimeout(4000)
       assert.equal(await p.evaluate(()=>window.landing),undefined)
       holdCity.resolve()
       await p.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await p.evaluate(()=>window.landing),[2,'100%',4])
-      await p.waitForFunction(()=>sim.traffic.cars.length>0&&sim.foot.people.length>0,undefined,{timeout:120000})
+      assert.deepEqual(await p.evaluate(()=>window.landing),[4,'100%',4,true])
       assert.equal(await p.evaluate(()=>window.sawStarter),undefined)
       assert.ok(!downloads.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
       assert.ok(await p.evaluate(()=>window.cityUnderPoster))

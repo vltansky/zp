@@ -9,7 +9,7 @@ import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
-import {buildFleet} from './vehicleLod.ts'
+import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
@@ -123,14 +123,10 @@ async function start(){
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   const gentle=flying||!!drive||menu.open
-  // On a normal opening in the Tavria the city needs only the starting car and
-  // terrain. Traffic, pedestrians and the rest of the garage load beside it and
-  // the opening view waits for them, up to `lifePatience`. On mobile cold boot
-  // (`mobileFast`), defer those ~10 MB GLBs until after the first playable frame
-  // is revealed so #loading never stalls on background traffic downloads.
+  // Start with the Tavria. Once the map arrives, overlap the remaining
+  // downloads with city construction, including on a phone.
   const mobileFast=device.mobile&&!params.has('qa')
   const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!arrivalPlace&&!drive
-  const deferLifeAfterOpen=deferTraffic&&mobileFast
   const mapped=startup.map
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle,mobileFast)
   startup.prepared=undefined
@@ -163,7 +159,7 @@ async function start(){
       return ped
     })])
   // The map comes first on a slow connection: nothing can be built without it.
-  const lifeModels=starterTask&&!deferLifeAfterOpen?Promise.all([starterTask,mapped]).then(([starter])=>loadLife(starter)):undefined
+  const lifeModels=starterTask?Promise.all([starterTask,mapped]).then(([starter])=>loadLife(starter)):undefined
   const horizonImage=preloadHorizon()
   const aerialImage=preloadAerial()
   // Silence early rejections if `indexed` fails before Promise.all awaits these.
@@ -693,10 +689,11 @@ async function start(){
     // active HDR render target before revealing, so the first traffic frame
     // does not stall on getProgramInfoLog or texSubImage2D.
     const meshes:T.Object3D[]=[],textures=new Set<T.Texture>()
-    for(const group of [fleetGroup,bodyGroup,passersGroup]){
+    const groups=[fleetGroup,bodyGroup,passersGroup]
+    for(const group of groups){
       group.traverse(o=>{
         if(!(o instanceof T.Mesh||o instanceof T.Points))return
-        meshes.push(o)
+        if(!mobileFast)meshes.push(o)
         const mats=Array.isArray(o.material)?o.material:[o.material]
         for(const m of mats)if(m)for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v)
       })
@@ -707,6 +704,9 @@ async function start(){
     }
     // Submit them all, then wait once: the driver builds shaders side by side,
     // several times faster than one after another.
+    // Three scans the whole city for lights per compile call. While the
+    // loading view covers the phone, submit each complete group once.
+    if(mobileFast)meshes.push(...groups)
     const building:Promise<unknown>[]=[]
     for(let i=0;i<meshes.length;i++){
       building.push(optic.compileAsync(meshes[i],sky.quality).catch(()=>{}))
@@ -747,24 +747,18 @@ async function start(){
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
     }
     groundQueue.activate()
-    // Defer leaf normal-map decodes on mobile so initial driving and traffic
-    // GLBs do not contend with 12 texture decodes right at reveal.
-    if(mobileFast)setTimeout(startLeafNormals,1500)
-    else startLeafNormals()
-    startDeferredLife()
+    if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
   }
-  const life=lifeModels&&cityLife(lifeModels).catch(error=>console.warn('Background vehicle preload failed',error))
-  let deferredLifeStarted=false
-  function startDeferredLife(){
-    if(!deferLifeAfterOpen||deferredLifeStarted||!starterFleet)return
-    deferredLifeStarted=true
-    void cityLife(loadLife(starterFleet)).catch(error=>console.warn('Background vehicle preload failed',error))
-  }
+  // The first two city frames can run while the worker simplifies vehicles.
+  // Wait for its distance tiers too, so the first drive can use them.
+  const life=lifeModels&&Promise.all([
+    cityLife(lifeModels).then(()=>mobileFast?fleetReady():undefined),
+    mobileFast?startLeafNormals():undefined
+  ]).catch(error=>console.warn('Background vehicle preload failed',error))
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
-  // People and cars belong to the first view, so desktop waits for them.
-  // Mobile cold boot defers them until after reveal so #loading never waits.
-  const lifePatience=mobileFast?0:10_000
+  // A slow download or worker must not hold the loading screen indefinitely.
+  const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
   // The first frames ask for a hundred shaders. Drawing at once would build
@@ -1098,6 +1092,7 @@ async function start(){
       sky.releasePanorama()
     }
     if(frames===2&&life){
+      if(mobileFast)progress(96)
       let timer:number|undefined
       void Promise.race([life,new Promise(resolve=>{timer=window.setTimeout(resolve,lifePatience)})]).then(()=>{
         clearTimeout(timer)
