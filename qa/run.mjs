@@ -8,7 +8,7 @@
 //   --jobs N  parallel Chrome runs (timing scripts always run alone, last)   --dry  only print the plan
 // Logs go to dist/qa/<name>.log, the summary to dist/qa/summary.json. Exit 1 on an unexpected failure.
 import {execFileSync,spawn} from 'node:child_process'
-import {createReadStream,createWriteStream,existsSync} from 'node:fs'
+import {createReadStream,createWriteStream,existsSync,readFileSync} from 'node:fs'
 import {readFile,stat} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
@@ -79,7 +79,11 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; ch
 
 function usesHttp(name){
   const entry=scripts.get(name)
-  return !entry.timing&&!standaloneOnly.has(name)&&!entry.args?.some(a=>a.includes('{game}'))
+  if(entry.timing||standaloneOnly.has(name)||entry.args?.some(a=>a.includes('{game}')))return false
+  // Scripts that synchronously force district.load(Infinity) across arbitrary cells
+  // assume all districts are resident (standalone), not streamed lazily over HTTP dist/.
+  const file=join(root,'qa',name+'.mjs')
+  return !(existsSync(file)&&/district\.load\(Infinity\)/.test(readFileSync(file,'utf8')))
 }
 
 async function startDistServer(){
