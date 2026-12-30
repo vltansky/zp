@@ -252,6 +252,11 @@ h2{font-size:1.22rem;letter-spacing:-.02em;font-weight:620;margin:0}
 #list button{width:100%;justify-content:flex-start;gap:11px;padding:7px 20px;text-align:left;font-size:.94rem}
 #list button[aria-current=true]{background:oklch(.34 .045 81);color:var(--accent)}
 #list b{width:21px;flex-shrink:0;border:1px solid var(--line);border-radius:50%;font-size:.78rem;font-weight:500;text-align:center;line-height:19px}
+#list .pic{border:0;line-height:0}
+#list .pic svg{width:20px;height:20px;color:var(--accent)}
+#tell{margin:0 0 8px;gap:8px;color:var(--accent)}
+#tell[hidden]{display:none}
+#tell svg{width:20px;height:20px}
 #detail{border-top:1px solid var(--line);padding:16px 20px}
 p,small{color:var(--muted);font-size:.85rem;line-height:1.46}
 #detail p{margin:6px 0 12px}
@@ -426,6 +431,14 @@ a{color:var(--accent)}
 #photoPanel label{padding:0;gap:4px}
 #lens{width:115px}
 #degrees{min-width:3ch}
+#photoTune{flex-basis:100%;width:0;min-width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 16px;border-top:1px solid var(--line);padding-top:5px}
+#photoTune[hidden]{display:none}
+#photoTune label{display:grid;grid-template-columns:6.2em 1fr 3.2em;align-items:center}
+#photoTune :is(label input){width:100%;padding:0}
+#photoTune output{text-align:right}
+#bare svg{width:20px;height:20px}
+#photoPanel:has(#photoTune input:active){background:none;backdrop-filter:none;text-shadow:0 0 4px #000,0 0 4px #000}
+#photoPanel.bare,.bareShot :is(#stick,#pad,#toast,#requestHud){visibility:hidden}
 .photograph #KeyQ svg{color:var(--ink)}
 @media(max-width:790px){#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
 

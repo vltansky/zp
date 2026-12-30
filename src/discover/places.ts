@@ -4,13 +4,13 @@ import {gate} from '../childRail/plan.ts'
 import type {Point} from '../types.ts'
 
 export const kinds={history:tr('Історія'),monument:tr('Пам’ятник'),building:tr('Архітектура'),leisure:tr('Дозвілля')}
-// A place worth finding by simply passing it. A new one is an entry here with
+// A place that tells its story to whoever comes by, or from the map. A new one is an entry here with
 // its row in docs/discoveries.md: nothing else in the game knows single places.
 export interface Discovery{
   id:string
   kind:keyof typeof kinds
   title:string
-  // For the diary while the place is unknown. It names no address.
+  // What the player sees there, in a line.
   hint:string
   // Only facts with a source below, and none about anything after summer 2016.
   story:readonly string[]
@@ -19,9 +19,6 @@ export interface Discovery{
   // Metres from it that count as being there.
   reach:number
   source:readonly [name:string,url:string][]
-  // Off the beaten track: the diary counts it and
-  // gives the hint last, once the others are found. No map shows it.
-  hidden?:true
 }
 // The camera hunt already knows where some of them stand.
 const shared=(id:string)=>{
@@ -131,21 +128,21 @@ export const discoveries:readonly Discovery[]=[
       tr('Стадіон на цьому місці відкрили ще 2 травня 1938 року. Після перебудови 1973-го він уміщував 27 тисяч глядачів.'),
       tr('Нову арену на 11 883 місця відкрили 29 липня 2006 року. На перший матч, «Металург» проти київського «Динамо», квитки розкупили за два дні до гри.')],
     source:[[wiki,'https://uk.wikipedia.org/wiki/%D0%A1%D0%BB%D0%B0%D0%B2%D1%83%D1%82%D0%B8%D1%87-%D0%90%D1%80%D0%B5%D0%BD%D0%B0']]},
-  {id:'mamay',hidden:true,kind:'monument',title:tr('Козак Мамай'),hint:tr('Він грає на бандурі там, де з мосту з’їжджають на острів.'),
+  {id:'mamay',kind:'monument',title:tr('Козак Мамай'),hint:tr('Він грає на бандурі там, де з мосту з’їжджають на острів.'),
     at:[[-2688,936]],reach:26,story:[
       tr('Гранітного козака з бандурою поставили на Хортиці 2009 року.'),
       tr('За легендою, справжній Мамай народився на острові 1509-го, тож пам’ятник з’явився до його 500-річчя.')],
     source:[[portal,'https://zaporizhzhia.city/places/pamyatnik-kazaku-mamayu']]},
-  {id:'lovers-stairs',hidden:true,kind:'leisure',title:tr('Сходи закоханих'),hint:tr('Довгі сходи до води з круглою альтанкою посередині.'),
+  {id:'lovers-stairs',kind:'leisure',title:tr('Сходи закоханих'),hint:tr('Довгі сходи до води з круглою альтанкою посередині.'),
     at:[[-1809.55,1828.81],[-1829.13,1813.95],[-1873.94,1779.94]],reach:16,story:[
       tr('Тут 168 сходинок. Назву дали молодята, які приїжджали сюди фотографуватися на весілля.')],
     source:[[reserve,'https://hortica.zp.ua/ua/guide/center/260-stairs']]},
-  {id:'pysanka',hidden:true,kind:'monument',title:tr('Українська писанка'),hint:tr('Кам’яне яйце на Хортиці.'),
+  {id:'pysanka',kind:'monument',title:tr('Українська писанка'),hint:tr('Кам’яне яйце на Хортиці.'),
     at:[[-1830.6,1976.3]],reach:20,story:[
       tr('Півтораметрову писанку з граніту Янцівського кар’єру поставили 2007 року.'),
       tr('Кажуть, вона допомагає тим, хто мріє про родинний затишок і дітей.')],
     source:[[portal,'https://zaporizhzhia.city/news/nezvicni-pamatniki-ta-skulpturi']]},
-  {id:'swallow-nest',hidden:true,kind:'building',title:tr('Ластівчине гніздо'),hint:tr('Біла альтанка на скелі над Старим Дніпром.'),
+  {id:'swallow-nest',kind:'building',title:tr('Ластівчине гніздо'),hint:tr('Біла альтанка на скелі над Старим Дніпром.'),
     at:[[-4187.6,1714.2]],reach:26,story:[
       tr('Дві такі альтанки збудували 1935 року разом із профілакторієм «Запоріжсталі». Одну зруйнувала Друга світова, ця вціліла.')],
     source:[[portal,'https://zaporizhzhia.city/news/u-zaporizhzhi-znahoditsya-unikalne-bilosnizhne-gnizdo-lastivki']]}

@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {shape} from './controlIcons.ts'
 import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
@@ -31,6 +32,7 @@ function nearbyStreets(world:World,x:number,z:number,across:number,down:number):
 type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas'][number]>;buildings:Iterable<City['buildings'][number]>;walks:Iterable<{p:Point;to?:Point}>}
 type Size={width:number;height:number}
 type MiniDraw={at:number;x:number;z:number;heading:number;goalX:number;goalZ:number;guide:Atlas['guide'];width:number;height:number}
+export interface Sight extends Place{icon:string;seen:boolean}
 export class Atlas{
   private readonly streets:MiniLayer
   private cone?:CanvasGradient
@@ -43,15 +45,12 @@ export class Atlas{
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
-  private category?:Place[]
-  get destinations(){return this.category??this.city.places}
+  private category?:readonly Place[]
+  get destinations():readonly Place[]{return this.category??this.city.places}
   group(name:string){
-    this.category=name==='main'?undefined:name==='finds'?this.finds?.()??[]:destinations(this.pois??=atlasPois(this.player.world),name)
+    this.category=name==='main'?undefined:name==='finds'?this.sights?.()??[]:destinations(this.pois??=atlasPois(this.player.world),name)
     this.exploring=name==='finds'
-    this.dim=this.exploring?this.vague?.()??[]:[]
   }
-  // The smallest rough area under the point.
-  area(p:Point){return this.dim.filter(a=>distance(p,a.p)<Math.max(a.r,18/this.zoom)).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]}
   selection:Place
   private readonly stalls:Point[][]
   private pin?:Point
@@ -62,14 +61,10 @@ export class Atlas{
   callers?:()=>readonly {who:string;p:Point}[]
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
-  // Places close by that the player has not found yet.
-  unknown?:()=>readonly Point[]
-  // The player's own discoveries, a category of the big map, and roughly where
-  // the others are. Only that category shows them.
-  finds?:()=>Place[]
-  vague?:()=>readonly {p:Point;r:number;hint:string}[]
+  // Places with a story. Every map shows them all, been there or not.
+  sights?:()=>readonly Sight[]
   private exploring=false
-  private dim:ReturnType<NonNullable<Atlas['vague']>>=[]
+  private readonly badges=new Map<string,Path2D>()
   private marks?:MapPeople
   timed?:{route:string;drive:boolean;elapsed:number}
   // A driving route follows the streets and is drawn as a solid line.
@@ -136,11 +131,11 @@ export class Atlas{
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
     if(this.exploring){
-      // All of them at once, found or not, rather than the whole countryside.
-      const all=[...this.destinations.map(d=>({p:d.p,r:420})),...this.dim]
+      // All of them at once rather than the whole countryside.
+      const all=this.destinations.map(d=>d.p),edge=300
       if(all.length){
-        l=Math.min(...all.map(a=>a.p[0]-a.r));r=Math.max(...all.map(a=>a.p[0]+a.r))
-        t=Math.min(...all.map(a=>a.p[1]-a.r));b=Math.max(...all.map(a=>a.p[1]+a.r))
+        l=Math.min(...all.map(p=>p[0]))-edge;r=Math.max(...all.map(p=>p[0]))+edge
+        t=Math.min(...all.map(p=>p[1]))-edge;b=Math.max(...all.map(p=>p[1]))+edge
       }
     }
     this.cx=(l+r)/2;this.cz=(t+b)/2
@@ -243,7 +238,7 @@ export class Atlas{
       if(k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
-        const occupied=[...this.destinations.map(p=>p.p),[x,z] as Point]
+        const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),[x,z] as Point]
         if(this.goal)occupied.push(this.goal)
         for(const {x,z} of blocks)occupied.push([x,z])
         const overlays:[number,number,number,number][]=[]
@@ -254,22 +249,17 @@ export class Atlas{
         drawPois(g,this.pois,width,height,[cx,cz],k,occupied,overlays)
         g.restore()
       }
-      if(this.exploring)for(const {p,r} of this.dim){
-        const wide=Math.max(r*k,12)
-        g.save();g.translate(...p);g.scale(1/k,1/k)
-        g.beginPath();g.arc(0,0,wide,0,TAU);g.fillStyle='#ffc24d1f';g.fill()
-        g.lineWidth=1.5;g.setLineDash([5,5]);g.strokeStyle='#ffc24d';g.stroke();g.setLineDash([])
-        g.fillStyle='#ffc24d';g.font='bold 14px Arial';g.textAlign='center';g.fillText('?',0,5)
-        g.restore()
-      }
       const drawPin=(p:Place,i:number,selected:boolean)=>{
         g.beginPath();g.arc(...p.p,(selected?13:10)/k,0,TAU)
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
-      const active=this.destinations.findIndex(p=>this.selection.id===p.id)
-      this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
-      if(active>=0)drawPin(this.destinations[active],active,true)
+      this.drawSights(g,cx,cz,k,width,height,false)
+      if(!this.exploring){
+        const active=this.destinations.findIndex(p=>this.selection.id===p.id)
+        this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
+        if(active>=0)drawPin(this.destinations[active],active,true)
+      }
     }
     // The map of discoveries leaves out what other categories are for.
     const own=!mini&&this.exploring
@@ -281,14 +271,8 @@ export class Atlas{
       g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?tr('Г'):tr('Ч'),0,3.2)
       g.restore()
     }
+    if(mini)this.drawSights(g,cx,cz,k,width,height,true)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
-    if(mini)for(const p of this.unknown?.()??[]){
-      g.save();g.translate(...p);g.scale(1/k,1/k)
-      g.beginPath();g.arc(0,0,7,0,TAU);g.fillStyle='#152321d9';g.fill()
-      g.lineWidth=1.5;g.strokeStyle='#ffc24d';g.stroke()
-      g.fillStyle='#ffc24d';g.font='bold 10px Arial';g.textAlign='center';g.fillText('?',0,3.6)
-      g.restore()
-    }
     if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
@@ -341,6 +325,43 @@ export class Atlas{
     return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }
   // On the minimap the closest caller outside the circle waits at its rim.
+  // An icon for each place, amber until the player has been there. Names go where
+  // they do not cover another icon or name, so zooming in brings the rest.
+  private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean){
+    // The whole city at once has room for the icons only.
+    const small=!mini&&!this.exploring&&k<.12,size=mini?9:small?8:11,taken:[number,number,number,number][]=[],near=[]
+    if(!mini&&!this.exploring)for(const {p} of this.destinations){
+      const x=(p[0]-cx)*k,y=(p[1]-cz)*k
+      taken.push([x-10,y-10,x+10,y+10])
+    }
+    for(const s of this.sights?.()??[]){
+      const x=(s.p[0]-cx)*k,y=(s.p[1]-cz)*k
+      if(Math.abs(x)>width/2+size||Math.abs(y)>height/2+size)continue
+      near.push({s,x,y,on:!mini&&s.id===this.selection.id})
+      taken.push([x-size,y-size,x+size,y+size])
+    }
+    if(!near.length)return
+    g.save();g.translate(cx,cz);g.scale(1/k,1/k)
+    g.textAlign='center';g.lineJoin='round';g.lineCap='round';g.font='600 '+(mini?10:12)+'px system-ui'
+    for(const {s,x,y,on} of near.sort((a,b)=>+a.on-+b.on)){
+      const tone=s.seen?'#9df5cc':'#ffc24d'
+      let badge=this.badges.get(s.icon)
+      if(!badge)this.badges.set(s.icon,badge=new Path2D(shape(s.icon)))
+      g.save();g.translate(x,y)
+      g.beginPath();g.arc(0,0,on?size+3:size,0,TAU);g.fillStyle=on?tone:'#152321e6';g.fill()
+      g.lineWidth=1.5;g.strokeStyle=on?'#152321':tone;g.stroke()
+      const fit=size*1.15/24
+      g.scale(fit,fit);g.translate(-12,-12);g.lineWidth=2.2;g.strokeStyle=on?'#152321':tone;g.stroke(badge)
+      g.restore()
+      const half=g.measureText(s.name).width/2,top=y+size+(on?5:2),box:[number,number,number,number]=[x-half,top,x+half,top+13]
+      if(small&&!on||mini&&Math.hypot(Math.abs(x)+half,top+11)>width/2-3)continue
+      if(!on&&taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue
+      taken.push(box)
+      g.lineWidth=3;g.strokeStyle='#152321';g.strokeText(s.name,x,top+11)
+      g.fillStyle=tone;g.fillText(s.name,x,top+11)
+    }
+    g.restore()
+  }
   private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number){
     const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
@@ -363,6 +384,9 @@ export class Atlas{
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
   caller(p:Point){return this.exploring?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
+  sight(p:Point){
+    return this.sights?.().filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
+  }
   hit(p:Point){
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }

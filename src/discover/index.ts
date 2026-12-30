@@ -4,11 +4,10 @@ import {telemetry} from '../telemetry.ts'
 import type {Player} from '../motion.ts'
 import type {Point} from '../types.ts'
 import {album,found} from '../album.ts'
-import type {Place} from '../types.ts'
+import type {Sight} from '../map.ts'
 import {diary} from './diary.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
-import {rough} from './rough.ts'
 import {style} from './style.ts'
 
 interface Panel{
@@ -19,14 +18,16 @@ interface Panel{
   touch:boolean
   photo:{readonly active:boolean}
   overlook:{readonly active:boolean}
-  atlas:{goal:Point|undefined;unknown?:()=>readonly Point[];finds?:()=>Place[];vague?:()=>readonly {p:Point;r:number;hint:string}[]}
+  atlas:{goal:Point|undefined;sights?:()=>readonly Sight[];render(mini?:boolean):void}
+  story?:(id:string)=>void
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;use():void}
   openFinds?:()=>void
   release():void
 }
 const every=.2
-// Seconds the card stays, and seconds of standing by a place that E opens its story.
+// Seconds the card stays, and seconds that E offers a story already read. A new
+// one is offered for as long as the player stands there.
 const shown=9,offered=12
 // Metres above the street that still count as a visit. Higher up it is a view.
 const above=14
@@ -37,6 +38,7 @@ const hintsKey='zp-finds-hints'
 type Shot=Pick<Discovery,'id'|'title'|'hint'|'story'|'at'>&Partial<Discovery>
 const shots:readonly Shot[]=album.filter(f=>!discoveries.some(d=>d.id===f.id)).map(({id,title,hint,note,at})=>({id,title,hint,at,story:[note]}))
 const pages:readonly Shot[]=[...discoveries,...shots]
+const mark=(d:Shot)=>d.kind??'camera'
 const sort=(d:Shot)=>d.kind?kinds[d.kind]:tr('Фотоальбом')
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 
@@ -46,7 +48,7 @@ export function discover(ui:Panel,busy:()=>boolean){
   const p=ui.player,book=diary(()=>localStorage),find=finder(discoveries),talk=ui.talk
   let taken=new Set(found())
   const total=pages.length,known=(id:string)=>book.has(id)||taken.has(id),count=()=>pages.filter(d=>known(d.id)).length
-  let hints=true,since=0,card=0,ask=0,marks:Point[]=[],shooting=false
+  let hints=true,since=0,card=0,ask=0,shooting=false,sights:Sight[]=[]
   try{hints=localStorage.getItem(hintsKey)!=='0'}catch{/* This visit only. */}
   const sheet=document.createElement('style')
   sheet.textContent=style
@@ -79,27 +81,27 @@ export function discover(ui:Panel,busy:()=>boolean){
     page(d.title,sort(d),d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
       '<p class="source">'+(d.source?tr('Джерело')+': '+d.source.map(([name,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>').join(', ')+'<br>':'')+
       (entry?tr('Ви тут уперше')+': '+new Date(entry.at).toLocaleDateString(english?'en-GB':'uk-UA')+'<br>':'')+(taken.has(d.id)?tr('Є у фотоальбомі')+' ★':album.some(f=>f.id===d.id)?tr('Для фотоальбому: знайдіть це у фоторежимі'):'')+'</p>'+
-      '<div class="acts"><button type="button" class="all">'+icon('back')+tr('Мої відкриття')+'</button>'+(d.at.length?'<button type="button" class="see">'+icon('map')+tr('На мапі')+'</button><button type="button" class="way">'+icon('turn')+tr('Показати дорогу')+'</button>':'')+'</div>',back)
+      '<div class="acts"><button type="button" class="all">'+icon('back')+tr('Цікаві місця')+'</button>'+(d.at.length?'<button type="button" class="see">'+icon('map')+tr('На мапі')+'</button><button type="button" class="way">'+icon('turn')+tr('Показати дорогу')+'</button>':'')+'</div>',back)
     dlg.querySelector<HTMLButtonElement>('.all')!.onclick=()=>list(d.id)
     const see=dlg.querySelector<HTMLButtonElement>('.see'),way=dlg.querySelector<HTMLButtonElement>('.way')
     if(see)see.onclick=()=>{dlg.close();ui.mapFinds?.(pin+d.id)}
     if(way)way.onclick=()=>{
       ui.atlas.goal=closest(d,p.x,p.z).p
       dlg.close()
+      // The map underneath, if the story was opened from it.
+      ui.atlas.render()
     }
     dlg.querySelector<HTMLElement>('.close')!.focus()
   }
   function list(from?:string){
     taken=new Set(found())
-    const n=count(),rest=pages.filter(d=>!known(d.id)),secret=rest.filter(d=>d.hidden).length
-    page(tr('Мої відкриття'),n+tr(' з ')+total,
-      '<p>'+(n===total?tr('Ви знайшли всі місця. Гарно знаєте місто!'):tr('Місця відкриваються самі, коли ви проходите чи проїжджаєте поруч. Поспішати нікуди.'))+'</p>'+
-      (book.saved?'':'<p>'+tr('Браузер не зберігає дані цієї сторінки. Відкриття зникнуть, коли її закриєте.')+'</p>')+
-      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Мапа відкриттів')+'</button></div>'+
-      '<ol>'+pages.filter(d=>!d.hidden||known(d.id)||secret===rest.length).map(d=>known(d.id)
-        ?'<li><button type="button" data-id="'+d.id+'">'+icon('eye')+'<span><b>'+esc(d.title)+'</b><small>'+sort(d)+(taken.has(d.id)?' · ★':'')+'</small></span></button></li>'
-        :'<li><div><i aria-hidden="true">?</i><span><b>'+tr('Ще не знайдено')+'</b><small>'+esc(d.hint)+(d.kind?'':' '+tr('Шукайте у фоторежимі.'))+'</small></span></div></li>').join('')+'</ol>'+
-      (secret&&secret<rest.length?'<p class="source">'+tr('Прихованих місць лишилося: ')+secret+'. '+tr('Підказки до них з’являться, коли знайдете решту.')+'</p>':'')+
+    const n=count()
+    page(tr('Цікаві місця'),tr('Ви були тут')+': '+n+tr(' з ')+total,
+      '<p>'+(n===total?tr('Ви були всюди. Гарно знаєте місто!'):tr('Історію кожного місця можна прочитати тут, на мапі або просто на вулиці, клавішею E.'))+'</p>'+
+      (book.saved?'':'<p>'+tr('Браузер не зберігає дані цієї сторінки. Позначки зникнуть, коли її закриєте.')+'</p>')+
+      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button></div>'+
+      '<ol>'+pages.map(d=>'<li><button type="button" data-id="'+d.id+'"'+(known(d.id)?' class="seen"':'')+'>'+icon(mark(d))+'<span><b>'+esc(d.title)+'</b><small>'+
+        (known(d.id)?tr('Ви тут були')+(taken.has(d.id)?' · ★':''):esc(d.hint))+'</small></span></button></li>').join('')+'</ol>'+
       '<label>'+tr('Підказувати про місця поруч')+'<input type="checkbox"'+(hints?' checked':'')+'></label>')
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button'))b.onclick=()=>{
       const d=pages.find(d=>d.id===b.dataset.id)!
@@ -109,7 +111,7 @@ export function discover(ui:Panel,busy:()=>boolean){
     const box=dlg.querySelector('input')!
     box.onchange=()=>{
       hints=box.checked
-      if(!hints){marks=[];ask=0;telemetry?.used('off','finds')}
+      if(!hints){ask=0;telemetry?.used('off','finds')}
       try{localStorage.setItem(hintsKey,hints?'1':'0')}catch{/* This visit only. */}
     }
     ;(dlg.querySelector<HTMLElement>('[data-id="'+from+'"]')??dlg.querySelector<HTMLElement>('.close'))!.focus()
@@ -142,30 +144,33 @@ export function discover(ui:Panel,busy:()=>boolean){
       else talk?.use()
     }
   }
-  ui.atlas.unknown=()=>marks
-  ui.atlas.finds=()=>{
-    taken=new Set(found())
-    return pages.filter(d=>d.at.length&&known(d.id)).map(d=>{
-      const [x,z]=d.at[d.at.length>>1]
-      return {id:pin+d.id,name:d.title,current:sort(d)+(taken.has(d.id)?' · ★':''),p:[x,z],target:[x,z],note:d.story.join(' ')}
+  // Built anew only when a visit or a photograph changes something.
+  function survey(){
+    sights=pages.filter(d=>d.at.length).map(d=>{
+      const [x,z]=d.at[d.at.length>>1],seen=known(d.id)
+      return {id:pin+d.id,name:d.title,current:d.title,p:[x,z],target:[x,z],note:d.story[0],icon:mark(d),seen}
     })
+    if(document.querySelector('#places[open]'))ui.atlas.render()
   }
-  ui.atlas.vague=()=>hints?pages.filter(d=>d.at.length&&!d.hidden&&!known(d.id)).map(d=>({...rough(d),hint:d.hint})):[]
+  survey()
+  ui.atlas.sights=()=>sights
+  ui.story=id=>{const d=pages.find(d=>pin+d.id===id);if(d){telemetry?.used('map','finds');story(d)}}
   function visit(d:Discovery){
     const seen=taken.has(d.id),first=book.find(d.id)&&!seen
     if(first)telemetry?.used('find',d.id)
+    if(!seen)survey()
     if(!hints)return
-    ask=book.entry(d.id)?.read?0:offered
+    ask=book.entry(d.id)?.read?offered:Infinity
     if(!first)return
     chip.dataset.id=d.id
-    chip.innerHTML=icon('eye')+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'
+    chip.innerHTML=icon(mark(d))+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'
     said.textContent=tr('Нове місце')+': '+d.title
     card=shown
   }
   return {
     frame(dt:number){
       if(ui.photo.active)shooting=true
-      else if(shooting){shooting=false;taken=new Set(found())}
+      else if(shooting){shooting=false;taken=new Set(found());survey()}
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}
       // A task or the first lesson has the screen for itself. The place waits for the next visit.
       const held=busy()||document.body.classList.contains('learning')
@@ -177,15 +182,9 @@ export function discover(ui:Panel,busy:()=>boolean){
       const step=since
       since=0
       if(ask&&Math.abs(p.speed)<2.5)ask=Math.max(0,ask-step)
-      if(held||p.inClub||p.y-p.world.ground(p.x,p.z,p.y)>above){find.leave();marks=[];return}
+      if(held||p.inClub||p.y-p.world.ground(p.x,p.z,p.y)>above){find.leave();return}
       const d=find.step(p.x,p.z,step)
       if(d)visit(d)
-      // The little map covers 114 metres around the player.
-      marks=hints?discoveries.flatMap(d=>{
-        if(d.hidden||known(d.id))return []
-        const c=closest(d,p.x,p.z)
-        return c.d<130?[c.p]:[]
-      }):[]
     }
   }
 }

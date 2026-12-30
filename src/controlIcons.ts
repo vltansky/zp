@@ -10,6 +10,8 @@ const icons=new Map([
  ['full','M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5'],
  ['close','M5 5l14 14M5 19 19 5'],['back','M15 5l-7 7 7 7'],
  ['eye','M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ ['monument','M7 21h10M9 21l1-6h4l1 6M10 15 9 9l3-2 3 2-1 6M14 4.500a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],['building','M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6'],
+ ['history','M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2v14'],['leisure','M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4ZM14 7v10'],
  ['minus','M5 12h14'],['plus','M5 12h14M12 5v14'],
  ['car','M3 17v-5l2-2 2-5h10l2 5 2 2v5H3ZM5 10h14M6 13.5h2m8 0h2M5 17v2M19 17v2'],
  ['bus','M5 4h14v13H5zM5 11h14M8 17v3m8-3v3M8 14h.01m8 0h.01'],['swap','M7 4 3 8l4 4M3 8h14m0 12 4-4-4-4m4 4H7'],
@@ -30,6 +32,7 @@ const icons=new Map([
  ['brake','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],['rear','M9 13 4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3'],
  ['nitro','M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5ZM12 15.5a1.8 1.8 0 0 0 1.8 1.8']
 ])
+export const shape=(id:string)=>icons.get(id)!
 export const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
 

@@ -23,10 +23,9 @@ body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #fou
 #finds ol{list-style:none;margin:6px -10px 10px;padding:0}
 #finds li>*{display:grid;grid-template-columns:30px 1fr;gap:12px;justify-content:stretch;align-items:center;width:100%;padding:8px 10px;border-radius:9px;text-align:left}
 #finds li svg{width:22px;height:22px;color:var(--accent)}
-#finds li i{font-style:normal;font-weight:700;text-align:center;color:var(--muted)}
 #finds li b{display:block;font-weight:620}
 #finds li small{display:block;color:var(--muted);line-height:1.35;font-size:.86rem}
-#finds li div b{color:var(--muted)}
+#finds li .seen svg{color:#9df5cc}
 #finds label{border-top:1px solid var(--line);padding-top:10px}
 @media(prefers-reduced-motion:no-preference){#found{animation:hintIn .3s ease-out}}
 `
