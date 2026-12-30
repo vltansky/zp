@@ -110,7 +110,7 @@ try{
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
   // The panel says what it is for, that the request is public, and what else travels with it, without pushing the controls away.
   const about=await page.locator('#changeRequest').evaluate(d=>d.querySelector('header').textContent+' '+d.querySelector('.public').textContent+' '+d.querySelector('.more').textContent)
-  for(const phrase of [/Чого бракує/,/публічним/,/GitHub/,/без вашого імені/,/Не називайте себе/,/Напрямок погляду/,/не публікуються/,/надішлеться/])
+  for(const phrase of [/Запоріжжя 2015–2016 років/,/Чого бракує/,/публічним/,/GitHub/,/без вашого імені/,/Не називайте себе/,/Напрямок погляду/,/не публікуються/,/надішлеться/])
     assert.match(about,phrase)
   assert.equal(await page.locator('#changeRequest .public').isVisible(),true,'the public notice is always on screen')
   assert.equal(await page.locator('#changeRequest .keys').textContent(),'Enter надіслати · Esc скасувати','no gamepad, no A/B')
@@ -320,6 +320,9 @@ try{
   const mobile=await mount({width:390,height:760})
   await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
   await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
+  const era=mobile.page.locator('#changeRequest .lead')
+  assert.ok(await era.isVisible())
+  assert.match(await era.textContent(),/2015–2016/)
   await inView(mobile.page,'phone')
   if(shots){
     await mobile.page.waitForTimeout(1200)
