@@ -2,6 +2,7 @@
 // entrance registry rejects a second claim, so list order never decides a render.
 export {place as academy226} from './academy226.ts'
 export {place as alefPrimary} from './alefPrimary.ts'
+export {place as andriivskyiCathedral} from './andriivskyiCathedral.ts'
 export {place as clinic7} from './clinic7.ts'
 export {place as damYardsWing} from './damYardsWing.ts'
 export {place as dkWalk} from './dkWalk.ts'

@@ -2,6 +2,7 @@
 // registry rejects a second claim, so list order never decides a render.
 export {place as akvarium} from './akvarium.ts'
 export {place as alefPrimary} from './alefPrimary.ts'
+export {place as andriivskyiCathedral} from './andriivskyiCathedral.ts'
 export {place as anholenko} from './anholenko.ts'
 export {place as aristokrat} from './aristokrat.ts'
 export {place as avenueBanners} from './avenueBanners.ts'

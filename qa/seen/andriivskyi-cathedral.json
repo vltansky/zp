@@ -1,0 +1,15 @@
+{
+ "batch": "andriivskyi-cathedral",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Валерий Дед, Panoramio 37609256, 37609268, 37609255, 37609271 via Wikimedia Commons",
+ "rights": "CC BY 3.0, reference only, not stored",
+ "captured": "2010",
+ "note": "docs/places/andriivskyi-cathedral.md",
+ "items": [
+  {"way":163207054,"fact":"levels","value":2,"note":"Два ряда окон под карнизом, выше аттик, барабан и купол."},
+  {"way":163207054,"fact":"wall","value":"render","note":"Кремовая гладкая штукатурка, белые пилястры и колонны."},
+  {"way":163207054,"fact":"entrances","value":null,"note":"Видны двери южной стороны и западного портика, восточной стены нет ни на одном снимке."},
+  {"way":1159883186,"fact":"wall","value":"render","note":"Кремовая штукатурка, белые угловые пилястры, зелёная кровля."}
+ ]
+}
