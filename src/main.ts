@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
@@ -614,7 +615,7 @@ async function start(){
     }
     return {x:player.x,y:player.y,z:player.z}
   }
-  const ui:Controls=new Controls(player,sky,jump,resize,arrival,garageFleet.choices.map(c=>c.name),cam,traffic,{landing,teleport},district.prefetch)
+  const ui:Controls=new Controls(player,sky,jump,resize,arrival,carNames(garageFleet.choices.map(c=>c.name)),cam,traffic,{landing,teleport},district.prefetch)
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){

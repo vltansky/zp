@@ -167,7 +167,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #nitro.low i{background:oklch(.74 .15 55)}#nitro.charging i{opacity:.72}
 .driving #hint{bottom:calc(var(--pad) + 84px)}.driving #toast{bottom:calc(var(--pad) + 158px)}
 #chooser{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 var(--pad) calc(var(--pad) + 104px);background:linear-gradient(0deg,#0c0e12f0,#0c0e12b8 46%,#0c0e1200 86%);text-shadow:0 1px 8px #0c0e12;animation:rise .14s ease-out}
-#chooser .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%)}
+#chooser .cards{overflow-y:auto;touch-action:pan-y;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%)}
 #chooser button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:118px;min-height:104px;padding:12px 8px 10px;border:1px solid transparent;border-radius:11px;text-align:center;transition:background .1s,border-color .1s}
 #chooser button svg{width:30px;height:30px;margin-bottom:3px}
 #chooser button b{font-size:.84rem;font-weight:600;line-height:1.2}

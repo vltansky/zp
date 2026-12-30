@@ -11,7 +11,8 @@ import type {Service} from './busNetwork.ts'
 import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
-import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
+import {carIndex,selectCar} from './carChoice.ts'
+import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {bestTime,finishLine} from './bestTime.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
@@ -448,7 +449,7 @@ export class Controls{
     }
     const intro=welcome(models,origin,school,april,{
       get nick(){return ui.nick},setNick:this.setNick,tour:()=>startTour(),
-      get mode(){return player.drive?player.model:'foot' as const}
+      get mode(){return player.drive?carIndex(player):'foot' as const}
     },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
       intro.status(flight?tr('Готуємо політ…'):tr('Будуємо маршрут…'))
@@ -458,7 +459,7 @@ export class Controls{
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
         if(!spot){intro.status(tr('Немає вільного місця поруч. Оберіть інший старт.'));return}
         saveStart(from)
-        if(drive)player.model=model.selectedIndex=mode
+        if(drive)selectCar(player,model.selectedIndex=mode)
         intro.dialog.close()
         this.paused=false
         this.mode()
@@ -808,19 +809,20 @@ export class Controls{
     }
     const model=el<HTMLSelectElement>('model')
     for(const name of models)model.add(new Option(carLabel(name)))
-    model.selectedIndex=player.model
+    model.selectedIndex=carIndex(player)
     model.onchange=()=>{
-      if(player.ride)model.selectedIndex=player.model
-      else {player.borrowed=undefined;player.model=model.selectedIndex}
+      if(player.ride)model.selectedIndex=carIndex(player)
+      else selectCar(player,model.selectedIndex)
     }
     // V chooser. The world keeps running behind it; held keys are
     // released so the car coasts, and the cards take the pointer.
     const list=transports(models),chooser=el('chooser'),cards=chooser.querySelector('.cards')!
+    const shortcuts=list.map(shortcut)
     const card=(i:number)=>cards.children[i] as HTMLButtonElement
     let focus=0,enabled:boolean[]=[]
     list.forEach((t,i)=>{
       const b=document.createElement('button')
-      b.innerHTML='<kbd>'+(t.kind==='stork'?'L':(i+1)%10)+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
+      b.innerHTML='<kbd>'+shortcuts[i]+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
       b.querySelector('b')!.textContent=t.name;b.querySelector('small')!.textContent=t.note
       b.onfocus=()=>{focus=i}
       b.onpointerenter=()=>{if(!b.disabled)b.focus()}
@@ -862,14 +864,15 @@ export class Controls{
       if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast(tr('Ще мить: місто завантажується'));return}
       // Every model shares one collision footprint, so a swap on the road
       // keeps position, heading and speed. From foot, F finds a free lane.
-      const was=player.model
-      player.model=model.selectedIndex=t.model!
       if(!player.drive)changeMode(true)
-      if(player.drive){player.borrowed=undefined;this.toast(t.name)}
-      else player.model=model.selectedIndex=was
+      if(player.drive){
+        selectCar(player,t.model!)
+        model.selectedIndex=t.model!
+        this.toast(t.name)
+      }
     }
     const chooserInput=(code:string)=>{
-      const c=chooserKey(code,focus,enabled)
+      const c=chooserKey(code,focus,enabled,shortcuts)
       if(c?.focus!==undefined)card(c.focus).focus()
       if(c?.pick!==undefined)pick(c.pick)
       else if(c?.close)hide()
@@ -1180,7 +1183,7 @@ export class Controls{
       }else if(!player.toggle(fromGarage?'garage':undefined))this.toast(tr('Щоб сісти в авто, знайдіть просторіше місце'))
       // A second toggle can restore the original mode before another frame.
       else if(atlas.walk)atlas.goal=undefined
-      model.selectedIndex=player.model
+      model.selectedIndex=carIndex(player)
       if(player.waiting&&!this.shownWaiting){
         this.shownWaiting=true
         this.toast(tr('Авто чекає тут. ')+(this.touch?tr('Підійдіть до нього, щоб сісти'):tr('F або Enter біля нього — сісти, здалеку F викликає авто')),4200)

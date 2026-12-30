@@ -305,7 +305,8 @@ export class Player extends Handling {
     return true
   }
   place(p:Place) {
-    this.borrowed=undefined;this.left=undefined
+    if(!this.borrowed?.selected)this.borrowed=undefined
+    this.left=undefined
     this.inClub=false;this.room=undefined
     this.ride?.end()
     this.craft?.abandon()
@@ -376,7 +377,7 @@ export class Player extends Handling {
         this.y=this.world.ground(own.x,own.z,own.y,true);this.pitch=-.035
         return true
       }
-      this.borrowed=undefined
+      if(!this.borrowed?.selected)this.borrowed=undefined
       const loc:Point=[this.x,this.z]
       const {edge,d,q}=this.world.street(...loc,false,true)
       let a=this.yaw

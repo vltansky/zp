@@ -6,10 +6,9 @@ import type {LooseCars} from './looseCars.ts'
 import {parkedModel,type Parked} from './vehicle.ts'
 import {movingModel} from './vehiclePose.ts'
 
-// Keep the street body. The estate and saloon share the 2107 controls
-// and cabin, the Octavia uses the Nexia's.
-const handling=[0,1,2,3,0,0,3,4]
-export type StreetCar={model:number;paint:number;seed:number;parked:boolean;metres:number;bus?:Motorist}
+import {streetHandling as handling} from './carChoice.ts'
+
+export type StreetCar={model:number;paint:number;seed:number;parked:boolean;metres:number;selected?:boolean;bus?:Motorist}
 export type Pickup={x:number;y:number;z:number;yaw:number;speed:number;handling:number;body:StreetCar;take:()=>void}
 
 export function nearbyCar(p:Player,traffic:Traffic,rows:readonly [number,Parked,boolean][],loose:LooseCars,drop?:(c:Motorist)=>void){

@@ -42,20 +42,22 @@ try{
   })
   await b.waitForSelector('.cityTag:visible')
   const models=await a.locator('#model option').allTextContents()
-  assert.equal(models.length,6)
+  assert.equal(models.length,9)
+  // Remote drivers use the six cabin and handling profiles.
+  const profiles=models.slice(0,6)
   const start=await a.evaluate(()=>sim.player.model)
-  for(let step=0;step<models.length;step++){
-    const name=models[(start+step)%models.length]
+  for(let step=0;step<profiles.length;step++){
+    const name=profiles[(start+step)%profiles.length]
     await b.waitForFunction(name=>sim.car.parent.children.some(group=>
       group!==sim.car&&group.visible&&group.children.some(actors=>
         actors.visible&&actors.children.some(car=>car.visible&&car.name.replace(/^VAZ-/,'ВАЗ-')===name)
       )
     ),name,{timeout:15000})
     await a.keyboard.press('v')
-    await a.keyboard.press(String((start+step+1)%models.length+2))
+    await a.keyboard.press(String((start+step+1)%profiles.length+2))
   }
   assert.equal(await a.evaluate(()=>sim.player.model),start)
-  console.log('remote cars visible',models)
+  console.log('remote cars visible',profiles)
   await a.keyboard.press('t')
   assert.equal(await a.evaluate(()=>document.activeElement.id),'message')
   await a.keyboard.type('mewr')

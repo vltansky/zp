@@ -20,7 +20,7 @@ const hud=`
   import {menuReady} from './src/menu.ts'
   const place={id:'test',name:'проспект Соборний, 189',p:[0,0]}
   const player={drive:true,speed:12,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
-  window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['ВАЗ-2109','Daewoo Nexia','ЗАЗ-1102 Таврія','ВАЗ-2107','ЗАЗ-968М','Daewoo Lanos','ВАЗ-2106','Москвич-2140'],new PerspectiveCamera(),{})
+  window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','VAZ-2104','VAZ-2101','Škoda Octavia'],new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
   menuReady()
   controls.mode()

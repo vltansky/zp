@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {activeTransport,carLabel,chooserKey,dialTop,speedReadout,transports} from '../src/transport.ts'
+import {carNames,selectCar} from '../src/carChoice.ts'
+import {activeTransport,shortcut,carLabel,chooserKey,dialTop,speedReadout,transports} from '../src/transport.ts'
 
 const garage=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець']
 const list=transports(garage)
@@ -46,4 +47,20 @@ test('the speedometer reads km/h, gear, neutral at rest and reverse',()=>{
   assert.equal(speedReadout(36,4).kmh,130)
   assert.ok(speedReadout(36,4).dial<1,'top speed stays on the dial')
   assert.equal(speedReadout(80,4).dial,1)
+})
+
+test('street cars keep distinct cards and the existing transport shortcuts',()=>{
+  const choices=transports(carNames(garage)),keys=choices.map(shortcut)
+  assert.equal(new Set(keys).size,choices.length)
+  assert.deepEqual(keys.slice(-4),['8','9','0','L'])
+  const p={model:2,drive:true}
+  for(const [i,profile] of [0,0,3].entries()){
+    selectCar(p,6+i)
+    assert.equal(p.model,profile)
+    assert.equal(activeTransport(choices,p),7+i)
+    assert.equal(choices[7+i].note,choices[profile+1].note)
+    assert.deepEqual(chooserKey('Key'+keys[7+i],0,choices.map(()=>true),keys),{pick:7+i})
+    selectCar(p,profile)
+    assert.equal(activeTransport(choices,p),profile+1)
+  }
 })

@@ -1,4 +1,5 @@
 import {english,tr} from './i18n.ts'
+import {carIndex,profileFor} from './carChoice.ts'
 import {rearDriven} from './handling.ts'
 
 // Entries for the V chooser. Walking comes first, then the garage in
@@ -10,25 +11,34 @@ export const carLabel=(name:string)=>english?tr(name):name.replace(/^VAZ-/,'ВА
 export function transports(models:string[]):Transport[]{
   return [
     {kind:'foot',name:tr('Пішки'),note:tr('Біг — Shift'),icon:'walk'},
-    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(model)?tr('Задній привід'):tr('Передній привід'),icon:'car',model})),
+    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(profileFor(model))?tr('Задній привід'):tr('Передній привід'),icon:'car',model})),
     {kind:'bus',name:tr('Міський транспорт'),note:tr('Трамвай приїде на найближчу зупинку'),icon:'bus'},
     {kind:'boat',name:tr('Моторний човен'),note:tr('Біля причалів Дніпра'),icon:'boat'},
     {kind:'heli',name:tr('Гелікоптер'),note:tr('Стане поруч із вами'),icon:'heli'},
     {kind:'stork',name:tr('Лелека'),note:tr('Злетіти просто звідси'),icon:'stork'}
   ]
 }
-export function activeTransport(list:Transport[],p:{drive:boolean;model:number;trip?:unknown}){
-  const i=list.findIndex(t=>p.trip?t.kind==='bus':p.drive?t.model===p.model:t.kind==='foot')
+export function activeTransport(list:Transport[],p:Parameters<typeof carIndex>[0]&{drive:boolean;trip?:unknown}){
+  const i=list.findIndex(t=>p.trip?t.kind==='bus':p.drive?t.model===carIndex(p):t.kind==='foot')
   return Math.max(0,i)
 }
 // Keyboard inside the open chooser. Arrows move the focus and skip
 // unavailable cards, digits and Enter pick, Escape or V closes.
 type Choice={focus?:number;pick?:number;close?:true}
-export function chooserKey(code:string,focus:number,enabled:boolean[]):Choice|undefined{
+// Keep 8, 9 and 0 for public transport, boat and helicopter.
+export function shortcut(t:Transport,i:number){
+  if(t.kind==='car'||t.kind==='foot')return '1234567ASD'[i]
+  return {bus:'8',boat:'9',heli:'0',stork:'L'}[t.kind]
+}
+export function chooserKey(code:string,focus:number,enabled:boolean[],keys?:string[]):Choice|undefined{
   const n=enabled.length
   if(code==='Escape'||code==='KeyV')return {close:true}
   if(code==='Enter'||code==='NumpadEnter'||code==='Space')return enabled[focus]?{pick:focus}:undefined
   const digit=/^(?:Digit|Numpad)(\d)$/.exec(code)
+  if(keys&&(digit||code.startsWith('Key'))){
+    const i=keys.indexOf(digit?.[1]??code.slice(3))
+    return enabled[i]?{pick:i}:undefined
+  }
   if(digit){
     // 0 follows 9 on the keyboard and picks the tenth card.
     const i=(+digit[1]+9)%10

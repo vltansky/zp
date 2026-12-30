@@ -12,7 +12,11 @@ import nexia from '../assets/garage-3.webp'
 import zaz968 from '../assets/garage-4.webp'
 import zaz965 from '../assets/garage-5.webp'
 
-const photos=[classic,samara,tavria,nexia,zaz968,zaz965]
+import estate from '../assets/garage-6.webp'
+import saloon from '../assets/garage-7.webp'
+import octavia from '../assets/garage-8.webp'
+
+const photos=[classic,samara,tavria,nexia,zaz968,zaz965,estate,saloon,octavia]
 type Mode=number|'foot'|'stork'
 type Profile={nick:string;setNick:(s:string)=>void;tour:()=>void;mode:Mode}
 
