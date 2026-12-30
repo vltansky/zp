@@ -1,4 +1,6 @@
 import {nearbyCar} from '../src/takeCar.ts'
+import {takenBus} from '../src/takenBus.ts'
+import {bulkOf} from '../src/bulk.ts'
 import type {Motorist,Traffic} from '../src/traffic.ts'
 import {LooseCars,isReleased,released} from '../src/looseCars.ts'
 import type {Parked} from '../src/vehicle.ts'
@@ -50,7 +52,8 @@ function roadside(){
 
 test('taking the closest private car keeps its body, heading and speed through the handover',()=>{
   const {p,traffic,car}=roadside()
-  const next=car(-2.2),bus={...car(1.3),service:{}} as Motorist
+  // A chase car is never for the taking, however close.
+  const next=car(-2.2),bus={...car(1.3),dash:{pace:30}} as Motorist
   traffic.cars=[next,bus,car(1.6)]
   assert.ok(p.toggle())
   assert.deepEqual(traffic.cars,[next,bus])
@@ -86,4 +89,50 @@ test('taking a parked or displaced car clears its collision and keeps the origin
     assert.ok(!loose.obstacle(0,1.6,1))
     released.clear()
   }
+})
+
+const service=(kind:'shuttle'|'coach'|'trolleybus')=>({coach:kind==='coach',trolleybus:kind==='trolleybus',line:{id:1,ref:'93',stops:[1]},
+  atStop:7,entering:3,onboard:[3],door:1,remaining:4,outOfService:false}) as unknown as Motorist['service']
+test('a bus, a minibus and a trolleybus can be taken, driven and left standing (#255)',()=>{
+  for(const kind of ['shuttle','coach','trolleybus'] as const){
+    const {p,traffic,car}=roadside(),frame=takenBus()
+    const bus={...car(2.1),speed:0,service:service(kind)} as Motorist,left=p.model
+    traffic.cars=[bus]
+    assert.ok(p.toggle(),kind)
+    assert.deepEqual(traffic.cars,[])
+    assert.equal(p.model,left,'the garage car changed')
+    const bulk=bulkOf(bus.service!)
+    assert.equal(p.bulk,bulk)
+    assert.equal(p.wheelbase,bulk.wheelbase)
+    frame(p,traffic,.1)
+    const worn=traffic.worn!
+    assert.ok(worn!==bus&&worn.service!.line.ref==='93'&&worn.service!.atStop===undefined)
+    assert.equal(bus.service!.atStop,7,'the shared original was changed')
+    // It pulls away, slower than a car, and the picture follows.
+    for(let i=0;i<4000;i++)p.tick(.01,1,0,true,false,false)
+    assert.ok(p.speed>6&&p.speed<=bulk.top+.01,kind+' '+p.speed)
+    assert.equal(p.tank.active,false)
+    frame(p,traffic,.01)
+    assert.deepEqual([worn.x,worn.z],[p.x,p.z])
+    assert.equal(worn.service!.door<1,true)
+    p.speed=0
+    assert.ok(p.toggle()&&!p.drive)
+    assert.ok(!p.carSolid(p.x,p.z,.32),'the driver stands inside the '+kind)
+    const at=p.waiting!
+    // Solid to its very ends, and it waits there with the doors open.
+    assert.ok(p.carSolid(at.x+Math.sin(at.yaw)*(bulk.half+.8),at.z-Math.cos(at.yaw)*(bulk.half+.8),.32))
+    for(let i=0;i<20;i++)frame(p,traffic,.1)
+    assert.ok(traffic.worn===worn&&worn.speed===0&&worn.service!.door===1)
+    assert.ok(p.byCar&&p.toggle()&&p.bulk===bulk)
+    // Any other car, or a jump on the map, takes it out of the picture.
+    p.toggle();p.x+=400
+    frame(p,traffic,.1)
+    assert.equal(traffic.worn,undefined)
+  }
+})
+test('a game keeps its own minibus when the player has none',()=>{
+  const {p,traffic,car}=roadside(),own=car(9)
+  traffic.worn=own
+  takenBus()(p,traffic,.1)
+  assert.equal(traffic.worn,own)
 })

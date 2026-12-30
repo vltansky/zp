@@ -16,6 +16,7 @@ import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
+import {bulkOf} from './bulk.ts'
 import {mouthAt,stairPace,Walkway} from './underpass.ts'
 import {World,clamp,distance,inArea,onDeck,type Deck} from './geography.ts'
 import type {Place,Point} from './types.ts'
@@ -41,6 +42,12 @@ const leftBehind=300
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
   borrowed?:StreetCar
+  override get bulk(){return this.borrowed?.bus&&bulkOf(this.borrowed.bus.service!)}
+  // The vehicle as a row of discs along its axis.
+  get discs(){return this.bulk?.discs??carProbes}
+  // Traffic keeps its walls 5 cm closer than its neighbours, so must whoever
+  // takes the wheel at the kerb.
+  get girth(){return this.bulk?this.bulk.radius-.06:.93}
   nearbyCar?:()=>Pickup|undefined
   x=0;z=0;y=0;yaw=0;pitch=0;vertical=0;drive=false;view=0
   readonly roadContact=new RoadContact()
@@ -87,9 +94,10 @@ export class Player extends Handling {
   }
   targetAt(x:number,z:number):Target|undefined{
     if(!this.vehicleTarget)return
-    for(const d of carProbes){
+    const r=this.girth
+    for(const d of this.discs){
       const px=x+d*Math.sin(this.yaw),pz=z-d*Math.cos(this.yaw)
-      const target=this.vehicleTarget(px,pz,.93)
+      const target=this.vehicleTarget(px,pz,r)
       if(!target)continue
       const {push,mass,vx,vz,hull,strike,metal,axis}=target
       return {mass,vx,vz,hull,strike,metal,axis,probe:{x:px,z:pz},push:push&&((ix,iz,point)=>push(ix,iz,point?.x??px,point?.z??pz))}
@@ -98,8 +106,8 @@ export class Player extends Handling {
   touch(){
     if(!this.pedestrianContact)return
     let contact=false
-    for(const d of carProbes){
-      if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),.93,this.y))contact=true
+    for(const d of this.discs){
+      if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),this.girth,this.y))contact=true
     }
     if(contact&&!this.touching){this.contacts++;this.speed*=.92;this.side*=.92}
     this.touching=contact
@@ -192,8 +200,9 @@ export class Player extends Handling {
     const c=this.waiting
     if(!c)return false
     const s=Math.sin(c.yaw),o=Math.cos(c.yaw),dx=x-c.x,dz=z-c.z
-    const t=clamp(dx*s-dz*o,-1.3,1.3)
-    return Math.hypot(dx-t*s,dz+t*o)<.86+r
+    const {bulk}=this,half=bulk?.half??1.3
+    const t=clamp(dx*s-dz*o,-half,half)
+    return Math.hypot(dx-t*s,dz+t*o)<(bulk?.radius??.86)+r
   }
   passage?:Walkway
   belowStreet=false
@@ -240,8 +249,8 @@ export class Player extends Handling {
       }else if(mouthAt(x,z))return !this.obstacle(x,z,.32,false,climb)
     }
     if(!driving&&moving&&this.onPlay&&!climb)climb=this.playProbe.reset(this.y-this.world.ground(x,z)+.48)
-    const r=driving?.93:.32
-    for(const off of (driving?carProbes:[0])){
+    const r=driving?this.girth:.32
+    for(const off of (driving?this.discs:[0])){
       const px=x+Math.sin(yaw)*off,pz=z-Math.cos(yaw)*off
       // A ground obstacle remains solid below a deck. Only the actor
       // sampling the upper surface gets to clear a boulder beneath it.
@@ -314,11 +323,12 @@ export class Player extends Handling {
     this.view=0;this.speed=this.steer=this.side=this.vertical=0
     if(this.drive){
       const {x,y,z,yaw}=this
+      const side=this.bulk?this.bulk.radius+.62:1.45,end=this.bulk?this.bulk.half+this.bulk.radius+.5:2.6
       this.left=undefined
       this.drive=false
       // The doors first, then the tailgate and the bonnet. A door against a
       // fence or a wall may open onto a gap with no way out.
-      const free=[[1.45,0],[-1.45,0],[0,-2.6],[0,2.6],[0,0]].map(([n,u])=>
+      const free=[[side,0],[-side,0],[0,-end],[0,end],[0,0]].map(([n,u])=>
         [this.x+n*Math.cos(this.yaw)+u*Math.sin(this.yaw),this.z+n*Math.sin(this.yaw)-u*Math.cos(this.yaw)] as Point)
         .filter(([x,z])=>this.free(x,z))
       // The seat itself is last. The car got here, so its driver can walk back.
@@ -541,7 +551,7 @@ export class Player extends Handling {
         if(f&&x0===this.x&&z0===this.z&&yaw0===this.yaw)this.stepAside()
         // Only a fast sideways trip over an actual kerb can lever the
         // wheels up. Ignore road ends, bridge edges and open junctions.
-        if(Math.abs(this.side)>10&&road?.len&&cell&&!road.r.bridge&&d>road.r.w*.5-1.5){
+        if(!this.bulk&&Math.abs(this.side)>10&&road?.len&&cell&&!road.r.bridge&&d>road.r.w*.5-1.5){
           const u=(road.b[0]-road.a[0])/road.len,v=(road.b[1]-road.a[1])/road.len
           const offset=(x0-road.a[0])*(-v)+(z0-road.a[1])*u
           const along=(x0-road.a[0])*u+(z0-road.a[1])*v

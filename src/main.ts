@@ -1,5 +1,6 @@
 import {tr} from './i18n.ts'
 import {nearbyCar} from './takeCar.ts'
+import {takenBus} from './takenBus.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
@@ -632,7 +633,8 @@ async function start(){
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
-  player.nearbyCar=()=>fleet&&!games.running&&!crowd.following?nearbyCar(player,traffic,fleet.nearby,loose):undefined
+  player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
+  const frameBus=takenBus()
   const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   // Everything else in the scene is static between streaming updates.
@@ -790,6 +792,7 @@ async function start(){
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt,Math.max(0,elapsed))
+    frameBus(player,traffic,ui.paused?0:dt)
     portals.frame(dt,referenceCapture?0:now*.001,1-sky.light)
     // A game and a set walk mark their own way.
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)

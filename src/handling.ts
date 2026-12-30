@@ -3,6 +3,7 @@ import {Axles} from './axles.ts'
 import {clamp} from './geography.ts'
 import {winter} from './season.ts'
 import {EngineDamage} from './engineDamage.ts'
+import type {Bulk} from './bulk.ts'
 import {NitroTank,speedCap,thrust} from './nitro.ts'
 
 // Arcade tuning in garage order. The shorter Tavria responds sooner,
@@ -32,7 +33,9 @@ export class Handling{
   grade=0
   get acceleration(){return this.dive/pitchPerAcceleration}
   get compression(){return this.sport?Math.max(0,this.dive)*.48:0}
-  get wheelbase(){return cars[this.model].wheelbase}
+  // Set while the player drives a minibus, a bus or a trolleybus.
+  get bulk():Bulk|undefined{return undefined}
+  get wheelbase(){return this.bulk?.wheelbase??cars[this.model].wheelbase}
   private axles=new Axles()
   downshift=false
   gear=1
@@ -85,7 +88,7 @@ export class Handling{
   private rearGrip(dt:number,speed:number,f:number,s:number,wet:boolean,paved:boolean,grip:number){
     const brake=this.handbrake,burn=this.tank.active
     const load=clamp((speed-5)/10,0,1)*Math.abs(s)
-    const powerSlide=cars[this.model].rearDrive&&f>0?load*(wet?slide:.48):winter&&f>0?load*.3:0
+    const powerSlide=!this.bulk&&cars[this.model].rearDrive&&f>0?load*(wet?slide:.48):winter&&f>0?load*.3:0
     // A handbrake tap sets a slide. Feed in throttle and keep turning
     // to hold it. Lift, unwind or countersteer to bring the rear back.
     const lateral=Math.atan2(this.side,Math.max(4,speed))
@@ -119,7 +122,7 @@ export class Handling{
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false,shoulder?:ShoulderGrip){
     this.engineDamage.step(this.model,dt)
     this.grade=grade
-    const car=cars[this.model],speed=Math.abs(this.speed),stopping=f*this.speed<0
+    const car=cars[this.model],bulk=this.bulk,wheelbase=this.wheelbase,speed=Math.abs(this.speed),stopping=f*this.speed<0
     const weather=wet?slick:1
     const grip=weather*(shoulder ? .73+.27*shoulder.firm : paved?1:.73)
     const powerGrip=shoulder?weather*(.73+.27*(car.rearDrive?shoulder.rear:shoulder.front)):grip
@@ -143,14 +146,14 @@ export class Handling{
     this.braking=brake||stopping
     this.handbrake=brake
     // Nitro burns only while rolling or pulling forward, never on a pedal.
-    const burn=this.tank.step(dt,boost,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
+    const burn=this.tank.step(dt,boost&&!bulk,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
     const prior=this.speed
     const pace=clamp((speed-10)/17,0,1)
     // A light trigger pull trims speed. Keep the familiar low-speed stop
     // and full pressure on digital brakes.
     const pressure=1-pace*(1-Math.abs(f))*.78
     if(this.braking){
-      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13*pressure)*grip+drag))
+      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?10:13*pressure)*(bulk?.stop??1)*grip+drag))
       if(!this.speed&&stopping){
         this.shiftDirection=Math.sign(f)
         this.shiftDelay=.18
@@ -161,7 +164,7 @@ export class Handling{
       const pull=paved?clamp((speed-9)/7,0,1)*clamp((36-speed)/10,0,1):0
       const race=this.sport&&paved
       const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
-      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*car.power*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
+      const torque=f<0?4:(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*(bulk?.pull??car.power)*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
       this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
@@ -169,13 +172,14 @@ export class Handling{
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
     this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,this.sport&&paved?42:undefined))
+    if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top,prior-dt*4))
     const correction=this.rearGrip(dt,speed,f,s,wet,paved,grip)
     // At speed, a quick digital tap is a lane adjustment. A sustained
     // press still gets full lock. Never delay a correction during a slide.
     if(this.steeringHold*s<=0)this.steeringHold=0
     this.steeringHold=clamp(this.steeringHold+s*dt/.18,-1,1)
     const tap=brake||this.slip>.2?1:1-.34*pace*Math.abs(s)*(1-Math.abs(this.steeringHold))
-    const lock=.57*car.steering/(1+.009*speed**2/grip)
+    const lock=.57*(bulk?.lock??car.steering)/(1+.009*speed**2/grip)
     const target=clamp(s*lock*tap+correction,-.62,.62)
     // Unwind faster through centre, then resume the normal turn-in spring.
     // Bound inherited velocity so a small opposite thumb input cannot overshoot.
@@ -187,7 +191,7 @@ export class Handling{
     // Front tyres share their grip between steering and pedal forces.
     // Coasting or trailing a little brake into a bend loads the front.
     // Past the grip limit, scrub speed and push wide progressively.
-    const demand=clamp(this.speed*Math.tan(this.steer)/car.wheelbase,-1.2,1.2)
+    const demand=clamp(this.speed*Math.tan(this.steer)/wheelbase,-1.2,1.2)
     const pedal=stopping?pressure:Math.max(0,f)
     const capacity=(20-4*pedal**2-(burn?2:0))*grip
     const loadRatio=Math.abs(demand)*speed/capacity
@@ -202,7 +206,7 @@ export class Handling{
       // Split the mean grip equally in opposite directions so a front
       // tyre crossing the verge changes turn-in before the rear follows.
       const bias=shoulder?(shoulder.front-shoulder.rear)*.135*weather:0
-      const axle=this.axles.step(dt,this.speed,this.side,this.steer,car.wheelbase,grip,
+      const axle=this.axles.step(dt,this.speed,this.side,this.steer,wheelbase,grip,
         this.acceleration,pedal,this.slip,yawRate,bias)
       yawRate+=(axle.yaw-yawRate)*blend
       lateralForce=axle.force

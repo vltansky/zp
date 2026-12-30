@@ -4,7 +4,8 @@ import type {Player} from './motion.ts'
 // Lighting reads this mode on foot without loading dashboards or engine samples.
 export const cabin={on:false}
 // Looking back, photos and fixed reference frames keep the outside camera.
-export const inCabin=(p:Pick<Player,'drive'|'rear'>,still:boolean)=>cabin.on&&p.drive&&!p.rear&&!still
+// Only the garage cars have a dashboard, so a bus is driven from outside too.
+export const inCabin=(p:Pick<Player,'drive'|'rear'>&{bulk?:unknown},still:boolean)=>cabin.on&&p.drive&&!p.rear&&!still&&!p.bulk
 
 type Seat=Pick<Player,'x'|'y'|'z'|'yaw'|'drive'|'rear'>&{
   trip?:{car:{x:number;z:number;u:number;v:number;service?:{coach?:boolean}}}

@@ -18,7 +18,7 @@ import {footPaths,sample,heading,advance,type FootEdge,type Step} from './footPa
 import type {Point} from './types.ts'
 import type {Player} from './motion.ts'
 
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip'];bulk?:Player['bulk']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & {
   reaction?:Reaction
@@ -67,8 +67,8 @@ function nearPlayer(p:Observer,x:number,z:number,y?:number){
   const dx=x-p.x,dz=z-p.z
   if(!p.drive)return dx*dx+dz*dz<(y===undefined ? .96 : .75**2)
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
-  const t=Math.max(-1.45,Math.min(1.45,dx*s-dz*c))
-  return (dx-t*s)**2+(dz+t*c)**2<2.6
+  const half=p.bulk?p.bulk.half+.15:1.45,t=Math.max(-half,Math.min(half,dx*s-dz*c))
+  return (dx-t*s)**2+(dz+t*c)**2<(p.bulk?(p.bulk.radius+.68)**2:2.6)
 }
 // Quiet streets keep a third of the mapped stations and none of the extra
 // walkers. Both grow towards the busy places, see bustle.ts.
@@ -524,7 +524,14 @@ export class FootTraffic{
       if(w.ride&&!cars.includes(w.ride.car)){staleRide=true;break}
     }
     if(staleRide){
-      this.people=this.people.filter(w=>!w.ride||cars.includes(w.ride.car))
+      this.people=this.people.filter(w=>{
+        const {ride}=w
+        if(!ride||cars.includes(ride.car))return true
+        if(ride.phase!=='approach')return false
+        // Their bus left without them. Whoever was still outside waits on.
+        w.ride=undefined;w.stop=ride.stop;w.look=ride.look;w.waiting=Math.max(8,ride.waiting);w.speed=w.blend=0
+        return true
+      })
     }
     // Refill at the edge of the walking area. Let people behind the
     // player retire sooner so a long drive cannot empty the next block.

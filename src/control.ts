@@ -6,6 +6,7 @@ import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
+import type {Service} from './busNetwork.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {activeTransport,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
@@ -94,6 +95,8 @@ const finalStop=tr('Кінець маршруту · E — назад до по�
 const pinnedHint=2.5
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
+// «Маршрутка 93», or the bare word where the line has no number.
+const serviceName=(s:Service)=>(s.trolley||s.trolleybus?tr('Тролейбус'):s.coach?tr('Автобус'):tr('Маршрутка'))+(s.line.stops.length?' '+s.line.ref:'')
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>
 export class Controls{
@@ -1034,6 +1037,7 @@ export class Controls{
       // focused button and gamepad clicks still get a quick throw.
       if(e.detail&&this.canSkip)return
       if(this.paused)return
+      if(this.wheel){el('mode').click();return}
       if(this.lightFluff){
         if(this.poplarFluff&&this.fluff?.ignite(player)){this.lightFluff=false;el('sit').hidden=true}
         return
@@ -1395,6 +1399,7 @@ export class Controls{
   private tossing=0
   // What the action key does now. The prompt on the screen names the same.
   private near?:'ride'|'sit'|'car'
+  private wheel=false
   private hints!:ReturnType<typeof keyHints>
   // The gamepad shares the touch prompt. On the keyboard cars use F.
   private act(pad=false){
@@ -1430,7 +1435,10 @@ export class Controls{
     action('Space',photo?'up':'jump',photo?tr('Вище'):tr('Стрибок'))
     el('KeyQ').hidden=!photo
     el('pad').classList.toggle('pedals',drive&&!photo)
-    el('FootBrake').hidden=el('Nitro').hidden=!drive||photo
+    el('FootBrake').hidden=!drive||photo
+    // Buses have no nitro.
+    el('Nitro').hidden=!drive||photo||!!this.player.bulk
+    el('nitro').style.visibility=this.player.bulk?'hidden':''
     el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
@@ -1615,22 +1623,23 @@ export class Controls{
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
-    const ride=el('ride'),car=p.trip?.car??boardable(p,cars)
+    const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.()
+    // An open door offers a seat first. Fingers get a second button for the wheel.
+    const wheel=this.wheel=this.touch&&!p.trip&&!!car&&!!free?.body.bus
     ride.hidden=!car
     if(car){
       const service=car.service!
-      const name=service.trolley?tr('Тролейбус'):service.coach?tr('Автобус'):tr('Маршрутка')
-      const line=service.line.stops.length?' '+service.line.ref:''
-      const action=p.trip?p.trip.requested?tr('Вихід замовлено'):tr('Вийти'):name+line
+      const action=p.trip?p.trip.requested?tr('Вихід замовлено'):tr('Вийти'):serviceName(service)
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
-      this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>')
+      this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>'+(free?.body.bus&&!this.touch?' '+tr('За кермо')+' <kbd>F</kbd>':''))
     }
     const offer=this.vessels?.offer
     const lift=this.rides?.prompt
     const said=lift?.label??offer??(car?undefined:this.talk?.offer)
-    const own=!said&&!car&&(p.byCar||!!p.nearbyCar?.())
+    const own=!said&&!car&&(p.byCar||!!free)
+    const bus=(free?free.body:p.borrowed)?.bus
     const carKey=own||lift?.kind==='car'
-    if(said||own){ride.hidden=false;this.shown.html('ride',(said??tr('Сісти в авто'))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
+    if(said||own){ride.hidden=false;this.shown.html('ride',(said??(bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -1641,7 +1650,7 @@ export class Controls{
     // Riding, talking and sitting keep priority over lighting a patch underfoot.
     this.lightFluff=this.poplarFluff&&!seat&&!stone&&!host&&!hungry&&ride.hidden&&!p.clubAction&&!!this.fluff?.canIgnite(p)
     const game=this.pebble,holding=game.holding!==undefined
-    const skip=this.canSkip=!seat&&!stone&&!host&&!hungry&&ride.hidden&&!this.lightFluff&&!game.airborne&&
+    const skip=this.canSkip=!seat&&!stone&&!host&&!hungry&&!wheel&&ride.hidden&&!this.lightFluff&&!game.airborne&&
       (holding||!!stoneTarget(p))
     if(holding&&!skip)game.cancel()
     const score=el('stoneScore')
@@ -1655,11 +1664,11 @@ export class Controls{
         tr('Утримуйте для сили · Рекорд ')+game.best
       this.shown.html('stoneScore',label+(holding?'<i style="width:'+pct+'%"></i>':''))
     }
-    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip
-    this.shown.html('sit',skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
+    el('sit').hidden=!seat&&!stone&&!host&&!hungry&&!this.lightFluff&&!skip&&!wheel
+    this.shown.html('sit',wheel?tr('За кермо'):skip?(holding?tr('Відпустити'):tr('Пустити жабку'))+' <kbd>E</kbd>':this.lightFluff?tr('Підпалити пух')+' <kbd>E</kbd>':hungry?tr('З’їсти шаурму')+' <kbd>E</kbd>':stone?tr('Залишити монету')+' <kbd>E</kbd>':host?(isCossack()?tr('Повернути козацький стрій'):tr('Посвята в козаки'))+' <kbd>E</kbd>':!seat?'':'rig' in seat?(p.seat?tr('Злізти'):seat.rig.guest?tr('Розкрутити'):seat.rig.kind==='disc'?tr('Покататися'):tr('Гойдатися'))+' <kbd>E</kbd>':p.seat?tr('Встати')+' <kbd>E</kbd>':tr('Сісти за столик')+' <kbd>E</kbd>')
     // A table or a coin takes a closer step than a talk does, so it goes first.
     const talk=!!said&&!car&&!offer&&!lift
-    this.near=!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
+    this.near=!wheel&&!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
     // One key cannot offer two things. Fingers can press either button.
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
     // Behind the arrival questions nobody reads it yet.
@@ -1683,7 +1692,7 @@ export class Controls{
     let detail=atStop?tr('Зупинка · Соборний проспект'):(place&&placeName(place.current))||(nearHome?placeName(atlas.city.places[0].current):street?tr('Запоріжжя'):'')
     if(p.trip){
       const service=p.trip.car.service!
-      title=(service.trolley?tr('Тролейбус'):service.coach?tr('Автобус'):tr('Маршрутка'))+(service.line.stops.length?' '+service.line.ref:'')
+      title=serviceName(service)
       if(service.trolley){
         if(!this.stopNames){
           this.stopNames=new Map()
@@ -1697,6 +1706,7 @@ export class Controls{
         if(to)title+=' → '+placeName(to)
       }else detail=service.outOfService||service.noMoreStops?tr('Кінець маршруту'):street??tr('Запоріжжя')
     }
+    if(p.drive&&p.borrowed?.bus)detail=tr('За кермом')+(english?': ':' ')+serviceName(p.borrowed.bus.service!)
     if(p.ride&&this.rides?.driver)detail=tr('За кермом')+(english?': ':' ')+this.rides.driver
     else if(this.vessels?.active){
       detail=title===tr('Запоріжжя')?'':title

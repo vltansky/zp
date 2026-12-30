@@ -1,4 +1,5 @@
 import {random,type World} from './geography.ts'
+import type {Bulk} from './bulk.ts'
 import {trackBed} from './tramPlan.ts'
 import {TramCalls} from './tramCalls.ts'
 import {lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
@@ -27,9 +28,10 @@ const enter=[420,760],leave=900
 const headway=700
 
 // The player, as in Traffic: on foot, driving or riding a bus.
-type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowStreet?:boolean}
+type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowStreet?:boolean;bulk?:Bulk}
 // Height between a tram on a deck and a body on the street below it.
 const levelGap=3
+const carDiscs=[0,1.17,-1.17]
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Tram={
   tram:true
@@ -201,20 +203,19 @@ export class Trams {
     }
     return false
   }
-  // The player's body: one disc on foot, three along a car as in Traffic.
+  // The player's body: one disc on foot, a row along a car or a bus as in Traffic.
   private player(p:Observer,x:number,z:number){
     const r=halfWidth*.85
     if(!p.drive){
       const dx=p.x-x,dz=p.z-z,lim=r+.5
       return dx*dx+dz*dz<lim*lim
     }
-    const sin=Math.sin(p.yaw??0),cos=Math.cos(p.yaw??0),lim=r+1,lim2=lim*lim
-    let dx=p.x-x,dz=p.z-z
-    if(dx*dx+dz*dz<lim2)return true
-    dx=p.x-sin*1.17-x;dz=p.z+cos*1.17-z
-    if(dx*dx+dz*dz<lim2)return true
-    dx=p.x+sin*1.17-x;dz=p.z-cos*1.17-z
-    return dx*dx+dz*dz<lim2
+    const sin=Math.sin(p.yaw??0),cos=Math.cos(p.yaw??0),lim=r+(p.bulk?.radius??1),lim2=lim*lim
+    for(const d of p.bulk?.discs??carDiscs){
+      const dx=p.x+sin*d-x,dz=p.z-cos*d-z
+      if(dx*dx+dz*dz<lim2)return true
+    }
+    return false
   }
   // Rail top under a bogie, as src/tramStreet.ts draws the rail head.
   railTop(p:Pivot){

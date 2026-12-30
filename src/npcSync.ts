@@ -56,7 +56,7 @@ export function snapshot(traffic:Pick<Traffic,'cars'>,foot:Pick<FootTraffic,'peo
 }
 
 type Sample={x:number,y:number,z:number,yaw:number}
-type Track<T>={item:T,sample:Sample}
+type Track<T>={item:T,sample:Sample,taken?:boolean}
 // Mirrors have no lane or path. Only the simulation reads those, and it
 // does not run while following. Renderers read edge.crossing alone.
 const nowhere={} as FootEdge
@@ -179,6 +179,9 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       solo=on
       if(on)this.follow(undefined)
     },
+    // The player here drives this one now. Its host knows nothing of that and
+    // keeps moving its own, so only this mirror leaves it out.
+    drop(c:Motorist){for(const t of cars.values())if(t.item===c)t.taken=true},
     guests(list:readonly Guest[]){
       traffic.guests=list
       foot.guests=list
@@ -214,7 +217,8 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
         if(w.reaction&&(w.reaction.age+=dt)>=w.reaction.duration)w.reaction=undefined
       }
       // Fresh arrays let the obstacle grid see moved mirrors.
-      traffic.cars=[...cars.values()].map(t=>t.item)
+      traffic.cars=[]
+      for(const t of cars.values())if(!t.taken)traffic.cars.push(t.item)
       hosts??=allGiverPosts().map(post=>standing(world,post))
       const seen=new Set<number>()
       foot.people=[...people.values()].map(t=>{seen.add(t.item.seed);return t.item})

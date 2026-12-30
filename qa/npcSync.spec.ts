@@ -201,3 +201,15 @@ test('a repeated position overrides stale speed until that vehicle moves again',
   assert.ok(traffic.cars[1].z>rows[1].z,'movement on either axis restores prediction')
   assert.equal(traffic.cars[0].x,0,'the other lane stays still')
 })
+
+test('a vehicle the follower took stays out of the mirror while the host goes on sending it',()=>{
+  const traffic=sim(),sync=npcSync(world(),traffic,crowd())
+  const send=(seq:number)=>sync.receive('host',snapshot(sim([car(1,seq),car(2,30+seq)]),crowd(),seq,seq),seq*200)
+  sync.follow('host')
+  send(1);sync.frame(.1,300)
+  sync.drop(traffic.cars[0])
+  for(const seq of [2,3]){
+    send(seq);sync.frame(.1,seq*200+100)
+    assert.deepEqual(traffic.cars.map(c=>c.seed),[2])
+  }
+})

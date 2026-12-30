@@ -35,6 +35,10 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 // effectively infinite mass, even when it is a narrow post.
 const mass=[1.05,1,.78,1.25,.72,.65]
 
+const heft=(p:Player)=>p.bulk?.mass??mass[p.model]
+// A bus rocks on its springs and stays on its wheels.
+function rock(p:Player,lateral:number,threshold:number){if(!p.bulk)tip(p,lateral,threshold)}
+
 // The weights in traffic.ts, trams.ts and blockContact.ts tell bodies apart.
 const kind=(t?:Target):Impact['kind']=>!t?'wall':t.axis?'tram':t.mass<.5?'prop':t.mass>=3?'bus':'car'
 
@@ -59,8 +63,8 @@ function recordImpact(p:Player,hit:Impact){
 // A rear-quarter hit has a long lever arm on the victim even when the
 // striking car is still heading nearly straight.
 function hitVehicle(p:Player,vx:number,vz:number,point:Patch,target:Target,hull:Hull){
-  const m=mass[p.model],{nx,nz}=point
-  const j=carImpulse(point,p.x,p.z,vx,vz,p.collisionSpin,m,carInertia,hull,target.vx??0,target.vz??0,target.mass)
+  const m=heft(p),{nx,nz}=point
+  const j=carImpulse(point,p.x,p.z,vx,vz,p.collisionSpin,m,p.bulk?.inertia??carInertia,hull,target.vx??0,target.vz??0,target.mass)
   const speed=Math.abs(j.slip),s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   if(speed>3&&j.closing>=0&&j.closing<speed*.75){
     const scrape=p.scrape??={x:0,z:0,vx:0,vz:0,pan:0,speed:0,left:0}
@@ -78,7 +82,7 @@ function hitVehicle(p:Player,vx:number,vz:number,point:Patch,target:Target,hull:
     const rate=p.collisionSpin+j.turn
     p.collisionSpin=rate/(1+Math.abs(j.turn)/3.6)
   }
-  if(hit>3)tip(p,-(j.ix*c+j.iz*s)/m,target.mass>=3?14:19)
+  if(hit>3)rock(p,-(j.ix*c+j.iz*s)/m,target.mass>=3?14:19)
   if(hit>3&&(!p.impactDelay||p.lastVehicle!==hull.id)){
     p.impactDelay=feedbackTime;p.lastVehicle=hull.id
     recordImpact(p,{strength:hit,x:nx,z:nz,kind:kind(target),contact:point,spin:p.collisionSpin})
@@ -90,11 +94,11 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
   const normal=Math.max(0,vx*nx+vz*nz)
   const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)
   if(target?.strike){
-    const down=target.strike(closing*mass[p.model],nx,nz)
+    const down=target.strike(closing*heft(p),nx,nz)
     if(down){
       // Feedback follows the contact speed while only the prop's momentum
       // comes out of the car. Keep the tangent for glancing blows.
-      const loss=closing*target.mass/(mass[p.model]+target.mass)
+      const loss=closing*target.mass/(heft(p)+target.mass)
       if(!p.impactDelay){
         p.impactDelay=.16
         p.impact={strength:Math.min(13,closing*.55),x:nx,z:nz,kind:'prop',metal:target.metal}
@@ -107,15 +111,15 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
     target=undefined
   }
   const weight=target?railMass(target,nx,nz):Infinity
-  const share=Number.isFinite(weight)?weight/(mass[p.model]+weight):1
+  const share=Number.isFinite(weight)?weight/(heft(p)+weight):1
   const hit=closing*share
   if(hit>3&&!p.impactDelay){
     p.impactDelay=feedbackTime
     // Keep the struck disc in world space even if the car rebounds before rendering.
     const probe=target?.probe
-    const contact=probe&&{x:probe.x+.93*nx,z:probe.z+.93*nz}
+    const contact=probe&&{x:probe.x+p.girth*nx,z:probe.z+p.girth*nz}
     const body=kind(target)
-    if(body==='car'||body==='bus')tip(p,-hit*(nx*Math.cos(p.yaw)+nz*Math.sin(p.yaw)),body==='bus'?14:19)
+    if(body==='car'||body==='bus')rock(p,-hit*(nx*Math.cos(p.yaw)+nz*Math.sin(p.yaw)),body==='bus'?14:19)
     // Signed lever arm about the player's centre. A blow to a rear corner
     // turns the nose the opposite way from a blow to the front corner.
     const arm=probe?(probe.z-p.z)*nx-(probe.x-p.x)*nz:0
@@ -130,7 +134,7 @@ function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target
     // the player follows, so the next sweep finds it gone and the push
     // continues. A body moving away already costs no speed at all.
     if(closing>0){
-      const own=mass[p.model],sum=own+weight
+      const own=heft(p),sum=own+weight
       const j=closing+(kind(target)==='car'?rebound(closing):.25*closing)
       target.push(nx*j*own/sum,nz*j*own/sum)
       const x=vx-nx*j*share,z=vz-nz*j*share
@@ -177,7 +181,7 @@ function resolve(p:Player,dx:number,dz:number,dt:number){
   p.x+=lo*dx;p.z+=lo*dz
   const target=p.targetAt(p.x+dx*(hi-lo),p.z+dz*(hi-lo))
   if(target?.hull&&target.push){
-    const point=contactPatch(p.x,p.z,Math.sin(p.yaw),-Math.cos(p.yaw),carProbes,.93,target.hull)
+    const point=contactPatch(p.x,p.z,Math.sin(p.yaw),-Math.cos(p.yaw),p.discs,p.girth,target.hull)
     if(point){
       hitVehicle(p,dx/dt,dz/dt,point,target,target.hull)
       finishStep(p,dt*(1-lo))

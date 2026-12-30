@@ -1,11 +1,12 @@
 import {tr} from './i18n.ts'
 // The key line at the bottom of the desktop screen, and the names of the
 // round buttons on a phone. Both follow what the player is doing right now.
-export type HintMode='foot'|'car'|'swim'|'passenger'|'guest'|'none'
+export type HintMode='foot'|'car'|'bus'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
   foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['V',tr('Транспорт')]],
   car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['Z',tr('Салон')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
+  bus:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['G',tr('Сигнал')],['F',tr('Вийти')],['V',tr('Транспорт')]],
   swim:[['W A S D',tr('Плисти')],['E',tr('На берег')]],
   passenger:[['F',tr('Вийти')],[tr('Миша'),tr('Огляд')]],
   guest:[['E',tr('Вийти')],[tr('Миша'),tr('Огляд')]]
@@ -17,17 +18,17 @@ type Prompt=keyof typeof prompts
 export function drivingPrompt(speed:number,now:number,recoverUntil:number):Prompt|undefined{
   return now<recoverUntil?'recover':speed<-.1?'rear':undefined
 }
-type State={drive:boolean;swim?:unknown;seat?:unknown;trip?:unknown;ride?:unknown;clubAction?:unknown;craft?:{active?:unknown}}
+type State={drive:boolean;bulk?:unknown;swim?:unknown;seat?:unknown;trip?:unknown;ride?:unknown;clubAction?:unknown;craft?:{active?:unknown}}
 // Boats, the helicopter and the stork carry their keys on their own panel.
 export function hintMode(p:State):HintMode{
   if(p.craft?.active||p.seat||p.clubAction)return 'none'
   if(p.trip)return 'guest'
   if(p.ride)return 'passenger'
-  return p.drive?'car':p.swim?'swim':'foot'
+  return p.drive?p.bulk?'bus':'car':p.swim?'swim':'foot'
 }
 export function hintRows(mode:HintMode,open:boolean,prompt?:Prompt){
   // A driving prompt takes the lesson's place without moving the shortcuts.
-  const active=mode==='car'&&prompt
+  const active=(mode==='car'||mode==='bus')&&prompt
   const context=active?[prompts[active]]:open&&mode!=='none'?rows[mode]:[]
   const action=shift[mode]
   return {context,kind:active?'prompt':'lesson',bar:action?[action,...shortcuts]:shortcuts}

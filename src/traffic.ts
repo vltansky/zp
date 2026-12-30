@@ -12,6 +12,7 @@ import {released,type Hit} from './looseCars.ts'
 import {settle,tip,type CrashRoll} from './crashRoll.ts'
 import {carInertia,contactPatch,passShove,rotationGain,type Hull} from './carContact.ts'
 import {railMass} from './impact.ts'
+import {coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,trolleyRadius} from './bulk.ts'
 import {bustle} from './bustle.ts'
 import {device} from './deviceProfile.ts'
 
@@ -78,6 +79,8 @@ function spawn(lane:Lane,at:number,seed:number):Spawn{
 export type Motorist=Start&Body&{
   speed:number;cruise:number;paint:number;shape:number;metres:number
   curvature?:number;sweep?:number
+  // The level of a bus the player drives, see takenBus.ts.
+  y?:number
   braking:boolean;exit:Lane;committed?:Approach
   // The car this one stopped for last frame: a courtesy yield it could
   // break, or a body it would hit (bumped), or else a leader it follows.
@@ -103,10 +106,10 @@ const motorist=(c:Motorist):Motorist=>({
   lane:c.lane,at:c.at,seed:c.seed,service:c.service,x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
   exit:c.exit,paint:c.paint,shape:c.shape,metres:c.metres,braking:c.braking,
   curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
-  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled
+  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled,y:c.y
 })
 type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip'];bulk?:Player['bulk']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
 export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
@@ -139,11 +142,9 @@ const levelGap=3
 const aside=60
 const dot=(a:Body,b:Body)=>a.u*b.u+a.v*b.v
 const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
-const compact=[-1.24,0,1.24],shuttle=[-1.96,-.98,0,.98,1.96],coach=[-2.48,-1.24,0,1.24,2.48]
-// ZiU-682: 11.84 m by 2.50 m, nine discs from bumper to bumper.
-const trolley=[-4.67,-3.5,-2.33,-1.17,0,1.17,2.33,3.5,4.67]
-const anchors=(b:Body)=>b.service?.trolleybus?trolley:b.service?.coach?coach:b.service?shuttle:compact
-const radius=(b:Body)=>b.service?.trolleybus?1.25:b.service?.coach?1.17:b.service?1.01:.97
+const compact=[-1.24,0,1.24]
+const anchors=(b:Body)=>b.service?.trolleybus?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:compact
+const radius=(b:Body)=>b.service?.trolleybus?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:.97
 const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.service?.75:0
 // Arcade weight against the player's garage cars, and yaw inertia per unit
 // mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body; the trolleybus is
@@ -639,9 +640,10 @@ export class Traffic {
     if(!p.trip&&!p.belowStreet&&hits(c,p.x,p.z,p.drive?.94:.34))return !this.apart(c,p.y)
     if(p.drive){
       const s=Math.sin(p.yaw),co=Math.cos(p.yaw)
-      for(let i=0;i<carEnds.length;i++){
-        const d=carEnds[i]
-        if(hits(c,p.x+s*d,p.z-co*d,.94))return !this.apart(c,p.y)
+      const ends=p.bulk?.discs??carEnds,r=p.bulk?.radius??.94
+      for(let i=0;i<ends.length;i++){
+        const d=ends[i]
+        if(hits(c,p.x+s*d,p.z-co*d,r))return !this.apart(c,p.y)
       }
     }
     return false
@@ -965,6 +967,7 @@ export class Traffic {
       replan(c,paths,spans,corners,i,this.planned[i])
       if(c.dash)chase.push(c)
     }
+    const ends=p.bulk?.discs??carEnds
     const pSin=p.drive?Math.sin(p.yaw):0,pCos=p.drive?Math.cos(p.yaw):0
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
@@ -997,8 +1000,8 @@ export class Traffic {
           if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}
         }
       }
-      if(p.drive)for(let j=0;j<carEnds.length;j++){
-        const d=carEnds[j],dx=p.x+pSin*d-cx,dz=p.z-pCos*d-cz,along=dx*cu+dz*cv
+      if(p.drive)for(let j=0;j<ends.length;j++){
+        const d=ends[j],dx=p.x+pSin*d-cx,dz=p.z-pCos*d-cz,along=dx*cu+dz*cv
         if(along>=0&&Math.abs(dx*cv-dz*cu)<2){
           const available=along-(3.38+over)
           if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}

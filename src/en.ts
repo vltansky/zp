@@ -429,6 +429,7 @@ export default {
   'Далі':'Next',
   'Кінець маршруту':'End of the route',
   'За кермом':'At the wheel',
+  'За кермо':'Take the wheel',
   'Вплав':'Swimming',
   'Карусель':'Merry-go-round',
   'Гойдалка':'Swing',

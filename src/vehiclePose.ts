@@ -5,10 +5,11 @@ import type {World} from './geography.ts'
 import type {Motorist} from './traffic.ts'
 
 const angles=new Euler()
-type Placed=Pick<Motorist,'x'|'z'|'u'|'v'>&{lane?:Pick<Motorist['lane'],'road'>}
+type Placed=Pick<Motorist,'x'|'z'|'u'|'v'>&{y?:number;lane?:Pick<Motorist['lane'],'road'>}
 // A car on a street keeps its own level under a raised road deck. On a
-// bridge lane, or without a lane, the top surface carries it.
-const level=(w:World,{x,z,lane}:Placed)=>lane&&!lane.road.bridge?w.height(x,z):undefined
+// bridge lane, or without a lane, the top surface carries it. A bus the player
+// took knows its own height.
+const level=(w:World,{x,y,z,lane}:Placed)=>y!==undefined?y:lane&&!lane.road.bridge?w.height(x,z):undefined
 // Both the cabin and people on its steps need the same axle heights.
 // Sampling the ground under each passenger leaves them floating on slopes.
 export function vehiclePose(out:Matrix4,w:World,car:Motorist){
