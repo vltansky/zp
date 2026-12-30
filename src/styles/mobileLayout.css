@@ -10,7 +10,7 @@
   /* Let the ride label wrap inside its button so the camera stays beside it. */
   .touchUi #action:has(#viewSeat:not([hidden])){flex-wrap:nowrap}
   .touchUi.passenger #action{left:50%;max-width:80vw}
-  .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 112px);transform:none;max-width:none;white-space:nowrap}
+  .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 168px);transform:none;max-width:none;white-space:nowrap}
   .touchUi #craftHud{top:calc(var(--pad) + 46px)}
   .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}

@@ -74,3 +74,19 @@
 #settings .rail #quickPhoto svg{display:block;color:var(--accent)}
 body:not(.photoLearned) #settings .rail #quickPhoto,#hint [data-key=P]{color:var(--accent)}
 .photoLearned #hint [data-key=P]{display:none}
+
+#photoHud{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--accent);color:#211608;border:1px solid #ffffff40;box-shadow:0 2px 8px #0003}
+#fullBtn:not([hidden]) + #photoHud{right:calc(var(--pad) + var(--safeR) + 112px)}
+#photoHud svg{width:23px;height:23px;stroke-width:1.9}
+#photoHud span{position:absolute;right:calc(100% + 6px);font-size:.76rem;font-weight:600;white-space:nowrap;padding:5px 8px;color:white;border-radius:8px;background:#101319ed}
+.photoLearned #photoHud{background:var(--glass);color:var(--ink);border-color:var(--line);box-shadow:none}
+.photoLearned #photoHud span,body:has(dialog[open]) #photoHud,.photograph #photoHud{display:none}
+#ui:has(#photoHud span:not([hidden])) #place{visibility:hidden}
+@media(max-width:386px){
+  #fullBtn:not([hidden]) + #photoHud span{right:0;top:calc(100% + 6px)}
+  #ui:has(#photoHud span:not([hidden])) #requestHud{visibility:hidden}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  #photoHud span.fading{opacity:0;transition:opacity .25s}
+}

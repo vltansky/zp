@@ -8,8 +8,8 @@
 .touchUi.naming #pad button{position:relative}
 .touchUi.naming #pad button:not(#Nitro,#myCar)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
 .touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
-.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
-.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 114px)}
+.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 114px);max-width:none;opacity:0}
+.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 170px)}
 .touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
 .touchUi.passenger #ui #place{opacity:1}
 @keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}

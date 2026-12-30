@@ -47,7 +47,8 @@ body:has(dialog[open]) #requestHud,.photograph #requestHud,.touchUi.gaming #requ
 .touchUi #menuBtn{width:48px;height:48px}
 /* A phone names the icon the first few times, once the street name has faded. */
 .touchUi #fullBtn span{position:absolute;right:calc(100% + 5px);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;opacity:0;pointer-events:none}
-.touchUi.naming #fullBtn span{animation:nameButton 12s 3.2s both}
+.touchUi.naming.photoLearned #fullBtn span{right:50%;transform:translateX(50%);top:calc(100% + 4px);animation:nameButton 12s 3.2s both}
+.touchUi #ui:has(#requestHud:not([hidden]),#fireworkHint:not([hidden])) #fullBtn span{animation:none}
 #ui:has(#goal:not([hidden])) #fullBtn span{animation:none}
 @keyframes nameButton{0%,100%{opacity:0}4%,96%{opacity:1}}
 body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
@@ -75,7 +76,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #chooser button kbd{position:absolute;top:6px;left:7px;font-size:.66rem;padding:0 4px;color:var(--muted)}
 #chooser button:focus{outline:none;background:oklch(1 0 0/.12)}
 #chooser button[aria-current=true]{color:var(--accent)}
-#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#requestHud,#gamesBtn,#menuBtn,#fullBtn,#find){visibility:hidden}
+#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#requestHud,#gamesBtn,#menuBtn,#fullBtn,#photoHud,#find){visibility:hidden}
 #chooser button:disabled{opacity:.42}
 #chooser p{margin:0;padding:6px 11px;font-size:.78rem;color:var(--ink);white-space:nowrap}
 #chooser p kbd+kbd{margin-left:3px}

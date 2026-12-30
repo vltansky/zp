@@ -32,6 +32,7 @@ export class Photo {
   constructor(camera:PerspectiveCamera,ui:Controls,sky:Atmosphere){
     this.camera=camera;this.sky=sky;this.ui=ui
     try{document.body.classList.toggle('photoLearned',localStorage.getItem('zp-photo-learned')==='1')}catch{/* Session only. */}
+    if(ui.touch)this.touchShortcut()
     const panel=document.createElement('section')
     panel.id='photoPanel'
     panel.hidden=true
@@ -97,6 +98,31 @@ export class Photo {
         }
       }catch(error){telemetry?.fault('photo',error);ui.toast(tr('Не вдалося відкрити фотоальбом'))}
     }
+  }
+  private touchShortcut(){
+    const button=document.createElement('button')
+    button.id='photoHud'
+    button.setAttribute('aria-label',tr('Фоторежим'))
+    button.innerHTML=icon('camera')+'<span hidden>'+tr('Зробити фото')+'</span>'
+    button.onclick=()=>this.toggle()
+    field('fullBtn').after(button)
+    if(document.body.classList.contains('photoLearned'))return
+
+    // Give the street name three seconds first. Only count time the hint is readable.
+    const label=button.querySelector('span')!
+    let remaining=8000,quiet=0
+    const timer=window.setInterval(()=>{
+      const learned=document.body.classList.contains('photoLearned')
+      const busy=document.hidden||this.ui.paused||this.ui.overlook.active||
+        document.querySelector('#loading,body.learning,body.gaming,dialog[open],#chooser:not([hidden]),#toast:not([hidden]),#goal:not([hidden]),#fireworkHint:not([hidden]),#fireworkStatus:not([hidden])')
+      if(!label.hidden&&!busy)remaining-=250
+      quiet=busy?0:quiet+250
+      const done=learned||remaining<=0
+      const hide=done||quiet<3000
+      if(remaining===250&&!hide)label.classList.add('fading')
+      if(label.hidden!==hide)label.hidden=hide
+      if(done)window.clearInterval(timer)
+    },250)
   }
   // The panel steps aside to judge the frame. H, a tap or leaving brings it back.
   bare(on=!field('photoPanel').classList.contains('bare')){

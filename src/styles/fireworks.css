@@ -9,7 +9,7 @@
 #alternate{border-right:1px solid var(--line);color:#bbdeff}
 #alternate kbd{background:#bbdeff;color:#14223a;margin-left:6px}
 @media(max-width:700px),(max-height:500px){
-  #fireworkHint{font-size:.76rem;padding:5px 10px;top:calc(var(--top) + 44px)}
+  #fireworkHint{font-size:.76rem;padding:5px 10px;top:calc(var(--top) + 52px)}
   #fireworkHint::first-line{font-size:.9rem}
   #action:has(#alternate:not([hidden])){flex-wrap:wrap;justify-content:center;width:max-content;max-width:94vw}
 }

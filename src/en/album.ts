@@ -73,6 +73,7 @@ export default {
   'Сніжні сутінки':'Snowy dusk',
   'Дощові сутінки':'Rainy dusk',
   'Ясна ніч':'Clear night',
+  'Зробити фото':'Take a photo',
   'Зняти фото':'Take photo',
   'Мої фото':'My photos',
   'Фото збережено в альбомі':'Photo saved to the album',
