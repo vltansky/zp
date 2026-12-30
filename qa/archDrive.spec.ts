@@ -24,11 +24,16 @@ const onFoot=new Map([
   [163559972,'narrow 2.8 m Lavrov exit at Sobornyi 177'],
   [115330957,'2.8 m mapped footway under Tsentralnyi 26'],
   [162775560,'3.3 m mapped footway under Sobornyi 230'],
-  [60905879,'3.2 m mapped footway under Sobornyi 152-V']
+  [60905879,'3.2 m mapped footway under Sobornyi 152-V'],
+  [200241864,'path through Starodniprovska 30'],
+  [6152833,'footway below the raised section of Kozaka Babury 10'],
+  [200241932,'oblique footway 759537782'],
+  [113220540,'right-angle footway under Vodohrajna 3']
 ])
 
 test('only the reviewed pedestrian passages stay closed to cars',()=>{
-  assert.equal(arches.length,50)
+  assert.equal(arches.length,55)
+  assert.equal(arches.filter(({id})=>id===113220540).length,2)
   const closed=arches.filter(({a})=>a.walkOnly)
   assert.deepEqual([...new Set(closed.map(c=>c.id))].sort(),[...onFoot.keys()].sort())
   // Every opening wider than a typical 3.5 m courtyard drive takes a car,

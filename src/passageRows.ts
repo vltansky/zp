@@ -1,3 +1,5 @@
+import {collectFootways} from './places/place.ts'
+import * as entrances from './places/entrances/index.ts'
 import {sobornyi153Drives} from './places/entrances/sobornyi153.ts'
 import type {Building,City,Point} from './types.ts'
 import type {CourtArch} from './courtyardArchPlan.ts'
@@ -43,6 +45,43 @@ function axis(p:Point,q:Point,half:number,clearance:number,walkOnly=false):RowAr
     half,length,clearance,grand:false,lavrov:false,walkOnly}
 }
 
+// Intersect each outer mouth with its actual facade. A plan may include
+// one mapped elbow. The two linings meet on the angle bisector there.
+function footway(path:Point[],b:Building,walls:readonly number[],half:number,rise:number){
+  const legs=path.slice(1).map((q,i)=>axis(path[i],q,half,rise,true))
+  for(const [i,a] of legs.entries()){
+    if(!(a.length>4&&a.length<19))return []
+    const trim={start:0,end:0,innerStart:i>0,innerEnd:i<legs.length-1}
+    for(const front of [true,false]){
+      if(front?trim.innerStart:trim.innerEnd)continue
+      const k=walls[front?0:1],p=b.p[k],q=b.p[(k+1)%b.p.length]
+      if(!p||!q)return []
+      const [x,z]=front?a.front:a.back
+      const side=([u,v]:Point)=>(u-x)*a.u+(v-z)*a.v
+      const left=side(p),right=side(q)
+      if(left*right>=0||Math.min(Math.abs(left),Math.abs(right))<half+.2)return []
+      const slope=((q[0]-p[0])*a.v-(q[1]-p[1])*a.u)/(right-left)
+      const delta=(p[0]-x)*a.v-(p[1]-z)*a.u-slope*left
+      if(Math.abs(delta)>.1||Math.abs(slope)>.7)return []
+      if(front){trim.start=slope;a.x+=a.v*delta;a.z-=a.u*delta;a.length-=delta}
+      else{trim.end=slope;a.length+=delta}
+    }
+    a.front=[a.x,a.z]
+    a.back=[a.x+a.length*a.v,a.z-a.length*a.u]
+    a.trim=trim
+  }
+  if(legs.length===2){
+    const [first,last]=legs,dot=first.u*last.u+first.v*last.v
+    if(Math.abs(dot)>.15)return []
+    const slope=(first.v*last.u-first.u*last.v)/(1+dot)
+    first.trim!.end=slope
+    first.trim!.other=last.back
+    last.trim!.start=-slope
+    last.trim!.other=first.front
+  }
+  return legs
+}
+
 // A service line may continue far beyond the bridge. Intersect its
 // final straight segment with both abutments before indexing collision.
 function intersect(p:Point,q:Point,b:Building,i:number):Point{
@@ -58,16 +97,20 @@ const drives=new Map([sobornyi153Drives,
 ].map(plan=>[plan.id,plan]))
 
 export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
+  const footways=collectFootways(Object.values(entrances))
   const roads=new Map(city.roads.map(r=>[r.id,r.p]))
   for(const b of city.buildings){
-    const list=ways.get(b.id),pin=pins.get(b.id),plan=drives.get(b.id)
-    if(!list&&!pin&&!plan&&b.id!==92417267&&b.id!==113560155)continue
+    const list=ways.get(b.id),pin=pins.get(b.id),plan=drives.get(b.id),walk=footways.get(b.id)
+    if(!list&&!pin&&!plan&&!walk&&b.id!==92417267&&b.id!==113560155)continue
     // The legacy index rebuilds the primary path at 51 and 171 before
     // this pass. Discard old row-only entries if the source ways changed.
     rows.delete(b)
     if(b.id!==115537723&&b.id!==92417267)primary.delete(b)
     const main=primary.get(b),group:RowArch[]=[]
-    if(plan&&b.p.length===plan.points){
+    if(walk){
+      const path=roads.get(walk.road)
+      if(path?.length===(walk.bend?3:2))group.push(...footway(path,b,walk.walls,walk.half,walk.rise))
+    }else if(plan&&b.p.length===plan.points){
       for(const i of plan.returns){
         const [x,z]=b.p[i],[u,v]=b.p[i-1],q:Point=[(x+u)/2,(z+v)/2]
         const p=intersect(q,[q[0]+v-z,q[1]+x-u],b,plan.front)

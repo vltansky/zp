@@ -52,7 +52,16 @@ export interface Interior {
   // Undefined leaves the original building polygon in charge.
   blocked:(x:number,z:number,r:number,level?:number)=>boolean|undefined
 }
+export interface FootwayPlan {
+  road:number
+  walls:readonly [entry:number,exit:number]
+  half:number
+  rise:number
+  bend?:boolean
+}
 export interface EntrancePlace {
+  /** Walk-only passages following a mapped road through a building. */
+  footways?:Iterable<readonly [id:number,plan:FootwayPlan]>
   interiors?:Iterable<readonly [id:number,plan:(b:Building,height:Elevation)=>Interior|undefined]>
   name:string
   /** Surveyed stairs. Shared by collision, rendering and terrain masks. */
@@ -70,4 +79,13 @@ export function claim<V>(into:Map<number,V>,id:number,value:V,kind:string,owner:
   if(prior)throw new Error(`place registry: ${kind} ${id} claimed by both ${prior} and ${owner}`)
   owners.set(key,owner)
   into.set(id,value)
+}
+
+// Selecting the passage owners lazily keeps the Dumka entrance, which
+// reads rows itself, from depending on a partially initialised registry.
+export function collectFootways(places:readonly EntrancePlace[]){
+  const plans=new Map<number,FootwayPlan>(),owners=new Map<string,string>()
+  for(const place of places)for(const [id,plan] of place.footways??[])
+    claim(plans,id,plan,'footway',place.name,owners)
+  return plans
 }

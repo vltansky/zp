@@ -19,8 +19,9 @@ for(const b of city.buildings){
   }
 }
 // The shared arch at 192 is probed in both building tiles.
-// 50 surveyed openings minus the gated university passage (archDrive.spec.ts).
-assert.equal(passages.length,49)
+// 55 surveyed segments (including the elbow at Vodohrajna 3) minus the gated university passage (archDrive.spec.ts).
+assert.equal(passages.length,54)
+assert.equal(passages.filter(p=>p.id===113220540&&p.walkOnly).length,2)
 assert.deepEqual(passages.filter(p=>p.id===92417267).map(p=>p.walkOnly).sort(),[false,true,true])
 
 await withBrowser(async browser=>{

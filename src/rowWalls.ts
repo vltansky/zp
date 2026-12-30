@@ -15,8 +15,9 @@ export function rowCuts(f:Face,arches:RowArch[],grade:Elevation){
   const result:Mouth[]=[]
   for(const a of arches){
     const dot=f.u*a.u+f.v*a.v
-    if(Math.abs(dot)<.9)continue
+    if(Math.abs(dot)<(a.trim?.8:.9))continue
     const front=dot>0,d=front?0:a.length
+    if(a.trim&&(front?a.trim.innerStart:a.trim.innerEnd))continue
     const dx=a.x+a.v*d-f.x,dz=a.z-a.u*d-f.z
     if(Math.abs(dx*f.v-dz*f.u)>.37)continue
     const mid=(dx*a.u+dz*a.v)/dot,half=a.half/Math.abs(dot)
@@ -36,6 +37,14 @@ export function rowCuts(f:Face,arches:RowArch[],grade:Elevation){
     if(f.length>prev+.001)result[0].spans.push([(prev+f.length)/2,f.length-prev])
   }
   return result
+}
+
+// Compare a window sill or balcony slab with the lintel, not the whole
+// storey. Stair lights over the former door are shortened at the lintel.
+export function intersectsFootway(m:Mouth,x:number,floor:number,j:number,rise:number,door:boolean,balcony:boolean){
+  const half=door&&!j?1.34:balcony&&j?1.6:1.1
+  const low=door&&!j?floor:balcony&&j?floor+.08:floor+rise*.33-.15
+  return Math.abs(x-m.x)<m.half+half&&low<m.ceiling
 }
 
 function axisFace(b:Batches,a:RowArch){
@@ -116,8 +125,39 @@ function passageFloor(f:Face,a:RowArch,grade:Elevation,lod:Lod){
   }
 }
 
+// Horizontal slices stay joined even where the path turns. Interpolate
+// both jamb depths independently so no beam projects from a slanting wall.
+function footwayLining(f:Face,a:RowArch,y:number,lod:Lod){
+  const {half:r,length:len,clearance:h}=a,{start,end,innerStart,innerEnd}=a.trim!
+  const n=lod===0?Math.ceil(len):4
+  const depth=(x:number,t:number)=>start*x*(1-t)+(len+end*x)*t
+  const shade=(t:number)=>exposure((innerStart?len:0)+t*len,(innerStart||innerEnd?2:1)*len,h)
+  for(let i=0;i<n;i++){
+    const t=i/n,u=(i+1)/n
+    for(const x of [-r,r]){
+      const first=x<0?t:u,last=x<0?u:t
+      for(const base of [false,true]){
+        const buf=base?f.batches.basement:f.batches.stucco,colour=base?0x857f78:0xc5bfb3
+        const low=base?-2:.7,high=base?.7:h
+        for(const [s,level] of [[first,low],[last,low],[last,high],[first,high]]){
+          const d=depth(x,s)
+          f.vertex(buf,[x+r,y+level,-d],colour,d/2.4,level/2.4,shade(s)*(level===h?.58:.85))
+        }
+        buf.quad()
+      }
+    }
+    const roof=f.batches.stucco
+    for(const [x,s] of [[-r,t],[-r,u],[r,u],[r,t]]){
+      const d=depth(x,s)
+      f.vertex(roof,[x+r,y+h,-d],0xb0aaa1,x/2.4,d/2.4,shade(s)*.62)
+    }
+    roof.quad()
+  }
+}
+
 export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod){
   const f=axisFace(b,a),r=a.half,len=a.length,y=archBase(a,grade),h=a.clearance
+  if(a.trim)return footwayLining(f,a,y,lod)
   const cinema=id===680080215,clock=id===92417267,hospital=id===113560155,utility=h<4.1
   const stone=utility?0x979189:clock?0xd8bea2:sand
   const spring=cinema?h-r:h

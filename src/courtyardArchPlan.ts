@@ -34,6 +34,8 @@ const mouths=new Map<number,readonly [front:number,back:number,x:number,z:number
 ])
 export interface CourtArch {
   front:Point;back:Point;x:number;z:number;u:number;v:number
+  // Signed axial offset per metre across each threshold or elbow seam.
+  trim?:{start:number;end:number;innerStart:boolean;innerEnd:boolean;other?:Point}
   clearance?:number
   style?:'university'|'cafe'|'joint'|'lintel'
   length:number;half:number;grand:boolean;walkOnly:boolean;lavrov:boolean
@@ -96,15 +98,24 @@ export function indexCourtArches(city:City){
 }
 
 export function archBase(a:CourtArch,height:Elevation){
-  return Math.max(height(a.x,a.z),height(a.x+a.v*a.length,a.z-a.u*a.length))
+  const y=Math.max(height(a.x,a.z),height(a.x+a.v*a.length,a.z-a.u*a.length))
+  return a.trim?.other?Math.max(y,height(...a.trim.other)):y
 }
 
 export function inCourtArch(arch:CourtArch,x:number,z:number,r:number,height:Elevation,y?:number){
   const dx=x-arch.x,dz=z-arch.z,depth=dx*arch.v-dz*arch.u
-  const side=Math.abs(dx*arch.u+dz*arch.v)+r
+  const offset=dx*arch.u+dz*arch.v,side=Math.abs(offset)+r
   // A facade a few degrees off square still crosses the opening beyond
   // the axis depth. Keep the window open until a car body is fully clear.
-  if(depth< -r-.3||depth>arch.length+r+.3||side>=arch.half)return false
+  if(side>=arch.half)return false
+  if(arch.trim){
+    // Grow a skewed facade by the probe radius along its normal. The
+    // elbow seam splits one opening, so neither leg may overrun it.
+    const {start,end,innerStart,innerEnd}=arch.trim
+    const near=innerStart?1e-6:r*Math.hypot(1,start)+.01
+    const far=innerEnd?1e-6:r*Math.hypot(1,end)+.01
+    if(depth<offset*start-near||depth>arch.length+offset*end+far)return false
+  }else if(depth< -r-.3||depth>arch.length+r+.3)return false
   if(arch.style==='university'&&Math.abs(depth-.65)<r+.065)return false
   if(y===undefined)return !arch.walkOnly||r<.9
   // Only the chase camera can rise above the lintel. Leave room for

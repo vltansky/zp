@@ -78,7 +78,7 @@ import {alleyWall} from './alleyWall.ts'
 import {slabFront} from './slabFront.ts'
 import {archPortals,avenueArches,drawPassportPorches} from './sotsmistoArches.ts'
 import {rows} from './passageRows.ts'
-import {rowCuts} from './rowWalls.ts'
+import {rowCuts,intersectsFootway} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
 import {clinicWall} from './clinic.ts'
 import {aboveSchoolDoor,beforeDoor,jambExtension,clearThreshold,entryOffsets,facadeEntry,stairBays} from './stairBays.ts'
@@ -130,7 +130,10 @@ const blockShades=[0x6f6e6a,0x5c5c5b,0x7d7a74,0x8a867d,0x6b6460]
 const shades=[0x897c71,0x68594e,0x94857d,0x6e564d,0x958e80,0x666b6e]
 
 export function facadeWalls(s:WallScope){
-  const {academy,b,block:fabric,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  const {academy,b,block:fabric,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
+  // Preserve the stair grid above former path ends. These are bay guides only.
+  const walk=tunnel?.trim&&grouped
+  const openings=walk&&type==='apartments'?[...(s.openings??[]),walk[0].front,walk.at(-1)!.back]:s.openings
   const wear=shade&&residentialWear(building,s)
   let signed=false
   const bays=type==='garage'||type==='garages'
@@ -472,7 +475,7 @@ export function facadeWalls(s:WallScope){
           ?fanatska14aPorch(f,y,bottom,rise,elevation,lod):undefined
     const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
     if(romashka)romashkaEntrance(f,elevation,lod)
-    const dense=!!fabric&&!wings&&!stepped&&!tiers&&!gate
+    const dense=!!fabric&&!wings&&!stepped&&!tiers&&(!gate||!!walk)
     const walkBays=windowCount(civic||schoolBlock?'school':type,levels,w)
     const col=dense?denseColumns(w):walkBays
     if(!col)continue
@@ -578,7 +581,7 @@ export function facadeWalls(s:WallScope){
     // Surveyed yard walls keep the openings measured for them.
     const plainBlock=apartment&&!family&&!archiveRear&&!metalurhiv22Rear&&!dovzhenkoRear&&!raisedCellar
     const tallBlock=plainBlock&&levels>=4&&!gate&&!heritage
-    const layout=apartment&&!archiveDoors&&!gate&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
+    const layout=apartment&&!archiveDoors&&(!gate||walk)&&!stairs&&lod<2?stairBays(w,col,entrances):undefined
     if(tallBlock&&ordinary&&!shops?.length)for(const x of pipeBays(w,layout?.slice(1).map(s=>s.x-s.span/2)??Array.from({length:col-1},(_,i)=>(i+1)*pitch))){
       if(!entrances.some(at=>Math.abs(at-x)<1.3))downspout(f,x,top,elevation,id%3?'zinc':'grey',false,utilities?y+2.76:undefined)
     }
@@ -631,8 +634,8 @@ export function facadeWalls(s:WallScope){
         const patch=tallBlock&&fabric&&fabric!=='render'&&lod<2&&j>0&&!stair?flatPatch(seed,i>>1,j):undefined
         if(patch!==undefined)f.panel(x,floor+.12,bay,rise,.016,patch,b.stucco,3.64)
         const idx=seed+index*713+j*89
-        if(cuts?.some(m=>floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
-        if(gate){
+        if(cuts?.some(m=>walk?intersectsFootway(m,entryX,floor,j,rise,door,hasBalcony):floor<m.ceiling+.36&&Math.min(Math.abs(x-m.x),Math.abs(entryX-m.x))<m.half+1.68))continue
+        if(gate&&!walk){
           const tall=gate.grand&&gate.front
           const offset=Math.min(Math.abs(x-gate.x),Math.abs(entryX-gate.x))
           if(tunnel?.style==='cafe'&&gate.front){
@@ -654,7 +657,7 @@ export function facadeWalls(s:WallScope){
             continue
           }
           // Leave the rolled service pipe below the first landing.
-          const cut=Math.max(raisedCellar&&j===1?.589:0,grade-y-(j-1)*rise)
+          const cut=Math.max(raisedCellar&&j===1?.589:0,grade-y-(j-1)*rise,walk&&gate?gate.ceiling-(floor-rise)-2.67:0)
           if(rise-cut>1.2)stairLight(f,entryX,floor-rise+cut,rise-cut,seed+index,faces,id===114432041?1.28:undefined)
           continue
         }
