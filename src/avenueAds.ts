@@ -3,14 +3,14 @@ import type {Point} from './types.ts'
 
 // August 2016. See docs/places/sobornyi-advertising.md for bearings,
 // paired views and less certain anchors. The long axis runs across traffic.
-type Pair='welcome'|'white'|'clinic'|'wog'|'arista'|'giordano'|'dentist'|'eva'|'cucinelli'|'lisod'
+type Pair='welcome'|'white'|'clinic'|'wog'|'arista'|'giordano'|'dentist'|'eva'|'cucinelli'|'lisod'|'collections'
 export type Ad='demos'|'plain-demos'|'bank'|Pair|'drum'|'miraton'|'banner'|'caesar'
 // Seen heading northwest, then heading southeast. Unread sides keep the plain
 // colour fields.
 export const boardFaces:Record<Pair,[AdPrint,AdPrint]>={
   welcome:['welcome','sep:galaxyBoard'],white:['sep:whiteBoard','field'],clinic:['sep:clinicBridge','sep:clinicPoppies'],
   wog:['sep:wog','sep:kyrylivka'],arista:['sep:arista','field'],giordano:['sep:giordano','field'],dentist:['field','sep:dentist'],
-  eva:['field','sep:eva'],cucinelli:['field','sep:cucinelli'],lisod:['field','sep:lisod']
+  eva:['field','sep:eva'],cucinelli:['field','sep:cucinelli'],lisod:['field','sep:lisod'],collections:['sep:collections','field']
 }
 export const hasFaces=(ad:Ad):ad is Pair=>ad in boardFaces
 export const avenueAds:[Ad,Point][]=[
@@ -39,5 +39,6 @@ export const avenueAds:[Ad,Point][]=[
   ['caesar',[1235,481]],
   ['dentist',[1417,633]],
   ['eva',[1632,762]],
-  ['lisod',[-1018,-1340]]
+  ['lisod',[-1018,-1340]],
+  ['collections',[352,-234]]
 ]

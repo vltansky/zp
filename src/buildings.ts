@@ -205,7 +205,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       const door=schoolEntry(ring,blocked)
       if(door)openings=[door]
     }
-    facadeWalls({upperBay:hooks?.upperBay,academy,b,block,blocked,wet,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
+    facadeWalls({upperBay:hooks?.upperBay,covered:hooks?.covered,academy,b,block,blocked,wet,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,
       elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,
       levels,lod,market,mat,medvedeva,openings,p,plans,plates,profile,publicHall,ring,rise,
       roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,

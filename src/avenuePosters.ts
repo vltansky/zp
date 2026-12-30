@@ -1,7 +1,9 @@
 import {isTransportPrint,transportPrint,type StreetPrint} from './transportPrints.ts'
 import {stopPrint} from './stopPrints.ts'
 import type {StopPrint} from './septemberStops.ts'
+import type {Rear2016} from './sobornyiAds2016.ts'
 import type {Design} from './sobornyiAds2015.ts'
+import {demosPortrait,pen} from './sobornyiPrints2016.ts'
 import {archivePrint} from './sobornyiPrints.ts'
 import {isRoadPrint,roadsidePrint} from './roadsidePrints.ts'
 import type {RoadPrint} from './roadsideAds.ts'
@@ -51,11 +53,7 @@ function print(kind:Print){
     for(const [i,letter] of [...'DEMOS'].entries())g.fillText(letter,128,143+i*142)
     g.restore()
   }else if(kind==='jewellery'){
-    rect(0,0,512,768,'#151315')
-    oval(256,300,153,159,'#eec577')
-    oval(256,300,128,134,'#151315')
-    oval(256,145,53,52,'#f9eccf')
-    label('DEMOS',256,662,102,'#eec577')
+    demosPortrait(pen(g),512,768)
   }else if(kind==='bank'){
     rect(0,0,512,768,'#fff8e4')
     rect(0,0,512,172,'#255078')
@@ -167,6 +165,9 @@ function print(kind:Print){
   stock.set(kind,material)
   return material
 }
+
+// The same print on a moving vehicle, whose fleet draws its own instances.
+export const rearAd=(kind:Rear2016)=>print(`sep:${kind}`)
 
 export function menu(batch:Batch,x:number,y:number,z:number,q:T.Quaternion,width:number,height:number){
   batch.stamp(plate,print('menu'),x,y,z,width,height,1,q,0xffffff)

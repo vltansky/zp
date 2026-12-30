@@ -1,5 +1,5 @@
 import {axis,damContact,outside} from './damba.ts'
-import type {Board2016,Case2016,Cloth2016,Flag2016,Print2016} from './sobornyiAds2016.ts'
+import type {Board2016,Case2016,Cloth2016,Flag2016,Print2016,Wall2016} from './sobornyiAds2016.ts'
 import type {Point} from './types.ts'
 
 // Photographs from 2015. Frame numbers refer to the Mylenko walk, not to modern
@@ -12,7 +12,7 @@ type Banner=typeof banners[number]
 type Light=typeof lightboxes[number]
 type Board=typeof boards[number]
 export type Design=Banner|Light|Board|Print2016
-export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner|Cloth2016;wire:number}|{form:'median';art:Light|Case2016;reverse:Light|Case2016}|{form:'billboard';art:Board|Board2016}|{form:'arm';art:Flag2016;side:1|-1}|
+export type Display={form:'bracket';art:'pork'|'tagliata'}|{form:'span';art:Banner|Cloth2016;wire:number}|{form:'median';art:Light|Case2016;reverse:Light|Case2016}|{form:'billboard';art:Board|Board2016}|{form:'arm';art:Flag2016;side:1|-1}|{form:'wall';art:Wall2016;y:number;w:number;h:number}|
   {form:'pole';art:Board;side:number;small:boolean}|{form:'ukravto'}
 type Site={p:Point;angle:number;ad:Display}
 const sites:Site[]=[]

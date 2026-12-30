@@ -31,6 +31,12 @@ function drawAdvertising(batch:Batch,blocks:Blocker[],ad:Ad|Display|Roadside,p:P
       height(...p)+center,p[1]+u*Math.sin(angle)+.041*Math.cos(angle),angle,4.35,1.32)
     return
   }
+  if(typeof ad!=='string'&&ad.form==='wall'){
+    const {block}=detailFrame(batch,p,angle,height)
+    block([0,ad.y,-.03],ad.w,ad.h,.06,0x3b3a3b)
+    if(typeof document!=='undefined')poster(batch,`sep:${ad.art}`,p[0]-.01*Math.sin(angle),height(...p)+ad.y,p[1]+.01*Math.cos(angle),angle,ad.w-.08,ad.h-.08)
+    return
+  }
   if(typeof ad!=='string'&&ad.form==='arm'){
     // Below the trolley bracket, above the roof of a trolleybus.
     const {block}=detailFrame(batch,p,angle,height),[w,h]=flagSize(ad.art),y=5.3,u=ad.side*(w/2+.16)

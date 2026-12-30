@@ -15,6 +15,7 @@ import type {BlockWall} from './buildingStyle.ts'
 // buildBuildings owns massing and roofs; this module owns every wall face.
 export interface WallScope {
   upperBay?:import('./places/place.ts').BuildingHooks['upperBay']
+  covered?:import('./places/place.ts').BuildingHooks['covered']
   academy:boolean
   b:Batches
   wet?: (x:number,z:number)=>boolean

@@ -1,20 +1,21 @@
 import {device} from './deviceProfile.ts'
 import {finishPrint,wash} from './printSurface.ts'
-import {boards2016,cases2016,cloths2016,flagSize,flags2016,type Board2016,type Case2016,type Cloth2016,type Flag2016,type Print2016} from './sobornyiAds2016.ts'
+import {boards2016,cases2016,cloths2016,flagSize,flags2016,rears2016,walls2016,type Rear2016,type Wall2016,type Board2016,type Case2016,type Cloth2016,type Flag2016,type Print2016} from './sobornyiAds2016.ts'
 
-const all=new Set<string>([...cases2016,...boards2016,...cloths2016,...flags2016])
+const all=new Set<string>([...cases2016,...boards2016,...cloths2016,...flags2016,...walls2016,...rears2016])
 export const isPrint2016=(id:string):id is Print2016=>all.has(id)
 const has=<T extends string>(list:readonly T[],id:string):id is T=>list.some(k=>k===id)
 type Pen=ReturnType<typeof pen>
+const wallHeight:Record<Wall2016,number>={sharmWall:496,waveWall:538,fishWall:611,demosWall:328,exchangeWall:499}
 
 // Redrawn from August 2016 street panoramas: layout, colours and the words
 // that could be read. Photographs, faces and small print are not copied, and
 // Russian copy is given in Ukrainian (docs/no-russian-content.md).
 export function print2016(c:HTMLCanvasElement,id:Print2016){
-  const upright=has(cases2016,id),cloth=has(cloths2016,id),flag=has(flags2016,id)
+  const upright=has(cases2016,id),cloth=has(cloths2016,id),flag=has(flags2016,id),wall=has(walls2016,id),rear=has(rears2016,id)
   const [fw,fh]=flag?flagSize(id):[1,1]
-  const w=upright?192:cloth?1024:flag?fw>2?512:256:512,h=upright?288:cloth?80:flag?Math.round(w*fh/fw):256
-  const detail=upright?2:1,scale=Math.min(1,device.textureSize/Math.max(w*detail,h*detail))
+  const w=upright||wall?192:cloth?1024:flag?fw>2?512:256:512,h=upright?288:wall?wallHeight[id]:rear?160:cloth?80:flag?Math.round(w*fh/fw):256
+  const detail=upright||wall?2:1,scale=Math.min(1,device.textureSize/Math.max(w*detail,h*detail))
   c.width=Math.max(1,Math.round(w*detail*scale));c.height=Math.max(1,Math.round(h*detail*scale))
   const g=c.getContext('2d')!
   g.scale(c.width/w,c.height/h)
@@ -22,11 +23,13 @@ export function print2016(c:HTMLCanvasElement,id:Print2016){
   if(upright)drawCase(p,id)
   else if(cloth)drawCloth(p,id)
   else if(flag)drawFlag(p,id)
+  else if(wall)drawWall(p,id,h)
+  else if(rear)drawRear(p,id)
   else drawBoard(p,id)
   finishPrint(g,w,h,cloth?'banner':upright?'glass':'panel')
 }
 
-function pen(g:CanvasRenderingContext2D){
+export function pen(g:CanvasRenderingContext2D){
   const rect=(x:number,y:number,w:number,h:number,color:string|CanvasGradient)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
   const oval=(x:number,y:number,w:number,h:number,color:string|CanvasGradient,angle=0)=>{
     g.beginPath();g.ellipse(x,y,w,h,angle,0,2*Math.PI);g.fillStyle=color;g.fill()
@@ -70,11 +73,13 @@ function heart({shape,oval}:Pen,x:number,y:number,s:number,color:string){
 function drawCase(p:Pen,id:Case2016){
   const {g,rect,oval,ring,text,shape,bars,person,phone}=p
   if(id==='galaxy'){
-    rect(0,0,192,288,wash(g,0,288,'#ffffff','#f1f4f8','#cfd8e2'))
-    text('SAMSUNG',96,31,20,120,'#143a8c')
-    phone(74,150,66,141,wash(g,85,215,'#3d6bb5','#9fd0ee','#f0c39a'),-.07)
-    phone(124,157,66,141,wash(g,85,215,'#222c55','#7a539d','#e2a46f'),.07,'#a99260')
-    text('Galaxy S7 edge',96,261,22,174,ink,plain)
+    rect(0,0,192,288,wash(g,0,288,'#e4e6e8','#d5d8db','#bcc0c5'))
+    text('SAMSUNG',147,43,13,64,ink)
+    shape('#7d838a66',62,186,152,166,178,178,86,197)
+    shape('#20242c',36,58,82,72,160,163,154,176,80,185,71,178)
+    shape(wash(g,60,180,'#4a6fb5','#27438a','#101a38'),40,64,73,74,131,168,83,178)
+    shape('#8f98a5',82,72,86,72,164,164,160,163)
+    text('Galaxy S7 edge | S7',96,226,17,150,ink,plain)
   }else if(id==='brainAcademy'){
     rect(0,0,192,288,'#f6f7f9')
     rect(0,0,192,63,'#1f64ae');text('BRAIN',96,31,29,150);text('ACADEMY',96,54,19,150)
@@ -89,14 +94,16 @@ function drawCase(p:Pen,id:Case2016){
     phone(66,150,58,122,wash(g,90,210,'#efc5b9','#806a9e'),-.12)
     phone(121,157,58,122,wash(g,90,210,'#9dd0df','#43608f'),.09,'#e7e8ea')
     bars(38,241,[116,82],16,6,'#f6f7f8')
-  }else if(id==='dropClub'){
-    rect(0,0,192,288,wash(g,0,288,'#aee0f4','#dff3fa','#7cc8e6'))
-    // A smiling water drop, mascot of a children's club.
-    shape('#2b93cf',96,54,128,116,64,116);oval(96,132,42,41,'#2b93cf')
-    oval(82,126,8,10,white);oval(110,126,8,10,white);oval(84,128,3.5,5,ink);oval(108,128,3.5,5,ink)
-    g.beginPath();g.arc(96,139,18,.25,Math.PI-.25);g.lineWidth=4;g.strokeStyle=white;g.stroke()
-    text('СТАРТ',96,218,40,170,'#e2562f');text('занять',96,245,27,170,'#1c5c93')
-    text('ВЕРЕСЕНЬ',96,272,23,170,'#1c5c93')
+  }else if(id==='stepAcademy'){
+    rect(0,0,192,288,wash(g,0,288,'#48b4dd','#2a94c6'))
+    rect(14,14,45,38,white);text('ШАГ',36,41,21,40,'#1c78ad')
+    text('СТАРТ',141,30,23,88);text('занять',141,50,18,88);text('ВЕРЕСЕНЬ',141,66,12,88)
+    oval(102,139,58,55,'#f6b82d');oval(102,139,41,39,'#f8d468')
+    // The white robot of the poster, one arm forward.
+    rect(98,118,40,45,'#f3f5f7');oval(118,100,22,18,'#f3f5f7');rect(104,94,28,9,'#2b3a4c')
+    shape('#e2703a',37,113,98,125,98,142,41,126);oval(37,119,13,12,'#f3f5f7')
+    rect(100,163,13,25,'#ccd4da');rect(122,163,13,25,'#ccd4da')
+    text('МАЛА',96,221,23,170,'#fff27a');text("КОМП'ЮТЕРНА",96,243,23,176,'#fff27a');text('АКАДЕМІЯ',96,265,23,170,'#fff27a')
   }else if(id==='laserThree'||id==='laserGift'||id==='laserSale'){
     const red=id!=='laserThree',sale=id==='laserSale'
     rect(0,0,192,288,sale?'#fdf7f5':red?wash(g,0,288,'#d5303c','#a3142a'):wash(g,0,288,'#1f8fcb','#0d4f92'))
@@ -130,8 +137,16 @@ function drawCase(p:Pen,id:Case2016){
     oval(96,121,70,70,'#f4f2ea');ring(96,121,62,6,'#2b67a9');ring(96,121,54,4,'#f2c53c')
     text('25',96,133,59,90,'#2b67a9');text('РОКІВ',96,156,20,90,'#8a6b18')
     text('НАРОДЖЕНІ',96,231,27,176);text('ВІЛЬНИМИ',96,260,27,176)
-  }else if(id==='teal'){
-    rect(0,0,192,288,'#23908f');rect(20,44,152,176,'#f8faf8');bars(36,76,[120,120,88,104],32,10,'#93b7b6');bars(42,243,[108],1,12,'#e9f5f3')
+  }else if(id==='theatre'){
+    rect(0,0,192,288,'#e8782f');text('ТЕАТР МОЛОДІ',96,29,23,176)
+    for(let i=0;i<9;i++)person(16+i%2*160,58+Math.floor(i/2)*52,.42,'#3a231c','#dda883',['#8c2a3b','#325f8f','#d9b23c'][i%3])
+    rect(38,42,116,232,'#59c2b8');text('АКЦІЯ!',96,136,31,108,'#c3262f');text('50 грн.',96,174,29,108,'#c3262f')
+    bars(52,62,[88,70,82],15,6,'#17635f');bars(52,202,[88,76,88,60],15,6,'#17635f')
+  }else if(id==='vegetables'){
+    rect(0,0,192,288,'#f7f7f3');bars(26,24,[140,104],18,9,'#5b6d7a')
+    oval(96,146,77,48,'#dfe3e4');oval(96,142,65,38,white)
+    for(let i=0;i<16;i++)oval(52+(i*37)%90,124+(i*17)%36,13,9,['#5b9a3c','#d7402f','#f0a02f','#7fb850'][i%4],i)
+    oval(96,238,29,29,white);ring(96,238,26,4,'#2b67a9');ring(96,238,20,3,'#f2c53c');text('U C',96,245,19,34,'#2b67a9')
   }else if(id==='charity'){
     rect(0,0,192,288,wash(g,0,288,'#fbf3e6','#f2d9bd'))
     text('ЗАПОРІЗЬКИМ',96,42,24,176,'#28589a');text('ДІТЯМ',96,77,39,176,'#28589a')
@@ -151,15 +166,22 @@ function drawCase(p:Pen,id:Case2016){
     bars(24,31,[144,112],23,12,white);bars(37,250,[118],1,11,white)
   }else if(id==='goldPair'||id==='goldOffer'||id==='goldWedding'){
     const wedding=id==='goldWedding'
-    rect(0,0,192,288,wedding?wash(g,0,288,'#f5ede1','#d9c3a2'):wash(g,0,288,'#181318','#47302a','#171216'))
+    rect(0,0,192,288,wedding?wash(g,0,288,'#f5ede1','#d9c3a2'):id==='goldOffer'?wash(g,0,288,'#59443a','#a38c74','#cdb99b'):wash(g,0,288,'#181318','#47302a','#171216'))
     if(id==='goldPair'){
       person(73,96,1.3,'#1c1414','#c18f6d','#0f0d12');person(122,109,1.18,'#4a2c1c','#dcab86','#642330')
+    }else if(id==='goldOffer'){
+      person(128,105,1.35,'#241a16','#b98f6c','#1b1816');person(74,128,1.18,'#d9b57c','#dfb793','#efe3cf')
+      shape(white,120,157,136,157,128,184);rect(121,156,14,6,'#141210')
     }else{
       ring(77,131,33,8,gold);ring(114,145,33,8,wedding?'#b98b3f':'#f3dba6')
       shape('#f4fbff',114,94,123,103,114,115,105,103)
     }
-    if(id==='goldOffer'){text('АКЦІЯ',96,53,38,170,gold);text('2 + 1',96,226,45,170)}
-    rect(0,238,192,50,wedding?'#5b1f2b':'#0f0c10');text('ЗОЛОТИЙ ВІК',96,271,26,176,gold,serif)
+    if(id==='goldOffer'){
+      text('ЗОЛОТИЙ ВІК',96,40,24,166,'#f0dcb4',serif);text('ювелірний завод',96,57,12,140,'#f0dcb4',plain)
+      oval(110,292,104,66,'#f1e6d2');text('АКЦІЯ',118,257,34,130,'#b4242c',serif);text('2 = 1',118,280,24,110,'#b4242c',serif)
+    }else{
+      rect(0,238,192,50,wedding?'#5b1f2b':'#0f0c10');text('ЗОЛОТИЙ ВІК',96,271,26,176,gold,serif)
+    }
   }else if(id==='sand'){
     rect(0,0,192,288,wash(g,0,288,'#f6ead0','#ecd9b2'));bars(29,46,[134,98],25,11,'#a98c5f');rect(29,112,134,106,'#dfc798');bars(41,243,[110],1,10,'#a98c5f')
   }else if(id==='watch'){
@@ -243,8 +265,8 @@ function drawBoard(p:Pen,id:Board2016){
   }else if(id==='eva'){
     rect(0,0,512,256,wash(g,0,256,'#fb9a26','#ef6a16'));text('eva',256,177,196,430);bars(153,216,[206],1,12,'#ffe3bf')
   }else if(id==='cucinelli'){
-    rect(0,0,512,256,wash(g,0,256,'#b9b5ae','#8d8881'));person(93,75,2.05,'#3a2c24','#cfa485','#e2ddd4')
-    text('BRUNELLO CUCINELLI',335,105,31,316,white,serif);rect(206,135,258,2,white);text('CUPSULA',335,188,43,300,white,plain)
+    rect(0,0,512,256,wash(g,0,256,'#dcdddf','#c3c5c8'));person(93,75,2.05,'#3a2c24','#cfa485','#f8f7f4')
+    text('BRUNELLO CUCINELLI',335,105,31,316,'#4b4d52',serif);rect(206,135,258,2,'#4b4d52');text('CUPSULA',335,188,43,300,'#4b4d52',plain)
   }else if(id==='foxtrot'){
     rect(0,0,512,256,'#1a4fa3');shape('#ffd21f',292,0,512,0,512,256,222,256);text('ФОКСТРОТ',134,82,47,246)
     text('знижки',117,150,37,220,'#ffd21f');bars(28,192,[166,122],23,10,'#a9c4ee');text('до 25%',384,163,75,236,'#c4202b')
@@ -258,6 +280,11 @@ function drawBoard(p:Pen,id:Board2016){
   }else if(id==='wittchen'){
     rect(0,0,512,256,'#f7f5f1');rect(47,109,132,95,'#7b2f22');rect(47,109,132,28,'#622318');g.lineWidth=9;g.strokeStyle='#622318';g.beginPath();g.ellipse(113,109,35,41,0,Math.PI,2*Math.PI);g.stroke();rect(105,127,16,18,gold)
     text('WITTCHEN',347,103,54,300,ink,serif);text('City Mall',347,167,33,280,'#6b6460',plain);text('АВРОРА',347,209,38,280,'#6b6460')
+  }else if(id==='collections'){
+    rect(0,0,512,256,'#f7f5f4');rect(0,0,190,256,'#e9e4e4');person(94,76,1.9,'#4a2f22','#dca888','#c9252f');rect(38,176,112,80,'#27428c')
+    oval(377,31,92,21,'#d42a30');bars(322,27,[110],1,8,white)
+    text('РОЗПРОДАЖ',350,99,46,310,'#c41f2b');text('КОЛЕКЦІЙ',350,143,46,310,'#c41f2b')
+    bars(204,163,[210,160],16,7,'#6b7484');text('−50%  −80%',350,238,43,310,'#c41f2b')
   }else if(id==='firePrice'){
     rect(0,0,512,256,'#140f10');for(let i=0;i<16;i++)shape(i%2?'#f2801f':'#d8431b',i*34-22,256,i*34+7,174-(i*29)%61,i*34+36,256)
     text('25,99',256,150,146,470,'#ffc52e')
@@ -281,7 +308,7 @@ function drawCloth({g,rect,oval,text,bars}:Pen,id:Cloth2016){
 }
 
 function drawFlag(p:Pen,id:Flag2016){
-  const {g,rect,oval,text,shape,ring}=p
+  const {g,rect,oval,text,shape,ring,bars}=p
   if(id==='jetSki'||id==='quadBike'||id==='outboard'){
     const h=287
     rect(0,0,256,h,'#f4f6f8');rect(0,0,256,68,'#d3202c');text('YAMAHA',128,50,48,232)
@@ -309,11 +336,68 @@ function drawFlag(p:Pen,id:Flag2016){
   }else if(id==='widePrint'){
     rect(0,0,512,154,white);for(const [i,color] of ['#17a3d6','#d62f86','#f4cf2a','#23242a'].entries())rect(0,i*39,36,39,color)
     text('ШИРОКОФОРМАТНИЙ',275,66,41,448,ink);text('та інтер’єрний друк',275,117,41,448,'#c4287a')
+  }else if(id==='computers'){
+    rect(0,0,512,154,'#eef3f3');bars(74,31,[366],1,17,'#4aa9a6');text("КОМП'ЮТЕРИ",256,120,64,460,'#1e8d8a')
   }else if(id==='wallpaper'){
     rect(0,0,512,154,'#efe5d3');for(let i=0;i<8;i++){ring(32+i*64,77,23,3,'#d9c7a6')}
     text('СТИЛЬНІ',256,72,61,470,'#6a2d4b',serif);text('ШПАЛЕРИ',256,130,61,470,'#6a2d4b',serif)
   }else{
     rect(0,0,512,154,wash(g,0,154,'#143a2d','#0d2019'));oval(91,95,57,21,'#dfeee4');oval(75,77,29,25,'#dfeee4');oval(108,73,33,29,'#dfeee4')
-    text('«ПОЛЮВАННЯ НА ХМАРИ»',330,66,31,344);text(id==='cloudHunt'?'ПРЕЗЕНТАЦІЇ':'КОРПОРАТИВИ',330,116,42,330,'#a8dd6d')
+    text('«ПОЛЮВАННЯ НА ХМАРИ»',330,66,31,344);text(id==='cloudHunt'?'ПРЕЗЕНТАЦІЇ':id==='cloudParty'?'КОРПОРАТИВИ':id==='cloudWedding'?'ВЕСІЛЛЯ':'БАНКЕТИ',330,116,42,330,'#a8dd6d')
+  }
+}
+
+function drawWall({g,rect,oval,ring,text,shape,bars,person}:Pen,id:Wall2016,h:number){
+  if(id==='sharmWall'){
+    rect(0,0,192,h,'#6d4a42');rect(8,8,176,h-16,'#e9e6e2')
+    // A lilac studio portrait, long hair and one hand at the chin.
+    rect(14,14,164,332,wash(g,14,346,'#efeaf0','#c9bccb'));oval(100,132,66,105,'#8b7384')
+    person(98,116,2.05,'#775d6d','#e3cfcb','#a393ab');oval(63,239,17,60,'#775d6d',.14);oval(136,242,17,63,'#775d6d',-.14)
+    text('ШАРМ',96,392,42,150,'#7b3340',serif);bars(38,416,[116],1,2,'#7b3340');bars(46,435,[100,84],15,6,'#5a5250')
+  }else if(id==='waveWall'){
+    rect(0,0,192,h,'#20252b');bars(48,31,[96],1,7,'#d9dde0')
+    text('ТЕМНИЙ БІК',96,77,28,170,'#59c0ad');text('КЛИЧЕ',96,104,24,150,'#59c0ad')
+    // The film mask of the original is left out, the cup stays.
+    oval(96,300,66,12,'#f3f2ee');shape('#f3f2ee',47,213,145,213,132,284,112,298,80,298,60,284);ring(149,244,17,8,'#f3f2ee');oval(96,213,49,12,'#4a2f22')
+    for(const x of [72,96,120])shape('#f3f2ee88',x-3,195,x+6,175,x-4,156,x+3,137,x+7,139,x+3,156,x+12,176,x+3,197)
+    text('У НАС Є',96,358,25,150);text('КАВА',96,402,48,160);rect(20,434,152,54,'#59c0ad');text('WAVE No3',96,470,29,140,'#20252b');bars(45,507,[102],1,6,'#d9dde0')
+  }else if(id==='fishWall'){
+    rect(0,0,192,h,'#1f8d88');text('HELLO',96,75,48,164,'#f4efe0');text('FISH!',96,126,52,164,'#f4efe0')
+    for(let i=0;i<11;i++){
+      const x=33+(i*67)%130,y=181+i*31,color=['#f0a63c','#f4efe0','#e3614a'][i%3]
+      oval(x,y,21,10,color,.2);shape(color,x-17,y-3,x-34,y-14,x-32,y+9);oval(x+12,y,2.4,2.4,ink)
+    }
+    rect(17,545,158,42,'#d9493c');text('FISHCAFE',96,575,28,146)
+  }else if(id==='demosWall'){
+    demosPortrait({rect,oval,text,shape,person},192,h)
+  }else{
+    rect(0,0,192,h,wash(g,0,h,'#eef3f7','#b9d0e2','#2f7ab8'));bars(24,20,[144],1,9,'#2a65a3')
+    for(const [i,line] of ['Від навчання','до прибутку','всього кілька','кроків!'].entries())text(line,96,65+i*26,23,176,'#c6242e')
+    // Cut into the rock, the white flight climbs to the figure.
+    shape('#1d4c7c',0,250,45,220,63,276,40,h,0,h);shape('#1d4c7c',192,235,152,218,130,276,152,h,192,h)
+    oval(96,187,9,11,'#30343c');shape('#30343c',85,200,107,200,110,240,106,278,98,278,96,246,94,278,86,278,82,240)
+    shape('#30343c',86,200,47,183,43,190,84,212);shape('#30343c',106,200,145,183,149,190,108,212)
+    for(let i=0;i<9;i++)rect(62-i*4,284+i*16,68+i*8,8,'#f3f8fc')
+    rect(0,430,192,h-430,'#1f63a8');text('ЦЕНТР БІРЖОВИХ',96,457,17,170);text('ТЕХНОЛОГІЙ',96,478,17,170)
+  }
+}
+
+// The campaign on every DEMOS sign that summer: a dark portrait with jewels.
+export function demosPortrait({rect,oval,text,shape,person}:Pick<Pen,'rect'|'oval'|'text'|'shape'|'person'>,w:number,h:number){
+  const s=w/192,y=h*.33
+  rect(0,0,w,h,'#17141a')
+  person(w/2,y,1.75*s,'#2b1a15','#cf9f82','#641f2a')
+  shape('#cf9f82',w/2-24*s,y+61*s,w/2+24*s,y+61*s,w/2+9*s,y+104*s,w/2-9*s,y+104*s)
+  for(let i=0;i<9;i++){const a=(i-4)*.33;oval(w/2+Math.sin(a)*24*s,y+(48+Math.cos(a)*25)*s,3.3*s,3.3*s,'#f5dfa0')}
+  oval(w/2,y+81*s,5.5*s,7*s,'#f5dfa0')
+  text('DEMOS',w/2,h*.88,35*s,160*s,'#f3ead8',serif);text('JEWELRY',w/2,h*.94,13*s,120*s,'#d9c69c',plain)
+}
+
+function drawRear({rect,text}:Pen,id:Rear2016){
+  if(id==='quickMoney'){
+    rect(0,0,512,160,'#e9e7e0');rect(0,0,512,88,'#4a3a9c');text('Швидко',178,66,62,280);text('Гроші',386,66,62,180,'#f59a2c')
+    rect(76,98,360,56,'#e2572b');rect(98,121,316,11,white)
+  }else{
+    rect(0,0,512,160,'#ffd21c');text('ТАКСІ 579',256,113,96,476,'#1a1c22')
   }
 }

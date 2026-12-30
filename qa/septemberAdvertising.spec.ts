@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {Vector3,type Quaternion,type BufferGeometry} from 'three'
 import type {Batch} from '../src/street.ts'
 import {sobornyiAds2015} from '../src/sobornyiAds2015.ts'
-import {boards2016,cases2016,cloths2016,flags2016,sobornyiAds2016} from '../src/sobornyiAds2016.ts'
+import {boards2016,cases2016,cloths2016,flags2016,walls2016,sobornyiAds2016,behindBanner} from '../src/sobornyiAds2016.ts'
 import {avenueAds,boardFaces} from '../src/avenueAds.ts'
 import {septemberSign} from '../src/septemberSign.ts'
 import {septemberStop,stationStop} from '../src/septemberStops.ts'
@@ -113,7 +113,7 @@ test('median prints face both approaches and clear the housing at all distances'
 test('flags of 2016 stay between the trolleybus roof and the contact line, with a print on both sides',async()=>{
   const {avenueAdvertising}=await import('../src/avenueAdvertising.ts')
   const flags=sobornyiAds2016.filter(({ad})=>ad.form==='arm')
-  assert.equal(flags.length,14)
+  assert.equal(flags.length,17)
   for(const {ad} of flags)for(const lod of [0,1,2]){
     const prints=capture(batch=>avenueAdvertising(batch,[],ad,[0,0],0,()=>0,lod))
     assert.deepEqual(prints.map(q=>q.normal),[1,-1])
@@ -125,8 +125,20 @@ test('every print read in 2016 hangs somewhere on the avenue, away from other si
   const faces=avenueAds.flatMap(([ad])=>ad in boardFaces?boardFaces[ad as keyof typeof boardFaces]:['sep:'+ad])
   const used=new Set([...faces,...[...sobornyiAds2015,...sobornyiAds2016].flatMap(({ad})=>
     ad.form==='median'?['sep:'+ad.art,'sep:'+ad.reverse]:'art' in ad?['sep:'+ad.art]:[])])
-  for(const id of [...cases2016,...boards2016,...cloths2016,...flags2016])assert.ok(used.has('sep:'+id),id)
-  const standing=[...avenueAds.map(([,p])=>p),...[...sobornyiAds2015,...sobornyiAds2016].filter(({ad})=>ad.form!=='span'&&ad.form!=='arm').map(({p})=>p)]
-  for(const {ad,p} of sobornyiAds2016)if(ad.form!=='span'&&ad.form!=='arm')
+  for(const id of [...cases2016,...boards2016,...cloths2016,...flags2016,...walls2016])assert.ok(used.has('sep:'+id),id)
+  const standing=[...avenueAds.map(([,p])=>p),...[...sobornyiAds2015,...sobornyiAds2016].filter(({ad})=>ad.form!=='span'&&ad.form!=='arm'&&ad.form!=='wall').map(({p})=>p)]
+  for(const {ad,p} of sobornyiAds2016)if(ad.form!=='span'&&ad.form!=='arm'&&ad.form!=='wall')
     for(const q of standing)if(q!==p)assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])>5,p+' overlaps '+q)
+})
+
+test('no stock window is drawn behind a wall banner',()=>{
+  const flat=()=>0,walls=sobornyiAds2016.filter(s=>typeof s.ad!=='string'&&s.ad.form==='wall')
+  assert.equal(walls.length,7)
+  for(const {p,angle,ad} of walls)if(typeof ad!=='string'&&ad.form==='wall'){
+    const at=(m:number,out=0):[number,number]=>[p[0]+m*Math.cos(angle)+out*Math.sin(angle),p[1]+m*Math.sin(angle)-out*Math.cos(angle)]
+    assert.ok(behindBanner(...at(0,.16),1.4,ad.y-.8,1.6,flat))
+    assert.ok(!behindBanner(...at(ad.w/2+1),1.4,ad.y-.8,1.6,flat),'window beside '+ad.art)
+    assert.ok(!behindBanner(...at(0),1.4,20,1.6,flat),'window above '+ad.art)
+    assert.ok(!behindBanner(...at(0,8),1.4,ad.y-.8,1.6,flat),'window on another wall')
+  }
 })

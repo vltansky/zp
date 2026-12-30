@@ -16,6 +16,8 @@ interface Shell extends Base {ring:Point[]; y:number; bottom:number; top:number;
 export interface BuildingHooks {
   /** Suppress stock upper windows only where a place supplies the complete bay. */
   upperBay?:(edge:number,column:number)=>boolean
+  /** Masonry behind a banner: no stock window centred here, w wide, h tall from y. */
+  covered?:(x:number,z:number,w:number,y:number,h:number,height:Elevation)=>boolean
   /** Before generic styling. Replaces the footprint at every distance. */
   replace?:(c:Base)=>boolean
   /** After grade and ring are known, before roof caps. */

@@ -725,7 +725,7 @@ export function facadeWalls(s:WallScope){
           if(nominal+rise*.51-schoolSill<.65)continue
         }
         const sill=apartment?clearSill(nominal,rise*.51,grade):schoolSill
-        if(sill===undefined||sill<canopy)continue
+        if(sill===undefined||sill<canopy||s.covered?.(f.x+f.u*x,f.z+f.v*x,width,sill,rise*.51,elevation))continue
         const clearBalcony=hasBalcony&&floor+.09>=canopy
         const wh=(raisedCellar&&!j?1.42:rise*.51)-(sill-nominal)
         if(id===156580012&&edge===5)continue

@@ -15,6 +15,8 @@ import {fittingMaterial} from './carFittings.ts'
 import {busBody} from './busBody.ts'
 import {busLamps} from './busLamps.ts'
 import type {Motorist} from './traffic.ts'
+import {rearAd} from './avenuePosters.ts'
+import type {Rear2016} from './sobornyiAds2016.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import {poleBase,poleGauge,poleTip,trolleyAxles,trolleyBody,trolleyDoorSide,trolleyDoors,trolleyLeaf,trolleyLength,wheelRadius} from './trolleybusBody.ts'
 
@@ -94,6 +96,15 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     local.setPosition(x,y,z).premultiply(curPose)
     stage(board,local,white)
   }
+  const ads=new Map<Rear2016,T.InstancedMesh>()
+  const rear=(kind:Rear2016,x:number,y:number,w:number,h:number,tilt=0)=>{
+    let ad=ads.get(kind)
+    if(!ad)ads.set(kind,ad=pool(new T.PlaneGeometry(),rearAd(kind),1,false))
+    local.makeScale(w,h,1).premultiply(rotate.makeRotationY(-Math.PI/2))
+    if(tilt)local.premultiply(rotate.makeRotationZ(tilt))
+    local.setPosition(x,y,0).premultiply(curPose)
+    stage(ad,local,white)
+  }
   return (c:Motorist,pose:T.Matrix4,range:number,night:number,view:T.Frustum,tier=0,service:Service=c.service!,covered=false)=>{
     curPose=pose
     curRef=boardRef(service)
@@ -109,6 +120,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         sign(.35+.75,2.7,trolleyDoorSide+.01,0,.5)
         sign(-half-.03,2.5,.55,-Math.PI/2,.45)
       }
+      // August 2016: one of the trolleybuses on the avenue carried it, others none.
+      if(near&&c.seed%3===0)rear('quickMoney',-half-.03,1.35,1.9,.6)
       // Poles on the pair when it is in reach, else hooked down on the roof.
       const lateral=range<140?wireAt(c):undefined
       const tip=lateral===undefined?undefined:poleTip(lateral)
@@ -167,6 +180,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         if(service.line.stops.length)sign(-.57,1.61,-.955,Math.PI,.48)
         sign(-2.85,1.66,.4,-Math.PI/2,.37)
       }
+      if(near&&!motion.ruta&&c.seed%4===0)rear('taxi579',-2.835,1.905,.8,.24,-.15)
       for(const side of sides){
         for(const axle of shuttleAxles)wheel(pose,axle,side,false,near,c.metres,tier)
       }

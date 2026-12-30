@@ -231,7 +231,7 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
   const ads=[...pages.values()].flat().filter(f=>f.kind==='advert')
   const batch={block(){},shadow(){}} as unknown as Batch
   const sides:string[][]=[[],[]]
-  const totals={bracket:0,median:0,span:0,pole:0,billboard:0,ukravto:0,arm:0}
+  const totals={bracket:0,median:0,span:0,pole:0,billboard:0,ukravto:0,arm:0,wall:0}
   const poles=[...new Set([...w.cells.values()].flatMap(c=>c.edges))]
     .filter(e=>e.r.name==='Соборний проспект').flatMap(e=>e.wires?.flatMap(s=>s.poles)??[])
   const placements=new Set<string>()
@@ -248,11 +248,22 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     }
     if(typeof ad!=='string'){
       totals[ad.form as keyof typeof totals]++
-      assert.ok(!placements.has(p.join(',')))
-      placements.add(p.join(','))
+      const place=p.join(',')+(ad.form==='wall'?'@'+ad.y:'')
+      assert.ok(!placements.has(place))
+      placements.add(place)
       if(ad.form==='bracket'){
         assert.deepEqual(bounds,[])
         assert.ok(poles.some(m=>Math.hypot(m.x-x,m.z-z)<.015&&lampSite(w,m.x,m.z)))
+        continue
+      }
+      if(ad.form==='wall'){
+        // Flat on the house: open air in front, masonry behind along the whole width.
+        assert.deepEqual(bounds,[])
+        for(const k of [-.45,0,.45]){
+          const u=x+k*ad.w*Math.cos(angle),v=z+k*ad.w*Math.sin(angle)
+          assert.ok(w.wall(u+.5*Math.sin(angle),v-.5*Math.cos(angle),.05),'no wall behind '+ad.art)
+          assert.ok(!w.wall(u-.3*Math.sin(angle),v+.3*Math.cos(angle),.05),'wall in front of '+ad.art)
+        }
         continue
       }
       if(ad.form==='arm'){
@@ -305,8 +316,8 @@ test('Sobornyi advertising stays on its surveyed side with solid bases across LO
     for(const e of c.edges)if(isDrive(e.r))assert.ok(distance(p,nearest(x,z,e.a,e.b))>e.r.w/2+r,ad+' '+p)
     sides[(z-.81*x)*.777 < -418?0:1].push(ad)
   }
-  assert.deepEqual(totals,{bracket:2,median:65,span:23,pole:12,billboard:10,ukravto:1,arm:14})
+  assert.deepEqual(totals,{bracket:2,median:65,span:23,pole:12,billboard:10,ukravto:1,arm:17,wall:7})
   assert.equal(ads.filter(a=>a.ad==='banner').length,1)
   assert.deepEqual(sides[0].sort(),['bank','demos','demos','demos','demos','demos','drum','eva','giordano','miraton','white','wog'])
-  assert.deepEqual(sides[1].sort(),['arista','caesar','clinic','cucinelli','demos','demos','demos','demos','dentist','drum','lisod','plain-demos','welcome'])
+  assert.deepEqual(sides[1].sort(),['arista','caesar','clinic','collections','cucinelli','demos','demos','demos','demos','dentist','drum','lisod','plain-demos','welcome'])
 })

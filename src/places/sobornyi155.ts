@@ -1,3 +1,4 @@
+import {behindBanner} from '../sobornyiAds2016.ts'
 import {blade} from '../septemberBlade.ts'
 import {Face} from '../masonry.ts'
 import {sobornyi155} from '../quarter20.ts'
@@ -9,6 +10,7 @@ import type {Place} from './place.ts'
 // The return at Myru 13 has a flat glazed projection. Prospekt's terrace
 // lies at the opposite end of the block and belongs to the cafe catalogue.
 export const place:Place={name:'sobornyi-155',buildings:[[sobornyi155,{
+  covered:behindBanner,
   facade:({b,building,elevation,lod})=>{
     // Frame 147. Six separate white boxes and a green cross under them.
     const front=new Face(building.p[2],building.p[1],b),at=15.37
