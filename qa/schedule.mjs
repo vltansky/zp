@@ -34,10 +34,12 @@ function transaction(fn){
   }catch(e){db.exec('ROLLBACK');throw e}
 }
 
-const cpu=new Set(['cpu','build','standalone'])
+// Measurements share the heavy CPU slot with builds and full suites.
+// Acquire both resources atomically so neither waits holding the other.
+const single=new Set(['exclusive','measured'])
+const cpu=new Set(['cpu','build','standalone',...single])
 const dist=new Set(['build','standalone','tree','browser','exclusive'])
 const chrome=new Set(['browser','exclusive','scenario','measured'])
-const single=new Set(['exclusive','measured'])
 function describe(row){
   return (row.running?'running':'waiting')+' PID '+row.pid+' '+row.kind+' '+row.tree+' '+row.label+' '+Math.floor((Date.now()-row.since)/1000)+'s'
 }
