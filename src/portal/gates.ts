@@ -3,9 +3,10 @@ import lviv from '../../assets/portals/lviv.webp'
 import odesa from '../../assets/portals/odesa.webp'
 import brovary from '../../assets/portals/brovary.webp'
 import {readArrival,throughPortal,wayBack,type Town} from './protocol.ts'
+import {gameUrl} from '../gameUrl.ts'
 
 /** The address other towns know this one by, whatever page it is opened from. */
-export const self:Town={name:'Zaporizhzhia',url:'https://www.vltansky.com/zp/'}
+export const self:Town={name:'Zaporizhzhia',url:gameUrl}
 // Games set in Ukrainian cities, in the order of the rings. None of them has a
 // portal of its own. Nothing is loaded from the other towns while playing.
 const towns:readonly [Town,Town,Town]=[

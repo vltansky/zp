@@ -79,6 +79,7 @@ await withBrowser(async browser=>{
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1280,800])
   assert.ok(png.length>50000)
   await page.locator('#photoGallery [data-story]').click()
+  assert.equal(await page.locator('#photoGallery [data-link-box] input').inputValue(),'https://www.vltansky.com/zp/')
   const story=page.waitForEvent('download')
   await page.locator('#photoGallery [data-download]').click()
   await (await story).saveAs(out+'/story.jpg')

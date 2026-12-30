@@ -1,5 +1,7 @@
 import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
+import {gameUrl} from './gameUrl.ts'
+import {recordReel,reelType} from './photoReel.ts'
 
 interface Photograph{
   id:string
@@ -36,7 +38,10 @@ function downloadPhoto(blob:Blob,name:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
-async function storyImage(photo:Photograph){
+const address=new URL(gameUrl)
+const postcardAddress=address.hostname.replace(/^www\./,'')+address.pathname
+
+async function postcard(photo:Photograph){
   const source=await createImageBitmap(photo.blob)
   const canvas=document.createElement('canvas')
   canvas.width=1080;canvas.height=1920
@@ -48,14 +53,19 @@ async function storyImage(photo:Photograph){
     ink.fillStyle='#1e211d'
     ink.fillRect(0,0,1080,1920)
     ink.fillStyle='#eee6ce'
-    ink.fillRect(x-12,y-12,w+24,h+86)
+    ink.fillRect(x-12,y-12,w+24,h+108)
     ink.drawImage(source,x,y,w,h)
     ink.fillStyle='#38372b'
     ink.font='28px monospace'
-    ink.fillText('Запоріжжя · '+photo.time,x+9,y+h+49,Math.max(w-18,1))
+    ink.fillText('Запоріжжя · '+photo.time,x+9,y+h+39,Math.max(w-18,1))
+    ink.fillText(postcardAddress,x+9,y+h+76,Math.max(w-18,1))
   }finally{source.close()}
+  return canvas
+}
+
+function storyImage(canvas:HTMLCanvasElement,date:number){
   return new Promise<File>((resolve,reject)=>canvas.toBlob(blob=>{
-    if(blob)resolve(new File([blob],'Zaporizhzhia-'+photo.date+'-story.jpg',{type:blob.type}))
+    if(blob)resolve(new File([blob],'Zaporizhzhia-'+date+'-story.jpg',{type:blob.type}))
     else reject(new Error('Story export returned no pixels'))
   },'image/jpeg',.92))
 }
@@ -65,8 +75,9 @@ export class PhotoGallery{
   private list:Photograph[]=[]
   private index=0
   private imageUrl=''
-  private story?:File
-  private revision=0
+  private media?:File
+  private exporting?:AbortController
+  private readonly reelMime=reelType()
   constructor(){
     const dlg=this.dialog
     dlg.id='photoGallery'
@@ -74,7 +85,7 @@ export class PhotoGallery{
     dlg.innerHTML=`
       <header><h2 id="photoGalleryTitle">${tr('Мої фото')}</h2><button data-close>${tr('Закрити')}</button></header>
       <p data-status role="status"></p>
-      <figure hidden><img alt=""><figcaption></figcaption></figure>
+      <figure hidden><img alt=""><video controls muted playsinline hidden></video><figcaption></figcaption></figure>
       <nav hidden aria-label="${tr('Мої фото')}">
         <button data-previous aria-label="${tr('Попереднє фото')}">←</button><output></output>
         <button data-next aria-label="${tr('Наступне фото')}">→</button>
@@ -82,10 +93,16 @@ export class PhotoGallery{
       <footer hidden>
         <button data-original>${tr('Зберегти PNG')}</button>
         <button data-story aria-pressed="false">${tr('Кадр для Stories')}</button>
+        <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}>${tr('Відео для Reels')}</button>
         <button data-share hidden>${tr('Поділитися')}</button>
         <button data-download hidden>${tr('Завантажити Stories')}</button>
         <button data-delete>${tr('Видалити фото')}</button>
-      </footer>`
+      </footer>
+      <section data-link-box hidden>
+        <label><span>${tr('Посилання на гру')}</span><input type="url" readonly value="${gameUrl}"></label>
+        <button data-copy-link>${tr('Копіювати посилання')}</button>
+        <p data-link-help></p>
+      </section>`
     document.getElementById('ui')!.append(dlg)
     this.get<HTMLButtonElement>('[data-close]').onclick=()=>this.close()
     this.get<HTMLButtonElement>('[data-previous]').onclick=()=>{this.index--;this.show()}
@@ -94,15 +111,25 @@ export class PhotoGallery{
       const photo=this.list[this.index]
       downloadPhoto(photo.blob,'Zaporizhzhia-'+photo.date+'.png')
     }
-    this.get<HTMLButtonElement>('[data-story]').onclick=()=>void this.toggleStory()
+    this.get<HTMLButtonElement>('[data-story]').onclick=()=>void this.toggleExport('story')
+    this.get<HTMLButtonElement>('[data-reel]').onclick=()=>void this.toggleExport('reel')
     this.get<HTMLButtonElement>('[data-download]').onclick=()=>{
-      if(this.story)downloadPhoto(this.story,this.story.name)
+      if(this.media)downloadPhoto(this.media,this.media.name)
     }
     this.get<HTMLButtonElement>('[data-share]').onclick=()=>{
-      if(!this.story)return
-      void navigator.share({files:[this.story]}).catch(error=>{
+      if(!this.media)return
+      void navigator.share({files:[this.media]}).catch(error=>{
         if(error.name!=='AbortError')this.status(tr('Завантажте кадр і додайте його в Instagram'))
       })
+    }
+    this.get<HTMLButtonElement>('[data-copy-link]').onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(gameUrl)
+        this.status(tr('Посилання на гру скопійовано'))
+      }catch{
+        const input=this.get<HTMLInputElement>('[data-link-box] input')
+        input.focus();input.select()
+      }
     }
     const remove=this.get<HTMLButtonElement>('[data-delete]')
     remove.onclick=async()=>{
@@ -119,9 +146,10 @@ export class PhotoGallery{
     }
     dlg.addEventListener('close',()=>{
       if(dlg.open)return
-      this.revision++
-      this.setImage()
-      this.story=undefined
+      this.exporting?.abort()
+      this.exporting=undefined
+      this.setPreview()
+      this.media=undefined
       this.list=[]
     })
   }
@@ -141,21 +169,27 @@ export class PhotoGallery{
 
   close(){this.dialog.close()}
 
-  private setImage(blob?:Blob){
+  private setPreview(blob?:Blob){
     const image=this.get<HTMLImageElement>('img')
+    const video=this.get<HTMLVideoElement>('video')
     image.removeAttribute('src')
+    if(!video.hidden){video.pause();video.removeAttribute('src');video.load()}
     if(this.imageUrl)URL.revokeObjectURL(this.imageUrl)
     this.imageUrl=blob?URL.createObjectURL(blob):''
-    if(this.imageUrl)image.src=this.imageUrl
+    const moving=blob?.type==='video/mp4'
+    image.hidden=moving
+    video.hidden=!moving
+    if(this.imageUrl)(moving?video:image).src=this.imageUrl
   }
 
   private show(){
-    this.revision++
-    this.story=undefined
+    this.exporting?.abort()
+    this.exporting=undefined
+    this.media=undefined
     const photo=this.list[this.index]
     for(const selector of ['figure','nav','footer'])this.get(selector).hidden=!photo
-    this.storyControls(false)
-    this.setImage(photo?.blob)
+    this.exportControls()
+    this.setPreview(photo?.blob)
     this.status(photo?'':tr('Тут з’являться ваші знімки міста.'))
     if(!photo)return
     const weather=(photo.winter?winterNames[photo.weather]?.[1]:undefined)??forecasts.find(([value])=>value===photo.weather)?.[2]
@@ -167,22 +201,43 @@ export class PhotoGallery{
     this.get<HTMLButtonElement>('[data-next]').disabled=this.index===this.list.length-1
   }
 
-  private storyControls(active:boolean){
-    this.get<HTMLButtonElement>('[data-story]').setAttribute('aria-pressed',String(active))
-    this.get('[data-download]').hidden=!active
-    this.get('[data-share]').hidden=!active||!this.story||!navigator.canShare?.({files:[this.story]})
+  private exportControls(){
+    const media=this.media
+    const reel=media?.type==='video/mp4'
+    this.get('[data-story]').setAttribute('aria-pressed',String(!!media&&!reel))
+    this.get('[data-reel]').setAttribute('aria-pressed',String(reel))
+    const download=this.get('[data-download]')
+    download.hidden=!media
+    download.textContent=reel?tr('Завантажити відео'):tr('Завантажити Stories')
+    this.get('[data-share]').hidden=!media||!navigator.canShare?.({files:[media]})
+    this.get('[data-link-box]').hidden=!media
+    this.get('[data-link-help]').textContent=reel
+      ?tr('У Reels вставте URL через «Додати посилання», якщо ця функція доступна.')
+      :tr('В Instagram Stories додайте стікер «Посилання» та вставте URL.')
   }
 
-  private async toggleStory(){
-    const revision=++this.revision
+  private async toggleExport(kind:'story'|'reel'){
     const photo=this.list[this.index]
-    if(this.story){this.show();return}
+    const mime=this.reelMime
+    const reel=kind==='reel'
+    if(!photo||reel&&!mime)return
+    if(this.media&&(this.media.type==='video/mp4')===reel){this.show();return}
+    this.exporting?.abort()
+    const job=this.exporting=new AbortController()
+    this.status(reel?tr('Готуємо відео…'):'')
     try{
-      const story=await storyImage(photo)
-      if(revision!==this.revision||!this.dialog.open)return
-      this.story=story
-      this.setImage(story)
-      this.storyControls(true)
-    }catch{if(revision===this.revision&&this.dialog.open)this.status(tr('Не вдалося підготувати кадр для Stories'))}
+      const frame=await postcard(photo)
+      job.signal.throwIfAborted()
+      const media=reel&&mime?await recordReel(frame,mime,job.signal,photo.date):await storyImage(frame,photo.date)
+      if(job.signal.aborted||!this.dialog.open)return
+      this.media=media
+      this.setPreview(media)
+      this.exportControls()
+      this.status('')
+    }catch{
+      if(!job.signal.aborted&&this.dialog.open)this.status(reel
+        ?tr('Не вдалося підготувати відео для Reels')
+        :tr('Не вдалося підготувати кадр для Stories'))
+    }finally{if(this.exporting===job)this.exporting=undefined}
   }
 }
