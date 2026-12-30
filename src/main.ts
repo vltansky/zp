@@ -1,7 +1,7 @@
 import {cityPass} from './sceneCull.ts'
 import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
-import {carNames} from './carChoice.ts'
+import {carIndex,carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
@@ -790,15 +790,32 @@ async function start(){
     session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface)
     if(session)sessionGroup.add(session.group)
   }
+  const accountReturn=params.get('account')
+  const dueLesson=directStart&&lessonDue(firstVisit)
+  const shouldPromptArrival=directStart&&opening&&player.drive&&!params.has('trial')&&
+    accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
+  let revealed=false,arrivalPrompted=false
+  function openArrivalSetup(){
+    if(arrivalPrompted||!shouldPromptArrival)return
+    arrivalPrompted=true
+    if(ui.paused||ui.overlook.active||ui.photo.active||menu.open||games.trial||document.querySelector('#playerAccount[open]')){
+      if(dueLesson)ui.firstRide()
+      return
+    }
+    ui.openArrivalSetup(()=>{if(dueLesson)ui.firstRide()})
+  }
   function startRevealWork(){
+    revealed=true
     portals.reveal()
     void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
-    if(params.has('trial')&&directStart)void games.startTrial()
-    else if(directStart&&lessonDue(firstVisit)){
-      ui.firstRide()
+    if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
     }
+    if(params.has('trial')&&directStart)void games.startTrial()
+    else if(shouldPromptArrival){
+      if(!arrivalShot.active)openArrivalSetup()
+    }else if(dueLesson)ui.firstRide()
     groundQueue.activate()
     if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
   }
@@ -809,7 +826,9 @@ async function start(){
     mobileFast?startLeafNormals():undefined
   ]).catch(error=>console.warn('Background vehicle preload failed',error))
   if(walk)ui.atlas.guideWalk(walk)
-  const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active)
+  const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active,undefined,reason=>{
+    if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
+  })
   // A slow download or worker must not hold the loading screen indefinitely.
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
@@ -826,7 +845,7 @@ async function start(){
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
   const requestForm=document.getElementById('changeRequest') as HTMLDialogElement|null
   let formDrawn=0,formWidth=0,formHeight=0
-  let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
+  let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0,idleCar=-1
   const stats={frames:0,dt:0,draws:0,triangles:0}
   let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
   const temporalFrame:TemporalFrame={key:'',seconds:0,reduced:false,blur:false,high:false,cut:0}
@@ -903,10 +922,11 @@ async function start(){
     formDrawn=now;formWidth=canvas.width;formHeight=canvas.height
     if(!holiday&&ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
       idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+      const currentCar=carIndex(p)
       const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather&&!sky.turning
-        &&canvas.width===idleWidth&&canvas.height===idleHeight
+        &&canvas.width===idleWidth&&canvas.height===idleHeight&&currentCar===idleCar
       idleMatrix.copy(idleNow);idleHour=sky.hour;idleWeather=sky.weather
-      idleWidth=canvas.width;idleHeight=canvas.height
+      idleWidth=canvas.width;idleHeight=canvas.height;idleCar=currentCar
       idleFrames=still?idleFrames+1:0
       if(idleFrames>45&&idleFrames%12!==0){requestAnimationFrame(render);return}
     }else idleFrames=0

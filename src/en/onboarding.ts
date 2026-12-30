@@ -33,6 +33,10 @@ export default {
   'Візьміть шаурму':'Get a shawarma',
   'Зробіть ковток':'Take a sip',
   'Сядьте за столик':'Sit at a table',
+  // arrivalSetup.ts
+  'Оберіть авто':'Choose your car',
+  'Увійти, щоб зберегти прогрес':'Sign in to save progress',
+  'Прогрес зберігається':'Progress saved',
   // welcome.ts
   'Дім':'Home',
   'Без зупинки':'No stop',

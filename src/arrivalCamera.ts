@@ -9,26 +9,35 @@ export function descentWeight(seconds:number){
   return Math.expm1(3*(1-t*t*(3-2*t)))/Math.expm1(3)
 }
 
-export function arrivalCamera(enabled:boolean,isOverlookActive=()=>false,tilt=arrivalFraming.cityTilt){
+export type ArrivalEnd='complete'|'skip'|'stop'
+
+export function arrivalCamera(
+  enabled:boolean,
+  isOverlookActive=()=>false,
+  tilt=arrivalFraming.cityTilt,
+  onEnd?:(reason:ArrivalEnd)=>void
+){
   let active=enabled&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   let elapsed=0
-  const interrupt=()=>{if(canSkipArrival()&&!isOverlookActive())stop()}
-  const stop=()=>{
+  const finish=(reason:ArrivalEnd)=>{
     if(!active)return
     active=false
     window.removeEventListener('keydown',interrupt)
     window.removeEventListener('pointerdown',interrupt)
+    onEnd?.(reason)
   }
+  const interrupt=()=>{if(canSkipArrival()&&!isOverlookActive())finish('skip')}
+  const stop=()=>finish('stop')
   if(active){
     window.addEventListener('keydown',interrupt)
     window.addEventListener('pointerdown',interrupt)
   }
-  return {stop,frame(camera:PerspectiveCamera,p:{x:number;y:number;z:number;speed:number},dt:number){
+  return {get active(){return active},stop,frame(camera:PerspectiveCamera,p:{x:number;y:number;z:number;speed:number},dt:number){
     if(!active)return
-    if(Math.abs(p.speed)>.2)return stop()
+    if(Math.abs(p.speed)>.2)return finish('stop')
     elapsed+=dt
     const w=descentWeight(elapsed)
-    if(!w)return stop()
+    if(!w)return finish('complete')
     const eye=camera.position
     // A point on the current optical axis gives a continuous handoff even
     // when the starter and the full city use different chase cameras.
