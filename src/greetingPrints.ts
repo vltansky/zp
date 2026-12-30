@@ -3,11 +3,11 @@ import {finishPrint,wash} from './printSurface.ts'
 import {pen} from './sobornyiPrints2016.ts'
 import type {Design} from './sobornyiAds2015.ts'
 
-export type Greeting='independence'|'christmas'|'newYear'
+export type Greeting='independence'|'fireworks'|'spruce'
 /** The city's greeting on a citylight. Winter replaces both Independence Day posters. */
 export function greetingOn(id:Design,winter:boolean):Greeting|undefined{
-  if(id==='independence')return winter?'christmas':'independence'
-  if(id==='freeborn'&&winter)return 'newYear'
+  if(id==='independence')return winter?'fireworks':'independence'
+  if(id==='freeborn'&&winter)return 'spruce'
 }
 
 // State emblem in the proportions of the official drawing (public domain,
@@ -48,15 +48,20 @@ export function greetingPrint(c:HTMLCanvasElement,id:Greeting){
       oval(96+side*(4+i*3),229-i%3*6,5,5,i%2?'#a72021':'#d43521')
     }
     emblem(g,96,112,100)
-  }else if(id==='christmas'){
+  }else if(id==='fireworks'){
     rect(0,0,w,h,wash(g,0,h,'#0c1b46','#1f4482','#5d86b8'))
     snow(46,190)
-    const glow=g.createRadialGradient(96,142,2,96,142,62)
-    glow?.addColorStop(0,'#ffe9ab99');glow?.addColorStop(1,'#ffe9ab00')
-    rect(30,80,132,124,glow)
-    // The carolers' eight-pointed star.
-    star(96,142,42,8,'#c8372f',.56);star(96,142,34,8,gold,.52);oval(96,142,13,13,'#c8372f');star(96,142,10,8,paper)
-    text('З РІЗДВОМ',96,42,31,174,paper);text('ХРИСТОВИМ!',96,76,31,174,gold)
+    for(const [x,y,r,color] of [[96,150,44,gold],[42,136,25,'#ff8d7a'],[152,140,27,'#8fe0ff']] as const){
+      const glow=g.createRadialGradient(x,y,1,x,y,r*1.3)
+      glow?.addColorStop(0,color+'88');glow?.addColorStop(1,color+'00')
+      rect(x-r*1.3,y-r*1.3,r*2.6,r*2.6,glow)
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,k=i%2?r*.7:r,u=Math.sin(a),v=-Math.cos(a)
+        shape(color,x+u*r*.2,y+v*r*.2,x+u*k-v*1.3,y+v*k+u*1.3,x+u*k+v*1.3,y+v*k-u*1.3)
+        oval(x+u*k,y+v*k,2.2,2.2,paper)
+      }
+    }
+    text('ЩАСЛИВОГО',96,42,31,174,paper);text('НОВОГО РОКУ!',96,76,31,174,gold)
     oval(40,268,96,50,'#dce8f4');oval(158,274,92,50,'#f4f8fc')
     for(const [x,y] of [[44,212],[142,220]] as const){
       rect(x-19,y,38,25,'#fbf4e4');rect(x-6,y+7,12,11,'#ffc24d');rect(x-.8,y+7,1.6,11,'#6b4a2d')

@@ -147,7 +147,7 @@ test('no stock window is drawn behind a wall banner',()=>{
 test('Independence Day posters stay in summer',()=>{
   assert.equal(greetingOn('independence',false),'independence')
   assert.equal(greetingOn('freeborn',false),undefined)
-  assert.equal(greetingOn('independence',true),'christmas')
-  assert.equal(greetingOn('freeborn',true),'newYear')
+  assert.equal(greetingOn('independence',true),'fireworks')
+  assert.equal(greetingOn('freeborn',true),'spruce')
   assert.equal(greetingOn('flights',true),undefined)
 })
