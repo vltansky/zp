@@ -17,7 +17,8 @@ export function readFireworks(value:unknown,now=Date.now()):Fireworks|undefined{
 }
 
 // The 2026–27 event. Midnight in Europe/Kyiv is 22:00 UTC on this date.
-export const kyivMidnight=Date.UTC(2026,11,31,22)
+export const celebrationYear=2027
+export const kyivMidnight=Date.UTC(celebrationYear-1,11,31,22)
 export const midnightDuration=75_000
 export const midnightWindow=(now:number,starts=kyivMidnight)=>now>=starts-countdown&&now<starts+midnightDuration
 export const overlapsMidnight=(starts:number)=>starts<kyivMidnight+midnightDuration&&starts+showDuration>kyivMidnight-countdown

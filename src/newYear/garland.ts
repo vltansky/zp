@@ -4,6 +4,7 @@ import {random} from '../geography.ts'
 import {baubles,Kit,star} from './kit.ts'
 import {Bulbs,festive} from './bulbs.ts'
 import {foliage} from './spruce.ts'
+import {celebrationYear} from './showPlan.ts'
 
 export function rail(k:Kit,colour:number,r:number,points:number[][]){
   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3().fromArray(p)))
@@ -25,10 +26,10 @@ function inscription(){
   ctx.fillText('З Новим роком, Запоріжжя!',768,83,1480)
   ctx.font='bold 238px Georgia,serif'
   ctx.lineWidth=17
-  ctx.strokeText('2027',768,259)
+  ctx.strokeText(String(celebrationYear),768,259)
   const grad=ctx.createLinearGradient(0,164,0,347)
   for(const [p,ink] of [[0,'#ffc55e'],[.4,'#fff8cc'],[.58,'#e78a24'],[1,'#ffde75']] as const)grad.addColorStop(p,ink)
-  ctx.fillStyle=grad;ctx.fillText('2027',768,259)
+  ctx.fillStyle=grad;ctx.fillText(String(celebrationYear),768,259)
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   return new T.Mesh(new T.PlaneGeometry(6.4,1.6),new T.MeshBasicMaterial({map,alphaTest:.36,color:new T.Color(2.3,1.94,1.55)}))

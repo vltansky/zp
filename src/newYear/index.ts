@@ -12,7 +12,7 @@ import {baubles,flake,Kit,pool,star} from './kit.ts'
 import {sites as places,snowmen,type Site as Place} from './plan.ts'
 import {board,shine} from './signs.ts'
 import {spectators} from './spectators.ts'
-import {festivalTree,launchStand} from './showPlan.ts'
+import {celebrationYear,festivalTree,launchStand} from './showPlan.ts'
 import {girth,spruce,type Tree} from './spruce.ts'
 
 // The city between the 19th of December 2015 and the old New Year.
@@ -94,7 +94,7 @@ export function newYear(world:World,full:boolean){
     put(10.4,.3,.3,0x9aa3ad,0,6.9,2.9);put(10.4,.3,.3,0x9aa3ad,0,6.9,-2.9)
     for(const u of [-5,5])put(.3,.3,6,0x9aa3ad,u,6.9,0)
     put(10,5.2,.14,0x1b2430,0,3.9,-2.85)
-    const screen=new T.Mesh(new T.PlaneGeometry(9.6,4.8),new T.MeshBasicMaterial({map:board(['З Новим роком,','Запоріжжя!','2016'],'#ffffff','#12316e'),color:new T.Color(1.25,1.25,1.25)}))
+    const screen=new T.Mesh(new T.PlaneGeometry(9.6,4.8),new T.MeshBasicMaterial({map:board(['З Новим роком,','Запоріжжя!',String(celebrationYear)],'#ffffff','#12316e'),color:new T.Color(1.25,1.25,1.25)}))
     const [bx,bz]=place(0,-2.72)
     screen.position.set(bx,floor+3.9,bz);screen.rotation.y=yaw
     screen.name='Stage screen'
