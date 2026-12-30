@@ -55,6 +55,11 @@ test('parked cars use the traffic models in every share',async()=>{
   assert.ok(parkedModel([0,0,0,0,0,.5]) >=0)
 })
 
+test('Ukraina corner door faces an unobstructed pavement',()=>{
+  assert.ok(world.wall(1531.45,773.12,.31))
+  for(let d=.6;d<5;d+=.2)assert.ok(!world.wall(1531.45-.675*d,773.12-.738*d,.31))
+})
+
 test('Ukraina parking leaves the mapped side door and approach clear',()=>{
   const lot=city.areas.find(a=>a.parking?.id===115537695)!
   const cars=lot.parking!.cars.filter(([x,z])=>world.near(x,z).parked.some(c=>c.x===x&&c.z===z))

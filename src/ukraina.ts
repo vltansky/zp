@@ -23,10 +23,32 @@ function glazed(f:Face,x:number,y:number,w:number,h:number,d:number,cols:number,
   if(lod<2)for(let i=1;i<cols;i++)f.box(x-w/2+i*w/cols,y+.04,.047,h+.06,d+.034,.062,mullion)
 }
 
-function podium(f:Face,y:number,lod:number,publicFace:boolean){
+// A mapped door belongs to one chord. Project it before choosing display bays.
+function doorway(f:Face,entrances:Point[]){
+  for(const [x,z] of entrances){
+    const dx=x-f.x,dz=z-f.z,u=dx*f.u+dz*f.v
+    if(u>1.2&&u<f.length-1.2&&Math.abs(dx*f.v-dz*f.u)<.2)return u
+  }
+}
+
+function cornerEntrance(f:Face,x:number,y:number,lod:number){
+  const w=f.length
+  f.panel(w/2,y,w,3.83,.24,mullion)
+  f.pane(w/2,y+2.65,w-.18,1.04,.27,5,0x91a5ae)
+  for(const side of [-1,1]){
+    f.pane(x+side*.57,y+.08,1.05,2.44,.27,5,0x89a2ac)
+    const gap=side<0?x-1.14:w-x-1.14
+    if(gap>.18)f.pane(x+side*(1.14+gap/2),y+.08,gap-.12,2.44,.27,5,0x89a2ac)
+    if(lod===0)f.box(x+side*.14,y+.91,.05,.52,.38,.1,0xb9c4bd)
+  }
+  f.box(x,y+.01,2.32,.06,.36,.18,satin)
+}
+
+function podium(f:Face,y:number,lod:number,publicFace:boolean,door?:number){
   const w=f.length, c=w/2
   f.box(c,y+3.83,w,.83,publicFace?1.02:.22,publicFace?1.09:.29,satin,true)
   if(!publicFace||w<2)return
+  if(door!==undefined)return cornerEntrance(f,door,y,lod)
   const bays=Math.max(1,Math.round(w/4.8)), bay=w/bays
   for(let i=0;i<bays;i++){
     const x=(i+.5)*bay
@@ -239,7 +261,7 @@ function cornerShops(faces:Face[],street:number,y:number,lod:number){
 // https://img-fotki.yandex.ru/get/5204/11705260.24/0_11610a_5ef6fbbf_XL.jpg
 // https://img-fotki.yandex.ru/get/9802/11705260.24/0_11610f_e3485fa0_XL.jpg
 export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number,
-  cap:(b:Batches,ring:Point[],top:number,tint:number)=>void,height:Elevation=()=>y){
+  cap:(b:Batches,ring:Point[],top:number,tint:number)=>void,height:Elevation=()=>y,entrances:Point[]=[]){
   const low=y+podiumHeight,top=y+blockHeight
   // The long northeast-facing edge runs from the east wing toward Zaitseva.
   const faces=ring.map((a,i)=>new Face(a,ring[(i+1)%ring.length],b))
@@ -249,13 +271,16 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
   for(const [i,f] of faces.entries()){
     const edge=(i-streetIndex+ring.length)%ring.length
     if(street&&edge>=10){
-      f.panel(f.length*.5,bottom,f.length,low-bottom,0,0xb4b8b5,b.stucco)
-      mallYard(f,y,low,lod,height)
+      // Smooth facing around the recessed parking entrance. The weathered
+      // render continues around the back of the building.
+      const court=edge<=14
+      f.panel(f.length*.5,bottom,f.length,low-bottom,0,court?limestone:0xb4b8b5,court?b.plain:b.stucco)
+      mallYard(f,y,low,lod,height,doorway(f,entrances))
       continue
     }
     f.panel(f.length*.5,bottom,f.length,low-bottom,0,cladding,b.paint)
     if(f===street)continue
-    podium(f,y,lod,streetIndex>=0&&[1,2,3,4,5,6,7,8,9].includes((i-streetIndex+ring.length)%ring.length))
+    podium(f,y,lod,streetIndex>=0&&edge>=1&&edge<=9,doorway(f,entrances))
   }
   if(!street)return
   const end=street.length-.39,start=end-55.7,depth=-25.4

@@ -318,3 +318,9 @@ test('restoring a clipped outline keeps one destination per source and house num
   assert.equal(numbers.size,data.addresses.length)
   assert.equal(marks.size,data.landmarks.length)
 })
+
+test('Zaitseva shops lead to the same Ukraina mall',()=>{
+  const mall=data.landmarks.find(m=>m[5]==='w60908531')!
+  for(const q of ['MEGASPORT','Мегаспорт','OGGI','Melrose','Сільпо Україна'])
+    assert.deepEqual(top(q).p,mall.slice(2,4),q)
+})

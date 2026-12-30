@@ -7,7 +7,8 @@ import {surveyCity} from './surveyCity.ts'
 import {importSource} from './mount.mjs'
 
 const city:City=surveyCity
-const ring=city.buildings.find(b=>b.id===60908531)!.p.slice().reverse()
+const mall=city.buildings.find(b=>b.id===60908531)!
+const ring=mall.p.slice().reverse()
 const edge=ring.findIndex(([x,z],i)=>{
   const [a,b]=ring[(i+1)%ring.length]
   return a<x&&b<z&&Math.hypot(a-x,b-z)>110
@@ -22,13 +23,27 @@ test('Ukraina keeps the six four-light bays and the full shop mark at all distan
   let last=Infinity
   for(const lod of [0,1,2]){
     const points:number[][]=[]
+    const leaves:number[][]=[]
+    const wing:number[][]=[]
     const batch=(kind:number)=>({
       vertex(x:number,y:number,z:number,...attrs:number[]){
+        if(kind===2&&Math.abs(y-.08)<.001)leaves.push([x,z])
+        // The right-hand wall in #293. On its lower storey only the
+        // plinth and panel joints should project from the wall.
+        const along=(x-1511.58)*.631-(z-835.08)*.776
+        const out=-(x-1511.58)*.776-(z-835.08)*.631
+        if(along>1&&along<11.6&&y>=0&&y<4&&out>.08)wing.push([x,y,z])
         const dx=x-end[0],dz=z-end[1]
         points.push([56.09-dx*u-dz*v,y,dx*v-dz*u,kind,...attrs])
       },quad(){}
     })
-    ukraina({plain:batch(0),stucco:batch(4),paint:batch(1),glass:batch(2),sign:batch(3)},ring,0,-1,lod,()=>{})
+    ukraina({plain:batch(0),stucco:batch(4),paint:batch(1),glass:batch(2),sign:batch(3)},ring,0,-1,lod,()=>{},()=>0,mall.entrances)
+    assert.equal(wing.length,0,'no loading bay on the parking wing')
+    const [cx,cz]=mall.entrances!.find(([x,z])=>Math.hypot(x-1531.45,z-773.12)<.1)!
+    const door=leaves.filter(([x,z])=>Math.hypot(x-cx,z-cz)<1.2)
+    assert.equal(door.length,4,'two glass leaves below the MEGASPORT arc')
+    const centre=door.reduce(([a,b],[x,z])=>[a+x/4,b+z/4],[0,0])
+    assert.ok(Math.abs(Math.hypot(centre[0]-cx,centre[1]-cz)-.27)<.01)
     const rear=points.filter(([,level,depth])=>level>20&&depth< -57)
     assert.ok(rear.some(([,level,d,kind])=>kind===4&&Math.abs(d+58.6)<.01&&level>21),
       'a continuous wall must close the joints between rear panels')

@@ -1,0 +1,12 @@
+{
+ "batch": "ukraina-zaitseva",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "В. Миленко, walk126, https://vmylenko.com/2015/12/30/11-kilometriv-istoriyi-2/",
+ "rights": "reference only, not stored in Git",
+ "captured": "2015-09",
+ "items": [
+  {"way":60908531,"fact":"wall","value":"render","note":"С угла проспекта видна облицовка, под MEGASPORT остекление, справа OGGI. Дата по qa/periodPhotos.json."},
+  {"way":60908531,"fact":"entrances","value":null,"note":"За бликами не разобрать створки, двор за выступом не виден."}
+ ]
+}

@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 60908531, "name": "ТЦ «Україна», входы с Зайцева", "p": [1531, 773], "status": "drawn", "why": "Стеклянная дверь под MEGASPORT и вход со стоянки по контуру. docs/places/ukraina.md"},
+  {"id": -60908531, "name": "Витрины двора ТЦ «Україна»", "p": [1519, 825], "status": "open", "why": "Не установлены места кафе, служебных дверей и пандуса летом 2016. docs/places/ukraina.md"},
   {"id": 82513303, "name": "Музична школа №4", "p": [4139, -4238], "status": "drawn", "why": "Школьный корпус на Павлокічкаській, 26, docs/places/zavodskyi-schools.md"},
   {"id": 311086256, "name": "Гімназія №46", "p": [4045, -4278], "status": "drawn", "why": "Типовой школьный фасад на Павлокічкаській, 29, docs/places/zavodskyi-schools.md"},
   {"id": 1195063276, "name": "Школа №36", "p": [5712, -1394], "status": "drawn", "why": "Исправлен номер на Билкіна, 12, сохранена дверь, docs/places/zavodskyi-schools.md"},

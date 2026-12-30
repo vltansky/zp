@@ -30,12 +30,11 @@ function parkingEntrance(f:Face,x:number,base:number,low:number,lod:number){
   f.box(w/2,low-.37,w,.23,.2,.29,slate)
 }
 
-export function mallYard(f:Face,y:number,low:number,lod:number,height:Elevation){
+export function mallYard(f:Face,y:number,low:number,lod:number,height:Elevation,door?:number){
   const w=f.length,m=w/2
   const grade=(x:number)=>height(f.x+x*f.u,f.z+x*f.v)
   const base=grade(m)
-  // Match the sloping yard with short plinths. A single datum leaves the
-  // uphill service doors buried and a strip of bare wall below the others.
+  // Match the sloping yard with short plinths.
   const n=Math.ceil(w/2.7)
   for(let i=0;i<n;i++){
     const x=w*(i+.5)/n
@@ -44,29 +43,13 @@ export function mallYard(f:Face,y:number,low:number,lod:number,height:Elevation)
   }
   f.box(m,low-.24,w,.26,.23,.28,metal)
   f.box(m,low-1.51,w,.19,.16,.19,slate)
-  // Project the OSM doorway onto the actual wall. Counting edges fails
-  // when short chords are added around the corner on Zaitseva.
-  const dx=1536.44-f.x,dz=820.32-f.z,x=dx*f.u+dz*f.v
-  if(x>7&&x<w-7&&Math.abs(dx*f.v-dz*f.u)<.2){
-    parkingEntrance(f,x,grade(x),low,lod)
+  if(door!==undefined&&door>7&&door<w-7){
+    parkingEntrance(f,door,grade(door),low,lod)
     return
   }
+  // Wall length alone is no evidence of a loading bay. Keep the upper
+  // lights and leave the unsurveyed ground floor unsigned.
   if(w<5)return
-  const docks=w>=14?2:1
-  for(let i=0;i<docks;i++){
-    const x=w*(i+.5)/docks,h=grade(x),width=Math.min(4.1,w*.51)
-    const door=Math.min(3.51,low-h-1.85)
-    if(door<2.1)continue
-    f.box(x,h-.34,width+.4,door+.48,.096,.11,metal)
-    f.panel(x,h,width,door,.114,0x989b95)
-    if(lod<2)for(let j=.22;j<door;j+=.24)f.panel(x,h+j,width,.026,.124,0x656965)
-    f.box(x,h+door+.12,width+.87,.16,1.1,1.16,metal,true)
-    for(const s of [-1,1]){
-      const u=x+s*(width/2+.11)
-      f.panel(u,h+.06,.15,1.16,.127,0xefaf43)
-      if(!lod)for(let k=0;k<3;k++)f.panel(u,h+.14+k*.34,.15,.15,.13,0x292824)
-    }
-  }
   if(w>9){
     for(let i=1;i<=Math.floor(w/4);i++){
       const x=w*i/(Math.floor(w/4)+1)

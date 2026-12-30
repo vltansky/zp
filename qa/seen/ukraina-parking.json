@@ -1,0 +1,11 @@
+{
+ "batch": "ukraina-parking",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "ZaBor, 04–12.06.2017, фото и схема южного входа, docs/places/ukraina.md",
+ "rights": "reference only, not stored in Git",
+ "captured": "2017-06",
+ "items": [
+  {"way":60908531,"fact":"entrances","value":null,"note":"Виден фрагмент пандуса. Западная стена у Сільпо и число входов не установлены."}
+ ]
+}
