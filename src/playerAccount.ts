@@ -1,4 +1,5 @@
 import {tr,locale} from './i18n.ts'
+import {icon} from './controlIcons.ts'
 import {listPhotos} from './photoStore.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
@@ -107,21 +108,31 @@ function setup(){
   panel.id='playerAccount'
   panel.setAttribute('aria-labelledby','playerAccountTitle')
   panel.innerHTML=`
-    <header><h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2><button type="button" data-close>${tr('Закрити')}</button></header>
+    <header>
+      <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
+      <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
+    </header>
     <p data-note role="status"></p>
-    <div data-guest hidden><button type="button" data-login>${tr('Увійти через Wix')}</button></div>
+    <div data-guest hidden>
+      <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
+      <button type="button" data-login>${tr('Увійти через Wix')}</button>
+      <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
+    </div>
     <section data-member hidden>
-      <p data-profile></p>
+      <dl data-profile>
+        <div><dt>${tr('Нікнейм')}</dt><dd data-nickname></dd></div>
+        <div><dt>${tr('Авто')}</dt><dd data-car></dd></div>
+      </dl>
       <div data-account-actions>
         <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
-        <button type="button" data-logout>${tr('Вийти')}</button>
+        <button type="button" data-logout>${tr('Вийти з облікового запису')}</button>
       </div>
       <fieldset data-local hidden><legend>${tr('Фото на цьому пристрої')}</legend><div data-choices></div>
         <button type="button" data-copy disabled>${tr('Копіювати вибрані фото')}</button>
       </fieldset>
       <section data-cloud hidden><h3>${tr('Фото в хмарі')}</h3><div data-downloads></div></section>
     </section>`
-  panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick=()=>panel.close()
+  for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest]'))button.onclick=()=>panel.close()
   panel.addEventListener('close',()=>{if(!panel.open)dropThumbnails()})
   document.getElementById('ui')!.append(panel)
   return panel
@@ -146,16 +157,21 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const cloud=get('[data-cloud]')
   const downloads=get('[data-downloads]')
   const copy=get<HTMLButtonElement>('[data-copy]')
-  const status=(message:string)=>{if(view===shown)note.textContent=message}
+  const status=(message:string,error=false)=>{
+    if(view!==shown)return
+    note.textContent=message
+    note.toggleAttribute('data-error',error)
+  }
   const failure=(error:unknown,message:string)=>{
     console.error('Wix account:',error)
-    status(tr(message))
+    status(tr(message),true)
   }
 
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
   importProgress.hidden=true
+  login.disabled=false
   rows.replaceChildren();downloads.replaceChildren()
-  status(initialMessage??tr('Завантаження…'))
+  status(initialMessage??tr('Завантаження…'),!!initialMessage)
   panel.showModal()
   let checkingSignIn=hostedAccounts&&returningFromWix
   try{
@@ -169,20 +185,24 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         return
       }
       guest.hidden=false
-      status(initialMessage??tr(checkingSignIn?'Не вдалося увійти через Wix.':'Увійдіть, щоб зберігати прогрес і копії фото.'))
+      const loginError=initialMessage??(checkingSignIn?tr('Не вдалося увійти через Wix.'):'')
+      status(loginError,!!loginError)
       login.onclick=async()=>{
         login.disabled=true
+        status(tr('Відкриваємо Wix…'))
         try{
           sessionStorage.setItem(entryKey,entry)
           const current=read()
           if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
           const {url}=await post<{url:string}>('/login',current)
-          location.assign(url)
+          if(currentView())location.assign(url)
         }catch(error){
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
-          failure(error,'Не вдалося увійти через Wix.')
+          if(currentView()){
+            login.disabled=false
+            failure(error,'Не вдалося увійти через Wix.')
+          }
         }
-        finally{login.disabled=false}
       }
       return
     }
@@ -204,7 +224,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     status(initialMessage??'')
     member.hidden=false
     const displayed=read()
-    get('[data-profile]').textContent=[displayed.nickname,displayed.car].filter(Boolean).join(' · ')
+    get('[data-nickname]').textContent=displayed.nickname
+    get('[data-car]').textContent=displayed.car
     logout.onclick=async()=>{
       logout.disabled=true
       try{

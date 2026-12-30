@@ -152,17 +152,19 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 .touchUi #driveMenu footer,.touchUi #driveMenu kbd{display:none}
 
 #playerAccount {
-  max-width: min(36rem, calc(100vw - 2rem));
-  width: 100%;
+  width: min(34rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
-  padding: 1rem;
+  padding: clamp(1rem, 5vw, 1.5rem);
   overflow: auto;
-  color: #eee9d9;
-  background: #212925;
-  border: 1px solid #627166;
-  border-radius: .6rem;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: #18231f;
+  border: 1px solid #53625a;
+  border-radius: 1rem;
+  box-shadow: 0 20px 60px #0009;
 }
-#playerAccount::backdrop { background: #101813a8; }
+#playerAccount:has([data-guest]:not([hidden])) { width: min(25rem, calc(100vw - 2rem)); }
+#playerAccount::backdrop { background: #080e0bd1; }
 #playerAccount header, #playerAccount [data-account-actions] {
   display: flex;
   align-items: center;
@@ -170,8 +172,47 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   gap: .5rem;
   flex-wrap: wrap;
 }
-#playerAccount h2, #playerAccount h3 { margin: 0; }
-#playerAccount p:empty { display: none; }
+#playerAccount header { flex-wrap: nowrap; }
+#playerAccount h2 { font-size: 1.5rem; letter-spacing: -.02em; }
+#playerAccount h2, #playerAccount h3, #playerAccount p, #playerAccount dd { margin: 0; }
+#playerAccount [data-close] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+#playerAccount [data-close] svg { width: 20px; height: 20px; }
+#playerAccount [data-note] { margin-top: .75rem; color: var(--muted); }
+#playerAccount [data-note]:empty { display: none; }
+#playerAccount [data-note][data-error] { color: #ffbdad; }
+#playerAccount [data-guest] { display: grid; gap: .5rem; margin-top: .75rem; }
+#playerAccount [data-guest] p { margin-bottom: .75rem; color: var(--muted); line-height: 1.5; }
+#playerAccount [data-guest] button { padding: .65rem 1rem; border-radius: .65rem; }
+#playerAccount [data-login] { background: var(--accent); color: #22170b; font-weight: 700; }
+#playerAccount [data-login]:disabled { opacity: .65; }
+#playerAccount [data-continue-guest] { border: 1px solid var(--line); }
+@media(hover:hover) {
+  #playerAccount [data-login]:hover:not(:disabled) { background: #ffd076; }
+  #playerAccount :is([data-close],[data-continue-guest]):hover { background: #ffffff12; }
+}
+#playerAccount [data-profile] {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .75rem;
+  margin: .9rem 0;
+}
+#playerAccount [data-profile] div {
+  min-width: 0;
+  padding: .65rem .75rem;
+  background: #ffffff09;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+#playerAccount [data-profile] dt { color: var(--muted); font-size: .8rem; }
+#playerAccount [data-profile] dd { font-weight: 650; overflow-wrap: anywhere; }
 #playerAccount fieldset, #playerAccount [data-cloud] { margin-top: 1rem; }
 #playerAccount [data-choices], #playerAccount [data-downloads] {
   display: grid;
