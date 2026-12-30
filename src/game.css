@@ -823,6 +823,8 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 .gestures svg{grid-row:1/3}
 .touchUi #pane-settings small{line-height:1.9}
 /* The windows it opens: the map, the address search and the request form. */
+/* On short screens the event shortcut leaves room for one list row above the travel controls. */
+.touchUi #places #list{min-height:44px}
 .touchUi :is(#list,#searchList,#changeRequest form){overscroll-behavior:contain;touch-action:pan-y}
 .touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.voice button,.chips button,.send,.retry)){min-height:44px}
 .touchUi #changeRequest .chip .x{width:44px;flex:none}
