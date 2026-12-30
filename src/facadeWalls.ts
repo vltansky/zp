@@ -81,7 +81,7 @@ import {rows} from './passageRows.ts'
 import {rowCuts} from './rowWalls.ts'
 import {clockFront} from './avenuePortals.ts'
 import {clinicWall} from './clinic.ts'
-import {clearThreshold,entryOffsets,facadeEntry,stairBays} from './stairBays.ts'
+import {aboveSchoolDoor,beforeDoor,jambExtension,clearThreshold,entryOffsets,facadeEntry,stairBays} from './stairBays.ts'
 import {citrusPair,frontageTop} from './retail.ts'
 import {citrusFront,steelFront} from './sobornyi190.ts'
 import {jointWall,heritagePassage} from './heritagePassage.ts'
@@ -511,15 +511,7 @@ export function facadeWalls(s:WallScope){
       if(!gate)f.patina(w/2,y+.04,w-.16,.63,.028,weather)
     }
     const endDoor=civic&&building.entrances?.some(([x,z])=>x===end[0]&&z===end[1])
-    // At a shallow inward bend the previous wall can cover the left jamb.
-    // Measure its projection one metre from the axis (half the surround),
-    // allowing for the 56 mm plinth strip and 9 mm of clearance.
-    let extension=0
-    if(civic&&mapped&&entrances.includes(0)){
-      const [px,pz]=ring[(edge+ring.length-1)%ring.length]
-      const dx=f.x-px,dz=f.z-pz,run=dx*f.u+dz*f.v,out=dx*f.v-dz*f.u
-      if(out>0&&run>2*out)extension=Math.max(0,(out+.065*Math.hypot(dx,dz))/run-.17)
-    }
+    const extension=civic&&mapped&&entrances.includes(0)?jambExtension(f,ring[(edge+ring.length-1)%ring.length]):0
     const school=id===47497166||!!civic||schoolBlock
     // The middle row at Alef is the scale reference for standard classroom
     // wings. Keep authored setbacks, doors, universities and short returns.
@@ -723,23 +715,12 @@ export function facadeWalls(s:WallScope){
           continue
         }
         const fullWidth=plainBlock?blockWindow(index,seed,bay,hasBalcony,ornate):Math.min(bay*(classroom?.65:.7),school?2.44:ornate||profile?1.86:1.57)
-        // A mapped door on the next wall owns its whole canopy. Trim
-        // the last wide civic window at the jamb, keeping its other edge.
-        const trim=!j&&endDoor?Math.max(0,x+fullWidth/2+1.28-w):0
-        const width=fullWidth-trim,windowX=x-trim/2
-        if(trim&&width<.65)continue
+        const paneFit=!j&&endDoor?beforeDoor(x,fullWidth,w):undefined
+        if(!j&&endDoor&&!paneFit)continue
+        const width=paneFit?.width??fullWidth,windowX=paneFit?.windowX??x
         const nominal=raisedCellar&&!j?y+1.625:floor+rise*(college?.423:.33)
-        // A surveyed entrance may sit between bays. On a slope its
-        // lintel can also reach the next row. Preserve the window head.
-        let schoolSill=nominal
-        if(schoolNumber&&lod<2){
-          for(const at of entrances){
-            if(Math.abs(at-x)>=width/2+1.55)continue
-            const ground=elevation(f.x+f.u*at,f.z+f.v*at)
-            schoolSill=Math.max(schoolSill,ground+3.46)
-          }
-          if(nominal+rise*.51-schoolSill<.65)continue
-        }
+        const schoolSill=schoolNumber&&lod<2?aboveSchoolDoor(f,elevation,entrances,x,width,nominal,rise*.51):nominal
+        if(schoolSill===undefined)continue
         const sill=apartment?clearSill(nominal,rise*.51,grade):schoolSill
         if(sill===undefined||sill<canopy||s.covered?.(f.x+f.u*x,f.z+f.v*x,width,sill,rise*.51,elevation))continue
         const clearBalcony=hasBalcony&&floor+.09>=canopy

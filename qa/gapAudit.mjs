@@ -209,8 +209,9 @@ export const ZONES=[
 // Every numeric literal in src that names a building way marks a bespoke
 // treatment: survey profile, landmark renderer, facade or sign override.
 // Registries that only add a floor reading, a map label, an era filter or an
-// outline fix leave the generic shell and do not count.
-export const REGISTRIES=new Set(['housingReadings.ts','schoolSites.ts','eraShops.ts','outlines.ts'])
+// outline fix leave the generic shell and do not count. The inspector
+// also lists obscured floors without changing the model.
+export const REGISTRIES=new Set(['housingReadings.ts','schoolSites.ts','eraShops.ts','outlines.ts','surveyBuildings.ts'])
 function sourceIds(){
   const ids=new Set()
   for(const f of readdirSync(new URL('src/',root)))if(f.endsWith('.ts')&&!REGISTRIES.has(f))

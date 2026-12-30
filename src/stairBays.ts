@@ -1,4 +1,5 @@
-import type {Point} from './types.ts'
+import type {Face} from './masonry.ts'
+import type {Elevation,Point} from './types.ts'
 
 const parities=new WeakMap<readonly Point[],number>()
 // Five window bays of a walk-up (3.44 m pitch): the shortest wall that can hold a fallback door.
@@ -80,4 +81,31 @@ export function stairBays(width:number,count:number,positions:number[]):Bay[]|un
   }
   fill(width)
   return bays
+}
+
+// At a shallow inward bend the previous wall can cover the left jamb.
+// Measure its projection one metre from the axis (half the surround),
+// allowing for the 56 mm plinth strip and 9 mm of clearance.
+export function jambExtension(f:Face,[px,pz]:Point){
+  const dx=f.x-px,dz=f.z-pz,run=dx*f.u+dz*f.v,out=dx*f.v-dz*f.u
+  return out>0&&run>2*out?Math.max(0,(out+.065*Math.hypot(dx,dz))/run-.17):0
+}
+
+// A surveyed entrance may sit between bays. On a slope its lintel
+// can reach the next row. Keep the window head at its original height.
+export function aboveSchoolDoor(f:Face,elevation:Elevation,entrances:readonly number[],x:number,width:number,nominal:number,height:number){
+  let sill=nominal
+  for(const at of entrances){
+    if(Math.abs(at-x)>=width/2+1.55)continue
+    const ground=elevation(f.x+f.u*at,f.z+f.v*at)
+    sill=Math.max(sill,ground+3.46)
+  }
+  return nominal+height-sill<.65?undefined:sill
+}
+
+// A mapped door on the next wall owns its whole canopy. Trim the
+// last wide civic window at the jamb, keeping its other edge.
+export function beforeDoor(x:number,fullWidth:number,wall:number){
+  const trim=Math.max(0,x+fullWidth/2+1.28-wall)
+  return trim&&fullWidth-trim<.65?undefined:{width:fullWidth-trim,windowX:x-trim/2}
 }
