@@ -1,15 +1,17 @@
-import {tr} from '../i18n.ts'
-import warsaw from '../../assets/portals/warsaw.webp'
-import vienna from '../../assets/portals/vienna.webp'
+import {english,tr} from '../i18n.ts'
+import lviv from '../../assets/portals/lviv.webp'
+import odesa from '../../assets/portals/odesa.webp'
+import brovary from '../../assets/portals/brovary.webp'
 import {readArrival,throughPortal,wayBack,type Town} from './protocol.ts'
 
 /** The address other towns know this one by, whatever page it is opened from. */
 export const self:Town={name:'Zaporizhzhia',url:'https://www.vltansky.com/zp/'}
-// Our own copy of the list at https://github.com/wzs/town-portals#places, in the
-// order of the rings. Nothing is loaded from the other towns while playing.
-const towns:readonly [Town,Town]=[
-  {name:tr('Варшава'),url:'https://warsaw.pawelwrzosek.com',image:warsaw},
-  {name:tr('Відень'),url:'https://vienna.homemade.dev',image:vienna}]
+// Games set in Ukrainian cities, in the order of the rings. None of them has a
+// portal of its own. Nothing is loaded from the other towns while playing.
+const towns:readonly [Town,Town,Town]=[
+  {name:tr('Львів'),url:'https://reb1ss.itch.io/gtu7-lviv-city',image:lviv},
+  {name:tr('Одеса'),url:'https://ivanbashkirov.com/odessa/?lang='+(english?'en':'uk'),image:odesa},
+  {name:tr('Бровари'),url:'https://gamebro-ua.itch.io/brovary3d',image:brovary}]
 
 /** This visit came through another town's portal. A link to a place wins. */
 export const visiting=throughPortal(location.search)&&!location.hash

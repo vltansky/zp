@@ -69,6 +69,7 @@ test('the median blocks deck traffic without closing the road below',async()=>{
 // Slavutych Arena then added its own probes. Without them the old values held:
 // 53849, 1036014163. Planters on the beach square added 151 hits.
 // The town portals on Poliak square added 78.
+// The third ring, on 30.12.2026, added 58.
 test('barriers answer the same at every probed point of the city',()=>{
   let hits=0,hash=0
   const probe=(x:number,z:number,r:number,height?:number)=>{
@@ -86,8 +87,8 @@ test('barriers answer the same at every probed point of the city',()=>{
     }
   }
   spots.forEach(sample)
-  assert.deepEqual([hits,hash],[55984,2044815206])
+  assert.deepEqual([hits,hash],[56042,-592369052])
   // The two new bowls west of the old map edge must not change any older probe.
   fountains.filter(([x])=>x< -4714).forEach(sample)
-  assert.deepEqual([hits,hash],[59017,1160199423])
+  assert.deepEqual([hits,hash],[59075,973067645])
 })

@@ -23,8 +23,9 @@ export default {
   'Грати':'Play',
   'Код гри на GitHub':'Game code on GitHub',
   // portal/gates.ts
-  'Варшава':'Warsaw',
-  'Відень':'Vienna',
+  'Львів':'Lviv',
+  'Одеса':'Odesa',
+  'Бровари':'Brovary',
   // radio.ts
   'Хіт FM · Українські хіти':'Hit FM · Ukrainian hits',
   'KISS FM · Українська музика':'KISS FM · Ukrainian music',

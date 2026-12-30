@@ -16,7 +16,7 @@ const towns=[{name:'Warsaw',url:'https://warsaw.example',image:'w'},{name:'Vienn
 
 test('the rings stand on level paving, clear of roads, lawns and people with tasks',()=>{
   const heights:number[]=[]
-  for(let s=-5.6;s<=5.6;s+=.4)for(let t=-1;t<=1;t+=.5){
+  for(let s=-12.4;s<=5.6;s+=.4)for(let t=-1;t<=1;t+=.5){
     const [x,z]=spot(s,t)
     assert.ok(pavedAtPoliak(x,z)&&!beds.some(b=>inside(x,z,b)),`${s},${t}`)
     assert.ok(!world.wall(x,z,.3))
@@ -24,7 +24,7 @@ test('the rings stand on level paving, clear of roads, lawns and people with tas
     heights.push(world.ground(x,z))
   }
   assert.ok(Math.max(...heights)-Math.min(...heights)<.1)
-  for(const g of givers)assert.ok(ringAt(...g.p)<0&&distance(g.p,spot(0,0))>12)
+  for(const g of givers)assert.ok(ringAt(...g.p)<0&&distance(g.p,spot(-3.4,0))>12)
 })
 
 test('a ring is solid, and a visitor steps out beside it onto open ground',()=>{

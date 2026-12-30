@@ -11,7 +11,7 @@ import {water} from './water.ts'
 
 // The shape and the ring section follow createPortal() in
 // https://github.com/wzs/town-portals, © 2026 Paweł Wrzosek, MIT (LICENSE.txt).
-// Everything solid is one mesh here, and both rings share it.
+// Everything solid is one mesh here, and the rings share it.
 
 const outer=1.5,screen=.878,lift=.27+outer
 type Corner=[r:number,z:number,round?:number]
@@ -47,8 +47,9 @@ function dress(g:T.BufferGeometry,tint:number){
 const box=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
 
 const plateSize={width:1.3,height:.17}
-const plateRows=[1,1-1/8,1-2/8]
-/** One sheet for both name plates and the board, so they are one draw. */
+// Three rows in the top quarter of the sheet, two thirds of its width.
+const plateRows=[1,1-1/12,1-2/12,1-3/12],plateWide=2/3
+/** One sheet for the name plates and the board, so they are one draw. */
 function print(){
   const scale=Math.min(1,device.textureSize/1024),canvas=document.createElement('canvas')
   canvas.width=canvas.height=1024*scale
@@ -58,8 +59,8 @@ function print(){
   g.fillStyle='#23282a';g.fillRect(0,0,1024,256)
   g.fillStyle='#f1ede2'
   gates.forEach(({name},i)=>{
-    g.font='600 74px Arial, sans-serif'
-    g.fillText(name.toUpperCase(),512,i*128+66,960)
+    g.font='600 50px Arial, sans-serif'
+    g.fillText(name.toUpperCase(),512*plateWide,(i+.5)*256/3+2,640)
   })
   // The board, lying on its side to fill the rest of the sheet.
   g.save()
@@ -73,7 +74,7 @@ function print(){
   g.fillText('Запоріжжя',w/2,335,w-80);g.fillText(gates.map(t=>t.name).join(' · '),w/2,392,w-80)
   g.fillRect(w/2-80,436,160,5)
   g.fillStyle='#152322';g.font='600 42px Georgia, serif'
-  ;['За кожним колом інше місто.','Його збудувала в браузері','інша людина.','','Підійдіть до кола','і зробіть крок.','Назад веде такий самий портал.']
+  ;['За кожним колом інше місто.','Його збудувала в браузері','інша людина.','','Підійдіть до кола','і зробіть крок.','Назад веде кнопка браузера.']
     .forEach((line,i)=>g.fillText(line,w/2,500+i*57,w-70))
   g.fillStyle='#96301f';g.fillRect(44,926,w-88,66)
   g.fillStyle='#fff4e4';g.font='700 34px Georgia, serif';g.fillText('Town Portals',w/2,961)
@@ -94,7 +95,7 @@ export function drawPortals(w:World,out:T.Group){
   // Curated views are compared with photographs of the real square.
   if(new URLSearchParams(location.search).has('reference'))return
   const segments=device.mobile?48:96
-  const feet=[-5.2,-1.7,0,1.7,5.2].map(s=>w.ground(...spot(s,0))),top=Math.max(...feet),deep=top-Math.min(...feet)+.25
+  const feet=[-11.9,-8.5,-5.2,-1.7,0,1.7,5.2].map(s=>w.ground(...spot(s,0))),top=Math.max(...feet),deep=top-Math.min(...feet)+.25
   const group=new T.Group(),[x,z]=spot(0,0)
   group.position.set(x,top,z);group.rotation.y=facing
 
@@ -113,7 +114,7 @@ export function drawPortals(w:World,out:T.Group){
     put(box(plateSize.width+.05,plateSize.height+.05,.03,0,.215,-base.depth/2-.008),steel)
     const funnel=ring([[.99,.22],[.95,.19,.02],[.875,.14]],segments)
     light.push(funnel.translate(s,lift,0),box(base.width-.03,.028,base.depth-.03,s,.113,0))
-    const [hi,lo]=[plateRows[i],plateRows[i+1]],plate=()=>sheet(plateSize.width,plateSize.height,[[0,hi],[1,hi],[0,lo],[1,lo]])
+    const [hi,lo]=[plateRows[i],plateRows[i+1]],plate=()=>sheet(plateSize.width,plateSize.height,[[0,hi],[plateWide,hi],[0,lo],[plateWide,lo]])
     signs.push(plate().translate(s,.215,base.depth/2+.026),plate().rotateY(Math.PI).translate(s,.215,-base.depth/2-.026))
   })
   // The board between the rings, printed on both sides.
