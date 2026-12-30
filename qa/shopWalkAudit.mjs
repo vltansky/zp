@@ -1,3 +1,4 @@
+import {installGroundMaskReader} from './groundMask.mjs'
 import {gunzipSync} from 'node:zlib'
 import {withBrowser,openGame} from './harness.mjs'
 import {writeFile} from 'node:fs/promises'
@@ -10,7 +11,7 @@ const [out='dist/shop-walks.json',game,mode]=process.argv.slice(2)
 const w=new World(JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()))
 const links=w.city.buildings.flatMap(b=>shopPaving(w,b).flatMap(p=>p.link?[p.link]:[]))
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:game,viewport:{width:640,height:390},frames:4,console:true})
+  const {page,errors}=await openGame(browser,{init:installGroundMaskReader,file:game,viewport:{width:640,height:390},frames:4,console:true})
   const report=await page.evaluate(({links,base})=>{
     const {world,district,renderer}=sim
     const cells=new Map(),blocked=[],cuts=[],gaps=[]
@@ -34,11 +35,11 @@ await withBrowser(async browser=>{
       for(const lod of base?[0]:[2,1,0]){
         district.queue=[{i,j,lod,priority:0,architecture:lod}]
         district.load(Infinity)
-        const canvas=district.pages.get(key).ground.material.map.image,res=canvas.width/130
+        const image=district.pages.get(key).ground.material.map.image,res=image.width/130
         if(res!==[8,3,1][lod])throw Error('stale page '+key)
-        const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+        const data=window.groundMaskPixels(image)
         for(const {source,x,z} of points){
-          const at=4*(Math.floor((x-128*i+1)*res)+canvas.width*Math.floor((z-128*j+1)*res))
+          const at=4*(Math.floor((x-128*i+1)*res)+image.width*Math.floor((z-128*j+1)*res))
           const strength=data[at+1]+data[at+2]
           count++
           if(strength<(lod===2?70:92)){

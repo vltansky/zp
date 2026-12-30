@@ -1,3 +1,4 @@
+import {installGroundMaskReader} from './groundMask.mjs'
 import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {withBrowser,openGame} from './harness.mjs'
@@ -5,7 +6,7 @@ import {metalurhiv22Beds} from '../src/gagarinYardsSector10Plan.ts'
 
 const dir=process.argv[2]??'dist/gardens'
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:640,height:390},console:true,frames:4})
+  const {page,errors}=await openGame(browser,{init:installGroundMaskReader,file:process.argv[3],viewport:{width:640,height:390},console:true,frames:4})
   const report=await page.evaluate(beds=>{
     const {district,world,renderer}=sim
     // b6b9ffe: surveyed Metalurhiv 22 tyre beds keep one rosette at LOD1 and sit
@@ -25,7 +26,7 @@ await withBrowser(async browser=>{
         district.load(Infinity)
         const tile=district.pages.get(key)
         if(tile?.lod!==lod){failed.push({i,j,lod});continue}
-        const canvas=tile.ground.material.map.image,res=canvas.width/130
+        const image=tile.ground.material.map.image,res=image.width/130
         let pixels
         const rods=[]
         tile.group.children[2].traverse(mesh=>{
@@ -45,8 +46,8 @@ await withBrowser(async browser=>{
               failed.push({i,j,x,z})
               continue
             }
-            pixels??=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
-            const o=(Math.floor((z-128*j+1)*res)*canvas.width+Math.floor((x-128*i+1)*res))*4
+            pixels??=window.groundMaskPixels(image)
+            const o=(Math.floor((z-128*j+1)*res)*image.width+Math.floor((x-128*i+1)*res))*4
             if(pixels[o+1]>42||pixels[o+2]>42)hard.push({x,z})
           }
         })
