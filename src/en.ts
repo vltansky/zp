@@ -1847,5 +1847,14 @@ export default {
   'уже минуло, але місце на вас чекає':'it’s over, but the place is still there',
   'Дорога з’явиться на мапі. Друзів у місті видно на вулиці й на мапі.':'The way will show on the map. You can see friends in the street and on the map.',
   'Перейти одразу':'Go there now',
-  'Час зустрічі':'Time to meet'
+  'Час зустрічі':'Time to meet',
+  'Спільний старт о ':'Shared start at ',
+  'Станьте на старт у машині. Годинник запуститься сам для всіх, хто там стоїть.':'Be at the start in a car. The clock starts by itself for everyone who is there.',
+  'Станьте на старт пішки. Годинник запуститься сам для всіх, хто там стоїть.':'Be at the start on foot. The clock starts by itself for everyone who is there.',
+  'Старт є щопівгодини, щоразу інший маршрут.':'There is a start every half hour, a different route each time.',
+  'Стати на старт':'Go to the start',
+  'старт о ':'start at ',
+  'Ви на старті':'You’re at the start',
+  'Старт за кілька секунд':'Starting in a few seconds',
+  'Старт! Гравців поруч: ':'Go! Players near you: '
 } as Readonly<Record<string,string>>

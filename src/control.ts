@@ -214,7 +214,9 @@ export class Controls{
   arrive?:(p:Point,label:string,then:()=>void)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
-  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
+  // With `wait` the player only takes the start line, and `begin` runs the clock.
+  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
+  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
   // The door in front of a walker, or something to touch behind it.
@@ -769,16 +771,25 @@ export class Controls{
       })
     }
     // A route between two places, against the player's own best time.
-    this.race=({id,from,to,drive,title})=>afterDestination(from,places,()=>{
+    const runTo=({id,drive,title}:{id:string;drive:boolean;title:string},end:{x:number;z:number})=>{
+      atlas.goal=[end.x,end.z]
+      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
+      telemetry?.used('route','timed-'+id)
+      this.toast(title+tr(' · час пішов'))
+    }
+    // A shared start: whoever already stands there goes without being moved.
+    this.begin=route=>{
+      const end=arrivalSpot(player.world,route.to,route.drive)
+      if(end)runTo(route,end)
+    }
+    this.race=({id,from,to,drive,title,wait})=>afterDestination(from,places,()=>{
       const end=arrivalSpot(player.world,to,drive),spot=end&&arriveAt(player,jump,{label:title,detail:'',target:from},drive)
       if(!end||!spot||!!spot.drive!==drive){this.toast(tr('Немає місця для старту'));return}
       if(drive)headOff(player,[end.x,end.z])
       else player.yaw=Math.atan2(end.x-player.x,player.z-end.z)
-      atlas.goal=[end.x,end.z]
-      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
-      telemetry?.used('route','timed-'+id)
       this.mode();places.close();menu.close()
-      this.toast(title+tr(' · час пішов'))
+      if(wait)atlas.goal=undefined
+      else runTo({id,drive,title},end)
     })
     const destination=():Point=>{
       const p=atlas.selection

@@ -10,6 +10,7 @@ import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
 import {ghostRunner} from './ghost.ts'
 import {load} from './trace.ts'
+import {gathering} from './gather.ts'
 import {invites} from './invite.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
@@ -29,7 +30,8 @@ interface Panel{
   atlas:Atlas
   story?:(id:string)=>void
   // Takes the player to the first point and starts the clock.
-  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
+  race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
+  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;use():void}
   openFinds?:()=>void
@@ -99,7 +101,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     page(d.title,sort(d),(photos[d.id]??[]).map(s=>picture(s,d.title)).join('')+d.story.map(t=>'<p>'+esc(t)+'</p>').join('')+
       challenges.filter(c=>c.from===d.id||c.to===d.id).map(c=>{
         const best=bestTime(c.id)
-        return '<div class="try"><b>'+esc(c.title)+'</b><p>'+esc(c.why)+(best!==undefined&&load(c.id)?' '+tr('Поруч рухатиметься тінь вашого рекорду.'):'')+'</p><button type="button" data-run="'+c.id+'">'+icon(c.drive?'car':'walk')+tr('На час')+(best===undefined?'':tr(' · рекорд ')+duration(best))+'</button></div>'
+        return '<div class="try"><b>'+esc(c.title)+'</b><p>'+esc(c.why)+(best!==undefined&&load(c.id)?' '+tr('Поруч рухатиметься тінь вашого рекорду.'):'')+'</p><button type="button" data-run="'+c.id+'">'+icon(c.drive?'car':'walk')+tr('На час')+(best===undefined?'':tr(' · рекорд ')+duration(best))+'</button>'+(joint.is(c.id)?'<button type="button" class="joint">'+icon('people')+esc(tr('Спільний старт о ')+joint.hour)+'</button>':'')+'</div>'
       }).join('')+
       '<p class="source">'+(d.source?tr('Джерело')+': '+d.source.map(([name,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>').join(', ')+'<br>':'')+
       (entry?tr('Ви тут уперше')+': '+new Date(entry.at).toLocaleDateString(english?'en-GB':'uk-UA')+'<br>':'')+(taken.has(d.id)?tr('Є у фотоальбомі')+' ★':album.some(f=>f.id===d.id)?tr('Для фотоальбому: знайдіть це у фоторежимі'):'')+'</p>'+
@@ -110,6 +112,8 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
       dlg.close()
       ui.race?.({...c,from:start,to:end})
     }
+    const together=dlg.querySelector<HTMLButtonElement>('.joint')
+    if(together)together.onclick=()=>joint.open(()=>story(d,back))
     const see=dlg.querySelector<HTMLButtonElement>('.see'),way=dlg.querySelector<HTMLButtonElement>('.way')
     if(see)see.onclick=()=>{dlg.close();ui.mapFinds?.(pin+d.id)}
     if(way)way.onclick=()=>{
@@ -126,7 +130,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     page(tr('Цікаві місця'),tr('Ви були тут')+': '+n+tr(' з ')+total,
       '<p>'+(n===total?tr('Ви були всюди. Гарно знаєте місто!'):tr('Історію кожного місця можна прочитати тут, на мапі або просто на вулиці, клавішею E.'))+'</p>'+
       (book.saved?'':'<p>'+tr('Браузер не зберігає дані цієї сторінки. Позначки зникнуть, коли її закриєте.')+'</p>')+
-      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button></div>'+
+      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button><button type="button" class="joint">'+icon('people')+esc(joint.line)+'</button></div>'+
       '<ol>'+pages.map(d=>'<li><button type="button" data-id="'+d.id+'"'+(known(d.id)?' class="seen"':'')+'>'+icon(mark(d))+'<span><b>'+esc(d.title)+'</b><small>'+
         (known(d.id)?tr('Ви тут були')+(taken.has(d.id)?' · ★':''):esc(d.hint))+'</small></span></button></li>').join('')+'</ol>'+
       '<label>'+tr('Підказувати про місця поруч')+'<input type="checkbox"'+(hints?' checked':'')+'></label>')
@@ -135,6 +139,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
       story(d,()=>list(d.id))
     }
     dlg.querySelector<HTMLButtonElement>('.see')!.onclick=()=>{dlg.close();ui.mapFinds?.()}
+    dlg.querySelector<HTMLButtonElement>('.joint')!.onclick=()=>joint.open(()=>list())
     const box=dlg.querySelector('input')!
     box.onchange=()=>{
       hints=box.checked
@@ -151,7 +156,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     if(e.code==='KeyE'&&!e.repeat&&!(e.target instanceof HTMLInputElement)){e.preventDefault();dlg.close()}
     e.stopPropagation()
   })
-  chip.onclick=()=>{const d=discoveries.find(d=>d.id===chip.dataset.id);if(d)story(d)}
+  chip.onclick=()=>{if(chip.dataset.id==='joint'){joint.open();return}const d=discoveries.find(d=>d.id===chip.dataset.id);if(d)story(d)}
   ui.openFinds=()=>{telemetry?.used('open','finds');list()}
 
   // A place never takes the key from a person, a portal, a bus, the player's own
@@ -171,11 +176,17 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
       else talk?.use()
     }
   }
+  const joint=gathering(ui,dlg,page,busy,survey,(eyebrow,title)=>{
+    chip.dataset.id='joint'
+    chip.innerHTML=icon('people')+'<span><small>'+esc(eyebrow)+'</small><b>'+esc(title)+'</b></span>'
+    said.textContent=eyebrow+': '+title
+    card=shown
+  })
   // Built anew only when a visit or a photograph changes something.
   function survey(){
     sights=pages.filter(d=>d.at.length).map(d=>{
-      const [x,z]=d.at[d.at.length>>1],seen=known(d.id)
-      return {id:pin+d.id,name:d.title,current:d.title,p:[x,z],target:[x,z],note:d.story[0],icon:mark(d),seen}
+      const [x,z]=d.at[d.at.length>>1],seen=known(d.id),start=joint.at(d.id)
+      return {id:pin+d.id,name:start?d.title+' · '+start:d.title,current:d.title,p:[x,z],target:[x,z],note:d.story[0],icon:start?'star':mark(d),seen}
     })
     if(document.querySelector('#places[open]'))ui.atlas.render()
   }
@@ -202,7 +213,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
   return {
     frame(dt:number){
       rival.frame()
-      if(!ui.paused)meeting.frame(dt)
+      if(!ui.paused){meeting.frame(dt);joint.frame(dt,hints)}
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}
