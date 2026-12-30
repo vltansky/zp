@@ -41,7 +41,7 @@ function *berths(w:World,water:Waterway,apart=330):Generator<void,(Spot&{deck:Po
 
 // Anchors in game metres: the opening avenue, the square by the dam, the
 // central beach, Khortytsia, the southern district and the station.
-const wishes:Point[]=[[80,-472],[-1150,-1450],[-760,1560],[-2620,-790],[950,213],[3227,2024],[5746,6098]]
+const wishes:Point[]=[[80,-472],[-1150,-1450],[-760,1560],[-2620,-790],[950,213],[3227,2024],[5781,6125]]
 function *pads(w:World,air:Airspace):Generator<void,Spot[]>{
   const out:Spot[]=[]
   for(const [id,[x,z]] of wishes.entries())for(let k=0;k<1400;k++){

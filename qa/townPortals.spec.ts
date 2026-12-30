@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {beds,pavedAtPoliak} from '../src/aprilPlan.ts'
 import {distance,inside,isDrive,nearest} from '../src/geography.ts'
 import {givers} from '../src/games/givers.ts'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
@@ -12,19 +11,37 @@ import {surveyWith} from './surveyWith.ts'
 const world=surveyWith('details','signals','trees').world
 const obstacle=buildLandmarkObstacles(world.city)
 const solid=(x:number,z:number,r=.34)=>world.wall(x,z,r)||!!obstacle(x,z,r,world.ground(x,z))
+const square=world.city.areas.find(a=>a.type==='pedestrian'&&inside(5746,6098,a.p))!
 const towns=[{name:'Warsaw',url:'https://warsaw.example',image:'w'},{name:'Vienna',url:'https://vienna.example/walk/',image:'v'}]
 
-test('the rings stand on level paving, clear of roads, lawns and people with tasks',()=>{
+test('the rings stand on level paving, clear of roads, footways, stops and people with tasks',()=>{
   const heights:number[]=[]
   for(let s=-12.4;s<=5.6;s+=.4)for(let t=-1;t<=1;t+=.5){
     const [x,z]=spot(s,t)
-    assert.ok(pavedAtPoliak(x,z)&&!beds.some(b=>inside(x,z,b)),`${s},${t}`)
+    assert.ok(inside(x,z,square.p),`${s},${t}`)
     assert.ok(!world.wall(x,z,.3))
-    for(const e of world.near(x,z).edges)if(isDrive(e.r))assert.ok(distance([x,z],nearest(x,z,e.a,e.b))-e.r.w/2>5,`road ${e.r.id}`)
+    for(const e of world.near(x,z).edges)assert.ok(distance([x,z],nearest(x,z,e.a,e.b))-e.r.w/2>(isDrive(e.r)?5:2),`road ${e.r.id}`)
     heights.push(world.ground(x,z))
   }
   assert.ok(Math.max(...heights)-Math.min(...heights)<.1)
+  for(const i of world.city.items)if(i.type==='bus_stop')assert.ok(distance(i.p,spot(rings[2],0))>10)
   for(const g of givers)assert.ok(ringAt(...g.p)<0&&distance(g.p,spot(-3.4,0))>12)
+})
+
+test('the way from the square to the station doors stays open',()=>{
+  // The broad stairs are 21 m wide and centred on wall 21 of the station.
+  const front=world.city.buildings.find(b=>b.id===156580012)!.p,[a,b]=[front[21],front[22]]
+  const length=distance(a,b),u=(a[0]-b[0])/length,v=(a[1]-b[1])/length,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
+  for(let s=-11.9;s<=5.2;s+=.1){
+    const [px,pz]=spot(s,0),along=(px-x)*u+(pz-z)*v
+    assert.ok(Math.abs(along)>10.5,`${s}`)
+  }
+})
+
+test('nothing is left on Poliak square',()=>{
+  for(let x=140;x<=174;x+=.5)for(let z=-458;z<=-424;z+=.5)assert.equal(ringAt(x,z),-1)
+  const old=(s:number,t:number)=>[157+s*Math.cos(-.86)+t*Math.sin(-.86),-441-s*Math.sin(-.86)+t*Math.cos(-.86)] as const
+  for(let s=-12;s<=5.5;s+=.25)for(const t of [-.5,0,.35])assert.ok(!obstacle(...old(s,t),.34,world.ground(...old(s,t))),`${s},${t}`)
 })
 
 test('a ring is solid, and a visitor steps out beside it onto open ground',()=>{

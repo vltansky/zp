@@ -2,12 +2,12 @@ import {frame} from '../centre/frame.ts'
 import type {Barrier} from '../khortytsia/plan.ts'
 import type {City,Point} from '../types.ts'
 
-// Three rings on площа Поляка, between the fountain and the avenue. The portals
-// are invented: no such object stood here. See docs/places/town-portals.md.
+// Three rings on Привокзальна площа, beside the main entrance of Запоріжжя I. The
+// portals are invented: no such object stood here. See docs/places/town-portals.md.
 
-/** Rotation about Y. The rings face the avenue. */
-export const facing=-.86
-const centre:Point=[157,-441]
+/** Rotation about Y. The rings stand along the station front and face the square. */
+export const facing=-1.335
+const centre:Point=[5761,6087]
 /** s runs to the right of someone looking at the rings, t comes out towards them. */
 const at=frame(centre,[Math.cos(facing),-Math.sin(facing)])
 export const spot=(s:number,t:number)=>at(s,t)
@@ -18,7 +18,7 @@ export const board={width:1.12,forward:.35}
 export const step=2.3
 const reach=3.3
 
-const present=({buildings}:City)=>buildings.some(b=>b.id===312042971)
+const present=({buildings}:City)=>buildings.some(b=>b.id===156580012)
 export function portalBarriers(city:City,line:Barrier){
   if(!present(city))return
   const half=base.width/2-base.depth/2

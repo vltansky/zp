@@ -402,7 +402,7 @@ async function start(){
   const opening=!key&&!arrivalPlace&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'april':nearby))??city.places[0]
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'station':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
     arrivalPlace??(seasonSpot&&!shared?{...arrival,p:[seasonSpot.x,seasonSpot.z],target:[seasonSpot.x+Math.sin(seasonSpot.yaw),seasonSpot.z-Math.cos(seasonSpot.yaw)]}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
