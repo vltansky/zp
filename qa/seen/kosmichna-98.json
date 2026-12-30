@@ -1,0 +1,15 @@
+{
+ "batch": "kosmichna-98",
+ "date": "2026-12-30",
+ "pick": "player",
+ "source": "Yandex street panorama",
+ "rights": "reference only, not stored",
+ "captured": "2016-08",
+ "note": "docs/places/retro.md",
+ "items": [
+  {"way":195056869,"fact":"wall","value":"brick"},
+  {"way":195056869,"fact":"levels","value":3},
+  {"way":195056695,"fact":"wall","value":"brick"},
+  {"way":195056695,"fact":"levels","value":5}
+ ]
+}

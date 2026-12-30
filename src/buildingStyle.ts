@@ -88,7 +88,9 @@ const photographedWall=new Map<number,BlockWall>([
   // Blocks from countedFloors.ts, bare brick on the same panoramas.
   [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],
   [60905870,'brick'],[164033455,'brick'],[196972946,'brick'],[165613417,'brick'],[60905824,'brick'],[60905900,'brick'],
-  [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render']
+  [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render'],
+  // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
+  [195056869,'brick'],[195056695,'brick']
 ])
 // Metres around the middle of the streets that were looked at: from Aliuminiieva
 // to Peremohy and from Metalurhiv to Rekordna. No claim is made beyond them.

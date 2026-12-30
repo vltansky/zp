@@ -1,6 +1,7 @@
 import {Face,hash,type Batches} from '../masonry.ts'
 import type {Point} from '../types.ts'
 import type {Place} from './place.ts'
+import {column,inward as toWorld,rake as band} from '../classicalParts.ts'
 
 // Regional puppet theatre, Universytetska 60: the former city Palace of
 // Pioneers (theatre moved in 1986). A peach portico block with two pairs of
@@ -19,17 +20,6 @@ const front=edge([5458.48,3677.68],[5443.56,3659.03]) // portico towards the squ
 const cheeks=new Set([edge([5463.77,3673.47],[5458.48,3677.68]),edge([5443.56,3659.03],[5448.93,3654.75])])
 // Middle of the hall's back wall: the portico block runs straight back to it.
 const back:Point=[5498.74,3629.59]
-
-function column(b:Batches,p:Point,base:number,high:number,r:number,sides:number,c:number){
-  for(let i=0;i<sides;i++){
-    const at=(a:number):Point=>[p[0]+r*Math.cos(a),p[1]-r*Math.sin(a)]
-    const f=new Face(at(i*2*Math.PI/sides),at((i+1)*2*Math.PI/sides),b)
-    f.poly([0,base,0],[f.length,base,0],[f.length,high,0],[0,high,0],c,.62)
-  }
-}
-
-// Inward offsets are negative d, as in Face.box.
-const toWorld=(f:Face,x:number,d:number):Point=>[f.x+x*f.u-d*f.v,f.z+x*f.v+d*f.u]
 
 function wingFace(f:Face,y:number,bottom:number,lod:Lod,i:number){
   const w=f.length,b=f.batches
@@ -105,20 +95,12 @@ function portico(f:Face,y:number,bottom:number,lod:Lod){
   pediment(f,y,lod)
 }
 
-// A band rising from (x0,y0) to (x1,y1), x0<x1, with front, top and soffit.
-function rake(f:Face,x0:number,y0:number,x1:number,y1:number,h:number,d:number,t:number){
-  const k=d-t
-  f.poly([x0,y0,d],[x1,y1,d],[x1,y1+h,d],[x0,y0+h,d],white)
-  f.poly([x0,y0+h,d],[x1,y1+h,d],[x1,y1+h,k],[x0,y0+h,k],white)
-  f.poly([x0,y0,k],[x1,y1,k],[x1,y1,d],[x0,y0,d],white,.55)
-}
-
 function pediment(f:Face,y:number,lod:Lod){
   const w=f.length,base=y+H.eave,peak=y+H.ridge,d=.6
   // Tympanum, then the two raking cornices as sloped bands.
   f.poly([0,base,d],[w,base,d],[w/2,peak,d],[w/2,peak,d],peach)
-  rake(f,-.4,base-.15,w/2,peak-.15,.6,1.15,.6)
-  rake(f,w/2,peak-.15,w+.4,base-.15,.6,1.15,.6)
+  band(f,-.4,base-.15,w/2,peak-.15,.6,1.15,.6,white)
+  band(f,w/2,peak-.15,w+.4,base-.15,.6,1.15,.6,white)
   if(lod<2){
     f.box(w/2,base+.9,3.4,2.6,d+.06,.1,white)
     if(lod===0)f.box(w/2,base+.95,3.6,.08,d+.1,.1,0xd8d2c6)

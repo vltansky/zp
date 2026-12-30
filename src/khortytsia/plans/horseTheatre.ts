@@ -1,8 +1,9 @@
+import {retroId} from '../../retroPlan.ts'
 import type {Point} from '../../types.ts'
 import type {Barrier,Disc,IslandPlan} from '../plan.ts'
 
-/** Mapped as one building, but it is a yard: nothing to hover over or draw from the air. */
-export const openYard=(id:number)=>id===theatreId
+/** Mapped as buildings, but they are yards: nothing to hover over or draw from the air. */
+export const openYard=(id:number)=>id===theatreId||id===retroId
 export const theatreId=431675663,tavernId=431675257,hangarId=431675045,millId=431675167
 
 // Site frame on the OSM outline of the theatre: u runs south-east along its

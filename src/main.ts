@@ -774,6 +774,8 @@ async function start(){
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
+  const requestForm=document.getElementById('changeRequest') as HTMLDialogElement|null
+  let formDrawn=0,formWidth=0,formHeight=0
   let idleFrames=0,idleHour=NaN,idleWeather='',idleWidth=0,idleHeight=0
   const stats={frames:0,dt:0,draws:0,triangles:0}
   let keyCut=-1,keyWeather='',keyHour=-1,keyPhoto=false,keySeated=false,keyPaused=false,keyAerial=false,frameKey=''
@@ -830,6 +832,12 @@ async function start(){
       freezeLandmarks()
       requestAnimationFrame(render);return
     }
+    // The request form covers the city while the player types. A full frame, or
+    // loading a queued page, between two letters is what a slow phone feels as lag.
+    if(requestForm?.open&&ui.paused&&frames>=opens&&!params.has('qa')&&canvas.width===formWidth&&canvas.height===formHeight&&now-formDrawn<1000){
+      requestAnimationFrame(render);return
+    }
+    formDrawn=now;formWidth=canvas.width;formHeight=canvas.height
     if(ui.paused&&!ui.overlook.active&&!ui.photo.active&&!params.has('qa')&&frames>=2&&!district.queue.length){
       idleNow.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       const still=idleNow.equals(idleMatrix)&&sky.hour===idleHour&&sky.weather===idleWeather&&!sky.turning
