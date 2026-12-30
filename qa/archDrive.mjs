@@ -43,21 +43,26 @@ await withBrowser(async browser=>{
         Object.assign(p,{drive:true,model,speed:0,side:0,steer:0,view:0,yaw,passage:undefined})
         ;[p.x,p.z]=at(d);p.y=world.ground(p.x,p.z,undefined,true)
         const begin=along()
-        let k=0,clear=true,lateral=0
+        let k=0,clear=true,lateral=0,seconds=0
         for(;k<1500&&(dir>0?along()<end:along()>end);k++){
-          p.tick(1/60,1,0,false,false,false)
+          // Stop at the 4 m exit. A full final tick can hit a roadside
+          // object beyond it and deflect a car that cleared the whole drive.
+          const remaining=(end-along())*dir
+          const dt=Math.min(1/60,(remaining+.001)/Math.max(1,p.speed))
+          p.tick(dt,1,0,false,false,false)
+          seconds+=dt
           clear&&=p.clear(p.x,p.z)
           lateral=Math.max(lateral,Math.abs((p.x-x)*u+(p.z-z)*v-shift))
         }
         runs.push({dir,model,shift,begin:+begin.toFixed(2),end:+along().toFixed(2),
-          through:dir>0?along()>=end:along()<=end,clear,lateral:+lateral.toFixed(3),seconds:+(k/60).toFixed(1)})
+          through:dir>0?along()>=end:along()<=end,overshoot:(along()-end)*dir,clear,lateral:+lateral.toFixed(3),seconds:+seconds.toFixed(1)})
       }
       // The flanks stay solid: a car centred 0.5 m beyond the jamb cannot fit.
       const [mx,mz]=point(length/2),yaw=Math.atan2(v,u)
       const flanks=[-1,1].map(s=>p.clear(mx+s*u*(half+.5),mz+s*v*(half+.5),yaw))
       return {runs,flanks}
     },arch)
-    const failed=result.runs.filter(r=>!r.through||!r.clear||r.lateral>.05)
+    const failed=result.runs.filter(r=>!r.through||r.overshoot>.01||!r.clear||r.lateral>.05)
     report.push({id:arch.id,half:arch.half,length:+arch.length.toFixed(1),runs:result.runs.length,failed:failed.length,flanks:result.flanks.join('/')})
     if(failed.length)console.log(arch.id,failed)
     assert.ok(!result.flanks.some(Boolean),arch.id+' flank')
