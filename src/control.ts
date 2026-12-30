@@ -260,6 +260,7 @@ export class Controls{
   welcome!:()=>void
   // The first drive starts at once and teaches on the way.
   firstRide!:()=>void
+  private mapHint=true
   private coach!:ReturnType<typeof coach>
   private padUsed=false
   prepareFlight!:()=>Promise<void>
@@ -590,6 +591,7 @@ export class Controls{
     const showOverlook=(touring=false)=>{
       cancelArrival()
       if(places.open){places.close();return}
+      this.mapHint=false
       telemetry?.used('open','overlook')
       this.release();this.paused=true
       document.body.classList.remove('clean')
@@ -1715,6 +1717,12 @@ export class Controls{
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
       pad:this.padUsed,keys:this.keys})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
+    p.updateGhost(now,driving&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
+    if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&
+      !document.getElementById('loading')&&el('toast').hidden){
+      this.mapHint=false
+      this.toast(tr('Натисніть M і виберіть на мапі, куди переміститися'),10000)
+    }
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
     const startX=p.x,startZ=p.z

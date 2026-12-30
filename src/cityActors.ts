@@ -1,3 +1,4 @@
+import {staleCar} from './driveGhost.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -28,7 +29,33 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
 }
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
+// SkeletonUtils shares the garage materials. Only a ghost owns its faded copies.
+function fadeCar(car:T.Object3D){
+  const copies=new Map<T.Material,T.Material>(),restore:(()=>void)[]=[]
+  function fade(source:T.Material){
+    let copy=copies.get(source)
+    if(!copy){
+      copy=source.clone()
+      copy.transparent=true
+      copy.opacity*=.5
+      copy.depthWrite=false
+      copies.set(source,copy)
+    }
+    return copy
+  }
+  car.traverse(mesh=>{
+    if(!(mesh instanceof T.Mesh))return
+    const original=mesh.material
+    mesh.material=Array.isArray(original)?original.map(fade):fade(original)
+    restore.push(()=>{mesh.material=original})
+  })
+  return ()=>{
+    for(const reset of restore)reset()
+    for(const copy of copies.values())copy.dispose()
+  }
+}
 type Actor={
+  unfade?:()=>void
   pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
   motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
@@ -52,6 +79,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const actor=actors.get(name)
     if(actor){
       // Clones own their skeleton textures. Materials and geometry belong to the garage.
+      actor.unfade?.()
       actor.drink?.dispose()
       for(const obj of [actor.person?.mesh,actor.car]){
         obj?.removeFromParent()
@@ -173,6 +201,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
           for(const o of a.car.children.filter(o=>o.name==='Seated passenger'))a.car.remove(o)
         }
         model=a.car
+        if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
+        else if(a.unfade){a.unfade();a.unfade=undefined}
         fillSeats(model,inside)
       }
       if(!model.parent)group.add(model)
@@ -236,6 +266,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,pace,swimmers,
+    stale(name:string,now:number){
+      const actor=actors.get(name)
+      return actor&&staleCar(now,actor.motion.at)
+    },
     round(name:string){actors.get(name)?.drink?.round()},
     vessels:vessels as readonly PeerCraft[],seating(list:readonly CafeSeat[]){seats=list},clear(){
     for(const key of actors.keys())leave(key)

@@ -21,7 +21,7 @@ export function closeReason(code:number,reason:string){
 
 // A player at a terrace table adds the chair (its stable index in wireSeats) and
 // rolling counts of sips and toasts, so others replay each one.
-export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,nick?:string,seat?:number,sip?:number,cheer?:number}
+export type Pose={type:'pose',seq:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
@@ -59,6 +59,7 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'firewor
     Math.abs(x)<50000&&Math.abs(z)<50000&&Math.abs(y)<2000&&Math.abs(yaw)<=Math.PI)
   {
     const pose:Pose={type,seq,x,y,z,yaw,model,jump}
+    if(model>=0&&data.ghost===true)pose.ghost=true
     const nick=nickname(data.nick)
     if(nick)pose.nick=nick
     if(model===-1&&Number.isInteger(data.seat)&&data.seat>=0&&data.seat<4096){

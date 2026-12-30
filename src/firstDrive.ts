@@ -84,6 +84,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const actors=new T.Group()
   scene.add(actors)
   const obstacle=player.obstacle
+  if(player.drive)player.protection.spawn()
   let actorsView=openingTraffic(actors,world,player)
   if(walking){
     const cars=player.obstacle
@@ -188,6 +189,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       nitro?.classList.toggle('on',boost)
       for(const b of buttons)b.classList.toggle('pressed',active.has(b.id))
       const {f,s}=p.drive?thumb.drive(keyboard,pedal,p.speed,p.sport,p.side,active):thumb.walk(keyboard)
+      p.updateGhost(now,!!(f||s||boost||active.has('Space')||keys.has('Space')))
       if(!touch&&p.drive){
         timing.frame(p,keys,now,dt,(step,gas,turn,fast,brake)=>{p.tick(step,gas,turn,fast,brake,false)})
       }else{

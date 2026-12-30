@@ -13,6 +13,7 @@ import {blockedChat} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
+import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
@@ -80,6 +81,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     {x:p0.x,z:p0.z,yaw:p0.yaw}:undefined
   let parked=origin
   const bodies=new Map<string,Rider>()
+  p0.peerOverlap=()=>{
+    for(const peer of bodies.values())if(overlappingCars(p0,peer))return true
+    return false
+  }
   const damage=ui.player.damage
   if(damage){
     damage.neighbours=()=>bodies.values()
@@ -537,6 +542,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
+          ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??ui.pastimes?.fields(performance.now())??carousels.fields()):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
@@ -555,8 +561,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       role(now)
       let count=0
-      for(const b of bodies.values()){
-        if(b.ride||b.hull)continue
+      for(const [name,b] of bodies){
+        if(b.ride||b.hull||b.ghost||b.model>=0&&actors.stale(name,now))continue
         const g=guests[count++]??={x:0,y:0,z:0,yaw:0,drive:false}
         g.x=b.x;g.y=b.y;g.z=b.z;g.yaw=b.yaw;g.drive=b.model>=0
       }

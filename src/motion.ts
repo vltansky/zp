@@ -9,6 +9,7 @@ import {leads} from './arrivalSpot.ts'
 import {club,clubClear} from './rossiyaPlan.ts'
 import {settle,tip,type CrashRoll} from './crashRoll.ts'
 import {curbSides} from './pavement.ts'
+import {DriveGhost} from './driveGhost.ts'
 import {advance,carProbes,type Impact,type Scrape,type Target} from './impact.ts'
 import {recoveryLane} from './roadside.ts'
 import {releaseSeat,type Trip} from './passenger.ts'
@@ -43,6 +44,20 @@ const leftBehind=300
 // A vehicle target whose push also takes the touching probe point.
 export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz:number)=>void}
 export class Player extends Handling {
+  protection=new DriveGhost()
+  get ghost(){return this.drive&&!this.ride&&this.protection.active}
+  trafficAt:(x:number,z:number,r:number)=>boolean=()=>false
+  peerOverlap?:()=>boolean
+  private occupied=()=>{
+    if(this.peerOverlap?.())return true
+    const s=Math.sin(this.yaw),c=Math.cos(this.yaw)
+    for(const d of this.discs)if(this.trafficAt(this.x+s*d,this.z-c*d,this.girth))return true
+    return false
+  }
+  updateGhost(now:number,input:boolean){
+    if(!this.drive||this.ride)this.protection.stop(now)
+    else this.protection.update(now,Math.hypot(this.speed,this.side),input,this.occupied)
+  }
   borrowed?:StreetCar
   override get bulk(){return this.borrowed?.bus&&bulkOf(this.borrowed.bus.service!)}
   // The vehicle as a row of discs along its axis.

@@ -65,7 +65,8 @@ function fleet(scene:T.Object3D,bus:boolean,map:T.Texture|null){
 export function openingTraffic(scene:T.Object3D,world:World,p:Player,previous?:Traffic){
   const traffic=new Traffic(world)
   if(!previous||!traffic.resume(p,previous.cars))traffic.reset(p)
-  p.obstacle=(x,z,r)=>traffic.obstacle(x,z,r,undefined,p.y)
+  p.trafficAt=(x,z,r)=>traffic.obstacle(x,z,r,undefined,p.y)
+  p.obstacle=(x,z,r,moving)=>!(moving&&p.ghost)&&p.trafficAt(x,z,r)
   const walkers=openingWalkers(scene,world),map=openingFleetMap()
   const cars=fleet(scene,false,map),buses=fleet(scene,true,map)
   const paints=[0xeae6de,0x527087,0xefece6,0x7b2525,0xb4b5b7,0x263141,0x484846,0xc3b77e]
