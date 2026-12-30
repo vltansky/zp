@@ -40,7 +40,7 @@ export const payOf=(m:Pick<Mission,'pay'>,stars:number)=>stars?Math.round(m.pay*
 
 // Tasks taken out of the game. Old records still hold their stars, so an id
 // is never given to another task.
-const cut=new Set(['yard-2','kiosk-3','round-1','port-2'])
+const cut=new Set(['yard-2','kiosk-3','round-1','port-2','race-1'])
 // Every kind of task opens by itself, one level after another: port-3 waits
 // for port-1 and for nothing else.
 export const before=(id:string)=>{

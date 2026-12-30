@@ -14,7 +14,7 @@ test('countdown, ordered gates, timeout and rivals finishing ahead',()=>{
   assert.equal(r.passed,0)
   r.frame(.1,r.gates[1].x,r.gates[1].z)
   assert.equal(r.passed,0)
-  while(r.elapsed<65)r.frame(.1,0,0)
+  while(r.elapsed<170)r.frame(.1,0,0)
   for(const gate of r.gates)r.frame(.1,gate.x,gate.z)
   assert.equal(r.place,4)
   assert.equal(r.result().met[0],false)
@@ -28,11 +28,12 @@ test('cup records retain the fastest finish and stay separate from the story',()
   const data=new Map<string,string>()
   const storage=()=>({getItem:(key:string)=>data.get(key)??null,setItem:(k:string,v:string)=>data.set(k,v)})
   const book=new Progress(races,storage,'cup')
-  assert.ok(!book.unlocked('race-2'))
+  // The sprint that used to open the cup is gone, so its first race is open at once.
+  assert.ok(book.unlocked('race-2')&&!book.unlocked('race-3'))
   for(const seconds of [48,35,41,undefined])book.record(races[0],{seconds,met:[!!seconds,false,false],rows:[]})
   const loaded=new Progress(races,storage,'cup')
-  assert.equal(loaded.best('race-1').seconds,35)
-  assert.ok(loaded.unlocked('race-2'))
+  assert.equal(loaded.best('race-2').seconds,35)
+  assert.ok(loaded.unlocked('race-3'))
   assert.equal(data.size,1)
   const tank=new NitroTank()
   tank.limited=true
@@ -41,7 +42,7 @@ test('cup records retain the fastest finish and stay separate from the story',()
   assert.equal(tank.step(.1,true,true),false)
 })
 
-test('the real car can follow all three courses on the mapped roads',()=>{
+test('the real car can follow both courses on the mapped roads',()=>{
   const world=packedWorld.world
   for(const {level} of races){
     const race=new Race(level),p=new Player(world),dt=1/60,g=race.gate
@@ -50,7 +51,7 @@ test('the real car can follow all three courses on the mapped roads',()=>{
     assert.ok(p.free(g.a,g.b,true,g.yaw))
     Object.assign(p,{x:g.a,z:g.b,yaw:g.yaw,drive:true})
     p.sport=true;p.tank.limited=true
-    const pilot=roadPilot(world,laps===1?path:[...path,...path.slice(1)],6,level?30:44)
+    const pilot=roadPilot(world,[...path,...path.slice(1)],6,30)
     race.elapsed=0
     while(race.gate&&race.elapsed<race.limit){
       const {f,s}=pilot(p,dt),before=race.passed

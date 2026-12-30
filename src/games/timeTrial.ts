@@ -1,7 +1,7 @@
 import {tr} from '../i18n.ts'
 import {courses,gates} from './race.ts'
 
-export const loop=gates({...courses[1],laps:1})
+export const loop=gates({...courses[0],laps:1})
 const length=loop.at(-1)!.distance
 const key='zp-myru-lap-v1'
 export type Sample={t:number;d:number;x:number;z:number;yaw:number}

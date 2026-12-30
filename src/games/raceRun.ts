@@ -152,5 +152,5 @@ function create(stage:Stage,level:number):Run{
 }
 
 export const game:Game={create,
-  goals:l=>[l===2?tr('Виграти фінал'):tr('Фінішувати в першій трійці'),l===2?tr('Перемогти за ')+time(courses[l].gold+20):tr('Посісти перше місце'),tr('Час до ')+time(courses[l].gold)],
+  goals:l=>[l===courses.length-1?tr('Виграти фінал'):tr('Фінішувати в першій трійці'),l===courses.length-1?tr('Перемогти за ')+time(courses[l].gold+20):tr('Посісти перше місце'),tr('Час до ')+time(courses[l].gold)],
   help:touch=>(touch?tr('Джойстик і кнопка нітро.'):tr('WASD або стрілки · Shift для нітро · пробіл для ручника.'))+tr(' Проїжджайте ворота по черзі. Ворота дають 22 % нітро. У повороті ')+(touch?tr('торкніться «Гальмо» й вирівняйте джойстик'):tr('торкніться ручника, тримайте газ і вирівняйте авто'))+tr('. За дрифт ще 15 %.')}

@@ -9,7 +9,7 @@ import {Lap,Records,grid,loop,sampleAt} from './timeTrial.ts'
 import type {Game,Mission,Run,Stage} from './types.ts'
 
 const records=new Records()
-export const trial:Mission={id:'myru-trial',kind:'race',level:1,title:tr('Коло на час'),place:tr('Квартал Миру'),who:'',intro:[],win:'',lose:'',pay:0}
+export const trial:Mission={id:'myru-trial',kind:'race',level:0,title:tr('Коло на час'),place:tr('Квартал Миру'),who:'',intro:[],win:'',lose:'',pay:0}
 const difference=(n:number)=>(n<-.005?'−':'+')+Math.abs(n).toFixed(2)+tr(' с')
 
 function create(stage:Stage):Run{

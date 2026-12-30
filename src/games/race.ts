@@ -6,20 +6,17 @@ import type {Mission,Result} from './types.ts'
 // Carriageway centrelines from city.json. Start each loop midway along
 // Sobornyi so there is room to line up and brake before the first turn.
 export const races:readonly Mission[]=[
-  {id:'race-1',kind:'race',level:0,title:tr('Спринт на Соборному'),who:tr('Оленка'),place:tr('Спринт · 1,3 км'),pay:200,
-    intro:[tr('Три суперники залишили свої тіні на трасі. Їдь крізь них сміливо. Пройди всі ворота й випереди хоча б одну тінь.')],
-    win:tr('Перший подіум! Тепер спробуй утримати темп у поворотах.'),lose:tr('Додай нітро на прямій. Кожні ворота поповнюють запас.')},
-  {id:'race-2',kind:'race',level:1,title:tr('Квартал Миру'),who:tr('Оленка'),place:tr('Кільце · 2 × 790 м'),pay:350,
-    intro:[tr('Два кола вулицями Гончаренка, Жаботинського й Миру. Гальмуй перед поворотом, а нітро бережи для виходу.')],
+  {id:'race-2',kind:'race',level:0,title:tr('Квартал Миру'),who:tr('Оленка'),place:tr('Кільце · 2 × 790 м'),pay:350,
+    intro:[tr('Три суперники залишили свої тіні на трасі. Їдь крізь них сміливо й випереди хоча б одну.'),
+      tr('Два кола вулицями Гончаренка, Жаботинського й Миру. Гальмуй перед поворотом, а нітро бережи для виходу.')],
     win:tr('Є подіум! Лишився фінал під дощем.'),lose:tr('Пригальмуй ще до воріт зі стрілкою. Друге коло вже знайоме.')},
-  {id:'race-3',kind:'race',level:2,title:tr('Вечірній фінал'),who:tr('Оленка'),place:tr('Дощ · 2 × 2,06 км'),pay:500,
+  {id:'race-3',kind:'race',level:1,title:tr('Вечірній фінал'),who:tr('Оленка'),place:tr('Дощ · 2 × 2,06 км'),pay:500,
     intro:[tr('Останні два кола вулицею Незалежної України. Мокрий асфальт пробачає менше. Щоб здобути кубок, фінішуй першим.')],
     win:tr('Кубок Запоріжжя твій!'),lose:tr('На мокрій дорозі вмикай нітро, коли вирівняєш кермо.')}
 ]
 interface Course{path:Point[];laps:number;pace:number;gold:number;hour:number;weather:string}
 const avenue:Point=[457,-178]
 export const courses:Course[]=[
-  {path:[[510,-116],[730,61],[995,272],[1344,557],[1519,698]],laps:1,pace:34,gold:38,hour:14,weather:'Clear'},
   {path:[block,[995,272],[826,474],[724,391],[888,187],block],laps:2,pace:17,gold:92,hour:18,weather:'Clear'},
   {path:[avenue,[103,-467],[169,-548],[224,-557],[384,-566],[599,-388],[899,-145],[737,52],avenue],laps:2,pace:18.5,gold:204,hour:20,weather:'Rain'}
 ]

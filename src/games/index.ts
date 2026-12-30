@@ -23,7 +23,7 @@ const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts'),
   shift:()=>import('./shiftRun.ts')
 }
-const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Три траси, три суперники. Фінішуйте на подіумі, щоб відкрити наступний заїзд.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
+const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Дві траси, три суперники. Фінішуйте на подіумі, щоб відкрити фінал.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
 const stars=(n:number)=>'<span class="stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
 
 function outline(level:number){
