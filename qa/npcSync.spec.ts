@@ -249,3 +249,50 @@ test('followers see who sits down, holds a phone or an umbrella',()=>{
   assert.equal(phone.doing,'phone');assert.ok(phone.raise!>.9)
   assert.equal(photo.doing,'photo');assert.equal(wet.cover,1);assert.ok(!wet.doing)
 })
+
+test('joining and changing hosts preserve the visible approach until it leaves the camera',async()=>{
+  const {world:w}=(await import('./surveyWorld.ts')).surveyWorld
+  const {PerspectiveCamera}=await import('three')
+  const p={x:69.03,z:-478.04,yaw:0,drive:true}
+  const camera=new PerspectiveCamera(65,1.5,.1,500)
+  camera.position.set(p.x,w.height(p.x,p.z)+2,p.z)
+  const look=(sign:number)=>{
+    camera.lookAt(p.x+sign*30,camera.position.y,p.z+sign*30)
+    camera.updateMatrixWorld()
+  }
+  look(-1)
+  const traffic=new Traffic(w),foot=crowd(),sync=npcSync(w,traffic,foot)
+  traffic.reset(p)
+  const [local,match,fresh]=traffic.cars.filter(c=>!c.service&&c.x<p.x&&c.z<p.z&&Math.hypot(p.x-c.x,p.z-c.z)<65)
+  const behind=traffic.cars.find(c=>!c.service&&c.x>p.x+15&&c.z>p.z+15)!
+  traffic.cars=[local,match]
+  const packet=snapshot(sim([{...match,x:match.x+2},fresh,behind]),foot,0,1)
+  const metres=local.metres
+  sync.receive('7',packet,0);sync.follow('7',p,camera);sync.frame(.016,16)
+  assert.ok(traffic.cars.includes(local)&&local.metres>metres)
+  const blended=traffic.cars.find(c=>c.seed===match.seed)!
+  assert.equal(blended.x,match.x)
+  assert.ok(traffic.cars.some(c=>c.seed===behind.seed))
+  assert.ok(traffic.obstacle(local.x,local.z,.1))
+  assert.ok(!traffic.cars.some(c=>c.seed===fresh.seed))
+  assert.ok(!traffic.obstacle(fresh.x,fresh.z,.1))
+  sync.receive('7',{...packet,seq:2},200);sync.frame(.016,216)
+  assert.ok(blended.x>match.x&&blended.x<match.x+2)
+  assert.ok(!traffic.cars.some(c=>c.seed===fresh.seed))
+  sync.receive('7',{...packet,seq:3,cars:packet.cars.filter(r=>r[0]!==fresh.seed)},217)
+  sync.receive('7',{...packet,seq:4},218);sync.frame(.001,219)
+  assert.ok(!traffic.cars.some(c=>c.seed===fresh.seed))
+  // The next host has neither of the visible cars. One needs a lane
+  // recovered from its mirrored pose, the other is still driving locally.
+  sync.receive('2',snapshot(sim([fresh,behind]),foot,0,1),220)
+  sync.follow('2',p,camera);sync.frame(.016,236)
+  assert.ok(traffic.cars.some(c=>c.seed===match.seed&&c.lane))
+  const retained=traffic.cars.find(c=>c.seed===local.seed)!
+  assert.ok(retained)
+  sync.drop(retained);sync.frame(.016,252)
+  assert.ok(!traffic.cars.some(c=>c.seed===local.seed))
+  look(1);sync.frame(.016,268)
+  assert.deepEqual(traffic.cars.map(c=>c.seed),[fresh.seed,behind.seed])
+  assert.ok(traffic.obstacle(fresh.x,fresh.z,.1))
+  assert.ok(!traffic.obstacle(local.x,local.z,.1))
+})

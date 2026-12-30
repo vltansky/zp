@@ -1,3 +1,5 @@
+import {Frustum,Matrix4,Sphere,type PerspectiveCamera} from 'three'
+import {device} from './deviceProfile.ts'
 import {periodVehicle} from './periodFleet.ts'
 import {busLine,type Service} from './busNetwork.ts'
 import type {Npc} from './cityWire.ts'
@@ -90,8 +92,31 @@ function keyed(rows:number[][]){
   })
 }
 
+type Observer=Parameters<Traffic['frame']>[0]
+type CarTrack=Track<Motorist>&{pending?:boolean}
+
+// The old and new simulations can have entirely different cars. Keep the
+// close collision envelope even behind the camera, and the visible approach
+// out to the radius where a new host can take over.
+function handoff(world:World,player:Observer,camera:PerspectiveCamera){
+  const view=new Frustum(),matrix=new Matrix4(),bounds=new Sphere()
+  function visible(c:Motorist){
+    const d=(c.x-player.x)**2+(c.z-player.z)**2
+    if(d<12**2)return true
+    if(d>150**2)return false
+    bounds.radius=c.service?7:3
+    const y=c.lane&&!c.lane.road.bridge?world.height(c.x,c.z):world.ground(c.x,c.z,undefined,true)
+    bounds.center.set(c.x,y+1,c.z)
+    return view.intersectsSphere(bounds)
+  }
+  return {player,visible,update:()=>view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}
+}
+
 export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
-  const cars=new Map<string,Track<Motorist>>()
+  const cars=new Map<string,CarTrack>()
+  let transition:ReturnType<typeof handoff>|undefined
+  let outgoing:Motorist[]=[]
+  let joining=false
   const people=new Map<string,Track<Person>&{motion:Motion}>()
   const latest=new Map<string,{packet:Npc,at:number}>()
   // People with tasks never move, so every player keeps their own. The host may
@@ -111,7 +136,9 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       if(!t){
         const item:Motorist={lane:noLane,exit:noLane,at:0,seed,x,z,u:Math.cos(yaw),v:Math.sin(yaw),speed:0,cruise:1,
           paint:0,shape:0,metres:0,braking:false}
-        t={item,sample}
+        // A crowded host can rotate a car out of the 64 wire slots and
+        // send it again during the handoff. Recheck its arrival too.
+        t={item,sample,pending:!!transition}
         cars.set(key,t)
       }
       // Older hosts can repeat a frozen position with the last driving speed.
@@ -151,7 +178,67 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     }
     for(const key of people.keys())if(!personKeys.has(key))people.delete(key)
   }
+  function join({visible,player}:ReturnType<typeof handoff>){
+    outgoing=traffic.cars.filter(visible)
+    for(const t of cars.values()){
+      const c=t.item
+      // Seeds can repeat and wrap on the wire. Only interpolate a close
+      // match travelling the same way, never across a junction.
+      const i=outgoing.findIndex(o=>(o.seed>>>0)===c.seed&&!!o.service===!!c.service&&
+        o.u*c.u+o.v*c.v>.9&&Math.hypot(o.x-c.x,o.z-c.z)<4)
+      if(i<0)continue
+      t.pending=false
+      const [o]=outgoing.splice(i,1)
+      c.x=o.x;c.z=o.z;c.u=o.u;c.v=o.v;c.metres=o.metres
+    }
+    // A previous host sent only poses. Recover routes for those cars too.
+    if(outgoing.some(c=>!c.lane))outgoing=traffic.resume(player,outgoing)?traffic.cars:[]
+    // No local passengers are simulated while following. Do not offer
+    // boarding or wait for an interrupted boarding animation to finish.
+    for(const c of outgoing)if(c.service)c.service={...c.service,outOfService:true,atStop:undefined,entering:undefined,door:0}
+    joining=false
+  }
+  function fleet(dt:number){
+    if(transition){
+      transition.update()
+      if(joining)join(transition)
+      if(outgoing.length){
+        // Continue driving the old cars through turns and signals. The
+        // normal replenishment ring lies entirely outside the protected view.
+        traffic.cars=outgoing
+        // The retained drivers still brake for vehicles already under
+        // remote control, just as they do for other players.
+        const guests=traffic.guests,obstacles=guests.slice()
+        for(const {item:c,pending,taken} of cars.values())if(!pending&&!taken&&transition.visible(c))
+          obstacles.push({x:c.x,y:0,z:c.z,yaw:Math.atan2(c.u,-c.v),drive:true})
+        traffic.guests=obstacles
+        const steps=Math.ceil(dt/.04)
+        try{
+          for(let i=0;i<steps;i++)traffic.frame(transition.player,dt/steps)
+        }finally{traffic.guests=guests}
+        outgoing=traffic.cars.filter(transition.visible)
+      }
+    }
+    // Rendering and the collision grid always consume the same fleet.
+    const shown=outgoing.slice()
+    let pending=false
+    for(const t of cars.values()){
+      if(t.taken)continue
+      if(t.pending&&(transition?.visible(t.item)||outgoing.some(o=>(o.seed>>>0)===t.item.seed))){pending=true;continue}
+      t.pending=false
+      shown.push(t.item)
+    }
+    if(!pending&&!outgoing.length)transition=undefined
+    const limit=Math.max(64,device.cars)
+    if(shown.length>limit&&transition){
+      const p=transition.player
+      shown.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))
+      shown.length=limit
+    }
+    traffic.cars=shown
+  }
   function clear(){
+    transition=undefined;outgoing=[];joining=false
     cars.clear();people.clear()
     seq=0
   }
@@ -169,13 +256,17 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     },
     // Consume once, before the local simulation starts or a jump discards it.
     takeReleased(){const last=released;released=undefined;return last},
-    follow(name:string|undefined){
+    follow(name:string|undefined,player?:Observer,camera?:PerspectiveCamera){
       if(solo)name=undefined
       if(name===host)return
       released=name===undefined&&!solo?traffic.cars:undefined
       host=name
       clear()
       if(name===undefined){traffic.cars=[];foot.people=[];return}
+      if(player&&camera&&traffic.cars.length){
+        transition=handoff(world,player,camera)
+        joining=true
+      }
       const last=latest.get(name)
       if(last)apply(last.packet,last.at)
     },
@@ -187,7 +278,10 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     },
     // The player here drives this one now. Its host knows nothing of that and
     // keeps moving its own, so only this mirror leaves it out.
-    drop(c:Motorist){for(const t of cars.values())if(t.item===c)t.taken=true},
+    drop(c:Motorist){
+      outgoing=outgoing.filter(o=>o!==c)
+      for(const t of cars.values())if(t.item===c)t.taken=true
+    },
     guests(list:readonly Guest[]){
       traffic.guests=list
       foot.guests=list
@@ -224,9 +318,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
         // A local bump plays out here; the host never hears about it.
         if(w.reaction&&(w.reaction.age+=dt)>=w.reaction.duration)w.reaction=undefined
       }
-      // Fresh arrays let the obstacle grid see moved mirrors.
-      traffic.cars=[]
-      for(const t of cars.values())if(!t.taken)traffic.cars.push(t.item)
+      fleet(dt)
       hosts??=allGiverPosts().map(post=>standing(world,post))
       const seen=new Set<number>()
       foot.people=[...people.values()].map(t=>{seen.add(t.item.seed);return t.item})

@@ -143,7 +143,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       else telemetry?.lag.leave()
       if(leader&&!document.hidden)telemetry?.lag.sample(leader,hosts.get(leader)!)
     }
-    crowd.follow(leader)
+    crowd.follow(leader,p,args[1])
     hosting=!leader&&ui.traffic&&!p.craft?.flying&&[...bodies.keys()].some(name=>before(self,name)&&reach(name,hosting))
   }
   function settled(){
