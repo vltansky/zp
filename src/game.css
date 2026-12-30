@@ -824,7 +824,8 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 .touchUi #pane-settings small{line-height:1.9}
 /* The windows it opens: the map, the address search and the request form. */
 .touchUi :is(#list,#searchList,#changeRequest form){overscroll-behavior:contain;touch-action:pan-y}
-.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.voice button,.send,.retry)){min-height:44px}
+.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.voice button,.chips button,.send,.retry)){min-height:44px}
+.touchUi #changeRequest .chip .x{width:44px;flex:none}
 .touchUi :is(#places,#search,#changeRequest) .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
 .touchUi #searchBar{padding:8px 8px 8px 16px}
 .touchUi :is(#searchBar kbd,#searchHint span:first-child){display:none}
