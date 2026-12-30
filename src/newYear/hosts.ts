@@ -161,12 +161,12 @@ function coat(old:boolean){
   }
   lapel.computeVertexNormals()
   k.put(lapel,fur,0,0,0)
-  k.rod(.088,.11,.092,velvet,0,1.49,.024)
+  k.rod(.072,.108,.092,velvet,0,1.471,.024)
   const scarf=old?0x4f1019:0x4988bc
   // Crossed folds of knitted fabric under the chin.
   for(const side of [-1,1]){
     const fold=new T.TorusGeometry(.102,.031,10,36).scale(1.03,1,1.32)
-    k.put(fold,scarf,0,1.479+.023*side,.031,0,1.48,.245*side)
+    k.put(fold,scarf,0,(old?1.458:1.471)+.023*side,old?.003:.031,0,1.48,.245*side)
   }
   const brim=old?1.716:1.702
   robe(k,[[brim,.115,.127],[brim+.054,.113,.12],[brim+.098,.096,.101],
@@ -177,9 +177,9 @@ function coat(old:boolean){
   k.ball(.035,fur,-.019,brim+.133,.032)
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4
-    k.rod(.002,.003,.024,trim,.012*Math.sin(a),brim+.078+.012*Math.cos(a),.161-.006*Math.cos(a),0,-.47,-a,6)
+    k.rod(.002,.003,.024,trim,.012*Math.sin(a),brim+.078+.012*Math.cos(a),.156-.005*Math.cos(a),0,-.42,-a,6)
   }
-  k.ball(.007,trim,0,brim+.078,.162)
+  k.ball(.007,trim,0,brim+.078,.156)
   if(old){
     k.rod(.013,.016,2.04,0x80501e,.43,1.025,.32)
     for(const y of [.06,1.125,1.32,2.01])k.rod(.023,.022,.035,trim,.43,y,.32)
@@ -202,11 +202,50 @@ function coat(old:boolean){
 export function hostsAt(g:T.Group,h:number){
   const group=new T.Group()
   const map=sharedTexture(portraits,true,'#d6a48a',device.textureSize)
-  const skin=ownSnow(new T.MeshStandardMaterial({map,roughness:.86}))
+  const skin=ownSnow(new T.MeshStandardMaterial({map,vertexColors:true,roughness:.86}))
   const fibres=ownSnow(new T.MeshStandardMaterial({
     map:sharedTexture(hairSheet,true,'#e6d5be',device.textureSize),roughness:.94,
     vertexColors:true,side:T.DoubleSide,alphaTest:.35,alphaToCoverage:true
   }))
+  // Carry the same fibres onto the cheek. Feather only beyond the
+  // moustache and below the lip, leaving the expression untouched.
+  skin.customProgramCacheKey=()=>'holiday-sideburns'
+  skin.onBeforeCompile=shader=>{
+    shader.uniforms.hairMap={value:fibres.map}
+    shader.vertexShader='varying vec3 face;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nface=position;')
+    shader.fragmentShader='uniform sampler2D hairMap;varying vec3 face;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(vMapUv.x<.5 && face.z>.04){
+        float x=abs(face.x);
+        float h=1.658-face.y;
+        vec2 p=vec2(.268+face.x*2.35,.78-1.93*(h+.06));
+        vec3 hair=texture2D(hairMap,p).rgb;
+        float line=h+.55*x+max(0.,x-.047)*.62;
+        float mask=max(smoothstep(.089,.111,line),smoothstep(.066,.079,x));
+        diffuseColor.rgb=mix(diffuseColor.rgb,hair,mask*.73);
+      }`)
+  }
+  // Feather the beard into the stubble on the original cheek and chin.
+  // Only the left panel of the hair atlas belongs to the beard.
+  fibres.customProgramCacheKey=()=>'holiday-beard-roots'
+  fibres.onBeforeCompile=shader=>{
+    shader.uniforms.portraits={value:map}
+    shader.vertexShader='varying vec3 rootPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nrootPos=position;')
+    shader.fragmentShader='uniform sampler2D portraits;varying vec3 rootPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(vMapUv.x<.534 && rootPos.z>.052 && rootPos.y>1.539){
+        float h=1.658-rootPos.y;
+        float x=abs(rootPos.x);
+        float edge=smoothstep(.064,.119,h+x*.29);
+        edge=max(edge,smoothstep(.061,.081,x));
+        edge=max(edge,1.-smoothstep(.052,.105,rootPos.z));
+        vec2 p=vec2((466.+4000.*rootPos.x)/1774.,1.-(336.+4000.*h)/887.);
+        vec3 stubble=texture2D(portraits,clamp(p,vec2(.057,.015),vec2(.461,.985))).rgb;
+        diffuseColor.rgb=mix(stubble,diffuseColor.rgb,edge);
+      }`)
+  }
   for(const old of [true,false]){
     const dressed=coat(old)
     const head=new T.Mesh(portrait(old),skin)

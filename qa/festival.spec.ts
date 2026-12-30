@@ -64,7 +64,17 @@ test('a nearby peer receives the sparkler, snowball and empty hand in order',asy
 test('each sculpted face samples its own half of the portrait sheet',async()=>{
   const {portrait}=await import('../src/newYear/hostFaces.ts')
   for(const old of [true,false]){
-    const {position,normal,uv}=portrait(old).attributes
+    const head=portrait(old)
+    const {position,normal,uv,color}=head.attributes
+    assert.equal(color.count,position.count)
+    head.computeBoundingBox()
+    assert.ok(head.boundingBox!.min.y<1.48,'neck must extend inside the scarf')
+    // A triangle spanning both temples paints a strip of face behind the ear.
+    const index=head.index!
+    for(let i=0;i<index.count;i+=3){
+      const u=[0,1,2].map(j=>uv.getX(index.getX(i+j)))
+      assert.ok(Math.max(...u)-Math.min(...u)<.12)
+    }
     let nose=0
     for(let i=0;i<uv.count;i++){
       assert.ok(uv.getX(i)>(old?0:.5)&&uv.getX(i)<(old?.5:1))
