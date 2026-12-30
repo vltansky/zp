@@ -1,6 +1,8 @@
 # Публикация на vltansky.com
 
-Push в `main` запускает [сборку сайта](https://github.com/vltansky/vltansky.com/actions/workflows/deploy-wix.yml). Сайт берёт последний `main` игры и публикует веб-версию в `/zp/`. Тесты, типы и `guard` на этом пути не запускаются, выполните [проверки](checks.md) до отправки. Публикацию остановят только ошибка журнала изменений или сборки. Ручной запуск [site.yml](https://github.com/vltansky/zp/actions/workflows/site.yml) только проверяет сборку. Успех запроса подтверждает запуск, итог публикации смотрите в репозитории сайта.
+Если push в `main` меняет только документацию, GitHub пропускает весь процесс [site.yml](../.github/workflows/site.yml). Сюда входят `docs/`, `adr/`, Markdown в корне, в `skills/` и `.vs/`, файлы `README.md` и `data/SOURCES.md`. Для такого SHA запуск в GitHub Actions не появится. Фильтр действует только на push.
+
+Любой файл вне этого списка, включая запись в `changes/` или лицензию `src/meshopt/LICENSE.md`, запускает [сборку сайта](https://github.com/vltansky/vltansky.com/actions/workflows/deploy-wix.yml). Сайт берёт последний `main` игры и публикует веб-версию в `/zp/`. Тесты, типы и `guard` на этом пути не запускаются, выполните [проверки](checks.md) до отправки. Публикацию остановят только ошибка журнала изменений или сборки. Ручной запуск [site.yml](https://github.com/vltansky/zp/actions/workflows/site.yml) только проверяет сборку. Успех запроса подтверждает запуск, итог публикации смотрите в репозитории сайта.
 
 Для запуска нужен секрет `SITE_ACTIONS_TOKEN` с правом Actions write только для `vltansky/vltansky.com`. Для локальной проверки установите зависимости в обоих соседних репозиториях и создайте в корне сайта ссылку `ln -s ../../zp apps/zp`, если её ещё нет.
 
