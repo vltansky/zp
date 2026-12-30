@@ -1,3 +1,4 @@
+import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import {MeshBasicMaterial} from 'three'
 import {distance} from '../geography.ts'
@@ -19,14 +20,14 @@ import type {Game,Run,Stage,Result} from './types.ts'
 
 const key='zp-turbo-taxi-best'
 export function best(){
-  try{return Math.max(0,Number(localStorage.getItem(key))||0)}catch{return 0}
+  try{return Math.max(0,Number(playerStore.getItem(key))||0)}catch{return 0}
 }
 const cash=(n:number)=>n+tr(' грн')
 function results(t:Turbo):Result{
   const record=best()
   const rows:Result['rows']=[[tr('Ранг'),t.rank],[tr('Поїздки'),String(t.trips)],[tr('Тарифи'),cash(t.fares)],[t.longest?tr('Трюки · макс. ×')+t.longest:tr('Трюки'),cash(t.bonuses)],[tr('Усього'),cash(t.total)]]
   try{
-    if(t.total>record)localStorage.setItem(key,String(t.total))
+    if(t.total>record)playerStore.setItem(key,String(t.total))
     rows.push([t.total>record?tr('Новий рекорд'):tr('Рекорд'),cash(Math.max(record,t.total))])
   }catch{/* Storage unavailable. */}
   return {met:[t.trips>0,t.longest>1,t.total>record],rows}

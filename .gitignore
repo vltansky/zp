@@ -17,3 +17,7 @@ dist/
 # Also ignore links to shared read-only inputs in isolated worktrees.
 /references
 /node_modules
+
+# Local Wix Headless test settings and server-only API key.
+/.env.local
+/.env.*.local

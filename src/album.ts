@@ -1,3 +1,4 @@
+import {playerStore} from './playerSave.ts'
 import {tr} from './i18n.ts'
 import {yardGames} from './yardGames.ts'
 import {nearest,key,size,type World} from './geography.ts'
@@ -74,13 +75,13 @@ export function framed(w:World,c:Lens,skip:(id:string)=>boolean=()=>false):Find|
 const store='zp-album'
 export function found():string[]{
   try{
-    const list:unknown=JSON.parse(localStorage.getItem(store)??'[]')
+    const list:unknown=JSON.parse(playerStore.getItem(store)??'[]')
     return Array.isArray(list)?album.filter(f=>list.includes(f.id)).map(f=>f.id):[]
   }catch{return kept}// Blocked storage: the album lasts until the page closes.
 }
 let kept:string[]=[]
 export function keep(id:string){
   kept=[...new Set([...found(),id])]
-  try{localStorage.setItem(store,JSON.stringify(kept))}catch{/* See found. */}
+  try{playerStore.setItem(store,JSON.stringify(kept))}catch{/* See found. */}
   return kept.length
 }

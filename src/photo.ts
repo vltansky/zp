@@ -230,7 +230,7 @@ export class Photo {
     canvas.toBlob(async blob=>{
       try{
         if(!blob)throw new Error('Photo capture returned no pixels')
-        const {savePhoto}=await import('./photoGallery.ts')
+        const {savePhoto}=await import('./photoStore.ts')
         await savePhoto({id,date,time,weather,winter,blob})
         telemetry?.used('photo','saved')
         this.ui.toast(tr('Фото збережено в альбомі'))

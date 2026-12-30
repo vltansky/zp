@@ -1,3 +1,5 @@
+import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
+import {accountsEnabled,chosenCarKey,playerStore,saveScope} from './playerSave.ts'
 import {english,placeName,switchLanguage,tr,type Language} from './i18n.ts'
 import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
@@ -312,7 +314,7 @@ export class Controls{
     <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
     <button id="quickTransport" aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
-    <div class="extras"><button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
+    <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
     <footer class="links">${links.map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</footer></nav>
     <div class="panes">
@@ -875,11 +877,25 @@ export class Controls{
     }
     const model=el<HTMLSelectElement>('model')
     for(const name of models)model.add(new Option(carLabel(name)))
+    if(accountsEnabled){
+      try{
+        const preferred=saveScope?models.findIndex(name=>name===playerStore.getItem(chosenCarKey)):-1
+        if(preferred>=0)selectCar(player,preferred)
+      }catch{/* The game can still run when storage is unavailable. */}
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}))
+      el('accountMenu').onclick=()=>openPlayerAccount('menu')
+    }
+    const rememberCar=()=>{
+      if(!saveScope)return
+      try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
+    }
+
     model.selectedIndex=carIndex(player)
     model.onchange=()=>{
       if(player.ride)model.selectedIndex=carIndex(player)
       else {
         selectCar(player,model.selectedIndex)
+        rememberCar()
         telemetry?.used('model','car-'+model.selectedIndex)
       }
     }
@@ -939,6 +955,7 @@ export class Controls{
       if(player.drive){
         selectCar(player,t.model!)
         model.selectedIndex=t.model!
+        rememberCar()
         telemetry?.used('chooser','car-'+model.selectedIndex)
         this.toast(t.name)
       }
@@ -1296,6 +1313,7 @@ export class Controls{
     },{passive:false})
     window.addEventListener('keydown',e=>{
       if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
+      if(accountsEnabled&&document.querySelector('#playerAccount[open]'))return
       if(intro.dialog.open){
         if(settings.open&&e.code==='Escape'){e.preventDefault();resume(false)}
         return
@@ -1482,7 +1500,7 @@ export class Controls{
           if(nav==='back'||nav==='pause')chat.click()
         }else if(!chooser.hidden){
           chooserInput(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
-        }else if(top?.id==='photoGallery'){
+        }else if(top?.id==='photoGallery'||top?.id==='playerAccount'){
           if(nav==='back'||nav==='pause')top.close()
           else if(nav!=='map'&&nav!=='chooser'&&nav!=='request')padMenu(top,nav)
         }else if(this.photo.active){

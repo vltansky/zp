@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@wix/sdk':
+        specifier: 1.21.20
+        version: 1.21.20
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -38,6 +41,10 @@ importers:
         version: 8.4.4(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
 packages:
+
+  '@babel/runtime@7.29.20':
+    resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
+    engines: {node: '>=6.9.0'}
 
   '@dgreenheck/ez-tree@1.1.0':
     resolution: {integrity: sha512-6pvS6hD6B6h00dm0SnkgYeT4ABU5Y1Z9M44p1tXiV5C0eKrQy2sKECXshoaUv0qAOqYVL68w/PwadUxDFDiHUg==}
@@ -819,6 +826,54 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@wix/auto_sdk_identity_authentication@1.0.91':
+    resolution: {integrity: sha512-lUO2+SsCRHyHfZ1hKGMm1Q6SWEvyjj9+LBHr03THtFAMSkQcX7zgLxQBZ4S+F7LxQdQ8wRvdFKZasi5E+WxTvA==}
+
+  '@wix/auto_sdk_identity_connection@1.0.11':
+    resolution: {integrity: sha512-XortWA9xXHKB5LfTRswgcuMGhA4MKtp9AKKZmUZWNkVpj7vWUgLVhQf1xWRO3BpPhoLvfbnqRVDsPGVP2vzm6g==}
+
+  '@wix/auto_sdk_identity_oauth@1.0.75':
+    resolution: {integrity: sha512-m4KXwM0qlfducQpziIhsX06lmYESmLFyaJ1w7sVgUPvlb7Zf/pJQDExtM6Ss6ZrwfSkb3rc5Dv5dMFWK4Uee3g==}
+
+  '@wix/auto_sdk_identity_recovery@1.0.68':
+    resolution: {integrity: sha512-xUjxYPThNWosdxR1Q/5xSHwBGFGhNx0yX7DxUSGFYdeN4q85QIPAaSpVF9kj6O7v8mR/pZTTMxh75cSUhAACtA==}
+
+  '@wix/auto_sdk_identity_sign-on-policy@1.0.15':
+    resolution: {integrity: sha512-390kUt7K7oR/YUoH2CjzRY5QbIa46yreu99FTVHCv91faOqS9k5mHdHz7dp3bIGq4FhigT1T5zjQUaY9rY9B7Q==}
+
+  '@wix/auto_sdk_identity_verification@1.0.67':
+    resolution: {integrity: sha512-ul6TMlYamq8EQd2Gj7Z8UkeWQeEfapr2Q6MxtilSrP6+vd9Z8M0N57du0Wp5mEdYA6zTOejPxWrXQOgwX5py1A==}
+
+  '@wix/auto_sdk_redirects_redirects@1.0.67':
+    resolution: {integrity: sha512-hzYtRQpEaX5nXnNCOHOCmP8IzwRji1+wUpVHWFvWjJCyVKpxEtgsWyrxi6N5L4QnSh60WCBGLUZh+inodC+B5w==}
+
+  '@wix/error-handler-types@1.20.0':
+    resolution: {integrity: sha512-tMi5BucbWs6CnwIoMaPteWu4J6TeI6O2TsYx5hznKERz509We3ZKi+liJLp+oe2Kd/IUxZr3BAh1Zr+bcbKMVA==}
+
+  '@wix/identity@1.0.289':
+    resolution: {integrity: sha512-9QxQN88dO+dYmQmDGwHpbykbKvBfAoNq1sW90TnEoCFDsGJbCcZEdwpuklGjPGeGGAsbAc1XHfmt19S+XA6VQw==}
+
+  '@wix/image-kit@1.132.0':
+    resolution: {integrity: sha512-orrPbnaPImBl0LnHIg+c4dA9Q83NsxBnp2YHgzd/yuXAjXbj+iPzX5Q9Npsfhf9uHO0k8kacmLmtTA3r4OrhOw==}
+
+  '@wix/monitoring-types@1.1.0':
+    resolution: {integrity: sha512-BkGRTEDyPtvn/+TByciSUZEIwfgpxsXYcZJn26CIzwPqiehgk+akFROHArI8aAMzbAqs/+2OKerEm7U8ZDT7hQ==}
+
+  '@wix/redirects@1.0.139':
+    resolution: {integrity: sha512-pjKRg5+hHZi+b4d/vX7UjffqGyuAFlpMDOBzlarclVM+zuZ2yRlXjk68wl4KVChHyDJZ99nAFjgvAEHmplufJg==}
+
+  '@wix/sdk-context@0.0.1':
+    resolution: {integrity: sha512-ziSzrceUC0KFn4IJIVBn1cXXKrZ49ZKG5tQ6fl+TpontyUw5p/Z4VofFUUsnqNl9JYCpYNTzIXpzwok93Vrl8A==}
+
+  '@wix/sdk-runtime@1.0.32':
+    resolution: {integrity: sha512-NvGX3EH+KRx6S37OBYj6ACCRfZc/kBlXAHlHOAE43Y1J7piACNuF6Jw1Rh/ZkS+uQR0LCzy3/daFVIBFiyUdmg==}
+
+  '@wix/sdk-types@1.17.12':
+    resolution: {integrity: sha512-pUC8XT0dr5jNoKRRZrBesqvupwNc13H1Af8HXcBG3nS50MbmutsSNJF+ouD0NGuU9MYEHznRRyrET4fs7T8Ucg==}
+
+  '@wix/sdk@1.21.20':
+    resolution: {integrity: sha512-2S9fmfPO6gglnMLEvBh9y6bu91EvDDcLEW8ZPdqRgDfKopyLTP15uEPUjd3Ji1eVVWWeyX1fdIjbTo6+1uNKeA==}
+
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -860,9 +915,16 @@ packages:
     resolution: {integrity: sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
+  graphql@17.1.0:
+    resolution: {integrity: sha512-JKCOa7rSQNrket/JFhuua86hljUO+IIpyUHfKxlKD6FEfbrLX8jc1FDrA0KPKI+s8OspBCF/5npYccAICHXPpQ==}
+    engines: {node: ^22.0.0 || ^24.0.0 || >=26.0.0}
+
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@5.10.0:
+    resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
 
   knip@6.50.0:
     resolution: {integrity: sha512-Z7bBHdRKZoj/mXV7SRbvnoy8A/81z5GpJihjGX9r1OfUJw/LQv+E9PlQ7qkSrWIZ0DDnc87S9OvmsJQ2BxFGOg==}
@@ -1041,6 +1103,10 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==, tarball: https://npm.dev.wixpress.com/api/npm/npm-repos/tslib/-/tslib-2.9.1.tgz}
 
+  type-fest@4.41.0:
+    resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
+    engines: {node: '>=16'}
+
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -1106,6 +1172,8 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@babel/runtime@7.29.20': {}
 
   '@dgreenheck/ez-tree@1.1.0(three@0.187.0)':
     dependencies:
@@ -1581,6 +1649,91 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@wix/auto_sdk_identity_authentication@1.0.91':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_identity_connection@1.0.11':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_identity_oauth@1.0.75':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_identity_recovery@1.0.68':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_identity_sign-on-policy@1.0.15':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_identity_verification@1.0.67':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/auto_sdk_redirects_redirects@1.0.67':
+    dependencies:
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/error-handler-types@1.20.0':
+    dependencies:
+      '@babel/runtime': 7.29.20
+
+  '@wix/identity@1.0.289':
+    dependencies:
+      '@wix/auto_sdk_identity_authentication': 1.0.91
+      '@wix/auto_sdk_identity_connection': 1.0.11
+      '@wix/auto_sdk_identity_oauth': 1.0.75
+      '@wix/auto_sdk_identity_recovery': 1.0.68
+      '@wix/auto_sdk_identity_sign-on-policy': 1.0.15
+      '@wix/auto_sdk_identity_verification': 1.0.67
+
+  '@wix/image-kit@1.132.0':
+    dependencies:
+      '@babel/runtime': 7.29.20
+      tslib: 2.9.1
+
+  '@wix/monitoring-types@1.1.0': {}
+
+  '@wix/redirects@1.0.139':
+    dependencies:
+      '@wix/auto_sdk_redirects_redirects': 1.0.67
+
+  '@wix/sdk-context@0.0.1': {}
+
+  '@wix/sdk-runtime@1.0.32':
+    dependencies:
+      '@wix/sdk-context': 0.0.1
+      '@wix/sdk-types': 1.17.12
+
+  '@wix/sdk-types@1.17.12':
+    dependencies:
+      '@wix/error-handler-types': 1.20.0
+      '@wix/monitoring-types': 1.1.0
+      type-fest: 4.41.0
+
+  '@wix/sdk@1.21.20':
+    dependencies:
+      '@wix/identity': 1.0.289
+      '@wix/image-kit': 1.132.0
+      '@wix/redirects': 1.0.139
+      '@wix/sdk-context': 0.0.1
+      '@wix/sdk-runtime': 1.0.32
+      '@wix/sdk-types': 1.17.12
+      jose: 5.10.0
+      type-fest: 4.41.0
+    optionalDependencies:
+      graphql: 17.1.0
+
   detect-libc@2.1.2: {}
 
   esbuild@0.28.2:
@@ -1643,7 +1796,12 @@ snapshots:
     dependencies:
       picomatch: 4.0.7
 
+  graphql@17.1.0:
+    optional: true
+
   jiti@2.7.0: {}
+
+  jose@5.10.0: {}
 
   knip@6.50.0:
     dependencies:
@@ -1858,8 +2016,9 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
-  tslib@2.9.1:
-    optional: true
+  tslib@2.9.1: {}
+
+  type-fest@4.41.0: {}
 
   typescript@7.0.2:
     optionalDependencies:

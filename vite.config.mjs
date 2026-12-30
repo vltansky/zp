@@ -1,3 +1,4 @@
+import {wixAccount} from './account/viteAccount.mjs'
 import {districtPayload} from './districtPayload.mjs'
 import {mobileModel} from './mobileModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
@@ -135,7 +136,7 @@ export default {
   build: { reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [workerTextures, shaderComments] },
-  plugins: [changelog, assetCache, shaderComments, streetTextures, {
+  plugins: [wixAccount(), changelog, assetCache, shaderComments, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',

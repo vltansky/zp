@@ -1,3 +1,4 @@
+import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import {telemetry} from '../telemetry.ts'
 import {icon} from '../controlIcons.ts'
@@ -36,8 +37,8 @@ function outline(level:number){
 }
 
 export function createDesk(stage:Stage){
-  const progress=new Progress(missions,()=>localStorage)
-  const racing=new Progress(races,()=>localStorage,'zp-racing')
+  const progress=new Progress(missions,()=>playerStore)
+  const racing=new Progress(races,()=>playerStore,'zp-racing')
   const series=(m:Mission)=>m.kind==='race'?racing:progress
   const sheet=document.createElement('style')
   sheet.textContent=style+shopStyle

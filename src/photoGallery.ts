@@ -1,35 +1,10 @@
+import {listPhotos,photos,type Photograph} from './photoStore.ts'
+import {accountsEnabled} from './playerSave.ts'
+import {openPlayerAccount} from './accountEntry.ts'
 import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
 import {gameUrl} from './gameUrl.ts'
 import {recordReel,reelType} from './photoReel.ts'
-
-interface Photograph{
-  id:string
-  date:number
-  time:string
-  weather:string
-  winter:boolean
-  blob:Blob
-}
-
-async function photos<T>(mode:IDBTransactionMode,run:(store:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
-  const db=await new Promise<IDBDatabase>((resolve,reject)=>{
-    const request=indexedDB.open('zp-photographs',1)
-    request.onupgradeneeded=()=>request.result.createObjectStore('photos',{keyPath:'id'})
-    request.onsuccess=()=>resolve(request.result)
-    request.onerror=()=>reject(request.error)
-  })
-  try{
-    return await new Promise<T>((resolve,reject)=>{
-      const transaction=db.transaction('photos',mode)
-      const request=run(transaction.objectStore('photos'))
-      transaction.oncomplete=()=>resolve(request.result)
-      transaction.onabort=()=>reject(transaction.error??request.error)
-    })
-  }finally{db.close()}
-}
-
-export const savePhoto=(photo:Photograph)=>photos('readwrite',store=>store.add(photo))
 
 function downloadPhoto(blob:Blob,name:string){
   const link=document.createElement('a')
@@ -103,6 +78,7 @@ export class PhotoGallery{
     dlg.setAttribute('aria-labelledby','photoGalleryTitle')
     dlg.innerHTML=`
       <header><h2 id="photoGalleryTitle">${tr('Мої фото')}</h2><button data-close>${tr('Закрити')}</button></header>
+      ${accountsEnabled?`<button type="button" data-backup>${tr('Копії фото')}</button>`:''}
       <p data-status role="status"></p>
       <figure hidden><img alt=""><video controls muted playsinline hidden></video><figcaption></figcaption></figure>
       <nav hidden aria-label="${tr('Мої фото')}">
@@ -124,6 +100,7 @@ export class PhotoGallery{
       </section>`
     document.getElementById('ui')!.append(dlg)
     this.get<HTMLButtonElement>('[data-close]').onclick=()=>this.close()
+    if(accountsEnabled)this.get<HTMLButtonElement>('[data-backup]').onclick=()=>openPlayerAccount('album')
     this.get<HTMLButtonElement>('[data-previous]').onclick=()=>{this.index--;this.show()}
     this.get<HTMLButtonElement>('[data-next]').onclick=()=>{this.index++;this.show()}
     this.get<HTMLButtonElement>('[data-original]').onclick=()=>{
@@ -178,7 +155,7 @@ export class PhotoGallery{
 
   async open(){
     if(this.dialog.open)return
-    this.list=(await photos('readonly',store=>store.getAll() as IDBRequest<Photograph[]>)).sort((a,b)=>b.date-a.date)
+    this.list=(await listPhotos()).sort((a,b)=>b.date-a.date)
     // The camera may have been closed while the album was loading.
     if(!document.body.classList.contains('photograph')||this.dialog.open)return
     this.index=0
