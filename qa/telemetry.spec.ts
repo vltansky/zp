@@ -322,3 +322,22 @@ test('the active minute spans checkpoints but excludes pause and idle',()=>{
   for(let i=0;i<65;i++)sample.frame(1,true,1,'drive')
   assert.equal(records.filter(e=>e==='zp_active60').length,1)
 })
+
+test('chat exposure observes the composer button on desktop and the phone menu entry',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/cityChat.ts','utf8')).replace(/^import .*$/gm,'').replace('export ','')
+  for(const touch of [false,true]){
+    const observed:string[]=[]
+    const elements=new Map<string,object>()
+    const item=(id:string)=>{
+      if(!elements.has(id))elements.set(id,{id,append(){},querySelector:item,addEventListener(){}})
+      return elements.get(id)
+    }
+    const create=runInNewContext(source+'\ncityChat',{document:{createElement:item,getElementById:item},
+      window:new EventTarget(),tr:(text:string)=>text,telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+    create({touch},()=>{},()=>{})
+    assert.ok(observed.includes(touch?'chatMenu':'#speak'),observed.join(','))
+  }
+})
