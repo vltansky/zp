@@ -54,7 +54,7 @@ import {addAlefPrimary} from './edu/alefPrimaryPlan.ts'
 import {alefYardAreas} from './alefGrounds.ts'
 import {alefFront} from './alefFront.ts'
 import {collegeGate,collegePlanterAt,collegeRearBeds} from './collegeGrounds.ts'
-import {guardBlocked} from './bridgeGuards.ts'
+import {guardBlocked,guardedShoulder} from './bridgeGuards.ts'
 import {hasPoliakSpan,spanFloor,onPoliakSpan} from './poliakSpan.ts'
 import {poolGrade} from './basinPlan.ts'
 import {mayakGround} from './mayakPlan.ts'
@@ -912,6 +912,13 @@ export class World {
       // An actor moving below a raised deck keeps the street level. Without
       // a previous height (placement, probes) the top surface still wins.
       if(previous!==undefined&&previous<deck-underDeck)continue
+      // A dry bank outside the guard rail has no deck to support a car.
+      // Keep the longitudinal ramp and every opening at a junction.
+      if(driving&&previous!==undefined&&previous<=base+.6&&deck>base&&along>=0&&along<=e.len&&
+        side>e.r.w/2+1.65&&isDrive(e.r)&&!modernBridgeIds.has(e.r.id)){
+        const width=guardedShoulder(this,e,along,dz*u-dx*v)
+        if(width&&side>e.r.w/2+width)continue
+      }
       const surface=base+(deck-base)*weight
       // A steep bank can rise inside the under-deck margin in one stride.
       // Only step onto a road within walking reach, including its blended edge.

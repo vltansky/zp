@@ -188,3 +188,51 @@ test('both Velychara tracks ride on a common raised bank between the overpasses'
   assert.equal(fill(-986,28),0)
   assert.ok(w.height(-986,-3)>w.height(-986,28)+2)
 })
+
+test('cars beside a raised bridge keep their tyres on the bank outside the rail',()=>{
+  // Each line starts 4.66 m from the asphalt and converges to 3.06 m
+  // over 16 m. Even the inner corner of a 4.5 by 2 m car clears the
+  // 1.75 m concrete shoulder. Probe a level site and the cable ramp.
+  for(const [id,station,sign] of [[26733181,40.7,1],[889621706,13.2,1]]){
+    const road=w.city.roads.find(r=>r.id===id)!
+    const edge=edges.get(road)!.find(e=>e.start<=station&&e.start+e.len>=station)!
+    const {a,b,len}=edge,u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
+    const x=a[0]+(station-edge.start)*u,z=a[1]+(station-edge.start)*v
+    const at=(s:number,d:number):Point=>[x+s*u-d*sign*v,z+s*v+d*sign*u]
+    const half=road.w/2
+    for(const direction of [-1,1]){
+      const p=new Player(w)
+      p.drive=true
+      const [px,pz]=at(-16*direction,half+4.66)
+      p.x=px;p.z=pz;p.speed=4
+      p.yaw=Math.atan2(direction*u+sign*v*.1,sign*u*.1-direction*v)
+      p.y=w.ground(px,pz,undefined,true)
+      assert.equal(p.y,w.height(px,pz))
+      const travelled=()=>Math.hypot(p.x-px,p.z-pz)
+      for(let i=0;i<180&&travelled()<16;i++){
+        p.tick(1/30,p.speed<4?1:0,0,false,false,false)
+        assert.ok(p.free(p.x,p.z)&&!w.wet(p.x,p.z,p.y))
+        assert.ok(Math.abs(p.y-w.height(p.x,p.z))<.05,'lifted outside '+id)
+      }
+      assert.ok(travelled()>=16)
+    }
+    // A stationary lower-level car stays down. The deck still supports
+    // either traveller, and the rail still blocks the edge.
+    const [ax,az]=at(0,half+2.84),y=w.height(ax,az),deck=w.ground(x,z)
+    const car=new Player(w)
+    Object.assign(car,{drive:true,x:ax,z:az,y,yaw:Math.atan2(u,-v)})
+    assert.ok(car.free(ax,az))
+    car.tick(1/30,0,0,false,false,false)
+    assert.equal(car.y,y)
+    for(const driving of [false,true]){
+      const upper=new Player(w)
+      Object.assign(upper,{drive:driving,x,z,y:deck,yaw:car.yaw,speed:driving?4:0})
+      for(let i=0;i<24;i++){
+        upper.tick(1/30,1,0,false,false,false)
+        assert.ok(Math.abs(upper.y-w.ground(upper.x,upper.z,undefined,driving))<.05)
+      }
+      assert.ok(Math.hypot(upper.x-x,upper.z-z)>1)
+      assert.ok(w.wall(...at(0,half+1.59),driving?.93:.32,undefined,true,deck))
+    }
+  }
+})
