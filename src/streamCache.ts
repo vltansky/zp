@@ -5,7 +5,7 @@ type Bytes=Uint8Array<ArrayBuffer>
 // The geographic packs and the bundled GLBs have fixed slots. Rebuilding
 // replaces each version in place, even across tabs. Never cache inline URLs.
 const address=/^\/zp\/assets\/(city|opening|cover|april|region--?[0-9]+_-?[0-9]+|walk-[a-z-]+|district-(?:north|east|south|west))-([a-f0-9]{16})\.bin$/
-const model=/^\/zp\/assets\/(bogdan|lada2107|minibuses|nexia|octavia|people|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104|zaz965)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
+const model=/^\/zp\/assets\/(bogdan|lada2107|minibuses|nexia|octavia|people(?:-winter)?|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104|zaz965)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
 const MiB=1024*1024
 const cacheTimeout=2500
 const fetchTimeout=25000
@@ -63,7 +63,9 @@ function slotFor(url:string){
   if(map)return {slot:'/zp/map-cache/'+(map[1].startsWith('walk-')?'walk':map[1]),limit:map[1]==='city'?8*MiB:MiB,hash:map[2]}
   const origin=globalThis.location?.origin
   const name=model.exec(origin&&url.startsWith(origin)?url.slice(origin.length):url)?.[1]
-  if(name)return {slot:'/zp/model-cache/'+name,limit:6*MiB,hash:undefined}
+  // Only one season is active. The full URL check keeps winter and summer
+  // meshes distinct while bounding storage to one pedestrian slot.
+  if(name)return {slot:'/zp/model-cache/'+(name==='people-winter'?'people':name),limit:6*MiB,hash:undefined}
 }
 
 async function checksum(bytes:Bytes){

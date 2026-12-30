@@ -78,7 +78,7 @@ test('both devices cache only immutable maps, replace old versions, reject corru
   await stored('/zp/map-cache/'+region,1)
   await load(region,1)
   assert.equal(downloads,8,'negative district coordinates share a versioned slot')
-  for(const variant of ['', '.mobile']){
+  for(const variant of ['', '.mobile','-winter','-winter.mobile']){
     const people='/zp/assets/people'+variant+'.glb-abcdefgh.bin'
     const before=fetch.mock.callCount()
     await (await cachedFetch(people)).arrayBuffer()

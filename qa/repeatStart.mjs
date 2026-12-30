@@ -35,7 +35,7 @@ try{
           await waitFor(['model-cache/people'],120000)
         })
         const requests=[]
-        await page.route(phone?/\/(city-|cover-|tavria\.|people\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
+        await page.route(phone?/\/(city-|cover-|tavria\.|people(?:-winter)?\.).*\.bin$/:/\/(city-|cover-|.*\.glb-).*\.bin$/,route=>{
           requests.push(route.request().url())
           return route.abort()
         })
