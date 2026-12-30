@@ -81,6 +81,13 @@ export default {
   // radio.ts
   'Хіт FM · Українські хіти':'Hit FM · Ukrainian hits',
   'KISS FM · Українська музика':'KISS FM · Ukrainian music',
+  'Radio ROKS · Український рок':'Radio ROKS · Ukrainian rock',
+  'Наше Радіо · Українські пісні':'Nashe Radio · Ukrainian songs',
+  'Люкс FM · Українські хіти':'Lux FM · Ukrainian hits',
+  'Radio Relax · Українська музика':'Radio Relax · Ukrainian music',
+  'Radio Jazz · Український джаз':'Radio Jazz · Ukrainian jazz',
+  'Радіо Інді.UA':'Radio Indie.UA',
+  'Гуляй Радіо':'Huliai Radio',
   'Увімкнути звук':'Turn sound on',
   'Вимкнути звук':'Turn sound off',
   'Прямий ефір':'Live radio',

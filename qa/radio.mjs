@@ -8,6 +8,8 @@ import {withBrowser} from './harness.mjs'
 
 const html=`<canvas id="game"></canvas><div id="toast" hidden></div><dialog id="cityMenu"><button id="playCity">Грати</button><button id="theme" hidden></button></dialog>
 <span id="soundSlot"></span><select id="station"></select><input id="musicSound" type="checkbox"><button id="music"><span id="radioStatus"></span></button>`
+// Every live host in radio.ts: a missed one would reach the real network.
+const live=/hitfm|kissfm|radioroks|nasheradio|tvstitch|radiorelax|radiojazz|radioplayer/
 const source=`
   import {radio,sound} from './src/radio.ts'
   import * as own from './src/radioOwn.ts'
@@ -38,7 +40,7 @@ const source=`
 await withBrowser(async browser=>{
   const streams=[]
   const options={html,css:false,query:'',route:request=>{
-    if(!/hitfm|kissfm|radioroks/.test(request.url()))return
+    if(!live.test(request.url()))return
     streams.push(request.url())
     return {status:404,body:''}
   }}
@@ -49,7 +51,7 @@ await withBrowser(async browser=>{
     throw error
   })
   const mean=async(ms=2500)=>page.evaluate(async ms=>{let s=0,n=0;const end=performance.now()+ms;while(performance.now()<end){s+=level()**2;n++;await new Promise(r=>setTimeout(r,60))}return Math.sqrt(s/n)},ms)
-  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',3],['Станції гри',4]])
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',10],['Станції гри',4]])
   assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
   await page.locator('#playCity').click()
   await until(()=>window.meter&&level()>.004)
@@ -90,7 +92,8 @@ await withBrowser(async browser=>{
   const walked=[]
   for(let i=0;i<4;i++){await page.evaluate(()=>set.next());walked.push(await page.locator('#station').inputValue())}
   assert.deepEqual(walked,['zmina','naberezhna','proizd','live-0'])
-  // All three streams answer 404 here, so the car falls back to its own music.
+  // Every stream answers 404 here, so after three tries the car falls back to
+  // its own music.
   await until(()=>toasts.some(t=>t.startsWith('Прямий ефір недоступний')))
   await until(()=>level()>.004)
   assert.equal(new Set(streams).size,3)
@@ -128,8 +131,8 @@ await withBrowser(async browser=>{
     return document.querySelector('#radioStatus').textContent==='Увімкнути радіо'?'off':document.querySelector('#station').value
   })
   const order=[]
-  for(let i=0;i<9;i++)order.push(await cycle())
-  assert.deepEqual(order,['live-0','live-1','live-2','shovkovytsia','zmina','naberezhna','proizd','off','live-0'])
+  for(let i=0;i<16;i++)order.push(await cycle())
+  assert.deepEqual(order,[...Array.from({length:10},(_,i)=>'live-'+i),'shovkovytsia','zmina','naberezhna','proizd','off','live-0'])
   assert.equal(await again.page.evaluate(()=>localStorage.getItem('zp-radio-station')),'zmina','a QA page keeps nothing')
   assert.deepEqual(again.errors,[])
 })
@@ -137,7 +140,7 @@ await withBrowser(async browser=>{
   // A live stream that answers plays as before and only changes its volume.
   const {page,errors}=await mount(browser,source.replace("const menu=","window.tracks=[];window.Audio=class extends Audio{constructor(...a){super(...a);tracks.push(this)}};const menu="),{html,css:false,query:'',
     init:()=>localStorage.setItem('zp-radio-station','gone'),
-    route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}:undefined})
+    route:request=>live.test(request.url())?{path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}:undefined})
   const stream=()=>page.evaluate(()=>{const t=tracks.at(-1);return {src:t.src,volume:t.volume,muted:t.muted}})
   await page.locator('#playCity').click()
   await page.waitForFunction(()=>tracks.at(-1)?.src.includes('hitfm')&&tracks.at(-1).currentTime>0)
@@ -162,7 +165,7 @@ await withBrowser(async browser=>{
   const visit=async()=>{
     await page?.close()
     const next=await mount({newPage:options=>context.newPage(options)},source,{html,css:false,query:'',
-      route:request=>/hitfm|kissfm|radioroks/.test(request.url())?{status:404,body:''}:undefined})
+      route:request=>live.test(request.url())?{status:404,body:''}:undefined})
     page=next.page
     page.on('pageerror',e=>errors.push(e.message))
     errors.push(...next.errors)

@@ -5,11 +5,22 @@ import {telemetry} from './telemetry.ts'
 import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
 // Live broadcasts on the internet. The game's own stations are in radioOwn.ts.
+// The saved choice is the index ('live-2'), so add new stations at the end.
 const stations=[
   [tr('Хіт FM · Українські хіти'),'https://online.hitfm.ua/HitFM_Ukr'],
   [tr('KISS FM · Українська музика'),'https://online.kissfm.ua/KissFM_Ukr'],
-  ['Radio ROKS','https://online.radioroks.ua/RadioROKS']
+  ['Radio ROKS','https://online.radioroks.ua/RadioROKS'],
+  [tr('Radio ROKS · Український рок'),'https://online.radioroks.ua/RadioROKS_Ukr'],
+  [tr('Наше Радіо · Українські пісні'),'https://online.nasheradio.ua/NasheRadio_Ukr'],
+  [tr('Люкс FM · Українські хіти'),'https://lux.radio.tvstitch.com/ukrayinski-hiti-sd'],
+  [tr('Radio Relax · Українська музика'),'https://online.radiorelax.ua/RadioRelax_Ukr'],
+  [tr('Radio Jazz · Український джаз'),'https://online.radiojazz.ua/RadioJazz_Ukr'],
+  [tr('Радіо Інді.UA'),'https://online.radioplayer.ua/RadioIndieUA'],
+  [tr('Гуляй Радіо'),'https://online.radioplayer.ua/GuliayRadio']
 ] as const
+// Every silent stream costs up to 12 s, so a dead network reaches the game's
+// own station after a few tries, not after the whole list.
+const liveTries=3
 
 // The same mute state follows the player between the modal and the city.
 export const sound={muted:false}
@@ -196,7 +207,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     const failed=()=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
-      if(attempt+1<stations.length){
+      if(attempt+1<liveTries){
         tune(attempt+1,false,'live-'+(Number(id.slice(5))+1)%stations.length)
       }else fallBack()
     }
