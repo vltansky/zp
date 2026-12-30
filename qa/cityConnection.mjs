@@ -28,13 +28,13 @@ async function hiddenPing(browser){
       static OPEN=1
       readyState=1
       constructor(){sockets++}
-      send(data){if(data==='ping')pings++}
+      send(data){if(data==='ping')window.pings++}
       close(){}
     }
   })
   await page.addScriptTag({content:script})
   await page.evaluate(()=>document.querySelector('#cityMenu')?.close())
-  const pings=()=>page.evaluate(()=>pings)
+  const pings=()=>page.evaluate(()=>window.pings)
   const deadline=performance.now()+29000
   while(await pings()<2&&performance.now()<deadline)await new Promise(r=>setTimeout(r,250))
   assert.equal(await page.evaluate(()=>sockets),1)

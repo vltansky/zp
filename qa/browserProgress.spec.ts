@@ -1,0 +1,91 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {join,resolve} from 'node:path'
+import {tmpdir} from 'node:os'
+import {browserPlan,mentionsSource} from './browserSelection.mjs'
+import {checkpointPath,readProgress,remainingWork,reusable} from './browserProgress.mjs'
+
+test('registry coverage preserves explicit reads, transitive imports and smoke, not incidental words',()=>{
+  const file='src/places/entrances/index.ts'
+  const sources=new Map([['storkSheet','mesh.geometry.index.count'],['unrelated','jump(place)'],
+    ['archPassage',''],['reader',"read('src/places/entrances/index.ts')"],['dependent',''],['gate','']])
+  const scripts=new Map([...sources.keys()].map(name=>[name,{smoke:name==='gate'}]))
+  const inputs=Object.fromEntries([...sources.keys()].map(name=>['qa/'+name+'.mjs',{imports:[]}]))
+  Object.assign(inputs,{
+    'qa/dependent.mjs':{imports:[{path:'qa/shared.ts'}]},
+    'qa/shared.ts':{imports:[{path:'qa/dependent.mjs'},{path:file}]}
+  })
+  const selected=browserPlan(scripts,[file],inputs,sources)
+  assert.deepEqual([...selected.keys()].sort(),['archPassage','dependent','gate','reader'])
+  assert.equal(selected.get('dependent'),'imports '+file)
+  assert.equal(mentionsSource('src/places/place.ts','unrelated','jump(place)'),false)
+  assert.equal(mentionsSource('src/games/index.ts','games',''),true)
+  assert.equal(browserPlan(scripts,[file],undefined,sources).size,sources.size)
+  assert.equal(browserPlan(scripts,['docs/checks.md'],inputs,sources).size,0)
+})
+
+test('failure, known, fixed, timed, manual and changed inputs never count as reusable passes',()=>{
+  const names=['good','failed','known','fixed','timing','manual']
+  const scripts=new Map(names.map(name=>[name,{timing:name==='timing',manual:name==='manual'}]))
+  const results=['pass','FAIL','known','fixed','pass','pass'].map((status,i)=>({name:names[i],code:0,status}))
+  const record={key:'original',results}
+  assert.deepEqual(reusable(record,'original',names,scripts),[{...results[0],reused:true}])
+  assert.deepEqual(reusable(record,'other',names,scripts),[])
+  assert.deepEqual(reusable(record,'original',['failed'],scripts),[])
+})
+
+test('the CLI checkpoints a drained pool on exit 75 and resumes after dist is rebuilt',t=>{
+  const root=mkdtempSync(join(tmpdir(),'zp-browser-progress-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const put=(name:string,text:string)=>writeFileSync(join(root,name),text)
+  mkdirSync(join(root,'qa'))
+  mkdirSync(join(root,'node_modules'))
+  for(const pkg of ['playwright','esbuild'])symlinkSync(resolve('node_modules',pkg),join(root,'node_modules',pkg),'dir')
+  execFileSync('git',['-c','core.fsmonitor=false','init','-q'],{cwd:root})
+  put('.gitignore','dist/\nnode_modules/\n')
+  for(const file of ['run','browserProgress','browserSelection','affectedSpecs','failure'])
+    copyFileSync('qa/'+file+'.mjs',join(root,'qa',file+'.mjs'))
+  put('qa/schedule.mjs','export const browserLimit=2,acquire=async()=>()=>{}')
+  put('qa/harness.mjs',`
+    import {readFileSync} from 'node:fs'
+    export const chromeArgs=[],standalone='bundle',freshStandalone=async()=>standalone,staleBuild=async()=>false
+    export const hashStandalone=async file=>({sha256:readFileSync(file,'utf8')})
+  `)
+  put('bundle','one')
+  put('qa/scripts.json',JSON.stringify({scripts:{fast:{turns:true},busy:{turns:true}}}))
+  put('qa/fast.mjs',"import {appendFileSync} from 'node:fs';appendFileSync('node_modules/calls','x')")
+  put('qa/busy.mjs',"import {existsSync} from 'node:fs';if(!existsSync('node_modules/ready'))process.exit(75)")
+  const run=(...args:string[])=>spawnSync(process.execPath,['qa/run.mjs',...args],{cwd:root,encoding:'utf8',timeout:15000})
+  const file=checkpointPath(realpathSync(root))
+  const first=run('fast','busy','--jobs','2')
+  assert.equal(first.status,75,first.stderr)
+  const partial=readProgress(file)
+  assert.equal(partial.complete,false)
+  assert.deepEqual(partial.results.map((r:{name:string})=>r.name),['fast'])
+  rmSync(join(root,'dist'),{recursive:true})
+  put('node_modules/ready','')
+  assert.match(run('--resume','--dry').stdout,/1 reusable, 1 to run/)
+  assert.ok(!existsSync(join(root,'dist')))
+  const second=run('--resume')
+  assert.equal(second.status,0,second.stderr)
+  const summary=JSON.parse(readFileSync(join(root,'dist/qa/summary.json'),'utf8'))
+  assert.ok(summary.complete&&summary.results[0].reused)
+  assert.equal(summary.results.length,2)
+  assert.equal(readFileSync(join(root,'node_modules/calls'),'utf8'),'x')
+  put('bundle','two')
+  assert.match(run('--resume','--dry').stdout,/0 reusable, 2 to run/)
+  put('bundle','one')
+  put('qa/fast.mjs','process.exit(1)')
+  assert.equal(run('--resume').status,1)
+  assert.equal(run('--failed').status,1)
+})
+
+test('estimates account for parallel work, serial measurements and missing history',()=>{
+  const durations={a:30,b:10,c:15,timed:8}
+  const names=Object.keys(durations)
+  const scripts=new Map(names.map(n=>[n,{timing:n==='timed'}]))
+  assert.deepEqual(remainingWork(names,durations,scripts,2),{seconds:38,unknown:0})
+  assert.deepEqual(remainingWork([...names,'new'],durations,scripts,1),{seconds:63,unknown:1})
+})

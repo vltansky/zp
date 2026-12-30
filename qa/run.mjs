@@ -3,19 +3,21 @@
 //   pnpm qa gate roads            run these (extra args after -- replace manifest args)
 //   pnpm qa --affected [base]     scripts touched by changes since base (default origin/main)
 //   pnpm qa --all | --failed      everything runnable | what failed in the last run
+//   pnpm qa --resume              continue the last plan, or add --resume to an explicit selection
 //   pnpm qa --known               the recorded known failures, to see which still fail and why
 //   --jobs N  parallel Chrome runs (timing scripts always run alone, last)   --dry  only print the plan
 // Logs go to dist/qa/<name>.log, the summary to dist/qa/summary.json. Exit 1 on an unexpected failure.
 import {execFileSync,spawn} from 'node:child_process'
 import {createWriteStream} from 'node:fs'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {dirname,join,relative,resolve} from 'node:path'
+import {readFile} from 'node:fs/promises'
+import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
-import {build} from 'esbuild'
-import {mentionsSource} from './browserSelection.mjs'
+import {changedFiles,importGraph} from './affectedSpecs.mjs'
+import {browserPlan} from './browserSelection.mjs'
 import {acquire,browserLimit} from './schedule.mjs'
-import {chromeArgs,freshStandalone} from './harness.mjs'
+import {chromeArgs,freshStandalone,hashStandalone,standalone,staleBuild} from './harness.mjs'
+import {checkpointPath,inputKey,readProgress,remainingWork,reusable,saveProgress} from './browserProgress.mjs'
 import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -28,10 +30,10 @@ const dash=argv.indexOf('--')
 const flags=dash<0?argv:argv.slice(0,dash)
 const extra=dash<0?undefined:argv.slice(dash+1)
 const option=name=>{const i=flags.indexOf(name);return i<0?undefined:flags[i+1]&&!flags[i+1].startsWith('--')?flags[i+1]:true}
-// Do not claim multiple queue positions on a host with only one browser.
-const requested=Number(option('--jobs')??(option('--affected')?browserLimit:1))
-if(!Number.isSafeInteger(requested)||requested<1)throw Error('--jobs needs a positive integer')
-const jobs=Math.min(requested,browserLimit)
+const resume=flags.includes('--resume')
+const checkpoint=checkpointPath(root)
+const last=readProgress(checkpoint)
+if(resume&&extra)throw Error('Run custom arguments fresh without --resume')
 const dry=flags.includes('--dry')
 const named=flags.filter((f,i)=>!f.startsWith('--')&&!['--jobs','--affected'].includes(flags[i-1]))
 
@@ -42,39 +44,15 @@ function list(){
   }
 }
 
-// Files each script loads at import time (qa modules, JSON views, src it imports directly).
-async function imports(name){
-  const result=await build({entryPoints:[join(root,'qa',name+'.mjs')],bundle:true,write:false,metafile:true,platform:'node',format:'esm',packages:'external',logLevel:'silent'}).catch(()=>undefined)
-  return Object.keys(result?.metafile.inputs??{}).map(p=>relative(root,resolve(root,p)))
-}
-
-const gameInputs=/^(src|assets|data)\/|^(index\.html|build\.mjs|cityPayload\.mjs|browserTarget\.mjs|inlineWorker\.mjs)$/
-// Changed files since the merge base with `base`, plus uncommitted and untracked ones.
-function changedFiles(base){
-  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).split('\n').filter(Boolean)
-  const fork=git('merge-base',base,'HEAD')[0]
-  return [...new Set([...git('diff','--name-only',fork),...git('ls-files','--others','--exclude-standard')])]
-}
-
-// A script is affected when a file it imports changed, or when a changed game
-// source's file name (e.g. balconies for src/balconies.ts) appears in its code.
-// Any game source change also runs the smoke scripts, which catch broken starts.
 async function affected(base){
   const changed=changedFiles(base)
-  const reasons=new Map()
-  const add=(name,why)=>{if(!reasons.has(name))reasons.set(name,why)}
   const runnable=[...scripts].filter(([,e])=>!e.manual).map(([n])=>n)
-  const graphs=new Map(await Promise.all(runnable.map(async n=>[n,new Set(await imports(n))])))
+  const inputs=await importGraph()(runnable.map(n=>'qa/'+n+'.mjs')).catch(error=>{
+    console.warn('Browser import scan failed, widening selection:',error.message)
+  })
   const sources=new Map(await Promise.all(runnable.map(async n=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])))
-  for(const file of changed){
-    for(const n of runnable)if(graphs.get(n).has(file))add(n,'imports '+file)
-    // Only src/ and data/ names are specific enough; build.mjs or index.html would match everything.
-    if(!/^(src|data)\//.test(file))continue
-    for(const n of runnable)if(mentionsSource(file,n,sources.get(n)))add(n,'checks '+file)
-  }
-  if(changed.some(f=>gameInputs.test(f)))for(const n of runnable)if(scripts.get(n).smoke)add(n,'smoke for game changes')
   console.log(`${changed.length} changed files since ${base}`)
-  return reasons
+  return browserPlan(scripts,changed,inputs,sources)
 }
 
 function run(name,wsEndpoint){
@@ -115,8 +93,7 @@ function run(name,wsEndpoint){
   })
 }
 
-async function pool(names,size,useServer){
-  const results=[]
+async function pool(names,size,useServer,complete){
   const queue=[...names]
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
     // Launch lazily after this worker owns a scenario slot so queued worktrees
@@ -128,13 +105,15 @@ async function pool(names,size,useServer){
         const entry=scripts.get(name)
         let release
         try{
+          const waiting=Date.now()
           if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
+          const waitMs=Date.now()-waiting
           let ws
           if(useServer&&!entry.turns){
             server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
             ws=server?.wsEndpoint()
           }
-          results.push(await run(name,ws))
+          complete({...await run(name,ws),waitMs})
         }catch(error){queue.length=0;throw error}
         finally{release?.()}
       }
@@ -143,19 +122,29 @@ async function pool(names,size,useServer){
   // Drain any active sibling before releasing dist on an admission timeout.
   const failed=workers.find(w=>w.status==='rejected')
   if(failed)throw failed.reason
-  return results
 }
 
+const affectedBase=option('--affected')
+const implicit=resume&&!affectedBase&&!named.length&&!['--all','--known','--failed'].some(f=>flags.includes(f))
+if(implicit&&!last?.key)throw Error('No resumable QA plan in this worktree. Specify scenarios or --affected <base>.')
+// Do not claim multiple queue positions on a host with only one browser.
+const requested=Number(option('--jobs')??(implicit?(last.requested??1):affectedBase?browserLimit:1))
+if(!Number.isSafeInteger(requested)||requested<1)throw Error('--jobs needs a positive integer')
+const jobs=Math.min(requested,browserLimit)
+const all=implicit?last.all:flags.includes('--all')
+const known=implicit?last.known:flags.includes('--known')
+const ref=implicit?last.base:affectedBase===true?'origin/main':affectedBase
+// A background fetch must not move the base of an interrupted --affected run.
+const base=ref&&execFileSync('git',['rev-parse','--verify','--end-of-options',ref+'^{commit}'],{cwd:root,encoding:'utf8'}).trim()
 let plan
-if(flags.includes('--all'))plan=new Map([...scripts].filter(([,e])=>!e.manual).map(([n])=>[n,'all']))
-else if(flags.includes('--known'))plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map(([n,e])=>[n,'known: '+e.known.reason]))
+if(all)plan=new Map([...scripts].filter(([,e])=>!e.manual).map(([n])=>[n,'all']))
+else if(known)plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map(([n,e])=>[n,'known: '+e.known.reason]))
 else if(flags.includes('--failed')){
-  const last=JSON.parse(await readFile(join(logs,'summary.json'),'utf8').catch(()=>'{"results":[]}'))
-  plan=new Map(last.results.filter(r=>r.status==='FAIL').map(r=>[r.name,'failed last run']))
-}else if(option('--affected')){
-  const base=option('--affected')
-  plan=await affected(base===true?'origin/main':base)
-}else if(named.length)plan=new Map(named.map(n=>[n,'named']))
+  const previous=JSON.parse(await readFile(join(logs,'summary.json'),'utf8').catch(()=>'null'))??readProgress(checkpoint)??{results:[]}
+  plan=new Map(previous.results.filter(r=>r.status==='FAIL').map(r=>[r.name,'failed last run']))
+}else if(base)plan=await affected(base)
+else if(implicit)plan=new Map(last.names.map(n=>[n,'previous plan']))
+else if(named.length)plan=new Map(named.map(n=>[n,'named']))
 else{list();process.exit(0)}
 
 const unknown=[...plan.keys()].filter(n=>!scripts.has(n))
@@ -166,21 +155,59 @@ if(!plan.size){console.log('Nothing to run.');process.exit(0)}
 const regular=[...plan.keys()].filter(n=>!scripts.get(n).timing)
 const timed=[...plan.keys()].filter(n=>scripts.get(n).timing)
 if(requested>1)regular.sort((a,b)=>Number(!!scripts.get(b).long)-Number(!!scripts.get(a).long))
-for(const n of [...regular,...timed])console.log(`  ${n.padEnd(22)} ${plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
-if(dry)process.exit(0)
-
-let results
+const names=[...regular,...timed]
+const custom=extra!==undefined||names.some(n=>scripts.get(n).manual)
+if(resume&&custom)throw Error('Run manual scenarios fresh without --resume')
+const results=[]
 try{
-  await acquire('tree','qa/run.mjs')
-  await mkdir(logs,{recursive:true})
-  await freshStandalone()
-  results=[...await pool(regular,jobs,regular.length>1),...await pool(timed,1,false)]
+  const waiting=Date.now()
+  if(!dry)await acquire('tree','qa/run.mjs')
+  const treeWaitMs=Date.now()-waiting
+  let key
+  const file=dry?standalone:await freshStandalone()
+  if(!custom&&(!dry||(resume&&!(await staleBuild(file))))){
+    key=inputKey(root,(await hashStandalone(file)).sha256)
+  }
+  const passes=resume?reusable(last,key,names,scripts):[]
+  const done=new Set(passes.map(r=>r.name))
+  if(resume)console.log(`Resume: ${done.size} reusable, ${names.length-done.size} to run`+(last?.key!==key?' (inputs changed or build unavailable)':''))
+  for(const n of names)console.log(`  ${n.padEnd(22)} ${done.has(n)?'reused pass':plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
+  const durations={...last?.durations}
+  function progress(){
+    const pending=names.filter(n=>!done.has(n))
+    const estimate=remainingWork(pending,durations,scripts,jobs)
+    const failed=results.filter(r=>r.status==='FAIL').map(r=>r.name)
+    const wait=treeWaitMs+results.reduce((sum,r)=>sum+(r.reused?0:r.waitMs),0)
+    const eta=estimate.unknown?estimate.unknown+' without estimates':'~'+estimate.seconds+'s left excluding queue'
+    console.error(`qa: ${done.size}/${names.length} complete, ${Math.round(wait/1000)}s admission wait`+
+      (pending.length?', '+eta:'')+(failed.length?', failed: '+failed.join(', '):''))
+  }
+  if(dry){
+    if(resume)progress()
+    process.exit(0)
+  }
+
+  results.push(...passes)
+  const commit=result=>{
+    if(result){
+      results.push(result)
+      done.add(result.name)
+      if(result.status==='pass')durations[result.name]=result.seconds
+    }
+    const record={key,base,all,known,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
+    if(!custom)saveProgress(checkpoint,record)
+    saveProgress(join(logs,'summary.json'),record)
+    progress()
+  }
+  commit()
+  const pending=regular.filter(n=>!done.has(n))
+  await pool(pending,jobs,pending.length>1,commit)
+  await pool(timed,1,false,commit)
 }catch(error){
   if(error.exitCode!==75)throw error
   console.error(error.message)
   process.exit(75)
 }
-await writeFile(join(logs,'summary.json'),JSON.stringify({at:new Date().toISOString(),results},null,1))
 const failed=results.filter(r=>r.status==='FAIL')
 for(const r of failed){
   const tail=(await readFile(r.log,'utf8')).trim().split('\n').slice(-12).join('\n')

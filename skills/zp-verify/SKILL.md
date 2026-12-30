@@ -1,9 +1,15 @@
 ---
 name: zp-verify
-description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, compare against main, and verify a candidate before and after publication. Use for verification and release tasks, including local-only checks. Includes survey regression checks and shared timing slots across worktrees.
+description: Select, run and resume ZP browser checks, diagnose failing QA or noisy benchmarks, compare against main, and verify a candidate before and after publication. Use for verification and release tasks, including local-only checks. Includes survey regression checks and shared timing slots across worktrees.
 ---
 
 # Проверка ZP
+
+## Выбрать объём
+
+- **Быстрая проверка** во время правки — `pnpm check --near` и один сценарий, который воспроизводит проблему.
+- **Перед отправкой** пройдите проверки кандидата ниже. Сначала оцените план и очередь. При заданном сроке оставьте время на проверку SHA и статуса публикации. Если времени не хватает, сообщите о пропусках до отправки.
+- **Полная проверка** при сомнении в зависимостях — `pnpm test` и `pnpm qa --all`. Проверьте отдельно нужные ручные сценарии из `qa/scripts.json`. Замеры и `guard` остаются отдельными.
 
 ## Быстрый цикл
 
@@ -16,6 +22,12 @@ description: Select and run ZP checks, diagnose failing QA or noisy benchmarks, 
 Для [обмера улиц](../../docs/street-survey.md#проверить-интерфейс-и-сохранить-результат) проверьте `node --test qa/streetProfile.spec.ts` и после сборки `pnpm qa streetSurvey`. Для снимков вызовите сценарий напрямую с префиксом вне `dist/`. Сравните веб и автономный HTML, открытие ссылки заново, переключатель источников и касания. При правке городской геометрии [выберите проверки по типу сбоя](../../docs/street-survey.md#проверить-весь-класс-объектов).
 
 Выполните [обязательные проверки](../../AGENTS.md#проверки) последовательно на одной ревизии. После `pnpm typecheck && pnpm lint && pnpm test:affected "$base" && pnpm build` выполните `pnpm qa --affected "$base"`. Для игры нужен отдельный полный `pnpm guard`. Для графики, управления, памяти и интерфейса добавьте `pnpm mobile`. Проверьте обычный вход без ?qa, машины и прохожих. Запишите SHA, незакоммиченные изменения, коды выхода и пропуски.
+
+## Продолжить прерванный прогон
+
+- Проверьте `pnpm qa:status`. Если процесс ещё ждёт или выполняется, не запускайте копию. После остановки или кода 75 в том же дереве выполните `pnpm qa --resume --dry`, затем `pnpm qa --resume`. Сверьте список и число зачтённых проверок. `--failed` не включает сценарии, до которых очередь ещё не дошла.
+- Оставьте базу длинного прогона на записанном SHA. Не прерывайте его из-за фонового fetch. После переноса на новый main обновите `base`, сравните планы и запустите `pnpm qa --resume --affected "$base"`. Добавьте явные сценарии, если доступ через `window.sim` или вычисляемый путь не попал в план. Для реестров сверяйте привязки в `qa/browserSelection.mjs`.
+- В отчёте разделяйте новые результаты, `reused` и оставшиеся проверки. Сверьте `complete`, статусы и код выхода. При ограничении времени сначала проверьте затронутый сценарий и сохраните частичный итог. [Границы повторного использования](../../docs/checks.md#продолжить-проверки-chrome).
 
 ## Если остановилось
 
