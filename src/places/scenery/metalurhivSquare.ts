@@ -1,3 +1,4 @@
+import {industrialStele} from './metalurhivSteel.ts'
 import * as T from 'three'
 import type {Site} from '../../landmarks.ts'
 import type {World} from '../../geography.ts'
@@ -5,42 +6,7 @@ import {fittings,squarePoint,stele} from './metalurhivPlan.ts'
 
 const iron=0x49474a,silver=0xbac1c8
 const lump=new T.DodecahedronGeometry(.5)
-const rivet=new T.IcosahedronGeometry(.5)
 const paving=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
-
-function shaft(s:Site){
-  const slope=(top:number,base:number,h:number)=>
-    new T.CylinderGeometry(top/Math.SQRT2,base/Math.SQRT2,h,4,1,false,Math.PI/4).toNonIndexed()
-  s.put(0,.74,0,1,1,1,0xb1bace,slope(1.53,2.92,1.8))
-  s.put(0,1.68,0,1.57,.09,1.57,iron)
-  s.put(0,4.86,0,1,1,1,0xb9cbe3,slope(.026,1.26,6.26))
-  // Each face follows the taper. The exposed samples stand proud of the sheet.
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2,c=Math.cos(a),d=Math.sin(a)
-    const at=(u:number,y:number,r=.635-(y-1.73)*.0985):[number,number,number]=>[c*u+d*r,y,c*r-d*u]
-    for(const u of [-.75,-.25,.25,.75])
-      s.bar(...at(u,.017,1.4),...at(u,1.64,.77),.017,iron)
-    for(let k=0;k<6;k++){
-      const y=1.78+k*1.02,r=.63-(y-1.73)*.0985
-      s.bar(...at(-r,y),...at(r,y),.009,0x70777d)
-      for(const sign of [-1,1])for(let j=0;j<5;j++){
-        const h=y+j*.204
-        s.put(...at(sign*(.60-(h-1.73)*.0985),h),.021,.021,.018,iron,rivet)
-      }
-    }
-    for(const [u,y,w,h] of [[-.31,2.29,.54,.91],[.26,2.33,.61,.96],[-.26,3.22,.4,.52],[.24,3.29,.42,.53],[0,3.86,.32,.42]]){
-      const cast=y<2.6
-      const q=new T.Quaternion().setFromEuler(new T.Euler(-.093,a,u*.55,'YXZ'))
-      s.put(...at(u,y),w*1.13,h*1.17,cast?.18:.045,cast?0x35383f:0x584c4d,lump,undefined,0,q)
-      if(cast)for(let j=0;j<45;j++){
-        const t=j*2.4,r=Math.sqrt(j/45)*.46,v=y+h*r*Math.sin(t)
-        const turn=new T.Quaternion().setFromEuler(new T.Euler(-.098,a,t,'YXZ'))
-        s.put(...at(u+w*r*Math.cos(t),v,.708-(v-1.73)*.0985),.17,.18,.045+.015*Math.cos(j),
-          [0x3a3e47,0x454954,0x31343a][j%3],rivet,undefined,0,turn)
-      }
-    }
-  }
-}
 
 function lamp(s:Site,x:number,y:number,z:number){
   s.bar(x,y-.15,z,x,y+8.61,z,.29,silver)
@@ -81,7 +47,7 @@ export function metalurhivSquare(s:Site,w:World){
   tiles.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   tiles.computeVertexNormals()
   s.put(0,0,0,1,1,1,0xffffff,tiles,paving)
-  shaft(s)
+  industrialStele(s)
   for(const {kind,x,z} of fittings){
     const y=grade(x,z)
     if(kind==='lamp')lamp(s,x,y,z)
