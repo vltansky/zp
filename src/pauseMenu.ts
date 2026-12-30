@@ -43,9 +43,9 @@ export const bindings:[string,[string,string][]][]=[
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:'https://savelife.in.ua/donate/'},
-  {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/'},
+  {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/+6QYslnfalZkxYTE8',highlighted:true},
-  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp'}
+  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}
 ] as const
 
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.

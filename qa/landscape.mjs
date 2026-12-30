@@ -114,12 +114,12 @@ await withBrowser(async browser=>{
   await game.locator('#installLater').tap()
   assert.ok(await game.locator('#settings').isVisible())
   await game.setViewportSize({width:667,height:375})
+  const rail=await game.locator('.rail').boundingBox()
   const bounds=await game.locator('#installMenu').boundingBox()
-  const camera=await game.locator('#quickPhoto').boundingBox()
-  assert.ok(bounds.height>=44&&bounds.x+bounds.width<=camera.x)
+  assert.ok(bounds.height>=44&&bounds.width>=44&&bounds.y+bounds.height<=375&&bounds.x+bounds.width<=rail.x+rail.width+1)
   for(const id of ['chatMenu','requestBtn']){
     const box=await game.locator('#'+id).boundingBox()
-    assert.ok(box.y+box.height<=375&&box.x+box.width<=camera.x+camera.width+1)
+    assert.ok(box.y+box.height<=375&&box.x+box.width<=bounds.x+1)
   }
   await shot(game,dir,'install-sideways')
   assert.equal(await game.evaluate(()=>controls.paused),true)

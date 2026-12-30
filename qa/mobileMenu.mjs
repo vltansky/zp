@@ -107,7 +107,7 @@ await withBrowser(async browser=>{
     assert.equal(await page.locator('#menuPlace').innerText()!=='',true)
     assert.deepEqual(await faults(page,insets),[],name+' list')
     await shot(page,dir,name+'-list')
-    assert.deepEqual(await page.locator('.rail > :is(button,[role=tablist])').evaluateAll(all=>all.slice(0,3).map(b=>b.id)),['resume','gamesMenu','quickTransport'])
+    assert.deepEqual(await page.locator('.rail .quickActions button').evaluateAll(all=>all.map(b=>b.id)),['gamesMenu','quickPhoto','quickTransport'])
     await page.evaluate(()=>{controls.player.model=2;controls.player.borrowed={}})
     await page.locator('#quickTransport').tap()
     assert.equal(await open(),false)

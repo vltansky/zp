@@ -324,22 +324,22 @@ export class Controls{
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
-    <button id="installMenu" hidden aria-haspopup="dialog">${icon('install')}${tr('Встановити гру')}</button>
-    <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
-    <button id="quickPhoto" aria-label="${tr('Фоторежим')}">${icon('camera')}<span>${tr('Фоторежим')}</span><kbd>P</kbd></button>
-    <button id="quickTransport"  aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
+    <div class="quickActions" role="group" aria-label="${tr('Швидкі дії')}">
+      <button id="gamesMenu" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}<span>${tr('Перегони')}</span><kbd>J</kbd></button>
+      <button id="quickPhoto" title="${tr('Фоторежим')}" aria-label="${tr('Фоторежим')}">${icon('camera')}<span>${tr('Фото')}</span><kbd>P</kbd></button>
+      <button id="quickTransport" title="${tr('Змінити транспорт')}" aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button>
+    </div>
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
-    <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
-    <footer class="links">${links.map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</footer></nav>
+    <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button><button id="installMenu" hidden aria-label="${tr('Встановити гру')}" title="${tr('Встановити гру')}" aria-haspopup="dialog">${icon('install')}<span>${tr('Встановити гру')}</span></button></div>
+    <footer class="links">${links.filter(l=>!('about' in l)).map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</footer></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Погода і час')}</h3>
-    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div>
-    <div class="clockRow"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
+    <div class="worldTop"><div class="clockPick"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
+    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div></div>
     <input id="time" type="range" aria-label="${tr('Час доби')}" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
     <div class="chips" id="presets">${(winter?winterPresets:presets).map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
-    <h4>${tr('Погода й атмосфера')}</h4>
-    <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
+    <div class="chips" id="forecasts" role="group" aria-label="${tr('Погода й атмосфера')}">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="${tr('Погода')}">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>${tr('Місця')}</h3>
     <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFinds">${icon('eye')}${tr('Цікаві місця')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
@@ -379,6 +379,8 @@ export class Controls{
     <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${this.sensitivity}"></label>
     <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
     <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
+    <h4>${tr('Про гру')}</h4>
+    <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
     <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
@@ -566,20 +568,94 @@ export class Controls{
       show(b.dataset.tab as Tab)
       if(singlePane())el('menuBack').focus()
     }
+    const visible=(node:HTMLElement)=>!(node as HTMLButtonElement).disabled&&node.getClientRects().length>0
+    const rowItems=(group:Element)=>[...group.querySelectorAll<HTMLElement>('button,a[href]')].filter(visible)
+    const worldStep=(target:HTMLElement,dir:1|-1):HTMLElement|undefined=>{
+      const presetRow=rowItems(el('presets')),forecastRow=rowItems(el('forecasts')),seasonRow=rowItems(el('seasons'))
+      if(target.id==='hour'||seasonRow.includes(target))return dir>0?el('time'):undefined
+      if(target.id==='time')return dir>0?presetRow[0]:el('hour')
+      const pi=presetRow.indexOf(target)
+      if(pi>=0)return dir>0?forecastRow[Math.min(pi,forecastRow.length-1)]:el('time')
+      const fi=forecastRow.indexOf(target)
+      if(fi>=0)return dir<0?presetRow[Math.min(fi,presetRow.length-1)]:undefined
+      return undefined
+    }
     settings.onkeydown=e=>{
       if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return
       const target=e.target as HTMLElement
-      if(target.closest('input:not([type=checkbox]),select,textarea,[contenteditable=true]'))return
+      if(target.closest('input:not([type=checkbox]):not([type=range]):not([type=time]),select,textarea,[contenteditable=true]'))return
       const pane=el('pane-'+current)
-      if(e.key==='ArrowRight'&&!singlePane()&&target.closest('.rail')){
-        if(focusMenuStep(pane,1))e.preventDefault()
-      }else if(e.key==='ArrowLeft'&&!singlePane()&&pane.contains(target)){
-        e.preventDefault();el('tab-'+current).focus()
+      // Single-key shortcuts advertised in the pause menu work directly while paused.
+      if(!e.repeat&&!(target instanceof HTMLInputElement&&target.type==='time')){
+        const shortcut:Record<string,()=>void>={
+          KeyJ:()=>el('gamesMenu').click(),
+          KeyP:()=>el('quickPhoto').click(),
+          KeyV:()=>el('quickTransport').click(),
+          Slash:()=>open(search.dialog)
+        }
+        if(e.code in shortcut){e.preventDefault();shortcut[e.code]();return}
+        if(e.code>='Digit1'&&e.code<='Digit5'){
+          const picked=tabs[Number(e.code[5])-1]
+          if(picked){
+            e.preventDefault()
+            show(picked.id,!singlePane())
+            el(singlePane()?'menuBack':'tab-'+picked.id).focus()
+            return
+          }
+        }
+      }
+      if(target.id==='time'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))return
+      if(target.id==='hour'){
+        if(e.key==='ArrowLeft'&&!singlePane()){e.preventDefault();el('tab-'+current).focus();return}
+        if(e.key==='ArrowRight'){const first=rowItems(el('seasons'))[0];if(first){e.preventDefault();first.focus()}return}
+        if(e.key==='ArrowDown'){e.preventDefault();el('time').focus();return}
+        if(e.key==='ArrowUp'){e.preventDefault();return}
+        return
+      }
+      if(!singlePane()&&target.matches('[role=tab]')&&(e.key==='Enter'||e.key===' ')){
+        e.preventDefault()
+        show(target.dataset.tab as Tab)
+        focusMenuStep(el('pane-'+current),1)?.scrollIntoView({block:'nearest'})
+        return
+      }
+      const row=target.closest('.quickActions,.extras,.links,#seasons,#presets,#forecasts,.aboutLinks')
+      if(e.key==='ArrowRight'){
+        if(row){
+          const items=rowItems(row),i=items.indexOf(target)
+          if(i>=0&&i<items.length-1){e.preventDefault();items[i+1].focus();return}
+        }
+        if(!singlePane()&&target.closest('.rail')){
+          const first=focusMenuStep(pane,1)
+          if(first){e.preventDefault();first.scrollIntoView({block:'nearest'})}
+        }
+      }else if(e.key==='ArrowLeft'){
+        if(row){
+          const items=rowItems(row),i=items.indexOf(target)
+          if(i>0){e.preventDefault();items[i-1].focus();return}
+        }
+        if(!singlePane()&&pane.contains(target)){
+          e.preventDefault();el('tab-'+current).focus()
+        }
       }else if(e.key==='ArrowDown'||e.key==='ArrowUp'||target.matches('[role=tab]')&&(e.key==='Home'||e.key==='End')){
         e.preventDefault()
-        const end=e.key==='Home'?tabList[0]:e.key==='End'?tabList.at(-1):undefined
-        end?.focus()
-        const next=end??focusMenuStep(settings,e.key==='ArrowDown'?1:-1)
+        if(target.matches('[role=tab]')&&(e.key==='Home'||e.key==='End')){
+          const end=e.key==='Home'?tabList[0]:tabList.at(-1)!
+          end.focus()
+          if(!singlePane())show(end.dataset.tab as Tab)
+          return
+        }
+        const dir:1|-1=e.key==='ArrowDown'?1:-1
+        if(!singlePane()&&pane.contains(target)){
+          if(current==='world'){
+            const jump=worldStep(target,dir)
+            if(jump){jump.focus();jump.scrollIntoView({block:'nearest'})}
+            return
+          }
+          focusMenuStep(pane,dir)?.scrollIntoView({block:'nearest'})
+          return
+        }
+        const next=focusMenuStep(settings,dir)
+        next?.scrollIntoView({block:'nearest'})
         if(next?.dataset.tab&&!singlePane())show(next.dataset.tab as Tab)
       }
     }
