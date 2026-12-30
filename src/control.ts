@@ -1285,6 +1285,7 @@ export class Controls{
         return
       }
       if(this.photo.active){
+        if(document.querySelector('#photoGallery[open]'))return
         if(e.code==='Escape'||e.code==='KeyP'){
           e.preventDefault()
           if(!e.repeat)this.photo.toggle()
@@ -1459,6 +1460,9 @@ export class Controls{
           if(nav==='back'||nav==='pause')chat.click()
         }else if(!chooser.hidden){
           chooserInput(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
+        }else if(top?.id==='photoGallery'){
+          if(nav==='back'||nav==='pause')top.close()
+          else if(nav!=='map'&&nav!=='chooser'&&nav!=='request')padMenu(top,nav)
         }else if(this.photo.active){
           if(nav==='back'||nav==='pause')this.photo.toggle()
         }else if(top?.id==='changeRequest'){

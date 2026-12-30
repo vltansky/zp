@@ -1,11 +1,16 @@
 import {withBrowser,openGame} from './harness.mjs'
 import {mkdir,readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import sharp from 'sharp'
 const [file,out='dist/excursions']=process.argv.slice(2)
+const loopback=process.env.ZP_QA_LOOPBACK==='1'
 await mkdir(out,{recursive:true})
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},console:true,
-    frames:4,timeout:180000,setup:page=>page.setDefaultTimeout(180000)})
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:!loopback,viewport:{width:1280,height:800},console:true,
+    frames:4,timeout:180000,setup:async page=>{
+      page.setDefaultTimeout(180000)
+      if(loopback)await page.route(url=>url.hostname!=='127.0.0.1',route=>route.abort())
+    }})
   const press=key=>page.keyboard.press(key)
   const shot=name=>page.screenshot({path:out+'/'+name+'.png'})
   const frames=async n=>page.waitForFunction(end=>sim.stats.frames>=end,await page.evaluate(n=>sim.stats.frames+n,n))
@@ -53,6 +58,9 @@ await withBrowser(async browser=>{
   await page.keyboard.down('e')
   await frames(4)
   await page.keyboard.up('e')
+  await page.locator('#photoTimePreset').selectOption('6.5/Mist')
+  await frames(2)
+  assert.deepEqual((await state()).slice(2,4),[6.5,'Mist'])
   await page.locator('#forecast').selectOption('Overcast')
   await page.locator('#lightTime').fill('18:15')
   await page.locator('#lens').evaluate(e=>{e.value='45';e.dispatchEvent(new Event('input'))})
@@ -60,12 +68,25 @@ await withBrowser(async browser=>{
   assert.deepEqual(await state(),[...before.slice(0,2),18.25,'Overcast',45])
   assert.ok(await page.evaluate(([y,t])=>sim.cam.position.y>y&&sim.ui.atlas.timed.elapsed===t,start))
   await shot('photo')
-  const download=page.waitForEvent('download')
   await page.locator('#shutter').click()
+  await page.locator('#openPhotoGallery').click()
+  await page.locator('#photoGallery img').waitFor({state:'visible'})
+  assert.equal(await page.locator('#photoGallery output').textContent(),'1 / 1')
+  const download=page.waitForEvent('download')
+  await page.locator('#photoGallery [data-original]').click()
   await (await download).saveAs(out+'/export.png')
   const png=await readFile(out+'/export.png')
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1280,800])
   assert.ok(png.length>50000)
+  await page.locator('#photoGallery [data-story]').click()
+  const story=page.waitForEvent('download')
+  await page.locator('#photoGallery [data-download]').click()
+  await (await story).saveAs(out+'/story.jpg')
+  const {width,height}=await sharp(out+'/story.jpg').metadata()
+  assert.deepEqual([width,height],[1080,1920])
+  await press('Escape')
+  await page.locator('#photoGallery').waitFor({state:'hidden'})
+  assert.ok(await page.evaluate(()=>sim.ui.photo.active))
   await press('Escape')
   await frames(3)
   assert.deepEqual(await state(),before)

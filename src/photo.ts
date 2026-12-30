@@ -7,14 +7,17 @@ import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import {icon} from './controlIcons.ts'
 import {develop,filter,isPlain,plain,type Look} from './photoLook.ts'
+import {presets,winterPresets,winterNames} from './pauseMenu.ts'
+import {winter} from './season.ts'
 
-const field=(id:string)=>document.getElementById(id) as HTMLInputElement
+const field=<T extends HTMLElement=HTMLInputElement>(id:string)=>document.getElementById(id) as T
 const direction=new Vector3()
 const tones:[keyof Look,string][]=[['light',tr('Яскравість')],['contrast',tr('Контраст')],['colour',tr('Насиченість')],['warmth',tr('Теплота')]]
 export class Photo {
   private saved?:{hour:number;weather:string;fov:number;clean:boolean}
   private pending=false
   private album?:typeof import('./album.ts')
+  private gallery?:InstanceType<typeof import('./photoGallery.ts').PhotoGallery>
   private since=0
   private aimed=''
   private camera:PerspectiveCamera
@@ -34,11 +37,13 @@ export class Photo {
     panel.setAttribute('aria-label',tr('Фоторежим'))
     panel.innerHTML=`
       <output id="albumCount" title="${tr('Знахідки у фотоальбомі')}" hidden></output><label><output id="degrees"></output><input aria-label="${tr('Кут огляду')}" type="range" id="lens" min="8" max="95"></label>
+      <select id="photoTimePreset" aria-label="${tr('Освітлення кадру')}"></select>
       <input type="time" id="lightTime" aria-label="${tr('Час зйомки')}">
       <select id="forecast" aria-label="${tr('Погода')}"></select>
       <button id="tune" aria-expanded="false" aria-controls="photoTune">${tr('Налаштувати')}</button>
       <button id="bare" title="${tr('Сховати панель')} · H" aria-label="${tr('Сховати панель')}">${icon('eye')}</button>
-      <button id="shutter">${tr('Зберегти PNG')}</button>
+      <button id="shutter">${tr('Зняти фото')}</button>
+      <button id="openPhotoGallery">${tr('Мої фото')}</button>
       <button id="closePhoto" aria-label="${tr('Закрити фоторежим')}">${tr('Вийти')}</button>
       <div id="photoTune" hidden><label><span>${tr('Нахил')}</span><input type="range" id="roll" min="-45" max="45" value="0"><output></output></label>${tones.map(([id,name])=>
         '<label><span>'+name+'</span><input type="range" data-look="'+id+'" min="-100" max="100" value="0"><output></output></label>').join('')}<button id="plainLook">${tr('Скинути')}</button></div>`
@@ -61,10 +66,36 @@ export class Photo {
     }
     field('lightTime').oninput=()=>{
       if(!field('lightTime').value)return
+      field<HTMLSelectElement>('photoTimePreset').value=''
       sky.hour=field('lightTime').valueAsNumber/3600000;sky.set()
     }
-    field('forecast').onchange=()=>{sky.weather=field('forecast').value;sky.set()}
-    field('shutter').onclick=()=>{this.pending=true}
+    field<HTMLSelectElement>('photoTimePreset').onchange=()=>{
+      const preset=field<HTMLSelectElement>('photoTimePreset').value
+      if(!preset)return
+      const [hour,weather]=preset.split('/')
+      sky.hour=Number(hour)
+      if(weather){sky.weather=weather;field('forecast').value=weather}
+      sky.set()
+      field('lightTime').valueAsNumber=Math.round(sky.hour*60)%1440*60000
+    }
+    field('forecast').onchange=()=>{
+      field<HTMLSelectElement>('photoTimePreset').value=''
+      sky.weather=field('forecast').value;sky.set()
+    }
+    field('shutter').onclick=()=>{
+      this.pending=true
+      this.captureBusy(true)
+    }
+    field('openPhotoGallery').onclick=async()=>{
+      try{
+        const {PhotoGallery}=await import('./photoGallery.ts')
+        if(this.active){
+          this.ui.release()
+          this.gallery??=new PhotoGallery()
+          await this.gallery.open()
+        }
+      }catch(error){telemetry?.fault('photo',error);ui.toast(tr('Не вдалося відкрити фотоальбом'))}
+    }
   }
   // The panel steps aside to judge the frame. H, a tap or leaving brings it back.
   bare(on=!field('photoPanel').classList.contains('bare')){
@@ -88,10 +119,14 @@ export class Photo {
     ui.release()
     if(document.pointerLockElement)document.exitPointerLock()
     if(saved){
+      this.gallery?.close()
       sky.hour=saved.hour;sky.weather=saved.weather;sky.set()
       camera.fov=saved.fov;camera.updateProjectionMatrix()
       this.saved=undefined
-      this.pending=false
+      if(this.pending){
+        this.pending=false
+        this.captureBusy(false)
+      }
       this.bare(false);this.reset()
       this.camera.rotation.z=0
       document.body.classList.toggle('clean',saved.clean)
@@ -104,6 +139,18 @@ export class Photo {
       this.yaw=Math.atan2(direction.x,-direction.z);this.pitch=Math.asin(clamp(direction.y,-1,1))
       field('lens').valueAsNumber=camera.fov
       field('degrees').textContent=Math.round(camera.fov)+'°'
+      const times=winter?winterPresets:presets
+      field<HTMLSelectElement>('photoTimePreset').replaceChildren(
+        new Option(tr('Час доби'),''),
+        ...times.map(([name,hour])=>new Option(name,String(hour))),
+        new Option(tr('Туманний ранок'),winter?'8/Mist':'6.5/Mist'),
+        new Option(winter?tr('Сніжні сутінки'):tr('Дощові сутінки'),winter?'15.75/Rain':'20/Rain'),
+        new Option(tr('Ясна ніч'),'23/Clear'))
+      const weather=field<HTMLSelectElement>('forecast')
+      for(const option of weather.options){
+        const label=field<HTMLSelectElement>('weather').options[option.index].text
+        option.text=(winter?winterNames[option.value]?.[1]:undefined)??label
+      }
       field('forecast').value=sky.weather
       field('lightTime').valueAsNumber=Math.round(sky.hour*60)%1440*60000
       if(!ui.touch)ui.toast(tr('WASD · Потягніть для огляду · Q / E — висота · H — без панелі · P — вийти'))
@@ -164,25 +211,39 @@ export class Photo {
     camera.rotation.set(this.pitch,-this.yaw,-this.roll,'YXZ')
     this.seek(dt,p)
   }
+  private captureBusy(busy:boolean){
+    field<HTMLButtonElement>('shutter').disabled=busy
+    field<HTMLButtonElement>('openPhotoGallery').disabled=busy
+  }
   // Copy immediately after the final optics pass. Waiting until the next
   // browser event would read an already discarded WebGL drawing buffer.
   finish(canvas:HTMLCanvasElement){
-    if(!this.pending)return
+    if(!this.pending||this.sky.turning)return
     this.pending=false
     if(this.roll)telemetry?.used('photo','roll')
     if(!isPlain(this.look)){
       telemetry?.used('photo','look')
       canvas=developed(canvas,this.look)??canvas
     }
-    canvas.toBlob(blob=>{
-      if(!blob){telemetry?.fault('photo');this.ui.toast(tr('Не вдалося зберегти кадр'));return}
-      const link=document.createElement('a')
-      link.href=URL.createObjectURL(blob)
-      link.download='Zaporizhzhia-'+Date.now()+'.png'
-      link.click()
-      telemetry?.used('photo','saved')
-      // Give the browser time to claim the blob before releasing it.
-      window.setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    const id=crypto.getRandomValues(new Uint32Array(4)).join('-'),date=Date.now(),time=field('lightTime').value
+    const weather=this.sky.weather
+    canvas.toBlob(async blob=>{
+      try{
+        if(!blob)throw new Error('Photo capture returned no pixels')
+        const {savePhoto}=await import('./photoGallery.ts')
+        await savePhoto({id,date,time,weather,winter,blob})
+        telemetry?.used('photo','saved')
+        this.ui.toast(tr('Фото збережено в альбомі'))
+      }catch(error){
+        telemetry?.fault('photo',error)
+        this.ui.toast(tr('Не вдалося зберегти кадр'))
+        if(blob){
+          const link=document.createElement('a')
+          const url=URL.createObjectURL(blob)
+          link.href=url;link.download='Zaporizhzhia-'+date+'.png';link.click()
+          window.setTimeout(()=>URL.revokeObjectURL(url),30000)
+        }
+      }finally{this.captureBusy(false)}
     },'image/png')
   }
 }

@@ -439,6 +439,18 @@ a{color:var(--accent)}
 #bare svg{width:20px;height:20px}
 #photoPanel:has(#photoTune input:active){background:none;backdrop-filter:none;text-shadow:0 0 4px #000,0 0 4px #000}
 #photoPanel.bare,.bareShot :is(#stick,#pad,#toast,#requestHud){visibility:hidden}
+#photoGallery{width:min(680px,94vw);max-height:92dvh;padding:16px;box-sizing:border-box}
+#photoGallery :is(header,nav,footer){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+#photoGallery header{justify-content:space-between}
+#photoGallery h2,#photoGallery figure{margin:0}
+#photoGallery figure{margin-block:12px;text-align:center}
+#photoGallery img{display:block;width:100%;height:min(46dvh,390px);object-fit:contain;background:#1e211d;border-radius:8px}
+#photoGallery figcaption{padding-top:8px;color:var(--muted);font-size:.86rem}
+#photoGallery footer{margin-top:12px}
+#photoGallery button{min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:6px}
+#photoGallery button:disabled{opacity:.45}
+#photoGallery button[aria-pressed=true]{color:var(--accent)}
+#photoGallery [data-status]:empty{display:none}
 .photograph #KeyQ svg{color:var(--ink)}
 @media(max-width:790px){#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
 
