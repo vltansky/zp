@@ -7,12 +7,15 @@ import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,sav
 import type {AccountEntry,AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
+type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
 type Session={member:null}|{member:string;profile?:AccountProfile;progress?:AccountProgress}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
 const pendingProfile='zp-account-pending-profile'
 const entryKey='zp-account-entry'
+const wixReturnTo='/zp/?account=connected'
+const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new URLSearchParams({idp:provider,returnToUrl:wixReturnTo})
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
 let profile:()=>AccountProfile
 let saveTimer=0
@@ -103,6 +106,73 @@ function dropThumbnails(){
   previewUrls=[]
 }
 
+function bindWixEmail(
+  panel:HTMLDialogElement,
+  remember:()=>AccountProfile,
+  currentView:()=>boolean,
+  status:(message:string,error?:boolean)=>void,
+){
+  const email=panel.querySelector<HTMLFormElement>('[data-wix-email]')!
+  const verification=panel.querySelector<HTMLFormElement>('[data-wix-verification]')!
+  email.hidden=false
+  verification.hidden=true
+
+  for(const form of [email,verification]){
+    form.reset()
+    const submit=form.querySelector<HTMLButtonElement>('button')!
+    submit.disabled=false
+    form.onsubmit=async event=>{
+      event.preventDefault()
+      if(submit.disabled)return
+      submit.disabled=true
+      let leaving=false
+      status(tr('Входимо…'))
+      try{
+        remember()
+        // Wix Astro exchanges the credentials and writes the member cookie through its own callback.
+        const response=await fetch(form.action,{
+          method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(15000),
+          headers:{Accept:'application/json','Content-Type':'application/json'},
+          body:JSON.stringify(Object.fromEntries(new FormData(form))),
+        })
+        const result=await response.json().catch(()=>null) as WixCredentialReply|null
+        if(!currentView())return
+        if(result?.loginState==='SUCCESS'&&result.redirectUrl){
+          const redirect=new URL(result.redirectUrl,location.origin)
+          if(redirect.protocol!=='https:'&&redirect.origin!==location.origin)throw new Error('Invalid Wix sign-in redirect')
+          form.reset()
+          location.assign(redirect)
+          leaving=true
+        }else if(result?.error==='ALREADY_LOGGED_IN'){
+          form.reset()
+          location.replace(accountURL('connected'))
+          leaving=true
+        }else if(result?.loginState==='EMAIL_VERIFICATION_REQUIRED'&&form===email){
+          email.reset()
+          email.hidden=true
+          verification.hidden=false
+          verification.querySelector('input')?.focus()
+          status('')
+        }else if(result?.loginState==='OWNER_APPROVAL_REQUIRED'){
+          form.reset()
+          status(tr('Обліковий запис очікує на підтвердження.'))
+        }else if(result?.loginState?.includes('CAPTCHA')||result?.errorCode==='resetPassword'){
+          status(tr('Скористайтеся іншим способом входу Wix.'),true)
+        }else if(response.status>=500||!result){
+          throw new Error('Wix sign-in service failed')
+        }else{
+          status(tr(form===verification?'Перевірте код з електронної пошти.':'Перевірте електронну пошту й пароль.'),true)
+        }
+      }catch(error){
+        telemetry?.fault('wix_sign_in_start',error)
+        if(currentView())status(tr('Не вдалося увійти через Wix.'),true)
+      }finally{
+        if(currentView()&&!leaving)submit.disabled=false
+      }
+    }
+  }
+}
+
 function setup(){
   const panel=document.createElement('dialog')
   panel.id='playerAccount'
@@ -112,10 +182,32 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
-    <p data-note role="status"></p>
+    <p id="playerAccountNote" data-note role="status"></p>
     <div data-guest hidden>
       <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
-      <button type="button" data-login>${tr('Увійти через Wix')}</button>
+      ${hostedAccounts?`
+      <div data-wix-social>
+        <a data-social-login href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
+        <a data-social-login href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
+      </div>
+      <details data-email-options>
+        <summary>${tr('Увійти за електронною поштою')}</summary>
+      <form data-wix-email action="/api/auth/login" method="post" aria-describedby="playerAccountNote">
+        <input type="hidden" name="returnToUrl" value="${wixReturnTo}">
+        <label for="accountEmail">${tr('Електронна пошта')}</label>
+        <input id="accountEmail" name="email" type="email" autocomplete="username" required>
+        <label for="accountPassword">${tr('Пароль')}</label>
+        <input id="accountPassword" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" data-email-submit>${tr('Увійти')}</button>
+      </form>
+      <form data-wix-verification action="/api/auth/verify-email" method="post" aria-describedby="playerAccountNote" hidden>
+        <label for="accountCode">${tr('Код з електронної пошти')}</label>
+        <input id="accountCode" name="verificationCode" autocomplete="one-time-code" required>
+        <button type="submit" data-email-submit>${tr('Підтвердити')}</button>
+      </form>
+        <button type="button" data-login data-wix-options>${tr('Створити обліковий запис або скинути пароль')}</button>
+      </details>`:`
+      <button type="button" data-login>${tr('Увійти через Wix')}</button>`}
       <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
     </div>
     <section data-member hidden>
@@ -133,7 +225,11 @@ function setup(){
       <section data-cloud hidden><h3>${tr('Фото в хмарі')}</h3><div data-downloads></div></section>
     </section>`
   for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest]'))button.onclick=()=>panel.close()
-  panel.addEventListener('close',()=>{if(!panel.open)dropThumbnails()})
+  panel.addEventListener('close',()=>{
+    if(panel.open)return
+    dropThumbnails()
+    for(const form of panel.querySelectorAll('form'))form.reset()
+  })
   document.getElementById('ui')!.append(panel)
   return panel
 }
@@ -187,14 +283,24 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       guest.hidden=false
       const loginError=initialMessage??(checkingSignIn?tr('Не вдалося увійти через Wix.'):'')
       status(loginError,!!loginError)
+      const remember=()=>{
+        sessionStorage.setItem(entryKey,entry)
+        const current=read()
+        if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
+        return current
+      }
+      if(hostedAccounts){
+        get<HTMLDetailsElement>('[data-email-options]').open=false
+        for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
+          link.onclick=()=>{remember()}
+        }
+        bindWixEmail(panel,remember,currentView,status)
+      }
       login.onclick=async()=>{
         login.disabled=true
         status(tr('Відкриваємо Wix…'))
         try{
-          sessionStorage.setItem(entryKey,entry)
-          const current=read()
-          if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
-          const {url}=await post<{url:string}>('/login',current)
+          const {url}=await post<{url:string}>('/login',remember())
           if(currentView())location.assign(url)
         }catch(error){
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)

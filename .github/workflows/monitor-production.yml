@@ -18,6 +18,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Check the direct Google and Facebook sign-in routes
+        run: |
+          origin=https://www.vltansky.com
+          for provider in google facebook; do
+            redirect=$(curl --fail --silent --show-error --max-time 20 \
+              --output /dev/null --write-out '%{redirect_url}' \
+              "$origin/api/auth/login?idp=$provider&returnToUrl=%2Fzp%2F%3Faccount%3Dconnected")
+            node -e 'const u=new URL(process.argv[1]); if(u.origin!==process.argv[2] || !u.searchParams.has("idp"))process.exit(1)' "$redirect" "$origin"
+          done
+      - name: Check Wix's inline credential route
+        run: |
+          origin=https://www.vltansky.com
+          response=$(curl --silent --show-error --max-time 20 \
+            --output "$RUNNER_TEMP/wix-credential-route.json" --write-out '%{http_code}' \
+            -H "Origin: $origin" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+            -d '{"returnToUrl":"/zp/?account=connected"}' "$origin/api/auth/login")
+          test "$response" = 400
+          jq -e '.error == "INVALID_REQUEST"' "$RUNNER_TEMP/wix-credential-route.json"
       - name: Follow the production sign-in redirect to Wix
         run: |
           origin=https://www.vltansky.com
