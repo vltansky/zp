@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import type {Elevation} from './types.ts'
 import {lyceum79} from './quarter20.ts'
 import {lyceum79Porch} from './lyceum79Facade.ts'
@@ -8,6 +9,7 @@ import type {Lod} from './streamPolicy.ts'
 import type {Face} from './masonry.ts'
 
 export function schoolDoor(f:Face,x:number,y:number,w:number,paint:number,leaves:number){
+  markDoor(f,'door',x,y)
   f.box(x,y,w+.21,2.48,.093,.13,0x49463e)
   f.box(x,y+.04,w,.045,.25,.27,0x777468)
   const bay=w/leaves

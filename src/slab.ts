@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {fixture} from './porchLights.ts'
 import {slabPercents} from './courtPlan.ts'
 import type {Face} from './masonry.ts'
@@ -49,6 +50,7 @@ function landing(f:Face,x:number,y:number,lod:Detail,phase:number,floor:number){
 
 function entrance(f:Face,x:number,grade:number,lod:Detail,i:number){
   const frame=0x50372e
+  markDoor(f,'stair',x,grade)
   f.box(x,grade-.085,2.068,2.652,.089,.085,0x3a3029)
   f.panel(x,grade,1.937,2.492,.1,frame)
   for(let k=0;k<3;k++)light(f,x+(k-1)*.613,grade+1.918,.549,.543,.112,2,0x918381)

@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {porchRoof} from './porchRoof.ts'
 import type {PorchForm} from './porchPlan.ts'
 import {residentialEntryDetails} from './entryHardware.ts'
@@ -78,6 +79,7 @@ export function balcony(f:Face,x:number,y:number,width:number,seed:number,detail
   f.box(x,y+.96,width,.06,1.04,.13,0x4b4542,true)
 }
 export function entry(f:Face,x:number,y:number,w:number,seed:number,form:PorchForm|undefined,near:boolean){
+  markDoor(f,form?'stair':'door',x,y)
   const tint=form==='panel'||form==='recess'?0x658481:0x988e7d
   f.box(x,y-.54,w+.59,.67,.93,.98,form?0x6c6358:0x8f8983)
   f.box(x,y-.62,w+.8,.61,1.15,1.19,form?0x766d62:0x9c9389)

@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {fittedEave} from './roofBounds.ts'
 import {sheetTone} from './buildingStyle.ts'
 import {clearThreshold,entryOffsets} from './stairBays.ts'
@@ -97,6 +98,7 @@ export function domesticRoof(b:Batches,ring:Point[],top:number,id:number,lod:Lod
 export function domesticEntry(f:Face,x:number,ground:number,lod:Lod,seed:number){
   const painted=hash(seed)>.36?0x4e655d:0x714c35
   const y=ground+.145
+  markDoor(f,'home',x,y)
   f.panel(x,y-.063,1.265,2.304,.139,0x383432)
   f.pane(x,y,1.046,2.11,.16,12,0xa39d8b)
   if(lod===2)return

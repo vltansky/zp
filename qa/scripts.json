@@ -10,6 +10,7 @@
   "swimSheet": {},
   "firstDrive": {"args":["{out}"],"timing":true},
   "freezes": {"args":["{out}"],"timing":true},
+  "doors": {"args":["{out}"]},
   "driverView": {"args":["{out}"]},
   "arrival": {},
   "repeatStart": {"timing":true},

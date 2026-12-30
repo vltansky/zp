@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {damYardsSideCanopy,damYardsSideStair,damYardsStair,damYardsWing,damYardsWings} from './damYardsPlan.ts'
 import {riser,tread} from './entrances.ts'
 import type {Face,Vertex} from './masonry.ts'
@@ -81,6 +82,7 @@ export function damYardsPorch(f:Face,u:number,grade:number,elevation:Elevation,l
     const depth=stair.landing+i*tread
     f.box(u,grade-.32,stair.width+.14*i,ground-i*riser-grade+.32,depth,depth+.025,i%2?0xa39888:0x91877a)
   }
+  markDoor(f,'stair',u,ground+.14)
   f.box(u,ground+.13,2.55,2.24,.23,.26,0x8a6458)
   f.pane(u,ground+.14,1.61,2.23,.257,13,0xb68e84)
   f.box(u,ground+2.42,2.66,.15,.39,.43,0x98766a)
@@ -117,6 +119,7 @@ export function damYardsPorch(f:Face,u:number,grade:number,elevation:Elevation,l
 export function damYardsSidePorch(f:Face,u:number,grade:number,elevation:Elevation,lod:number){
   const {width,landing,count,rise}=damYardsSideStair(f.length)
   const floor=grade+rise
+  markDoor(f,'stair',u,floor)
   for(let i=0;i<=count;i++){
     const depth=landing+i*tread
     f.box(u,grade-.24,width+.14*i,floor-i*riser-grade+.24,depth,depth+.025,0x93887a)
@@ -155,6 +158,7 @@ export function damYardsSidePorch(f:Face,u:number,grade:number,elevation:Elevati
 
 export function damYardsMainPorch(f:Face,u:number,grade:number,lod:number){
   const pier=0xa58d75,sill=grade+.06,spring=sill+2.20
+  markDoor(f,'stair',u,sill)
   f.box(u,sill,2.32,2.27,.193,.21,pier)
   f.pane(u,sill+.046,1.55,2.15,.228,12,0x867965)
   f.box(u,spring+.64,2.46,.135,.31,.34,0x9c8672)

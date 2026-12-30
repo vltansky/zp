@@ -23,6 +23,7 @@ test('repair only after timeout and outside sight',()=>{
 import * as T from 'three'
 import {DamageScene} from '../src/damageScene.ts'
 import {bind,owners,pageProps,type Prop} from '../src/damageParts.ts'
+import {givesWay} from '../src/barrierStyle.ts'
 import {panelAt} from '../src/damagePanels.ts'
 import {blockAt} from '../src/blockContact.ts'
 import {key} from '../src/geography.ts'
@@ -201,4 +202,15 @@ test('hard impacts release only loose objects and reset all instance transforms'
     assert.ok(matrix.equals(original))
     assert.equal(p.down,false)
   }
+})
+
+test('a low lawn fence gives way, tall ones and iron bars hold',()=>{
+  const fence=(more:Partial<MapDetail>)=>givesWay({id:'f',kind:'fence',p:[[0,0],[8,0]],...more})
+  for(const fenceType of ['garden','arched_railing','pipe_railing']){
+    assert.ok(fence({fenceType,height:.5}),fenceType)
+    assert.ok(!fence({fenceType,height:1.87}),fenceType)
+    assert.ok(!fence({fenceType,height:.5,plinth:1}),fenceType)
+  }
+  assert.ok(fence({fenceType:'chain_link',height:1.7})&&fence({fenceType:'hedge',height:.8}))
+  assert.ok(!fence({fenceType:'metal_bars',height:1.6})&&!fence({material:'brick',height:.6})&&!fence({}))
 })

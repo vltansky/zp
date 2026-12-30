@@ -2,7 +2,7 @@ import {campus71} from './edu/threeSchoolPlans.ts'
 import {lyceum79Campus} from './quarter20.ts'
 import {railPattern} from './entryYards.ts'
 import * as T from 'three'
-import {barrierStyle} from './barrierStyle.ts'
+import {barrierStyle,givesWay} from './barrierStyle.ts'
 import {avenueRails} from './sobornyiMedian.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {Batch} from './street.ts'
@@ -105,10 +105,8 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const q=new T.Quaternion().setFromAxisAngle(up,angle)
   const style=barrierStyle(r),h=style.height
   const n=Math.ceil(length/(style.hedge?.54:2.65)),span=length/n
-  // Only light, ground-level mesh and low hedges. Deck rails, masonry,
-  // concrete bases and the avenue median keep their structural collisions.
-  const loose=r.kind==='fence'&&!style.solid&&!r.plinth&&h<=2&&!avenueRails.has(r.id)&&
-    (style.hedge||style.wood||r.fenceType==='corrugated'||style.mesh&&r.material!=='green')
+  // The avenue median keeps its structural collisions.
+  const loose=givesWay(r)&&!avenueRails.has(r.id)
   const greenMesh=style.mesh&&r.material==='green'
   const iron=style.wood?0x76583b:greenMesh?0x45674f:0x56615d
   for(let i=0;i<n;i++){

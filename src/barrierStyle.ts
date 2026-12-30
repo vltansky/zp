@@ -22,3 +22,14 @@ export function barrierStyle(record:MapDetail){
     railing:['railing','metal_bars','diamond_railing','pipe_railing'].includes(record.fenceType??''),
   }
 }
+
+// What a car can knock over: light, ground-level mesh, wood and sheet, low
+// hedges and the knee-high borders of lawns and front gardens. Deck rails,
+// masonry and concrete bases hold.
+const borders=new Set(['garden','arched_railing','pipe_railing'])
+export function givesWay(r:MapDetail){
+  if(r.kind!=='fence'||r.plinth)return false
+  const {solid,height,hedge,wood,mesh}=barrierStyle(r)
+  return !solid&&height<=2&&(height<=1.1&&borders.has(r.fenceType??'')||
+    hedge||wood||r.fenceType==='corrugated'||mesh&&r.material!=='green')
+}

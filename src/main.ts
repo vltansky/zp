@@ -13,6 +13,7 @@ import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
+import {doorPlay} from './doorPlay.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
@@ -642,6 +643,7 @@ async function start(){
   const frameBus=takenBus()
   player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
+  const doors=ui.door=doorPlay(ui,scene,world,district,()=>sky.light)
   const portals=townPortals(ui,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
@@ -959,7 +961,8 @@ async function start(){
     }
     // Position the lens after follow/cabin controls and before camera-dependent lighting.
     replay?.pose?.()
-    club(p.inClub,p.y,ui.paused?0:dt,sky.light)
+    doors.frame(dt)
+    club(p.inClub&&!p.room,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
     if(!winter){grass.frame(cam);rubbish.frame(cam.position)}

@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
 import type {Quarter16Entry} from './quarter16Entries.ts'
@@ -29,6 +30,7 @@ export function quarter16Porch(f:Face,entry:Quarter16Entry,height:Elevation,lod:
       if(lod===0)f.box(at,top-.055,cheek+.05,.055,d+.025,.12,profile)
     }
   }
+  markDoor(f,form==='exit'?'door':'stair',x,y)
   const doorWidth=form==='exit'?1.69:1.19
   const doorHeight=form==='exit'?3.22:2.16
   const casing=form==='exit'?.36:.19

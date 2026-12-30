@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {entry,type Room} from './indoors/plan.ts'
 import type {Pickup,StreetCar} from './takeCar.ts'
 import {PlayProbe} from './playClimb.ts'
 import type {DamageScene} from './damageScene.ts'
@@ -227,13 +228,38 @@ export class Player extends Handling {
   }
   constructor(w:World){super();this.world=w}
   inClub=false
+  // The hall or shop behind a door. `inClub` is set too: most systems only ask
+  // whether the player is under a roof.
+  room?:Room
+  private outside?:{x:number;y:number;z:number}
+  enterRoom(room:Room){
+    if(this.drive||this.trip||this.ride||this.seat||this.swim||this.passage||this.roof||this.inClub||this.grip||this.craft?.active)return false
+    const {door,y}=room
+    this.outside={x:this.x,y:this.y,z:this.z}
+    this.room=room;this.inClub=true;this.vault=undefined
+    this.x=door.x-entry*door.nx;this.z=door.z-entry*door.nz;this.y=y
+    this.speed=this.side=this.vertical=this.view=0
+    this.yaw=Math.atan2(-door.nx,door.nz);this.pitch=-.05
+    return true
+  }
+  leaveRoom(){
+    const {room,outside}=this
+    if(!room||!outside)return false
+    this.room=undefined;this.inClub=false
+    this.x=outside.x;this.y=outside.y;this.z=outside.z
+    this.speed=this.side=this.vertical=this.view=0
+    this.yaw=Math.atan2(room.door.nx,-room.door.nz);this.pitch=0
+    return true
+  }
   get clubAction(){
+    if(this.room)return tr('Вийти надвір')
     if(this.inClub)return tr('Вийти з ігротеки')
     if(this.drive||this.trip||this.seat||this.passage||this.craft?.active)return
     const [x,z]=club.landing
     if(Math.abs(this.x-x)<1.25&&Math.abs(this.z-z)<1.24&&this.y>this.world.height(x,z)+3)return tr('Увійти в ігротеку')
   }
   visitClub(){
+    if(this.room)return this.leaveRoom()
     if(!this.clubAction)return false
     this.inClub=!this.inClub
     this.x=this.inClub?club.x:club.landing[0]
@@ -245,6 +271,7 @@ export class Player extends Handling {
     return true
   }
   free(x:number,z:number,driving=this.drive,yaw=this.yaw,moving=false,climb?:Climb){
+    if(this.room)return !driving&&this.room.clear(x,z)
     if(this.inClub)return !driving&&clubClear(x,z)
     if(this.roof)return !driving&&onDeck(this.roof.b,x,z,.45)&&!this.craft?.solid(x,z,.32)
     if(!driving){
@@ -279,7 +306,7 @@ export class Player extends Handling {
   }
   place(p:Place) {
     this.borrowed=undefined;this.left=undefined
-    this.inClub=false
+    this.inClub=false;this.room=undefined
     this.ride?.end()
     this.craft?.abandon()
     this.roof=undefined

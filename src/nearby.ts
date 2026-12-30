@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {fixture} from './porchLights.ts'
 import {distance,nearest,random,type World} from './geography.ts'
 import type {Face,Vertex} from './masonry.ts'
@@ -78,6 +79,7 @@ function skin(f:Face,y:number,top:number,tint:number,skirt:number,lod:Detail,dra
 }
 
 function stairDoor(f:Face,x:number,y:number,lod:Detail,two:boolean,index:number){
+  markDoor(f,'stair',x,y)
   const steel=two?0x6c5947:index===6?0x5c3834:0x464546
   f.box(x,y-.043,1.62,2.31,.079,.086,0x342925)
   f.panel(x,y,1.46,2.163,.089,steel,f.batches.steel,1.67,.9)

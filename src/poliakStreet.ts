@@ -54,9 +54,11 @@ function bench(w:World,b:Batch,x:number,z:number,a:number,blocks:Blocker[],lod:n
   b.block(x,y+.483,z,2.324,.023,.565,0xa55141,a)
   const [u,v]=seatBin(x,z,a),h=w.height(u,v)
   blocks.push([u,v,.265])
+  b.beginProp?.('bin',u,h,v)
   b.block(u,h+.352,v,.392,.446,.392,0x5e4336,a,pail)
   b.block(u,h+.574,v,.419,.039,.419,0x3b3431,a,metalRim)
   b.block(u,h+.595,v,.354,.006,.354,0x201b19,a,metalRim)
+  b.endProp?.(blocks,blocks.length-1)
   if(lod)return
   b.shadow(x,y,z,3.79,1.45,a)
   b.shadow(u,h,v,1.08,1.04,a)

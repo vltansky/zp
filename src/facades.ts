@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {disc} from './fittings.ts'
 import {ryno} from './ryno.ts'
 import {tyrlo} from './tyrlo.ts'
@@ -209,6 +210,11 @@ function lowPrices153(f:Face,x:number,y:number,w:number,h:number,d:number,near:b
 
 export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
   const {name,width:w,center:x}=front
+  if(near){
+    const door=shopDoor(front)
+    markDoor(f,'shop',door,y,{name:front.unsigned?undefined:name,span:[x-w/2-door,x+w/2-door],
+      row:dressing(front,seed,!!retailStyle(front.source,seed).chain).row})
+  }
   if('node' in front.source&&front.source.node===bookshop.node)return bookFront(f,x,y,near)
   const cafe=front.unsigned?undefined:cafeFor(front.source)
   const style=retailStyle(front.source,seed)

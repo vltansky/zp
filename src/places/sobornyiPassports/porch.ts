@@ -1,3 +1,4 @@
+import {markDoor} from '../../doorways.ts'
 import {floorAboveStairToe,riser,tread} from '../../entrances.ts'
 import type {Face} from '../../masonry.ts'
 import type {Elevation} from '../../types.ts'
@@ -19,6 +20,7 @@ function passportPorch(f:Face,s:PassportEntry,height:Elevation,lod:number,drawDo
     if(lod<2)f.box(at,top-.032,width,.035,depth+.008,.075,edge)
   }
   if(!drawDoor)return
+  markDoor(f,'stair',x,y)
   const width=Math.min(s.width-.16,s.hood?1.32:1.24)
   f.box(x,y,width+.27,2.35,.156,.15,s.hood?0xb1a492:step)
   f.panel(x,y+.035,width,2.16,.175,s.hood?0x383b35:0x45423c)

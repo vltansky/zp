@@ -158,7 +158,8 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
       // Small kerbside props are drawn on the nearest detail level only.
       blocks.push([x,z,.33])
       if(lod)continue
-      const c=Math.cos(angle),s=Math.sin(angle),y=world.height(x,z)
+      const c=Math.cos(angle),s=Math.sin(angle),y=world.height(x,z),start=blocks.length-1
+      batch.beginProp?.('board',x,y,z)
       for(const side of [-1,1]){
         const u=side*.17,roll=side*.35
         batch.lean(x+c*u,y+.47,z+s*u,.035,.98,.56,0x3a2a20,-angle,roll)
@@ -169,6 +170,7 @@ export function avenueStreet(world:World,cell:Cell,batch:Batch,blocks:Blocker[],
         const o=u+side*.02
         menu(batch,x+c*o,y+.5,z+s*o,q,.46,.8)
       }
+      batch.endProp?.(blocks,start)
     }else if(kind==='planter'){
       blocks.push([x,z,.5])
       if(lod===2)continue

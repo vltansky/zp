@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {Face} from './masonry.ts'
 import {steps} from './facades.ts'
 import {opening} from './fittings.ts'
@@ -12,6 +13,7 @@ function vestibule(f:Face,id:number,y:number,near:boolean,height:Elevation){
   const s=stairs.get(id)!,x=f.length*s.center,h=y+s.rise,d=s.landing
   steps(f,id,y,0x887e6c)
   const w=5.8
+  markDoor(f,'door',x-.52,h)
   f.box(x,h+3.12,w,.22,d+.22,d+.24,0x807b6b,true)
   f.box(x,h+2.74,w,.54,d+.12,.14,tile,true)
   f.box(x,h+3.31,w+.1,.069,d+.29,d+.34,0x48483b)

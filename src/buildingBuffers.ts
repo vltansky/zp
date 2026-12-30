@@ -1,3 +1,4 @@
+import type {Doorway} from './doorways.ts'
 import type {WallCache} from './wallCache.ts'
 import type {Bay} from './damageFronts.ts'
 import {clockHands,type ClockAnchor} from './clockHands.ts'
@@ -24,6 +25,7 @@ type Part={
 }
 type Buildings={
   bays?:Bay[]
+  doors?:Doorway[]
   parts:Part[]
   clock?:ClockAnchor
   // Parts before the clock hands. Unpack restores the main-thread child order
@@ -40,6 +42,7 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   const group=buildBuildings(cell.buildings,world.height,lod,world.doors,result.porches,
     (x,z,r)=>world.wall(x,z,r),(x,z)=>world.wet(x,z),textureSize,cache)
   result.bays=group.userData.bays
+  result.doors=group.userData.doors
   light?.(group)
   group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh))return
@@ -73,9 +76,10 @@ export function packBuildings(world:World,cell:Cell,lod:0|1|2,transfer:Transfera
   return result
 }
 
-export function* unpackBuildings({bays,parts,shade,clock,clockAt}:Buildings){
+export function* unpackBuildings({bays,doors,parts,shade,clock,clockAt}:Buildings){
   const group=new T.Group(),palette=batches()
   group.userData.bays=bays
+  group.userData.doors=doors
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
   const towers=new Map<Tower,T.Group>()
   for(const [i,{material,cast,index,attributes,ranges,bounds,box,tower}] of parts.entries()){

@@ -208,6 +208,8 @@ export class Controls{
   openFinds?:()=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
+  // The door in front of a walker, or something to touch behind it.
+  door?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
   fluff?:{canIgnite(p:Player):boolean;ignite(p:Player):boolean}
   private lightFluff=false
@@ -828,7 +830,7 @@ export class Controls{
     const hide=()=>{chooser.hidden=true;this.last=0;if(!this.paused)capture()}
     const choose=()=>{
       if(this.paused||this.photo.active)return
-      if(player.clubAction){this.toast(player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
+      if(player.clubAction){this.toast(player.room?tr('Спершу вийдіть надвір'):player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
       if(player.trip||player.ride||player.craft?.active){this.toast(tr('Спершу вийдіть: F'));return}
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
@@ -1043,6 +1045,7 @@ export class Controls{
       }else{
         const car=boardable(player,flow.cars)
         if(!car&&this.talk?.offer){this.talk.use();return}
+        if(!car&&this.door?.offer){this.door.use();return}
         if(!car&&(player.byCar||player.nearbyCar?.()||player.nearbyTram?.())){el('mode').click();return}
         if(!car||!boardPlayer(player,car)){this.toast(tr('Підійдіть до відчинених дверей на зупинці'));return}
         telemetry?.used('ride','bus')
@@ -1713,7 +1716,7 @@ export class Controls{
     }
     const offer=this.vessels?.offer
     const lift=this.rides?.prompt
-    const said=lift?.label??offer??(car?undefined:this.talk?.offer)
+    const said=lift?.label??offer??(car?undefined:this.talk?.offer??this.door?.offer)
     const rail=!said&&!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
     const own=!said&&!car&&(p.byCar||!!free||!!rail)
     const bus=(free?free.body:p.borrowed)?.bus
@@ -1752,7 +1755,7 @@ export class Controls{
     const talk=!!said&&!car&&!offer&&!lift
     this.near=!wheel&&!bell&&!el('sit').hidden&&(p.seat||ride.hidden||talk)?'sit':ride.hidden?undefined:carKey?'car':'ride'
     // One key cannot offer two things. Fingers can press either button.
-    if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit'}
+    if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit';el('mode').hidden=!!p.room&&this.near==='ride'}
     // Behind the arrival questions nobody reads it yet.
     if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'),
       p.drive&&!p.ride?drivingPrompt(p.speed,now,this.recoverHintUntil):undefined)
@@ -1807,7 +1810,10 @@ export class Controls{
       title=p.seat.venue?placeName(p.seat.venue):tr('Тераса кафе')
       detail=p.seat.venue?tr('Тераса кафе'):street??tr('Запоріжжя')
     }
-    if(p.inClub){
+    if(p.room){
+      title=p.room.title??tr('Під’їзд')
+      detail=street??tr('Запоріжжя')
+    }else if(p.inClub){
       title=tr('Ігротека')
       detail=tr('Комп’ютерний клуб · спогад')
     }

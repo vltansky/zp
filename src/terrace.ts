@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {blueNotice,ironThreshold} from './courtHardware.ts'
 import {yardNotices} from './yardNotices.ts'
 import {fixture} from './porchLights.ts'
@@ -26,6 +27,7 @@ function globe(f:Face,x:number,y:number){
 
 export function porch(f:Face,x:number,s:Staircase,height:Elevation,seed:number){
   const y=height(f.x+f.u*x,f.z+f.v*x)+s.rise
+  markDoor(f,'stair',x,y)
   const short=s.edge===1,wine=!short&&s.center>.4,second=!short&&!wine
   const paint=wine?0x995d63:short?0x485157:0x8a5050
   const b=f.batches

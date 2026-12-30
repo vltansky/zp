@@ -25,6 +25,7 @@ import type {PorchLamp} from './porchLights.ts'
 import {courtyard} from './courtyard.ts'
 import {enclosures} from './enclosures.ts'
 import * as T from 'three'
+import type {Doorway} from './doorways.ts'
 import {size} from './grid.ts'
 import {MapLayer} from './mapLayer.ts'
 import {World,key} from './geography.ts'
@@ -32,7 +33,7 @@ import {buildBuildings} from './buildings.ts'
 import {terrain} from './surface.ts'
 import {street,type Blocker} from './street.ts'
 import {markCullBox} from './sceneCull.ts'
-interface Page {furniture:T.Group;leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[]}
+interface Page {furniture:T.Group;leave?:()=>void;ground:ReturnType<typeof terrain>;lod:Lod;architecture:Lod;group:T.Group;blocks:Blocker[];lamps:T.Vector3[];heads:number[];crowns:FineTree[];porches:PorchLamp[];doors:readonly Doorway[]}
 function release({group,leave}:Page,retired?:PageRetirement){
   leave?.()
   group.removeFromParent()
@@ -204,6 +205,10 @@ export class District{
     for(const {i,j} of this.queue)if(!this.pages.has(key(i,j)))missing.add(key(i,j))
     this.map?.fill(missing)
     this.filling=missing.size>0
+  }
+  // Doors drawn close enough to try, page by page.
+  *doors(){
+    for(const page of this.pages.values())if(page.doors.length)yield page.doors
   }
   // Every cell drawn in detail, as a street page or a map block.
   *detailed(){
@@ -405,7 +410,7 @@ export class District{
     const apart=architecture>=1?this.skyline?.join(i,j,buildings):undefined
     const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
     const leave=()=>{apart?.();alone?.()}
-    return {furniture,leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches}
+    return {furniture,leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches,doors:buildings.userData.doors??[]}
   }
   private commit(request:Request,page:Page,animate=false){
     const k=key(request.i,request.j),old=this.pages.get(k)

@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {krutLanding,krutDepth,krutStairs,krutCheek,riser,tread} from './entrances.ts'
 import type {Face,Vertex} from './masonry.ts'
 import type {Building,Elevation,Point} from './types.ts'
@@ -36,6 +37,7 @@ export function krutLight(f:Face,x:number,cap:number,height:Elevation,lod:Lod){
 // service door seen at No 3 is evidenced, the repeat spacing is procedural.
 export function krutDoor(f:Face,x:number,y:number,lod:Lod){
   const foot=y+krutStairs*riser
+  markDoor(f,'stair',x,foot)
   f.box(x,y,1.203,2.505,.123,.151,0xaea99c)
   f.box(x,foot,1.064,1.977,.14,.122,0x332f2d)
   f.panel(x,foot+.035,.98,1.903,.154,0x48454a)
@@ -112,6 +114,7 @@ export function krutRecess(b:Building):Point[]|undefined{
 
 // No 3-A has no tenant assignment by doorway. Keep both steel leaves unbranded.
 export function krutYardEntry(f:Face,x:number,y:number,lod:Lod){
+  markDoor(f,'stair',x,y)
   f.box(x,y-.018,1.991,2.46,.156,.18,0x8f8375)
   f.pane(x,y+.117,1.704,2.232,.193,12,0xbecbc5)
   f.box(x,y-.22,2.141,.318,.79,.83,0x938b81)

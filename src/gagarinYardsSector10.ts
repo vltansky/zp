@@ -1,3 +1,4 @@
+import {markDoor} from './doorways.ts'
 import {downspout} from './downspout.ts'
 import {metalurhiv22Downspouts,metalurhiv22Windows} from './gagarinYardsSector10Plan.ts'
 import type {Face} from './masonry.ts'
@@ -5,6 +6,7 @@ import {windowBars} from './porchRoof.ts'
 import type {Elevation} from './types.ts'
 
 export function metalurhiv22Entry(f:Face,x:number,y:number,lod:number){
+  markDoor(f,'stair',x,y)
   f.panel(x,y+.03,1.51,3.19,.045,0xc5bfb3)
   f.panel(x,y+.055,1.23,2.68,.065,0x4b3b32)
   f.pane(x,y+2.39,1.12,.68,.073,12,0xa69e8c)
