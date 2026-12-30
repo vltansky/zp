@@ -10,7 +10,6 @@ import {shelves,shopping,shopStyle} from './shop.ts'
 import {esc,money} from './text.ts'
 import {left} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
-import {album,found} from '../album.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
 type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}
@@ -74,7 +73,7 @@ export function createDesk(stage:Stage){
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
-      foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Фотоальбом · ')+found().length+tr(' з ')+album.length,finds]],
+      foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Мої відкриття'),()=>{dlg.close();stage.finds()}]],
       body:(!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div><button class="cup"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
@@ -103,16 +102,6 @@ export function createDesk(stage:Stage){
     page({eyebrow:campaign.season,title:tr('Крамниця'),lead:tr('Заробіток із завдань можна витратити. На мрію про море це не впливає.'),back:()=>list(),foot:[[tr('До завдань'),()=>list()]],
       body:shelves(),focus:ware?'[data-ware="'+ware+'"]:enabled':undefined})
     shopping(dlg,shop)
-  }
-  // Ten things to find in the city with the photo mode, see album.ts.
-  function finds(){
-    const had=found()
-    page({eyebrow:campaign.season,title:tr('Фотоальбом'),lead:had.length===album.length?tr('Усі ')+album.length+tr(' знахідок на місці. Гарна вийшла екскурсія.'):
-      tr('Знайдіть це в місті, увімкніть фоторежим (')+(stage.touch?tr('кнопка в меню'):'P')+tr(') і наведіть камеру.'),back:()=>list(),foot:[[tr('До списку'),()=>list()]],
-      body:'<ol class="album">'+album.map(f=>{
-        const on=had.includes(f.id)
-        return '<li><span class="no'+(on?' on':'')+'" aria-hidden="true">'+(on?'★':'?')+'</span><span><b>'+esc(f.title)+'</b><small>'+esc(on?f.note:f.hint)+'</small></span></li>'
-      }).join('')+'</ol>'})
   }
   function menuFor(m:Job){return ()=>list(undefined,m.kind==='race')}
   async function brief(m:Mission,met=false){

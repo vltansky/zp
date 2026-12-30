@@ -31,6 +31,8 @@ export interface Stage{
   calm:boolean
   jump:(place:Place)=>void
   toast:(text:string)=>void
+  // The diary of places found by visiting and by camera, src/discover.
+  finds:()=>void
   // The dashed line on the minimap and the arrow chip. Nothing clears it.
   guide:(pos:Point,path?:Point[])=>void
   // The first call remembers the player's own hour and weather.

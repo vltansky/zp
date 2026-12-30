@@ -46,8 +46,12 @@ export class Atlas{
   private category?:Place[]
   get destinations(){return this.category??this.city.places}
   group(name:string){
-    this.category=name==='main'?undefined:destinations(this.pois??=atlasPois(this.player.world),name)
+    this.category=name==='main'?undefined:name==='finds'?this.finds?.()??[]:destinations(this.pois??=atlasPois(this.player.world),name)
+    this.exploring=name==='finds'
+    this.dim=this.exploring?this.vague?.()??[]:[]
   }
+  // The smallest rough area under the point.
+  area(p:Point){return this.dim.filter(a=>distance(p,a.p)<Math.max(a.r,18/this.zoom)).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]}
   selection:Place
   private readonly stalls:Point[][]
   private pin?:Point
@@ -60,6 +64,12 @@ export class Atlas{
   people?:()=>readonly MapPerson[]
   // Places close by that the player has not found yet.
   unknown?:()=>readonly Point[]
+  // The player's own discoveries, a category of the big map, and roughly where
+  // the others are. Only that category shows them.
+  finds?:()=>Place[]
+  vague?:()=>readonly {p:Point;r:number;hint:string}[]
+  private exploring=false
+  private dim:ReturnType<NonNullable<Atlas['vague']>>=[]
   private marks?:MapPeople
   timed?:{route:string;drive:boolean;elapsed:number}
   // A driving route follows the streets and is drawn as a solid line.
@@ -124,7 +134,15 @@ export class Atlas{
   fit(){
     this.refreshSize(false)
     const {width,height}=this.size(false)
-    const [l,t,r,b]=this.city.bounds
+    let [l,t,r,b]=this.city.bounds
+    if(this.exploring){
+      // All of them at once, found or not, rather than the whole countryside.
+      const all=[...this.destinations.map(d=>({p:d.p,r:420})),...this.dim]
+      if(all.length){
+        l=Math.min(...all.map(a=>a.p[0]-a.r));r=Math.max(...all.map(a=>a.p[0]+a.r))
+        t=Math.min(...all.map(a=>a.p[1]-a.r));b=Math.max(...all.map(a=>a.p[1]+a.r))
+      }
+    }
     this.cx=(l+r)/2;this.cz=(t+b)/2
     this.zoom=Math.min(width/(r-l),height/(b-t))*.96
   }
@@ -236,6 +254,14 @@ export class Atlas{
         drawPois(g,this.pois,width,height,[cx,cz],k,occupied,overlays)
         g.restore()
       }
+      if(this.exploring)for(const {p,r} of this.dim){
+        const wide=Math.max(r*k,12)
+        g.save();g.translate(...p);g.scale(1/k,1/k)
+        g.beginPath();g.arc(0,0,wide,0,TAU);g.fillStyle='#ffc24d1f';g.fill()
+        g.lineWidth=1.5;g.setLineDash([5,5]);g.strokeStyle='#ffc24d';g.stroke();g.setLineDash([])
+        g.fillStyle='#ffc24d';g.font='bold 14px Arial';g.textAlign='center';g.fillText('?',0,5)
+        g.restore()
+      }
       const drawPin=(p:Place,i:number,selected:boolean)=>{
         g.beginPath();g.arc(...p.p,(selected?13:10)/k,0,TAU)
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
@@ -245,7 +271,9 @@ export class Atlas{
       this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
       if(active>=0)drawPin(this.destinations[active],active,true)
     }
-    for(const m of this.craft?.()??[]){
+    // The map of discoveries leaves out what other categories are for.
+    const own=!mini&&this.exploring
+    if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
       g.beginPath();g.arc(0,0,mini?6:7,0,TAU);g.fillStyle=m.kind==='heli'?'#ffd27a':'#8fd8ff';g.fill()
@@ -261,7 +289,7 @@ export class Atlas{
       g.fillStyle='#ffc24d';g.font='bold 10px Arial';g.textAlign='center';g.fillText('?',0,3.6)
       g.restore()
     }
-    if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
+    if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -334,7 +362,7 @@ export class Atlas{
     const {left,top,width,height}=this.map.getBoundingClientRect()
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
-  caller(p:Point){return this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
+  caller(p:Point){return this.exploring?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   hit(p:Point){
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }

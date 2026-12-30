@@ -22,6 +22,7 @@ interface Panel{
   player:Player
   sky:{hour:number;weather:string}
   atlas:{callers?:()=>readonly Pick<Giver,'who'|'p'>[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
+  openFinds?:()=>void
   paused:boolean
   traffic:boolean
   last:number
@@ -63,6 +64,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches,
     jump(place){jump(place);ui.release();ui.mode();ui.atlas.goal=undefined},
     toast:text=>ui.toast(text),
+    finds:()=>ui.openFinds?.(),
     guide(pos,path){
       if(!path){ui.atlas.goal=undefined;return}
       const end=path.at(-1)!

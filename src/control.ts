@@ -207,6 +207,8 @@ export class Controls{
   openGames?:()=>void
   // The diary of places found in the city.
   openFinds?:()=>void
+  /** The big map with the discoveries, at one of them if named. */
+  mapFinds?:(id?:string)=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
   // The door in front of a walker, or something to touch behind it.
@@ -295,7 +297,7 @@ export class Controls{
     <div id="pad" class="touch">${button('KeyQ','rear',tr('Вид назад'))}${button('cigarette','cigarette',tr('Закурити'))}${button('Space','jump',tr('Стрибок'))}${pedals()}</div>
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
-    <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
+    <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Мої відкриття')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
@@ -634,7 +636,7 @@ export class Controls{
     const select=(p:Place,peer?:string)=>{
       leader=peer
       el('followPeer').hidden=!leader
-      el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
+      el('go').hidden=p.id==='water'||p.id==='area'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
       if(group.value!=='main'&&atlas.city.places.includes(p)){
         group.value='main'
@@ -676,10 +678,17 @@ export class Controls{
       })
       list.scrollTop=0
     }
-    group.onchange=()=>{
+    const regroup=(id?:string)=>{
       fillList()
       atlas.fit()
-      select(atlas.destinations[0]??origin)
+      select(atlas.destinations.find(p=>p.id===id)??atlas.destinations[0]??origin)
+      if(!atlas.destinations.length)el('note').textContent=tr('Знайдені місця з’являться тут. Кола показують, де шукати.')
+    }
+    group.onchange=()=>regroup()
+    this.mapFinds=id=>{
+      group.value='finds'
+      if(!places.open)open(places)
+      regroup(id)
     }
     fillList()
     select(arrival)
@@ -790,6 +799,11 @@ export class Controls{
       if(caller){
         const [x,z]=caller.p
         select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
+        return
+      }
+      const area=atlas.area(tap)
+      if(area){
+        select({id:'area',name:tr('Ще не знайдено'),current:tr('Десь у цьому колі'),p:area.p,target:[area.p[0],area.p[1]-12],note:area.hint})
         return
       }
       const [l,t,r,b]=atlas.city.bounds

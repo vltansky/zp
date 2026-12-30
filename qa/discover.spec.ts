@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {closest,dwell,finder} from '../src/discover/finder.ts'
+import {rough} from '../src/discover/rough.ts'
 import {diary,parse,storageKey} from '../src/discover/diary.ts'
 import {discoveries,kinds} from '../src/discover/places.ts'
+import {album} from '../src/album.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const world=packedWorld.world
@@ -28,6 +30,16 @@ test('every place can be reached on foot, tells a sourced story and keeps its na
     }
     assert.ok(free>=8,d.id+' has no free ground: '+free)
   }
+})
+test('the rough circle on the map holds its place without pointing at it',()=>{
+  const all=[...discoveries,...album].filter(d=>d.at.length)
+  for(const d of all){
+    const {p:[x,z],r}=rough(d),off=closest(d,x,z).d
+    assert.ok(Math.hypot(d.at[d.at.length>>1][0]-x,d.at[d.at.length>>1][1]-z)<r*.9,d.id+' lies outside its circle')
+    assert.ok(off>r*.2,d.id+' stands in the middle: '+off)
+    assert.deepEqual(rough(d),rough(d))
+  }
+  assert.ok(discoveries.filter(d=>d.hidden).length>=4)
 })
 test('two places never share the ground, so none hides another',()=>{
   for(const a of discoveries)for(const b of discoveries)if(a!==b)for(const [x,z] of a.at)
