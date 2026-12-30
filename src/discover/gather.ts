@@ -1,3 +1,4 @@
+import {album} from '../album.ts'
 import {arrivalSpot} from '../arrivalSpot.ts'
 import {bestTime} from '../bestTime.ts'
 import {icon} from '../controlIcons.ts'
@@ -20,7 +21,8 @@ interface Host{
   invite?:(p:Point)=>void
 }
 type Page=(title:string,eyebrow:string,body:string,back?:()=>void)=>void
-const place=(id:string)=>discoveries.find(d=>d.id===id)!
+// A route may also end at a place that only the camera hunt knows.
+const place=(id:string)=>[...discoveries,...album].find(d=>d.id===id)!
 
 // The shared start: a line on the map and one quiet card. Nobody is moved or
 // signed up. Who stands at the start when the clock strikes, goes.

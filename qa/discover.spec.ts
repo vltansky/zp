@@ -9,6 +9,8 @@ import {album} from '../src/album.ts'
 import {arrivalSpot} from '../src/arrivalSpot.ts'
 import {route} from '../src/games/route.ts'
 import {challenges} from '../src/discover/challenges.ts'
+import {gathering} from '../src/discover/gather.ts'
+import {every} from '../src/discover/joint.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const world=packedWorld.world
@@ -94,5 +96,16 @@ test('every timed route joins two places far enough apart to be worth a run',()=
     assert.ok(a&&b,c.id+' has no place to stop')
     // The station square, for one, has no mapped way out for a car.
     if(c.drive)assert.ok(route(world,[a.x,a.z],[b.x,b.z]),c.id+' has no road')
+  }
+})
+
+test('the shared start of every timed route runs a frame',t=>{
+  const player={world,x:0,z:0,drive:true},nothing=()=>{}
+  t.mock.timers.enable({apis:['Date']})
+  for(let i=0;i<challenges.length;i++){
+    t.mock.timers.setTime(i*every+every/2)
+    const g=gathering({player,atlas:{},toast:nothing} as never,{} as never,nothing,()=>false,nothing,nothing)
+    g.frame(1,false)
+    assert.ok(g.title)
   }
 })
