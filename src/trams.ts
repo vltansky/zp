@@ -34,7 +34,7 @@ const enter=[420,760],leave=900
 const headway=700
 
 // The player, as in Traffic: on foot, driving or riding a bus.
-type Observer={x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowStreet?:boolean;bulk?:Bulk}
+type Observer={ghost?:boolean;x:number;z:number;yaw?:number;drive?:boolean;trip?:unknown;belowStreet?:boolean;bulk?:Bulk}
 // Height between a tram on a deck and a body on the street below it.
 const levelGap=3
 const carDiscs=[0,1.17,-1.17]
@@ -294,7 +294,7 @@ export class Trams {
       }
       // Cars and people only live near the player.
       if(!far&&this.blocked(x,z,halfWidth*.85))return d
-      if(!p.trip&&!p.belowStreet&&this.player(p,x,z))return d
+      if(!p.ghost&&!p.trip&&!p.belowStreet&&this.player(p,x,z))return d
     }
     return Infinity
   }

@@ -1,3 +1,4 @@
+import {overlappingCars} from '../src/driveGhost.ts'
 import {cooldown,countdown,launchReach,launchStand,midnightWindow,overlapsMidnight,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
@@ -149,6 +150,10 @@ export class City {
         p.speed=Math.max(speed,(p.speed||0)*.65)
       }else p.speed=0
       p.sample=now
+      // A driver can be a network tick behind another car when leaving ghost mode.
+      if(p.pose?.ghost&&event.model>=0&&!event.ghost)for(const other of this.peers.values()){
+        if(other!==p&&other.pose&&overlappingCars(event,other.pose)){event.ghost=true;break}
+      }
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=true

@@ -22,7 +22,7 @@ import {footPaths,sample,heading,advance,type FootEdge,type Step} from './footPa
 import type {Point,Road} from './types.ts'
 import type {Player} from './motion.ts'
 
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip'];bulk?:Player['bulk']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{ghost?:boolean;belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip'];bulk?:Player['bulk']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & Holding & {
   festivalPose?:'sky'|'throw'
@@ -73,7 +73,7 @@ function ahead(p:Observer,x:number,z:number){
 // Walkers per mapped station. Yards, trails and paths keep their quiet pace.
 const crowding=(e:FootEdge)=>e.source==='verge'?3:e.source==='courtyard'||e.source==='subway'||e.r.type==='path'?1:2
 function nearPlayer(p:Observer,x:number,z:number,y?:number){
-  if(p.trip)return false
+  if(p.trip||p.ghost)return false
   if(y===undefined?p.belowStreet:p.y!==undefined&&Math.abs(y-p.y)>1.85)return false
   const dx=x-p.x,dz=z-p.z
   if(!p.drive)return dx*dx+dz*dz<(y===undefined ? .96 : .75**2)
@@ -756,7 +756,7 @@ export class FootTraffic{
     this.observer=p
     // One sample per frame. The player object mutates in place between
     // frames, so retain a number and discard it on arrival or leaving a car.
-    const speedNow=p.drive?Math.hypot(p.speed??0,p.side??0):undefined
+    const speedNow=p.drive&&!p.ghost?Math.hypot(p.speed??0,p.side??0):undefined
     const vehicle=approach(p,speedNow,this.previousSpeed,dt)
     this.previousSpeed=speedNow
     const cars=this.cars()

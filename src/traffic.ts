@@ -110,7 +110,7 @@ const motorist=(c:Motorist):Motorist=>({
   knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled,y:c.y
 })
 type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;trip?:Player['trip'];bulk?:Player['bulk']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{ghost?:boolean;belowStreet?:boolean;y?:number;trip?:Player['trip'];bulk?:Player['bulk']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
 export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
@@ -480,7 +480,7 @@ function swerve(c:Motorist,p:Observer,cars:readonly Motorist[],half:number,usual
     const along=(x-c.x)*u+(z-c.z)*v,at=(z-a[1])*u-(x-a[0])*v
     if(along>-5&&along<far&&Math.abs(at)<half+1)others.push([at,wide])
   }
-  if(p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
+  if(!p.ghost&&p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
   for(const o of cars){
     if(o===c||o.dash)continue
     const same=o.u*u+o.v*v
@@ -666,6 +666,7 @@ export class Traffic {
     return !this.touches(c,p)&&this.room(c,solid)
   }
   private touches(c:Body&Pick<Motorist,'lane'>,p:Observer){
+    if(p.ghost)return false
     // The host vehicle already occupies the seat. Counting it again as
     // a pedestrian would stop its own departure. A player on the other
     // level of an overpass never holds a car back.
@@ -1028,14 +1029,14 @@ export class Traffic {
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
       let gap=line,lead=0,waiting:Motorist|undefined,courtesy=false
       const over=overhang(c),cx=c.x,cz=c.z,cu=c.u,cv=c.v
-      if(!p.trip&&!p.belowStreet){
+      if(!p.ghost&&!p.trip&&!p.belowStreet){
         const dx=p.x-cx,dz=p.z-cz,along=dx*cu+dz*cv,r=p.drive?2.02:1.55
         if(along>=0&&Math.abs(dx*cv-dz*cu)<r){
           const available=along-(r+1.38+over)
           if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}
         }
       }
-      if(p.drive)for(let j=0;j<ends.length;j++){
+      if(!p.ghost&&p.drive)for(let j=0;j<ends.length;j++){
         const d=ends[j],dx=p.x+pSin*d-cx,dz=p.z-pCos*d-cz,along=dx*cu+dz*cv
         if(along>=0&&Math.abs(dx*cv-dz*cu)<2){
           const available=along-(3.38+over)

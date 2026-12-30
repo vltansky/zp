@@ -2,6 +2,7 @@
 // the code. Separators at the ends of a text (' · рекорд ') are left out. i18n.ts
 // puts them back. qa/english.spec.ts names a missing or an unused line.
 export default {
+  'Натисніть M і виберіть на мапі, куди переміститися':'Press M and choose where to go on the map',
   'Обліковий запис':'Account',
   'Завантаження…':'Loading…',
   'Завантажити PNG':'Download PNG',

@@ -312,11 +312,12 @@ async function start(){
   const crowd=npcSync(world,traffic,foot)
   // Parked cars that were driven into. Only the simulating side pushes
   // anything: a follower's traffic is the host's poses.
-  const childTrain=new ChildTrain(world,(x,z,r)=>Math.hypot(player.x-x,player.z-z)<r+(player.drive?1.6:.3)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r))
+  const childTrain=new ChildTrain(world,(x,z,r)=>!player.ghost&&Math.hypot(player.x-x,player.z-z)<r+(player.drive?1.6:.3)||traffic.obstacle(x,z,r)||foot.obstacle(x,z,r))
   const loose:LooseCars=new LooseCars(world,(x,z,r)=>fixed(x,z,r)||foot.obstacle(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r),
     (x,z,r,except)=>targetAt(world,district,traffic.cars,x,z,r,movers(),except))
   const pushers:Movers={shove:traffic.shove,loose,trams}
   const movers=()=>crowd.following?undefined:pushers
+  const ghostMovers:Movers={shove:traffic.shove,loose}
   traffic.strike=(x,z,r)=>targetAt(world,district,[],x,z,r,movers())
   const road=tyreSurface(district)
   const vehicleGlass=new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
@@ -370,6 +371,7 @@ async function start(){
       district.load(Infinity,true)
     }
     player.place(p)
+    player.protection.spawn()
     view??=arrivalView(p)
     if(view){player.yaw=view.yaw;player.pitch=view.pitch}
     session?.jump()
@@ -436,12 +438,15 @@ async function start(){
     if(!crowd.following)foot.scatter(prop.x,prop.y,prop.z)
     if(player.cafe&&district.damage.tableDown(player.cafe.table))player.stand()
   }
-  player.vehicleTarget=(x,z,r)=>targetAt(world,district,traffic.cars,x,z,r,movers())
-  player.pedestrianContact=(x,z,r,y)=>foot.vehicleContact(player,x,z,r,y)
+  const vehiclesAt=(x:number,z:number,r:number)=>traffic.obstacle(x,z,r,undefined,player.y)||
+    trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)
+  player.trafficAt=(x,z,r)=>vehiclesAt(x,z,r)||foot.obstacle(x,z,r,player.y)
+  player.vehicleTarget=(x,z,r)=>targetAt(world,district,player.ghost?[]:traffic.cars,x,z,r,player.ghost&&!crowd.following?ghostMovers:movers())
+  player.pedestrianContact=(x,z,r,y)=>!player.ghost&&foot.vehicleContact(player,x,z,r,y)
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
   if(drifts)player.drift=drifts.depth
-  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||traffic.obstacle(x,z,r,undefined,player.y)||trams.obstacle(x,z,r,undefined,undefined,player.y)||childTrain.obstacle(x,z,r)||!!player.craft?.solid(x,z,r)||player.carSolid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||(!(moving&&player.ghost)&&vehiclesAt(x,z,r))||!!player.craft?.solid(x,z,r)||player.carSolid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -556,9 +561,10 @@ async function start(){
   if(moving&&!menu.open){
     // Stream collision cells before accepting the driver's pose. Street furniture
     // can occupy a spot that was clear in the low-detail survey.
+    player.protection=moving.protection
     player.drive=moving.drive;player.pitch=moving.pitch;player.yaw=moving.yaw
     player.x=moving.x;player.z=moving.z;player.y=moving.y
-    if(player.free(player.x,player.z)){
+    if(player.free(player.x,player.z,player.drive,player.yaw,player.ghost)){
       if(!moving.drive){player.resumeWalk(moving);player.keepCar(moving)}
       player.speed=moving.speed;player.gear=moving.gear;player.steer=moving.steer;player.side=moving.side
     }else if(!moving.drive){
