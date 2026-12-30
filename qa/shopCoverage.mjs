@@ -1,3 +1,4 @@
+import {retroId,street,length,posts} from '../src/retroPlan.ts'
 import {writeFile} from 'node:fs/promises'
 import {withBrowser,openGame} from './harness.mjs'
 import assert from 'node:assert/strict'
@@ -12,7 +13,11 @@ import {targets,custom,periodTowers} from './shopTargets.mjs'
 
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{frames:4,console:true})
-  const report=await page.evaluate(({targets,bandRows})=>{
+  // Five lit letters span the entrance arch, away from the building pin.
+  const [a,b]=street,u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
+  const arch=posts.reduce((x,y)=>x+y)/2
+  const retro={id:retroId,x:a[0]+arch*u-.98*v,z:a[1]+arch*v+.98*u}
+  const report=await page.evaluate(({targets,bandRows,retro})=>{
     const {district,world}=sim
     const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
     let pages=0
@@ -57,7 +62,7 @@ await withBrowser(async browser=>{
               if(uv.getX(k)<1)continue
               const width=Math.round((uv.getX(k+1)-uv.getX(k))*1024)
               // Face.text emits one lit atlas quad per letter (0.0605 of 1024).
-              if(width===62&&list.some(r=>r.lettering)){
+              if(width===62&&list.some(r=>r.lettering||r.id===retro.id)){
                 letters.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
               }
               if(!list.some(r=>r.mark?.w===width))continue
@@ -73,6 +78,10 @@ await withBrowser(async browser=>{
           }
         })
         for(const r of list){
+          if(r.id===retro.id){
+            const count=letters.filter(p=>Math.hypot(retro.x-p.x,retro.z-p.z)<1.1).length
+            if(count!==r.name.length)missing.push({lod,...r,count})
+          }
           if(r.lettering){
             // Вірний uses individual letters on custom glass. Its name
             // must still appear on the surveyed bay at both distances.
@@ -94,7 +103,7 @@ await withBrowser(async browser=>{
       }
     }
     return {blocked,targets:targets.length,owned:targets.filter(r=>r.owned).length,brands:targets.filter(r=>r.mark).length,wrongMarks,period:targets.filter(r=>r.period).length,pages,missing,overlaps,lost:sim.renderer.getContext().isContextLost()}
-  },{targets,bandRows})
+  },{targets,bandRows,retro})
   // Count only windows owned by this generator. Custom and period
   // facades intentionally substitute or omit some present-day occupants.
   const visible=targets.filter(t=>!t.owned&&!t.period)
