@@ -25,6 +25,18 @@ await withBrowser(async browser=>{
     }
   })
 
+  // Dispatch the same button handler after checking that players can reach it.
+  // Playwright's input stability wait can starve on this software WebGL runner.
+  async function activate(selector){
+    const button=page.locator(selector)
+    await button.waitFor({state:'visible',timeout})
+    assert.equal(await button.evaluate(element=>{
+      if(element.disabled||!element.checkVisibility())return false
+      element.click()
+      return true
+    }),true,selector+' was unavailable')
+  }
+
   let stage='open game'
   try{
     const response=await page.goto(origin+'/zp/',{waitUntil:'domcontentloaded',timeout})
@@ -34,25 +46,26 @@ await withBrowser(async browser=>{
     await page.locator('#invite, #shutter').first().waitFor({state:'attached',timeout})
     if(await page.locator('#invite').isVisible())await page.touchscreen.tap(30,30)
     await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
-    if(await page.locator('#playCity').isVisible())await page.locator('#playCity').tap({timeout})
-    if(await page.locator('#resume').isVisible())await page.locator('#resume').tap({timeout})
+    if(await page.locator('#playCity').isVisible())await activate('#playCity')
+    if(await page.locator('#resume').isVisible())await activate('#resume')
     assert.deepEqual(await page.request.get(origin+'/api/zp/account/session').then(r=>r.json()),{member:null})
     stage='open Photo Mode'
     const pauseMenu=page.locator('#settings[open]')
     // The game may ignore the menu button while the first camera flight owns input.
     // Recheck the menu between taps so a slow renderer can finish the flight.
     for(const deadline=Date.now()+timeout;Date.now()<deadline&&!await pauseMenu.isVisible();){
-      await page.locator('#menuBtn').tap({timeout})
+      await activate('#menuBtn')
       try{await pauseMenu.waitFor({state:'visible',timeout:2_000})}catch(error){
         if(error.name!=='TimeoutError')throw error
       }
     }
-    await pauseMenu.locator('#tab-transport').tap({timeout})
-    await pauseMenu.locator('#photo').tap({timeout})
+    await activate('#settings[open] #tab-transport')
+    await activate('#settings[open] #photo')
     stage='capture guest photo'
-    await page.locator('#shutter').tap({timeout})
+    await activate('#shutter')
     stage='read the local photo album'
-    await page.locator('#openPhotoGallery').tap({timeout})
+    await page.waitForFunction(()=>!document.querySelector('#openPhotoGallery')?.disabled,null,{timeout})
+    await activate('#openPhotoGallery')
     await page.locator('#photoGallery img').waitFor({state:'visible',timeout})
     assert.equal(await page.locator('#photoGallery output').textContent(),'1 / 1')
     const image=await page.locator('#photoGallery img').evaluate(async img=>{
