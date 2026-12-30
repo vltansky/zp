@@ -58,6 +58,8 @@ export class Atlas{
   callers?:()=>readonly {who:string;p:Point}[]
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
+  // Places close by that the player has not found yet.
+  unknown?:()=>readonly Point[]
   private marks?:MapPeople
   timed?:{route:string;drive:boolean;elapsed:number}
   // A driving route follows the streets and is drawn as a solid line.
@@ -252,6 +254,13 @@ export class Atlas{
       g.restore()
     }
     if(mini)this.drawPeople(g,cx,cz,radius,k)
+    if(mini)for(const p of this.unknown?.()??[]){
+      g.save();g.translate(...p);g.scale(1/k,1/k)
+      g.beginPath();g.arc(0,0,7,0,TAU);g.fillStyle='#152321d9';g.fill()
+      g.lineWidth=1.5;g.strokeStyle='#ffc24d';g.stroke()
+      g.fillStyle='#ffc24d';g.font='bold 10px Arial';g.textAlign='center';g.fillText('?',0,3.6)
+      g.restore()
+    }
     if(!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.

@@ -37,6 +37,7 @@
 | Другие игроки на картах | `src/mapPeople.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |
 | Мини-игры | `src/games/index.ts` |
+| Места, которые игрок находит сам, и их рассказы | `src/discover/places.ts`, [discoveries.md](discoveries.md) |
 | Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts` |
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |

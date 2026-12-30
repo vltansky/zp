@@ -1,0 +1,32 @@
+// Loaded with the discoveries. Colours are the tokens of game.css.
+export const style=`
+#found{position:absolute;left:var(--pad);bottom:calc(var(--pad) + 188px);max-width:min(300px,60vw);min-height:0;justify-content:flex-start;gap:11px;padding:9px 15px 10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);text-align:left;box-shadow:0 2px 12px #0005}
+#found[hidden]{display:none}
+#found svg{flex:none;width:22px;height:22px;color:var(--accent)}
+#found small{display:block;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+#found b{font-weight:640;line-height:1.25}
+.compactHud #found{bottom:calc(var(--pad) + 168px)}
+.touchUi #found{bottom:auto;left:calc(var(--pad) + var(--safeL,0px));top:calc(var(--top) + 150px)}
+body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #found{visibility:hidden}
+#foundSaid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#finds{width:min(560px,95vw);max-height:88dvh;border-radius:16px}
+#finds[open]{display:flex;flex-direction:column}
+#finds>header{align-items:flex-start;gap:14px;padding:18px 16px 10px 22px}
+#finds h2{font-size:1.4rem;line-height:1.2}
+#finds .eyebrow{margin:0 0 3px;color:var(--accent);font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
+#finds .body{overflow:auto;min-height:0;padding:0 22px 18px;overscroll-behavior:contain;touch-action:pan-y}
+#finds .body>p{margin:0 0 11px;color:var(--ink);font-size:1.02rem;line-height:1.55;max-width:60ch}
+#finds .body>.source{color:var(--muted);font-size:.84rem}
+#finds .source a{color:inherit}
+#finds .acts{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}
+#finds .acts svg{width:19px;height:19px;color:var(--accent)}
+#finds ol{list-style:none;margin:6px -10px 10px;padding:0}
+#finds li>*{display:grid;grid-template-columns:30px 1fr;gap:12px;justify-content:stretch;align-items:center;width:100%;padding:8px 10px;border-radius:9px;text-align:left}
+#finds li svg{width:22px;height:22px;color:var(--accent)}
+#finds li i{font-style:normal;font-weight:700;text-align:center;color:var(--muted)}
+#finds li b{display:block;font-weight:620}
+#finds li small{display:block;color:var(--muted);line-height:1.35;font-size:.86rem}
+#finds li div b{color:var(--muted)}
+#finds label{border-top:1px solid var(--line);padding-top:10px}
+@media(prefers-reduced-motion:no-preference){#found{animation:hintIn .3s ease-out}}
+`

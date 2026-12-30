@@ -642,6 +642,7 @@ async function start(){
   player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
   const portals=townPortals(ui,calm,()=>games.running)
+  let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const pastimes=new Pastimes(ui,{foot,still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
     traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
@@ -734,6 +735,7 @@ async function start(){
   }
   function startRevealWork(){
     portals.reveal()
+    void import('./discover/index.ts').then(m=>{finds=m.discover(ui,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(params.has('trial')&&directStart)void games.startTrial()
     else if(directStart&&lessonDue(firstVisit)){
       ui.firstRide()
@@ -802,6 +804,7 @@ async function start(){
     ui.frame(dt,now,traffic.cars,trams.heard)
     games.frame(dt,Math.max(0,elapsed))
     frameBus(player,traffic,ui.paused?0:dt)
+    finds?.frame(dt)
     portals.frame(dt,referenceCapture?0:now*.001,1-sky.light)
     // A game and a set walk mark their own way.
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)

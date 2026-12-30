@@ -204,6 +204,8 @@ export class Controls{
   // A mini-game that has taken the controls, such as the port crane.
   operator?:Operator
   openGames?:()=>void
+  // The diary of places found in the city.
+  openFinds?:()=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
@@ -309,7 +311,7 @@ export class Controls{
     <div class="chips" id="forecasts">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="${tr('Погода')}">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>${tr('Місця')}</h3>
-    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFinds">${icon('eye')}${tr('Мої відкриття')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
@@ -567,6 +569,11 @@ export class Controls{
     el('menuBtn').onclick=()=>pause()
     el('gamesBtn').onclick=()=>this.openGames?.()
     el('gamesMenu').onclick=()=>{resume(false);this.openGames?.()}
+    el('openFinds').onclick=()=>{
+      resume(false)
+      if(this.openFinds)this.openFinds()
+      else this.toast(tr('Ще мить: місто завантажується'))
+    }
     el('chatMenu').onclick=()=>{
       resume(false)
       const toggle=el('chatToggle')
