@@ -71,7 +71,7 @@ test('the opening district supports moving traffic before the full map arrives',
   const p=new Player(w)
   p.place(w.city.places[0])
   assert.ok(p.toggle('opening'))
-  const scene=new Scene(),step=openingTraffic(scene,w,p)
+  const scene=new Scene(),{frame:step,traffic}=openingTraffic(scene,w,p)
   const pools=scene.children.filter(o=>o instanceof InstancedMesh)
   function positions(){
     return pools.flatMap(m=>Array.from(m.instanceMatrix.array.slice(0,m.count*16)))
@@ -84,6 +84,17 @@ test('the opening district supports moving traffic before the full map arrives',
   for(let i=0;i<30;i++)step(1/30)
   assert.notDeepEqual(positions(),start)
   assert.ok(positions().every(Number.isFinite))
+  const next=new World(JSON.parse(gunzipSync(openingCity(Buffer.from(payload,'base64')))))
+  const expanded=openingTraffic(new Scene(),next,p,traffic)
+  const visible=traffic.cars.filter(c=>Math.hypot(c.x-p.x,c.z-p.z)<135)
+  assert.ok(visible.length)
+  for(const c of visible){
+    const copy=expanded.traffic.cars.find(o=>o.seed===c.seed)
+    assert.ok(copy)
+    assert.deepEqual([copy.x,copy.z,copy.speed,copy.metres],[c.x,c.z,c.speed,c.metres])
+    assert.ok(expanded.traffic.lanes.includes(copy.lane)&&copy.lane.next.includes(copy.exit))
+  }
+  expanded.frame(1/30)
 })
 
 test('the opening uses four light building layers per orientation and no second renderer',async()=>{

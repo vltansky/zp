@@ -350,6 +350,7 @@ async function start(){
   let cameraCut=0
   function jump(place:Place,pose?:View,prepared=false){
     cameraCut++;whole=true
+    crowd.takeReleased()
     const [p,arrival]=arrive(place,pose)
     let view=arrival
     // Populate the destination before resolving its street furniture collisions.
@@ -632,6 +633,9 @@ async function start(){
     // Leave the last street frame in place until the full renderer draws.
     // Removing it here would expose an empty canvas during shader compilation.
     drive.stop()
+    if(!cameraCut&&ui.traffic&&traffic.resume(player,drive.cars())){
+      foot.reset(player);trams.reset(player);seeded=railed=true
+    }
   }
   ui.drink=drink
   const smokes=smokeBreak(ui,scene,world,cam)
@@ -916,8 +920,10 @@ async function start(){
         // Fixed captures keep the seeded spots. After a cut hold the last picture
         // for the few frames the traffic needs, at most five. With a picture
         // already moving, as in a map flight, spend a little of every frame.
+        const previous=crowd.takeReleased()
         let ready=referenceCapture
         if(ready)traffic.reset(p)
+        else if(previous&&traffic.resume(p,previous))ready=true
         else{
           if(!preroll){preroll=traffic.preroll(p);held=0}
           const hold=whole&&!overlook
@@ -934,7 +940,7 @@ async function start(){
         foot.frame(seen,dt,slippery(sky.weather))
         trams.frame(seen,dt)
       }
-    }else if(seeded||railed||preroll){preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=railed=false}
+    }else if(seeded||railed||preroll){crowd.takeReleased();preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=railed=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
       const n=Math.ceil(dt/.04)
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
@@ -1049,7 +1055,7 @@ async function start(){
     if(!wasHigh)glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=true
-    session?.frame(dt,now,!obscured)
+    session?.frame(dt,now,!obscured,seeded)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
     moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
     childTrain.frame(p,ui.paused?0:dt,cam.position)

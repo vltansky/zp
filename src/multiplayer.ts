@@ -503,7 +503,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       jump=true
       origin=undefined
     },
-    frame(dt:number,now:number,visible:boolean){
+    frame(dt:number,now:number,visible:boolean,trafficReady=true){
       if(!self)return
       settled()
       const p=ui.player
@@ -541,7 +541,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.guests(guests)
       // Pausing stops the local simulation. Let followers time out their host
       // and resume local traffic without dropping the player's connection.
-      if(hosting&&!ui.paused&&now-lastNpc>=200){
+      if(hosting&&trafficReady&&!ui.paused&&now-lastNpc>=200){
         lastNpc=now
         const npc=crowd.snapshot(++npcSeq,ui.player)
         if(tabs)tabs.npc(npc)

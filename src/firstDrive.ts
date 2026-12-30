@@ -84,7 +84,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const actors=new T.Group()
   scene.add(actors)
   const obstacle=player.obstacle
-  let traffic=openingTraffic(actors,world,player)
+  let actorsView=openingTraffic(actors,world,player)
   if(walking){
     const cars=player.obstacle
     player.obstacle=(x,z,r,moving,climb)=>obstacle(x,z,r,moving,climb)||cars(x,z,r,moving)
@@ -176,7 +176,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       // Keep the player object so held input and the final handoff survive.
       world=p.world=next
       release(actors);actors.clear()
-      traffic=openingTraffic(actors,world,p)
+      actorsView=openingTraffic(actors,world,p,actorsView.traffic)
       cx=Infinity
     }
     if(revealed){
@@ -257,7 +257,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
     // Steering, acceleration and the descent always bypass this gate.
     spareFrames=revealed&&!area?.software&&dt<.035?spareFrames+1:0
     if(next||resized||spareFrames>=3&&now-lastDraw>=66||changed(previousEye,camera.matrix)||changed(previousCar,vehicle.matrix)||changed(previousBody,chassis.matrix)){
-      traffic(revealed?Math.min(.1,(now-lastDraw)/1000):0)
+      actorsView.frame(revealed?Math.min(.1,(now-lastDraw)/1000):0)
       lastDraw=now;spareFrames=0
       if(shared&&area&&!revealed)area.drawArrival(shared.draw)
       else if(shared)shared.draw()
@@ -323,7 +323,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   menuReady(true)
   startup.stage='city'
   if(!touch&&player.drive)early.track(timing)
-  startup.drive={shot,player,thumb,held,keys,timing,stop,finish,shared}
+  startup.drive={cars:()=>actorsView.traffic.cars,shot,player,thumb,held,keys,timing,stop,finish,shared}
   progress(1)
   last=lastCamera=performance.now()
   frame=requestAnimationFrame(render)

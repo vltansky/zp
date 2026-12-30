@@ -97,6 +97,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   // People with tasks never move, so every player keeps their own. The host may
   // be streets away from them, and its packet holds only 32 people.
   let hosts:Person[]|undefined
+  let released:Motorist[]|undefined
   let solo=false,host:string|undefined,seq=0,time=0,received=0
   function apply(packet:Npc,now:number){
     if(packet.seq<=seq)return
@@ -166,11 +167,12 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       latest.delete(name)
       if(name===host)this.follow(undefined)
     },
-    // Changing hosts restarts the mirror. Leaving one hands control back to
-    // the local simulation, which reseeds on its next frame.
+    // Consume once, before the local simulation starts or a jump discards it.
+    takeReleased(){const last=released;released=undefined;return last},
     follow(name:string|undefined){
       if(solo)name=undefined
       if(name===host)return
+      released=name===undefined&&!solo?traffic.cars:undefined
       host=name
       clear()
       if(name===undefined){traffic.cars=[];foot.people=[];return}

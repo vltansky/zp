@@ -62,15 +62,15 @@ function fleet(scene:T.Object3D,bus:boolean,map:T.Texture|null){
   return meshes
 }
 
-export function openingTraffic(scene:T.Object3D,world:World,p:Player){
+export function openingTraffic(scene:T.Object3D,world:World,p:Player,previous?:Traffic){
   const traffic=new Traffic(world)
-  traffic.reset(p)
+  if(!previous||!traffic.resume(p,previous.cars))traffic.reset(p)
   p.obstacle=(x,z,r)=>traffic.obstacle(x,z,r,undefined,p.y)
   const walkers=openingWalkers(scene,world),map=openingFleetMap()
   const cars=fleet(scene,false,map),buses=fleet(scene,true,map)
   const paints=[0xeae6de,0x527087,0xefece6,0x7b2525,0xb4b5b7,0x263141,0x484846,0xc3b77e]
   const pose=new T.Object3D(),paint=new T.Color()
-  return (dt:number)=>{
+  function frame(dt:number){
     if(dt)traffic.frame(p,dt)
     walkers(p.x,p.z,dt)
     for(const pool of [cars,buses])for(const mesh of pool)mesh.count=0
@@ -95,4 +95,5 @@ export function openingTraffic(scene:T.Object3D,world:World,p:Player){
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     }
   }
+  return {frame,traffic}
 }

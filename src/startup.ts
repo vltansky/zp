@@ -6,7 +6,7 @@ import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 import {telemetry} from './telemetry.ts'
 
-type DriveStart={shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
+type DriveStart={cars:()=>import('./traffic.ts').Motorist[];shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
 export const startup:{
   stage?:'street'|'city'

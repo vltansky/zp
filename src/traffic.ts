@@ -127,6 +127,7 @@ const abreast=2.8
 // A player who drives overtakes traffic going the same way. Such cars enter
 // ahead, at least this far, where the distant silhouettes already fade in.
 const overtaken=240
+const retainRange=338
 // Slots ordinary cars leave free for minibuses, buses and trolleybuses near
 // their stops: `perStop` for each stop in reach, `serviceShare` at most.
 // Without them private cars fill every slot and scheduled runs never enter.
@@ -606,6 +607,37 @@ export class Traffic {
     this.cars=[];this.clock=0;this.wave=0;this.last=undefined
     this.seed(p,true)
   }
+  // A district expansion replaces the lane graph. A network mirror has no
+  // lanes at all. Keep the last displayed poses and recover local routes
+  // once at takeover, never while stepping the fleet.
+  resume(p:Observer,previous:Motorist[]){
+    const nearby=previous.filter(c=>distance(p,c)<retainRange).sort((a,b)=>distance(p,a)-distance(p,b))
+    // Eight metres for a turn or prediction drift, plus the lane offset.
+    const margin=8+aside,reach=retainRange+margin
+    const lanes=this.lanes.filter(l=>Math.abs(l.a[0]-p.x)<reach+l.len&&Math.abs(l.a[1]-p.z)<reach+l.len)
+    const cars:Motorist[]=[]
+    for(const c of nearby){
+      if(cars.length>=most)break
+      let best=64,lane:Lane|undefined,at=0
+      for(const l of lanes){
+        const dx=c.x-l.a[0],dz=c.z-l.a[1]
+        if(Math.abs(dx)>l.len+margin||Math.abs(dz)>l.len+margin)continue
+        const heading=c.u*l.u+c.v*l.v
+        if(heading<.45)continue
+        const along=clamp(dx*l.u+dz*l.v,0,l.len)
+        const pt=position(l,along,c.seed,c.service)
+        const score=(c.x-pt.x)**2+(c.z-pt.z)**2+16*(1-heading)
+        if(score<best){best=score;lane=l;at=along}
+      }
+      if(!lane)continue
+      const next=motorist({...c,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined})
+      if(this.clear(next,p))cars.push(next)
+    }
+    if(!cars.length)return false
+    this.cars=cars
+    this.last={x:p.x,z:p.z}
+    return true
+  }
   // Reset, then drive on for a few seconds, so an arrival finds queues at the
   // lights and buses under way instead of evenly spaced starts. Coarse steps
   // keep it cheap, and a step per yield lets the caller spread them. Until the
@@ -950,7 +982,7 @@ export class Traffic {
       this.clock%=1
       // Replenish from incoming streets beyond the close pedestrian views.
       // Retain outgoing vehicles well beyond that ring to avoid border flicker.
-      this.cars=this.cars.filter(c=>c.dash||(p.x-c.x)**2+(p.z-c.z)**2<338*338)
+      this.cars=this.cars.filter(c=>c.dash||(p.x-c.x)**2+(p.z-c.z)**2<retainRange*retainRange)
       this.wave++
       this.seed(p,false)
     }

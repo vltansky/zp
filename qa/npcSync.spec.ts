@@ -90,6 +90,28 @@ test('a follower mirrors the host traffic, keeps buses unboardable and releases 
   assert.equal(foot.people.length,0)
 })
 
+test('leaving a host resumes the last displayed cars on local lanes without a blank frame',async()=>{
+  const {world:w}=(await import('./surveyWorld.ts')).surveyWorld
+  const p={x:69.03,z:-478.04,drive:true,yaw:0}
+  const traffic=new Traffic(w),foot=crowd(),sync=npcSync(w,traffic,foot)
+  traffic.reset(p)
+  sync.receive('7',snapshot(traffic,foot,0,1),1000)
+  sync.follow('7')
+  sync.frame(.016,1016)
+  const shown=traffic.cars.filter(c=>Math.hypot(c.x-p.x,c.z-p.z)<100)
+  assert.ok(shown.length)
+  sync.forget('7')
+  assert.ok(traffic.resume(p,sync.takeReleased()!))
+  assert.equal(sync.takeReleased(),undefined)
+  for(const c of shown){
+    const copy=traffic.cars.find(o=>o.seed===c.seed)
+    assert.ok(copy&&copy.x===c.x&&copy.z===c.z&&copy.lane.next.includes(copy.exit))
+    assert.ok(traffic.obstacle(c.x,c.z,.1))
+  }
+  traffic.frame(p,.016)
+  assert.ok(traffic.cars.length)
+})
+
 test('mirrored vehicles block the player on the rendered deck but leave the street below clear',()=>{
   const w=Object.assign(world(),{cells:new Map(),signals:{time:0,lanes:[]},ground:()=>7,height:()=>2})
   const traffic=new Traffic(w),mirror=npcSync(w,traffic,crowd())
