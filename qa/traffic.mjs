@@ -23,7 +23,10 @@ await withBrowser(async b=>{
   assert.deepEqual(paused.cars,(await snap()).cars)
   await p.locator('#tab-transport').click()
   await p.locator('#traffic').uncheck()
-  await p.waitForFunction(()=>!sim.traffic.cars.length&&!sim.fleet.group.visible)
+  // Parked cars share the fleet and remain when moving traffic is off.
+  await p.waitForFunction(()=>!sim.traffic.cars.length&&!sim.trams.trams.length)
+  const parked=await p.evaluate(()=>({visible:sim.fleet.group.visible,n:sim.fleet.nearby.length}))
+  assert.equal(parked.visible,parked.n>0)
   await p.locator('#traffic').check()
   await p.waitForFunction(()=>sim.traffic.cars.length>0&&sim.fleet.group.visible)
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!sim.ui.paused)
@@ -47,12 +50,17 @@ await withBrowser(async b=>{
     const {traffic,fleet,cam}=sim
     const saved=traffic.cars,models=new Set()
     try{
+      // The fleet stages parked cars first. Keep their instance counts
+      // so each wheel and arch check measures only the injected car.
+      traffic.cars=[]
+      fleet.update(cam)
+      const base=new Map(fleet.group.children.map(m=>[m,m.count]))
       for(const shape of [.1,.3,.5,.7,.8,.9,.96,.99]){
         const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
         // Lamp sprites and shadow hulls share the pool but have no wheel pivots.
-        const parts=fleet.group.children.filter(m=>m.count&&m.name&&m.name!=='Traffic lamps'&&m.layers.isEnabled(0))
+        const parts=fleet.group.children.filter(m=>m.count>(base.get(m)??0)&&m.name&&m.name!=='Traffic lamps'&&m.layers.isEnabled(0))
         // The 2107 shares vertex buffers across parts. Only indexed
         // vertices belong to this wheel, so full buffer bounds are misleading.
         const centers=parts.map(({geometry:g})=>{
@@ -62,7 +70,7 @@ await withBrowser(async b=>{
         })
         const center=(m,i)=>{
           const matrix=m.matrix.clone()
-          m.getMatrixAt(0,matrix)
+          m.getMatrixAt(base.get(m)??0,matrix)
           return centers[i].clone().applyMatrix4(matrix)
         }
         // Side view, Warsaw 10 May 2014. Scale the two openings by the
@@ -81,7 +89,7 @@ await withBrowser(async b=>{
         const rest=parts.map(center)
         const stationary=parts.map(m=>{
           const matrix=m.matrix.clone()
-          m.getMatrixAt(0,matrix)
+          m.getMatrixAt(base.get(m)??0,matrix)
           return matrix
         })
         for(const distance of [.36,.72,4.1]){
@@ -90,8 +98,8 @@ await withBrowser(async b=>{
           let spinning=0
           parts.forEach((part,i)=>{
             const matrix=part.matrix.clone()
-            part.getMatrixAt(0,matrix)
-            if(!matrix.equals(stationary[i]))spinning+=part.count
+            part.getMatrixAt(base.get(part)??0,matrix)
+            if(!matrix.equals(stationary[i]))spinning+=part.count-(base.get(part)??0)
             models.add(part.name)
             const drift=rest[i].distanceTo(center(part,i))
             if(drift>.025)throw new Error(part.name+' part moved '+drift+' m')

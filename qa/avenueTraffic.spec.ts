@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {bustle} from '../src/bustle.ts'
+import {bustle,clock} from '../src/bustle.ts'
 import {capacity,most,Traffic,type Motorist} from '../src/traffic.ts'
 import {packedWorld} from './packedWorld.ts'
 
@@ -50,6 +50,29 @@ test('a driver on Sobornyi keeps meeting cars, and none appears close by',()=>{
     assert.ok(n>20)
     assert.ok(seen/n>=14,`${(seen/n).toFixed(1)} cars within 150 m at ${speed} m/s`)
   }
+})
+
+test('cars clear the crossings and median turns on Sobornyi without touching',()=>{
+  const t=new Traffic(world),signals=world.signals!,time=signals.time,hour=clock.hour
+  try{
+    // Match the light phases at the three affected views in qa/traffic.mjs.
+    for(const [x,z,yaw,h,shot] of [[101.476375,-448.955029,2.266926,14,1],[576.128,-54.084,-.423328,22.3,5],[101.476375,-448.955029,2.27,21,6]]){
+      const p={x,z,yaw,drive:false}
+      signals.time=shot*720*.04
+      clock.hour=h
+      t.reset(p)
+      assert.ok(t.cars.length>0)
+      for(let i=0;i<720;i++){
+        t.frame(p,.04)
+        for(const c of t.cars){
+          if(c.service)continue
+          for(const d of [-1.24,0,1.24]){
+            assert.ok(!t.obstacle(c.x+d*c.u,c.z+d*c.v,.969,c),`overlap on ${c.lane.road.id} at step ${i}`)
+          }
+        }
+      }
+    }
+  }finally{signals.time=time;clock.hour=hour}
 })
 
 test('the dense traffic keeps moving through the junctions of the avenue',()=>{

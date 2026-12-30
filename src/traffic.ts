@@ -1,5 +1,6 @@
 import {surveyPath} from './roadBends.ts'
 import type {Point} from './types.ts'
+import {avenueCrossing,avenueStop,avenueTurn} from './places/traffic/sobornyi.ts'
 import {cableDeck} from './places/traffic/cable.ts'
 import {BusNetwork,busLine,throughCoach,busOffset,through,type Service} from './busNetwork.ts'
 import type {Crosser} from './zebras.ts'
@@ -422,7 +423,7 @@ function sichGap(c:Motorist,cars:Motorist[]){
 function narrowJunction([x,z]:Point){
   return x===-3479.45&&z===-4236.15||
     x===4793.75&&z===446.17||x===4785.14&&z===446.97||
-    x===7513.65&&z===2018.23
+    x===7513.65&&z===2018.23||avenueTurn(x,z)
 }
 function median(l:Lane){
   return l.road.id===156582976||l.road.id===813891096||l.road.id===552443968
@@ -438,7 +439,7 @@ function junctionDistance(c:Motorist){
 // Even a stationary bonnet 6 m back can trap a car leaving the median.
 function junctionLine(c:Motorist){
   const {lane,exit}=c
-  return (lane.b[0]===7513.65&&lane.b[1]===2018.23||exit.road.id===552443968?12:5)+overhang(c)
+  return (lane.b[0]===7513.65&&lane.b[1]===2018.23||exit.road.id===552443968?12:avenueStop(lane.road.id)||5)+overhang(c)
 }
 function junctionCommitted(c:Motorist){
   const d=junctionDistance(c)
@@ -1088,7 +1089,7 @@ export class Traffic {
         // The two crossings along this bridge share the simulation's
         // collision plane. Near contact, slowing changes ETA priority, so
         // let the closer vehicle pass first and wait for the full coach tail.
-        if(c.lane.road.id===97232881||o.lane.road.id===97232881){
+        if(c.lane.road.id===97232881||o.lane.road.id===97232881||avenueCrossing(c.lane.road.id,o.lane.road.id)){
           const cross=cu*o.v-cv*o.u
           if(Math.abs(cross)<.35)continue
           const a=(dx*o.v-dz*o.u)/cross,b=(dx*cv-dz*cu)/cross
