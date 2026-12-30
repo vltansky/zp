@@ -1,3 +1,4 @@
+import {browserTarget} from './browserTarget.mjs'
 import {wixAccount} from './account/viteAccount.mjs'
 import {districtPayload} from './districtPayload.mjs'
 import {mobileModel} from './mobileModels.mjs'
@@ -133,7 +134,8 @@ const workerTextures={
 let maps
 export default {
   base: '/zp/',
-  build: { reportCompressedSize: false },
+  // Keep the web and worker chunks on the same Safari floor as the standalone build.
+  build: { target: browserTarget, reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [workerTextures, shaderComments] },
   plugins: [wixAccount(), changelog, assetCache, shaderComments, streetTextures, {
