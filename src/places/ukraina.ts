@@ -1,4 +1,5 @@
-import {ukraina,ukrainaId} from '../ukraina.ts'
+import {ukrainaId} from './entrances/ukraina.ts'
+import {ukraina} from '../ukraina.ts'
 import type {Place} from './place.ts'
 
 export const place:Place={name:'ukraina',buildings:[[ukrainaId,{

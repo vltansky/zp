@@ -1,10 +1,12 @@
+import {midaStair} from './places/entrances/ukraina.ts'
+import {jobsCafe,jobsReturn} from './ukrainaCafe.ts'
+import {riser,tread} from './stairDimensions.ts'
 import {mallYard,rearBlock} from './ukrainaYard.ts'
 import {mallArt} from './ukrainaPrints.ts'
 import {displayGlass} from './shopGlass.ts'
 import {Face,type Batches} from './masonry.ts'
 import type {Elevation,Point} from './types.ts'
 
-export const ukrainaId=60908531
 const limestone=0xbeb8a4, joint=0x827e70, cladding=0x829196, satin=0x68767b
 const mullion=0x495455, roof=0x686b62, navy=0x164276, gold=0xb8a45c
 const podiumHeight=7.25, blockHeight=21.2
@@ -63,6 +65,24 @@ function podium(f:Face,y:number,lod:number,publicFace:boolean,door?:number){
       f.box(x,y+.29,.066,2.34,.349,.046,mullion)
       for(const side of [-1,1])f.box(x+side*.14,y+1.13,.054,.37,.39,.065,0xaeb0a4)
     }
+  }
+}
+
+function shoeEntrance(f:Face,y:number,lod:number){
+  const c=f.length/2,{width,landing,count}=midaStair
+  const stone=0x815444
+  f.box(c,y+3.83,f.length,.83,1.02,1.09,satin,true)
+  f.box(c,y-.92,width,.92,landing,landing,stone,true)
+  for(let i=1;i<count;i++){
+    f.box(c,y-.92,width,.92-i*riser,landing+tread*i,tread,stone,true)
+    if(lod<2)f.box(c,y-i*riser-.032,width,.032,landing+tread*i+.01,tread,0xb18773)
+  }
+  f.panel(c,y,f.length,3.83,.2,0xded8c9)
+  for(let i=0;i<5;i++){
+    const x=c-1.63+i*1.06
+    f.pane(x,y+.11,1,2.87,.236,5,0x9babaf)
+    f.box(x,y+2.39,1.03,.061,.28,.06,0xb5b6b1)
+    if(lod===0&&i<2)f.box(x+(i?-.39:.39),y+.94,.05,.56,.35,.1,satin)
   }
 }
 
@@ -243,7 +263,23 @@ function cornerShops(faces:Face[],street:number,y:number,lod:number){
     [mid+.92,y+5.96,.14],[mid+.72,y+6.05,.14],0xd1d9cc)
   const last=face(8),c=last.length/2
   last.box(c,y+4.67,last.length,2.53,.132,.14,0x5b504a)
-  last.panel(c,y+4.88,last.length*.93,2.03,.153,0x333331)
+  // February 2021 view from Zaitseva: the upper sign and the red
+  // direction board flank the shoe shop entrance beside the curved glass.
+  const red=0xb81f35,white=0xfff6eb
+  last.panel(c,y+4.82,last.length*.93,2.14,.153,red)
+  last.text('MIDA',c,y+4.88,1.72,.2,white)
+  last.panel(c,y+6.54,4.08,.062,.208,white)
+  for(const a of [-.22,0,.22]){
+    const h=a===0?.31:.21
+    last.poly([c+a-.13,y+6.6,.21],[c+a+.13,y+6.6,.21],[c+a,y+6.6+h,.21],[c+a,y+6.6+h,.21],white)
+  }
+  const post=.72
+  last.box(post,y+.09,.89,3.04,.43,.19,red)
+  last.text('MIDA',post,y+2.63,.34,.45,white)
+  last.text('2',post,y+1.68,.67,.45,white)
+  last.text('ПОВЕРХ',post,y+1.39,.22,.45,white)
+  last.panel(post-.08,y+.86,.43,.11,.45,white)
+  last.poly([post+.1,y+.68,.45],[post+.33,y+.91,.45],[post+.1,y+1.15,.45],[post+.1,y+1.15,.45],white)
   last.box(c,y+3.16,last.length,.71,.453,.23,0x393938)
   last.text('OGGI',c,y+3.17,.72,.49,0xe3dfd0)
   // The photograph shows a projecting fascia with a dark soffit. Its
@@ -273,14 +309,17 @@ export function ukraina(b:Batches,ring:Point[],y:number,bottom:number,lod:number
     if(street&&edge>=10){
       // Smooth facing around the recessed parking entrance. The weathered
       // render continues around the back of the building.
-      const court=edge<=14
+      const court=edge<=15
       f.panel(f.length*.5,bottom,f.length,low-bottom,0,court?limestone:0xb4b8b5,court?b.plain:b.stucco)
-      mallYard(f,y,low,lod,height,doorway(f,entrances))
+      if(edge===15)jobsCafe(f,low,lod,height)
+      else if(edge===14)jobsReturn(f,low,lod,height)
+      else mallYard(f,y,low,lod,height,doorway(f,entrances))
       continue
     }
     f.panel(f.length*.5,bottom,f.length,low-bottom,0,cladding,b.paint)
     if(f===street)continue
-    podium(f,y,lod,streetIndex>=0&&edge>=1&&edge<=9,doorway(f,entrances))
+    if(edge===8)shoeEntrance(f,y,lod)
+    else podium(f,y,lod,streetIndex>=0&&edge>=1&&edge<=9,doorway(f,entrances))
   }
   if(!street)return
   const end=street.length-.39,start=end-55.7,depth=-25.4

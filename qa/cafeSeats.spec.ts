@@ -15,7 +15,7 @@ const {city,world}=surveyWorld
 const tables=[...avenueLayout(world).values()].flat().filter(f=>f.kind==='table')
 const seats=cafeSeats(world)
 const tentSeats=seats.filter(s=>s.venue==='Sir Lancelot')
-const added=seats.filter(s=>s.venue==='Sir Lancelot'||s.venue==='TRIBUNA')
+const added=seats.filter(s=>s.venue==='Sir Lancelot'||s.venue==='TRIBUNA'||s.venue==='Jobs Cafe')
 const tribuna=seats.filter(s=>s.venue==='TRIBUNA')
 const blocks:Blocker[]=[]
 const batch={block(){},stamp(){},shadow(){}} as unknown as Batch
@@ -294,4 +294,32 @@ test('Sir Lancelot stays clear of the cross path and the long footway',()=>{
   const [a,d]=tent.solids[0],{x,z,u,v}=tent
   assert.ok(world.wall(x+a*u-d*v,z+a*v+d*u,.3))
   assert.ok(!world.wall(x+a*u-(d-3)*v,z+a*v+(d-3)*u,.3))
+})
+
+test('Jobs Cafe keeps the stair aisle, chair approaches and bicycle rack clear',()=>{
+  const jobs=seats.filter(s=>s.venue==='Jobs Cafe')
+  assert.equal(jobs.length,8)
+  assert.deepEqual(wireSeats(seats).slice(0,-8),wireSeats(seats.filter(s=>s.venue!=='Jobs Cafe')))
+  const deck=world.approaches.find(a=>a.buildingId===60908531&&a.steps?.count===0)!
+  const {x,z,u,v,floor}=deck
+  const point=(a:number,d:number):[number,number]=>[x+a*u-d*v,z+a*v+d*u]
+  assert.ok(Math.hypot(x-1517.48,z-839.87)<.05,'south wall of the parking wing')
+  const visitor=new Player(world)
+  for(let d=6.4;d>1;d-=.08){
+    assert.ok(visitor.free(...point(0,d)))
+    assert.ok(Math.abs(world.ground(...point(0,d))-world.ground(...point(0,d+.08)))<.16)
+  }
+  for(const side of [-1,1]){
+    assert.ok(!visitor.free(...point(side*3,3.65)))
+    assert.ok(!visitor.free(...point(side*7.2,2)))
+  }
+  assert.ok(!deck.blocked(1518.45,847.21,.8),'bike rack n3843488663')
+  for(const seat of jobs){
+    const p:[number,number]=[seat.x-v,seat.z+u]
+    assert.ok(visitor.free(...p))
+    assert.equal(nearestSeat(world,p),seat)
+    assert.equal(world.ground(...p),floor)
+    assert.equal(seat.cup[1],floor+coasterTop)
+    assert.ok(world.wall(...seat.table,.3))
+  }
 })

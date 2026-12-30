@@ -1,5 +1,6 @@
 import {cafeFor} from './cafes.ts'
 import {tentTables} from './places/entrances/lancelot.ts'
+import {jobsTables} from './places/entrances/ukraina.ts'
 import {deckTables} from './places/entrances/tribuna.ts'
 import {coasterTop,pair,type TablePlan} from './cafeTable.ts'
 import {avenueLayout} from './avenueLayout.ts'
@@ -61,6 +62,7 @@ export function cafeSeats(world:World){
   // Append raised-deck furniture after street furniture to preserve seats2 IDs.
   for(const t of deckTables(world))add({...t,plan:pair})
   for(const t of tentTables(world))add({...t,plan:pair})
+  for(const t of jobsTables(world))add({...t,plan:pair})
   seats.set(world,list)
   return list
 }

@@ -1,0 +1,12 @@
+{
+ "batch": "ukraina-mida",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Акцент, 02.2021, https://akzent.zp.ua/v-tsentre-zaporozhya-otkroyut-novyj-mcdonald-s-foto/",
+ "rights": "reference only, not stored in Git",
+ "captured": "2021-02",
+ "items": [
+  {"way":60908531,"fact":"wall","value":"render","note":"Вход с Зайцева рядом со скруглением. Светлая облицовка, красная панель MIDA над козырьком и узкий указатель слева. Месяц оценён по объявлению об открытии и публикации."},
+  {"way":60908531,"fact":"entrances","value":null,"note":"В кадре одна группа дверей, целиком здание не видно."}
+ ]
+}

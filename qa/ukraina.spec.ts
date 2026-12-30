@@ -25,20 +25,24 @@ test('Ukraina keeps the six four-light bays and the full shop mark at all distan
     const points:number[][]=[]
     const leaves:number[][]=[]
     const wing:number[][]=[]
+    const mida:number[][]=[]
     const batch=(kind:number)=>({
       vertex(x:number,y:number,z:number,...attrs:number[]){
         if(kind===2&&Math.abs(y-.08)<.001)leaves.push([x,z])
-        // The right-hand wall in #293. On its lower storey only the
-        // plinth and panel joints should project from the wall.
+        // The right-hand wall in #293 now has a cafe window band.
         const along=(x-1511.58)*.631-(z-835.08)*.776
         const out=-(x-1511.58)*.776-(z-835.08)*.631
-        if(along>1&&along<11.6&&y>=0&&y<4&&out>.08)wing.push([x,y,z])
+        if(along>1&&along<11.6&&y>=0&&y<5&&out>.08)wing.push([out,y,kind])
+        if(kind===3&&y>=4.87&&y<6.65&&Math.hypot(x-1525.52,z-783.87)<3)mida.push([x,y,z])
         const dx=x-end[0],dz=z-end[1]
         points.push([56.09-dx*u-dz*v,y,dx*v-dz*u,kind,...attrs])
       },quad(){}
     })
     ukraina({plain:batch(0),stucco:batch(4),paint:batch(1),glass:batch(2),sign:batch(3)},ring,0,-1,lod,()=>{},()=>0,mall.entrances)
-    assert.equal(wing.length,0,'no loading bay on the parking wing')
+    assert.equal(wing.filter(([,,k])=>k===2).length,20,'five internal joins between six glazed bays')
+    assert.ok(wing.every(([out])=>out<.4),'no projecting loading bay canopy')
+    assert.equal(wing.filter(([,,k])=>k===3).length,32,'Jobs Cafe faces the parking court')
+    assert.equal(mida.length,16,'MIDA sits above the canopy next to the curved shops')
     const [cx,cz]=mall.entrances!.find(([x,z])=>Math.hypot(x-1531.45,z-773.12)<.1)!
     const door=leaves.filter(([x,z])=>Math.hypot(x-cx,z-cz)<1.2)
     assert.equal(door.length,4,'two glass leaves below the MEGASPORT arc')

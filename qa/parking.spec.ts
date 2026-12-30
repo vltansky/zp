@@ -191,3 +191,16 @@ test('street parking rests on all four hubs even across a slope',async()=>{
   }
   check(2524.248781,2004.836007,.847507799,.561827783,world.height,pavement,.025)
 })
+
+test('MIDA entrance meets the pavement and keeps cars off the four risers',()=>{
+  const stair=world.approaches.find(a=>a.buildingId===60908531&&a.steps?.edge===6)!
+  const {x,z,u,v,floor}=stair
+  assert.ok(Math.hypot(x-1525.52,z-783.87)<.01)
+  const point=(d:number):[number,number]=>[x-v*d,z+u*d]
+  assert.ok(world.wall(...point(1.6),.8))
+  assert.equal(world.ground(...point(.7)),floor)
+  for(let d=.6;d<3;d+=.08){
+    assert.ok(!world.wall(...point(d),.32))
+    assert.ok(Math.abs(world.ground(...point(d))-world.ground(...point(d+.08)))<.17)
+  }
+})

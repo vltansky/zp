@@ -4,5 +4,10 @@
   {"id":"return","x":1517,"z":807,"yaw":2.775073510670984,"pitch":0.16,"fov":60,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
   {"id":"far","x":1475.8986577679927,"z":788.5983797098276,"yaw":2.076941809873252,"pitch":0.08,"fov":60,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
   {"id":"wing","x":1507,"z":820,"yaw":2.32,"pitch":0.16,"fov":60,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
-  {"id":"approach","x":1503.7,"z":791.2,"yaw":2.243,"pitch":0.1,"fov":60,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720}
+  {"id":"approach","x":1503.7,"z":791.2,"yaw":2.243,"pitch":0.1,"fov":60,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
+  {"id":"mida","x":1512,"z":776,"yaw":2.105751400580993,"pitch":0.23,"fov":42,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
+  {"id":"jobs","x":1500,"z":845,"yaw":1.4382447944982226,"pitch":0.104,"fov":49,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
+  {"id":"deck","x":1510,"z":858,"yaw":0.3805063771123649,"pitch":0.1,"fov":48,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
+  {"id":"side","x":1497,"z":827,"yaw":1.7782925532300993,"pitch":0.105,"fov":48,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720},
+  {"id":"stairs","x":1511,"z":848,"yaw":0.7188299996216245,"pitch":0.08,"fov":57,"hour":14,"weather":"Clear","quality":1,"viewportWidth":1280,"viewportHeight":720}
 ]

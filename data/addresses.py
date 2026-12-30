@@ -177,8 +177,9 @@ def period_landmarks(marks, addresses):
             # The campus centroid falls in the yard. Face the classroom block.
             mark[2:4] = next((a[2:4] for a in addresses if a[4] == "w1195063276"), mark[2:4])
         elif mark[5] == "w60908531":
-            # Search the host mall without inventing standalone shops (docs/ukraina.md).
-            mark[4] = list(dict.fromkeys([*mark[4], "MEGASPORT", "Мегаспорт", "OGGI", "Melrose", "Сільпо Україна"]))
+            # Search the host mall without inventing standalone shops (docs/places/ukraina.md).
+            mark[4] = list(dict.fromkeys([*mark[4], "MEGASPORT", "Мегаспорт", "OGGI", "Melrose", "Сільпо Україна",
+                                          "MIDA", "Міда", "Jobs Cafe", "Джобс"]))
     return sorted(marks, key=lambda m: (m[0], m[5]))
 
 
