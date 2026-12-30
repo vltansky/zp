@@ -24,6 +24,18 @@ export function resolvedOutlines(buildings:Building[]){
     plain(part)&&part.levels===9&&shell.levels===9&&part.p.length===8&&shell.p.length===10&&
     matches(part,shell,2)&&same(part.p[4],[2412.29,2178.37]))omit.add(part)
 
+  // Two sections of Volodymyra Ukraintsia 36-А. OSM drew both as
+  // building:part in the changeset that drew the block (123768537) and a
+  // later edit retagged them as buildings. Every corner lies on the block's
+  // own ring, so a second shell doubles its walls and hangs a second door
+  // 1.9 m from the real one.
+  const court=buildings.find(b=>b.id===14364830&&b.p.length===16)
+  for(const id of [14364832,14364833]){
+    const section=byId.get(id)
+    if(court&&section&&court.number==='36-А'&&section.type===court.type&&!section.number&&!section.levels&&
+      plain(section)&&section.p.length===4&&section.p.every(p=>court.p.some(q=>same(p,q))))omit.add(section)
+  }
+
   // OSM draws the whole Krytyi rynok block as one building=market. The
   // hall is the separate way inside it, the rest are open rows (bazaars.ts).
   const territory=byId.get(marketTerritoryId),hall=byId.get(coveredHallId)

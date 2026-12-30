@@ -11,6 +11,8 @@
   .touchUi #action:has(#viewSeat:not([hidden])){flex-wrap:nowrap}
   .touchUi.passenger #action{left:50%;max-width:80vw}
   .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 168px);transform:none;max-width:none;white-space:nowrap}
+  /* The street name ends before the goal chip: 94 px of radar, 168 px of buttons, 142 px of distance and time. */
+  .touchUi #ui:has(#goal:not([hidden])) #place{max-width:min(34vw,300px,100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 404px)}
   .touchUi #craftHud{top:calc(var(--pad) + 46px)}
   .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
@@ -37,7 +39,8 @@
 .touchUi #settings input[type=checkbox]::before{width:24px;height:24px}
 .touchUi #settings input[type=checkbox]:checked::before{transform:translateX(20px)}
 .touchUi #settings #seasons button{min-height:44px;padding:0 12px}
-.touchUi #settings :is(#presets,#forecasts){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+/* A column never gets narrower than its word: «Світанок» needs more than a fifth of a 568 px screen. */
+.touchUi #settings :is(#presets,#forecasts){display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));gap:4px}
 .touchUi #settings :is(#presets,#forecasts) button{min-height:54px;font-size:clamp(.74rem,2.2vw,.88rem)}
 .touchUi .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 22px}
 .touchUi .grid button{min-height:48px;line-height:1.25;overflow-wrap:anywhere}

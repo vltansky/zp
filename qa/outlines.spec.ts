@@ -24,6 +24,24 @@ test('a single shell owns glass, collision and the entrance in each reviewed ove
   for(const manual of [138150860,164372305,312042971,92417267])assert.ok(find(manual))
 })
 
+test('the sections of Volodymyra Ukraintsia 36-А stay inside its single shell',()=>{
+  const block=w.city.buildings.find(b=>b.id===14364830&&b.p.length===16)!
+  const source=data.buildings.find(b=>b.id===14364830&&b.p.length===16)!
+  assert.deepEqual(block.p,source.p)
+  assert.ok(w.doors.get(block)?.length)
+  for(const id of [14364832,14364833]){
+    const section=data.buildings.find(b=>b.id===id)!
+    assert.ok(!find(id))
+    const [x,z]=section.p[0]
+    assert.ok(!w.near(x,z).walls.some(b=>b.id===id))
+    // A height, an address or a corner off the block makes it its own building again.
+    for(const change of [{levels:5},{number:'36-Б'},{entrances:[section.p[0]]},{p:[[0,0],...section.p.slice(1)]}]){
+      const edited={...section,...change} as Building
+      assert.deepEqual(resolvedOutlines([source,edited]),[source,edited])
+    }
+  }
+})
+
 test('Sobornyi 156 and Dontsova 4 share just a party wall, with three lane approaches to 4',()=>{
   const long=find(112577443),wing=find(1285137003)
   assert.equal(long.number,'156')
