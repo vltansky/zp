@@ -65,6 +65,7 @@ import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
+import {parseView} from './photoView.ts'
 import {seasonSpot,winter} from './season.ts'
 import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
@@ -391,7 +392,9 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
-  const {prospect,layer,view}=location.hash?(await import('./qaViews.ts')).findQaView(key,city.details):{prospect:undefined,layer:undefined,view:undefined}
+  const shared=parseView(key,city.bounds)
+  const {prospect,layer,view:reviewed}=location.hash&&!shared?(await import('./qaViews.ts')).findQaView(key,city.details):{prospect:undefined,layer:undefined,view:undefined}
+  const view=shared?{...shared,id:'photo'}:reviewed
   const walk=key==='walk'?polyakWalk:key==='walk-back'?polyakWalk.slice().reverse():undefined
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // The map and R still use the first place as home. Only an unlinked
@@ -401,7 +404,7 @@ async function start(){
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'april':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    arrivalPlace??(seasonSpot?{...arrival,p:[seasonSpot.x,seasonSpot.z],target:[seasonSpot.x+Math.sin(seasonSpot.yaw),seasonSpot.z-Math.cos(seasonSpot.yaw)]}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    arrivalPlace??(seasonSpot&&!shared?{...arrival,p:[seasonSpot.x,seasonSpot.z],target:[seasonSpot.x+Math.sin(seasonSpot.yaw),seasonSpot.z-Math.cos(seasonSpot.yaw)]}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -461,7 +464,8 @@ async function start(){
   if(view){
     sky.hour=view.hour??14
     clock.hour=sky.hour
-    if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
+    if(shared)sky.weather=shared.weather
+    else if('weather' in view&&view.weather==='Overcast')sky.weather='Overcast'
     sky.set()
   }
   // QA captures and reduced motion keep the eye steady while walking.
@@ -662,7 +666,8 @@ async function start(){
   const smokes=smokeBreak(ui,scene,world,cam)
   // A roof link offsets only the lens. Leaving photo mode restores the
   // walkable arrival and its own heading instead of dropping from the roof.
-  if(prospect?.photo&&view===prospect){
+  if(shared)ui.photo.restoreView(shared)
+  else if(prospect?.photo&&view===prospect){
     const shot=prospect.photo
     ui.photo.toggle()
     cam.position.set(shot.x,world.height(shot.x,shot.z)+shot.height,shot.z)

@@ -321,7 +321,8 @@ export class Controls{
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
     <button id="gamesMenu">${icon('star')}<span>${tr('Перегони й завдання')}</span><kbd>J</kbd></button>
-    <button id="quickTransport" aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
+    <button id="quickPhoto">${icon('camera')}<span>${tr('Фоторежим')}</span><kbd>P</kbd></button>
+    <button id="quickTransport"  aria-label="${tr('Змінити транспорт')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Змінити транспорт')}</span><kbd>V</kbd></button>
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Є ідея?')}</span><kbd>I</kbd></button></div>
@@ -1314,7 +1315,7 @@ export class Controls{
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     for(const [id,name] of [['photo','photo'],['gamesBtn','games'],['gamesMenu','games'],['find','search'],
       ['openSearch','search'],['radar','map'],['openMap','map']] as const)telemetry?.expose(el(id),name)
-    el('photo').onclick=()=>{resume(false);this.photo.toggle()}
+    el('quickPhoto').onclick=el('photo').onclick=()=>{resume(false);this.photo.toggle()}
     const roomList=el('roomList'),roomNames=el('roomNames')
     window.addEventListener('wheel',e=>{
       if(roomList.hidden||e.ctrlKey)return

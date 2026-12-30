@@ -135,9 +135,9 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .rail :is(button,[role=tablist]){align-self:flex-start}
 .rail h2{display:flex;justify-content:space-between;font-size:1rem;font-weight:600;margin-bottom:auto}
 #menuClock{display:none;font-variant-numeric:tabular-nums}
-.rail :is(#resume,[role=tab],#gamesMenu,#quickTransport){justify-content:flex-start;padding:0;min-height:clamp(42px,6.4vh,56px);border-radius:6px;font-size:clamp(1.3rem,3.5vh,1.75rem);font-weight:640;letter-spacing:-.02em;line-height:1.15;text-align:left;color:oklch(1 0 0/.74)}
+.rail :is(#resume,[role=tab],#gamesMenu,#quickPhoto,#quickTransport){justify-content:flex-start;padding:0;min-height:clamp(42px,6.4vh,56px);border-radius:6px;font-size:clamp(1.3rem,3.5vh,1.75rem);font-weight:640;letter-spacing:-.02em;line-height:1.15;text-align:left;color:oklch(1 0 0/.74)}
 .rail #resume{margin-top:20px;color:var(--accent);font-size:clamp(1.55rem,4.3vh,2.15rem);font-weight:760;letter-spacing:-.03em}
-.rail :is(#resume,[role=tab],#gamesMenu,#quickTransport) svg{display:none}
+.rail :is(#resume,[role=tab],#gamesMenu,#quickPhoto,#quickTransport) svg{display:none}
 .rail [role=tab][aria-selected=true]{color:var(--ink)}
 .rail [role=tab][aria-selected=true]::after{content:"";width:26px;height:3px;border-radius:2px;background:var(--accent)}
 @media(hover:hover){#settings .rail button:hover{background:none;color:var(--accent)}}

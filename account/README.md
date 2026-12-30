@@ -29,3 +29,20 @@ The standard Wix upload path accepts PNGs up to 10 MiB per photo. The local serv
 The Wix API key stays in Vite's server process. The account controls are disabled for
 ordinary guest builds. When the game has no Wix test configuration, all guest features work
 without the account endpoint.
+
+## Hosted photo links
+
+The production build uses `ZP_WIX_HOSTED=1` and the site's existing
+`/api/zp/account/*` adapter. Guest camera links encode the season and view
+in the game URL. They never upload pixels. Older photos have no view and
+open the game at its usual starting point.
+
+The gallery asks before uploading a private backup and calling
+`POST /publish/:photoId`. Only the owner can create, inspect or revoke the
+link. The publication record stores the view and a random token in the
+existing profile object field. A second record maps the token to the photo.
+Both records must agree for anonymous reads of `/shared/:token` and
+`/shared/:token/image.png`. Keep the CMS collection admin-only.
+
+Revoking a link leaves the private backup intact. It cannot withdraw files
+or previews that recipients or social networks already copied.

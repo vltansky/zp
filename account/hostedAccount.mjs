@@ -1,3 +1,5 @@
+import {manageShare,publicShare} from './photoShare.mjs'
+import {parseView} from '../src/photoView.ts'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -100,6 +102,9 @@ export function createHostedAccount({publicOrigin, currentMember, store, media})
         return json({url: '/api/auth/login?returnToUrl=' + encodeURIComponent('/zp/?account=connected')})
       }
 
+      if (method === 'GET' && route.startsWith('/shared/')) {
+        return await publicShare(store, media, new URL(publicOrigin(request)).origin, route)
+      }
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.
       const owner = await currentMember()
       if (method === 'GET' && route === '/session') {
@@ -131,6 +136,20 @@ export function createHostedAccount({publicOrigin, currentMember, store, media})
         return json({photos: photos.filter(Boolean)})
       }
 
+      const share = /^\/publish\/([a-zA-Z0-9_-]{1,48})$/.exec(route)
+      if (share && ['GET', 'POST', 'DELETE'].includes(method)) {
+        const id = share[1]
+        let view = ''
+        if (method === 'POST') {
+          const body = await readJson(request)
+          view = body.view
+          if (view !== '' && (typeof view !== 'string' || !/^\?season=(summer|winter)#photo\/[a-zA-Z0-9./-]+$/.test(view)
+              || !parseView(view.split('#')[1], [-Infinity,-Infinity,Infinity,Infinity]))) return fail(400, 'Invalid view')
+          const photo = await store.get(owner + '-photo-' + id)
+          if (photo?.memberId !== owner || photo.kind !== 'photo' || !await readyPhoto(photo)) return fail(404, 'Photo not found')
+        }
+        return await manageShare(store, owner, id, method, view)
+      }
       const id = route.startsWith('/photos/') ? route.slice('/photos/'.length) : ''
       if (!photoId.test(id)) return fail(404, 'Account endpoint not found')
       if (method === 'PUT') return await upload(request, owner, id, Number(url.searchParams.get('date')))

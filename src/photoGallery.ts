@@ -1,5 +1,7 @@
 import {listPhotos,photos,type Photograph} from './photoStore.ts'
-import {accountsEnabled} from './playerSave.ts'
+import {icon} from './controlIcons.ts'
+import {viewPath} from './photoView.ts'
+import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 import {openPlayerAccount} from './accountEntry.ts'
 import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
@@ -70,34 +72,49 @@ export class PhotoGallery{
   private index=0
   private imageUrl=''
   private media?:File
+  private original?:File
+  private published=''
+  private busy=false
   private exporting?:AbortController
   private readonly reelMime=reelType()
   constructor(){
     const dlg=this.dialog
     dlg.id='photoGallery'
     dlg.setAttribute('aria-labelledby','photoGalleryTitle')
+    const glyph=(path:string)=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+    const download=glyph('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')
     dlg.innerHTML=`
-      <header><h2 id="photoGalleryTitle">${tr('Мої фото')}</h2><button data-close>${tr('Закрити')}</button></header>
-      ${accountsEnabled?`<button type="button" data-backup>${tr('Копії фото')}</button>`:''}
-      <p data-status role="status"></p>
-      <figure hidden><img alt=""><video controls muted playsinline hidden></video><figcaption></figcaption></figure>
-      <nav hidden aria-label="${tr('Мої фото')}">
-        <button data-previous aria-label="${tr('Попереднє фото')}">←</button><output></output>
-        <button data-next aria-label="${tr('Наступне фото')}">→</button>
-      </nav>
+      <header>
+        <h2 id="photoGalleryTitle" tabindex="-1" autofocus>${icon('camera')}${tr('Мої фото')}</h2><output></output>
+        ${accountsEnabled?`<button data-backup aria-label="${tr('Копії фото')}" title="${tr('Копії фото')}">${icon('cloud')}</button>`:''}
+        <button data-delete hidden aria-label="${tr('Видалити фото')}" title="${tr('Видалити фото')}">${glyph('M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7')}</button>
+        <button data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
+      </header>
+      <figure hidden>
+        <div data-frame><img alt=""><video controls muted playsinline hidden></video>
+          <nav hidden aria-label="${tr('Мої фото')}">
+            <button data-previous aria-label="${tr('Попереднє фото')}">${icon('back')}</button>
+            <button data-next aria-label="${tr('Наступне фото')}">${icon('back')}</button>
+          </nav>
+        </div>
+        <figcaption><span></span>
+          <button data-original>${download}${tr('Зберегти PNG')}</button>
+          <button data-download hidden>${download}<span></span></button>
+        </figcaption>
+      </figure>
       <footer hidden>
-        <button data-original>${tr('Зберегти PNG')}</button>
-        <button data-story aria-pressed="false">${tr('Кадр для Stories')}</button>
-        <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}>${tr('Відео для Reels')}</button>
-        <button data-share hidden>${tr('Поділитися')}</button>
-        <button data-download hidden>${tr('Завантажити Stories')}</button>
-        <button data-delete>${tr('Видалити фото')}</button>
+        <button data-share hidden><i>${icon('share')}</i>${tr('Поділитися')}</button>
+        <button data-telegram><i>${glyph('M2.5 11.2 20.6 4c1-.4 1.6.1 1.3 1.5l-3.1 14c-.2 1-1 1.3-1.9.7l-6.2-4.6c-.7-.5-.6-.9-.1-1.4l7-6.6c.4-.4.1-.6-.4-.3L8.3 13c-.5.4-1.1.5-1.8.3l-4-1.2c-.9-.3-.8-.6 0-.9Z')}</i>Telegram</button>
+        <button data-story aria-pressed="false"><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.3 6.8h.1')}</i><span>Instagram Story</span></button>
+        <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM3 9h18M7 3l4 6m2-6 4 6M10 12l5 3-5 3z')}</i><span>Instagram Reel</span></button>
+        <button data-copy-link><i>${glyph('M9 15l6-6M7 12l-2 2a4 4 0 0 0 5.7 5.7l2-2M17 12l2-2a4 4 0 0 0-5.7-5.7l-2 2')}</i><span>${tr('Копіювати посилання')}</span></button>
       </footer>
       <section data-link-box hidden>
-        <label><span>${tr('Посилання на гру')}</span><input type="url" readonly value="${gameUrl}"></label>
-        <button data-copy-link>${tr('Копіювати посилання')}</button>
-        <p data-link-help></p>
-      </section>`
+        <div><strong data-label></strong><p data-link-help></p></div>
+        <button data-publish hidden></button>
+        <input hidden type="url" readonly aria-label="${tr('Посилання на гру')}">
+      </section>
+      <p data-status role="status"></p>`
     document.getElementById('ui')!.append(dlg)
     this.get<HTMLButtonElement>('[data-close]').onclick=()=>this.close()
     if(accountsEnabled)this.get<HTMLButtonElement>('[data-backup]').onclick=()=>openPlayerAccount('album')
@@ -112,20 +129,22 @@ export class PhotoGallery{
     this.get<HTMLButtonElement>('[data-download]').onclick=()=>{
       if(this.media)downloadPhoto(this.media,this.media.name)
     }
-    this.get<HTMLButtonElement>('[data-share]').onclick=()=>{
-      if(!this.media)return
-      void navigator.share({files:[this.media]}).catch(error=>{
-        if(error.name!=='AbortError')this.status(tr('Завантажте кадр і додайте його в Instagram'))
-      })
+    this.get<HTMLButtonElement>('[data-share]').onclick=()=>this.share()
+    this.get<HTMLButtonElement>('[data-telegram]').onclick=()=>{
+      const query=new URLSearchParams({url:this.link(),text:tr('Моє Запоріжжя')})
+      window.open('https://t.me/share/url?'+query,'_blank','noopener,noreferrer')
     }
     this.get<HTMLButtonElement>('[data-copy-link]').onclick=async()=>{
+      const input=this.get<HTMLInputElement>('[data-link-box] input')
       try{
-        await navigator.clipboard.writeText(gameUrl)
-        this.status(tr('Посилання на гру скопійовано'))
-      }catch{
-        const input=this.get<HTMLInputElement>('[data-link-box] input')
-        input.focus();input.select()
-      }
+        await navigator.clipboard.writeText(input.value)
+        this.status(tr('Посилання скопійовано'))
+      }catch{this.get('[data-link-box]').hidden=false;input.hidden=false;input.focus();input.select()}
+    }
+    this.get<HTMLButtonElement>('[data-publish]').onclick=()=>{
+      if(!saveScope){openPlayerAccount('album');return}
+      if(window.confirm(this.published?tr('Вимкнути публічне посилання?'):tr('Зберегти копію у Wix? Кожен із посиланням зможе побачити фото.')))
+        void this.publication(this.published?'DELETE':'POST')
     }
     const remove=this.get<HTMLButtonElement>('[data-delete]')
     remove.onclick=async()=>{
@@ -146,6 +165,7 @@ export class PhotoGallery{
       this.exporting=undefined
       this.setPreview()
       this.media=undefined
+      this.original=undefined
       this.list=[]
     })
   }
@@ -178,19 +198,62 @@ export class PhotoGallery{
     if(this.imageUrl)(moving?video:image).src=this.imageUrl
   }
 
+  private link(){
+    const photo=this.list[this.index]
+    return this.published||gameUrl+(photo?.view?viewPath(photo.view,photo.winter):'')
+  }
+
+  private share(){
+    const file=this.media??this.original
+    if(!file||!navigator.share||!navigator.canShare?.({files:[file]}))return
+    void navigator.share({files:[file]}).catch(error=>{
+      if(error.name!=='AbortError')this.status(tr('Завантажте файл і додайте його до допису.'))
+    })
+  }
+
+  private async publication(method:'GET'|'POST'|'DELETE'){
+    const photo=this.list[this.index]
+    const endpoint='/publish/'+encodeURIComponent(photo.id)
+    this.busy=true
+    this.exportControls()
+    if(method==='POST')this.status(tr('Готуємо посилання…'))
+    try{
+      const {request}=await import('./playerAccount.ts')
+      if(method==='POST'){
+        await request('/photos/'+encodeURIComponent(photo.id)+'?date='+photo.date,{method:'PUT',body:photo.blob})
+      }
+      const view=photo.view?viewPath(photo.view,photo.winter):''
+      const {path}=await request<{path:string|null}>(endpoint,method==='POST'
+        ?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify({view})}:{method})
+      if(photo!==this.list[this.index])return
+      this.published=path?new URL(path,location.origin).href:''
+      if(method!=='GET')this.status(path?tr('Публічне посилання готове'):tr('Публічне посилання вимкнено'))
+    }catch{
+      if(photo===this.list[this.index])this.status(tr('Не вдалося оновити посилання. Спробуйте ще раз.'))
+    }finally{
+      if(photo===this.list[this.index]){this.busy=false;this.exportControls()}
+    }
+  }
+
   private show(){
     this.exporting?.abort()
     this.exporting=undefined
     this.media=undefined
     const photo=this.list[this.index]
-    for(const selector of ['figure','nav','footer'])this.get(selector).hidden=!photo
+    this.original=photo?new File([photo.blob],'Zaporizhzhia-'+photo.date+'.png',{type:'image/png'}):undefined
+    this.published=''
+    this.busy=false
+    for(const selector of ['figure','footer','output','[data-delete]'])this.get(selector).hidden=!photo
+    this.get('nav').hidden=this.list.length<2
+    this.get('[data-link-box] input').hidden=true
     this.exportControls()
     this.setPreview(photo?.blob)
     this.status(photo?'':tr('Тут з’являться ваші знімки міста.'))
     if(!photo)return
+    if(hostedAccounts&&saveScope)void this.publication('GET')
     const weather=(photo.winter?winterNames[photo.weather]?.[1]:undefined)??forecasts.find(([value])=>value===photo.weather)?.[2]
     const caption=[new Date(photo.date).toLocaleDateString(document.documentElement.lang||undefined),photo.time,weather].filter(Boolean).join(' · ')
-    this.get('figcaption').textContent=caption
+    this.get('figcaption span').textContent=caption
     this.get<HTMLImageElement>('img').alt=caption
     this.get('output').textContent=(this.index+1)+' / '+this.list.length
     this.get<HTMLButtonElement>('[data-previous]').disabled=this.index===0
@@ -204,10 +267,22 @@ export class PhotoGallery{
     this.get('[data-reel]').setAttribute('aria-pressed',String(reel))
     const download=this.get('[data-download]')
     download.hidden=!media
-    download.textContent=reel?tr('Завантажити відео'):tr('Завантажити Stories')
-    this.get('[data-share]').hidden=!media||!navigator.canShare?.({files:[media]})
-    this.get('[data-link-box]').hidden=!media
-    this.get('[data-link-help]').textContent=reel
+    this.get('[data-original]').hidden=!!media
+    this.get('[data-download] span').textContent=reel?tr('Завантажити відео'):tr('Завантажити Stories')
+    const file=media??this.original
+    this.get('[data-share]').hidden=!file||!navigator.share||!navigator.canShare?.({files:[file]})
+    const input=this.get<HTMLInputElement>('[data-link-box] input')
+    input.value=this.link()
+    this.get('[data-link-box]').hidden=!file||!media&&!hostedAccounts&&input.hidden
+    this.get('[data-label]').textContent=this.published?tr('Публічне фото'):this.list[this.index]?.view?tr('Ракурс у грі'):tr('Посилання на гру')
+    const publish=this.get<HTMLButtonElement>('[data-publish]')
+    publish.hidden=!hostedAccounts
+    publish.disabled=this.busy
+    publish.textContent=this.published?tr('Вимкнути посилання'):saveScope?tr('Створити посилання на фото'):tr('Увійти, щоб поділитися фото за посиланням')
+    this.get<HTMLButtonElement>('[data-delete]').disabled=!!this.published||this.busy
+    this.get('[data-link-help]').textContent=!media
+      ?this.published?tr('Фото доступне всім за посиланням.'):this.list[this.index]?.view?tr('Посилання відкриває місце зйомки без публікації фото.'):''
+      :reel
       ?tr('У Reels вставте URL через «Додати посилання», якщо ця функція доступна.')
       :tr('В Instagram Stories додайте стікер «Посилання» та вставте URL.')
   }
@@ -230,6 +305,7 @@ export class PhotoGallery{
       this.setPreview(media)
       this.exportControls()
       this.status('')
+      if(navigator.userActivation?.isActive)this.share()
     }catch{
       if(!job.signal.aborted&&this.dialog.open)this.status(reel
         ?tr('Не вдалося підготувати відео для Reels')

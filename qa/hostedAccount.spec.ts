@@ -25,7 +25,7 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
     media:{
       descriptor:async()=>undefined,
       uploadPrivate:async()=>({id:'private-'+ ++uploads,private:true,operationStatus:'READY'}),
-      downloadPrivate:async(id:string)=>'https://example.com/temporary/'+id,
+      downloadPrivate:async(id:string)=>id==='private-1'?'data:image/png;base64,iVBORw0KGgoB':'',
     },
   })
   const hit=(path:string,method='GET',body?:BodyInit,visible=owner??'',source=origin)=>{
@@ -50,6 +50,33 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   equal((await hit(path,'PUT',png)).status,200)
   deepEqual(await hit('/photos').then(res=>res.json()),{photos:[{id:'local-shot',date:1000}]})
   equal((await hit('/photos/local-shot')).status,200)
+  const publish='/publish/local-shot'
+  const view='?season=winter#photo/Mist/1/2/3/0/0/0/62/10/0/0/0/0'
+  const post=()=>hit(publish,'POST',JSON.stringify({view})).then(r=>r.json())
+  equal((await hit(publish,'GET').then(r=>r.json())).path,null)
+  equal((await hit(publish,'POST',JSON.stringify({view:'https://other.example'}))).status,400)
+  const shared=(await post()).path
+  equal((await post()).path,shared)
+  const route=shared.slice('/api/zp/account'.length)
+  owner=null
+  const html=await hit(route).then(r=>r.text())
+  equal(html.includes('property="og:image" content="'+origin+shared+'/image.png"'),true)
+  equal(html.includes('location.replace("/zp/'+view+'")'),true)
+  equal(html.includes(alice),false)
+  const image=await hit(route+'/image.png')
+  equal(image.headers.get('content-type'),'image/png')
+  deepEqual(new Uint8Array(await image.arrayBuffer()),png)
+  equal((await hit(publish,'DELETE')).status,401)
+  owner=bob
+  equal((await hit(publish,'POST',JSON.stringify({view}))).status,404)
+  await hit(publish,'DELETE')
+  equal((await hit(route)).status,200)
+  owner=alice
+  equal((await hit(publish,'DELETE')).status,200)
+  equal((await hit(route)).status,404)
+  equal((await hit(route+'/image.png')).status,404)
+  equal((await post()).path===shared,false)
+  equal((await hit(route)).status,404)
   owner=bob
   equal((await hit('/photos/local-shot','GET',undefined,alice)).status,409)
   equal((await hit('/photos/local-shot')).status,404)

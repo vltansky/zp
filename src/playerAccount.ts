@@ -19,7 +19,7 @@ let dialog:HTMLDialogElement|undefined
 let previewUrls:string[]=[]
 let shown=0
 
-async function request<T>(endpoint:string,options?:RequestInit):Promise<T>{
+export async function request<T>(endpoint:string,options?:RequestInit):Promise<T>{
   const headers=new Headers(options?.headers)
   // Cookies are shared across tabs. Bind requests to the account shown in this tab.
   if(saveScope&&!headers.has('X-ZP-Member'))headers.set('X-ZP-Member',saveScope)

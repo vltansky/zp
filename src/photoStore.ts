@@ -4,6 +4,7 @@ export interface Photograph{
   time:string
   weather:string
   winter:boolean
+  view?:import('./photoView.ts').PhotoView
   blob:Blob
 }
 

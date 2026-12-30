@@ -31,6 +31,7 @@ export class Photo {
   get active(){return !!this.saved}
   constructor(camera:PerspectiveCamera,ui:Controls,sky:Atmosphere){
     this.camera=camera;this.sky=sky;this.ui=ui
+    try{document.body.classList.toggle('photoLearned',localStorage.getItem('zp-photo-learned')==='1')}catch{/* Session only. */}
     const panel=document.createElement('section')
     panel.id='photoPanel'
     panel.hidden=true
@@ -114,6 +115,17 @@ export class Photo {
       (input.nextElementSibling as HTMLOutputElement).value=(input.valueAsNumber>0?'+':'')+input.value+(input.id==='roll'?'°':'')
     if(this.canvas)this.canvas.style.filter=this.active?filter(this.look):''
   }
+  restoreView(view:import('./photoView.ts').PhotoView){
+    this.toggle()
+    if(!this.active)return
+    this.camera.position.set(view.x,view.y,view.z)
+    this.yaw=view.yaw;this.pitch=view.pitch;this.roll=view.roll
+    this.look={...view.look}
+    field('roll').valueAsNumber=view.roll*180/Math.PI
+    for(const input of field('photoTune').querySelectorAll<HTMLInputElement>('[data-look]'))
+      input.valueAsNumber=this.look[input.dataset.look as keyof Look]
+    this.show()
+  }
   toggle(){
     const {ui,sky,camera,saved}=this
     ui.release()
@@ -133,6 +145,10 @@ export class Photo {
     }else{
       if(ui.paused)return
       telemetry?.used('photo','open')
+      if(!document.body.classList.contains('photoLearned')){
+        document.body.classList.add('photoLearned')
+        try{localStorage.setItem('zp-photo-learned','1')}catch{/* Session only. */}
+      }
       this.saved={hour:sky.hour,weather:sky.weather,fov:camera.fov,clean:document.body.classList.contains('clean')}
       document.body.classList.remove('clean')
       camera.getWorldDirection(direction)
@@ -227,11 +243,14 @@ export class Photo {
     }
     const id=crypto.getRandomValues(new Uint32Array(4)).join('-'),date=Date.now(),time=field('lightTime').value
     const weather=this.sky.weather
+    const {x,y,z}=this.camera.position
+    const view={x,y,z,yaw:this.yaw,pitch:this.pitch,roll:this.roll,fov:this.camera.fov,
+      hour:this.sky.hour,weather,look:{...this.look}}
     canvas.toBlob(async blob=>{
       try{
         if(!blob)throw new Error('Photo capture returned no pixels')
         const {savePhoto}=await import('./photoStore.ts')
-        await savePhoto({id,date,time,weather,winter,blob})
+        await savePhoto({id,date,time,weather,winter,blob,view})
         telemetry?.used('photo','saved')
         this.ui.toast(tr('Фото збережено в альбомі'))
       }catch(error){
