@@ -134,7 +134,6 @@ test('no new src/ file instantiates TextureLoader directly instead of using text
 // (shopAtlas uses displayScale from shopGlass.ts; others are legacy).
 const legacyLargeCanvases=new Set([
   'src/arcades.ts',
-  'src/kombat.ts',
   'src/labourAlley.ts',
   'src/shopAtlas.ts',
 ])

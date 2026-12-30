@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {Site} from './landmarks.ts'
 import {uploadOnce} from './uploadOnce.ts'
 
@@ -12,16 +13,18 @@ const bevel=new T.ExtrudeGeometry(new T.Shape([
 
 function lettering(lines:string[],color:string){
   const canvas=document.createElement('canvas')
-  canvas.width=1024
-  canvas.height=256
+  const scale=Math.min(1,device.textureSize/1024)
+  canvas.width=1024*scale
+  canvas.height=256*scale
   const ctx=canvas.getContext('2d')!
+  ctx.scale(scale,scale)
   ctx.textAlign='center'
   ctx.textBaseline='middle'
   ctx.font=lines.length===1?'900 229px Arial':'bold 66px Arial'
   ctx.fillStyle=color
   ctx.shadowColor='#191819'
-  ctx.shadowOffsetY=lines.length===1?9:1
-  ctx.shadowBlur=4
+  ctx.shadowOffsetY=(lines.length===1?9:1)*scale
+  ctx.shadowBlur=4*scale
   lines.forEach((line,i)=>ctx.fillText(line,512,lines.length===1?139:88+88*i,953))
   const map=uploadOnce(new T.CanvasTexture(canvas))
   map.colorSpace=T.SRGBColorSpace
