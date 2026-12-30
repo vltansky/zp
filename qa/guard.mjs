@@ -8,7 +8,7 @@
 // with seeded randomness, so counts repeat exactly on any machine. Frame time
 // is not measured: without a real graphics card it is noise.
 import {mkdir,readFile,readdir,stat,writeFile} from 'node:fs/promises'
-import {availableParallelism,freemem,totalmem} from 'node:os'
+import {browserLimit} from './schedule.mjs'
 import {join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
@@ -272,10 +272,9 @@ async function files(){
 await mkdir(opt.out,{recursive:true})
 const unknown=parts.find(part=>part!=='files'&&!views[part])
 if(unknown)throw Error('Unknown part '+unknown)
-// Software rendering keeps one core busy per page and counts do not depend on
-// speed, so the parts overlap. Leave room for each Chrome, also when another
-// worktree runs its own. Only Linux reports memory that caches would give back.
-const jobs=Math.max(1,Math.min(availableParallelism()-1,Math.floor((process.platform==='linux'?freemem():totalmem())/2**30/4)))
+// Guard owns the browser queue for the entire comparison, but each
+// simultaneous page still consumes a software renderer.
+const jobs=browserLimit
 const queue=[...new Set(parts)],measured={}
 await Promise.all(Array.from({length:Math.min(jobs,queue.length)},async()=>{
   while(queue.length){const part=queue.shift();measured[part]=part==='files'?await files():await measure(part)}

@@ -35,3 +35,14 @@ test('parallel QA starts long surveys first and keeps timed checks last',()=>{
   assert.deepEqual(plan('1'),['roads','retailSurvey','gate','streaming'])
   assert.deepEqual(plan('2'),['retailSurvey','roads','gate','streaming'])
 })
+
+test('HUD styles use UI coverage, not the word game in a path variable or comment',async()=>{
+  const {mentionsSource}=await import('./browserSelection.mjs')
+  assert.equal(mentionsSource('src/game.css','retailSurvey','const [out,game]=args'),false)
+  assert.equal(mentionsSource('src/game.css','layerAudit','// the shipped game'),false)
+  assert.equal(mentionsSource('src/game.css','mobile',''),true)
+  assert.equal(mentionsSource('src/game.css','other','getComputedStyle(menu)'),true)
+  assert.equal(mentionsSource('src/game.css','other','read("src/game.css")'),true)
+  assert.equal(mentionsSource('src/traffic.ts','other','sim.traffic'),true)
+  assert.equal(mentionsSource('src/game.ts','other','sim.game'),true)
+})

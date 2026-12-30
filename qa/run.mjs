@@ -9,11 +9,12 @@
 import {execFileSync,spawn} from 'node:child_process'
 import {createWriteStream} from 'node:fs'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-import {availableParallelism,totalmem} from 'node:os'
 import {dirname,join,relative,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
 import {build} from 'esbuild'
+import {mentionsSource} from './browserSelection.mjs'
+import {acquire,browserLimit} from './schedule.mjs'
 import {freshStandalone} from './harness.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -26,10 +27,10 @@ const dash=argv.indexOf('--')
 const flags=dash<0?argv:argv.slice(0,dash)
 const extra=dash<0?undefined:argv.slice(dash+1)
 const option=name=>{const i=flags.indexOf(name);return i<0?undefined:flags[i+1]&&!flags[i+1].startsWith('--')?flags[i+1]:true}
-// Two Chrome instances can overlap long surveys with short checks. Keep
-// smaller hosts and explicitly selected scripts serial unless requested.
-const parallel=option('--affected')&&availableParallelism()>=8&&totalmem()>=16*2**30
-const jobs=Number(option('--jobs')??(parallel?2:1))
+// Do not claim multiple queue positions on a host with only one browser.
+const requested=Number(option('--jobs')??(option('--affected')?browserLimit:1))
+if(!Number.isSafeInteger(requested)||requested<1)throw Error('--jobs needs a positive integer')
+const jobs=Math.min(requested,browserLimit)
 const dry=flags.includes('--dry')
 const named=flags.filter((f,i)=>!f.startsWith('--')&&!['--jobs','--affected'].includes(flags[i-1]))
 
@@ -47,8 +48,6 @@ async function imports(name){
 }
 
 const gameInputs=/^(src|assets|data)\/|^(index\.html|build\.mjs|cityPayload\.mjs|browserTarget\.mjs|inlineWorker\.mjs)$/
-const stemOf=path=>path.split('/').pop().replace(/\.[^.]+$/,'')
-
 // Changed files since the merge base with `base`, plus uncommitted and untracked ones.
 function changedFiles(base){
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).split('\n').filter(Boolean)
@@ -70,9 +69,7 @@ async function affected(base){
     for(const n of runnable)if(graphs.get(n).has(file))add(n,'imports '+file)
     // Only src/ and data/ names are specific enough; build.mjs or index.html would match everything.
     if(!/^(src|data)\//.test(file))continue
-    const stem=stemOf(file)
-    const word=new RegExp('\\b'+stem.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b')
-    for(const n of runnable)if(stem.length>=4&&(n===stem||word.test(sources.get(n))))add(n,'mentions '+stem)
+    for(const n of runnable)if(mentionsSource(file,n,sources.get(n)))add(n,'checks '+file)
   }
   if(changed.some(f=>gameInputs.test(f)))for(const n of runnable)if(scripts.get(n).smoke)add(n,'smoke for game changes')
   console.log(`${changed.length} changed files since ${base}`)
@@ -114,9 +111,20 @@ function run(name){
 async function pool(names,size){
   const results=[]
   const queue=[...names]
-  await Promise.all(Array.from({length:Math.min(size,queue.length)},async()=>{
-    while(queue.length)results.push(await run(queue.shift()))
+  const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
+    while(queue.length){
+      const name=queue.shift()
+      // Return capacity between scenarios so short probes in other worktrees
+      // can run without waiting for this entire release plan.
+      let release
+      try{release=await acquire(scripts.get(name).timing?'measured':'scenario',name)}
+      catch(error){queue.length=0;throw error}
+      try{results.push(await run(name))}finally{release()}
+    }
   }))
+  // Drain any active sibling before releasing dist on an admission timeout.
+  const failed=workers.find(w=>w.status==='rejected')
+  if(failed)throw failed.reason
   return results
 }
 
@@ -139,16 +147,21 @@ if(!plan.size){console.log('Nothing to run.');process.exit(0)}
 // checks alongside them. Stable ties retain the requested order.
 const regular=[...plan.keys()].filter(n=>!scripts.get(n).timing)
 const timed=[...plan.keys()].filter(n=>scripts.get(n).timing)
-if(jobs>1)regular.sort((a,b)=>Number(!!scripts.get(b).long)-Number(!!scripts.get(a).long))
+if(requested>1)regular.sort((a,b)=>Number(!!scripts.get(b).long)-Number(!!scripts.get(a).long))
 for(const n of [...regular,...timed])console.log(`  ${n.padEnd(22)} ${plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
 if(dry)process.exit(0)
 
-await mkdir(logs,{recursive:true})
-await freshStandalone()
-const results=[
-  ...await pool(regular,jobs),
-  ...await pool(timed,1),
-]
+let results
+try{
+  await acquire('tree','qa/run.mjs')
+  await mkdir(logs,{recursive:true})
+  await freshStandalone()
+  results=[...await pool(regular,jobs),...await pool(timed,1)]
+}catch(error){
+  if(error.exitCode!==75)throw error
+  console.error(error.message)
+  process.exit(75)
+}
 await writeFile(join(logs,'summary.json'),JSON.stringify({at:new Date().toISOString(),results},null,1))
 const failed=results.filter(r=>r.status==='FAIL')
 for(const r of failed){
