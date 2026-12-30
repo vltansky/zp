@@ -56,6 +56,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return nick?nick+' · '+shown:shown
   }
   // Names of other players seated at the local table.
+  ui.fireworkStarter=display
   ui.company=()=>{
     const me=ui.player.cafe
     if(!me)return []

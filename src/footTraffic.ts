@@ -25,6 +25,7 @@ import type {Player} from './motion.ts'
 type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{belowStreet?:boolean;y?:number;speed?:number;side?:number;trip?:Player['trip'];bulk?:Player['bulk']}
 type Blocked=(x:number,z:number,r:number)=>boolean
 export type Person=Step & Holding & {
+  festivalPose?:'sky'|'throw'
   reaction?:Reaction
   notice?:Notice
   hurryUntil?:number

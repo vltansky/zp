@@ -117,6 +117,7 @@ export class Controls{
   // Snowballs, the ball and other small things to do on foot.
   pastimes?:Pastimes
   onCityJoin?:()=>void
+  fireworkStarter?:(name:string)=>string
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   private deed?:Deed

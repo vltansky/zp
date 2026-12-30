@@ -3,7 +3,7 @@ import {AddressIndex} from '../src/addressSearch.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {City} from '../relay/city.js'
-import {cooldown,countdown,kyivMidnight,launchChoice,launchReach,launchStand,midnightWindow,overlapsMidnight,readFireworks,showDuration} from '../src/newYear/showPlan.ts'
+import {cooldown,countdown,kyivMidnight,launchChoice,launchReach,launchStand,midnightDuration,midnightWindow,overlapsMidnight,readFireworks,showDuration} from '../src/newYear/showPlan.ts'
 
 test('only a nearby player on foot can start one shared fireworks countdown',t=>{
   const now=Date.UTC(2026,11,29)
@@ -40,7 +40,10 @@ test('only a nearby player on foot can start one shared fireworks countdown',t=>
   clock.mock.mockImplementation(()=>kyivMidnight-countdown)
   city.receive(host.socket,request)
   assert.equal(guest.inbox.length,2,'the automatic show has the sky to itself')
-  clock.mock.mockImplementation(()=>kyivMidnight+showDuration)
+  clock.mock.mockImplementation(()=>kyivMidnight+midnightDuration-5000)
+  city.receive(host.socket,request)
+  assert.equal(guest.inbox.length,2)
+  clock.mock.mockImplementation(()=>kyivMidnight+midnightDuration)
   city.receive(host.socket,request)
   assert.equal(guest.inbox.length,3,'manual requests resume after the celebration')
 })
@@ -61,12 +64,12 @@ test('the one-time show starts at 00:00 on 1 January in Kyiv',()=>{
   assert.equal(midnightWindow(kyivMidnight-countdown-1),false)
   assert.equal(midnightWindow(kyivMidnight-countdown),true)
   assert.equal(midnightWindow(kyivMidnight),true)
-  assert.equal(midnightWindow(kyivMidnight+showDuration-1),true)
-  assert.equal(midnightWindow(kyivMidnight+showDuration),false)
+  assert.equal(midnightWindow(kyivMidnight+midnightDuration-1),true)
+  assert.equal(midnightWindow(kyivMidnight+midnightDuration),false)
   assert.equal(midnightWindow(Date.UTC(2027,11,31,22)),false)
   assert.equal(overlapsMidnight(kyivMidnight-countdown-showDuration),false)
   assert.equal(overlapsMidnight(kyivMidnight-countdown-showDuration+1),true)
-  assert.equal(overlapsMidnight(kyivMidnight+showDuration),false)
+  assert.equal(overlapsMidnight(kyivMidnight+midnightDuration),false)
 })
 
 test('the stand offers just the missing part of a winter night',()=>{
@@ -81,4 +84,21 @@ test('the searchable map destination faces the button from within walking reach'
   assert.deepEqual(index.search('Салют')[0]?.target,[...launchStand])
   const [x,z]=fireworkPlace.p,d=Math.hypot(x-launchStand[0],z-launchStand[1])
   assert.ok(d>1&&d<launchReach)
+})
+
+test('late arrivals see the same finale and the next manual launch uses its original score',async()=>{
+  const {fireworkScene}=await import('../src/newYear/fireworkScene.ts')
+  const {Vector3}=await import('three')
+  const host=fireworkScene(),guest=fireworkScene(),eye=new Vector3(2156,2,1311)
+  host.preload()
+  assert.equal(midnightDuration,75000)
+  assert.equal(showDuration,17000)
+  assert.ok(host.midnightBursts.length>host.bursts.length*4)
+  assert.ok(host.midnightBursts.every((at,i,times)=>at<midnightDuration/1000&&(!i||at>=times[i-1])))
+  const manual=host.frame(1.15,eye,0).strength
+  for(const at of [1,16,31,46,61])host.frame(at,eye,0,false,true)
+  const finale=host.frame(71.05,eye,0,false,true)
+  assert.ok(finale.strength>0)
+  assert.deepEqual(guest.frame(71.05,eye,0,false,true),finale)
+  assert.equal(host.frame(1.15,eye,0).strength,manual)
 })

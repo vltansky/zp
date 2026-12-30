@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {skyGlow} from './skyGlow.ts'
+import {midnightDuration} from './showPlan.ts'
 import {random} from '../geography.ts'
 
 const gold=0xffa03f,white=0xffefd4,blue=0x659bff,red=0xff3d27,green=0x71ffa2
@@ -15,6 +17,17 @@ const cues:Cue[]=[
   [12.59,35,45,-5,blue,'chrysanthemum',1.04]
 ]
 
+// Each act has its own score. Leave the final seconds for falling sparks.
+const acts:Cue[][]=[
+  [cues[0],cues[1],cues[2],cues[3],cues[4],cues[5],cues[6],cues[7],cues[8],[10.5,5,61,2,gold,'willow',1.38]],
+  Array.from({length:12},(_,i):Cue=>[1+i*.91,32*Math.sin(i*.93),38+i*2,-6,i%2?blue:white,i%3?'peony':'palm',.84+i*.03]),
+  Array.from({length:8},(_,i):Cue=>[1+Math.floor(i/2)*3+i%2*.3,(i%2?1:-1)*(34-i*3),47+i*2,3,gold,'willow',1.08+i*.05]),
+  Array.from({length:16},(_,i):Cue=>[1+Math.floor(i/4)*2.85+i%4*.43,(i%4-1.5)*19,42+Math.sin(i)*10,-3,[red,white,green,blue][i%4],i%2?'palm':'chrysanthemum',.98]),
+  [...cues.slice(0,7),...Array.from({length:10},(_,i):Cue=>[8+i*.27,((i*3)%10-4.5)*7,44+i*2,1,i%2?white:blue,'peony',1.05]),
+    [10.9,-24,54,-5,gold,'willow',1.3],[10.9,24,54,-5,gold,'willow',1.3],[10.9,0,68,0,gold,'willow',1.54]]
+]
+const actLength=midnightDuration/1000/acts.length
+
 const curve=`
 vec3 arc(vec3 origin,vec3 v,float t,float drag,float gravity){
   return origin+v*((1.-exp(-drag*t))/drag)+vec3(.5,-gravity,.27)*t*t;
@@ -22,7 +35,7 @@ vec3 arc(vec3 origin,vec3 v,float t,float drag,float gravity){
 
 // An entire continuous ribbon per ember. The vertex shader samples its flight
 // at successive ages, so the arc bends and thins without dotted copies.
-function trails(){
+function trails(cues:Cue[]){
   const geometry=new T.InstancedBufferGeometry(),strip:number[]=[],index:number[]=[]
   const sections=6
   for(let i=0;i<=sections;i++){
@@ -39,12 +52,12 @@ function trails(){
       origins.push(ox,oy,oz);velocities.push(vx,vy,vz);inks.push(c.r,c.g,c.b)
       times.push(start,life,width,tail);burns.push(drag,gravity,core,seed)
     }
-    const climb=.96,k=.42,travel=(1-Math.exp(-k*climb))/k
-    add(x*.67,1,z,x*.33/travel,(y-1+2.7*climb*climb)/travel,0,new T.Color(0xffa95e),
-      at-climb,climb,.84,.25,k,2.7,1.32,rnd())
+    const launch=(i%3-1)*23+x*.22,climb=Math.min(at,1.24),k=.42,travel=(1-Math.exp(-k*climb))/k
+    add(launch,1,z,(x-launch)/travel,(y-1+2.7*climb*climb)/travel,0,new T.Color(0xffa95e),
+      at-climb,climb,1.42,.49,k,2.7,1.95,rnd())
     for(let j=0;j<21;j++){
       const t=rnd()*climb,reach=(1-Math.exp(-k*t))/k
-      add(x*.67+x*.33*reach/travel,1+(y-1+2.7*climb*climb)*reach/travel-2.7*t*t,z,
+      add(launch+(x-launch)*reach/travel,1+(y-1+2.7*climb*climb)*reach/travel-2.7*t*t,z,
         (rnd()-.5)*4,2+rnd()*9,(rnd()-.5)*4,cream,at-climb+t,.26+rnd()*.5,.25+rnd()*.3,.12,2.1,6,.56,rnd())
     }
     const palm=shape==='palm',willow=shape==='willow',peony=shape==='peony'
@@ -55,11 +68,11 @@ function trails(){
       if(palm)angle=Math.floor(angle*1.55)/1.55+(rnd()-.5)*.18
       const reach=scale*(palm?29:willow?22:28)*(.63+.21*rnd()+.25*rnd())
       const tick=at+rnd()*.10
-      const life=(willow?2.45:palm?1.78:1.13)+rnd()*(willow?1.12:.84)
+      const life=(willow?3.02:palm?1.78:1.13)+rnd()*(willow?1.12:.84)
       const tint=ink.clone().lerp(cream,rnd()**3*.53)
-      const tail=(willow?.70:palm?.52:peony?.16:.37)*(.60+rnd()*.56)
+      const tail=(willow?1.38:palm?.52:peony?.16:.37)*(.60+rnd()*.56)
       const velocity=[Math.cos(angle)*r*reach,(palm?h*.57+.28:h)*reach,Math.sin(angle)*r*reach]
-      const drag=(willow?1.12:1.55)+rnd()*.37,gravity=willow?3.8:5.5
+      const drag=(willow?1.12:1.55)+rnd()*.37,gravity=willow?2.67:5.5
       add(x,y,z,velocity[0],velocity[1],velocity[2],tint,tick,life,.48+rnd()*.66,tail,drag,gravity,.64+rnd()*.81,rnd())
       // A few hot fragments break away independently along the cooling arc.
       if(rnd()<.29){
@@ -77,7 +90,7 @@ function trails(){
   return geometry
 }
 
-function smoke(){
+function smoke(cues:Cue[]){
   const geometry=new T.BufferGeometry(),positions:number[]=[],velocities:number[]=[],times:number[]=[],tints:number[]=[]
   for(const [i,[at,x,y,z,colour]] of cues.entries()){
     const rnd=random(880+i),tint=new T.Color(colour)
@@ -101,11 +114,17 @@ export function fireworkScene(){
   const sky=new T.Group()
   sky.name='Festival fireworks'
   sky.visible=false
-  const streaks=trails(),clouds=smoke()
+  const build=(score:Cue[])=>({score,streaks:trails(score),clouds:smoke(score),colours:score.map(c=>new T.Color(c[4]))})
+  const manual=build(cues),{streaks,clouds}=manual
+  let current=manual
+  const programmes:typeof manual[]=[]
+  const preload=()=>{if(!programmes.length)programmes.push(...acts.map(build))}
+  const layers:{smokeLayer:T.Points;embers:T.Mesh}[]=[]
+  const source={value:new T.Vector3()},radiance={value:new T.Color()}
   const clock={value:0},viewSize={value:new T.Vector2()},night={value:1},soft={value:1}
   const viewport=new T.Vector4()
   let age=0
-  const pulse={colour:new T.Color(),strength:0},pulseColours=cues.map(cue=>new T.Color(cue[4]))
+  const pulse={colour:new T.Color(),strength:0}
   const streakMaterial=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
     uniforms:{clock,viewSize,night},
@@ -155,11 +174,12 @@ export function fireworkScene(){
       }`
   })
   const smokeMaterial=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{clock,viewSize,night,soft},
+    transparent:true,depthWrite:false,uniforms:{clock,viewSize,night,soft,source,radiance},
     vertexShader:`
       attribute vec3 velocity,ink;
       attribute vec4 timing;
       uniform float clock,night,soft;
+      uniform vec3 source,radiance;
       uniform vec2 viewSize;
       varying vec4 haze;
       varying vec2 grain;
@@ -176,6 +196,7 @@ export function fireworkScene(){
         gl_PointSize=clamp(size*viewSize.y*abs(projectionMatrix[1][1])*.42/max(1.,-eye.z),1.,110.);
         float rise=smoothstep(0.,.26,t),fade=1.-smoothstep(.21,1.,t/timing.y);
         vec3 dusk=mix(vec3(.31,.35,.43),vec3(.065,.077,.105),night);
+        dusk+=radiance*exp(-distance(at,source)*.047);
         haze=flash?vec4(mix(ink,vec3(1.),.81)*2.4,soft*exp(-18.*t)*.74):
           vec4(mix(dusk,ink*.54,exp(-3.*t)*.58),rise*fade*(.074+.048*timing.w));
       }`,
@@ -211,22 +232,47 @@ export function fireworkScene(){
     smokeLayer.renderOrder=4;embers.renderOrder=5
     smokeLayer.onBeforeRender=renderer=>setClock(renderer,smokeMaterial)
     embers.onBeforeRender=renderer=>setClock(renderer,streakMaterial)
+    layers.push({smokeLayer,embers})
     sector.add(smokeLayer,embers);sky.add(sector)
   }
-  return {sky,bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false){
-    age=seconds
+  return {sky,preload,midnightBursts:acts.flatMap((act,i)=>act.map(c=>i*actLength+c[0]+.48)),bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false,scheduled=false){
+    if(scheduled)preload()
+    const part=scheduled?Math.min(acts.length-1,Math.floor(seconds/actLength)):0
+    age=seconds-part*actLength
+    const programme=scheduled?programmes[part]:manual
+    if(current!==programme){
+      current=programme
+      for(const {embers,smokeLayer} of layers){
+        embers.geometry=current.streaks
+        smokeLayer.geometry=current.clouds
+      }
+    }
+    sky.rotation.y=part*.41
     sky.position.copy(eye)
     night.value=1-daylight
     soft.value=calm?.23:1
     pulse.strength=0
-    for(const [i,[at]] of cues.entries()){
-      const t=seconds-at
-      if(t<0||t>.9)continue
+    const light=skyGlow.shellLight.value
+    light.w=0
+    radiance.value.setRGB(0,0,0)
+    for(const [i,[at,x,y,z,,shape,scale]] of current.score.entries()){
+      const t=age-at
+      if(t<0||t>3.8)continue
+      const colour=current.colours[i]
+      const power=Math.min(1,t/.14)*Math.exp(-t*(shape==='willow'?.77:1.45))*soft.value*(1-daylight*.8)
+      if(power>light.w){
+        light.set(colour.r,colour.g,colour.b,power)
+        const h=y*6.9-47,depth=560+z*7.6
+        skyGlow.shellArc.value.set(sky.rotation.y+Math.atan2(x*8.8,depth),h/Math.hypot(x*8.8,depth,h),.2*scale*(1-Math.exp(-1.55*t)),0)
+      }
+      if(t>.9)continue
       const rise=Math.min(1,t/(calm?.32:.075))
       const glow=rise*Math.exp(-t*(calm?3.6:6.4))*(1-daylight*.9)*soft.value
       if(glow>pulse.strength){
         pulse.strength=glow
-        pulse.colour.copy(pulseColours[i])
+        pulse.colour.copy(colour)
+        source.value.set(x,y,z)
+        radiance.value.copy(colour).multiplyScalar(glow*4)
       }
     }
     return pulse

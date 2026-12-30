@@ -1,3 +1,4 @@
+import {skyGlow} from './newYear/skyGlow.ts'
 import {plantingPixels,rememberPlanting} from './plantingPixels.ts'
 import {device} from './deviceProfile.ts'
 import {cloudLight,skyLighting} from './skyLighting.ts'
@@ -268,6 +269,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     if(!winter)Object.assign(shader.uniforms,{groundFluff,ashOrigin,ashes,holidaySnow})
     shader.uniforms.riverLight=riverLight
     shader.uniforms.riverSun=riverSun
+    Object.assign(shader.uniforms,skyGlow)
     shader.uniforms.riverSunColor=riverSunColor
     shader.uniforms.bankAngles=bankAngles
     // Feature toggles packed into 2 vec4s + LOD flag (0 extra samplers).

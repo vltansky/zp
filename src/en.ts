@@ -52,7 +52,10 @@ export default {
   'Запустити салют':'Start fireworks',
   'Долучитися до салюту':'Join fireworks',
   'Салют за {n} с':'Fireworks in {n}s',
-  'Салют!':'Fireworks!',
+  'Автор салюту — {name}':'Launched by {name}',
+  'З Новим роком, Запоріжжя!':'Happy New Year, Zaporizhzhia!',
+  'Опівночі за Києвом — новорічний салют!':'New Year fireworks at midnight Kyiv time!',
+  'Зимова ніч увімкнеться автоматично.':'Winter night will start automatically.',
   'Салют не запустився. Спробуйте ще раз.':'Fireworks did not start. Try again.',
   // discover/
   'Історія':'History',

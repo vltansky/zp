@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {skyGlow} from './skyGlow.ts'
 import {winter} from '../season.ts'
 import {tr} from '../i18n.ts'
 import type {Controls} from '../control.ts'
@@ -7,7 +8,7 @@ import type {Deed} from '../pastimes/index.ts'
 import {afoot} from '../pastimes/solid.ts'
 import {fireworkSound} from './fireworkSound.ts'
 import {fireworkScene} from './fireworkScene.ts'
-import {cooldown,countdown,launchChoice,launchReach,launchStand,kyivMidnight,midnightWindow,overlapsMidnight,readFireworks,showDuration,type Fireworks} from './showPlan.ts'
+import {cooldown,countdown,launchChoice,launchReach,launchStand,kyivMidnight,midnightDuration,midnightWindow,overlapsMidnight,readFireworks,showDuration,type Fireworks} from './showPlan.ts'
 
 const [standX,standZ]=launchStand
 
@@ -23,6 +24,11 @@ export class FireworkPlay{
   private label=''
   private heard=0
   private midnight=false
+  private prepared=false
+  private notice=0
+  private announced=false
+  get gathering(){return this.joined||this.now()>=this.midnightAt-300_000&&this.now()<this.midnightAt}
+  get looking(){return this.joined&&!!this.show&&this.now()>=this.show.starts-1200}
   get manualWinter(){return this.temporaryWinter&&!this.midnight}
   private synced?:{server:number;local:number}
   private picture?:ReturnType<typeof fireworkScene>
@@ -50,6 +56,16 @@ export class FireworkPlay{
   }
   /** Run before the paused-frame shortcut as well as during play. */
   schedule(now=this.now()){
+    const until=this.midnightAt-now
+    if(until<=300_000&&until>countdown&&!this.announced){
+      this.announced=true
+      this.notice=16
+    }
+    if(until<=60_000&&until>-midnightDuration&&!this.prepared){
+      this.prepared=true
+      this.ui.sky.prepareNewYear()
+      this.prepare().preload()
+    }
     const active=midnightWindow(now,this.midnightAt)
     if(active===this.midnight)return active||!!(this.temporaryWinter&&this.show&&now<this.show.starts+showDuration)
     this.temporaryWinter=false
@@ -90,10 +106,14 @@ export class FireworkPlay{
   private join(){
     if(this.joined)return
     this.joined=true
+    this.prepare()
+  }
+  private prepare(){
     if(!this.picture){
       this.picture=fireworkScene()
       this.scene.add(this.picture.sky)
     }
+    return this.picture
   }
   private start(p:Player,snow=false){
     const now=this.now()
@@ -122,7 +142,11 @@ export class FireworkPlay{
     let title='',detail=''
     if(!paused&&!this.midnight&&!this.show&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
       const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz)
-      if(d<=launchReach&&afoot(p)){
+      if(this.notice>0&&this.now()<this.midnightAt){
+        this.notice-=dt
+        title=tr('Опівночі за Києвом — новорічний салют!')
+        detail=tr('Зимова ніч увімкнеться автоматично.')
+      }else if(d<=launchReach&&afoot(p)){
         this.intro=0
         const choice=launchChoice(winter,this.ui.sky.light)
         const left=Math.ceil((this.next-this.now())/1000)
@@ -154,6 +178,7 @@ export class FireworkPlay{
   frame(paused:boolean,eye:T.Vector3,dt:number){
     this.guide(paused,dt)
     this.light=undefined
+    skyGlow.shellLight.value.w=0
     if(!this.show&&!this.pending)return
     const now=this.now()
     if(this.pending&&now>=this.pending){
@@ -161,27 +186,38 @@ export class FireworkPlay{
       this.ui.toast(tr('Салют не запустився. Спробуйте ще раз.'))
     }
     if(!this.show)return
-    const remaining=this.show.starts-now,playing=remaining<=0&&remaining>-showDuration&&this.joined
+    const duration=this.midnight?midnightDuration:showDuration
+    const remaining=this.show.starts-now,playing=remaining<=0&&remaining>-duration&&this.joined
     const sky=this.picture?.sky
     const covered=paused&&!this.midnight
     if(sky)sky.visible=playing&&!covered
     if(playing&&this.picture){
-      const time=-remaining/1000,{bursts}=this.picture
-      const flash=this.picture.frame(time,eye,this.ui.sky.light,this.ui.sky.calm)
+      const time=-remaining/1000,bursts=this.midnight?this.picture.midnightBursts:this.picture.bursts
+      const flash=this.picture.frame(time,eye,this.ui.sky.light,this.ui.sky.calm,this.midnight)
       while(this.heard<bursts.length&&time>=bursts[this.heard]){
         if(!covered&&time-bursts[this.heard]<.28)fireworkSound(this.ui.audio,this.heard)
         this.heard++
       }
       if(!covered)this.light=flash
+      else skyGlow.shellLight.value.w=0
     }
     const seconds=Math.ceil(remaining/1000)
-    const label=covered?'':remaining>0?tr('Салют за {n} с').replace('{n}',String(seconds)):playing&&remaining>-2400?tr('Салют!'):''
+    const timer=remaining>0?tr('Салют за {n} с').replace('{n}',String(seconds)):''
+    let label=''
+    if(!covered&&(remaining>0||playing&&remaining>-6000)){
+      if(this.midnight)label=timer||tr('З Новим роком, Запоріжжя!')
+      else{
+        const id=this.show.name
+        const name=id==='solo'?this.ui.nick||tr('Ви'):this.ui.fireworkStarter?.(id)??id
+        label=(timer?timer+' · ':'')+tr('Автор салюту — {name}').replace('{name}',()=>name)
+      }
+    }
     if(label!==this.label){
       this.label=label
       this.status.textContent=label
       this.status.hidden=!label
     }
-    if(remaining<=-showDuration){
+    if(remaining<=-duration){
       this.temporaryWinter=false
       this.show=undefined
       this.joined=false

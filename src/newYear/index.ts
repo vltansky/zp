@@ -7,6 +7,7 @@ import {figure,snowman} from './figures.ts'
 import {baubles,flake,Kit,pool,star} from './kit.ts'
 import {sites as places,snowmen,type Site as Place} from './plan.ts'
 import {board,shine} from './signs.ts'
+import {spectators} from './spectators.ts'
 import {festivalTree,launchStand} from './showPlan.ts'
 import {girth,spruce,type Tree} from './spruce.ts'
 
@@ -58,6 +59,22 @@ export function newYear(world:World,full:boolean){
       kit.box(.09,1.05,.09,0xdfe6ee,c,y(c,d)+.5,d)
       for(const v of [.35,.85])kit.box(l,.12,.04,0x2f6fae,(c+e)/2,h+v,(d+f)/2,yaw)
       bulbs.swag([c,y(c,d)+1.08,d],[e,y(e,f)+1.08,f],.16,.24,[festive.ice,festive.blue],.3)
+    }
+    const ornaments=Array.from({length:84},(_,i)=>{
+      const [x,v,z]=spot(t,.06+.76*i/84,i*2.39996,1.09)
+      return {at:[x,base+v,z],r:.19+.09*(1-i/84),colour:[0xd61521,0xffbd32,0xdbeeff][i%3]}
+    })
+    g.add(baubles(ornaments))
+    // Hang scalloped lights from the fence posts, clear of the approach.
+    for(let i=0;i<7;i++){
+      const post=(j:number)=>{
+        const a=j*Math.PI*2/7,c=Math.cos(a)*ring,d=Math.sin(a)*ring
+        return [c,y(c,d)+3.4,d] as const
+      }
+      const [a,h,b]=post(i)
+      kit.box(.085,3.4,.085,0x244778,a,h-1.7,b)
+      const [u,v,w]=post(i+1)
+      bulbs.swag([a,h,b],[u,v,w],.82,.15,[festive.gold,festive.white,festive.red],.42)
     }
     solid(X,Z,ring+.1)
     if(!full){
@@ -198,7 +215,7 @@ export function newYear(world:World,full:boolean){
   for(const {group:g} of sites){
     g.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
   }
-  return {group,
+  return {group,spectators,
     solid:(x:number,z:number,r:number)=>solids.some(s=>Math.abs(s.x-x)<s.r+r&&Math.abs(s.z-z)<s.r+r&&Math.hypot(s.x-x,s.z-z)<s.r+r),
     frame(seconds:number,eye:{x:number;z:number},heads:readonly number[]){
       tickBulbs(seconds)

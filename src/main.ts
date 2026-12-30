@@ -650,6 +650,7 @@ async function start(){
     ui.photo.pitch=shot.pitch
   }
   const fireworks=newYear?new FireworkPlay(ui,scene,()=>session?.startFireworks()??false):undefined
+  const celebrate=newYear?.spectators(world,foot.cast,scene)
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.onFireworksClock=now=>fireworks?.sync(now)
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
@@ -1015,6 +1016,7 @@ async function start(){
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
+    if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)

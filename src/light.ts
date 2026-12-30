@@ -83,6 +83,14 @@ export class Atmosphere {
   // Test pictures need the same drops however many random numbers came before.
   private rain=new (winter?Snowfall:Rain)(new URLSearchParams(globalThis.location?.search).has('qa')?random(7):Math.random)
   private eventFlakes?:Snowfall
+  prepareNewYear(){
+    if(!this.eventFlakes){
+      this.eventFlakes=new Snowfall(random(2027))
+      this.eventFlakes.group.visible=false
+      this.drops.add(this.eventFlakes.group)
+    }
+    return this.eventFlakes
+  }
   private savedWeather?:{hour:number;weather:string;wet:number[];nightHour:number;timeOnly:boolean}
   /** A visual winter interlude without replacing the city or saving a preference. */
   newYear(active:boolean,manual=false){
@@ -434,12 +442,8 @@ export class Atmosphere {
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)
     const shell=this.photo?undefined:vehicleShell(driver,this.cabin)
     if(this.savedWeather&&!this.savedWeather.timeOnly){
-      if(!this.eventFlakes){
-        this.eventFlakes=new Snowfall(random(2027))
-        this.drops.add(this.eventFlakes.group)
-      }
       this.rain.group.visible=false
-      this.eventFlakes.frame(eye,t,dt,this.quality,0,this.rainTint,.72,this.lights,sheltered,lens,shell,undefined,.36)
+      this.prepareNewYear().frame(eye,t,dt,this.quality,0,this.rainTint,.72,this.lights,sheltered,lens,shell,undefined,.36)
     }else this.rain.frame(eye,t,dt,this.quality,this.squall,this.rainTint,.34+.2*this.light+.2*flash,
       this.lights,sheltered,lens,shell,this.floor)
   }

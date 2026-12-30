@@ -1,3 +1,4 @@
+import {shellReflection} from './newYear/skyGlow.ts'
 import {glassMotion} from './trafficGlass.ts'
 import {skyInGlass} from './windowDressing.ts'
 
@@ -147,7 +148,7 @@ export const windowLight=`
     float fresnel=vMapUv.x>2.?mix(frontReflectance,.93,edge2*edge2):4.*surfaceR/(1.+3.*surfaceR);
     // The outer surface is neutral. The light returning through the
     // glass carries a subtle green cast that disappears at grazing angles.
-    vec3 reflected=local*mix(vec3(.89,.985,.96),vec3(1.),fresnel);
+    vec3 reflected=festivalReflection(ray,.08)+local*mix(vec3(.89,.985,.96),vec3(1.),fresnel);
     float reflection=coverage*fresnel;
     outgoingLight=mix(outgoingLight,reflected*recessShade+totalEmissiveRadiance,reflection);
   }
@@ -165,6 +166,7 @@ export const windowLight=`
 // Approximate nearby streets with a finite enclosure. Blend back to an
 // uncorrected direction before panes reach the sphere's boundary.
 export const projection=`
+  ${shellReflection}
   ${glassMotion}
   vec3 streetRay(vec3 offset,vec3 ray){
     float q=dot(offset,ray);

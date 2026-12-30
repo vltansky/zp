@@ -18,8 +18,9 @@ export function readFireworks(value:unknown,now=Date.now()):Fireworks|undefined{
 
 // The 2026–27 event. Midnight in Europe/Kyiv is 22:00 UTC on this date.
 export const kyivMidnight=Date.UTC(2026,11,31,22)
-export const midnightWindow=(now:number,starts=kyivMidnight)=>now>=starts-countdown&&now<starts+showDuration
-export const overlapsMidnight=(starts:number)=>starts<kyivMidnight+showDuration&&starts+showDuration>kyivMidnight-countdown
+export const midnightDuration=75_000
+export const midnightWindow=(now:number,starts=kyivMidnight)=>now>=starts-countdown&&now<starts+midnightDuration
+export const overlapsMidnight=(starts:number)=>starts<kyivMidnight+midnightDuration&&starts+showDuration>kyivMidnight-countdown
 
 /** Match the moon icon in the game's time controls, including twilight. */
 export function launchChoice(winter:boolean,light:number){

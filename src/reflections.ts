@@ -1,3 +1,4 @@
+import {skyGlow} from './newYear/skyGlow.ts'
 import {porchShader} from './porchShader.ts'
 import {bounceShader} from './bounceLight.ts'
 import {glow} from './lampGlow.ts'
@@ -56,7 +57,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
   const shopRooms={value:displays}
   material.customProgramCacheKey=()=>'window-glass'
   material.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,trafficGlass,{
+    Object.assign(s.uniforms,skyGlow,trafficGlass,{
       laneSky:{value:probes[0].texture},yardSky:{value:probes[1].texture},frontSky:{value:probes[2].texture},ready,
       streetSky,streetCenter,streetReady,lastSky,lastCenter,streetMix,shopRooms,shopHour,roomSeconds,roomStrip:{value:rooms}
     })

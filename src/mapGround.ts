@@ -1,3 +1,4 @@
+import {skyGlow} from './newYear/skyGlow.ts'
 import {winter} from './season.ts'
 import {farSnow,ownSnow} from './snowCover.ts'
 import * as T from 'three'
@@ -77,7 +78,7 @@ function material(){
   const hidden={value:new T.Vector4()}
   m.customProgramCacheKey=()=>'map-ground'
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{hidden,damp,clockSec:time,nightPower,riverLight,riverSun,riverSunColor,bankAngles})
+    Object.assign(s.uniforms,skyGlow,{hidden,damp,clockSec:time,nightPower,riverLight,riverSun,riverSunColor,bankAngles})
     for(const [n,name] of ['sod','asphalt','paver','soil','grit','waves'].entries())s.uniforms[name]={value:diffuse[n]}
     s.uniforms.aerial={value:aerial}
     s.vertexShader=vertex+s.vertexShader

@@ -417,6 +417,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const cover=w.ride||w.seated?0:w.cover??0,raise=w.seated?0:w.raise??0
       let r=cover?holdRow(holdStart,'umbrella',w.rest):restStart+w.rest*restFrames
       if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
+      else if(w.festivalPose){
+        r=holdRow(holdStart,w.festivalPose,w.rest)
+      }
       else if(w.pivot)({t,r,blend}=turns.view(w.pivot,r))
       else if(w.starting)t=startRow+si*startFrames+(firstStepSample(w)-.25)*frames
       else if(climbing)r=(w.ride!.exit?exitStart:w.ride!.car.service!.coach?coachStart:vanStart)+Math.min(.99999,w.ride!.t)*entryFrames

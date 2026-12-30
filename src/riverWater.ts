@@ -1,3 +1,4 @@
+import {shellReflection} from './newYear/skyGlow.ts'
 // Lighting and screen reflections must travel with the same crests.
 // Bias only the reflection pass to soften thin reflected silhouettes.
 export const windCoordinates=`
@@ -84,6 +85,7 @@ export function evaluateSunGlitter(
 export const riverWater=`
 uniform float bankAngles[${bankAngles.value.length}];
 uniform vec4 riverSun;
+${shellReflection}
 uniform vec4 riverSunColor;
 float schlickFresnel(float ndv){
   float m=1.-clamp(ndv,0.,1.);
@@ -162,7 +164,7 @@ vec3 riverWater(vec2 p,float d,float seconds,float altitude){
   surface*=.77+.41*patchWind+.065*wide*shear.x*gust.y;
   float bank=bankReflection(p-cameraPosition.xz,rise+wave*5.);
   vec3 glitter=sunGlitter(reflected,fresnel,bank)*(1.+.9*riverSunColor.w);
-  return mix(surface,vec3(.022,.048,.054),bank*.89)+wave*1.55+glitter;
+  return mix(surface,vec3(.022,.048,.054),bank*.89)+wave*1.55+glitter+festivalReflection(reflected,.95)*(1.-bank)*3.;
 }
 vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   color*=mix(.065,1.,daylight)*(1.-.37*rain);
@@ -194,7 +196,7 @@ export const blendRiver=`
     vec3 bankTint=vec3(.056,.092,.082)*mix(.07,1.,riverLight.z);
     vec3 mirror=mix(skyTint,bankTint,bank);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,mirror,water*(.12+.80*fresnel));
-    gl_FragColor.rgb+=sunGlitter(reflected,fresnel,bank)*water;
+    gl_FragColor.rgb+=(sunGlitter(reflected,fresnel,bank)+festivalReflection(reflected,.85)*(1.-bank))*water;
   }
   if(overlap>0.){
     gl_FragColor.rgb=mix(gl_FragColor.rgb,aerialVeil(river,fogColor,riverLight.z,riverLight.w,reach),overlap);

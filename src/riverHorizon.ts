@@ -1,3 +1,4 @@
+import {skyGlow} from './newYear/skyGlow.ts'
 import {crossingSkyline} from './crossingSkyline.ts'
 import {farView} from './wetness.ts'
 import {resumeLater} from './startupWork.ts'
@@ -40,7 +41,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     ...farLamps,
     bankAngles,
     riverSun,
-    riverSunColor,
+    ...skyGlow,riverSunColor,
     sunVector:{value:new T.Vector3()},
     atmosphereLut:{value:fallbackLut},
     field:{value:field},aerial:{value:aerial},
