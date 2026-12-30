@@ -115,3 +115,7 @@ test('a choice wins, earlier players keep Ukrainian, checks and robots see the o
   for(const v of [{search:'?qa'},{webdriver:true},{agent:'Googlebot/2.1'}])assert.deepEqual(visit(v),{language:'uk',kept:undefined,loading:''})
   assert.equal(visit({search:'?qa&lang=en'}).language,'en')
 })
+
+test('names the game looks up in the map stay as the map writes them',()=>{
+  for(const file of said.keys())assert.doesNotMatch(read(file),/\bstreets:\[tr\(/,file)
+})
