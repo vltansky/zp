@@ -20,12 +20,12 @@ export function hair(old:boolean,mobile:boolean,plaits?:T.BufferGeometry){
     // over the fur collar, then fall back against the chest.
     const beard=(u:number,t:number):Sample=>{
       const a=u*1.81,wave=sin(12*u+8*t)+.52*sin(23*u-12*t)
-      const width=.078+.034*sin(t*PI)-.009*t*t
-      const x=width*sin(a)+.005*sin(9*t+u*3)*t
+      const width=.078+.037*sin(t*PI)-.019*t*t
+      const x=width*sin(a)+.006*sin(9*t+u*3)*t+.009*t*t
       const root=1-T.MathUtils.smoothstep(t,.08,.29)
-      const y=1.612+.048*u*u-t*(.308+.008*wave)+.009*t*sin(13*u)+.0017*root*sin(34*u)
-      const z=.03+.168*sin(t*1.87)+(.1-.042*t)*cos(a)+.006*wave-.026*u*u*sin(t*PI)-.013*root
-      return [x,y,z,.268+.264*u,.008+.986*t,.78+.22*cos(a)+.05*wave-.15*root]
+      const y=1.612+.051*u*u-t*(.318+.013*wave-.017*u*u)+.012*t*sin(13*u)+.0017*root*sin(34*u)
+      const z=.03+.168*sin(t*1.87)+(.1-.042*t)*cos(a)+.006*wave-.026*u*u*sin(t*PI)-.011*root
+      return [x,y,z,.268+.264*u,.008+.986*t,.75+.26*cos(a)+.075*wave-.18*root]
     }
     // A darker underlayer turns back into the collar in profile.
     patch(28,20,(f,t)=>{
@@ -45,12 +45,12 @@ export function hair(old:boolean,mobile:boolean,plaits?:T.BufferGeometry){
       })
     }
     for(let i=0;i<(mobile?56:104);i++){
-      const u=(rnd()-.5)*1.95,phase=rnd()*6.28,end=.48+.51*rnd(),w=.005+.033*rnd()
+      const u=(rnd()-.5)*1.78,phase=rnd()*6.28,end=.64+.349*rnd(),w=.004+.026*rnd()
       patch(1,14,(f,t)=>{
         const v=u*(1-.13*t)+.057*sin(t*10+phase)*t+(f-.5)*w*(1-t)
         const [x,y,z,s,b,c]=beard(v,t*end)
-        const lift=.001+.005*t*(1+sin(phase+t*6))
-        return [x+lift*sin(v*1.81),y-.016*t,z+lift*cos(v*1.81),s,b,c*.99]
+        const lift=.0007+.005*t*(1+sin(phase+t*6))
+        return [x+lift*sin(v*1.81),y-.024*t*t,z+lift*cos(v*1.81),s,b,c*.99]
       })
     }
   }else for(const side of [-1,1]){
@@ -58,8 +58,8 @@ export function hair(old:boolean,mobile:boolean,plaits?:T.BufferGeometry){
     // continues over the coat, with its weave aligned to the bend.
     const path=new T.CatmullRomCurve3([
       new T.Vector3(.078,1.728,.03),new T.Vector3(.087,1.625,.038),
-      new T.Vector3(.103,1.54,.1),new T.Vector3(.119,1.467,.176),
-      new T.Vector3(.111,1.411,.216)
+      new T.Vector3(.103,1.54,.1),new T.Vector3(.112,1.467,.16),
+      new T.Vector3(.111,1.411,.211)
     ])
     const sweep=(u:number,t:number):Sample=>{
       const p=path.getPointAt(t),a=u*2.32
@@ -82,6 +82,19 @@ export function hair(old:boolean,mobile:boolean,plaits?:T.BufferGeometry){
         return [x+.008*sin(phase+t*7)*t,y-.025*t,z+.003+.007*t,s,b,c*1.1]
       })
     }
+    // Loose strands cross the weave, catching light along the outside
+    // rather than ending in a hard edge at the shoulder.
+    for(let i=0;i<(mobile?6:13);i++){
+      const phase=rnd()*PI*2,u=rnd()*2-1,w=.00048+rnd()*.00062
+      const start=rnd()*.54
+      patch(1,10,(f,t)=>{
+        const drop=start+t*(.94-start),angle=1.35*u+.28*sin(15*drop+phase)
+        const width=.027-.015*drop
+        const x=side*(.111-.015*drop+width*sin(angle))-.009*drop+(f-.5)*w*sin(PI*t)
+        const z=.185+.035*sin(PI*drop)+width*cos(angle)+.003*sin(phase+25*drop)
+        return [x,1.445-.31*drop,z,.676+.12*u+.003*f,.09+.85*drop,1.04]
+      })
+    }
     // Keep the silhouette while the model loads or if the request fails.
     if(!plaits)patch(20,48,(f,t)=>{
       const a=(f-.5)*PI*1.26,wave=sin(t*27+side*a*2)
@@ -95,9 +108,12 @@ export function hair(old:boolean,mobile:boolean,plaits?:T.BufferGeometry){
   if(!old&&plaits){
     const offset=xyz.length/3,{position,uv:map}=plaits.attributes
     for(let i=0;i<position.count;i++){
-      xyz.push(position.getX(i),position.getY(i),position.getZ(i))
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+      const drop=T.MathUtils.smoothstep(1.46-y,0,.34)
+      xyz.push(x-.009*drop,y+.011*Math.sign(x)*drop,z+.004*Math.sin(y*31)*drop)
       uv.push(map.getX(i),1-map.getY(i))
-      rgb.push(1.1,1.09,1.09)
+      const shade=.88+.22*T.MathUtils.smoothstep(z,.194,.243)+.07*Math.sin(147*y+x*52)
+      rgb.push(shade,shade*.99,shade*.96)
     }
     const index=plaits.index!
     for(let i=0;i<index.count;i++)indices.push(offset+index.getX(i))

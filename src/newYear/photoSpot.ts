@@ -74,10 +74,16 @@ export function photoSpot(g:T.Group,h:number,solid:(x:number,z:number,r:number)=
     g.add(shadow)
   }
   let dressed:T.Group|undefined
-  return ()=>{
+  return (seconds:number)=>{
     if(!dressed){
       dressed=hostsAt(g,h)
       standins.visible=!dressed
+    }
+    // Small independent breathing cycles, keeping boots and staff planted.
+    for(let i=0;i<dressed.children.length;i++){
+      const actor=dressed.children[i]
+      const breath=Math.sin(seconds*(i?1.59:1.32)+i*2)
+      actor.scale.y=actor.scale.x*(1+.0018*breath)
     }
   }
 }

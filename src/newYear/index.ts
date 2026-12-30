@@ -236,7 +236,7 @@ export function newYear(world:World,full:boolean){
     },
     solid:(x:number,z:number,r:number)=>solids.some(s=>Math.abs(s.x-x)<s.r+r&&Math.abs(s.z-z)<s.r+r&&Math.hypot(s.x-x,s.z-z)<s.r+r),
     frame(seconds:number,eye:{x:number;z:number},heads:readonly number[]){
-      if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHosts?.()
+      if(Math.hypot(eye.x-booth[0].x,eye.z-booth[0].z)<85)dressHosts?.(seconds)
       tickBulbs(seconds)
       for(const s of sites)s.group.visible=Math.hypot(s.x-eye.x,s.z-eye.z)<620
       lights?.frame(heads,eye)
