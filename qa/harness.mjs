@@ -180,6 +180,9 @@ async function localDocument(page,file){
 // of a failed or partial start. idle:true also waits for the first district
 // pages to stream in, as settle() does. Use it to reload one page several times.
 export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,timeout,waitUntil}={}){
+  // When qa/run.mjs serves fresh unpacked dist/ over local HTTP, use it unless
+  // the script explicitly requested a standalone HTML file or custom base URL.
+  if(!base&&!file&&process.env.ZP_QA_DIST_URL)base=process.env.ZP_QA_DIST_URL
   const target=base?undefined:file??await freshStandalone()
   // init: a function, {script,arg} for addInitScript(script,arg), or an array of either.
   for(const item of [init].flat())if(item)await(typeof item==='function'?page.addInitScript(item):page.addInitScript(item.script,item.arg))

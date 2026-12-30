@@ -8,9 +8,11 @@
 //   --jobs N  parallel Chrome runs (timing scripts always run alone, last)   --dry  only print the plan
 // Logs go to dist/qa/<name>.log, the summary to dist/qa/summary.json. Exit 1 on an unexpected failure.
 import {execFileSync,spawn} from 'node:child_process'
-import {createWriteStream} from 'node:fs'
-import {readFile} from 'node:fs/promises'
-import {dirname,join,resolve} from 'node:path'
+import {createReadStream,createWriteStream,existsSync} from 'node:fs'
+import {readFile,stat} from 'node:fs/promises'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import {dirname,extname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
 import {changedFiles,importGraph} from './affectedSpecs.mjs'
@@ -55,17 +57,47 @@ async function affected(base){
   return browserPlan(scripts,changed,inputs,sources)
 }
 
-function run(name,wsEndpoint){
+// Scripts that explicitly test file://, standalone packaging, or offline mode.
+const standaloneOnly=new Set(['offline','launchGate','mobileBootProfile','arrival','welcome','firstSteps','repeatStart'])
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+  '.json':'application/json','.bin':'application/octet-stream','.webp':'image/webp','.png':'image/png',
+  '.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json'}
+
+async function startDistServer(){
+  const distDir=join(root,'dist'),indexFile=join(distDir,'index.html')
+  if(!existsSync(indexFile)||await staleBuild(indexFile))return undefined
+  const server=createServer(async(req,res)=>{
+    const clean=decodeURIComponent((req.url??'/').split('?')[0])
+    const rel=clean.startsWith('/zp/')?clean.slice(4):clean.slice(1)
+    const file=resolve(distDir,rel||'index.html')
+    if(!file.startsWith(distDir)){res.writeHead(403).end();return}
+    const info=await stat(file).catch(()=>undefined)
+    if(!info||!info.isFile()){res.writeHead(404).end();return}
+    res.setHeader('Content-Type',mime[extname(file)]??'application/octet-stream')
+    res.setHeader('Cache-Control',rel.startsWith('assets/')?'public, max-age=3600, immutable':'no-cache')
+    createReadStream(file).on('error',()=>res.end()).pipe(res)
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  server.unref()
+  return {url:`http://127.0.0.1:${server.address().port}/zp/`,close:()=>new Promise(r=>server.close(r))}
+}
+
+function run(name,wsEndpoint,distUrl){
   const entry=scripts.get(name)
   const out=join('dist/qa',name)
   const args=(extra??entry.args??[]).map(a=>a.replace('{out}',out).replace('{game}','dist/Zaporizhzhia.html'))
   const log=join(logs,name+'.log')
   const started=Date.now()
+  const usesGameArg=(entry.args??[]).some(a=>a.includes('{game}'))
+  const useHttp=distUrl&&!entry.timing&&!standaloneOnly.has(name)&&!usesGameArg
   return new Promise((resolveRun,reject)=>{
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
     const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
-    const env={...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:'',...(!entry.timing&&wsEndpoint&&!entry.turns?{ZP_QA_WS_ENDPOINT:wsEndpoint}:{})}
+    const env={...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:'',
+      ...(!entry.timing&&wsEndpoint&&!entry.turns?{ZP_QA_WS_ENDPOINT:wsEndpoint}:{}),
+      ...(useHttp?{ZP_QA_DIST_URL:distUrl}:{})}
     const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env,stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
@@ -93,7 +125,7 @@ function run(name,wsEndpoint){
   })
 }
 
-async function pool(names,size,useServer,complete){
+async function pool(names,size,useServer,complete,distUrl){
   const queue=[...names]
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
     // Launch lazily after this worker owns a scenario slot so queued worktrees
@@ -113,7 +145,7 @@ async function pool(names,size,useServer,complete){
             server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
             ws=server?.wsEndpoint()
           }
-          complete({...await run(name,ws),waitMs})
+          complete({...await run(name,ws,distUrl),waitMs})
         }catch(error){queue.length=0;throw error}
         finally{release?.()}
       }
@@ -201,8 +233,11 @@ try{
   }
   commit()
   const pending=regular.filter(n=>!done.has(n))
-  await pool(pending,jobs,pending.length>1,commit)
-  await pool(timed,1,false,commit)
+  const distServer=pending.length?await startDistServer():undefined
+  try{
+    await pool(pending,jobs,pending.length>1,commit,distServer?.url)
+    await pool(timed,1,false,commit)
+  }finally{await distServer?.close()}
 }catch(error){
   if(error.exitCode!==75)throw error
   console.error(error.message)
