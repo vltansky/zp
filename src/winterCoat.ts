@@ -19,7 +19,7 @@ export const jacket=(person:number)=>shades[mix(person)%colours.length]
 
 type Shader=Parameters<T.Material['onBeforeCompile']>[0]
 /** `at` is the vertex in bind-pose metres, `colour` a vec3 in the fragment stage. */
-export function winterCoat(s:Shader,at:string,colour:string,cards=false){
+function winterCoat(s:Shader,at:string,colour:string){
   s.vertexShader='varying vec4 coatOn;\nvarying vec3 coatAt;\n'+s.vertexShader.replace('#include <skinning_vertex>',`
     {
       ${joints}
@@ -34,7 +34,6 @@ export function winterCoat(s:Shader,at:string,colour:string,cards=false){
     #include <skinning_vertex>`)
   s.fragmentShader='varying vec4 coatOn;\nvarying vec3 coatAt;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    ${cards?'if(coatOn.y>.5&&vMapUv.x>.625&&vMapUv.y>.625)discard;':''}
     if(coatOn.x>.5){
       vec3 dye=${colour};
       float baffle=abs(fract(coatAt.y*10.5)-.5)*2.;

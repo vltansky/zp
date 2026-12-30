@@ -347,7 +347,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     child.matrixWorldAutoUpdate=false
   }
   const grade=new T.Vector2(),support=new T.Matrix4()
-  const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false}
+  const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false,pack:false}
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
@@ -455,15 +455,15 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       pose.frame=Math.floor(look.frame*64)/64;pose.stoop=stoop;pose.right=Math.round(right*31)/31;pose.bag=own&&free?look.bag:0;pose.hair=look.hair
       pose.real=body>=0
       if(body>=0){
-        pose.frame=1;pose.stoop=0
+        pose.frame=1;pose.stoop=0;pose.pack=real.look(body).pack
         // A third keeps the shirt of the scan, the rest wear the game's cottons.
-        const wear=(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt
+        const wear=real.wear(body,(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt),crown=real.hair(body,w.seed)
         const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
         effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
-        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear)
+        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear,crown)
         else{
           const own=real.look(body)
-          background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,own.legs,0,own.hair)
+          background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,own.legs,0,crown??own.hair)
         }
         continue
       }

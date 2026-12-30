@@ -140,7 +140,7 @@ function carrier(){
   return batch(pieces)
 }
 
-type Posture={frame:number;stoop:number;right:number;bag:number;real?:boolean}
+type Posture={frame:number;stoop:number;right:number;bag:number;real?:boolean;pack?:boolean}
 const plain:Posture={frame:1,stoop:0,right:1,bag:0}
 
 // Accessories use the same interpolated pose as the clothes. Attaching
@@ -204,7 +204,7 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     if(distance>=38)return
     if(!posture.real&&distance<11&&(seed>>>13)%5===0)attach(frames,head,seed>>>17)
     if(!posture.real&&haircut(seed)==='cap')attach(capMesh,head,seed>>>8)
-    if((seed>>>6)%6===0){
+    if((seed>>>6)%6===0&&(!posture.real||posture.pack)){
       attach(packMesh,back,seed>>>12)
       // The straps were traced over Sam's broad chest.
       if(posture.real){
