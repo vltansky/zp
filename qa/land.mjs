@@ -1,7 +1,10 @@
 // Atomic rebase-and-push helper for fast-moving origin/main.
 // Retries automatically on non-fast-forward rejection; re-verifies when
-// upstream changes overlap our branch or touch shared code/data.
+// upstream changes overlap our branch in the import graph or touch global build/data files.
 import {execFileSync,spawnSync} from 'node:child_process'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {scanImports} from './affectedSpecs.mjs'
 
 const args=process.argv.slice(2)
 const dry=args.includes('--dry')
@@ -22,16 +25,39 @@ function lines(text){
   return text?text.split('\n').filter(Boolean):[]
 }
 
-function needsReverify(ours,theirs){
-  if(!theirs.length)return false
-  const ourSet=new Set(ours)
-  if(theirs.some(f=>ourSet.has(f)))return true
-  const touchesCode=f=>f.startsWith('src/')||f.startsWith('data/')||f==='package.json'||f==='vite.config.mjs'||f==='build.mjs'
-  const oursTouchesCode=ours.some(f=>touchesCode(f)||f.startsWith('qa/'))
-  return oursTouchesCode&&theirs.some(touchesCode)
+const globalFile=f=>f.startsWith('data/')||f==='package.json'||f==='vite.config.mjs'||f==='build.mjs'||f==='tsconfig.json'
+
+function reach(starts,adj){
+  const seen=new Set(starts)
+  for(const file of seen)for(const next of adj.get(file)??[])seen.add(next)
+  return seen
 }
 
-function main(){
+export function needsReverify(ours,theirs,graphInputs){
+  if(!theirs.length||!ours.length)return false
+  const ourSet=new Set(ours)
+  if(theirs.some(f=>ourSet.has(f)||globalFile(f)))return true
+  if(!graphInputs){
+    const touchesCode=f=>f.startsWith('src/')||globalFile(f)
+    const oursTouchesCode=ours.some(f=>touchesCode(f)||f.startsWith('qa/'))
+    return oursTouchesCode&&theirs.some(touchesCode)
+  }
+  const children=new Map(),parents=new Map()
+  for(const [file,input] of Object.entries(graphInputs)){
+    for(const dep of input.imports??[]){
+      if(dep.external)continue
+      if(!children.has(file))children.set(file,[])
+      children.get(file).push(dep.path)
+      if(!parents.has(dep.path))parents.set(dep.path,[])
+      parents.get(dep.path).push(file)
+    }
+  }
+  const downstream=reach(ours,children)
+  const upstream=reach(ours,parents)
+  return theirs.some(f=>downstream.has(f)||upstream.has(f))
+}
+
+async function main(){
   const dirty=lines(git('status','--porcelain'))
   if(dirty.length){
     console.error('land: working tree is not clean. Commit or stash changes first:\n'+dirty.join('\n'))
@@ -54,9 +80,10 @@ function main(){
 
     const ours=lines(git('diff','--name-only','origin/main...HEAD'))
     const theirs=behind>0?lines(git('diff','--name-only','HEAD...origin/main')):[]
-    const verify=!noVerify&&needsReverify(ours,theirs)
 
     if(dry){
+      const graph=!noVerify&&theirs.length?await scanImports().catch(()=>null):null
+      const verify=!noVerify&&needsReverify(ours,theirs,graph)
       console.log(`land --dry: ahead=${ahead} behind=${behind} verify=${verify?fullVerify?'check':'check --near':'skip'}`)
       if(theirs.length)console.log('upstream files: '+theirs.slice(0,12).join(', ')+(theirs.length>12?` (+${theirs.length-12})`:''))
       return 0
@@ -74,9 +101,11 @@ function main(){
         }
         return rebased.status??1
       }
+      const graph=!noVerify?await scanImports().catch(()=>null):null
+      const verify=!noVerify&&needsReverify(ours,theirs,graph)
       if(verify){
         const checkArgs=fullVerify?['qa/schedule.mjs','cpu','qa/check.mjs']:['qa/schedule.mjs','cpu','qa/check.mjs','--near']
-        console.log(`land: upstream touched code/data; running pnpm check${fullVerify?'':' --near'} on rebased SHA...`)
+        console.log(`land: upstream touched related code/data; running pnpm check${fullVerify?'':' --near'} on rebased SHA...`)
         const checked=spawnSync(process.execPath,checkArgs,{stdio:'inherit'})
         if(checked.status!==0)return checked.status??1
       }
@@ -101,4 +130,6 @@ function main(){
   return 1
 }
 
-process.exitCode=main()
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  process.exitCode=await main()
+}

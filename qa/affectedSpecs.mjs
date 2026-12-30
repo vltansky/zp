@@ -69,6 +69,10 @@ export function importGraph(){
   return specs=>scan??=imports(specs)
 }
 
+export async function scanImports(specs=[]){
+  return imports(specs)
+}
+
 // Specs in order of import steps from the changed files, so a likely failure shows first.
 export async function nearest(specs,changed,graph){
   const inputs=await graph(specs).catch(()=>({})),parents=new Map()

@@ -8,6 +8,7 @@ import {previewScript} from '../aerialPreview.mjs'
 import {gameClubs} from '../src/gameClubs.ts'
 import start from '../src/enStart.ts'
 import rest from '../src/en.ts'
+import * as sections from '../src/en/index.ts'
 
 Object.assign(globalThis,{document:{documentElement:{lang:'en'}}})
 const {addWords,decimal,english,placeName,tr}=await import('../src/i18n.ts')
@@ -23,7 +24,7 @@ const said=new Map(sources.map(f=>[f,[...read(f).matchAll(literal)].map(m=>plain
 test('every text of the interface has an English line',()=>{
   assert.ok(english&&said.size>60)
   const missing=[...said].flatMap(([f,texts])=>texts.filter(t=>cyrillic.test(tr(t))).map(t=>f+': '+t))
-  assert.deepEqual([...new Set(missing)],[],'Add these texts to src/en.ts')
+  assert.deepEqual([...new Set(missing)],[],'Add these texts to src/en/<topic>.ts')
 })
 
 test('files that speak to the player leave no text outside tr()',()=>{
@@ -55,7 +56,7 @@ test('texts used before the city loads are in the small dictionary',()=>{
 })
 
 test('the dictionaries hold no leftovers and no Cyrillic answers',()=>{
-  const everything=[...sources.filter(f=>!/\/en(?:Start)?\.ts$/.test(f)),'data/atlasPois.json','data/city.json','data/addresses.json','data/outsideStreets.json','data/outside_streets.py','relay/requests.js','src/previewClient.js'].map(read).concat(gameClubs.map(c=>'Ігротека «'+c.name+'»')).join('\n')
+  const everything=[...sources.filter(f=>!/\/en(?:Start)?\.ts$|\/en\//.test(f)),'data/atlasPois.json','data/city.json','data/addresses.json','data/outsideStreets.json','data/outside_streets.py','relay/requests.js','src/previewClient.js'].map(read).concat(gameClubs.map(c=>'Ігротека «'+c.name+'»')).join('\n')
   const escaped=(t:string)=>t.replaceAll('"','\\"')
   for(const [key,value] of Object.entries({...start,...rest})){
     assert.ok(everything.includes(key)||everything.includes(escaped(key))||everything.includes(key.replaceAll("'","\\'")),'Nothing says «'+key+'» any more')
@@ -63,6 +64,22 @@ test('the dictionaries hold no leftovers and no Cyrillic answers',()=>{
     assert.ok(value.trim(),key)
   }
   assert.deepEqual(Object.keys(start).filter(k=>k in rest),[],'one line per text')
+})
+
+test('every src/en module is indexed in order with no duplicate keys',()=>{
+  const files=readdirSync('src/en').filter(f=>f.endsWith('.ts')&&f!=='index.ts').map(f=>f.slice(0,-3)).sort()
+  const exported=Object.keys(sections)
+  assert.deepEqual([...exported].sort(),files,'export every src/en/*.ts module from src/en/index.ts')
+  assert.deepEqual(exported,[...exported].sort(),'keep src/en/index.ts sorted by file name')
+  const seen=new Map<string,string>(),dupes:string[]=[]
+  for(const [name,dict] of Object.entries(sections)){
+    for(const key of Object.keys(dict)){
+      const prev=seen.get(key)
+      if(prev)dupes.push(`${key} (${prev} & ${name})`)
+      else seen.set(key,name)
+    }
+  }
+  assert.deepEqual(dupes,[],'duplicate key across src/en/*.ts modules')
 })
 
 test('separators and unknown texts survive',()=>{

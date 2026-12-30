@@ -1,0 +1,17 @@
+// One line per topic dictionary, sorted by file name.
+// Add new feature translations in src/en/<topic>.ts and export it here.
+export {default as account} from './account.ts'
+export {default as addresses} from './addresses.ts'
+export {default as album} from './album.ts'
+export {default as controls} from './controls.ts'
+export {default as craft} from './craft.ts'
+export {default as discover} from './discover.ts'
+export {default as doors} from './doors.ts'
+export {default as events} from './events.ts'
+export {default as games} from './games.ts'
+export {default as multiplayer} from './multiplayer.ts'
+export {default as onboarding} from './onboarding.ts'
+export {default as places} from './places.ts'
+export {default as requests} from './requests.ts'
+export {default as survey} from './survey.ts'
+export {default as world} from './world.ts'
