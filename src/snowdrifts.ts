@@ -54,12 +54,23 @@ export function roundSkin(g:T.BufferGeometry,index:readonly number[],n:number){
     if(j<n-i-1)cut.push(slot(i+1,j),slot(i+1,j+1),slot(i,j+1))
   }
   const out=new (count>65535?Uint32Array:Uint16Array)(faces*cut.length)
-  let v=0,o=0
+  // Adjacent faces sample the same edge in opposite directions. Key by
+  // original indices and distance from the lower index, never by rounded XYZ.
+  const boundary=new Map<number,number>(),local=new Uint32Array(per),stride=P.length/3
+  const edge=(a:number,b:number,w:number)=>(Math.min(a,b)*stride+Math.max(a,b))*n+Math.round((a<b?w:1-w)*n)
+  let countUsed=0,o=0
   for(let t=0;t<index.length;t+=3){
     const i0=index[t],i1=index[t+1],i2=index[t+2],a=3*i0,b=3*i1,d=3*i2
-    for(let k=0;k<cut.length;k++)out[o++]=v+cut[k]
-    for(let s=0;s<share.length;s+=3,v++){
-      const u=share[s],w=share[s+1],z=share[s+2],m=3*v
+    for(let s=0;s<share.length;s+=3){
+      const u=share[s],w=share[s+1],z=share[s+2]
+      if(!u||!w||!z){
+        const id=u===1?~i0:w===1?~i1:z===1?~i2:!u?edge(i1,i2,z):!w?edge(i0,i2,z):edge(i0,i1,w)
+        const prior=boundary.get(id)
+        if(prior!==undefined){local[s/3]=prior;continue}
+        boundary.set(id,countUsed)
+      }
+      const v=countUsed++,m=3*v
+      local[s/3]=v
       const x0=u*P[a]+w*P[b]+z*P[d],y0=u*P[a+1]+w*P[b+1]+z*P[d+1],z0=u*P[a+2]+w*P[b+2]+z*P[d+2]
       for(let k=0;k<3;k++){
         q[m+k]=u*N[a+k]+w*N[b+k]+z*N[d+k]
@@ -77,10 +88,11 @@ export function roundSkin(g:T.BufferGeometry,index:readonly number[],n:number){
       p[m]+=f*N[a]+h*N[b]+e*N[d];p[m+1]+=up;p[m+2]+=f*N[a+2]+h*N[b+2]+e*N[d+2]
       r[v]=Math.max(.001,rise+up)
     }
+    for(const j of cut)out[o++]=local[j]
   }
   const skin=new T.BufferGeometry()
-  skin.setAttribute('position',new T.BufferAttribute(p,3));skin.setAttribute('normal',new T.BufferAttribute(q,3))
-  skin.setAttribute('color',new T.BufferAttribute(c,3));skin.setAttribute('rise',new T.BufferAttribute(r,1))
+  skin.setAttribute('position',new T.BufferAttribute(p.subarray(0,countUsed*3),3));skin.setAttribute('normal',new T.BufferAttribute(q.subarray(0,countUsed*3),3))
+  skin.setAttribute('color',new T.BufferAttribute(c.subarray(0,countUsed*3),3));skin.setAttribute('rise',new T.BufferAttribute(r.subarray(0,countUsed),1))
   skin.setIndex(new T.BufferAttribute(out,1));skin.setDrawRange(0,o);skin.computeBoundingSphere()
   return skin
 }
@@ -350,6 +362,37 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     group.add(mesh)
   }
 
+  // A patch can span both sides of the camera. Keep its LOD and trail state
+  // together, but let Three cull smaller sections before uploading their buffers.
+  function sew(g:T.BufferGeometry,fine:number[]){
+    const chunks=new Map<number,number[]>(),at=g.getAttribute('position').array
+    if(device.mobile)chunks.set(0,fine)
+    else for(let i=0;i<fine.length;i+=3){
+      const a=fine[i],b=fine[i+1],c=fine[i+2]
+      const cell=(k:number)=>Math.floor((at[a*3+k]+at[b*3+k]+at[c*3+k])/(3*patch/2))
+      const id=key(cell(0),cell(2))
+      let list=chunks.get(id)
+      if(!list)chunks.set(id,list=[])
+      list.push(a,b,c)
+    }
+    let root:T.Mesh<T.BufferGeometry>|undefined
+    for(const list of chunks.values()){
+      const mesh=new T.Mesh(roundSkin(g,list,skins),material)
+      mesh.name='Snowdrift skin';mesh.receiveShadow=true
+      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+      // The first section owns the patch. Three still tests every child
+      // against the frustum when the first section is out of view.
+      if(root)root.add(mesh)
+      else root=mesh
+    }
+    return root!
+  }
+  function release(p:Patch){
+    if(!p.skin)return
+    group.remove(p.skin)
+    p.skin.traverse(m=>(m as T.Mesh).geometry.dispose())
+    p.skin=undefined
+  }
   let sewn=false,late=false
   // Which triangles of a tile are drawn from where the camera stands.
   function thin(t:Tile){
@@ -362,14 +405,12 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
       return d>sharp?1:2
     })
     t.patches.forEach((p,i)=>{
-      if(level[i]<3){if(p.skin){group.remove(p.skin);p.skin.geometry.dispose();p.skin=undefined}}
+      if(level[i]<3)release(p)
       else if(!p.skin){
         // One a frame. Until its turn the patch keeps its ordinary triangles.
         if(sewn||!p.fine.length){level[i]=2;late||=p.fine.length>0;return}
         sewn=true
-        p.skin=new T.Mesh(roundSkin(t.mesh!.geometry,p.fine,skins),material)
-        p.skin.name='Snowdrift skin';p.skin.receiveShadow=true
-        p.skin.matrixAutoUpdate=p.skin.matrixWorldAutoUpdate=false
+        p.skin=sew(t.mesh!.geometry,p.fine)
         group.add(p.skin)
       }
     })
@@ -399,7 +440,7 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     wanted.sort((a,b)=>gap(a)-gap(b))
     for(const [id,t] of tiles)if(gap(t)>reach+size){
       if(t.mesh){group.remove(t.mesh);t.mesh.geometry.dispose()}
-      for(const p of t.patches)if(p.skin){group.remove(p.skin);p.skin.geometry.dispose()}
+      for(const p of t.patches)release(p)
       tiles.delete(id)
     }
   }
