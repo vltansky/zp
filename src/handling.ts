@@ -26,7 +26,7 @@ const hold=1.15
 // Body slip where the rear tyres pass their peak (see Axles). Below it they
 // roll cleanly, so no squeal, smoke or rubber.
 const slipPeak=.09
-const pitchPerAcceleration=.0027
+export const pitchPerAcceleration=.0027
 const shiftAt=[0,9,17,26,38,Infinity]
 // The player starts in the ЗАЗ-1102 Таврія, third in garage order.
 export const defaultModel=2

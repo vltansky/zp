@@ -685,7 +685,7 @@ async function start(){
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
   ui.onFireworksWait=until=>fireworks?.wait(until)
   ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
-  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface)
+  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const skills=ui.touch?undefined:drivingHud()
@@ -790,7 +790,7 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
-    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface)
+    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace)
     if(session)sessionGroup.add(session.group)
   }
   const accountReturn=params.get('account')

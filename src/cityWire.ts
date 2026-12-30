@@ -19,9 +19,20 @@ export function closeReason(code:number,reason:string){
   return 'transport'
 }
 
+// A driver reports the car's own velocity: forward, sideways to the right,
+// yaw rate and climb. Two positions 50 ms apart only give their average.
+export type Go=[number,number,number,number]
+const limits=[90,40,9,25]
+export const readGo=(v:unknown):Go|undefined=>
+  Array.isArray(v)&&v.length===4&&v.every((n,i)=>Number.isFinite(n)&&Math.abs(n)<=limits[i])?v as Go:undefined
+// The longest one-way delay worth undoing. Past it a guess would put the car
+// on the wrong street corner more often than on the right one.
+export const longestLag=250
+export const readLag=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<=longestLag?v as number:undefined
+
 // A player at a terrace table adds the chair (its stable index in wireSeats) and
 // rolling counts of sips and toasts, so others replay each one.
-export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,nick?:string,seat?:number,sip?:number,cheer?:number}
+export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,go?:Go,lag?:number,skid?:number,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
@@ -62,6 +73,12 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|{type:'firewor
     if(model>=0&&data.ghost===true)pose.ghost=true
     if(model>=0&&typeof data.braking==='boolean')pose.braking=data.braking
     if(model>=0&&Number.isFinite(data.steer)&&Math.abs(data.steer)<=.7)pose.steer=data.steer
+    if(model>=0){
+      const go=readGo(data.go),lag=readLag(data.lag)
+      if(go)pose.go=go
+      if(go&&lag)pose.lag=lag
+      if(Number.isFinite(data.skid)&&data.skid>0&&data.skid<=1)pose.skid=data.skid
+    }
     // Sender time is for interpolation only. The relay validates hits on its own clock.
     if(Number.isSafeInteger(data.sent)&&data.sent>=0)pose.sent=data.sent
     const nick=nickname(data.nick)

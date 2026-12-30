@@ -10,6 +10,9 @@ import {fillSeats} from './driverSeat.ts'
 import type {Surface} from './vehiclePose.ts'
 import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
+import {peerDrive} from './peerDrive.ts'
+import type {tyreTracks} from './tyreTracks.ts'
+import {playerFleet,tracks} from './vehiclePose.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -63,6 +66,8 @@ type Actor={
   unfade?:()=>void
   spark?:ReturnType<typeof sparkler>;hat?:T.Mesh
   pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
+  // Present while the driver's client reports its own velocity.
+  drive?:ReturnType<typeof peerDrive>
   motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
@@ -70,7 +75,8 @@ type Actor={
 export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
   blocked:(x:number,z:number,r:number)=>boolean,
   // Surface of the water around a point below it.
-  surface?:(x:number,y:number,z:number)=>number|undefined){
+  surface?:(x:number,y:number,z:number)=>number|undefined,
+  trace?:ReturnType<typeof tyreTracks>['trace']){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
@@ -99,6 +105,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       actors.delete(name)
     }
   }
+  // Half of this player's round trip, ms. Set each frame, used on arrival.
+  let lag=0
+  const wall=(x:number,z:number)=>blocked(x,z,.4)
   function receive(name:string,p:Rider){
     let actor=actors.get(name)
     if(actor&&p.seq<=actor.pose.seq)return
@@ -117,8 +126,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(p.model>=0&&p.braking===undefined&&m.gap>0&&m.gap<=.2&&speed-Math.hypot(m.vx,m.vz)>2.5*m.gap)
         actor.brakeUntil=now+180
       actor.pose=p
-    }else actors.set(name,{pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
+    }else actors.set(name,actor={pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
       pitch:p.hull?.pitch??0,roll:p.hull?.roll??0,power:p.hull?.power??0})
+    if(p.model>=0&&p.go){
+      const {x,y,z}=actor.position
+      ;(actor.drive??=peerDrive(wall)).receive(p,actor.motion,now,lag,{x,y,z,yaw:actor.yaw})
+    }else actor.drive=undefined
   }
   let display=(name:string)=>name
   const point=new T.Vector3()
@@ -154,6 +167,13 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     tag.style.top=(1-point.y)*50+'%'
     tag.style.marginTop=row?-row*18+'px':''
   }
+  // The rear tyres leave the rubber, as on the driver's own screen. `trace`
+  // takes a slide of the whole car, so split it to hold the front axle still.
+  function skidMark(a:Actor,model:number,skid:number){
+    const fleet=playerFleet[model],[front,rear]=tracks[fleet],slip=Math.max(0,skid*1.2-.18)/.15
+    trace!(a,a.position.x,a.position.y,a.position.z,Math.sin(a.yaw),-Math.cos(a.yaw),fleet,
+      slip*front/(front+rear),-slip/(front+rear),0)
+  }
   const tall=(p:Rider|{model:number;hull?:undefined})=>p.hull?p.hull.kind==='heli'?3.95:p.hull.kind==='stork'?1.45:1.7:p.model===-1?1.99:1.78
   // A name in the sky is read from farther away than one in the street.
   const reach=(p:Rider)=>p.hull?.kind==='heli'?400:p.hull?.kind==='stork'?200:35
@@ -161,12 +181,13 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const vessels:PeerCraft[]=[],empty:readonly number[]=[]
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
-  function frame(dt:number,frameAt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string){
+  function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string){
     if(showName)display=showName
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
     if(self&&shown&&lines.has(self))label(self,me,height,lines.get(self))
     else if(self)removeLabel(self)
+    lag=ownLag
     const now=performance.now()
     let riding=false
     for(const a of actors.values())riding||=!!a.pose.ride
@@ -182,14 +203,14 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.drink?.stand()
         continue
       }
-      const p=a.pose,ahead=predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
+      const p=a.pose,ahead=a.drive?.frame(dt,frameAt)??predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
       const gap=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)
-      const blend=p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
+      const blend=a.drive?1:p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
       const distance=gap*blend
       const oldX=a.position.x,oldZ=a.position.z
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
       const turn=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
-      if(p.model>=0){
+      if(p.model>=0&&!a.drive){
         const heading=a.yaw+turn*.5
         const side=sideCorrection(a.motion,p.yaw,heading,a.position.x-oldX,a.position.z-oldZ,dt,frameAt)
         a.position.x+=side*Math.cos(heading)
@@ -235,7 +256,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
-        a.wheels!(metres,dt,p,a.motion)
+        a.wheels!(metres,dt,p,a.motion,a.drive)
         fillSeats(model,inside)
       }
       if(!model.parent)group.add(model)
@@ -246,6 +267,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(cam.position.distanceToSquared(a.position)<60*60){
           contact??=peerContact(scene)
           contact.add(model,a.position,a.yaw,p.model,road,!!a.unfade)
+        }
+        if(a.drive){
+          if(p.model){model.rotation.x+=a.drive.dive;model.rotation.z+=a.drive.lean}
+          if(p.skid&&trace&&!a.unfade&&cam.position.distanceToSquared(a.position)<80*80)skidMark(a,p.model,p.skid)
         }
         lights??=peerLamps(scene)
         lights.add(model,p.model,p.braking??now<(a.brakeUntil??0))
@@ -322,6 +347,11 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,pace,swimmers,
+    // Where a car is drawn now, ahead of its last report.
+    place(name:string){
+      const a=actors.get(name)
+      return a?.drive&&a.position
+    },
     setRoad(surface:Surface){road=surface},
     stale(name:string,now:number){
       const actor=actors.get(name)

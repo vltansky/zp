@@ -18,6 +18,7 @@ import {carFields,code,hullFields,readRide,seatFields,type Rider} from './shared
 import {cityActors} from './cityActors.ts'
 import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
 import {posePeriod,sendBudget} from './sendBudget.ts'
+import {goMeter,linkLag} from './peerDrive.ts'
 import {heartbeat} from './heartbeat.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
@@ -78,6 +79,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
+  const meter=goMeter(),lag=linkLag()
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
@@ -296,6 +298,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     fireworks=false
     damage?.reset()
     stream=false
+    lag.reset()
     self=previous=''
     jump=true
     actors.clear()
@@ -480,7 +483,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       lastSeen=Date.now()
       if(e.data==='pong'){
         const now=performance.now(),ms=budget.pong(now)
-        if(ms!==undefined)telemetry?.pong(ms,now)
+        if(ms!==undefined){telemetry?.pong(ms,now);lag.pong(ms)}
         return
       }
       const event:Event=JSON.parse(e.data)
@@ -569,6 +572,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!self)return
       settled()
       const p=ui.player
+      const go=meter.frame(p,dt,p.drive&&!rides.seat)
       rides.frame(dt,now)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       // Lone walkers need fresh positions at the launch stand for relay validation.
@@ -585,7 +589,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
-          ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000}:{}),
+          ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
           ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??ui.pastimes?.fields(performance.now())??carousels.fields()):{}),
@@ -597,7 +601,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         if(jump||still<2||now-last>5000){
           // Position came from the frame clock. Variable CPU work before send
           // must not change the speed and yaw rate inferred on another screen.
-          const pose:Pose={type:'pose',...state,seq:++seq,jump,sent:Math.round(now)}
+          const pose:Pose={type:'pose',...state,...(go&&!tabs&&lag.ms?{lag:lag.ms}:{}),seq:++seq,jump,sent:Math.round(now)}
           if(tabs)tabs.pose(pose)
           else if(stream)motion=JSON.stringify(pose)
           else if(socket)post(socket,JSON.stringify(pose))
@@ -611,7 +615,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       for(const [name,b] of bodies){
         if(b.ride||b.hull||b.ghost||b.model>=0&&actors.stale(name,now))continue
         const g=guests[count++]??={x:0,y:0,z:0,yaw:0,drive:false}
-        g.x=b.x;g.y=b.y;g.z=b.z;g.yaw=b.yaw;g.drive=b.model>=0
+        const at=actors.place(name)??b
+        g.x=at.x;g.y=at.y;g.z=at.z;g.yaw=b.yaw;g.drive=b.model>=0
       }
       guests.length=count
       crowd.guests(guests)
@@ -626,7 +631,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
-      actors.frame(dt,now,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
+      actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

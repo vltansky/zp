@@ -3,6 +3,7 @@ import {nightPower} from './lampGlow.ts'
 import {lampSlots,trafficLamps} from './trafficLamps.ts'
 import {contact,contactStrength} from './contact.ts'
 import {markLift,playerFleet,tracks,WheelSupport,type Surface} from './vehiclePose.ts'
+import {restOf} from './restPose.ts'
 import {spinSpeed} from './wheelBlur.ts'
 import type {Motion} from './sampleMotion.ts'
 import type {Pose} from './cityWire.ts'
@@ -53,7 +54,7 @@ export function peerWheels(car:T.Object3D,model:number){
   radius=radius/wheels.length||.3
   const [front,rear]=tracks[playerFleet[model]]
   let roll=0,steer=0
-  return (metres:number,dt:number,p:Pose,m:Motion)=>{
+  return (metres:number,dt:number,p:Pose,m:Motion,body?:{dive:number,lean:number})=>{
     const speed=m.vx*Math.sin(p.yaw)-m.vz*Math.cos(p.yaw)
     const lock=Math.abs(speed)>.6?T.MathUtils.clamp(Math.atan(m.spin*(front+rear)/speed),-.62,.62):0
     steer+=((p.steer??lock)-steer)*(1-Math.exp(-dt*18))
@@ -62,7 +63,12 @@ export function peerWheels(car:T.Object3D,model:number){
       const turn=wheel.name.startsWith('WheelFront')?-steer:0
       // The classic's source pivots are Z-up, the other five are Y-up.
       if(classic)wheel.rotation.set(roll,0,turn,'ZXY')
-      else wheel.rotation.set(-roll,turn,0,'ZYX')
+      else{
+        wheel.rotation.set(-roll,turn,body?-body.lean:0,'ZYX')
+        // The tyres stay on the road while the body dives and leans.
+        const rest=restOf(wheel)
+        if(body)wheel.position.y=rest.y+body.dive*rest.z-body.lean*rest.x
+      }
     }
   }
 }
