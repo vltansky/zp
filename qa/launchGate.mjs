@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {withBrowser,watchErrors,shot,visitor} from './harness.mjs'
 import {serverFor} from './servers.mjs'
+import {defaultSeason} from '../src/season.ts'
 
 // Network requests of the plain page, without ?qa: `node qa/launchGate.mjs [url] [dir] [--measure] [--only=phone]`.
 // A page left alone may fetch only the light flight. The city, bundles, models,
@@ -27,7 +28,10 @@ async function visit(browser,{hash='',init=[visitor.init],setup,context={}}={}){
   await setup?.(page)
   await page.goto(server.game+hash,{waitUntil:'domcontentloaded'})
   const city=()=>[...names.values()].filter(n=>heavy.test(n)&&!light.test(n))
-  return {page,errors,city,loaded}
+  // A premature poster request may be cancelled once the inline script runs.
+  // Count requests, even those missing from Network.loadingFinished.
+  const posters=()=>[...names.values()].filter(path=>path.includes('/arrival-')&&path.endsWith('.webp'))
+  return {page,errors,city,loaded,posters}
 }
 const size=list=>+(list.reduce((n,[,bytes])=>n+bytes,0)/1024).toFixed(1)
 const table=list=>Object.fromEntries(list.map(([n,b])=>[n,+(b/1024).toFixed(1)]))
@@ -37,7 +41,7 @@ try{
   await withBrowser(async browser=>{
     for(const [name,context] of [['desktop',{}],['phone',{viewport:{width:390,height:844},hasTouch:true,isMobile:true}]]){
       if(only&&only!==name)continue
-      const {page,errors,city,loaded}=await visit(browser,{context,hash:name==='phone'?'?fbclid=sample':''})
+      const {page,errors,city,loaded,posters}=await visit(browser,{context,hash:name==='phone'?'?fbclid=sample':''})
       // Scripted events must not count as a visitor.
       await page.evaluate(()=>{
         for(const type of ['pointermove','pointerdown','keydown'])window.dispatchEvent(new Event(type))
@@ -51,7 +55,12 @@ try{
       assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),true)
       assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
-      assert.ok(!loaded.some(([path])=>/arrival-portrait-/.test(path)))
+      const pictures=posters()
+      assert.equal(pictures.length,5,name+' loads only the poster and four building layers')
+      for(const path of pictures){
+        assert.equal(path.includes('/arrival-winter-'),defaultSeason==='winter',path)
+        assert.equal(path.includes('-portrait-'),name==='phone',path)
+      }
       const start=Date.now()
       if(name==='desktop')await page.mouse.move(300,300)
       else await page.touchscreen.tap(195,420)

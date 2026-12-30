@@ -1,11 +1,11 @@
 // game.css picks the loading picture by season before the game itself arrives.
 // The same rule as season.ts.
 function dress(initial){
-  const params=new URLSearchParams(location.search)
+  const params=new URLSearchParams(location.search),known=value=>value==='summer'||value==='winter'
   let season=params.get('season')
-  if(params.has('qa'))season||='summer'
-  try{season||=localStorage.getItem('zp-season')}catch{}
-  document.documentElement.classList.toggle('winter',(season||initial)==='winter')
+  if(!known(season)&&params.has('qa'))season='summer'
+  if(!known(season))try{season=localStorage.getItem('zp-season')}catch{}
+  document.documentElement.classList.toggle(known(season)?season:initial,true)
 }
 // Choose the language before the first paint. i18n.ts reads it from the page.
 // A choice in the menu wins, then the language of an earlier visit. Whoever

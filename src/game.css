@@ -11,14 +11,14 @@ button:active{color:var(--accent)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #game{display:block;width:100vw;height:100dvh;cursor:crosshair;touch-action:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:24px;background:var(--bg);z-index:5}
-/* A separate picture for each season, so a player downloads only their own set. */
-body>#loading{--stage0:url('../assets/arrival.webp');--stage1:url('../assets/arrival-1.webp');--stage2:url('../assets/arrival-2.webp');--stage3:url('../assets/arrival-3.webp');--stage4:url('../assets/arrival-4.webp')}
+/* A first paint can precede the inline season choice. Leave both sets unselected until then. */
+.summer body>#loading{--stage0:url('../assets/arrival.webp');--stage1:url('../assets/arrival-1.webp');--stage2:url('../assets/arrival-2.webp');--stage3:url('../assets/arrival-3.webp');--stage4:url('../assets/arrival-4.webp')}
 .winter body>#loading{--stage0:url('../assets/arrival-winter.webp');--stage1:url('../assets/arrival-winter-1.webp');--stage2:url('../assets/arrival-winter-2.webp');--stage3:url('../assets/arrival-winter-3.webp');--stage4:url('../assets/arrival-winter-4.webp')}
 @media(orientation:portrait){
-body>#loading{--stage0:url('../assets/arrival-portrait.webp');--stage1:url('../assets/arrival-portrait-1.webp');--stage2:url('../assets/arrival-portrait-2.webp');--stage3:url('../assets/arrival-portrait-3.webp');--stage4:url('../assets/arrival-portrait-4.webp')}
+.summer body>#loading{--stage0:url('../assets/arrival-portrait.webp');--stage1:url('../assets/arrival-portrait-1.webp');--stage2:url('../assets/arrival-portrait-2.webp');--stage3:url('../assets/arrival-portrait-3.webp');--stage4:url('../assets/arrival-portrait-4.webp')}
 .winter body>#loading{--stage0:url('../assets/arrival-winter-portrait.webp');--stage1:url('../assets/arrival-winter-portrait-1.webp');--stage2:url('../assets/arrival-winter-portrait-2.webp');--stage3:url('../assets/arrival-winter-portrait-3.webp');--stage4:url('../assets/arrival-winter-portrait-4.webp')}
 }
-body>#loading{--edge:clamp(24px,4vw,48px);overflow:hidden;background:#8c98a6 var(--stage0) center/cover no-repeat}
+body>#loading{--edge:clamp(24px,4vw,48px);overflow:hidden;background:#8c98a6 var(--stage0,none) center/cover no-repeat}
 body>#loading::after{content:"";position:absolute;inset:auto 0 0;height:max(42%,230px);background:linear-gradient(#0c0e1200,#0c0e12d9);pointer-events:none}
 body>#loading:has(.landing)::after{opacity:0;transition:opacity .4s}
 .aprilView{position:absolute;inset:0;background:inherit;overflow:hidden;container-type:size}

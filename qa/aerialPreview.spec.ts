@@ -52,7 +52,7 @@ test('inline script fits the opening page and skips excluded launches without al
   assert.ok(script.length<7000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   assert.doesNotMatch(script,/<\/script/i)
-  for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter']){
+  for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter','?menu&season=summer','?menu&season=other']){
     const {hash,search}=new URL(option,'https://example.org/')
     const window={},dressed=new Set<string>()
     const documentElement={classList:{toggle:(name:string,on:boolean)=>{if(on)dressed.add(name)}}}
@@ -60,7 +60,7 @@ test('inline script fits the opening page and skips excluded launches without al
       navigator:{webdriver:true},matchMedia:()=>({matches:option==='reduced'}),document:{documentElement,getElementById:()=>({})}})
     assert.ok(!('zpArrival' in window))
     // The loading picture and the game agree on the season.
-    assert.equal(dressed.has('winter'),pickSeason(search,undefined)==='winter')
+    assert.deepEqual([...dressed],[pickSeason(search,undefined)],option)
   }
 })
 
