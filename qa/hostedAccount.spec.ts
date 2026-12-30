@@ -7,7 +7,9 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   const bob='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
   let owner:string|null=null, uploads=0
   const data=new Map()
+  const origin='https://example.com'
   const handler=createHostedAccount({
+    publicOrigin:()=>origin,
     currentMember:async()=>owner,
     store:{
       get:async(id:string)=>data.get(id),
@@ -26,9 +28,8 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
       downloadPrivate:async(id:string)=>'https://example.com/temporary/'+id,
     },
   })
-  const origin='https://example.com'
   const hit=(path:string,method='GET',body?:BodyInit,visible=owner??'',source=origin)=>{
-    return handler(new Request(origin+'/api/zp/account'+path,{
+    return handler(new Request('https://internal.example/api/zp/account'+path,{
       method,body,headers:{origin:source,'x-zp-member':visible,'content-type':method==='PUT'?'image/png':'application/json'},
     }))
   }
