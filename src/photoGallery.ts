@@ -1,5 +1,6 @@
 import {listPhotos,photos,type Photograph} from './photoStore.ts'
 import {icon} from './controlIcons.ts'
+import {platform} from './fullscreen.ts'
 import {viewPath} from './photoView.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 import {openPlayerAccount} from './accountEntry.ts'
@@ -66,6 +67,23 @@ function storyImage(canvas:HTMLCanvasElement,date:number){
   },'image/jpeg',.92))
 }
 
+// The clipboard accepts PNG across browsers. The Story preview is a JPEG.
+async function clipboardPng(file:File){
+  if(file.type==='image/png')return file
+  const image=await createImageBitmap(file)
+  const canvas=document.createElement('canvas')
+  try{
+    canvas.width=image.width;canvas.height=image.height
+    const ink=canvas.getContext('2d')
+    if(!ink)throw new Error('Clipboard canvas is unavailable')
+    ink.drawImage(image,0,0)
+    return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>{
+      if(blob)resolve(blob)
+      else reject(new Error('Could not encode PNG'))
+    },'image/png'))
+  }finally{image.close()}
+}
+
 export class PhotoGallery{
   private readonly dialog=document.createElement('dialog')
   private list:Photograph[]=[]
@@ -109,6 +127,10 @@ export class PhotoGallery{
         <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM3 9h18M7 3l4 6m2-6 4 6M10 12l5 3-5 3z')}</i><span>Instagram Reel</span></button>
         <button data-copy-link><i>${glyph('M9 15l6-6M7 12l-2 2a4 4 0 0 0 5.7 5.7l2-2M17 12l2-2a4 4 0 0 0-5.7-5.7l-2 2')}</i><span>${tr('Копіювати посилання')}</span></button>
       </footer>
+      <section data-telegram-help hidden role="status">
+        <span></span>
+        <a href="https://web.telegram.org/" target="_blank" rel="noopener noreferrer">${tr('Відкрити Telegram Web')} ↗</a>
+      </section>
       <section data-link-box hidden>
         <div><strong data-label></strong><p data-link-help></p></div>
         <button data-publish hidden></button>
@@ -130,11 +152,9 @@ export class PhotoGallery{
       if(this.media)downloadPhoto(this.media,this.media.name)
     }
     this.get<HTMLButtonElement>('[data-share]').onclick=()=>this.share()
-    this.get<HTMLButtonElement>('[data-telegram]').onclick=()=>{
-      const query=new URLSearchParams({url:this.link(),text:tr('Моє Запоріжжя')})
-      window.open('https://t.me/share/url?'+query,'_blank','noopener,noreferrer')
-    }
+    this.get<HTMLButtonElement>('[data-telegram]').onclick=()=>void this.telegram()
     this.get<HTMLButtonElement>('[data-copy-link]').onclick=async()=>{
+      this.get('[data-telegram-help]').hidden=true
       const input=this.get<HTMLInputElement>('[data-link-box] input')
       try{
         await navigator.clipboard.writeText(input.value)
@@ -186,6 +206,7 @@ export class PhotoGallery{
   close(){this.dialog.close()}
 
   private setPreview(blob?:Blob){
+    this.get('[data-telegram-help]').hidden=true
     const image=this.get<HTMLImageElement>('img')
     const video=this.get<HTMLVideoElement>('video')
     image.removeAttribute('src')
@@ -201,6 +222,37 @@ export class PhotoGallery{
   private link(){
     const photo=this.list[this.index]
     return this.published||gameUrl+(photo?.view?viewPath(photo.view,photo.winter):'')
+  }
+
+  private async telegram(){
+    const file=this.media??this.original
+    if(!file)return
+    const touch=document.body.classList.contains('touchUi')
+    const video=file.type==='video/mp4'
+    const canShare=typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})
+    const help=this.get('[data-telegram-help]')
+    help.hidden=true
+    this.status('')
+    if((touch||video||!navigator.clipboard?.write||typeof ClipboardItem==='undefined')&&canShare){this.share();return}
+
+    let message=''
+    if(!video&&navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
+      try{
+        // Start the write in the click handler even when conversion takes longer (Safari).
+        await navigator.clipboard.write([new ClipboardItem({'image/png':clipboardPng(file)})])
+        message=touch?tr('Фото скопійовано. Вставте його в чат Telegram.'):
+          tr('Фото скопійовано. Відкрийте чат у Telegram і натисніть {keys}.')
+            .replace('{keys}',platform(navigator,false)==='mac'?'⌘V':'Ctrl+V')
+      }catch{/* Permission denied. Keep the selected file available below. */}
+    }
+    if(file!==(this.media??this.original))return
+    if(!message){
+      downloadPhoto(file,file.name)
+      message=tr('Прикріпіть завантажений файл до повідомлення в Telegram.')
+    }
+    this.get('[data-telegram-help] span').textContent=message
+    help.hidden=false
+    help.scrollIntoView({block:'nearest'})
   }
 
   private share(){
@@ -270,6 +322,8 @@ export class PhotoGallery{
     this.get('[data-original]').hidden=!!media
     this.get('[data-download] span').textContent=reel?tr('Завантажити відео'):tr('Завантажити Stories')
     const file=media??this.original
+    this.get('[data-telegram]').title=file?.type.startsWith('image/')&&!document.body.classList.contains('touchUi')
+      ?tr('Копіювати фото для Telegram'):'Telegram'
     this.get('[data-share]').hidden=!file||!navigator.share||!navigator.canShare?.({files:[file]})
     const input=this.get<HTMLInputElement>('[data-link-box] input')
     input.value=this.link()

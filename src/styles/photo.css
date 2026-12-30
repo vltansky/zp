@@ -37,6 +37,8 @@
 #photoGallery footer svg{width:26px;height:26px}
 #photoGallery [data-share] i{color:#211604;background:var(--accent)}
 #photoGallery [data-telegram] i{background:linear-gradient(#30b8f1,#168bd3)}
+#photoGallery [data-telegram-help]{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;grid-column:1/-1;padding:12px var(--inset);font-size:.92rem;background:#169bd51c}
+#photoGallery [data-telegram-help] a{color:#79d4ff;font-weight:600;padding:6px 0}
 #photoGallery [data-telegram] svg{fill:currentColor;stroke:none}
 #photoGallery :is([data-story],[data-reel]) i{background:radial-gradient(circle at 15% 100%,#ffce52,#ff4932 35%,#d81883 61%,#6545ef 96%);border-radius:15px}
 #photoGallery [aria-pressed=true] i{outline:2px solid white;outline-offset:3px}

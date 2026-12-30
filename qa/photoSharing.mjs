@@ -8,10 +8,14 @@ await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file,hash:'walk-back',viewport:{width:1280,height:800},frames:5,
     init:()=>{
       Object.defineProperties(navigator,{
+        clipboard:{value:{write:async([item])=>{
+          if(window.denyClipboard)throw new Error('Clipboard denied')
+          window.copied=await item.getType('image/png')
+        }}},
         canShare:{value:({files})=>files[0] instanceof File},
         share:{value:async({files})=>{window.shared=files[0].type}},
       })
-      window.open=url=>{window.telegram=url}
+      window.open=url=>{throw new Error('Unexpected link share: '+url)}
     }})
   await page.keyboard.press('p')
   await page.locator('#shutter').click()
@@ -21,14 +25,38 @@ await withBrowser(async browser=>{
   await page.screenshot({path:out+'/gallery.png'})
   await album.locator('[data-share]').click()
   assert.equal(await page.evaluate(()=>window.shared),'image/png')
-  await album.locator('[data-telegram]').click()
+  const telegram=album.locator('[data-telegram]')
+  const help=album.locator('[data-telegram-help]')
+  await telegram.click()
+  await help.waitFor({state:'visible'})
+  assert.ok(await album.locator('img').evaluate(async img=>{
+    const expected=new Uint8Array(await fetch(img.src).then(r=>r.arrayBuffer()))
+    const actual=new Uint8Array(await window.copied.arrayBuffer())
+    return window.copied.type==='image/png'&&actual.length===expected.length&&actual.every((x,i)=>x===expected[i])
+  }))
+  await page.screenshot({path:out+'/telegram.png'})
+  await page.evaluate(()=>{window.denyClipboard=true})
+  const download=page.waitForEvent('download')
+  await telegram.click()
+  assert.match((await download).suggestedFilename(),/\.png$/)
+  await page.evaluate(()=>{window.denyClipboard=false;window.shared=null;document.body.classList.add('touchUi')})
+  await telegram.click()
+  assert.equal(await page.evaluate(()=>window.shared),'image/png')
+  await page.evaluate(()=>document.body.classList.remove('touchUi'))
   const link=await album.locator('input').inputValue()
-  assert.equal(new URL(await page.evaluate(()=>window.telegram)).searchParams.get('url'),link)
   assert.ok(link.startsWith('https://www.vltansky.com/zp/?season=summer#photo/'))
   await album.locator('[data-story]').click()
   await album.locator('[data-download]').waitFor({state:'visible'})
   await album.locator('[data-share]').click()
   assert.equal(await page.evaluate(()=>window.shared),'image/jpeg')
+  await telegram.click()
+  await help.waitFor({state:'visible'})
+  assert.deepEqual(await page.evaluate(async()=>{
+    const image=await createImageBitmap(window.copied)
+    const result=[window.copied.type,image.width,image.height]
+    image.close()
+    return result
+  }),['image/png',1080,1920])
   await page.setViewportSize({width:390,height:844})
   assert.ok(await album.evaluate(el=>el.scrollWidth<=el.clientWidth))
   await page.screenshot({path:out+'/narrow.png'})
@@ -36,7 +64,7 @@ await withBrowser(async browser=>{
   if(await reel.isVisible()){
     await reel.click()
     await album.locator('video').waitFor({state:'visible'})
-    await album.locator('[data-share]').click()
+    await telegram.click()
     assert.equal(await page.evaluate(()=>window.shared),'video/mp4')
   }
   const state=()=>page.evaluate(()=>[sim.ui.photo.active,...sim.cam.position.toArray(),sim.ui.photo.yaw,sim.ui.photo.pitch,sim.cam.fov,sim.sky.hour,sim.sky.weather])
