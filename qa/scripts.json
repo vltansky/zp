@@ -130,6 +130,7 @@
   "recessWalk": {},
   "renderBudget": {"timing":true},
   "retailSurvey": {"long":true,"turns":true},
+  "retinaRecovery": {"args":["{out}"],"timing":true},
   "riverAccess": {},
   "riverWalk": {},
   "riverOptics": {},

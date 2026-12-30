@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {FrameBudget} from '../src/frameBudget.ts'
+import {FrameBudget,RetinaBudget} from '../src/frameBudget.ts'
 import {SkylineBatches} from '../src/skylineBatches.ts'
 import {sunCascade} from '../src/sunCascade.ts'
 
@@ -325,4 +325,53 @@ test('high DPI waits for steady 60 Hz and backs off if the trial halves FPS',()=
   assert.equal(b.reduced,false)
   feed(b,60*140,1/60)
   assert.equal(b.scale,1.77)
+})
+
+test('retina high recovers after each drive, including reverse and brief stops',()=>{
+  const b=new RetinaBudget()
+  const cruise=(frames:number,speed:number,dt=1/60)=>{
+    let changes=0
+    for(let i=0;i<frames;i++)if(b.sample(dt,speed,false))changes++
+    return changes
+  }
+  for(const speed of [12,-8,24]){
+    assert.equal(cruise(180,0),1)
+    assert.equal(b.native,true)
+    assert.equal(cruise(1,speed),1)
+    assert.equal(cruise(90,0),0)
+    assert.equal(cruise(60,speed),0)
+    assert.equal(b.native,false)
+  }
+  assert.equal(cruise(180,0),1)
+  // A partial window may already contain fast frames. Two windows cover any phase.
+  assert.equal(cruise(60,0,.033),1)
+  assert.equal(b.native,false)
+  assert.equal(cruise(150,0),0)
+  assert.equal(cruise(150,0),1)
+  assert.equal(b.sample(.016,0,true),true)
+  assert.equal(b.native,false)
+})
+
+test('native 45 Hz cadence leaves the base effects budget intact',()=>{
+  const b=new RetinaBudget(),base=new FrameBudget()
+  for(let i=0;i<150;i++)b.sample(1/60,0,false)
+  for(let i=0;i<600;i++){
+    const dt=i%3===2?1/30:1/60
+    base.sample(dt,!b.native)
+    b.sample(dt,0,base.reduced)
+    assert.ok(b.native&&!base.reduced)
+  }
+})
+
+test('retina high returns after a 52 Hz drive but waits at 40 Hz',()=>{
+  const b=new RetinaBudget()
+  for(let i=0;i<100;i++)b.sample(.025,0,false)
+  assert.equal(b.native,false)
+  for(let i=0;i<3;i++){
+    b.sample(.02,5,false)
+    assert.equal(b.native,false)
+    for(let j=0;j<106;j++)b.sample(j%2?.017:.0215,0,false)
+    for(let j=0;j<150;j++)b.sample(.027,0,false)
+    assert.equal(b.native,true)
+  }
 })

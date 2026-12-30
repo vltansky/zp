@@ -33,7 +33,7 @@ import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
-import {FrameBudget,ProMotionPacer} from './frameBudget.ts'
+import {FrameBudget,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -211,7 +211,9 @@ async function start(){
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   // Software rasterizers spend seconds per shadowed HDR frame. Start
   // with the existing low preset there; the quality selector stays live.
-  const budget=new FrameBudget(graphicsFailed()?1:device.sharpRatio/device.ratios[1])
+  const failedGraphics=graphicsFailed()
+  const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1])
+  const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
   if(drive?.player.drive||flying){
     const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -231,29 +233,39 @@ async function start(){
   watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
-  const ratio=()=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale))
+  const retinaEnabled=!params.has('qa')&&!device.mobile&&!failedGraphics
+  const ratio=(native=retina.native)=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale),native)
   // After the menu, a jump or another preset almost every mesh needs a new
   // program. Waiting once looks better than a city that appears in pieces.
   let preset=sky.quality,whole=false
-  let shownRatio=0
+  let shownRatio=0,adaptive=false
+  const internal=new T.Vector2()
   function resize(){
     if(preset!==sky.quality){
       preset=sky.quality
+      retina.reset()
       whole=true
       budget.reset()
       scene.environment=sky.environment
       sky.reduce(false)
     }
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+    adaptive=retinaEnabled&&sky.quality===2&&devicePixelRatio>device.ratios[2]&&!budget.reduced
+    if(!adaptive)retina.reset()
     shownRatio=ratio()
+    internal.set(innerWidth,innerHeight).multiplyScalar(shownRatio).floor()
     // Resizing clears the shared screen. Do it in the same callback
     // as the first city draw, after the opening animation has stopped.
     if(streetOwnsSize)return
-    if(device.mobile){
-      renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio())
+    if(device.mobile||sky.quality===2){
+      // Changing the canvas size stalls Chrome while it replaces the swap
+      // chain. Keep presentation native and resize only the city buffers.
+      const output=adaptive?ratio(true):shownRatio
+      if(renderer.getPixelRatio()!==output||canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output))
+        renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
       return
     }
-    renderer.setPixelRatio(ratio())
+    renderer.setPixelRatio(shownRatio)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   resize();window.addEventListener('resize',resize)
@@ -479,7 +491,8 @@ async function start(){
     sun.air=scene.fog instanceof T.FogExp2?sky.light*scene.fog.density*sky.clearAir:0
     if(scene.fog)sun.haze.copy(scene.fog.color)
     reflectBasin(cam,sky.dir,sky.light)
-    wireRows.value=canvas.height
+    wireRows.value=adaptive?internal.y:canvas.height
+    optic.internal=adaptive?internal:undefined
     optic(sky.quality,1-sky.light,!sky.reduced&&wetRoads(),sun,prepare,frame)
   }
   let releaseWarmup:(()=>void)|undefined
@@ -812,12 +825,16 @@ async function start(){
     // frames, but discard menu time before the early return below.
     const prevScale=budget.scale,prevReduced=budget.reduced
     budget.pace(pacer.locked)
-    if(budget.sample(elapsed,active)){
+    // Judge native pixels separately. Mixing their slower cadence into the
+    // base window could cut effects and resize the canvas at the same stop.
+    const changed=budget.sample(elapsed,active&&!retina.native)
+    const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
+    if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
       // An ordinary 1x screen has no more pixels to offer. New buffers of the
       // same size would only cost it a stall.
-      if(budget.reduced!==prevReduced||budget.scale!==prevScale&&ratio()!==shownRatio)resize()
+      if(budget.reduced!==prevReduced||(retinaChanged||budget.scale!==prevScale)&&ratio()!==shownRatio)resize()
     }
     // Keep the first frames for loading, then skip GPU work behind the opaque
     // menu. Nothing is drawn meanwhile, so spend those frames on the rest of

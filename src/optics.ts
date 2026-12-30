@@ -667,7 +667,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     renderer.info.reset()
     if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeSkip=false;city(frame,drawScreen);prepare?.();return}
     screen.release()
-    renderer.getDrawingBufferSize(dims)
+    if(render.internal)dims.copy(render.internal)
+    else renderer.getDrawingBufferSize(dims)
     const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial,frame?.seated)
     const active=mode!=='off'&&!!frame
     resizeCurrent(active?dims.x:1,active?dims.y:1)
@@ -824,6 +825,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
     }finally{renderer.setRenderTarget(null)}
   }
+  render.internal=undefined as T.Vector2|undefined
   render.hidden=undefined as HiddenDraws|undefined
   // Match the active scene framebuffer so background precompilation builds
   // the exact linear HDR shader variants used by draw(), not screen-target ones.

@@ -341,3 +341,47 @@ export class ProMotionPacer{
     }else this.lightMs=0
   }
 }
+
+// High quality has a separate ceiling. A moving car needs headroom for
+// streaming. Wait for a sustained stop before paying for native pixels again.
+export class RetinaBudget{
+  native=false
+  private quiet=0
+  private span=0
+  private samples=0
+  private wait=2
+  reset(){
+    this.native=false
+    this.quiet=this.span=this.samples=0
+    this.wait=2
+  }
+  sample(dt:number,speed:number,reduced:boolean){
+    const before=this.native
+    if(Math.abs(speed)>1||reduced)this.reset()
+    else if(dt>0&&dt<.25){
+      if(this.native){
+        // At rest keep native detail through a steady 35–60 fps. Back off
+        // when slow frames dominate, with a longer wait after each failure.
+        this.span+=Math.min(dt,.05)
+        if(++this.samples===30){
+          if(this.span>30*.030){
+            this.native=false
+            this.quiet=0
+            this.wait=Math.min(60,this.wait*2)
+          }
+          this.samples=this.span=0
+        }
+      }else{
+        // Judge the full stop. Alternating short and long frames can still
+        // average 50–60 Hz even when individual frames exceed 19 ms.
+        this.quiet+=dt
+        this.samples++
+        if(this.quiet>=this.wait){
+          this.native=this.quiet<=this.samples*.022
+          this.quiet=this.samples=0
+        }
+      }
+    }
+    return before!==this.native
+  }
+}

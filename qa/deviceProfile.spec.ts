@@ -39,11 +39,10 @@ test('a handheld drawing buffer stays near 1.2 megapixels at every preset',()=>{
     assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h} q${q}`)
     assert.ok(r<=phone.ratios[q])
   }
-  // A phone never stretches a rendered pixel over more than a CSS pixel,
-  // and its medium preset draws at least half of the 3x screen's rows.
+  // Both post-processed presets start at the handheld ceiling.
   assert.equal(pixelRatio(phone,3,0,390,844),1)
-  assert.equal(pixelRatio(phone,3,1,390,844),1.5)
-  assert.ok(pixelRatio(phone,3,2,390,844)>pixelRatio(phone,3,1,390,844))
+  assert.equal(pixelRatio(phone,3,1,390,844),1.9)
+  assert.equal(pixelRatio(phone,3,2,390,844),pixelRatio(phone,3,1,390,844))
   // The retry after WebGL loss draws fewer pixels at every preset.
   for(const q of [0,1,2])assert.ok(pixelRatio(deviceBudget(true,true),3,q,390,844)<pixelRatio(phone,3,q,390,844))
   assert.ok(pixelRatio(phone,2,1,1024,1366)<1)
@@ -149,4 +148,15 @@ test('a recent graphics loss protects just the next tab load, even without a que
   assert.equal(takeGraphicsRetry(tab,now+600000),false)
   rememberGraphicsLoss(tab,now)
   assert.equal(takeGraphicsRetry(tab,now-1),false)
+})
+
+test('native desktop promotion is bounded and never overrides a cut or handheld fallback',()=>{
+  const desktop=deviceBudget(false)
+  assert.equal(pixelRatio(desktop,2,2,1440,900),1.65)
+  assert.equal(pixelRatio(desktop,2,2,1440,900,1,true),2)
+  assert.equal(pixelRatio(desktop,1,2,1440,900,1,true),1)
+  assert.equal(pixelRatio(desktop,2,2,1440,900,.82,true),1.65*.82)
+  assert.equal(pixelRatio(desktop,2,1,1440,900,1,true),1.13)
+  assert.equal(pixelRatio(desktop,3,2,2880,1800,1,true),1)
+  assert.equal(pixelRatio(deviceBudget(true),3,2,390,844,1,true),1.9)
 })
