@@ -1,6 +1,7 @@
 // One line per topic dictionary, sorted by file name.
 // Add new feature translations in src/en/<topic>.ts and export it here.
 export {default as account} from './account.ts'
+export {default as activities} from './activities.ts'
 export {default as addresses} from './addresses.ts'
 export {default as album} from './album.ts'
 export {default as controls} from './controls.ts'

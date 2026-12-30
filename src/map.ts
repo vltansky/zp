@@ -1,6 +1,7 @@
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
 import {shape} from './controlIcons.ts'
+import {activities,activityList,nearbyActivities,yardActivities,type Activity} from './activities.ts'
 import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
@@ -13,6 +14,8 @@ import type {Point,Place,City} from './types.ts'
 import {isRail,isDrive,distance,clamp,type World} from './geography.ts'
 import type {Player} from './motion.ts'
 const TAU=Math.PI*2
+// Amber and mint belong to places with a story, pale blue to stops and boats.
+const doingTone='#cdb6ff'
 const draw=(g:CanvasRenderingContext2D,p:Point[],closed=false)=>{
   g.moveTo(...p[0]);for(let j=1;j<p.length;j++)g.lineTo(...p[j]);if(closed)g.closePath()
 }
@@ -49,8 +52,11 @@ export class Atlas{
   private category?:readonly Place[]
   get destinations():readonly Place[]{return this.category??this.city.places}
   group(name:string){
-    this.category=name==='main'?undefined:name==='finds'?this.sights?.()??[]:destinations(this.pois??=atlasPois(this.player.world),name)
+    const {x,z,world}=this.player
+    this.category=name==='main'?undefined:name==='finds'?this.sights?.()??[]:name==='activities'?activityList(world,[x,z]):
+      destinations(this.pois??=atlasPois(world),name)
     this.exploring=name==='finds'
+    this.doing=name==='activities'
   }
   selection:Place
   private readonly stalls:Point[][]
@@ -65,6 +71,10 @@ export class Atlas{
   // Places with a story. Every map shows them all, been there or not.
   sights?:()=>readonly Sight[]
   private exploring=false
+  // Things to do: the category alone, what the last full map drew, and the minimap's pair.
+  private doing=false
+  private offered:readonly Activity[]=[]
+  private nearby?:{x:number;z:number;list:readonly Activity[]}
   private readonly badges=new Map<string,Path2D>()
   private marks?:MapPeople
   // `reach` is the finish radius of a route between places, in metres.
@@ -132,9 +142,9 @@ export class Atlas{
     this.refreshSize(false)
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
-    if(this.exploring){
+    if(this.exploring||this.doing){
       // All of them at once rather than the whole countryside.
-      const all=this.destinations.map(d=>d.p),edge=300
+      const all=(this.doing?activities():this.destinations).map(d=>d.p),edge=300
       if(all.length){
         l=Math.min(...all.map(p=>p[0]))-edge;r=Math.max(...all.map(p=>p[0]))+edge
         t=Math.min(...all.map(p=>p[1]))-edge;b=Math.max(...all.map(p=>p[1]))+edge
@@ -237,10 +247,11 @@ export class Atlas{
       for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
+      this.offered=this.offers(width,height)
       if(k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
-        const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),[x,z] as Point]
+        const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),...this.offered.map(p=>p.p),[x,z] as Point]
         if(this.goal)occupied.push(this.goal)
         for(const {x,z} of blocks)occupied.push([x,z])
         const overlays:[number,number,number,number][]=[]
@@ -248,7 +259,14 @@ export class Atlas{
           const {offsetLeft:l,offsetTop:t,offsetWidth:w,offsetHeight:h}=this.zoomTools
           overlays.push([l-4,t-4,l+w+4,t+h+4])
         }
-        drawPois(g,this.pois,width,height,[cx,cz],k,occupied,overlays)
+        // Room for the two lines under a titled mark, which is drawn later.
+        for(const {p:[u,v],titled} of this.offered)if(titled){
+          const l=(u-cx)*k+width/2,t=(v-cz)*k+height/2
+          overlays.push([l-55,t,l+55,t+42])
+        }
+        // A place with its own mark for things to do needs no second name beside it.
+        const titles=new Set(this.offered.filter(a=>a.titled).map(a=>a.current))
+        drawPois(g,this.pois.filter(p=>!titles.has(p.label)),width,height,[cx,cz],k,occupied,overlays)
         g.restore()
       }
       const drawPin=(p:Place,i:number,selected:boolean)=>{
@@ -257,14 +275,14 @@ export class Atlas{
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
       this.drawSights(g,cx,cz,k,width,height,false)
-      if(!this.exploring){
+      if(!this.exploring&&!this.doing){
         const active=this.destinations.findIndex(p=>this.selection.id===p.id)
         this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
         if(active>=0)drawPin(this.destinations[active],active,true)
       }
     }
     // The map of discoveries leaves out what other categories are for.
-    const own=!mini&&this.exploring
+    const own=!mini&&(this.exploring||this.doing)
     if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
@@ -342,22 +360,28 @@ export class Atlas{
   // they do not cover another icon or name, so zooming in brings the rest.
   private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean){
     // The whole city at once has room for the icons only.
-    const small=!mini&&!this.exploring&&k<.12,size=mini?9:small?8:11,taken:[number,number,number,number][]=[],near=[]
-    if(!mini&&!this.exploring)for(const {p} of this.destinations){
+    const small=!mini&&!this.exploring&&k<.12,size=mini?9:small?8:11,taken:[number,number,number,number][]=[]
+    const near:{s:Sight|Activity;x:number;y:number;on:boolean;tone:string;lines:string[]}[]=[]
+    if(!mini&&!this.exploring&&!this.doing)for(const {p} of this.destinations){
       const x=(p[0]-cx)*k,y=(p[1]-cz)*k
       taken.push([x-10,y-10,x+10,y+10])
     }
-    for(const s of this.sights?.()??[]){
+    const marks=[...this.doing&&!mini?[]:this.sights?.()??[],...mini?this.around(width/2/k):this.offered]
+    for(const s of marks){
       const x=(s.p[0]-cx)*k,y=(s.p[1]-cz)*k
       if(Math.abs(x)>width/2+size||Math.abs(y)>height/2+size)continue
-      near.push({s,x,y,on:!mini&&s.id===this.selection.id})
+      const on=!mini&&s.id===this.selection.id,sight='seen' in s
+      // One yard can hold a table, bars and swings. Zooming in tells them apart.
+      if(!sight&&!on&&taken.some(b=>x+size>b[0]&&x-size<b[2]&&y+size>b[1]&&y-size<b[3]))continue
+      near.push({s,x,y,on,tone:sight?s.seen?'#9df5cc':'#ffc24d':doingTone,
+        // Yard marks are many and alike, so among the other places the icon is enough.
+        lines:sight?[s.name]:mini||!on&&!this.doing&&s.id.startsWith('poi/yard/')?[]:s.titled?[s.current,s.name]:[s.name]})
       taken.push([x-size,y-size,x+size,y+size])
     }
     if(!near.length)return
     g.save();g.translate(cx,cz);g.scale(1/k,1/k)
     g.textAlign='center';g.lineJoin='round';g.lineCap='round';g.font='600 '+(mini?10:12)+'px system-ui'
-    for(const {s,x,y,on} of near.sort((a,b)=>+a.on-+b.on)){
-      const tone=s.seen?'#9df5cc':'#ffc24d'
+    for(const {s,x,y,on,tone,lines} of near.sort((a,b)=>+a.on-+b.on)){
       let badge=this.badges.get(s.icon)
       if(!badge)this.badges.set(s.icon,badge=new Path2D(shape(s.icon)))
       g.save();g.translate(x,y)
@@ -366,14 +390,35 @@ export class Atlas{
       const fit=size*1.15/24
       g.scale(fit,fit);g.translate(-12,-12);g.lineWidth=2.2;g.strokeStyle=on?'#152321':tone;g.stroke(badge)
       g.restore()
-      const half=g.measureText(s.name).width/2,top=y+size+(on?5:2),box:[number,number,number,number]=[x-half,top,x+half,top+13]
+      if(!lines.length)continue
+      const half=Math.max(...lines.map(line=>g.measureText(line).width))/2,top=y+size+(on?5:2)
+      const box:[number,number,number,number]=[x-half,top,x+half,top+13*lines.length]
       if(small&&!on||mini&&Math.hypot(Math.abs(x)+half,top+11)>width/2-3)continue
       if(!on&&taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue
       taken.push(box)
-      g.lineWidth=3;g.strokeStyle='#152321';g.strokeText(s.name,x,top+11)
-      g.fillStyle=tone;g.fillText(s.name,x,top+11)
+      g.lineWidth=3;g.strokeStyle='#152321';g.fillStyle=tone
+      for(const [i,line] of lines.entries()){g.strokeText(line,x,top+11+i*13);g.fillText(line,x,top+11+i*13)}
     }
     g.restore()
+  }
+  // Known places show from the middle zoom on, and what stands in every yard only close up.
+  private offers(width:number,height:number):readonly Activity[]{
+    const {zoom:k,cx,cz,doing}=this
+    if(this.exploring||!doing&&k<.2)return []
+    const list=[...activities()]
+    if(k>=(doing?.5:1.2)){
+      const w=width/2/k,h=height/2/k
+      list.push(...yardActivities(this.player.world,[cx-w,cz-h,cx+w,cz+h]))
+    }
+    // The selected one keeps its mark at any zoom, and comes first to keep its place.
+    const id=this.selection.id,on=list.find(a=>a.id===id)??this.destinations.find((a):a is Activity=>a.id===id&&this.doing)
+    return on?[on,...list.filter(a=>a.id!==id)]:list
+  }
+  // The minimap draws every frame, so look around again only after a few steps.
+  private around(reach:number){
+    const {x,z,world}=this.player
+    if(!this.nearby||Math.hypot(this.nearby.x-x,this.nearby.z-z)>8)this.nearby={x,z,list:nearbyActivities(world,[x,z],reach)}
+    return this.nearby.list
   }
   private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number){
     const rim=mini?width/2/k-9/k:Infinity
@@ -397,8 +442,8 @@ export class Atlas{
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
   caller(p:Point){return this.exploring?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
-  sight(p:Point){
-    return this.sights?.().filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
+  sight(p:Point):Place|undefined{
+    return [...this.doing?[]:this.sights?.()??[],...this.offered].filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   hit(p:Point){
     const [x,z]=fireworkPlace.target
