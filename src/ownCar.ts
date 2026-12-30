@@ -26,6 +26,8 @@ export async function ownBody(url:string,name:string,enamel:number){
     else{
       mesh.material.color.setHex(enamel)
       coat(mesh.material,'paint')
+      // The shop may repaint it, see pastimes/ownLook.ts.
+      mesh.userData.enamel=enamel
     }
     car.add(mesh)
   })

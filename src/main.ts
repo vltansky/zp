@@ -69,6 +69,7 @@ import {followCamera} from './followCamera.ts'
 import {swimView} from './swimView.ts'
 import {swimScene} from './swimScene.ts'
 import {stoneArm} from './stoneArm.ts'
+import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
@@ -640,6 +641,9 @@ async function start(){
   ui.orderTram=(x,z)=>trams.order(x,z)
   const portals=townPortals(ui,calm,()=>games.running)
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
+  const pastimes=new Pastimes(ui,{foot,still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
+    traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+  scene.add(pastimes.group)
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
   // captures freeze them and other QA runs start from zero.
@@ -647,7 +651,7 @@ async function start(){
     busy:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
     clock:now=>params.has('reference')?500:params.has('qa')?now*.001:Date.now()*.001%1e6,
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
-    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,troupes],
+    renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,pastimes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   let throwing:ReturnType<typeof stoneArm>|undefined
   const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
@@ -951,9 +955,11 @@ async function start(){
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
-    if((stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
+    if(!ui.paused)pastimes.frame(dt,now,cam)
+    const inHand=pastimes.inHand
+    if((inHand||stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
       throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
-      throwing.pose(stone,cam,now)
+      throwing.pose(inHand?.game??stone,cam,now,inHand?.thing)
     }
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
@@ -1007,11 +1013,11 @@ async function start(){
     bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
-    vessels.group.visible=smokes.group.visible=false
+    vessels.group.visible=smokes.group.visible=pastimes.group.visible=false
     // Map windows never sample the probes, and a pan would refresh them often.
     if(!wasHigh)glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
-    vessels.group.visible=smokes.group.visible=true
+    vessels.group.visible=smokes.group.visible=pastimes.group.visible=true
     session?.frame(dt,now,!obscured)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
     moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
@@ -1113,7 +1119,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{replay,birds,fluff,frost,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

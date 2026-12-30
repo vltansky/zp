@@ -158,8 +158,10 @@ export function tyreBox(g:T.BufferGeometry,matrix=new T.Matrix4(),box=new T.Box3
 export function fitWheel(pivot:T.Object3D,style:WheelStyle,box:T.Box3){
   pivot.updateWorldMatrix(true,true)
   const hub=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
-  const wheel=new T.Mesh(wheelGeometry(style,Math.round(size.y*500)/1000,Math.round(size.x*200)/200),fittingMaterial())
+  const radius=Math.round(size.y*500)/1000,width=Math.round(size.x*200)/200
+  const wheel=new T.Mesh(wheelGeometry(style,radius,width),fittingMaterial())
   wheel.name='Tyre and rim'
+  wheel.userData.tyre=[radius,width]
   wheel.castShadow=wheel.receiveShadow=true
   pivot.clear()
   const place=new T.Matrix4().makeRotationY(hub.x<0?Math.PI:0).setPosition(hub)

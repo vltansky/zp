@@ -138,6 +138,10 @@ export class Player extends Handling {
   // and the only ways down are the helicopter and a jump on the map.
   roof?:Deck
   seat?:CafeSeat|SwingSeat
+  // Seconds of a quicker step left from a coffee.
+  pep=0
+  // Hands on a bar. Whoever set it moves the feet; a step or a jump lets go.
+  grip?:{x:number;y:number;z:number;left:boolean}
   get swing(){return this.seat&&'rig' in this.seat?this.seat:undefined}
   get cafe(){return this.seat&&'table' in this.seat?this.seat:undefined}
   offeredSwing(){
@@ -281,7 +285,7 @@ export class Player extends Handling {
     this.roof=undefined
     releaseSeat(this)
     this.swing?.rig.reset()
-    this.seat=this.rise=undefined
+    this.seat=this.rise=this.grip=undefined
     this.resetHandling()
     this.passage=undefined;this.belowStreet=false
     this.drive=false;this.speed=this.vertical=this.side=this.steer=this.view=0
@@ -490,6 +494,12 @@ export class Player extends Handling {
     const driver=this.trip?.tram?.driver
     if(driver){driver.gas=f;driver.brake=brake}
     if(this.trip||this.seat)return
+    if(this.grip&&!this.drive){
+      const g=this.grip
+      if(press||f||s)g.left=true
+      this.x=g.x;this.y=g.y;this.z=g.z;this.speed=this.side=this.vertical=0
+      return
+    }
     if(this.vault&&!this.drive){this.climbOver(this.vault,dt);return}
     const w=this.world
     if(this.swim&&!this.drive){
@@ -576,7 +586,7 @@ export class Player extends Handling {
       const run=this.passage?.run(this.x,this.z)
       const pace=run?run.f.tread*(fast?stairPace.run:stairPace.walk):fast?4.6:1.86
       const wade=this.drift&&!this.passage&&!this.roof&&!this.inClub?1-.55*Math.min(1,this.drift(this.x,this.z)/.8):1
-      const factor=pace*wade/Math.max(1,Math.hypot(f,s))
+      const factor=pace*wade*(this.pep>0?1.12:1)/Math.max(1,Math.hypot(f,s))
       const grounded=this.inClub||this.y<=this.footing()+.002
       // Momentum carries through the air, so steering mid-jump is softer.
       const accel=1-Math.exp(-dt*(grounded||this.passage?13:jumpFeel.airControl))

@@ -284,6 +284,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     peers.clear()
     carousels.clear()
     ui.pebble?.clear()
+    ui.pastimes?.clear()
     bodies.clear()
     telemetry?.lag.reset()
     hosts.clear()
@@ -347,6 +348,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(offered?.from===event.name)offered=undefined
       carousels.leave(event.name)
       ui.pebble?.leave(event.name)
+      ui.pastimes?.leave(event.name)
       bodies.delete(event.name)
       hosts.delete(event.name)
       if(crowd.host===event.name)telemetry?.lag.leave()
@@ -376,6 +378,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       carousels.receive(event.name,pose,self,ui.player.swing)
       ui.pebble?.receive(event.name,event,ui.player)
+      ui.pastimes?.receive(event.name,event)
       actors.receive(event.name,pose)
       const renamed=bodies.get(event.name)?.nick!==pose.nick
       bodies.set(event.name,pose)
@@ -505,7 +508,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const state={...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
-          ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??carousels.fields()):{}),
+          ...(!seat&&!hull&&!p.drive&&chair<0?(p.swing?carousels.fields(p.swing):ui.pebble?.fields(performance.now())??ui.pastimes?.fields(performance.now())??carousels.fields()):{}),
           ...(chair>=0?{seat:chair,sip:(d?.sips??0)%1000,cheer:(d?.cheers??0)%1000}:{})}
         const key=JSON.stringify(state)
         // Resend a stationary pose occasionally in case the last sample was rate limited.

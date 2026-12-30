@@ -2,7 +2,7 @@ import type {Player} from './motion.ts'
 import {clamp,type World} from './geography.ts'
 import type {Pose} from './cityWire.ts'
 
-function openWater(w:World,x:number,z:number,y:number){
+export function openWater(w:World,x:number,z:number,y:number){
   return w.wet(x,z,y)&&!w.pierStep(x,z)&&w.riverside(x,z)
 }
 

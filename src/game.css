@@ -971,3 +971,10 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 
 #stoneScore{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 16px;overflow:hidden;white-space:nowrap;font-size:.87rem;font-variant-numeric:tabular-nums}
 #stoneScore i{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);transition:width .1s linear}
+
+/* Snow in the face. The middle stays clear, so nobody loses the road. */
+.snowFace{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;animation:snowFace 2.6s ease-in;
+  background:radial-gradient(circle at 16% 24%,#eef3f8 0 9%,#eef3f800 17%),radial-gradient(circle at 86% 15%,#e6edf4 0 7%,#e6edf400 15%),
+    radial-gradient(circle at 78% 82%,#eef3f8 0 12%,#eef3f800 21%),radial-gradient(circle at 27% 91%,#e6edf4 0 8%,#e6edf400 17%),
+    radial-gradient(circle at 50% 50%,#eef3f800 45%,#eef3f8b0 100%)}
+@keyframes snowFace{0%{opacity:.95}35%{opacity:.8}100%{opacity:0}}

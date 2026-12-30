@@ -6,6 +6,9 @@ import {courses,races,time} from './race.ts'
 import {Progress,before,starsOf} from './progress.ts'
 import {gameHud} from './hud.ts'
 import {style} from './style.ts'
+import {shelves,shopping,shopStyle} from './shop.ts'
+import {esc,money} from './text.ts'
+import {left} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import {album,found} from '../album.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
@@ -21,8 +24,6 @@ const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   shift:()=>import('./shiftRun.ts')
 }
 const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Три траси, три суперники. Фінішуйте на подіумі, щоб відкрити наступний заїзд.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
-const money=(n:number)=>String(n).replace(/\B(?=(\d{3})+$)/g,' ')+tr(' грн')
-const esc=(s:string)=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 const stars=(n:number)=>'<span class="stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
 
 function outline(level:number){
@@ -40,7 +41,7 @@ export function createDesk(stage:Stage){
   const racing=new Progress(races,()=>localStorage,'zp-racing')
   const series=(m:Mission)=>m.kind==='race'?racing:progress
   const sheet=document.createElement('style')
-  sheet.textContent=style
+  sheet.textContent=style+shopStyle
   document.head.append(sheet)
   const dlg=document.createElement('dialog')
   dlg.id='gameDesk';dlg.setAttribute('aria-labelledby','gameDeskTitle')
@@ -78,11 +79,14 @@ export function createDesk(stage:Stage){
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div><button class="cup"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
+        (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Фарба, колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
         '<ol>'+shown.map(m=>{
           const open=book.unlocked(m.id),n=book.stars(m.id),record=book.best(m.id)?.seconds
           return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'>'+(circuit?outline(m.level):'<span class="no">'+(tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+
             esc(open?m.place+(record?tr(' · Рекорд ')+time(record):''):tr('Спершу «')+tasks.find(o=>o.id===before(m.id))!.title.replace('«','„').replace('»','“')+tr('»'))+'</small></span>'+(open?stars(n):'')+'</button></li>'
         }).join('')+'</ol>'})
+    const stall=dlg.querySelector<HTMLButtonElement>('.shopOpen')
+    if(stall)stall.onclick=()=>shop()
     const lap=dlg.querySelector<HTMLButtonElement>('.lapStart')
     if(lap)lap.onclick=()=>void trialStart()
     const cab=dlg.querySelector<HTMLButtonElement>('.taxiStart')
@@ -94,6 +98,11 @@ export function createDesk(stage:Stage){
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(tasks.find(m=>m.id===b.dataset.id)!)
     }
+  }
+  function shop(ware?:string){
+    page({eyebrow:campaign.season,title:tr('Крамниця'),lead:tr('Заробіток із завдань можна витратити. На мрію про море це не впливає.'),back:()=>list(),foot:[[tr('До завдань'),()=>list()]],
+      body:shelves(),focus:ware?'[data-ware="'+ware+'"]:enabled':undefined})
+    shopping(dlg,shop)
   }
   // Ten things to find in the city with the photo mode, see album.ts.
   function finds(){

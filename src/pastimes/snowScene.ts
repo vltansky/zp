@@ -1,0 +1,71 @@
+import * as T from 'three'
+import type {Hit,Snowball} from './snowball.ts'
+
+// Balls in the air, the powder of a hit and the lumps left on walls share one
+// instanced mesh: a snowball fight is a single draw call.
+const lumps=48,grains=160,balls=24,melts=90
+type Lump={m:T.Matrix4;born:number}
+type Grain={x:number;y:number;z:number;vx:number;vy:number;vz:number;size:number;floor:number;left:number}
+export function snowScene(){
+  const shape=new T.IcosahedronGeometry(1,2),at=shape.getAttribute('position')
+  // Hand-pressed, not turned on a lathe.
+  for(let i=0;i<at.count;i++){
+    const x=at.getX(i),y=at.getY(i),z=at.getZ(i)
+    const k=1+.1*Math.sin(x*5.1+y*3.7)*Math.cos(z*4.3-y*2.9)
+    at.setXYZ(i,x*k,y*k,z*k)
+  }
+  shape.computeVertexNormals()
+  const mesh=new T.InstancedMesh(shape,new T.MeshStandardMaterial({color:0xdce4ec,roughness:.95}),lumps+grains+balls)
+  mesh.name='snowballs';mesh.count=0
+  const bounds=new T.Box3(),round=mesh.boundingSphere=new T.Sphere()
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const left:Lump[]=[],dust:Grain[]=[]
+  const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),n=new T.Vector3(),up=new T.Vector3(0,0,1),spin=new T.Quaternion()
+  let time=0
+  return {
+    mesh,
+    get busy(){return left.length+dust.length>0},
+    hit(h:Hit,floor:number){
+      const count=h.what==='water'?0:16
+      for(let i=0;i<count&&dust.length<grains;i++){
+        const a=Math.random()*Math.PI*2,b=.5+Math.random()*1.7
+        dust.push({x:h.x+h.nx*.06,y:h.y+h.ny*.05,z:h.z+h.nz*.06,
+          vx:Math.sin(a)*b+h.nx*1.3,vy:.4+Math.random()*1.7,vz:Math.cos(a)*b+h.nz*1.3,
+          size:.008+Math.random()*.017,floor,left:.5+Math.random()*.6})
+      }
+      if(h.what!=='wall'&&h.what!=='ground')return
+      n.set(h.nx,h.ny,h.nz)
+      q.setFromUnitVectors(up,n).multiply(spin.setFromAxisAngle(up,Math.random()*6.28))
+      const size=.075+Math.random()*.03
+      if(left.length>=lumps)left.shift()
+      left.push({m:new T.Matrix4().compose(p.set(h.x,h.y,h.z).addScaledVector(n,h.what==='wall'?.045:.008),q,
+        s.set(size*(1+.3*Math.random()),size,h.what==='wall'?.022:.03)),born:time})
+    },
+    frame(dt:number,flying:readonly Snowball[]){
+      time+=dt
+      while(left.length&&time-left[0].born>melts)left.shift()
+      let i=0
+      bounds.makeEmpty()
+      for(const l of left){mesh.setMatrixAt(i++,l.m);bounds.expandByPoint(p.setFromMatrixPosition(l.m))}
+      q.identity()
+      for(let k=dust.length;k--;){
+        const g=dust[k]
+        g.left-=dt;g.vy-=9.81*dt
+        g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt
+        if(g.left<=0||g.y<g.floor){dust[k]=dust.at(-1)!;dust.pop()}
+      }
+      for(const g of dust){
+        mesh.setMatrixAt(i++,m.compose(p.set(g.x,g.y,g.z),q,s.setScalar(g.size)));bounds.expandByPoint(p)
+      }
+      for(const b of flying)if(b.delay<=0&&i<lumps+grains+balls){
+        q.setFromEuler(new T.Euler(b.age*9,b.age*5,0))
+        mesh.setMatrixAt(i++,m.compose(p.set(b.x,b.y,b.z),q,s.setScalar(.043)));bounds.expandByPoint(p)
+      }
+      mesh.count=i
+      mesh.visible=i>0
+      if(!i)return
+      mesh.instanceMatrix.needsUpdate=true
+      bounds.getBoundingSphere(round).radius+=.2
+    }
+  }
+}

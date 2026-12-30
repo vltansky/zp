@@ -64,6 +64,16 @@ function jump(w:Person,vx:number,vz:number,off:number,wide:number,clear:Clear){
 }
 const fixed=(w:Person)=>w.reaction||w.ride||w.seated||w.edge.crossing||w.post?.stall
 
+// A snowball or a ball in the back: a short stagger with the push.
+export function bump(w:Person,u:number,v:number){
+  if(fixed(w))return
+  w.reaction={x:w.x,z:w.z,age:0,strength:.17,dx:u,dz:v,duration:.75,
+    turn:Math.atan2(u,v)-w.heading,blocked:false,startBlend:w.blend}
+  w.speed=w.pause=0
+  w.pivot=undefined
+  w.starting=false
+}
+
 // A car about to run somebody over. Those walking along the kerb have already
 // stepped aside on their own strip where it is wide enough, see passing.ts.
 export function leap(w:Person,p:Driver,car:Approach,clear:Clear){

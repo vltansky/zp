@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {rightArm,fingers} from './cafeHands.ts'
 import {aim} from './stride.ts'
-import type {StoneGame} from './skippingStone.ts'
+
+/** A thing held and thrown or swung: a skipping stone, a snowball, a beater. */
+export type Thrown={holding?:string|number;gesture:number;power:number;charge(now:number):number}
 
 const pos=(bone:T.Object3D)=>bone.getWorldPosition(new T.Vector3())
 const smooth=(t:number)=>T.MathUtils.smoothstep(t,0,1)
@@ -12,9 +14,11 @@ export function stoneArm(body:T.Group,arms:T.Group,parent:T.Group){
   const upper=bone('upperarm'),elbow=bone('lowerarm'),hand=bone('hand'),middle=bone('middle_01')
   const grip=fingers(body)
   const saved=[upper,elbow,hand,...grip.bones].map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
-  const arm=rightArm(arms),rock=new T.Mesh(new T.DodecahedronGeometry(.049),new T.MeshStandardMaterial({color:0x897969}))
-  rock.scale.set(1,.5,.84)
-  parent.add(arm,rock)
+  const arm=rightArm(arms),stone=new T.Mesh(new T.DodecahedronGeometry(.049),new T.MeshStandardMaterial({color:0x897969}))
+  const snow=new T.Mesh(new T.IcosahedronGeometry(.047,2),new T.MeshStandardMaterial({color:0xdce4ec,roughness:.95}))
+  let rock:T.Object3D=stone
+  stone.scale.set(1,.5,.84);snow.visible=false
+  parent.add(arm,stone,snow)
   let active=false
   return {
     restore(){
@@ -22,7 +26,9 @@ export function stoneArm(body:T.Group,arms:T.Group,parent:T.Group){
       for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
       arm.visible=rock.visible=active=false
     },
-    pose(game:StoneGame,cam:T.PerspectiveCamera,now:number){
+    pose(game:Thrown,cam:T.PerspectiveCamera,now:number,thing?:'snow'|T.Object3D){
+      const tool=typeof thing==='object'
+      rock=tool?thing:thing?snow:stone
       active=true
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
       const holding=game.holding!==undefined,t=holding?0:game.gesture
@@ -44,9 +50,11 @@ export function stoneArm(body:T.Group,arms:T.Group,parent:T.Group){
         aim(elbow,pos(hand).sub(pos(elbow)),dir(.4-1.1*sweep,.08-lower,-1))
       }
       aim(hand,pos(middle).sub(pos(hand)),ahead)
-      rock.visible=t<.12
+      rock.visible=tool||t<.12
       rock.position.copy(pos(hand)).addScaledVector(ahead,.105).add(dir(0,.01,0))
       rock.quaternion.copy(cam.quaternion)
+      // A handle leans back before the blow and lies flat at its end.
+      if(tool)rock.quaternion.multiply(new T.Quaternion().setFromEuler(thing.userData.tilt as T.Euler??new T.Euler(-.25+.3*(holding?power:0)-.7*sweep*(1-lower),0,.42+.5*sweep)))
       if(rock.visible)grip.close(cam.quaternion,rock.position,.04)
       else grip.rest(ahead,dir(-1,0,0))
     }

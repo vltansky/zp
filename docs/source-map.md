@@ -31,6 +31,7 @@
 | Козаки и «Посвята в козаки» | `src/khortytsia/cossacks.ts`, `src/cossackRite.ts`, `src/cossackCostume.ts` |
 | Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
+| Занятия пешком: снежки, мяч, двор, рыбалка, крамница | `src/pastimes/`, [pastimes.md](pastimes.md) |
 | Карта и обзор сверху | `src/map.ts`, `src/mapLayer.ts`, `src/overlook.ts` |
 | Другие игроки на картах | `src/mapPeople.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |

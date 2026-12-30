@@ -1,6 +1,7 @@
 import {playStyle} from './playClimb.ts'
 import {Swing} from './swing.ts'
 import {courtPaint} from './courtPaint.ts'
+import {footprint,sportCourt} from './courtFootprint.ts'
 import {playStructure} from './playStructures.ts'
 import {BoxGeometry, type BufferGeometry, CylinderGeometry, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {inArea} from './geography.ts'
@@ -53,31 +54,6 @@ export function detailFrame(batch:Batch,point:Point,angle:number,height:Elevatio
     batch.stamp(paintStrip,paintMaterial,(x(u,v)+x(u2,v2))/2,y0+(y+y2)/2,(z(u,v)+z(u2,v2))/2,length+.011,1,width,rotation,color)
   }
   return {block,rod,shadow,ground,stripe,batch,x,z,y0,angle}
-}
-
-function footprint(p:Point[],aspect:number,maxLength:number){
-  if(p.length<3)return
-  const polygon={type:'detail',p}
-  let angle=0,longest=0
-  for(let i=0;i<p.length;i++){
-    const [x,z]=p[i],[x2,z2]=p[(i+1)%p.length],length=Math.hypot(x2-x,z2-z)
-    if(length>longest){longest=length;angle=Math.atan2(z2-z,x2-x)}
-  }
-  const c=Math.cos(angle),s=Math.sin(angle)
-  const u=p.map(([x,z])=>x*c+z*s),v=p.map(([x,z])=>z*c-x*s)
-  const uMin=Math.min(...u),uMax=Math.max(...u),vMin=Math.min(...v),vMax=Math.max(...v)
-  const w=uMax-uMin,h=vMax-vMin
-  const initial=Math.min(w,h*aspect,maxLength)*.88
-  for(const scale of [1,.82,.64,.46,.30]){
-    const length=initial*scale,width=length/aspect
-    for(const [a,b] of [[.5,.5],[.3,.5],[.7,.5],[.5,.3],[.5,.7]]){
-      const cx=uMin+w*a,cz=vMin+h*b
-      const point=(u:number,v:number):Point=>[(cx+u)*c-(cz+v)*s,(cx+u)*s+(cz+v)*c]
-      if([-1,0,1].every(i=>[-1,0,1].every(j=>inArea(...point(i*length/2,j*width/2),polygon)))){
-        return {point:point(0,0),angle,length,width}
-      }
-    }
-  }
 }
 
 function playSet(frame:ReturnType<typeof detailFrame>,lod:number,vary:number){
@@ -246,10 +222,7 @@ export function drawPlay(batch:Batch,record:MapDetail,height:Elevation,lod:numbe
     if(plot&&plot.length>=3.1)tableTennis(detailFrame(batch,plot.point,plot.angle,height),lod)
     return
   }
-  if(sport!=='soccer'&&sport!=='football'&&sport!=='basketball'&&sport!=='tennis'&&sport!=='volleyball')return
-  const aspect=sport==='tennis'?2.17:sport==='volleyball'?2:1.66
-  const max=sport==='basketball'?28:sport==='volleyball'?18:sport==='tennis'?24:105
-  const plot=record.court??footprint(record.p,aspect,max)
-  if(!plot||plot.length<7)return
-  court(detailFrame(batch,plot.point,plot.angle,height),sport,plot.length,plot.width,lod)
+  const plot=sportCourt(record)
+  if(!plot)return
+  court(detailFrame(batch,plot.point,plot.angle,height),plot.sport,plot.length,plot.width,lod)
 }
