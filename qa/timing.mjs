@@ -1,7 +1,7 @@
 // Preload in the measured process. SQLite's OS lock spans worktrees and
 // disappears even on SIGKILL. The owner file is diagnostic only.
 import {DatabaseSync} from 'node:sqlite'
-import {tmpdir} from 'node:os'
+import {availableParallelism,loadavg,tmpdir} from 'node:os'
 import {join,basename} from 'node:path'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -24,5 +24,7 @@ for(;;){
 }
 const owner='PID '+process.pid+' '+basename(process.argv[1]??'node')
 writeFileSync(path+'.owner',owner)
+const cores=availableParallelism(),load=loadavg()[0]
+if(load>cores*0.6)console.error(`qa/timing: warning: host busy (1m load ${load.toFixed(1)} / ${cores} cores); FPS/timing may be noisy`)
 console.error('qa/timing: acquired by '+owner)
 process.on('exit',()=>db.close())

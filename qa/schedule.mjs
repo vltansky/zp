@@ -1,7 +1,7 @@
 // Keep the same queue across old and new worktrees regardless of Go installation.
 // The daemon is opt-in for isolated benchmarks with a separate TMPDIR.
 import {DatabaseSync} from 'node:sqlite'
-import {availableParallelism,constants,tmpdir,totalmem} from 'node:os'
+import {availableParallelism,constants,setPriority,tmpdir,totalmem} from 'node:os'
 import {createHash} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,renameSync} from 'node:fs'
 import {join,basename,resolve} from 'node:path'
@@ -262,9 +262,11 @@ export async function browserTurns(label,rows,visit){
   }
 }
 
-async function command(args){
+async function command(args,nice=false){
   const group=process.platform!=='win32'
   const child=spawn(process.execPath,args,{stdio:'inherit',detached:group})
+  // Background CPU/build jobs yield to interactive apps and Chrome frames under load.
+  if(nice&&child.pid)try{setPriority(child.pid,10)}catch{}
   const signals=['SIGINT','SIGTERM','SIGHUP']
   let timer
   function stop(signal){
@@ -298,12 +300,13 @@ async function main(){
   const label=basename(args[0]==='--import'?args[2]:args[0])
   const tree=!dry&&dist.has(kind)?await acquire('tree',label):undefined
   const release=!dry&&kind!=='tree'?await acquire(kind,label):undefined
+  const background=cpu.has(kind)&&!single.has(kind)||kind==='quick'
   try{
     if(kind==='build'&&args[0]==='build.mjs'){
-      const code=await command(['node_modules/vite/bin/vite.js','build'])
+      const code=await command(['node_modules/vite/bin/vite.js','build'],background)
       if(code)return code
     }
-    return await command(args)
+    return await command(args,background)
   }finally{release?.();tree?.()}
 }
 if(import.meta.main){

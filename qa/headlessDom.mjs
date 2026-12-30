@@ -1,6 +1,6 @@
 // Minimal headless DOM/canvas stub and worker_threads runner for geometry-only
 // QA audits that inspect World/District/Player directly in Node without Chrome.
-import {availableParallelism} from 'node:os'
+import {availableParallelism,loadavg} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {Worker} from 'node:worker_threads'
 import {gunzipSync} from 'node:zlib'
@@ -70,7 +70,15 @@ export async function createHeadlessScene(cityInput){
   return {city:world.city,world,scene,district,player}
 }
 
-export const defaultWorkers=(max=8)=>Math.min(max,Math.max(4,availableParallelism()-2))
+// Keep headless worker pools bounded so parallel agents and Chrome frames
+// stay responsive; scale down automatically when host 1m load is already high.
+export const defaultWorkers=(max=4)=>{
+  const env=Number(process.env.ZP_HEADLESS_WORKERS)
+  if(Number.isSafeInteger(env)&&env>=1)return Math.min(max,env)
+  const cores=availableParallelism(),busy=loadavg()[0]>=cores*0.75
+  const cap=busy?2:Math.min(max,Math.max(2,Math.floor(cores/3)))
+  return Math.min(max,cap)
+}
 
 export function runWorkers(scriptUrl,tasks){
   const file=typeof scriptUrl==='string'&&!scriptUrl.startsWith('file:')?scriptUrl:fileURLToPath(scriptUrl)

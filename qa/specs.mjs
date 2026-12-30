@@ -1,5 +1,5 @@
 import {appendFileSync,globSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
-import {availableParallelism,tmpdir} from 'node:os'
+import {availableParallelism,loadavg,tmpdir} from 'node:os'
 import {join,relative} from 'node:path'
 import {run} from 'node:test'
 import {spec} from 'node:test/reporters'
@@ -43,8 +43,11 @@ async function execute(selected,verbose,first,finished,seed){
   if(seed!==undefined)for(const list of [queues,...queues.map(q=>q.files)])shuffle(list,seed)
   const pooled=queues.flatMap(q=>q.files)
   // Packed city fixtures are memory-heavy even with one suite per host.
-  const cap=Number(process.env.ZP_TEST_JOBS)||4
-  const jobs=Math.min(cap,availableParallelism())
+  // Scale down when host 1m load is already high so parallel agents don't thrash.
+  const cores=availableParallelism()
+  const defaultCap=loadavg()[0]>=cores*0.75?2:4
+  const cap=Number(process.env.ZP_TEST_JOBS)||defaultCap
+  const jobs=Math.min(cap,cores)
   const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]
   // Node invalidates compiled modules when source or runtime changes. Workers still get fresh state.
   process.env.NODE_COMPILE_CACHE??='node_modules/.cache/node-tests'
