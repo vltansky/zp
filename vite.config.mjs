@@ -16,6 +16,7 @@ import { build as esbuild } from 'esbuild'
 import {indexedPayload} from './indexedPayload.mjs'
 import {storePayload} from './payloadCache.mjs'
 import {assetCache} from './assetCache.mjs'
+import {retainRelease} from './retainRelease.mjs'
 import {shaderComments} from './shaderComments.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -138,7 +139,7 @@ export default {
   build: { target: browserTarget, reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [workerTextures, shaderComments] },
-  plugins: [wixAccount(), changelog, assetCache, shaderComments, streetTextures, {
+  plugins: [wixAccount(), changelog, assetCache, retainRelease, shaderComments, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',
