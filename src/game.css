@@ -280,8 +280,7 @@ a{color:var(--accent)}
 .touchUi :is(#hint,kbd){display:none}
 /* The first few times a phone names its round buttons. */
 .touchUi.naming #pad button{position:relative}
-.touchUi.naming #pad button:not(#Nitro)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
-.touchUi.naming:not(.clubAction,.passenger) #mode{font-size:.92rem;gap:6px}
+.touchUi.naming #pad button:not(#Nitro,#myCar)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
 .touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 58px);max-width:none;opacity:0}
 .touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 114px)}
@@ -308,7 +307,7 @@ a{color:var(--accent)}
 .touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
 .touchUi #viewSeat[aria-pressed=true]{color:var(--accent);background:oklch(.34 .045 81)}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
-.touchUi:not(.clubAction,.passenger) #mode{font-size:0;gap:0}
+.touchUi #mode{font-size:.92rem;gap:6px}
 .touchUi #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--edge) + 132px);max-width:94vw}
 .touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge,var(--pad));left:46%;transform:translateX(-50%);display:block;padding:6px 0;background:none;border:none;box-shadow:none;font:700 22px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
 .touchUi #speed>:is(svg,#nitro,small,#gear){display:none}
@@ -324,7 +323,10 @@ a{color:var(--accent)}
 #pad #Nitro{width:calc(var(--pedal) + 14px);height:calc(var(--pedal) + 14px);margin-bottom:12px;flex-direction:column;gap:1px;background:oklch(.24 .05 205/.68);border:2px solid oklch(.87 .12 185/.85);color:white;font-size:.78rem;font-weight:650;text-shadow:0 1px 3px #000}
 #pad #Nitro svg{color:oklch(.91 .12 180);width:28px;height:28px}
 #pad #Nitro:is(.on,:active){background:oklch(.44 .09 192/.92);box-shadow:0 0 14px #50ebd480;border-color:white}
-#pad #Space:active{background:oklch(.26 .045 81/.88)}
+#pad :is(#Space,#myCar):active{background:oklch(.26 .045 81/.88)}
+/* The way back to the wheel carries its word: nobody should have to guess it. */
+#pad #myCar{flex-direction:column;gap:0;color:white;font:650 clamp(11px,2.9vw,13px)/1 system-ui;text-shadow:0 1px 3px #000}
+#pad #myCar.near{border:2px solid var(--accent);color:var(--accent)}
 .touchUi :is(#menuBtn,#radar){background:var(--glass)}
 /* Keep the camera and exit row clear of both thumbs even while the
    first-drive labels are visible. Do not move the buttons as labels fade. */
@@ -765,7 +767,6 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 .sailing #toast{bottom:calc(var(--pad) + 118px)}
 .touchUi #craftHud{bottom:auto;top:calc(var(--top) + 94px);padding:5px 12px;background:var(--glass)}
 .touchUi #craftHud #craftKeys{display:none}
-.touchUi.sailing #mode{font-size:.92rem;gap:6px}
 @media(max-width:560px){#craftHud #craftKeys{display:none}}
 
 /* Phone on its side. The corners belong to the thumbs, the top edge to the

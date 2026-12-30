@@ -390,8 +390,12 @@ export class Player extends Handling {
       // projected axis runs through the middle lane, clear of both dividers.
       if(start==='opening'&&edge?.r.oneway&&(edge.r.lanes??Math.round(edge.r.w/3.4))%2)candidates.unshift(q)
       const p=candidates.find(([x,z])=>this.free(x,z,true,a))
-      if(!p)return false
-      this.x=p[0];this.z=p[1];this.yaw=a;this.drive=true
+      // A path between fences has no room for a car. The nearest lane does.
+      const lane=p?undefined:recoveryLane(this)
+      if(lane){this.x=lane.x;this.z=lane.z;this.yaw=lane.yaw;this.y=lane.y}
+      else if(p){this.x=p[0];this.z=p[1];this.yaw=a}
+      else return false
+      this.drive=true
     }
     this.y=this.world.ground(this.x,this.z,this.y,this.drive);this.pitch=-.035
     return true

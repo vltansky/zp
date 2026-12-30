@@ -102,6 +102,8 @@ const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById
 const finalStop=tr('Кінець маршруту · E — назад до посадки')
 // Seconds of throttle against an obstacle before the way out is named.
 const pinnedHint=2.5
+// Metres per second at which a phone offers the way out: a walking pace.
+const stepOut=1.5
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 // «Маршрутка 93», or the bare word where the line has no number.
@@ -308,7 +310,7 @@ export class Controls{
     <div id="hint"></div>
     <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="${tr('Вибір транспорту')}" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> ${tr('або')} <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> ${tr('Вибрати')} <kbd>Esc</kbd> ${tr('Закрити')}</p></div>
-    <div id="pad" class="touch">${button('KeyQ','rear',tr('Вид назад'))}${button('cigarette','cigarette',tr('Закурити'))}${button('Space','jump',tr('Стрибок'))}${pedals()}</div>
+    <div id="pad" class="touch">${button('KeyQ','rear',tr('Вид назад'))}${button('cigarette','cigarette',tr('Затяжка'))}<button id="myCar" aria-label="${tr('Сісти в авто')}">${icon('car')}<span>${tr('Авто')}</span></button>${button('Space','jump',tr('Стрибок'))}${pedals()}</div>
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
@@ -336,7 +338,7 @@ export class Controls{
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
-    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button></div>
+    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button>':''}</div>
     <h4>${tr('Авто')}</h4>
     <label>${tr('Модель')}<select id="model"></select></label>
     <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
@@ -1243,12 +1245,15 @@ export class Controls{
       else if(this.smoke.use()&&this.smoke.stage==='light')this.toast(this.touch?tr('Закурюємо'):tr('Закурюємо · O — затяжка, тримайте O — викинути'))
       this.last=0
     }
+    // A phone lights up from the menu. The round button comes with the cigarette.
+    if(this.touch)el('lightUp').onclick=()=>{resume(false);el('cigarette').click()}
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
     el('alternate').onclick=()=>{
       if(!this.paused&&!this.photo.active&&this.near==='sit')this.deed?.alternate?.use()
     }
     const changeMode=(fromGarage=false)=>{
-      if(this.rides?.leave()||!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use())return
+      // The player's own car, whatever else stands beside them.
+      if(this.rides?.leave()||!fromGarage&&(!this.paused&&this.rides?.offered&&this.rides.offered!=='car'&&this.rides.board()||this.vessels?.use()))return
       if(player.swim){
         if(player.ashore()){
           if(atlas.timed)atlas.goal=undefined
@@ -1257,7 +1262,7 @@ export class Controls{
         this.mode()
         return
       }
-      if(player.visitClub()){
+      if(!fromGarage&&player.visitClub()){
         this.release();this.mode()
         if(player.inClub){telemetry?.used('club');this.toast(tr('Ігротека · спогад'))}
         return
@@ -1290,11 +1295,12 @@ export class Controls{
       model.selectedIndex=carIndex(player)
       if(player.waiting&&!this.shownWaiting){
         this.shownWaiting=true
-        this.toast(tr('Авто чекає тут. ')+(this.touch?tr('Підійдіть до нього, щоб сісти'):tr('F або Enter біля нього — сісти, здалеку F викликає авто')),4200)
+        this.toast(tr('Авто чекає тут. ')+(this.touch?tr('Кнопка «Авто» поверне вас за кермо'):tr('F або Enter біля нього — сісти, здалеку F викликає авто')),4200)
       }
       this.mode()
     }
     el('mode').onclick=()=>changeMode()
+    el('myCar').onclick=()=>{if(!this.paused){telemetry?.used('shortcut','my-car');changeMode(true)}}
     this.mode()
     for(const [name,view] of homeViews){
       const b=document.createElement('button')
@@ -1480,7 +1486,7 @@ export class Controls{
     zone.onpointermove=e=>{if(this.thumb.move(e.pointerId,e.clientX,e.clientY,this.stickRadius||this.readStickRadius()))this.stick()}
     zone.onpointerup=zone.onpointercancel=zone.onlostpointercapture=e=>{if(this.thumb.up(e.pointerId))this.stick()}
     for(const b of el('pad').querySelectorAll('button')){
-      if(b.id==='cigarette')continue
+      if(b.id==='cigarette'||b.id==='myCar')continue
       b.onpointerdown=e=>{
         b.setPointerCapture(e.pointerId);this.press(e.pointerId,b.id)
       }
@@ -1633,15 +1639,18 @@ export class Controls{
     // Buses have no nitro.
     el('Nitro').hidden=!drive||photo||!!this.player.bulk
     el('nitro').style.visibility=this.player.bulk||tram?'hidden':''
-    el('cigarette').hidden=drive||photo||this.swimming||!!craft||!!this.player.trip||!!this.player.seat
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
     document.body.classList.toggle('passenger',!!this.player.trip&&!tram||!!ride)
   }
   private touchExit(){
-    if(!this.touch)return
     const p=this.player
-    el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&!p.swim&&(!p.drive||Math.abs(p.speed)>.15)
+    if(this.touch)el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&!p.swim&&(!p.drive||Math.abs(p.speed)>stepOut)
+    // The way back to the car stays in one place for the whole walk.
+    const walking=!p.drive&&!p.trip&&!p.ride&&!p.craft?.active&&!p.swim&&!this.photo.active
+    el('myCar').hidden=!walking||!!p.inClub||!!p.passage||!!p.room||!!p.roof||!!p.seat||!!this.operator
+    el('myCar').classList.toggle('near',!!p.byCar)
+    el('cigarette').hidden=!walking||!!p.seat||!this.smoke?.lit
   }
   // Fill the speedometer bar and the ring of the touch button.
   nitroGauge(){
@@ -1878,6 +1887,8 @@ export class Controls{
     const alternate=this.near==='sit'?deed?.alternate:undefined
     el('alternate').hidden=!alternate
     if(alternate)this.shown.html('alternate',alternate.label+(this.padUsed?' <kbd>X / □</kbd>':' <kbd>Y</kbd>'))
+    // The round button already sits the player in their own car.
+    if(this.touch&&this.near==='car'&&!free&&!lift&&!rail)ride.hidden=true
     // Behind the arrival questions nobody reads it yet.
     if(!this.paused)this.hints(hintMode(p),now,!document.body.classList.contains('compactHud'),
       p.drive&&!p.ride?drivingPrompt(p.speed,now,this.recoverHintUntil):undefined)

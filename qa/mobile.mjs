@@ -120,8 +120,10 @@ try{
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)
         assert.ok(!await gasVisible(),'walking hides the throttle label')
-        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','cigarette','Space'],'walking shows the stick, cigarette and jump controls')
+        assert.deepEqual((await layout(page)).mine.map(m=>m.s),['base','myCar','Space'],'walking shows the stick, the way back to the car and jump')
         await page.screenshot({path:`${dir}/${name}.jpg`,type:'jpeg',quality:82})
+        await page.tap('#myCar')
+        await page.waitForFunction(()=>sim.player.drive)
       }
       if(part('move')){
         await home(page)

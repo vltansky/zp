@@ -136,3 +136,12 @@ test('a game keeps its own minibus when the player has none',()=>{
   takenBus()(p,traffic,.1)
   assert.equal(traffic.worn,own)
 })
+test('with no room beside the walker the car takes the nearest lane',()=>{
+  const p=street(),edge={a:[70,-60],b:[70,60],len:120,r:{w:7,k:'residential'}}
+  p.world.near=()=>({edges:[edge]}) as never
+  p.drive=false;p.x=40;p.z=0
+  const free=p.free.bind(p)
+  p.free=((x:number,z:number,...rest:[])=>x>60&&free(x,z,...rest)) as typeof p.free
+  assert.ok(p.toggle('garage'))
+  assert.ok(p.drive&&Math.abs(p.x-70)<3.5,'x '+p.x)
+})
