@@ -56,14 +56,14 @@ await withBrowser(async browser=>{
     assert.equal(await page.evaluate(()=>window.tracks[0].paused),true)
   }
   const station=await page.evaluate(()=>window.tracks[1].src)
-  assert.match(station,/hitfm/)
-  // Holding R advances only once, from Hit FM to KISS FM.
+  assert.match(station,/HitFM_Best/)
+  // Holding R advances only once, from the greatest hits to the Ukrainian ones.
   await page.keyboard.down('r')
   await page.keyboard.down('r')
   await page.keyboard.up('r')
   assert.equal(await page.evaluate(()=>window.tracks[1].paused&&window.tracks.length===3),true)
   await page.waitForFunction(()=>window.tracks[2]?.currentTime>0)
-  assert.match(await page.evaluate(()=>window.tracks[2].src),/kissfm/)
+  assert.match(await page.evaluate(()=>window.tracks[2].src),/HitFM_Ukr/)
   // Disabling music stops the stream without changing the engine, city or master sound.
   await toggle(music)
   assert.equal(await page.evaluate(()=>window.tracks[2].paused),true)

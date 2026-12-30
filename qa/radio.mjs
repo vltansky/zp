@@ -51,11 +51,11 @@ await withBrowser(async browser=>{
     throw error
   })
   const mean=async(ms=2500)=>page.evaluate(async ms=>{let s=0,n=0;const end=performance.now()+ms;while(performance.now()<end){s+=level()**2;n++;await new Promise(r=>setTimeout(r,60))}return Math.sqrt(s/n)},ms)
-  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',10],['Станції гри',4]])
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',11],['Станції гри',4]])
   assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
   await page.locator('#playCity').click()
   await until(()=>window.meter&&level()>.004)
-  assert.match(streams[0],/hitfm/)
+  assert.match(streams[0],/HitFM_Best/)
   assert.equal(await page.evaluate(()=>contexts.length),1)
   await until(()=>toasts.some(t=>t.includes('«Шовковиця»')))
   await page.waitForTimeout(2500)
@@ -91,7 +91,7 @@ await withBrowser(async browser=>{
   await page.locator('#station').selectOption('shovkovytsia')
   const walked=[]
   for(let i=0;i<4;i++){await page.evaluate(()=>set.next());walked.push(await page.locator('#station').inputValue())}
-  assert.deepEqual(walked,['zmina','naberezhna','proizd','live-0'])
+  assert.deepEqual(walked,['zmina','naberezhna','proizd','live-10'])
   // Every stream answers 404 here, so after three tries the car falls back to
   // its own music.
   await until(()=>toasts.some(t=>t.startsWith('Прямий ефір недоступний')))
@@ -123,7 +123,7 @@ await withBrowser(async browser=>{
   // QA pages ignore the saved choice and stay silent.
   const again=await mount(browser,source,{...options,query:'qa',init:()=>{localStorage.setItem('zp-radio-station','zmina');localStorage.setItem('zp-radio-off','0')}})
   await again.page.locator('#playCity').click()
-  assert.equal(await again.page.locator('#station').inputValue(),'live-0')
+  assert.equal(await again.page.locator('#station').inputValue(),'live-10')
   await again.page.waitForTimeout(800)
   assert.equal(await again.page.evaluate(()=>contexts.length),0)
   const cycle=()=>again.page.evaluate(()=>{
@@ -131,8 +131,8 @@ await withBrowser(async browser=>{
     return document.querySelector('#radioStatus').textContent==='Увімкнути радіо'?'off':document.querySelector('#station').value
   })
   const order=[]
-  for(let i=0;i<16;i++)order.push(await cycle())
-  assert.deepEqual(order,[...Array.from({length:10},(_,i)=>'live-'+i),'shovkovytsia','zmina','naberezhna','proizd','off','live-0'])
+  for(let i=0;i<17;i++)order.push(await cycle())
+  assert.deepEqual(order,['live-10',...Array.from({length:10},(_,i)=>'live-'+i),'shovkovytsia','zmina','naberezhna','proizd','off','live-10'])
   assert.equal(await again.page.evaluate(()=>localStorage.getItem('zp-radio-station')),'zmina','a QA page keeps nothing')
   assert.deepEqual(again.errors,[])
 })

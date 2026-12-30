@@ -79,6 +79,7 @@ export default {
   'Одеса':'Odesa',
   'Бровари':'Brovary',
   // radio.ts
+  'Хіт FM · Найбільші хіти':'Hit FM · Greatest hits',
   'Хіт FM · Українські хіти':'Hit FM · Ukrainian hits',
   'KISS FM · Українська музика':'KISS FM · Ukrainian music',
   'Radio ROKS · Український рок':'Radio ROKS · Ukrainian rock',

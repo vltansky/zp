@@ -5,18 +5,20 @@ import {telemetry} from './telemetry.ts'
 import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
 // Live broadcasts on the internet. The game's own stations are in radioOwn.ts.
-// The saved choice is the index ('live-2'), so add new stations at the end.
+// The first one is the default. Players' saved choices hold the id, so a new
+// station takes the next free number wherever it stands, and none is reused.
 const stations=[
-  [tr('Хіт FM · Українські хіти'),'https://online.hitfm.ua/HitFM_Ukr'],
-  [tr('KISS FM · Українська музика'),'https://online.kissfm.ua/KissFM_Ukr'],
-  ['Radio ROKS','https://online.radioroks.ua/RadioROKS'],
-  [tr('Radio ROKS · Український рок'),'https://online.radioroks.ua/RadioROKS_Ukr'],
-  [tr('Наше Радіо · Українські пісні'),'https://online.nasheradio.ua/NasheRadio_Ukr'],
-  [tr('Люкс FM · Українські хіти'),'https://lux.radio.tvstitch.com/ukrayinski-hiti-sd'],
-  [tr('Radio Relax · Українська музика'),'https://online.radiorelax.ua/RadioRelax_Ukr'],
-  [tr('Radio Jazz · Український джаз'),'https://online.radiojazz.ua/RadioJazz_Ukr'],
-  [tr('Радіо Інді.UA'),'https://online.radioplayer.ua/RadioIndieUA'],
-  [tr('Гуляй Радіо'),'https://online.radioplayer.ua/GuliayRadio']
+  ['live-10',tr('Хіт FM · Найбільші хіти'),'https://online.hitfm.ua/HitFM_Best'],
+  ['live-0',tr('Хіт FM · Українські хіти'),'https://online.hitfm.ua/HitFM_Ukr'],
+  ['live-1',tr('KISS FM · Українська музика'),'https://online.kissfm.ua/KissFM_Ukr'],
+  ['live-2','Radio ROKS','https://online.radioroks.ua/RadioROKS'],
+  ['live-3',tr('Radio ROKS · Український рок'),'https://online.radioroks.ua/RadioROKS_Ukr'],
+  ['live-4',tr('Наше Радіо · Українські пісні'),'https://online.nasheradio.ua/NasheRadio_Ukr'],
+  ['live-5',tr('Люкс FM · Українські хіти'),'https://lux.radio.tvstitch.com/ukrayinski-hiti-sd'],
+  ['live-6',tr('Radio Relax · Українська музика'),'https://online.radiorelax.ua/RadioRelax_Ukr'],
+  ['live-7',tr('Radio Jazz · Український джаз'),'https://online.radiojazz.ua/RadioJazz_Ukr'],
+  ['live-8',tr('Радіо Інді.UA'),'https://online.radioplayer.ua/RadioIndieUA'],
+  ['live-9',tr('Гуляй Радіо'),'https://online.radioplayer.ua/GuliayRadio']
 ] as const
 // Every silent stream costs up to 12 s, so a dead network reaches the game's
 // own station after a few tries, not after the whole list.
@@ -133,7 +135,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const music=document.querySelector<HTMLInputElement>('#musicSound')!
   const toggle=document.querySelector<HTMLButtonElement>('#music')!
   const status=document.getElementById('radioStatus')!
-  for(const [label,list] of [[tr('Прямий ефір'),stations.map(([name],i)=>[name,'live-'+i])],[tr('Станції гри'),ownStations.map(s=>[s.name,s.id])]] as const){
+  for(const [label,list] of [[tr('Прямий ефір'),stations.map(([id,name])=>[name,id])],[tr('Станції гри'),ownStations.map(s=>[s.name,s.id])]] as const){
     const group=document.createElement('optgroup')
     group.label=label
     for(const [name,id] of list)group.append(new Option(name,id))
@@ -160,7 +162,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   let enabled=!automated
   // The last station and a radio turned off by the player outlive the page.
   // Only the player's own choice is kept, never a blocked autoplay or a spare
-  // station. The first visit starts with the first station (Хіт FM).
+  // station. The first visit starts with the first station.
   select.selectedIndex=0
   if(!automated)try{
     const kept=[...select.options].findIndex(o=>o.value===localStorage.getItem('zp-radio-station'))
@@ -200,15 +202,16 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
     if(!navigator.onLine){fallBack();return}
     own.stop()
+    const at=stations.findIndex(s=>s[0]===id)
     tuned=id;now.textContent=title(id)
-    const audio=stream=new Audio(stations[Number(id.slice(5))][1])
+    const audio=stream=new Audio(stations[at][2])
     audio.muted=sound.muted||!volume
     audio.volume=volume
     const failed=()=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
       if(attempt+1<liveTries){
-        tune(attempt+1,false,'live-'+(Number(id.slice(5))+1)%stations.length)
+        tune(attempt+1,false,stations[(at+1)%stations.length][0])
       }else fallBack()
     }
     audio.onerror=audio.onended=failed
