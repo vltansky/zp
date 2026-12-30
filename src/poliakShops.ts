@@ -27,7 +27,7 @@ export function passageShops(f:Face,unit:number,y:number,grade:Elevation,lod:Lod
     if(!i){
       f.box(m,band,unit*1.817,.703,.357,.304,0x573f31)
       f.panel(m,band+.07,unit*1.806,.58,.36,0xb79860)
-      f.text('БИЖУТЕРИЯ',m-1.248,band+.133,.411,.381,0x14504e)
+      f.text('БІЖУТЕРІЯ',m-1.248,band+.133,.411,.381,0x14504e)
       f.box(m+1.201,band+.018,2.362,.747,.408,.114,0x24433d)
       f.text('БЛЕСК',m+1.201,band+.096,.59,.428,0xd6e6cc)
     }else{
@@ -50,7 +50,7 @@ export function passageShops(f:Face,unit:number,y:number,grade:Elevation,lod:Lod
     if(i)continue
     f.panel(m,sill+1.081,.464,.324,.19,rail)
     f.text('10 19',m,sill+1.179,.128,.202,light)
-    for(const [j,row] of ['БИЖУТЕРИЯ','ШАРФЫ','СУМКИ','КОШЕЛЬКИ'].entries())
+    for(const [j,row] of ['БІЖУТЕРІЯ','ШАРФИ','СУМКИ','ГАМАНЦІ'].entries())
       f.text(row,glazing,sill+1.866-.276*j,.162,.17,0xf1c55e)
     const x=start+unit*1.892
     strip(f,x,lintel+.995,x-.046,band-.432,.188,.027,rail)
