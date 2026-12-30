@@ -1,3 +1,4 @@
+import {writeScan} from './scanPixels.ts'
 import * as T from 'three'
 import ScanWorker from './scanWorker.ts?worker&inline'
 import type {ScanJob,ScanLayers} from './scanWorker.ts'
@@ -26,7 +27,7 @@ function sampling<X extends T.DataArrayTexture|T.CompressedArrayTexture>(map:X,r
 
 // Decode away from the main thread. Safari before 16.4 has no 2D context in a
 // worker, and a file opened from disk may refuse one: both reject here.
-async function decodeInWorker(paths:string[],size:number,compact:boolean):Promise<ScanLayers>{
+async function decodeInWorker(paths:string[],size:number,channels:2|4,compact:boolean):Promise<ScanLayers>{
   if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')throw Error('No worker canvas')
   const scans=await Promise.all(paths.map(async path=>{
     const response=await patientFetch(()=>fetch(path,typeof AbortSignal!=='undefined'&&'timeout' in AbortSignal?{signal:AbortSignal.timeout(15000)}:undefined))
@@ -45,13 +46,13 @@ async function decodeInWorker(paths:string[],size:number,compact:boolean):Promis
         if('error' in data)reject(Error(data.error))
         else resolve(data)
       }
-      worker.postMessage({scans,size,compact} satisfies ScanJob)
+      worker.postMessage({scans,size,channels,compact} satisfies ScanJob)
     })
   }finally{worker.terminate()}
 }
 
-async function decodeHere(paths:string[],size:number):Promise<ScanLayers>{
-  const stride=size*size*4,pixels=new Uint8Array(stride*paths.length)
+async function decodeHere(paths:string[],size:number,channels:2|4):Promise<ScanLayers>{
+  const pixels=new Uint8Array(size*size*channels*paths.length)
   await Promise.all(paths.map(async(src,i)=>{
     const image=await patientImage(src)
     const canvas=document.createElement('canvas')
@@ -59,7 +60,7 @@ async function decodeHere(paths:string[],size:number):Promise<ScanLayers>{
     const ctx=canvas.getContext('2d')!
     ctx.translate(0,size);ctx.scale(1,-1)
     ctx.drawImage(image,0,0,size,size)
-    pixels.set(ctx.getImageData(0,0,size,size).data,i*stride)
+    writeScan(pixels,i,ctx.getImageData(0,0,size,size).data,channels)
     canvas.width=canvas.height=0
   }))
   return {compressed:false,levels:[pixels]}
@@ -71,9 +72,10 @@ async function decodeHere(paths:string[],size:number):Promise<ScanLayers>{
 function stack(paths:string[],size:number,color:boolean){
   const layers={value:sampling(new T.DataArrayTexture(null,size,size,paths.length),()=>{}) as T.DataArrayTexture|T.CompressedArrayTexture,
     ready:Promise.resolve()}
-  layers.ready=decodeInWorker(paths,size,color&&!device.mobile).catch(error=>{
+  const channels=color?4:2
+  layers.ready=decodeInWorker(paths,size,channels,color&&!device.mobile).catch(error=>{
     console.warn('Decoding scans on the main thread',error)
-    return decodeHere(paths,size)
+    return decodeHere(paths,size,channels)
   }).then(({compressed,levels})=>{
     if(compressed){
       const mipmaps=levels.map((data,i)=>({data,width:size>>i,height:size>>i}))
@@ -81,6 +83,7 @@ function stack(paths:string[],size:number,color:boolean){
       layers.value=sampling(map,()=>{map.mipmaps=[]})
     }else{
       const map=new T.DataArrayTexture(levels[0],size,size,paths.length)
+      if(!color)map.format=T.RGFormat
       map.generateMipmaps=true
       layers.value=sampling(map,()=>{map.image.data=null})
     }
@@ -90,6 +93,6 @@ function stack(paths:string[],size:number,color:boolean){
   return layers
 }
 // Six 1024 layers take 34 MB with mipmaps, or 8 MB as BC7 on a desktop.
-// Relief loses more to compression and is a sixth of the size, so it stays raw.
+// Relief loses more to compression and is a twelfth of the raw size, so it stays raw.
 export const localColor=stack([tar,cracks,earth,leaves,sand,cliff],device.groundTexture,true)
 export const localNormal=stack([grain,mortar,ripples,fracture],Math.min(device.groundTexture,512),false)
