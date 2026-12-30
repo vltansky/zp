@@ -18,7 +18,7 @@ test('exact overlap, transitive imports, and global files trigger re-verify',()=
   assert.equal(needsReverify(['src/photo.ts'],['src/photo.ts'],synthetic),true)
   assert.equal(needsReverify(['src/photo.ts'],['src/enStart.ts'],synthetic),true)
   assert.equal(needsReverify(['src/photo.ts'],['src/main.ts'],synthetic),true)
-  for(const global of ['data/city.json','package.json','vite.config.mjs','build.mjs','tsconfig.json']){
+  for(const global of ['data/city.json','package.json','pnpm-lock.yaml','vite.config.mjs','build.mjs','tsconfig.json']){
     assert.equal(needsReverify(['src/photo.ts'],[global],synthetic),true,global)
   }
 })

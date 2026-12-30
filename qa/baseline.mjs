@@ -7,6 +7,7 @@
 // The base checkout is kept in .qa-baseline and moved to the base
 // commit on each run, so only the first run pays for the checkout and build.
 import {signature} from './failure.mjs'
+import {acquire} from './schedule.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createWriteStream,existsSync} from 'node:fs'
@@ -42,7 +43,22 @@ const manifest=JSON.parse(await readFile(join(root,'qa/scripts.json'),'utf8'))
 const entry=manifest.scripts[name]
 if(!entry){console.error(`Usage: node qa/baseline.mjs [--base ref] [--serial] <script> [-- args]\nUnknown script "${name??''}"; see pnpm qa for the list.`);process.exit(2)}
 
-const sha=git(['rev-parse','--verify',ref+'^{commit}'])
+// Non-timing baselines only need exclusive browser access and this tree's dist/,
+// leaving cpu/build/test slots open for other worktrees.
+let treeLock,slotLock
+try{
+  treeLock=await acquire('tree','baseline.mjs')
+  slotLock=await acquire(entry.timing?'exclusive':'guard','baseline:'+name)
+}catch(e){
+  treeLock?.()
+  if(e?.exitCode!==75)throw e
+  console.error(e.message)
+  process.exit(75)
+}
+
+let sha,runs
+try{
+sha=git(['rev-parse','--verify',ref+'^{commit}'])
 if(!existsSync(tree)){
   git(['worktree','add','--detach',tree,sha])
   // Same dependencies as here; a lockfile change between the two is reported below.
@@ -84,9 +100,10 @@ function run(label,cwd){
 
 // Timing scripts share one GPU, so they run one after the other.
 console.log(`${name}: ${ref} (${sha.slice(0,9)}) vs working copy`)
-const runs=serial||entry.timing
+runs=serial||entry.timing
   ?[await run('base',tree),await run('head',root)]
   :await Promise.all([run('base',tree),run('head',root)])
+}finally{slotLock?.();treeLock?.()}
 for(const r of runs)console.log(`${r.label.padEnd(5)} exit ${r.code}  ${String(r.seconds).padStart(4)}s  ${relative(root,r.log)}`)
 
 async function files(dir){

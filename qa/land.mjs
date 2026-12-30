@@ -25,7 +25,7 @@ function lines(text){
   return text?text.split('\n').filter(Boolean):[]
 }
 
-const globalFile=f=>f.startsWith('data/')||f==='package.json'||f==='vite.config.mjs'||f==='build.mjs'||f==='tsconfig.json'
+const globalFile=f=>f.startsWith('data/')||f==='package.json'||f==='pnpm-lock.yaml'||f==='vite.config.mjs'||f==='build.mjs'||f==='tsconfig.json'
 
 function reach(starts,adj){
   const seen=new Set(starts)
@@ -100,6 +100,11 @@ async function main(){
           console.error('land: resolve conflicts, then run `git rebase --continue && pnpm land` (or `git rebase --abort`).')
         }
         return rebased.status??1
+      }
+      if(theirs.includes('pnpm-lock.yaml')){
+        console.log('land: upstream updated pnpm-lock.yaml; syncing dependencies with pnpm install --frozen-lockfile...')
+        const synced=spawnSync('pnpm',['install','--frozen-lockfile'],{stdio:'inherit'})
+        if(synced.status!==0)return synced.status??1
       }
       const graph=!noVerify?await scanImports().catch(()=>null):null
       const verify=!noVerify&&needsReverify(ours,theirs,graph)
