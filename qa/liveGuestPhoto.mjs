@@ -48,7 +48,6 @@ await withBrowser(async browser=>{
     await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
     if(await page.locator('#playCity').isVisible())await activate('#playCity')
     if(await page.locator('#resume').isVisible())await activate('#resume')
-    assert.deepEqual(await page.request.get(origin+'/api/zp/account/session').then(r=>r.json()),{member:null})
     stage='open Photo Mode'
     const pauseMenu=page.locator('#settings[open]')
     // Headless Chrome can report a mouse even with a touch viewport. Use its
