@@ -41,6 +41,26 @@ function downloadPhoto(blob:Blob,name:string){
 const address=new URL(gameUrl)
 const postcardAddress=address.hostname.replace(/^www\./,'')+address.pathname
 
+function drawPostcardBackground(ink:CanvasRenderingContext2D,source:ImageBitmap){
+  const {width,height}=ink.canvas
+  ink.fillStyle='#1e211d'
+  ink.fillRect(0,0,width,height)
+  // Upscale a tiny copy for a soft backdrop, including on browsers without Canvas filters.
+  const wash=document.createElement('canvas')
+  wash.width=18;wash.height=32
+  const soft=wash.getContext('2d')
+  if(!soft)return
+  const aspect=wash.width/wash.height
+  const cropWidth=Math.min(source.width,source.height*aspect)
+  const cropHeight=Math.min(source.height,source.width/aspect)
+  soft.imageSmoothingQuality='high'
+  soft.drawImage(source,(source.width-cropWidth)/2,(source.height-cropHeight)/2,cropWidth,cropHeight,
+    0,0,wash.width,wash.height)
+  ink.drawImage(wash,0,0,width,height)
+  ink.fillStyle='rgba(10,15,12,.38)'
+  ink.fillRect(0,0,width,height)
+}
+
 async function postcard(photo:Photograph){
   const source=await createImageBitmap(photo.blob)
   const canvas=document.createElement('canvas')
@@ -50,8 +70,7 @@ async function postcard(photo:Photograph){
     if(!ink)throw new Error('Story canvas is unavailable')
     const scale=Math.min(936/source.width,1380/source.height)
     const w=source.width*scale,h=source.height*scale,x=(1080-w)/2,y=(1920-h-74)/2
-    ink.fillStyle='#1e211d'
-    ink.fillRect(0,0,1080,1920)
+    drawPostcardBackground(ink,source)
     ink.fillStyle='#eee6ce'
     ink.fillRect(x-12,y-12,w+24,h+108)
     ink.drawImage(source,x,y,w,h)
