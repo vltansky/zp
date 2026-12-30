@@ -16,7 +16,7 @@ test('every Chrome script is listed in qa/scripts.json for pnpm qa', () => {
 
 test('qa/scripts.json names only existing files with known fields', () => {
   for (const name of listed) assert.ok(existsSync(new URL(name + '.mjs', dir)), name + '.mjs is missing')
-  const fields = new Set(['args', 'timing', 'smoke', 'manual', 'known', 'long'])
+  const fields = new Set(['args', 'timing', 'smoke', 'manual', 'known', 'long', 'turns'])
   for (const [name, entry] of Object.entries(manifest.scripts)) {
     for (const key of Object.keys(entry as object)) assert.ok(fields.has(key), `${name}: unknown field ${key}`)
     if('known' in (entry as object)){

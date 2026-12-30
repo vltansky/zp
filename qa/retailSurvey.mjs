@@ -1,3 +1,4 @@
+import {browserTurns} from './schedule.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {withBrowser,openGame,settle} from './harness.mjs'
@@ -8,11 +9,11 @@ const [out='dist/displays',game,...layouts]=process.argv.slice(2)
 const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
 const rows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell]))
 assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
-await withBrowser(async browser=>{
+const report=[]
+await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
   await mkdir(out,{recursive:true})
   const {page,errors}=await openGame(browser,{file:game,viewport:{width:800,height:480},frames:3,console:true})
-  const report=[]
-  for(const t of rows){
+  for(const t of batch){
     const id=interiors[t.cell]+'-'+(t.node??t.id)
     await page.evaluate(t=>{
       const {city,world,player,jump,stats}=sim
@@ -78,5 +79,10 @@ await withBrowser(async browser=>{
     console.log(id,t.name)
   }
   assert.deepEqual(errors,[])
-  await writeFile(out+'/report.json',JSON.stringify(report,null,2))
+})).catch(error=>{
+  if(error.exitCode!==75)throw error
+  console.error(error.message)
+  process.exit(75)
 })
+assert.equal(report.length,rows.length)
+await writeFile(out+'/report.json',JSON.stringify(report,null,2))

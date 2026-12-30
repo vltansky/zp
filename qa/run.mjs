@@ -82,19 +82,24 @@ function run(name){
   const args=(extra??entry.args??[]).map(a=>a.replace('{out}',out).replace('{game}','dist/Zaporizhzhia.html'))
   const log=join(logs,name+'.log')
   const started=Date.now()
-  return new Promise(resolveRun=>{
+  return new Promise((resolveRun,reject)=>{
     const stream=createWriteStream(log)
     // The runner builds once up front; scripts then test exactly that file.
     const preload=entry.timing?['--import',join(root,'qa/timing.mjs')]:[]
-    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env:{...process.env,ZP_NO_REBUILD:'1'},stdio:['ignore','pipe','pipe']})
+    const child=spawn(process.execPath,[...preload,join('qa',name+'.mjs'),...args],{cwd:root,env:{...process.env,ZP_NO_REBUILD:'1',ZP_QA_TURNS:entry.turns?name:''},stdio:['ignore','pipe','pipe']})
     child.stdout.pipe(stream,{end:false})
     child.stderr.pipe(stream,{end:false})
     // Surface contention while the child is waiting, before its log is complete.
+    if(entry.turns)child.stderr.pipe(process.stderr,{end:false})
     if(entry.timing)child.stderr.on('data',chunk=>{
       for(const line of String(chunk).split('\n'))if(line.startsWith('qa/timing: waiting'))console.error(line)
     })
     child.on('close',async code=>{
       await new Promise(r=>stream.end(r))
+      if(entry.turns&&code===75){
+        reject(Object.assign(Error('QA busy, '+name+' could not acquire a browser turn.'),{exitCode:75}))
+        return
+      }
       const seconds=Math.round((Date.now()-started)/1000)
       const status=classify(entry,code,entry.known&&code!==0?await readFile(log,'utf8'):'')
       console.log(`${status.padEnd(6)} ${name.padEnd(22)} ${String(seconds).padStart(4)}s  ${log.replace(root+'/','')}${status==='fixed'?'  (passes now: drop "known" from qa/scripts.json)':''}`)
@@ -116,10 +121,15 @@ async function pool(names,size){
       const name=queue.shift()
       // Return capacity between scenarios so short probes in other worktrees
       // can run without waiting for this entire release plan.
+      const entry=scripts.get(name)
+      // A turn-based survey reacquires after closing Chrome. An outer
+      // scenario slot here would make it queue behind itself.
       let release
-      try{release=await acquire(scripts.get(name).timing?'measured':'scenario',name)}
-      catch(error){queue.length=0;throw error}
-      try{results.push(await run(name))}finally{release()}
+      try{
+        if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
+        results.push(await run(name))
+      }catch(error){queue.length=0;throw error}
+      finally{release?.()}
     }
   }))
   // Drain any active sibling before releasing dist on an admission timeout.

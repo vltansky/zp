@@ -89,6 +89,26 @@ export async function acquire(kind,label){
   return release
 }
 
+// The runner keeps the worktree locked across turns. Standalone scripts
+// and baseline comparisons keep their caller's original browser ownership.
+export async function browserTurns(label,rows,visit){
+  if(process.env.ZP_QA_TURNS!==label)return visit(rows)
+  let index=0
+  function* batch(){
+    while(index<rows.length){
+      yield rows[index++]
+      // Ten storefronts take about 26 s. Keep a warm page when nobody
+      // needs Chrome, including through the last partial batch.
+      if(index<rows.length&&index%10===0&&transaction(jobs=>jobs.some(j=>!j.running&&chrome.has(j.kind))))return
+    }
+  }
+  while(index<rows.length){
+    const release=await acquire('scenario',label)
+    // visit awaits browser.close() before another renderer may enter.
+    try{await visit(batch())}finally{release()}
+  }
+}
+
 async function command(args){
   // The worker group includes Vite, esbuild and test children. Keep the slot
   // until the worker exits, forwarding cancellation even outside a terminal.

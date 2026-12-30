@@ -57,3 +57,41 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
   tree.p.kill()
   assert.equal(await delayed.done,0)
 })
+
+test('surveys finish a batch, close before yielding and resume in order only under contention',{timeout:20000},t=>{
+  // Private queue, real admission. An exclusive waiter needs every browser
+  // slot even when this host supports two simultaneous scenarios.
+  const dir=mkdtempSync(join(tmpdir(),'zp-turns-'))
+  t.after(()=>rmSync(dir,{force:true,recursive:true}))
+  const code=`
+    import {acquire,browserTurns} from './qa/schedule.mjs'
+    import assert from 'node:assert/strict'
+    const rows=Array.from({length:23},(_,i)=>i+1)
+    const events=[],seen=[]
+    await browserTurns('retailSurvey',rows,async batch=>{
+      events.push('open')
+      for(const row of batch){
+        seen.push(row)
+        if(row===1)void acquire('exclusive','short').then(release=>{
+          events.push('short')
+          release()
+        })
+      }
+      events.push('close '+seen.length)
+    })
+    assert.deepEqual(seen,rows)
+    assert.deepEqual(events,['open','close 10','short','open','close 23'])
+    await assert.rejects(browserTurns('retailSurvey',rows,async()=>{throw Error('capture failed')}),/capture failed/)
+    process.env.ZP_WAIT='0'
+    const release=await acquire('exclusive','baseline')
+    await assert.rejects(browserTurns('retailSurvey',rows,async()=>{}),{exitCode:75})
+    delete process.env.ZP_QA_TURNS
+    await browserTurns('retailSurvey',rows,async batch=>assert.deepEqual([...batch],rows))
+    release()
+  `
+  const result=spawnSync(process.execPath,['--input-type=module','-e',code],{
+    env:{...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_WAIT:'5',ZP_QA_TURNS:'retailSurvey'},
+    timeout:12000,encoding:'utf8',
+  })
+  assert.equal(result.status,0,result.stderr)
+})
