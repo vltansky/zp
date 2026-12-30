@@ -27,4 +27,6 @@ export async function photos<T>(mode:IDBTransactionMode,run:(store:IDBObjectStor
 
 export const savePhoto=(photo:Photograph)=>photos('readwrite',store=>store.add(photo))
 
+export const countPhotos=()=>photos('readonly',store=>store.count())
+
 export const listPhotos=()=>photos('readonly',store=>store.getAll() as IDBRequest<Photograph[]>)

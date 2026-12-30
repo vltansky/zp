@@ -1,4 +1,5 @@
 import {listPhotos,photos,type Photograph} from './photoStore.ts'
+import {copiesImages,copyImage,downloadPhoto,photoName,sharesFile} from './photoDelivery.ts'
 import {icon} from './controlIcons.ts'
 import {platform} from './fullscreen.ts'
 import {viewPath} from './photoView.ts'
@@ -8,13 +9,6 @@ import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
 import {gameUrl} from './gameUrl.ts'
 import {recordReel,reelType} from './photoReel.ts'
-
-function downloadPhoto(blob:Blob,name:string){
-  const link=document.createElement('a')
-  const url=URL.createObjectURL(blob)
-  link.href=url;link.download=name;link.click()
-  window.setTimeout(()=>URL.revokeObjectURL(url),30000)
-}
 
 const address=new URL(gameUrl)
 const postcardAddress=address.hostname.replace(/^www\./,'')+address.pathname
@@ -116,7 +110,7 @@ export class PhotoGallery{
           </nav>
         </div>
         <figcaption><span></span>
-          <button data-original>${download}${tr('Зберегти PNG')}</button>
+          <button data-original>${download}${tr('Завантажити PNG')}</button>
           <button data-download hidden>${download}<span></span></button>
         </figcaption>
       </figure>
@@ -151,7 +145,7 @@ export class PhotoGallery{
     this.get<HTMLButtonElement>('[data-next]').onclick=()=>{this.index++;this.show()}
     this.get<HTMLButtonElement>('[data-original]').onclick=()=>{
       const photo=this.list[this.index]
-      downloadPhoto(photo.blob,'Zaporizhzhia-'+photo.date+'.png')
+      downloadPhoto(photo.blob,photoName(photo.date))
     }
     this.get<HTMLButtonElement>('[data-post]').onclick=()=>{
       this.exporting?.abort()
@@ -273,17 +267,16 @@ export class PhotoGallery{
     if(!file)return
     const touch=document.body.classList.contains('touchUi')
     const video=file.type==='video/mp4'
-    const canShare=typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})
+    const canShare=sharesFile(file)
     const help=this.get('[data-telegram-help]')
     help.hidden=true
     this.status('')
-    if((touch||video||!navigator.clipboard?.write||typeof ClipboardItem==='undefined')&&canShare){this.share();return}
+    if((touch||video||!copiesImages())&&canShare){this.share();return}
 
     let message=''
-    if(!video&&navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){
+    if(!video&&copiesImages()){
       try{
-        // Start the write in the click handler even when conversion takes longer (Safari).
-        await navigator.clipboard.write([new ClipboardItem({'image/png':clipboardPng(file)})])
+        await copyImage(clipboardPng(file))
         message=touch?tr('Фото скопійовано. Вставте його в чат Telegram.'):
           tr('Фото скопійовано. Відкрийте чат у Telegram і натисніть {keys}.')
             .replace('{keys}',platform(navigator,false)==='mac'?'⌘V':'Ctrl+V')
@@ -301,7 +294,7 @@ export class PhotoGallery{
 
   private share(){
     const file=this.media??this.original
-    if(!file||!navigator.share||!navigator.canShare?.({files:[file]}))return
+    if(!file||!sharesFile(file))return
     void navigator.share({files:[file]}).catch(error=>{
       if(error.name!=='AbortError')this.status(tr('Завантажте файл і додайте його до допису.'))
     })
@@ -336,7 +329,7 @@ export class PhotoGallery{
     this.exporting=undefined
     this.media=undefined
     const photo=this.list[this.index]
-    this.original=photo?new File([photo.blob],'Zaporizhzhia-'+photo.date+'.png',{type:'image/png'}):undefined
+    this.original=photo?new File([photo.blob],photoName(photo.date),{type:'image/png'}):undefined
     this.published=''
     this.busy=false
     for(const selector of ['figure','footer','output','[data-delete]'])this.get(selector).hidden=!photo
@@ -368,7 +361,7 @@ export class PhotoGallery{
     const file=media??this.original
     this.get('[data-telegram]').title=file?.type.startsWith('image/')&&!document.body.classList.contains('touchUi')
       ?tr('Копіювати фото для Telegram'):'Telegram'
-    this.get('[data-share]').hidden=!file||!navigator.share||!navigator.canShare?.({files:[file]})
+    this.get('[data-share]').hidden=!file||!sharesFile(file)
     const input=this.get<HTMLInputElement>('[data-link-box] input')
     input.value=this.link()
     this.get('[data-link-box]').hidden=!file||!media&&!hostedAccounts&&input.hidden

@@ -18,6 +18,7 @@ export class Photo {
   private pending=false
   private album?:typeof import('./album.ts')
   private gallery?:InstanceType<typeof import('./photoGallery.ts').PhotoGallery>
+  private card?:InstanceType<typeof import('./photoCard.ts').PhotoCard>
   private since=0
   private aimed=''
   private camera:PerspectiveCamera
@@ -93,7 +94,11 @@ export class Photo {
         const {PhotoGallery}=await import('./photoGallery.ts')
         if(this.active){
           this.ui.release()
-          this.gallery??=new PhotoGallery()
+          this.card?.hide()
+          if(!this.gallery){
+            this.gallery=new PhotoGallery()
+            field('photoGallery').addEventListener('close',()=>void this.countShots())
+          }
           await this.gallery.open()
         }
       }catch(error){telemetry?.fault('photo',error);ui.toast(tr('Не вдалося відкрити фотоальбом'))}
@@ -157,7 +162,7 @@ export class Photo {
     ui.release()
     if(document.pointerLockElement)document.exitPointerLock()
     if(saved){
-      this.gallery?.close()
+      this.gallery?.close();this.card?.hide()
       sky.hour=saved.hour;sky.weather=saved.weather;sky.set()
       camera.fov=saved.fov;camera.updateProjectionMatrix()
       this.saved=undefined
@@ -200,6 +205,7 @@ export class Photo {
     }
     if(this.active){
       this.since=0;this.aimed=''
+      void this.countShots()
       if(this.album)this.count()
       else import('./album.ts').then(m=>{this.album=m;this.count()},()=>{/* Offline before the first visit: the camera works without the album. */})
     }
@@ -208,6 +214,11 @@ export class Photo {
     field('photoPanel').hidden=!this.active
     document.body.classList.toggle('photograph',this.active)
     ui.mode()
+  }
+  private async countShots(){
+    let shots=0
+    try{shots=await (await import('./photoStore.ts')).countPhotos()}catch{/* Blocked storage: the button works without a number. */}
+    field('openPhotoGallery').textContent=tr('Мої фото')+(shots?' · '+shots:'')
   }
   private count(){
     const {album,found}=this.album!
@@ -276,10 +287,15 @@ export class Photo {
     canvas.toBlob(async blob=>{
       try{
         if(!blob)throw new Error('Photo capture returned no pixels')
-        const {savePhoto}=await import('./photoStore.ts')
+        const [{savePhoto},{PhotoCard}]=await Promise.all([import('./photoStore.ts'),import('./photoCard.ts')])
         await savePhoto({id,date,time,weather,winter,blob,view})
         telemetry?.used('photo','saved')
-        this.ui.toast(tr('Фото збережено в альбомі'))
+        void this.countShots()
+        // Photo mode may have closed while the picture was being saved.
+        if(this.active){
+          this.card??=new PhotoCard(this.ui.touch,()=>field('openPhotoGallery').click())
+          this.card.show(blob,date)
+        }else this.ui.toast(tr('Фото збережено в альбомі'))
       }catch(error){
         telemetry?.fault('photo',error)
         this.ui.toast(tr('Не вдалося зберегти кадр'))
