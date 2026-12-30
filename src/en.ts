@@ -434,6 +434,7 @@ export default {
   'Від зупинки до Правди, 6':'From the bus stop to 6 Pravdy Street',
   'Фото':'Photo',
   'зменшено':'resized',
+  'обрізано й зменшено':'cropped and resized',
   'Немає місця для старту':'No room to start here',
   'Гравець уже вийшов із міста.':'This player has already left the city.',
   'Не вдалося надіслати точку. Спробуйте ще раз.':'Could not send the point. Try again.',

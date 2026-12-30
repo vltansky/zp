@@ -60,7 +60,7 @@ const esc=(s:string)=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 // The licences ask for the author, the licence and a word about changes.
 const link=(name:string,url:string)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(name)+'</a>'
 const picture=(s:Photo,title:string)=>'<figure><img src="'+esc(s.src)+'" width="'+s.size[0]+'" height="'+s.size[1]+'" alt="'+esc(title)+'"><figcaption>'+
-  tr('Фото')+' '+s.year+': '+esc(s.author)+' · '+(s.terms?link(s.licence,s.terms):esc(s.licence))+' · '+link('Wikimedia Commons',s.page)+', '+tr('зменшено')+'</figcaption></figure>'
+  tr('Фото')+' '+s.year+': '+esc(s.author)+' · '+(s.terms?link(s.licence,s.terms):esc(s.licence))+' · '+link('Wikimedia Commons',s.page)+', '+(s.cut?tr('обрізано й зменшено'):tr('зменшено'))+'</figcaption></figure>'
 
 // Places tell their story to whoever comes by. Nothing here sets a task, pays or
 // blocks the way: a player who ignores the card never has to touch it.
