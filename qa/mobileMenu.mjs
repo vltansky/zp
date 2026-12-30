@@ -155,8 +155,9 @@ await withBrowser(async browser=>{
       await dialog.waitFor();await still()
       if(to==='gameDesk'){
         // The time trial has initial focus. Campaign missions follow the quick games in a scrollable list.
-        assert.ok(await dialog.locator('.lapStart').evaluate(e=>e.matches(':focus')),name+' time trial')
-        await dialog.locator('.lapStart').tap({trial:true})
+        const lap=dialog.getByRole('button',{name:/^Коло на час/})
+        assert.ok(await lap.evaluate(e=>e.matches(':focus')),name+' time trial')
+        await lap.tap({trial:true})
         await dialog.locator('.next').scrollIntoViewIfNeeded()
         await dialog.locator('.next').tap({trial:true})
       }
