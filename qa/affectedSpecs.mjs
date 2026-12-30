@@ -1,6 +1,27 @@
-import {execFileSync} from 'node:child_process'
-import {existsSync,globSync,readFileSync} from 'node:fs'
-import {basename} from 'node:path'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {existsSync,globSync,mkdirSync,readFileSync,renameSync} from 'node:fs'
+import {basename,join,resolve} from 'node:path'
+
+const graphRoot=resolve(import.meta.dirname,'..')
+const graphSrc=join(graphRoot,'qa/graph/main.go')
+const graphCache=join(graphRoot,'node_modules/.cache')
+let graphBinCache
+function ensureGraphBinary(){
+  if(process.env.ZP_GRAPH_ESBUILD==='1'||!existsSync(graphSrc))return null
+  if(graphBinCache!==undefined)return graphBinCache
+  const hash=createHash('sha256').update(readFileSync(graphSrc)).digest('hex').slice(0,16)
+  const bin=join(graphCache,`zp-graph-${hash}${process.platform==='win32'?'.exe':''}`)
+  if(existsSync(bin))return graphBinCache=bin
+  mkdirSync(graphCache,{recursive:true})
+  const tmp=bin+'.'+process.pid+'.tmp'
+  const built=spawnSync('go',['build','-o',tmp,graphSrc],{stdio:'ignore'})
+  if(built.status===0&&existsSync(tmp)){
+    try{renameSync(tmp,bin)}catch{}
+    if(existsSync(bin))return graphBinCache=bin
+  }
+  return graphBinCache=null
+}
 
 export function changedFiles(base){
   const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trimEnd()
@@ -11,6 +32,13 @@ export function changedFiles(base){
 }
 
 async function imports(specs){
+  const bin=ensureGraphBinary()
+  if(bin){
+    try{
+      const raw=execFileSync(bin,['qa/gapAudit.bench.ts','qa/coverageRuntime.ts'],{cwd:graphRoot,encoding:'utf8',maxBuffer:1<<26})
+      return JSON.parse(raw)
+    }catch{}
+  }
   const {build}=await import('esbuild')
   // Include modules reached only from embedded source snippets. No bundles
   // are executed or written. The worker entry is also scanned on its own.

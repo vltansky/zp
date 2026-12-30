@@ -115,24 +115,30 @@ function run(name,wsEndpoint){
   })
 }
 
-async function pool(names,size,sharedEndpoint){
+async function pool(names,size,useServer){
   const results=[]
   const queue=[...names]
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
-    while(queue.length){
-      const name=queue.shift()
-      // Return capacity between scenarios so short probes in other worktrees
-      // can run without waiting for this entire release plan.
-      const entry=scripts.get(name)
-      // A turn-based survey reacquires after closing Chrome. An outer
-      // scenario slot here would make it queue behind itself.
-      let release
-      try{
-        if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
-        results.push(await run(name,entry.turns?undefined:await sharedEndpoint?.()))
-      }catch(error){queue.length=0;throw error}
-      finally{release?.()}
-    }
+    // Launch lazily after this worker owns a scenario slot so queued worktrees
+    // never spawn idle browsers, while giving each active slot its own Chrome server.
+    let server
+    try{
+      while(queue.length){
+        const name=queue.shift()
+        const entry=scripts.get(name)
+        let release
+        try{
+          if(!entry.turns)release=await acquire(entry.timing?'measured':'scenario',name)
+          let ws
+          if(useServer&&!entry.turns){
+            server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
+            ws=server?.wsEndpoint()
+          }
+          results.push(await run(name,ws))
+        }catch(error){queue.length=0;throw error}
+        finally{release?.()}
+      }
+    }finally{await server?.close()}
   }))
   // Drain any active sibling before releasing dist on an admission timeout.
   const failed=workers.find(w=>w.status==='rejected')
@@ -168,17 +174,7 @@ try{
   await acquire('tree','qa/run.mjs')
   await mkdir(logs,{recursive:true})
   await freshStandalone()
-  // Launch only after a scenario owns a slot. Otherwise twelve queued
-  // worktrees can start twelve browsers before any is allowed to run.
-  let server
-  async function sharedEndpoint(){
-    server??=chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
-    return (await server)?.wsEndpoint()
-  }
-  try{
-    results=await pool(regular,jobs,regular.length>1?sharedEndpoint:undefined)
-  }finally{await (await server)?.close()}
-  results.push(...await pool(timed,1))
+  results=[...await pool(regular,jobs,regular.length>1),...await pool(timed,1,false)]
 }catch(error){
   if(error.exitCode!==75)throw error
   console.error(error.message)

@@ -266,7 +266,9 @@ test('every junction drains: no cars hold one another past the longest red',asyn
     cells.set(`${x},${z}`,[x*step,z*step,0])
   }
   const views=[...cells.values(),[4879,976,0],[4909,976,7],[4879,1006,19],[4849,956,33],[4899,946,51]] as [number,number,number][]
-  const threads=Math.max(1,Math.min(8,availableParallelism()-1))
+  // Avoid oversubscribing V8 isolates when already running inside qa/specs.mjs's worker pool.
+  const cap=process.env.ZP_TEST_POOL?4:8
+  const threads=Math.max(1,Math.min(cap,availableParallelism()-1))
   const locks=await Promise.all(Array.from({length:threads},(_,k)=>new Promise<string[]>((resolve,reject)=>{
     const worker=new Worker(new URL('./trafficDrain.ts',import.meta.url),{
       workerData:{views:views.filter((_,i)=>i%threads===k),seconds:75,limit:50}
