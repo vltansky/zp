@@ -1,41 +1,19 @@
+import {driveMenu} from './driveMenu.ts'
+import {foodCell} from './chains.ts'
 import {Face,type Batches} from './masonry.ts'
 import {driveAt,menuEnds,bollards} from './restaurantCourt.ts'
 import type {Elevation} from './types.ts'
 
 const red=0xa32419,gold=0xffbf23,frame=0x263330
-// Original pictograms stand in for the unreadable print on the period menu.
-function menuArt(f:Face,u:number,y:number,j:number,lod:number){
-  f.panel(u,y+.54,1.03,1.65,.17,0xffedc5)
-  f.panel(u,y+1.87,1.03,.32,.174,0x183e32)
-  f.text(['Бургер','Картопля','Напої'][j],u,y+1.92,.205,.18,0xffefcd,true)
-  if(lod===2)return
-  const strip=(x:number,h:number,w:number,t:number,col:number,d=.185)=>f.panel(u+x,y+h,w,t,d,col)
-  const taper=(h:number,w:number,t:number,v:number,col:number,d=.185)=>
-    f.poly([u-w,y+h,d],[u+w,y+h,d],[u+v,y+h+t,d],[u-v,y+h+t,d],col)
-  strip(0,.77,.76,.045,0xcda769)
-  if(j===0){
-    taper(.82,.32,.12,.405,0xdd791d)
-    strip(0,.95,.81,.14,0x60280f)
-    taper(1.09,.39,.075,.33,gold)
-    strip(0,1.17,.67,.073,0xc32f14)
-    for(let i=-3;i<=3;i++)strip(i*.114,1.25+.025*Math.cos(i*4),.113,.093,0x73912b)
-    for(let i=0;i<6;i++){
-      const r=(k:number)=>.414*Math.sqrt(1-(k/6)**2)
-      taper(1.33+i*.049,r(i),.049,r(i+1),i<2?0xe78c23:0xffb740)
-    }
-    for(let i=-3;i<=3;i++)strip(i*.081,1.43+.065*Math.cos(i*3),.042,.018,0xffedac,.189)
-  }else if(j===1){
-    for(let i=-4;i<=4;i++)strip(i*.078,1.17,.072,.52+.086*Math.sin(i*8),i%2?gold:0xe89321)
-    taper(.82,.24,.56,.395,red,.19)
-    f.text('М',u,y+.94,.36,.195,gold,true)
-  }else{
-    strip(.1,1.56,.045,.245,red)
-    taper(.82,.205,.75,.318,red)
-    taper(1.07,.24,.23,.28,0xffdfab,.19)
-    strip(0,1.57,.69,.068,0xffffff,.19)
-    strip(0,1.637,.59,.044,0xfff7db,.19)
-  }
-  strip(0,.635,.77,.019,red)
+function menuArt(f:Face,u:number,y:number,j:number){
+  const item=driveMenu[j],{l,t}=foodCell(j)
+  f.panel(u,y+.54,1.03,1.65,.17,0x17352e)
+  f.text(item.name,u,y+1.93,j===1?.134:.19,.184,0xfff6df,true)
+  f.imprint(u,y+.847,1.024,1.024,.18,1024+l+1,t+1,114,118)
+  f.panel(u,y+.54,1.03,.305,.18,0xffe8b6)
+  f.panel(u-.375,y+.54,.28,.305,.184,red)
+  f.text(String(j+1),u-.375,y+.585,.214,.19,0xffffff,true)
+  f.text(item.price+' грн',u+.14,y+.593,.19,.19,0x382518)
 }
 
 export function mcDrive(b:Batches,height:Elevation,lod:number){
@@ -44,7 +22,7 @@ export function mcDrive(b:Batches,height:Elevation,lod:number){
   f.box(1.7,y+.45,3.46,2.21,.14,.33,frame,true)
   f.box(1.7,y+2.27,3.36,.36,.16,.08,red)
   f.text('МакДрайв',1.7,y+2.29,.31,.17,0xffffff,true)
-  for(let j=0;j<3;j++)menuArt(f,.61+1.09*j,y,j,lod)
+  for(let j=0;j<driveMenu.length;j++)menuArt(f,.61+1.09*j,y,j)
   const speaker=new Face(driveAt(6,2.53),driveAt(7,2.53),b)
   // The speaker is five metres down the slope from the menu.
   const floor=height(...driveAt(6.5,2.53))

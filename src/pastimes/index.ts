@@ -16,6 +16,7 @@ import {knock,type Knock} from './thud.ts'
 import {bump} from '../stumble.ts'
 import {Yard} from './yardPlay.ts'
 import {Angler} from './fishPlay.ts'
+import {driveDialog} from './driveDialog.ts'
 import {DriveOrder} from './driveOrder.ts'
 import {Coffee} from './coffee.ts'
 import {changes} from './wallet.ts'
@@ -56,7 +57,7 @@ export class Pastimes{
     ui.pastimes=this
     this.yard=new Yard(ui,this.group,around.compile)
     this.angler=new Angler(ui,this.group,around.compile)
-    this.driveOrder=new DriveOrder(message=>ui.toast(message,4800))
+    this.driveOrder=new DriveOrder(message=>ui.toast(message,4800),choose=>{ui.release();driveDialog(choose)})
     this.coffee=new Coffee(ui)
   }
   get holding(){return this.held?.id}

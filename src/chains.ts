@@ -81,11 +81,14 @@ export const chainRows=Math.ceil((stationIndex+1+5)/2)
 export function cell(chain:Chain){
   return markCell(chain.id)
 }
+// Reserve the last 128 pixels of three full-width cells for menu photos.
+// Splitting only these cells keeps the sign atlas within its 4096px limit.
+const photoSlots=['station','apelmon','opt'] as const
 const cells=signs.map((sign,i)=>{
   const mall='beside' in sign
   const slot=mall?profiles.findIndex(p=>p.id===sign.beside):i
   const split=mall||mallSigns.some(m=>m.beside===sign.id)
-  return {l:slot%2*512+6+(mall?256:0),t:(Math.floor(slot/2)-chainRows)*128+4,w:split?244:500}
+  return {l:slot%2*512+6+(mall?256:0),t:(Math.floor(slot/2)-chainRows)*128+4,w:split?244:photoSlots.some(id=>id===sign.id)?372:500}
 })
 export function markCell(id:Mark){
   return cells[signs.findIndex(s=>s.id===id)]
@@ -161,8 +164,12 @@ async function decode(url:string){
   await image.decode()
   return image
 }
-export async function loadMarks(street:string,mall:string){
-  sheets=await Promise.all([decode(street),decode(mall)])
+export function foodCell(index:number){
+  const {l,t}=markCell(photoSlots[index])
+  return {l:l+384,t}
+}
+export async function loadMarks(street:string,mall:string,food:readonly string[]=[]){
+  sheets=await Promise.all([street,mall,...food].map(decode))
 }
 
 // Inset the source by half a texel to keep neighbouring inks out of the filter.
@@ -185,6 +192,10 @@ export function shopMark(f:Face,id:Mark,x:number,y:number,w:number,h:number,d:nu
 }
 
 export function* chainAtlas(c:CanvasRenderingContext2D,plates:number){
+  for(const [i,image] of sheets.slice(2).entries()){
+    const {l,t}=foodCell(i)
+    c.drawImage(image,l,plates+t,116,120)
+  }
   windowPrints(c,plates)
   yield
   fishingPrint(c,plates)

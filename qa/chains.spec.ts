@@ -2,7 +2,7 @@ import {wrapSlices} from '../src/anglerMural.ts'
 import {fileURLToPath} from 'node:url'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {cell,markCell,chainFor,chainRows,prints,printCell} from '../src/chains.ts'
+import {cell,foodCell,markCell,chainFor,chainRows,prints,printCell} from '../src/chains.ts'
 import {retailStyle,citrusPair} from '../src/retail.ts'
 import type {Item} from '../src/types.ts'
 
@@ -91,9 +91,13 @@ const malls=['amstor','foxtrot','toys','comfy','jysk','auchan','colins','varus',
 
 test('all retail marks occupy distinct padded atlas cells above civic plates',()=>{
   const cells=new Set<string>()
+  const photos=[0,1,2].map(foodCell)
+  assert.equal(new Set(photos.map(p=>p.t)).size,3)
+  for(const p of photos)assert.ok(p.l+116<1024&&p.t+120<0)
   for(const id of [...order,...malls,'kinto','toki','narodna','water','kopiyka','presto','francua'] as const){
     const {l,t,w}=markCell(id)
     assert.ok(t>=-128*chainRows+4&&t+120<=-4&&l>0&&l+w<1024)
+    for(const p of photos)assert.ok(p.t!==t||p.l+116<l||l+w<p.l)
     for(const {l:x,t:y,w:width} of ([...order,...malls,'kinto','toki','narodna','water','kopiyka','presto','francua'] as const).filter(other=>other!==id).map(markCell))
       assert.ok(t!==y||l+w<x||x+width<l,'overlap at '+id)
     for(const slice of wrapSlices)assert.ok(slice.t!==t||slice.l+500<l||l+w<slice.l)

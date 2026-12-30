@@ -1024,3 +1024,18 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
     radial-gradient(circle at 78% 82%,#eef3f8 0 12%,#eef3f800 21%),radial-gradient(circle at 27% 91%,#e6edf4 0 8%,#e6edf400 17%),
     radial-gradient(circle at 50% 50%,#eef3f800 45%,#eef3f8b0 100%)}
 @keyframes snowFace{0%{opacity:.95}35%{opacity:.8}100%{opacity:0}}
+
+#driveMenu{width:min(620px,94vw);padding:clamp(12px,2vw,22px);background:#10211e;color:#fffaf0;border:1px solid #ffffff32;box-shadow:0 16px 65px #0008}
+#driveMenu::backdrop{background:#07100fcc}
+#driveMenu header,#driveMenu footer{display:flex;align-items:center;gap:12px}
+#driveMenu header strong{margin-right:auto;font-size:1.35rem}
+#driveMenu header span{color:#ffcd51;font-weight:600}
+#driveMenu header button{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#ffffff16;color:inherit;font-size:23px}
+#driveMenu div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.5vw,14px);margin:18px 0}
+#driveMenu div button{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0 0 12px;border:none;border-radius:10px;overflow:hidden;background:#223632;color:inherit;gap:4px;font-size:clamp(12px,2.6vw,17px)}
+#driveMenu img{width:100%;height:min(28vw,178px,36dvh);object-fit:cover;margin-bottom:8px}
+#driveMenu div button:focus{outline:3px solid #ffca37;outline-offset:2px;background:#ffca37;color:#201600}
+#driveMenu div kbd{position:absolute;top:8px;left:8px;background:#10211ee8;color:white;border:none;border-radius:5px;padding:3px 7px;font-weight:700}
+#driveMenu footer{justify-content:center;flex-wrap:wrap;font-size:13px;color:#d1dcd8}
+#driveMenu footer span{white-space:nowrap}
+.touchUi #driveMenu footer,.touchUi #driveMenu kbd{display:none}
