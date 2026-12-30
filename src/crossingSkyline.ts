@@ -1,3 +1,4 @@
+import {stationGlow} from './stationGlow.ts'
 import * as T from 'three'
 import type {World} from './geography.ts'
 import {crossingOverlap,skylineVisible,spanSilhouette,type Beam} from './spanSilhouette.ts'
@@ -65,7 +66,8 @@ export function crossingSkyline(w:World,uniforms:Record<string,T.IUniform>){
   }
   const face=spillwaySkyline(w,uniforms,atmosphere)
   const dam=model(damSilhouette(w),'distant-spillway')
-  group.add(dam,face)
+  const lights=stationGlow(w,uniforms)
+  group.add(dam,face,lights)
   const boxes=group.children.filter((m):m is T.InstancedMesh=>m instanceof T.InstancedMesh)
   function frame(camera:T.PerspectiveCamera,clear:boolean){
     group.visible=clear
@@ -76,6 +78,7 @@ export function crossingSkyline(w:World,uniforms:Record<string,T.IUniform>){
       mesh.visible=skylineVisible(center.distanceTo(camera.position),radius)
     }
     face.visible=dam.visible
+    lights.visible=uniforms.nightPower.value>.001&&dam.boundingSphere!.center.distanceTo(camera.position)<3400+dam.boundingSphere!.radius
     // Compress only the CPU culling volumes along camera rays so the street
     // far plane doesn't reject whole spans. The shader uses world metres
     // for projection, haze and depth against the banks.

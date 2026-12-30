@@ -370,3 +370,23 @@ test('distant floodlights follow the same continuous bay coordinates as the wate
   assert.equal(index,47)
   for(;vertex<bays.count;vertex++)assert.equal(bays.getX(vertex),-1)
 })
+
+test('Khortytsia sees both rows of lights and water reflections across the station',async()=>{
+  const {stationLights}=await import('../src/stationLights.ts')
+  const lights=stationLights(w)
+  for(const run of w.damCrossings.values()){
+    for(const s of run.masts()){
+      assert.ok(lights.some(l=>l.kind==='mast'&&l.point.every((v,i)=>v===run.bulb(s)[i])))
+    }
+  }
+  assert.equal(lights.filter(l=>l.kind==='deck').length,48)
+  // Four river-facing walls, in outline order from the lower end.
+  assert.equal(lights.filter(l=>l.kind==='east').length,6+6+8+4)
+  assert.equal(lights.filter(l=>l.kind==='west').length,11)
+  for(const kind of ['west','east','gate']){
+    const row=lights.filter(l=>l.kind===kind)
+    assert.ok(row.length>=10)
+    assert.ok(row.every(l=>l.reflection>0))
+    assert.ok(row.some(l=>Math.hypot(l.point[0]+2935,l.point[2]+1419)>1000))
+  }
+})

@@ -547,10 +547,12 @@ export function dniproHes(w:World,scene:T.Scene){
           const forebay=w.damCrossings.get(forebayWay)
           if(forebay)buildForebayJoint(landmark,shell,fixtures,run,forebay,mats,roadMat,walkMat)
           // West hall: Viktor Vesnin's 1932 pink Armenian tuff Constructivist DniproHES-1.
-          addPowerhouse(fixtures,landmark,damFootprint.slice(44,50),tailwater,'west',mats)
+          // Lock windows and crane cabins keep their own dim industrial glass.
+          const hallMats={...mats,glass:createIndustrialGlassMaterial(true)}
+          addPowerhouse(fixtures,landmark,damFootprint.slice(44,50),tailwater,'west',hallMats)
           // East hall: 1970s concrete & glass DniproHES-2 on surveyed OSM building 475603736.
           const east=w.city.buildings.find(b=>b.id===eastPowerhouseId)
-          if(east)addPowerhouse(fixtures,landmark,east.p,tailwater,'east',mats)
+          if(east)addPowerhouse(fixtures,landmark,east.p,tailwater,'east',hallMats)
         }else buildApproachSpans(run,shell,fixtures,w,mats)
         const fine=details.map(batch=>batch.finish(false))
         pickets.push(fine)

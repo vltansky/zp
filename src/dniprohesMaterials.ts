@@ -426,13 +426,13 @@ export function createLampGlassMaterial(){
 }
 
 // Reflective industrial curtain-wall glazing with subtle dark steel mullion grid.
-export function createIndustrialGlassMaterial(){
+export function createIndustrialGlassMaterial(hall=false){
   const m=new T.MeshStandardMaterial({
     color:0x2d4852,
     roughness:.17,
     metalness:.46,
   })
-  m.customProgramCacheKey=()=>'dniprohes-glass-v3'
+  m.customProgramCacheKey=()=>hall?'dniprohes-glass-hall':'dniprohes-glass-v3'
   m.onBeforeCompile=shader=>{
     shader.vertexShader=`varying vec3 vGlassPos;\n`+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -452,7 +452,10 @@ export function createIndustrialGlassMaterial(){
       vec3 skyTint=mix(vec3(.13,.24,.29),vec3(.24,.38,.44),paneVar*.55+.35*smoothstep(20.,42.,vGlassPos.y));
       diffuseColor.rgb=mix(skyTint,vec3(.07,.085,.095),mullion*.85);
     `).replace('#include <emissivemap_fragment>',`
-      totalEmissiveRadiance+=uNight*vec3(.16,.105,.05)*(.32+.68*paneVar)*(1.-mullion);
+      ${hall?`
+        float band=1.-smoothstep(28.,30.,vGlassPos.y);
+        totalEmissiveRadiance+=uNight*(vec3(.34,.105,.012)+band*vec3(2.1,1.12,.29))*(.65+.35*paneVar)*(1.-.84*mullion);
+      `:`totalEmissiveRadiance+=uNight*vec3(.16,.105,.05)*(.32+.68*paneVar)*(1.-mullion);`}
     `).replace('#include <color_fragment>','// Glazing tinted in map_fragment.')
   }
   return m

@@ -90,10 +90,17 @@ export function spillwaySkyline(w:World,uniforms:Record<string,T.IUniform>,atmos
         vec3 color=bay.z<0.?hallColor(bay.xy,bay.z> -1.5)*.32:gateColor();
         gl_FragColor=crossingAir(color);
         float night=pow(1.-daylight,1.4)*exp(-.00042*distance(location,cameraPosition));
-        if(bayCoord>=0.)gl_FragColor.rgb+=night*floodlight(bayCoord,location.y)*(.34+.52*color);
-        else if(bay.y>=2.&&bay.y<3.){
+        if(bayCoord>=0.)gl_FragColor.rgb+=night*floodlight(bayCoord,location.y)*(.72+.82*color);
+        else if(bay.y<4.){
           float glazing=smoothstep(.055,.1,abs(fract(bay.x+.5)-.5));
-          gl_FragColor.rgb+=night*vec3(.09,.06,.028)*glazing;
+          float west=step(-1.5,bay.z);
+          float windowBand=smoothstep(1.92,2.04,bay.y)*(1.-smoothstep(2.36,2.52,bay.y));
+          float pane=.78+.22*sin(39.*bay.x);
+          float apron=exp(-18.*(bay.y-.64)*(bay.y-.64));
+          vec3 wall=vec3(.76,.19,.018)*(1.36-.91*west)*smoothstep(1.,2.,bay.y);
+          vec3 windows=mix(vec3(5.,3.,1.8),vec3(3.,1.58,.29),west);
+          gl_FragColor.rgb+=night*(wall+windows*windowBand*pane*glazing+
+            vec3(.125,.15,.91)*apron*glazing);
         }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

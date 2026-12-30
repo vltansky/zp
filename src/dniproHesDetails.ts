@@ -188,6 +188,9 @@ export function addPowerhouse(
   const {deck:deckY,roof:roofY,cx,cz,bays,monitor,lower:glassBot,upper:glassTop}=powerhousePlan(ring,tailwater,west)
   // Solid roof slab spanning the entire building footprint.
   const pts=ring.map(([x,z])=>new T.Vector2(x,z))
+  // Match the light rows and distant glass. The centre of a concave hall
+  // can sit outside its end walls and turn the window bands inwards.
+  const sign=T.ShapeUtils.isClockWise(pts)?1:-1
   const roofPos:number[]=[],roofIdx:number[]=[]
   for(const [x,z] of ring)roofPos.push(x,roofY,z)
   for(const [a,b,c] of T.ShapeUtils.triangulateShape(pts,[]))roofIdx.push(a,c,b)
@@ -206,8 +209,7 @@ export function addPowerhouse(
     if(len<2)continue
     const u=dx/len,v=dz/len,yaw=-Math.atan2(v,u)
     const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
-    let nx=-v,nz=u
-    if(nx*(mx-cx)+nz*(mz-cz)<0){nx=-nx;nz=-nz}
+    const nx=-v*sign,nz=u*sign
     // Major river-facing downstream facade faces south (+Z) or west-southwest (-X, +Z).
     const riverFace=len>30&&(nz>.22||nx<-.42)
     const thickness=2.6
