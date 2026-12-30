@@ -61,6 +61,11 @@ body>#loading .loadTrack small::after{content:"";height:4px;border-radius:2px;ba
 body>#loading #desktopTip{display:block;position:absolute;z-index:2;top:max(5dvh,env(safe-area-inset-top));margin:0;width:min(88vw,340px);padding:10px 16px;border-radius:14px;background:#11191edb;color:#fff7df;text-align:center;text-wrap:balance;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none}
 #invite{position:absolute;left:var(--edge);right:var(--edge);bottom:max(var(--edge),env(safe-area-inset-bottom) + 20px);z-index:2;margin:0;font:600 18px/1.4 system-ui;color:#fff;text-shadow:0 1px 8px #0c0e1299}
 body>#loading:has(#invite) .loadTrack{visibility:hidden}
+/* The wait of a first visit is the time to read the controls. */
+#loadKeys{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font:600 15px/1.3 system-ui}
+#loadKeys>span{position:static!important;display:inline-flex;align-items:center;gap:7px;font:inherit!important}
+#loadKeys kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:6px;border-color:#ffffff59;background:#10131899;font-size:.85rem;font-weight:700;text-shadow:none}
+#loadKeys kbd+kbd{margin-left:-4px}
 /* Skip layout and paint of hidden HUD/dialogs while the full-screen loader is up. */
 body:has(>#loading) #ui{content-visibility:hidden;visibility:hidden}
 #overlook{position:fixed;inset:0;width:100%;height:100%;margin:0;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;touch-action:none;user-select:none;cursor:grab}
@@ -845,61 +850,72 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 @media(prefers-reduced-motion:reduce){.touchUi #places,.touchUi #settings,.touchUi #settings *{animation:none!important;transition:none!important}}
 
 /* First trip */
-#welcome{width:570px;max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 clamp(16px,4vw,30px) 20px;background:linear-gradient(145deg,#24272e,#131418 65%)}
-#welcome::backdrop{background:#0c0e1285}
-#welcome header,#welcome footer,#welcome section>div{display:flex;align-items:center;gap:8px}
-#welcome header{justify-content:space-between;color:var(--accent);font-size:.72rem;letter-spacing:.13em;font-weight:700;padding:8px 0}
-#welcome header button,#welcome footer button{letter-spacing:normal;font-size:.9rem;color:var(--muted);font-weight:500}
-#welcome h2{font-size:clamp(1.6rem,4vw,2.15rem);letter-spacing:-.035em;margin:0}
-#welcome p{color:var(--muted);line-height:1.45;margin:7px 0 18px;font-size:.94rem}
-#welcome section{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
-#welcome section button{min-width:0;padding:12px;min-height:58px;background:#ffffff0b;border:1px solid var(--line);border-radius:12px;justify-content:flex-start;text-align:left}
-#welcome section button:first-child{flex:1}
-#welcome svg{color:var(--accent);flex:none}
-#welcome span,#welcome small{font-size:.85rem;color:var(--muted)}
-#welcome span{margin-left:auto;text-align:right;overflow-wrap:anywhere}
-#welcome section button:is(:hover,:focus-visible){background:#ffc24d1c;border-color:var(--accent)}
-#welcome footer{margin-top:14px}
-#welcome .next{background:var(--accent);color:#1b1405;width:100%;font-weight:700;min-height:48px;border-radius:12px}
-#welcome .garage{grid-template-columns:repeat(3,minmax(0,1fr))}
-#welcome .garage button{flex-direction:column;text-align:center;gap:4px;padding:9px 3px;font-size:.9rem}
-#welcome img{width:96%;aspect-ratio:480/262;filter:drop-shadow(0 7px 4px #0005)}
-#welcome [role=status]:not(:empty){color:var(--accent);margin-bottom:8px}
+.nick{font-size:16px;min-height:42px;max-width:65%;width:230px;border-radius:9px;background:#0003;border:1px solid var(--line);padding:0 12px;user-select:text}
+/* The player's own route: the pause menu's look, one page, every choice made in advance. */
+#welcome{--edge:clamp(20px,5vw,72px);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(90deg,#0c0e12f0,#0c0e12c4 45%,#0c0e1240 80%),linear-gradient(0deg,#0c0e12a6,#0c0e1200 60%);text-shadow:0 1px 10px #0c0e1280;overflow:hidden}
+#welcome[open]{display:flex;flex-direction:column;animation:menuIn .16s ease-out}
+#welcome::backdrop{background:none}
+body:has(#welcome[open]) #ui>:not(dialog){visibility:hidden}
+#welcome :is(header,.scroll,footer){width:min(760px,100%);padding-inline:max(var(--edge),env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
+#welcome header{padding-top:max(clamp(14px,4vh,40px),env(safe-area-inset-top,0px));padding-bottom:4px}
+#welcome header button{width:44px;height:44px}
+#welcome h2{font-size:clamp(1.7rem,5vh,2.5rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
+#welcome h3{margin:clamp(12px,2.6vh,24px) 0 2px;font-size:.92rem;font-weight:600;color:var(--muted)}
+#welcome .scroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#welcome button{border-radius:6px}
+@media(hover:hover){#welcome button:hover{background:none;color:var(--accent)}}
+#welcome .from{display:flex;flex-wrap:wrap;gap:0 26px}
+#welcome .from button{min-height:46px;font-size:1.3rem;font-weight:640;letter-spacing:-.02em;color:oklch(1 0 0/.7)}
+#welcome [aria-pressed=true]{color:var(--accent)!important}
+#welcome .stops>div{display:flex;border-bottom:1px solid oklch(1 0 0/.14)}
+#welcome .stops button{min-height:46px;min-width:44px}
+#welcome .stops button:first-child{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+#welcome .stops svg{color:var(--accent);flex:none}
+#welcome .stops span{margin-left:auto;text-align:right;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
+#welcome p{margin:8px 0 0}
+#welcome .garage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+#welcome .garage button{flex-direction:column;justify-content:flex-end;gap:3px;min-height:84px;padding:4px 0 8px;text-align:center;font-size:.84rem;line-height:1.2;color:oklch(1 0 0/.8);border-bottom:3px solid transparent;border-radius:0}
+#welcome .garage [aria-pressed=true]{border-color:var(--accent)}
+#welcome .garage b{font-weight:600}
+#welcome .garage img{width:min(100%,118px);aspect-ratio:480/262;object-fit:contain;filter:drop-shadow(0 6px 4px #0006)}
+#welcome .garage svg{width:38px;height:38px;margin-bottom:8px}
+#welcome footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 34px;padding-block:10px max(clamp(12px,3vh,32px),env(safe-area-inset-bottom,0px))}
+#welcome .next{min-height:52px;color:var(--accent);font-size:clamp(1.7rem,4.6vh,2.3rem);font-weight:760;letter-spacing:-.03em}
+#welcome .tourStart{min-height:44px;font-weight:600}
+#welcome [role=status]{flex-basis:100%;color:var(--accent)}
+#welcome [role=status]:empty{display:none}
+@media(max-height:440px){#welcome .next{min-height:44px;font-size:1.45rem}}
+@media(prefers-reduced-motion:reduce){#welcome[open]{animation:none}}
 #goal:has(strong){flex-wrap:wrap;max-width:210px;row-gap:3px}
 #goal strong{flex-basis:100%;font-size:.82rem;color:var(--ink)}
-@media(max-width:520px){
-  #welcome .garage{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #welcome section button{font-size:.9rem;padding:9px}
-  #welcome header{letter-spacing:.05em;font-size:.65rem}
-  #welcome .garage img{max-height:10dvh;object-fit:contain}
+/* The first drive: one large line over the road, no panel. Clicks pass through it. */
+#coach{position:absolute;left:50%;top:clamp(104px,21vh,220px);transform:translateX(-50%);z-index:3;width:min(640px,calc(100vw - 2*var(--pad)));display:grid;justify-items:center;gap:14px;text-align:center;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000b,0 2px 16px #000c}
+#coach[hidden],#coach nav[hidden]{display:none}
+#coach div>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px}
+#coach b{font-size:clamp(1.55rem,4.4vh,2.3rem);font-weight:760;letter-spacing:-.03em;line-height:1.1}
+#coach p{margin:8px 0 0;color:#fff;font-size:1rem;font-weight:560}
+#coach kbd{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 12px;border-radius:9px;border:1px solid #ffffff66;background:#101318d9;box-shadow:0 3px 0 #0009;font-size:1.25rem;font-weight:700;text-shadow:none;transition:background .12s,color .12s,transform .12s}
+.touchUi #coach kbd{display:inline-grid}
+#coach kbd+kbd{margin-left:-6px}
+#coach kbd.down{transform:translateY(2px);box-shadow:0 1px 0 #0009}
+#coach :is(kbd.down),#coach.done kbd{background:var(--accent);border-color:#ffdb8e;color:#19160f}
+#coach div>div>svg{width:36px;height:36px;color:var(--accent);filter:drop-shadow(0 1px 4px #000b);stroke-width:2.4}
+#coach.done b{color:var(--accent)}
+#coach .keys{gap:12px 26px;font-size:1.05rem;font-weight:650}
+#coach .keys span{display:inline-flex;align-items:center;gap:9px}
+#coach .keys kbd{min-width:34px;height:34px;padding:0 9px;font-size:.95rem}
+#coach nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;pointer-events:auto}
+#coach nav button{padding:0 4px;font-weight:600;text-decoration:underline;text-decoration-color:#ffffff70;text-underline-offset:5px;text-shadow:inherit}
+@media(hover:hover){#coach nav button:hover{background:none;color:var(--accent)}}
+.touchUi #coach{top:clamp(76px,26vh,230px)}
+.learning #hint .lesson{display:none}
+[data-lesson=route] #goal{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-height:440px){#coach,.touchUi #coach{top:64px;gap:4px}#coach p{margin-top:3px;font-size:.92rem}}
+@media(prefers-reduced-motion:no-preference){
+  #coach>[role=status]{animation:hintIn .24s ease-out}
+  .touchUi[data-lesson=gas] #base{animation:beckon 1.5s ease-in-out infinite}
 }
-@media(max-height:510px){
-  #welcome{padding-bottom:10px}
-  #welcome header{padding:0}
-  #welcome h2{font-size:1.35rem}
-  #welcome p,#welcome footer{margin:5px 0}
-  #welcome section button,#welcome .next{min-height:40px;padding:6px 9px}
-  #welcome .garage img{max-height:14dvh;object-fit:contain}
-  #welcome .garage small{display:none}
-  #welcome .garage button{padding:3px}
-}
-.nick{font-size:16px;min-height:42px;max-width:65%;width:230px;border-radius:9px;background:#0003;border:1px solid var(--line);padding:0 12px;user-select:text}
-#welcome label{display:flex;justify-content:space-between;align-items:center}
-#welcome .preferred{border-color:var(--accent)}
-#welcome footer{justify-content:space-between}
-#welcome .next{width:auto;flex:1;padding:0 8px}
-#welcome footer button:not(.next):only-child{color:var(--accent)}
-#ui:has(#welcome[open]) #settings .rail :is([role=tablist],#gamesMenu,.extras){display:none}
-@media(max-height:440px){
-  #welcome:has(.nick) p{display:none}
-  #welcome:has(.nick) section{margin-top:6px;gap:5px}
-}
-
-#welcome footer{flex-wrap:wrap}
-#welcome section .tourStart{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;border-color:#ffc24d68;background:#ffc24d14;margin-bottom:6px}
-#welcome .tourStart svg{grid-row:1/3;background:var(--accent);color:var(--bg);width:36px;height:36px;padding:8px;border-radius:50%}
-#welcome .tourStart b{color:var(--accent);font-size:1.08rem}
-#welcome section .tourStart:is(:hover,:focus-visible){background:#ffc24d2a;border-color:var(--accent)}
+@keyframes beckon{50%{box-shadow:0 0 0 10px #ffc24d40;border-color:var(--accent)}}
 #overlook:has(.tourBar){cursor:default}
 #overlook:has(.tourBar) :is(footer,.overlook-zoom){display:none}
 .tourBar{position:absolute;bottom:max(var(--pad),env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:94%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 30px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;box-shadow:0 8px 28px #071c1e44}

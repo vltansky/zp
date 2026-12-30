@@ -32,32 +32,27 @@ await withBrowser(async browser=>{
     await trial.page.close()
   }
   const click=selector=>page.locator('#welcome '+selector).first().click()
-  for(const [width,height] of [[568,320],[320,568],[390,844]]){
+  // Everything is chosen in advance and the way out stays in view on every phone.
+  for(const [width,height] of [[568,320],[320,568],[390,844],[844,390],[1280,720]]){
     await page.setViewportSize({width,height})
-    await page.locator('#welcome section > .tourStart:first-child').waitFor()
-    assert.ok(await page.locator('#welcome').evaluate(d=>
-      d.scrollWidth<=d.clientWidth&&d.querySelector('.tourStart').getBoundingClientRect().bottom<=d.getBoundingClientRect().bottom))
+    assert.ok(await page.locator('#welcome').evaluate(d=>{
+      const go=d.querySelector('.next').getBoundingClientRect()
+      return d.scrollWidth<=d.clientWidth&&go.top>=0&&go.bottom<=innerHeight&&
+        d.querySelectorAll('.garage [aria-pressed=true],.from [aria-pressed=true]').length===2
+    }),width+'x'+height)
   }
-  await page.fill('#welcome input','Мрія')
-  await click('footer button')
-  assert.equal(await page.inputValue('#nickname'),'Мрія')
-  await page.fill('#nickname','Мрія 7')
-  await page.click('#closeMenu')
-  assert.equal(await page.inputValue('#welcome input'),'Мрія 7')
+  await page.fill('#welcome input','Мрія 7')
+  await page.locator('#welcome input').blur()
+  assert.equal(await page.inputValue('#nickname'),'Мрія 7')
   assert.equal(await page.evaluate(()=>uiTest.paused),true)
-  await click('section button:not(.tourStart)')
-  await click('section div:nth-child(3) button')
+  await click('.from button:nth-child(2)')
+  await click('.stops div:nth-child(3) button')
   await page.fill('#searchInput','Соборний 152')
   await page.locator('#searchList[data-state=hits] li').first().click()
   assert.match(await page.locator('#welcome').innerText(),/152/)
-  await click('.next')
-  await click('section button:not(.tourStart)')
   assert.equal(await page.locator('.garage img').count(),6)
-  for(const [width,height] of [[390,844],[568,320],[844,390],[1280,720]]){
-    await page.setViewportSize({width,height})
-    assert.ok(await page.locator('#welcome').evaluate(d=>d.scrollWidth<=d.clientWidth))
-  }
   await click('.garage button:nth-child(4)')
+  await click('.next')
   await page.waitForSelector('#welcome',{state:'hidden'})
   assert.deepEqual(await page.evaluate(()=>{
     const {player,atlas,trip}=uiTest
@@ -71,21 +66,20 @@ await withBrowser(async browser=>{
     return [...start,work,trip.current()?.action]
   }),[true,3,true,'Школа «Алеф»','Робота','sip'])
   await page.evaluate(()=>uiTest.welcome())
-  await click('section button:not(.tourStart)')
   // An abandoned flight must not move the player once its models arrive.
   await page.evaluate(()=>{
     uiTest.prepareFlight=()=>new Promise(resolve=>{window.finishFlight=resolve})
   })
+  await click('.garage button:nth-child(7)')
   await click('.next')
-  await click('section button:nth-child(2)')
   await page.keyboard.press('Escape')
   await page.waitForFunction(()=>!uiTest.paused)
   await page.evaluate(()=>finishFlight())
   assert.equal(await page.evaluate(()=>uiTest.trip.current()?.action),'sip')
   await page.evaluate(()=>uiTest.welcome())
-  await click('section button:last-child')
+  await click('.from button:first-child')
+  await click('.garage button:last-child')
   await click('.next')
-  await click('section button:nth-child(3)')
   assert.equal(await page.evaluate(()=>uiTest.player.drive),false)
   assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('zp-start'),localStorage.getItem('zp-nick')]),['april','Мрія 7'])
   assert.ok(await page.evaluate(()=>{

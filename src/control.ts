@@ -58,7 +58,8 @@ import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
 import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
-import {firstTrip,itinerary} from './firstTrip.ts'
+import {firstTrip,itinerary,type Places,type Stop} from './firstTrip.ts'
+import {coach} from './lesson.ts'
 import {arrivalSpot} from './arrivalSpot.ts'
 import {shawarmaKiosks} from './kioskTypes.ts'
 import {cafeSeats,nearestSeat} from './cafeSeats.ts'
@@ -224,6 +225,10 @@ export class Controls{
   private pad=new GamepadInput()
   private gamepad!:(dt:number)=>PadFrame
   welcome!:()=>void
+  // The first drive starts at once and teaches on the way.
+  firstRide!:()=>void
+  private coach!:ReturnType<typeof coach>
+  private padUsed=false
   prepareFlight!:()=>Promise<void>
   private trip!:ReturnType<typeof firstTrip>
   private hungry(){
@@ -363,7 +368,7 @@ export class Controls{
       cancelArrival()
       const failure=()=>{
         telemetry?.fault('place')
-        if(dialog===intro.dialog)intro.status('Не вдалося завантажити маршрут. Спробуй ще раз.')
+        if(dialog===intro.dialog)intro.status('Не вдалося завантажити маршрут. Спробуйте ще раз.')
         else this.toast('Не вдалося завантажити місце')
       }
       let ready:Promise<unknown>|undefined
@@ -412,8 +417,21 @@ export class Controls{
     const april=atlas.city.places.find(p=>p.id==='april')??origin
     nameField(el<HTMLInputElement>('nickname'),this.nick,this.setNick)
     const ui=this
-    const intro=welcome(models,this.touch,origin,school,april,{
-      get nick(){return ui.nick},setNick:this.setNick,settings:()=>pause('settings'),tour:()=>startTour()
+    const plan=(locations:Places)=>{
+      const booths=new Set(shawarmaKiosks.values())
+      const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,school.p)-distance(b.p,school.p))[0]
+      const seat=cafeSeats(player.world).find(s=>s.venue==='Думка')
+      const stops=itinerary(locations,school,kiosk?.p,seat&&[seat.x,seat.z])
+      // An address can point to the middle of an impassable building.
+      for(const stop of stops)if(!stop.action){
+        const kerb=arrivalSpot(player.world,stop.p,false)
+        if(kerb)stop.p=[kerb.x,kerb.z]
+      }
+      return stops
+    }
+    const intro=welcome(models,origin,school,april,{
+      get nick(){return ui.nick},setNick:this.setNick,tour:()=>startTour(),
+      get mode(){return player.drive?player.model:'foot' as const}
     },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
       intro.status(flight?'Готуємо політ…':'Будуємо маршрут…')
@@ -421,24 +439,15 @@ export class Controls{
       afterDestination(home.target,intro.dialog,()=>{
         const drive=typeof mode==='number'
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
-        if(!spot){intro.status('Немає вільного місця поруч. Обери інший старт.');return}
+        if(!spot){intro.status('Немає вільного місця поруч. Оберіть інший старт.');return}
         saveStart(from)
         if(drive)player.model=model.selectedIndex=mode
         intro.dialog.close()
         this.paused=false
         this.mode()
         if(mode==='stork')wing()
-        else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Рушай за стрілкою · натисни на неї, щоб завершити маршрут'),4200)
-        const booths=new Set(shawarmaKiosks.values())
-        const kiosk=atlas.city.items.filter(i=>i.node&&booths.has(i.node)).sort((a,b)=>distance(a.p,school.p)-distance(b.p,school.p))[0]
-        const seat=cafeSeats(player.world).find(s=>s.venue==='Думка')
-        const stops=itinerary(locations,school,kiosk?.p,seat&&[seat.x,seat.z])
-        // An address can point to the middle of an impassable building.
-        for(const stop of stops)if(!stop.action){
-          const kerb=arrivalSpot(player.world,stop.p,false)
-          if(kerb)stop.p=[kerb.x,kerb.z]
-        }
-        this.trip.start(stops)
+        else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?'Поруч немає дороги. Почнемо пішки':'Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут'),4200)
+        this.trip.start(plan(locations))
         capture()
       },flight)
     })
@@ -449,6 +458,21 @@ export class Controls{
       open(intro.dialog)
     }
     el('firstTrip').onclick=this.welcome
+    let ready:Stop[]=[]
+    this.coach=coach(el('ui'),this.touch,{
+      // The arrow appears once the player can follow it, and never replaces their own pin.
+      route:()=>{
+        if(!atlas.goal&&!atlas.walk)this.trip.start(ready)
+        return this.trip.current()?.name??''
+      },
+      tour:()=>startTour(),choose:this.welcome,used:step=>telemetry?.used('lesson',step)
+    })
+    this.firstRide=()=>{
+      if(!player.drive)return
+      // Planned before the first frame, so the drive does not stop for it.
+      ready=plan({})
+      this.coach.start()
+    }
     intro.dialog.addEventListener('click',e=>{if((e.target as Element).closest('button'))cancelArrival(intro.dialog)},true)
     search.dialog.addEventListener('close',intro.resetSearch)
     this.paused=menu.open
@@ -1476,6 +1500,11 @@ export class Controls{
     if(!keyboard)this.timing.clear()
     // Shift, pad A or the nitro button request nitro. The rim
     // of the touch stick only runs on foot, so a full thumb never boosts.
+    this.padUsed||=!!(pad.drive.f||pad.drive.s)
+    if(this.coach.active)this.coach.frame(dt,{drive:p.drive&&!p.ride&&!p.trip&&!p.craft?.active,speed:p.speed,steer:s},{
+      covered:this.paused||this.photo.active||this.overlook.active||!!this.operator||!el('chooser').hidden||
+        document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
+      pad:this.padUsed,keys:this.keys})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted

@@ -26,6 +26,7 @@ import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
+import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,ProMotionPacer} from './frameBudget.ts'
 import {lawns} from './lawns.ts'
@@ -721,10 +722,8 @@ async function start(){
   function startRevealWork(){
     portals.reveal()
     if(params.has('trial')&&directStart)void games.startTrial()
-    else if(firstVisit){
-      // Opening a modal clears held controls. A player already moving on
-      // the starter street has chosen to play, even on the first visit.
-      if(!drive||(!ui.keys.size&&drive.thumb.id===undefined&&Math.abs(player.speed)<.01))ui.welcome()
+    else if(directStart&&lessonDue(firstVisit)){
+      ui.firstRide()
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
     }

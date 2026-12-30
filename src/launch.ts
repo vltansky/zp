@@ -196,6 +196,18 @@ function gesture(){
     for(const type of types)window.addEventListener(type,listen,{capture:true,passive:true})
   })
 }
+// A first visit downloads about 30 MB. Use the wait to show how to drive.
+function showKeys(){
+  const track=document.querySelector('body>#loading .loadTrack')
+  if(!track)return
+  const keys=document.createElement('div')
+  keys.id='loadKeys'
+  const rows=matchMedia('(hover:hover)').matches
+    ?[['W A S D','Їхати'],['Миша','Озиратися'],['F','Вийти з авто'],['M','Мапа']]
+    :[['','Зліва джойстик: газ і кермо'],['','Справа гальмо й огляд']]
+  keys.innerHTML=rows.map(([caps,what])=>'<span>'+caps.split(' ').filter(Boolean).map(key=>'<kbd>'+key+'</kbd>').join('')+what+'</span>').join('')
+  track.append(keys)
+}
 async function open(){
   if(new URLSearchParams(location.search).has('survey')){
     const full=document.getElementById('data')!.dataset.full
@@ -217,6 +229,7 @@ async function open(){
     await gesture()
     telemetry?.loading('city',0,startup.began)
     invite.remove()
+    showKeys()
   }else if(!location.search.includes('qa'))await visible()
   await launch()
 }
