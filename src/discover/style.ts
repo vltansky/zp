@@ -28,7 +28,8 @@ body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #fou
 #finds .try svg{width:20px;height:20px}
 #finds .acts{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}
 #finds .acts svg{width:19px;height:19px;color:var(--accent)}
-#finds ol{list-style:none;margin:6px -10px 10px;padding:0}
+#finds h3{margin:14px 0 2px;color:var(--muted);font-size:.86rem;font-weight:600}
+#finds :is(ol,ul){list-style:none;margin:6px -10px 10px;padding:0}
 #finds li>*{display:grid;grid-template-columns:30px 1fr;gap:12px;justify-content:stretch;align-items:center;width:100%;padding:8px 10px;border-radius:9px;text-align:left}
 #finds li svg{width:22px;height:22px;color:var(--accent)}
 #finds li b{display:block;font-weight:620}

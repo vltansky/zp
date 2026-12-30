@@ -752,7 +752,7 @@ async function start(){
   }
   function startRevealWork(){
     portals.reveal()
-    void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
+    void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(params.has('trial')&&directStart)void games.startTrial()
     else if(directStart&&lessonDue(firstVisit)){
       ui.firstRide()

@@ -6,16 +6,19 @@ import type {Point} from '../types.ts'
 import {album,found} from '../album.ts'
 import {bestTime} from '../bestTime.ts'
 import {duration} from '../itinerary.ts'
+import {metres} from '../navigation.ts'
 import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
 import {ghostRunner} from './ghost.ts'
 import {load} from './trace.ts'
+import {around,type Thing} from './around.ts'
 import {gathering} from './gather.ts'
+import {storyMarks} from './marks.ts'
 import {invites} from './invite.ts'
 import {closest,finder} from './finder.ts'
 import {discoveries,kinds,type Discovery} from './places.ts'
 import type {Atlas,Sight} from '../map.ts'
-import type {Scene} from 'three'
+import type {PerspectiveCamera,Scene} from 'three'
 import {photos,type Photo} from './photos.ts'
 import {style} from './style.ts'
 
@@ -64,7 +67,7 @@ const picture=(s:Photo,title:string)=>'<figure><img src="'+esc(s.src)+'" width="
 
 // Places tell their story to whoever comes by. Nothing here sets a task, pays or
 // blocks the way: a player who ignores the card never has to touch it.
-export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
+export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:boolean,busy:()=>boolean){
   const p=ui.player,book=diary(()=>localStorage),find=finder(discoveries),talk=ui.talk
   let taken=new Set(found())
   const total=pages.length,known=(id:string)=>book.has(id)||taken.has(id),count=()=>pages.filter(d=>known(d.id)).length
@@ -124,22 +127,35 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     }
     dlg.querySelector<HTMLElement>('.close')!.focus()
   }
+  type Near={icon:string;title:string;note:string;go:()=>void}
+  function nearby(){
+    const lead=(p:Point)=>()=>{dlg.close();ui.atlas.goal=p;ui.atlas.render();ui.toast(tr('Дорога на мапі'))}
+    const fresh=pages.filter(d=>d.at.length&&!known(d.id)),things:Thing<Near>[]=[
+      ...(ui.atlas.callers?.()??[]).map(c=>({sort:'task' as const,p:c.p,what:{icon:'star',title:c.who,note:tr('має для вас завдання'),go:lead(c.p)}})),
+      ...(fresh.length?fresh:pages.filter(d=>d.at.length)).map(d=>({sort:'place' as const,p:closest(d,p.x,p.z).p,what:{icon:mark(d),title:d.title,note:fresh.length?tr('ви тут ще не були'):sort(d),go:()=>story(d,()=>list())}})),
+      ...(ui.atlas.people?.()??[]).map(m=>({sort:'player' as const,p:[m.x,m.z] as Point,what:{icon:'people',title:m.name,note:tr('гравець онлайн'),go:lead([m.x,m.z])}})),
+      ...(ui.atlas.craft?.()??[]).map(m=>({sort:'craft' as const,p:[m.x,m.z] as Point,what:{icon:m.kind==='heli'?'heli':'boat',title:m.kind==='heli'?tr('Гелікоптер'):tr('Човен'),note:tr('можна взяти'),go:lead([m.x,m.z])}}))]
+    return [{icon:'people',title:joint.title,note:tr('Спільний старт о ')+joint.hour,go:()=>joint.open(()=>list())},
+      ...around(things,[p.x,p.z]).map(({what,d})=>({...what,note:what.note+' · '+metres(d)}))]
+  }
   function list(from?:string){
+    const close=nearby()
     taken=new Set(found())
     const n=count()
     page(tr('Цікаві місця'),tr('Ви були тут')+': '+n+tr(' з ')+total,
       '<p>'+(n===total?tr('Ви були всюди. Гарно знаєте місто!'):tr('Історію кожного місця можна прочитати тут, на мапі або просто на вулиці, клавішею E.'))+'</p>'+
       (book.saved?'':'<p>'+tr('Браузер не зберігає дані цієї сторінки. Позначки зникнуть, коли її закриєте.')+'</p>')+
-      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button><button type="button" class="joint">'+icon('people')+esc(joint.line)+'</button></div>'+
+      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button></div>'+
+      '<h3>'+tr('Поруч')+'</h3><ul>'+close.map((c,i)=>'<li><button type="button" data-near="'+i+'">'+icon(c.icon)+'<span><b>'+esc(c.title)+'</b><small>'+esc(c.note)+'</small></span></button></li>').join('')+'</ul><h3>'+tr('Усі місця')+'</h3>'+
       '<ol>'+pages.map(d=>'<li><button type="button" data-id="'+d.id+'"'+(known(d.id)?' class="seen"':'')+'>'+icon(mark(d))+'<span><b>'+esc(d.title)+'</b><small>'+
         (known(d.id)?tr('Ви тут були')+(taken.has(d.id)?' · ★':''):esc(d.hint))+'</small></span></button></li>').join('')+'</ol>'+
-      '<label>'+tr('Підказувати про місця поруч')+'<input type="checkbox"'+(hints?' checked':'')+'></label>')
-    for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button'))b.onclick=()=>{
+      '<label>'+tr('Показувати позначки й підказки біля місць')+'<input type="checkbox"'+(hints?' checked':'')+'></label>')
+    for(const b of dlg.querySelectorAll<HTMLButtonElement>('ol button'))b.onclick=()=>{
       const d=pages.find(d=>d.id===b.dataset.id)!
       story(d,()=>list(d.id))
     }
     dlg.querySelector<HTMLButtonElement>('.see')!.onclick=()=>{dlg.close();ui.mapFinds?.()}
-    dlg.querySelector<HTMLButtonElement>('.joint')!.onclick=()=>joint.open(()=>list())
+    for(const b of dlg.querySelectorAll<HTMLButtonElement>('[data-near]'))b.onclick=close[Number(b.dataset.near)].go
     const box=dlg.querySelector('input')!
     box.onchange=()=>{
       hints=box.checked
@@ -157,12 +173,25 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
     e.stopPropagation()
   })
   chip.onclick=()=>{if(chip.dataset.id==='joint'){joint.open();return}const d=discoveries.find(d=>d.id===chip.dataset.id);if(d)story(d)}
+  // A tap on the sign itself. The captured mouse has no place on the screen, E is for it.
+  let press:{x:number;y:number;at:number}|undefined
+  const game=document.getElementById('game')
+  // The left thumb's zone lies over half of a phone's picture.
+  window.addEventListener('pointerdown',e=>{press=e.isPrimary&&(e.target===game||(e.target as HTMLElement).id==='stick')&&!document.pointerLockElement?{x:e.clientX,y:e.clientY,at:e.timeStamp}:undefined})
+  window.addEventListener('pointerup',e=>{
+    const from=press
+    press=undefined
+    if(!from||!e.isPrimary||ui.paused||e.timeStamp-from.at>450||Math.hypot(e.clientX-from.x,e.clientY-from.y)>12)return
+    const box=game!.getBoundingClientRect(),d=signs.tap(e.clientX-box.left,e.clientY-box.top,box.width,box.height)
+    if(d)story(d)
+  })
   ui.openFinds=()=>{telemetry?.used('open','finds');list()}
 
   // A place never takes the key from a person, a portal, a bus, the player's own
   // car, a tram to drive, or a rod, ball and other small thing already at hand.
   const handy=()=>ui.pastimes?.holding!==undefined||!!ui.pastimes?.look(p)?.first
-  const near=()=>ask>0&&!ui.atlas.timed&&!busy()&&Math.abs(p.speed)<2.5&&(p.drive||!p.byCar&&!p.nearbyCar?.()&&!p.nearbyTram?.()&&!handy())?find.here:undefined
+  const signs=storyMarks(scene,p.world,camera,discoveries,known,calm,ui.touch,ui.touch?tr('Торкніться, щоб прочитати'):tr('Підійдіть і натисніть E'))
+  const near=()=>!ui.atlas.timed&&!busy()&&Math.abs(p.speed)<2.5&&(p.drive||!p.byCar&&!p.nearbyCar?.()&&!p.nearbyTram?.()&&!handy())?signs.at(p.x,p.z,p.drive)??(ask>0?find.here:undefined):undefined
   ui.talk={
     get offer(){
       const first=talk?.offer
@@ -216,6 +245,7 @@ export function discover(ui:Panel,scene:Scene,busy:()=>boolean){
       if(!ui.paused){meeting.frame(dt);joint.frame(dt,hints)}
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
+      signs.frame(ui.paused?0:dt,p.x,p.z,hints&&!busy()&&!ui.atlas.timed&&!ui.photo.active&&!ui.overlook.active&&!p.inClub&&!p.room)
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}
       // A task or the first lesson has the screen for itself. The place waits for the next visit.
       const held=busy()||document.body.classList.contains('learning')

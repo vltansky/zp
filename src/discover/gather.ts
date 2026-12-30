@@ -57,7 +57,7 @@ export function gathering(ui:Host,dlg:HTMLDialogElement,page:Page,busy:()=>boole
   return {
     open,
     get hour(){return hour()},
-    get line(){return tr('Спільний старт о ')+hour()+' · '+route().title},
+    get title(){return route().title},
     /** The place to mark on the maps now, and what to write there. */
     at:(id:string)=>near&&route().from===id?tr('старт о ')+hour():undefined,
     is:(id:string)=>route().id===id,

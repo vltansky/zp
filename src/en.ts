@@ -35,7 +35,7 @@ export default {
   'Ви були тут':'You have been to',
   'Ви тут були':'You have been here',
   'Історію кожного місця можна прочитати тут, на мапі або просто на вулиці, клавішею E.':'Read the history of each place here, on the map, or on the street with the E key.',
-  'Підказувати про місця поруч':'Hint at places nearby',
+  'Показувати позначки й підказки біля місць':'Show signs and hints beside places',
   'Ви були всюди. Гарно знаєте місто!':'You have been everywhere. You know the city well!',
   'Браузер не зберігає дані цієї сторінки. Позначки зникнуть, коли її закриєте.':'The browser does not keep data for this page. The marks will be gone once you close it.',
   'Годинник відкрили 14 лютого 2002 року, а куранти озвалися 13 січня 2003-го. Відтоді він щогодини грає уривок пісні.':'The clock was opened on 14 February 2002, and its chimes first rang on 13 January 2003. It has played a snatch of a song every hour since.',
@@ -1950,5 +1950,15 @@ export default {
   'старт о ':'start at ',
   'Ви на старті':'You’re at the start',
   'Старт за кілька секунд':'Starting in a few seconds',
-  'Старт! Гравців поруч: ':'Go! Players near you: '
+  'Старт! Гравців поруч: ':'Go! Players near you: ',
+  'Дорога на мапі':'The way is on the map',
+  'має для вас завдання':'has a task for you',
+  'ви тут ще не були':'you haven’t been here yet',
+  'гравець онлайн':'player online',
+  'Човен':'Boat',
+  'можна взяти':'free to take',
+  'Поруч':'Nearby',
+  'Усі місця':'All places',
+  'Торкніться, щоб прочитати':'Tap to read',
+  'Підійдіть і натисніть E':'Come closer and press E'
 } as Readonly<Record<string,string>>
