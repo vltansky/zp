@@ -587,15 +587,15 @@ export class Traffic {
   // `hits` never reaches beyond r + 2.25 m plus the longest coach overhang.
   // With `y`, a car on a road deck and one on the street below it stop
   // blocking each other: overpasses clear crossed streets by 5.2 m (issue #20).
-  obstacle=(x:number,z:number,r:number,except?:Motorist,y?:number)=>{
+  obstacle=(x:number,z:number,r:number,except?:Motorist,y?:number)=>!!this.carAt(x,z,r,except,y)
+  carAt(x:number,z:number,r:number,except?:Motorist,y?:number){
     this.index()
     const reach=r+3.68,cars=this.cars,out=this.hit
     const n=this.grid.query(x-reach,z-reach,x+reach,z+reach,out)
     for(let k=0;k<n;k++){
       const c=cars[out[k]]
-      if(c!==except&&hits(c,x,z,r)&&!this.apart(c,y))return true
+      if(c!==except&&hits(c,x,z,r)&&!this.apart(c,y))return c
     }
-    return false
   }
   apart(c:Pick<Motorist,'x'|'z'|'lane'>,y:number|undefined){
     if(y===undefined)return false

@@ -1,3 +1,4 @@
+import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
 import {carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
@@ -650,6 +651,10 @@ async function start(){
     ui.photo.pitch=shot.pitch
   }
   const fireworks=newYear?new FireworkPlay(ui,scene,()=>session?.startFireworks()??false):undefined
+  const party=newYear?.festival(ui,scene,cam,()=>fireworks!.now(),yaw=>{
+    player.yaw=yaw;player.view=0;player.pitch=0
+    pedestrian?.resetHeading(yaw)
+  },o=>optic.compileAsync(o,sky.quality))
   const celebrate=newYear?.spectators(world,foot.cast,scene)
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.onFireworksClock=now=>fireworks?.sync(now)
@@ -667,8 +672,8 @@ async function start(){
   const portals=townPortals(ui,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
-  const pastimes=new Pastimes(ui,{foot,still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
-    fireworks:p=>fireworks?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+  const pastimes=new Pastimes(ui,{foot,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
+    party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
   scene.add(pastimes.group)
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
@@ -832,6 +837,7 @@ async function start(){
       grass.mesh.visible=rubbish.mesh.visible=!winter&&!holiday
     }
     if(holiday||holidayLast)sky.newYear(holiday,fireworks?.manualWinter)
+    pastimes.temporarySnow=holiday
     holidayLast=holiday
     games.frame(dt,Math.max(0,elapsed))
     frameBus(player,traffic,ui.paused?0:dt)
@@ -999,6 +1005,8 @@ async function start(){
     showDam(cam.position.x,cam.position.z,sky.quality)
     if(!winter&&!holiday){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
+    resetSparks()
+    party?.restore()
     throwing?.restore()
     smokes.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
@@ -1006,11 +1014,12 @@ async function start(){
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
     if(!ui.paused)pastimes.frame(dt,now,cam)
-    const inHand=pastimes.inHand
+    const inHand=pastimes.inHand??party?.inHand
     if((inHand||stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
       throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
       throwing.pose(inHand?.game??stone,cam,now,inHand?.thing)
     }
+    party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
     district.damage.frame(p)
@@ -1036,7 +1045,7 @@ async function start(){
     mapShadow.reach=mapReach(mapHeight)
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns(referenceCapture?1:dt)
-    sky.frame(cam.position,now*.001,p,tilt,district.lamps,district.casters+landmarkStream.casters,
+    sky.frame(cam.position,now*.001,p,tilt,newYear?.lamps(district.lamps,cam.position)??district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
@@ -1101,6 +1110,7 @@ async function start(){
     temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     temporalFrame.high=wasHigh
     temporalFrame.cut=cameraCut
+    const restoreLight=warmLight(sky.lights[3])
     const pulse=fireworks?.light,ambient=sky.ambient,power=ambient.intensity
     if(pulse?.strength){
       ambientBefore.copy(ambient.color)
@@ -1110,6 +1120,7 @@ async function start(){
     try{
       draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
     }finally{
+      restoreLight?.()
       if(pulse?.strength){
         ambient.color.copy(ambientBefore)
         ambient.intensity=power
@@ -1187,7 +1198,7 @@ async function start(){
   function firstFrame(now:number){
     try{render(now)}catch(error){failStartup(error)}
   }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   requestAnimationFrame(firstFrame)
 }

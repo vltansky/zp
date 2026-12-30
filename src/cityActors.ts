@@ -1,3 +1,5 @@
+import {festSeat} from './newYear/gifts.ts'
+import {sparkler,festiveHat} from './newYear/sparkler.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -29,6 +31,7 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
 type Actor={
+  spark?:ReturnType<typeof sparkler>;hat?:T.Mesh
   pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
   motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
@@ -52,6 +55,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const actor=actors.get(name)
     if(actor){
       // Clones own their skeleton textures. Materials and geometry belong to the garage.
+      actor.spark?.wand.removeFromParent()
+      actor.spark?.dispose()
+      actor.hat?.removeFromParent()
       actor.drink?.dispose()
       for(const obj of [actor.person?.mesh,actor.car]){
         obj?.removeFromParent()
@@ -129,6 +135,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     vessels.length=0
     swimmers.length=0
     for(const [name,a] of actors){
+      if(a.spark){a.spark.restore();a.spark.wand.visible=false}
+      if(a.hat)a.hat.visible=false
       if(a.pose.ride){
         if(a.person)a.person.mesh.visible=false
         a.drink?.stand()
@@ -209,6 +217,19 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
             water.apply(stroke,x,top,z,y,Math.PI-a.yaw)
             swimmers.push({x,surface:top,z,yaw:a.yaw,stroke})
           }
+        }
+      }
+      if(p.seat===festSeat&&a.person&&cam.position.distanceToSquared(a.position)<80**2){
+        if(p.sip&&p.sip<=3){
+          if(!a.spark){a.spark=sparkler();group.add(a.spark.wand)}
+          a.spark.raise(model)
+          a.spark.frame(p.sip,cam.position)
+        }
+        if(p.cheer===1){
+          if(!a.hat){a.hat=festiveHat();group.add(a.hat)}
+          model.getObjectByName('head')!.getWorldPosition(a.hat.position)
+          a.hat.rotation.y=model.rotation.y
+          a.hat.visible=true
         }
       }
       label(name,a.position,tall(p),lines.get(name))

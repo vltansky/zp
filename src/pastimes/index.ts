@@ -26,7 +26,7 @@ const noises:Record<Touch,Knock>={bounce:'bounce',wall:'bounce',post:'metal',net
 
 /** What the action key does here. `hold` measures strength until the release. */
 export type Deed={alternate?:{label:string;use():void};/** Replaces the strength of a hold on the bar under the crosshair. */charge?:number;label:string;hold?:boolean;first?:boolean;beat?:boolean;score?(power:number):string;use(power:number,now:number):void}
-type Surroundings={fireworks(p:Player):Deed|undefined;foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
+type Surroundings={carAt(x:number,z:number,y:number):import('../traffic.ts').Motorist|undefined;party?:ReturnType<typeof import('../newYear/festival.ts').festival>;fireworks(p:Player):Deed|undefined;foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
   /** The player's cars, once the street has taken its copies of them. */
   cars():readonly T.Object3D[]|undefined}
 
@@ -34,6 +34,7 @@ type Surroundings={fireworks(p:Player):Deed|undefined;foot:FootTraffic;still:Hit
 // (a seat, a stone, a talk) have passed. Meshes are built on first use.
 export class Pastimes{
   readonly group=new T.Group()
+  temporarySnow=false
   readonly snow=new Snowballs()
   private deed?:Deed
   private held?:{id:string|number;start:number;label:string}
@@ -70,7 +71,7 @@ export class Pastimes{
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
   look(p:Player):Deed|undefined{
-    this.deed=this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??(winter&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
+    this.deed=this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??((winter||this.temporarySnow)&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
       use:(power,now)=>{
         if(!this.snow.throw(p,power,now))return
         this.build()
@@ -111,6 +112,8 @@ export class Pastimes{
   fields(now:number){
     const p=this.ui.player,snow=this.snow.fields(now)
     if(snow)return snow
+    const party=this.around.party?.fields()
+    if(party)return party
     let mine:Ball|undefined
     for(const b of this.balls.values())if(b.owner==='me'&&(!mine||b.since>mine.since))mine=b
     return mine?.fields(p,p.world.ground(mine.x,mine.z,mine.y))
@@ -190,16 +193,38 @@ export class Pastimes{
   private fly(b:Snowball,dt:number,now:number){
     const {foot,still,traffic}=this.around,{player:p,audio}=this.ui
     let victim:typeof foot.people[number]|undefined,me=false
+    let anchor:(()=>{x:number;y:number;z:number;yaw:number})|undefined
     const hit=b.step(still,dt,()=>{
       victim=hitBody(b,foot.people)
       if(victim)return 'body'
       if(!b.mine&&!p.drive&&!p.trip&&hitBody(b,[p])){me=true;return 'body'}
-      if(hitBody(b,foot.guests.filter(g=>!g.drive&&(b.mine||Math.hypot(g.x-b.x,g.z-b.z)>.05)))&&b.age>.12)return 'body'
-      if(traffic(b.x,b.y,b.z))return 'car'
+      if(!b.mine&&p.drive&&b.y>p.y&&b.y<p.y+1.85){
+        const dx=b.x-p.x,dz=b.z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+        if(Math.abs(dx*c+dz*s)<.9&&Math.abs(dx*s-dz*c)<2.15){anchor=()=>p;return 'car'}
+      }
+      if(b.age>.12){
+        for(const g of foot.guests){
+          const dx=b.x-g.x,dz=b.z-g.z,h=b.y-g.y
+          if(h<0||h>1.85||Math.abs(dx)>3||Math.abs(dz)>3)continue
+          const c=Math.cos(g.yaw),s=Math.sin(g.yaw)
+          if(g.drive?Math.abs(dx*c+dz*s)<.9&&Math.abs(dx*s-dz*c)<2.15:dx*dx+dz*dz<.1){
+            anchor=()=>g
+            return g.drive?'car':'body'
+          }
+        }
+      }
+      if(traffic(b.x,b.y,b.z)){
+        const car=this.around.carAt(b.x,b.z,b.y)
+        if(car)anchor=()=>({x:car.x,z:car.z,y:car.y??p.world.ground(car.x,car.z),yaw:Math.atan2(car.u,-car.v)})
+        return 'car'
+      }
     })
     if(!hit)return
     const far=Math.hypot(p.x-hit.x,p.z-hit.z)
-    this.scene!.hit(hit,p.world.ground(hit.x,hit.z,hit.y))
+    const person=victim
+    if(person)anchor=()=>({x:person.x,y:person.y,z:person.z,yaw:-person.heading})
+    if(me)anchor=()=>p
+    this.scene!.hit(hit,p.world.ground(hit.x,hit.z,hit.y),anchor)
     if(hit.what!=='water')knock(hit.what==='car'?'metal':'snow',audio,far,hit.speed/18)
     if(victim)bump(victim,-hit.nx,-hit.nz)
     if(me)this.smear(now)

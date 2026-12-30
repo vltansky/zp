@@ -36,7 +36,7 @@ function needles(){
 }
 let shared:T.MeshLambertMaterial|undefined
 /** Needles glow a little by themselves at night: hundreds of bulbs hang in them. */
-function foliage(){
+export function foliage(){
   if(shared)return shared
   const m=shared=ownSnow(new T.MeshLambertMaterial({map:needles(),vertexColors:true,side:T.DoubleSide,alphaTest:.36,alphaToCoverage:true}))
   m.customProgramCacheKey=()=>'new-year-spruce'

@@ -1,3 +1,5 @@
+import {atSleigh} from './gifts.ts'
+import {midnightCity} from './midnight.ts'
 import * as T from 'three'
 import {skyGlow} from './skyGlow.ts'
 import {winter} from '../season.ts'
@@ -10,9 +12,10 @@ import {fireworkSound} from './fireworkSound.ts'
 import {fireworkScene} from './fireworkScene.ts'
 import {cooldown,countdown,launchChoice,launchReach,launchStand,kyivMidnight,midnightDuration,midnightWindow,overlapsMidnight,readFireworks,showDuration,type Fireworks} from './showPlan.ts'
 
-const [standX,standZ]=launchStand
+const [standX,standZ]=launchStand,[photoX,photoZ]=atSleigh(0,1.5)
 
 export class FireworkPlay{
+  private readonly city:ReturnType<typeof midnightCity>
   private show?:Fireworks
   private joined=false
   private pending=0
@@ -34,6 +37,7 @@ export class FireworkPlay{
   private picture?:ReturnType<typeof fireworkScene>
   private readonly status=document.createElement('div')
   constructor(private readonly ui:Controls,private readonly scene:T.Scene,private readonly send:()=>boolean,private readonly midnightAt=kyivMidnight){
+    this.city=midnightCity(scene)
     this.status.id='fireworkStatus'
     this.status.setAttribute('role','timer')
     this.status.hidden=true
@@ -51,7 +55,7 @@ export class FireworkPlay{
   sync(server:number){
     if(Number.isSafeInteger(server)&&server>0)this.synced={server,local:performance.now()}
   }
-  private now(){
+  now(){
     return this.synced?this.synced.server+Math.floor(performance.now()-this.synced.local):Date.now()
   }
   /** Run before the paused-frame shortcut as well as during play. */
@@ -156,12 +160,12 @@ export class FireworkPlay{
           title=choice==='night'?tr('Перейти на ніч для салюту?'):choice==='winter'?tr('Увімкнути зиму для салюту?'):tr('Запустити салют зимової ночі?')
           detail=tr('Після салюту ваші налаштування повернуться.')
         }
-      }else if(d<95){
+      }else if(d<95&&Math.hypot(p.x-photoX,p.z-photoZ)>6){
         const angle=Math.atan2(dx,-dz)-p.yaw
         const arrow='↑↗→↘↓↙←↖'[Math.round(angle*4/Math.PI)&7]
         title=tr('Пульт салюту')+'  '+arrow+' '+Math.round(d)+tr(' м')
         detail=p.drive?tr('Вийдіть з авто біля ялинки.'):tr('Підійдіть до жовтої кнопки біля ялинки.')
-      }else if(this.intro>0){
+      }else if(d>=95&&this.intro>0){
         // Count readable gameplay time, excluding loading, menus and tab suspension.
         this.intro-=dt
         title=tr('Салют на площі Фестивальній')
@@ -176,6 +180,7 @@ export class FireworkPlay{
   }
   light?:{colour:T.Color;strength:number}
   frame(paused:boolean,eye:T.Vector3,dt:number){
+    this.city((this.now()-this.midnightAt)/1000,eye,this.ui.audio)
     this.guide(paused,dt)
     this.light=undefined
     skyGlow.shellLight.value.w=0

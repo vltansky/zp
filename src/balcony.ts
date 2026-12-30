@@ -1,3 +1,4 @@
+import {railing} from './newYear/balconyPlaces.ts'
 import {sheet,sidePlane,returnRail} from './cladding.ts'
 import {Face,hash} from './masonry.ts'
 import {pick} from './fittings.ts'
@@ -56,6 +57,7 @@ export function apartmentBalcony(f:Face,x:number,y:number,width:number,rise:numb
   const lit=hash(seed+311)>.67
   const atlas=lit?(seed%2?2:11):(seed%2?5:8)
   const covered=(s:number)=>hash(seed+31*s)>.84
+  if(!enclosed&&hash(seed+701)<.26)railing(f.x+x*f.u-depth*.58*f.v,y,f.z+x*f.v+depth*.58*f.u,Math.atan2(-f.v,f.u))
   if(!near){
     f.box(x,y-.13,width,enclosed?h+.2:1.05,depth,depth+.02,skirt)
     if(enclosed){
