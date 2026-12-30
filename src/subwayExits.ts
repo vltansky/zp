@@ -34,7 +34,9 @@ export function continueOutside(world:World,f:Flight,lane:number){
   const segment=id===89948272&&f.sign<0?5:index
   const left=f.local(...road.p[segment]),right=f.local(...road.p[segment+1])
   const [near,far]=left[0]<right[0]?[left,right]:[right,left]
-  const u=Math.min(f.end+limit,far[0]-lane)
+  // Leave a walker's clearance beyond the turn. Reaching the next
+  // segment pins the surface walker against the exit queue at the corner.
+  const u=Math.min(f.end+limit,far[0]-lane-.83)
   const side=(at:number)=>near[1]+(far[1]-near[1])*(at-near[0])/(far[0]-near[0])
   // The east circus approach narrows at two mapped obstructions.
   const shoulder=id===89948272&&segment===3 ? .52 : lane

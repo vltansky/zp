@@ -62,3 +62,16 @@ for(const plan of subways){
     for(const [i,w] of walkers.entries())assert.ok(w.metres-starts[i]>73,'stuck '+[w.x,w.y,w.z,w.metres])
   })
 }
+
+test('mall exit walkers clear the footway corner with a surface crowd',()=>{
+  const f=subways[0].flights[0],[x,z]=f.point(f.end+3.35)
+  const p={x,z,drive:false,yaw:Math.atan2(f.origin[0]-x,z-f.origin[1]),y:world.ground(x,z)}
+  const flow=new FootTraffic(world)
+  flow.reset(p)
+  const users=flow.people.filter(w=>w.edge.crossing)
+  assert.ok(users.some(w=>w.seed===1800686518),'missing walker at the blocked corner')
+  assert.equal(users.length,8,'both mall routes should keep all four starting slots')
+  // Keep the same entry and 50 ms steps as the browser's subwayCrowd shot.
+  for(let i=0;i<2722;i++)flow.frame(p,.05)
+  for(const w of users)assert.ok(w.metres>75,`walker ${w.seed} stalled at ${w.metres} m`)
+})

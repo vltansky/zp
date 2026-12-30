@@ -62,7 +62,9 @@ export function crossingStarts(world:World){
     const walk=new Walkway(s,world.height)
     for(let j=0;j<s.flights.length;j+=2){
       const at=route(world,walk,walk.stairs[j],walk.stairs[j+1])
-      const phases=s.straight?[.037,.141,.286,.43,.566,.755,.848]:j===0?[.038,.217,.425,.665]:[.08,.332,.562,.802]
+      // The shorter circus turnaround moves the return leg earlier.
+      // Keep its third start outside the opposite route's 4.5 m spawn gap.
+      const phases=s.straight?[.037,.141,.286,.43,.566,.755,.848]:j===0?[.038,.217,.425,.665]:[.08,.332,.557,.802]
       for(const [i,phase] of phases.entries()){
         starts.push({step:at(phase),seed:Math.imul(s.id^((i+1)*17+j),0x9e3779b9)>>>0})
       }
