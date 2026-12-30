@@ -1,3 +1,4 @@
+import {cityPass} from './sceneCull.ts'
 import {tr} from './i18n.ts'
 import {carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
@@ -189,6 +190,11 @@ async function start(){
   const renderer=drive?.shared?.renderer??await cityRenderer(canvas)
   // Skip blocking gl.getProgramInfoLog / gl.getShaderInfoLog sync IPC calls on ANGLE/Metal.
   renderer.debug.checkShaderErrors=false
+  // Three counts vertex and fragment bindings together against the fragment
+  // limit. Glass uses one vertex bounce map alongside 16 fragment samplers.
+  const glContext=renderer.getContext()
+  renderer.capabilities.maxTextures=Math.min(renderer.capabilities.maxTextures+1,
+    glContext.getParameter(glContext.MAX_COMBINED_TEXTURE_IMAGE_UNITS))
   // A shared renderer was wrapped where the opening street created it.
   if(!drive?.shared){
     cacheArrayUniforms(renderer.getContext() as WebGL2RenderingContext)
@@ -685,6 +691,8 @@ async function start(){
   scene.add(sessionGroup)
   if(session)sessionGroup.add(session.group)
   sky.cacheShadows(renderer,[birds.group,vessels.group,fleetGroup,passersGroup,bodyGroup,garageFleet.car,sessionGroup,troupes])
+  // Wrap the installed cache so visibility returns before either sun pass.
+  optic.drawCity=cityPass(renderer,scene,cam)
   // Build the traffic fleet, pedestrians and multiplayer beside the first city
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.

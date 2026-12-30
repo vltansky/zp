@@ -57,7 +57,31 @@ export function withFrustumCull<R>(camera:T.Camera,scene:T.Scene,fn:()=>R):R{
   try{
     return fn()
   }finally{
-    for(let i=start;i<hidden.length;i++)hidden[i].visible=true
-    hidden.length=start
+    restore(start)
+  }
+}
+
+function restore(start:number){
+  for(let i=start;i<hidden.length;i++)hidden[i].visible=true
+  hidden.length=start
+}
+
+// Three builds the visible list before collecting shadow casters. Restore
+// offscreen blocks at that boundary so they can still shade the street.
+export function cityPass(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera){
+  const shadows=renderer.shadowMap.render.bind(renderer.shadowMap)
+  let start=-1
+  renderer.shadowMap.render=(lights,world,view)=>{
+    if(start>=0&&world===scene&&view===camera){
+      restore(start)
+      start=-1
+    }
+    shadows(lights,world,view)
+  }
+  return (draw:()=>void)=>{
+    camera.updateMatrixWorld()
+    start=hidden.length
+    try{withFrustumCull(camera,scene,draw)}
+    finally{start=-1}
   }
 }

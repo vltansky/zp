@@ -625,7 +625,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   const city=(frame:TemporalFrame|undefined,draw:()=>void)=>{
     const hidden=frame&&!frame.high?render.hidden:undefined
     hidden?.begin(cam,frame?.cut??0)
-    try{draw()}finally{hidden?.end()}
+    try{render.drawCity(draw)}finally{hidden?.end()}
   }
   renderer.info.autoReset=false
   const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,cloudTime?:number,mist?:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
@@ -826,6 +826,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }finally{renderer.setRenderTarget(null)}
   }
   render.internal=undefined as T.Vector2|undefined
+  render.drawCity=(draw:()=>void)=>draw()
   render.hidden=undefined as HiddenDraws|undefined
   // Match the active scene framebuffer so background precompilation builds
   // the exact linear HDR shader variants used by draw(), not screen-target ones.

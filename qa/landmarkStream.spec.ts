@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
-import {markCullBox,withFrustumCull} from '../src/sceneCull.ts'
+import {cityPass,markCullBox,withFrustumCull} from '../src/sceneCull.ts'
 import {LandmarkStream,landmarkBounds,type LandmarkWork} from '../src/landmarkStream.ts'
 
 test('the opening loads the nearby landmark footprint before farther districts',()=>{
@@ -133,4 +133,24 @@ test('a rejected async landmark loader fails open instead of stalling readiness 
     assert.equal(stream.load(0,0,100,Infinity),true)
     assert.equal(stream.revision,0)
   }finally{console.error=origError}
+})
+
+test('the city skips off-camera groups only until shadow collection starts',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,100)
+  const site=new T.Group()
+  site.add(new T.Mesh(new T.BoxGeometry()))
+  site.position.z=20
+  scene.add(site)
+  site.updateMatrixWorld(true)
+  markCullBox(site)
+  const renderer={shadowMap:{render(){assert.equal(site.visible,true)}}} as unknown as T.WebGLRenderer
+  const draw=cityPass(renderer,scene,camera)
+  draw(()=>{
+    assert.equal(site.visible,false)
+    renderer.shadowMap.render([],scene,camera)
+  })
+  assert.throws(()=>draw(()=>{throw Error('interrupted')}),/interrupted/)
+  assert.equal(site.visible,true)
+  camera.rotation.y=Math.PI
+  draw(()=>assert.equal(site.visible,true))
 })
