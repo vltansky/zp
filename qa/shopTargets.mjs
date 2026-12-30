@@ -1,6 +1,7 @@
 import {cafeFor} from '../src/cafes.ts'
 import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell,markCell} from '../src/chains.ts'
+import {retroId} from '../src/retroPlan.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import {retailStyle} from '../src/retail.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
@@ -20,7 +21,9 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // 9430357523: the 2016 street views show no sign of it (fe1d377).
 // At 186-A tyrlo.ts owns the cellar door and railing (44596d48).
 // periodDetails.spec.ts checks its sign and payphone at both distances.
-const custom=new Map([[442087027,60908531],[4296399400,1383635459]])
+// At Космічна 98 the café yard itself is the map pin. The terrace and
+// arched sign replace the entire shell (ecc35abb, culturePalaces.spec.ts).
+const custom=new Map([[442087027,60908531],[4296399400,1383635459],[retroId,retroId]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
 // wordmarks, so the generic centre pane and chain mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220

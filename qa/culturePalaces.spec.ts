@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
+import {targets} from './shopTargets.mjs'
 import {surveyWorld} from './surveyWorld.ts'
 import {canopy,parasols,retroId,street} from '../src/retroPlan.ts'
 
@@ -22,11 +23,19 @@ test('the terrace of «Ретро» is open to walkers and closed to cars',()=>{
 })
 
 // The renderers find their fronts by coordinates, so a map update could lose them silently.
-test('both palaces draw their own front on the mapped outline',async()=>{
+test('the café and both palaces draw their own fronts on the mapped outlines',async()=>{
   const out=await build({stdin:{contents:`export {buildingHooks} from './src/places/registry.ts'
     export {batches} from './src/masonry.ts'`,resolveDir:process.cwd()},bundle:true,write:false,
     format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
   const {buildingHooks,batches}=await import('data:text/javascript;base64,'+Buffer.from(out.outputFiles[0].contents).toString('base64'))
+  // The building pin marks the summer terrace, not a shop window. Keep it
+  // in coverage so both LODs reject a second pane over the custom entrance.
+  assert.deepEqual(targets.filter(t=>t.id===retroId).map(t=>[t.name,t.owned]),[['Ретро',true]])
+  for(const lod of [1,0]){
+    const b=batches()
+    assert.equal(buildingHooks.get(retroId).replace({b,elevation:()=>0,lod}),true)
+    assert.equal(b.sign.positions.length,'КАФЕРЕТРО'.length*4*3)
+  }
   for(const [id,letters] of [[165373102,36],[311086729,0]] as const){
     const building=city.buildings.find(b=>b.id===id)!
     const turn=building.p.reduce((s,[x,z],i,p)=>{const [a,b]=p[(i+1)%p.length];return s+x*b-z*a},0)
