@@ -45,7 +45,10 @@ function bays(){
 }
 const {open}=bays()
 
-test('a mapped parked bay is shoved by a hit, leaves its bay open and stops on its own',()=>{
+// The affected runner shares one process across specs. Release the simulated
+// cars even on assertion failure so later collision tests see a fresh world.
+test('a mapped parked bay is shoved by a hit, leaves its bay open and stops on its own',ctx=>{
+  ctx.after(()=>released.clear())
   assert.ok(open.length>20,String(open.length))
   let moved=0
   for(const c of open.slice(0,12)){
@@ -65,7 +68,8 @@ test('a mapped parked bay is shoved by a hit, leaves its bay open and stops on i
   assert.ok(moved>=8,String(moved))
 })
 
-test('a shoved bay passes the push to the neighbouring car it slides into',()=>{
+test('a shoved bay passes the push to the neighbouring car it slides into',ctx=>{
+  ctx.after(()=>released.clear())
   let tried=0,chained=0
   for(const c of open){
     const next=world.near(c.x,c.z).parked.filter(o=>o!==c).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0]
@@ -84,7 +88,8 @@ test('a shoved bay passes the push to the neighbouring car it slides into',()=>{
 })
 
 // qa/looseCourtyard.mjs checks the courtyard sedans' blocks in Chrome.
-test('a kerbside car frees its page blocks and drawn copy',()=>{
+test('a kerbside car frees its page blocks and drawn copy',ctx=>{
+  ctx.after(()=>released.clear())
   const {p,loose}=rig()
   const car:Parked=[5,0,0,0,0,.4]
   const blocks:Blocker[]=[-1.37,0,1.37].map(d=>[5+d,0,.92,1,car])
@@ -104,7 +109,8 @@ test('a kerbside car frees its page blocks and drawn copy',()=>{
   assert.ok(l.x>5&&l.pose!==car&&l.pose[0]===l.x)
 })
 
-test('a traffic car sliding into a parked bay shoves it loose',()=>{
+test('a traffic car sliding into a parked bay shoves it loose',ctx=>{
+  ctx.after(()=>released.clear())
   let freed=0
   for(const c of open.slice(0,10)){
     const {p,traffic,loose}=rig()
@@ -121,7 +127,8 @@ test('a traffic car sliding into a parked bay shoves it loose',()=>{
   assert.ok(freed>=6,String(freed))
 })
 
-test('traffic brakes for a parked car pushed into its lane, short of touching it',()=>{
+test('traffic brakes for a parked car pushed into its lane, short of touching it',ctx=>{
+  ctx.after(()=>released.clear())
   released.clear()
   let loose!:LooseCars
   const t=new Traffic(world,(x,z,r)=>loose.obstacle(x,z,r))
