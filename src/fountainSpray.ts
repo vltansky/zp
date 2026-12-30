@@ -111,9 +111,11 @@ export function fountainSpray(x:number,y:number,z:number,jets:Jet[]=[upright(0,0
 // Opaque, so the tiled floor seen through the water is painted in: the
 // grid and caustics shift with the same waves that bend the reflection,
 // and fade as Fresnel reflection takes over at grazing angles.
-export const poolSurface=new T.MeshStandardMaterial({roughness:.115,metalness:0})
-poolSurface.customProgramCacheKey=()=>'pool-surface'
-poolSurface.onBeforeCompile=shader=>{
+// Drained winter basins use the ordinary snow program. A no-op hook with
+// its own key compiles a second copy of the same shader on the avenue.
+export const poolSurface=new T.MeshStandardMaterial({roughness:winter?.9:.115,metalness:0})
+if(!winter)poolSurface.customProgramCacheKey=()=>'pool-surface'
+if(!winter)poolSurface.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,poolMirror)
   shader.uniforms.waveClock=time
   shader.uniforms.poolNight=nightPower
@@ -180,10 +182,4 @@ poolSurface.onBeforeCompile=shader=>{
     // Underwater floods after dusk; the caustic web shows on the bed.
     totalEmissiveRadiance+=poolNight*vec3(.05,.22,.3)*(.45+1.4*poolLight);
   `)
-}
-// The basins are drained for the winter and fill with snow.
-if(winter){
-  poolSurface.onBeforeCompile=()=>{}
-  poolSurface.customProgramCacheKey=()=>'pool-in-snow'
-  poolSurface.roughness=.9
 }

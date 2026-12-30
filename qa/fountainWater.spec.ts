@@ -70,11 +70,15 @@ test('granite grain is deterministic, tiles and has crystals',()=>{
 })
 
 // Bundle the real materials with the texture loader replaced: Node has no images.
-async function water(){
+async function water(winter=false){
   const result=await build({
     stdin:{contents:"export * from './src/fountainSpray.ts';export * from './src/fountainWater.ts'",resolveDir:'.',loader:'ts'},
     write:false,bundle:true,format:'esm',platform:'node',
     plugins:[{name:'surface',setup(b){
+      if(winter){
+        b.onResolve({filter:/\/season\.ts$/},()=>({path:'season',namespace:'winter'}))
+        b.onLoad({filter:/.*/,namespace:'winter'},()=>({contents:'export const winter=true',loader:'js'}))
+      }
       b.onResolve({filter:/\/surface\.ts$/},()=>({path:'surface',namespace:'stub'}))
       b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const time={value:0},waterWaves={}',loader:'js'}))
     }}]
@@ -182,4 +186,13 @@ test('only the closest basin mirrors its solid fixtures and restores the render 
   draw(camera,sun,1)
   assert.equal(passes,1)
   assert.equal(poolMirror.basinPlane.value.w,0)
+})
+
+test('drained winter basins share the plain standard shader while summer keeps the water pass',async()=>{
+  const {poolSurface}=await water(true)
+  const plain=new poolSurface.constructor()
+  assert.equal(poolSurface.customProgramCacheKey(),plain.customProgramCacheKey())
+  assert.equal(poolSurface.onBeforeCompile,plain.onBeforeCompile)
+  assert.equal(poolSurface.roughness,.9)
+  assert.equal((await water()).poolSurface.customProgramCacheKey(),'pool-surface')
 })
