@@ -8,7 +8,7 @@ import {aboard,code,type Rider} from './sharedRide.ts'
 import type {PeerCraft} from './craft.ts'
 import {fillSeats} from './driverSeat.ts'
 import {peerLamps,peerWheels} from './peerCars.ts'
-import {carBlend,predict,track,type Motion} from './sampleMotion.ts'
+import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -159,7 +159,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const vessels:PeerCraft[]=[],empty:readonly number[]=[]
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
-  function frame(dt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string){
+  function frame(dt:number,frameAt:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string){
     if(showName)display=showName
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
@@ -179,13 +179,20 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.drink?.stand()
         continue
       }
-      const p=a.pose,ahead=predict(a.motion,p,now,p.model>=0)
+      const p=a.pose,ahead=predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
       const gap=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)
       const blend=p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
       const distance=gap*blend
       const oldX=a.position.x,oldZ=a.position.z
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
-      a.yaw+=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
+      const turn=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
+      if(p.model>=0){
+        const heading=a.yaw+turn*.5
+        const side=sideCorrection(a.motion,p.yaw,heading,a.position.x-oldX,a.position.z-oldZ,dt,frameAt)
+        a.position.x+=side*Math.cos(heading)
+        a.position.z+=side*Math.sin(heading)
+      }
+      a.yaw+=turn
       if(name===driver){
         if(a.car)a.car.visible=false
         label(name,me,height,lines.get(name))
