@@ -79,7 +79,11 @@ function rear(name:string){
     add(new T.BoxGeometry(.029,.321,.006).rotateX(-.26).translate(.29,.17,z))
     add(new T.BoxGeometry(.034,.027,.009).rotateX(-.26).translate(.29,.051,z+.034),0x9e9984)
   }
-  return pieces.length?mergeGeometries(pieces):undefined
+  if(!pieces.length)return
+  const geometry=mergeGeometries(pieces)
+  // Traffic instances retain the geometry, but not the owner's source mesh.
+  geometry.name=name.startsWith('ЗАЗ-96')?'Earth strap':'Mudflaps'
+  return geometry
 }
 
 export function ownerParts(name:string){
@@ -96,6 +100,6 @@ export function ownerParts(name:string){
   if(doors[name])part(visors(doors[name]),smoke,.38,name!=='Daewoo Nexia','Window deflectors')
   if(nine||tavria)part(bonnet(nine),smoke,.23,nine,'Bonnet shield')
   const tail=rear(name)
-  if(tail)part(tail,rubber,.46,!name.startsWith('ЗАЗ-965'),'Mudflaps or earth strap')
+  if(tail)part(tail,rubber,.46,!name.startsWith('ЗАЗ-965'),tail.name)
   return parts
 }

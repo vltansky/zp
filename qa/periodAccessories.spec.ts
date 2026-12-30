@@ -22,6 +22,18 @@ test('owner accessories fit inside the car envelope and stay out of the wheel pi
     }
   }
 })
+test('only the flexible ZAZ earth straps reach down behind the rear axle',()=>{
+  for(const name of models){
+    const straps=ownerParts(name).filter(({mesh})=>mesh.geometry.name==='Earth strap')
+    assert.equal(straps.length,name.startsWith('ЗАЗ-96')?1:0,name)
+    for(const {mesh} of straps){
+      const box=new T.Box3().setFromObject(mesh)
+      assert.ok(box.min.y>0&&box.min.y<.02&&box.max.y>.3)
+      assert.ok(box.min.z>1.3&&box.max.x-box.min.x<.04)
+    }
+  }
+})
+
 test('the garage mixes plain and accessorised cars and reserves the bonnet shield for the Samara',()=>{
   const selected=models.map(name=>ownerParts(name).filter(p=>p.player).map(p=>p.mesh.name))
   assert.deepEqual(selected[5],[])

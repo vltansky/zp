@@ -16,6 +16,9 @@ const point=new T.Vector3()
 function contacts(){
   const lowest=[Infinity,Infinity,Infinity,Infinity]
   function visit(g,m){
+    // The flexible strip trails behind the axle and can brush the road
+    // in a dip. Keep every rigid part in the four corner measurements.
+    if(g.name==='Earth strap')return
     const pos=g.attributes.position
     // The Lada shares vertex buffers between wheels. Only referenced
     // vertices count, otherwise each hub appears to carry all four tyres.
