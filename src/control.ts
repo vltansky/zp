@@ -58,7 +58,7 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {keepSpot,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
@@ -282,7 +282,7 @@ export class Controls{
   private feel!:(strength:number)=>void
   private deck!:ReturnType<typeof deckTremor>
   private pulse!:(dt:number)=>void
-  sensitivity=sensitivity.initial
+  sensitivity=savedLook()
   last=0;clearToast=0
   ambience?:Awaited<ReturnType<typeof citySound>>
   private clock=gameClock()
@@ -374,7 +374,7 @@ export class Controls{
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
     <h4>${tr('Чутливість')}</h4>
-    <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${sensitivity.initial}"></label>
+    <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${this.sensitivity}"></label>
     <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
     <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
@@ -1013,7 +1013,7 @@ export class Controls{
       switchLanguage(next,()=>keepSpot({x:player.x,z:player.z,yaw:player.yaw}))
     }
     const look=el<HTMLInputElement>('sensitivity')
-    look.oninput=()=>{this.sensitivity=lookScale(look.valueAsNumber)}
+    look.oninput=()=>saveLook(this.sensitivity=lookScale(look.valueAsNumber))
     if(!this.touch){
       const steady=el<HTMLInputElement>('steadyChase')
       steady.checked=this.steady

@@ -51,6 +51,14 @@ export const links=[
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.
 export const sensitivity={min:.4,max:2.5,initial:1}
 export const lookScale=(value:number)=>Math.min(sensitivity.max,Math.max(sensitivity.min,value))||sensitivity.initial
+const lookKey='zp-look'
+export function savedLook(){
+  try{return lookScale(parseFloat(localStorage.getItem(lookKey)??''))}
+  catch{return sensitivity.initial}// Storage may be unavailable.
+}
+export function saveLook(value:number){
+  try{localStorage.setItem(lookKey,String(value))}catch{/* Keep the choice for this tab. */}
+}
 
 type Layers={sub:boolean;pause:boolean;title:boolean;clean:boolean}
 // Escape closes the topmost layer only. A map opened from the pause menu
