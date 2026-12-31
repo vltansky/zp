@@ -46,6 +46,11 @@ export function rememberedYards(city:City){
     {id:'krut/kiosk-wall',kind:'wall',estimated:true,height:.62,p:[[20.2,-345.4],[17.9,-341.2]]},
     ...streetFridges('krut/kiosk',[[11.9,-341.9,.916,'green'],[11.4,-341.2,.916,'cola'],[10.9,-340.5,.916,'cola'],
       [8.6,-337.4,.916,'dark'],[8.1,-336.7,.916,'cola']]))
+  // #332. Open ground between 15-Г and the drive. Equipment is estimated.
+  if(city.buildings.some(b=>b.id===195056759))additions.push(ground('chumachenka/15g',9439,7699,5,4,[
+    {kind:'swing',x:9441,z:7697.5,angle:-.63,length:3.6,width:2},
+    {kind:'sandpit',x:9437,z:7700.6,angle:-.63,length:3,width:2.6}
+  ]))
   // Asked for in #119 and #191. The satellite picture shows bare trodden soil
   // under the trees between the drive and 3-А, the equipment is estimated.
   if(city.buildings.some(b=>b.id===118587614))additions.push(ground('krut/3-swings',88,-305,8,7,[

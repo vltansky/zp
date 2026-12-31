@@ -1,0 +1,13 @@
+{
+ "batch": "chumachenka",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156729",
+ "rights": "Esri Wayback. Тільки для звірки, знімок не поширюємо.",
+ "captured": "2017-08",
+ "items": [
+  {"way":195056758,"fact":"wall","value":null,"note":"Згори видно червоний скатний дах кутового корпусу. Матеріал стіни закритий деревами. Місяць випуску шару, дата знімка невідома."},
+  {"way":195056758,"fact":"entrances","value":null,"note":"Дерева закривають підхід. Кількість входів не читається."},
+  {"way":195056758,"fact":"levels","value":null,"note":"Згори не видно ярусів вікон."}
+ ]
+}
