@@ -1,7 +1,7 @@
 import city from './city.js'
 import {spawnPath} from '../src/spawnStreets.ts'
 import {historyPath} from './history.js'
-export {City,ChatHistory} from './city.js'
+export {City,ChatHistory,CityMemory} from './city.js'
 export default {
   fetch(request,env){
     // Only game sockets and the choice of a spawn are public here. Chat history

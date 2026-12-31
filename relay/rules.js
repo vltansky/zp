@@ -59,7 +59,8 @@ export function sourceOf(ip){
 }
 
 // Three different sources within ten minutes remove a player for half an hour.
-// Kept in memory only: no message text, and nothing survives a restart.
+// The caller saves the ban (relay/memory.js). Votes live in memory only, without
+// message text, and do not survive a restart.
 export const reportWindow=600000,banTime=1800000,reportsNeeded=3,reportAge=60000
 export function reports(){
   const bans=new Map(),against=new Map()
@@ -68,7 +69,7 @@ export function reports(){
       for(const [key,until] of bans)if(until<=now)bans.delete(key)
       return bans.has(source)
     },
-    ban(source,now){bans.set(source,now+banTime)},
+    ban(source,until){bans.set(source,until)},
     // Tells whether this report was the deciding one.
     add(target,reporter,now){
       for(const [key,list] of against)if(list.every(r=>r.at<=now-reportWindow))against.delete(key)

@@ -16,6 +16,9 @@ class_name = "Requests"
 [[durable_objects.bindings]]
 name = "HISTORY"
 class_name = "ChatHistory"
+[[durable_objects.bindings]]
+name = "MEMORY"
+class_name = "CityMemory"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["City"]
@@ -25,3 +28,6 @@ new_sqlite_classes = ["Requests"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["ChatHistory"]
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["CityMemory"]

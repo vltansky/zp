@@ -9,8 +9,10 @@ import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spa
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
+import {recall} from './memory.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
+export {CityMemory} from './memory.js'
 
 // Player 301 lands in a second city instead of a refusal. The header tells a
 // city which one it is. It is always set here, so a client cannot choose it.
@@ -66,7 +68,8 @@ const midTicks=200/poseTick,choiceTicks=500/poseTick
 const nameTime=600000,nameLimit=2000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
-// One in-memory roster. A worker restart reconnects everyone with new identities.
+// One in-memory roster. After a restart everyone reconnects, and CityMemory
+// gives back names, mutes and bans. Damage, reports and the fireworks are lost.
 const legacy=new Set(['lamp','tree','sign','bench','board','hedge','bin','fence'])
 const supports=(p,hit)=>p.damage===2||p.damage===1&&legacy.has(hit.kind)
 export class City {
@@ -93,11 +96,40 @@ export class City {
   pickSpawn=spawnPicker()
   // Resume key to guest name. The key is known only to its own browser tab.
   names=new Map()
+  // Until then guests cut off by a restart may return to a city that is still empty.
+  regather=0
   ticks=0
-  constructor(_state,env){
+  constructor(state,env){
     this.env=env
     this.chat=env.CHAT==='on'
     this.proven=env.BADGE_KEY?badgeCheck(env.BADGE_KEY):undefined
+    // Nobody may join before the names and bans are back.
+    if(env.MEMORY)state.blockConcurrencyWhile(async()=>this.restore(await recall(env,state.id.toString())))
+  }
+  restore(memory){
+    if(!memory)return
+    this.memory=memory
+    const {cut,guests,penalties}=memory.past
+    if(cut)this.regather=Date.now()+60000
+    for(const {key,name,until} of guests){
+      this.names.set(key,{name,socket:undefined,until})
+      // New guests continue after the highest number that is still reserved.
+      this.serial=Math.max(this.serial,Number(name.split(' ')[1])||0)
+    }
+    for(const {act,source,until} of penalties)this.apply(act,source,until)
+  }
+  apply(act,source,until){
+    if(act==='mute')this.mutes.set(source,until)
+    else this.reports.ban(source,until)
+  }
+  punish(act,source,now){
+    const until=now+banTime
+    this.apply(act,source,until)
+    void this.memory?.save({op:'penalty',act,source,until})
+  }
+  forget(key){
+    this.names.delete(key)
+    void this.memory?.save({op:'forget',key})
   }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
@@ -106,20 +138,23 @@ export class City {
     }))
   }
   fetch(request){
-    const url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
+    const source=sourceOf(request.headers.get('CF-Connecting-IP'))
+    return this.memory?this.memory.mark(source).then(mark=>this.enter(request,mark)):this.enter(request,source)
+  }
+  enter(request,source){
+    const now=Date.now(),url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
     const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
     if(url.pathname==='/'+spawnPath){
       if(full&&city==='1')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
       return new Response(JSON.stringify({spot:this.pickSpawn(spawnStreets,poses,Date.now())}))
     }
-    if(city==='2-return'&&(!known||!this.peers.size||full)||
-      full&&city==='1'&&params.get('v')===revision&&!this.reports.banned(sourceOf(request.headers.get('CF-Connecting-IP')),Date.now()))
+    if(city==='2-return'&&(!known||!this.peers.size&&now>=this.regather||full)||
+      full&&city==='1'&&params.get('v')===revision&&!this.reports.banned(source,now))
       return new Response(null,{status:503})
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
     const response=new Response(null,{status:101,webSocket:client})
-    const now=Date.now(),source=sourceOf(request.headers.get('CF-Connecting-IP'))
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
     // Free the seat of the same player's dead connection before counting seats.
@@ -152,11 +187,12 @@ export class City {
   }
   // A returning player keeps the name but gets a fresh key, so a copied one is useless.
   identify(held,socket,now,prefix){
-    for(const [key,n] of this.names)if(n===held||!n.socket&&n.until<=now)this.names.delete(key)
+    for(const [key,n] of this.names)if(n===held||!n.socket&&n.until<=now)this.forget(key)
     const name=held?.name??'Гість '+(++this.serial),key=prefix+crypto.randomUUID()
     this.names.set(key,{name,socket,until:0})
+    void this.memory?.save({op:'guest',key,name,until:0})
     // Insertion order is age. Only connected players survive a flood of joins.
-    if(this.names.size>nameLimit)for(const [old,n] of this.names)if(!n.socket){this.names.delete(old);break}
+    if(this.names.size>nameLimit)for(const [old,n] of this.names)if(!n.socket){this.forget(old);break}
     return {name,key}
   }
   drop(socket,reason,code=4004){
@@ -164,7 +200,11 @@ export class City {
     if(!peer)return
     this.peers.delete(socket)
     const held=this.names.get(peer.key)
-    if(held){held.socket=undefined;held.until=Date.now()+nameTime}
+    if(held){
+      held.socket=undefined
+      held.until=Date.now()+nameTime
+      void this.memory?.save({op:'guest',key:peer.key,name:peer.name,until:held.until})
+    }
     try{socket.close(code,reason)}catch{/* Already closed by the browser. */}
     this.broadcast({type:'leave',name:peer.name})
     if(!this.peers.size){this.damage.clear();clearInterval(this.timer);this.timer=undefined}
@@ -327,7 +367,10 @@ export class City {
       // One vote per target and source. A fresh connection has not seen enough to judge.
       if(!q||q===p||q.source===p.source||now-p.since<reportAge||p.reported.has(q.name)||p.reported.size>=10)return
       p.reported.add(q.name)
-      if(this.reports.add(q.source,p.source,now))this.drop(target,'banned',4005)
+      if(this.reports.add(q.source,p.source,now)){
+        this.punish('ban',q.source,now)
+        this.drop(target,'banned',4005)
+      }
     }else if(event.type==='npc'){
       this.traffic(socket,p,event,allow)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
@@ -371,11 +414,11 @@ export class City {
     if(!ok)return
     if(act==='mute'){
       q.quiet=now+banTime
-      this.mutes.set(q.source,q.quiet)
+      this.punish('mute',q.source,now)
       if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
       this.send(target,JSON.stringify({type:'muted'}))
     }else{
-      this.reports.ban(q.source,now)
+      this.punish('ban',q.source,now)
       this.drop(target,'banned',4005)
     }
   }
