@@ -536,6 +536,16 @@ def add_road(roads, o, t, kind, coords, *, region=REGION):
         roads.append(dict(id=o.id, p=yard_bend(o.id, p), type=kind, w=round(min(width, 40), 2), **extra))
 
 
+def market_walk(roads, items):
+    # Pavla Hlazovoho, #352. OSM residential + motor_vehicle=no.
+    # Keep the paved width, stop crossing and the western access road.
+    # Only the zebra between the two walks inside the market disappears.
+    for road in roads:
+        if road["id"] == 519961709 and road["type"] == "residential":
+            road["type"] = "pedestrian"
+            items[:] = [i for i in items if i.get("node") != 13369147835 or i["type"] != "crossing"]
+
+
 def process(path):
     roads, items, buildings, areas, campuses = [], [], [], [], []
     doors, outer, inners, banks, islands = set(), set(), set(), [], []
@@ -707,6 +717,7 @@ def process(path):
             if loop.is_ring and loop.intersects(REGION):
                 poly = poly.difference(sh.Polygon(loop.coords))
         area(poly, "water")
+    market_walk(roads, items)
     lines = [
         sh.LineString(r["p"])
         for r in roads
