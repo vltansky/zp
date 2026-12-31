@@ -1,5 +1,4 @@
 export default {
-  'Біля дому ви граєте соло. Відійдіть на 100 м, щоб вийти в місто.':'You play solo near home. Move 100 m away to join the city.',
   // cityChat.ts
   'Чат і гравці':'Chat and players',
   'Чат міста':'City chat',

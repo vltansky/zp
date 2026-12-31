@@ -28,7 +28,6 @@ import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,shownName,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
-import {leftHome,onHomeArrival,privateArrival} from './homePrivacy.ts'
 import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
@@ -247,7 +246,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ack=window.setTimeout(()=>chat.finish(tr('Доставку не підтверджено'),true),5000)
   }
   function toggle(){
-    if(privateArrival)return ui.toast(tr('Біля дому ви граєте соло. Відійдіть на 100 м, щоб вийти в місто.'))
     solo=!!tabs||!!socket||link==='reconnecting'
     try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
     if(solo){
@@ -523,7 +521,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
   }
   function connect(){
-    if(privateArrival)return
     // Every way in ends here. The recovery note closes the title, and that must
     // not seat a page that can no longer draw or drive.
     if(ui.pictureLost?.())return stop('solo')
@@ -626,13 +623,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // The title must not claim a public seat. Closing it joins every time: a page
   // restored from the back-forward cache behind the title is disconnected again.
   menu?.addEventListener('close',()=>{if(!solo&&link==='solo')connect()})
-  // Close both transports before the jump. This also cancels delayed reconnects
-  // and the local channel's periodic rebroadcast of its last position.
-  onHomeArrival(()=>{
-    parked=origin=undefined
-    stop('solo')
-  })
-  if(solo&&!privateArrival){
+  if(solo){
     stop('solo')
     if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
   }else if(!address||!menu?.open)connect()
@@ -658,15 +649,6 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       origin=undefined
     },
     frame(dt:number,now:number,visible:boolean,trafficReady=true){
-      if(privateArrival){
-        const player=ui.player
-        if(leftHome(player,player.craft?.presence)){
-          // A helicopter called in private must not later broadcast its landing site.
-          if(player.craft?.called)player.craft.announced()
-          if(!solo&&!menu?.open)connect()
-        }
-        return
-      }
       pace.frame(now)
       if(!self)return
       settled()

@@ -1,7 +1,6 @@
 import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
 import {savedHome} from './homeSave.ts'
-import {beginHomePrivacy} from './homePrivacy.ts'
 import {trolleyDoors} from './takenBus.ts'
 import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
@@ -536,7 +535,6 @@ export class Controls{
         const drive=typeof mode==='number'
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
         if(!spot){intro.status(tr('Немає вільного місця поруч. Оберіть інший старт.'));return}
-        if(pin)beginHomePrivacy(spot.x,spot.z)
         saveStart(from)
         if(drive){
           selectCar(player,model.selectedIndex=mode)
@@ -1573,11 +1571,9 @@ export class Controls{
       const {place:home,drive}=destination
       afterDestination(home.p,settings,()=>{
         // Keep the private point out of shareable map selections and place telemetry.
-        beginHomePrivacy(...home.p)
         jump(home)
         if(drive)player.toggle('opening')
         this.mode();atlas.goal=undefined
-        this.toast(tr('Біля дому ви граєте соло. Відійдіть на 100 м, щоб вийти в місто.'),4500)
       })
     }
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}

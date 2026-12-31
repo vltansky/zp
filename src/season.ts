@@ -1,4 +1,3 @@
-import {privateArrival} from './homePrivacy.ts'
 // The city has two seasons: the summer it was measured in and a snowy New Year.
 // The season is fixed when the page loads. Winter swaps shaders, crowns and
 // lights, so summer keeps its own programs and pays nothing for the snow. The
@@ -26,7 +25,7 @@ export const winter=season==='winter'
 export type Spot={x:number;z:number;yaw:number}
 /** The next page opens here. */
 export function keepSpot(spot:Spot){
-  try{sessionStorage.setItem(spotKey,JSON.stringify(privateArrival?{...spot,soloArrival:true}:spot))}catch{/* Private mode: the page opens at the start. */}
+  try{sessionStorage.setItem(spotKey,JSON.stringify(spot))}catch{/* Private mode: the page opens at the start. */}
 }
 /** Open the other season on the same spot. */
 export function switchSeason(next:Season,spot?:Spot){
@@ -41,13 +40,12 @@ export function switchSeason(next:Season,spot?:Spot){
   location.replace(url)
 }
 /** Where the player stood when the season or the release changed, once. */
-// Changing season or reloading for an update must not publish a private arrival.
-export const seasonSpot=(():(Spot&{soloArrival?:boolean})|undefined=>{
+export const seasonSpot=(():Spot|undefined=>{
   try{
     const text=globalThis.sessionStorage?.getItem(spotKey)
     if(!text)return
     sessionStorage.removeItem(spotKey)
-    const {x,z,yaw,soloArrival}=JSON.parse(text)
-    if([x,z,yaw].every(Number.isFinite))return soloArrival===true?{x,z,yaw,soloArrival}:{x,z,yaw}
+    const {x,z,yaw}=JSON.parse(text)
+    if([x,z,yaw].every(Number.isFinite))return {x,z,yaw}
   }catch{/* No storage, no spot. */}
 })()

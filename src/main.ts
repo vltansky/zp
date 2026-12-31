@@ -36,7 +36,6 @@ import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {initialHome} from './homeSave.ts'
 import {homeDestination} from './homePosition.ts'
-import {beginHomePrivacy} from './homePrivacy.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {showroomCamera} from './showroomCamera.ts'
@@ -610,7 +609,6 @@ async function start(){
       pedestrian?.resetHeading(player.yaw)
     }
   }else{
-    if(home||seasonSpot?.soloArrival)beginHomePrivacy(...boot.p)
     jump(boot,view)
     if(!walk&&!view&&opening){
       if(personal?.drive===false||player.toggle('opening'))player.protection.spawn()
