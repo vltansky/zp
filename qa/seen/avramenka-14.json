@@ -1,0 +1,12 @@
+{
+ "batch": "avramenka-14",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Esri Wayback 4756, z19, docs/places/avramenka-14.md",
+ "rights": "Reference only. No archive imagery redistributed.",
+ "captured": "2017",
+ "note": "Рік архівного випуску, точна дата знімання невідома.",
+ "items": [
+  {"way":378139146,"fact":"entrances","value":null,"note":"На даху п’ять секцій з боку двору. Позиції дверей під деревами не видно, кількість входів оцінена за секціями."}
+ ]
+}

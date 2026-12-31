@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {surveyWorld} from './surveyWorld.ts'
 import {clearThreshold,entryOffsets,entryParity,facadeEntry,stairBays} from '../src/stairBays.ts'
+import {avramenkaDoors} from '../src/places/scenery/avramenka14.ts'
 import {windowCount} from '../src/buildingStyle.ts'
 import {clockwise} from '../src/storefronts.ts'
 import type {Point} from '../src/types.ts'
@@ -119,4 +120,20 @@ test('oblique walls leave shared entrance vertices to the following wall',()=>{
     }
   }
   assert.ok(checked>=5)
+})
+
+test('Avramenka 14 keeps five clear stair doors on the southwest courtyard only',()=>{
+  const {world}=surveyWorld
+  const b=world.city.buildings.find(b=>b.id===378139146)!
+  assert.equal(avramenkaDoors(b),b)
+  const doors=world.doors.get(b)!
+  assert.equal(doors.length,5)
+  const [[x,z],,,[endX,endZ]]=b.p
+  const length=Math.hypot(endX-x,endZ-z),u=(endX-x)/length,v=(endZ-z)/length
+  const offsets=entryOffsets({x,z,u,v,length},doors.map(d=>d.p))
+  assert.equal(offsets.length,5)
+  for(const {p:[a,c]} of doors){
+    assert.ok(clearThreshold(a,c,u,v,(x,z,r)=>world.wall(x,z,r)))
+    assert.ok(world.wall(a+v,c-u,.32))
+  }
 })
