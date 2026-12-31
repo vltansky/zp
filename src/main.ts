@@ -756,8 +756,17 @@ async function start(){
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.
   const turn=lifeTurn()
+  // Other players appear with the traffic. Their bodies need the same shaders,
+  // and a phone that opened early would build them all in one frame.
+  let othersDrawn=!lifeModels
   async function cityLife(models:ReturnType<typeof loadLife>){
     const [rest,ped]=await models
+    // The shared city needs no traffic to be ready. Until it is seeded, this
+    // player is not offered as a host.
+    const join=turn.byOpening(()=>{
+      session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,warmPeer)
+      if(session)sessionGroup.add(session.group)
+    })
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
@@ -801,7 +810,8 @@ async function start(){
     const late=mobileFast&&await turn.wait()
     if(late){
       await new Promise(resolve=>setTimeout(resolve,1500))
-      await buildInTurn(groups,mesh=>optic.compileAsync(mesh,sky.quality),resumeLater)
+      const unfinished=await buildInTurn(groups,mesh=>optic.compileAsync(mesh,sky.quality),resumeLater)
+      if(unfinished)telemetry?.fault('traffic',unfinished)
     }else if(mobileFast)meshes.push(...groups)
     const building:Promise<unknown>[]=[]
     for(let i=0;i<meshes.length;i++){
@@ -812,16 +822,17 @@ async function start(){
     await resumeLater()
     // The street has been empty so far. Bring the traffic up to speed out of
     // sight, unless the player jumps elsewhere or joins a shared city.
-    const cut=cameraCut
-    await inSlices(traffic.preroll(player))
+    // A session that joined early may already follow somebody's street.
+    const cut=cameraCut,own=!crowd.following
+    if(own)await inSlices(traffic.preroll(player))
     if(mobileFast)await resumeLater()
-    if(ui.traffic&&cut===cameraCut&&!crowd.following){
+    if(own&&ui.traffic&&cut===cameraCut&&!crowd.following){
       foot.reset(player)
       if(mobileFast)await resumeLater()
       trams.reset(player)
     }
     if(mobileFast)await resumeLater()
-    seeded=ui.traffic&&cut===cameraCut&&!crowd.following
+    seeded=own&&ui.traffic&&cut===cameraCut&&!crowd.following
     if(!seeded){traffic.cars=[];foot.people=[];trams.trams=[]}
     fleetGroup.visible=true
     bodyGroup.visible=true
@@ -830,8 +841,7 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
-    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,warmPeer)
-    if(session)sessionGroup.add(session.group)
+    join()
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&lessonDue(firstVisit)
@@ -903,9 +913,13 @@ async function start(){
   // The first two city frames can run while the worker simplifies vehicles.
   // Wait for its distance tiers too, so the first drive can use them.
   const life=lifeModels&&Promise.race([turn.postponed,Promise.all([
-    cityLife(lifeModels).then(()=>mobileFast?fleetReady():undefined),
+    cityLife(lifeModels).finally(()=>{othersDrawn=true}).then(()=>mobileFast?fleetReady():undefined),
     mobileFast?startLeafNormals():undefined
-  ]).catch(error=>console.warn('Background vehicle preload failed',error))])
+  ]).catch(error=>{
+    // The city stays playable without traffic, so nothing else would tell.
+    console.warn('Background vehicle preload failed',error)
+    telemetry?.fault('traffic',error)
+  })])
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&!atHome&&player.drive,()=>ui.overlook.active,undefined,reason=>{
     if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
@@ -1237,7 +1251,7 @@ async function start(){
     if(!wasHigh)glazing.refresh(mapFocus??cam.position,sky,district.queue.length===0&&!budget.reduced)
     if(session)session.group.visible=true
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=true
-    session?.frame(dt,now,!obscured,seeded)
+    session?.frame(dt,now,!obscured,seeded,othersDrawn)
     clues.frame(now,p.x,p.z,session?.arrived()??0,renderer.info.programs?.length??0)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
     moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)

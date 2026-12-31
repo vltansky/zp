@@ -58,3 +58,37 @@ test('a slow phone opens first and builds the traffic afterwards',async()=>{
   await waiting
   assert.equal(late,true)
 })
+
+test('a slow, stuck or failed traffic build does not delay joining the shared city',async()=>{
+  const turn=lifeTurn();let joined=0
+  // The build never calls the returned function here.
+  turn.byOpening(()=>{joined++})
+  turn.cityBuilt(30_000)
+  await new Promise(resolve=>setTimeout(resolve))
+  assert.equal(joined,0)
+  turn.opened()
+  await new Promise(resolve=>setTimeout(resolve))
+  assert.equal(joined,1)
+})
+
+test('a quick phone joins with its traffic, and only once',async()=>{
+  const turn=lifeTurn();let joined=0
+  const join=turn.byOpening(()=>{joined++})
+  turn.cityBuilt(3000)
+  join()
+  assert.equal(joined,1)
+  turn.opened()
+  await new Promise(resolve=>setTimeout(resolve))
+  assert.equal(joined,1)
+})
+
+test('a shader the driver never finishes does not hold the others',{timeout:5000},async()=>{
+  const group=new T.Group();group.add(new T.Mesh(box,new T.MeshBasicMaterial()),new T.Mesh(box,new T.MeshBasicMaterial()),new T.Mesh(box,new T.MeshBasicMaterial()))
+  let count=0
+  const unfinished=await buildInTurn([group],()=>{
+    count++
+    return count===1?new Promise(()=>{}):count===2?Promise.reject(new Error('no')):Promise.resolve()
+  },()=>Promise.resolve(),20)
+  assert.equal(count,3)
+  assert.equal(unfinished,2)
+})

@@ -4,6 +4,8 @@ import * as T from 'three'
 // scratch, about one after another. Cars and people nearly double their
 // number, so such a phone opens on the city itself and gets traffic later.
 const quickMs=8000
+// A driver that never reports a finished link must not hold the other shaders.
+const patienceMs=10_000
 
 export function lifeTurn(){
   let cityBuilt!:(ms:number)=>void,opened!:()=>void,postpone!:()=>void
@@ -22,6 +24,18 @@ export function lifeTurn(){
       postpone()
       await open
       return true
+    },
+    /** Runs `start` once: when the returned function is called, or when the city
+     * opens if that is sooner. A slow, stuck or failed traffic build cannot hold it. */
+    byOpening(start:()=>void){
+      let started=false
+      const once=()=>{
+        if(started)return
+        started=true
+        start()
+      }
+      void open.then(once)
+      return once
     }
   }
 }
@@ -36,8 +50,9 @@ function variant(mesh:T.Mesh|T.Points,material:T.Material){
 }
 
 /** One shader in flight at a time: the player is already in the city, and a
- * queue of a hundred takes the memory and the GPU that its picture needs. */
-export async function buildInTurn(groups:T.Object3D[],compile:(mesh:T.Object3D)=>Promise<unknown>,pause:()=>Promise<unknown>){
+ * queue of a hundred takes the memory and the GPU that its picture needs.
+ * Returns how many failed or never finished; their first draw builds them. */
+export async function buildInTurn(groups:T.Object3D[],compile:(mesh:T.Object3D)=>Promise<unknown>,pause:()=>Promise<unknown>,patience=patienceMs){
   const seen=new Set<string>(),turn:T.Object3D[]=[]
   for(const group of groups)group.traverse(mesh=>{
     if(!(mesh instanceof T.Mesh||mesh instanceof T.Points))return
@@ -48,8 +63,13 @@ export async function buildInTurn(groups:T.Object3D[],compile:(mesh:T.Object3D)=
     }
     if(fresh)turn.push(mesh)
   })
+  let unfinished=0
   for(const mesh of turn){
-    await compile(mesh).catch(()=>{})
+    let timer:ReturnType<typeof setTimeout>|undefined
+    const late=new Promise<boolean>(resolve=>{timer=setTimeout(resolve,patience,false)})
+    if(!await Promise.race([compile(mesh).then(()=>true,()=>false),late]))unfinished++
+    clearTimeout(timer)
     await pause()
   }
+  return unfinished
 }

@@ -786,10 +786,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(gap)clearCity()
       else actors.drop()
     },
-    frame(dt:number,now:number,visible:boolean,trafficReady=true){
+    frame(dt:number,now:number,visible:boolean,trafficReady=true,shown=true){
       pace.frame(now)
       if(!self){
-        if(gap)draw(dt,now,visible)
+        if(gap&&shown)draw(dt,now,visible)
         return
       }
       settled()
@@ -869,7 +869,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p
-      const near=draw(dt,now,visible)
+      const near=shown?draw(dt,now,visible):0
       telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.
