@@ -153,3 +153,15 @@ test('Voznesenivskyi keeps the Peremohy gate and reaches the parking end by the 
   assert.ok(stalls.some(s=>s.z>2200&&s.x<1340))
   assert.ok(aisles.some(([a,b])=>Math.min(a[1],b[1])<2000&&Math.max(a[1],b[1])>2180))
 })
+
+test('Malyi keeps trading rows at the Zaporizka end and across the eastern square, separate from the animal market',()=>{
+  const {bazaar,stalls,gate,aisles}=plans.find(p=>p.bazaar.osm==='w179278321')!
+  assert.equal(stalls.length,110)
+  assert.equal(gate?.sign,'maly')
+  for(const [x,z] of [[3951,2893],[3990,2830],[4070,2830]]){
+    assert.ok(stalls.filter(s=>Math.hypot(s.x-x,s.z-z)<28).length>=6)
+    assert.ok(aisles.some(l=>l.some(([u,v])=>Math.hypot(u-x,v-z)<31)))
+  }
+  assert.ok(!stalls.some(s=>s.trade==='pets'))
+  assert.equal(bazaarAt(4070,2830),bazaar)
+})
