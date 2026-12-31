@@ -220,6 +220,14 @@ test('landmarks and curated places are found by name',()=>{
   assert.ok(top('Хортица').label.includes('Хортиц'))
 })
 
+test('the sports palace and its abbreviation point to Yunist on Peremohy',()=>{
+  for(const q of ['Палац спорту Юність','ПС Юність','Yunist Sports Palace']){
+    const hit=top(q)
+    assert.equal(hit.label,'Палац спорту «Юність»',q)
+    assert.deepEqual(hit.p,[1003.2,1679.5],q)
+  }
+})
+
 test('distances read in metres, then kilometres',()=>{
   assert.equal(formatDistance(4),'0 м')
   assert.equal(formatDistance(237),'240 м')

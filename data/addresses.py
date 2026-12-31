@@ -168,6 +168,9 @@ def period_landmarks(marks, addresses):
     for mark in marks:
         if mark[5] in cultural_names:
             mark[4] = list(dict.fromkeys([*mark[4], *cultural_names[mark[5]]]))
+        elif mark[5] == "w117093248":
+            mark[0] = "Палац спорту «Юність»"
+            mark[4] = list(dict.fromkeys([*mark[4], "ПС Юність", "Yunist Sports Palace"]))
         elif mark[5] == "n2050298876":
             # The pool was closed before conversion, see docs/places/orbita.md.
             mark[0] = "Колишній палац спорту «Орбіта»"
