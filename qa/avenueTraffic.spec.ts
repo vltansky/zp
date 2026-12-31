@@ -161,3 +161,35 @@ test('the Heroiv Krut median keeps its own priority when a minibus enters Soborn
     assert.ok(busiest*.05<80,`blocked for ${busiest*.05} s`)
   }finally{signals.time=time;clock.hour=hour}
 })
+
+test('cars brake to a stop: none loses its speed within one frame',()=>{
+  const signals=world.signals!,time=signals.time,hour=clock.hour,frame=1/60
+  const sudden:string[]=[]
+  let metres=0
+  try{
+    clock.hour=14
+    // The avenue where lanes join, and the merges of the Sich ring.
+    for(const [x,z] of [[1490,790],[2448,1407],[-2548,1083]]){
+      signals.time=0
+      const t=new Traffic(world),p={x,z,yaw:0,drive:false,belowStreet:true,ghost:true}
+      t.reset(p)
+      let before=new Map<Motorist,{metres:number;pace?:number}>()
+      for(let i=0;i<60*100;i++){
+        t.frame(p,frame)
+        const now:typeof before=new Map()
+        for(const c of t.cars){
+          const old=before.get(c),pace=old&&(c.metres-old.metres)/frame
+          now.set(c,{metres:c.metres,pace})
+          if(!old||pace===undefined)continue
+          metres+=pace*frame
+          if(old.pace!==undefined&&old.pace-pace>2.5)
+            sudden.push(`${old.pace.toFixed(1)} to ${pace.toFixed(1)} m/s at ${Math.round(c.x)}, ${Math.round(c.z)}`)
+        }
+        before=now
+      }
+    }
+  }finally{signals.time=time;clock.hour=hour}
+  // Hard contact between cars that block each other is still resolved at once.
+  assert.ok(sudden.length<=5,`${sudden.length} sudden stops: ${sudden.slice(0,6).join('; ')}`)
+  assert.ok(metres>45_000,`the traffic covered only ${Math.round(metres)} m`)
+})

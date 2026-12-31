@@ -369,6 +369,46 @@ function crossing(paths:Float64Array,spans:Float64Array,ci:number,oi:number){
   return undefined
 }
 
+// Does c's path come within `wide` metres of o's in the next `reach` metres?
+// For lanes that join: crossing() ignores cars heading the same way, and the
+// follower rule sees the leader only once both bodies share one corridor.
+function joining(paths:Float64Array,spans:Float64Array,ci:number,oi:number,wide:number,reach:number){
+  const p=ci*stride
+  for(let s=0;s<=reach;s+=2){
+    let m=1,left=s
+    while(m<3&&left>spans[ci*4+m]){left-=spans[ci*4+m];m++}
+    const i=p+m*2,f=left/(spans[ci*4+m]||1),x=paths[i]+(paths[i+2]-paths[i])*f,z=paths[i+1]+(paths[i+3]-paths[i+1])*f
+    for(let n=1;n<4;n++){
+      const len=spans[oi*4+n]
+      if(len<1e-6)continue
+      const k=oi*stride+n*2,rx=paths[k],rz=paths[k+1],u=(paths[k+2]-rx)/len,v=(paths[k+3]-rz)/len
+      const along=(x-rx)*u+(z-rz)*v
+      if(along>=0&&along<=len&&Math.abs((x-rx)*v-(z-rz)*u)<wide)return true
+    }
+  }
+  return false
+}
+
+// The speed c must drop to when, at their present speeds, its body meets o's
+// within 0.6 s; Infinity when they stay clear. Moving bodies that touch stop
+// within one frame, so brake before that. The one further behind does it, as
+// in bumps(). A crawling car is let through, so nobody waits here for good.
+const foresee=[.2,.4,.6] as const
+// m/s²: the hardest braking for a merge slot that closes in front of a car.
+const firm=9
+function closing(c:Motorist,o:Motorist,dx:number,dz:number,cosine:number){
+  if(c.speed<=1||Math.abs(dx)>18||Math.abs(dz)>18)return Infinity
+  const behind=dx*c.u+dz*c.v
+  if(behind<0&&behind<-(dx*o.u+dz*o.v))return Infinity
+  const pts=anchors(c),r=radius(c),vx=c.u*c.speed-o.u*o.speed,vz=c.v*c.speed-o.v*o.speed
+  for(let k=0;k<foresee.length;k++){
+    const x=c.x+vx*foresee[k],z=c.z+vz*foresee[k]
+    for(let j=0;j<pts.length;j++)
+      if(hits(o,x+c.u*pts[j],z+c.v*pts[j],r))return Math.max(0,o.speed*cosine-.5)
+  }
+  return Infinity
+}
+
 function mergeDistance(c:Motorist,m:Merge){
   return Math.hypot(m.x-c.x,m.z-c.z)
 }
@@ -1086,7 +1126,10 @@ export class Traffic {
       let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
       if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash||dodge?1.5:1)
-      const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),junctionGap(c,cars),sichGap(c,cars))
+      const red=c.dash||!lights?Infinity:signalGap(lights,c,brake)
+      const slot=c.dash?Infinity:mergeGap(c,cars,this.wave+this.clock)
+      const ring=c.dash?Infinity:sichGap(c,cars)
+      const line=c.dash?Infinity:Math.min(red,slot,ring,junctionGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
@@ -1180,6 +1223,7 @@ export class Traffic {
       const approach=c.lane.road.oneway&&!c.lane.merge&&c.lane.next.length>1&&
         c.lane.len-c.at<28&&!narrowJunction(c.lane.b)
       const stop=c.lane.len-c.at-9-over
+      let hard=Infinity
       const n=grid.query(cx-42,cz-42,cx+42,cz+42,near)
       for(let k=0;k<n;k++){
         const o=cars[near[k]]
@@ -1198,12 +1242,24 @@ export class Traffic {
           }
         }
         const cosine=dot(c,o)
+        if(!c.dash)hard=Math.min(hard,closing(c,o,dx,dz,cosine))
         if(cosine>.72){
           const rear=-anchors(o)[0]
           const rx=o.x-o.u*rear-cx,rz=o.z-o.v*rear-cz,along=rx*cu+rz*cv,r=radius(c)+radius(o)+.11
           if(along>=0&&Math.abs(rx*cv-rz*cu)<r){
             const available=along-(r+1.38+over)
             if(available<gap){gap=available;lead=o.speed*cosine;waiting=o;courtesy=false}
+          }else if(!c.dash&&!o.dash&&junctionDistance(c)>28){
+            // Lanes that join: fall in behind the car whose bonnet is ahead
+            // while there is still room to brake. Reserved junctions have
+            // their own order, and yielding inside one blocks it.
+            const ahead=dx*cu+dz*cv
+            if(ahead>0&&ahead<26&&(ahead>.5||c.seed>o.seed)){
+              const available=Math.max(0,along-(r+1.38+over))
+              if(available<gap&&joining(paths,spans,i,near[k],r,c.speed*2+4)&&!waitsOn(c,o)){
+                gap=available;lead=o.speed*cosine;waiting=o;courtesy=true
+              }
+            }
           }
           continue
         }
@@ -1248,10 +1304,19 @@ export class Traffic {
       // No impatience at a red light or in a queue behind somebody else.
       c.stalled=gap===player&&target<.15&&line===Infinity
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
-      c.braking=c.speed>target+.35||target<.15
-      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:evading?4.2:2.34),target-c.speed))
+      c.braking=c.speed>target+.35||target<.15||hard<c.speed
+      // The braking a stop at the line now takes. A merge slot can close in
+      // front of a car: it brakes firmly, and rolls on when even that is late.
+      const need=line<Infinity&&c.speed>1?c.speed*c.speed/(2*(line+.1)):0
+      const hardest=slot===line?firm:brake
+      if(hard<c.speed)c.speed=Math.max(hard,c.speed-dt*brake*1.75)
+      else if(slot===line&&need>brake&&need<=firm)c.speed-=dt*need
+      else c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:evading?4.2:2.34),target-c.speed))
       c.gated=junctionDistance(c)<28&&!junctionCommitted(c)?c.gated??this.wave+this.clock:undefined
-      const d=Math.min(c.speed*dt,line,berth)
+      // Freezing at a line that appeared too late looked like a stutter. Red
+      // lights and the Sich ring, too narrow for a bus and a car, still hold.
+      const held=c.speed>1.5&&need>hardest?Math.min(red,ring):line
+      const d=Math.min(c.speed*dt,held,berth)
       if(d<.0001)continue
       let delta=Math.sign(turn)*Math.min(Math.abs(turn)*d*.42,d*.31)
       let angle=Math.atan2(cv,cu)+delta
