@@ -48,7 +48,6 @@ export default {
   // overlookPlaces.ts
   'Місця на мапі':'Places on the map',
   // pauseMenu.ts
-  'Пішки':'On foot',
   'Лівим пальцем рухайте джойстик, правим озирайтеся. Стрілка праворуч — стрибок, а біля паркана — перелізти. Закурити можна в меню «Транспорт і камера».':'Move the joystick with your left thumb and look around with the right. The arrow on the right jumps, and climbs over a fence next to one. To smoke, open “Transport and camera” in the menu.',
   'Рухайте джойстик убік, щоб кермувати. За замовчуванням він також дає газ, а «Гальмо» після зупинки вмикає задній хід. У налаштуваннях можна винести газ і задній хід (R) на окремі кнопки. У повороті торкніться «Гальмо» для заносу. «Нітро» — прискорення.':'Move the stick sideways to steer. By default it also accelerates, and holding Brake after stopping reverses. In Settings you can give Gas and Reverse (R) their own buttons. Tap Brake in a turn to drift. Nitro boosts speed.',
   'Сісти й вийти':'Getting in and out',
@@ -178,9 +177,6 @@ export default {
   'Зупинка на вимогу':'Stop on Request',
   // transport.ts
   'Біг — Shift':'Shift to run',
-  'Задній привід':'Rear-wheel drive',
-  'Передній привід':'Front-wheel drive',
-  'Міський транспорт':'Public transport',
   'Маршрут і модель або посадка поруч':'Choose a route and model or board nearby',
   'Трамваї':'Trams',
   'Тролейбуси':'Trolleybuses',

@@ -8,6 +8,7 @@ import {askOnline} from './onlineCount.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
+import {rides,type Ride} from './rides.ts'
 import {season} from './season.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import type {Hit} from './addressSearch.ts'
@@ -16,7 +17,7 @@ import type {Place,Point} from './types.ts'
 // The start lobby: pick a place, then a car and its colour, while the city loads
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
 // car itself is drawn by a worker, see carStage.ts.
-type Pick={car:number;colour:number;nick:string}
+type Pick={car:number;colour:number;nick:string;ride?:Ride}
 type Start={
   /** The pose of a picture. */
   at?:Place
@@ -30,7 +31,7 @@ export type Lobby={
   place:Promise<Start>
   ready:Promise<Pick>
   /** Clears the lobby away. True when the flight over the avenue may follow. */
-  leave:()=>boolean
+  leave:(riding:boolean)=>boolean
 }
 
 type Panel={id:string;title:string;note:string;at?:[from:Point,towards:Point]}
@@ -50,7 +51,19 @@ const cars:readonly (readonly [kept:string,shown:string])[]=[
   ['ЗАЗ-968М Запорожець',tr('ЗАЗ-968М Запорожець')],['ЗАЗ-965 Запорожець',tr('ЗАЗ-965 Запорожець')],['Daewoo Lanos','Daewoo Lanos'],
   ['VAZ-2104',vaz+'2104'],['VAZ-2101',vaz+'2101'],['Škoda Octavia','Škoda Octavia'],['Chevrolet Aveo','Chevrolet Aveo']
 ]
-const placeKey='zp-lobby-place'
+// Which of them push with the rear wheels, as in handling.ts.
+const rear=new Set([0,4,5,7,8])
+const flying:readonly Ride[]=['stork','heli','boat']
+// The groups of the strip. Cars are numbers in the order above.
+const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
+  {title:tr('Авто'),kinds:cars.map((_,i)=>i)},
+  {title:tr('Небо й вода'),kinds:flying},
+  {title:tr('Міський транспорт'),kinds:rides.map(r=>r.id).filter(id=>!flying.includes(id)&&id!=='foot')},
+  {title:tr('Пішки'),kinds:['foot']}
+]
+// The quick places of the game's own start picker.
+const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
+const placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
 const picture=(name:string)=>'/zp/lobby/'+name+'.webp'
 const read=<T>(get:()=>T)=>{try{return get()}catch{return undefined/* Storage may be blocked. */}}
 
@@ -176,8 +189,10 @@ export function openLobby(tips:()=>void):Lobby{
         button(list,'chip',text,()=>pick(next)).setAttribute('aria-pressed',String(!label&&choice?.kind===kind))
       if(home)add('home',tr('Мій дім'),{kind:'home'})
       const saved=savedSpawnChoice()
-      if(saved?.kind==='point'||saved?.kind==='place')
+      if(saved?.kind==='point')
         button(list,'chip',tr('Минулий старт'),()=>pick(saved)).setAttribute('aria-pressed',String(!label&&choice?.kind===saved.kind))
+      for(const [id,name] of quick)button(list,'chip',name,()=>pick({kind:'place',id}))
+        .setAttribute('aria-pressed',String(!label&&choice?.kind==='place'&&choice.id===id))
       add('random',tr('Випадкове місце'),{kind:'random'})
       add('map',tr('На мапі'),{kind:'map'})
       if(label){
@@ -243,32 +258,34 @@ export function openLobby(tips:()=>void):Lobby{
     const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     let car=saved<0?2:saved,colour=colourOf(car)
+    // Without a ride the player drives the car. The car stays theirs either way.
+    let ride:Ride|undefined=rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
     element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
     const stage=element(root,'div','stage')
     // The picture holds the place until the worker has drawn the same car.
     const poster=element(stage,'img')
     poster.alt=''
     const canvas=element(stage,'canvas')
-    const turn=element(stage,'p','hint',tr('Покрутіть авто'))
+    const turn=element(stage,'p','hint',tr('Покрутіть'))
     canvas.addEventListener('pointerdown',()=>turn.remove(),{once:true})
-    let live:{show:(model:number,hex?:number)=>void;stop:()=>void}|undefined,left=false
+    let live:{show:(model:number|Ride,hex?:number)=>void;stop:()=>void}|undefined,left=false
     const seen=(m:Tell)=>{
-      if(m.type==='shown')stage.classList.toggle('live',m.model===car)
+      if(m.type==='shown')stage.classList.toggle('live',m.model===(ride??car))
       else{
         console.warn('Lobby car',m.model,m.reason)
-        if(m.model<0){live?.stop();live=undefined;turn.remove()}
+        if(m.model===-1){live?.stop();live=undefined;turn.remove()}
       }
     }
     void import('./carStage.ts').then(({carStage})=>{
       if(left)return
       live=carStage(canvas,seen)
-      if(live)live.show(car,hex())
+      if(live)live.show(ride??car,hex())
       else turn.remove()
     }).catch(()=>turn.remove())
-    const hex=()=>colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
+    const hex=()=>ride?undefined:colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
 
     const card=element(root,'div','card')
-    const name=element(card,'h2')
+    const name=element(card,'h2'),about=element(card,'p','about')
     const swatches=element(card,'div','paints')
     swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
     const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
@@ -281,19 +298,32 @@ export function openLobby(tips:()=>void):Lobby{
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
     const strip=element(root,'div','strip')
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
-    const thumbs=cars.map(([,title],i)=>{
-      const b=button(strip,'','',()=>{car=i;colour=colourOf(i);draw()})
-      const image=element(b,'img')
-      image.alt='';image.src=garagePhotos[i]
-      b.append(title)
-      return b
-    })
+    const tabs=element(root,'div','kinds')
+    tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Транспорт'))
+    const kinds=groups.map(g=>button(tabs,'',g.title,()=>take(g.kinds.includes(car)?car:g.kinds[0])))
+    const shot=(id:Ride)=>picture('cars/'+(id==='foot'?id+'-'+season:id))
+    let group=-1,thumbs:HTMLButtonElement[]=[]
+    function take(kind:number|Ride){
+      if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
+      else ride=kind
+      draw()
+    }
+    function fill(){
+      strip.replaceChildren()
+      thumbs=groups[group].kinds.map(kind=>{
+        const b=button(strip,'','',()=>take(kind)),image=element(b,'img')
+        image.alt='';image.src=typeof kind==='number'?garagePhotos[kind]:shot(kind)
+        b.append(typeof kind==='number'?cars[kind][1]:rides.find(r=>r.id===kind)!.name)
+        return b
+      })
+    }
     const go=button(root,'go',tr('Поїхали'),()=>{
       const all={...paints}
       if(colour)all[factory[car][0]]=colours[colour-1].id
       else delete all[factory[car][0]]
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
-      const pick={car,colour,nick:commitName(nick).nick}
+      read(()=>localStorage.setItem(rideKey,ride??''))
+      const pick={car,colour,ride,nick:commitName(nick).nick}
       left=true
       live?.stop()
       wait()
@@ -301,11 +331,18 @@ export function openLobby(tips:()=>void):Lobby{
     })
     function draw(){
       stage.classList.remove('live')
-      poster.src=picture('cars/'+car+'-'+colour)
-      live?.show(car,hex())
-      name.textContent=cars[car][1]
-      thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===car)))
-      strip.scrollLeft=thumbs[car].offsetLeft-(strip.clientWidth-thumbs[car].offsetWidth)/2
+      const kind=ride??car,other=rides.find(r=>r.id===ride),now=groups.findIndex(g=>g.kinds.includes(kind))
+      if(now!==group){group=now;fill()}
+      poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)
+      live?.show(kind,hex())
+      name.textContent=other?.name??cars[car][1]
+      about.textContent=other?.note??(rear.has(car)?tr('Задній привід'):tr('Передній привід'))
+      swatches.hidden=!!ride
+      kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
+      const at=groups[group].kinds.indexOf(kind),thumb=thumbs[at]
+      thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===at)))
+      strip.scrollLeft=thumb.offsetLeft-(strip.clientWidth-thumb.offsetWidth)/2
+      if(ride)return
       paint[0].style.setProperty('--paint','#'+factory[car][1].toString(16).padStart(6,'0'))
       paint.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===colour)))
       // Keep a colour tried on one car when the player looks at another.
@@ -320,7 +357,8 @@ export function openLobby(tips:()=>void):Lobby{
       }
       if(!step)return
       e.preventDefault()
-      thumbs[(car+step+cars.length)%cars.length].click()
+      const all=groups.flatMap(g=>g.kinds)
+      take(all[(all.indexOf(ride??car)+step+all.length)%all.length])
     }
     draw()
     go.focus({preventScroll:true})
@@ -334,10 +372,10 @@ export function openLobby(tips:()=>void):Lobby{
     if(!overAvenue())root.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
     tips()
   }
-  function leave(){
+  function leave(riding:boolean){
     root.remove()
     delete loading.dataset.lobby
-    return overAvenue()
+    return overAvenue()&&!riding
   }
   // Back from Google or Facebook: finish signing in now, not when the city has loaded.
   configurePlayerAccount(()=>({nickname:savedNick(),car:read(()=>playerStore.getItem(chosenCarKey))??''}))

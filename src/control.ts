@@ -21,6 +21,7 @@ import {Photo} from './photo.ts'
 import {tramStopState,type Tram,type Trams} from './trams.ts'
 import {boardRef,type Service} from './busNetwork.ts'
 import {driveRoute,routeChoices} from './routeChoice.ts'
+import {tours,type Ride} from './rides.ts'
 import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -299,6 +300,8 @@ export class Controls{
   welcome!:()=>void
   openArrivalSetup!:(onDone?:()=>void)=>void
   takeCar!:(index:number,coat:number)=>void
+  /** The start picked in the lobby. False when it is not possible here or not yet. */
+  startRide!:(ride:Ride)=>Promise<boolean>
   arrivalOpen=()=>false
   arriving=()=>false
   // The first drive starts at once and teaches on the way.
@@ -1184,6 +1187,28 @@ export class Controls{
       b.addEventListener('focus',()=>{focus=list.length+i})
       b.addEventListener('click',()=>chooser.classList.add('painting'))
     })
+    this.startRide=async ride=>{
+      const there=(x:number,z:number,u=0,v=-1)=>jump({...arrival,id:'transit',p:[x,z],target:[x+u,z+v]})
+      if(ride==='foot'){
+        if(player.drive&&!player.toggle())return false
+        this.mode()
+        return true
+      }
+      if(ride==='stork'||ride==='heli'||ride==='boat'){
+        if(!this.vessels)await this.prepareFlight()
+        return this.vessels!.begin(ride,there)
+      }
+      const fleet=this.routeFleet?.()
+      if(!fleet)return false
+      const away=({vehicle}:{vehicle:{x:number;z:number}})=>Math.hypot(vehicle.x-player.x,vehicle.z-player.z)
+      const route=routeChoices(flow,fleet,player)[tours.indexOf(ride)].sort((a,b)=>away(a)-away(b))[0]
+      if(!route)return false
+      const {x,z,u,v}=route.vehicle
+      there(x,z,u,v)
+      driveRoute(player,fleet,route)
+      this.mode();this.release();atlas.goal=undefined
+      return true
+    }
     let submenu=false
     const restore=()=>{
       if(!submenu)return

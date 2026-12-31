@@ -52,7 +52,7 @@
 
 #lobby .yard{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(9px) brightness(.72)}
 #lobby .yard::after{content:"";position:absolute;inset:58% 0 0;background:linear-gradient(#23262c00,#23262ce6 34%,#1a1c21)}
-#lobby .stage{position:absolute;left:0;right:calc(var(--edge) + min(300px,30vw));top:64px;bottom:140px}
+#lobby .stage{position:absolute;left:0;right:calc(var(--edge) + min(300px,30vw));top:64px;bottom:186px}
 #lobby .stage>:is(img,canvas){position:absolute;inset:0;width:100%;height:100%}
 #lobby .stage img{object-fit:contain;transition:opacity .2s}
 #lobby .stage canvas{opacity:0;transition:opacity .2s;cursor:grab;touch-action:none}
@@ -71,6 +71,11 @@
 #lobby .card label{display:block;margin-top:16px;font-size:14px;color:#ffffffd9}
 #lobby .card input{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;border:1px solid #ffffff4d;border-radius:11px;background:#10131899;color:#fff;font:600 16px/1 system-ui;user-select:text}
 #lobby .strip{position:absolute;z-index:1;left:var(--edge);right:calc(var(--edge) + 250px);bottom:max(26px,env(safe-area-inset-bottom) + 12px);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#lobby .kinds{position:absolute;z-index:1;left:var(--edge);right:var(--edge);bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 112px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#lobby .kinds button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:11px;background:#10131899;color:#ffffffd9;font:600 14px/1 system-ui;text-shadow:none}
+#lobby .kinds [aria-pressed=true]{background:#fff;color:#14171d}
+#lobby .card .about{margin:-8px 0 12px;font-size:15px;color:#ffffffd9}
+#lobby .paints[hidden]{display:none}
 #lobby .strip button{flex:0 0 112px;height:104px;padding:0 4px 8px;border:0;border-bottom:3px solid #ffffff2e;border-radius:0;background:none;color:#ffffffd1;font:600 12.5px/1.15 system-ui;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
 #lobby .strip img{width:104px;height:64px;object-fit:contain;pointer-events:none}
 #lobby .strip [aria-pressed=true]{color:#fff;border-color:var(--accent)}
@@ -94,6 +99,7 @@
 #lobby .places{flex-direction:column}
 #lobby section,#lobby section.open{padding:0 var(--edge) 14px}
 #lobby section.open{flex-grow:3.6;padding-bottom:22px}
+#lobby section.open:last-child{flex-grow:5.6}
 #lobby section:last-child{padding-bottom:max(18px,env(safe-area-inset-bottom) + 8px)}
 #lobby section:not(.open) p{display:none}
 #lobby .open .actions{margin-top:14px}
@@ -111,12 +117,14 @@
 #lobby .starts{gap:6px;margin-top:12px}
 #lobby .starts button{padding:0 12px;font-size:14px}
 #lobby .starts .find{min-height:46px}
-#lobby .stage{right:0;top:76px;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 424px)}
-#lobby .card{top:auto;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 200px);left:var(--edge);right:var(--edge);width:auto;transform:none}
+#lobby .stage{right:0;top:76px;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 484px)}
+#lobby .card{top:auto;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 246px);left:var(--edge);right:var(--edge);width:auto;transform:none}
 #lobby .paints{grid-template-columns:repeat(8,1fr);gap:0}
 #lobby .paints button{width:100%}
 #lobby .card label{margin-top:8px}
 #lobby .strip{right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 76px)}
+#lobby .kinds{right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 188px);gap:3px}
+#lobby .kinds button{padding:0 7px;font-size:12.5px}
 [data-lobby=garage] #lobby>.go{left:var(--edge);right:var(--edge);width:auto;bottom:max(18px,env(safe-area-inset-bottom) + 10px);height:58px}
 }
 @media(orientation:landscape) and (max-height:500px){
@@ -132,10 +140,13 @@
 #lobby .paints button::before{width:23px;height:23px}
 #lobby .card label{margin-top:4px}
 #lobby .card input{height:40px;margin-top:3px}
-#lobby .stage{right:calc(var(--edge) + 260px);top:44px;bottom:88px}
+#lobby .stage{right:calc(var(--edge) + 260px);top:44px;bottom:126px}
 #lobby .stage .hint{display:none}
 #lobby .starts{gap:6px;margin-top:8px}
 #lobby .starts button,#lobby .starts .find{min-height:40px;font-size:14px}
+#lobby .kinds{bottom:86px;right:calc(var(--edge) + 260px)}
+#lobby .kinds button{min-height:36px;padding:0 10px;font-size:12.5px}
+#lobby .card .about{margin:0 0 4px;font-size:13px}
 #lobby .strip{bottom:8px;right:calc(var(--edge) + 180px)}
 #lobby .strip button{height:76px;flex-basis:86px;font-size:11px;padding-bottom:5px}
 #lobby .strip img{width:84px;height:42px}

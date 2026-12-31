@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {reflectCars} from './carFinish.ts'
 import {paintCar} from './carPaint.ts'
+import type {Ride} from './rides.ts'
 import {showCar} from './showCar.ts'
+import {showRide,type Shown} from './showRide.ts'
 import sky from '../assets/sky.webp'
 import type {Ask,Tell} from './carStage.ts'
 
@@ -9,7 +11,7 @@ import type {Ask,Tell} from './carStage.ts'
 const post=(m:Tell)=>postMessage(m)
 let stage:ReturnType<typeof build>|undefined
 
-function build(canvas:OffscreenCanvas,phone:boolean){
+function build(canvas:OffscreenCanvas,phone:boolean,winter:boolean){
   // The car code draws plates and lamps on small canvases. Set after the
   // modules load, because many of them ask whether they run on a page.
   Object.assign(globalThis,{document:{createElement:()=>new OffscreenCanvas(1,1)}})
@@ -42,8 +44,8 @@ function build(canvas:OffscreenCanvas,phone:boolean){
     scene.environmentIntensity=.5
   })().catch(error=>console.warn('Lobby sky',error))
 
-  const cars=new Map<number,Promise<T.Group>>()
-  let shown:T.Group|undefined,want=-1,yaw=0,tilt=0,idle=true,last=0,running=false,aspect=2
+  const cars=new Map<number|Ride,Promise<Shown>>()
+  let shown:Shown|undefined,want:number|Ride=-1,yaw=0,tilt=0,idle=true,last=0,running=false,aspect=2
   function frame(){
     // The whole car stays in view at every angle: its half diagonal sideways, its roof and shadow upwards.
     const up=Math.tan(camera.fov*Math.PI/360),side=up*aspect
@@ -58,30 +60,34 @@ function build(canvas:OffscreenCanvas,phone:boolean){
     requestAnimationFrame(tick)
     // Half the frames are enough for a phone that is loading a city.
     if(phone&&now-last<30)return
-    if(idle)yaw+=Math.min(.1,(now-last)/1000)*.16
+    const step=Math.min(.1,(now-last)/1000)
+    if(idle)yaw+=step*.16
     last=now
+    shown?.tick?.(step,now/1000)
     if(shown)frame()
   }
-  async function show(model:number,hex?:number){
+  async function show(model:number|Ride,hex?:number){
     want=model
     let car=cars.get(model)
-    if(!car)cars.set(model,car=showCar(model).then(c=>{
+    if(!car)cars.set(model,car=(typeof model==='number'?showCar(model).then((group):Shown=>({group})):showRide(model,winter)).then(c=>{
       // Bodies of two skins, such as the 2109, darken their own bonnet at this shadow size.
-      c.traverse(o=>{o.receiveShadow=false})
+      c.group.traverse(o=>{o.receiveShadow=false})
       return c
     }))
     try{
       const [ready]=await Promise.all([car,lit])
       if(want!==model)return
-      paintCar(ready,hex)
+      if(typeof model==='number')paintCar(ready.group,hex)
       if(shown!==ready){
-        if(shown)turntable.remove(shown)
-        turntable.add(shown=ready)
+        if(shown)turntable.remove(shown.group)
+        shown=ready
+        turntable.add(ready.group)
         await renderer.compileAsync(scene,camera)
       }
       frame()
       if(!running){running=true;last=performance.now();requestAnimationFrame(tick)}
-      if(want===model)post({type:'shown',model})
+      // The page swaps its picture for the canvas now, so let the drawn frame reach the canvas first.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(want===model)post({type:'shown',model})}))
     }catch(error){
       cars.delete(model)
       post({type:'failed',model,reason:String(error)})
@@ -102,7 +108,7 @@ function build(canvas:OffscreenCanvas,phone:boolean){
 
 onmessage=({data}:MessageEvent<Ask>)=>{
   try{
-    if(data.type==='start')stage=build(data.canvas,data.phone)
+    if(data.type==='start')stage=build(data.canvas,data.phone,data.winter)
     else if(data.type==='size')stage?.size(data.width,data.height,data.ratio)
     else if(data.type==='show')void stage?.show(data.model,data.hex)
     else if(data.type==='turn')stage?.turn(data.x,data.y)

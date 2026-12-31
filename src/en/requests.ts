@@ -45,7 +45,6 @@ export default {
   'Огляд мишею обмежено вікном':'Mouse look stops at the window’s edge',
   'Надіслано збережених запитів':'Saved requests sent',
   // changeRequests.ts
-  'Автобус':'Bus',
   'авто':'car',
   'пішки':'on foot',
   'Опишіть або запишіть голосом, що додати чи виправити':'Describe or record what to add or fix',

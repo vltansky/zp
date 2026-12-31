@@ -1,9 +1,11 @@
 import StageWorker from './carStage.worker.ts?worker'
 import {carWorker,device,phoneCarWorker,recovering} from './deviceProfile.ts'
+import type {Ride} from './rides.ts'
+import {winter} from './season.ts'
 
-export type Ask={type:'start';canvas:OffscreenCanvas;phone:boolean}|{type:'size';width:number;height:number;ratio:number}|
-  {type:'show';model:number;hex?:number}|{type:'turn';x:number;y:number}|{type:'rest'}
-export type Tell={type:'shown';model:number}|{type:'failed';model:number;reason:string}
+export type Ask={type:'start';canvas:OffscreenCanvas;phone:boolean;winter:boolean}|{type:'size';width:number;height:number;ratio:number}|
+  {type:'show';model:number|Ride;hex?:number}|{type:'turn';x:number;y:number}|{type:'rest'}
+export type Tell={type:'shown';model:number|Ride}|{type:'failed';model:number|Ride;reason:string}
 
 /** A car that turns under the pointer. Undefined where the browser cannot draw off the page. */
 export function carStage(canvas:HTMLCanvasElement,tell:(m:Tell)=>void){
@@ -13,7 +15,7 @@ export function carStage(canvas:HTMLCanvasElement,tell:(m:Tell)=>void){
   try{worker=new StageWorker({name:device.mobile?phoneCarWorker:carWorker})}catch{return}
   const ask=(m:Ask,move:Transferable[]=[])=>worker.postMessage(m,move)
   const paper=canvas.transferControlToOffscreen()
-  ask({type:'start',canvas:paper,phone:device.mobile},[paper])
+  ask({type:'start',canvas:paper,phone:device.mobile,winter},[paper])
   worker.onmessage=(e:MessageEvent<Tell>)=>tell(e.data)
   worker.onerror=e=>tell({type:'failed',model:-1,reason:e.message})
   const fit=()=>{
@@ -41,7 +43,7 @@ export function carStage(canvas:HTMLCanvasElement,tell:(m:Tell)=>void){
     rest=setTimeout(()=>ask({type:'rest'}),4000)
   }
   return {
-    show:(model:number,hex?:number)=>ask({type:'show',model,hex}),
+    show:(model:number|Ride,hex?:number)=>ask({type:'show',model,hex}),
     // The game needs the graphics memory next.
     stop(){clearTimeout(rest);watch.disconnect();worker.terminate()}
   }
