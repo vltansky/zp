@@ -3,6 +3,11 @@ import {withAlmaznaMarket} from './almaznaPlan.ts'
 
 export const palace=311086246,supermarket=311086431,arcade=311086678
 
+// Across the opening between the supplemental shed roof and the shops.
+function marketPoint(s:number,d:number):Point{
+  return [2777.6+.926005*s+.377511*d,-5213.3-.377511*s+.926005*d]
+}
+
 export function withTenisna(city:City):City{
   city=withAlmaznaMarket(city)
   let buildings=city.buildings
@@ -24,6 +29,12 @@ export function withTenisna(city:City):City{
     const dx=c[0]-a[0],dz=c[1]-a[1],scale=5.2/Math.hypot(dx,dz)
     const out=([x,z]:Point):Point=>[x-dz*scale,z+dx*scale]
     aprons.push({id:-b.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',p:[a,c,out(c),out(a)]})
+  }
+  const ground=city.campuses?.find(c=>c.id==='w697411070')
+  if(ground&&!city.areas.some(a=>a.id===-697411070)){
+    aprons.push({id:-697411070,type:'pedestrian',use:'forecourt',surface:'asphalt',p:ground.p},
+      {id:-697411071,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+        p:[marketPoint(-19,-10),marketPoint(13,-10),marketPoint(13,3),marketPoint(-19,3)]})
   }
   if(aprons.length)return {...city,buildings,areas:[...city.areas,...aprons]}
   return buildings===city.buildings?city:{...city,buildings}

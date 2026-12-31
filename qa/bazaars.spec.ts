@@ -23,7 +23,7 @@ test('mapped marketplaces retain their registry coverage and known survey gaps',
   // period evidence supports stalls and gates inside the imported footprints.
   assert.deepEqual(mapped.filter(id=>!ids.has(id)).sort(),[
     'w112050329','w112605947','w117334640','w119505691','w199366025','w409852145',
-    'w430635632','w430636075','w440123015','w440123016','w50884870','w697411070',
+    'w430635632','w430636075','w440123015','w440123016','w50884870',
     'w697411071','w82487561','w831778506','w890627375','w98944323','w98977350',
     'w99145206'
   ])
@@ -127,4 +127,20 @@ test('Krytyi keeps shops and covered rows on both reported sides of the hall',()
   assert.ok(stalls.filter(s=>s.style==='lockup'&&s.z>90&&s.x<1290).length>=10)
   assert.ok(stalls.some(s=>s.style==='lockup'&&s.z<0))
   assert.ok(stalls.some(s=>s.style==='lockup'&&s.x>1390))
+})
+
+test('the clothing market on Tenisna retains all three mapped buildings and the eastern entrance',()=>{
+  const {bazaar,gate,stalls}=plans.find(p=>p.bazaar.osm==='w697411070')!
+  assert.equal(gate?.sign,'rechovyi')
+  assert.ok(gate&&Math.hypot(gate.x-2758,gate.z+5212)<1)
+  assert.equal(stalls.length,26)
+  assert.ok(stalls.every(s=>s.style==='rack'&&s.trade==='clothes'))
+  assert.ok(bazaar.fittingPads)
+  const secondHand=byId(311086441)
+  assert.equal(secondHand.shop,'second_hand')
+  assert.ok(!marketPavilion(secondHand))
+  for(const id of [311086714,311086723]){
+    assert.ok(marketPavilion(byId(id)))
+    assert.equal(buildingStyle(byId(id)).levels,1)
+  }
 })

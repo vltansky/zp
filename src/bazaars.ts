@@ -121,7 +121,16 @@ function stall(batch:Batch,w:World,b:Bazaar,s:Stall,lod:number,blocks:Blocker[])
     f.box(0,front-.12,half+.24,a+.3,.24,.02,striped?band:cloth)
     if(s.sign)f.plane(bazaarAtlas().sign.get(s.sign)!,0,front+.16,half+.26,Math.min(a,2.5),.31)
   }
-  if(s.style==='rack')return rack(f,s,lod,h)
+  if(s.style==='rack'){
+    // A flattened carton on the customer side of the rail. Follow local
+    // grade rather than the stall centre, with no extra walking blocker.
+    if(!lod&&b.fittingPads&&h(18)<.55){
+      const v=half+.65,y=w.height(...f.at(0,v))-f.y0
+      f.box(0,y+.009,v,.84,.018,.76,0xb79060)
+      f.box(0,y+.02,v,.055,.006,.76,0xd1b181)
+    }
+    return rack(f,s,lod,h)
+  }
   if(lod)return
   goods(f,s.trade,a,half-.45,top+.024,h)
   // Spare stock stacked behind the counter.

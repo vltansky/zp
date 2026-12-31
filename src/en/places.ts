@@ -88,6 +88,7 @@ export default {
   'Двори біля електротехнічного коледжу (орієнтовно)':'Yards by the Electrotechnical College (approximate)',
   'Позначте на мапі або перейдіть до місця.':'Mark it on the map or go there.',
   'Критий ринок':'Covered Market',
+  'Торгові ряди на Тенісній':'Market stalls on Tenisna Street',
   'Малий ринок':'Small Market',
   'Центральний ринок':'Central Market',
   'Великий базар':'Big Bazaar',

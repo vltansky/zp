@@ -24,6 +24,7 @@ export interface Bazaar {
   // Reserve the outer strip for continuous small shops.
   perimeter?:number
   rowOrigins?:Point[]
+  fittingPads?:boolean
   // Upper bound on stalls, nearest to the entrance first.
   limit:number
 }
@@ -73,6 +74,11 @@ export const bazaars:Bazaar[]=[
     ground:[[5705.3,5975.6],[5704.5,6024.9],[5680.4,6033.7],[5655.6,5986.9],[5661.2,5983.3],[5633.2,5929],[5680.1,5904.3],[5690.9,5946.8],[5690.5,5960.4]],
     gate:{at:[5700,5990],sign:'pryvokzalnyi'},styles:[['tent',4],['umbrella',1]],
     trades:[['produce',3],['fruit',2],['dairy',1],['flowers',1]]},
+  // Trading rows at Tenisna 11-A in August 2016. The player approached
+  // from Tenisna, between the shops and house 11. See docs/places/tenisna-market.md.
+  {id:'tenisna',osm:'w697411070',name:'Торгові ряди на Тенісній',limit:26,fittingPads:true,
+    ground:[[2684.14,-5235.74],[2740.41,-5257.5],[2760.21,-5206.69],[2703.94,-5184.91]],
+    gate:{at:[2758,-5212],sign:'rechovyi'},styles:[['rack',1]],trades:[['clothes',1]]},
   {id:'avto',osm:'w513552272',name:'Авторинок «Слов’янський»',limit:40,
     ground:[[2097.1,-225.8],[2127,-200.3],[2087.2,-151.7],[2100.2,-141.1],[2049.7,-81.5],[1933.3,-175.3],[1966.8,-214.1],[1955.6,-225.4],[1986.7,-263.8],[2020.1,-235.6],[2007,-219.9],[2057.9,-178.3]],
     gate:{at:[2000,-128],sign:'avto'},styles:[['tent',2],['rack',1]],trades:[['parts',1]]}

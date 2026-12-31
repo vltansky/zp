@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World,distance,nearest} from '../src/geography.ts'
-import {bazaars} from '../src/bazaarGrounds.ts'
+import {bazaars,within} from '../src/bazaarGrounds.ts'
 import {drawBazaars,bazaarAisles} from '../src/bazaars.ts'
 import {nearStem} from '../src/stemClearance.ts'
 import type {Batch,Blocker} from '../src/street.ts'
@@ -43,7 +43,10 @@ test('shoppers pass the two affected trees without losing either aisle',()=>{
   obstacles(2)
   const lines=bazaarAisles(w,[0,0],20000)
   // The photographed shed and stores on Гончаренка replace twelve short aisles.
-  assert.equal(lines.length,73)
+  const ground=bazaars.find(b=>b.osm==='w697411070')!.ground
+  const added=lines.filter(line=>line.every(p=>within(...p,ground)))
+  assert.equal(added.length,2)
+  assert.equal(lines.length-added.length,73)
   for(const p of trunks.slice(4,6)){
     assert.ok(lines.some(([a,b])=>distance(p,nearest(...p,a,b))<1),String(p))
   }
@@ -54,5 +57,28 @@ test('shoppers pass the two affected trees without losing either aisle',()=>{
       const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n
       assert.ok(!nearStem(w,x,z,.5),String([x,z]))
     }
+  }
+})
+
+test('Tenisna gate posts, both approaches and cardboard pads share one unobstructed ground',()=>{
+  const market=bazaars.find(b=>b.osm==='w697411070')!
+  const pads:Point[]=[],blocks:Blocker[]=[]
+  const sample={...batch,block(x:number,_:number,z:number,width:number,h:number){
+    if(width===.84&&h===.018)pads.push([x,z])
+  }} as unknown as Batch
+  for(const cell of cells)for(const _ of drawBazaars(w,cell,sample,blocks,0)){}
+  assert.ok(pads.length>0&&pads.length<=26)
+  for(const [x,z] of pads){
+    assert.ok(within(x,z,market.ground))
+    assert.ok(!w.wall(x,z,.32))
+    assert.ok(!blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.32))
+  }
+  const gate=blocks.filter(([x,z,r])=>r===.2&&Math.hypot(x-2758,z+5212)<4)
+  assert.equal(gate.length,2)
+  assert.ok(Math.abs(distance([gate[0][0],gate[0][1]],[gate[1][0],gate[1][1]])-6.6)<.01)
+  for(let s=-22;s<=13;s+=.25){
+    const x=2777.6+.926005*s-.377511*7,z=-5213.3-.377511*s-.926005*7
+    assert.ok(!w.wall(x,z,.32))
+    assert.ok(!blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.32))
   }
 })
