@@ -1,0 +1,11 @@
+{
+ "batch": "toyota",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/17/45656/78329",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":354851910,"fact":"levels","value":null,"note":"Широкая прямоугольная кровля отделена проездом от соседнего здания. На снимке сверху число этажей не определить."}
+ ]
+}
