@@ -51,6 +51,7 @@ test('litter stays in its cell and leaves the carriageway clean',()=>{
       pieces++
       assert.ok(x>=c.i*size-.01&&x<=(c.i+1)*size+.01&&z>=c.j*size-.01&&z<=(c.j+1)*size+.01)
       assert.ok(plan[k+5]>=0&&plan[k+5]<16)
+      assert.ok(Math.abs(plan[k+6])<=.5&&Math.abs(plan[k+7])<=.5,`litter spans two floors at ${x},${z}`)
       // The gutter strip is half a metre wide.
       if(k%(columns*7)===0)assert.ok(roadGap(x,z)>-.55,`litter on the road ${x},${z}`)
     }

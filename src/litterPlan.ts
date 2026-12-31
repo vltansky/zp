@@ -39,7 +39,11 @@ export function* planLitter(w:World,c:Cell){
     // The drawn ground is a 4 m mesh. Sit on it where it rises above the survey.
     ci=Math.floor((x-x0)/terrainStep);cj=Math.floor((z-z0)/terrainStep)
     const mesh=terrainY(x-x0-ci*terrainStep,z-z0-cj*terrainStep,1,corner)
-    out.push(x,Math.max(w.ground(x,z),mesh)+.012,z,turn,scale,sprite,w.ground(x+.25,z)-w.ground(x-.25,z),w.ground(x,z+.25)-w.ground(x,z-.25))
+    // A sample straddling a deck edge hits two floors. Shearing a paper
+    // scrap across that drop would stretch it several metres into the air.
+    const dx=w.ground(x+.25,z)-w.ground(x-.25,z),dz=w.ground(x,z+.25)-w.ground(x,z-.25)
+    if(Math.abs(dx)>.5||Math.abs(dz)>.5)return
+    out.push(x,Math.max(w.ground(x,z),mesh)+.012,z,turn,scale,sprite,dx,dz)
   }
   // Gaussian-like scatter, denser towards the source.
   function around(x:number,z:number,n:number,reach:number,kinds:number[]){
