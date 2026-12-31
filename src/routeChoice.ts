@@ -22,7 +22,7 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
       if(!ref)return
       const group=s.trolleybus||s.trolley?electric:s.coach?buses:vans
       const body=trolleyModel(s,seed)
-      const model=cityBus(s)?'103.062':body==='laz'?'E183D1':body==='dnipro'?tr('Дніпро Т103'):
+      const model=cityBus(s)?'103.062':body==='laz'?'E183D1':body==='t2'?'T2':body==='dnipro'?tr('Дніпро Т103'):
         s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
         s.vehicle?.name.startsWith('PAZ-')?tr('Малий автобус'):s.vehicle?.name??(s.coach?tr('Богдан'):'Sprinter')
       const old=group.find(r=>r.ref===ref&&r.model===model)

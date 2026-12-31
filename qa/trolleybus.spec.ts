@@ -33,8 +33,8 @@ test('every trolleybus shows its route number, never the share-taxi plate',()=>{
   assert.equal(boardRef({line:{...lines[0],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}}),'')
 })
 
-for(const model of ['high','dnipro','city','laz'] as const){
-  const body=model==='laz'?'E183D1':model==='city'?'Bus 103.062':model==='dnipro'?'Dnipro T103':'ZiU-682'
+for(const model of ['high','dnipro','city','laz','t2'] as const){
+  const body=model==='t2'?'T2':model==='laz'?'E183D1':model==='city'?'Bus 103.062':model==='dnipro'?'Dnipro T103':'ZiU-682'
   test(body+' fits the three-door collision frame with the doors on the kerb side',()=>{
     const {shell}=trolleyShell(model)
     shell.computeBoundingBox()
@@ -72,11 +72,12 @@ for(const model of ['high','dnipro','city','laz'] as const){
 }
 
 test('only the documented three-door routes mix their models, including replicated seeds',()=>{
-  for(const ref of ['3','8','9','13','14','17']){
+  const models:Record<string,readonly [string,string]>={'3':['dnipro','high'],'8':['t2','high'],'14':['high','laz']}
+  for(const ref of ['2','3','8','9','11','13','14','17']){
     const line={...lines[0],ref,trolleybus:true,roads:new Set<number>(),nodes:new Set<number>()}
     for(const seed of [1040182877,1040186692,1040186692+2**32]){
       const service={line,trolleybus:true}
-      assert.equal(trolleyModel(service,seed),ref==='3'&&seed!==1040182877?'dnipro':ref==='14'&&seed===1040182877?'laz':'high')
+      assert.equal(trolleyModel(service,seed),models[ref]?.[seed%2]??'high')
       assert.equal(trolleyModel(service,seed>>>0),trolleyModel(service,seed))
       assert.equal(trolleyModel({line},seed),'high')
     }

@@ -113,19 +113,19 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     const display=near&&!service.outOfService
     if(longBody(service)){
       const city=cityBus(service),kind=city?'city':trolleyModel(service,c.seed)
-      const modern=kind!=='high',laz=kind==='laz'
+      const t2=kind==='t2',modern=!t2&&kind!=='high',laz=kind==='laz'
       const car=models[kind]??=model(kind)
       car.body(pose,tier)
       if(covered)return
       const half=trolleyLength/2
       if(display){
-        if(laz)sign(half+.015,1.36,.76,Math.PI/2,.43)
+        if(laz||t2)sign(half+.015,1.36,.76,Math.PI/2,.43)
         else sign(half+.03,2.66,0,Math.PI/2,.62)
         sign(city?1.87:.35+.75,2.7,trolleyDoorSide+.02,0,.5)
         sign(-half-.03,2.5,.55,-Math.PI/2,.45)
       }
       // August 2016: one of the trolleybuses on the avenue carried it, others none.
-      if(near&&!modern&&c.seed%3===0)rear('quickMoney',-half-.03,1.35,1.9,.6)
+      if(near&&kind==='high'&&c.seed%3===0)rear('quickMoney',-half-.03,1.35,1.9,.6)
       if(!city){
         // Poles on the pair when it is in reach, else hooked down on the roof.
         const lateral=range<140?wireAt(c):undefined
@@ -151,7 +151,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         }
         if(night>.03){
           if(modern)panel(half+.018,.72,side*.8,.028,.125,.125,0xffe8b4,bulb)
-          else panel(half+.015,.72,side*.72,.03,.2,.2,0xffe8b4,bulb)
+          else panel(half+.015,.72,side*(t2?.85:.72),.03,.2,.2,0xffe8b4,bulb)
         }
         if(c.braking||night>.03)panel(-half-(modern?.08:.03),modern?.96:.77,side*(modern?.96:1.015),.026,modern?.12:.2,.13,c.braking?0xff2714:0x992519,lamp)
       }
@@ -166,6 +166,12 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
           }
           local.makeScale(width,1,1).setPosition(dx,0,trolleyDoorSide-.03).premultiply(pose)
           stage(car.leaf,local,white)
+          if(t2){
+            panel(dx,1.64,trolleyDoorSide-.032,width*.8,1.24,1,0xffffff,doorGlass)
+            if(x===trolleyDoors[0][0]&&side===1||x===trolleyDoors[2][0]&&side===-1)
+              panel(dx,.74,trolleyDoorSide-.01,width*.69,.45,.008,0x29343b)
+            continue
+          }
           panel(dx,laz?1.43:modern?1.66:1.7,trolleyDoorSide-.032,width*.94,laz?1.74:modern?1.26:1.1,1,0xffffff,doorGlass)
         }
       }

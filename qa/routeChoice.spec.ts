@@ -97,13 +97,16 @@ test('both sampled rotations of 80 and 89 remain selectable under their actual v
   }
 })
 
-test('the yellow E183D1 can be selected on line 14 without replacing the high-floor car',()=>{
-  const options=groups[1].filter(r=>r.ref==='14'&&'service' in r.vehicle&&r.vehicle.service?.trolleybus)
-  assert.equal(options.length,2)
-  for(const route of options){
-    const p=new Player(world)
-    driveRoute(p,trams,route)
-    const c=p.borrowed!.bus!
-    assert.equal(trolleyModel(c.service!,c.seed),route.model==='E183D1'?'laz':'high')
-  }
-})
+for(const [ref,label,body] of [['14','E183D1','laz'],['8','T2','t2']]){
+  test(label+' can be selected on line '+ref+' without replacing the original high-floor car',()=>{
+    const options=groups[1].filter(r=>r.ref===ref&&'service' in r.vehicle&&r.vehicle.service?.trolleybus)
+    assert.equal(options.length,2)
+    assert.ok(options.some(r=>r.model===label))
+    for(const route of options){
+      const p=new Player(world)
+      driveRoute(p,trams,route)
+      const c=p.borrowed!.bus!
+      assert.equal(trolleyModel(c.service!,c.seed),route.model===label?body:'high')
+    }
+  })
+}

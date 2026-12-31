@@ -21,7 +21,8 @@ export const wheelRadius=.5
 export const trolleyDoorSide=1.25
 const front=trolleyLength/2,half=trolleyWidth/2
 // Car 633 on line 3, June 2015 (docs/trolleybuses.md). Paint only.
-export type ThreeDoor='high'|'dnipro'|'city'|'laz'
+export type ThreeDoor='high'|'dnipro'|'city'|'laz'|'t2'
+const coral:Finish=[0xc6654e,.46,.1,.95,0]
 const lemon:Finish=[0xffcb18,.36,.1,1,0],sky:Finish=[0x28a7de,.35,.1,1,0]
 const azure:Finish=[0x08a8e2,.36,.1,1,0]
 const ivory:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
@@ -120,7 +121,7 @@ function bar(f:Fittings,look:Finish|FinishName,axis:'x'|'y'|'z',x:number,y:numbe
 // Keep all variants on the same collision, axle and boarding frame.
 // T103 reference length 12.16 m is shortened by 32 cm here. See docs.
 export function trolleyShell(model:ThreeDoor='high'){
-  const city=model==='city',laz=model==='laz',modern=model!=='high'
+  const city=model==='city',laz=model==='laz',t2=model==='t2',modern=!t2&&model!=='high'
   const paint=laz?lemon:city?azure:ivory,roof=laz?sky:paint
   const f=new Fittings(),glass:T.BufferGeometry[]=[]
   const rearEnd=tailX,noseEnd=noseX
@@ -148,6 +149,11 @@ export function trolleyShell(model:ThreeDoor='high'){
         if(q-p<1e-5)continue
         const at=straight(side,[p,q])
         const bottom=(x:number)=>opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))
+        if(t2){
+          if(opening(mid)<.65)wall(f,coral,at,x=>Math.min(.65,bottom(x)),.65)
+          wall(f,paint,at,x=>Math.max(.65,bottom(x)),waist)
+          continue
+        }
         if(modern){
           wall(f,paint,at,bottom,waist)
           continue
@@ -156,7 +162,7 @@ export function trolleyShell(model:ThreeDoor='high'){
         if(opening(mid)<belt)wall(f,navy,at,x=>T.MathUtils.clamp(bottom(x),.65,belt),belt)
         wall(f,paint,at,x=>Math.max(belt,bottom(x)),waist)
       }
-      if(!modern)for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))box(stripe,p,q,1.005,1.073,.006)
+      if(model==='high')for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))box(stripe,p,q,1.005,1.073,.006)
       // Glazing: one sealed window per bay between painted pillars.
       if(b-a<.4){wall(f,paint,straight(side,[a,b]),waist,lintel);continue}
       const bays=Math.max(1,Math.round((b-a)/(modern?1.65:1.35))),pitch=(b-a)/bays,post=modern?.032:.05
@@ -217,7 +223,7 @@ export function trolleyShell(model:ThreeDoor='high'){
   }
   // Rounded ends, then the cornice and roof edge around the whole body.
   const corners=[noseCorner(1),noseCorner(-1),tailCorner(-1),tailCorner(1)]
-  for(const at of corners){wall(f,modern?paint:blue,at,sill,belt);wall(f,laz?'rubber':paint,at,belt,lintel)}
+  for(const at of corners){wall(f,model==='high'?blue:paint,at,sill,belt);wall(f,laz?'rubber':paint,at,belt,lintel)}
   const glazed=.97,apron=face([noseZ,...faceZ,-noseZ])
   if(modern){
     wall(f,paint,apron,sill,waist)
@@ -234,30 +240,37 @@ export function trolleyShell(model:ThreeDoor='high'){
       f.add(new T.BoxGeometry(.014,.58,.025).rotateX(-side*.53).translate(front+.015,1.4,side*.21),'plastic')
     }
   }else{
-    // V-shaped stripe follows the curved front instead of a flat decal.
-    const edge=(_x:number,z:number)=>.68+.31*Math.abs(z)
-    wall(f,blue,apron,sill,edge)
-    wall(f,paint,apron,edge,(x,z)=>edge(x,z)+.024)
-    wall(f,stripe,apron,(x,z)=>edge(x,z)+.024,(x,z)=>edge(x,z)+.094)
-    wall(f,paint,apron,(x,z)=>edge(x,z)+.094,waist)
+    if(t2)wall(f,paint,apron,sill,waist)
+    else{
+      // V-shaped stripe follows the curved front instead of a flat decal.
+      const edge=(_x:number,z:number)=>.68+.31*Math.abs(z)
+      wall(f,blue,apron,sill,edge)
+      wall(f,paint,apron,edge,(x,z)=>edge(x,z)+.024)
+      wall(f,stripe,apron,(x,z)=>edge(x,z)+.024,(x,z)=>edge(x,z)+.094)
+      wall(f,paint,apron,(x,z)=>edge(x,z)+.094,waist)
+    }
     for(const zs of [[noseZ,glazed],[-glazed,-noseZ],[.035,-.035]])wall(f,paint,face(zs),waist,lintel)
     for(const side of [-1,1]){
       const w=glazed-.035,z=side*(glazed+.035)/2,slope=2*bow*z/noseZ**2
       pane(f,glass,w,lintel-waist,facing(Math.PI/2-Math.atan(slope),bowed(z)-.004,(waist+lintel)/2,z),.09)
+      if(t2){
+        f.add(new T.BoxGeometry(.016,1.1,.023).rotateX(-side*.65).translate(front+.012,1.57,side*.33),'plastic')
+        continue
+      }
       // Wiper resting along the bottom of the pane.
       f.add(new T.BoxGeometry(.012,.014,.62).rotateX(side*.09).translate(bowed(z)+.022,waist+.09,z),'plastic')
       bar(f,'plastic','y',bowed(z)+.02,waist+.03,z,.12,.009)
     }
   }
   const back=(z:number):Station=>[-front,z,-1,0],hole=.92
-  const pieces:[number,number,number,number,Finish][]=[[-tailZ,tailZ,sill,belt,modern?paint:blue],[-tailZ,tailZ,belt,1.6,paint],[-tailZ,-hole,1.6,lintel,paint],[hole,tailZ,1.6,lintel,paint]]
+  const pieces:[number,number,number,number,Finish][]=[[-tailZ,tailZ,sill,belt,model==='high'?blue:paint],[-tailZ,tailZ,belt,1.6,paint],[-tailZ,-hole,1.6,lintel,paint],[hole,tailZ,1.6,lintel,paint]]
   for(const [a,b,y0,y1,look] of pieces)wall(f,look,[back(a),back(b)],y0,y1)
   pane(f,glass,hole*2,lintel-1.6,facing(-Math.PI/2,-front,(1.6+lintel)/2,0),.09)
   const close=(rows:number[][])=>rows.map(r=>[...r,...r.slice(0,3)]),around=ring().length+1
-  wall(f,modern?'rubber':blue,[...ring(),ring()[0]],lintel,cornice)
+  wall(f,modern?'rubber':t2?paint:blue,[...ring(),ring()[0]],lintel,cornice)
   wall(f,laz?'rubber':paint,[...ring(),ring()[0]],cornice,eaves)
-  if(!modern)wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
-  const profile=modern?[[0,eaves],[0,3.02],[.04,3.06],[.6,3.06]]:[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
+  if(model==='high')wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
+  const profile=modern||t2?[[0,eaves],[0,3.02],[.04,3.06],[.6,3.06]]:[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
   f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),roof)
   f.box(roof,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
   // Drip rail above the windows.
@@ -282,6 +295,15 @@ export function trolleyShell(model:ThreeDoor='high'){
       f.box('plastic',x,.62,-half,.7,.37,.018)
       f.box(paint,x,.62,-half-.012,.687,.357,.014)
       f.box('rubber',x,.73,-half-.022,.18,.04,.01)
+    }
+  }else if(t2){
+    // The split face and deep lower rail on fleet no. 001, August 2015.
+    f.box(blue,front-.012,2.67,0,.06,.26,1.27)
+    for(const end of [-1,1])f.box(coral,end*(front+.015),.45,0,.15,.21,2.42,.02)
+    f.box('rubber',front+.099,.447,0,.024,.07,.24)
+    for(const z of [-.83,.83])f.box('bumper',front+.098,.46,z,.024,.13,.27)
+    for(const side of [-1,1])for(const x of [-1.33,1.76]){
+      for(let i=0;i<5;i++)f.box('bumper',x+i*.06,.512,side*half,.021,.105,.01)
     }
   }else{
     // Front: route board, bumper and towing eyes. The badge strip is steel.
@@ -315,6 +337,12 @@ export function trolleyShell(model:ThreeDoor='high'){
       f.box(hatch,-.22,3.21,0,.4,.22,1.28,.033)
       for(let i=0;i<4;i++)f.box('bumper',-.012,3.14+i*.04,0,.024,.016,1.21)
       f.box(sky,2.43,3.1,0,1.14,.094,1.07,.035)
+    }else if(t2){
+      f.box('bumper',2.95,3.225,0,3.45,.327,1.65)
+      for(const side of [-1,1]){
+        for(let i=0;i<14;i++)f.box(coral,1.41+i*.235,3.228,side*.845,.18,.264,.05)
+        for(let i=0;i<4;i++)f.box('steel',2.95+side*1.738,3.11+i*.075,0,.012,.015,1.56)
+      }
     }else if(modern){
       // Long roof enclosure and two smaller ventilators.
       f.box(paint,-.38,3.19,0,3.52,.26,1.67,.05)
@@ -390,13 +418,14 @@ export function trolleyShell(model:ThreeDoor='high'){
       lamps.lens('red',side*.96,.96,-front-.064,.13,.12,-1)
     }
   }else{
-    for(const x of [-.72,.72]){
+    for(const x of t2?[-.85,.85]:[-.72,.72]){
       const at=bowed(x)
       lamps.box('plastic',x,.72,at,.3,.27,.045,.016)
       lamps.round(x,.72,at+.017,.105,1)
-      lamps.lens('amber',x*1.32,.72,bowed(x*1.32)+.006,.1,.09,1)
-      lamps.lens('red',x*1.41,.77,-front-.008,.13,.2,-1)
-      lamps.lens('amber',x*1.2,.77,-front-.008,.09,.2,-1)
+      if(t2)lamps.lens('amber',x,.45,front+.117,.19,.075,1)
+      else lamps.lens('amber',x*1.32,.72,bowed(x*1.32)+.006,.1,.09,1)
+      lamps.lens('red',x*(t2?1.19:1.41),.77,-front-.008,.13,.2,-1)
+      lamps.lens('amber',x*(t2?1.02:1.2),.77,-front-.008,.09,.2,-1)
     }
   }
   const shell=mergeGeometries([f.geometry(),lamps.sideways()])
@@ -409,6 +438,14 @@ export function trolleyShell(model:ThreeDoor='high'){
 // are cut out, so the pooled glass shows the saloon behind.
 export function trolleyLeaf(model:ThreeDoor='high'){
   const f=new Fittings()
+  if(model==='t2'){
+    f.box(ivory,0,.715,0,.96,.63,.035)
+    for(const k of [-1,1])f.box(ivory,k*.438,1.69,0,.105,1.335,.032)
+    f.box(ivory,0,2.3,0,.96,.11,.031)
+    f.box('rubber',-.475,1.377,0,.035,1.96,.044)
+    f.box('steel',.36,1.42,.02,.025,.41,.021)
+    return f.geometry()
+  }
   if(model==='laz'){
     for(const side of [-1,1])f.box('rubber',side*.46,1.37,0,.087,1.96,.045)
     for(const y of [.47,2.3])f.box('rubber',0,y,0,.96,.18,.043)
