@@ -125,6 +125,12 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // School 85 keeps the campus and automatic entrance. Only the finish and storeys are measured.
+  const school85=institutions.get(byId.get(1551796994)!)
+  assert.equal(school85?.kind,'school')
+  assert.equal(school85?.campus?.id,'w1553699905')
+  assert.deepEqual(school85?.front?.a,[8843.47,-2833.27])
+  assert.ok(literals.delete(1551796994))
   // Shevchenka 23 keeps the institutional shell; the panoramas only give its wall material.
   assert.ok(institutions.get(byId.get(115537703)!))
   assert.ok(literals.delete(115537703))
