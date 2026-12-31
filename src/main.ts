@@ -931,7 +931,7 @@ async function start(){
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
   if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
-    if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||lost())return
+    if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||ui.away?.()||lost())return
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
   })

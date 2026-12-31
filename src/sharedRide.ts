@@ -10,7 +10,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number}
+export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
@@ -56,8 +56,18 @@ function coatAt(y:number,model:number){
   const n=past(y,marks.find(m=>m[0]===model)?.[1]??0)/hueStep-hueSign,coat=Math.round(n)
   return coat>0&&coat<=hues&&Math.abs(n-coat)<.001?coat:undefined
 }
-// Reads a received pose back. Chairs and other cars pass through unchanged.
+// A player who has not touched the game for minutes stands on whole millimetres
+// plus .613 of one, in both directions. The relay passes it on, an older game
+// draws them there, and a real place hits it once in billions.
+const awaySign=.613
+export const awayPlace=(v:number)=>(Math.round(v*1000)+awaySign)/1000
+const awayAt=(v:number)=>Math.abs(v*1000-Math.floor(v*1000)-awaySign)<1e-5
 export function readRide(p:Pose):Rider{
+  const rider=readVehicle(p)
+  return awayAt(p.x)&&awayAt(p.z)?{...rider,away:true}:rider
+}
+// Reads a received pose back. Chairs and other cars pass through unchanged.
+function readVehicle(p:Pose):Rider{
   const hidden=p.model===listed?marked(p.y):undefined
   if(p.model>=0){
     const model=hidden??p.model,coat=coatAt(p.y,model)

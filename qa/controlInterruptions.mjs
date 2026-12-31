@@ -131,8 +131,9 @@ await withBrowser(async browser=>{
   await pc.evaluate(()=>{
     localStorage.setItem('zp-stats',JSON.stringify([['a',4000,52300,[],1]]))
     controls.room={status:'Онлайн',tone:'online',action:'',online:true,name:'Гість 8',names:['Гість 2','Гість 8','Гість 5'],
-      scores:new Map([['Гість 5',[90000,1250000,41,17]]])}
+      scores:new Map([['Гість 5',[90000,1250000,41,17]]]),away:new Set(['Гість 2'])}
   })
+  assert.deepEqual(await pc.locator('#roomNames small.away').allInnerTexts(),['Відійшов'])
   assert.deepEqual(await pc.locator('#roomNames bdi').allTextContents(),['Гість 5','Гість 8','Гість 2'],'the longest time leads, no score goes last')
   assert.match(await pc.locator('#roomNames li').nth(1).innerText(),/25 год\s+1\s250 км\s+41\s+17/)
   assert.match(await pc.locator('#roomNames .self').innerText(),/Ви\s+1 год 6 хв\s+52 км/)

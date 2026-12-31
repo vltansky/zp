@@ -14,7 +14,7 @@ import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
 import {overlappingCars} from './driveGhost.ts'
-import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
+import {awayPlace,carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {coatOf} from './carPaint.ts'
 import {cityNumber,closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
@@ -28,6 +28,7 @@ import {moderation} from './moderation.ts'
 import {askCities} from './cityList.ts'
 import {arrival,cityServers} from './cityServers.ts'
 import {idleSeat} from './idleSeat.ts'
+import {awayNote} from './awayNote.ts'
 import {own,type Role} from './roleBadge.ts'
 import type {Score} from './playerScore.ts'
 import {ownScore} from './scoreboard.ts'
@@ -103,6 +104,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
   const meter=goMeter(),lag=linkLag()
+  // The last pose of this connection, for a hidden tab that draws no frames.
+  let latest:Omit<Pose,'type'|'seq'|'jump'>|undefined
   let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=playsSolo(),chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
@@ -231,7 +234,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     link=next
     const view=hud(link,peers.size,display(self))
     ui.room={...view,names:[...peers.keys()].map(display),roles:new Map([...roles].map(([name,role])=>[display(name),role])),
-      scores:new Map([...scores].map(([name,score])=>[display(name),score]))}
+      scores:new Map([...scores].map(([name,score])=>[display(name),score])),
+      away:new Set([...bodies].filter(([,b])=>b.away).map(([name])=>display(name)))}
     const chatOnline=link==='online'?chatOn:view.online
     chat.status(view,chatOnline)
     chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
@@ -316,7 +320,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     idle?.forget()
     go(city)
   }
-  function go(city:number,key?:string,quiet=false){
+  function go(city:number|undefined,key?:string,quiet=false){
     wanted=city
     moved=!quiet
     seat.keep(key)
@@ -328,6 +332,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     city:()=>ui.city,
     online:()=>peers.size,
     riding:()=>!!rides.driver||[...bodies.values()].some(b=>b.ride?.code===code(self)),
+    carried:()=>!!rides.seat||!!ui.player.trip||!!ui.player.swing,
+    leave(){
+      stop('away')
+      awayNote(ui,()=>idle?.enter())
+    },
     linked:()=>link==='online'||link==='connecting'||link==='reconnecting',
     key:()=>seat.key,
     place:()=>ui.player,
@@ -336,6 +345,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     toast:(text,ms)=>ui.toast(text,ms),
     report:telemetry?.idle
   }):undefined
+  if(idle)ui.away=()=>idle.still
+  // A hidden tab draws no frames, so its mark goes out with the heartbeat.
+  function markAway(){
+    if(!latest||!socket||!idle?.still||!ready(performance.now()))return
+    // It neither moves nor simulates traffic.
+    const state={...latest,host:undefined,go:undefined}
+    latest=undefined
+    post(socket,JSON.stringify({type:'pose',...state,x:awayPlace(state.x),z:awayPlace(state.z),
+      // Its car has long been a ghost for the others and must not turn solid.
+      ...(state.model>=0?{ghost:true}:{}),seq:++seq,jump:false,sent:Math.round(performance.now())}))
+  }
   // Use the existing ordered transport without touching the pending chat draft.
   let offered:{from:string;point:Point;until:number}|undefined
   let pendingPin=0,pinTimeout=0
@@ -445,6 +465,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     stream=false
     lag.reset()
     self=previous=''
+    latest=undefined
     jump=true
     telemetry?.crowd()
     peers.clear()
@@ -607,9 +628,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pebble?.receive(event.name,event,ui.player)
       ui.pastimes?.receive(event.name,event)
       actors.receive(event.name,pose)
-      const renamed=bodies.get(event.name)?.nick!==pose.nick
+      const relabelled=prev?.nick!==pose.nick||prev?.away!==pose.away
       bodies.set(event.name,pose)
-      if(renamed)show()
+      if(relabelled)show()
       rides.receive(event.name,pose)
       if(origin)settle()
     }else if(event.type==='npc'){
@@ -735,7 +756,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Clock runs independently of rendering, including when the menu covers the city
   // or the tab is hidden.
   if(address)heartbeat(()=>{
-    if(!socket)return
+    if(!socket)return idle?.tick(false)
     // Rendering has stopped for good, but this clock would hold the seat and
     // leave a parked car for others to draw.
     if(ui.pictureLost?.())return stop('solo')
@@ -744,7 +765,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(Date.now()-lastSeen>30000)lost(socket,1006,'client_timeout')
     else if(socket.readyState===WebSocket.OPEN){
       post(socket,'ping')
-      if(self)idle?.tick()
+      idle?.tick(!!self)
+      if(document.hidden)markAway()
     }
   })
   window.addEventListener('pagehide',()=>stop('solo'))
@@ -753,9 +775,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // The title must not claim a public seat. Closing it joins every time: a page
   // restored from the back-forward cache behind the title is disconnected again.
   menu?.addEventListener('close',()=>{if(!solo&&link==='solo')connect()})
+  const tagged=(name:string)=>display(name)+(bodies.get(name)?.away?tr(' · відійшов'):'')
   function draw(dt:number,now:number,visible:boolean){
     const p=ui.player,active=p.craft?.active
-    return actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
+    return actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,tagged,roles)
   }
   if(solo){
     stop('solo')
@@ -825,8 +848,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const chair=p.cafe?seats.indexOf(p.cafe):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
+        const gone=idle?.still
         const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
-        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y,p.drive&&!seat?coatOf(p):0),
+        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y,p.drive&&!seat?coatOf(p):0),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
@@ -844,6 +868,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           else if(stream)motion=JSON.stringify(pose)
           else if(socket)post(socket,JSON.stringify(pose))
           jump=false
+          latest=state
           previous=key
           last=now
         }

@@ -411,6 +411,10 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 }
 
 /* An admin's list of players. */
+#awayNote{width:min(420px,92vw);padding:24px;text-align:center;cursor:pointer}
+#awayNote h2{margin:0;font-size:1.4rem}
+#awayNote p{margin:10px 0 18px;color:var(--muted);line-height:1.45}
+#awayNote button{width:100%;border-radius:10px;background:var(--accent);color:#22170b;min-height:52px;font-size:1.05rem;font-weight:650}
 #moderation{width:min(560px,94vw);max-height:88dvh}
 #moderation[open]{display:flex;flex-direction:column;gap:10px;padding:16px 18px;overflow:hidden}
 #moderation header{display:flex;align-items:center;justify-content:space-between;padding:0}

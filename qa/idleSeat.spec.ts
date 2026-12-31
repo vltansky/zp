@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gathering,idleSeat,returnCity} from '../src/idleSeat.ts'
-import {kyivMidnight} from '../src/newYear/showPlan.ts'
+import {fireworkNight,gathering,idleSeat,returnCity} from '../src/idleSeat.ts'
+import {decode} from '../src/cityWire.ts'
+import {awayPlace,carFields,readRide} from '../src/sharedRide.ts'
+import {kyivMidnight,rehearsalStart} from '../src/newYear/showPlan.ts'
 
 const min=60_000,day=Date.UTC(2026,11,31,15)
 function game(start=day){
   const page=Object.assign(new EventTarget(),{hidden:false}) as EventTarget&{hidden:boolean}
-  const s={now:start,city:1 as number|undefined,online:190,riding:false,linked:true,x:0,key:'home' as string|undefined,
+  const s={now:start,city:1 as number|undefined,online:190,riding:false,carried:false,left:0,linked:true,x:0,key:'home' as string|undefined,
     cities:{seats:200,online:[190,20,0,0,0,0,0,0,0,30]},moves:[] as unknown[][],toasts:[] as string[]}
-  const idle=idleSeat({city:()=>s.city,online:()=>s.online,riding:()=>s.riding,linked:()=>s.linked,key:()=>s.key,
+  const idle=idleSeat({city:()=>s.city,online:()=>s.online,riding:()=>s.riding,carried:()=>s.carried,leave(){s.left++},linked:()=>s.linked,key:()=>s.key,
     place:()=>({x:s.x,z:0}),go:(...a)=>{s.moves.push(a)},cities:async()=>s.cities,toast:t=>{s.toasts.push(t)}},
     page as unknown as Document,()=>s.now)
   return {s,idle,
@@ -27,7 +29,7 @@ test('a hidden tab gives up its seat after three minutes and comes home under th
   assert.deepEqual(g.s.moves,[[10,undefined,true]])
   g.land(10,'10-new')
   assert.equal(g.s.key,'home','a reload while away leads home')
-  g.wait(20*min)
+  g.wait(11*min)
   assert.equal(g.s.moves.length,1)
   await g.show(true)
   assert.deepEqual(g.s.moves[1],[1,'home'])
@@ -73,8 +75,9 @@ test('nobody is moved with room left, in a shared ride, after a message, at the 
   await night.show(false)
   night.wait(44*min)
   assert.deepEqual(night.s.moves,[])
+  assert.equal(night.s.left,0)
   night.wait(2*min)
-  assert.equal(night.s.moves.length,1)
+  assert.equal(night.s.left,1)
   // A gamepad only shows through the player's movement.
   const pad=game()
   for(let i=0;i<120;i++){pad.s.x+=5;pad.wait(10_000)}
@@ -109,4 +112,74 @@ test('a move that lands at home again is not repeated, and a choice of the playe
   solo.idle.forget()
   await solo.show(true)
   assert.equal(solo.s.moves.length,1)
+})
+
+test('after three minutes a player counts as away, after fifteen they leave and come back by a press',async()=>{
+  const g=game()
+  g.s.online=5
+  g.wait(3*min-10_000)
+  assert.equal(g.idle.still,false)
+  g.wait(10_000)
+  assert.equal(g.idle.still,true)
+  await g.key()
+  assert.equal(g.idle.still,false)
+  g.wait(15*min-10_000)
+  assert.equal(g.s.left,0)
+  g.wait(10_000)
+  assert.equal(g.s.left,1)
+  g.s.linked=false
+  // The mouse may be nudged: only the press on the note counts.
+  await g.key()
+  g.wait(30*min)
+  assert.deepEqual([g.s.left,g.s.moves,g.idle.still],[1,[],true])
+  g.idle.enter()
+  g.idle.enter()
+  assert.deepEqual(g.s.moves,[[1,'home']])
+  assert.equal(g.idle.still,false)
+  g.wait(14*min)
+  assert.equal(g.s.left,1)
+  // The clock also runs without a seat, and nobody is taken out twice.
+  g.s.x+=5;g.idle.tick(false)
+  assert.equal(g.idle.still,false)
+})
+
+test('from the waiting server a player leaves too and returns to the first one',async()=>{
+  const g=game()
+  await g.show(false)
+  g.wait(3*min)
+  g.land(10,'10-new')
+  g.wait(12*min)
+  assert.equal(g.s.left,1)
+  g.idle.enter()
+  assert.deepEqual(g.s.moves[1],[1,'home'])
+})
+
+test('a passenger may be away, but a ride on the move and the firework night keep everybody',async()=>{
+  const g=game()
+  g.s.riding=g.s.carried=true
+  for(let i=0;i<180;i++){g.s.x+=50;g.wait(10_000)}
+  assert.deepEqual([g.idle.still,g.s.left],[true,0])
+  g.wait(10_000)
+  assert.equal(g.s.left,1,'a parked car is no ride')
+  const night=game(rehearsalStart-15*min)
+  night.s.online=5
+  night.wait(105*min-10_000)
+  assert.equal(night.s.left,0)
+  assert.equal(night.idle.still,false,'whoever watches the midnight show is here')
+  night.wait(15*min)
+  assert.equal(night.s.left,1)
+  assert.ok(!fireworkNight(rehearsalStart-16*min)&&fireworkNight(kyivMidnight-30*min)&&!fireworkNight(kyivMidnight+31*min))
+})
+
+test('the mark of an absent player travels in the place and moves nobody',()=>{
+  const pose={type:'pose' as const,seq:1,y:3.25,yaw:0,model:-1,jump:false}
+  for(const v of [-49999.98765,-.0004,0,12.5,4321.0987,49999.9]){
+    const x=awayPlace(v),sent=decode(JSON.stringify({...pose,x,z:awayPlace(-v)}))
+    assert.ok(Math.abs(x-v)<.0012)
+    assert.ok(sent?.type==='pose'&&readRide(sent).away)
+    assert.equal(readRide({...pose,x:v,z:-v}).away,undefined)
+    assert.equal(readRide({...pose,x,z:-v}).away,undefined)
+  }
+  const car=readRide({...pose,x:awayPlace(5),z:awayPlace(6),...carFields(5,3.25,7)})
+  assert.deepEqual([car.model,car.coat,car.away],[5,7,true])
 })

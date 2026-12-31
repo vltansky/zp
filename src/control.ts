@@ -142,6 +142,8 @@ export class Controls{
   city?:number
   // True once the browser has dropped the WebGL context. Only a reload recovers.
   pictureLost?:()=>boolean
+  // Nobody has touched the game for minutes, so the time is not played.
+  away?:()=>boolean
   fireworkStarter?:(name:string)=>string
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
@@ -157,10 +159,10 @@ export class Controls{
     for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
     this.onNick?.()
   }
-  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined,scores:undefined as ReadonlyMap<string,Score>|undefined}
+  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined,scores:undefined as ReadonlyMap<string,Score>|undefined,away:undefined as ReadonlySet<string>|undefined}
   get roomSize(){return this.roomView.names.length}
-  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>}){
-    this.roomView={roles:undefined,scores:undefined,...view}
+  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>,away?:ReadonlySet<string>}){
+    this.roomView={roles:undefined,scores:undefined,away:undefined,...view}
     if(!el('roomList').hidden)this.renderRoom()
   }
   // The phone's online count opens the same list as Tab.
@@ -169,7 +171,7 @@ export class Controls{
     this.renderRoom()
   }
   private renderRoom(){
-    const {status,tone,names,name,roles}=this.roomView
+    const {status,tone,names,name,roles,away}=this.roomView
     // Alone, the list still shows the player's own results.
     const me=names.length?name:this.nick||tr('Ви'),scores=new Map(this.roomView.scores).set(me,ownScore())
     const title=el('roomTitle')
@@ -199,6 +201,11 @@ export class Controls{
           self.textContent=tr('Ви')
           who.append(self)
         }
+      }else if(away?.has(player)){
+        const left=document.createElement('small')
+        left.className='away'
+        left.textContent=tr('Відійшов')
+        who.append(left)
       }
       row.append(who,...scoreCells(scores.get(player)))
       return row

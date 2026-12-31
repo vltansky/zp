@@ -67,6 +67,12 @@ export default {
   // idleSeat.ts
   'Ви ще тут? Торкніться екрана або натисніть клавішу, щоб залишитися на цьому сервері.':'Are you still here? Touch the screen or press a key to stay on this server.',
   'Добре, ви залишаєтесь на цьому сервері.':'All right, you are staying on this server.',
+  // awayNote.ts, cityHud.ts, control.ts
+  'Ви відійшли':'You stepped away',
+  'Натисніть, щоб повернутися':'Press to come back',
+  'Ваше місце у спільному місті поки вільне для інших. Ви повернетесь туди, де стояли.':'Your place in the shared city is free for others for now. You will come back to where you stood.',
+  'Відійшов':'Away',
+  ' · відійшов':' · away',
   // cityServers.ts
   'Сервери':'Servers',
   'Змінити':'Change',
