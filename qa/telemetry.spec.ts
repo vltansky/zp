@@ -18,6 +18,29 @@ test('active time and travel are deltas, excluding idle, paused, stalled and jum
   assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10,slow_s:.3,worst_ms:100}])
 })
 
+test('play time carries the players nearby, and solo time is a separate record without them',()=>{
+  const records:any[]=[]
+  const m=meter((event,data)=>{if(event==='zp_play')records.push(data)})
+  m.input()
+  m.frame(1,true,0,'walk')
+  assert.deepEqual(m.company(),{})
+  m.crowd(2,40)
+  m.frame(1.5,true,0,'walk')
+  m.crowd(10,44)
+  m.frame(.5,true,0,'walk')
+  assert.deepEqual(m.company(),{near:10,online:44})
+  m.crowd()
+  m.frame(1,true,0,'walk')
+  m.flush()
+  assert.deepEqual(m.company(),{})
+  assert.deepEqual(records.map(r=>[r.seconds,r.near,r.online]),[[1,undefined,undefined],[2,4,41],[1,undefined,undefined]])
+  // An empty city is still a city: zero nearby is a value, not an absence.
+  m.crowd(0,0)
+  m.frame(1,true,0,'walk')
+  m.flush()
+  assert.deepEqual([records[3].near,records[3].online],[0,0])
+})
+
 test('input starts a stationary session, background flushes once and passenger time checkpoints',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))
@@ -423,6 +446,7 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     t.input()
     t.frame(.02,true,1,'drive','Tavria','medium')
     t.flush()
+    t.crowd(7,120)
     t.fault('runtime',new Error('secret'))
     return events
   }
@@ -454,6 +478,8 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
   for(const [nav,ratio,expected] of cases){
     const events=sample(nav,ratio)
     const names=events.map(e=>e.event)
+    const {near,online}=events.find(e=>e.event==='zp_fault').properties
+    assert.deepEqual([near,online],[7,120])
     assert.ok(names.includes('zp_open')&&names.includes('zp_ready')&&names.includes('zp_play')&&names.includes('zp_fault'))
     for(const e of events){
       const {device,os,webview,dpr}=e.properties

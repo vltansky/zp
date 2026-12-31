@@ -35,6 +35,8 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
     mixer.update(dt)
   }}
 }
+// Other players past 160 m are not drawn.
+const sight=160*160
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
 // SkeletonUtils shares the garage materials. Only a ghost owns its faded copies.
@@ -183,6 +185,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const vessels:PeerCraft[]=[],empty:readonly number[]=[]
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
+  // Returns how many other players are drawn within sight.
   function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,admins?:ReadonlySet<string>){
     if(showName)display=showName
     if(admins)crowned=admins
@@ -192,7 +195,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     else if(self)removeLabel(self)
     lag=ownLag
     const now=performance.now()
-    let riding=false
+    let riding=false,near=0
     for(const a of actors.values())riding||=!!a.pose.ride
     vessels.length=0
     swimmers.length=0
@@ -229,18 +232,20 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(p.hull){
         const {kind,index,landed,pitch,roll,power}=p.hull,{motion:m}=a,sin=Math.sin(a.yaw),cos=Math.cos(a.yaw)
         if(a.person)a.person.mesh.visible=false
+        if(cam.position.distanceToSquared(a.position)<=sight)near++
         vessels.push({kind,index,landed,pitch:a.pitch=mix(a.pitch,pitch,blend),roll:a.roll=mix(a.roll,roll,blend),
           power:a.power=mix(a.power,power,blend*.3),x:a.position.x,y:a.position.y,z:a.position.z,yaw:a.yaw,
           speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside})
         label(name,a.position,tall(p),lines.get(name),0,reach(p))
         continue
       }
-      if(cam.position.distanceToSquared(a.position)>160*160){
+      if(cam.position.distanceToSquared(a.position)>sight){
         if(a.car)a.car.visible=false
         if(a.person)a.person.mesh.visible=false
         if(a.drink)a.drink.group.visible=false
         continue
       }
+      near++
       let model:T.Object3D
       const seat=p.model<0?seatAtPose(seats,p):undefined
       if(p.model<0){
@@ -327,7 +332,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     }
     contact?.flush()
     lights?.flush()
-    if(!riding)return
+    if(!riding)return near
     // Passengers have no place of their own: their names go with the vehicle.
     const rows=new Map<number,number>()
     for(const [name,a] of actors){
@@ -343,6 +348,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         break
       }
     }
+    return near
   }
   // Speed over the ground from the last two samples, zero once they stop.
   const pace=(name:string)=>{

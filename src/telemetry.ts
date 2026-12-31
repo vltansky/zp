@@ -80,18 +80,28 @@ export function meter(send:Send){
   let total=0, started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
   let vehicle:string|undefined, view:string|undefined
   let script=0,effort:Effort|undefined
+  // Other players drawn nearby and online, as of the last frame. Unknown outside the shared city.
+  let near:number|undefined,others=0,nearSum=0,othersSum=0
   const distance={walk:0,drive:0,ride:0}
   function flush(){
     if(!frames)return
     send('zp_play',{seconds:+seconds.toFixed(3),walk_m:+distance.walk.toFixed(2),
       drive_m:+distance.drive.toFixed(2),ride_m:+distance.ride.toFixed(2),fps:Math.round(frames/seconds),
       slow_s:+slow.toFixed(3),worst_ms:Math.round(worst*1000),...vehicle&&{vehicle},...view&&{view},
-      ...effort&&{script_ms:+(1000*script/frames).toFixed(1),pixel_step:effort.steps[0],relief:effort.steps[1]}})
-    script=seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
+      ...effort&&{script_ms:+(1000*script/frames).toFixed(1),pixel_step:effort.steps[0],relief:effort.steps[1]},
+      ...near!==undefined&&{near:+(nearSum/seconds).toFixed(1),online:Math.round(othersSum/seconds)}})
+    nearSum=othersSum=script=seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
   }
   return {
     flush,
     input(){idle=0},
+    crowd(now?:number,online=0){
+      // One record is either solo or shared, so losses divide by the right play time.
+      if((now===undefined)!==(near===undefined))flush()
+      near=now
+      others=online
+    },
+    company:():Record<string,number>=>near===undefined?{}:{near,online:others},
     frame(dt:number,active:boolean,meters:number,mode:Mode,by?:string,quality?:string,now?:Effort){
       if(!active||dt<=0){flush();return}
       // One record holds one vehicle and one picture quality, so time adds up by either.
@@ -109,6 +119,8 @@ export function meter(send:Send){
       if(total<60&&(total+=dt)>=60)send('zp_active60')
       seconds+=dt
       frames++
+      nearSum+=(near??0)*dt
+      othersSum+=others*dt
       effort=now
       if(now)script+=now.script
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
@@ -362,7 +374,7 @@ function connect(){
     const key=issue+detail+resource
     if(seen.has(key))return
     seen.add(key)
-    send('zp_fault',{issue,detail,...loading.status(),...resource&&{resource}})
+    send('zp_fault',{issue,detail,...loading.status(),...play.company(),...resource&&{resource}})
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}

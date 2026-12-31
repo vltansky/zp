@@ -327,6 +327,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     self=previous=''
     jump=true
     actors.clear()
+    telemetry?.crowd()
     if(ui.player.craft)ui.player.craft.places=[]
     fillSeats(cars[ui.player.model],[])
     peers.clear()
@@ -690,7 +691,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
-      actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,admins)
+      const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,admins)
+      telemetry?.crowd(near,bodies.size)
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

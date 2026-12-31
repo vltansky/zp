@@ -125,3 +125,20 @@ FROM (
 WHERE cohort>=today()-INTERVAL 28 DAY AND cohort<today()
 GROUP BY cohort ORDER BY cohort
 ```
+
+## 6. Потеря картинки и число игроков рядом
+
+`near` — сколько других игроков нарисовано в пределах 160 м, `online` — сколько других игроков в городе. В `zp_play` это среднее за отрезок, в `zp_fault` — значение последнего кадра. Вне общего города обоих полей нет, а отрезок `zp_play` относится либо к одиночной игре, либо к общему городу. Ноль означает, что рядом никого не было. Координаты и имена не отправляются.
+
+Сравнивайте потери на минуту игры, а не их число: в толпе проводят разное время. Повторная потеря на той же странице не записывается. Сборки до 31 декабря 2026 года этих полей не отправляли, поэтому попадают в `solo or old build`. Связь с толпой не доказывает причину: сравните её отдельно по `os` и `build`.
+
+```sql
+SELECT multiIf(properties.near IS NULL,'solo or old build',toFloat(properties.near)<1,'0',
+   toFloat(properties.near)<5,'1-4',toFloat(properties.near)<15,'5-14','15+') AS nearby,
+ countIf(event='zp_fault' AND properties.issue='webgl') AS losses,
+ sumIf(toFloat(properties.seconds),event='zp_play')/60 AS minutes,
+ 100*losses/minutes AS losses_per_100_min
+FROM events WHERE event IN ('zp_play','zp_fault') AND properties.device='phone' AND properties.coverage=1
+ AND properties.probe='no' AND properties.automation='no' AND timestamp>=now()-INTERVAL 1 DAY
+GROUP BY nearby ORDER BY nearby
+```
