@@ -179,6 +179,9 @@ BUILDING_IDS = {
 
 # Visible roof forms and documented storeys for the recovered footprints.
 BUILDING_FORM = {
+    # Zaporizka across from City Mall, see docs/places/zaporizka-towers.md.
+    164033368: dict(levels=9),
+    164033369: dict(levels=16),
     # 16 March 2016 programme, docs/places/zavodskyi-schools.md.
     82513303: dict(number="26", name="Музична школа №4"),
     # 2015 views from Biriuk Square, docs/places/pavlokichkaska.md.
