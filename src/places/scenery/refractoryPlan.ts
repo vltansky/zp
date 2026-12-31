@@ -22,5 +22,7 @@ export function withRefractoryWorks(city:City):City{
   })
   return {...city,buildings,areas:[...city.areas,
     {type:'pedestrian',use:'forecourt',surface:'paving_stones',
-      p:[plaza(-20.2,-3),plaza(0,-3),plaza(0,0),plaza(47.7,0),plaza(47.7,6.2),plaza(6.5,6.2),plaza(6.5,16),plaza(-19,16)]}]}
+      // Leave both planting beds open beside the memorial wall.
+      p:[plaza(-18.6,-3),plaza(-5.2,-3),plaza(-5.2,2.6),plaza(-1.7,2.6),plaza(-1.7,0),
+        plaza(47.7,0),plaza(47.7,6.2),plaza(6.5,6.2),plaza(6.5,16),plaza(-19,16),plaza(-19,2),plaza(-18.6,2)]}]}
 }
