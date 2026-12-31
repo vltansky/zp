@@ -98,8 +98,11 @@
 #lobby section:not(.open) p{display:none}
 #lobby .open .actions{margin-top:14px}
 #lobby header{align-items:flex-start;gap:8px}
-#lobby .title{flex-direction:column;gap:2px}
-#lobby h1{font-size:17px;line-height:24px;white-space:nowrap}
+#lobby .title{flex-direction:column;gap:2px;min-width:0}
+#lobby .tools{flex:none}
+#lobby .languages [aria-pressed=true]{display:none}
+#lobby .online{white-space:normal;font-size:14px;line-height:18px}
+#lobby h1{font-size:16px;line-height:24px;white-space:nowrap}
 #lobby section:first-child{flex-basis:64px}
 #lobby .languages button,#lobby .account{padding:0 11px}
 #lobby .languages button{font-size:0}
