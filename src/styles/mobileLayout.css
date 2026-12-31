@@ -9,6 +9,7 @@
   .touchUi:not(.photograph) #action,.touchUi:not(.photograph) #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--pad) + var(--safeB));left:48%;max-width:32vw}
   /* Let the ride label wrap inside its button so the camera stays beside it. */
   .touchUi #action:has(#viewSeat:not([hidden])){flex-wrap:nowrap}
+  .touchUi #action #ride{line-height:1.15}
   .touchUi.passenger #action{left:50%;max-width:80vw}
   .touchUi #ui #goal,.touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:var(--top);left:auto;right:calc(var(--pad) + var(--safeR) + 168px);transform:none;max-width:none;white-space:nowrap}
   /* The street name ends before the goal chip: 94 px of radar, 168 px of buttons, 142 px of distance and time. */
