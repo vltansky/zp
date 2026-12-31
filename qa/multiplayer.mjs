@@ -56,9 +56,9 @@ try{
   })
   await b.waitForSelector('.cityTag:visible')
   const models=await a.locator('#model option').allTextContents()
-  assert.equal(models.length,9)
-  // Remote drivers use the six cabin and handling profiles.
-  const profiles=models.slice(0,6)
+  assert.equal(models.length,11)
+  // Remote drivers use the seven cabin and handling profiles.
+  const profiles=models.slice(0,7)
   const start=await a.evaluate(()=>sim.player.model)
   for(let step=0;step<profiles.length;step++){
     const name=profiles[(start+step)%profiles.length]
@@ -67,8 +67,12 @@ try{
         actors.visible&&actors.children.some(car=>car.visible&&car.name.replace(/^VAZ-/,'ВАЗ-')===name)
       )
     ),name,{timeout:15000})
-    await a.keyboard.press('v')
-    await a.keyboard.press(String((start+step+1)%profiles.length+2))
+    // Not every car has a number key in the transport panel.
+    await a.evaluate(index=>{
+      const model=document.querySelector('#model')
+      model.selectedIndex=index
+      model.dispatchEvent(new Event('change'))
+    },(start+step+1)%profiles.length)
   }
   assert.equal(await a.evaluate(()=>sim.player.model),start)
   console.log('remote cars visible',profiles)
