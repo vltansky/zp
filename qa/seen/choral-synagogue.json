@@ -1,0 +1,14 @@
+{
+ "batch": "choral-synagogue",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Usov Evgeniy, https://commons.wikimedia.org/wiki/File:Chekistov-27.jpg",
+ "rights": "CC BY-SA 4.0, reference only, not bundled",
+ "captured": "2014-09",
+ "note": "docs/places/choral-synagogue.md",
+ "items": [
+  {"way":163935770,"fact":"levels","value":2,"note":"Два высоких ряда арок на фасаде синагоги и левом торце.","accepted":"Контур совмещён с соседним трёхэтажным домом. Два ряда окон нарисованы только на углу отдельной моделью."},
+  {"way":163935770,"fact":"wall","value":"brick","note":"Красная кладка, белые обрамления арок и венчающий карниз."},
+  {"way":163935770,"fact":"entrances","value":null,"note":"Видна арка главного входа. Задний двор не показан."}
+ ]
+}
