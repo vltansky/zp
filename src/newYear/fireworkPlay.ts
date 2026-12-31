@@ -10,7 +10,7 @@ import type {Deed} from '../pastimes/index.ts'
 import {afoot} from '../pastimes/solid.ts'
 import {fireworkSound} from './fireworkSound.ts'
 import {fireworkScene} from './fireworkScene.ts'
-import {clearView,clockLeft,cooldown,countdown,festivalTree,fireworkFalloff,galas,launchChoice,launchReach,launchStand,launcherCooldown,nextGala,overlapsGala,readFireworks,roomCooldown,showDuration,type Fireworks,type Gala} from './showPlan.ts'
+import {clearView,clockLeft,cooldown,countdown,festivalTree,fireworkFalloff,galas,invitation,launchChoice,launchReach,launchStand,launcherCooldown,nextGala,overlapsGala,readFireworks,roomCooldown,showDuration,type Fireworks,type Gala} from './showPlan.ts'
 
 const [standX,standZ]=launchStand,[treeX,treeZ]=festivalTree.at,[photoX,photoZ]=atSleigh(0,1.5)
 const fullFalloff={sound:1,flash:1}
@@ -27,6 +27,8 @@ export class FireworkPlay{
   private requestedWinter=false
   private temporaryWinter=false
   private intro=12
+  // Seconds of play: the invitation stays for 20 and returns after a quarter of an hour.
+  private invited=0
   private readonly hint=document.createElement('div')
   private lastShowEnd=0
   private lastOwnEnd=0
@@ -191,7 +193,8 @@ export class FireworkPlay{
     // One line at a time: a new player finishes the driving lesson first.
     const learning=document.body.classList.contains('learning')
     if(!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
-      const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz),now=this.now(),left=this.nextLaunch()-now
+      const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz),now=this.now(),left=this.nextLaunch()-now,party=invitation(now,this.plan)
+      if((this.invited+=dt)>900)this.invited=0
       if(this.show){
         // Whoever walks up while someone else's show runs learns when the button is free.
         // The banner above already names the author at first.
@@ -218,6 +221,10 @@ export class FireworkPlay{
           title=choice==='night'?tr('Перейти на ніч для салюту?'):choice==='winter'?tr('Увімкнути зиму для салюту?'):tr('Запустити салют зимової ночі?')
           detail=tr('Після салюту ваші налаштування повернуться.')
         }
+      }else if(party&&this.invited<20){
+        title=tr('🎆 Сьогодні салют на Фестивальній!')
+        detail=party==='rehearsal'?tr('О 23:00 репетиція, о 00:00 великий новорічний салют.'):tr('О 00:00 великий новорічний салют.')
+        detail+='\n'+tr('Збираємось біля ялинки!')
       }else if(d<95&&Math.hypot(p.x-photoX,p.z-photoZ)>6){
         const angle=Math.atan2(dx,-dz)-p.yaw
         const arrow='↑↗→↘↓↙←↖'[Math.round(angle*4/Math.PI)&7]

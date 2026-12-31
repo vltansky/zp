@@ -61,6 +61,12 @@ export function clearView(eye:{x:number;z:number},yaw:number){
   return Math.abs(off)<clear?tree+(off<0?-clear:clear):ahead
 }
 
+/** Which invitation to show: both shows, the midnight one alone, or none once it begins. */
+export function invitation(now:number,plan=galas){
+  const next=nextGala(now,plan)
+  if(next&&next.starts>now&&next.starts-now<86_400_000)return next.kind
+}
+
 /** 100 s as 1:40. */
 export const clockLeft=(ms:number)=>{
   const s=Math.ceil(Math.max(0,ms)/1000)

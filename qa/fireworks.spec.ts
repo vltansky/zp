@@ -3,7 +3,7 @@ import {AddressIndex} from '../src/addressSearch.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {City} from '../relay/city.js'
-import {clearView,clockLeft,cooldown,countdown,fireworkFalloff,galaPreview,galas,galaWindow,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,nextGala,overlapsGala,readFireworks,rehearsalDuration,rehearsalStart,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
+import {clearView,clockLeft,invitation,cooldown,countdown,fireworkFalloff,galaPreview,galas,galaWindow,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,nextGala,overlapsGala,readFireworks,rehearsalDuration,rehearsalStart,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 
 test('only a nearby player on foot can start one shared fireworks countdown',t=>{
   let now=Date.UTC(2026,11,29)
@@ -119,6 +119,14 @@ test('the one-time show starts at 00:00 on 1 January in Kyiv',()=>{
   assert.equal(overlapsGala(kyivMidnight-countdown-showDuration),false)
   assert.equal(overlapsGala(kyivMidnight-countdown-showDuration+1),true)
   assert.equal(overlapsGala(kyivMidnight+midnightDuration),false)
+})
+
+test('the invitation names only the shows still ahead and ends at midnight',()=>{
+  assert.equal(invitation(rehearsalStart-1),'rehearsal')
+  assert.equal(invitation(rehearsalStart),undefined)
+  assert.equal(invitation(rehearsalStart+rehearsalDuration),'midnight')
+  assert.equal(invitation(kyivMidnight),undefined)
+  assert.equal(invitation(kyivMidnight+midnightDuration),undefined)
 })
 
 test('the wait at the button reads as minutes and seconds',()=>{

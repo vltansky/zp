@@ -54,6 +54,10 @@ export default {
   'О 23:00 за Києвом — репетиція салюту!':'Fireworks rehearsal at 23:00 Kyiv time!',
   'Великий салют — опівночі.':'The big show is at midnight.',
   'Репетиція салюту':'Fireworks rehearsal',
+  '🎆 Сьогодні салют на Фестивальній!':'🎆 Fireworks tonight at Festyvalna Square!',
+  'О 23:00 репетиція, о 00:00 великий новорічний салют.':'Rehearsal at 23:00, the big New Year show at 00:00, Kyiv time.',
+  'О 00:00 великий новорічний салют.':'The big New Year show is at 00:00 Kyiv time.',
+  'Збираємось біля ялинки!':'Let’s meet by the tree!',
   'Зимова ніч увімкнеться автоматично.':'Winter night will start automatically.',
   'Салют не запустився. Спробуйте ще раз.':'Fireworks did not start. Try again.',
 } as Readonly<Record<string,string>>
