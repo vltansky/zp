@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
-import {bundle} from './mount.mjs'
+import {bundle,chatShell} from './mount.mjs'
 
 // Emulate the public origin entirely in Chrome. No relay or PostHog traffic leaves this test.
 const script=await bundle(`
@@ -16,7 +16,7 @@ async function hiddenPing(browser){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
-    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div>'}))
+    '<meta name="zp-relay" content="wss://relay.invalid/">'+chatShell}))
   await page.goto('https://www.vltansky.com/zp/')
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
@@ -48,7 +48,7 @@ async function outages(browser){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
-    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div>'}))
+    '<meta name="zp-relay" content="wss://relay.invalid/">'+chatShell}))
   await page.goto('https://www.vltansky.com/zp/')
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
@@ -231,7 +231,7 @@ async function lostPicture(browser){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
-    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div><dialog id="cityMenu"></dialog>'}))
+    '<meta name="zp-relay" content="wss://relay.invalid/">'+chatShell+'<dialog id="cityMenu"></dialog>'}))
   const open=async lost=>{
     await page.goto('https://www.vltansky.com/zp/')
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
@@ -250,7 +250,12 @@ async function lostPicture(browser){
       document.querySelector('#cityMenu').showModal()
     },lost)
     await page.addScriptTag({content:script})
-    await page.evaluate(()=>document.querySelector('#cityMenu').close())
+    // The native close event starts the connection and is not driven by page.clock.
+    await page.evaluate(()=>new Promise(resolve=>{
+      const menu=document.querySelector('#cityMenu')
+      menu.addEventListener('close',()=>resolve(),{once:true})
+      menu.close()
+    }))
     await page.clock.runFor(1000)
   }
   const sockets=()=>page.evaluate(()=>window.sockets.map(s=>s.closed))

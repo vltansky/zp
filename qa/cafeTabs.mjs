@@ -4,7 +4,7 @@
 // The renderer and the GLB are left out: a bone stand-in carries the pose.
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
-import {mount} from './mount.mjs'
+import {chatShell,mount} from './mount.mjs'
 
 const source=`
   import * as T from 'three'
@@ -44,7 +44,7 @@ const source=`
 await withBrowser(async browser=>{
   const context=await browser.newContext({viewport:{width:640,height:360}})
   const open=async index=>{
-    const {page,errors}=await mount(context,source,{query:''})
+    const {page,errors}=await mount(context,source,{query:'',html:chatShell})
     const seat=await page.evaluate(i=>{const s=join(i);return {x:s.x,y:s.y,z:s.z,yaw:s.yaw}},index)
     return {page,errors,seat}
   }

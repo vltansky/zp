@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
-import {mount} from './mount.mjs'
+import {chatShell,mount} from './mount.mjs'
 
 // Exercise the real composer and wire callbacks without a city load or a network connection.
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,`import {multiplayer} from './src/multiplayer.ts'
-window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,height:350},html:'<div id="ui"></div>'})
+window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,height:350},html:chatShell})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.evaluate(()=>{

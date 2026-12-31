@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {withBrowser} from './harness.mjs'
-import {mount} from './mount.mjs'
+import {chatShell,mount} from './mount.mjs'
 // Usage: node qa/accountAdmins.mjs [folder for pictures]
 const out=process.argv[2]
 if(out)mkdirSync(out,{recursive:true})
@@ -22,7 +22,7 @@ const source=`
 await withBrowser(async browser=>{
   const open=async(rights,viewport)=>{
     let emails=['friend@example.com']
-    const {page,errors}=await mount(browser,source,{viewport,query:'x',deviceScaleFactor:2,
+    const {page,errors}=await mount(browser,source,{html:chatShell,viewport,query:'x',deviceScaleFactor:2,
       init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true;sessionStorage.setItem('zp-wix-player','${member}')`,
       route:request=>{
         const route=new URL(request.url()).pathname.split('/api/zp/account')[1]

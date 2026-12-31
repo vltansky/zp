@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
 import {revision} from '../src/cityWire.ts'
-import {bundle} from './mount.mjs'
+import {bundle,chatShell} from './mount.mjs'
 import {readGameCss} from './readCss.mjs'
 
 // Real browser channels, controls for chat, and Three actors without the city renderer.
@@ -40,7 +40,7 @@ await withBrowser(async browser=>{
     const page=await context.newPage()
     page.on('pageerror',e=>errors.push(e.message))
     page.on('websocket',()=>errors.push('unexpected relay'))
-    await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<div id="ui"></div>'}))
+    await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:chatShell}))
     await page.goto('http://localhost'+path)
     await page.addStyleTag({content:await readGameCss('src/game.css')})
     await page.addScriptTag({content:script})

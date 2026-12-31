@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {createServer,connect} from 'node:net'
 import {once} from 'node:events'
 import {withBrowser} from './harness.mjs'
-import {bundle} from './mount.mjs'
+import {bundle,chatShell} from './mount.mjs'
 import {devServer,relayServer} from './servers.mjs'
 
 const script=await bundle(`
@@ -59,7 +59,7 @@ try{await withBrowser(async browser=>{
     },port)
     // Any small file from the dev server gives the page a real loopback origin.
     await page.goto(dev.url+'/zp/src/cityWire.ts')
-    await page.evaluate(()=>{document.body.innerHTML='<meta name="zp-relay" content="ws://127.0.0.1:8787/"><div id="ui"></div>'})
+    await page.evaluate(html=>{document.body.innerHTML='<meta name="zp-relay" content="ws://127.0.0.1:8787/">'+html},chatShell)
     await page.addScriptTag({content:script})
     await page.evaluate(([z,moving])=>{document.querySelector('#cityMenu')?.close();start(z,moving)},[z,moving])
     await page.waitForFunction(()=>ui.room?.names.length)
