@@ -23,7 +23,7 @@ import {damp,pools,rainfall,snowfall,falls,settleWetness,soak} from './wetness.t
 import {Rain,type Shell} from './rain.ts'
 import {winter} from './season.ts'
 import {Snowfall} from './snowfall.ts'
-import {nearbyRoofs} from './snowShelter.ts'
+import {nearbyRoofs,rainRule,roofed} from './snowShelter.ts'
 import {holidaySnow,layoutSnow,snowRule} from './snowCover.ts'
 import './snowLay.ts'
 import {Lightning} from './storm.ts'
@@ -413,7 +413,9 @@ export class Atmosphere {
   }
   private readonly floor=(x:number,z:number)=>{
     const {world,y}=this.driver!
-    return world.wall(x,z,.08,y)?undefined:world.ground(x,z,y)
+    if(world.wall(x,z,.08,y))return
+    const ground=world.ground(x,z,y)
+    return roofed(x,ground,z)?undefined:ground
   }
   private driver?:Player
   private weatherFrame(eye:T.Vector3,t:number,driver:Player,lens:number,breeze:boolean){
@@ -444,6 +446,8 @@ export class Atmosphere {
     this.bolt.frame(flash)
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
     if(winter||this.savedWeather||snowRule.value[0])layoutSnow(sheltered,!this.photo&&(!!driver.trip&&(!driver.trip.tram||inTram(driver.trip.tram))||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
+    // Summer rain needs the same roofs, but must not touch the snow rule.
+    else if(rainfall.value>.01)rainRule.value[2]=nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world)
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)

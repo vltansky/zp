@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {headBeam} from './lampGlow.ts'
+import {rainRule,snowRooms,snowShelter} from './snowShelter.ts'
 import {rainfall} from './wetness.ts'
 
 // Falling rain and its splashes. The streaks live in the vertex shader: one
@@ -46,6 +47,7 @@ export class Rain{
   group=new T.Group()
   private readonly random:()=>number
   private uniforms={
+    snowRule:rainRule,snowRooms,
     shift:{value:new T.Vector3()},box:{value:box},streak:{value:new T.Vector3()},pixel:{value:.0015},
     tint:{value:new T.Color()},body:{value:.3},gust:{value:0},clock:{value:0},
     shell:{value:new T.Vector4(1,0,0,0)},shellAt:{value:new T.Vector3()},
@@ -84,6 +86,7 @@ export class Rain{
       varying vec2 st;
       varying vec4 tone;
       ${lampLight}
+      ${snowShelter}
       void main(){
         // Offsets from the camera. The volume wraps, so drops keep their
         // place in the street while the player moves through them.
@@ -100,6 +103,9 @@ export class Rain{
         vec3 inside=p-shellAt;
         vec2 local=abs(vec2(inside.x*shell.x+inside.z*shell.y,inside.z*shell.x-inside.x*shell.y));
         if(local.x<shell.z&&local.y<shell.w&&abs(inside.y)<3.6)fade=0.;
+        // The head is the lowest point, so a streak above a roof stays whole.
+        // The listed roofs end a little below the real eaves; reach up to them.
+        if(fade>0.&&underRoof(cameraPosition+p-vec3(0.,.25,0.)))fade=0.;
         vec3 lit=nearLight(cameraPosition+p);
         float glow=max(lit.r,lit.b);
         tone=vec4(tint+lit,fade*min(1.,1.35*sqrt(width/shown))*clamp(body+glow*.5,0.,.85));
@@ -169,7 +175,7 @@ export class Rain{
     for(const mesh of [veil,spray]){mesh.frustumCulled=false;mesh.renderOrder=3;this.group.add(mesh)}
   }
   // `ground` returns the floor height, or undefined where a splash must not
-  // appear (inside walls). `shell` keeps the drops out of a vehicle cabin.
+  // appear (inside walls, under roofs). `shell` keeps the drops out of a vehicle cabin.
   frame(eye:T.Vector3,clock:number,dt:number,quality:number,storm:number,tint:T.Color,body:number,
     lamps:readonly T.PointLight[],sheltered:boolean,fov:number,shell:Shell|undefined,ground:(x:number,z:number)=>number|undefined){
     const amount=sheltered?0:rainfall.value

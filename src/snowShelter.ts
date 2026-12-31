@@ -10,6 +10,9 @@ import type {Shelter} from './places/place.ts'
 const capacity=8,stride=20
 const planes=new Float32Array(capacity*stride)
 export const snowRooms={value:planes}
+// Rain binds its own roof count as `snowRule`. The one in snowCover.ts reaches
+// every lit material and stays at rest in summer.
+export const rainRule={value:new Float32Array(4)}
 let source:World['rooms']|undefined,known=-1,loose=0
 let roofs:Shelter[]=[],map:World|undefined
 let lastX=Infinity,lastZ=Infinity,active=0
@@ -88,6 +91,18 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,wor
   }
   active=count
   return count
+}
+
+/** underRoof() below for the processor, over the roofs nearbyRoofs() found last. */
+export function roofed(x:number,y:number,z:number){
+  if(!active||x<planes[3]||z<planes[7]||x>planes[11]||z>planes[15])return false
+  const gap=(k:number)=>x*planes[k]+z*planes[k+1]+planes[k+2]
+  for(let k=0;k<active*stride;k+=stride){
+    if(y<planes[k+16])continue
+    const side=Math.min(gap(k),gap(k+8)),along=gap(k+12)
+    if(Math.min(side,gap(k+4),along)>=-.015&&y<planes[k+17]+side*planes[k+18]+along*planes[k+19])return true
+  }
+  return false
 }
 
 export const snowShelter=`
