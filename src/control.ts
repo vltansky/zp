@@ -47,6 +47,7 @@ import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
+import {touchGuard} from './touchGuard.ts'
 import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
@@ -1706,6 +1707,7 @@ export class Controls{
       }
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>this.lift(e.pointerId)
     }
+    if(this.touch)touchGuard([zone,canvas,el('pad')],()=>this.thumb.id!==undefined)
     window.addEventListener('resize',()=>{this.stickRadius=base.offsetWidth/2;if(places.open)atlas.render();this.last=0})
     // Browsers expose a pad after its first button press. Until then the
     // frame never touches the API, so play without one is unchanged.

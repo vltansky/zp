@@ -108,3 +108,13 @@ body:not(.driving) #radioBtn,.photograph #radioBtn,#action:has(#viewSeat[hidden]
   .dialCenter svg{display:none}
   #radioWheel #radioGroup{font-size:12px;padding:0 9px}
 }
+
+/* iOS long-press loupe, callouts and double-tap zoom during play. */
+.touchUi :is(#game,#stick,#stick *,#pad,#pad *,#driveStart canvas,.cityTag,.cityTag *):not(:is(input,textarea)),
+#driveStart :is(#stick,#stick *,#pad,#pad *,canvas):not(:is(input,textarea)){
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+}
+.touchUi :is(#game,#stick,#pad,#driveStart,.cityTag) :is(input,textarea),
+#driveStart :is(input,textarea){
+  touch-action:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;-webkit-tap-highlight-color:initial
+}

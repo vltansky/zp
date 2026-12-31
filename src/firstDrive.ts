@@ -21,6 +21,7 @@ import {World} from './geography.ts'
 import {Player} from './motion.ts'
 import {driftBrake,Thumb,keyDrive,touchMode} from './joystick.ts'
 import {savedSteering} from './steeringSensitivity.ts'
+import {touchGuard} from './touchGuard.ts'
 import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
 import {menuReady} from './menu.ts'
@@ -123,6 +124,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const {keys}=early,timing=new KeyboardDrive()
   const thumb=new Thumb(savedSteering()),held=new Map<number,string>()
   const input=new AbortController(),{signal}=input
+  if(touch)touchGuard([stick,canvas,hud.querySelector<HTMLElement>('#pad')!],()=>thumb.id!==undefined,signal)
   const clear=()=>{look=undefined;held.clear();thumb.reset();base.style.left=base.style.bottom=''}
   window.addEventListener('blur',clear,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()},{signal})
