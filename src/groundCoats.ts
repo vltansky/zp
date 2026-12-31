@@ -1,12 +1,13 @@
-// Ground floors painted over grooved render, below bare brick. Read on the
+// Ground floors painted over grooved render, usually below bare brick. Read on the
 // August 2016 street panoramas, one block at a time: docs/block-walls.md
 // Edges count the original footprint. The side facing the street was seen; the
-// short ends beside it are assumed to carry the same coat, the yards stay brick.
+// short ends beside it are assumed to carry the same coat, the yards keep their original finish.
 // Tones are read by eye from shaded pictures.
 export type GroundCoat={edges:readonly number[];tone:number;base:number;grooved:boolean}
 // The Honcharenka side of Zhabotynskoho 25/17 is grey, its street side green.
 const honcharenka:GroundCoat={edges:[0],tone:0x8b919a,base:0x7c8086,grooved:true}
 const painted=new Map<number,GroundCoat>([
+  [112577456,{edges:[2],tone:0x999996,base:0x696966,grooved:true}], // Honcharenka 10-А, below grey render
   [164362731,{edges:[7,6],tone:0x8ba191,base:0x6f8c7b,grooved:true}], // Zhabotynskoho 25/17
   [164362733,{edges:[7,0,6],tone:0x9da1a4,base:0x85868a,grooved:true}], // 27
   [60908585,{edges:[3,0,2],tone:0x946f66,base:0xab958b,grooved:true}], // 29

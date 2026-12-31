@@ -73,7 +73,8 @@ const blockTones:Record<BlockWall,number[]>={
   panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
-const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92]])
+const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
+  [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac]])
 export const photographedWall=new Map<number,BlockWall>([
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
   [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],
@@ -89,6 +90,9 @@ export const photographedWall=new Map<number,BlockWall>([
   [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],
   [60905870,'brick'],[164033455,'brick'],[196972946,'brick'],[165613417,'brick'],[60905824,'brick'],[60905900,'brick'],
   [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render'],
+  // Honcharenka 10 and 10-А, Zhabotynskoho 13 and the block behind the
+  // two-storey shops on Sobornyi. See docs/places/sobornyi-depth.md.
+  [112577408,'brick'],[112577456,'render'],[118587483,'brick'],[60908593,'panel'],
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
 ])

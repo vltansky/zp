@@ -1,0 +1,33 @@
+{
+ "batch": "sobornyi-depth-yards",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Yandex street panoramas, survey recorded 2026-12-24 in docs/places/sobornyi-depth.md",
+ "rights": "reference only, not stored",
+ "captured": "2016-08",
+ "note": "docs/places/sobornyi-depth.md",
+ "items": [
+  {"way":112577398,"fact":"levels","value":null,"note":"Одноэтажный контур за колледжем не виден с улиц."},
+  {"way":112577398,"fact":"wall","value":null,"note":"Одноэтажный контур за колледжем не виден с улиц."},
+  {"way":112577398,"fact":"entrances","value":null,"note":"Одноэтажный контур за колледжем не виден с улиц."},
+  {"way":112577408,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."},
+  {"way":112577456,"fact":"levels","value":null,"note":"В записи панорамы описан эркер, верхние ряды не сосчитаны."},
+  {"way":112577456,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."},
+  {"way":112577453,"fact":"levels","value":5},
+  {"way":112577453,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."},
+  {"way":890581233,"fact":"levels","value":1,"sure":false,"note":"Один этаж у павильона. Привязка к контуру требует проверки."},
+  {"way":890581233,"fact":"wall","value":null,"note":"Известен красный цвет, материал не определён."},
+  {"way":118587476,"fact":"levels","value":3},
+  {"way":118587476,"fact":"entrances","value":null,"note":"Виден вход с решёткой и вход в студию. Двор не виден."},
+  {"way":118587483,"fact":"levels","value":3},
+  {"way":118587483,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."},
+  {"way":164367210,"fact":"wall","value":"brick"},
+  {"way":164367210,"fact":"levels","value":null,"note":"Видно не меньше четырёх этажей, полный счёт не зафиксирован."},
+  {"way":164367210,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."},
+  {"way":60908574,"fact":"levels","value":null,"note":"Деревья закрывают дом."},
+  {"way":60908574,"fact":"wall","value":null,"note":"Деревья закрывают дом."},
+  {"way":60908574,"fact":"entrances","value":null,"note":"Деревья закрывают дом."},
+  {"way":60908593,"fact":"levels","value":null,"note":"Двухэтажные магазины закрывают низ дома."},
+  {"way":60908593,"fact":"entrances","value":null,"note":"С улицы виден только один фасад. Полное число подъездов неизвестно."}
+ ]
+}

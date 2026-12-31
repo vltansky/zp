@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildingStyle,windowCount} from '../src/buildingStyle.ts'
+import {buildingStyle,photographedWall,windowCount} from '../src/buildingStyle.ts'
 import {denseColumns,meanWidth} from '../src/blockFittings.ts'
 import {groundCoat,groundCoats,paintedPlinth} from '../src/groundCoats.ts'
 import type {City} from '../src/types.ts'
@@ -37,18 +37,20 @@ test('the center’s low blocks are brick even where the map only says building=
   const low=blocks.filter(({b,s})=>b.type==='yes'&&s.levels>=3&&s.levels<=5)
   assert.ok(low.length>60,`only ${low.length} blocks`)
   assert.ok(low.filter(({s})=>s.block==='brick').length/low.length>.85)
-  // Named offices, schools and clinics are not guessed. The works at Rekordna 26-А and Dniprovska 45 were seen.
-  for(const {b} of low)assert.ok(!b.name&&(b.number||b.id===91234924||b.id===353766678))
+  // Unnumbered buildings enter this group only if their wall was observed.
+  for(const {b} of low)assert.ok(!b.name&&(b.number||photographedWall.has(b.id)))
 })
 
-test('painted ground floors sit on street walls of bare brick blocks, never on the yard side',()=>{
-  assert.equal(groundCoats.size,11)
+test('painted ground floors sit on street walls, never on the yard side',()=>{
+  assert.equal(groundCoats.size,12)
+  assert.equal(groundCoat(112577456,2)?.grooved,true)
+  assert.equal(groundCoat(112577456,0),undefined)
   for(const [id,coat] of groundCoats){
     const b=buildings.find(b=>b.id===id)!
-    assert.equal(buildingStyle(b).block,'brick',String(id))
+    assert.equal(buildingStyle(b).block,id===112577456?'render':'brick',String(id))
     const length=(i:number)=>Math.hypot(...b.p[i].map((v,k)=>v-b.p[(i+1)%b.p.length][k]) as [number,number])
     for(const edge of coat.edges)assert.ok(length(edge)>4,`${id} edge ${edge}`)
-    // At least one long wall, the yard, keeps its brick.
+    // At least one long wall, the yard, keeps its own finish.
     assert.ok(b.p.some((_,i)=>length(i)>20&&!groundCoat(id,i)),String(id))
   }
   assert.equal(groundCoat(60908485,1),undefined)

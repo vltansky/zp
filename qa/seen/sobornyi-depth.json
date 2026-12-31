@@ -1,0 +1,16 @@
+{
+ "batch": "sobornyi-depth",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Yandex street panoramas, survey recorded 2026-12-24 in docs/places/sobornyi-depth.md",
+ "rights": "reference only, not stored",
+ "captured": "2016-08",
+ "note": "docs/places/sobornyi-depth.md",
+ "items": [
+  {"way":112577408,"fact":"levels","value":3},
+  {"way":112577408,"fact":"wall","value":"brick","note":"Светлая кладка, южный угол дома №10 у магазина."},
+  {"way":112577456,"fact":"wall","value":"render","note":"Серая штукатурка с рустом под вывеской massa."},
+  {"way":118587483,"fact":"wall","value":"brick","note":"Светлая кладка у зелёного балкона."},
+  {"way":60908593,"fact":"wall","value":"panel","note":"За двухэтажными магазинами видны панели и балконы."}
+ ]
+}

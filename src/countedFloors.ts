@@ -10,6 +10,7 @@ export const countedFloors=new Map<number,number>([
   [475603812,4],  // Південне шосе, 72, on the 2011 panorama
   [60908530,5],   // the main post office
   [112577465,4],  // Перемоги, 129-А
+  [112577408,3], // Гончаренка, 10
   [112577420,5],  // Яценка, 3: trees hide the lowest row
   // Яценка, 16-А: nine glazed rows over a ground floor. 14-А has the same
   // arched top and the same plan; trees hide its lower half.
