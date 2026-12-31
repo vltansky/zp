@@ -288,6 +288,7 @@ export class Controls{
   welcome!:()=>void
   openArrivalSetup!:(onDone?:()=>void)=>void
   arrivalOpen=()=>false
+  arriving=()=>false
   // The first drive starts at once and teaches on the way.
   firstRide!:()=>void
   private mapHint=true

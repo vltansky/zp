@@ -233,11 +233,123 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
     if(!self)peek(name,label,text)
   }
-  return {lines,append,finish,clearLine,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
+  // Local notices only: never sent to the relay or shown as a player's speech bubble.
+  const systemLinks=[
+    {prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'}
+  ]
+  const systemEvery=20*60*1000
+  let systemSession=false,systemConnected=false,systemDue=0,systemTimer=0,systemRestore=false
+  let systemRows:HTMLElement[]=[]
+  function systemPeek(){
+    for(const row of systemRows){
+      row.classList.remove('old')
+      window.setTimeout(()=>row.classList.add('old'),12000)
+    }
+    if(!ui.touch||silent)return
+    for(const item of systemLinks){
+      const row=document.createElement('div'),text=document.createElement('span'),url=document.createElement('span')
+      row.className='chatSystem'
+      url.className='chatSystemUrl'
+      url.textContent=item.text
+      text.append(item.prefix+' ',url)
+      row.append(text)
+      feed.append(row)
+      while(feed.childElementCount>2)feed.firstChild!.remove()
+      setTimeout(()=>row.classList.add('fading'),9500)
+      setTimeout(()=>row.remove(),10500)
+    }
+  }
+  function showSystem(){
+    systemRows=[]
+    for(const item of systemLinks){
+      const row=document.createElement('div'),link=document.createElement('a')
+      row.className='chatSystem'
+      link.href=item.href
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      link.textContent=item.text
+      for(const type of ['pointerdown','mousedown','touchstart'])link.addEventListener(type,e=>e.stopPropagation())
+      row.append(item.prefix+' ',link)
+      log.append(row)
+      systemRows.push(row)
+      while(log.childElementCount>40)log.firstChild!.remove()
+    }
+    log.scrollTop=log.scrollHeight
+    systemPeek()
+  }
+  let revealTimer=0,revealStart=0
+  function revealSystem(){
+    clearTimeout(revealTimer)
+    revealTimer=0
+    if(!revealStart)return
+    const now=Date.now()
+    if(document.getElementById('loading'))revealStart=now
+    const camera=!!ui.arriving?.()&&now-revealStart<5000
+    if(document.getElementById('loading')||ui.arrivalOpen?.()||camera){
+      revealTimer=window.setTimeout(revealSystem,400)
+      return
+    }
+    if(!systemConnected){
+      revealTimer=window.setTimeout(revealSystem,400)
+      return
+    }
+    revealStart=0
+    if(!systemRows.some(row=>log.contains(row)))return
+    for(const row of [...feed.querySelectorAll('.chatSystem')])row.remove()
+    systemPeek()
+  }
+  function systemTick(){
+    clearTimeout(systemTimer)
+    systemTimer=0
+    if(!systemConnected)return
+    const now=Date.now()
+    if(systemDue&&now<systemDue){
+      systemTimer=window.setTimeout(systemTick,systemDue-now)
+      return
+    }
+    const initial=!systemDue
+    showSystem()
+    // Keep the notice in history immediately, and renew its short display once
+    // the player has finished loading and choosing a car.
+    if(initial&&(document.getElementById('loading')||ui.arrivalOpen?.()||ui.arriving?.())){
+      revealStart=Date.now()
+      revealSystem()
+    }
+    systemDue=Date.now()+systemEvery
+    systemTimer=window.setTimeout(systemTick,systemEvery)
+  }
+  function system(state:'connected'|'paused'|'ended'){
+    if(state==='connected'){
+      if(systemConnected&&!systemRestore)return
+      systemConnected=true
+      systemSession=true
+      if(systemRestore)systemDue=0
+      systemRestore=false
+      systemTick()
+      return
+    }
+    systemConnected=false
+    clearTimeout(systemTimer)
+    systemTimer=0
+    if(state==='ended'&&systemSession){
+      clearTimeout(revealTimer)
+      revealTimer=0
+      revealStart=0
+      systemSession=false
+      systemDue=0
+      systemRows=[]
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&systemConnected)systemTick()
+  })
+
+  return {lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
       feed.replaceChildren()
       muted.clear()
+      systemRestore=true
     },
     status(view:Hud,onlineNow=false){
       log.hidden=!onlineNow||silent

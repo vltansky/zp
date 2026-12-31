@@ -850,6 +850,7 @@ async function start(){
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&player.drive,()=>ui.overlook.active,undefined,reason=>{
     if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
   })
+  ui.arriving=()=>arrivalShot.active||(shouldPromptArrival&&!arrivalPrompted&&!revealed)
   const showroom=showroomCamera(sky.calm)
   // A slow download or worker must not hold the loading screen indefinitely.
   const lifePatience=10_000

@@ -42,6 +42,7 @@
   "changeRequestGame": {},
   "changeRequestPanel": {},
   "chatDelivery": {},
+  "chatNotices": {},
   "cityConnection": {},
   "cityDamage": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
   "cityRelay": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},

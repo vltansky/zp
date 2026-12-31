@@ -58,7 +58,7 @@ await withBrowser(async browser=>{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     tick()
   },revision)
-  assert.equal(await a.locator('#cityLog div,.cityTag').count(),0)
+  assert.equal(await a.locator('#cityLog div:not(.chatSystem),.cityTag').count(),0)
   assert.equal((await a.evaluate(()=>firstPose)).sent,300,'poses use the simulation frame, independent of work before sending')
   const b=await tab('/zp/')
   const capture=async()=>{if(process.argv[2])await b.screenshot({path:process.argv[2]})}

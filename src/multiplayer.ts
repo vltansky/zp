@@ -205,7 +205,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     link=next
     const view=hud(link,peers.size,display(self))
     ui.room={...view,names:[...peers.keys()].map(display),roles:new Map([...roles].map(([name,role])=>[display(name),role]))}
-    chat.status(view,link==='online'?chatOn:view.online)
+    const chatOnline=link==='online'?chatOn:view.online
+    chat.status(view,chatOnline)
+    chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
   }
   function post(ws:WebSocket,raw:string){
     if(raw!=='ping'){

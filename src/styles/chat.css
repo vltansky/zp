@@ -369,3 +369,14 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
   .touchUi #quickChat button{min-height:34px}
   .touchUi #roomList{top:calc(var(--top) + 132px)}
 }
+
+/* Local system notices have no player name or moderation buttons. */
+#cityLog>div.chatSystem{color:#d8f1f5;background:#0d2b35cc;border-left:3px solid #65c9dc;padding-left:9px}
+#cityLog .chatSystem a{color:#8ee0f0;text-decoration:underline;text-underline-offset:2px;cursor:pointer;pointer-events:auto}
+#cityLog .chatSystem a:hover{color:#fff}
+#phoneFeed>div.chatSystem{color:#d8f1f5;background:#0d2b35d9;border-left:2px solid #65c9dc}
+#phoneFeed .chatSystemUrl{color:#8ee0f0;text-decoration:underline;text-underline-offset:2px;white-space:inherit}
+#ui #phoneFeed,#ui #phoneFeed *{pointer-events:none!important}
+@media(orientation:portrait){
+  .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
+}

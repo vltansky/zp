@@ -28,6 +28,7 @@ export default {
   'Їдь за мною':'Follow me',
   'Підвези':'Give me a ride',
   'Чат на екрані':'Chat on screen',
+  'Спільнота:':'Community:',
   // cityHud.ts
   'гравець':'player',
   'гравці':'players',

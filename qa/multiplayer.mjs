@@ -70,8 +70,8 @@ try{
   await a.keyboard.press('t')
   await a.keyboard.insertText('Привіт! Їдемо до Дніпра?')
   await a.keyboard.press('Enter')
-  await b.waitForSelector('#cityLog div')
-  assert.equal(await b.locator('#cityLog div').count(),1)
+  await b.waitForSelector('#cityLog div:not(.chatSystem)')
+  assert.equal(await b.locator('#cityLog div:not(.chatSystem)').count(),1)
   console.log('message',await b.locator('#cityLog').innerText())
   await b.screenshot({path:output+'/zp-chat-after.png',timeout:90000})
   await b.evaluate(()=>sim.player.yaw+=.35)
@@ -91,7 +91,7 @@ try{
   await b.keyboard.press('t')
   await b.screenshot({path:output+'/after-history.png'})
   await b.locator('#cityLog button:not(.report)').first().click({timeout:5000})
-  assert.equal(await b.locator('#cityLog div').count(),0)
+  assert.equal(await b.locator('#cityLog div:not(.chatSystem)').count(),0)
   await b.keyboard.press('Escape')
   await reconnect(b)
   const muted='Перевірка тиші'
@@ -120,7 +120,7 @@ try{
   await b.bringToFront()
   await b.keyboard.press('t')
   await b.locator('#connection').click({timeout:10000})
-  assert.equal(await b.locator('#cityLog div').count(),0)
+  assert.equal(await b.locator('#cityLog div:not(.chatSystem)').count(),0)
   assert.deepEqual(errors,[])
   console.log('mute and leave passed')
 }finally{await browser.close();await servers.stop()}
