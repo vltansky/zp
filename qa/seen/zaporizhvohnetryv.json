@@ -1,0 +1,17 @@
+{
+ "batch": "zaporizhvohnetryv",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimapia, ALEKS22, https://photos.wikimapia.org/p/00/04/46/93/28_full.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2014-11",
+ "note": "docs/places/zaporizhvohnetryv.md",
+ "items": [
+  {"way":311086523,"fact":"levels","value":2,"note":"Два ряда окон на заводоуправлении."},
+  {"way":311086523,"fact":"wall","value":"render","note":"Жёлтая отделка с красными простенками."},
+  {"way":311086523,"fact":"entrances","value":null,"note":"Дерево закрывает центральный вход, не видно заднюю сторону."},
+  {"way":311086257,"fact":"levels","value":2,"source":"NickSharov https://photos.wikimapia.org/p/00/05/24/33/15_full.jpg","captured":"2015-08","note":"Два ряда окон на проходной."},
+  {"way":311086257,"fact":"wall","value":"render","source":"NickSharov https://photos.wikimapia.org/p/00/05/24/33/15_full.jpg","captured":"2015-08","note":"Охристая штукатурка, руст на углах."},
+  {"way":311086257,"fact":"entrances","value":null,"source":"NickSharov https://photos.wikimapia.org/p/00/05/24/33/15_full.jpg","captured":"2015-08","note":"Один вход со стороны площади. Задняя сторона не видна."}
+ ]
+}
