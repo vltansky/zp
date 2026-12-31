@@ -405,7 +405,7 @@ test('chat exposure observes the composer button on desktop and the phone menu e
     const observed:string[]=[]
     const elements=new Map<string,object>()
     const item=(id:string)=>{
-      if(!elements.has(id))elements.set(id,{id,append(){},querySelector:item,addEventListener(){}})
+      if(!elements.has(id))elements.set(id,{id,append(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
       return elements.get(id)
     }
     const create=runInNewContext(source+'\ncityChat',{document:{createElement:item,getElementById:item},
