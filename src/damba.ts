@@ -64,3 +64,15 @@ export function outside(u:number,sign:number){
   const center=sign>0?6.9-2.66*a-1.66*Math.max(0,Math.min(1,(u-292)/323))-.38*end:-6.83-2.94*end
   return center+sign*6.55
 }
+
+// The hand-built spans are not part of the ordinary street edge index.
+// Project onto the same pair the embankment draws, in either direction.
+export function damPickup(x:number,z:number,u:number,v:number,reach:number){
+  const s=along(x,z)
+  if(s<damContact.first||s>damContact.last)return
+  const direction=u*axisX+v*axisZ
+  if(Math.abs(direction)<.8)return
+  const sign=Math.sign(direction),center=midline(s)+sign*damContact.offset
+  const lateral=(center-across(x,z))*direction
+  if(Math.abs(lateral)<=reach)return {s,center,sign,lateral}
+}

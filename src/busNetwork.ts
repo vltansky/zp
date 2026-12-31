@@ -24,7 +24,8 @@ export type Service={
   // A ZiU-682 on a trolleybus relation.
   trolleybus?:boolean
   // Low-floor passenger runs use the coach cabin and their own directed lines.
-  trolley?:boolean;terminal?:boolean
+  trolley?:boolean;terminal?:boolean;unwired?:number
+  destination?:{id:number;gap:number;at:boolean;open:boolean;served:number}
   entering?:number;onboard?:number[];passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }

@@ -1,3 +1,4 @@
+import {trolleyDoors} from './takenBus.ts'
 import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -263,6 +264,13 @@ export class Controls{
   // Other players anywhere in the city, from multiplayer.
   others:()=>readonly MapPerson[]=()=>[]
   private stopNames?:Map<number,string>
+  private stopName(id:number){
+    if(!this.stopNames){
+      this.stopNames=new Map()
+      for(const item of this.atlas.city.items)if(item.type==='bus_stop'&&item.node&&item.name)this.stopNames.set(item.node,item.name)
+    }
+    return this.stopNames.get(id)??([1747507055,4282998690].includes(id)?tr('Філармонія'):tr('Без назви'))
+  }
   private sipHeld=false
   lookDelay=0
   private pad=new GamepadInput()
@@ -1310,6 +1318,12 @@ export class Controls{
     }
     el('ride').onclick=()=>{
       if(this.paused||this.rides?.leave()||this.rides?.board()||this.vessels?.use())return
+      const service=player.drive?player.borrowed?.bus?.service:undefined
+      if(service?.destination?.at&&Math.abs(player.speed)<=.1){
+        trolleyDoors(service)
+        this.last=0
+        return
+      }
       const driver=player.trip?.tram?.driver
       if(driver){
         if(player.speed>.1){this.toast(tr('Спершу зупиніть трамвай'));return}
@@ -2058,6 +2072,12 @@ export class Controls{
     const bus=(free?free.body:p.borrowed)?.bus
     const carKey=own||lift?.kind==='car'
     if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
+    const electric=p.drive?p.borrowed?.bus?.service:undefined
+    const stop=electric?.destination
+    if(stop?.at&&Math.abs(p.speed)<=.1){
+      ride.hidden=false
+      this.shown.html('ride',(stop.open?tr('Зачинити двері'):tr('Відчинити двері'))+' <kbd>E</kbd>')
+    }
     this.vessels?.hud()
     // A jump, a car or a bus leaves the table without the sit button.
     if(!p.seat&&this.drink?.seat)this.drink.stand()
@@ -2120,13 +2140,9 @@ export class Controls{
       const service=p.trip.car.service!
       title=serviceName(service)
       if(service.trolley){
-        if(!this.stopNames){
-          this.stopNames=new Map()
-          for(const item of atlas.city.items)if(item.type==='bus_stop'&&item.node&&item.name)this.stopNames.set(item.node,item.name)
-        }
         const {stops,to}=service.line
         const next=service.atStop??stops[stops.indexOf(service.last??-1)+1]
-        const name=this.stopNames.get(next)??([1747507055,4282998690].includes(next)?tr('Філармонія'):tr('Без назви'))
+        const name=this.stopName(next)
         const prefix=service.atStop?tr('Зупинка'):next===stops.at(-1)?tr('Кінцева в грі'):tr('Далі')
         detail=prefix+' · '+placeName(name)
         if(to)title+=' → '+placeName(to)
@@ -2193,9 +2209,14 @@ export class Controls{
       this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
-    el('goal').hidden=!atlas.goal&&!tram?.driver
+    const disconnected=(electric?.unwired??0)>=1
+    el('goal').hidden=!atlas.goal&&!tram?.driver&&!stop?.id&&!disconnected
     if(tram?.driver)this.tramBoard(tram)
-    else     if(atlas.goal){
+    else if(!atlas.goal&&stop&&(stop.id||disconnected)){
+      const name=stop.id?placeName(this.stopName(stop.id)):''
+      const header=disconnected?tr('Немає контакту з дротами'):stop.at?tr('Зупинка'):tr('Далі')+' · '+metres(stop.gap)
+      this.shown.html('goal','<strong>'+header+'</strong>'+(name?'<span style="white-space:normal">'+name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</span>':''))
+    }else if(atlas.goal){
       const mission=this.trip.label(distance(pos,atlas.goal)<(p.drive||p.craft?.active?55:9)||!!way?.arrived,p.seat?.venue==='Думка',p.drive||!!p.craft?.active)
       const left=metres(atlas.guide?.metres??distance(pos,atlas.goal))
       let [sign,pose]=signs[way?.turn??'ahead']

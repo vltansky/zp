@@ -1,3 +1,4 @@
+import {damPickup,damContact,axis as damAxis,roadLevel} from './damba.ts'
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {uploadOnce} from './uploadOnce.ts'
@@ -8,6 +9,13 @@ import type {Pool,Stage} from './busFleet.ts'
 // Look below the nominal shoe position, including a preceding span on bends.
 // Select a pair together so a junction cannot split the two poles.
 export function pickup(w:World,x:number,z:number,u:number,v:number,y:number){
+  const dam=damPickup(x,z,u,v,4.5)
+  if(dam&&Math.abs(y-roadLevel(dam.s))<.85){
+    return [-1,1].map(side=>{
+      const [px,pz]=damAxis(dam.s,dam.center+side*dam.sign*damContact.half)
+      return new T.Vector3(px,roadLevel(dam.s)+damContact.height,pz)
+    })
+  }
   let best=1.65**2,pair:T.Vector3[]|undefined
   for(const e of w.near(x,z).edges)for(const span of e.wires??[]){
     const {a,b}=span

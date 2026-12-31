@@ -1,3 +1,5 @@
+import {along,damName,damContact} from './damba.ts'
+import {lostContact,recoverySpeed} from './trolleyContact.ts'
 import {surveyPath} from './roadBends.ts'
 import type {Point} from './types.ts'
 import {avenueCrossing,avenueStop,avenueTurn} from './places/traffic/sobornyi.ts'
@@ -217,6 +219,13 @@ function laneSide(l:Lane,seed:number,service?:Service,at=0){
   // Form one queue before lanes converge. No stop lies on these lanes or on
   // the arms above, so scheduled buses need no kerb offset for boarding here.
   if(l.merge)return l.road.oneway?0:l.offset
+  // The dam has a dedicated wire pair over the middle lane. No platforms
+  // on the deck: leave the kerb before the first crossbar and merge back.
+  if((service?.trolley||service?.trolleybus)&&l.road.name===damName){
+    const s=along(l.a[0]+l.u*at,l.a[1]+l.v*at)
+    const deck=Math.min(s-damContact.first,damContact.last-s)
+    return busOffset(l,at)*Math.max(0,Math.min(1,1-deck/damContact.step))
+  }
   if(service)return busOffset(l,at)
   const count=l.road.lanes??Math.round(l.road.w/3.4)
   // Keep a lane preference for the whole trip. Only roads wide enough for
@@ -1130,6 +1139,8 @@ export class Traffic {
       const bend=1-(c.lane.u*c.exit.u+c.lane.v*c.exit.v)
       const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*2.1):c.lane.limit*c.cruise*(!c.drift||way!==undefined?1:chase.length?.55:.8))*(wet?.79:1)
       let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
+      const service=c.service
+      if((service?.trolley||service?.trolleybus)&&lostContact(this.world,c,service,dt))target=Math.min(target,recoverySpeed)
       if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
       const brake=(wet?3.8:5.2)*(c.dash||dodge?1.5:1)
       const red=c.dash||!lights?Infinity:signalGap(lights,c,brake)

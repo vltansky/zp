@@ -1,3 +1,5 @@
+import {busOffset,type BusNetwork,type Service} from './busNetwork.ts'
+import {lostContact} from './trolleyContact.ts'
 import type {Player} from './motion.ts'
 import type {Lane} from './trafficLanes.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -11,11 +13,49 @@ export function takeBus(c:Motorist):Motorist{
     service:{...c.service!,atStop:undefined,entering:undefined,onboard:undefined,passenger:false,remaining:0}}
 }
 
+// Only the platforms the scheduled vehicle would call at, on its own
+// carriageway. Some older relations have paths but no ordered node list.
+function platforms(network:BusNetwork,s:Service){
+  const stops=[]
+  for(const list of network.stops.values())for(const b of list){
+    if(!(s.trolley?b.lines:b.trolleys).includes(s.line))continue
+    const {lane,at,id}=b,{a,u,v}=lane,side=busOffset(lane,at)
+    stops.push({id,u,v,x:a[0]+at*u-side*v,z:a[1]+at*v+side*u})
+  }
+  return stops
+}
+
+function approach(bus:Motorist,s:Service,stops:ReturnType<typeof platforms>){
+  let gap=Infinity,id=0,at=false
+  for(const b of stops){
+    const x=b.x-bus.x,z=b.z-bus.z
+    if(b.u*bus.u+b.v*bus.v<.65||x*b.u+z*b.v< -6)continue
+    const d=Math.hypot(x,z)
+    if(d>750||d>=gap||Math.abs(x*b.v-z*b.u)>Math.max(5,d*.55))continue
+    if(s.last===b.id&&d<16)continue
+    gap=d;id=b.id;at=d<6&&Math.abs(x*b.v-z*b.u)<2.5
+  }
+  const dest=s.destination??={id:0,gap:0,at:false,open:false,served:0}
+  if(!at||id!==dest.id||bus.speed>.1)dest.open=false
+  dest.id=id;dest.gap=gap;dest.at=at
+}
+
+export function trolleyDoors(s:Service){
+  const dest=s.destination
+  if(!dest?.at)return
+  if(dest.open){
+    dest.served++
+    s.last=dest.id
+  }
+  dest.open=!dest.open
+}
+
 // Runs once a frame. The street traffic draws the bus wherever the player
 // drives or left it, with its doors open while it waits.
 export function takenBus(){
   let mine:Motorist|undefined
-  return (p:Player,traffic:Pick<Traffic,'worn'>,dt:number)=>{
+  let stops:ReturnType<typeof platforms>=[]
+  return (p:Player,traffic:Pick<Traffic,'worn'>&Partial<Pick<Traffic,'buses'|'trolleys'>>,dt:number)=>{
     const bus=p.borrowed?.bus,at=p.drive?p:p.waiting
     if(!bus||!at){
       // A game may dress the player's car as a minibus of its own.
@@ -23,13 +63,19 @@ export function takenBus(){
       mine=undefined
       return
     }
+    const s=bus.service!
+    const network=s.trolley?traffic.trolleys:s.trolleybus?traffic.buses:undefined
+    if(mine!==bus&&network)stops=platforms(network,s)
     traffic.worn=mine=bus
     const yaw=Math.atan2(bus.u,-bus.v),turn=Math.atan2(Math.sin(at.yaw-yaw),Math.cos(at.yaw-yaw))
     const run=p.drive?p.speed*dt:0
     bus.x=at.x;bus.y=at.y;bus.z=at.z;bus.u=Math.sin(at.yaw);bus.v=-Math.cos(at.yaw)
     bus.speed=p.drive?Math.abs(p.speed):0;bus.metres+=run;bus.braking=p.drive&&p.braking
     bus.curvature=Math.abs(run)>.01?turn/run:0;bus.sweep=(bus.sweep??0)+turn
-    const s=bus.service!
-    s.door=Math.max(0,Math.min(1,s.door+(p.drive?-dt:dt)/1.1))
+    if(p.drive&&network){
+      lostContact(p.world,bus,s,dt)
+      approach(bus,s,stops)
+    }else if(s.destination)s.destination.open=false
+    s.door=Math.max(0,Math.min(1,s.door+(p.drive&&!s.destination?.open?-dt:dt)/1.1))
   }
 }

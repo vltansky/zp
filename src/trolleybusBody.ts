@@ -1,3 +1,5 @@
+import {poleBase,poleLength,poleGauge,wireHeight} from './trolleyContact.ts'
+export {poleBase,poleLength,poleGauge,wireHeight,contactBack} from './trolleyContact.ts'
 import * as T from 'three'
 import {trolleyDoors} from './busDoors.ts'
 export {trolleyDoors} from './busDoors.ts'
@@ -17,10 +19,6 @@ export const trolleyLength=11.84,trolleyWidth=2.5
 export const trolleyAxles=[3.47,-2.53] as const
 export const wheelRadius=.5
 export const trolleyDoorSide=1.25
-// Poles: hinge on the roof frame, 6.0 m long, shoe 0.3 m either side of the
-// pair centre like the wire pair of src/trolley.ts. Wires hang 6.12 m up.
-export const poleBase=[-2.9,3.36] as const,poleLength=6,poleGauge=.3,wireHeight=6.12
-
 const front=trolleyLength/2,half=trolleyWidth/2
 // Car 633 on line 3, June 2015 (docs/trolleybuses.md). Paint only.
 const cream:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
@@ -332,5 +330,3 @@ export function poleTip(lateral:number,rise=wireHeight){
   if(dy<.5||flat<1)return
   return [poleBase[0]-Math.sqrt(flat),rise,lateral] as const
 }
-// Behind the body centre, where the shoes run, for the wire lookup.
-export const contactBack=-poleBase[0]+Math.sqrt(poleLength**2-(wireHeight-poleBase[1])**2)

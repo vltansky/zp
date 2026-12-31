@@ -220,6 +220,7 @@ export default {
   'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'You can’t climb out here. Swim along, or tap the button with a person',
   'Тут не вилізти. Пливіть уздовж або натисніть E':'You can’t climb out here. Swim along, or press E',
   'Тролейбус':'Trolleybus',
+  'Немає контакту з дротами':'Off the overhead wires',
   'Маршрутка':'Minibus',
   'Вихід замовлено':'Next stop requested',
   'Сила':'Power',

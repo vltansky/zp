@@ -1,3 +1,4 @@
+import {recoverySpeed} from './trolleyContact.ts'
 import {tr} from './i18n.ts'
 import {entry,type Room} from './indoors/plan.ts'
 import type {Pickup,StreetCar} from './takeCar.ts'
@@ -595,7 +596,14 @@ export class Player extends Handling {
         advance(this,dt,.45)
       }else{
         const shoulder=this.sport?shoulderGrip(w,edge,d,this.x,this.z,this.yaw,this.model,this.speed,paved):undefined
+        const prior=Math.abs(this.speed)
         const {turn,grip,blend,lateralForce,carry}=this.driveStep(dt,f,s,brake,wet,paved,grade,fast,shoulder)
+        const service=this.borrowed?.bus?.service
+        if(service?.destination?.open)this.speed=0
+        else if((service?.unwired??0)>=1){
+          const limit=Math.max(recoverySpeed,prior-dt*4)
+          this.speed=clamp(this.speed,-limit,limit)
+        }
         // Retain part of the old velocity across a turn. Rear grip recovers
         // gradually so releasing the handbrake doesn't snap the car straight.
         const rotation=this.clear(this.x,this.z,this.yaw+turn)?turn:0
