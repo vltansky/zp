@@ -126,6 +126,24 @@ test('Vodolikarnia can be found at the reported position and served on both trac
   }
 })
 
+test('the nearest-stop chooser finds line 8 beyond the junction',()=>{
+  const stop=nearestTramStop({x:5637,z:-4670})!
+  assert.equal(stop.name,'Північне селище')
+  assert.ok(stop.away<1)
+  const {t}=depart(undefined,stop.p)
+  assert.equal(t.line?.ref,'8')
+})
+
+test('line 8 serves the restored branch in both directions and at the terminal',()=>{
+  for(const [road,name] of [[839629296,'Північне селище'],[199832657,'Північне селище'],[1193126008,'Кремнійполімер']] as const){
+    const {c,step,driveTo}=approach(road,name,'8')
+    driveTo(0)
+    c.open=true
+    for(let i=0;i<80;i++)step()
+    assert.deepEqual(c.event,{kind:'served',name})
+  }
+})
+
 test('line 3 boards on both tracks at the seven reported stops, clear of the crossings',()=>{
   // Rounded reference northings (Wikiroutes) and crossing centres (OSM).
   const stops:[name:string,north:number,south:number,northZ:number,southZ:number,crossingZ?:number][]=[

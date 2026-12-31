@@ -83,8 +83,29 @@ test('line 16 calls at 38 stops towards Pavlo-Kichkas and 39 towards the station
   assert.deepEqual(circuit('16'),[...north,...returning(north)])
 })
 
+test('line 8 takes the eastern branch, turns at Kremniipolimer and rejoins 16 at Kichkas',()=>{
+  const line=tramLines.find(l=>l.ref==='8')!
+  const start=tracks.find(t=>t.road.id===82379964)!
+  assert.ok(start)
+  const served:string[]=[],ways=new Set<number>(),seen=new Set<Track>()
+  let t=start,metres=0
+  while(t&&!seen.has(t)){
+    seen.add(t)
+    ways.add(t.road.id)
+    metres+=t.len
+    for(const [i,s] of t.service.entries())if(callsAt(s,line))served.push(t.names[i])
+    t=onward(t,line)
+  }
+  assert.equal(t.id,start.id)
+  assert.ok(metres>11800&&metres<11850)
+  assert.deepEqual([...ways],[82379964,1487168351,839629296,1193126009,1193126008,199832657,1487168352,1180493153,82379376,82379502])
+  const east=['вул. Теплична','Північне селище','Домобудівний комбінат','ЗТМК','Спецуправління','На вимогу']
+  const west=['вул. Павла Глазового','БК "Заводський"','вул. Фільтрова','Молодіжна','вул. Мирослава Симчича','вул. Вроцлавська','Павло-Кічкас']
+  assert.deepEqual(served,[...east,'Кремнійполімер',...east.reverse(),...west,...west.reverse()])
+})
+
 test('supplementary calls do not change the service on other lines sharing the track',()=>{
-  for(const line of tramLines.filter(l=>l.ref!=='16'&&l.ref!=='3')){
+  for(const line of tramLines.filter(l=>l.ref!=='16'&&l.ref!=='3'&&l.ref!=='8')){
     const served=tracks.filter(t=>line.roads.has(t.road.id)).flatMap(t=>t.service)
     assert.deepEqual(served.filter(s=>callsAt(s,line)).map(s=>s.id),served.filter(s=>typeof s.id==='number').map(s=>s.id))
   }

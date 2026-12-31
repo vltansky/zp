@@ -1,4 +1,5 @@
 import routes from '../data/tramLines.json' with {type:'json'}
+import {historicalRoutes} from './places/traffic/tram8.ts'
 import {additionalStops,stopExceptions,tramStopNames} from './places/traffic/tramStops.ts'
 import type {Edge} from './geography.ts'
 import type {Point,Road} from './types.ts'
@@ -17,7 +18,10 @@ export type Track={
   exit?:boolean
 }
 export type TramLine={id:number;ref:string;ways:number[];roads:Set<number>}
-export const tramLines:TramLine[]=routes.lines.map(l=>({...l,roads:new Set(l.ways)}))
+export const tramLines:TramLine[]=routes.lines.map(l=>{
+  const ways=historicalRoutes.get(l.id)??l.ways
+  return {...l,ways,roads:new Set(ways)}
+})
 type Stop={id:number|string;road:number;p:number[];name:string|null;only?:string[];except?:string[]}
 export const tramStops:Stop[]=[
   ...routes.stops.map(s=>({...s,name:s.name??tramStopNames.get(s.id)??null,except:stopExceptions.get(s.id)})),

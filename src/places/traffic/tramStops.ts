@@ -1,3 +1,4 @@
+import {kichkas,line8Stops} from './tram8.ts'
 import {line16} from './tram16.ts'
 
 // Supplement to the node-only OSM export. See docs/trams.md for the
@@ -31,7 +32,13 @@ function halts(points:readonly Estimate[],only:string[]){
   return points.map(([road,x,z,name])=>({id:`${only.join('+')}/${road}/${x}`,road,p:[x,z],name,only}))
 }
 
-export const additionalStops=[...halts(common,shared),...halts(line3,['3']),...halts(line16,['16'])]
+export const additionalStops=[
+  ...halts(common,shared),
+  ...halts(line3,['3']),
+  ...halts(line8Stops,['8']),
+  ...halts(line16.filter(([way])=>kichkas.includes(way)),['8','16']),
+  ...halts(line16.filter(([way])=>!kichkas.includes(way)),['16']),
+]
 
 // Keep the raw marks for other services sharing these tracks.
 export const stopExceptions=new Map([7123022642,7123022644,4788872122].map(id=>[id,shared]))
