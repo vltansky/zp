@@ -455,6 +455,19 @@ def walkway_tags(t):
 
 
 def yard_bend(way, points):
+    # The two lanes on Verkhna overlap the long wall of Sobornyi 175.
+    # Keep the crossing at the avenue and the bend beyond the yard in
+    # place. Extend the yard drive along its own axis to the new junction.
+    junction = [-303.69, -640.62]
+    if way == 113812711 and points == [
+        [-204.70, -698.21], [-481.20, -547.21], [-786.64, -385.39],
+    ]:
+        return [
+            points[0], [-218.74, -690.54], [-239.20, -675.84],
+            junction, [-334.59, -627.27], *points[1:],
+        ]
+    if way == 113812715 and points[-2:] == [[-317.28, -670.56], [-304.97, -643.44]]:
+        return [*points[:-1], junction]
     # Clear the end walls of 148-А and Українська 57-Б together. Return
     # to the source line before the planted strip outside house 148.
     if way == 206321485 and points[-3:] == [

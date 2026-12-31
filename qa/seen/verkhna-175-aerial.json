@@ -1,0 +1,12 @@
+{
+ "batch": "verkhna-175-aerial",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/19/182563/313270",
+ "rights": "Esri Wayback / Maxar, reference only, stored locally",
+ "captured": "2017-08",
+ "items": [
+  {"way":163559970,"fact":"wall","value":null,"note":"На виде сверху различим угловой корпус и выход дворового проезда к Верхней. Крыша и кроны закрывают материал фасада."},
+  {"way":163559970,"fact":"entrances","value":null,"note":"Косой обзор с уровня улицы отсутствует, по крыше число подъездов не установить."}
+ ]
+}
