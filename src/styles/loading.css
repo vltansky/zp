@@ -6,7 +6,7 @@
 .summer body>#loading{--stage0:url('../../assets/arrival-portrait.webp');--stage1:url('../../assets/arrival-portrait-1.webp');--stage2:url('../../assets/arrival-portrait-2.webp');--stage3:url('../../assets/arrival-portrait-3.webp');--stage4:url('../../assets/arrival-portrait-4.webp')}
 .winter body>#loading{--stage0:url('../../assets/arrival-winter-portrait.webp');--stage1:url('../../assets/arrival-winter-portrait-1.webp');--stage2:url('../../assets/arrival-winter-portrait-2.webp');--stage3:url('../../assets/arrival-winter-portrait-3.webp');--stage4:url('../../assets/arrival-winter-portrait-4.webp')}
 }
-body>#loading{--edge:clamp(24px,4vw,48px);overflow:hidden;background:#8c98a6 var(--stage0,none) center/cover no-repeat}
+body>#loading{--edge:clamp(24px,4vw,48px);--credit:max(18px,env(safe-area-inset-bottom) + 8px);--foot:max(var(--edge) + 10px,var(--credit) + 34px);overflow:hidden;background:#8c98a6 var(--stage0,none) center/cover no-repeat}
 body>#loading::after{content:"";position:absolute;inset:auto 0 0;height:max(42%,230px);background:linear-gradient(#0c0e1200,#0c0e12d9);pointer-events:none}
 body>#loading:has(.landing)::after{opacity:0;transition:opacity .4s}
 .aprilView{position:absolute;inset:0;background:inherit;overflow:hidden;container-type:size}
@@ -30,7 +30,7 @@ body>#loading{transition:opacity .2s}
 /* Text straight over the picture: the city's name, a percentage and one line. */
 body>#loading .loadTrack{
   z-index:1;place-self:end start;width:min(460px,100vw - 2*var(--edge));
-  margin:0 var(--edge) max(var(--edge),env(safe-area-inset-bottom) + 20px);overflow:visible;
+  margin:0 var(--edge) var(--foot);overflow:visible;
   color:#fff;font:600 16px/1.4 system-ui;letter-spacing:normal;text-transform:none;text-shadow:0 1px 8px #0c0e1299
 }
 body>#loading .loadTrack::before,#invite::before{content:"Запоріжжя";position:static;display:inline-block;width:auto;height:auto;transform:none;background:none;font-size:clamp(38px,4.2vw,52px);line-height:1;font-weight:800;letter-spacing:-.035em}
@@ -48,8 +48,13 @@ body>#loading .loadTrack small::after{content:"";height:4px;border-radius:2px;ba
 #loading .loadTrack button,#cityProgress button{display:flex;margin:10px 0 0;padding:0 16px;border:1px solid var(--line);border-radius:8px}
 #desktopTip{display:none}
 body>#loading #desktopTip{display:block;position:absolute;z-index:2;top:max(5dvh,env(safe-area-inset-top));margin:0;width:min(88vw,340px);padding:10px 16px;border-radius:14px;background:#11191edb;color:#fff7df;text-align:center;text-wrap:balance;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none}
-#invite{position:absolute;left:var(--edge);right:var(--edge);bottom:max(var(--edge),env(safe-area-inset-bottom) + 20px);z-index:2;margin:0;font:600 18px/1.4 system-ui;color:#fff;text-shadow:0 1px 8px #0c0e1299}
+#invite{position:absolute;left:var(--edge);right:var(--edge);bottom:var(--foot);z-index:2;margin:0;font:600 18px/1.4 system-ui;color:#fff;text-shadow:0 1px 8px #0c0e1299}
 body>#loading:has(#invite) .loadTrack{visibility:hidden}
+/* Padding makes the credit a full thumb wide without moving it. */
+.poweredBy svg{height:1.1em;width:auto;margin-left:2px;vertical-align:-1px;fill:#fff}
+.poweredBy .dot{fill:#e5a621}
+body>#loading .poweredBy{position:absolute;z-index:2;left:var(--edge);bottom:calc(var(--credit) - 15px);padding:15px 12px 15px 0;color:#ffffffb8;font:500 13px/14px system-ui;text-decoration:none;text-shadow:0 1px 6px #0008}
+#loading:has(.landing) .poweredBy{display:none}
 /* The wait of a first visit is the time to read the controls. */
 #loadKeys{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font:600 15px/1.3 system-ui}
 #loadKeys>span{position:static!important;display:inline-flex;align-items:center;gap:7px;font:inherit!important}

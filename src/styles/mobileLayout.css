@@ -121,6 +121,8 @@
   .touchUi #settings:not(.inside) #pane-world>:not(#time,#forecasts){display:none}
   .touchUi #settings:not(.inside) #forecasts{margin-top:6px;padding-top:6px;border-top:0}
   .touchUi .extras{order:2;justify-content:space-between;margin-top:8px;padding-top:clamp(8px,2dvh,16px);max-width:none}
+  .touchUi .links .poweredBy{line-height:44px}
+  .touchUi .credit{grid-column:1/-1;margin-top:-8px}
   .touchUi .links{order:3;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
   .touchUi #settings.inside{background:#0c0e12d9}
   .touchUi #settings.inside .rail{display:none}

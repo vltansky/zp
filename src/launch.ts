@@ -17,6 +17,7 @@ import {hasHomeScope} from './homeSave.ts'
 import {directStart,openingId} from './menu.ts'
 import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
+import {poweredBy} from './poweredBy.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
@@ -226,6 +227,7 @@ async function open(){
     return openSurvey(full?await fetchMap(full,5,60):undefined)
   }
   desktopTip()
+  document.querySelector('body>#loading')?.insertAdjacentHTML('beforeend',poweredBy)
   const retry=stored(()=>sessionStorage,'zp-retry')
   telemetry?.boot(recovering,retry)
   if(retry)sessionStorage.removeItem('zp-retry')
