@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 1551796994, "name": "Школа №85", "p": [8876, -2825], "status": "drawn", "why": "Два этажа и светло-голубой крашеный кирпич по фото августа 2016, #466."},
   {"id": 378537476, "name": "Космічна, 78-А", "p": [7508, 6522], "status": "open", "why": "Контур поєднує високу та низькі частини. Немає розбивки висот, docs/places/kosmos-housing.md"},
   {"id": 195056813, "name": "Чумаченка, 34-А", "p": [7688, 7708], "status": "open", "why": "12 або 14 поверхів, docs/places/kosmos-housing.md"},
   {"id": 195056747, "name": "Школа №90", "p": [9162, 7459], "status": "drawn", "why": "Зіставлено номер із навчальним корпусом, docs/places/kosmos-housing.md"},

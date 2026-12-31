@@ -13,6 +13,14 @@ const box=(w:number,d:number):Point[]=>[[0,0],[w,0],[w,d],[0,d]]
 const block=(type:string,w:number,d:number,extra:Partial<Building>={}):Building=>({id:1,type,p:box(w,d),...extra})
 const wall=(b:Building)=>{const s=buildingStyle(b);return s.levels*s.rise}
 
+test('school 85 on Osnovna keeps the two painted brick storeys photographed in 2016',()=>{
+  const school=byId(1551796994)
+  assert.equal(school.number,'120/5')
+  const {levels,tint,brick}=buildingStyle(school)
+  assert.deepEqual([levels,tint,brick],[2,0xb2d5e2,true])
+  assert.equal(buildingStyle(block('school',45,27,{levels:3})).levels,3,'other schools keep mapped floors')
+})
+
 test('plan depth separates classroom slabs from shop and market halls',()=>{
   assert.ok(Math.abs(footprint(block('yes',80,14)).depth-14)<.01)
   assert.ok(Math.abs(footprint(block('yes',60,40)).depth-40)<.01)

@@ -48,6 +48,8 @@ const avenueTones=new Map([
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
 const photographed=new Map<number,[number,number,number]>([
+  // №85 on Osnovna, two window rows in August 2016. See docs/places/zavodskyi-schools.md.
+  [1551796994,[2,3.8,0xb2d5e2]],
   // Three double courses above the arcade. See docs/places/kosmos.md.
   [300505633,[4,4,0xe8e5df]],
   [194517341,[2,3.52,0xccc8b8]],

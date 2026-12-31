@@ -35,6 +35,7 @@ export function isSchool(b:Building){
 export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolean}>([
   [sonechkoBuilding,{wall:0xc9b79a,base:0x8d7b65,brick:true}],
   [gorobchikBuilding,{wall:0xc8b593,base:0x42745d,brick:true}],
+  [1551796994,{wall:0xb2d5e2,base:0x778b99,brick:true}],
   [379096451,{wall:0xe1d6bb,base:0x225580,brick:true}],
   [103801287,{wall:0xc9c6b9,base:0x957f82,brick:true}],
   [273097791,{wall:0xdac6b1,base:0x965136,brick:false}],
