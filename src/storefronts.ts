@@ -150,7 +150,7 @@ function bestWall(b:Building,roadDistance:(p:Point)=>number,name:string,nearby:N
     // Keep the portal, shop glass and approach on the same surveyed edge.
     // VARUS also has a door pin. Do not centre it over the next tenant.
     const plan=centres.get(b.id)
-    if(plan&&a===b.p[plan[0]]&&end===b.p[plan[0]-1]){
+    if(plan&&a===b.p[plan[0]]&&end===b.p.at(plan[0]-1)){
       const pin=b.entrances?.find(p=>distance(nearest(...p,a,end),p)<.5)
       const offset=pin?distance(a,pin):length*plan[1]
       return {building:b,a,length,offset,score:0,source,name}

@@ -11,7 +11,8 @@ export const centres=new Map<number,readonly [start:number,fraction:number,heigh
   [311086456,[1,.5,5.3]], // Avanhard faces the planted square, docs/places/avanhard.md
   [300598215,[2,.253,23]],
   [112577418,[2,.58,8.6]],
-  [785827982,[1,.66,8.4]]
+  [785827982,[1,.66,8.4]],
+  [432338037,[0,.5,10.6]] // Parking side, closing edge. See docs/places/silpoKhortytske.md.
 ])
 
 // Ukraina and Athena own their curtain walls and their tenant signs.
