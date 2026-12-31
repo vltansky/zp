@@ -142,14 +142,14 @@ export function storyMarks<P extends Marked>(scene:T.Scene,world:World,camera:T.
       for(const [i,s] of signs.entries()){
         s.group.visible=show&&!!s.mark
         if(!s.group.visible)continue
-        const d=away(s.mark!,camera.position.x,camera.position.z),size=Math.max(.8,Math.min(d,110)*(touch?.115:.09))
+        const d=away(s.mark!,camera.position.x,camera.position.z),size=Math.max(.8,Math.min(d,110)*(touch?.085:.065))
         s.disc.scale.setScalar(size)
         s.disc.position.y=height+size/2+(calm?0:.04*Math.sin(t*2.2+i))
         s.disc.quaternion.copy(camera.quaternion)
         if(i||d>named)continue
         const {place}=s.mark!
         if(written!==place.id){written=place.id;write(place)}
-        const w=Math.max(1.7,d*(touch?.85:.8))
+        const w=Math.max(1.7,d*(touch?.65:.56))
         label.visible=true
         label.scale.set(w,w*140/640,1)
         label.quaternion.copy(camera.quaternion)
