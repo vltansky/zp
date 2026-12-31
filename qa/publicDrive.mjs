@@ -16,8 +16,11 @@ await withBrowser(async browser=>{
   for(const pose of stops){
     const {id,x,z}=pose
     assert.ok(/^[a-z0-9-]+$/i.test(id)&&Number.isFinite(x)&&Number.isFinite(z))
-    const run=await page.evaluate(({x,z,follow,run:{distance,margin,minimum}})=>{
+    const run=await page.evaluate(async({x,z,follow,run:{distance,margin,minimum}})=>{
       const {world,player:p,jump,city,stats}=sim
+      // HTTP builds stream roads and collision data. Wait before choosing
+      // an edge, then load its approach too (long roads span several cells).
+      await sim.district.prefetch(x,z)
       // Find a straight run beside the camera. Drive through player physics
       // in fixed steps to keep distance independent of the GPU frame rate.
       const edges=world.near(x,z).edges.filter(e=>(e.len>47||follow&&e.len>=minimum)&&e.r.w>=5&&['primary','secondary','tertiary','residential','unclassified'].includes(e.r.type))
@@ -37,6 +40,7 @@ await withBrowser(async browser=>{
         const dx=(e.b[0]-e.a[0])/e.len,dz=(e.b[1]-e.a[1])/e.len
         const offset=follow?along(e)-distance:margin
         const start=[e.a[0]+dx*offset,e.a[1]+dz*offset]
+        await sim.district.prefetch(...start)
         jump({...city.places[0],p:start,target:e.b})
         if(!p.toggle()||!p.drive)continue
         const from=[p.x,p.z]
