@@ -180,6 +180,14 @@ def period_landmarks(marks, addresses):
             # Search the host mall without inventing standalone shops (docs/places/ukraina.md).
             mark[4] = list(dict.fromkeys([*mark[4], "MEGASPORT", "Мегаспорт", "OGGI", "Melrose", "Сільпо Україна",
                                           "MIDA", "Міда", "Jobs Cafe", "Джобс"]))
+    # The extract names the park by the district office. The 2015 dedication
+    # was by the palace, see docs/places/biriuk.md. Keep just one result
+    # when the old and new extracts each supply a different park.
+    parks = {"w790215318", "w790213441"}
+    if any(m[5] in parks for m in marks):
+        marks = [m for m in marks if m[5] not in parks]
+        marks.append(["Сквер імені Олександра Бірюка", "park", 4116.0, -4319.5,
+                      ["Сквер ім. О. Бірюка", "Сквер Бірюка"], "w790213441"])
     return sorted(marks, key=lambda m: (m[0], m[5]))
 
 
