@@ -48,7 +48,10 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 //   Корчма: khortytsia/horseTheatre log tavern behind the palisade.
 //   МЕБЛІЙОН: anholenko.ts draws glass sheets and the sign over its double doors (d01be965).
 // The two beach cafes use the pavilion shell and its own glazed bays (centralBeach.ts).
+// At Kosmichna 119 the centre replaces the entire shell, including the mapped
+// car shop. Its glazed entrance is checked at all three distances in kosmos.spec.ts.
 const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+  [5549746193,300505633],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
   [129558894,129558894],[4695440090,163559971],[4178302799,164367202],
   [102131678,102131678],[431675257,431675257],[300567272,300567272]])

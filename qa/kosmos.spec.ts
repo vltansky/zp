@@ -5,6 +5,7 @@ import {isDrive} from '../src/geography.ts'
 import {schools} from '../src/schoolSites.ts'
 import {importSource} from './mount.mjs'
 import {surveyWorld} from './surveyWorld.ts'
+import {targets} from './shopTargets.mjs'
 
 const {world}=surveyWorld
 const building=(id:number)=>world.city.buildings.find(b=>b.id===id)!
@@ -26,6 +27,9 @@ test('Kosmichna stays open past 98, the merge and the shopping centre',()=>{
 })
 
 test('119 faces the southwest apron at every LOD, with no shop lettering or ground obstruction',async()=>{
+  const shop=targets.find(t=>t.node===5549746193)
+  assert.equal(shop?.id,300505633)
+  assert.equal(shop?.surveyed,true)
   const {probe}=await importSource(`
     import {buildingHooks} from './src/places/registry.ts'
     import {batches} from './src/masonry.ts'
