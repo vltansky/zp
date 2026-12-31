@@ -1,0 +1,13 @@
+{
+ "batch": "hlazovoho-12",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://tvmtm.online/na-pavlo-kichkase-demontirovali-nezakonnyiy-kiosk/",
+ "rights": "МТМ Запоріжжя, IMG_3742. Только обмер, без републикации.",
+ "captured": "2016-11",
+ "items": [
+  {"way":82500382,"fact":"levels","value":2,"note":"Два этажа, жилое окно над аптекой. Вид через трамвайные пути, №10 справа через проезд."},
+  {"way":82500382,"fact":"wall","value":"brick","note":"Открытая кладка над зелёной вывеской аптеки, рядом оптика."},
+  {"way":82500382,"fact":"entrances","value":null,"note":"Виден вход аптеки и только край фасада, число жилых подъездов неизвестно."}
+ ]
+}

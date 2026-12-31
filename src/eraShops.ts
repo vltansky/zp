@@ -23,6 +23,7 @@ import renames from '../data/eraRenames.json' with {type:'json'}
 // follow the same rule from way id 4.65e8 (2017-01-10).
 const eraLimit=4.6e9,wayLimit=4.65e8
 const eraBuildings=new Set([
+  82500382, // Two street shops are signed from the November 2016 view in places/hlazovoho.ts.
   82513218, // Different shop placements in December 2015, see docs/places/pavlokichkaska.md.
   118587478,118587475,118587476,137939398,137939400,138150861,138219143,138219151,143977979,164372384,
   60908477,60908481,112577435,1383635459,112577440,112577406
