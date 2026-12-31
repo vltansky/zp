@@ -2,6 +2,7 @@ import {longBody} from './bulk.ts'
 import {bikeLean,bikeModel} from './motorcycle.ts'
 import {motorcycleBody,supportLeg} from './motorcycleBody.ts'
 import {responseModel} from './response.ts'
+import {responseDetail} from './responseDetail.ts'
 import {responseBody,roofLights} from './responseBody.ts'
 import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
@@ -243,6 +244,17 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   fleet[bikeModel]=trafficModel(motorcycleBody(),pool,stage,riders.driver)
   const boot=supportLeg(pool,stage)
   yield
+  // Keep the procedural car for distant traffic and while its GLB is loading.
+  // Only request a model once a matching car is visible in this fleet.
+  const detailed:Partial<Record<11|12,ReturnType<typeof trafficModel>|null>>={}
+  function approach(id:11|12){
+    if(detailed[id]!==undefined)return
+    detailed[id]=null
+    responseDetail(id).then(body=>{
+      fitFinish(body)
+      detailed[id]=trafficModel(body,pool,stage,riders.driver)
+    }).catch(error=>console.warn('Using standard emergency vehicle',id,error))
+  }
   const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
@@ -453,9 +465,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(motion)trackBody(motion,car,model,range)
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
       const covered=sight?.covers(car,camera,x,pose.elements[13]-.2,z,highRoof?2.8:2.6,highRoof?2.85:2)
-      fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,covered,hash(car.paint,car.shape+37))
+      if(response&&!car.bike&&!covered&&tier<=2)approach(response)
+      const close=response&&!car.bike&&tier<=1?detailed[response]:null
+      const draw=close??fleet[model]
+      draw(pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,covered,hash(car.paint,car.shape+37))
       wear=0
-      if(response&&!covered&&!k?.rollHit&&range<105)beacon(pose,response,clock,car.seed)
+      if(response&&!covered&&!k?.rollHit&&range<105)beacon(pose,response,clock,car.seed,Boolean(close))
       if(k?.rollHit)pose.copy(groundPose)
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
