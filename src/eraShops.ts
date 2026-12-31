@@ -136,6 +136,10 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Adjacent arches at Symchycha 57. The pharmacy traded in 2012 and 2017.
+  // Keep only the trade, not the later chain (docs/places/symchycha-57.md).
+  [3166315683,['ПриватБанк',2.36,0xf8f8ed,{building:311086221,from:3,to:2,at:17}]],
+  [13313040969,['Аптека',2.36,0x267151,{building:311086221,from:3,to:2,at:20.3}]],
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
   [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],

@@ -17,6 +17,7 @@ import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
 import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
+import {withSymchycha57} from './places/scenery/symchycha57.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
@@ -357,6 +358,7 @@ export class World {
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)
     city=withAvanhardSquare(city)
+    city=withSymchycha57(city)
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
