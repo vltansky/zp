@@ -75,7 +75,8 @@ async function serve(event){
 
 // Keep navigations network-first. Never cache the HTML across game releases.
 async function launch(request){
-  try{return await fetch(request)}
+  // Ask the network past a page the browser kept from an earlier visit.
+  try{return await fetch(request,{cache:'reload'})}
   catch{
     const en=self.navigator.language.startsWith('en')
     const title=en?'Can’t connect to the city':'Не вдалося з’єднатися з містом'

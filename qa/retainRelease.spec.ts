@@ -27,6 +27,7 @@ async function serve(t,state){
   const server=createServer((req,res)=>{
     const url=new URL(req.url,'http://x')
     state.requests.push(url.pathname+url.search)
+    if(state.failFor&&state.failFor[url.pathname.replace('/assets/','')]>0){state.failFor[url.pathname.replace('/assets/','')]--;res.writeHead(503);res.end('busy');return}
     if(state.hang)return
     if(url.pathname==='/'+manifestName){
       if(state.manifest===undefined){res.writeHead(404,{'content-type':'text/plain'});res.end('not found');return}
@@ -169,4 +170,42 @@ test('an unreachable site still publishes this release and its manifest',async t
   build(out,{'a-55555555.js':'a5'})
   await retainReleaseAssets({outDir:out,site:'http://127.0.0.1:9/',budgetMs:3000,log:quiet})
   assert.deepEqual(Object.keys(manifestOf(out).files),['a-55555555.js'])
+})
+
+test('retries a transient failure and keeps newer and older releases around a release that is gone',async t=>{
+  const root=tempDir(t),out=join(root,'dist')
+  const t0=Date.now()-50*60*1000,t1=t0+10*60*1000,t2=t1+10*60*1000
+  const state={requests:[],assets:{
+    'a-11111111.js':'a1',
+    
+    'a-33333333.js':'a3','b-33333333.js':'b3'
+  },failFor:{'a-33333333.js':1},manifest:{version:1,files:{
+    'a-11111111.js':{seen:t0,bytes:2},
+    'a-22222222.js':{seen:t1,bytes:2},
+    'a-33333333.js':{seen:t2,bytes:2},'b-33333333.js':{seen:t2,bytes:2}
+  }}}
+  const site=await serve(t,state)
+  build(out,{'a-44444444.js':'a4'})
+  const lines=[]
+  await retainReleaseAssets({outDir:out,site,now:t2+60000,log:line=>lines.push(line)})
+  // One 503 is retried.
+  assert.ok(existsSync(join(out,'assets','a-33333333.js')))
+  // The middle release is gone from the site, the older one is still kept.
+  assert.equal(existsSync(join(out,'assets','a-22222222.js')),false)
+  assert.ok(existsSync(join(out,'assets','a-11111111.js')))
+  assert.ok(lines.some(line=>line.includes('dropped releases')),lines.join('\n'))
+})
+
+test('a file that keeps failing stays in the manifest for the next build',async t=>{
+  const root=tempDir(t),out=join(root,'dist')
+  const t0=Date.now()-20*60*1000
+  const state={requests:[],assets:{'a-11111111.js':'a1','b-11111111.js':'b1'},failFor:{'b-11111111.js':9},manifest:{version:1,files:{
+    'a-11111111.js':{seen:t0,bytes:2},'b-11111111.js':{seen:t0,bytes:2}
+  }}}
+  const site=await serve(t,state)
+  build(out,{'a-22222222.js':'a2'})
+  await retainReleaseAssets({outDir:out,site,now:t0+60000,log:quiet})
+  assert.ok(existsSync(join(out,'assets','a-11111111.js')))
+  assert.equal(existsSync(join(out,'assets','b-11111111.js')),false)
+  assert.equal(manifestOf(out).files['b-11111111.js'].seen,t0)
 })

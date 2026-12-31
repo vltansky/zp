@@ -118,57 +118,84 @@ async function readManifest(site,deadline,log){
   return entries
 }
 
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+
+// Downloads one earlier file. Returns the file, 'gone' when the site answers
+// that it no longer has it (or answers with something else), or 'failed' when
+// the network, the time limit or the server kept it from arriving.
 async function download(site,file,assetsDir,deadline){
-  const response=await fetchWithin(new URL('assets/'+file.name,site),deadline)
-  if(response.status!==200){void response.body?.cancel().catch(()=>{});return null}
-  if(/text\/html/i.test(response.headers.get('content-type')??'')){void response.body?.cancel().catch(()=>{});return null}
-  const bytes=new Uint8Array(await response.arrayBuffer())
-  // A missing file can come back as a page. The manifest records the size.
-  if(bytes.length!==file.bytes||looksLikeHtml(bytes))return null
-  const dest=join(assetsDir,file.name)
-  try{writeFileSync(dest,bytes,{flag:'wx'})}catch(error){if(error?.code!=='EEXIST')throw error}
-  return file
+  let gone=false
+  for(const wait of [0,700,2000]){
+    if(wait)await pause(wait)
+    if(Date.now()>=deadline)return 'failed'
+    try{
+      const url=new URL('assets/'+file.name,site)
+      // A retry asks past any cached error.
+      if(wait)url.searchParams.set('t',String(Date.now()))
+      const response=await fetchWithin(url,deadline,wait?{cache:'reload'}:{})
+      if(response.status===404||response.status===410){void response.body?.cancel().catch(()=>{});gone=true;continue}
+      if(response.status!==200){void response.body?.cancel().catch(()=>{});gone=false;continue}
+      if(/text\/html/i.test(response.headers.get('content-type')??'')){void response.body?.cancel().catch(()=>{});gone=true;continue}
+      const bytes=new Uint8Array(await response.arrayBuffer())
+      // A missing file can come back as a page. The manifest records the size.
+      if(bytes.length!==file.bytes||looksLikeHtml(bytes)){gone=true;continue}
+      const dest=join(assetsDir,file.name)
+      try{writeFileSync(dest,bytes,{flag:'wx'})}catch(error){if(error?.code!=='EEXIST')throw error}
+      return file
+    }catch{gone=false}
+  }
+  return gone?'gone':'failed'
 }
 
 export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),budgetMs=limits.budgetMs,log=console.log,...caps}){
   const started=Date.now(),deadline=started+budgetMs
   const assetsDir=join(outDir,'assets')
   const current=currentAssets(assetsDir)
-  const kept=[]
+  const kept=[],unverified=[]
   let note=''
   try{
     const entries=await readManifest(site,deadline,log)
     if(entries){
       const plan=planRetention(entries,current,{now,...caps})
-      // Releases stay whole: a release with a file that did not download is dropped.
-      const queue=plan.releases.map(bucket=>({bucket,got:[],failed:false,left:bucket.files.length}))
-      const jobs=queue.flatMap((item,index)=>item.bucket.files.map(file=>({item,index,file})))
+      // Releases stay whole: a release with a file the site no longer has is dropped.
+      const queue=plan.releases.map(bucket=>({bucket,got:[],gone:[],failed:[]}))
+      const jobs=queue.flatMap(item=>item.bucket.files.map(file=>({item,file})))
       let next=0
       async function worker(){
         while(next<jobs.length){
           const job=jobs[next++]
-          if(job.item.failed)continue
-          if(Date.now()>=deadline){job.item.failed=true;continue}
-          let got=null
-          try{got=await download(site,job.file,assetsDir,deadline)}catch{got=null}
-          if(got)job.item.got.push(got)
-          else job.item.failed=true
+          const got=await download(site,job.file,assetsDir,deadline)
+          if(got==='gone')job.item.gone.push(job.file)
+          else if(got==='failed')job.item.failed.push(job.file)
+          else job.item.got.push(got)
         }
       }
       await Promise.all(Array.from({length:Math.min(limits.parallel,jobs.length)},worker))
-      // Dropping a newer release also drops older ones, so the kept window has no holes.
-      let cut=false
+      const dropped=[]
       for(const item of queue){
-        if(item.failed)cut=true
-        if(!cut)kept.push(...item.got)
-        else for(const file of item.got){
-          // Leave no stray file of a dropped release behind.
-          try{rmSync(join(assetsDir,file.name),{force:true})}catch{}
+        const age=Math.round((now-Math.min(item.bucket.seen,now))/60000)
+        if(item.gone.length){
+          dropped.push(`${age} min old (${item.gone.length} of ${item.bucket.files.length} files gone)`)
+          for(const file of item.got){
+            // Leave no stray file of a dropped release behind.
+            try{rmSync(join(assetsDir,file.name),{force:true})}catch{}
+          }
+          continue
+        }
+        kept.push(...item.got)
+        if(item.failed.length){
+          // A file that did not arrive after retries may still be on the site,
+          // kept by the site's own copy of earlier releases. Remember it, so a
+          // later build can fetch it again instead of forgetting that release.
+          unverified.push(...item.failed)
+          log(`Release assets: ${item.failed.length} of ${item.bucket.files.length} files of the release ${age} min old did not download; kept in the manifest for the next build.`)
         }
       }
       const keptBytes=kept.reduce((sum,file)=>sum+file.bytes,0)
       note=`kept ${kept.length} earlier files (${(keptBytes/1048576).toFixed(1)} MiB); `+
-        `${plan.expired} expired, ${plan.overBudget} over budget`
+        `${plan.expired} expired, ${plan.overBudget} over budget`+
+        (dropped.length?`; dropped releases: ${dropped.join(', ')}`:'')+
+        (unverified.length?`; ${unverified.length} not downloaded`:'')
     }
   }catch(error){
     note='earlier files not kept: '+(error instanceof Error?error.message:String(error))
@@ -176,6 +203,7 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
   const files={}
   for(const [name,bytes] of current)files[name]={seen:now,bytes}
   for(const file of kept)if(!current.has(file.name)&&existsSync(join(assetsDir,file.name)))files[file.name]={seen:file.seen,bytes:file.bytes}
+  for(const file of unverified)if(!current.has(file.name)&&!files[file.name])files[file.name]={seen:file.seen,bytes:file.bytes}
   writeAtomic(join(outDir,manifestName),JSON.stringify({version:1,builtAt:now,files}))
   log(`Release assets: ${current.size} current, ${note||'nothing earlier to keep'} (${((Date.now()-started)/1000).toFixed(1)} s).`)
   return {current:current.size,kept:kept.length}

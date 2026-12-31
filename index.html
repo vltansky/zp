@@ -10,7 +10,7 @@
   try{
     if(Date.now()-sessionStorage.getItem('zp-reload')<600000)return
     sessionStorage.setItem('zp-reload',Date.now())
-    setTimeout(()=>location.reload(),2500)
+    setTimeout(()=>{const u=new URL(location.href);u.searchParams.set('fresh',String(Date.now()));location.replace(u.href)},2500)
   }catch{}
 },true)</script><title>Запоріжжя · Місто, яке ми пам’ятаємо</title><meta name="description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA"><meta property="og:site_name" content="Запоріжжя"><meta property="og:title" content="Запоріжжя · Місто, яке ми пам’ятаємо"><meta property="og:description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><link rel="icon" type="image/svg+xml" href="./assets/zaporizhzhia-arms.svg"><link rel="apple-touch-icon" href="./assets/zaporizhzhia-arms-180.png"><link rel="stylesheet" href="./src/game.css"></head>
 <body><canvas id="game"></canvas><div id="loading" role="status"><div class="loadTrack"><i aria-hidden="true"></i><strong>Завантаження…</strong> <span aria-hidden="true">0%</span><small>Запускаємо гру</small></div></div><div id="ui"></div><!--ARRIVAL--><script type="application/octet-stream" id="data">CITYDATA</script><script type="module" src="./src/launch.ts"></script></body></html>

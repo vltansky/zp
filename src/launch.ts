@@ -2,6 +2,7 @@ import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'
+import {leaveReplacedPage} from './replacedPage.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -212,6 +213,8 @@ function showKeys(){
   track.append(keys)
 }
 async function open(){
+  // Starts now and is checked before the city loads, so the request overlaps the invitation.
+  const replacedPage=leaveReplacedPage()
   if(new URLSearchParams(location.search).has('survey')){
     const full=document.getElementById('data')!.dataset.full
     await words
@@ -237,6 +240,7 @@ async function open(){
     showKeys()
   }else if(!location.search.includes('qa'))await visible()
   showLoadingTips()
+  await replacedPage
   await launch()
 }
 open().catch(error=>{telemetry?.fault('launch',error);failed(error)})
