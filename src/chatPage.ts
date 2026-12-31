@@ -1,5 +1,5 @@
 import {addWords,english,tr} from '../src/i18n.ts'
-import {blockedChat} from '../src/chatFilter.ts'
+import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
 import {revision} from '../src/cityWire.ts'
@@ -205,6 +205,10 @@ function submit(text:string,retry=false){
     note.textContent=tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
     return
   }
+  if(sharesContact(text)){
+    note.textContent=tr('Посилання й номери телефонів у чаті не надсилаються')
+    return
+  }
   if(socket?.readyState!==WebSocket.OPEN||link!=='online'){
     note.textContent=tr('Немає зв’язку')
     return
@@ -281,7 +285,7 @@ function receive(raw:string){
       finish(type==='reject'?(event.reason==='moderation'?tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.'):tr('Зачекайте й повторіть')):'')
     }
     if(type==='chat'&&typeof event.name==='string'&&typeof event.text==='string'){
-      if(blockedChat(event.text))return
+      if(blockedChat(event.text)||sharesContact(event.text))return
       const seen=seenChat.get(event.name)??0
       if(id>seen){
         seenChat.set(event.name,id)

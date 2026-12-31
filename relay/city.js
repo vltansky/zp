@@ -3,7 +3,7 @@ import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWind
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
-import {blockedChat} from '../src/chatFilter.ts'
+import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
@@ -338,7 +338,7 @@ export class City {
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'muted'}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
-    }else if(blockedChat(event.text)){
+    }else if(blockedChat(event.text)||sharesContact(event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
       p.id=event.id

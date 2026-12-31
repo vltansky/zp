@@ -190,7 +190,7 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(browser,{viewport:{width:720,height:450}})
     assert.equal(await page.locator('#gameDesk').count(),0,'the games loaded before anyone asked')
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),6)
+    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),7)
     await page.locator('#gameDesk li button[data-id="port-3"]').click({force:true})
     assert.equal(await page.locator('#gameDesk ol').count(),1,'a locked step opened')
     if(out)await shot(page,out,'list')

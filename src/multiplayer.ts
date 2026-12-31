@@ -9,7 +9,7 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {Vector3} from 'three'
 import {cityChat} from './cityChat.ts'
-import {blockedChat} from './chatFilter.ts'
+import {blockedChat,sharesContact} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
@@ -240,6 +240,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function send(text:string,retryDraft:boolean){
     if(blockedChat(text))return chat.finish(moderationNotice())
+    if(sharesContact(text))return chat.finish(tr('Посилання й номери телефонів у чаті не надсилаються'))
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish(tr('Немає інших вкладок'))
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
@@ -507,7 +508,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
-      if(event.type==='chat'&&blockedChat(event.text))return
+      if(event.type==='chat'&&(blockedChat(event.text)||sharesContact(event.text)))return
       if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
       if(waiting&&event.id===waiting&&(event.type==='reject'||event.name===self)){
         // Only the matching relay echo confirms a draft. A retry reuses its

@@ -2,6 +2,8 @@ import type {Role} from './roleBadge.ts'
 import {markRole} from './cityHud.ts'
 import {staleCar} from './driveGhost.ts'
 import {festSeat} from './newYear/gifts.ts'
+import {readGesture} from './gesture.ts'
+import {gesturePose} from './gesturePose.ts'
 import {sparkler,festiveHat} from './newYear/sparkler.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
@@ -29,8 +31,9 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mixer=new T.AnimationMixer(mesh)
   const actions=(['Idle','Walk','Run'] as const).map(name=>({name,
     action:mixer.clipAction(T.AnimationClip.findByName(clips,name)!).setEffectiveWeight(Number(name==='Idle')).play()}))
-  const chair=seatPose(mesh),water=swimPose(mesh)
-  return {mesh,chair,water,stroke:new Stroke(),update(dt:number,speed:number){
+  const chair=seatPose(mesh),water=swimPose(mesh),gesture=gesturePose(mesh)
+  return {mesh,chair,water,gesture,stroke:new Stroke(),update(dt:number,speed:number){
+    gesture.restore()
     water.restore()
     chair.restore()
     blendGait(actions,gaitFor(speed),dt,name=>Math.min(speed/gaitSpeed[name],1.55))
@@ -363,13 +366,18 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
             water.apply(stroke,x,top,z,y,Math.PI-a.yaw)
             swimmers.push({x,surface:top,z,yaw:a.yaw,stroke})
           }
+          const {move}=readGesture(p),{gesture}=a.person
+          // Someone who walks off no longer dances, even before the news arrives.
+          if(top===undefined&&(move||gesture.active)&&cam.position.distanceToSquared(a.position)<120**2)
+            gesture.apply(move==='dance'&&distance/Math.max(dt,.001)>1?undefined:move,dt)
         }
       }
       if(p.seat===festSeat&&a.person&&cam.position.distanceToSquared(a.position)<80**2){
-        if(p.sip&&p.sip<=3){
+        const {spark}=readGesture(p)
+        if(spark){
           if(!a.spark){a.spark=sparkler();group.add(a.spark.wand)}
           a.spark.raise(model)
-          a.spark.frame(p.sip,cam.position)
+          a.spark.frame(spark,cam.position)
         }
         if(p.cheer===1){
           if(!a.hat){a.hat=festiveHat();group.add(a.hat)}

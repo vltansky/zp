@@ -91,6 +91,8 @@ export class Player extends Handling {
   private sinking=0
   // In the water on foot. Cars still sink and return to the bank.
   swim?:Swim
+  // Seen from outside while it lasts, see gesture.ts.
+  dancing=false
   // Downward speed at the last touchdown on foot, read and cleared by the
   // camera for its landing dip.
   landed=0

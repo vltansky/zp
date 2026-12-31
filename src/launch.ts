@@ -6,7 +6,8 @@ import {leaveReplacedPage} from './replacedPage.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
-import {device,recovering} from './deviceProfile.ts'
+import {device,killed,recovering} from './deviceProfile.ts'
+import {watchPage} from './pageKill.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import satellite from '../assets/satellite.jpg'
@@ -230,6 +231,9 @@ async function open(){
   document.querySelector('body>#loading')?.insertAdjacentHTML('beforeend',poweredBy)
   const retry=stored(()=>sessionStorage,'zp-retry')
   telemetry?.boot(recovering,retry)
+  if(killed)telemetry?.killed(killed.stage,killed.seconds,killed.sure,recovering)
+  if(device.mobile&&!new URLSearchParams(location.search).has('qa'))
+    try{watchPage(document,window,localStorage,sessionStorage,()=>document.getElementById('loading')?'loading':'play')}catch{/* Storage can be blocked. */}
   if(retry)sessionStorage.removeItem('zp-retry')
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})

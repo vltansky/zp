@@ -2,18 +2,20 @@ import type * as T from 'three'
 import {clamp} from './geography.ts'
 import type {Player} from './motion.ts'
 
-// Eases out of the walker's eyes to a camera behind the swimmer and back.
+// Eases out of the walker's eyes to a camera behind the swimmer or dancer and back.
 // It runs after followCamera and moves the lens it has just placed.
 const boom=3.3,rate=1/.7
 export function swimView(still=false){
-  let away=0
+  let away=0,dance=false
   return (camera:T.PerspectiveCamera,p:Player,dt:number,hidden:boolean)=>{
-    const out=!!p.swim?.floating||away>0&&!!p.vault&&!p.drive
+    if(p.dancing)dance=true
+    else if(p.swim||!away)dance=false
+    const out=!!p.swim?.floating||p.dancing||away>0&&!!p.vault&&!p.drive
     if(p.drive||p.trip||p.craft?.active){away=0;return hidden}
     away=still?Number(out):clamp(away+(out?dt:-dt*1.6)*rate,0,1)
     if(!away)return hidden
     const k=away*away*(3-2*away),pitch=p.pitch+(clamp(p.pitch*.8-.2,-1.15,.3)-p.pitch)*k
-    const surface=p.swim?.surface??p.world.height(p.x,p.z)
+    const surface=p.swim?.surface??(dance?p.y:p.world.height(p.x,p.z))
     const fx=Math.sin(p.yaw)*Math.cos(pitch),fz=-Math.cos(p.yaw)*Math.cos(pitch),up=Math.sin(pitch)
     const {x,z}=camera.position,y=Math.max(camera.position.y,surface+.4)+.3*k
     // Stop short of a quay, a hull or a wall.

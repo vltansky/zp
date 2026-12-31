@@ -8,7 +8,7 @@ import type {Place,Point} from '../types.ts'
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
 export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
 
-export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'
+export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'search'
 
 // One frame of input for a game that takes the controls away from the
 // player. x is right, y is forward, both -1..1. `act` is true only on the
@@ -31,6 +31,8 @@ export interface Stage{
   calm:boolean
   jump:(place:Place)=>void
   toast:(text:string)=>void
+  // The city's own sound output, once the player has touched the page.
+  audio?:()=>AudioContext|undefined
   // The diary of places found by visiting and by camera, src/discover.
   finds:()=>void
   // The dashed line on the minimap and the arrow chip. Nothing clears it.

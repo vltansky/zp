@@ -116,3 +116,35 @@ export function blockedChat(text:string){
   }
   return bad
 }
+
+// Links and phone numbers bring strangers and scams to a chat that children read.
+// The game's own address and its Telegram channel may be shared.
+const own=/(^|[^\p{L}\p{N}.@/-])(?:https?:\/\/)?(?:(?:www\.)?vltansky\.com(?![\p{L}\p{N}.@:-])(?:\/[\w/?#=&%-]*)?|t\.me\/gta_zp(?!\w))/gu
+const domains='com|net|org|info|biz|ua|укр|ru|рф|su|pl|de|eu|uk|kz|gg|io|tv|cc|xyz|app|dev|site|online|shop|store|link|website|space'
+const link=new RegExp('://|(?:^|[^\\p{L}\\p{N}])www\\.|[\\p{L}\\p{N}]\\.(?:'+domains+')(?![\\p{L}\\p{N}])'+
+  // Endings that are also words count only with an address behind them: t.me/name.
+  '|(?:^|[^\\p{L}\\p{N}.])[a-z\\d][a-z\\d-]*(?:\\.[a-z\\d-]+)*\\.[a-z]{2,}/[^\\s/]','u')
+const ukrainian=/^(?:3?8)?0[3-9]\d{8}$/
+function phone(text:string){
+  for(const run of text.match(/\+?\d(?:[\s().–_-]{0,3}\d){8,}/g)??[]){
+    const groups=run.match(/\d+/g)!
+    const digits=groups.join('').length
+    if(run[0]==='+'&&digits>=10&&digits<=15)return true
+    // «2015 2016 2017» and «10 9 8 7» are not numbers to call: a phone starts with its code.
+    for(let i=0;i<groups.length;i++){
+      if(!/^0[3-9]\d|^3?80|^0$/.test(groups[i]))continue
+      const spelled=groups[i]==='0'
+      let whole=''
+      for(let k=i;k<groups.length&&whole.length<12;k++){
+        if(spelled&&groups[k].length>1)break
+        whole+=groups[k]
+        if(ukrainian.test(whole))return true
+      }
+    }
+  }
+  return false
+}
+export function sharesContact(text:string){
+  const open=text.normalize('NFKC').replace(/\p{Cf}/gu,'').toLowerCase().replace(own,'$1 ')
+  return link.test(open)||phone(open)
+}

@@ -1,3 +1,4 @@
+import {killedOften,takeKill,type Kill} from './pageKill.ts'
 // Phones and tablets share one memory pool between the page and the GPU.
 // iOS Safari reloads a tab that outgrows it ("A problem repeatedly
 // occurred"), so touch devices get a smaller budget for decoded textures,
@@ -91,13 +92,23 @@ export function recentGraphicsLoss(storage:Pick<Storage,'getItem'>,now=Date.now(
   const age=now-Number(saved)
   return saved!==null&&age>=0&&age<600000
 }
+// Only phones leave a mark, so a computer finds nothing here. Checks with ?qa
+// neither leave one nor take it.
+function lastKill():Kill|undefined{
+  if(new URLSearchParams(location.search).has('qa'))return
+  try{return takeKill(localStorage,sessionStorage)}catch{/* Storage can be blocked. */}
+}
 function retryGraphics(){
+  if(killed?.sure)return true
+  try{if(!new URLSearchParams(location.search).has('qa')&&killedOften(localStorage))return true}catch{/* Storage can be blocked. */}
   try{if(takeGraphicsRetry(sessionStorage))return true}catch{/* The explicit link works without storage. */}
   try{if(recentGraphicsLoss(localStorage))return true}catch{/* Storage can be blocked. */}
   return new URLSearchParams(location.search).get('graphics')==='low'
 }
 
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
+// The phone closed the previous page while the player was looking at it.
+export const killed=browser?lastKill():undefined
 export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
   matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics(),
   browser?(navigator as Navigator&{deviceMemory?:number}).deviceMemory:undefined)

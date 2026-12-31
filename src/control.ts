@@ -1,3 +1,5 @@
+import {Gesture,type Move} from './gesture.ts'
+import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
 import {savedHome} from './homeSave.ts'
@@ -378,7 +380,7 @@ export class Controls{
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
-    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button>':''}</div>
+    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button><button id="waveMenu">'+tr('Помахати')+'</button><button id="danceMenu">'+tr('Станцювати гопак')+'</button>':''}</div>
     <h4>${tr('Авто')}</h4>
     <label>${tr('Модель')}<select id="model"></select></label>
     <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
@@ -1542,10 +1544,16 @@ export class Controls{
       this.last=0
     }
     // A phone lights up from the menu. The round button comes with the cigarette.
-    if(this.touch)el('lightUp').onclick=()=>{resume(false);el('cigarette').click()}
+    if(this.touch){
+      el('lightUp').onclick=()=>{resume(false);el('cigarette').click()}
+      el('waveMenu').onclick=()=>{resume(false);this.greet('wave')}
+      el('danceMenu').onclick=()=>{resume(false);this.greet('dance')}
+    }
     el('stub').onclick=()=>{if(!this.paused&&this.smoke?.toss())this.last=0}
     el('alternate').onclick=()=>{
-      if(!this.paused&&!this.photo.active&&this.near==='sit')this.deed?.alternate?.use()
+      if(this.paused||this.photo.active)return
+      if(this.near==='sit'&&this.deed?.alternate)this.deed.alternate.use()
+      else if(this.meeting)this.greet('wave')
     }
     const changeMode=(fromGarage=false)=>{
       const wasDriving=player.drive&&!player.ride&&!player.trip
@@ -1742,6 +1750,15 @@ export class Controls{
         if(e.code==='Space'&&player.cafe){el('sip').click();return}
         if(e.code==='KeyG'&&(player.drive||player.trip?.tram?.driver))el('horn').click()
         if(e.code==='KeyG'&&this.vessels?.call())return
+        // A tap waves, a longer press dances. Another press ends the dance.
+        if(e.code==='KeyG'){
+          if(this.gesture.move==='dance')this.gesture.stop()
+          else{
+            clearTimeout(this.greeting)
+            this.greeting=window.setTimeout(()=>{this.greeting=0;this.greet('dance')},450)
+          }
+          return
+        }
         if(e.code==='KeyL'){wing();return}
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
@@ -1754,6 +1771,7 @@ export class Controls{
       if(e.code==='KeyE')finishThrow(e.code)
       if(e.code==='Tab')roomList.hidden=true
       if(e.code==='KeyO')clearTimeout(this.tossing)
+      if(e.code==='KeyG'&&this.greeting){clearTimeout(this.greeting);this.greeting=0;this.greet('wave')}
       if(!this.touch&&this.player.drive)this.timing.change(this.keys,e,false)
       this.lift(e.code)
     })
@@ -1919,6 +1937,24 @@ export class Controls{
   private clubAction?:string
   private shownWaiting=false
   private tossing=0
+  readonly gesture=new Gesture()
+  private greeting=0
+  private looked=0
+  private waved=-Infinity
+  private meeting=false
+  private greet(move:Move){
+    const now=performance.now()
+    if(this.paused||this.photo.active||this.operator)return
+    if(move==='dance'&&this.smoke?.lit)return this.toast(tr('Із цигаркою не потанцюєш'))
+    if(!this.gesture.start(move,this.player,now)){
+      if(move==='dance')this.toast(tr('Зупиніться на рівному, щоб станцювати'))
+      return
+    }
+    telemetry?.used('gesture',move)
+    this.meeting=false;this.waved=now;this.last=0
+    // Through their own eyes the player does not see the raised arm.
+    if(move==='wave')this.toast(tr('Ви махаєте рукою'),1800)
+  }
   // What the action key does now. The prompt on the screen names the same.
   private near?:'ride'|'sit'|'car'
   private wheel=false
@@ -1997,6 +2033,7 @@ export class Controls{
     this.pastimes?.cancel()
     el('roomList').hidden=true
     clearTimeout(this.tossing)
+    clearTimeout(this.greeting);this.greeting=0
     for(const [id,key] of this.held)if(typeof id==='number')el(key).classList.remove('pressed')
     this.timing.clear()
     this.held.clear();this.keys.clear();this.dragging=false;this.look=undefined
@@ -2229,7 +2266,14 @@ export class Controls{
     // One key cannot offer two things. Fingers can press either button.
     if(!this.touch){ride.hidden=this.near!=='ride'&&this.near!=='car';el('sit').hidden=this.near!=='sit';el('mode').hidden=!!p.room&&this.near==='ride'}
     const alternate=this.near==='sit'?deed?.alternate:undefined
-    el('alternate').hidden=!alternate
+    // A phone has no G, so it offers a wave beside another player on foot.
+    if(this.touch&&now-this.looked>700){
+      this.looked=now
+      this.meeting=now-this.waved>20000&&!this.gesture.move&&!this.paused&&!this.photo.active&&!this.operator&&afoot(p)&&
+        !!this.others?.().some(o=>!o.drive&&Math.hypot(o.x-p.x,o.z-p.z)<12&&Math.abs(o.y-p.y)<3)
+    }
+    el('alternate').hidden=!alternate&&!this.meeting
+    if(!alternate&&this.meeting)this.shown.html('alternate',tr('Помахати'))
     if(alternate)this.shown.html('alternate',alternate.label+(this.padUsed?' <kbd>X / □</kbd>':' <kbd>Y</kbd>'))
     // The round button already sits the player in their own car.
     if(this.touch&&this.near==='car'&&!free&&!lift&&!rail)ride.hidden=true

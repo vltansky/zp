@@ -84,6 +84,7 @@ export default {
   'Цей гелікоптер щойно взяв':'This helicopter was just taken by',
   'Зачекайте й повторіть':'Wait a little and try again',
   'Повідомлення заблоковано. Змініть текст і спробуйте ще раз.':'Message blocked. Edit it and try again.',
+  'Посилання й номери телефонів у чаті не надсилаються':'Links and phone numbers can’t be sent in the chat',
   'пропонує маршрут · відкрийте мапу':'suggests a route · open the map',
   'Збережено режим соло. «У місто» повертає до спільного міста.':'Solo mode kept. “Join the city” takes you back to the shared city.',
 } as Readonly<Record<string,string>>
