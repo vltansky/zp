@@ -274,7 +274,9 @@ await withBrowser(async browser=>{
     await page.reload();await page.waitForFunction(()=>window.sim?.stats.frames>2,undefined,{timeout:240000})
     await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
     assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
-    assert.equal(await page.locator('#gameDesk li button:not([aria-disabled])').count(),10)
+    // The saved campaign opens all eight steps and the first task of each side job.
+    const available=await page.locator('#gameDesk li button:not([aria-disabled])').evaluateAll(rows=>rows.map(row=>row.dataset.id))
+    assert.deepEqual(available.sort(),[...steps,'chase-1','shift-1','phone-1'].sort())
     const lap=page.locator('#gameDesk').getByRole('button',{name:/^Коло на час/})
     assert.ok(await lap.evaluate(e=>e.matches(':focus')),'time trial has focus after reload')
     assert.equal(await page.locator('#gameDesk .next').getAttribute('data-id'),'round-3')
