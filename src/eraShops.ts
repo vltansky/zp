@@ -166,6 +166,9 @@ const datedPins=new Map<number,ShopPin>([
 const photographed:PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Радистів, 54. The April 2016 opening notice and store locator
+  // identify the premises. Width and paint estimated, docs/places/radystiv-54.md.
+  {building:378838349,from:4,to:3,at:9.6,name:'DETALI.ZP.UA',retail:'car_parts',fascia:{width:10,tone:0x254875}},
   // Чарівна, 119-А. Use the outline's name so the surveyed bay replaces
   // the automatic courtyard door instead of adding a second supermarket.
   {building:295806833,from:7,to:6,at:8.1,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:9.2,tone:0x204981}},

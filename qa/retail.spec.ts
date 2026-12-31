@@ -18,6 +18,19 @@ test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>
   assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
 })
 
+test('Radystiv 54 has a single auto parts storefront on the recessed street wall',()=>{
+  const block=world.city.buildings.find(b=>b.id===378838349)!
+  const shop=visibleFronts(block)?.get(block.p[4])?.find(f=>f.name==='DETALI.ZP.UA')
+  assert.ok(shop)
+  assert.equal(shops.filter(f=>f.name===shop.name).length,1)
+  assert.equal(interiors[retailStyle(shop.source,31).index],'auto')
+  const [x,z]=block.p[4],[u,v]=block.p[3],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shop)
+  for(let d=.6;d<8;d+=.25){
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  }
+})
+
 test('Charivna 119-A has one ATB entrance on the projecting street bay',()=>{
   const hall=world.city.buildings.find(b=>b.id===295806833)!
   const fronts=visibleFronts(hall)!
@@ -88,7 +101,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Ivanova 1A regains the supermarket that moved to a separate pin (#386).
   // Ten shops on the corner of Sobornyi and Metalurhiv, panorama of 2016 (#395).
   // Золота Осінь on Чарівна, 44 (#625).
-  assert.equal(shops.length,1234)
+  // DETALI.ZP.UA opened its warehouse shop on Radystiv in April 2016 (#693).
+  assert.equal(shops.length,1235)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
