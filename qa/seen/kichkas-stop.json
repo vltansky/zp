@@ -1,0 +1,14 @@
+{
+ "batch": "kichkas-stop",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182479/313333",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":878954818,"fact":"levels","value":null,"note":"Рядом с аллеей кроны и тени скрывают часть контура. Этажность с воздуха не установить."},
+  {"way":878954819,"fact":"levels","value":null,"note":"Рядом с аллеей кроны и тени скрывают часть контура. Этажность с воздуха не установить."},
+  {"way":878954820,"fact":"levels","value":null,"note":"Рядом с аллеей кроны и тени скрывают часть контура. Этажность с воздуха не установить."},
+  {"way":1430908333,"fact":"levels","value":null,"note":"Рядом с аллеей кроны и тени скрывают часть контура. Этажность с воздуха не установить."}
+ ]
+}
