@@ -68,6 +68,7 @@ export function reports(){
       for(const [key,until] of bans)if(until<=now)bans.delete(key)
       return bans.has(source)
     },
+    ban(source,now){bans.set(source,now+banTime)},
     // Tells whether this report was the deciding one.
     add(target,reporter,now){
       for(const [key,list] of against)if(list.every(r=>r.at<=now-reportWindow))against.delete(key)

@@ -46,7 +46,21 @@ export default {
   // mapPeople.ts
   'Показати на мапі':'Show on the map',
   // multiplayer.ts
-  'Інші гравці поскаржилися на вас. Спробуйте за пів години.':'Other players reported you. Try again in half an hour.',
+  'Вас прибрали з міста через скарги або рішення адміна. Спробуйте за пів години.':'You were removed from the city after reports or by an admin. Try again in half an hour.',
+  'Адмін вимкнув вам чат на 30 хвилин.':'An admin turned off your chat for 30 minutes.',
+  'Адмін вимкнув вам чат. Спробуйте пізніше.':'An admin turned off your chat. Try again later.',
+  'Не вдалося. Гравець міг вийти, бути адміном або сидіти у вашій мережі.':'That did not work. The player may have left, be an admin or share your network.',
+  'чат вимкнено на 30 хвилин':'chat off for 30 minutes',
+  'прибрано з міста на 30 хвилин':'removed from the city for 30 minutes',
+  // moderation.ts
+  'Гравці в місті':'Players in the city',
+  'Обидві дії діють 30 хвилин. Найближчі гравці вгорі.':'Both actions last 30 minutes. The nearest players come first.',
+  'Знайти гравця':'Find a player',
+  'Гравці':'Players',
+  'Точно?':'Sure?',
+  'Вимкнути чат':'Turn off chat',
+  'Прибрати з міста':'Remove from city',
+  'Крім вас, у місті нікого немає.':'Nobody else is in the city.',
   'Немає інших вкладок':'No other tabs',
   'Ви граєте соло. «У місто» повертає до спільного міста.':'You are playing solo. “Join the city” takes you back to the shared city.',
   'Точку надіслано · друзі можуть прийняти її на мапі':'Point sent · friends can accept it on the map',

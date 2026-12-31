@@ -5,7 +5,7 @@ import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
-import {focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
+import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
@@ -83,6 +83,8 @@ export class City {
   roomId=crypto.randomUUID()
   serial=0
   reports=reports()
+  // Sources an admin silenced. Applied when they return, not to others already here.
+  mutes=new Map()
   pickSpawn=spawnPicker()
   // Resume key to guest name. The key is known only to its own browser tab.
   names=new Map()
@@ -126,9 +128,11 @@ export class City {
       const other=city==='2'||city==='2-return'
       const {name,key}=this.identify(held,socket,now,other?second:'')
       const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
+      peer.quiet=this.mutes.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...this.proven&&{badges:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...this.proven&&{badges:true,moderation:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -247,7 +251,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      if(!this.chat||event.nick&&blockedChat(event.nick))delete event.nick
+      if(!this.chat||p.quiet>now||event.nick&&blockedChat(event.nick))delete event.nick
       // Bound the claimed normal impulse by recent displacement. Never use
       // the jump to a map destination as evidence of driving speed.
       if(p.pose&&!event.jump&&now-p.sample<1500){
@@ -309,6 +313,8 @@ export class City {
       this.damageEvent(event)
     }else if(event.type==='badge'){
       void this.crown(p,event.badge)
+    }else if(event.type==='moderate'){
+      this.moderate(socket,p,event,now,allow)
     }else if(event.type==='report'){
       const [target,q]=[...this.peers].find(([,q])=>q.name===event.name)??[]
       // One vote per target and source. A fresh connection has not seen enough to judge.
@@ -320,6 +326,8 @@ export class City {
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
       // Only the sender needs a repeated confirmation. Keep one receipt per live socket.
       this.send(socket,JSON.stringify({...event,name:p.name}))
+    }else if(p.quiet>now){
+      this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'muted'}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(blockedChat(event.text)){
@@ -332,12 +340,34 @@ export class City {
   }
   // Everyone learns who holds a role only after the site's signature checks out.
   async crown(p,badge){
-    if(!this.proven||p.role||p.badges>=3)return
+    // Counts failures in a row. A long session renews its pass many times.
+    if(!this.proven||p.badges>=3)return
     p.badges=(p.badges??0)+1
     const role=await this.proven(badge)
-    if(!role||p.role||![...this.peers.values()].includes(p))return
+    if(!role||![...this.peers.values()].includes(p))return
+    p.badges=0
+    p.proven=Number(badge.split('.')[1])
+    if(p.role===role)return
     p.role=role
     this.broadcast({type:'role',name:p.name,role})
+  }
+  // An admin acts alone, unlike three reports, so the pass must still be fresh.
+  // Admins cannot act on each other or on someone who shares their own network:
+  // the ban goes by address and would lock the admin out too.
+  moderate(socket,p,{name,act},now,allow){
+    const [target,q]=[...this.peers].find(([,q])=>q.name===name)??[]
+    const ok=p.role==='admin'&&p.proven>now&&!!q&&q!==p&&q.role!=='admin'&&q.source!==p.source&&allow(p.acts??=[],20,60000)
+    this.send(socket,JSON.stringify({type:'moderated',name,act,ok}))
+    if(!ok)return
+    if(act==='mute'){
+      q.quiet=now+banTime
+      this.mutes.set(q.source,q.quiet)
+      if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
+      this.send(target,JSON.stringify({type:'muted'}))
+    }else{
+      this.reports.ban(q.source,now)
+      this.drop(target,'banned',4005)
+    }
   }
   traffic(socket,p,event,allow){
     // Only the host's followers use these. Drop excess rather than the socket.

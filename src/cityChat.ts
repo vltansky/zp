@@ -4,7 +4,7 @@ import type {Role} from './roleBadge.ts'
 import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{}){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -12,7 +12,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="chatToggle" class="touch" aria-label="${tr('Чат і гравці')}" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
     <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
-    <button id="connection"></button></div>
+    <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
@@ -24,7 +24,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const dock=document.createElement('div')
   dock.id='phoneChat'
   dock.hidden=true
-  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button></div><div id="phoneFeed" aria-hidden="true"></div>`
+  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
   if(ui.touch)document.getElementById('ui')!.append(dock)
   const phoneBtn=dock.querySelector<HTMLButtonElement>('#phoneChatBtn')!,phoneOnline=dock.querySelector<HTMLButtonElement>('#phoneOnline')!
   const feed=dock.querySelector<HTMLElement>('#phoneFeed')!
@@ -106,6 +106,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   }
   button('connection').onclick=toggle
   button('speak').onclick=open
+  const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
+  for(const b of adminButtons)b.onclick=()=>{close(false);moderate()}
   button('cancelChat').onclick=()=>close()
   button('silence').onclick=()=>{
     silent=!silent
@@ -344,7 +346,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!document.hidden&&systemConnected)systemTick()
   })
 
-  return {lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
+  return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
       feed.replaceChildren()

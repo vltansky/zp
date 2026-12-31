@@ -68,10 +68,10 @@ class Socket{
   say(event:object){this.listeners.get('message')!({data:JSON.stringify(event)})}
   of(type:string){return this.got.filter(e=>e.type===type)}
 }
-function join(room:City){
+function join(room:City,ip='1.1.1.1'){
   const real=globalThis.Response,socket=new Socket()
   Object.assign(globalThis,{WebSocketPair:class{0=new Socket();1=socket},Response:class{}})
-  try{room.fetch({url:`https://relay/?v=${revision}`,headers:{get:()=>'1.1.1.1'}} as unknown as Request)}
+  try{room.fetch({url:`https://relay/?v=${revision}`,headers:{get:()=>ip}} as unknown as Request)}
   finally{globalThis.Response=real;Reflect.deleteProperty(globalThis,'WebSocketPair')}
   return socket
 }
@@ -102,4 +102,60 @@ test('the relay shows the badge for a pass signed by the site and ignores every 
   assert.equal(fetched.mock.callCount(),1)
   const old=join(new City(null,{CHAT:'on'}))
   assert.equal(old.of('welcome')[0].badges,undefined)
+})
+
+test('a proven admin mutes and removes players, and nobody else can',async t=>{
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  const {ask}=account(),{badge}=(await ask(boss,'/session')).body,key=(await ask(null,'/badge-key')).body
+  await ask(boss,'/roles',{email:'friend@example.com',role:'vip'})
+  const vip=(await ask(friend,'/session')).body.badge
+  t.mock.method(globalThis,'fetch',async()=>Response.json(key))
+  const room=new City(null,{CHAT:'on',BADGE_KEY:site})
+  const settle=()=>new Promise(r=>setTimeout(r,50))
+  t.after(()=>{for(const s of [...room.peers.keys()])room.drop(s,'left')})
+  const admin=join(room,'1.1.1.1'),loud=join(room,'2.2.2.2'),same=join(room,'2.2.2.2'),fan=join(room,'3.3.3.3'),home=join(room,'1.1.1.1')
+  const name=(s:Socket)=>s.of('welcome')[0].name
+  const act=(by:Socket,on:Socket,what:string)=>{
+    by.say({type:'moderate',name:name(on),act:what})
+    return by.of('moderated').at(-1) as unknown as {ok:boolean}
+  }
+  fan.say({type:'badge',badge:vip})
+  await settle()
+  for(const by of [loud,fan])for(const what of ['mute','remove'])assert.equal(act(by,admin,what).ok,false)
+  assert.equal(act(admin,loud,'remove').ok,false,'before the pass is proven')
+  admin.say({type:'badge',badge})
+  await settle()
+  assert.equal(act(admin,home,'remove').ok,false,'the ban would hit the admin too')
+  assert.equal(act(admin,admin,'mute').ok,false)
+  loud.say({type:'pose',seq:1,x:0,y:1,z:0,yaw:0,model:0,jump:false,nick:'Крикун'})
+  assert.equal(act(admin,loud,'mute').ok,true)
+  assert.equal(loud.of('muted').length,1)
+  loud.say({type:'chat',id:1,text:'Чуєте?'})
+  assert.equal((loud.of('reject').at(-1) as unknown as {reason:string}).reason,'muted')
+  assert.equal(admin.of('chat').length,0)
+  assert.ok(!JSON.stringify([...room.peers.values()].map(p=>p.pose)).includes('Крикун'),'the nickname goes too')
+  same.say({type:'chat',id:1,text:'Привіт'})
+  assert.equal(admin.of('chat').length,1,'a neighbour on the same address keeps the chat')
+  const back=join(room,'2.2.2.2')
+  back.say({type:'chat',id:1,text:'Я знову тут'})
+  assert.equal(admin.of('chat').length,1,'coming back does not lift it')
+  assert.equal(act(admin,fan,'remove').ok,true)
+  assert.equal(fan.closed,true)
+  const late=join(room,'3.3.3.3')
+  assert.equal(late.closed,true)
+  assert.equal(late.of('welcome').length,0)
+  now+=30*60000+1
+  assert.equal(join(room,'3.3.3.3').of('welcome').length,1)
+  loud.say({type:'chat',id:2,text:'Вибачте'})
+  assert.equal(admin.of('chat').length,2)
+  // Off the list, no new pass: the power ends within the hour.
+  now+=31*60000
+  assert.equal(act(admin,loud,'mute').ok,false)
+  // Speak before the first await: the idle timer sees the jump in time as well.
+  loud.say({type:'chat',id:3,text:'Я тут'})
+  const fresh=(await ask(boss,'/session')).body.badge
+  admin.say({type:'badge',badge:fresh})
+  await settle()
+  assert.equal(act(admin,loud,'mute').ok,true,'a renewed pass works in the same session')
 })
