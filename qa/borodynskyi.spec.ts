@@ -1,3 +1,4 @@
+import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -38,4 +39,40 @@ test('a driveable street serves the market north of the former edge at z -4820',
   assert.ok(c[1]< -4820)
   const gap=Math.min(...city.roads.filter(isDrive).flatMap(r=>r.p.slice(1).map((b,i)=>distance(c,nearest(...c,r.p[i],b)))))
   assert.ok(gap<90,String(gap))
+})
+
+test('the seven mapped play sites have equipment and the church gate stays open',()=>{
+  const scene=packedWorld.world
+  const plots=new Map(scene.city.details!.map(d=>[d.id,d]))
+  for(const ref of ['w1191313460','w154141725','w339755055','n1082302459','n8277571567','n8278605134','n8283470616']){
+    const id='osm/'+ref
+    const gear=plots.get(id)?.play
+    assert.ok(gear?.length,id)
+    for(const {x,z} of gear)assert.ok(!world.wall(x,z,.2)&&!world.wet(x,z),id)
+  }
+  const gate:Point=[-2889.04,-5133.1]
+  assert.ok(!scene.wall(...gate,.65))
+  for(const id of ['osm/w475887516#0','osm/w475887517#0']){
+    const p=plots.get(id)!.p
+    assert.ok(p.some(q=>distance(q,gate)<4))
+    for(const [i,q] of p.slice(1).entries())assert.ok(distance(gate,nearest(...gate,p[i],q))>1.25)
+  }
+})
+
+test('the market turnaround and the walk from the stop to the church stay clear',()=>{
+  const scene=packedWorld.world
+  for(const id of [186865342,725972186,154157923,475887511,475887514]){
+    const road=city.roads.find(r=>r.id===id)!
+    const walk=road.type==='footway'
+    for(const [i,[x,z]] of road.p.slice(1).entries()){
+      const [u,v]=road.p[i],dx=x-u,dz=z-v,l=Math.hypot(dx,dz),n=Math.ceil(l/(walk?.25:1))
+      for(let j=0;j<=n;j++){
+        const a=u+dx*j/n,b=v+dz*j/n
+        // The market stop post occupies the centre line. Keep the entire
+        // pedestrian disc inside the surveyed sidewalk when passing it.
+        const shift=walk?road.w/2-.4:0
+        assert.ok([0,shift,-shift].some(d=>!scene.wall(a-d*dz/l,b+d*dx/l,walk?.4:.95)),[id,a,b].join())
+      }
+    }
+  }
 })

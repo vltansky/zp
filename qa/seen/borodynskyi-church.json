@@ -1,0 +1,13 @@
+{
+ "batch": "borodynskyi-church",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "zhuk1, https://oldgallery.zabor.zp.ua/details.php?image_id=8422",
+ "rights": "reference only, not distributed",
+ "captured": "2012",
+ "note": "2012 — верхняя граница по публикации 29 июня, зимний кадр со входа, точный год неизвестен. docs/places/borodynskyi.md",
+ "items": [
+  {"way":475887523,"fact":"wall","value":"render"},
+  {"way":475887523,"fact":"levels","value":null,"note":"Барабан над залом, внутренние перекрытия не видны."}
+ ]
+}
