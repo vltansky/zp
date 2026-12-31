@@ -3,9 +3,22 @@ import type {Building,City,Point} from '../../types.ts'
 export const hall=154157904
 export const counters=[-1541579041,-1541579042] as const
 
+// On Ladozka 18 the 2016 shop is a separate node (3677328338).
+// Give its single-storey footprint the retail use before massing runs.
+export function withBorodynskyiRetail(city:City):City{
+  const i=city.buildings.findIndex(b=>b.id===310983653)
+  const shop=city.buildings[i]
+  if(shop?.type==='yes'&&shop.levels===1){
+    const buildings=city.buildings.slice()
+    buildings[i]={...shop,type:'retail'}
+    city={...city,buildings}
+  }
+  return withBorodynskyiMarket(city)
+}
+
 // The two 2016 sight lines intersect about 31 m along the facade for
 // the sign and 14 m along, 8 m out for the pale kiosks. See borodynskyi.md.
-export function withBorodynskyiMarket(city:City):City{
+function withBorodynskyiMarket(city:City):City{
   const market=city.buildings.find(b=>b.id===hall)
   if(!market||market.p.length!==8||city.areas.some(a=>a.id===-hall))return city
   const [x,z]=market.p[2],[a,b]=market.p[3],length=Math.hypot(a-x,b-z)

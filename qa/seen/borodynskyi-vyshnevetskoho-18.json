@@ -1,0 +1,14 @@
+{
+ "batch": "borodynskyi-vyshnevetskoho-18",
+ "date": "2026-12-31",
+ "pick": "disagreement",
+ "source": "Акцент, 17.06.2022, перше фото https://akzent.zp.ua/v-zaporozhe-kraskoj-na-vsyu-stenu-pometili-pivnoj-larek-radi-kotorogo-srubili-derevya-fotofakt/",
+ "rights": "reference only, not distributed",
+ "captured": "2022",
+ "note": "Рік за публікацією про встановлення кіоску, точна дата зйомки невідома. Ладозька, 18, з вулиці вздовж вітрин. docs/places/borodynskyi.md",
+ "items": [
+  {"way":310983653,"fact":"levels","value":1,"note":"Від цоколя до парапету один ряд вітрин, за дахом видно багатоповерхівку."},
+  {"way":310983653,"fact":"wall","value":null,"note":"Вітрини й пізніше облицювання закривають поверхню стіни 2016 року."},
+  {"way":310983653,"fact":"entrances","value":null,"note":"Видно частину торговельного фасаду, зворотного боку немає."}
+ ]
+}

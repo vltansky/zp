@@ -3,7 +3,8 @@ import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {distance, isDrive, nearest} from '../src/geography.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {distance, inside, isDrive, nearest} from '../src/geography.ts'
 import type {Point} from '../src/types.ts'
 
 const {city,world}=surveyWorld
@@ -18,6 +19,22 @@ test('the playable map reaches the Borodinskyi market and the whole of Shchaslyv
   assert.equal(buildings.get(725956111)?.levels,16)
   assert.equal(buildings.get(154159415)?.amenity,'school')
   for(const id of [117347689,117362576,117335821,337659353])assert.ok(buildings.has(id),String(id))
+})
+
+test('the shop at Ladozka 18 keeps one storey, its mapped walls and a clear approach',()=>{
+  const raw=city.buildings.find(b=>b.id===310983653)!
+  const tenant=city.items.find(i=>i.node===3677328338)!
+  assert.ok(inside(...tenant.p,raw.p))
+  for(const scene of [world,packedWorld.world]){
+    const shop=scene.city.buildings.find(b=>b.id===raw.id)!
+    assert.deepEqual(shop.p,raw.p)
+    const style=buildingStyle(shop)
+    assert.equal(style.levels,1)
+    assert.ok(style.flat&&style.rise>4&&style.rise<6)
+    assert.ok(scene.wall(-2847,-4024,.35))
+    assert.ok(!scene.wall(-2868,-3994,.35))
+    assert.ok(!scene.wall(-2871.22,-3989.71,1))
+  }
 })
 
 test('Shchaslyva is driveable across the former west edge at x -4114',()=>{
