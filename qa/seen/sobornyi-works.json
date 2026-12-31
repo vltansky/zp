@@ -1,0 +1,14 @@
+{
+ "batch": "sobornyi-works",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "nikooolay, https://life.zp.ua/rekonstrukciya-tramvajnyx-putej-na-prospekte-lenina/",
+ "rights": "reference only, not stored in repo",
+ "captured": "2008",
+ "note": "docs/places/sobornyi-works.md",
+ "items": [
+  {"way":354831716,"fact":"levels","value":null,"note":"Четыре ряда на высокой части. У низкой части высокие окна с верхним светом. Одно число на весь контур не установить."},
+  {"way":354831716,"fact":"wall","value":"render","note":"Серая облицовка на фасаде у трамвая."},
+  {"way":354831716,"fact":"entrances","value":null,"note":"С проспекта не видны все стороны."}
+ ]
+}

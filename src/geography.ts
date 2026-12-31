@@ -28,6 +28,7 @@ import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
+import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
@@ -361,6 +362,7 @@ export class World {
     city=withUkrndiogaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
+    city=withSobornyiWorks(city)
     city=withNorthernTram(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
