@@ -103,6 +103,7 @@ export default {
   'Прямий ефір недоступний · грає':'Live radio is unavailable · now playing',
   'Радіо вимкнено':'Radio off',
   // startup.ts
+  'Підготовка графіки триває довше, ніж зазвичай. Залиште сторінку відкритою або спробуйте ще раз.':'Preparing the graphics is taking longer than usual. Keep this page open or try again.',
   'Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.':'Loading is taking longer than usual. Check your connection or try again.',
   'Завантаження міста':'Loading the city',
   'Завантажуємо мапу Запоріжжя':'Loading the map of Zaporizhzhia',

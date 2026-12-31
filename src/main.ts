@@ -59,6 +59,7 @@ import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {leftOut,programReady} from './programReady.ts'
+import {shaderWait} from './shaderWait.ts'
 import {splitFacades} from './facadeRanges.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
@@ -886,6 +887,8 @@ async function start(){
   // for the rest to build side by side and draw the same frame again.
   const bootStart=performance.now()
   const buildingEnds=bootStart+60_000
+  const linkWait=shaderWait()
+  telemetry?.holding(linkWait.fields)
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
@@ -1252,13 +1255,20 @@ async function start(){
       // Stop polling on context loss or past buildingEnds so a stalled
       // KHR_parallel_shader_compile driver cannot freeze #loading forever.
       const again=()=>{
-        if(lost())return
-        if(shaders.linking&&performance.now()<buildingEnds)setTimeout(again,8)
-        else requestAnimationFrame(firstFrame)
+        if(lost()){linkWait.end(shaders.waiting);return}
+        const blocker=shaders.blocker
+        if(blocker&&performance.now()<buildingEnds){
+          linkWait.blocked(blocker,shaders.waiting)
+          setTimeout(again,8)
+        }else{
+          linkWait.redraw(shaders.waiting)
+          requestAnimationFrame(firstFrame)
+        }
       }
       again()
       return
     }
+    linkWait.end(shaders.waiting)
     overlook?.drawn()
     // The WebGL back buffer is only readable before returning to the browser.
     replay?.capture?.(canvas)

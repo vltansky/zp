@@ -147,6 +147,19 @@ test('the opening waits until every requested shader is linked',()=>{
   assert.deepEqual(drawn,[a,b])
 })
 
+test('a wait names whether the picture or a background shader holds it',()=>{
+  const {renderer,gate,draw}=setup(),road=program(),car=program()
+  gate.active=true
+  renderer.info.programs.push(car)
+  draw(road)
+  assert.equal(gate.blocker,'needed')
+  road.ready=true
+  assert.equal(gate.blocker,'other','cars still compile beside a finished street')
+  assert.equal(gate.linking,true,'the opening waits for them as well')
+  car.ready=true
+  assert.equal(gate.blocker,undefined)
+})
+
 test('a pass inside a held draw is finished',()=>{
   const {renderer,gate,draw,drawn}=setup(),mesh=program(true),inner=program(),other={}
   draw(mesh)

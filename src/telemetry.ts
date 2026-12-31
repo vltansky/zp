@@ -180,7 +180,9 @@ export function loadingMeter(send:Send){
   let graphics='normal',retry=0
   const spent=new Map<string,number>()
   let step='',mark=0,away=false,hidden=0
-  const status=()=>({stage,percent,starter,graphics,retry})
+  let held:()=>Record<string,number>=()=>({})
+  // Once the game runs, its faults have nothing to do with the loading wait.
+  const status=()=>({stage,percent,starter,graphics,retry,...stage!=='ready'&&held()})
   // Charge the time since the last mark to the step on screen, or to the
   // background: a hidden page draws no frames, so its wait is not slowness.
   function charge(now:number){
@@ -205,6 +207,8 @@ export function loadingMeter(send:Send){
       stage=next;percent=n;began=since
     },
     status,steps,
+    holding(fields:typeof held){held=fields},
+    held:()=>held(),
     back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
@@ -517,12 +521,12 @@ function connect(){
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,used:choiceMeter(send),mission:missionMeter(send),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:choiceMeter(send),mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)
       loading.ready();controls.reveal()
-      send('zp_ready',{...loading.status(),...times,load_ms:Math.round(now-began)})
+      send('zp_ready',{...loading.status(),...loading.held(),...times,load_ms:Math.round(now-began)})
     }}
 }
 

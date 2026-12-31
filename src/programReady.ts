@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {lightUniforms,type Uniforms} from './lightUniforms.ts'
+import type {Blocker} from './shaderWait.ts'
 
 type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]&{isReady():boolean;getUniforms():Uniforms}
 type Draw=T.WebGLRenderer['renderBufferDirect']
@@ -23,6 +24,8 @@ const linkGraceMs=24,linkGraceTicks=2,maxPollsPerFrame=2
 
 export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now(),askEveryMs=0){
   const waiting=new Map<Program,Pending>(),linking=Symbol('linking')
+  // Programs a draw had to skip. The rest were queued beside the picture.
+  const needed=new Set<Program>()
   const lights=lightUniforms(()=>renderer.info.render.frame)
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
   const adopt=(program:Program)=>{
@@ -46,9 +49,10 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Three asks for uniforms after it has started the link and before it
     // touches GL state, so leaving here keeps the renderer consistent.
     program.getUniforms=function(){
-      if(holding&&waiting.has(program))throw linking
+      if(holding&&waiting.has(program)){needed.add(program);throw linking}
       program.getUniforms=lookup
       waiting.delete(program)
+      needed.delete(program)
       const uniforms=lookup.call(program)
       lights(uniforms)
       return uniforms
@@ -60,6 +64,7 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     if(!programs||programs===hooked)return
     hooked=programs
     waiting.clear()
+    needed.clear()
     programs.forEach(adopt)
     programs.push=(...added)=>{
       added.forEach(adopt)
@@ -93,9 +98,12 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     get skipped(){return skipped},
     get waiting(){return waiting.size},
     // True while the driver still builds a shader that a draw asked for.
-    get linking(){
-      for(const program of waiting.keys())if(!program.isReady())return true
-      return false
+    get linking(){return this.blocker!==undefined},
+    // Needed shaders are asked first, so 'other' means the picture has all of its own.
+    get blocker():Blocker|undefined{
+      for(const program of needed)if(!program.isReady())return 'needed'
+      for(const program of waiting.keys())if(!program.isReady())return 'other'
+      return undefined
     },
     // True while a linked shader still waits for its turn in frame().
     get finished(){

@@ -19,6 +19,7 @@ export const startup:{
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,stage:typeof startup.stage
+let returning:AbortController|undefined
 let hintTimer:number|undefined,slowTimer:number|undefined,stalledTimer:number|undefined
 
 function loadingMeter(){
@@ -54,12 +55,22 @@ function retryButton(){
 
 function showStalledLoading(){
   const meter=loadingMeter()
-  if(!meter)return
+  // A lost picture has its own note and button over the loading screen.
+  if(!meter||document.getElementById('lost'))return
+  // A hidden page draws nothing. Count the minute again once the player is back.
+  if(document.hidden){
+    returning=new AbortController()
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchWait()},{signal:returning.signal})
+    return
+  }
   telemetry?.fault('stalled',previous)
   const warning=document.createElement('div')
   warning.id='loadingWarning'
   document.getElementById('loadingHint')?.remove()
-  warning.append(tr('Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.'),retryButton())
+  // Everything is downloaded by the first frames, so do not blame the network.
+  warning.append(stage!=='street'&&previous>=drawing?
+    tr('Підготовка графіки триває довше, ніж зазвичай. Залиште сторінку відкритою або спробуйте ще раз.'):
+    tr('Завантаження триває довше, ніж зазвичай. Перевірте з’єднання або спробуйте ще раз.'),retryButton())
   meter.append(warning)
 }
 
@@ -67,12 +78,13 @@ function showCityProgress(meter:HTMLElement){
   if(stage==='city')meter.textContent=tr('Завантаження міста ')+previous+'%'
 }
 
+const drawing=92
 const citySteps=[
   [0,tr('Завантажуємо мапу Запоріжжя')],
   [30,tr('Готуємо моделі й текстури')],
   [70,tr('Будуємо вулиці й будинки')],
   [85,tr('Налаштовуємо освітлення')],
-  [92,tr('Малюємо перші кадри')]
+  [drawing,tr('Малюємо перші кадри')]
 ] as const
 const streetSteps=[
   [0,tr('Завантажуємо мапу району')],
@@ -93,6 +105,7 @@ function clearWait(){
   clearTimeout(hintTimer)
   clearTimeout(slowTimer)
   clearTimeout(stalledTimer)
+  returning?.abort()
   document.getElementById('loadingHint')?.remove()
   document.getElementById('loadingWarning')?.remove()
 }
