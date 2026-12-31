@@ -1,0 +1,14 @@
+{
+ "batch": "ukrndiogaz",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimapia, zugunder, https://photos.wikimapia.org/p/00/07/57/77/39_full.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2019-10",
+ "note": "docs/places/ukrndiogaz.md",
+ "items": [
+  {"way":392422186,"fact":"levels","value":4,"note":"Четыре полосы остекления, выше видна тёмная полоса под выносом крыши."},
+  {"way":392422186,"fact":"wall","value":"render","note":"Голубая облицовка с вертикальными стыками."},
+  {"way":392422186,"fact":"entrances","value":null,"note":"Крыльцо слева от центра у шоссе, дворовая стена не видна."}
+ ]
+}
