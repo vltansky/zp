@@ -4,7 +4,7 @@ import {storefront} from '../facades.ts'
 import {displayGlass} from '../shopGlass.ts'
 import {depth,parasols,table} from './entrances/kichkasStop.ts'
 import type {BuildingHooks,Place} from './place.ts'
-import {grill,kiosks} from './scenery/kichkasStop.ts'
+import {grill,kiosks,southRow} from './scenery/kichkasStop.ts'
 
 const iron=0x433f3b,cream=0xefe0ba
 
@@ -27,7 +27,7 @@ function umbrella(f:Face,x:number,h:number){
 const kiosk:BuildingHooks={facade({building,b,ring,bottom,top,lod,elevation}){
   if(ring.length!==4||building.levels!==1)return false
   const cafe=building.id===grill
-  const tint=cafe?0x895339:[0xbb8353,0x4b7173,0x9b5440][kiosks.indexOf(building.id)]
+  const tint=cafe?0x895339:building.id===southRow?0x476664:[0xbb8353,0x4b7173,0x9b5440][kiosks.indexOf(building.id)]
   for(const [i,a] of ring.entries()){
     const f=new Face(a,ring[(i+1)%4],b),w=f.length,x=w/2
     const ground=(s:number,d=0)=>elevation(f.x+s*f.u-d*f.v,f.z+s*f.v+d*f.u)
@@ -55,16 +55,16 @@ const kiosk:BuildingHooks={facade({building,b,ring,bottom,top,lod,elevation}){
     }else{
       // At the long stop a mapped bench faces the first three metres.
       // Start with a display, then leave both door approaches clear.
-      const lead=w>16?3.14:0
+      const lead=building.id===878954818?3.14:0
       if(lead)displayGlass(f,1.75,ground(1.75)+.44,2.99,1.88,0)
       const n=Math.max(1,Math.round((w-lead)/6.5)),span=(w-.36-lead)/n
       for(let j=0;j<n;j++){
         const center=lead+.18+(j+.5)*span
-        storefront(f,{center,width:span-.18,name:'',unsigned:true,source:building},ground(center),building.id+j,3.03,lod===0)
+        storefront(f,{center,width:span-.18,name:'',unsigned:true,source:building},ground(center),Math.abs(building.id)+j,3.03,lod===0)
       }
     }
   }
   return true
 }}
 
-export const place:Place={name:'kichkas-stop',buildings:kiosks.map(id=>[id,kiosk] as const)}
+export const place:Place={name:'kichkas-stop',buildings:[...kiosks,southRow].map(id=>[id,kiosk] as const)}

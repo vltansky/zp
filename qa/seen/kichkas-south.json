@@ -1,0 +1,11 @@
+{
+ "batch": "kichkas-south",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182480/313332",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":-9430357520,"fact":"levels","value":null,"note":"Светлая полоса кровли и узкая тень тянутся вдоль остановки. Задний край закрыт деревьями, число этажей и витрин не видно."}
+ ]
+}
