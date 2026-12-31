@@ -160,6 +160,7 @@ BUILDING_IDS = {
     # The school POI n4878818124 and address 29 lie inside this block.
     311086256: "school",
     82513303: "school",
+    82513218: "retail",
     475839945: "university",
     5674898: "college",
     5674899: "college",
@@ -180,7 +181,9 @@ BUILDING_IDS = {
 BUILDING_FORM = {
     # 16 March 2016 programme, docs/places/zavodskyi-schools.md.
     82513303: dict(number="26", name="Музична школа №4"),
-    311086256: dict(number="29", name="Запорізька гімназія №46"),
+    # 2015 views from Biriuk Square, docs/places/pavlokichkaska.md.
+    311086256: dict(number="29", name="Запорізька гімназія №46", levels=3, colour="#c3c4c7"),
+    82513218: dict(number="25", levels=2, material="brick", colour="#bab8af", roof="flat", shop="dry_cleaning"),
     # Estimated heights above mean grade, see docs/places/orbita.md.
     117093256: dict(levels=3, height=12.6, roof="flat", material="brick"),
     117093249: dict(levels=2, height=11.4, roof="flat", abandoned=True),
