@@ -53,18 +53,6 @@ function winterCoat(s:Shader,at:string,colour:string){
     }`)
 }
 
-/** The same red jacket on arms that are drawn on their own, in a car. */
-export function redSleeve(s:Shader,elbow:T.Vector3,wrist:T.Vector3){
-  winterCoat(s,'position',`vec3(${new T.Color(0x8c2022).toArray().map(v=>v.toFixed(4)).join()})`)
-  // The hem is a straight cut across the wrist, not the border of a joint.
-  const way=wrist.clone().sub(elbow),length=way.length(),list=(v:T.Vector3)=>v.toArray().map(x=>x.toFixed(5)).join()
-  way.normalize()
-  s.vertexShader=s.vertexShader.replace('coatOn=vec4(coat,hat,',`
-    float cuff=(${(length-.012).toFixed(4)}-dot(vec3(abs(bind.x),bind.yz)-vec3(${list(elbow)}),vec3(${list(way)})))*60.;
-    coat=clamp(cuff+.5,0.,1.);
-    coatOn=vec4(cuff+.5,0.,`)
-}
-
 /** The player's own body: a red jacket is easy to follow through a snowfall. */
 export function dressForWinter(body:T.Object3D){
   body.traverse(o=>{
