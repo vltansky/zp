@@ -347,3 +347,13 @@ test('district nicknames route from the dam to mapped streets without renaming a
   assert.equal(top('Руставі 1').label,'вулиця Руставі, 1')
   assert.ok(!index.search('Осіпок 1').some(h=>h.category==='address'))
 })
+
+test('both names of the medical university lead to the campus, not its college',()=>{
+  const campus=data.landmarks.find(row=>row[5]==='w162975642')!
+  for(const q of ['ЗДМУ','ЗДМФУ','ZSMU','ZSMPhU','Запорізький державний медико-фармацевтичний університет']){
+    const hit=top(q,[321,1472])
+    assert.equal(hit.label,'Запорізький державний медичний університет',q)
+    assert.deepEqual(hit.p,campus.slice(2,4),q)
+  }
+  assert.equal(top('Медичний коледж ЗДМУ').label,'Медичний коледж ЗДМУ')
+})

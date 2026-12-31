@@ -187,6 +187,12 @@ def period_landmarks(marks, addresses):
                        "Zaporizhzhia Gymnasium No. 36"]
             # The campus centroid falls in the yard. Face the classroom block.
             mark[2:4] = next((a[2:4] for a in addresses if a[4] == "w1195063276"), mark[2:4])
+        elif mark[5] == "w162975642":
+            # The successor was established in 2022 (https://mphu.edu.ua/sp_120.html).
+            # Keep the 2016 name on screen and distinguish the campus from its college.
+            mark[0] = "Запорізький державний медичний університет"
+            mark[4] = list(dict.fromkeys([*mark[4], "ЗДМУ", "ЗДМФУ", "ZSMU", "ZSMPhU",
+                                         "Запорізький державний медико-фармацевтичний університет"]))
         elif mark[5] == "w469058663":
             # The first trolleybus park used this site in 2015 (docs/places/trolley-park.md).
             mark[4] = list(dict.fromkeys([*mark[4], "Перший тролейбусний парк", "Тролейбусний парк №1",
