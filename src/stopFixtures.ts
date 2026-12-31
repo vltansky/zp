@@ -10,11 +10,12 @@ const foldedWalls=[
   ...Array.from({length:22},(_,i)=>({u:(i-10.5)*.2,v:-.8,radius:.11})),
   ...[-2.11,2.11].flatMap(u=>Array.from({length:9},(_,i)=>({u,v:-.64+i*.19,radius:.11}))),
 ]
+const foldedCentre=[...foldedWalls,{u:0,v:.94,radius:.066}]
 // Avenue shelters add the two road-side posts and a short end panel to the
 // anchored rear posts and the bench. The panel stops well short of the
 // front, leaving the gap used to walk past the seat.
 export function pavilionWalls(r:MapDetail){
-  if(r.kind==='shelter'&&r.material==='corrugated_metal')return foldedWalls
+  if(r.kind==='shelter'&&r.material==='corrugated_metal')return r.shelterFrame?.centrePost?foldedCentre:foldedWalls
   const kind=avenueShelter(r.id)
   if(!kind||latticeStop(r.id)||platform(r.id))return []
   const {front,back,post}=pavilionFrame

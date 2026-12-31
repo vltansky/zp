@@ -28,6 +28,7 @@ export interface MapDetail {
   stop?:StopFeatures
   insetSign?:boolean
   portal?:{length:number,depth:number}
+  shelterFrame?:{panel:number,rail:number,centrePost?:boolean,stripe?:boolean}
   shelterRoof?:{length:number,depth:number}
   sport?:string
   surface?:string

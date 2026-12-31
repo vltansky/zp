@@ -3,6 +3,7 @@ import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
 export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
 import {memorialTrees} from './places/scenery/refractoryPlan.ts'
+import {glassTrees} from './places/scenery/glassPlan.ts'
 import {avenuePlanting} from './places/scenery/ferroGrove.ts'
 import {clearAvenue} from './places/scenery/ferroPlan.ts'
 import {rollingMillGrove} from './places/scenery/rollingMillGrove.ts'
@@ -279,6 +280,10 @@ export function parkWalks(w:World,cell:Cell){
   for(const [x,z] of memorialTrees){
     if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
     result.push({kind:'tree',x,z,shrub:5.6,species:Species.fir,a:0,seed:40238296})
+  }
+  for(const [i,[x,z]] of glassTrees.entries()){
+    if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
+    if(!w.wall(x,z,1)&&!nearStem(w,x,z,2.3))result.push({kind:'tree',x,z,a:0,seed:32+i,shade:true,grove:true})
   }
   result.push(...avenuePlanting(w,cell))
   result.push(...rollingMillGrove(w,cell))

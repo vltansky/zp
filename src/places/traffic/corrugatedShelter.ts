@@ -10,6 +10,22 @@ export function corrugatedShelter(batch:Batch,r:MapDetail,height:Elevation,lod:n
   const paint=0x578f87,back=0x566a61,steel=0x534d40
   const bottom=Math.min(...[-2.11,2.11].flatMap(u=>[-.8,.9].map(v=>ground(u,v))))-.06
   const h=2.71-bottom,mid=bottom+h/2
+  if(r.shelterFrame){
+    const {panel,rail,centrePost}=r.shelterFrame
+    block([0,mid,-.8],4.25,h,.064,panel)
+    block([0,2.76,.08],4.42,.1,1.91,panel)
+    block([0,2.68,.94],4.42,.16,.08,rail)
+    if(centrePost)block([0,mid,.94],.095,h,.095,rail)
+    for(const s of [-1,1]){
+      block([2.11*s,mid,.065],.064,h,1.77,panel)
+      block([2.11*s,mid,.94],.086,h,.085,rail)
+      block([1.93*s,mid,-.59],.092,h,.09,panel)
+    }
+    if(r.shelterFrame.stripe)block([0,1.17,-.75],4.21,.13,.056,rail)
+    if(lod===0)for(let i=0;i<18;i++)block([0,.08+.143*i,-.755],4.14,.034,.04,panel)
+    shadow(0,.08,4.38,1.96)
+    return
+  }
   block([0,mid,-.8],4.25,h,.064,back)
   block([0,2.76,.08],4.42,.1,1.91,steel)
   block([0,2.33,.93],4.27,.79,.064,paint)
