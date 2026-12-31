@@ -402,6 +402,7 @@ export class Controls{
     <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
+    <label id="streetOption">${tr('Завжди показувати назву вулиці')}<input id="keepStreet" type="checkbox"></label>
     <label id="hudOption">${tr('Повний інтерфейс')}<input id="fullHud" type="checkbox"></label>
     ${this.touch?'<label id="screenChatOption">'+tr('Чат на екрані')+'<input id="screenChat" type="checkbox" checked></label>':''}
     <label id="fullOption">${tr('Повноекранний режим')}<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
@@ -426,6 +427,13 @@ export class Controls{
     fluff.onchange=()=>{
       this.poplarFluff=fluff.checked
       try{localStorage.setItem('zp-poplar-fluff',fluff.checked?'1':'0')}catch{}
+    }
+    const street=el<HTMLInputElement>('keepStreet')
+    try{street.checked=localStorage.getItem('zp-keep-street')==='1'}catch{}
+    document.body.classList.toggle('keepStreet',street.checked)
+    street.onchange=()=>{
+      document.body.classList.toggle('keepStreet',street.checked)
+      try{localStorage.setItem('zp-keep-street',street.checked?'1':'0')}catch{}
     }
     const fullHud=el<HTMLInputElement>('fullHud')
     if(!this.touch){

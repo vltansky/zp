@@ -141,6 +141,7 @@ export default {
   'Висока':'High',
   'Стабільна камера за авто':'Steady camera behind the car',
   'Тополиний пух':'Poplar fluff',
+  'Завжди показувати назву вулиці':'Always show the street name',
   'Повний інтерфейс':'Full interface',
   'Повноекранний режим':'Full-screen mode',
   'Звук':'Sound',
