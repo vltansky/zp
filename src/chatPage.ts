@@ -27,6 +27,8 @@ function address(){
 }
 
 const app=document.getElementById('app')!
+let allowed=false
+function startChat(){
 app.innerHTML=`
 <header class="top">
   <div class="brand"><b>${tr('Чат міста')}</b><small>${tr('Запоріжжя')}</small></div>
@@ -299,6 +301,7 @@ window.addEventListener('pagehide',()=>{
 })
 
 function connect(){
+  if(!allowed)return
   clearTimeout(retry)
   const base=address()
   if(!base){link='outdated';status();return}
@@ -333,28 +336,74 @@ function schedule(delay:number){
   if(document.hidden||!navigator.onLine)return
   retry=window.setTimeout(connect,delay)
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!socket)connect()})
-window.addEventListener('online',()=>{if(!socket)connect()})
-setInterval(()=>{if(socket?.readyState===WebSocket.OPEN)socket.send('ping')},10000)
+document.addEventListener('visibilitychange',()=>{if(allowed&&!document.hidden&&!socket)connect()})
+window.addEventListener('online',()=>{if(allowed&&!socket)connect()})
+setInterval(()=>{if(allowed&&socket?.readyState===WebSocket.OPEN)socket.send('ping')},10000)
+
+  if(english){
+    document.querySelector('.brand b')!.textContent=tr('Чат міста')
+    document.querySelector('.brand small')!.textContent=tr('Запоріжжя')
+    online.querySelector('span')!.textContent=tr('онлайн')
+    $('play').textContent=tr('Грати')
+    input.placeholder=input.ariaLabel=tr('Усім')
+    sendBtn.textContent=tr('Надіслати')
+    const phrases=['Привіт!','Дякую','Їдь за мною','Підвези']
+    document.querySelectorAll('#quick button').forEach((b,i)=>b.textContent=tr(phrases[i]))
+  }
+  status()
+  connect()
+}
 
 async function words(){
   if(!english)return
-  const [chat,controls,requests,world]=await Promise.all([
-    import('../src/en/multiplayer.ts'),import('../src/en/controls.ts'),import('../src/en/requests.ts'),import('../src/en/world.ts')
+  const [chat,controls,requests,world,account]=await Promise.all([
+    import('../src/en/multiplayer.ts'),import('../src/en/controls.ts'),import('../src/en/requests.ts'),import('../src/en/world.ts'),import('../src/en/account.ts')
   ])
-  for(const part of [chat,controls,requests,world])addWords(part.default)
+  for(const part of [chat,controls,requests,world,account])addWords(part.default)
 }
 await words()
-// Re-render static labels after English loads.
-if(english){
-  document.querySelector('.brand b')!.textContent=tr('Чат міста')
-  document.querySelector('.brand small')!.textContent=tr('Запоріжжя')
-  online.querySelector('span')!.textContent=tr('онлайн')
-  $('play').textContent=tr('Грати')
-  input.placeholder=input.ariaLabel=tr('Усім')
-  sendBtn.textContent=tr('Надіслати')
-  const phrases=['Привіт!','Дякую','Їдь за мною','Підвези']
-  document.querySelectorAll('#quick button').forEach((b,i)=>b.textContent=tr(phrases[i]))
+
+const back='/zp-chat'
+function loginUrl(provider?:string){
+  const q=new URLSearchParams({returnToUrl:back})
+  if(provider)q.set('idp',provider)
+  return '/api/auth/login?'+q
 }
-status()
-connect()
+
+function gate(kind:'wait'|'guest'|'member'|'error'){
+  const signed=kind==='member'
+  app.innerHTML=`<section id="gate">
+    <b>${tr('Чат міста')}</b>
+    <p>${kind==='wait'?tr('Перевіряємо вхід…'):signed?tr('Цей обліковий запис не має доступу до чату.'):kind==='error'?tr('Не вдалося перевірити вхід.'):tr('Чат міста лише для адміністраторів.')}</p>
+    ${kind==='guest'||kind==='error'?`<div class="gateActions">
+      <a href="${loginUrl('google')}">${tr('Увійти через Google')}</a>
+      <a href="${loginUrl('facebook')}">${tr('Увійти через Facebook')}</a>
+      <form action="/api/auth/login" method="post">
+        <input type="hidden" name="returnToUrl" value="${back}">
+        <input name="email" type="email" autocomplete="username" required placeholder="${tr('Електронна пошта')}" aria-label="${tr('Електронна пошта')}">
+        <input name="password" type="password" autocomplete="current-password" required placeholder="${tr('Пароль')}" aria-label="${tr('Пароль')}">
+        <button type="submit">${tr('Увійти')}</button>
+      </form>
+    </div>`:''}
+    ${signed?`<a class="gateOut" href="/api/auth/logout?returnToUrl=${encodeURIComponent(back)}">${tr('Вийти з облікового запису')}</a>`:''}
+    <a class="gatePlay" href="/zp/">${tr('Грати')}</a>
+  </section>`
+}
+
+async function admit(){
+  gate('wait')
+  try{
+    const reply=await fetch('/api/zp/account/session',{credentials:'same-origin',cache:'no-store'})
+    if(!reply.ok)throw new Error('session')
+    const session=await reply.json() as {member?:string|null,role?:string}
+    if(session.member&&session.role==='admin'){
+      allowed=true
+      startChat()
+      return
+    }
+    gate(session.member?'member':'guest')
+  }catch{
+    gate('error')
+  }
+}
+void admit()

@@ -2,6 +2,10 @@ export default {
   // cityChat.ts
   'Чат і гравці':'Chat and players',
   'Чат міста':'City chat',
+  'Перевіряємо вхід…':'Checking sign-in…',
+  'Цей обліковий запис не має доступу до чату.':'This account cannot open the chat.',
+  'Не вдалося перевірити вхід.':'Could not check sign-in.',
+  'Чат міста лише для адміністраторів.':'The city chat is for admins only.',
   'Хто в місті':'Who is in the city',
   'Чат':'Chat',
   'Сховати чат':'Hide chat',
