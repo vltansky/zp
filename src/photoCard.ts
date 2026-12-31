@@ -1,4 +1,4 @@
-import {copiesImages,copyImage,downloadPhoto,photoName,sharesFile} from './photoDelivery.ts'
+import {copiesImages,copyImage,downloadPhoto,photoName} from './photoDelivery.ts'
 import {tr} from './i18n.ts'
 
 const shownFor=8000
@@ -19,17 +19,17 @@ export class PhotoCard{
     card.innerHTML=`
       <button data-open aria-label="${tr('Мої фото')}"><img alt=""></button>
       <div><strong role="status"></strong>
+        <small>${tr('Покажіть друзям, яким ви побачили Запоріжжя.')}</small>
+        <button data-sheet>${tr('Поділитися')}</button>
         <button data-save></button>
         <button data-copy>${tr('Копіювати фото')}</button></div>`
     document.getElementById('ui')!.append(card)
     this.get('[data-open]').onclick=openAlbum
+    this.get('[data-sheet]').onclick=openAlbum
     this.get('[data-save]').onclick=()=>{
       const file=this.file
       if(!file)return
-      if(!touch||!sharesFile(file)){downloadPhoto(file,file.name);return}
-      navigator.share({files:[file]}).catch(error=>{
-        if(error.name!=='AbortError')downloadPhoto(file,file.name)
-      })
+      downloadPhoto(file,file.name)
     }
     this.get('[data-copy]').onclick=async()=>{
       const file=this.file
@@ -56,7 +56,8 @@ export class PhotoCard{
     const file=this.file=new File([blob],photoName(date),{type:'image/png'})
     this.url=URL.createObjectURL(blob)
     this.card.querySelector('img')!.src=this.url
-    this.get('[data-save]').textContent=this.touch&&sharesFile(file)?tr('Поділитися'):tr('Завантажити фото')
+    this.get('[data-save]').textContent=tr('Завантажити фото')
+    this.get('[data-save]').hidden=this.touch
     this.get('[data-copy]').hidden=this.touch||!copiesImages()
     this.card.hidden=false
     this.say(tr('Фото в альбомі гри'))

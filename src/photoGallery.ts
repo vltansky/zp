@@ -33,6 +33,34 @@ function drawPostcardBackground(ink:CanvasRenderingContext2D,source:ImageBitmap)
   ink.fillRect(0,0,width,height)
 }
 
+function memory(photo:Photograph){
+  return [tr('Запоріжжя'),photo.winter?tr('Зима'):tr('Літо'),photo.time].join(' · ')
+}
+
+// Keep the entire shot. Only the social copy has a printed margin.
+async function socialPrint(photo:Photograph){
+  const image=await createImageBitmap(photo.blob)
+  try{
+    const canvas=document.createElement('canvas')
+    const size=Math.max(14,Math.round(image.width/42))
+    canvas.width=image.width;canvas.height=image.height+size*3
+    const ink=canvas.getContext('2d')!
+    ink.fillStyle='#eee6ce'
+    ink.fillRect(0,0,canvas.width,canvas.height)
+    ink.drawImage(image,0,0)
+    ink.fillStyle='#38372b'
+    ink.font='600 '+size+'px system-ui'
+    ink.fillText(memory(photo),size,image.height+size*1.85,canvas.width*.52)
+    ink.textAlign='right'
+    ink.font=size+'px system-ui'
+    ink.fillText(postcardAddress,canvas.width-size,image.height+size*1.85,canvas.width*.36)
+    return await new Promise<File>((resolve,reject)=>canvas.toBlob(blob=>{
+      if(blob)resolve(new File([blob],photoName(photo.date),{type:blob.type}))
+      else reject(new Error('Empty photo'))
+    }))
+  }finally{image.close()}
+}
+
 async function postcard(photo:Photograph){
   const source=await createImageBitmap(photo.blob)
   const canvas=document.createElement('canvas')
@@ -48,7 +76,7 @@ async function postcard(photo:Photograph){
     ink.drawImage(source,x,y,w,h)
     ink.fillStyle='#38372b'
     ink.font='28px monospace'
-    ink.fillText('Запоріжжя · '+photo.time,x+9,y+h+39,Math.max(w-18,1))
+    ink.fillText(memory(photo),x+9,y+h+39,Math.max(w-18,1))
     ink.fillText(postcardAddress,x+9,y+h+76,Math.max(w-18,1))
   }finally{source.close()}
   return canvas
@@ -114,13 +142,17 @@ export class PhotoGallery{
           <button data-download hidden>${download}<span></span></button>
         </figcaption>
       </figure>
+      <section data-actions hidden>
+        <small>${tr('Поділіться з друзями, щоб більше людей дізналися про гру.')}</small>
+        <button data-share hidden>${icon('share')}${tr('Поділитися з друзями')}</button>
+        <button data-copy-print hidden>${icon('share')}${tr('Копіювати фото з адресою гри')}</button>
+        <button data-copy-link>${glyph('M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2')}<span>${tr('Копіювати посилання')}</span></button>
+      </section>
       <footer hidden>
-        <button data-share hidden><i>${icon('share')}</i>${tr('Поділитися')}</button>
         <button data-telegram><i>${glyph('M2.5 11.2 20.6 4c1-.4 1.6.1 1.3 1.5l-3.1 14c-.2 1-1 1.3-1.9.7l-6.2-4.6c-.7-.5-.6-.9-.1-1.4l7-6.6c.4-.4.1-.6-.4-.3L8.3 13c-.5.4-1.1.5-1.8.3l-4-1.2c-.9-.3-.8-.6 0-.9Z')}</i>Telegram</button>
         <button data-post><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.3 6.8h.1')}</i><span>Instagram Post</span></button>
         <button data-story aria-pressed="false"><i>${glyph('M7 3.5A9.5 9.5 0 1 1 3.5 17M2.5 12v-.2M3.6 7.5l.1-.1M8 12h8m-4-4v8')}</i><span>Instagram Story</span></button>
         <button data-reel aria-pressed="false" ${this.reelMime?'':'hidden'}><i>${glyph('M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM3 9h18M7 3l4 6m2-6 4 6M10 12l5 3-5 3z')}</i><span>Instagram Reel</span></button>
-        <button data-copy-link><i>${glyph('M9 15l6-6M7 12l-2 2a4 4 0 0 0 5.7 5.7l2-2M17 12l2-2a4 4 0 0 0-5.7-5.7l-2 2')}</i><span>${tr('Копіювати посилання')}</span></button>
       </footer>
       <section data-telegram-help hidden role="status">
         <span></span>
@@ -134,6 +166,7 @@ export class PhotoGallery{
       </section>
       <section data-link-box hidden>
         <div><strong data-label></strong><p data-link-help></p></div>
+        <section data-qr hidden><div></div><small>${tr('Відскануйте, щоб відкрити оригінал на телефоні. Фото доступне всім за посиланням, доки ви його не вимкнете.')}</small></section>
         <button data-publish hidden></button>
         <input hidden type="url" readonly aria-label="${tr('Посилання на гру')}">
       </section>
@@ -147,16 +180,20 @@ export class PhotoGallery{
       const photo=this.list[this.index]
       downloadPhoto(photo.blob,photoName(photo.date))
     }
-    this.get<HTMLButtonElement>('[data-post]').onclick=()=>{
-      this.exporting?.abort()
-      this.media=undefined
-      this.setPreview(this.original)
-      this.exportControls()
-      if(this.original)this.instagram(this.original)
+    this.get<HTMLButtonElement>('[data-post]').onclick=()=>void this.toggleExport('post')
+    this.get<HTMLButtonElement>('[data-copy-print]').onclick=async()=>{
+      const photo=this.list[this.index]
+      const file=this.media
+      try{
+        const image=file&&file.type!=='video/mp4'?clipboardPng(file):socialPrint(photo)
+        if(!copiesImages()){downloadPhoto(await image,photoName(photo.date));return}
+        await copyImage(image)
+        this.status(tr('Фото скопійовано'))
+      }catch{this.status(tr('Не вдалося скопіювати. Завантажте фото.'))}
     }
     this.get<HTMLButtonElement>('[data-caption]').onclick=async()=>{
       const input=this.get<HTMLTextAreaElement>('[data-instagram-help] textarea')
-      input.value=tr('Мій кадр із гри «Запоріжжя»')+'\n'+this.link()
+      input.value=memory(this.list[this.index])+'\n'+this.link()
       try{
         await navigator.clipboard.writeText(input.value)
         this.get('[data-caption]').textContent=tr('Підпис скопійовано')
@@ -295,7 +332,8 @@ export class PhotoGallery{
   private share(){
     const file=this.media??this.original
     if(!file||!sharesFile(file))return
-    void navigator.share({files:[file]}).catch(error=>{
+    const combined={files:[file],text:memory(this.list[this.index]),url:this.link()}
+    void navigator.share(navigator.canShare?.(combined)?combined:{files:[file]}).catch(error=>{
       if(error.name!=='AbortError')this.status(tr('Завантажте файл і додайте його до допису.'))
     })
   }
@@ -332,7 +370,7 @@ export class PhotoGallery{
     this.original=photo?new File([photo.blob],photoName(photo.date),{type:'image/png'}):undefined
     this.published=''
     this.busy=false
-    for(const selector of ['figure','footer','output','[data-delete]'])this.get(selector).hidden=!photo
+    for(const selector of ['figure','[data-actions]','footer','output','[data-delete]'])this.get(selector).hidden=!photo
     this.get('nav').hidden=this.list.length<2
     this.get('[data-link-box] input').hidden=true
     this.exportControls()
@@ -341,7 +379,7 @@ export class PhotoGallery{
     if(!photo)return
     if(hostedAccounts&&saveScope)void this.publication('GET')
     const weather=(photo.winter?winterNames[photo.weather]?.[1]:undefined)??forecasts.find(([value])=>value===photo.weather)?.[2]
-    const caption=[new Date(photo.date).toLocaleDateString(document.documentElement.lang||undefined),photo.time,weather].filter(Boolean).join(' · ')
+    const caption=[memory(photo),weather].filter(Boolean).join(' · ')
     this.get('figcaption span').textContent=caption
     this.get<HTMLImageElement>('img').alt=caption
     this.get('output').textContent=(this.index+1)+' / '+this.list.length
@@ -352,45 +390,60 @@ export class PhotoGallery{
   private exportControls(){
     const media=this.media
     const reel=media?.type==='video/mp4'
-    this.get('[data-story]').setAttribute('aria-pressed',String(!!media&&!reel))
+    const post=media?.type==='image/png'
+    this.get('[data-post]').setAttribute('aria-pressed',String(post))
+    this.get('[data-story]').setAttribute('aria-pressed',String(media?.type==='image/jpeg'))
     this.get('[data-reel]').setAttribute('aria-pressed',String(reel))
     const download=this.get('[data-download]')
     download.hidden=!media
     this.get('[data-original]').hidden=!!media
-    this.get('[data-download] span').textContent=reel?tr('Завантажити відео'):tr('Завантажити Stories')
+    this.get('[data-download] span').textContent=post?tr('Завантажити PNG'):reel?tr('Завантажити відео'):tr('Завантажити Stories')
     const file=media??this.original
     this.get('[data-telegram]').title=file?.type.startsWith('image/')&&!document.body.classList.contains('touchUi')
       ?tr('Копіювати фото для Telegram'):'Telegram'
     this.get('[data-share]').hidden=!file||!sharesFile(file)
+    const copy=this.get('[data-copy-print]')
+    copy.hidden=!file||!this.get('[data-share]').hidden||reel
+    copy.textContent=copiesImages()?tr('Копіювати фото з адресою гри'):tr('Завантажити фото з адресою гри')
     const input=this.get<HTMLInputElement>('[data-link-box] input')
     input.value=this.link()
     this.get('[data-link-box]').hidden=!file||!media&&!hostedAccounts&&input.hidden
     this.get('[data-label]').textContent=this.published?tr('Публічне фото'):this.list[this.index]?.view?tr('Ракурс у грі'):tr('Посилання на гру')
     const publish=this.get<HTMLButtonElement>('[data-publish]')
+    const qr=this.get('[data-qr]')
+    qr.hidden=!this.published
+    const target=this.get('[data-qr] div')
+    if(target.dataset.url!==this.published){
+      const link=target.dataset.url=this.published
+      target.replaceChildren()
+      if(link)void import('uqr').then(({renderSVG})=>{
+        if(target.dataset.url===link)target.innerHTML=renderSVG(link,{border:4})
+      }).catch(()=>{if(target.dataset.url===link)qr.hidden=true})
+    }
     publish.hidden=!hostedAccounts
     publish.disabled=this.busy
-    publish.textContent=this.published?tr('Вимкнути посилання'):saveScope?tr('Створити посилання на фото'):tr('Увійти, щоб поділитися фото за посиланням')
+    publish.textContent=this.published?tr('Вимкнути посилання'):saveScope?tr('Створити посилання та QR-код'):tr('Увійти для QR-коду фото')
     this.get<HTMLButtonElement>('[data-delete]').disabled=!!this.published||this.busy
-    this.get('[data-link-help]').textContent=!media
+    this.get('[data-link-help]').textContent=!media||post
       ?this.published?tr('Фото доступне всім за посиланням.'):this.list[this.index]?.view?tr('Посилання відкриває місце зйомки без публікації фото.'):''
       :reel
       ?tr('У Reels вставте URL через «Додати посилання», якщо ця функція доступна.')
       :tr('В Instagram Stories додайте стікер «Посилання» та вставте URL.')
   }
 
-  private async toggleExport(kind:'story'|'reel'){
+  private async toggleExport(kind:'post'|'story'|'reel'){
     const photo=this.list[this.index]
     const mime=this.reelMime
     const reel=kind==='reel'
     if(!photo||reel&&!mime)return
-    if(this.media&&(this.media.type==='video/mp4')===reel){this.show();return}
+    if(this.media?.type===(reel?'video/mp4':kind==='post'?'image/png':'image/jpeg')){this.show();return}
     this.exporting?.abort()
     const job=this.exporting=new AbortController()
     this.status(reel?tr('Готуємо відео…'):'')
     try{
-      const frame=await postcard(photo)
+      const frame=kind==='post'?undefined:await postcard(photo)
       job.signal.throwIfAborted()
-      const media=reel&&mime?await recordReel(frame,mime,job.signal,photo.date):await storyImage(frame,photo.date)
+      const media=!frame?await socialPrint(photo):reel&&mime?await recordReel(frame,mime,job.signal,photo.date):await storyImage(frame,photo.date)
       if(job.signal.aborted||!this.dialog.open)return
       this.media=media
       this.setPreview(media)

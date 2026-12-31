@@ -4,6 +4,7 @@ import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
 import {savedHome} from './homeSave.ts'
 import {trolleyDoors} from './takenBus.ts'
+import {offerSharing} from './shareGame.ts'
 import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -756,6 +757,7 @@ export class Controls{
       const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
       el(focus).focus()
       if(!tab&&player.drive)this.installation?.finish()
+      if(!tab)offerSharing(settings)
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
