@@ -26,5 +26,7 @@ export const countedFloors=new Map<number,number>([
   [353766678,3],  // Дніпровська, 45
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
-  [163207059,4]   // Академіка Муравченка, 7 (docs/places/muravchenka.md)
+  [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)
+  // Центральний бульвар, 22, 22-А, 23, 24 and 27 (docs/places/centralnyi-towers.md).
+  [115330946,12],[115330947,12],[117092384,13],[115330955,12],[117092411,14]
 ])

@@ -1,0 +1,17 @@
+{
+ "batch": "centralnyi-towers",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Адресные карточки домов и документы города, ссылки в docs/places/centralnyi-towers.md",
+ "rights": "Factual building heights only, no images or listings reproduced",
+ "captured": "2026-12",
+ "note": "Месяц сверки текстовых данных, не дата съёмки. Число надземных этажей, включая переходный этаж, где его указывает город.",
+ "items": [
+  {"way":115330947,"fact":"wall","value":"brick","source":"https://lun.ua/sale/zp/tsentralnyi-blvd-22-a","note":"№22-А. Кирпичный дом, цвет не подтверждён."},
+  {"way":115330946,"fact":"levels","value":12,"source":"https://lun.ua/sale/zp/flats-zp-tsentralnyi-blvd","note":"№22. Две карточки, 7/12 и 11/12."},
+  {"way":115330947,"fact":"levels","value":12,"source":"https://lun.ua/sale/zp/tsentralnyi-blvd-22-a","note":"№22-А. 6/12 и 12/12."},
+  {"way":117092384,"fact":"levels","value":13,"source":"Департамент комунальної власності, 2021, літ. А-13. DIM.RIA 35292035","note":"№23. С переходным этажом по документам города. В описаниях квартир также 12 жилых."},
+  {"way":115330955,"fact":"levels","value":12,"source":"https://0503222202.rieltor.ua/","note":"№24. По карточке 3/12. В другой 7/11, точное число требует проверки по фасаду.","sure":false},
+  {"way":117092411,"fact":"levels","value":14,"source":"https://prozorro.sale/planning/UA-AR-P-2020-07-02-000067-3/","note":"№27. А-14, совпадает с карточкой 4/14. Есть и объявления с 12 жилыми этажами."}
+ ]
+}
