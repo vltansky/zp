@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Fittings,fittingMaterial,type FinishName} from './carFittings.ts'
 
-export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'zaz965'|'lanos'|'van'|'coach'
+export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'zaz965'|'lanos'|'aveo'|'van'|'coach'
 type Spec={radius:number;width:number;rim:number;disc:FinishName;holes:number;hole:[number,number];ring:number;dish:number;nuts:number;nutRing:number}
 const specs:Record<WheelStyle,Spec>={
   classic:{radius:.3,width:.172,rim:.18,disc:'silver',holes:12,hole:[.0135,.019],ring:.127,dish:.022,nuts:4,nutRing:.052},
@@ -11,6 +11,7 @@ const specs:Record<WheelStyle,Spec>={
   zaz:{radius:.287,width:.168,rim:.17,disc:'silver',holes:8,hole:[.013,.018],ring:.128,dish:.02,nuts:0,nutRing:0},
   zaz965:{radius:.29,width:.135,rim:.181,disc:'ivory',holes:0,hole:[0,0],ring:0,dish:.02,nuts:5,nutRing:.135},
   lanos:{radius:.288,width:.17,rim:.17,disc:'silver',holes:14,hole:[.0125,.0175],ring:.131,dish:.022,nuts:4,nutRing:.05},
+  aveo:{radius:.289,width:.185,rim:.183,disc:'alloy',holes:0,hole:[0,0],ring:0,dish:.02,nuts:0,nutRing:0},
   van:{radius:.355,width:.215,rim:.205,disc:'silver',holes:10,hole:[.017,.022],ring:.145,dish:.036,nuts:6,nutRing:.084},
   coach:{radius:.43,width:.255,rim:.232,disc:'silver',holes:10,hole:[.022,.028],ring:.168,dish:-.03,nuts:10,nutRing:.108}
 }
@@ -52,6 +53,7 @@ function build(style:WheelStyle,R:number,W:number){
   parts.turn(s.disc,[[rim*.93,face-.055],[rim*.945,face-.012],[rim*.965,face+.012],[rim*1.0,face+.021],[rim*1.035,face+.02],[rim*1.045,face+.008],[rim*1.02,face-.004]].reverse() as [number,number][],id,48)
   if(style==='tavria')threeBolt(parts,k,rim,face)
   else if(style==='zaz965')wideBolts(parts,s,k,rim,face)
+  else if(style==='aveo')spokedCover(parts,k,rim,face)
   else drilled(parts,s,style,k,rim,face)
   // Valve and crimped balance weight sit inside the rolled rim. They
   // share its buffer and follow the wheel through steering and spin.
@@ -70,6 +72,7 @@ function build(style:WheelStyle,R:number,W:number){
   else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
   else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
   else if(style==='lanos')turn('plastic',[[0,.022],[.021,.021],[.028,.016],[.0305,-.004]])
+  else if(style==='aveo')turn('silver',[[0,.0235],[.020,.0225],[.0265,.019],[.029,.008]])
   else if(style==='tavria')turn('plastic',[[0,.022],[.021,.021],[.027,.016],[.029,-.004]])
   else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
   else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])
@@ -104,6 +107,31 @@ function drilled(parts:Fittings,s:Spec,style:WheelStyle,k:number,rim:number,face
     const a=(i+.5)*2*Math.PI/s.nuts,r=s.nutRing*k,n=style==='coach'||style==='van'?.0125:.0095
     parts.add(new T.CylinderGeometry(n*.86,n,.016,6).rotateX(Math.PI/2).translate(Math.cos(a)*r,Math.sin(a)*r,depth(r)+.007),'steel')
   }
+}
+
+// A silver plastic cover with seven broad spokes over a dark steel wheel.
+function spokedCover(parts:Fittings,k:number,rim:number,face:number){
+  const id=new T.Matrix4(),R=rim/k*.975,spokes=7
+  parts.turn('void',[[0,face-.040*k],[rim*.96,face-.030*k]].reverse() as [number,number][],id,36)
+  parts.turn('silver',[[.150,-.014],[.153,-.001],[.160,.006],[.170,.009],[R,.012]].map(([r,d])=>[r*k,face+d*k] as const).reverse(),id,56)
+  parts.turn('silver',[[0,.002],[.036,.001],[.046,-.004],[.050,-.016]].map(([r,d])=>[r*k,face+d*k] as const).reverse(),id,42)
+  // Half width of a spoke and its height at each radius, then the profile across.
+  const along=[[.034,.0170,.001],[.060,.0200,.0035],[.090,.0235,.0060],[.120,.0285,.0070],[.142,.0370,.0065],[.157,.0480,.0055]]
+  const across=[[-1,-.016],[-.96,-.003],[-.80,0],[-.22,0],[0,-.0022],[.22,0],[.80,0],[.96,-.003],[1,-.016]]
+  const at:number[]=[],index:number[]=[],n=across.length
+  for(let s=0;s<spokes;s++){
+    const turn=Math.PI/2+s*2*Math.PI/spokes,start=at.length/3
+    along.forEach(([r,half,lift],i)=>across.forEach(([t,drop],j)=>{
+      const a=turn+t*half/r
+      at.push(Math.cos(a)*r*k,Math.sin(a)*r*k,face+(lift+drop)*k)
+      const q=start+i*n+j
+      if(i&&j)index.push(q-n-1,q-1,q,q-n-1,q,q-n)
+    }))
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(at,3))
+  g.computeVertexNormals()
+  parts.add(g,'silver')
 }
 
 // Five bolts far out on the drum and a wide cone of a hub cap between them.

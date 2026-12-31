@@ -7,7 +7,7 @@ pip install numpy scipy shapely
 python3 data/lanos.py
 ```
 
-Общие инструменты своих кузовов лежат в `data/car_mesh.py`. После правки там пересоберите и `assets/tavria.glb`, `assets/zaz965.glb`: они должны совпасть побайтно.
+Общие инструменты своих кузовов лежат в `data/car_mesh.py`. После правки там пересоберите и `assets/tavria.glb`, `assets/zaz965.glb`, `assets/aveo.glb`: они должны совпасть побайтно.
 
 ## Источники
 

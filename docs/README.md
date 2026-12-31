@@ -224,6 +224,7 @@
 - [Цвет машины игрока](car-paint.md)
 - [Отделка машин](car-finish.md)
 - [Фонари машин](car-lamps.md)
+- [Chevrolet Aveo](car-aveo.md)
 - [Daewoo Lanos](car-lanos.md)
 - [Припаркованные машины](car-parked.md)
 - [ЗАЗ-1102 «Таврия»](car-tavria.md)

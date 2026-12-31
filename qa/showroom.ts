@@ -115,7 +115,7 @@ if(speed&&mode==='traffic'){
 if(mode!=='player'){
   // Fleet construction needs the real tram body even on a showroom floor without tracks.
   const trams={trams:[]} as unknown as Trams
-  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.buses,flat,trams,fleet.tram)
+  const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.aveo,fleet.buses,flat,trams,fleet.tram)
   scene.add(moving.group)
   // Distance tiers follow the camera as in the game: dist>35 and >86.
   addEventListener('frame',()=>moving.update(camera))

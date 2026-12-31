@@ -3,6 +3,7 @@
   "assets/nexia.glb":"Body, glass and wheel atlases reviewed 2026-12-18: no registration plate",
   "assets/samara.glb":"No embedded images",
   "assets/tavria.glb":"No embedded images; built by data/tavria.py",
+  "assets/aveo.glb": "No embedded images; built by data/aveo.py",
   "assets/lanos.glb":"No embedded images; built by data/lanos.py",
   "assets/zaz965.glb":"No embedded images; built by data/zaz965.py",
   "assets/vaz2101.glb":"No embedded images",

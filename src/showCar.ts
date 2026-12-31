@@ -1,13 +1,14 @@
 import * as T from 'three'
+import aveo from '../assets/aveo.glb'
 import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import hunchback from '../assets/zaz965.glb'
 import lanos from '../assets/lanos.glb'
 import nexia from '../assets/nexia.glb'
+import {aveoCar} from './aveo.ts'
 import {coachwork} from './coachwork.ts'
 import {coat,fitFinish} from './carFinish.ts'
 import {occludeCars} from './carOcclusion.ts'
-import {compactSedan} from './compactSedan.ts'
 import {dropLampBacking,importCar} from './garage.ts'
 import {lada2107} from './lada2107.ts'
 import {lanosCar} from './lanos.ts'
@@ -27,14 +28,14 @@ const builders:readonly (()=>Promise<T.Group>)[]=[
   ()=>own(zaz965Car(hunchback)),
   ()=>own(lanosCar(lanos)),
   ...streetBodies,
-  ()=>Promise.resolve(compactSedan())
+  ()=>aveoCar(aveo)
 ]
 
 /** One finished car of the menu, without the rest of the garage. */
 export async function showCar(index:number){
   const car=await builders[index]()
   car.traverse(o=>{if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')})
-  if(index<builders.length-1){coachwork(car);dropLampBacking(car)}
+  coachwork(car);dropLampBacking(car)
   fitFinish(car)
   occludeCars([car])
   return car

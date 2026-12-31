@@ -13,9 +13,9 @@ test('every traffic model and the ZAZ-965 and the Lanos have lenses on its own b
   lampFits.forEach(({head,front,tail,back,stop},k)=>{
     for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[]]){
       assert.ok(Math.abs(x)<=length[k]/2+.02,`model ${k} lens ahead of the body at ${x}`)
-      // Wrapped corner lenses sit back. High stop lamps sit under the rear
+      // Wrapped corner lenses sit back, 39 cm on the Aveo. High stop lamps sit under the rear
       // glass or in the roof lip.
-      assert.ok(Math.abs(x)>length[k]/2-(y>.95?1.2:.35),`model ${k} lens sunk into the body at ${x}`)
+      assert.ok(Math.abs(x)>length[k]/2-(y>.95?1.2:.4),`model ${k} lens sunk into the body at ${x}`)
       assert.ok(z+w/2<=half[k]+.01,`model ${k} lens beyond the wing at ${z}`)
       assert.ok(y-h/2>.3&&y+h/2<1.4&&round>=2,`model ${k} lens at ${y}`)
     }

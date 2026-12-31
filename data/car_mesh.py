@@ -1,4 +1,5 @@
-"""Sheet metal from numbers: the tools behind data/tavria.py and data/zaz965.py.
+"""Sheet metal from numbers: the tools behind the bodies in data/tavria.py,
+data/zaz965.py, data/lanos.py and data/aveo.py.
 
 Metres, +X right, +Y up, a car faces -Z and stands on y = 0. A `Skin` lifts a
 flat outline onto a smooth surface, so panels can be cut with real gaps and

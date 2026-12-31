@@ -21,7 +21,6 @@ import * as T from 'three'
 import type {HiddenDraws} from './hiddenDraws.ts'
 import {growPool,recolor,rematrix,rewear,writeMatrix} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
-import {compactSedan} from './compactSedan.ts'
 import {fitFinish} from './carFinish.ts'
 import {trafficModel} from './streetFleet.ts'
 import type {Motorist,Traffic} from './traffic.ts'
@@ -114,7 +113,7 @@ type PoolState={mesh:T.InstancedMesh;wearAttr?:T.InstancedBufferAttribute;mStart
 // coated material sets USE_CLEARCOAT in `coat()` before any pool is created.
 const needsWear=(m:T.Material)=>Boolean((m as T.MeshStandardMaterial).defines&&'USE_CLEARCOAT' in (m as T.MeshStandardMaterial).defines!)
 export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(fleetSteps(...args))}
-export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
+export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],aveo:T.Group,buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
   const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
   // Fleet pools live at identity; all vehicle transforms are in instanceMatrix.
@@ -233,8 +232,6 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   }
   yield
   // The player-only 965 and Lanos occupy slots 8 and 9 in the axle and lamp tables.
-  const aveo=compactSedan()
-  fitFinish(aveo)
   fleet[10]=trafficModel(aveo,pool,stage,riders.driver)
   yield
   for(const id of [11,12] as const){
