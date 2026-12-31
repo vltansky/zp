@@ -23,11 +23,16 @@ function normalize(text:string){
 
 const phrases=new RegExp(`(?:^| )(?:${terms.map(normalize).join('|')})(?: |$)`, 'u')
 
+// Safari before 16.4 cannot parse a lookbehind and then the whole game does not
+// start, so «not after these two letters» is spelled out. It may take in the letter
+// before the root, which is fine for test().
+const notAfter=([a,b]:string,root:string)=>`(?:^|^${b}|[^${b}]|[^${a}]${b})${root}`
+
 // Cyrillic words arrive folded: і ы → и, ё є э → е, ґ → г, ъ and apostrophes → ь.
 // й and ї stay, because «їб» is a root and «іб» starts «ібупрофен».
 const cyrillic=new RegExp([
   // Unmistakable anywhere, so glued words are caught too.
-  'пизд','бляд','ху[йї]л[оа]','хуесос','хуепл','(?<!па)нахуй','пид[ао]рас','педераст','мудак','д[ао]лб[ао]й?еб','(?<!на)йоб[аулен]','^найоб(?:а(?!ч)|к(?!ур)|ув)','(?<!ра)їб[аунл]',
+  'пизд','бляд','ху[йї]л[оа]','хуесос','хуепл',notAfter('па','нахуй'),'пид[ао]рас','педераст','мудак','д[ао]лб[ао]й?еб',notAfter('на','йоб[аулен]'),'^найоб(?:а(?!ч)|к(?!ур)|ув)',notAfter('ра','їб[аунл]'),
   // «страхує», «психую» and «рахуй» contain the same letters after other prefixes.
   '^(?:(?:на|по|ни|не|до|за|ви|о|а|от|при|рас|роз|пере|под|пид|с)ь?)?ху[йїиеяю](?!т$)','^хули$','^пезд','^пздц?$','^пзд[еи]ц',
   '^(?:за)?блят','^а?бля$','^(?:на|по|ви)блят','^блеат',
@@ -92,7 +97,7 @@ function profane(text:string){
     if(parts.length>1&&parts.some(p=>p.length<3)&&badWord(parts.join('')))return true
   }
   // Letters set apart by spaces: «х у й».
-  for(const run of lower.match(/(?<![\p{L}\p{N}])\p{L}+(?:[^\p{L}\p{N}]+\p{L}(?![\p{L}\p{N}]))+/gu)??[]){
+  for(const run of lower.match(/(?:^|[^\p{L}\p{N}])\p{L}+(?:[^\p{L}\p{N}]+\p{L}(?![\p{L}\p{N}]))+/gu)??[]){
     const letters=run.split(/[^\p{L}]+/u).filter(s=>[...s].length===1)
     for(let i=0;i+2<letters.length;i++)for(let n=3;n<=10&&i+n<=letters.length;n++)if(badWord(letters.slice(i,i+n).join('')))return true
   }
