@@ -11,7 +11,7 @@ import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {tramStopState,type Tram} from './trams.ts'
-import type {Service} from './busNetwork.ts'
+import {boardRef,type Service} from './busNetwork.ts'
 import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -110,7 +110,7 @@ const stepOut=1.5
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 // «Маршрутка 93», or the bare word where the line has no number.
-const serviceName=(s:Service)=>(s.trolley||s.trolleybus?tr('Тролейбус'):s.coach?tr('Автобус'):tr('Маршрутка'))+(s.line.stops.length?' '+s.line.ref:'')
+const serviceName=(s:Service)=>(s.trolley||s.trolleybus?tr('Тролейбус'):s.coach?tr('Автобус'):tr('Маршрутка'))+(boardRef(s)?' '+boardRef(s):'')
 const tramName=(ref?:string)=>tr('Трамвай')+(ref?' '+ref:'')
 const clock=(hour:number)=>String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round(hour%1*60)).padStart(2,'0')
 type CafeDrink=ReturnType<typeof cafeDrink>

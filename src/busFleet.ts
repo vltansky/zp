@@ -3,7 +3,7 @@ import {device} from './deviceProfile.ts'
 import type {Riders} from './seated.ts'
 import {trolleyRoof} from './trolleyBus.ts'
 import type {World} from './geography.ts'
-import type {Service} from './busNetwork.ts'
+import {boardRef,type Service} from './busNetwork.ts'
 import * as T from 'three'
 import {shuttleMotion} from './shuttleBody.ts'
 import {doorOpenings,shuttleDoor} from './busDoors.ts'
@@ -26,11 +26,7 @@ const white=new T.Color(),tint=new T.Color()
 const local=new T.Matrix4(),rotate=new T.Matrix4()
 const rubber=0x17191a,seal=0x222524
 
-// Plates are shared by relation number. Unlisted stops don't gain a
-// route number just because a bus relation runs along the same road. A
-// trolleybus is no share taxi: it carries its number even where OSM lists no
-// stops for the route.
-export const boardRef=(s:Pick<Service,'line'|'trolleybus'>)=>s.trolleybus||s.line.stops.length?s.line.ref:''
+export {boardRef}
 function numberBoard(ref:string){
   const c=document.createElement('canvas')
   c.width=384;c.height=160

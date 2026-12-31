@@ -135,3 +135,11 @@ test('the grid sees both ends of a ZiU across cell boundaries, including another
   assert.equal(t['bumps'](follower,11.4,0,-1,0),bus)
   assert.equal(t['touching'](follower,11.4,0,-1,0),bus)
 })
+test('summer bus numbers exclude later municipal services without hiding electric routes',()=>{
+  for(const ref of ['17','18','29','46']){
+    const line={...lines[0],ref,stops:[1],trolleybus:false,roads:new Set<number>(),nodes:new Set<number>()}
+    assert.equal(boardRef({line}),ref==='46'?ref:'')
+    assert.equal(boardRef({line,trolley:true}),ref)
+    assert.equal(boardRef({line,trolleybus:true}),ref)
+  }
+})

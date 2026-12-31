@@ -28,6 +28,12 @@ export type Service={
   entering?:number;onboard?:number[];passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
+// Keep the directed OSM paths for anonymous runs. These municipal bus
+// numbers postdate summer 2016 (docs/traffic.md). Trolley lines are separate.
+const laterBuses=new Set(['17','18','29'])
+export function boardRef(s:Pick<Service,'line'|'trolleybus'|'trolley'>){
+  return s.trolleybus||s.trolley||s.line.stops.length&&!laterBuses.has(s.line.ref)?s.line.ref:''
+}
 // Through traffic has no invented stop or route number. Only mapped
 // departures participate in boarding and operate their doors.
 const transfer:Line={id:0,ref:'',ways:[],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}
