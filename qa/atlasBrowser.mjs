@@ -40,7 +40,7 @@ await withBrowser(async browser=>{
     await shot(mobile?'mobile':'dense')
     if(!mobile){
       const sparse=await frame(-2760,-1070,1.24)
-      if(phase==='after')assert.ok(sparse.includes('Музей козацтва'))
+      if(phase==='after')assert.ok(sparse.includes('Музей запорозького козацтва'),JSON.stringify(sparse))
       await shot('sparse')
       // This junction includes the road block, stalls and dated stops in one view.
       const junction=await frame(-388,-915,1.44)

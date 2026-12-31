@@ -218,7 +218,9 @@ export async function openGame(browser,{file,base,query,hash,init,frames,idle,dr
   page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:consoleErrors,log,maxLength})
   if(setup)await setup(page)
-  await loadGame(page,{file,base,query,hash,init,frames,idle,drain,timeout,waitUntil})
+  // Offline contexts cannot navigate to the local dist server. Keep file:// coverage.
+  const target=file??(context.offline&&!base?await freshStandalone():undefined)
+  await loadGame(page,{file:target,base,query,hash,init,frames,idle,drain,timeout,waitUntil})
   return {page,errors}
 }
 
