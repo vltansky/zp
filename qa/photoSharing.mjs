@@ -39,6 +39,9 @@ await withBrowser(async browser=>{
   await page.waitForFunction(old=>document.querySelector('#photoCard strong').textContent!==old,copied)
   await page.evaluate(()=>{window.denyClipboard=false;window.copied=null})
   // The mouse resting on the card holds it; it leaves by itself after that.
+  // The longer error label can shift the copy button out from under the cursor.
+  await card.locator('[data-open]').hover()
+  assert.ok(await card.evaluate(el=>el.matches(':hover')))
   await page.waitForTimeout(8500)
   assert.ok(await card.isVisible())
   await page.mouse.move(400,400)
