@@ -412,3 +412,15 @@ test('the Lakhtynska mound query distinguishes it from the mounds on Khortytsia'
     assert.deepEqual(hit.target,[-5051.47,4022.83])
   }
 })
+
+test('Hudymenka 16-A resolves to the same exact house as the renamed street',()=>{
+  const from:[number,number]=[-5230,2846]
+  const current=top('Героїв 93-ї Бригади 16-А',from)
+  assert.equal(current.category,'address')
+  assert.match(current.label,/16-?[АA]$/)
+  for(const q of ['вулиця Гудименка 16-а','Гудыменко 16А','Гудименка 16А']){
+    const hit=top(q,from)
+    assert.equal(hit.approximate,false,q)
+    assert.deepEqual(hit.target,current.target,q)
+  }
+})
