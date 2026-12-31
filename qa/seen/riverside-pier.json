@@ -1,0 +1,11 @@
+{
+ "batch": "riverside-pier",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/17/45654/78321",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":785970104,"fact":"levels","value":null,"note":"На берегу восточнее кортов видна вытянутая кровля с закруглённым торцом на западной стороне. Фасад скрыт, этажность и назначение неизвестны."}
+ ]
+}
