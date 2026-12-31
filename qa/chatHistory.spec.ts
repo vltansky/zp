@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{ChatHistory,City} from '../relay/public.js'
+import {decode} from '../src/cityWire.ts'
 
 function setup(){
   const db=new DatabaseSync(':memory:')
@@ -19,9 +20,12 @@ function setup(){
 function join(room:City,name:string,pose?:object){
   const events:{type:string}[]=[],socket={send:(raw:string)=>events.push(JSON.parse(raw)),close(){}}
   room.peers.set(socket,{name,pose,id:0,frames:[],chats:[]})
-  return {events,say:(id:number,text:string)=>room.receive(socket,JSON.stringify({type:'chat',id,text}))}
+  return {events,say:(id:number,text:string,view?:unknown)=>room.receive(socket,JSON.stringify({type:'chat',id,text,...(view===undefined?{}:{view})}))}
 }
 const settle=()=>new Promise(r=>setTimeout(r,20))
+
+const unknown={x:null,y:null,z:null,yaw:null,pitch:null}
+const location=({x,y,z,yaw,pitch}:Record<string,unknown>)=>({x,y,z,yaw,pitch})
 
 test('delivered messages are stored once with their author; rejected ones are not',async()=>{
   const {env,read}=setup(),room=new City(null,env),a=join(room,'Гість 1',{nick:'Оля'}),b=join(room,'Гість 2')
@@ -35,8 +39,8 @@ test('delivered messages are stored once with their author; rejected ones are no
   assert.equal(next,null)
   assert.ok(Math.abs(items[0].at-Date.now())<5000)
   assert.deepEqual(items.map(({at:_,...m}:{at:number})=>m),[
-    {id:1,city:1,room:room.roomId,name:'Гість 1',nick:'Оля',text:'привіт'},
-    {id:2,city:1,room:room.roomId,name:'Гість 2',nick:null,text:'вітаю'}])
+    {id:1,city:1,room:room.roomId,name:'Гість 1',nick:'Оля',text:'привіт',...unknown},
+    {id:2,city:1,room:room.roomId,name:'Гість 2',nick:null,text:'вітаю',...unknown}])
 })
 
 test('history needs the token and is closed without a configured hash',async()=>{
@@ -72,4 +76,68 @@ test('chat still reaches players when the history is down',async t=>{
   await settle()
   assert.equal(b.events.at(-1)?.type,'chat')
   assert.equal(errors.mock.callCount(),1)
+})
+
+test('chat history stores the sender place and camera view without broadcasting them',async()=>{
+  const {env,read}=setup(),room=new City(null,env)
+  const pose={type:'pose',x:10.126,y:3.2,z:-20,yaw:1,model:-1,nick:'Оля'}
+  const a=join(room,'Гість 1',pose),old=join(room,'Гість 2',pose),web=join(room,'Гість 3')
+  a.say(1,'дивіться',[125.678,12.345,-80.111,90.04,-15.26])
+  a.say(1,'дивіться',[0,0,0,0,0])
+  old.say(1,'стара гра')
+  web.say(1,'з вебсторінки')
+  await settle()
+  const {items}=await (await read()).json()
+  assert.deepEqual(items.map(location),[
+    {x:125.68,y:12.35,z:-80.11,yaw:90,pitch:-15.3},
+    {x:10.13,y:3.2,z:-20,yaw:null,pitch:null},
+    unknown
+  ])
+  assert.deepEqual(old.events.filter(e=>e.type==='chat'),[
+    {type:'chat',id:1,text:'дивіться',name:'Гість 1'},
+    {type:'chat',id:1,text:'стара гра',name:'Гість 2'},
+    {type:'chat',id:1,text:'з вебсторінки',name:'Гість 3'}
+  ])
+  assert.deepEqual(a.events.filter(e=>e.type==='chat'),[
+    {type:'chat',id:1,text:'дивіться',name:'Гість 1'},
+    {type:'chat',id:1,text:'дивіться',name:'Гість 1'},
+    {type:'chat',id:1,text:'стара гра',name:'Гість 2'},
+    {type:'chat',id:1,text:'з вебсторінки',name:'Гість 3'}
+  ])
+  assert.deepEqual(decode(JSON.stringify({type:'chat',id:1,text:'межа',view:[1,2,3,360,-90]})),
+    {type:'chat',id:1,text:'межа',view:{x:1,y:2,z:3,yaw:0,pitch:-90}})
+})
+
+test('invalid chat locations fall back without losing the message',async()=>{
+  const {env,read}=setup(),room=new City(null,env)
+  const invalid:unknown[]=[null,'here',{},[1,2,3],[50000,0,0,361,91],[0,2000,0,-1,-91],
+    ['1',2,3,'4',5],[1,null,3,null,false],{x:1,y:2,z:3,yaw:4,pitch:5}]
+  invalid.forEach((v,i)=>join(room,'Гість '+(i+1),i%2?{x:4,y:5,z:6}:undefined).say(1,'привіт',v))
+  join(room,'Гість 20',{x:4,y:5,z:6}).say(1,'частково',[100000,0,0,270,20])
+  join(room,'Гість 21').say(1,'лиш місце',[0,0,0,400,0])
+  await settle()
+  const {items}=await (await read()).json()
+  assert.equal(items.length,invalid.length+2)
+  invalid.forEach((_,i)=>assert.deepEqual(location(items[i]),i%2?{x:4,y:5,z:6,yaw:null,pitch:null}:unknown))
+  assert.deepEqual(location(items.at(-2)),{x:4,y:5,z:6,yaw:270,pitch:20})
+  assert.deepEqual(location(items.at(-1)),{x:0,y:0,z:0,yaw:null,pitch:null})
+})
+
+test('existing chat history gains nullable location columns and keeps its messages',async()=>{
+  const db=new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL,city INTEGER NOT NULL,room TEXT NOT NULL,name TEXT NOT NULL,nick TEXT,text TEXT NOT NULL)')
+  db.prepare("INSERT INTO messages(at,city,room,name,nick,text) VALUES(1,1,'r','Гість 1',NULL,'старе')").run()
+  const state={storage:{sql:{exec(query:string,...args:unknown[]){
+    const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}))
+    return {toArray:()=>rows}
+  }}}}
+  new ChatHistory(state)
+  const history=new ChatHistory(state)
+  const reply=await history.fetch(new Request('https://history/',{method:'POST',body:JSON.stringify({at:2,city:1,room:'r',name:'Гість 2',text:'нове',x:1,y:2,z:3,yaw:180,pitch:10})}))
+  assert.equal(reply.status,201)
+  const {items}=await (await history.fetch(new Request('https://history/'))).json()
+  assert.deepEqual(items,[
+    {id:1,at:1,city:1,room:'r',name:'Гість 1',nick:null,text:'старе',...unknown},
+    {id:2,at:2,city:1,room:'r',name:'Гість 2',nick:null,text:'нове',x:1,y:2,z:3,yaw:180,pitch:10}
+  ])
 })

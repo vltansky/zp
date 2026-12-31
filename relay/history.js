@@ -1,8 +1,17 @@
+import {chatPosition} from '../src/cityWire.ts'
+
 // Every delivered chat message, kept for the owner of the game.
 // It is a separate object on purpose: a Durable Object holds its outgoing
 // messages until its own disk write is confirmed, so writing inside City would
 // delay everyone's poses. Reading the whole history does not load City either.
 export const historyPath='/chat-history'
+const added=['x','y','z','yaw','pitch']
+
+// Older games send no view. Their last pose still tells where the player was.
+export function chatLocation(view,pose){
+  const position=view&&view.x!==null?chatPosition(view.x,view.y,view.z):chatPosition(pose?.x,pose?.y,pose?.z)
+  return {...position,yaw:view?.yaw??null,pitch:view?.pitch??null}
+}
 const pageSize=1000
 
 function json(body,status=200){
@@ -41,11 +50,14 @@ export class ChatHistory{
     // room tells apart guests who got the same number after a restart.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,at INTEGER NOT NULL,
       city INTEGER NOT NULL,room TEXT NOT NULL,name TEXT NOT NULL,nick TEXT,text TEXT NOT NULL)`)
+    const have=new Set(this.sql.exec('PRAGMA table_info(messages)').toArray().map(c=>c.name))
+    for(const name of added)if(!have.has(name))this.sql.exec('ALTER TABLE messages ADD COLUMN '+name+' REAL')
   }
   async fetch(request){
     if(request.method==='POST'){
-      const {at,city,room,name,nick,text}=await request.json()
-      this.sql.exec('INSERT INTO messages(at,city,room,name,nick,text) VALUES(?,?,?,?,?,?)',at,city,room,name,nick??null,text)
+      const {at,city,room,name,nick,text,x,y,z,yaw,pitch}=await request.json()
+      this.sql.exec('INSERT INTO messages(at,city,room,name,nick,text,x,y,z,yaw,pitch) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+        at,city,room,name,nick??null,text,x??null,y??null,z??null,yaw??null,pitch??null)
       return json({ok:true},201)
     }
     // Oldest first. Pass next back as ?after= until it is null.

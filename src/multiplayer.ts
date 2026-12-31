@@ -16,7 +16,7 @@ import {fillSeats} from './driverSeat.ts'
 import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
-import {closeReason,configuredCity,endpoint,revision,type Act,type Npc,type Pose} from './cityWire.ts'
+import {closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
 import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
@@ -225,6 +225,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
   const moderationNotice=()=>tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
+  // A snapshot for the owner's chat history, taken only when a message is sent.
+  function sentView():{view?:ChatViewWire}{
+    try{
+      const p=ui.player,cam=args[1]
+      if(!cam||![p.x,p.y,p.z].every(Number.isFinite))return {}
+      const d=cam.getWorldDirection(new Vector3())
+      const bearing=Math.atan2(d.x,-d.z)
+      const yaw=Math.round(((bearing*180/Math.PI)%360+360)%360*10)/10%360
+      const pitch=Math.round(Math.asin(Math.max(-1,Math.min(1,d.y)))*180/Math.PI*10)/10+0
+      if(!Number.isFinite(yaw)||!Number.isFinite(pitch))return {}
+      return {view:[Math.round(p.x*100)/100+0,Math.round(p.y*100)/100+0,Math.round(p.z*100)/100+0,yaw,pitch]}
+    }catch{return {}}
+  }
   function send(text:string,retryDraft:boolean){
     if(blockedChat(text))return chat.finish(moderationNotice())
     if(tabs){
@@ -238,7 +251,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
     if(!retryDraft||!waiting)waiting=++request
-    try{post(socket,JSON.stringify({type:'chat',text,id:waiting}))}
+    try{post(socket,JSON.stringify({type:'chat',text,id:waiting,...sentView()}))}
     catch{
       waiting=0
       return chat.finish(tr('Немає зв’язку'))
@@ -295,7 +308,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }else{
         if(!socket||!ready(performance.now()))return false
         pendingPin=++request
-        try{post(socket,JSON.stringify({type:'chat',text,id:pendingPin}))}
+        try{post(socket,JSON.stringify({type:'chat',text,id:pendingPin,...sentView()}))}
         catch{pendingPin=0;return false}
         pinTimeout=window.setTimeout(()=>finishPin(false),6000)
       }

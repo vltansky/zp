@@ -8,7 +8,7 @@ import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
-import {chatHistory,historyPath,record} from './history.js'
+import {chatHistory,chatLocation,historyPath,record} from './history.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 
@@ -332,7 +332,8 @@ export class City {
       this.traffic(socket,p,event,allow)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
       // Only the sender needs a repeated confirmation. Keep one receipt per live socket.
-      this.send(socket,JSON.stringify({...event,name:p.name}))
+      const {view,...message}=event
+      this.send(socket,JSON.stringify({...message,name:p.name}))
     }else if(p.quiet>now){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'muted'}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
@@ -342,8 +343,9 @@ export class City {
     }else{
       p.id=event.id
       p.lastText=event.text
-      this.broadcast({...event,name:p.name})
-      void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text})
+      const {view,...message}=event
+      this.broadcast({...message,name:p.name})
+      void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
     }
   }
   // Everyone learns who holds a role only after the site's signature checks out.

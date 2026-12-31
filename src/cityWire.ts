@@ -45,7 +45,25 @@ type Badge={type:'badge',badge:string}
 export type Act='mute'|'remove'
 type Moderate={type:'moderate',name:string,act:Act}
 const guest=(v:unknown):v is string=>typeof v==='string'&&/^Гість \d{1,9}$/.test(v)
-type Chat={type:'chat',id:number,text:string}
+// Private history only: never broadcast. The place is the player's, in metres;
+// yaw and pitch describe the camera in degrees. Yaw is clockwise from north.
+type ChatView={x:number|null,y:number|null,z:number|null,yaw:number|null,pitch:number|null}
+export type ChatViewWire=[number,number,number,number,number]
+const num=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
+const rounded=(v:number,scale:number)=>Math.round(v*scale)/scale+0
+export function chatPosition(x:unknown,y:unknown,z:unknown){
+  return num(x)&&num(y)&&num(z)&&Math.abs(x)<50000&&Math.abs(y)<2000&&Math.abs(z)<50000?
+    {x:rounded(x,100),y:rounded(y,100),z:rounded(z,100)}:{x:null,y:null,z:null}
+}
+function readChatView(v:unknown):ChatView|undefined{
+  if(!Array.isArray(v)||v.length!==5)return
+  const [x,y,z,yaw,pitch]=v
+  const position=chatPosition(x,y,z)
+  const angles=num(yaw)&&num(pitch)&&yaw>=0&&yaw<=360&&Math.abs(pitch)<=90
+  if(position.x===null&&!angles)return
+  return {...position,yaw:angles?rounded(yaw,10)%360:null,pitch:angles?rounded(pitch,10):null}
+}
+type Chat={type:'chat',id:number,text:string,view?:ChatView}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
 // column order and clamps every value before it reaches the renderers.
 export type Npc={type:'npc',seq:number,time:number,cars:number[][],people:number[][]}
@@ -79,8 +97,10 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
   if(type==='strike')return readStrike(data)??null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()
-    if(text&&[...text].length<=140&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(data.text))
-      return {type,id,text}
+    if(text&&[...text].length<=140&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(data.text)) {
+      const view=readChatView(data.view)
+      return view?{type,id,text,view}:{type,id,text}
+    }
   }
   if(type==='pose'&&Number.isSafeInteger(seq)&&seq>0&&typeof jump==='boolean'&&
     Number.isInteger(model)&&model>=-1&&model<=4&&[x,y,z,yaw].every(Number.isFinite)&&
