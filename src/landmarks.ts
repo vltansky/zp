@@ -1,4 +1,5 @@
 import {glow,nightPower} from './lampGlow.ts'
+import {loopMast,loopWire} from './places/scenery/kichkasLoop.ts'
 import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import type {Swing} from './swing.ts'
 import {flagCloth,flagDepth} from './flagCloth.ts'
@@ -661,6 +662,8 @@ export function landmarks(w:World){
     const {oakSites}=await (oakChunk??=import('./oakGlade/draw.ts'))
     return [stampWork(id,[...points],margin,(s,out)=>oakSites[id](w,s,out))]
   })
+  const loop=loopWire(w.city)
+  stamp('kichkas-mast',loop,6,s=>loopMast(w,s,loop))
   if(hasGrove(w.city)){
     lazy([gate],26,async()=>{
       const {drawGate}=await import('./places/scenery/dubovyiGate.ts')

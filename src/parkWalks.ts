@@ -4,6 +4,7 @@ export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
 import {memorialTrees} from './places/scenery/refractoryPlan.ts'
 import {clinicFirs} from './places/scenery/vodolikarniaPlan.ts'
+import {firs as loopFirs} from './places/scenery/kichkasLoop.ts'
 import {groveClear,grovePlanting,groveWidth} from './places/scenery/dubovyiPlan.ts'
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
@@ -60,7 +61,7 @@ interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:num
 // Odd stations have the same parity along a way. Seed shade species by
 // position so neighbouring street trees do not all become firs.
 export function parkTreeForm({x,z,seed,shade,species,shrub,grove}:Fixture):[number,number,number,number?]{
-  if(shrub)return [shrub,Species.linden,0,shrub*1.25]
+  if(shrub)return [shrub,species??Species.linden,0,shrub*(species===Species.fir?.64:1.25)]
   const h=7+seed%5
   if(!shade)return [h,seed%2?1:4,2.5]
   const variety=random(Math.round(x*733+z*1543))
@@ -278,6 +279,12 @@ export function parkWalks(w:World,cell:Cell){
   for(const [x,z] of clinicFirs){
     if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
     result.push({kind:'tree',x,z,shrub:8.3,species:Species.fir,a:0,seed:13688699})
+  }
+  if(cell.roads.some(r=>r.id===82379376)){
+    for(const [x,z,shrub] of loopFirs){
+      if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
+      result.push({kind:'tree',x,z,shrub,species:Species.fir,a:0,seed:82379376})
+    }
   }
   const grove=grovePlanting.get(key(cell.i,cell.j))
   if(grove){
