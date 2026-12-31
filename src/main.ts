@@ -689,6 +689,7 @@ async function start(){
   },o=>optic.compileAsync(o,sky.quality))
   const celebrate=newYear?.spectators(world,foot.cast,scene)
   ui.onCityJoin=()=>fireworks?.welcome()
+  ui.pictureLost=lost
   ui.onFireworksClock=now=>fireworks?.sync(now)
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
   ui.onFireworksWait=until=>fireworks?.wait(until)

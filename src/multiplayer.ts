@@ -481,6 +481,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
   }
   function connect(){
+    // Every way in ends here. The recovery note closes the title, and that must
+    // not seat a page that can no longer draw or drive.
+    if(ui.pictureLost?.())return stop('solo')
     stop('connecting',true)
     if(!address){
       try{
@@ -566,6 +569,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // or the tab is hidden.
   if(address)heartbeat(()=>{
     if(!socket)return
+    // Rendering has stopped for good, but this clock would hold the seat and
+    // leave a parked car for others to draw.
+    if(ui.pictureLost?.())return stop('solo')
     // A broken connection may never finish the close handshake. Retire it now,
     // so an eventual close callback cannot delay or cancel the replacement.
     if(Date.now()-lastSeen>30000)lost(socket,1006,'client_timeout')

@@ -5,7 +5,7 @@ import {bundle} from './mount.mjs'
 // Emulate the public origin entirely in Chrome. No relay or PostHog traffic leaves this test.
 const script=await bundle(`
   import {multiplayer} from './src/multiplayer.ts'
-  window.ui={player:{drive:false},release(){},toast(){}}
+  window.ui={player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
   multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
 `)
 
@@ -224,4 +224,54 @@ async function outages(browser){
   assert.deepEqual(errors,[])
 }
 
-await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser)]))
+// A page whose WebGL context is gone cannot play. It must neither take a seat
+// when the recovery note closes the title nor keep one it already has.
+async function lostPicture(browser){
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
+    '<meta name="zp-relay" content="wss://relay.invalid/"><div id="ui"></div><dialog id="cityMenu"></dialog>'}))
+  const open=async lost=>{
+    await page.goto('https://www.vltansky.com/zp/')
+    await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+    await page.evaluate(lost=>{
+      window.Worker=class{constructor(){throw Error('no workers')}}
+      window.fetch=async()=>{throw Error('offline')}
+      window.pictureLost=lost
+      window.sockets=[]
+      window.WebSocket=class {
+        static OPEN=1
+        readyState=1
+        constructor(){this.closed=false;sockets.push(this)}
+        send(){}
+        close(){this.closed=true}
+      }
+      document.querySelector('#cityMenu').showModal()
+    },lost)
+    await page.addScriptTag({content:script})
+    await page.evaluate(()=>document.querySelector('#cityMenu').close())
+    await page.clock.runFor(1000)
+  }
+  const sockets=()=>page.evaluate(()=>window.sockets.map(s=>s.closed))
+  await open(true)
+  assert.deepEqual(await sockets(),[],'a lost page must not join from the title')
+  await page.evaluate(()=>document.querySelector('#connection').click())
+  await page.clock.runFor(40000)
+  assert.deepEqual(await sockets(),[],'a lost page must not join by the button')
+  await open(false)
+  assert.deepEqual(await sockets(),[false])
+  await page.evaluate(()=>{window.pictureLost=true})
+  await page.clock.runFor(11000)
+  assert.deepEqual(await sockets(),[true],'a lost page must give its seat back')
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event('online'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(60000)
+  assert.deepEqual(await sockets(),[true],'a lost page must not reconnect')
+  assert.notEqual(await page.evaluate(()=>localStorage.getItem('zp-solo')),'1','the reload must return to the city')
+  assert.deepEqual(errors,[])
+}
+
+await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser),lostPicture(browser)]))
