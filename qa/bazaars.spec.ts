@@ -61,6 +61,16 @@ test('mapped trading rows become one-storey pavilions, housing does not',()=>{
   assert.ok(raw.buildings.filter(b=>b.type==='apartments').every(b=>!marketPavilion(b)))
 })
 
+test('the trading row beside ATB on Makovskoho has no residential floors',()=>{
+  const row=byId(476436599)
+  const s=buildingStyle(row)
+  assert.deepEqual([s.levels,s.stall,s.flat,s.domesticBalconies],[1,true,true,false])
+  assert.ok(!marketPavilion(byId(378128355)))
+  assert.ok(!marketPavilion(byId(378127279)))
+  assert.ok(!marketPavilion({...row,levels:2}))
+  assert.ok(!marketPavilion({...row,type:'apartments'}))
+})
+
 test('stalls stand inside their ground, clear of walls, roads and each other',()=>{
   for(const {bazaar:b,stalls,gate} of plans){
     assert.ok(stalls.length>=Math.min(b.limit,12),`${b.id}: ${stalls.length}`)

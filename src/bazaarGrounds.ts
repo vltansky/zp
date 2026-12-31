@@ -1,4 +1,5 @@
 import {baburkaMarkets} from './baburkaMarkets.ts'
+import {standaloneMarketRows} from './places/scenery/standaloneMarketRows.ts'
 import type {Building,Point} from './types.ts'
 
 // Market grounds inside the map, from OpenStreetMap (© OpenStreetMap
@@ -119,6 +120,7 @@ export function marketPavilion(b:Building){
   if(!['yes','retail','kiosk','market','commercial'].includes(b.type)||b.p.length<3)return false
   const size=area(b.p)
   if(size>1400||size<3)return false
+  if(standaloneMarketRows.has(b.id))return true
   const x=b.p.reduce((s,q)=>s+q[0],0)/b.p.length,z=b.p.reduce((s,q)=>s+q[1],0)/b.p.length
   return !!bazaarAt(x,z)
 }

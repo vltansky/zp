@@ -1,0 +1,12 @@
+{
+ "batch": "makovskoho-market",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Esri Wayback 4756, 19/182563/313465, вертикально, docs/places/makovskoho-market.md",
+ "rights": "Лише для звірки, без поширення",
+ "captured": "2017",
+ "items": [
+  {"way":476436599,"fact":"levels","value":null,"note":"Вузький ряд дахів на захід від АТБ. Зверху не порахувати поверхи."},
+  {"way":476436599,"fact":"entrances","value":null,"note":"Входи не видно з супутника."}
+ ]
+}
