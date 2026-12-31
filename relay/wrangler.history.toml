@@ -1,0 +1,18 @@
+# Reads the chat stored by zp-multiplayer. Deploying it does not touch the game relay.
+name = "zp-chat-history"
+main = "historyReader.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+[vars]
+ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
+[[durable_objects.bindings]]
+name = "HISTORY"
+class_name = "ChatHistory"
+script_name = "zp-multiplayer"

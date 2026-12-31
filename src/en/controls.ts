@@ -102,7 +102,7 @@ export default {
   'Розділи меню':'Menu sections',
   'Про гру':'About',
   'Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.':'Players in the city see each other’s play time, distance, stars and places.',
-  'Чат зберігається на сервері, його може читати автор гри.':'Chat is stored on the server and the game\'s author can read it.',
+  'Чат зберігається на сервері, його можуть читати автор гри й адміністратори.':'Chat is stored on the server and the game\'s author and admins can read it.',
   'Сезон, погода й час':'Season, weather & time',
   'Точний час':'Exact time',
   'Час доби':'Time of day',

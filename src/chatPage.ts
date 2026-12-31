@@ -1,7 +1,8 @@
-import {addWords,english,tr} from '../src/i18n.ts'
+import {addWords,english,locale,tr} from '../src/i18n.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
+import {waitingRow,type Stored} from '../src/chatHistoryRows.ts'
 import {revision} from '../src/cityWire.ts'
 import {nickname} from '../src/playerProfile.ts'
 import {tagPicker,writeTags,type Person} from '../src/chatTags.ts'
@@ -12,10 +13,14 @@ import {tagPicker,writeTags,type Person} from '../src/chatTags.ts'
 const relay='wss://zp-multiplayer.vl-tansky.workers.dev/'
 const localRelay='ws://127.0.0.1:8787/'
 
+// The stored chat comes from a separate Worker (relay/historyReader.js).
+const historyRelay='https://zp-chat-history.vl-tansky.workers.dev/'
+const localHistory='http://127.0.0.1:8788/'
+
 type Peer={nick?:string,role?:Role}
 const peers=new Map<string,Peer>()
 const muted=new Set<string>()
-let self='',reports=false,socket:WebSocket|undefined,link:'connecting'|'online'|'reconnecting'|'full'|'banned'|'outdated'='connecting'
+let self='',room='',reports=false,socket:WebSocket|undefined,link:'connecting'|'online'|'reconnecting'|'full'|'banned'|'outdated'='connecting'
 let request=0,waiting=0,pending=false,uncertain=false,attempt=0,retry=0,ack=0
 let resume=''
 const seat='zp-chat-seat'
@@ -162,6 +167,7 @@ function append(name:string,text:string){
   const mine=name===self
   const row=document.createElement('div'),sender=document.createElement('button'),body=document.createElement('bdi')
   row.dataset.sender=name
+  live.push({room,name,text,row})
   if(mine)row.classList.add('mine')
   sender.type='button'
   sender.className='who'
@@ -171,7 +177,7 @@ function append(name:string,text:string){
   sender.title=mine?tr('Ви'):tr('Вимкнути повідомлення')
   sender.onclick=()=>mute(name,tr(' · повідомлення вимкнено'))
   if(writeTags(body,text,everyone())&&!mine)row.classList.add('tagged')
-  row.append(sender,' ',body)
+  row.append(stamp(Date.now()),sender,' ',body)
   if(reports&&!mine){
     const flag=document.createElement('button')
     flag.type='button'
@@ -188,9 +194,98 @@ function append(name:string,text:string){
   }
   const stick=feed.scrollHeight-feed.scrollTop-feed.clientHeight<80
   feed.append(row)
-  while(feed.childElementCount>200)feed.firstChild!.remove()
   if(stick)feed.scrollTop=feed.scrollHeight
 }
+
+// The history. The page draws the newest part and adds older rows on scrolling up.
+const step=200
+const live:{room:string,name:string,text:string,row:HTMLElement}[]=[]
+const older:Stored[]=[]
+const edge=document.createElement('div')
+edge.className='chatEdge'
+let last=0,filled=false,loading=false
+const clock=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit'})
+const dated=new Intl.DateTimeFormat(locale,{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
+function stamp(at:number){
+  const time=document.createElement('time'),date=new Date(at)
+  time.dateTime=date.toISOString()
+  time.textContent=(date.toDateString()===new Date().toDateString()?clock:dated).format(date)
+  return time
+}
+function storedRow(m:Stored){
+  const row=document.createElement('div'),who=document.createElement('b'),body=document.createElement('bdi')
+  // Guest numbers repeat after a restart, so only this room's names can be muted.
+  if(m.room===room)row.dataset.sender=m.name
+  who.className='who'
+  who.textContent=shownName(m.name,m.nick??'')
+  body.textContent=m.text
+  row.append(stamp(m.at))
+  if(m.city!==1){
+    const city=document.createElement('small')
+    city.textContent=tr('Сервер')+' '+m.city
+    row.append(city)
+  }
+  row.append(who,' ',body)
+  return row
+}
+function showOlder(){
+  if(!older.length)return
+  const height=feed.scrollHeight,top=feed.scrollTop
+  edge.after(...older.splice(-step).map(storedRow))
+  if(!older.length)edge.textContent=tr('Початок історії')
+  feed.scrollTop=top+feed.scrollHeight-height
+}
+feed.addEventListener('scroll',()=>{if(feed.scrollTop<400)showOlder()},{passive:true})
+
+async function readHistory(){
+  const session=await fetch('/api/zp/account/session',{credentials:'same-origin',cache:'no-store'})
+  const {badge}=await session.json() as {badge?:string}
+  if(!badge)throw new Error('no badge')
+  const base=address()===relay?historyRelay:localHistory,items:Stored[]=[]
+  let after:number|null=last
+  while(after!==null){
+    const reply=await fetch(base+'?after='+after,{headers:{Authorization:'Bearer '+badge}})
+    if(!reply.ok)throw new Error('history '+reply.status)
+    const page=await reply.json() as {items:Stored[],next:number|null}
+    items.push(...page.items)
+    after=page.next
+  }
+  return items
+}
+async function loadHistory(){
+  if(loading)return
+  loading=true
+  if(!filled){
+    edge.textContent=tr('Завантажуємо історію…')
+    feed.prepend(edge)
+  }
+  try{
+    const items=await readHistory()
+    const stick=feed.scrollHeight-feed.scrollTop-feed.clientHeight<80
+    const first=!filled
+    filled=true
+    last=items.at(-1)?.id??last
+    // Rows already on the page as live messages keep their place in the order.
+    const rows:HTMLElement[]=[]
+    const fresh=items.filter(m=>m.room!==room||!muted.has(m.name))
+    if(first)older.push(...fresh.splice(0,Math.max(0,fresh.length-step)))
+    for(const m of fresh){
+      const at=waitingRow(live,m)
+      rows.push(at<0?storedRow(m):live.splice(at,1)[0].row)
+    }
+    const next=first?undefined:live.find(l=>l.row.isConnected&&!rows.includes(l.row))?.row
+    if(first)edge.after(...rows)
+    else if(next)next.before(...rows)
+    else feed.append(...rows)
+    if(first)edge.textContent=older.length?tr('Прокрутіть угору, щоб побачити старіші'):tr('Початок історії')
+    if(stick)feed.scrollTop=feed.scrollHeight
+  }catch(error){
+    console.warn('Chat history:',error)
+    if(!filled)edge.textContent=tr('Історію не вдалося завантажити. Спробуємо ще раз за пів хвилини.')
+  }finally{loading=false}
+}
+// Other servers' messages and those missed while offline arrive only this way.
+setInterval(()=>{if(!document.hidden&&link==='online')void loadHistory()},30000)
 
 function finish(failure='',unknown=false){
   if(!pending&&!uncertain)return
@@ -250,6 +345,7 @@ function receive(raw:string){
   const type=event.type
   if(type==='welcome'){
     self=String(event.name??'')
+    room=String(event.roomId??'')
     reports=event.reports===true
     if(typeof event.resume==='string')resume=event.resume
     peers.clear()
@@ -261,6 +357,7 @@ function receive(raw:string){
     attempt=0
     status()
     startNotices()
+    void loadHistory()
   }else if(type==='join'&&typeof event.name==='string'){
     if(event.name!==self&&!peers.has(event.name))peers.set(event.name,{})
     status()
