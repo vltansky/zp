@@ -107,7 +107,6 @@ export default {
   'Точний час':'Exact time',
   'Час доби':'Time of day',
   'Погода й атмосфера':'Weather and atmosphere',
-  'Погода':'Weather',
   'Місця':'Places',
   'Додому':'Go home',
   'Мій маршрут':'My route',
@@ -404,7 +403,6 @@ export default {
   'далі пішки':'on foot from here:',
   'ще':'total',
   // controlIcons.ts
-  'Нітро':'Nitro',
   // keyHints.ts
   'Рух':'Move',
   'Газ · гальмо':'Throttle · brake',
@@ -420,9 +418,6 @@ export default {
   'На дорогу':'Back to the road',
   // Buttons
   'Окремі кнопки газу й заднього ходу':'Separate gas and reverse buttons',
-  'Задній хід':'Reverse',
-  'Назад — тримайте «Гальмо»':'Hold Brake to reverse',
-  'Гальмо':'Brake',
   '«':'“',
   '»':'”',
   'Вкладка':'Tab',

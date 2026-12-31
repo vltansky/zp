@@ -3,7 +3,6 @@ export default {
   'Не вдалося завантажити маршрут. Спробуйте ще раз.':'Could not load the route. Please try again.',
   'Немає вільного місця поруч. Оберіть інший старт.':'There is no free spot nearby. Choose another start.',
   'Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут':'Follow the arrow · tap it to end the route',
-  'Газ':'Gas',
   'Натисніть газ праворуч':'Press the gas on the right',
   'S — гальмо й задній хід':'S to brake and reverse',
   'Миша — озирнутися':'Move the mouse to look around',
