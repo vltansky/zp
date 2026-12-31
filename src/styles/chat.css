@@ -376,8 +376,10 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #cityLog .chatSystem a:hover{color:#fff}
 #phoneFeed>div.chatSystem{color:#d8f1f5;background:#0d2b35d9;border-left:2px solid #65c9dc}
 #phoneFeed .chatSystemUrl{color:#8ee0f0;text-decoration:underline;text-underline-offset:2px;white-space:inherit}
+#phoneFeed>div.chatNotice{white-space:normal}
 #ui #phoneFeed,#ui #phoneFeed *{pointer-events:none!important}
 @media(orientation:portrait){
+  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed .chatNotice) #goal{top:calc(var(--top) + 238px)}
   .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
 }
 
