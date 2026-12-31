@@ -4,7 +4,8 @@ import type {Area,City,Point} from './types.ts'
 export const instituteId=475839945
 export const instituteStorey=3.72
 export const instituteStair={edge:4,center:.5,width:16.4,landing:2.56,count:4,rise:.62}
-export const instituteColumns=[-6.52,-4.83,-3.14,3.14,4.83,6.52]
+// One freestanding pier and a close outer pair on each side of the entrance.
+export const instituteColumns=[-7.22,-5.92,-3.14,3.14,5.92,7.22]
 export const instituteColumnDepth=1.83
 export const instituteRail={start:-38,end:-10.3,depth:-7.91}
 

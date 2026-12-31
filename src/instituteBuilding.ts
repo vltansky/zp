@@ -33,23 +33,36 @@ function instituteRoof(b:Batches,p:Point[],eave:number,lod:number){
 function portico(f:Face,y:number,top:number,lod:number){
   const m=f.length/2,h=y+instituteStair.rise,width=instituteStair.width
   steps(f,instituteId,y,0x8e4839)
-  f.box(m,top-.96,width+.27,.84,2.63,2.72,0xe4e4de,true)
-  f.box(m,top-.13,width+.57,.16,2.78,2.85,trim,true)
-  f.box(m,top-.31,width+.47,.12,2.71,2.77,0xefeee7,true)
+  // Deep frieze, stepped cornice and the two groups of square piers.
+  f.box(m,top-1.1,width+.27,1.13,2.63,2.72,0xe9edf4,true)
+  f.box(m,top-.16,width+.72,.23,2.87,2.96,trim,true)
+  f.box(m,top-.35,width+.52,.19,2.74,2.82,0xd9dee6,true)
+  f.box(m,top-1.12,width+.39,.1,2.7,2.78,trim,true)
+  if(lod!==2)f.text('ЗАПОРІЗЬКИЙ ІНСТИТУТ ЕКОНОМІКИ ТА ІНФОРМАЦІЙНИХ ТЕХНОЛОГІЙ',m,top-.94,.475,2.647,0x666678)
   for(const offset of instituteColumns){
     const x=m+offset,d=instituteColumnDepth
-    f.box(x,h+.23,.94,top-h-1.25,d+.45,1.02,trim,true)
-    f.box(x,h,1.16,.23,d+.57,1.14,0xd0d0c9,true)
-    f.box(x,top-1.29,1.15,.33,d+.55,1.16,trim,true)
-    if(lod===0)f.panel(x,h+.46,.62,top-h-1.93,d+.456,0xd2d6d3)
+    f.box(x,h+.23,.96,top-h-1.52,d+.48,1.02,0xf8f8f5,true)
+    f.box(x,h,1.16,.23,d+.57,1.14,0xe5e6e5,true)
+    f.box(x,top-1.44,1.15,.33,d+.55,1.16,trim,true)
+    if(lod<2)f.panel(x,h+.59,.66,top-h-2.34,d+.493,0xc4c8d0)
+    if(lod===0){
+      f.box(x,h+.23,1.07,.14,d+.53,1.1,trim)
+      f.box(x,top-1.56,1.07,.12,d+.53,1.1,0xe0e2e3)
+      f.box(x,top-1.26,1.22,.11,d+.61,1.22,0xf9fafc)
+    }
   }
-  f.panel(m,h,2.87,2.96,.036,0x222a2a)
-  f.box(m-1.46,h,.145,3.08,.15,.22,trim)
-  f.box(m+1.46,h,.145,3.08,.15,.22,trim)
-  f.box(m,h+2.96,3.07,.123,.15,.21,trim)
-  f.pane(m-.78,h+.043,1.18,2.68,.078,12)
-  f.panel(m+2.05,h+1.9,.51,.57,.039,0x754140)
-  f.sign(m,top-.71,4.02,.59,2.642,1)
+  // The entrance sits behind the piers, with a glazed transom and an
+  // open dark doorway. The red plaque is on its right as seen from outside.
+  f.panel(m,h,2.52,3.05,.08,0x1d2328)
+  for(const side of [-1,1]){
+    f.box(m+side*1.36,h,.2,3.24,.21,.22,trim)
+    f.panel(m+side*1.14,h+.05,.07,2.46,.102,0xeff0f0)
+    f.panel(m+side*.99,h+1.02,.044,.53,.115,0xb3b4ab)
+  }
+  f.box(m,h+3.05,3.1,.2,.24,.25,trim)
+  f.panel(m,h+2.56,2.48,.47,.099,0x526477)
+  f.panel(m,h+2.46,2.52,.1,.11,trim)
+  f.panel(m+2.05,h+1.9,.57,.65,.09,0x783f48)
 }
 
 export function instituteBuilding(b:Batches,p:Point[],height:Elevation,lod:0|1|2){
@@ -62,20 +75,23 @@ export function instituteBuilding(b:Batches,p:Point[],height:Elevation,lod:0|1|2
   for(const [i,count] of bays.entries()){
     const f=new Face(p[(i+1)%p.length],p[i],b)
     const length=f.length,mid=length/2
-    f.panel(mid,bottom,length,top-bottom,0,wall,b.stucco)
+    const court=i>=instituteStair.edge&&i<=6
+    if(court)f.panel(mid,bottom,length,top-bottom,0,0xc7cedf)
+    else f.panel(mid,bottom,length,top-bottom,0,wall,b.stucco)
     f.panel(mid,bottom,length,y+.62-bottom,.022,plinth,b.stucco)
     f.box(mid,top-.18,length,.18,.22,.25,trim)
     f.box(mid,top-.36,length,.09,.134,.15,trim)
     for(let row=0;row<3;row++){
       const floor=y+row*instituteStorey
-      if(row)f.box(mid,floor+.78,length,.081,.087,.095,trim)
+      if(row&&!court)f.box(mid,floor+.78,length,.081,.087,.095,trim)
       for(let k=0;k<count;k++){
         const x=length*(k+.5)/count
         if(i===instituteStair.edge&&k===2&&row===0)continue
         const sill=floor+(row===0?1.08:1.02)
-        const width=Math.min(1.76,length/count-.58), h=row===2?1.64:1.82
+        const width=Math.min(court?2.07:1.76,length/count-.58),h=row===2?1.64:1.82
         f.panel(x,sill-.052,width+.13,h+.104,.036,trim)
-        f.pane(x,sill,width,h,.049,1+k%3*3)
+        f.pane(x,sill,width,h,.049,court?7:1+k%3*3)
+        if(court&&lod<2)f.panel(x,sill+h*.72,width,.083,.066,0xffffff)
         if(lod===0)f.box(x,sill-.097,width+.22,.071,.123,.14,trim)
       }
     }
