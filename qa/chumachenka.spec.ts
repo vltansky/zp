@@ -37,3 +37,23 @@ test('both rows of gates face the open drive, with solid garage interiors',()=>{
     }
   }
 })
+
+test('the west end of the garage row reaches the bend without blocking the forest track',()=>{
+  const world=packedWorld.world
+  for(const x of [9336,9340,9344]){
+    assert.ok(world.wall(x,7709,.25))
+    assert.ok(!world.wall(x,7701,1.2))
+  }
+  for(const id of [334477351,947751338]){
+    const road=world.city.roads.find(r=>r.id===id)!
+    for(let i=1;i<road.p.length;i++){
+      const [x,z]=road.p[i-1],[a,b]=road.p[i]
+      const steps=Math.ceil(Math.hypot(a-x,b-z))
+      for(let j=0;j<=steps;j++){
+        const u=x+(a-x)*j/steps,v=z+(b-z)*j/steps
+        if(u>=9324&&u<=9350&&v>=7694&&v<=7716)
+          assert.ok(!world.wall(u,v,road.w/2),String(id))
+      }
+    }
+  }
+})
