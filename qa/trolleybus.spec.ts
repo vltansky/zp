@@ -90,7 +90,7 @@ test('the poles reach the wire along every trolleybus lane',()=>{
   assert.ok(reached/samples>.97,`${reached}/${samples}; misses by road ${JSON.stringify([...misses].sort((a,b)=>b[1]-a[1]).slice(0,10))}`)
 })
 
-test('trolleybuses are dispatched on their routes, stop and are not boardable',()=>{
+test('trolleybuses are dispatched on their routes, stop and keep their own seated crowd',()=>{
   const t=new Traffic(world)
   const trolleyStops=t.buses.starts.filter(s=>t.buses.serves(s,true))
   assert.ok(trolleyStops.length>20,`${trolleyStops.length} dispatch stops`)

@@ -21,7 +21,7 @@ export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
   vehicle?:ReturnType<typeof periodVehicle>
   shuttle?:'Sprinter'|'Ruta'
-  // A ZiU-682 on a trolleybus relation. Not boardable.
+  // A ZiU-682 on a trolleybus relation.
   trolleybus?:boolean
   // Low-floor passenger runs use the coach cabin and their own directed lines.
   trolley?:boolean;terminal?:boolean

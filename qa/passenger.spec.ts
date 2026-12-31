@@ -5,6 +5,7 @@ import {Player} from '../src/motion.ts'
 import {boardable,boardPlayer,followService,leaveService} from '../src/passenger.ts'
 import {polyakWalk} from '../src/polyakWalk.ts'
 import {opening} from '../src/boarding.ts'
+import {trolleyDoors} from '../src/busDoors.ts'
 import {surveyWith} from './surveyWith.ts'
 
 const world=surveyWith('details','signals').world
@@ -67,4 +68,46 @@ test('route 17 carries the player to the next mapped platform with background tr
   assert.equal(bus.service!.atStop,1738581397)
   assert.ok(bus.metres>450)
   assert.ok(!p.trip&&!bus.service!.passenger&&p.free(p.x,p.z))
+})
+
+// The long trolleybus uses three doorways and a separate row of single seats.
+test('line 13 accepts a player by every right door and carries them to the next stop',()=>{
+  const p=new Player(world),t=new Traffic(world)
+  const stop=t.buses.starts.find(b=>b.id===7447218143)!
+  const {lane:l,at}=stop
+  p.x=l.a[0]+l.u*at+30;p.z=l.a[1]+l.v*at+30;p.y=world.ground(p.x,p.z)
+  t.reset(p)
+  const c=t.cars.find(c=>c.service?.trolleybus&&c.service.atStop===stop.id)!
+  const s=c.service!
+  assert.equal(s.line.ref,'13')
+  p.obstacle=t.obstacle
+  const stand=(a:number,d:number)=>{
+    p.x=c.x+c.u*a-c.v*d;p.z=c.z+c.v*a+c.u*d
+    p.y=world.ground(p.x,p.z)
+  }
+  for(const [a] of trolleyDoors){
+    stand(a,-2);assert.equal(boardable(p,[c]),undefined)
+    stand(a,2)
+    // Screen off the other doors. The walk to this one must remain clear.
+    p.obstacle=(x,z,r)=>Math.abs((x-c.x)*c.u+(z-c.z)*c.v-a)>.5||t.obstacle(x,z,r)
+    assert.equal(boardable(p,[c]),c)
+  }
+  p.obstacle=t.obstacle
+  s.outOfService=true;assert.ok(!boardPlayer(p,c));s.outOfService=false
+  s.door=.8;assert.ok(!boardPlayer(p,c));s.door=1
+  assert.ok(boardPlayer(p,c))
+  const other=new Player(world)
+  Object.assign(other,{x:p.trip!.origin[0],z:p.trip!.origin[1],y:p.y})
+  assert.ok(!boardPlayer(other,c),'seat already occupied')
+  assert.ok(Math.abs((p.z-c.z)*c.u-(p.x-c.x)*c.v-.98)<.05)
+  for(let i=0;i<3400;i++){
+    t.cars=[c]
+    t.frame(p,.05)
+    followService(p)
+    if(c.speed>0)assert.ok(!leaveService(p))
+    if(s.last!==undefined&&leaveService(p))break
+  }
+  assert.equal(s.last,stop.id)
+  assert.ok(s.atStop!==undefined&&s.atStop!==stop.id&&c.metres>180)
+  assert.ok(!p.trip&&!s.passenger&&p.free(p.x,p.z))
 })

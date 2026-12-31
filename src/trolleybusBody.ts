@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {trolleyDoors} from './busDoors.ts'
+export {trolleyDoors} from './busDoors.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Pool,Stage} from './busFleet.ts'
 import {Fittings,fittingMaterial,type Finish,type FinishName} from './carFittings.ts'
@@ -14,8 +16,6 @@ import {shadowHull,shadowProxy} from './shadowProxy.ts'
 export const trolleyLength=11.84,trolleyWidth=2.5
 export const trolleyAxles=[3.47,-2.53] as const
 export const wheelRadius=.5
-// Three double-leaf doors on the right: centre along X and opening width.
-export const trolleyDoors=[[4.92,1.2],[.35,1.2],[-4.5,1.2]] as const
 export const trolleyDoorSide=1.25
 // Poles: hinge on the roof frame, 6.0 m long, shoe 0.3 m either side of the
 // pair centre like the wire pair of src/trolley.ts. Wires hang 6.12 m up.

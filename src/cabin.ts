@@ -1,4 +1,4 @@
-import {windowSeat} from './passenger.ts'
+import {trolleySeat,windowSeat} from './passenger.ts'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -57,7 +57,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       if(!view.intersectsSphere(bounds))return
       local.makeTranslation(x,h,z).premultiply(pose)
       stage(seat,local,cover)
-      if(i===2&&passenger)return
+      if(passenger&&(trolley?x===trolleySeat[0]&&z===trolleySeat[2]:i===2))return
       if(!i){
         stage(occupants.driver[tier],local,driverCoat)
         return
