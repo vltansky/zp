@@ -1,0 +1,12 @@
+{
+ "batch": "charivna-52",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "ЛУН, вул. Чарівна, 52, https://lun.ua/sale/zp/charivna-vulicya-52",
+ "rights": "Building height only, no pictures or personal data stored",
+ "captured": "2026-12",
+ "note": "Місяць перевірки текстової картки будинку. docs/places/charivna-52.md",
+ "items": [
+  {"way":476437856,"fact":"levels","value":14}
+ ]
+}
