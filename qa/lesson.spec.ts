@@ -56,3 +56,13 @@ test('split pedals point new drivers at the gas button, leaving other controls a
   for(const input of ['keys','pad'] as const)
     assert.equal(lessonHtml('gas',input,true),lessonHtml('gas',input))
 })
+
+test('the last temporary hint distinguishes walking, transport and time controls',()=>{
+  const keys=lessonHtml('more','keys'),touch=lessonHtml('more','touch')
+  assert.match(keys,/<kbd>F<\/kbd>Вийти й піти пішки/)
+  assert.match(keys,/<kbd>V<\/kbd>Інший транспорт/)
+  assert.match(keys,/<kbd>Esc<\/kbd>Сезон і час доби/)
+  assert.match(touch,/Сезон і час доби/)
+  assert.match(touch,/пішки, зупиніться й натисніть «Вийти»/)
+  assert.doesNotMatch(touch,/<kbd>/)
+})

@@ -78,8 +78,8 @@ const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:
 }
 export function lessonHtml(step:Step,input:Input,split=false){
   if(step==='more')return input==='touch'
-    ?'<div>'+icon('menu')+'<b>'+tr('Решта — в меню')+'</b></div><p>'+tr('Інші авто, перегони, місця')+'</p>'
-    :'<div class="keys">'+([['F',tr('Вийти з авто')],['V',tr('Інший транспорт')],['J',tr('Перегони й завдання')],['Esc',tr('Меню')]] as const)
+    ?'<div>'+icon('menu')+'<b>'+tr('Сезон і час доби')+'</b></div><p>'+tr('Щоб іти пішки, зупиніться й натисніть «Вийти».')+'</p>'
+    :'<div class="keys">'+([['F',tr('Вийти й піти пішки')],['V',tr('Інший транспорт')],['J',tr('Перегони й завдання')],['Esc',tr('Сезон і час доби')]] as const)
       .map(([key,what])=>'<span>'+cap(key)+what+'</span>').join('')+'</div>'
   const [picture,title,note]=split&&input==='touch'&&step==='gas'
     ?[icon('up'),tr('Газ'),tr('Натисніть газ праворуч')]:lines[input][step]
