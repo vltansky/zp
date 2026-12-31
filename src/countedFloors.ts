@@ -1,4 +1,4 @@
-// Storeys counted on the August 2016 street panoramas, in buildings that have
+// Storeys from panoramas and address records, in buildings that have
 // neither a mapped count nor a height in the snapshot. A count is evidence, so
 // it goes into `levels` and outranks the neighbour guess. The method, what is
 // hidden and what stays open are in docs/floor-guess.md.
@@ -25,5 +25,6 @@ export const countedFloors=new Map<number,number>([
   [164425767,3],  // Олександрівська, 65
   [353766678,3],  // Дніпровська, 45
   [353774286,2],  // 73, the hall with the domed turret
-  [279454653,5]   // Соборний, 42/24
+  [279454653,5],  // Соборний, 42/24
+  [163207059,4]   // Академіка Муравченка, 7 (docs/places/muravchenka.md)
 ])

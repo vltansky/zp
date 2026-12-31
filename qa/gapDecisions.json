@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 163207059, "name": "Академіка Муравченка, 7", "p": [7143, 2205], "status": "drawn", "why": "Чотири поверхи замість п’яти за замовчуванням. #399, docs/places/muravchenka.md"},
   {"id": 475887523, "name": "Храм Іоанна Богослова", "p": [-2869, -5121], "status": "drawn", "why": "Товариська, 76. Вхід, барабан і баня за архівним фото. docs/places/borodynskyi.md"},
   {"id": 339755055, "name": "Майданчики Бородинського", "p": [-2904, -4854], "status": "drawn", "why": "Сім майданчиків, розташування обладнання приблизне. docs/places/borodynskyi.md"},
   {"id": 154157904, "name": "Бородинський ринок", "p": [-3040, -5110], "status": "drawn", "why": "Фасад, вітраж, прибудова, кіоски й майданчик за панорамами 2016 року. docs/places/borodynskyi.md"},

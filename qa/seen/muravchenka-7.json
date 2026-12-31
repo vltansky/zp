@@ -1,0 +1,13 @@
+{
+ "batch": "muravchenka-7",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Арсенал, картка 6132, https://estate.arsenal.com.ua/estate?realty_type_id=1&room_count%5B%5D=3",
+ "rights": "reference only, no photos stored",
+ "captured": "2026-12",
+ "note": "Месяц фиксации текстовой карточки, не дата съёмки. Указаны дом 7 и этаж 3/4. Подробности в docs/places/muravchenka.md.",
+ "items": [
+  {"way":163207059,"fact":"levels","value":4},
+  {"way":163207059,"fact":"wall","value":"brick","note":"Материал указан в описании здания. Сохранена прежняя кирпичная стена модели."}
+ ]
+}
