@@ -1,3 +1,4 @@
+import {longBody} from './bulk.ts'
 import {Matrix4,Vector3} from 'three'
 import {opening,stance} from './boarding.ts'
 import {trolleyDoors} from './busDoors.ts'
@@ -18,9 +19,9 @@ const trolleyOpenings=trolleyDoors.map(([x])=>x)
 const coachOpening=[opening(true)],shuttleOpening=[opening(false)]
 function doors(c:Motorist){
   const s=c.service!
-  return s.trolleybus?trolleyOpenings:s.coach?coachOpening:shuttleOpening
+  return longBody(s)?trolleyOpenings:s.coach?coachOpening:shuttleOpening
 }
-function kerb(c:Motorist,along:number,d=c.service!.trolleybus?1.62:stance(c.service!.coach)):Point{
+function kerb(c:Motorist,along:number,d=longBody(c.service)?1.62:stance(c.service!.coach)):Point{
   return [c.x+c.u*along-c.v*d,c.z+c.v*along+c.u*d]
 }
 
@@ -67,7 +68,7 @@ export function boardPlayer(p:Player,car:Motorist){
 }
 export function followService(p:Player){
   const c=p.trip!.car
-  const [x,y,z]=c.service!.trolleybus?trolleySeat:windowSeat(c.service!.coach)
+  const [x,y,z]=longBody(c.service)?trolleySeat:windowSeat(c.service!.coach)
   eye.set(x+.08,y+.65,z).applyMatrix4(vehiclePose(chassis,p.world,c))
   p.x=eye.x;p.z=eye.z;p.y=eye.y-1.64;p.yaw=Math.atan2(c.u,-c.v)
 }

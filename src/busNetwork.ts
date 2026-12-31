@@ -1,3 +1,4 @@
+import {metalurhivBus,metalurhivApproach} from './places/traffic/bus38.ts'
 import passengerRoutes from '../data/trolleyLines.json' with {type:'json'}
 import {periodVehicle} from './periodFleet.ts'
 import {routes,termini} from './busRoutes.ts'
@@ -17,6 +18,12 @@ const electricRoads=new Set(passengerRoutes.flatMap(r=>r.ways))
 export const busRoads=new Set([...regularRoads,...electricRoads])
 type Line=typeof lines[number]&{to?:string}
 type Berth={id:number;lane:Lane;at:number;lines:Line[];trolleys:Line[]}
+// An unnumbered vehicle on the original road relation can still stop
+// at platforms now served by the documented 38. Never infer the reverse.
+function callsAt(b:Berth,line:Line){
+  return b.lines.includes(line)||b.trolleys.includes(line)||
+    line.id===metalurhivApproach&&b.lines.some(l=>l.id===metalurhivBus.id)
+}
 export type Service={
   coach:boolean;line:Line;atStop?:number;last?:number
   vehicle?:ReturnType<typeof periodVehicle>
@@ -133,9 +140,9 @@ export class BusNetwork {
       if(best.lines.length)this.served.set(id,best)
       if(!this.stops.has(best.lane))this.stops.set(best.lane,[])
       this.stops.get(best.lane)!.push(best)
-      if(electric){
+      if(electric||best.lines.some(l=>l.id===metalurhivBus.id)){
         const departures=best.lines.filter(l=>l.stops.at(-1)!==id)
-        if(departures.length)this.starts.push({...best,lines:departures})
+        if(departures.length||best.trolleys.length)this.starts.push({...best,lines:departures})
       }else if(hubs.has(id)||id%3!==1)this.starts.push(best)
     }
     for(const stops of this.stops.values())stops.sort((a,b)=>a.at-b.at)
@@ -186,6 +193,8 @@ export class BusNetwork {
     const line=stop.lines[departure%stop.lines.length]
     if(this.electric)return {coach:true,trolley:true,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
       remaining:waiting?10+seed%4:0,outOfService:false}
+    if(line.id===metalurhivBus.id)return {coach:true,line,door:waiting?1:0,atStop:waiting?stop.id:undefined,
+      remaining:waiting?5:0,outOfService:false}
     // A complete rotation changes the vehicle, never a door opening or an LOD swap.
     const vehicle=periodVehicle(line.ref,Math.floor(departure/stop.lines.length)%2===1)
     const coach=vehicle?vehicle.body==='Bogdan':yellow.has(stop.id)||(!hubs.has(stop.id)&&stop.id%3===0)
@@ -199,7 +208,7 @@ export class BusNetwork {
   private connects(lane:Lane,at:number,s:Service){
     const visited=new Set<Lane>()
     while(s.line.roads.has(lane.road.id)){
-      if(this.stops.get(lane)?.some(b=>b.at>=at-.12&&b.id!==s.last&&(b.lines.includes(s.line)||b.trolleys.includes(s.line))))return true
+      if(this.stops.get(lane)?.some(b=>b.at>=at-.12&&b.id!==s.last&&callsAt(b,s.line)))return true
       if(visited.has(lane))break
       visited.add(lane)
       lane=through(lane,s)
@@ -229,10 +238,10 @@ export class BusNetwork {
     while(d<58&&s.line.roads.has(lane.road.id)){
       for(const b of this.stops.get(lane)??[]){
         const gap=d+b.at
-        if(b.id===s.last||gap<-.12||!(b.lines.includes(s.line)||b.trolleys.includes(s.line)))continue
+        if(b.id===s.last||gap<-.12||!callsAt(b,s.line))continue
         if(gap<.13&&c.speed<.6){
           s.atStop=b.id;s.remaining=6+b.id%4
-          s.terminal=s.trolley&&b.id===s.line.stops.at(-1)
+          s.terminal=(s.trolley||s.line.id===metalurhivBus.id)&&b.id===s.line.stops.at(-1)
           return 0
         }
         return Math.max(0,gap)

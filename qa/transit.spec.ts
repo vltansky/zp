@@ -142,7 +142,8 @@ test('each departure cycle offers every eligible line, including repeat waves',(
     for(let i=0;i<b.lines.length;i++){
       const wave=28-b.id%28+i*28
       const s=network.departure(b,b.id%90000000+1000000000+wave*100000000,wave)
-      if(s.line.id<0)assert.ok(s.vehicle&&s.coach===(s.vehicle.body==='Bogdan'))
+      if(s.line.id===-38)assert.ok(s.coach&&!s.trolleybus&&!s.trolley&&!s.shuttle)
+      else if(s.line.id<0)assert.ok(s.vehicle&&s.coach===(s.vehicle.body==='Bogdan'))
       seen.add(s.line.id)
     }
     assert.deepEqual(seen,new Set(b.lines.map(l=>l.id)))
@@ -199,7 +200,7 @@ test('93 turns for Peremohy and back, 87 continues along Metalurhiv to Velychara
 
 test('each directed departure reaches exactly the next platform or ends its own segment',()=>{
   const stops=new Map(berths.map(b=>[b.id,b]))
-  assert.equal(directions.size,34)
+  assert.equal(directions.size,35)
   for(const [id,trips] of directions)for(const trip of trips)for(const [i,node] of trip.entries()){
     const b=stops.get(node)!
     const index=b.lines.findIndex(l=>l.id===id)
@@ -249,4 +250,29 @@ test('every trolleybus departure carries a passenger to its next mapped stop',()
     if(service.terminal)assert.ok(!boardable(p,[car]),label)
   }
   assert.equal(expected.size,0)
+})
+
+test('the municipal bus carries the player from ZAlK to Metalurhiv, waits for exit and clears the board',()=>{
+  const origin=network.starts.find(b=>b.lines.some(l=>l.id===-38))!
+  assert.equal(origin.id,4471677093)
+  assert.ok(!network.starts.some(b=>b.id===13201059047&&b.lines.some(l=>l.id===-38)))
+  const {p,car,service}=parked(origin,origin.lines.findIndex(l=>l.id===-38))
+  assert.equal(service.line.ref,'38')
+  assert.ok(service.coach&&!service.trolley&&!service.trolleybus)
+  assert.ok(fleet.obstacle(car.x+car.u*5.75,car.z+car.v*5.75,.13))
+  assert.ok(boardPlayer(p,car))
+  for(let i=0;i<4500&&!(service.terminal&&service.door>.99);i++){
+    fleet.cars=[car]
+    fleet.frame(p,.04)
+    followService(p)
+    if(service.door>.01)assert.equal(car.speed,0)
+  }
+  assert.equal(service.atStop,13201059047)
+  assert.ok(car.metres>300&&car.metres<360)
+  for(let i=0;i<300;i++)network.advance(car,.05)
+  assert.equal(service.door,1)
+  assert.ok(leaveService(p)&&p.free(p.x,p.z))
+  assert.equal(boardable(p,[car]),undefined)
+  for(let i=0;i<100;i++)network.advance(car,.05)
+  assert.ok(service.outOfService&&!service.door)
 })

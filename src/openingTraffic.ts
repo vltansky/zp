@@ -1,3 +1,4 @@
+import {longBody} from './bulk.ts'
 import * as T from 'three'
 import {openingWalkers} from './openingWalkers.ts'
 import {openingFleetMap,fleetUV} from './openingFleetMap.ts'
@@ -86,7 +87,7 @@ export function openingTraffic(scene:T.Object3D,world:World,p:Player,previous?:T
       const pool=service?buses:cars
       pose.position.set(x,world.height(x,z)+.16,z)
       pose.rotation.set(Math.atan((world.height(x+u,z+v)-world.height(x-u,z-v))/2),Math.atan2(-u,-v),0,'YXZ')
-      pose.scale.z=!service?1:service.trolleybus?1.46:service.coach?1:.69
+      pose.scale.z=!service?1:longBody(service)?1.46:service.coach?1:.69
       pose.updateMatrix()
       pool[0].setColorAt(pool[0].count,paint.setHex(service?(service.coach?0xf1b339:0xebe3ce):paints[Math.floor(c.paint*paints.length)]))
       for(const mesh of pool)mesh.setMatrixAt(mesh.count++,pose.matrix)

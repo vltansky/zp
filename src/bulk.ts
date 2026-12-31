@@ -1,3 +1,4 @@
+import {metalurhivBus} from './places/traffic/bus38.ts'
 import type {Service} from './busNetwork.ts'
 
 // What changes when the player drives something bigger than a car. The discs
@@ -20,4 +21,9 @@ const coach:Bulk={wheelbase:3.52,pull:.5,stop:.66,lock:1,top:22,mass:9,inertia:1
   discs:coachDiscs,radius:coachRadius,half:2.48,boom:10.6,lift:2.1}
 const trolley:Bulk={wheelbase:6,pull:.44,stop:.6,lock:1.1,top:17,mass:11,inertia:12.2,
   discs:trolleyDiscs,radius:trolleyRadius,half:4.67,boom:14.5,lift:2.4}
-export const bulkOf=(s:Pick<Service,'coach'|'trolleybus'>)=>s.trolleybus?trolley:s.coach?coach:shuttle
+// Local line -38 has a three-door diesel bus. Its route ID survives NPC
+// snapshots as a regular coach, with no electric motor or overhead contact.
+type Body=Pick<Service,'coach'|'trolleybus'>&{line?:{id:number}}
+export const cityBus=(s:Body)=>s.coach&&s.line?.id===metalurhivBus.id
+export const longBody=(s?:Body)=>s&&(s.trolleybus||cityBus(s))
+export const bulkOf=(s:Body)=>longBody(s)?trolley:s.coach?coach:shuttle

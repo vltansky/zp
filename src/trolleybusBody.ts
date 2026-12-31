@@ -21,7 +21,9 @@ export const wheelRadius=.5
 export const trolleyDoorSide=1.25
 const front=trolleyLength/2,half=trolleyWidth/2
 // Car 633 on line 3, June 2015 (docs/trolleybuses.md). Paint only.
-const cream:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
+type ThreeDoor='high'|'dnipro'|'city'
+const azure:Finish=[0x08a8e2,.36,.1,1,0]
+const ivory:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
 const navy:Finish=[0x243666,.36,.12,1,0],stripe:Finish=[0xd75a63,.4,.1,1,0]
 const lining:Finish=[0x8b897c,.7,0,0,0],ceiling:Finish=[0xa9a697,.8,0,0,0],lino:Finish=[0x3a3632,.85,0,0,0]
 const hatch:Finish=[0x6f7475,.6,.3,0,0],indicator:Finish=[0xf27a12,.22,0,1,0]
@@ -114,9 +116,10 @@ function bar(f:Fittings,look:Finish|FinishName,axis:'x'|'y'|'z',x:number,y:numbe
   f.add(g.translate(x,y,z),look)
 }
 
-// Keep both cars on the same collision, axle, pole and boarding frame.
+// Keep all three models on the same collision, axle and boarding frame.
 // T103 reference length 12.16 m is shortened by 32 cm here. See docs.
-export function trolleyShell(dnipro=false){
+export function trolleyShell(model:ThreeDoor='high'){
+  const city=model==='city',modern=model!=='high',paint=city?azure:ivory
   const f=new Fittings(),glass:T.BufferGeometry[]=[]
   const rearEnd=tailX,noseEnd=noseX
   const doors=trolleyDoors.map(([x,w])=>[x-w/2,x+w/2] as const)
@@ -143,28 +146,28 @@ export function trolleyShell(dnipro=false){
         if(q-p<1e-5)continue
         const at=straight(side,[p,q])
         const bottom=(x:number)=>opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))
-        if(dnipro){
-          wall(f,cream,at,bottom,waist)
+        if(modern){
+          wall(f,paint,at,bottom,waist)
           continue
         }
-        if(opening(mid)<.65)wall(f,cream,at,x=>Math.min(.65,bottom(x)),.65)
+        if(opening(mid)<.65)wall(f,paint,at,x=>Math.min(.65,bottom(x)),.65)
         if(opening(mid)<belt)wall(f,navy,at,x=>T.MathUtils.clamp(bottom(x),.65,belt),belt)
-        wall(f,cream,at,x=>Math.max(belt,bottom(x)),waist)
+        wall(f,paint,at,x=>Math.max(belt,bottom(x)),waist)
       }
-      if(!dnipro)for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))box(stripe,p,q,1.005,1.073,.006)
+      if(!modern)for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))box(stripe,p,q,1.005,1.073,.006)
       // Glazing: one sealed window per bay between painted pillars.
-      if(b-a<.4){wall(f,cream,straight(side,[a,b]),waist,lintel);continue}
-      const bays=Math.max(1,Math.round((b-a)/(dnipro?1.65:1.35))),pitch=(b-a)/bays,post=dnipro?.032:.05
+      if(b-a<.4){wall(f,paint,straight(side,[a,b]),waist,lintel);continue}
+      const bays=Math.max(1,Math.round((b-a)/(modern?1.65:1.35))),pitch=(b-a)/bays,post=modern?.032:.05
       for(let i=0;i<=bays;i++){
         const x=a+pitch*i
-        wall(f,dnipro?'rubber':cream,straight(side,[Math.max(a,x-post),Math.min(b,x+post)]),waist,lintel)
+        wall(f,modern?'rubber':paint,straight(side,[Math.max(a,x-post),Math.min(b,x+post)]),waist,lintel)
         if(i&&i<bays&&opening(x)===sill)box('void',x-.003,x+.003,sill+.03,belt-.02,.002,.004)
         if(i===bays)continue
         // The rear window sill rises over the drive axle on the T103.
-        const w=pitch-post*2,centre=x+pitch/2,low=dnipro&&centre< -1.95?1.38:waist
-        if(low!==waist)box(cream,x+post,x+pitch-post,waist,low,0)
-        pane(f,glass,w,lintel-low,facing(yaw,centre,(low+lintel)/2,side*half),dnipro?.024:.07)
-        if(dnipro){
+        const w=pitch-post*2,centre=x+pitch/2,low=modern&&centre< -1.95?1.38:waist
+        if(low!==waist)box(paint,x+post,x+pitch-post,waist,low,0)
+        pane(f,glass,w,lintel-low,facing(yaw,centre,(low+lintel)/2,side*half),modern?.024:.07)
+        if(modern){
           box('rubber',x+post,x+pitch-post,low-.043,low,.014)
           box('rubber',x+post,x+pitch-post,2.21,2.24,.014)
           continue
@@ -208,10 +211,10 @@ export function trolleyShell(dnipro=false){
   }
   // Rounded ends, then the cornice and roof edge around the whole body.
   const corners=[noseCorner(1),noseCorner(-1),tailCorner(-1),tailCorner(1)]
-  for(const at of corners){wall(f,dnipro?cream:blue,at,sill,belt);wall(f,cream,at,belt,lintel)}
+  for(const at of corners){wall(f,modern?paint:blue,at,sill,belt);wall(f,paint,at,belt,lintel)}
   const glazed=.97,apron=face([noseZ,...faceZ,-noseZ])
-  if(dnipro){
-    wall(f,cream,apron,sill,waist)
+  if(modern){
+    wall(f,paint,apron,sill,waist)
     // Broad flat windscreen, black surround and paired centre wipers.
     pane(f,glass,noseZ*2,lintel-waist,facing(Math.PI/2,front-.014,(waist+lintel)/2,0),.1)
     for(const side of [-1,1]){
@@ -222,10 +225,10 @@ export function trolleyShell(dnipro=false){
     // V-shaped stripe follows the curved front instead of a flat decal.
     const edge=(_x:number,z:number)=>.68+.31*Math.abs(z)
     wall(f,blue,apron,sill,edge)
-    wall(f,cream,apron,edge,(x,z)=>edge(x,z)+.024)
+    wall(f,paint,apron,edge,(x,z)=>edge(x,z)+.024)
     wall(f,stripe,apron,(x,z)=>edge(x,z)+.024,(x,z)=>edge(x,z)+.094)
-    wall(f,cream,apron,(x,z)=>edge(x,z)+.094,waist)
-    for(const zs of [[noseZ,glazed],[-glazed,-noseZ],[.035,-.035]])wall(f,cream,face(zs),waist,lintel)
+    wall(f,paint,apron,(x,z)=>edge(x,z)+.094,waist)
+    for(const zs of [[noseZ,glazed],[-glazed,-noseZ],[.035,-.035]])wall(f,paint,face(zs),waist,lintel)
     for(const side of [-1,1]){
       const w=glazed-.035,z=side*(glazed+.035)/2,slope=2*bow*z/noseZ**2
       pane(f,glass,w,lintel-waist,facing(Math.PI/2-Math.atan(slope),bowed(z)-.004,(waist+lintel)/2,z),.09)
@@ -235,29 +238,37 @@ export function trolleyShell(dnipro=false){
     }
   }
   const back=(z:number):Station=>[-front,z,-1,0],hole=.92
-  const pieces:[number,number,number,number,Finish][]=[[-tailZ,tailZ,sill,belt,dnipro?cream:blue],[-tailZ,tailZ,belt,1.6,cream],[-tailZ,-hole,1.6,lintel,cream],[hole,tailZ,1.6,lintel,cream]]
+  const pieces:[number,number,number,number,Finish][]=[[-tailZ,tailZ,sill,belt,modern?paint:blue],[-tailZ,tailZ,belt,1.6,paint],[-tailZ,-hole,1.6,lintel,paint],[hole,tailZ,1.6,lintel,paint]]
   for(const [a,b,y0,y1,look] of pieces)wall(f,look,[back(a),back(b)],y0,y1)
   pane(f,glass,hole*2,lintel-1.6,facing(-Math.PI/2,-front,(1.6+lintel)/2,0),.09)
   const close=(rows:number[][])=>rows.map(r=>[...r,...r.slice(0,3)]),around=ring().length+1
-  wall(f,dnipro?'rubber':blue,[...ring(),ring()[0]],lintel,cornice)
-  wall(f,cream,[...ring(),ring()[0]],cornice,eaves)
-  if(!dnipro)wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
-  const profile=dnipro?[[0,eaves],[0,3.02],[.04,3.06],[.6,3.06]]:[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
-  f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),cream)
-  f.box(cream,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
+  wall(f,modern?'rubber':blue,[...ring(),ring()[0]],lintel,cornice)
+  wall(f,paint,[...ring(),ring()[0]],cornice,eaves)
+  if(!modern)wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
+  const profile=modern?[[0,eaves],[0,3.02],[.04,3.06],[.6,3.06]]:[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
+  f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),paint)
+  f.box(paint,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
   // Drip rail above the windows.
-  for(const side of [-1,1])f.box(cream,(rearEnd+noseEnd)/2,cornice+.006,side*(half+.008),noseEnd-rearEnd,.014,.02)
+  for(const side of [-1,1])f.box(paint,(rearEnd+noseEnd)/2,cornice+.006,side*(half+.008),noseEnd-rearEnd,.014,.02)
 
-  if(dnipro){
+  if(modern){
     f.box('plastic',front-.012,2.67,0,.06,.39,2.27,.04)
     f.box('void',front+.02,2.67,0,.004,.31,2.17)
-    for(const end of [-1,1])f.box(cream,end*(front+.012),.446,0,.13,.19,2.35,.03)
+    for(const end of [-1,1])f.box(city?'bumper':paint,end*(front+.012),.446,0,.13,.19,2.35,.03)
+    if(city){
+      // Metalurhiv, April 2016: split windscreen, black bumper and
+      // separate rectangular marker and headlamp recesses.
+      f.box('rubber',front-.004,1.76,0,.025,1.22,.05)
+      f.box('bumper',front+.048,.92,0,.012,.014,2.09)
+      f.box('plastic',1.87,2.675,half,.87,.27,.022)
+      for(const z of [-.51,.51])f.box('bumper',front+.047,.73,z,.012,.36,.009)
+    }
     // Cooling grille and access covers on the left before the tail.
     f.box('void',-5.02,.87,-half,.99,.56,.035)
-    for(let i=0;i<9;i++)f.box(cream,-5.02,.63+i*.06,-half-.02,1,.033,.024)
+    for(let i=0;i<9;i++)f.box(paint,-5.02,.63+i*.06,-half-.02,1,.033,.024)
     for(const x of [-3.62,-1.56,-.5]){
       f.box('plastic',x,.62,-half,.7,.37,.018)
-      f.box(cream,x,.62,-half-.012,.687,.357,.014)
+      f.box(paint,x,.62,-half-.012,.687,.357,.014)
       f.box('rubber',x,.73,-half-.022,.18,.04,.01)
     }
   }else{
@@ -272,9 +283,9 @@ export function trolleyShell(dnipro=false){
   // Rear: motor hatch, ladder to the roof and pole hooks.
   for(const [y,h,z,w] of [[1.42,.004,0,1.3],[.62,.004,0,1.3],[1.02,.8,-.65,.004],[1.02,.8,.65,.004]])f.box('void',-front-.001,y,z,.004,h,w)
   for(const z of [-.4,.4])f.box('steel',-front-.012,1.34,z,.024,.03,.09,.006)
-  if(dnipro){
+  if(modern){
     for(const side of [-1,1]){
-      f.box(cream,-front-.018,1.16,side*.96,.06,.76,.25)
+      f.box(paint,-front-.018,1.16,side*.96,.06,.76,.25)
       for(const y of [.96,1.11,1.26])f.box('red',-front-.054,y,side*.96,.016,.09,.13)
     }
   }else{
@@ -282,34 +293,36 @@ export function trolleyShell(dnipro=false){
     for(let i=0;i<6;i++)bar(f,'steel','z',-front-.07,1.32+i*.29,.76,.28,.011)
     for(const y of [1.3,2.8])for(const z of [.62,.9])bar(f,'steel','x',-front-.03,y,z,.09,.01)
   }
-  for(const z of [-poleGauge,poleGauge]){
-    f.box('plastic',.2-front,3.12,z,.05,.18,.05)
-    f.box('plastic',.2-front,3.21,z,.05,.03,.15,.01)
-  }
-  if(dnipro){
-    // Long roof enclosure and two smaller ventilators.
-    f.box(cream,-.38,3.19,0,3.52,.26,1.67,.05)
-    f.box(cream,3.58,3.16,0,1.36,.2,1.4,.04)
-    f.box(cream,-4.53,3.14,0,1.43,.16,1.23,.035)
-    for(const side of [-1,1])for(let i=0;i<4;i++)
-      f.box('bumper',.9,3.13+i*.04,side*.838,.67,.02,.01)
-  }else{
-    // Roof equipment: resistor boxes with louvres, vents and the pole frame.
-    for(const [x,l] of [[-1.35,1.7],[.55,1.7]]){
-      f.box(hatch,x,3.17,0,l,.22,1.5,.035)
-      for(const side of [-1,1])for(let i=0;i<9;i++)f.box('void',x-l/2+.17+i*(l-.34)/8,3.18,side*.752,.1,.11,.004)
+  if(!city){
+    for(const z of [-poleGauge,poleGauge]){
+      f.box('plastic',.2-front,3.12,z,.05,.18,.05)
+      f.box('plastic',.2-front,3.21,z,.05,.03,.15,.01)
     }
-    for(const x of [2.7,4.2])f.box(cream,x,3.09,0,.8,.07,.72,.03)
+    if(modern){
+      // Long roof enclosure and two smaller ventilators.
+      f.box(paint,-.38,3.19,0,3.52,.26,1.67,.05)
+      f.box(paint,3.58,3.16,0,1.36,.2,1.4,.04)
+      f.box(paint,-4.53,3.14,0,1.43,.16,1.23,.035)
+      for(const side of [-1,1])for(let i=0;i<4;i++)
+        f.box('bumper',.9,3.13+i*.04,side*.838,.67,.02,.01)
+    }else{
+      // Roof equipment: resistor boxes with louvres, vents and the pole frame.
+      for(const [x,l] of [[-1.35,1.7],[.55,1.7]]){
+        f.box(hatch,x,3.17,0,l,.22,1.5,.035)
+        for(const side of [-1,1])for(let i=0;i<9;i++)f.box('void',x-l/2+.17+i*(l-.34)/8,3.18,side*.752,.1,.11,.004)
+      }
+      for(const x of [2.7,4.2])f.box(paint,x,3.09,0,.8,.07,.72,.03)
+    }
+    f.box(hatch,-2.9,3.12,0,.95,.12,1.3,.03)
+    for(const z of [-.42,.42])f.box('plastic',-2.9,3.22,z,.8,.08,.07,.015)
+    f.box('plastic',-2.9,3.28,0,.32,.09,.95,.02)
+    for(const z of [-poleGauge,poleGauge])f.box('steel',poleBase[0],3.31,z,.14,.1,.1,.02)
   }
-  f.box(hatch,-2.9,3.12,0,.95,.12,1.3,.03)
-  for(const z of [-.42,.42])f.box('plastic',-2.9,3.22,z,.8,.08,.07,.015)
-  f.box('plastic',-2.9,3.28,0,.32,.09,.95,.02)
-  for(const z of [-poleGauge,poleGauge])f.box('steel',poleBase[0],3.31,z,.14,.1,.1,.02)
 
-  // The T103 has a lower centre aisle and entry, with raised seat bases.
+  // Modern models have a lower centre aisle and entry, with raised seat bases.
   // The rear deck over the drive axle stays at the original level.
-  const aisle=(x:number)=>dnipro&&x>trolleyAxles[1]?sill+.025:floor
-  if(dnipro){
+  const aisle=(x:number)=>modern&&x>trolleyAxles[1]?sill+.025:floor
+  if(modern){
     const well=[[trolleyAxles[0]-arch,trolleyAxles[0]+arch] as const]
     for(const [a,b] of runs(-1.82,5.72,well))f.box(lino,(a+b)/2,.606,-.75,b-a,.42,.9)
     f.box(lino,-1.42,.606,.87,.93,.42,.57)
@@ -344,7 +357,13 @@ export function trolleyShell(dnipro=false){
 
   // Lamps are built facing +Z and turned to the direction of travel.
   const lamps=new Fittings()
-  if(dnipro){
+  if(city){
+    for(const side of [-1,1]){
+      lamps.lens('headlamp',.8*side,.72,bowed(.8)+.012,.22,.145,1)
+      lamps.lens('amber',.99*side,.72,bowed(.99)+.012,.105,.145,1)
+      lamps.lens('red',side*.96,.96,-front-.064,.13,.12,-1)
+    }
+  }else if(modern){
     for(const side of [-1,1]){
       for(const z of [.64,.8,.96]){
         const x=bowed(z)
@@ -371,10 +390,10 @@ export function trolleyShell(dnipro=false){
 
 // One folding leaf of unit width, hinged down the middle. Its narrow lights
 // are cut out, so the pooled glass shows the saloon behind.
-export function trolleyLeaf(dnipro=false){
+export function trolleyLeaf(model:ThreeDoor='high'){
   const f=new Fittings()
-  if(dnipro){
-    f.box(cream,0,.71,0,.96,.61,.035)
+  if(model!=='high'){
+    f.box(model==='city'?azure:ivory,0,.71,0,.96,.61,.035)
     f.box('rubber',0,1.03,0,.96,.045,.036)
     for(const side of [-1,1])f.box('rubber',side*.45,1.71,0,.085,1.35,.044)
     f.box('rubber',0,2.32,0,.96,.075,.044)
@@ -393,8 +412,8 @@ export function trolleyLeaf(dnipro=false){
 }
 
 const white=new T.Color()
-export function trolleyBody(glass:T.MeshStandardMaterial,pool:Pool,stage:Stage,dnipro=false){
-  const parts=trolleyShell(dnipro),paint=fittingMaterial()
+export function trolleyBody(glass:T.MeshStandardMaterial,pool:Pool,stage:Stage,model:ThreeDoor='high'){
+  const parts=trolleyShell(model),paint=fittingMaterial()
   const shell=carErrors.map(()=>pool(parts.shell,paint,1,false,true))
   const panes=pool(parts.glass,glass,1,false)
   const proxy=shadowProxy(pool,shadowHull([{geometry:parts.shell,matrix:new T.Matrix4()}],10,8,.1))

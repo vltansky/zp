@@ -1,3 +1,4 @@
+import {cityBus,bulkOf} from '../src/bulk.ts'
 import city from '../data/city.json' with {type:'json'}
 import {periodVehicle} from '../src/periodFleet.ts'
 import {test} from 'node:test'
@@ -295,4 +296,22 @@ test('joining and changing hosts preserve the visible approach until it leaves t
   assert.deepEqual(traffic.cars.map(c=>c.seed),[fresh.seed,behind.seed])
   assert.ok(traffic.obstacle(fresh.x,fresh.z,.1))
   assert.ok(!traffic.obstacle(local.x,local.z,.1))
+})
+
+test('the line 38 diesel bus mirrors as a coach with its full three-door footprint',()=>{
+  const service={coach:true,line:busLine(-38),door:1,remaining:0,outOfService:false,passenger:true}
+  const packet=snapshot(sim([car(64,0,{service})]),crowd(),12,1)
+  const received=decode(JSON.stringify(packet))
+  assert.ok(received?.type==='npc')
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  mirror.receive('7',received,1000)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  const s=traffic.cars[0].service!
+  assert.ok(cityBus(s))
+  assert.equal(s.line.ref,'38')
+  assert.ok(!s.trolley&&!s.trolleybus&&!s.passenger)
+  assert.equal(s.atStop,undefined)
+  assert.equal(bulkOf(s).discs.length,9)
+  assert.ok(!cityBus({...s,line:busLine(12432678)}),'preserve anonymous trips')
 })

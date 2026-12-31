@@ -15,7 +15,7 @@ import {released,type Hit} from './looseCars.ts'
 import {settle,tip,type CrashRoll} from './crashRoll.ts'
 import {carInertia,contactPatch,passShove,rotationGain,type Hull} from './carContact.ts'
 import {railMass} from './impact.ts'
-import {coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,trolleyRadius} from './bulk.ts'
+import {longBody,coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,trolleyRadius} from './bulk.ts'
 import {awake,bustle,outdoors} from './bustle.ts'
 import {device} from './deviceProfile.ts'
 import {choose,danger,reaction,type Dodge,type Threat} from './dodge.ts'
@@ -154,14 +154,14 @@ const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24]
 // AgentGrid indexes vehicle centres. Search out to the longest bumper.
 const longest=trolleyDiscs[trolleyDiscs.length-1]+trolleyRadius
-const anchors=(b:Body)=>b.service?.trolleybus?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:compact
-const radius=(b:Body)=>b.service?.trolleybus?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:.97
-const overhang=(b:Body)=>b.service?.trolleybus?3.7:b.service?.coach?1.43:b.service?.75:0
+const anchors=(b:Body)=>longBody(b.service)?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:compact
+const radius=(b:Body)=>longBody(b.service)?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:.97
+const overhang=(b:Body)=>longBody(b.service)?3.7:b.service?.coach?1.43:b.service?.75:0
 // Arcade weight against the player's garage cars, and yaw inertia per unit
 // mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body; the trolleybus is
 // heavier than the Bogdan, 11.84 by 2.5 m.
-export const weight=(b:Pick<Body,'service'>)=>b.service?.trolleybus?11:b.service?.coach?9:b.service?3:1
-const inertia=(b:Body)=>b.service?.trolleybus?12.2:b.service?.coach?12.5:b.service?3.3:carInertia
+export const weight=(b:Pick<Body,'service'>)=>longBody(b.service)?11:b.service?.coach?9:b.service?3:1
+const inertia=(b:Body)=>longBody(b.service)?12.2:b.service?.coach?12.5:b.service?3.3:carInertia
 export function trafficHull(c:Motorist):Hull{
   return {id:c,x:c.x,z:c.z,u:c.u,v:c.v,discs:anchors(c),radius:radius(c),spin:c.knock?.spin??0,inertia:inertia(c)}
 }

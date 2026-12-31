@@ -69,3 +69,15 @@ test('tram chooser pins the requested model without changing lines or stops',()=
     }
   }
 })
+
+test('the diesel 103.062 starts on the documented section and only appears as a bus',()=>{
+  const options=groups.flat().filter(r=>r.model==='103.062')
+  assert.equal(options.length,1)
+  assert.ok(groups[2].includes(options[0]))
+  const p=new Player(world)
+  driveRoute(p,trams,options[0])
+  const s=p.borrowed!.bus!.service!
+  assert.equal(s.line.id,-38)
+  assert.ok(s.coach&&!s.trolley&&!s.trolleybus)
+  assert.equal(p.bulk?.discs.length,9)
+})

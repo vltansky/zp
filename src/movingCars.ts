@@ -1,3 +1,4 @@
+import {longBody} from './bulk.ts'
 import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
 import {glassCar} from './trafficGlass.ts'
@@ -333,14 +334,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
       if(!service&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
-      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=service?.trolleybus?6.5:service?5:3
+      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
       const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov,reduced)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
-        if(visible)motion?.track(car,pose,range,service.trolleybus?6.1:4.4,3.25,1.27)
+        if(visible)motion?.track(car,pose,range,longBody(service)?6.1:4.4,3.25,1.27)
         drawBus(car,pose,range,night,view,tier,service,!visible)
         wear=0
         const {coach,trolleybus}=service
