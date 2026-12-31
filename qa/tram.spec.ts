@@ -80,3 +80,22 @@ test('tram decks reach the outer posts and meet shared carriageways across the g
     }
   }
 })
+
+test('both Vodolikarnia tram tracks are open at boarding and inset at the road crossing',()=>{
+  for(const [id,x,z,cx,cz] of [
+    [199832656,4907.75,-3303.52,4890,-3342],
+    [839629305,4913.85,-3306.74,4895,-3344],
+  ]){
+    const bed=(x:number,z:number)=>{
+      const edge=tracks.find(e=>{
+        if(e.r.id!==id)return false
+        const [u,v]=nearest(x,z,e.a,e.b)
+        return Math.hypot(x-u,z-v)<1
+      })
+      assert.ok(edge)
+      return trackBed(world,edge,...nearest(x,z,edge.a,edge.b))
+    }
+    assert.equal(bed(x,z),'open')
+    assert.equal(bed(cx,cz),'crossing')
+  }
+})
