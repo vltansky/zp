@@ -146,6 +146,17 @@ test('the old Borodynska name finds №25 instead of suggesting №13',()=>{
   }
 })
 
+test('Kosmos before Chumachenka finds the same building on either stretch',()=>{
+  const street='вулиця Чумаченка'
+  for(const n of ['37','6'])for(const name of ['Космос Чумаченко','Космос Чумаченка','Чумаченка']){
+    const hit=top(name+' '+n,[917,207])
+    assert.equal(hit.label,street+', '+n)
+    assert.deepEqual(hit.p,address(street,n))
+    assert.ok(!hit.approximate)
+  }
+  assert.equal(top('Космос',[917,207]).label,'Космос')
+})
+
 test('intersections match in either order and with any separator',()=>{
   const lines=(name:string)=>city.roads.filter(r=>r.name===name).flatMap(r=>r.p)
   const near=(p:[number,number],name:string)=>Math.min(...lines(name).map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
