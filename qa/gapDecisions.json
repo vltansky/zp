@@ -29,6 +29,7 @@
   {"id": 60908531, "name": "ТЦ «Україна», входы с Зайцева", "p": [1531, 773], "status": "drawn", "why": "Входы под MEGASPORT и со стоянки по контуру, MIDA по фото 2021 года. docs/places/ukraina.md"},
   {"id": 4921777522, "name": "Jobs Cafe у ТЦ «Україна»", "p": [1517, 840], "status": "drawn", "why": "Помещения 16 и 51 на плане ТЦ, лестница и перила по фото. docs/places/ukraina.md"},
   {"id": -60908531, "name": "Витрины двора ТЦ «Україна»", "p": [1519, 825], "status": "open", "why": "Не удалось привязать «Булочку», служебные двери и пандус. docs/places/ukraina.md"},
+  {"id": 13688699, "name": "Водолікарня ЗТМК", "p": [4867, -3256], "status": "drawn", "why": "Два этажа, лоджия с колоннами, лестничный выступ и ограда по фото NickSharov, docs/places/vodolikarnia.md"},
   {"id": 82513303, "name": "Музична школа №4", "p": [4139, -4238], "status": "drawn", "why": "Школьный корпус на Павлокічкаській, 26, docs/places/zavodskyi-schools.md"},
   {"id": 1451573400, "name": "Червоні бараки", "p": [4052, -4475], "status": "drawn", "why": "Два этажа под скатной крышей, оценка по типу, docs/places/zavodskyi-barracks.md"},
   {"id": 1451573401, "name": "Червоні бараки", "p": [4126, -4503], "status": "drawn", "why": "Два этажа под скатной крышей, оценка по типу, docs/places/zavodskyi-barracks.md"},

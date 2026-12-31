@@ -1,6 +1,7 @@
 import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
 export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
+import {clinicFirs} from './places/scenery/vodolikarniaPlan.ts'
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
@@ -264,6 +265,10 @@ export function parkWalks(w:World,cell:Cell){
     for(const [i,[x,z]] of playTrees.entries()){
       result.push({kind:'tree',x,z,a:0,seed:38+i%2,shade:true,grove:true})
     }
+  }
+  for(const [x,z] of clinicFirs){
+    if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
+    result.push({kind:'tree',x,z,shrub:8.3,species:Species.fir,a:0,seed:13688699})
   }
   const planting=groves.get(key(cell.i,cell.j))
   if(planting&&w.near(...playSites.tunnel).areas.some(a=>a.p===playClearing))result.push(...planting)
