@@ -65,6 +65,7 @@ export default {
   'Обидві дії діють 30 хвилин. Найближчі гравці вгорі.':'Both actions last 30 minutes. The nearest players come first.',
   'Знайти гравця':'Find a player',
   'Гравці':'Players',
+  'Інші гравці на мапі':'Other players on the map',
   'Точно?':'Sure?',
   'Вимкнути чат':'Turn off chat',
   'Прибрати з міста':'Remove from city',

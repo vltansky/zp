@@ -7,7 +7,7 @@ body:has(#overlook[open]) #ui{visibility:hidden}
 #overlook p,#overlook button{margin:0;padding:8px 14px;border-radius:9px;background:var(--panel)}
 #overlook button{pointer-events:auto;flex-shrink:0;border:1px solid var(--line);font-weight:650}
 #overlook :is(footer,.overlook-status){z-index:2}
-#overlook .overlook-zoom{position:absolute;top:50%;right:calc(var(--pad) + var(--safeR,0px));transform:translateY(-50%);display:grid;gap:6px;z-index:2}
+#overlook .overlook-zoom{position:absolute;top:50%;right:calc(min(16px,var(--pad)) + var(--safeR,0px));transform:translateY(-50%);display:grid;gap:6px;z-index:2}
 #overlook .overlook-zoom button{width:44px;height:44px;padding:0;font-size:24px;line-height:1}
 #overlook .overlook-zoom button:hover{background:var(--bg);color:var(--accent)}
 #overlook .overlook-spawn{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;z-index:1;--pin:#94ffcf;filter:drop-shadow(0 2px 3px #08181299)}

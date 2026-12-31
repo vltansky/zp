@@ -8,24 +8,30 @@ type Options={
   places:readonly Place[]
   initial:Choice
   hasHome:boolean
+  saveForNextStart?:(choice:Choice)=>boolean
   search:()=>void
   map:()=>void
 }
 
-// Keep the selection local to the car sheet. Only the caller commits it on departure.
+// The profile commits immediately. Onboarding keeps a draft until departure,
+// and only that sheet can offer to replace the player's private home.
 export function spawnPicker(root:HTMLElement,options:Options){
+  const profile=!!options.saveForNextStart
+  const id=profile?'profileSpawnOptions':'spawnOptions'
+  const caption=profile?tr('Наступний старт'):tr('Почати з')
   root.classList.add('spawnPicker')
   root.innerHTML=`
-    <button type="button" data-spawn-toggle aria-expanded="false" aria-controls="spawnOptions">
-      <span>${tr('Почати з')}</span><b></b>${icon('back')}
+    <button type="button" data-spawn-toggle aria-expanded="false" aria-controls="${id}">
+      <span>${caption}</span><b></b>${icon('back')}
     </button>
-    <div id="spawnOptions" role="group" aria-label="${tr('Почати з')}" hidden></div>
+    <div id="${id}" data-spawn-options role="group" aria-label="${caption}" hidden></div>
     <label hidden><input type="checkbox" data-spawn-home>${tr('Зберегти як мій дім')}</label>`
   const toggle=root.querySelector('button')!
-  const list=root.querySelector<HTMLElement>('#spawnOptions')!
+  const list=root.querySelector<HTMLElement>('[data-spawn-options]')!
   const title=toggle.querySelector('b')!
   const save=root.querySelector('input')!
   const homeLabel=root.querySelector('label')!
+  if(profile)homeLabel.remove()
   const buttons=new Map<string,HTMLButtonElement>()
   let choice=options.initial
 
@@ -33,9 +39,10 @@ export function spawnPicker(root:HTMLElement,options:Options){
     list.hidden=!open
     toggle.setAttribute('aria-expanded',String(open))
     if(!open)toggle.focus({preventScroll:true})
-    root.scrollIntoView({block:open?'start':'nearest'})
+    root.scrollIntoView({block:open&&!profile?'start':'nearest'})
   }
-  function select(next:Choice,label?:string){
+  function select(next:Choice,label?:string,initial=false){
+    if(!initial&&options.saveForNextStart&&!options.saveForNextStart(next))return
     choice=next
     const key=next.kind==='place'?next.id:next.kind
     for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(id===key))
@@ -74,7 +81,7 @@ export function spawnPicker(root:HTMLElement,options:Options){
       expand(false)
     }
   }
-  select(choice)
+  select(choice,undefined,true)
   return {
     get choice(){return choice},
     get saveAsHome(){return choice.kind==='point'&&save.checked},

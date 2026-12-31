@@ -26,7 +26,9 @@ export function prepareHostedSignIn(entry:AccountEntry){
 }
 
 export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void){
+export let mountProfileSpawn:((root:HTMLElement)=>void)|undefined
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn){
+  mountProfileSpawn=spawn
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read

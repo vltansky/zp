@@ -1,4 +1,6 @@
 export default {
+  'Наступний старт':'Next start',
+  'Місце старту збережено.':'Starting point saved.',
   'Почати тут':'Start here',
   'Почати з':'Start at',
   'Проспект Соборний':'Sobornyi Avenue',
@@ -99,7 +101,7 @@ export default {
   'Швидкі дії':'Quick actions',
   'Розділи меню':'Menu sections',
   'Про гру':'About',
-  'Погода і час':'Weather and time',
+  'Сезон, погода й час':'Season, weather & time',
   'Точний час':'Exact time',
   'Час доби':'Time of day',
   'Погода й атмосфера':'Weather and atmosphere',

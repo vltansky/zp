@@ -74,6 +74,7 @@ import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreen
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
+import {poweredBy} from './poweredBy.ts'
 import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
 import {arrivalSpawn} from './arrivalSpawn.ts'
@@ -363,9 +364,9 @@ export class Controls{
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Запросити зміни')}</span><kbd>I</kbd></button><button id="installMenu" hidden aria-label="${tr('Встановити гру')}" title="${tr('Встановити гру')}" aria-haspopup="dialog">${icon('install')}<span>${tr('Встановити гру')}</span></button></div>
-    <footer class="links">${links.filter(l=>!('about' in l)).map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</footer></nav>
+    <footer class="links">${links.filter(l=>!('about' in l)).map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}<span class="credit">${poweredBy}</span></footer></nav>
     <div class="panes">
-    <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Погода і час')}</h3>
+    <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Сезон, погода й час')}</h3>
     <div class="worldTop"><div class="clockPick"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
     <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div></div>
     <input id="time" type="range" aria-label="${tr('Час доби')}" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
@@ -447,7 +448,6 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
-    atlas.people=()=>this.others()
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
@@ -475,9 +475,8 @@ export class Controls{
       void ready.then(()=>settle(action),()=>settle(failure))
     }
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
-      if(connect.dialog.open){
+      if(departure.point(hit.target,hit.label)){
         search.dialog.close()
-        departure.point(hit.target,hit.label)
         return
       }
       if(privateHome.select(hit))return
@@ -562,7 +561,7 @@ export class Controls{
       open(intro.dialog)
     }
     let afterArrival:(()=>void)|undefined
-    const departure=arrivalSpawn(player,p=>jump(p),()=>open(search.dialog),()=>{
+    const departure=arrivalSpawn(player,p=>jump(p),()=>{open(search.dialog);return search.dialog},()=>{
       const previous=atlas.selection
       const button=el('homeMap')
       const label=button.innerHTML
@@ -575,6 +574,7 @@ export class Controls{
         select(previous)
       },{once:true})
       open(places)
+      return places
     },prefetch)
     const connect=arrivalSetup(models,{
       spawn:departure.mount,
@@ -769,6 +769,26 @@ export class Controls{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
     overlook.people=()=>this.others()
+    // Both maps share the preference. Remove flat-map hit targets with the dots.
+    // The 3D map keeps its own green position marker.
+    const playerLayer=(id:string)=>button(id,'people',tr('Інші гравці на мапі'))
+    el('zoom').insertAdjacentHTML('beforeend',playerLayer('mapPlayers'))
+    overlook.dialog.querySelector('.overlook-zoom')!.insertAdjacentHTML('beforeend',playerLayer('overlookPlayers'))
+    const mapButtons=[el('mapPlayers'),el('overlookPlayers')]
+    let showPlayers=true
+    try{showPlayers=localStorage.getItem('zp-map-players')!=='0'}catch{}
+    const syncPlayers=()=>{
+      atlas.people=showPlayers?overlook.people:undefined
+      overlook.dialog.classList.toggle('hidePeers',!showPlayers)
+      for(const b of mapButtons)b.setAttribute('aria-pressed',String(showPlayers))
+      if(places.open)atlas.showPeople()
+    }
+    for(const b of mapButtons)b.onclick=()=>{
+      showPlayers=!showPlayers
+      syncPlayers()
+      try{localStorage.setItem('zp-map-players',showPlayers?'1':'0')}catch{}
+    }
+    syncPlayers()
     overlook.self=()=>({name:'',x:player.x,y:player.y,z:player.z,yaw:player.yaw+player.view,drive:player.drive})
     const showOverlook=(touring=false)=>{
       cancelArrival()
@@ -1090,7 +1110,15 @@ export class Controls{
       if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick)
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick,root=>{
+        departure.profile(root)
+        // Account return can open directly over the city. Its nested map and
+        // search pause play, so closing the last dialog must release that pause.
+        root.closest('dialog')!.addEventListener('close',()=>{
+          this.paused=!!document.querySelector('dialog[open]')
+          this.last=0
+        },{once:true})
+      })
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{

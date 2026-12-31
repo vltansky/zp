@@ -16,7 +16,7 @@ import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
-import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
+import {mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
@@ -254,6 +254,7 @@ function setup(){
     </div>
     <section data-member hidden>
       <div data-card></div>
+      <div data-profile-spawn></div>
       <dl data-profile>
         <div><dt>${tr('Рівень')}</dt><dd data-level></dd><progress max="100"></progress></div>
         <div><dt>${tr('Авто')}</dt><dd data-car></dd></div>
@@ -442,6 +443,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     flushPlayerStats()
     const displayed=read()
     showCard(panel,displayed.nickname,session.member,currentView,status)
+    mountProfileSpawn?.(get('[data-profile-spawn]'))
     get('[data-car]').textContent=displayed.car
     markRole(get('[data-nickname]'),session.role)
     // An extra: without it the account window still works.

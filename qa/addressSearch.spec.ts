@@ -332,6 +332,8 @@ test('district nicknames route from the dam to mapped streets without renaming a
   for(const [district,street,...queries] of [
     ['Осипенківський мікрорайон','вулиця Руставі','Осіпок','Осипок','Осипенківський','Osypok'],
     ['Бородинський мікрорайон','вулиця Петра Сагайдачного','Бородок','Borodok'],
+    ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
+    ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
   ]){
     const dest=top(district,from)
     assert.equal(dest.label,district)

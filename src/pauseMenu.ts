@@ -2,7 +2,7 @@ import {tr} from './i18n.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
 export const tabs=[
-  {id:'world',icon:'sun',label:tr('Погода і час')},
+  {id:'world',icon:'sun',label:tr('Сезон, погода й час')},
   {id:'places',icon:'map',label:tr('Місця')},
   {id:'transport',icon:'car',label:tr('Транспорт і камера')},
   {id:'controls',icon:'keys',label:tr('Керування')},

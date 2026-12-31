@@ -275,6 +275,8 @@ export class AddressIndex {
     for(const [name,street,...aliases] of [
       ['Осипенківський мікрорайон','вулиця Руставі','Осипенківський','Осіпок','Осипок'],
       ['Бородинський мікрорайон','вулиця Петра Сагайдачного','Бородинський','Бородок'],
+      ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
+      ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
     ]){
       const p=this.streets.find(s=>s.name===street)?.p
       if(p)this.landmarks.push({name,kind:'district',p,target:p,detail:street,

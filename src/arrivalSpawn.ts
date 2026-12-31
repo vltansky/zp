@@ -4,18 +4,48 @@ import {savedSpawnChoice,saveSpawnChoice} from './spawnChoice.ts'
 import {pointPin,spawnDestination} from './spawnDestination.ts'
 import {spawnPicker} from './spawnPicker.ts'
 import type {Player} from './motion.ts'
-import type {Place} from './types.ts'
+import type {Place,Point} from './types.ts'
 
-export function arrivalSpawn(player:Player,jump:(place:Place)=>void,search:()=>void,map:()=>void,
+export function arrivalSpawn(player:Player,jump:(place:Place)=>void,search:()=>HTMLDialogElement,map:()=>HTMLDialogElement,
   prefetch?: (x:number,z:number)=>Promise<unknown>|undefined){
-  let picker:ReturnType<typeof spawnPicker>
-  function mount(root:HTMLElement){
+  type Picker=ReturnType<typeof spawnPicker>
+  let pending:Picker|undefined
+  function create(root:HTMLElement,saveForNextStart?:Parameters<typeof spawnPicker>[1]['saveForNextStart']){
+    // Profile can open over onboarding. Return the point only to the picker
+    // that launched the nested dialog, and forget it on cancellation.
+    function pick(open:()=>HTMLDialogElement){
+      const dialog=open()
+      if(!dialog.open)return
+      pending=picker
+      dialog.addEventListener('close',()=>{if(pending===picker)pending=undefined},{once:true})
+    }
     const home=savedHome()
     const initial=savedSpawnChoice()??(home?{kind:'home' as const}:{kind:'default' as const})
-    picker=spawnPicker(root,{places:player.world.city.places,initial,hasHome:!!home,search,map})
+    const picker=spawnPicker(root,{places:player.world.city.places,initial,hasHome:!!home,
+      search:()=>pick(search),map:()=>pick(map),saveForNextStart})
     const status=document.createElement('div')
     status.setAttribute('role','status')
     root.append(status)
+    return {picker,initial,status}
+  }
+  function profile(root:HTMLElement){
+    const {status}=create(root,choice=>{
+      if(choice.kind==='point'&&!spawnDestination(player.world,choice)){
+        status.textContent=tr('Немає вільного місця поруч')
+        return false
+      }
+      try{
+        saveSpawnChoice(choice.kind==='home'?null:choice)
+        status.textContent=tr('Місце старту збережено.')
+        return true
+      }catch{
+        status.textContent=tr('Не вдалося зберегти зміни.')
+        return false
+      }
+    })
+  }
+  function mount(root:HTMLElement){
+    const {picker,initial,status}=create(root)
     const sheet=root.closest('dialog')!
     const go=sheet.querySelector<HTMLButtonElement>('.next')!
     return (complete:()=>void)=>{
@@ -53,5 +83,11 @@ export function arrivalSpawn(player:Player,jump:(place:Place)=>void,search:()=>v
       void ready.then(arrive,failed)
     }
   }
-  return {mount,point:(...args:Parameters<typeof picker.point>)=>picker.point(...args)}
+  return {mount,profile,point(p:Point,label:string){
+    if(!pending)return false
+    const picker=pending
+    pending=undefined
+    picker.point(p,label)
+    return true
+  }}
 }
