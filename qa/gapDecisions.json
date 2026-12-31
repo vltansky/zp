@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 9841607, "name": "Аркада на зупинці Діагональна", "p": [1616, -635], "status": "drawn", "why": "Открытые арки и магазин по фото 2014, 2016 и 2019 годов, docs/places/diagonal-cafe.md"},
+  {"id": 39712872, "name": "Кафе біля зупинки «Діагональна»", "p": [1613, -625], "status": "drawn", "why": "Одноэтажная часть с арочными окнами по фото 2019 года, docs/places/diagonal-cafe.md"},
   {"id": 7175124, "name": "УкрНДІОГаз, Південне шосе, 1", "p": [271, -1649], "status": "drawn", "why": "Голубой фасад и крыльцо по фотографиям 2019 года, docs/places/ukrndiogaz.md"},
   {"id": 575330, "name": "Запорізький гідроенергетичний коледж", "p": [-4270, -1725], "status": "drawn", "why": "Портик, башня и лестница по фотографиям 2014 и 2015 годов, docs/places/hydro-college.md"},
   {"id": 199519500, "name": "Стоянка перед Ашаном", "p": [3448, 3492], "status": "drawn", "why": "Шість проїздів із двобічними рядами автівок, див. docs/places/panorama-corners.md."},

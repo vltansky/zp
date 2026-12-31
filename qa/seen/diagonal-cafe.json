@@ -1,0 +1,14 @@
+{
+ "batch": "diagonal-cafe",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimapia, NickSharov, https://photos.wikimapia.org/p/00/05/57/91/62_full.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-06",
+ "note": "docs/places/diagonal-cafe.md",
+ "items": [
+  {"way":469058655,"fact":"levels","value":1,"note":"Одноэтажная аркада. Примыкающая правая часть тоже одноэтажная на общем виде https://photos.wikimapia.org/p/00/07/61/17/70_full.jpg от 10.11.2019."},
+  {"way":469058655,"fact":"wall","value":"render","note":"Жёлтая отделка над тёмно-красным цоколем."},
+  {"way":469058655,"fact":"entrances","value":null,"note":"Видна дверь магазина, дальняя стена не видна. Часть надписи обрезана."}
+ ]
+}
