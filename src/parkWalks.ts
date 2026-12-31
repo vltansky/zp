@@ -1,3 +1,4 @@
+import {squareFixtures,squarePaving} from './places/scenery/avanhard.ts'
 import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
 export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
@@ -92,6 +93,7 @@ export function parkWalks(w:World,cell:Cell){
   const known=cache.get(cell)
   if(known)return known
   const result:Fixture[]=[]
+  for(const f of squareFixtures)if(Math.floor(f.x/size)===cell.i&&Math.floor(f.z/size)===cell.j)result.push(f)
   for(const [x,z] of palaceLamps)if(Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j)
     result.push({kind:'lamp',x,z,a:0,seed:Math.round(x+z)})
   const parks=cell.areas.filter(a=>a.type==='park'||a.type==='wood')
@@ -279,7 +281,7 @@ export function parkWalks(w:World,cell:Cell){
   if(planting&&w.near(...playSites.tunnel).areas.some(a=>a.p===playClearing))result.push(...planting)
   result.push(...railFixtures(w,cell))
   for(const f of gardenSeats(w,cell,result)){
-    if(clearBiriuk(f.x,f.z))continue
+    if(clearBiriuk(f.x,f.z)||squarePaving.some(a=>inArea(f.x,f.z,a)))continue
     if(cell.i===3&&cell.j===1&&artFrames.some(([x,z])=>Math.hypot(x-f.x,z-f.z)<2.7))continue
     result.push(f)
   }
