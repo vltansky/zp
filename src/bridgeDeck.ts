@@ -29,8 +29,14 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
     upright(x,w.height(x,z)+(top-w.height(x,z))*.5,z,.86,top-w.height(x,z),1.15,0x969188,pal.concrete)
     const back=stairs.end?len+1.71:-1.71,half=r.w/2+1.59
     const [bx,bz]=at(back,0)
-    for(const h of [.24,.54,.96])upright(bx,top+h,bz,.075,.075,2*half,0x6e7880,pal.galvanized)
-    for(const side of [-half,0,half]){
+    if(stairs.inline){
+      // Keep the stair mouth open across the back of the landing.
+      for(const side of [-half,half]){
+        const [px,pz]=at((back+(stairs.end?len:0))*.5,side)
+        for(const h of [.24,.54,.96])upright(px,top+h,pz,1.75,.075,.075,0x6e7880,pal.galvanized)
+      }
+    }else for(const h of [.24,.54,.96])upright(bx,top+h,bz,.075,.075,2*half,0x6e7880,pal.galvanized)
+    for(const side of stairs.inline?[-half,half]:[-half,0,half]){
       const [px,pz]=at(back,side)
       upright(px,top+.48,pz,.1,1.02,.1,0x626c74,pal.galvanized)
     }
@@ -71,7 +77,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
           // between the mapped stair axis and the deck.
           const outer=(-v*dx+u*dz)*side*(stairs.end?1:-1)>0
           const join=outer?back:stairs.end?len-1.8:1.8
-          const [jx,jz]=at(join,Math.sign(u*dz-v*dx)*half)
+          const [jx,jz]=stairs.inline?at(back,side*half):at(join,Math.sign(u*dz-v*dx)*half)
           for(const h of [.55,1.04]){
             batch.rod(x,base+h,z,x+u*run,base+rise+h,z+v*run,.07,0x6e7880)
             if(f!==flight)continue
@@ -94,7 +100,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
     }
     const bar=(offset:number,h:number,d:number,col:number,width=d,mat:T.Material=metal)=>{
       // Leave an opening for the mapped flights at the end landing.
-      const trim=landing&&h>0?Math.min(.8,1.8/segLen):0
+      const trim=landing&&!stairs.inline&&h>0?Math.min(.8,1.8/segLen):0
       const l=pos(offset,j+(stairs?.end===0&&j===0?trim:0)),t=pos(offset,j+1-(stairs?.end===1&&j===n-1?trim:0))
       const v=t.clone().sub(l)
       const q=new T.Quaternion().setFromEuler(new T.Euler(0,ang,Math.asin(Math.max(-1,Math.min(1,v.y/v.length()))),'YXZ'))
@@ -143,11 +149,15 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
       }
       if(!railOver)for(const sign of [-1,1]){
         if(!(sign<0?left:right).guard)continue
-        const o=sign*(r.w*.5+1.59),p=pos(o,j+(landing&&stairs?.end===0&&j===0?Math.min(.8,1.8/segLen):0))
+        const o=sign*(r.w*.5+1.59),p=pos(o,j+(landing&&!stairs.inline&&stairs.end===0&&j===0?Math.min(.8,1.8/segLen):0))
         bar(o,.96,.085,0x6e7880,.085,pal.galvanized)
         bar(o,.54,.052,0x7c868e,.052,pal.galvanized)
         bar(o,.24,.052,0x7c868e,.052,pal.galvanized)
         upright(p.x,p.y+.48,p.z,.10,1.02,.10,0x626c74,pal.galvanized)
+        if(stairs?.inline&&j===n-1){
+          const q=pos(o,n)
+          upright(q.x,q.y+.48,q.z,.10,1.02,.10,0x626c74,pal.galvanized)
+        }
         if(near&&drive){
           // Highway W-beam curb guardrail on drivable overpasses & viaducts
           bar(sign*(r.w*.5+.22),.58,.24,0xbcc3c9,.065,pal.galvanized)
@@ -179,7 +189,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
             upright(px,terrY+colH*.5-.9,pz,1.25,colH,r.w+.45,0xb0aaa0,pal.concrete)
           }
         }
-      }else if(stairs&&j%4===0&&!roadAt(mid,1.6)){
+      }else if(stairs&&(j%4===0||stairs.inline&&j===n-2)&&!roadAt(mid,1.6)){
         const y=w.height(...mid),h=w.deck(e,(j+.5)/n)-y
         if(h>1)upright(mid[0],y+h/2-.35,mid[1],.82,h,1.35,0xb4aea4,pal.concrete)
       }else if(drive&&j%5===2){

@@ -1,0 +1,14 @@
+{
+ "batch": "metalurhiv-palace",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_вул._Незалежної_України,_19._2021.jpg",
+ "rights": "reference only, not distributed",
+ "captured": "2021",
+ "note": "Рік за назвою кадру. Від площі до арки, див. docs/places/metalurhiv-palace.md. Деталі звірено з недатованим фото гравця #410.",
+ "items": [
+  {"way":163560005,"fact":"levels","value":2,"note":"Два яруси за колонадою, вище фронтон."},
+  {"way":163560005,"fact":"wall","value":"render","note":"Світла тинькована стіна та біла колонада з квадратними стовпами."},
+  {"way":163560005,"fact":"entrances","value":null,"note":"Головний вхід під аркою. Не видно торців і службових входів."}
+ ]
+}

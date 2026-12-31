@@ -1,0 +1,13 @@
+{
+ "batch": "shevchenka-hall",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "ZaBor, https://oldgallery.zabor.zp.ua/details.php?image_id=3227",
+ "rights": "ZaBor, reference only, not bundled",
+ "captured": "2010-07",
+ "note": "docs/places/shevchenka-hall.md",
+ "items": [
+  {"way":355061475,"fact":"levels","value":2,"note":"Два ряда окон слева, центральная дверь и балкон над ней.","accepted":"Специальная модель с двумя этажами и высоким фронтоном, карта высот сохраняет габарит верхушки."},
+  {"way":355061475,"fact":"entrances","value":null,"note":"Главный вход и правые арки видны, задние фасады не видны."}
+ ]
+}

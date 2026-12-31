@@ -1,3 +1,4 @@
+import {patriotychnaDeck} from './places/terrain/patriotychna.ts'
 import {foldedStairs} from './places/terrain/embankmentStairs.ts'
 import {distance,isDrive} from './geography.ts'
 import {segCross} from './railOverpasses.ts'
@@ -19,7 +20,7 @@ const margin=2
 
 type Crest={s:number;half:number;top:number;grade:number}
 export type FootFlight={toe:Point;u:number;v:number;run:number;width:number;base:number;rise:number;count:number;turn?:{depth:number;offset:number;lower:FootFlight}}
-export type DeckProfile={ends:[number,number];total:number;crests:Crest[];stairs?:{end:number;flights:FootFlight[]}}
+export type DeckProfile={ends:[number,number];total:number;crests:Crest[];stairs?:{end:number;inline?:boolean;flights:FootFlight[]}}
 export const walkSlab=.65 // deck + .14 minus the .79 m concrete section
 
 // At a raised bank the low DEM sample belongs to the ground under the stair
@@ -132,6 +133,8 @@ export function* liftRoadOverpasses(
     if(!ends)continue
     const total=br.p.reduce((s,p,i)=>i?s+distance(p,br.p[i-1]):0,0)
     if(br.type==='footway'){
+      const local=patriotychnaDeck(br,ends,total,roads,height)
+      if(local){profiles.set(br,local);continue}
       const stairs=footProfile(br,ends,roads,height)
       if(stairs)profiles.set(br,{ends:[...ends],total,crests:[],stairs})
       continue

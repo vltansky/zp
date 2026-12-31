@@ -1,0 +1,14 @@
+{
+ "batch": "technology-museum",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://github.com/vltansky/zp/issues/414, нижняя фотография со стороны площади",
+ "rights": "player reference only, not redistributed",
+ "captured": "2026",
+ "note": "Год получения — верхняя граница, дата снимка неизвестна. Только для архитектуры. docs/places/technology-museum.md",
+ "items": [
+  {"way":270929983,"fact":"levels","value":2,"note":"Два ряда проёмов, три двери в центре."},
+  {"way":270929983,"fact":"wall","value":"render","note":"Светлая отделка с синими полосами и квадратами."},
+  {"way":270929983,"fact":"entrances","value":null,"note":"На снимке только парадная сторона. Служебные входы не видны."}
+ ]
+}
