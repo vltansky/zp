@@ -63,7 +63,9 @@ test('garages, sheds, kiosks, plant and small or residential buildings are untou
     assert.equal(s.mass,undefined,type+' under 350 m²')
     assert.ok(!s.flat,type)
   }
-  assert.equal(buildingStyle(block('house',12,10)).levels,2)
+  assert.equal(buildingStyle(block('house',12,10)).levels,1)
+  assert.equal(buildingStyle(block('house',16,10)).levels,2)
+  assert.equal(buildingStyle(block('yes',12,10)).levels,2)
   assert.equal(buildingStyle(block('yes',15,12)).levels,2)
   assert.equal(buildingStyle(block('apartments',60,12)).levels,5)
   assert.ok(!parapet(block('apartments',60,12)),'homes keep their roofs')

@@ -121,14 +121,15 @@ function blockWall(building:Building,levels:number,central:boolean,plain=false):
 const publicUses=new Set(['hospital','school','university','college','kindergarten','public','civic',
   'church','temple','synagogue','kingdom_hall','cinema','office','train_station','market','retail','commercial'])
 
-// 435 of the 439 local house/detached footprints up to 150 m² with
+// 894 of the 905 local house/detached footprints up to 150 m² with
 // recorded height or storey data are single storey. This is a fallback
-// for numbered homes only, never a survey or an apartment classification.
+// for explicit homes, never a survey or an apartment classification.
+// Even without an address number, 804 of 807 labelled homes have one floor.
 // Roofs added by data/home_survey.py have no number; most of them fill the
 // private districts, so they share the fallback up to a larger plan.
 function compactDwelling(b:Building){
   const surveyed=surveyedHome(b.id)
-  if((b.type!=='house'&&b.type!=='detached')||!b.number&&!surveyed||b.name||b.shop||b.roof||
+  if((b.type!=='house'&&b.type!=='detached')||b.name||b.shop||b.roof||
     b.height!=null||b.levels!=null||b.p.length<3||b.p.length>9)return false
   let twice=0
   for(const [i,[x,z]] of b.p.entries()){
