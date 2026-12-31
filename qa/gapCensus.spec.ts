@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {decide,families,inventory,kinds,named,tilePath,unmade} from './gapCensus.mjs'
 
 const decisions=JSON.parse(readFileSync(new URL('./gapDecisions.json',import.meta.url),'utf8'))
-const bounds=[-4714,-5620,8131,7227]
+const {bounds}=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 
 test('a kind nobody listed in advance is reported until someone decides',()=>{
   const totals=[
