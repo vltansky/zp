@@ -1,3 +1,7 @@
+import {homePicker} from './homePicker.ts'
+import {homeDestination} from './homePosition.ts'
+import {savedHome} from './homeSave.ts'
+import {beginHomePrivacy} from './homePrivacy.ts'
 import {trolleyDoors} from './takenBus.ts'
 import {installGame} from './installGame.ts'
 import {configurePlayerAccount,openPlayerAccount} from './accountEntry.ts'
@@ -348,7 +352,7 @@ export class Controls{
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option><option value="activities">${tr('Чим зайнятися')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
     <button id="fireworkMap">✴ ${fireworkPlace.name}</button>
-    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
+    <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="homeMap">${icon('homeScreen')}${tr('Це мій дім')}</button><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
     <div class="quickActions" role="group" aria-label="${tr('Швидкі дії')}">
@@ -471,6 +475,7 @@ export class Controls{
       void ready.then(()=>settle(action),()=>settle(failure))
     }
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
+      if(privateHome.select(hit))return
       if(intro.select(hit)){search.dialog.close();return}
       afterDestination(hit.target,search.dialog,()=>{
         const spot=arriveAt(player,jump,hit)
@@ -501,6 +506,7 @@ export class Controls{
         el('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
       }
     }
+    const privateHome=homePicker(player,search.dialog,()=>open(search.dialog))
     this.trip=firstTrip(atlas,text=>this.toast(text,3500))
     const origin=atlas.city.places[0]
     const april=atlas.city.places.find(p=>p.id==='april')??origin
@@ -524,11 +530,13 @@ export class Controls{
     },()=>open(search.dialog),(locations,mode,from)=>{
       const flight=mode==='stork'&&!this.vessels?this.prepareFlight():undefined
       intro.status(flight?tr('Готуємо політ…'):tr('Будуємо маршрут…'))
-      const home=from==='april'?{label:placeName(april.name),detail:placeName(april.current),target:april.p}:locations.home??{label:placeName(origin.name),detail:placeName(origin.current),target:origin.p}
+      const pin=from==='home'&&!locations.home?savedHome():undefined
+      const home=pin?{label:tr('Мій дім'),detail:'',target:pin.p}:from==='april'?{label:placeName(april.name),detail:placeName(april.current),target:april.p}:locations.home??{label:placeName(origin.name),detail:placeName(origin.current),target:origin.p}
       afterDestination(home.target,intro.dialog,()=>{
         const drive=typeof mode==='number'
         const spot=arriveAt(player,jump,home,drive)??(drive?arriveAt(player,jump,home,false):undefined)
         if(!spot){intro.status(tr('Немає вільного місця поруч. Оберіть інший старт.'));return}
+        if(pin)beginHomePrivacy(spot.x,spot.z)
         saveStart(from)
         if(drive){
           selectCar(player,model.selectedIndex=mode)
@@ -706,6 +714,7 @@ export class Controls{
     // Toggle the pause menu, or switch tabs while it stays open.
     const pause=(tab?:Tab)=>{
       const switching=settings.open&&tab&&tab!==current
+      privateHome.refresh()
       if(tab)show(tab)
       else if(singlePane())home()
       el('menuPlace').textContent=el('name').textContent||tr('Запоріжжя')
@@ -823,6 +832,7 @@ export class Controls{
     let leader:string|undefined
     const select=(p:Place,peer?:string)=>{
       leader=peer
+      el('homeMap').hidden=!!peer||p.id==='water'
       el('followPeer').hidden=!leader
       el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
@@ -970,6 +980,12 @@ export class Controls{
       atlas.goal=point
       places.close();settings.close();menu.close()
     }
+    el('homeMap').onclick=()=>{
+      const p=atlas.selection
+      const point=p.id.startsWith('poi/')?p.target:p.p
+      const [x,z]=point
+      privateHome.map({p:point,target:x===p.target[0]&&z===p.target[1]?[x,z-1]:p.target},placeName(p.current||p.name))
+    }
     el('mark').onclick=()=>mark(destination())
     el('followPeer').onclick=()=>{
       if(!leader)return
@@ -1033,6 +1049,7 @@ export class Controls{
         return
       }
       if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
+        el('homeMap').hidden=true
         el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
       }
       const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
@@ -1546,8 +1563,22 @@ export class Controls{
       el('views').append(b)
     }
     el('goHome').onclick=()=>{
-      const home=atlas.city.places[0]
-      afterDestination(home.p,settings,()=>{select(home);jump(home);went('go-home',home.id);this.mode();atlas.goal=undefined})
+      const pin=savedHome()
+      if(!pin){
+        afterDestination(origin.p,settings,()=>{select(origin);jump(origin);went('go-home',origin.id);this.mode();atlas.goal=undefined})
+        return
+      }
+      const destination=homeDestination(player.world,pin,player.drive&&!player.trip)
+      if(!destination){el('homeStatus').textContent=tr('Немає вільного місця поруч');return}
+      const {place:home,drive}=destination
+      afterDestination(home.p,settings,()=>{
+        // Keep the private point out of shareable map selections and place telemetry.
+        beginHomePrivacy(...home.p)
+        jump(home)
+        if(drive)player.toggle('opening')
+        this.mode();atlas.goal=undefined
+        this.toast(tr('Біля дому ви граєте соло. Відійдіть на 100 м, щоб вийти в місто.'),4500)
+      })
     }
     el('modeMenu').onclick=()=>{resume(false);el('mode').click()}
     for(const [id,name] of [['photo','photo'],['gamesBtn','games'],['gamesMenu','games'],['find','search'],

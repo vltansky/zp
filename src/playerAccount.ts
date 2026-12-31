@@ -13,15 +13,15 @@ import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {countPlay,referral} from './referral.ts'
 import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
-import {titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
+import {restoreHome,takeOpeningSession} from './homeSave.ts'
+import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
 import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string}
+export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
-const path=hostedAccounts?'/api/zp/account':'/zp/__account'
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
 let flush:(()=>Promise<void>)|undefined
 let dialog:HTMLDialogElement|undefined
@@ -32,7 +32,7 @@ export async function request<T>(endpoint:string,options?:RequestInit):Promise<T
   const headers=new Headers(options?.headers)
   // Cookies are shared across tabs. Bind requests to the account shown in this tab.
   if(saveScope&&!headers.has('X-ZP-Member'))headers.set('X-ZP-Member',saveScope)
-  const res=await fetch(path+endpoint,{...options,headers})
+  const res=await fetch(accountPath+endpoint,{...options,headers})
   const body=await res.json()
   if(!res.ok)throw new Error(body.error)
   return body as T
@@ -56,10 +56,12 @@ function renewBadge(){
 }
 
 async function loadSession(options?:RequestInit){
-  const session=await request<Session>('/session',options)
+  const opening=takeOpeningSession()
+  const session=(options?.headers?undefined:await opening)??await request<Session>('/session',options)
   // A second device may have discovered places since this tab last signed in.
   // Merge only the active account and refresh its open diary without a reload.
   if(session.member&&session.member===saveScope){
+    restoreHome(session.member,session.profile?.home)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
     if(JSON.stringify(merged)!==JSON.stringify(local)){
@@ -87,6 +89,7 @@ function accountURL(state?:string){
 function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
+  restoreHome(member,state.profile?.home)
   const pending=pendingKeys(member)
   for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
     if(!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)

@@ -3,6 +3,7 @@
  "tools": ["arrivalPosters","baseline","city","evidence","gapCensus","live","run","sobornyiPassages"],
  "scripts": {
   "welcome": {},
+  "privateHome": {},
   "accountRestore": {},
   "accountRoles": {"args":["{out}"]},
   "accountReferrals": {"args":["{out}"]},

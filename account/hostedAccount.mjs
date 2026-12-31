@@ -1,3 +1,4 @@
+import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
@@ -52,7 +53,10 @@ async function readJson(request) {
 }
 
 function profile(value) {
+  const home = homePose(value?.home)
+  if (value?.home != null && !home) throw new RequestError(400, 'Invalid home position')
   return {
+    ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
     ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',

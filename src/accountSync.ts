@@ -1,16 +1,10 @@
 import {avatarKey} from './accountAvatar.ts'
 import {readProgress,type AccountProgress} from './accountProgress.ts'
-import {titleKey,chosenCarKey,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
+import {savedHome} from './homeSave.ts'
+import {pending,pendingKeys,homeKey,titleKey,chosenCarKey,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
 import type {AccountProfile} from './accountEntry.ts'
 
-const pending='zp-pending-save'
-export function pendingKeys(member:string){
-  return new Set(readSave(pending,member)?.split(',').filter(Boolean))
-}
-
-export function markPending(member:string,key:string){
-  writeSave(pending,[...pendingKeys(member).add(key)].join(','),member)
-}
+export {markPending,pendingKeys} from './playerSave.ts'
 
 type Change={profile:Partial<AccountProfile>;progress?:AccountProgress}
 export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:unknown)=>void){
@@ -32,6 +26,7 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
     const version=revision
     const profile:Partial<AccountProfile>={}
     if(keys.delete('zp-nick'))profile.nickname=readSave('zp-nick')??''
+    if(keys.delete(homeKey))profile.home=savedHome()??null
     if(keys.delete(titleKey))profile.title=readSave(titleKey)??''
     if(keys.delete(avatarKey))profile.avatar=readSave(avatarKey)??''
     if(keys.delete(chosenCarKey))profile.car=readSave(chosenCarKey)??''
@@ -44,8 +39,7 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
     }).finally(()=>{running=undefined})
     return running
   }
-  window.addEventListener(playerSaveChanged,event=>{
-    markPending(member,(event as CustomEvent<string>).detail)
+  window.addEventListener(playerSaveChanged,()=>{
     revision++
     schedule(700)
   })
