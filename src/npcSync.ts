@@ -1,3 +1,4 @@
+import {motorcycleSeed} from './motorcycle.ts'
 import {Frustum,Matrix4,Sphere,type PerspectiveCamera} from 'three'
 import {device} from './deviceProfile.ts'
 import {periodVehicle} from './periodFleet.ts'
@@ -150,6 +151,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
       c.braking=!!(flags&1);c.startled=!!(flags&8);c.curvature=curvature;c.sweep=sweep
       c.service=service(kind,line,door,flags,c.service)
+      c.bike=kind===0&&motorcycleSeed(seed)
     }
     for(const key of cars.keys())if(!carKeys.has(key))cars.delete(key)
     const personKeys=new Set<string>()

@@ -23,7 +23,7 @@ export function vehiclePose(out:Matrix4,w:World,car:Motorist){
 // the garage. The collision envelope stays common to all passenger cars.
 export const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.655],[1.25,1.12,.716],
   [1.409,.999,.70],[1.436,1.037,.66],[1.335,1.155,.72],[1.1625,.9975,.614],[1.155,.868,.576],
-  [1.28,1.24,.695],[1.32,1.16,.725],[1.33,1.37,.753],[1.56,1.44,.817]] as const
+  [1.28,1.24,.695],[1.32,1.16,.725],[1.33,1.37,.753],[1.56,1.44,.817],[.7,.7,0]] as const
 
 // Only bare terrain uses the streamed triangles. Keep the collision floor
 // on elevated decks and during page replacement. Never retain an evicted page.
@@ -69,16 +69,16 @@ export class WheelSupport{
   fit(ground:Surface,x:number,y:number,z:number,u:number,v:number,model:number,clearance=0){
     const [front,rear,half]=tracks[model],base=front+rear
     const fl=ground(x+u*front+v*half,z+v*front-u*half,y)
-    const fr=ground(x+u*front-v*half,z+v*front+u*half,y)
+    const fr=half===0?fl:ground(x+u*front-v*half,z+v*front+u*half,y)
     const rl=ground(x-u*rear+v*half,z-v*rear-u*half,y)
-    const rr=ground(x-u*rear-v*half,z-v*rear+u*half,y)
+    const rr=half===0?rl:ground(x-u*rear-v*half,z-v*rear+u*half,y)
     // Shadows follow the road even when the suspension hits its travel limit.
     this.fl=fl;this.fr=fr;this.rl=rl;this.rr=rr
     // A rigid chassis spans the two axles. On a crest the centre of the
     // road is above that chord, and the origin is rarely midway between hubs.
     const nose=(fl+fr)/2,tail=(rl+rr)/2
     this.pitch=Math.atan2(nose-tail,base)
-    this.bank=Math.atan2((fr-fl+rr-rl)*Math.cos(this.pitch),4*half)
+    this.bank=half===0?0:Math.atan2((fr-fl+rr-rl)*Math.cos(this.pitch),4*half)
     // The remaining error after fitting a plane has opposite signs on
     // adjacent wheels. Limit cross-axle travel to the arch clearance.
     this.twist=Math.max(-.04,Math.min(.04,(fl-fr-rl+rr)/4))

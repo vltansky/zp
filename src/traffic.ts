@@ -1,5 +1,6 @@
 import {along,damName,damContact} from './damba.ts'
 import {lostContact,recoverySpeed} from './trolleyContact.ts'
+import {bikeDiscs,bikeRadius,motorcycleSeed} from './motorcycle.ts'
 import {surveyPath} from './roadBends.ts'
 import type {Point} from './types.ts'
 import {avenueCrossing,avenueStop,avenueTurn} from './places/traffic/sobornyi.ts'
@@ -72,7 +73,7 @@ function startOn(trial:Trial,station:number){
   return {lane,at}
 }
 
-type Body={service?:Service;x:number;z:number;u:number;v:number}
+type Body={service?:Service;bike?:boolean;x:number;z:number;u:number;v:number}
 type Start={lane:Lane;at:number;seed:number}
 // Seconds between arrivals at one start, and which of them is its own.
 type Spawn=Start&{turns:number;turn:number;even:number}
@@ -110,7 +111,7 @@ export type Motorist=Start&Body&{
 // Every car carries the same fields in the same order, whatever built it.
 // frame() reads thousands of them a second, and mixed layouts slow each read.
 const motorist=(c:Motorist):Motorist=>({
-  lane:c.lane,at:c.at,seed:c.seed,service:c.service,x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
+  lane:c.lane,at:c.at,seed:c.seed,service:c.service,bike:!c.service&&!c.dash&&motorcycleSeed(c.seed),x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
   exit:c.exit,paint:c.paint,shape:c.shape,metres:c.metres,braking:c.braking,
   curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
   knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled,y:c.y,
@@ -154,14 +155,14 @@ const distance=(a:Observer|Body,b:Body)=>Math.hypot(a.x-b.x,a.z-b.z)
 const compact=[-1.24,0,1.24]
 // AgentGrid indexes vehicle centres. Search out to the longest bumper.
 const longest=trolleyDiscs[trolleyDiscs.length-1]+trolleyRadius
-const anchors=(b:Body)=>longBody(b.service)?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:compact
-const radius=(b:Body)=>longBody(b.service)?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:.97
+const anchors=(b:Body)=>longBody(b.service)?trolleyDiscs:b.service?.coach?coachDiscs:b.service?shuttleDiscs:b.bike?bikeDiscs:compact
+const radius=(b:Body)=>longBody(b.service)?trolleyRadius:b.service?.coach?coachRadius:b.service?shuttleRadius:b.bike?bikeRadius:.97
 const overhang=(b:Body)=>longBody(b.service)?3.7:b.service?.coach?1.43:b.service?.75:0
 // Arcade weight against the player's garage cars, and yaw inertia per unit
 // mass, (L²+W²)/12 for a 4.2, 6 and 12 m long body; the trolleybus is
 // heavier than the Bogdan, 11.84 by 2.5 m.
-export const weight=(b:Pick<Body,'service'>)=>longBody(b.service)?11:b.service?.coach?9:b.service?3:1
-const inertia=(b:Body)=>longBody(b.service)?12.2:b.service?.coach?12.5:b.service?3.3:carInertia
+export const weight=(b:Pick<Body,'service'|'bike'>)=>longBody(b.service)?11:b.service?.coach?9:b.service?3:b.bike?.52:1
+const inertia=(b:Body)=>longBody(b.service)?12.2:b.service?.coach?12.5:b.service?3.3:b.bike?.47:carInertia
 export function trafficHull(c:Motorist):Hull{
   return {id:c,x:c.x,z:c.z,u:c.u,v:c.v,discs:anchors(c),radius:radius(c),spin:c.knock?.spin??0,inertia:inertia(c)}
 }
@@ -924,7 +925,7 @@ export class Traffic {
       c.speed=0
     }
     const k=c.knock
-    if(!c.service)tip(k,iz*c.u-ix*c.v)
+    if(!c.service&&!c.bike)tip(k,iz*c.u-ix*c.v)
     k.vx+=ix;k.vz+=iz
     k.spin=clamp(k.spin+((px-c.x)*iz-(pz-c.z)*ix)/inertia(c)*rotationGain,-2.5,2.5)
     k.rest=1.1+c.seed%7*.1
@@ -976,7 +977,7 @@ export class Traffic {
       return
     }
     const body=this.probe
-    body.x=x;body.z=z;body.u=u;body.v=v;body.service=c.service;body.lane=c.lane
+    body.x=x;body.z=z;body.u=u;body.v=v;body.service=c.service;body.bike=c.bike;body.lane=c.lane
     if(!this.clear(body,p)&&!this.leaves(c,body,p)){
       if(this.strikes(c,x,z,u,v))return
       body.u=c.u;body.v=c.v
@@ -1339,7 +1340,7 @@ export class Traffic {
       let angle=Math.atan2(cv,cu)+delta
       let u=Math.cos(angle),v=Math.sin(angle),x=cx+u*d,z=cz+v*d
       let body=this.probe
-      body.x=x;body.z=z;body.u=u;body.v=v;body.service=c.service;body.lane=c.lane
+      body.x=x;body.z=z;body.u=u;body.v=v;body.service=c.service;body.bike=c.bike;body.lane=c.lane
       let obstruction=this.bumps(c,x,z,u,v)
       for(let k=0;k<4&&obstruction&&locked(c,obstruction);k++){
         this.ghosts.push(obstruction);obstruction=this.bumps(c,x,z,u,v)
@@ -1357,7 +1358,7 @@ export class Traffic {
         const edged=this.probeEdged,pts=anchors(c),r=radius(c),l=c.lane
         for(let ei=0;ei<edging.length;ei++){
           const s=edging[ei],a=angle+s,eu=Math.cos(a),ev=Math.sin(a),ex=cx+eu*d,ez=cz+ev*d
-          edged.x=ex;edged.z=ez;edged.u=eu;edged.v=ev;edged.service=c.service;edged.lane=l
+          edged.x=ex;edged.z=ez;edged.u=eu;edged.v=ev;edged.service=c.service;edged.bike=c.bike;edged.lane=l
           // On two-way roads an avoidance turn must leave the oncoming
           // lane clear, including the front and rear discs of the car.
           if(!l.road.oneway){

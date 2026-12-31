@@ -168,3 +168,9 @@ test('an emergency vehicle is never offered as a private car',()=>{
     assert.equal(p.nearbyCar!(),undefined)
   }
 })
+
+test('a passing rider cannot be taken as the car selected by its underlying shape',()=>{
+  const {p,traffic,car}=roadside()
+  traffic.cars=[{...car(.8),bike:true}]
+  assert.equal(p.nearbyCar!(),undefined)
+})

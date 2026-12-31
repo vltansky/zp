@@ -330,3 +330,13 @@ test('a white Sprinter shares its scheduled line and keeps its trim on the follo
   mirror.frame(.016,1016)
   assert.deepEqual(traffic.cars.map(c=>c.service?.vehicle?.name),['LT35','W903','Bogdan A091','W903'])
 })
+
+test('two-wheel traffic stays recognisable after the relay truncates a late seed',()=>{
+  const seed=11327013
+  const host=snapshot(sim([car(seed+2**32,2,{bike:true}),car(seed,22,{service:{coach:false,line:busLine(1),door:0,remaining:0,outOfService:false,shuttle:'Sprinter'}})]),crowd([]),1,1)
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  mirror.receive('7',host,1000)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  assert.deepEqual(traffic.cars.map(c=>c.bike),[true,false])
+})

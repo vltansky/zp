@@ -56,8 +56,8 @@ await withBrowser(async b=>{
       fleet.update(cam)
       const base=new Map(fleet.group.children.map(m=>[m,m.count]))
       const privateCars=[.1,.3,.5,.7,.8,.9,.96,.99,.77].map(shape=>({shape,seed:0}))
-      for(const {shape,seed} of [...privateCars,{shape:.568,seed:63290576},{shape:.711,seed:40137071}]){
-        const car={shape,seed,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
+      for(const {shape,seed,bike} of [...privateCars,{shape:.568,seed:63290576},{shape:.711,seed:40137071},{shape:.769,seed:11327013,bike:true}]){
+        const car={shape,seed,bike,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
         // Lamp sprites and shadow hulls share the pool but have no wheel pivots.
@@ -105,7 +105,7 @@ await withBrowser(async b=>{
             const drift=rest[i].distanceTo(center(part,i))
             if(drift>.025)throw new Error(part.name+' part moved '+drift+' m')
           })
-          if(spinning<4)throw new Error(parts[0].name+' has fewer than four turning wheels')
+          if(spinning<(bike?2:4))throw new Error(parts[0].name+' has too few turning wheels')
         }
       }
       return [...models]
@@ -115,7 +115,7 @@ await withBrowser(async b=>{
     }
   })
   // Vehicle selection weights change the order in which models first appear.
-  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','Chevrolet Aveo','Toyota Prius patrol','Peugeot Boxer 103']))
+  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','Chevrolet Aveo','Toyota Prius patrol','Peugeot Boxer 103','Road motorcycle']))
   // Away from other cars and trams the player can be the only fleet draw.
   // Keep the city at home and the camera in Dubovyi Hai, outside parked pages.
   await p.evaluate(()=>{

@@ -49,7 +49,9 @@ export const lampFits:readonly Fit[]=[
   {head:[2.211,.631,.596,.252,.117,3,0,-.3],front:[2.177,.46,.724,.055,.107,3,0,-.3],
     tail:[[-2.174,.822,.746,.093,.226,4,0,.32]],back:[-2.174,.649,.746,.09,.073,4,0,.32]},
   {head:[2.442,.891,.716,.25,.133,4,0,-.22],front:[2.427,1.015,.81,.08,.055,3,0,-.22],
-    tail:[[-2.423,.884,.837,.097,.242,4,0,.26]],back:[-2.423,1.075,.837,.094,.084,4,0,.26]}
+    tail:[[-2.423,.884,.837,.097,.242,4,0,.26]],back:[-2.423,1.075,.837,.094,.084,4,0,.26]},
+  {head:[.744,.903,0,.169,.169,2],front:[.683,.89,.196,.067,.047,2],
+    tail:[[-.989,.844,0,.175,.066,4]],back:[-.945,.798,.197,.065,.046,3]}
 ]
 
 // One draw for every lens and halo of every car. Three otherwise unused
@@ -216,10 +218,10 @@ export function trafficLamps(pool:Pool,stage:Stage){
   return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false)=>{
     const fit=lampFits[model],beam=beamLevel(night)
     for(const side of [-1,1]){
-      put(pose,fit.head,side,Kind.head,head,wink?4.6:beam>.03?1.4+2*beam:0,wink?1.1:.45+.45*beam)
+      if(fit.head[2]||side===1)put(pose,fit.head,side,Kind.head,head,wink?4.6:beam>.03?1.4+2*beam:0,wink?1.1:.45+.45*beam)
       // Brake lamps outshine the night tail lamps in either light.
       const rear=braking?1.5+1.1*night:.95*night
-      for(const lens of fit.tail)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)
+      for(const lens of fit.tail)if(lens[2]||side===1)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)
       const flash=on&&turn===side?2.4+1.2*night:0
       put(pose,fit.front,side,Kind.amber,amber,flash,.3+.3*night)
       put(pose,fit.back,side,Kind.amber,amber,flash,.3+.3*night)

@@ -325,3 +325,20 @@ test('a car the player drives into is shoved, spins on an offset hit, passes the
   const coach=crash(0,{bus:true})
   assert.ok(coach.shoved<2.5&&coach.knocked,JSON.stringify({...coach,car:0}))
 })
+
+test('the dam approach dispatches a narrow motorcycle that remains on its own deck',()=>{
+  const p=new Player(world),t=new Traffic(world)
+  p.x=-1342;p.z=-1579;p.y=world.ground(p.x,p.z,undefined,true)
+  t.reset(p)
+  const bike=t.cars.find(c=>c.bike)
+  assert.ok(bike)
+  t.cars=[bike]
+  const {x,z,u,v}=bike,y=world.ground(x,z,undefined,true)
+  assert.equal(t.carAt(x,z,.32,undefined,y),bike)
+  assert.equal(t.carAt(x,z,.32,undefined,y-6),undefined)
+  assert.equal(t.carAt(x+.85*v,z-.85*u,.32),undefined)
+  assert.equal(t.carAt(x-.8*u,z-.8*v,.32),bike)
+  for(let i=0;i<12;i++)t.frame(p,.04)
+  assert.ok(bike.metres>0&&bike.bike)
+  assert.equal(t.carAt(bike.x,bike.z,.32),bike)
+})

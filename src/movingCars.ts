@@ -1,4 +1,6 @@
 import {longBody} from './bulk.ts'
+import {bikeLean,bikeModel} from './motorcycle.ts'
+import {motorcycleBody,supportLeg} from './motorcycleBody.ts'
 import {responseModel} from './response.ts'
 import {responseBody,roofLights} from './responseBody.ts'
 import type {Player} from './motion.ts'
@@ -235,6 +237,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     fleet[id]=trafficModel(body,pool,stage,riders.driver)
     yield
   }
+  fleet[bikeModel]=trafficModel(motorcycleBody(),pool,stage,riders.driver)
+  const boot=supportLeg(pool,stage)
+  yield
   const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
@@ -347,10 +352,10 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Cull distant traffic while retaining nearby off-camera shadows.
       if(range>55&&dx*direction.x+dz*direction.z<range*cosine)continue
       // Identity follows the seeded car, independent of distance and rank.
-      const response=responseModel(car),model=response||movingModel(car.shape),service=car.service
+      const response=responseModel(car),model=car.bike?bikeModel:response||movingModel(car.shape),service=car.service
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
-      if(!service&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
+      if(!service&&!car.bike&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
       bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:model===12?3.5:3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
@@ -380,6 +385,30 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           }
         }
         if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(coach?8.7:8.05,.058,side*(coach?.705:.76)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
+        continue
+      }
+      if(car.bike){
+        // A single track stays on the ground while the frame leans in a
+        // bend. Project the headlight and both tyre shadows before banking.
+        if(night>.03)stage(beams,transform.makeTranslation(6.18,.052,0).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
+        const covered=!visible||sight?.covers(car,camera,x,pose.elements[13]-.2,z,1.25,2.1)
+        if(!covered){
+          stamp(pose,0,.012,0,2.24,.92,blob)
+          if(range<activeTyreRange)for(const sign of sides){
+            const axle=sign*tracks[bikeModel][0]
+            transform.makeScale(.46/6.45,1,.27/3.46).setPosition(axle,0,0).premultiply(pose)
+            transform.elements[13]=support.contact(axle,1)
+            stage(shade,transform,white)
+          }
+        }
+        pose.multiply(rollMatrix.makeRotationX(bikeLean(car.speed,car.curvature)))
+        motion?.track(car,pose,range,1.12,1.74,.57)
+        fleet[model](pose,white,roll(car),tier,T.MathUtils.clamp(car.curvature??0,-.31,.31),0,0,0,covered)
+        if(!covered){
+          boot(pose,car.speed)
+          const turn=indicator(car,pose)
+          lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock))
+        }
         continue
       }
       if(!visible){

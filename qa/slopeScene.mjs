@@ -1,3 +1,4 @@
+import {motorcycleBody} from '../src/motorcycleBody.ts'
 import {responseBody} from '../src/responseBody.ts'
 import * as T from 'three'
 import {terrainY} from '../src/lawnField.ts'
@@ -38,7 +39,7 @@ window.measure=async()=>{
   const rig=await garage()
   let sample=contacts()
   // The shadow-only proxy hull is not a contact surface.
-  const street=[rig.classic,...rig.models,compactSedan(),responseBody(11),responseBody(12)]
+  const street=[rig.classic,...rig.models,compactSedan(),responseBody(11),responseBody(12),motorcycleBody()]
   const fleet=street.map(car=>trafficModel(car,(g,m)=>new T.InstancedMesh(g,m,1),
     (batch,m)=>{if(batch.layers.isEnabled(0))sample.visit(batch.geometry,m)},new T.BoxGeometry(.1,.1,.1)))
   const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false,tank:new NitroTank(),roadContact:new RoadContact()}
@@ -117,6 +118,14 @@ window.measure=async()=>{
     const straight=snapshot(0,0)
     for(const sign of [-1,1]){
       const steered=snapshot(sign*.1,0),rolled=snapshot(0,sign*.1)
+      if(street[index].name==='Road motorcycle'){
+        const front=centers.findIndex(c=>Math.abs(c.z+.7)<.01&&c.y<.4)
+        const rear=centers.findIndex(c=>Math.abs(c.z-.7)<.01&&c.y<.4)
+        const turn=i=>steered[i].clone().multiply(straight[i].clone().invert()).elements[8]
+        rows[index].steers=front>=0&&rear>=0&&turn(front)*sign<-.1&&Math.abs(turn(rear))<1e-6
+        if(!rows[index].steers)break
+        continue
+      }
       const corners=new Set()
       straight.forEach((m,i)=>{
         const inverse=m.clone().invert()

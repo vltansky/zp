@@ -6,10 +6,10 @@ import {rainfall,snowfall} from '../src/wetness.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
-const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855,.87,.965],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31,4.46,4.92]
+const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855,.87,.965,.41],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31,4.46,4.92,2.022]
 
 test('every traffic model and the ZAZ-965 and the Lanos have lenses on its own bumpers and wings', ()=>{
-  assert.equal(lampFits.length,13)
+  assert.equal(lampFits.length,14)
   lampFits.forEach(({head,front,tail,back,stop},k)=>{
     for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[]]){
       assert.ok(Math.abs(x)<=length[k]/2+.02,`model ${k} lens ahead of the body at ${x}`)
@@ -21,7 +21,8 @@ test('every traffic model and the ZAZ-965 and the Lanos have lenses on its own b
     }
     assert.ok(head[0]>0&&front[0]>0&&back[0]<0&&tail.every(l=>l[0]<0),`model ${k} faces`)
     // Lamps of one side do not overlap the indicator or cross the centre.
-    assert.ok(head[2]-head[3]/2>.05&&tail[0][2]-tail[0][3]/2>.05,`model ${k} centre`)
+    if(k===13)assert.deepEqual([head[2],tail[0][2]],[0,0])
+    else assert.ok(head[2]-head[3]/2>.05&&tail[0][2]-tail[0][3]/2>.05,`model ${k} centre`)
     assert.ok(Math.abs(front[2]-head[2])>=(front[3]+head[3])/2-.005||Math.abs(front[1]-head[1])>=(front[4]+head[4])/2,`model ${k} front indicator`)
   })
 })
