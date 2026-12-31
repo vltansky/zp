@@ -1,3 +1,4 @@
+import {androidDownload} from './androidApp.ts'
 import {icon} from './controlIcons.ts'
 import {tr} from './i18n.ts'
 import {installed,pending,requestInstall,watchInstall} from './installPrompt.ts'
@@ -42,6 +43,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
       <p>${icon('full')}${tr('Без панелей браузера видно більше міста.')}</p>
       <p>${icon('homeScreen')}${desktop?tr('Відкривайте гру в окремому вікні зі списку програм.'):tr('Запускайте гру одним дотиком із головного екрана.')}</p>
       <button id="installNow">${icon('install')}${tr('Встановити гру')}</button>
+      ${androidDownload()}
     </div>
     <div class="installHelp" hidden><ol>${list.innerHTML}</ol></div>
     <button id="installLater"></button>`

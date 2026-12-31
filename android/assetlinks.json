@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.vltansky.zp",
+      "sha256_cert_fingerprints": [
+        "75:BE:EE:46:D3:41:C1:84:84:71:C2:42:ED:FD:07:9B:21:9C:C6:CB:4C:2F:A3:9D:DE:F1:86:10:89:E8:2C:5C"
+      ]
+    }
+  }
+]

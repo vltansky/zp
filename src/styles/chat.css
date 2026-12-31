@@ -310,6 +310,7 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #installSheet ol{padding-left:22px;line-height:1.45}
 #installSheet li+li{margin-top:14px}
 #installNow{width:100%;min-height:55px;border-radius:15px;font-size:18px;font-weight:700;background:var(--accent);color:#131516;margin-top:26px}
+#installSheet .androidApk{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin-top:10px;border:1px solid var(--line);border-radius:15px;color:inherit;font-weight:600;text-decoration:none}
 #installLater{width:100%;min-height:48px;color:#c6c9ce;margin-top:3px}
 @media(max-height:440px){
   #installSheet{padding-block:10px max(8px,env(safe-area-inset-bottom))}
