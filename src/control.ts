@@ -474,9 +474,8 @@ export class Controls{
       void ready.then(()=>settle(action),()=>settle(failure))
     }
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
-      if(connect.dialog.open){
+      if(departure.point(hit.target,hit.label)){
         search.dialog.close()
-        departure.point(hit.target,hit.label)
         return
       }
       if(privateHome.select(hit))return
@@ -561,7 +560,7 @@ export class Controls{
       open(intro.dialog)
     }
     let afterArrival:(()=>void)|undefined
-    const departure=arrivalSpawn(player,p=>jump(p),()=>open(search.dialog),()=>{
+    const departure=arrivalSpawn(player,p=>jump(p),()=>{open(search.dialog);return search.dialog},()=>{
       const previous=atlas.selection
       const button=el('homeMap')
       const label=button.innerHTML
@@ -574,6 +573,7 @@ export class Controls{
         select(previous)
       },{once:true})
       open(places)
+      return places
     },prefetch)
     const connect=arrivalSetup(models,{
       spawn:departure.mount,
@@ -1109,7 +1109,15 @@ export class Controls{
       if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick)
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick,root=>{
+        departure.profile(root)
+        // Account return can open directly over the city. Its nested map and
+        // search pause play, so closing the last dialog must release that pause.
+        root.closest('dialog')!.addEventListener('close',()=>{
+          this.paused=!!document.querySelector('dialog[open]')
+          this.last=0
+        },{once:true})
+      })
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{

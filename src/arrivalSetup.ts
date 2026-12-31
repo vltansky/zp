@@ -49,7 +49,9 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
     complete()
   }
 
-  dialog.addEventListener('close',complete)
+  // A queued close event may arrive after the next sheet has opened.
+  // Completing that new session here would leave the player paused.
+  dialog.addEventListener('close',()=>{if(!dialog.open)complete()})
 
   dialog.onkeydown=e=>{
     if(e.key==='Escape')return

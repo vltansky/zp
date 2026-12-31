@@ -1,4 +1,6 @@
 export default {
+  'Наступний старт':'Next start',
+  'Місце старту збережено.':'Starting point saved.',
   'Почати тут':'Start here',
   'Почати з':'Start at',
   'Проспект Соборний':'Sobornyi Avenue',

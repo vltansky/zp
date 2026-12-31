@@ -1,18 +1,20 @@
-#arrivalSetup .spawnPicker{min-width:0;font-size:.88rem;font-weight:620}
-#arrivalSetup .spawnPicker button{min-height:44px;border:1px solid oklch(1 0 0/.2);border-radius:9px;background:#0d1418c8;padding:6px 10px;line-height:1.2}
-#arrivalSetup [data-spawn-toggle]{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;color:var(--muted)}
-#arrivalSetup [data-spawn-toggle] b{color:var(--ink);font-weight:650;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#arrivalSetup .spawnPicker svg{width:17px;height:17px;flex:none;color:var(--accent)}
-#arrivalSetup [data-spawn-toggle] svg{transform:rotate(-90deg)}
-#arrivalSetup [data-spawn-toggle][aria-expanded=true] svg{transform:rotate(90deg)}
-#arrivalSetup #spawnOptions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
-#arrivalSetup [data-spawn][aria-pressed=true]{border-color:var(--accent);background:#ffb84d1f;color:var(--accent)}
-#arrivalSetup [data-spawn=search]{grid-column:1}
-#arrivalSetup .spawnPicker label:not([hidden]){display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}
-#arrivalSetup [data-spawn-home]{margin:0;width:18px;height:18px}
+:is(#arrivalSetup,#playerAccount) .spawnPicker{min-width:0;font-size:.88rem;font-weight:620}
+:is(#arrivalSetup,#playerAccount) .spawnPicker button{min-height:44px;border:1px solid oklch(1 0 0/.2);border-radius:9px;background:#0d1418c8;padding:6px 10px;line-height:1.2}
+:is(#arrivalSetup,#playerAccount) [data-spawn-toggle]{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;color:var(--muted)}
+:is(#arrivalSetup,#playerAccount) [data-spawn-toggle] b{color:var(--ink);font-weight:650;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#arrivalSetup,#playerAccount) .spawnPicker svg{width:17px;height:17px;flex:none;color:var(--accent)}
+:is(#arrivalSetup,#playerAccount) [data-spawn-toggle] svg{transform:rotate(-90deg)}
+:is(#arrivalSetup,#playerAccount) [data-spawn-toggle][aria-expanded=true] svg{transform:rotate(90deg)}
+:is(#arrivalSetup,#playerAccount) [data-spawn-options]:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+:is(#arrivalSetup,#playerAccount) [data-spawn][aria-pressed=true]{border-color:var(--accent);background:#ffb84d1f;color:var(--accent)}
+:is(#arrivalSetup,#playerAccount) [data-spawn=search]{grid-column:1}
+:is(#arrivalSetup,#playerAccount) .spawnPicker label:not([hidden]){display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}
+:is(#arrivalSetup,#playerAccount) [data-spawn-home]{margin:0;width:18px;height:18px}
 @media(hover:hover){
-  #arrivalSetup .spawnPicker button:hover{background:#ffffff16;border-color:var(--accent)}
+  :is(#arrivalSetup,#playerAccount) .spawnPicker button:hover{background:#ffffff16;border-color:var(--accent)}
 }
+#playerAccount .spawnPicker{margin-top:1rem}
+#playerAccount .spawnPicker [role=status]:not(:empty){margin-top:.5rem;color:var(--accent)}
 #places.pickSpawn #detail>:not(#address,#note,#homeMap){display:none!important}
 @media(max-width:860px) and (orientation:portrait){
   #arrivalSetup .sheet{max-height:71.5dvh}
