@@ -26,6 +26,8 @@ export default {
   'Нічого не знайдено. Спробуйте іншу назву або номер будинку.':'Nothing found. Try another name or house number.',
   'Номер не нанесено на мапу':'This number is not on the map',
   // addressSearch.ts
+  'Осипенківський мікрорайон':'Osypenkivskyi district',
+  'Бородинський мікрорайон':'Borodynskyi district',
   'м':'m',
   'км':'km',
   // Kinds of places, src/addressSearch.ts

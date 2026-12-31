@@ -270,6 +270,16 @@ export class AddressIndex {
     }
     this.crossings=data.crossings.map(([a,b,x,z])=>({a,b,p:[x,z]}))
     this.landmarks=data.landmarks.map(([name,kind,x,z,alts])=>({name,kind,p:[x,z],target:[x,z],keys:[...spoken(name),...alts].map(nameKey).filter(k=>k.tokens.length).map(known),weak:[],detail:landmarkKinds[kind]??'Орієнтир'}))
+    // District nicknames give a road destination, never a house number.
+    // Reuse the indexed street point so the route ends on a known road.
+    for(const [name,street,...aliases] of [
+      ['Осипенківський мікрорайон','вулиця Руставі','Осипенківський','Осіпок','Осипок'],
+      ['Бородинський мікрорайон','вулиця Петра Сагайдачного','Бородинський','Бородок'],
+    ]){
+      const p=this.streets.find(s=>s.name===street)?.p
+      if(p)this.landmarks.push({name,kind:'district',p,target:p,detail:street,
+        keys:[...spoken(name),...aliases].map(n=>known(nameKey(n))),weak:[]})
+    }
     for(const {name:club,p,detail} of gameClubs){
       const name=`Ігротека «${club}»`
       this.landmarks.push({name,kind:'club',p,target:p,detail,

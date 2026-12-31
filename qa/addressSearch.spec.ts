@@ -324,3 +324,24 @@ test('Zaitseva shops lead to the same Ukraina mall',()=>{
   for(const q of ['MEGASPORT','Мегаспорт','OGGI','Melrose','Сільпо Україна','MIDA','Міда','Jobs Cafe','Джобс'])
     assert.deepEqual(top(q).p,mall.slice(2,4),q)
 })
+
+test('district nicknames route from the dam to mapped streets without renaming a street',async()=>{
+  const {surveyWorld:{world}}=await import('./surveyWorld.ts')
+  const {route}=await import('../src/games/route.ts')
+  const from:[number,number]=[-1230,-1538]
+  for(const [district,street,...queries] of [
+    ['Осипенківський мікрорайон','вулиця Руставі','Осіпок','Осипок','Осипенківський','Osypok'],
+    ['Бородинський мікрорайон','вулиця Петра Сагайдачного','Бородок','Borodok'],
+  ]){
+    const dest=top(district,from)
+    assert.equal(dest.label,district)
+    assert.equal(dest.detail,street)
+    for(const q of queries)assert.deepEqual(top(q,from).p,dest.p,q)
+    const path=route(world,from,dest.p)
+    assert.ok(path&&path.length>1)
+    const [x,z]=path.at(-1)!
+    assert.ok(Math.hypot(x-dest.p[0],z-dest.p[1])<1)
+  }
+  assert.equal(top('Руставі 1').label,'вулиця Руставі, 1')
+  assert.ok(!index.search('Осіпок 1').some(h=>h.category==='address'))
+})
