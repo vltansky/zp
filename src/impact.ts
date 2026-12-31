@@ -33,7 +33,7 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 
 // Relative arcade weights follow the garage order. A fixed boundary has
 // effectively infinite mass, even when it is a narrow post.
-const mass=[1.05,1,.78,1.25,.72,.65]
+export const mass=[1.05,1,.78,1.25,.72,.65,1.1]
 
 const heft=(p:Player)=>p.bulk?.mass??mass[p.model]
 // A bus rocks on its springs and stays on its wheels.

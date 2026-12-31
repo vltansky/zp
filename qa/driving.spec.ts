@@ -98,7 +98,7 @@ test('the foot brake leaves rubber on asphalt and coasting clears it',()=>{
 })
 
 test('every playable car stops on uphill and downhill grades without sinking or reversing',()=>{
-  for(const model of [0,1,2,3,4,5])for(const slope of [-.12,.12])for(const handbrake of [false,true]){
+  for(const model of [0,1,2,3,4,5,6])for(const slope of [-.12,.12])for(const handbrake of [false,true]){
     const p=track()
     p.model=model
     p.world.ground=(x,z)=>.1*x-slope*z
@@ -113,7 +113,7 @@ test('every playable car stops on uphill and downhill grades without sinking or 
 })
 
 test('every car unwinds on release and changes direction promptly in a slalom',()=>{
-  for(const model of [0,1,2,3,4,5])for(const hz of [30,60,120,144])for(const touch of [false,true]){
+  for(const model of [0,1,2,3,4,5,6])for(const hz of [30,60,120,144])for(const touch of [false,true]){
     const p=track()
     p.model=model;p.speed=10
     // Match Controls.frame substeps so a slow render cannot hide steering lag.
@@ -155,7 +155,7 @@ test('a small opposite thumb correction settles without swinging past the reques
 })
 
 test('matching the current wheel angle cancels residual velocity before the next thumb movement',()=>{
-  for(const model of [0,1,2,3,4,5])for(const hz of [30,60,120,144]){
+  for(const model of [0,1,2,3,4,5,6])for(const hz of [30,60,120,144]){
     const p=track(),rest=track(),full=track()
     p.model=rest.model=full.model=model
     p.speed=rest.speed=full.speed=0
@@ -172,7 +172,7 @@ test('matching the current wheel angle cancels residual velocity before the next
 })
 
 test('every car holds a stop on grades until the requested direction has enough torque',()=>{
-  for(const model of [0,1,2,3,4,5])for(const wet of [false,true])for(const hz of [30,60,120]){
+  for(const model of [0,1,2,3,4,5,6])for(const wet of [false,true])for(const hz of [30,60,120]){
     for(const slope of [-.12,.12])for(const touch of [false,true]){
       const p=track(),up=Math.sign(slope),dt=1/(hz*Math.ceil(100/hz))
       p.model=model
@@ -410,7 +410,7 @@ test('the handbrake slows a straight car far less than the pedal',()=>{
 })
 
 test('a held handbrake turns the car round without adding momentum',()=>{
-  for(const model of [0,1,2,3,4,5])for(const wet of [false,true])for(const kmh of [60,80,100])for(const hz of [60,144]){
+  for(const model of [0,1,2,3,4,5,6])for(const wet of [false,true])for(const kmh of [60,80,100])for(const hz of [60,144]){
     const p=track()
     Object.assign(p,{model,sport:true,speed:kmh/3.6,gear:3})
     let before=p.speed
@@ -441,7 +441,7 @@ test('a short handbrake tap at speed gives a slide that settles by itself',()=>{
 // tyres hold, so a bend never slides or marks the road by itself. Only the
 // handbrake breaks the rear away.
 test('no car slides or marks the road in any bend without the handbrake',()=>{
-  for(const model of [0,1,2,3,4,5])for(const sport of [true,false])for(const wet of [false,true])
+  for(const model of [0,1,2,3,4,5,6])for(const sport of [true,false])for(const wet of [false,true])
     for(const speed of [8,11,17,22,30])for(const throttle of [0,1])for(const hz of [60,144]){
       const p=track()
       Object.assign(p,{model,sport,speed,gear:3})

@@ -35,8 +35,8 @@ test('a stork is seen by others, carries nobody and is told from every boat',()=
   assert.equal(nearestLift(new Map([['Гість 1',{...seen,hull:{...back,landed:true}}]]),{x:0,y:80,z:0},()=>0),undefined)
   assert.ok(createCraft(w).markers().every(m=>m.index<128))
 })
-test('the ZAZ-965 passes a relay that knows five cars, and others stay what they are',()=>{
-  for(const y of [80,79.99959,12.3456789,-3.0001,151.7])for(const model of [0,1,2,3,4,5]){
+test('the ZAZ-965 and the Lanos pass a relay that knows five cars, and others stay what they are',()=>{
+  for(const y of [80,79.99959,12.3456789,-3.0001,151.7])for(const model of [0,1,2,3,4,5,6]){
     const sent=carFields(model,y),back=relayed({...foot,...sent})
     assert.ok(sent.model<=4,'an older game has a car to draw')
     assert.equal(back.model,model)

@@ -21,6 +21,7 @@ export const fleetPlates={
   'Daewoo Nexia':'AP 7215 CO',
   'ЗАЗ-968М Запорожець':'AP 1968 KA',
   'ЗАЗ-965 Запорожець':'AP 0965 HA',
+  'Daewoo Lanos':'AP 1548 CM',
   'VAZ-2104':'AP 4204 EK',
   'VAZ-2101':'AP 1983 AK',
   'Skoda Octavia':'AP 5284 CE',

@@ -5,7 +5,7 @@ import {box,frame,Kit,knob,pad,pipe,plate,pull,ring,sheetOf,type P3,type Placed,
 import {black,chrome,column,dark,doorFittings,levers,pedals,rimOf,rubber,satin,seats,steel,tub,type Tub} from './cabinBody.ts'
 import type {Openings} from './cabinLight.ts'
 
-// The six cabins. Shapes and layouts follow photos of real cars, the windows
+// The seven cabins. Shapes and layouts follow photos of real cars, the windows
 // follow each body, measured by rays from the driver's seat. What is measured,
 // taken by eye or invented is listed in docs/car-cabins.md.
 const mix=T.MathUtils.lerp
@@ -429,7 +429,150 @@ const metal:Cabin={
   }
 }
 
-export const cabins:readonly Cabin[]=[classic,samara,tavria,nexia,zaz,metal]
+const moulded:Finish=[0x3d3f43,.66,0,.45],panelGrey:Finish=[0x34363a,.6,0,.6],soft:Finish=[0x56575a,.72,0,.5],tricot:Finish=[0x7d7a76,.97,0,0],mosaic:Finish=[0xffffff,.96,0,.05,1]
+// The dashboard of the Lanos is one sculpted sheet. Its edge towards the
+// driver is a single line: a hood over the dials that sweeps down past the
+// vents into the ledge before the passenger.
+const flow=(points:readonly Point[])=>{
+  const c=new T.CatmullRomCurve3(points.map(([x,y])=>new T.Vector3(x,y,0)),false,'centripetal').getPoints(120)
+  return (x:number)=>{
+    let i=1
+    while(i<c.length-1&&c[i].x<x)i++
+    return mix(c[i-1].y,c[i].y,T.MathUtils.clamp((x-c[i-1].x)/(c[i].x-c[i-1].x||1),0,1))
+  }
+}
+const brow=flow([[-.73,.885],[-.64,.915],[-.53,.962],[-.44,.982],[-.34,.987],[-.22,.976],[-.10,.950],[.00,.924],[.08,.893],[.13,.860],[.17,.822],[.24,.806],[.38,.803],[.50,.806],[.565,.838],[.61,.872],[.66,.880],[.73,.860]])
+const edge=(x:number)=>-.505-.035*T.MathUtils.smoothstep(-x,-.16,.02)-.045*Math.abs(x/.72)**5
+const stackLean=-.085,stackAt=(y:number,out=0)=>-.552+(.93-y)*.1+out
+const lanos:Cabin={
+  style:'lanos',cloth:'mosaic',
+  wheel:{at:[-.35,.838,-.345],tilt:-.46,rim:.187},
+  face:{at:[-.35,.872,-.650],w:.360,h:.135,tilt:-.22},
+  tub:(()=>{
+    const openings:Openings={screen:[.974,-.90,1.370,-.186],screenHalf:[.655,.53],rear:[1.069,1.62,1.349,1.146],rearHalf:[.55,.50],side:[.768,.945,.600,1.325],sideZ:[-.46,-.04,1.10,.86],post:[.235,.35],roof:1.425}
+    return {openings,floor:.332,tunnel:.075,firewall:-.90,rear:.90,belt:.935,doorTop:.705,doorLow:.715,outer:.765,
+      door:soft,insert:tricot,sill:moulded,carpet:[0x3a3a3b,.97,0,.9],ceiling:[0xb4b2ab,.92,0,.35],pillar:[0x82817d,.85,0,.12],roof:roofline(1.402,openings,.06),
+      seat:{x:.35,z:.03,y:.545,width:.50,back:.56,head:true,cloth:mosaic,side:tricot,rear:.85}}
+  })(),
+  trim(k,prints){
+    const w=.722
+    // Sheet from the glass to that edge. The hollow lies before the passenger.
+    const top=(x:number,t:number):P3=>{
+      const z=mix(-.885,edge(x),t),a=.948-.016*(x/w)**2,s=T.MathUtils.smoothstep(t,.05,1)
+      const hollow=.030*Math.exp(-(((x-.36)/.155)**4))*Math.sin(Math.PI*T.MathUtils.clamp((t-.12)/.72,0,1))**2
+      return [x,mix(a,brow(x),s)-hollow-.010*Math.max(0,t-.9)*10*(t-.9)*10,z]
+    }
+    const span=(u:number)=>mix(-w,w,u)
+    k.add(moulded,sheetOf((u,v)=>top(span(u),1-v),80,18))
+    // Rolled lip of the hood, and the dark throat behind it.
+    const lip=(u:number,v:number,a:number,b:number):P3=>{
+      const x=mix(a,b,u),[,y,z]=top(x,1),q=(1-v)*Math.PI*.8
+      return [x,y-.009*(1-Math.cos(q)),z+.007*Math.sin(q)]
+    }
+    k.add(moulded,sheetOf((u,v)=>lip(u,v,-w,.17),72,5))
+    k.add(satin,sheetOf((u,v)=>{const x=mix(-.60,.16,u),[,y,z]=top(x,1);return [x,y-.017+.010*v,mix(z+.002,-.70,v)]},40,4))
+    // The passenger's side goes on down over a ledge, round the glovebox.
+    const down:readonly Point[]=[[0,0],[.006,-.010],[.004,-.024],[-.018,-.044],[-.036,-.062],[-.045,-.10],[-.056,-.17],[-.066,-.205],[-.090,-.226],[-.20,-.236]]
+    const face=new T.CatmullRomCurve3(down.map(([z,y])=>new T.Vector3(0,y,z)),false,'centripetal'),at=new T.Vector3()
+    const right=(x:number,t:number):P3=>{
+      const [,y,z]=top(x,1);face.getPoint(t,at)
+      const low=brow(.38)-.25,tall=(y-low)/.25,round=.028*(1-T.MathUtils.smoothstep(x,.146,.172))
+      return [x,y+at.y*tall,z+at.z-round]
+    }
+    k.add(moulded,sheetOf((u,v)=>right(mix(.146,w,u),1-v),44,24))
+    // Its flank that closes against the middle console.
+    k.add(moulded,sheetOf((u,v)=>{const [x,y,z]=right(.146,1-v);return [x,y,mix(z,-.74,1-u)]},3,20))
+    const lid=(y:number)=>{for(let t=.2;t<.95;t+=.01){const p=right(.40,t);if(p[1]<=y)return p[2]}return -.56}
+    const lidTilt=-Math.atan2(lid(.60)-lid(.71),.11)
+    k.add(dark,frame(.425,.128,.0026,.003,.034),[.418,.657,lid(.657)-.001,lidTilt])
+    k.add(satin,frame(.070,.040,.005,.007,.006),[.418,.672,lid(.672)-.001,lidTilt]);k.add(moulded,pad(.056,.020,.010,.004,.014),[.418,.664,lid(.664)+.002,lidTilt])
+    // Vent on the raised end of the ledge, slots for the side glass over it.
+    const vent={frame:satin,slat:[0x232426,.55,0,0] as Finish,upright:false,bars:1}
+    const end=right(.650,.12)
+    k.add(satin,plate(.100,.112,.012,.014),[.650,.812,end[2]-.004,-.16,-.16]);k.vent(.084,.066,7,[.650,.798,end[2]+.010,-.16,-.16],vent)
+    for(let i=0;i<6;i++)k.add(dark,box(.004,.018,.003),[.621+i*.0115,.850,end[2]+.004-i*.002,-.16,-.16,-.55])
+    // Middle console: one leaning face that ends in a round tongue.
+    const x0=-.137,x1=.150,mid=(x0+x1)/2,half=(x1-x0)/2,foot=(x:number)=>.462+.055*Math.abs((x-mid)/half)**5
+    k.add(panelGrey,sheetOf((u,v)=>{
+      const x=mix(x0,x1,u),y=mix(foot(x),brow(x)-.012,v),q=Math.abs((x-mid)/half)
+      return [x,y,stackAt(y)-.010*q**8-.012*(1-T.MathUtils.smoothstep(v,0,.06))]
+    },26,30))
+    k.add(moulded,sheetOf((u,v)=>[x0,mix(foot(x0),brow(x0)-.012,v),mix(-.72,stackAt(mix(foot(x0),brow(x0),v))-.010,u)],4,12))
+    k.add(moulded,sheetOf((u,v)=>{const x=mix(x0,x1,u);return [x,foot(x),mix(-.74,stackAt(foot(x))-.012,v)]},16,3))
+    const on=(x:number,y:number,out=0):Placed=>[x,y,stackAt(y,out),stackLean]
+    k.vent(.122,.078,7,on(-.066,.862,.004),vent);k.vent(.118,.060,6,on(.062,.848,.004),vent)
+    k.add(satin,plate(.262,.030,.006,.013),on(.007,.792,-.001))
+    for(const [i,x] of [-.092,-.044,.052,.100].entries()){
+      k.add(black,pad(.043,.021,.010,.004,.02),on(x,.792,.004))
+      if(i===3)put(prints,.013,.017,[printed.switches[0],452,45,60],on(x,.7925,.0096))
+      if(i===0)put(prints,.013,.017,[printed.switches[0]+94,452,45,60],on(x,.7925,.0096))
+    }
+    k.add(dark,box(.030,.012,.003),on(.004,.792,.0045))
+    // Three round heater knobs. A blue and red scale bends round the first.
+    k.add(satin,plate(.262,.100,.005,.006),on(.007,.716,-.001))
+    for(const x of [-.073,.004,.083]){
+      const big=x!==.004,r=big?.0205:.0155
+      k.add(black,knob(r,.007,28),on(x,.727,.004));k.add(black,pad(r*1.75,.0085,.017,.003,.012),[...on(x,.727,.0145),0,big?-.65:-.4] as unknown as Placed)
+      for(let i=0;i<11;i++){
+        const a=-2.2+i*.44,s=Math.sin(a),c=Math.cos(a),color=x<0?(i<5?0x3f74b8:0xc0492f):0xcfcbc0
+        if(x>=0&&i%2)continue
+        k.add([color,.6,0,0],box(x<0?.0062:.0016,x<0?.0030:.0046,.0008),[...on(x+s*(r+.0062),.727+c*(r+.0062),.0044),0,-a] as unknown as Placed)
+      }
+    }
+    k.add(dark,box(.066,.0075,.002),on(.004,.6815,.0042));k.add(black,pad(.013,.013,.012,.004,.01),on(.028,.6815,.008))
+    for(const x of [-.093,.104])k.add(black,pad(.030,.010,.007,.004,.014),on(x,.683,.005))
+    k.add(satin,frame(.200,.062,.006,.008,.005),on(.007,.629,-.001));put(prints,.190,.054,printed.radio,on(.007,.629,.004))
+    k.add(dark,box(.200,.040,.004),on(.007,.569,.0));k.add(satin,frame(.214,.053,.007,.008,.005),on(.007,.569,-.001))
+    k.add(satin,box(.200,.0022,.002),on(.007,.533,.001))
+    // Box with the dials: shelf, cheeks and the frame of the glass.
+    k.add(satin,sheetOf((u,v)=>[mix(-.60,x0,u),.792-.010*v,mix(-.70,-.545,v)],10,4))
+    for(const x of [-.582,x0+.002])k.add(satin,sheetOf((u,v)=>[x,mix(.785,brow(x)-.010,v),mix(-.70,-.552,u)],4,6))
+    k.add(satin,box(.44,.165,.004).translate(-.36,.868,-.682))
+    k.add(satin,frame(.384,.158,.012,.016,.040),[-.35,.872,-.654,-.22])
+    // End of the panel at the door: a small vent over the dial of the lamps.
+    k.add(panelGrey,sheetOf((u,v)=>{const x=mix(-w,-.575,u),y=mix(.735,brow(x)-.010,v);return [x,y,edge(x)-.010-.012*Math.abs((x+.648)/.073)**6]},10,12))
+    const left=edge(-.645)-.008
+    k.vent(.092,.060,6,[-.645,.858,left+.003,-.06,.14],vent)
+    k.add(satin,ring(.034,.0045,10,40),[-.640,.780,left+.002]);k.add(black,knob(.029,.012,32),[-.640,.780,left]);k.add(black,pad(.046,.013,.016,.005,.02),[-.640,.780,left+.017])
+    // Knee panel, sills and the tray under the column.
+    k.add(moulded,pull([[-.80,.792],[-.560,.792],[-.535,.775],[-.545,.68],[-.585,.595],[-.80,.565]],-w,x0-.001,{radius:.022,edge:.005,bend:(x,y,z)=>[x,y,z-.035*Math.abs(x/w)**5]}))
+    k.add(dark,frame(.150,.060,.0022,.003,.008),[-.545,.690,-.552,.10]);button(k,.030,.024,[-.205,.735,-.538,.05])
+    column(k,[-.35,.838,-.345],-.46,panelGrey)
+    pedals(k,this.tub,-.35)
+    // Console between the seats: lighter, tray, lever and handbrake.
+    k.add(soft,pull([[-.68,.33],[-.68,.47],[-.545,.475],[-.47,.425],[-.12,.405],[.32,.415],[.36,.395],[.36,.33]],-.098,.112,{radius:.022,edge:.010}))
+    k.add(chrome,ring(.0125,.0022,8,24),[-.045,.462,-.515,-Math.PI/2+.5]);k.add(black,knob(.0112,.008,20),[-.045,.462,-.515,-Math.PI/2+.5])
+    k.add(dark,box(.080,.003,.055),[.035,.448,-.495,.6])
+    k.add(satin,frame(.112,.150,.008,.006,.018),[.007,.410,-.235,-Math.PI/2+.02])
+    levers(k,this.tub,{x:.007,z:-.235,top:.635,lean:.05})
+    // Doors: a light oval of cloth, an oval bowl with the handle, a pocket.
+    doorFittings(k,this.tub,{pull:[.705,.10,.26],handle:[.835,-.27],winder:[.645,-.13],speaker:true,pocket:true})
+    k.pair(tricot,plate(.50,.150,.014,.070).rotateY(-Math.PI/2).translate(.708,.808,.075))
+    header(k,this.tub,.53,1.365,-.200)
+    visors(k,this.tub,[0x9c9a94,.9,0,.5])
+  },
+  spokes(k){
+    // A broad shield of a horn pad with a round button in each upper corner.
+    rimOf(k,{rim:.187,tube:.0150,grip:moulded})
+    k.add(moulded,pad(.212,.136,.052,.026,.014,p=>{
+      const low=T.MathUtils.smoothstep(-p.y,-.03,.068)
+      p.x*=1-.30*low;p.z+=.010*(1-(p.x/.105)**2-(p.y/.075)**2)
+    }),[0,-.010,.002])
+    k.add(satin,box(.118,.0014,.002),[0,-.002,.0375])
+    for(const s of [-1,1]){
+      k.add(panelGrey,ring(.0135,.0016,8,28),[s*.088,.034,.026,0,s*.18]);k.add(panelGrey,knob(.0125,.006,24),[s*.088,.034,.0245,0,s*.18])
+      k.add(moulded,sheetOf((u,v)=>{
+        const q=(v-.5)*2,x=mix(.085,.180,u),middle=mix(.010,.034,u),h=mix(.040,.024,u)
+        return [s*x,middle+q*h,.004-.012*Math.sin(u*Math.PI)+.012*(1-q*q)]
+      },10,6))
+    }
+    k.add(moulded,sheetOf((u,v)=>{const q=(u-.5)*2;return [q*mix(.048,.036,v),mix(-.062,-.180,v),.002-.010*Math.sin(v*Math.PI)+.012*(1-q*q)]},8,10))
+    // A plain badge, no maker's sign.
+    k.add(chrome,pipe([[-.022,.030,.0365],[-.012,.024,.0385],[0,.018,.0392],[.012,.024,.0385],[.022,.030,.0365]],.0014,6))
+  }
+}
+
+export const cabins:readonly Cabin[]=[classic,samara,tavria,nexia,zaz,metal,lanos]
 // `lining` is the roof and pillars of a body that brings its own.
 export function furnish(c:Cabin,lining?:T.BufferGeometry){
   const kit=new Kit(),prints:T.BufferGeometry[]=[]

@@ -13,7 +13,8 @@ const cars=[
   {wheelbase:2.32,power:.9,steering:1.08,rearDrive:false},
   {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false},
   {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true},
-  {wheelbase:2.02,power:.66,steering:1.05,rearDrive:true}
+  {wheelbase:2.02,power:.66,steering:1.05,rearDrive:true},
+  {wheelbase:2.52,power:1.03,steering:.99,rearDrive:false}
 ] as const
 export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
 // Pressed snow holds a little over half of what dry asphalt does. Real ice is

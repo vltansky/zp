@@ -5,7 +5,7 @@ type Bytes=Uint8Array<ArrayBuffer>
 // The geographic packs and the bundled GLBs have fixed slots. Rebuilding
 // replaces each version in place, even across tabs. Never cache inline URLs.
 const address=/^\/zp\/assets\/(city|opening|cover|april|region--?[0-9]+_-?[0-9]+|walk-[a-z-]+|district-(?:north|east|south|west))-([a-f0-9]{16})\.bin$/
-const model=/^\/zp\/assets\/(bogdan|lada2107|minibuses|nexia|octavia|people(?:-winter)?|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104|zaz965)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
+const model=/^\/zp\/assets\/(bogdan|lada2107|lanos|minibuses|nexia|octavia|people(?:-winter)?|sam-pedestrian|samara|tavria|tram|vaz2101|vaz2104|zaz965)(?:\.mobile)?\.glb-[\w-]{8}\.bin$/
 const MiB=1024*1024
 const cacheTimeout=2500
 const fetchTimeout=25000

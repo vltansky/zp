@@ -7,6 +7,7 @@ with `fit-` are finishes of src/carFittings.ts. `write` stores the result.
 """
 import json, struct
 import numpy as np
+from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.spatial import Delaunay, cKDTree
 from shapely import contains_xy
 from shapely.geometry import Point, Polygon, LineString
@@ -298,6 +299,131 @@ def lathe(look, centre, axis, profile, sides=20, mirror=False):
         n = -n
     grid(look, p, mirror, n)
 
+# --- one solid instead of flat skins ---------------------------------------
+Y = np.linspace
+def curve(pairs, kind=PchipInterpolator):
+    a = np.array(sorted(pairs), float)
+    f = kind(a[:, 0], a[:, 1])
+    lo, hi = a[0, 0], a[-1, 0]
+    dlo, dhi = f(lo, 1), f(hi, 1)
+    return lambda t: np.where(t < lo, f(lo) + (t - lo) * dlo, np.where(t > hi, f(hi) + (t - hi) * dhi, f(np.clip(t, lo, hi))))
+def smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * t * (t * (6 * t - 15) + 10)
+def smax(a, b, r):
+    """The larger of two, rounded over a width r without a jump in curvature."""
+    h = np.maximum(r - np.abs(a - b), 0)
+    return np.maximum(a, b) + h ** 3 / (6 * r * r)
+def smin(a, b, r):
+    return -smax(-a, -b, r)
+
+def slope(solid, p):
+    e, g = 2e-4, []
+    for k in range(3):
+        d = np.zeros(3); d[k] = e
+        g.append(solid(p + d) - solid(p - d))
+    return unit(np.stack(g, -1))
+
+class Ray(Skin):
+    """Points of the solid seen from inside. `aim` gives origin and direction."""
+    def __init__(self, solid, aim, reach=.62):
+        self.solid, self.aim, self.reach = solid, aim, reach
+    def f(self, u, v):
+        o, d = self.aim(np.asarray(u, float), np.asarray(v, float))
+        # March to the first way out, then halve the step.
+        t = np.linspace(0, self.reach, 32)
+        s = self.solid(o[:, None] + d[:, None] * t[None, :, None])
+        first = np.argmax(s > 0, 1)
+        first[(s <= 0).all(1)] = 31
+        lo, hi = t[np.maximum(first - 1, 0)], t[first]
+        for _ in range(26):
+            mid = (lo + hi) / 2
+            out = self.solid(o + d * mid[:, None]) > 0
+            lo, hi = np.where(out, lo, mid), np.where(out, mid, hi)
+        return o + d * ((lo + hi) / 2)[:, None]
+    def normal(self, uv):
+        uv = np.asarray(uv, float)
+        return slope(self.solid, self.f(uv[:, 0], uv[:, 1]))
+    def __call__(self, *uv):
+        uv = np.array(np.broadcast_arrays(*[np.asarray(k, float) for k in uv])).reshape(2, -1)
+        return self.f(uv[0], uv[1])
+
+vec = lambda *k: np.stack(np.broadcast_arrays(*k), -1).astype(float)
+def lid(solid, sign, y0, z0, r):
+    """Straight up along the car, then round a pivot to the end and down it."""
+    def aim(x, w):
+        w = w * sign
+        a = np.clip((w - z0) / r, 0, np.pi / 2)
+        down = np.maximum((w - z0) / r - np.pi / 2, 0) * r
+        return vec(x, y0 - down, np.minimum(w, z0) * sign), vec(x * 0, np.cos(a), np.sin(a) * sign)
+    s = Ray(solid, aim, .60)
+    def back(p):
+        z, y = p[:, 2] * sign, p[:, 1]
+        a = np.arctan2(z - z0, y - y0)
+        return np.stack([p[:, 0], sign * np.where(z < z0, z, np.where(y > y0, z0 + a * r, z0 + np.pi / 2 * r + y0 - y))], 1)
+    s.back = back
+    return s
+class Round(Ray):
+    """Round the outside of a rectangle in plan, tilting up over the wings."""
+    def __init__(self, solid, w, z0, z1, r, y0, rise, lean, reach=.62):
+        self.k = w, z0, z1, r, y0, rise, lean
+        super().__init__(solid, self.look, reach)
+    def look(self, s, v):
+        w, z0, z1, r, y0, rise, lean = self.k
+        q = np.pi / 2 * r
+        f, b = np.clip((z0 - s) / r, 0, np.pi / 2), np.clip((s - z1) / r, 0, np.pi / 2)
+        z = np.clip(s, z0, z1)
+        x = w - np.maximum(z0 - s - q, 0) - np.maximum(s - z1 - q, 0)
+        k = lean(s)
+        up = np.maximum(v - y0, 0)
+        t = k * up / rise
+        flat = np.cos(t)
+        n = vec(np.cos(f) * np.cos(b) * flat, np.sin(t), (np.sin(b) - np.sin(f)) * flat)
+        return vec(x, np.minimum(v, y0) + (1 - k) * up, z), n
+    def back(self, p):
+        w, z0, z1, r, y0, rise, lean = self.k
+        p = np.asarray(p, float)
+        x, y, z = p.T
+        s = np.where(z < z0, np.where(x > w, z0 - r * np.arctan2(z0 - z, x - w), z0 - np.pi / 2 * r - (w - x)),
+                     np.where(z > z1, np.where(x > w, z1 + r * np.arctan2(z - z1, x - w), z1 + np.pi / 2 * r + (w - x)), z))
+        # Up the wall the angle has no closed form where the lean fades in.
+        o, _ = self.look(s, y * 0)
+        d = np.hypot(p[:, 0] - o[:, 0], p[:, 2] - o[:, 2])
+        k, lo, hi = lean(s), y0 + y * 0, y0 + y * 0 + 1.2
+        for _ in range(40):
+            m = (lo + hi) / 2
+            t = np.minimum(k * (m - y0) / rise, np.pi / 2 - .01)
+            high = y0 + (1 - k) * (m - y0) + d * np.tan(t) > y
+            lo, hi = np.where(high, lo, m), np.where(high, m, hi)
+        return np.stack([s, np.where(y > y0, lo, y)], 1)
+shrink = lambda p, g=.0026: p.buffer(-g, join_style='mitre')
+P = lambda *a: np.concatenate([np.asarray(k, float).reshape(-1, 2) for k in a])
+def spline(points, n):
+    """A smooth line through points of a drawing."""
+    p = np.array(points, float)
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    return CubicSpline(s, p)(np.linspace(0, s[-1], n))
+def near(line, *off):
+    """Extra points beside a line, for the bends that run along it."""
+    line = np.asarray(line, float)
+    d = unit(np.gradient(line, axis=0))
+    return np.concatenate([line + np.stack([d[:, 1], -d[:, 0]], 1) * o for o in off])
+def even(line, n):
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    return np.stack([np.interp(Y(0, s[-1], n), s, line[:, k]) for k in (0, 1)], 1)
+def puff(look, skin, poly, h, base=0., rows=5, mirror=True, step=.012):
+    """A pillow over an outline: a moulded lens."""
+    r = ring(tidy(poly).exterior, step)
+    c = r.mean(0)
+    p = []
+    for t in np.sin(Y(0, np.pi / 2, rows)):
+        k = np.sqrt(max(1 - t * t, 0))
+        q = c + (r - c) * k
+        p.append(skin.at(q, base) + skin.normal(c[None]) * h * t)
+    p = np.array(p)
+    p = np.concatenate([p, p[:, :1]], 1)
+    grid(look, p, mirror, hint=skin.normal(c[None])[0], closed=True)
+
 # --- write -----------------------------------------------------------------
 LOOKS = {PAINT: ((.80, .80, .78), .35, .0), 'Glass': ((.012, .018, .020), .10, .1), 'Wheel': ((.018, .018, .019), .9, 0), 'Disc': ((.30, .30, .29), .45, .4),
          'fit-plastic': ((.016, .017, .018), .6, 0), 'fit-rubber': ((.010, .010, .011), .8, 0), 'fit-void': ((.002, .002, .002), 1, 0),
@@ -305,9 +431,9 @@ LOOKS = {PAINT: ((.80, .80, .78), .35, .0), 'Glass': ((.012, .018, .020), .10, .
          'fit-chrome': ((.8, .8, .78), .1, 1), 'fit-steel': ((.46, .46, .45), .3, .86), 'fit-mirror': ((.5, .55, .6), .05, 1), 'fit-pipe': ((.07, .06, .05), .6, .5),
          'fit-headlamp': ((.62, .64, .62), .08, .5), 'fit-flasher': ((.95, .32, .03), .2, .1), 'fit-amber': ((.80, .19, .01), .15, .1), 'fit-red': ((.42, .010, .008), .15, .1), 'fit-white': ((.62, .62, .58), .15, .2)}
 
-def write(path, generator):
+def write(path, generator, STEP=1 / 16000):
+    """`STEP` is metres per unit of the stored whole numbers, 32,767 at most."""
     blob, views, accessors, meshes, nodes, materials = [b''], [], [], [], [], []
-    STEP = 1 / 16000   # metres per unit of the stored whole numbers
     def store(array, target, kind, comp, **more):
         raw = array.tobytes()
         views.append({'buffer': 0, 'byteOffset': len(blob[0]), 'byteLength': len(raw), 'target': target})
@@ -325,6 +451,7 @@ def write(path, generator):
         pos, nor, tri = np.concatenate(pos), np.concatenate(nor), np.concatenate(tri)
         assert np.isfinite(pos).all() and np.isfinite(nor).all(), look
         pos, nor = np.round(pos / STEP), np.round(nor * 127)
+        assert np.abs(pos).max() < 32768, 'The car is too long for this step'
         key, first, back = np.unique(np.concatenate([pos, nor], 1), axis=0, return_index=True, return_inverse=True)
         tri = back.reshape(-1)[tri]
         tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]

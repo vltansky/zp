@@ -62,7 +62,7 @@ const lampRow=(g:G,x:number,y:number,w:number,colors:readonly string[],vertical=
   g.globalAlpha=.34;block(g,x+(vertical?0:at)+4,y+(vertical?at*.72:0)+4,w-8,w*.56-8,c,2);g.globalAlpha=1
 })
 
-export type FaceStyle='classic'|'samara'|'tavria'|'nexia'|'zaz'|'metal'
+export type FaceStyle='classic'|'samara'|'tavria'|'nexia'|'zaz'|'metal'|'lanos'
 const wide=(x:number,y:number,r:number,max:number,from=-128,to=128):Dial=>({x,y,r,max,from:from*turn,to:to*turn})
 export const faces:Record<FaceStyle,Face>={
   // 2107: rev counter left, speed right, lamps between, four small gauges.
@@ -148,6 +148,16 @@ export const faces:Record<FaceStyle,Face>={
       g.strokeStyle='#e8562a';g.lineWidth=6;g.beginPath();g.moveTo(x+18,126);g.lineTo(x+30,72);g.stroke()
       block(g,x-46,206,92,74,'#17100f',12);g.globalAlpha=.6;disc(g,x,243,20,x<512?'#2c9a6a':'#c23a24');g.globalAlpha=1
     }
+  }},
+  // Lanos without a rev counter: warmth, a large speed dial, fuel.
+  lanos:{speed:wide(512,206,164,220,-128,128),draw(g){
+    block(g,0,0,1024,faceHeight,'#0d0e10',0)
+    disc(g,512,206,174,'#141518','#3f4245')
+    marks(g,this.speed,{step:20,figure:.135,text:.64});label(g,'km/h',512,142,22);mileage(g,512,268,'142835',25,'#111');mileage(g,512,298,'0317',20)
+    for(const x of [206,818])disc(g,x,206,120,'#141518','#3f4245')
+    small(g,206,214,116,'t°',{from:-62,to:62,needle:.45,red:[.86,1]});small(g,818,214,116,'бак',{from:-62,to:62,needle:.6,red:[0,.14]})
+    for(const [i,c] of ['#3a9b51','#3a9b51'].entries()){g.globalAlpha=.3;g.fillStyle=c;const x=i?664:360,s=i?1:-1;g.beginPath();g.moveTo(x+18*s,46);g.lineTo(x-10*s,30);g.lineTo(x-10*s,62);g.fill();g.globalAlpha=1}
+    lampRow(g,66,344,46,['#c23a24','#c23a24','#d4a22e','#d4a22e']);lampRow(g,746,344,46,['#2f62b8','#c23a24','#c23a24','#d4a22e'])
   }}
 }
 
@@ -195,7 +205,7 @@ export function dialSheet(style:FaceStyle){
   g.restore()
   block(g,836,388,188,60,'#101011',0);block(g,842,396,176,44,'#8d8c86',4)
   g.fillStyle='#1b1b1c';g.textAlign='center';g.textBaseline='middle';font(g,30,700)
-  g.fillText({classic:'2107',samara:'1500 S',tavria:'ТАВРІЯ',nexia:'NEXIA',zaz:'ЗАЗ-968М',metal:'ЗАЗ'}[style],930,419)
+  g.fillText({classic:'2107',samara:'1500 S',tavria:'ТАВРІЯ',nexia:'NEXIA',zaz:'ЗАЗ-968М',metal:'ЗАЗ',lanos:'LANOS'}[style],930,419)
   for(let i=0;i<4;i++){
     const x=836+i*47;block(g,x,452,45,60,'#141416',3)
     g.strokeStyle=white;g.lineWidth=2.5;g.globalAlpha=.85;g.beginPath()

@@ -46,7 +46,7 @@ await withBrowser(async browser=>{
   assert.ok(wake>0)
   assert.equal(bridge,0)
   assert.equal(outside,0)
-  // Five rectangular pairs and two round lenses on the ZAZ-965.
-  assert.deepEqual(mirrors,[[18],[18],[18],[18],[18],[150]])
+  // Rectangular pairs, and two round lenses on the ZAZ-965.
+  assert.deepEqual(mirrors,[[18],[18],[18],[18],[18],[150],[18]])
   assert.deepEqual(errors,[])
 })

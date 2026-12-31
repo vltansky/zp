@@ -1,17 +1,18 @@
 import * as T from 'three'
 import {beamLevel,headBeam,lightBlend,nightPower} from './lampGlow.ts'
 import {beamPitch} from './dippedBeam.ts'
+import {playerFleet} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 import {lampFits,lampSlots,trafficLamps} from './trafficLamps.ts'
 
 // The player's lenses and halos come from the traffic lamp pool, so the
 // glass, brake red and halo falloff match the street: 2107, 2109, Tavria,
-// Nexia, ZAZ-968 and ZAZ-965. A soft pool rides on the same ground plane as the
+// Nexia, ZAZ-968, ZAZ-965 and Lanos. A soft pool rides on the same ground plane as the
 // shadow without adding scene lights.
-const fits=[0,1,2,3,7,8]
+const fits=playerFleet
 // Reversing lamp centre (height, half-track) inside each rear cluster.
 // The ZAZ-965 has none.
-const reversing=[[.636,.41],[.582,.4],[.6705,.411],[.775,.47],[.57,.44],undefined] as const
+const reversing=[[.636,.41],[.582,.4],[.6705,.411],[.775,.47],[.57,.44],undefined,[.848,.49]] as const
 function bloom(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96

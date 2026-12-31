@@ -34,7 +34,9 @@ export const cockpits:readonly Cockpit[]=[
   {eye:[-.33,1.08,.065],sill:[.905,-.93],brow:[1.265,-.3],half:[.64,.5],bow:.42,roof:1.262,side:.66,gut:'Body'},
   {eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63},
   // Lines of the ZAZ-965 come from data/zaz965.py itself.
-  {eye:[-.33,1.12,.1],sill:[1.0,-.815],brow:[1.325,-.61],half:[.55,.47],bow:.24,roof:1.432,side:.60}
+  {eye:[-.33,1.12,.1],sill:[1.0,-.815],brow:[1.325,-.61],half:[.55,.47],bow:.24,roof:1.432,side:.60},
+  // And those of the Lanos from data/lanos.py.
+  {eye:[-.35,1.15,.11],sill:[.974,-.9],brow:[1.37,-.186],half:[.655,.53],bow:.19,roof:1.402,side:.66}
 ]
 // Seen from the street. The cabin view clears the same panes.
 export const paneTint=.48
@@ -148,6 +150,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
       style==='samara'?[.785,.934,-.536,.141,.079,.21]:
       style==='tavria'?[.819,.963,-.408,.138,.075,.16]:
       style==='nexia'?[.866,.897,-.534,.136,.082,.29]:
+      style==='lanos'?[.889,1.004,-.462,.138,.082,.17]:
       style==='metal'?[.724,.985,-.637,.096,.096,.16]:[.793,.945,-.657,.101,.069,0]
     const round=style==='metal'
     if(extra){

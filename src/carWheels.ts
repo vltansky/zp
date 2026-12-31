@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Fittings,fittingMaterial,type FinishName} from './carFittings.ts'
 
-export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'zaz965'|'van'|'coach'
+export type WheelStyle='classic'|'dome'|'samara'|'tavria'|'zaz'|'zaz965'|'lanos'|'van'|'coach'
 type Spec={radius:number;width:number;rim:number;disc:FinishName;holes:number;hole:[number,number];ring:number;dish:number;nuts:number;nutRing:number}
 const specs:Record<WheelStyle,Spec>={
   classic:{radius:.3,width:.172,rim:.18,disc:'silver',holes:12,hole:[.0135,.019],ring:.127,dish:.022,nuts:4,nutRing:.052},
@@ -10,6 +10,7 @@ const specs:Record<WheelStyle,Spec>={
   tavria:{radius:.265,width:.155,rim:.17,disc:'silver',holes:0,hole:[0,0],ring:0,dish:.02,nuts:0,nutRing:0},
   zaz:{radius:.287,width:.168,rim:.17,disc:'silver',holes:8,hole:[.013,.018],ring:.128,dish:.02,nuts:0,nutRing:0},
   zaz965:{radius:.29,width:.135,rim:.181,disc:'ivory',holes:0,hole:[0,0],ring:0,dish:.02,nuts:5,nutRing:.135},
+  lanos:{radius:.288,width:.17,rim:.17,disc:'silver',holes:14,hole:[.0125,.0175],ring:.131,dish:.022,nuts:4,nutRing:.05},
   van:{radius:.355,width:.215,rim:.205,disc:'silver',holes:10,hole:[.017,.022],ring:.145,dish:.036,nuts:6,nutRing:.084},
   coach:{radius:.43,width:.255,rim:.232,disc:'silver',holes:10,hole:[.022,.028],ring:.168,dish:-.03,nuts:10,nutRing:.108}
 }
@@ -68,6 +69,7 @@ function build(style:WheelStyle,R:number,W:number){
   else if(style==='zaz965')turn('chrome',[[0,.043],[.016,.0425],[.030,.039],[.060,.028],[.088,.016],[.101,.010],[.107,.004],[.108,-.012]])
   else if(style==='classic')turn('chrome',[[0,.024],[.018,.023],[.027,.018],[.031,.008],[.032,-.004]])
   else if(style==='samara')turn('plastic',[[0,.02],[.026,.019],[.033,.014],[.036,-.004]])
+  else if(style==='lanos')turn('plastic',[[0,.022],[.021,.021],[.028,.016],[.0305,-.004]])
   else if(style==='tavria')turn('plastic',[[0,.022],[.021,.021],[.027,.016],[.029,-.004]])
   else if(style==='van')turn('steel',[[0,.04],[.03,.039],[.041,.033],[.046,.02],[.05,-.004]])
   else turn('silver',[[0,.085],[.035,.084],[.05,.078],[.057,.062],[.06,.02],[.07,.006],[.074,-.004]])

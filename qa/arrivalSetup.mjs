@@ -10,7 +10,7 @@ const source=`
   import {Player} from './src/motion.ts'
   import city from './data/city.json'
   const player=new Player(new World(city))
-  const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965']
+  const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965','Daewoo Lanos']
   window.doneCount=0
   window.uiTest=new Controls(player,{set(){},hour:12,weather:'Clear'},p=>player.place(p),()=>{},city.places[0],carNames(models),new PerspectiveCamera(),{cars:[]})
   uiTest.openArrivalSetup(()=>{window.doneCount++})
@@ -31,7 +31,7 @@ await withBrowser(async browser=>{
     const {page,errors}=guest
     await page.locator('#arrivalSetup[open]').waitFor()
     assert.equal(await page.evaluate(()=>uiTest.paused),true)
-    assert.equal(await page.locator('#arrivalSetup .garage img').count(),9)
+    assert.equal(await page.locator('#arrivalSetup .garage img').count(),10)
     assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/Передній привід/)
 
     // Portrait phones keep a clear top window for the 3D showroom car; every viewport keeps .next visible.
@@ -46,7 +46,7 @@ await withBrowser(async browser=>{
       },[width,height]),width+'x'+height)
     }
 
-    // Arrow navigation across the 3x3 grid updates live car + drive-type badge.
+    // Arrow navigation across the grid updates live car + drive-type badge.
     await page.locator('#arrivalSetup .garage button[data-model="0"]').focus()
     await page.keyboard.press('ArrowRight')
     assert.equal(await page.evaluate(()=>uiTest.player.model),1)
@@ -56,13 +56,13 @@ await withBrowser(async browser=>{
     assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/Задній привід/)
 
     // Selecting an extra street car swaps live and persists it immediately.
-    await page.locator('#arrivalSetup .garage button[data-model="8"]').click()
+    await page.locator('#arrivalSetup .garage button[data-model="9"]').click()
     assert.deepEqual(await page.evaluate(()=>[
       uiTest.player.model,
       uiTest.player.borrowed?.model??null,
       document.querySelector('#model').selectedIndex,
       localStorage.getItem('zp-account-car'),
-    ]),[3,6,8,'Škoda Octavia'])
+    ]),[3,6,9,'Škoda Octavia'])
 
     // Hosted accounts expose 1-click Google/Facebook links plus fallback to #playerAccount.
     await page.fill('#arrivalSetup input.nick','Козак 16')
@@ -132,7 +132,7 @@ await withBrowser(async browser=>{
     import {Player} from './src/motion.ts'
     import city from './data/city.json'
     const player=new Player(new World(city))
-    const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965']
+    const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965','Daewoo Lanos']
     window.uiTest=new Controls(player,{set(){},hour:12,weather:'Clear'},p=>player.place(p),()=>{},city.places[0],carNames(models),new PerspectiveCamera(),{cars:[]})
   `
   const returned=await mount(browser,returnSource,{

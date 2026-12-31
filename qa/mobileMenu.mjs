@@ -20,7 +20,7 @@ const source=`
   const {places}=city
   const world={cells:new Map(),city,street:()=>({edge:{r:{name:'проспект Соборний'}}})}
   const player={drive:true,speed:0,model:2,x:0,z:0,yaw:0,world}
-  const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','VAZ-2104','VAZ-2101','Škoda Octavia']
+  const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','Daewoo Lanos','VAZ-2104','VAZ-2101','Škoda Octavia']
   window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],models,new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
   changeRequestPanel(controls,models)

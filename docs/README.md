@@ -219,6 +219,7 @@
 - [Салоны машин игрока](car-cabins.md)
 - [Отделка машин](car-finish.md)
 - [Фонари машин](car-lamps.md)
+- [Daewoo Lanos](car-lanos.md)
 - [Припаркованные машины](car-parked.md)
 - [ЗАЗ-1102 «Таврия»](car-tavria.md)
 - [ЗАЗ-965 «Запорожец»](car-zaz965.md)

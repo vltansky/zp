@@ -12,7 +12,7 @@ export const trafficGlass={
 const {glassCars,glassAxes,glassPaint,glassCount}=trafficGlass
 const distances=new Float32Array(limit)
 let slots=0
-const enamels=[0xc2ac8a,0x852124,0x7c9790,0x39435a,0x299cdb,0xfdc900].map(n=>new Color(n))
+export const enamels=[0xc2ac8a,0x852124,0x7c9790,0x39435a,0x299cdb,0xfdc900,0xb6941a].map(n=>new Color(n))
 export function beginGlass(enabled:boolean,night:number,p?:Player){
   glassCount.value=0
   trafficGlass.glassNight.value=night

@@ -43,7 +43,7 @@ test('braking on Dunaiska pulls toward asphalt only on the side without footway 
 })
 
 test('all garage cars respond symmetrically with and without wet grip',()=>{
-  for(const model of [0,1,2,3,4,5])for(const wet of [false,true])for(const hz of [30,60,120,144]){
+  for(const model of [0,1,2,3,4,5,6])for(const wet of [false,true])for(const hz of [30,60,120,144]){
     const left=run(-edge,{model,hz,wet}),right=run(edge,{model,hz,wet})
     assert.ok(Math.abs(left.side+right.side)<1e-6&&Math.abs(left.degrees+right.degrees)<1e-6)
     assert.ok(left.degrees>0&&left.degrees<6)
@@ -117,7 +117,7 @@ test('Pereiaslavskyi junction margin stays firm on a road explicitly without sid
 
 test('Pryberezhna has split grip only along the approved side and station range',()=>{
   assert.equal(mappedGrip(859044744,650,1,false,5),undefined)
-  for(const model of [0,1,2,3,4,5])for(const reverse of [false,true]){
+  for(const model of [0,1,2,3,4,5,6])for(const reverse of [false,true]){
     const result=mappedGrip(859044744,650,1,reverse,model,.2)
     assert.ok(result&&(reverse?result.split>0:result.split<0))
     assert.equal(mappedGrip(859044744,650,-1,reverse,model,.2),undefined)

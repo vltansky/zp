@@ -36,7 +36,11 @@ export const lampFits:readonly Fit[]=[
   // ZAZ-965, as built by data/zaz965.py: one tall red lens a side, the upper
   // third of which flashes.
   {head:[1.6465,.6645,.555,.178,.178,2],front:[1.5885,.498,.59,.064,.064,2],
-    tail:[[-1.539,.668,.606,.07,.135,3,.28,.8]],back:[-1.507,.768,.587,.058,.05,3,.55,.8]}
+    tail:[[-1.539,.668,.606,.07,.135,3,.28,.8]],back:[-1.507,.768,.587,.058,.05,3,.55,.8]},
+  // Lanos, as built by data/lanos.py. The red pane wraps round the corner, so
+  // two lenses follow it. The smoked pane above its outer end flashes.
+  {head:[1.958,.65,.48,.17,.1,3,-.7,-.32],front:[1.846,.675,.66,.08,.085,3,-.81,-.94],
+    tail:[[-2.0065,.775,.455,.19,.084,8,0,.08],[-1.985,.775,.612,.12,.084,8,0,.36]],back:[-1.961,.858,.655,.1,.05,5,0,.6]}
 ]
 
 // One draw for every lens and halo of every car. Three otherwise unused

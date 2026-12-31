@@ -36,18 +36,21 @@ export const hullFields=(h:Hull)=>({
   sip:Math.round(clamp(h.pitch/lean(h.kind)+1,0,2)*49.5)*10+Math.round(clamp(h.power,0,1)*9),
   cheer:Math.round(clamp(h.roll/lean(h.kind)+1,0,2)*499.5)
 })
-// The relay also turns away a sixth car, so the ZAZ-965 travels as the ZAZ-968
-// with a mark in its height: millimetres, then .41 of one. An older game
-// draws the 968. Other cars are sent to the millimetre, which leaves no mark.
-const listed=4,hidden=5,mark=.00041
+// The relay also turns away a sixth car, so the ZAZ-965 and the Lanos travel as
+// the ZAZ-968 with a mark in their height: millimetres, then .41 or .73 of one.
+// An older game draws the 968. That car is sent to the millimetre, which leaves
+// no mark.
+const listed=4,marks=[[5,.00041],[6,.00073]] as const
 export function carFields(model:number,y:number){
-  const level=Math.round(y*1000)/1000
-  return model===hidden?{model:listed,y:level+mark}:{model,y:model===listed?level:y}
+  const mark=marks.find(m=>m[0]===model)?.[1]??0
+  const level=Math.round((y-mark)*1000)/1000
+  return mark?{model:listed,y:level+mark}:{model,y:model===listed?level:y}
 }
-const marked=(y:number)=>Math.abs(y*1000-Math.floor(y*1000)-mark*1000)<.001
+const marked=(y:number)=>marks.find(([,mark])=>Math.abs(y*1000-Math.floor(y*1000)-mark*1000)<.001)?.[0]
 // Reads a received pose back. Chairs and other cars pass through unchanged.
 export function readRide(p:Pose):Rider{
-  if(p.model===listed&&marked(p.y))return {...p,model:hidden}
+  const hidden=p.model===listed?marked(p.y):undefined
+  if(hidden!==undefined)return {...p,model:hidden}
   const {seat,sip=0,cheer=0,...rest}=p
   if(p.model>=0||seat===undefined||seat<passenger)return p
   // Carousel seats and push counters are decoded against the mounted rig.

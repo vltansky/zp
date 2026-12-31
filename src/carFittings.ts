@@ -29,7 +29,10 @@ const finishes={
   // Turn signals at the front: thin plastic, paler than the tail lamps.
   flasher:[0xff9a2e,.2,.12,1.3,1],
   red:[0xb3100c,.12,.5,1.3,1],
-  white:[0xd9dcd8,.1,.6,1.3,1]
+  white:[0xd9dcd8,.1,.6,1.3,1],
+  // A clear cover over several bowls, and a smoked turn signal.
+  lens:[0xdcdfdc,.1,.84,1.3,0],
+  smoke:[0xaaa299,.14,.5,1.3,1]
 } as const satisfies Record<string,Finish>
 export type FinishName=keyof typeof finishes
 

@@ -14,7 +14,7 @@ const source=`
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
   const world={cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
-  const garage=['VAZ-2107','ВАЗ-2109','Таврія','Daewoo Nexia','ЗАЗ-968М','ЗАЗ-965']
+  const garage=['VAZ-2107','ВАЗ-2109','Таврія','Daewoo Nexia','ЗАЗ-968М','ЗАЗ-965','Daewoo Lanos']
   const player={drive:true,model:2,x:74.8,z:-111.18,yaw:Math.PI/2,world}
   window.chooseCar=i=>selectCar(player,i)
   window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,carNames(garage),new PerspectiveCamera(),{})
@@ -212,7 +212,7 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)
 
   // The selected Octavia borrows Nexia handling. Reports need its visible body.
-  await page.evaluate(()=>window.chooseCar(8))
+  await page.evaluate(()=>window.chooseCar(9))
   // The remembered text mode opens without the microphone; «Голос» starts it.
   // Then stop by hand, preview, re-record, and Enter sends at once.
   await k.press('i')

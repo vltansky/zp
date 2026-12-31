@@ -9,7 +9,8 @@ const response=[
   [1,0,.25],     // Tavria
   [.72,.24,.39], // Nexia, steady on the avenue
   [.84,.16,.19], // 968M
-  [.93,.07,.29]  // 965, short wheelbase
+  [.93,.07,.29], // 965, short wheelbase
+  [.82,.17,.35]  // Lanos, softer than the 2109
 ] as const
 
 type Edge={code:string;down:boolean;time:number}

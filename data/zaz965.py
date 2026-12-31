@@ -22,22 +22,6 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'assets/zaz965.glb'
 FRONT, REAR, HALF, WHEEL = -1.155, .868, .576, .290
 Y = np.linspace
 
-def curve(pairs, kind=PchipInterpolator):
-    a = np.array(sorted(pairs), float)
-    f = kind(a[:, 0], a[:, 1])
-    lo, hi = a[0, 0], a[-1, 0]
-    dlo, dhi = f(lo, 1), f(hi, 1)
-    return lambda t: np.where(t < lo, f(lo) + (t - lo) * dlo, np.where(t > hi, f(hi) + (t - hi) * dhi, f(np.clip(t, lo, hi))))
-def smooth(t):
-    t = np.clip(t, 0, 1)
-    return t * t * t * (t * (6 * t - 15) + 10)
-def smax(a, b, r):
-    """The larger of two, rounded over a width r without a jump in curvature."""
-    h = np.maximum(r - np.abs(a - b), 0)
-    return np.maximum(a, b) + h ** 3 / (6 * r * r)
-def smin(a, b, r):
-    return -smax(-a, -b, r)
-
 # --- the solid -------------------------------------------------------------
 # Heights and lengths were read off side photographs by the 2023 mm wheelbase.
 ARCHES = [(FRONT - .008, .262, .316, .352, 2.15), (.845, .262, .322, .286, 2.55)]
@@ -100,115 +84,21 @@ def cabin(x, y, z):
 def solid(p):
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     return smin(tub(x, y, z), cabin(x, y, z), .045)
-def slope(p):
-    e, g = 2e-4, []
-    for k in range(3):
-        d = np.zeros(3); d[k] = e
-        g.append(solid(p + d) - solid(p - d))
-    return unit(np.stack(g, -1))
-
-class Ray(Skin):
-    """Points of the solid seen from inside. `aim` gives origin and direction."""
-    def __init__(self, aim, reach=.62):
-        self.aim, self.reach = aim, reach
-    def f(self, u, v):
-        o, d = self.aim(np.asarray(u, float), np.asarray(v, float))
-        # March to the first way out, then halve the step.
-        t = np.linspace(0, self.reach, 32)
-        s = solid(o[:, None] + d[:, None] * t[None, :, None])
-        first = np.argmax(s > 0, 1)
-        first[(s <= 0).all(1)] = 31
-        lo, hi = t[np.maximum(first - 1, 0)], t[first]
-        for _ in range(26):
-            mid = (lo + hi) / 2
-            out = solid(o + d * mid[:, None]) > 0
-            lo, hi = np.where(out, lo, mid), np.where(out, mid, hi)
-        return o + d * ((lo + hi) / 2)[:, None]
-    def normal(self, uv):
-        uv = np.asarray(uv, float)
-        return slope(self.f(uv[:, 0], uv[:, 1]))
-    def __call__(self, *uv):
-        uv = np.array(np.broadcast_arrays(*[np.asarray(k, float) for k in uv])).reshape(2, -1)
-        return self.f(uv[0], uv[1])
-
-vec = lambda *k: np.stack(np.broadcast_arrays(*k), -1).astype(float)
-flank = Ray(lambda z, y: (vec(z * 0, y, z), vec(z * 0 + 1, 0, 0)), .80)
-above = Ray(lambda x, z: (vec(x, z * 0 + .60, z), vec(x * 0, 1, 0)), .90)
-ahead = Ray(lambda x, y: (vec(x, y, x * 0 - 1.15), vec(x * 0, 0, -1)), .60)
-behind = Ray(lambda x, y: (vec(x, y, x * 0 + 1.15), vec(x * 0, 0, 1)), .60)
-def lid(sign, y0, z0, r):
-    """Straight up along the car, then round a pivot to the end and down it."""
-    def aim(x, w):
-        w = w * sign
-        a = np.clip((w - z0) / r, 0, np.pi / 2)
-        down = np.maximum((w - z0) / r - np.pi / 2, 0) * r
-        return vec(x, y0 - down, np.minimum(w, z0) * sign), vec(x * 0, np.cos(a), np.sin(a) * sign)
-    s = Ray(aim, .60)
-    def back(p):
-        z, y = p[:, 2] * sign, p[:, 1]
-        a = np.arctan2(z - z0, y - y0)
-        return np.stack([p[:, 0], sign * np.where(z < z0, z, np.where(y > y0, z0 + a * r, z0 + np.pi / 2 * r + y0 - y))], 1)
-    s.back = back
-    return s
-bonnet_skin, deck_skin = lid(-1, .60, 1.28, .27), lid(1, .60, 1.28, .30)
-class Round(Ray):
-    """Round the outside of a rectangle in plan, tilting up over the wings."""
-    def __init__(self, w, z0, z1, r, y0, rise, lean, reach=.62):
-        self.k = w, z0, z1, r, y0, rise, lean
-        super().__init__(self.look, reach)
-    def look(self, s, v):
-        w, z0, z1, r, y0, rise, lean = self.k
-        q = np.pi / 2 * r
-        f, b = np.clip((z0 - s) / r, 0, np.pi / 2), np.clip((s - z1) / r, 0, np.pi / 2)
-        z = np.clip(s, z0, z1)
-        x = w - np.maximum(z0 - s - q, 0) - np.maximum(s - z1 - q, 0)
-        k = lean(s)
-        up = np.maximum(v - y0, 0)
-        t = k * up / rise
-        flat = np.cos(t)
-        n = vec(np.cos(f) * np.cos(b) * flat, np.sin(t), (np.sin(b) - np.sin(f)) * flat)
-        return vec(x, np.minimum(v, y0) + (1 - k) * up, z), n
-    def back(self, p):
-        w, z0, z1, r, y0, rise, lean = self.k
-        p = np.asarray(p, float)
-        x, y, z = p.T
-        s = np.where(z < z0, np.where(x > w, z0 - r * np.arctan2(z0 - z, x - w), z0 - np.pi / 2 * r - (w - x)),
-                     np.where(z > z1, np.where(x > w, z1 + r * np.arctan2(z - z1, x - w), z1 + np.pi / 2 * r + (w - x)), z))
-        # Up the wall the angle has no closed form where the lean fades in.
-        o, _ = self.look(s, y * 0)
-        d = np.hypot(p[:, 0] - o[:, 0], p[:, 2] - o[:, 2])
-        k, lo, hi = lean(s), y0 + y * 0, y0 + y * 0 + 1.2
-        for _ in range(40):
-            m = (lo + hi) / 2
-            t = np.minimum(k * (m - y0) / rise, np.pi / 2 - .01)
-            high = y0 + (1 - k) * (m - y0) + d * np.tan(t) > y
-            lo, hi = np.where(high, lo, m), np.where(high, m, hi)
-        return np.stack([s, np.where(y > y0, lo, y)], 1)
-wall = Round(.42, -1.28, 1.28, .26, .60, .235, lambda s: smooth((-.86 - s) / .11) + smooth((s - .99) / .09))
-crown = Round(.40, -.34, .66, .24, 1.10, .26, lambda s: s * 0 + 1, .75)
+flank = Ray(solid, lambda z, y: (vec(z * 0, y, z), vec(z * 0 + 1, 0, 0)), .80)
+above = Ray(solid, lambda x, z: (vec(x, z * 0 + .60, z), vec(x * 0, 1, 0)), .90)
+ahead = Ray(solid, lambda x, y: (vec(x, y, x * 0 - 1.15), vec(x * 0, 0, -1)), .60)
+behind = Ray(solid, lambda x, y: (vec(x, y, x * 0 + 1.15), vec(x * 0, 0, 1)), .60)
+bonnet_skin, deck_skin = lid(solid, -1, .60, 1.28, .27), lid(solid, 1, .60, 1.28, .30)
+wall = Round(solid, .42, -1.28, 1.28, .26, .60, .235, lambda s: smooth((-.86 - s) / .11) + smooth((s - .99) / .09))
+crown = Round(solid, .40, -.34, .66, .24, 1.10, .26, lambda s: s * 0 + 1, .75)
 
 GAP = .0026
-shrink = lambda p, g=GAP: p.buffer(-g, join_style='mitre')
-P = lambda *a: np.concatenate([np.asarray(k, float).reshape(-1, 2) for k in a])
-def spline(points, n):
-    """A smooth line through points of a drawing."""
-    p = np.array(points, float)
-    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
-    return CubicSpline(s, p)(np.linspace(0, s[-1], n))
-def near(line, *off):
-    """Extra points beside a line, for the bends that run along it."""
-    line = np.asarray(line, float)
-    d = unit(np.gradient(line, axis=0))
-    return np.concatenate([line + np.stack([d[:, 1], -d[:, 0]], 1) * o for o in off])
 def arch(which, grow=0., n=30, low=.2):
     c, cy, a, b, e = ARCHES[which]
     t = np.linspace(0, np.pi, n)
     z = c - np.sign(np.cos(t)) * np.abs(np.cos(t)) ** (2 / e) * (a + grow)
     y = cy + np.abs(np.sin(t)) ** (2 / e) * (b + grow)
     return P([[z[0], low]], np.stack([z, y], 1), [[z[-1], low]])
-def even(line, n):
-    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    return np.stack([np.interp(Y(0, s[-1], n), s, line[:, k]) for k in (0, 1)], 1)
 def flares(which):
     c, cy, a, b, _ = ARCHES[which]
     rows = []
@@ -333,8 +223,8 @@ windscreen = rounded([(x, LOW(x)) for x in Y(-.532, .532, 13)] + [(x, TOP(x)) fo
 LOWB = lambda x: .993 - .10 * x * x
 TOPB = lambda x: 1.312 - .14 * np.abs(x) ** 2.2
 backlight = rounded([(x, LOWB(x)) for x in Y(-.528, .528, 13)] + [(x, TOPB(x)) for x in Y(.442, -.442, 13)], .085)
-through = Ray(lambda x, y: (vec(x, y, x * 0 - .30), vec(x * 0, 0, -1)), .75)
-out = Ray(lambda x, y: (vec(x, y, x * 0 + .60), vec(x * 0, 0, 1)), .75)
+through = Ray(solid, lambda x, y: (vec(x, y, x * 0 - .30), vec(x * 0, 0, -1)), .75)
+out = Ray(solid, lambda x, y: (vec(x, y, x * 0 + .60), vec(x * 0, 0, 1)), .75)
 screen, rear_screen = through, out
 def on_crown(poly, skin):
     r = ring(tidy(poly).exterior, .03)
@@ -440,18 +330,6 @@ n = flank.normal(np.array([[iz - ia + .040, iy]]))[0]
 lathe('fit-steel', c, n, [(0, .0036), (.0062, .0030), (.0080, .0)], 12, True)
 
 # --- lamps -----------------------------------------------------------------
-def puff(look, skin, poly, h, base=0., rows=5, mirror=True, step=.012):
-    """A pillow over an outline: a moulded lens."""
-    r = ring(tidy(poly).exterior, step)
-    c = r.mean(0)
-    p = []
-    for t in np.sin(Y(0, np.pi / 2, rows)):
-        k = np.sqrt(max(1 - t * t, 0))
-        q = c + (r - c) * k
-        p.append(skin.at(q, base) + skin.normal(c[None]) * h * t)
-    p = np.array(p)
-    p = np.concatenate([p, p[:, :1]], 1)
-    grid(look, p, mirror, hint=skin.normal(c[None])[0], closed=True)
 LAMP = np.array([.553, .665])
 face = ahead(*LAMP)[0]
 axis = unit(np.array([.045, -.015, -1.]))

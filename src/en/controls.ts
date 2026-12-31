@@ -312,7 +312,7 @@ export default {
   'продають кіоски в місті: підійдіть і натисніть кнопку дії.':'is sold by kiosks in the city: walk up and press the action button.',
   'Своя вудка':'Your own rod',
   'Ловіть де завгодно біля Дніпра. Волосінь міцніша за позичену':'Fish anywhere by the Dnipro. The line is stronger than a borrowed one',
-  'Для «Таврії» і ЗАЗ-965':'For the Tavria and the ZAZ-965',
+  'Для «Таврії», ЗАЗ-965 і Lanos':'For the Tavria, the ZAZ-965 and the Lanos',
   'Біла':'White',
   'Червона':'Red',
   'Синя':'Blue',

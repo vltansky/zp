@@ -26,9 +26,9 @@ const tread=new Map<string,readonly [level:number,band:number,spray:number]>([
 ])
 
 // Approximate pipe and intake resonances in garage order (2107, 2109,
-// Tavria, Nexia, 968, 965). The last two have a rougher air-cooled V4.
+// Tavria, Nexia, 968, 965, Lanos). The 968 and the 965 have a rougher air-cooled V4.
 const profiles=[
-  [115,510,.18],[140,660,.12],[165,780,.16],[125,560,.08],[105,880,.32],[98,940,.38]
+  [115,510,.18],[140,660,.12],[165,780,.16],[125,560,.08],[105,880,.32],[98,940,.38],[132,590,.09]
 ] as const
 
 // Remember a brief lock through release. The first free frame can already

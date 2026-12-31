@@ -27,7 +27,7 @@ export function activeTransport(list:Transport[],p:Parameters<typeof carIndex>[0
 type Choice={focus?:number;pick?:number;close?:true}
 // Keep 8, 9 and 0 for public transport, boat and helicopter.
 export function shortcut(t:Transport,i:number){
-  if(t.kind==='car'||t.kind==='foot')return '1234567ASD'[i]
+  if(t.kind==='car'||t.kind==='foot')return '1234567QASD'[i]
   return {bus:'8',boat:'9',heli:'0',stork:'L'}[t.kind]
 }
 export function chooserKey(code:string,focus:number,enabled:boolean[],keys?:string[]):Choice|undefined{

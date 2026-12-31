@@ -284,10 +284,10 @@ test('only drivers relay brake and steering inputs, including pedal release',()=
   assert.deepEqual(decode(JSON.stringify({...pose,model:-1,braking:true,steer:.1})),{...pose,model:-1})
 })
 
-test('all six cars roll both axles, steer only the front, stop and reverse',async()=>{
+test('all seven cars roll both axles, steer only the front, stop and reverse',async()=>{
   const {Group}=await import('three')
   const {peerWheels}=await import('../src/peerCars.ts')
-  for(let model=0;model<6;model++){
+  for(let model=0;model<7;model++){
     const car=new Group()
     for(const axle of ['Front','Rear'])for(const side of ['Left','Right']){
       const wheel=new Group()
@@ -317,7 +317,7 @@ test('remote cars follow both road slopes without snapping to a different deck',
   const {WheelSupport}=await import('../src/vehiclePose.ts')
   const {groundPeer}=await import('../src/peerCars.ts')
   const floor=new WheelSupport(),body=new Group(),point=new Vector3(0,5,0)
-  for(let model=0;model<6;model++){
+  for(let model=0;model<7;model++){
     groundPeer(floor,body,point,0,model,(x,z)=>5+.03*x-.1*z)
     assert.ok(Math.abs(body.rotation.x-Math.atan(.1))<1e-6)
     assert.ok(Math.abs(body.rotation.z-.03)<.001)

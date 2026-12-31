@@ -48,7 +48,7 @@ function grainMap(){
   return grain
 }
 
-export type ClothStyle='check'|'flame'|'weave'|'pleat'|'scale'|'thread'
+export type ClothStyle='check'|'flame'|'weave'|'pleat'|'scale'|'thread'|'mosaic'
 // A repeat of seat fabric 9 cm wide. Colours were picked by eye from photos.
 function clothMap(style:ClothStyle){
   const canvas=document.createElement('canvas')
@@ -105,6 +105,17 @@ function clothMap(style:ClothStyle){
       g.beginPath();g.arc(x*16+(y%2)*8+8,y*16-4,9,.15*Math.PI,.85*Math.PI);g.stroke()
     }
     threads(.12,.12)
+  }else if(style==='mosaic'){
+    // Grey knit with loose rows of faded orange and blue squares.
+    fill('#8a8783')
+    for(let y=0;y<6;y++)for(let x=0;x<6;x++){
+      const c=['#a98072','#6f8c95','#9b9894','#7f7c7c','#a8a5a2','#7c96a0','#b08a79'][random()*7|0]
+      g.fillStyle=c;g.globalAlpha=.75
+      const w=22+random()*16,h=15+random()*12,px=x*42.7+random()*9,py=y*42.7+(x%2)*14
+      for(const dx of [0,-size])for(const dy of [0,-size])g.fillRect(px+dx,py+dy,w,h)
+      g.globalAlpha=1
+    }
+    threads(.13,.16)
   }else{
     fill('#4d484c')
     for(let k=0;k<420;k++){

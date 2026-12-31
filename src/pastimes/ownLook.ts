@@ -4,7 +4,7 @@ import {wheelGeometry} from '../carWheels.ts'
 import {worn} from './wallet.ts'
 import {paints,rims} from './wares.ts'
 
-// Paint and wheels from the shop on the player's own Tavria and ZAZ-965. The
+// Paint and wheels from the shop on the player's own Tavria, ZAZ-965 and Lanos. The
 // street's cars were copied from the same models, so nothing shared changes:
 // the body gets a material of its own, a wheel only another buffer.
 export function dress(cars:readonly T.Object3D[]){
