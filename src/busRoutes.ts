@@ -92,3 +92,7 @@ termini.set(-87,new Set([baburka.at(-1)!]))
 routes.push(metalurhivBus)
 directions.set(metalurhivBus.id,[metalurhivBus.stops])
 termini.set(metalurhivBus.id,new Set([metalurhivBus.stops.at(-1)!]))
+
+// Keep the directed OSM paths for anonymous runs. These municipal bus
+// numbers postdate summer 2016 (docs/traffic.md). Trolley lines are separate.
+export const laterBuses=new Set(['17','18','29'])

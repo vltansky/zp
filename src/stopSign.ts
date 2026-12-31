@@ -1,11 +1,11 @@
 import trolleys from '../data/trolleyLines.json' with {type:'json'}
-import {routes} from './busRoutes.ts'
+import {laterBuses,routes} from './busRoutes.ts'
 import type {MapDetail} from './mapDetail.ts'
 
 // Route membership is per boarding point. Even identically named platforms
 // on the opposite side of the avenue can serve different lines.
 const buses=new Map<string,Set<string>>()
-for(const route of routes)for(const id of route.stops){
+for(const route of routes)if(!laterBuses.has(route.ref))for(const id of route.stops){
   const key='stop/'+id
   if(!buses.has(key))buses.set(key,new Set())
   buses.get(key)!.add(route.ref)

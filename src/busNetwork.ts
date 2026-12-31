@@ -1,7 +1,7 @@
 import {metalurhivBus,metalurhivApproach} from './places/traffic/bus38.ts'
 import passengerRoutes from '../data/trolleyLines.json' with {type:'json'}
 import {periodVehicle} from './periodFleet.ts'
-import {routes,termini} from './busRoutes.ts'
+import {laterBuses,routes,termini} from './busRoutes.ts'
 import trolleyRoutes from '../data/trolleybusLines.json' with {type:'json'}
 import type {World} from './geography.ts'
 import type {Lane} from './trafficLanes.ts'
@@ -36,9 +36,6 @@ export type Service={
   entering?:number;onboard?:number[];passenger?:boolean;noMoreStops?:boolean
   door:number;remaining:number;outOfService:boolean
 }
-// Keep the directed OSM paths for anonymous runs. These municipal bus
-// numbers postdate summer 2016 (docs/traffic.md). Trolley lines are separate.
-const laterBuses=new Set(['17','18','29'])
 export function boardRef(s:Pick<Service,'line'|'trolleybus'|'trolley'>){
   return s.trolleybus||s.trolley||s.line.stops.length&&!laterBuses.has(s.line.ref)?s.line.ref:''
 }
