@@ -1,3 +1,4 @@
+import {activeStudy,setFacadeStudy} from './places/scenery/facadeVersion.ts'
 import {WallCache} from './wallCache.ts'
 import {quietGrid} from './yardFluff.ts'
 import {applyDistrict,type DistrictRows} from './districtPacks.ts'
@@ -36,10 +37,12 @@ const walls=new WallCache(32*1024*1024)
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
-self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|BounceJob|{district:DistrictRows}})=>{
+self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|BounceJob|{district:DistrictRows}|{facadeStudy:typeof activeStudy}})=>{
   try{
+    if('facadeStudy' in data){setFacadeStudy(data.facadeStudy);return}
     if(data instanceof Uint8Array){
-      void groundCache(data).then(value=>{cache=value}).catch(()=>{})
+      // Optional comparison views must neither read nor overwrite the historical tiles.
+      if(!activeStudy)void groundCache(data).then(value=>{cache=value}).catch(()=>{})
       // Rebuild the same spatial indexes once. Cells contain closures and cannot
       // be cloned, and shopfronts are keyed by the original building objects.
       const input=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))

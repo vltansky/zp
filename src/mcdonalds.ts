@@ -1,3 +1,4 @@
+import {activeStudy} from './places/scenery/facadeVersion.ts'
 import {archiveRestaurant} from './mcdonaldsArchive.ts'
 import {Face,type Batches,type Vertex} from './masonry.ts'
 import type {Point} from './types.ts'
@@ -110,7 +111,7 @@ export function mcdonalds(b:Batches,ring:Point[],y:number,bottom:number,lod:numb
   cap:(b:Batches,ring:Point[],top:number,tint:number)=>void){
   // Preserve the post-renovation study for comparisons without changing
   // the date of the other hand-built landmarks.
-  if(new URLSearchParams(globalThis.location?.search).get('mcd')!=='2019'){
+  if(activeStudy!=='mcd2019'){
     archiveRestaurant(b,ring,y,bottom,lod,cap,arches)
     return
   }

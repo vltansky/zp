@@ -1,3 +1,4 @@
+import {activeStudy as facadeStudy} from './places/scenery/facadeVersion.ts'
 import type {DistrictRows} from './districtPacks.ts'
 import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
@@ -111,6 +112,7 @@ export class GroundQueue{
     }
     this.started=performance.now()
     try{
+      if(facadeStudy)this.worker?.postMessage({facadeStudy})
       this.worker?.postMessage(bytes,[bytes.buffer])
     }catch(error){this.stop(error)}
   }
