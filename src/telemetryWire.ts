@@ -20,18 +20,18 @@ export const events={
   zp_open:{blobs:['nav','shown','framed','tab_seen','browser','id_storage','photo_source',...referral],doubles:['repeats']},
   zp_stage:{blobs:['stage']},
   zp_street:{blobs:['graphics'],doubles:['retry']},
-  zp_ready:{blobs:['stage','graphics'],doubles:[...loading,...steps,'load_ms']},
+  zp_ready:{blobs:['stage','graphics','app'],doubles:[...loading,...steps,'load_ms']},
   zp_leave:{blobs:['stage','graphics'],doubles:[...loading,...steps,'waited_ms']},
-  zp_started:{blobs:[...referral,'photo_source','photo_visitor']},
+  zp_started:{blobs:[...referral,'photo_source','photo_visitor','app']},
   zp_active60:{},
   zp_first_move:{blobs:['stage','mode','photo_source','photo_visitor']},
   zp_first_drive:{blobs:['stage','mode']},
-  zp_play:{blobs:[...referral,'vehicle','view','city'],doubles:['seconds','walk_m','drive_m','ride_m','fps','slow_s','worst_ms',
+  zp_play:{blobs:[...referral,'vehicle','view','city','app'],doubles:['seconds','walk_m','drive_m','ride_m','fps','slow_s','worst_ms',
     'script_ms','pixel_step','relief',...company]},
   zp_lag:{doubles:['pongs','gaps','late','expired','browser_stalls','stalled_pongs','network_pongs','browser_stall_max_ms','stalled_rtt_max_ms',
     'network_rtt_avg_ms','network_rtt_max_ms','rtt_avg_ms','rtt_max_ms','gap_avg_ms','gap_max_ms']},
   zp_use:{blobs:['used','shown']},
-  zp_fault:{blobs:['issue','detail','resource','stage','graphics','place','city'],
+  zp_fault:{blobs:['issue','detail','resource','stage','graphics','place','city','app'],
     doubles:[...loading,...company,'peers_10s','programs_10s','peer_age_s']},
   zp_killed:{blobs:['stage','graphics'],doubles:['seconds','sure']},
   zp_asset_error:{blobs:['asset','reason','kind'],doubles:['status']},
@@ -42,7 +42,9 @@ export const events={
   zp_mission:{blobs:['id','outcome'],doubles:['stars','seconds']},
   zp_photo_share:{blobs:['action','format','surface','link']},
   zp_idle:{blobs:['action']},
-  zp_chat_confirmed:{doubles:['sequence']}
+  zp_chat_confirmed:{doubles:['sequence']},
+  zp_app_download:{blobs:['from']},
+  zp_app_first_start:{}
 } as const satisfies Record<string,Slots>
 export type EventName=keyof typeof events
 export type Point={indexes:[string],blobs:string[],doubles:number[]}
@@ -62,7 +64,7 @@ export const slots=(event:EventName)=>[...blobs(event),...doubles(event)].map(fi
 // else is stored as "other": no sentence, address or foreign markup reaches the dataset.
 const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
-  run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,
+  run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|standalone|none)$/,
   referring_domain:/^[\w.$:-]{0,100}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/
 }
 function text(field:string,value:unknown){

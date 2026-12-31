@@ -38,6 +38,8 @@ test('a point keeps known fields in their columns and marks the kind of traffic'
   assert.ok(!JSON.stringify(point).includes('dropped'))
   const traffic=(extra:object)=>read('zp_open',decode(body('zp_open',{},extra))![0]).traffic
   assert.deepEqual([traffic({}),traffic({probe:'yes'}),traffic({probe:'yes',automation:'yes'})],['player','probe','automation'])
+  const started=(app:unknown)=>read('zp_started',decode(body('zp_started',{},{app}))![0]).app
+  assert.deepEqual([started('android'),started('none'),started('com.example')],['android','none','other'])
   // A batch cannot pass an event off as somebody else's.
   assert.equal(read('zp_open',decode(body('zp_open',{distinct_id:'x',run:'y'}))![0]).run,run)
 })

@@ -670,3 +670,46 @@ test('photo referrals classify this entry and controlled play without photo cont
   assert.equal(visit('?via=photo',{})[2].properties.photo_visitor,'unknown')
   for(const query of ['','?via=secret'])assert.equal(visit(query)[2].properties.photo_source,undefined)
 })
+
+test('the Android app is told apart, its first start counts once and downloads name their button',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  // Without the last opening, so that no start here counts as a quick reload.
+  const store=(loops=false)=>{
+    const data=new Map<string,string>()
+    return {getItem:(k:string)=>k==='zp-opened'&&!loops?null:data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}}
+  }
+  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false){
+    const events:string[]=[]
+    const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
+      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
+    return events.map(body=>JSON.parse(body)).map(({event,properties:p})=>[event,p.app,...p.from?[p.from]:[]])
+  }
+  const app='android-app://com.vltansky.zp/',phone=store(),tab=store()
+  assert.deepEqual(open('',phone),[['zp_open','none']])
+  assert.deepEqual(open(app,phone,tab),[['zp_open','android'],['zp_app_first_start','android']])
+  // The same tab after sign-in, and a later start.
+  assert.deepEqual(open('https://accounts.google.com/',phone,tab),[['zp_open','android']])
+  assert.deepEqual(open(app,phone),[['zp_open','android']])
+  // Installed within a minute of leaving Chrome: the repeated opening waits, the install does not.
+  const quick=store(true)
+  open('',quick)
+  assert.deepEqual(open(app,quick),[['zp_app_first_start','android']])
+  // A game installed from the site is not the app. The app itself is standalone too.
+  assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
+  assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
+  // Chrome on the same phone, and other apps that open the link.
+  for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
+    assert.deepEqual(open(other,store()),[['zp_open','none']],other)
+  // A probe must not use up the one count. Forgetful or blocked storage must not count every start.
+  const fresh=store()
+  assert.deepEqual(open(app,fresh,store(),'?telemetry=probe'),[['zp_open','android']])
+  assert.equal(open(app,fresh).length,2)
+  assert.equal(open(app,{getItem:()=>null,setItem(){}}).length,1)
+  assert.equal(open(app,{getItem(){throw Error('blocked')}}).length,1)
+  const link=(sheet:boolean)=>({closest:(q:string)=>q==='a.androidApk'?{closest:()=>sheet?{}:null}:null})
+  assert.deepEqual(open('',store(),store(),'',link(true)).at(-1),['zp_app_download','none','install'])
+  assert.deepEqual(open('',store(),store(),'',link(false)).at(-1),['zp_app_download','none','menu'])
+  assert.equal(open('',store(),store(),'',{closest:()=>null}).length,1)
+})

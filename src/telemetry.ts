@@ -222,6 +222,29 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
+const appKey='zp-android-app'
+/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
+ * The tab remembers it, because sign-in comes back with another referrer. */
+export function insideAndroidApp(){
+  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
+  try{
+    if(opened)sessionStorage.setItem(appKey,'1')
+    return opened||sessionStorage.getItem(appKey)==='1'
+  }catch{return opened}
+}
+
+// Android tells a site nothing about installs, so the first start stands for one.
+// The app shares storage with Chrome: installing it again is not counted twice.
+function firstAppStart(){
+  const key='zp-android-app-started'
+  try{
+    if(localStorage.getItem(key)!==null)return false
+    localStorage.setItem(key,'1')
+    // Storage that forgets would turn every start into an install.
+    return localStorage.getItem(key)==='1'
+  }catch{return false}
+}
+
 // The family only, never a version. Browsers built on Chrome or Safari open pages
 // ahead in their own ways, so the ones that name themselves count as other.
 function browserFamily(agent:string){
@@ -300,9 +323,11 @@ function connect(){
     /Linux|X11/.test(agent)?'linux':'other'
   const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
     ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
+  // Any copy opened from its own icon, the app too if a phone hides the referrer.
+  const app=insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
-  const deliver=delivery({distinct_id,run,build,device,os,webview,dpr,probe,automation},probe==='no')
+  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
   const send:Send=(event,data)=>deliver.send(event,{
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
@@ -363,6 +388,11 @@ function connect(){
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
   send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
+  if(app==='android'&&probe==='no'&&firstAppStart())send('zp_app_first_start')
+  document.addEventListener('click',e=>{
+    const link=(e.target as Element|null)?.closest?.('a.androidApk')
+    if(link)send('zp_app_download',{from:link.closest('#installSheet')?'install':'menu'})
+  },true)
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)

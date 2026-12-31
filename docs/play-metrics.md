@@ -13,7 +13,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.
@@ -40,15 +40,15 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 | `zp_open` | 8 `nav`, 9 `shown`, 10 `framed`, 11 `tab_seen`, 12 `browser`, 13 `id_storage`, 14 `photo_source`, 15 `referring_domain`, 16 `utm_source`, 17 `utm_medium`, 18 `utm_campaign`, 19 `utm_content`, 20 `utm_term` | 4 `repeats` |
 | `zp_stage` | 8 `stage` | — |
 | `zp_street` | 8 `graphics` | 4 `retry` |
-| `zp_ready` | 8 `stage`, 9 `graphics` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `load_ms` |
+| `zp_ready` | 8 `stage`, 9 `graphics`, 10 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `load_ms` |
 | `zp_leave` | 8 `stage`, 9 `graphics` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `waited_ms` |
-| `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor` | — |
+| `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor`, 16 `app` | — |
 | `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
-| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
+| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
 | `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
 | `zp_use` | 8 `used`, 9 `shown` | — |
-| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
+| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
 | `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |
 | `zp_asset_error` | 8 `asset`, 9 `reason`, 10 `kind` | 4 `status` |
 | `zp_connected` | — | 4 `failed_attempts` |
@@ -59,6 +59,8 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 | `zp_photo_share` | 8 `action`, 9 `format`, 10 `surface`, 11 `link` | — |
 | `zp_idle` | 8 `action` | — |
 | `zp_chat_confirmed` | — | 4 `sequence` |
+| `zp_app_download` | 8 `from` | — |
+| `zp_app_first_start` | — | — |
 
 # Запросы к PostHog
 

@@ -32,7 +32,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Запрошення друзів.** Якщо ви створили обліковий запис за посиланням друга, ми зберігаємо, хто вас запросив, дату, загальний час гри й час останньої гри. Ми також рахуємо, скільки браузерів відкрило посилання. Друг бачить лише загальну кількість запрошених.
 
-**Статистика.** Ми збираємо події гри: запуск, час і відстань, швидкість роботи, помилки, використані функції, тип пристрою й системи, сайт, з якого ви прийшли. Вони пов'язані з випадковим номером браузера, який змінюється кожні 30 днів, а не з обліковим записом. Тексту чату, пошти й нікнейму там немає. Статистика вимкнена, якщо браузер надсилає сигнал Do Not Track або Global Privacy Control.
+**Статистика.** Ми збираємо події гри: запуск, час і відстань, швидкість роботи, помилки, використані функції, тип пристрою й системи, сайт, з якого ви прийшли, завантаження й перший запуск застосунку для Android. Вони пов'язані з випадковим номером браузера, який змінюється кожні 30 днів, а не з обліковим записом. Тексту чату, пошти й нікнейму там немає. Статистика вимкнена, якщо браузер надсилає сигнал Do Not Track або Global Privacy Control.
 
 Гра не запитує доступ до геолокації, контактів чи файлів. Файл потрапляє до нас, лише якщо ви самі його вибрали. «Місце» в цій політиці — це місце на ігровій мапі.
 
@@ -119,7 +119,7 @@ Effective: `[date]`
 
 **Inviting friends.** If you create an account through a friend's link, we store who invited you, the date, your total play time and when you last played. We also count how many browsers opened the link. Your friend sees only the total number of people invited.
 
-**Statistics.** We collect game events: starts, time and distance, performance, errors, features used, device and system type, and the site you came from. They are tied to a random browser number that changes every 30 days, not to your account. They contain no chat text, email or nickname. Statistics are off if your browser sends a Do Not Track or Global Privacy Control signal.
+**Statistics.** We collect game events: starts, time and distance, performance, errors, features used, device and system type, the site you came from, and the download and first start of the Android app. They are tied to a random browser number that changes every 30 days, not to your account. They contain no chat text, email or nickname. Statistics are off if your browser sends a Do Not Track or Global Privacy Control signal.
 
 The game does not ask for your real location, contacts or files. We receive a file only if you pick it. “Place” in this policy means a place on the game map.
 

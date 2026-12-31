@@ -59,6 +59,12 @@ GROUP BY visitor, device, os, build
 HAVING opens >= 10
 ORDER BY opens DESC
 LIMIT 50`},
+  android:{about:'Android app by day: APK taps, first starts (the closest thing to installs) and visits that played in it',sql:hours=>`SELECT intDiv(toUInt32(timestamp),86400)*86400 AS day, index1 AS event,
+  SUM(${rows}) AS events, count(DISTINCT ${open('distinct_id')}) AS visitors
+${from(hours,['zp_app_download','zp_app_first_start','zp_started'])} AND (index1 != 'zp_started' OR ${slot('zp_started','app')}='android')
+GROUP BY day, event
+ORDER BY day DESC, event
+LIMIT 300`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
@@ -96,6 +102,7 @@ async function main(args){
   const found=await query(sql)
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
-  console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:row))
+  console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:
+    'day' in row?{...row,day:new Date(row.day*1000).toISOString().slice(0,10)}:row))
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href)main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1})
