@@ -333,6 +333,28 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
+// Keep one ID for 30 days. Failures retain the run ID without exposing exception details.
+function browserIdentity(run:string){
+  const key='zp-analytics'
+  let failure='read_failed'
+  try{
+    const saved=localStorage.getItem(key)
+    const [id,expiry]=saved?.split(':')??[]
+    const valid=/^[a-f0-9-]{36}$/.test(id)&&Number.isFinite(Number(expiry))
+    const now=Date.now()
+    if(valid&&Number(expiry)>now)return {distinct_id:id,id_storage:'reused'}
+    failure='write_failed'
+    const value=run+':'+(now+30*86400000)
+    localStorage.setItem(key,value)
+    // Verify new writes only. A mismatch can also mean another tab wrote concurrently.
+    failure='verify_failed'
+    if(localStorage.getItem(key)===value){
+      return {distinct_id:run,id_storage:saved==null?'created':valid?'rotated':'replaced'}
+    }
+  }catch{/* Storage is optional even when reading the browser property throws. */}
+  return {distinct_id:run,id_storage:failure}
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
@@ -347,14 +369,7 @@ function connect(){
   const probe=mode==='probe'||automation==='yes'?'yes':'no'
   const referral=sessionAttribution(params,probe==='no')
   const run=crypto.randomUUID()
-  let distinct_id:string=run
-  // Rotate the anonymous browser ID after 30 days. Blocked storage falls back to one visit.
-  if(probe==='no')try{
-    const key='zp-analytics',saved=localStorage.getItem(key)
-    const [id,expiry]=saved?.split(':')??[]
-    if(/^[a-f0-9-]{36}$/.test(id)&&Number(expiry)>Date.now())distinct_id=id
-    else localStorage.setItem(key,run+':'+(Date.now()+30*86400000))
-  }catch{/* Private browsing. */}
+  const {distinct_id,id_storage}=probe==='no'?browserIdentity(run):{distinct_id:run,id_storage:undefined}
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
   // iPads report a Mac with a touch screen.
   const agent=navigator.userAgent??'',touch=navigator.maxTouchPoints??0
@@ -421,7 +436,7 @@ function connect(){
     else{visibleSince=performance.now();watch()}
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
-  send('zp_open')
+  send('zp_open',id_storage?{id_storage}:undefined)
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)

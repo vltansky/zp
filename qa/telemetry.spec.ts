@@ -511,3 +511,40 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     assert.ok(!serialized.includes('Pixel')&&!serialized.includes('SM-S918B')&&!serialized.includes('Redmi'))
   }
 })
+
+test('zp_open reports browser ID storage outcomes without exposing storage errors',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function open(localStorage:unknown,search=''){
+    const events:string[]=[]
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'+search),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{},localStorage,
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    assert.equal(events.length,1)
+    assert.doesNotMatch(events[0],/private-detail/)
+    const {event,properties:p}=JSON.parse(events[0])
+    assert.equal(event,'zp_open')
+    if(p.id_storage!=='reused')assert.equal(p.distinct_id,p.run)
+    return p
+  }
+  let value:string|null=null
+  const storage={getItem:()=>value,setItem:(_:string,v:string)=>{value=v}}
+  const first=open(storage)
+  assert.equal(first.id_storage,'created')
+  const next=open(storage)
+  assert.equal(next.id_storage,'reused')
+  assert.equal(next.distinct_id,first.run)
+  value=first.run+':1'
+  assert.equal(open(storage).id_storage,'rotated')
+  value='private-detail'
+  assert.equal(open(storage).id_storage,'replaced')
+  const fail=()=>{throw Error('private-detail')}
+  assert.equal(open({getItem:fail}).id_storage,'read_failed')
+  assert.equal(open({getItem:()=>null,setItem:fail}).id_storage,'write_failed')
+  assert.equal(open({getItem:()=>null,setItem:()=>{}}).id_storage,'verify_failed')
+  let reads=0
+  assert.equal(open({getItem:()=>{reads++;return null}},'?telemetry=probe').id_storage,undefined)
+  assert.equal(reads,0)
+})
