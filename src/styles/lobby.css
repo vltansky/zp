@@ -1,0 +1,95 @@
+/* Pictures edge to edge, text straight over them, one yellow button: the look of the pause menu. */
+#lobby{position:absolute;inset:0;z-index:2;overflow:hidden;color:#fff;font:500 16px/1.4 system-ui;background:center/cover no-repeat;text-shadow:0 1px 8px #0c0e1299}
+[data-lobby=wait] #lobby{z-index:0;pointer-events:none}
+#lobby button{cursor:pointer;touch-action:manipulation}
+#lobby header{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:max(20px,env(safe-area-inset-top)) var(--edge) 0;pointer-events:none}
+#lobby header>*{pointer-events:auto}
+#lobby h1{margin:0;font-size:clamp(19px,2vw,26px);font-weight:700}
+#lobby .languages{display:flex;padding:3px;border-radius:12px;background:#10131899}
+#lobby .languages button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;color:#fff;font:600 14px/1 system-ui;text-shadow:none}
+#lobby .languages [aria-pressed=true]{background:#fff;color:#14171d}
+#lobby .places{display:flex;height:100%;gap:3px;background:#10131a}
+#lobby section{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0 clamp(14px,1.8vw,26px) max(30px,env(safe-area-inset-bottom) + 14px);background:center/cover no-repeat;overflow:hidden;transition:flex-grow .45s cubic-bezier(.3,.7,.2,1)}
+#lobby section.open{flex-grow:3.4;padding-left:var(--edge)}
+#lobby section::before{content:"";position:absolute;inset:0;background:linear-gradient(#0c0e1240,#0c0e1200 24%,#0c0e1200 45%,#0c0e12d9);transition:opacity .3s}
+#lobby section:not(.open)::after{content:"";position:absolute;inset:0;background:#0c0e1240;transition:opacity .2s}
+#lobby section:not(.open):hover::after{opacity:0}
+#lobby section>*{position:relative;z-index:1}
+#lobby .name{padding:0;border:0;background:none;color:#fff;text-align:left;font:800 clamp(18px,1.9vw,27px)/1.05 system-ui;letter-spacing:-.02em;text-shadow:inherit;white-space:nowrap}
+#lobby .name::before{content:"";position:absolute;inset:-100vh -100vw}
+#lobby section.open .name{font-size:clamp(36px,5.2vw,72px);letter-spacing:-.035em}
+#lobby section p{margin:8px 0 0;white-space:nowrap;color:#ffffffd9}
+#lobby .actions{display:flex;gap:8px;height:0;opacity:0;overflow:hidden}
+#lobby .open .actions{height:52px;margin-top:20px;opacity:1;overflow:visible;transition:opacity .3s .15s}
+#lobby .go,#lobby .plain{min-height:52px;border:0;border-radius:12px;font:700 18px/1 system-ui;text-shadow:none;white-space:nowrap}
+#lobby .go{padding:0 clamp(34px,5vw,72px);background:var(--accent);color:#22170b}
+#lobby .plain{padding:0 20px;background:#10131899;color:#fff;font-size:16px}
+#lobby .go:hover{background:#ffd06e}
+#lobby .plain:hover{background:#101318d9}
+#lobby :focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+#lobby .yard{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(9px) brightness(.72)}
+#lobby .yard::after{content:"";position:absolute;inset:58% 0 0;background:linear-gradient(#23262c00,#23262ce6 34%,#1a1c21)}
+#lobby .car{position:absolute;left:36%;top:45%;width:min(88vw,150vh);max-width:none;transform:translate(-50%,-50%);pointer-events:none}
+#lobby .card{position:absolute;z-index:1;right:var(--edge);top:50%;transform:translateY(-60%);width:min(300px,30vw)}
+#lobby h2{margin:0 0 14px;font:800 clamp(24px,2.6vw,36px)/1.08 system-ui;letter-spacing:-.025em}
+#lobby .paints{display:grid;grid-template-columns:repeat(5,44px);gap:2px;margin-left:-6px}
+#lobby .paints button{width:44px;min-height:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+#lobby .paints button::before{content:"";width:30px;height:30px;border-radius:50%;background:var(--paint);box-shadow:inset 0 0 0 1px #ffffff59}
+#lobby .paints .stock::before{border-radius:8px}
+#lobby .paints [aria-pressed=true]::before{box-shadow:0 0 0 2px #14171d,0 0 0 5px var(--accent)}
+#lobby label{display:block;margin-top:16px;font-size:14px;color:#ffffffd9}
+#lobby input{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;border:1px solid #ffffff4d;border-radius:11px;background:#10131899;color:#fff;font:600 16px/1 system-ui;user-select:text}
+#lobby .strip{position:absolute;z-index:1;left:var(--edge);right:calc(var(--edge) + 250px);bottom:max(26px,env(safe-area-inset-bottom) + 12px);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#lobby .strip button{flex:1 0 104px;max-width:150px;height:92px;padding:0 4px 9px;border:0;border-bottom:3px solid #ffffff2e;border-radius:0;background:none;color:#ffffffd1;font:600 12.5px/1.15 system-ui;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+#lobby .strip img{width:124px;height:62px;scale:1.45;pointer-events:none}
+#lobby .strip [aria-pressed=true]{color:#fff;border-color:var(--accent)}
+[data-lobby=garage] #lobby>.go{position:absolute;z-index:1;right:var(--edge);bottom:max(30px,env(safe-area-inset-bottom) + 14px);width:220px;height:64px;padding:0}
+
+/* The loading meter waits its turn: a thin line in the garage, the whole of it after. */
+#loading[data-lobby] .loadTrack{z-index:3}
+#loading[data-lobby=place] .loadTrack{visibility:hidden}
+#loading[data-lobby=garage] .loadTrack{place-self:start;margin:max(20px,env(safe-area-inset-top)) var(--edge) 0;width:min(300px,60vw)}
+#loading[data-lobby=garage] .loadTrack::before{display:none}
+#loading[data-lobby=garage] .loadTrack span{top:12px;font-size:14px;line-height:20px}
+#loading[data-lobby=garage] .loadTrack small{margin-top:0;font-size:14px;gap:8px;line-height:20px}
+#loading[data-lobby=garage] .loadTrack{width:min(300px,78vw)}
+#loading[data-lobby] #desktopTip,#loading:is([data-lobby=place],[data-lobby=garage]) .poweredBy{display:none}
+/* A failed start must always reach the player. */
+#loading[data-lobby]:has(.loadTrack button) .loadTrack{visibility:visible;padding:12px 16px;border-radius:12px;background:#10131ae6}
+
+@media(orientation:portrait){
+#lobby .places{flex-direction:column}
+#lobby section,#lobby section.open{padding:0 var(--edge) 14px}
+#lobby section.open{flex-grow:3.6;padding-bottom:22px}
+#lobby section:last-child{padding-bottom:max(18px,env(safe-area-inset-bottom) + 8px)}
+#lobby section:not(.open) p{display:none}
+#lobby .open .actions{margin-top:14px}
+#lobby .car{left:46%;top:33%;width:190vw}
+#lobby .card{top:auto;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 190px);left:var(--edge);right:var(--edge);width:auto;transform:none}
+#lobby .paints{grid-template-columns:repeat(8,1fr);gap:0}
+#lobby .paints button{width:100%}
+#lobby label{margin-top:8px}
+#lobby .strip{right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 76px)}
+[data-lobby=garage] #lobby>.go{left:var(--edge);right:var(--edge);width:auto;bottom:max(18px,env(safe-area-inset-bottom) + 10px);height:58px}
+}
+@media(orientation:landscape) and (max-height:500px){
+#lobby header{padding-top:12px}
+#lobby section{padding-bottom:14px}
+#lobby .open .actions{margin-top:10px}
+#lobby section:not(.open) p{display:none}
+#lobby .name{font-size:16px}
+#lobby .card{top:12px;transform:none;width:250px}
+#lobby h2{font-size:20px;margin-bottom:4px}
+#lobby .paints{grid-template-columns:repeat(8,30px);margin-left:-3px}
+#lobby .paints button{width:30px;min-height:36px;height:36px}
+#lobby .paints button::before{width:23px;height:23px}
+#lobby label{margin-top:4px}
+#lobby input{height:40px;margin-top:3px}
+#lobby .car{left:32%;top:43%;width:120vh}
+#lobby .strip{bottom:8px;right:calc(var(--edge) + 180px)}
+#lobby .strip button{height:72px;flex-basis:84px;font-size:11px;padding-bottom:5px}
+#lobby .strip img{width:84px;height:42px}
+[data-lobby=garage] #lobby>.go{width:160px;height:52px;bottom:14px}
+}
+@media(prefers-reduced-motion:reduce){#lobby *,#lobby *::before,#lobby *::after{transition:none!important}}

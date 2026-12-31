@@ -15,7 +15,7 @@ import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
-import {startup,progress,failed,land} from './startup.ts'
+import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -137,6 +137,8 @@ async function start(){
   // must keep their own destinations, including returning from another city.
   const startTask=directStart&&!seasonSpot&&!drive&&!arrivalPlace&&!params.has('trial')&&!params.has('meet')&&
     !params.has('portal')&&params.get('account')!=='connected'?initialSpawn():undefined
+  // A place picked in the lobby wins over the kept start.
+  const lobby=startup.lobby
   const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
     ?askSpawn(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''):undefined
   const gentle=flying||!!drive||menu.open
@@ -295,10 +297,11 @@ async function start(){
   const heading=(p:Pick<Place,'p'|'target'>)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const startAt=await startTask
-  const personal=startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const picked=lobby&&await chosen(lobby.place)
+  const startAt=lobby?undefined:await startTask
+  const personal=picked?{place:picked,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
   const preferred=personal?.place
-  const atHome=preferred&&!startAt?.choice
+  const atHome=preferred&&!picked&&!startAt?.choice
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
@@ -819,9 +822,10 @@ async function start(){
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&lessonDue(firstVisit)
-  const shouldPromptArrival=directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
+  const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
+  let entered=!lobby
   function openArrivalSetup(){
     if(arrivalPrompted||!shouldPromptArrival)return
     arrivalPrompted=true
@@ -1274,6 +1278,18 @@ async function start(){
       })
       return
     }
+    if(frames===opens&&lobby&&!entered){
+      // The city is ready before the player. Take the picked car and draw it behind the picture.
+      void chosen(lobby.ready).then(pick=>{
+        entered=true
+        ui.takeCar(pick.car,pick.colour)
+        ui.setNick(pick.nick)
+        opens=frames+2
+        last=performance.now()
+        requestAnimationFrame(firstFrame)
+      }).catch(failStartup)
+      return
+    }
     if(frames===opens){
       if(window.zpArrival){
         progress(98)
@@ -1288,6 +1304,8 @@ async function start(){
           :warmup
         void ready.then(()=>{
           progress(100)
+          // The flight ends over the avenue. Other places open straight from their picture.
+          if(lobby&&!lobby.leave())window.zpArrival?.skip()
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)

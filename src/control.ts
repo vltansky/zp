@@ -25,6 +25,7 @@ import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDri
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
+import {setCoat} from './carPaint.ts'
 import {colourRow} from './colourRow.ts'
 import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
@@ -297,6 +298,7 @@ export class Controls{
   private gamepad!:(dt:number)=>PadFrame
   welcome!:()=>void
   openArrivalSetup!:(onDone?:()=>void)=>void
+  takeCar!:(index:number,coat:number)=>void
   arrivalOpen=()=>false
   arriving=()=>false
   // The first drive starts at once and teaches on the way.
@@ -1142,6 +1144,13 @@ export class Controls{
       try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
     }
 
+    // The car and colour picked in the start lobby.
+    this.takeCar=(index:number,coat:number)=>{
+      selectCar(player,model.selectedIndex=index)
+      setCoat(player,coat)
+      rememberCar()
+      colour.show()
+    }
     model.selectedIndex=carIndex(player)
     model.onchange=()=>{
       if(player.ride)model.selectedIndex=carIndex(player)

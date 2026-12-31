@@ -20,7 +20,6 @@ export default {
   'Щоб іти пішки, зупиніться й натисніть «Вийти».':'To walk, stop the car and tap “Exit”.',
   'Звідки':'From',
   'На чому':'How you travel',
-  'Поїхали':'Let’s go',
   'Далі — шаурма й пиво в «Думці»':'Then shawarma and beer at “Dumka”',
   // firstDrive.ts
   'Межа району':'Edge of the district',
