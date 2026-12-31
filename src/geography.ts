@@ -37,6 +37,8 @@ import {withMotorSich} from './places/scenery/motorSichPlan.ts'
 import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
+import {withShkilnaRow} from './places/scenery/shkilnaRowPlan.ts'
+import {withShkilna} from './places/scenery/shkilnaPlan.ts'
 import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withServiceLyceum} from './places/scenery/serviceLyceumPlan.ts'
@@ -315,6 +317,7 @@ export class World {
     city=withZaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
+    city=withShkilnaRow(withShkilna(city))
     city=withSobornyiWorks(city)
     city=withNorthernTram(city)
     city=withServiceLyceum(city)
