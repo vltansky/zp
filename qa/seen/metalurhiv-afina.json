@@ -1,0 +1,13 @@
+{
+ "batch": "metalurhiv-afina",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://life.zp.ua/torgovyj-centr-afina-zaporozhe",
+ "rights": "Life.zp.ua. Обмер уличной фотографии без перепубликации.",
+ "captured": "2011",
+ "items": [
+  {"way":312042813,"fact":"levels","value":null,"note":"Три яруса остекления выше витрин. Этажность со стороны двора и подвальный этаж с улицы не видны."},
+  {"way":312042813,"fact":"wall","value":null,"note":"На боковых полях песочные панели, материал под ними не виден."},
+  {"way":312042813,"fact":"entrances","value":null,"note":"По центру дверная группа под треугольной рамой, боковые стены на снимке не видны."}
+ ]
+}

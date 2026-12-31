@@ -1,40 +1,60 @@
 import type {Face} from './masonry.ts'
 import type {Frontage} from './storefronts.ts'
 import {opening,balcony,strip} from './fittings.ts'
+import {markDoor} from './doorways.ts'
+import {displayGlass} from './shopGlass.ts'
+import {interiors} from './retail.ts'
 import {flower} from './april.ts'
 
 type Lod=0|1|2
-const cream=0xeadfc6,tuff=0x9c7054,bronze=0x76513c,glass=0x849ca8
+const cream=0xeadfc6,tuff=0x9c7054,bronze=0x76513c
 
 function atrium(f:Face,y:number,top:number,lod:Lod){
   const w=f.length,x=w/2
+  // Three broad recessed bays, then a lower ribbon of six bays across
+  // the entire crown. The central glazed part spans half the facade.
+  const middle=w*.51,base=y+3.81,belt=top-2.92
   for(let row=0;row<3;row++){
-    const wide=row===2,n=wide?7:3,span=wide?w/7:5.8
-    const base=y+4.14+3.55*row
+    const wide=row===2,n=wide?6:3,span=(wide?w:middle)/n
+    const floor=(belt-base)/2,h=wide?top-belt:floor,z=wide?belt:base+floor*row
     for(let i=0;i<n;i++){
       const u=x+(i-(n-1)/2)*span
-      f.pane(u,base,span-.32,3.29,.11,6+i%3,glass)
-      for(const s of [-1,1])f.box(u+s*(span-.26)/2,base,.22,3.45,.39,.43,cream)
+      displayGlass(f,u,z+.13,span-.32,h-.31,interiors.indexOf('showroom'),[i,n,span*n],false,.11)
       if(lod!==2){
-        f.box(u,base+2.59,span,.075,.28,.21,cream)
-        for(let j=-1;j<=1;j++)f.box(u+j*span/4,base,.076,3.32,.28,.21,cream)
+        f.panel(u,z+h*.77,span,.084,.22,cream)
+        for(let j=-1;j<=1;j++)f.panel(u+j*span/4,z+.13,.071,h-.31,.23,cream)
       }
     }
-    f.box(x,base-.18,n*span,.25,.37,.39,cream)
+    for(let j=0;j<=n;j++)f.box(x+(j-n/2)*span,z,.39,h,.48,.51,cream)
+    f.box(x,z-.13,n*span+.36,.34,.53,.55,cream)
   }
-  f.box(x,top-.44,w,.46,.54,.59,cream)
-  f.box(x,top-.17,18.2,1.28,.43,.76,cream)
-  f.text('ТОРГОВЫЙ ЦЕНТР',x,top+.09,.53,.49,bronze)
-  f.box(x,y+3.73,w,.29,1.28,1.33,cream,true)
+  f.box(x,top-.14,w+.45,.4,.68,.7,cream)
+  const crown=w*.52
+  f.box(x,top-.09,crown,2.07,.71,.75,cream)
+  f.box(x,top+1.94,crown+.39,.25,.83,.9,cream)
+  f.text('ТОРГОВИЙ ЦЕНТР',x,top+.24,1.35,.74,0x493b32)
+  f.box(x,y+3.54,w,.32,1.28,1.33,cream,true)
+  // Double doors under the central pediment, distinct from the side tenants.
+  f.box(x,y+2.58,4.22,.16,.4,.21,cream)
+  f.box(x,y+.02,4.22,.12,.42,.36,bronze)
+  for(const dx of [-2.04,-1.02,0,1.02,2.04])f.box(x+dx,y,.094,2.6,.41,.19,cream)
+  f.panel(x,y+.15,2.03,2.41,.32,0x3b4a4e)
+  if(!lod)markDoor(f,'door',x,y)
+  // Raised lettering inside the shallow triangular frame.
   for(const s of [-1,1]){
-    f.box(x+s*4.3,y+4.02,.17,1.32,.95,.2,bronze)
-    strip(f,x+s*4.5,y+5.23,x,y+6.98,.92,.14,bronze)
+    f.box(x+s*4.71,y+3.86,.17,1.52,1.34,.2,bronze)
+    strip(f,x+s*4.87,y+5.32,x,y+7.23,1.35,.16,bronze)
+    if(!lod)strip(f,x+s*4.6,y+4.91,x,y+6.79,1.33,.07,cream)
+    f.box(x+s*4.87,y,.36,3.54,.82,.85,cream)
+    if(!lod)f.box(x+s*.19,y+.75,.055,.85,.53,.13,cream)
   }
-  f.box(x,y+5.18,9.21,.13,.96,.21,bronze)
-  f.text('АФИНА',x,y+4.16,.96,.97,0xe4bc77)
-  if(!lod)for(let k=0;k<5;k++){
-    const u=9.1+(k+.5)*(w/2-9.1)/5
-    for(const s of [-1,1])f.panel(x+s*u,y+4.12,.021,6.78,.024,tuff)
+  f.box(x,y+3.91,9.58,.14,1.38,.19,bronze)
+  f.text('АФІНА',x+.06,y+4.04,1.97,1.41,0x372f28)
+  f.text('АФІНА',x,y+4.12,1.97,1.43,0xf7daa2)
+  if(lod<2)for(const s of [-1,1]){
+    const side=(w-middle)/2
+    for(let k=1;k<6;k++)f.panel(x+s*(middle/2+side*k/6),base,.026,belt-base,.03,tuff)
+    for(let k=1;k<5;k++)f.panel(x+s*(middle+side)/2,base+(belt-base)*k/5,side,.022,.032,tuff)
   }
 }
 
@@ -71,7 +91,7 @@ export function metalurhivBays(f:Face,id:number,edge:number,y:number,rise:number
     const x=w*(i+.5)/n
     if(!shops.some(s=>Math.abs(x-s.center)<s.width/2+1.16)){
       if(mall){
-        f.pane(x,y+.39,w/n-.15,2.95,.12,5,glass)
+        displayGlass(f,x,y+.13,w/n-.12,3.25,interiors.indexOf('general'),[i%3,3,w/n*3],false,.14)
         f.box(x-w/(2*n),y+.21,.096,3.5,.23,.26,cream)
       }else opening(f,x,y+.83,1.69,1.96,i,!lod)
     }
