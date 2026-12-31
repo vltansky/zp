@@ -49,3 +49,40 @@ test('school 46 has one recessed street door and three classroom rows at every d
     assert.deepEqual(counts,[12,12,12])
   }
 })
+
+test('the two-storey service building retains both shop openings without modern tenants',async()=>{
+  const block=world.city.buildings.find(b=>b.id===82513218)!
+  assert.equal(block.levels,2)
+  assert.equal(block.material,'brick')
+  assert.equal(block.shop,'dry_cleaning')
+  const shops=surveyWorld.city.items.filter(i=>[13230285904,13230297701].includes(i.node!))
+  assert.equal(shops.length,2)
+  for(const shop of shops){
+    const front=world.city.items.find(i=>i.p[0]===shop.p[0]&&i.p[1]===shop.p[1])
+    assert.equal(front?.type,'frontage')
+    assert.equal(front?.name,undefined)
+  }
+  const {sample}=await importSource(`
+    import {Face} from './src/masonry.ts'
+    import {buildBuildings} from './src/buildings.ts'
+    export function sample(block,lod){
+      const panes=[],labels=[],text=Face.prototype.text,pane=Face.prototype.pane
+      try{
+        Face.prototype.text=function(s){labels.push(s)}
+        Face.prototype.pane=function(x,y,w,h,...args){
+          panes.push([this.length,w,h])
+          return pane.call(this,x,y,w,h,...args)
+        }
+        const group=buildBuildings([block],()=>0,lod)
+        group.traverse(o=>o.geometry?.dispose())
+        return {panes,labels}
+      }finally{Face.prototype.text=text;Face.prototype.pane=pane}
+    }`)
+  for(const lod of [0,1,2]){
+    const {panes,labels}=sample(block,lod)
+    assert.deepEqual(labels,[])
+    assert.equal(panes.filter(([l,w,h]:number[])=>l>34&&w>4&&h>2).length,5)
+    assert.equal(panes.filter(([l,w]:number[])=>l>18&&l<19&&w>2).length,2)
+    assert.equal(panes.filter(([l,w,h]:number[])=>l>34&&w<1&&h>2).length,4)
+  }
+})
