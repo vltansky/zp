@@ -1,7 +1,7 @@
 import type {Building,City,Point} from '../../types.ts'
 
 // Two places off the centre, read from the August 2016 panoramas: the full car
-// park of City Mall (#57) and the «Акваріум» pavilion on the coast road (#148).
+// park of Amstor on Peremohy (#57) and the «Акваріум» pavilion on the coast road (#148).
 const mallLot=162939767
 const aisles:[Point,Point][]=[
   [[1009.31,1416.5],[940.94,1501.74]],[[1014.86,1435.55],[954.07,1511.79]],

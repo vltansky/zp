@@ -34,6 +34,7 @@ import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
 import {withCentre} from './centre/plan.ts'
 import {withOakGlade} from './oakGlade/plan.ts'
 import {withCoast} from './places/scenery/coastPlan.ts'
+import {withCityMallParking} from './places/scenery/cityMallParking.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
 import {withVinter} from './places/scenery/vinterPlan.ts'
@@ -355,6 +356,7 @@ export class World {
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
     city=withVodolikarnia(city)
+    city=withCityMallParking(city)
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
     city=withBiriuk(city)
     city=withPavlokichkaska(city)

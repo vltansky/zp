@@ -7,7 +7,7 @@ import type {Point} from '../src/types.ts'
 
 const {world}=packedWorld
 
-test('the City Mall car park is busy and every mapped aisle stays open',()=>{
+test('the Amstor car park on Peremohy is busy and every mapped aisle stays open',()=>{
   const lot=world.city.areas.find(a=>a.parking?.id===162939767)!
   const parked=new Set([...world.cells.values()].flatMap(c=>c.parked).map(c=>c.x+','+c.z))
   const cars=lot.parking!.cars.filter(([x,z])=>parked.has(x+','+z))
