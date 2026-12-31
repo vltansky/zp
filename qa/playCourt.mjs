@@ -77,8 +77,11 @@ await withBrowser(async browser=>{
   const built=rows.filter(r=>!r.lod&&!plans[r.id])
   const kept=Object.entries(plans).filter(([id])=>!removed.has(id))
   assert.deepEqual(built.map(r=>r.id).sort(),[
-    'krut/3-swings','labour/clearing','labour/klitschko','labour/north-swings','labour/rocket','yard/sobornyi149',
+    'chumachenka/15g','krut/3-swings','labour/clearing','labour/klitschko','labour/north-swings','labour/rocket','osm/n4374769492','yard/sobornyi149',
   ])
+  // Both restored two-piece plots must survive the change of detail level.
+  for(const id of ['chumachenka/15g','osm/n4374769492'])
+    assert.deepEqual(rows.filter(r=>r.id===id).map(r=>[r.lod,r.units]).sort(),[[0,2],[1,2]],id)
   // The red frame in the back row has its own plot beside the clearing.
   assert.deepEqual(rows.filter(r=>r.id==='labour/north-swings').map(r=>[r.lod,r.units]).sort(),[[0,1],[1,1]])
   assert.equal(report.sites,kept.length+built.length)
