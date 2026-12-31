@@ -1,4 +1,4 @@
-import {distSegSq,type Edge} from '../../geography.ts'
+import {distSegSq,type World} from '../../geography.ts'
 import type {Point,Road} from '../../types.ts'
 
 // The through rail and the eastbound carriageway share a node in the
@@ -33,12 +33,12 @@ const range2=(x:number,z:number)=>(x-joint[0])**2+(z-joint[1])**2
 
 // Canopy peaks on the bank were producing trunks through the bridge.
 // Clear both decks and the rail bed on either side of the bend.
-export function onMetalurhivBed(edges:Edge[],x:number,z:number){
+export function onMetalurhivBed(w:World,x:number,z:number){
   if(Math.abs(z-joint[1])>=200||Math.abs(x-joint[0])>=140)return false
   const range=range2(x,z)
   if(range>=200*200)return false
   const width=range<35*35?13:5.3
-  return edges.some(e=>rail(e.r)&&distSegSq(x,z,e.a,e.b)<width*width)
+  return w.near(x,z).edges.some(e=>rail(e.r)&&distSegSq(x,z,e.a,e.b)<width*width)
 }
 
 const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t)

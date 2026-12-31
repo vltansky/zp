@@ -1,5 +1,6 @@
 // Where a kerbside trunk may stand, and how tall its crown was in 2016.
 // Shared by avenuePlan.ts and streetPlan.ts.
+import {onMetalurhivBed} from '../src/places/terrain/metalurhivCut.ts'
 import {distance,nearest,inArea,isDrive,type World} from '../src/geography.ts'
 import {inCrossing} from '../src/crossings.ts'
 import {onPoliakSpan} from '../src/poliakSpan.ts'
@@ -9,7 +10,7 @@ import type {Point} from '../src/types.ts'
 const hard=new Set(['parking','platform','pitch','playground','water','sand'])
 export const trunkGround=(world:World)=>(p:Point)=>{
   const [x,z]=p,c=world.near(x,z)
-  if(world.wall(x,z,.9)||world.wet(x,z)||onPoliakSpan(x,z))return false
+  if(onMetalurhivBed(world,x,z)||world.wall(x,z,.9)||world.wet(x,z)||onPoliakSpan(x,z))return false
   if(c.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+(isDrive(e.r)?.86:e.r.footway==='crossing'?1:-.4)))return false
   if(c.crossings.some(o=>inCrossing(o,x,z,1.8))||c.walks.some(d=>d.to&&distance(p,nearest(x,z,d.p,d.to))<1.5))return false
   if(c.covers.some(d=>distance(p,d.p[0])<(d.kind==='bus_stop'?4.5:d.kind==='signal'?2.5:1.6)))return false

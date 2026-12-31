@@ -1,3 +1,4 @@
+import {onMetalurhivBed} from './places/terrain/metalurhivCut.ts'
 import {poplarGrove} from './khortytsia/molodniaga.ts'
 import * as T from 'three'
 import {owners} from './damageParts.ts'
@@ -37,6 +38,7 @@ type Tree={
 
 export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:Tree){
   const {x,y,z,h,a,column,diameter,scenery,species,tint,spread}=tree
+  if(onMetalurhivBed(w,x,z))return
   let {width,clearance}=tree
   const shore=diameter&&!column&&!scenery&&species!==Species.fir&&species!==Species.poplar&&h>5&&w.near(x,z).areas.some(p=>p.woodedShore)
   // Lean from the root towards open water. The base remains the collision

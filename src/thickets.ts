@@ -1,3 +1,4 @@
+import {onMetalurhivBed} from './places/terrain/metalurhivCut.ts'
 import * as T from 'three'
 import type {Batch} from './street.ts'
 import {winter} from './season.ts'
@@ -27,7 +28,7 @@ export function* thickets(batch:Batch,w:World,c:Cell,lod:number,stems:Stem[],ave
       :yardBranch(u,v,h,c.areas,stems,avenue)
     if(!point)continue
     const [x,z]=point
-    if(!clear(x,z,h))continue
+    if(onMetalurhivBed(w,x,z)||!clear(x,z,h))continue
     // A tall crown can overhang an alley. Low foliage must leave the
     // entire walkway and the space in front of benches open.
     if(!natural&&h<=5&&(c.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+3)||

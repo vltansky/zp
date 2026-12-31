@@ -7,6 +7,7 @@ import {bankPaths,metalurhivCut,onMetalurhivBed} from '../src/places/terrain/met
 import {segCross} from '../src/railOverpasses.ts'
 import {roadClear,roadSlab} from '../src/roadOverpasses.ts'
 import type {Point} from '../src/types.ts'
+import {vergeCrowns} from '../src/vergeCrowns.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const w=packedWorld.world
@@ -94,7 +95,8 @@ test('both footpaths stay on the outer pavements and leave no tile stamp or trun
     const [first,last]=bankPaths(walk)!
     const a=first.at(-1)!,b=last[0]
     traverse(a,b,false);traverse(b,a,false)
-    for(const p of [first,last])for(const [x,z] of p)assert.ok(!onMetalurhivBed(w.near(x,z).edges,x,z))
+    for(const p of [first,last])for(const [x,z] of p)assert.ok(!onMetalurhivBed(w,x,z))
   }
-  for(const [x,z] of [[80.25,-1519.25],[83.25,-1513.75],[86.75,-1518.75]])assert.ok(onMetalurhivBed(w.near(x,z).edges,x,z))
+  for(const row of vergeCrowns.values())for(const [x,z] of row)assert.ok(!onMetalurhivBed(w,x,z))
+  for(const [x,z] of [[80.25,-1519.25],[83.25,-1513.75],[86.75,-1518.75]])assert.ok(onMetalurhivBed(w,x,z))
 })

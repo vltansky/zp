@@ -1,4 +1,3 @@
-import {onMetalurhivBed} from './places/terrain/metalurhivCut.ts'
 import {poplarPlan} from './poplarPlan.ts'
 import {trailVerges} from './khortytsia/verges.ts'
 import {onDkCourt} from './groundGrid.ts'
@@ -200,7 +199,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(!besideAvenue(c.edges,x,z))plant(x,z,h,species,clearance,diameter,column,scenery)
   }
   const plant=(x:number,z:number,h:number,species:number,clearance=0,diameter?:number,column=0,scenery=false)=>{
-    if(onMetalurhivBed(c.edges,x,z)||onDkCourt(x,z)||roadway(x,z,.65)||nearPool(w.city,x,z))return
+    if(onDkCourt(x,z)||roadway(x,z,.65)||nearPool(w.city,x,z))return
     // A separate seed keeps silhouettes and tints stable across page reloads.
     const style=random(Math.round(x*1319+z*3137))
     const y=w.height(x,z)-(h<3?h*.16:0),a=style()*3.14,brightness=.65+style()*.39
@@ -663,7 +662,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   // Park fixtures have now passed collision checks. Only retained
   // trunks can support the additional surveyed branches on this page.
   yield* thickets(batch,w,c,lod,stems,avenue,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
-    &&!onMetalurhivBed(c.edges,x,z)&&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
+    &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
     &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
   if(lod<2&&c.crossings.length)drawCrossingSigns(batch,c,w,blocks,pole,plane,(x,z)=>tended(x,z)||avoid(x,z,1))
   if(lod<2&&c.tramTies)drawTramTies(batch,c.tramTies,lod)
