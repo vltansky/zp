@@ -173,7 +173,11 @@ export async function selectSpecs(specs,changed,graph=imports){
       }
     }
     for(const [file,input] of Object.entries(inputs)){
-      for(const dep of input.imports)if(!dep.external)edge(dep.path,file)
+      for(const dep of input.imports)if(!dep.external){
+        // Node specs import qa/mount.mjs only for importSource(), never browser CSS mount().
+        if(file==='qa/mount.mjs'&&dep.path==='qa/readCss.mjs')continue
+        edge(dep.path,file)
+      }
       scanSpecFile(file)
     }
     if(needSpecScan)for(const file of specs)scanSpecFile(file)

@@ -48,6 +48,12 @@ test('runtime dependencies and delivery mode only affect their consumers',()=>{
   assert.equal(keys('b').cityConnection,original.cityConnection)
   assert.notEqual(keys('b').roads,original.roads)
   assert.notEqual(keys('a',true).roads,original.roads)
+  // Auto-detected mount-only scripts (beyond the old 5-item allowlist) are build-independent too.
+  const mountNames=['welcome','cafeTabs']
+  const mountScripts=new Map(mountNames.map(n=>[n,{}]))
+  const mountGraph=Object.fromEntries(mountNames.map(n=>['qa/'+n+'.mjs',{imports:[{path:'qa/mount.mjs'}]}]))
+  assert.equal(inputKeys('.','a',mountGraph,mountNames,mountScripts,()=>false,{}).keys.welcome,
+    inputKeys('.','b',mountGraph,mountNames,mountScripts,()=>false,{}).keys.welcome)
 })
 
 test('failure, known, fixed, timed, manual and changed inputs never count as reusable passes',()=>{
@@ -74,7 +80,7 @@ test('the CLI checkpoints a drained pool on exit 75 and resumes after dist is re
   put('.gitignore','dist/\nnode_modules/\n')
   for(const file of ['run','browserProgress','browserSelection','affectedSpecs','failure'])
     copyFileSync('qa/'+file+'.mjs',join(root,'qa',file+'.mjs'))
-  put('qa/schedule.mjs','export const browserLimit=2,acquire=async()=>()=>{}')
+  put('qa/schedule.mjs','export const browserLimit=2,domLimit=2,acquire=async()=>()=>{}')
   put('qa/harness.mjs',`
     import {readFileSync} from 'node:fs'
     export const chromeArgs=[],standalone='bundle',freshStandalone=async()=>standalone,staleBuild=async()=>false
@@ -124,6 +130,13 @@ test('the CLI checkpoints a drained pool on exit 75 and resumes after dist is re
   put('qa/fast.mjs','process.exit(1)')
   assert.equal(run('--resume').status,1)
   assert.equal(run('--failed').status,1)
+  // Shared pass cache reuses exact-fingerprint passes even without a local checkpoint,
+  // and --fresh bypasses it.
+  put('qa/fast.mjs',"import './helper.mjs';import {appendFileSync} from 'node:fs';appendFileSync('node_modules/calls','x')")
+  assert.equal(run('fast').status,0)
+  rmSync(file,{force:true})
+  assert.match(run('--resume','fast','--dry').stdout,/1 reusable, 0 to run/)
+  assert.doesNotMatch(run('--resume','fast','--fresh','--dry').stdout,/1 reusable/)
 })
 
 test('estimates account for parallel work, serial measurements and missing history',()=>{

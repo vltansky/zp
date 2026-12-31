@@ -1,13 +1,23 @@
-// Keep one atomic checkpoint per checkout outside dist. Several worktrees
-// can share node_modules, but never a running plan or its output paths.
+// Keep one atomic checkpoint per checkout outside dist, plus a shared
+// cross-worktree pass cache keyed by exact input fingerprint.
 import {dependencies} from './browserSelection.mjs'
+import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {globSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,globSync,mkdirSync,readFileSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {release} from 'node:os'
-import {dirname,join} from 'node:path'
+import {dirname,join,resolve} from 'node:path'
 
 const digest=value=>createHash('sha256').update(value).digest('hex')
 export const checkpointPath=root=>join(root,'node_modules/.cache/zp-browser',digest(root)+'.json')
+
+export function sharedPassDir(root){
+  try{
+    const common=execFileSync('git',['rev-parse','--git-common-dir'],{cwd:root,encoding:'utf8'}).trim()
+    return join(resolve(root,common),'zp-browser-passes')
+  }catch{
+    return join(root,'node_modules/.cache/zp-browser-passes')
+  }
+}
 
 export function readProgress(file){
   try{
@@ -18,8 +28,15 @@ export function readProgress(file){
   }
 }
 
-// Audited mount/bundle-only checks. Default to the full game for new scenarios.
-const isolated=new Set(['changeRequestPanel','chatDelivery','cityConnection','controlInterruptions','mobileMenu'])
+// Mount-only scripts bundle a slice of src/ directly and never open
+// dist/Zaporizhzhia.html, so rebuilding the game does not invalidate them.
+const openGameRef=/\b(?:openGame|loadGame|freshStandalone|standalone)\b|Zaporizhzhia\.html|dist\/index/
+export function isComponentScript(root,name,files){
+  if(!files?.has('qa/mount.mjs'))return false
+  const path=join(root,'qa',name+'.mjs')
+  if(!existsSync(path))return false
+  return !openGameRef.test(readFileSync(path,'utf8'))
+}
 
 // Hash each shared dependency once per invocation, including dirty files.
 export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
@@ -45,7 +62,7 @@ export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
     const entry='qa/'+name+'.mjs'
     if(!inputs?.[entry])continue
     const files=dependencies(entry,inputs)
-    const component=isolated.has(name)&&files.has('qa/mount.mjs')
+    const component=isComponentScript(root,name,files)
     if(component){
       files.add('src/game.css')
       for(const style of styles)files.add(style)
@@ -56,11 +73,50 @@ export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
   return {key,keys}
 }
 
-export function reusable(previous,keys,names,scripts){
-  if(!previous||!keys)return []
-  return previous.results.filter(r=>r.status==='pass'&&r.code===0&&names.includes(r.name)&&
-    keys[r.name]&&previous.keys?.[r.name]===keys[r.name]&&
-    !scripts.get(r.name).timing&&!scripts.get(r.name).manual).map(r=>({...r,reused:true}))
+export function recordBrowserPass(dir,name,key,seconds){
+  if(!dir||!key)return
+  try{
+    mkdirSync(dir,{recursive:true})
+    const file=join(dir,key+'.json')
+    const tmp=file+'.'+process.pid+'.tmp'
+    writeFileSync(tmp,JSON.stringify({version:1,name,key,seconds,at:new Date().toISOString()}))
+    renameSync(tmp,file)
+    const all=globSync(join(dir,'*.json'))
+    if(all.length>600){
+      const stale=all.map(f=>[f,statSync(f,{throwIfNoEntry:false})?.mtimeMs??0]).sort((a,b)=>b[1]-a[1]).slice(500)
+      for(const [f] of stale)rmSync(f,{force:true})
+    }
+  }catch{}
+}
+
+export function reusable(previous,keys,names,scripts,{sharedDir,allowShared=false}={}){
+  if(!keys)return []
+  const reused=new Map()
+  if(previous){
+    for(const r of previous.results){
+      if(r.status==='pass'&&r.code===0&&names.includes(r.name)&&
+        keys[r.name]&&previous.keys?.[r.name]===keys[r.name]&&
+        !scripts.get(r.name).timing&&!scripts.get(r.name).manual){
+        reused.set(r.name,{...r,reused:true})
+      }
+    }
+  }
+  if(allowShared&&sharedDir){
+    for(const name of names){
+      if(reused.has(name)||!keys[name])continue
+      const entry=scripts.get(name)
+      if(!entry||entry.timing||entry.manual)continue
+      const file=join(sharedDir,keys[name]+'.json')
+      if(!existsSync(file))continue
+      try{
+        const rec=JSON.parse(readFileSync(file,'utf8'))
+        if(rec.version===1&&rec.name===name&&rec.key===keys[name]){
+          reused.set(name,{name,code:0,seconds:rec.seconds??0,status:'pass',reused:true})
+        }
+      }catch{}
+    }
+  }
+  return [...reused.values()]
 }
 
 // Synchronous replacement serializes completions from parallel workers. A

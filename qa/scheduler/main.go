@@ -54,9 +54,10 @@ type daemonMsg struct {
 }
 
 var (
-	singleKinds = map[string]bool{"exclusive": true, "measured": true, "guard": true}
-	cpuKinds    = map[string]bool{"cpu": true, "build": true, "standalone": true, "exclusive": true, "measured": true}
-	chromeKinds = map[string]bool{"browser": true, "exclusive": true, "scenario": true, "measured": true, "guard": true}
+	singleKinds    = map[string]bool{"exclusive": true, "measured": true, "guard": true}
+	exclusiveKinds = map[string]bool{"exclusive": true, "measured": true}
+	cpuKinds       = map[string]bool{"cpu": true, "build": true, "standalone": true, "exclusive": true, "measured": true}
+	chromeKinds    = map[string]bool{"browser": true, "exclusive": true, "scenario": true, "measured": true, "guard": true}
 )
 
 func describe(j *job, now time.Time) string {
@@ -71,7 +72,7 @@ func describe(j *job, now time.Time) string {
 	return fmt.Sprintf("%s PID %d %s %s %s %ds", state, j.pid, j.kind, j.tree, j.label, secs)
 }
 
-func blockers(j *job, jobs []*job, browserLimit, cpuLimit, quickLimit int) []*job {
+func blockers(j *job, jobs []*job, browserLimit, domLimit, cpuLimit, quickLimit int) []*job {
 	var conflicts []*job
 	seen := make(map[int64]bool)
 	add := func(r *job) {
@@ -97,6 +98,31 @@ func blockers(j *job, jobs []*job, browserLimit, cpuLimit, quickLimit int) []*jo
 		}
 		if len(quicks) >= quickLimit {
 			for _, r := range quicks {
+				add(r)
+			}
+		}
+	}
+
+	if j.kind == "dom" {
+		var doms []*job
+		for _, r := range others {
+			if r.kind == "dom" {
+				doms = append(doms, r)
+			}
+			if exclusiveKinds[r.kind] {
+				add(r)
+			}
+		}
+		if len(doms) >= domLimit {
+			for _, r := range doms {
+				add(r)
+			}
+		}
+	}
+
+	if exclusiveKinds[j.kind] {
+		for _, r := range others {
+			if r.kind == "dom" {
 				add(r)
 			}
 		}
@@ -152,6 +178,7 @@ func blockers(j *job, jobs []*job, browserLimit, cpuLimit, quickLimit int) []*jo
 func main() {
 	sockPath := flag.String("sock", "", "unix socket path")
 	browserLimit := flag.Int("browser-limit", 1, "max concurrent browser jobs")
+	domLimit := flag.Int("dom-limit", 3, "max concurrent lightweight dom jobs")
 	cpuLimit := flag.Int("cpu-limit", 1, "max concurrent cpu jobs")
 	quickLimit := flag.Int("quick-limit", 2, "max concurrent quick jobs")
 	idleMs := flag.Int64("idle-ms", 30000, "exit after idle ms")
@@ -258,7 +285,7 @@ func main() {
 				kept = append(kept, j)
 				continue
 			}
-			bl := blockers(j, jobs, *browserLimit, *cpuLimit, *quickLimit)
+			bl := blockers(j, jobs, *browserLimit, *domLimit, *cpuLimit, *quickLimit)
 			if len(bl) == 0 {
 				j.running = true
 				j.since = now
