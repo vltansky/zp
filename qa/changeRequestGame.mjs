@@ -1,3 +1,4 @@
+import {useTestMicrophone} from './testMicrophone.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {withBrowser,openGame} from './harness.mjs'
@@ -14,12 +15,12 @@ await withBrowser(async browser=>{
       await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
     }),
     // A standard pad whose buttons the test holds and releases.
-    init:()=>{
+    init:[useTestMicrophone,()=>{
       const held=new Set()
       window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
       navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],
         buttons:Array.from({length:17},(_,i)=>({pressed:held.has(i),touched:held.has(i),value:held.has(i)?1:0}))}]
-    }})
+    }]})
   await page.locator('#loading').waitFor({state:'detached',timeout:150000})
   // ?qa starts in play without the title menu.
   // Software WebGL may draw well under one frame a second: waits count frames, not milliseconds.

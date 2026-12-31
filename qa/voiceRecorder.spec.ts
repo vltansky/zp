@@ -220,6 +220,28 @@ test('clips become base64 data URLs byte for byte',async()=>{
   assert.equal(clock(65.9),'1:05')
 })
 
+test('reopening immediately after Escape starts a new take before the old onstop arrives',async()=>{
+  for(const flushing of [false,true]){
+    const h=harness()
+    await h.rec.start()
+    const old=h.last()
+    old.chunk(17)
+    const pending=flushing?h.rec.stop():undefined
+    const closing=h.rec.cancel()
+    const restart=h.rec.start()
+    await Promise.all([closing,restart])
+    assert.equal(await pending,undefined)
+    assert.equal(h.streams[0].tracks[0].stopped,true)
+    assert.equal(h.rec.state,'recording')
+    assert.notEqual(h.last(),old)
+    old.chunk(40)
+    old.onstop?.()
+    assert.equal(h.streams[1].tracks[0].stopped,false)
+    assert.equal((await h.rec.stop())?.sizeBytes,3)
+    assert.deepEqual(h.log.error,[])
+  }
+})
+
 test('cancel drops a running recording without a message and frees the microphone; seconds follow the take',async()=>{
   const h=harness()
   assert.equal(h.rec.seconds,0)

@@ -121,7 +121,7 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
   const every=env.every??((f,ms)=>setInterval(f,ms)),cancel=env.cancel??(t=>clearInterval(t as number))
   let state:RecState='idle',stream:MediaStream|undefined,rec:Recorder|undefined,timer:unknown,began=0,bytes=0
   let chunks:Blob[]=[],clip:Clip|undefined,url:string|undefined,stopping:Promise<Clip|undefined>|undefined,finishStop:((c:Clip|undefined)=>void)|undefined
-  let session=0,quiet=false,meter:Meter|undefined,loudest=0,warned=false
+  let session=0,meter:Meter|undefined,loudest=0,warned=false
   const set=(next:RecState)=>{if(state!==next){state=next;on.state(next)}}
   const elapsed=()=>(now()-began)/1000
   // A live microphone always carries some noise; only exact zeros mean the meter never got audio,
@@ -162,7 +162,6 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     const type=(r.mimeType||mime||chunks[0]?.type||'audio/webm').split(';')[0]
     const blob=new Blob(chunks,{type})
     chunks=[]
-    if(quiet){set('idle');settle(undefined);return}
     if(!blob.size){set('idle');on.error(tr('Запис порожній. Спробуйте ще раз'));settle(undefined);return}
     if(blob.size>maxAudioBytes){set('idle');on.error(tr('Запис завеликий. Скоротіть до ')+clock(maxAudioSec*maxAudioBytes/blob.size*.9));settle(undefined);return}
     clip={blob,mime:type,durationSec,sizeBytes:blob.size,...(silent?{silent}:{})}
@@ -187,7 +186,6 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     discard()
     if(!env.Recorder||!env.getUserMedia){on.error(unsupportedMessage);return}
     const mine=++session
-    quiet=false
     set('starting')
     let media:MediaStream
     try{media=await env.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})}
@@ -258,9 +256,17 @@ export function voiceRecorder(env:RecorderEnv,on:Events){
     },
     // Escape: drop the recording without a word and free the microphone.
     async cancel(){
-      quiet=true
-      await stop()
+      // Reopening can beat onstop. Detach first so the cancelled recorder's
+      // last chunk and stop event cannot affect the next take.
+      session++
+      const old=rec
+      rec=undefined
+      if(old&&old.state!=='inactive')try{old.stop()}catch{/* Release tracks below even if stop failed. */}
+      release()
+      chunks=[]
+      settle(undefined)
       discard()
+      set('idle')
     }
   }
 }

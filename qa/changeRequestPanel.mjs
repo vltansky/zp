@@ -1,3 +1,4 @@
+import {useTestMicrophone} from './testMicrophone.mjs'
 import assert from 'node:assert/strict'
 import {launch} from './harness.mjs'
 import {mount as mountSource} from './mount.mjs'
@@ -34,21 +35,6 @@ const source=`
 // Chrome's fake microphone grants getUserMedia without a prompt and feeds a tone to MediaRecorder.
 const browser=await launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
 const shots=process.argv[2]
-// On macOS the default fake input can stall while Chrome resolves the
-// system default. Ask Chrome for a specific synthetic device instead.
-// Keep the panel's constraints and native capture, encoding and playback.
-function useTestMicrophone(){
-  const media=navigator.mediaDevices
-  const capture=media.getUserMedia.bind(media)
-  media.getUserMedia=async constraints=>{
-    if(!constraints?.audio)throw Error('Expected the panel to request audio')
-    window.micRequests=(window.micRequests??0)+1
-    const devices=await media.enumerateDevices()
-    const input=devices.find(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&/fake/i.test(d.label))
-    if(!input)throw Error('Chrome did not expose a non-default fake microphone')
-    return capture({...constraints,audio:{...constraints.audio,deviceId:{exact:input.deviceId}}})
-  }
-}
 async function mount(viewport,init=useTestMicrophone){
   const posts=[]
   const {page,errors,reload}=await mountSource(browser,source,{viewport,
