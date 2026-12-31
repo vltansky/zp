@@ -92,6 +92,7 @@
 - [ТЦ «Афіна» на Металургів](metalurhiv-afina.md)
 - [АТБ на Металургів, 2-Г](metalurhiv-atb.md)
 - [Стоматология, аптека и банк на Металургів и Верхній](metalurhiv-medicine.md)
+- [Палац культури металургів](metalurhiv-palace.md)
 - [Железнодорожная выемка на проспекті Металургів](metalurhiv-cut.md)
 - [Стела и перекрёсток Металургів с Соборним](metalurhiv-square.md)
 - [Дом с башней, Металлургов, 1](metalurhiv-tower.md)
