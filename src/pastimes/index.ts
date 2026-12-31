@@ -228,7 +228,15 @@ export class Pastimes{
     if(hit.what!=='water')knock(hit.what==='car'?'metal':'snow',audio,far,hit.speed/18)
     if(victim)bump(victim,-hit.nx,-hit.nz)
     if(me)this.smear(now)
-    if(b.mine&&hit.what==='body')this.ui.toast(tr('Влучно!'),1200)
+    if(b.mine&&hit.what==='body'){
+      // Only local pedestrians reply. A guest speaks for themselves.
+      if(!person)this.ui.toast(tr('Влучно!'),1200)
+      else{
+        const height=(hit.y-person.y)/person.scale
+        this.ui.toast(height<.5?tr('«А черевики ж тільки висохли!»'):
+          height<1.3?tr('«Один-нуль на твою користь!»'):tr('«Бр-р-р! Просто за комір!»'),2200)
+      }
+    }
   }
   /** Snow in the face: a white rim that melts within three seconds. */
   private smear(now:number){
