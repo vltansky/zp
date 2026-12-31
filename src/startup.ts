@@ -15,6 +15,7 @@ export const startup:{
   map?:Promise<Uint8Array<ArrayBuffer>>
   prepared?:ReturnType<typeof import('./startupWorld.ts').prepareWorld>
   began:number
+  lobby?:import('./lobby.ts').Lobby
 }={began:0}
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
@@ -130,6 +131,14 @@ function watchWait(){
     },20000)
   }
   if(previous<100||stage==='street')stalledTimer=window.setTimeout(showStalledLoading,60000)
+}
+
+// The game waits for the player's choice in the lobby. Nothing is slow then.
+export async function chosen<T>(choice:Promise<T>){
+  clearWait()
+  const result=await choice
+  watchWait()
+  return result
 }
 
 // A small chunk is activity even when it does not move the whole percentage.

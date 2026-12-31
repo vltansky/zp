@@ -22,7 +22,6 @@ export default {
   'Запоріжжя I':'Zaporizhzhia I',
   'Привокзальна площа':'Pryvokzalna Square',
   'Запоріжжя I — головний залізничний вокзал міста. Контур будівлі взято з мапи.':'Zaporizhzhia I is the city’s main railway station. The outline of the building comes from the map.',
-  'Хортиця':'Khortytsia',
   'Історичний комплекс на Хортиці. Контури будівель взято з мапи, форма дахів приблизна.':'A historical complex on Khortytsia island. Building outlines come from the map, the roof shapes are approximate.',
   'Запорізький цирк':'Zaporizhzhia Circus',
   'вул. Рекордна, 41':'41 Rekordna Street',
