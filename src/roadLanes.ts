@@ -4,7 +4,11 @@ import type {City,Road} from './types.ts'
 // read against the 2.4 m camera height: docs/places/road-lanes.md.
 const main=/^(trunk|primary|secondary|tertiary)$/
 const hrebelna=new Set([29012440,198421045,521359560,521359562,521359564,534994017,833443649,1276443044,1276443045])
+// Continuous undivided carriageway at Bazarna between the two medians.
+// Keep the mapped cross-section of 542262042 through both approaches.
+const bazarna=[29498195,504984636,1082859189,542262041]
 const measured=new Map<number,Partial<Road>>([
+  ...bazarna.map(id=>[id,{w:13.4,lanes:4}] as const),
   // The uphill carriageway carries two lanes as far as вулиця Перемоги.
   [36771912,{w:6.7,lanes:2}],
   // Four lanes with a double line, the same section as Аванкамерний міст.

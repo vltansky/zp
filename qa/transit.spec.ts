@@ -73,7 +73,9 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[499,118,889])
+  assert.deepEqual([stopIds.size,berths.length,count],[499,119,891])
+  // The wider carriageway puts the southbound Bazarna platform within reach.
+  assert.deepEqual(berths.find(b=>b.id===1738581410)!.lines.map(l=>l.id).sort(),[12081581,12435161])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
   assert.ok(ends.has('8254788170/17')&&!ends.has('1738581416/17'),'direction matters on the same service')
   assert.deepEqual(new Set([...ends].filter(k=>/\/(46|93)$/.test(k))),new Set(['8254788187/46','1747386735/93','1026369792/46','1026369792/93']))
@@ -105,9 +107,9 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   assert.deepEqual([...conflicts],[])
 })
 
-test('Sobornyi rides through both narrow sections and from both Stalevariv platforms',()=>{
+test('Sobornyi rides via both legs of Bazarna and from both Stalevariv platforms',()=>{
   for(const [id,next,ref] of [
-    [1738581401,3048897386,'17'],[3048897386,3048897356,'17'],
+    [1738581401,1738581410,'17'],[1738581410,3048897386,'17'],[3048897386,3048897356,'17'],
     [442086694,1054380481,'46'],[622289924,1012848663,'93']
   ] as const){
     const stop=berths.find(b=>b.id===id)!
