@@ -160,8 +160,15 @@ def period_landmarks(marks, addresses):
     # The extract uses №46 both for its POI and for the campus of №36.
     # Keep the current names searchable at the right 2016 sites, including
     # when the interior rows come from a kept index (docs/places/zavodskyi-schools.md).
+    cultural_names = {
+        "w163560005": ["ПК Металургів", "ДК Металургів", "Палац культури Металургів"],
+        "w355061475": ["ДК Шевченка", "ПК Шевченка", "Палац культури імені Шевченка"],
+        "n7052019453": ["Музей техніки Мотор Січ", "Музей техніки Богуслаєва"],
+    }
     for mark in marks:
-        if mark[5] == "n2050298876":
+        if mark[5] in cultural_names:
+            mark[4] = list(dict.fromkeys([*mark[4], *cultural_names[mark[5]]]))
+        elif mark[5] == "n2050298876":
             # The pool was closed before conversion, see docs/places/orbita.md.
             mark[0] = "Колишній палац спорту «Орбіта»"
             mark[4] = ["Басейн Орбіта", "Палац спорту Орбіта"]

@@ -37,6 +37,7 @@ import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
 import {withGlassOffice} from './places/scenery/glassPlan.ts'
 import {withFerroalloys} from './places/scenery/ferroPlan.ts'
+import {withTechnologyMuseum} from './places/scenery/technologyMuseumPlan.ts'
 import {withVodolikarnia} from './places/scenery/vodolikarniaPlan.ts'
 import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
 import {withSerikova} from './places/scenery/serikovaPlan.ts'
@@ -372,6 +373,7 @@ export class World {
     city=withRefractoryWorks(city)
     city=withGlassOffice(city)
     city=withFerroalloys(city)
+    city=withTechnologyMuseum(city)
     city=withVodolikarnia(city)
     city=withChumachenka(city)
     city=withCityMallParking(city)
