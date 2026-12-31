@@ -1,4 +1,4 @@
-import {museumId,eaves,ridge} from './scenery/technologyMuseumPlan.ts'
+import {museumId,eaves,ridge} from './scenery/culturalRoofs.ts'
 import {rake} from '../classicalParts.ts'
 import {Face} from '../masonry.ts'
 import type {Place} from './place.ts'

@@ -1,3 +1,4 @@
+import {roofDeck,roofTop} from '../src/roofTops.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
@@ -55,6 +56,12 @@ test('the café and culture halls draw their own fronts on the mapped outlines',
     const ring=turn<0?building.p:building.p.slice().reverse(),b=batches()
     const drawn=buildingHooks.get(id).shell({b,building,ring,y:0,bottom:-1,top:10,roof:0,tint:0,lod,group:{},elevation:()=>0,cap:()=>{}})
     assert.equal(drawn,true,String(id))
+    if(id===163560005){
+      const hall=world.city.buildings.find(b=>b.id===id)!
+      const roof=roofTop({height:()=>0},hall)
+      assert.equal(roofDeck(hall,roof),undefined)
+      assert.ok(Math.max(...b.plain.positions.filter((_:number,i:number)=>i%3===1))<=roof.top)
+    }
     assert.equal(b.sign.positions.length/3>0,letters>0)
     for(const buf of [b.plain,b.stucco,b.glass])assert.ok(buf.positions.every(Number.isFinite))
   }
