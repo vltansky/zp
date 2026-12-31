@@ -1,7 +1,8 @@
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
-import {badge,cleanEmail,listAdmins,publicKey,setAdmin} from './adminRole.mjs'
+import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
+import {isRole} from '../src/roleBadge.ts'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -58,8 +59,8 @@ function profile(value) {
 }
 
 // `confirmedEmail` returns the member's sign-in address only when Wix has verified it.
-// `owners` may edit the admin list and hold the role themselves.
-export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', owners = [], store, media}) {
+// `owners` may edit the roles and are admins themselves. `roles` is the list to start from.
+export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', owners = [], roles = [], store, media}) {
   const ownerEmails = new Set(owners.map(cleanEmail).filter(Boolean))
 
   async function isOwner(member) {
@@ -73,10 +74,11 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const email = cleanEmail(await confirmedEmail(member))
       if (!email) return {}
       const owner = ownerEmails.has(email)
-      if (!owner && !(await listAdmins(store)).includes(email)) return {}
-      return {admin: true, badge: await badge(store), ...(owner && {owner: true})}
+      const role = owner ? 'admin' : (await listRoles(store, roles)).find(row => row.email === email)?.role
+      if (!role) return {}
+      return {role, badge: await badge(store, role), ...(owner && {owner: true})}
     } catch (error) {
-      console.error('Admin role check failed', error?.name)
+      console.error('Role check failed', error?.name)
       return {}
     }
   }
@@ -168,14 +170,15 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         })
         return json({})
       }
-      if (route === '/admins' && ['GET', 'POST'].includes(method)) {
-        if (!await isOwner(owner)) return fail(403, 'Only the owner can manage admins')
-        if (method === 'GET') return json({emails: await listAdmins(store)})
+      if (route === '/roles' && ['GET', 'POST'].includes(method)) {
+        if (!await isOwner(owner)) return fail(403, 'Only the owner can manage roles')
+        if (method === 'GET') return json({roles: await listRoles(store, roles)})
         const change = await readJson(request)
         const email = cleanEmail(change.email)
-        if (!email || typeof change.admin !== 'boolean') return fail(400, 'Invalid email')
-        const emails = await setAdmin(store, email, change.admin)
-        return emails ? json({emails}) : fail(409, 'The admin list is full')
+        const role = change.role ?? null
+        if (!email || role !== null && !isRole(role)) return fail(400, 'Invalid email or role')
+        const list = await setRole(store, email, role, roles)
+        return list ? json({roles: list}) : fail(409, 'The role list is full')
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

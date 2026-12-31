@@ -1,4 +1,4 @@
-import {badgeClaim} from '../src/adminBadge.ts'
+import {badgeClaim} from '../src/roleBadge.ts'
 
 const hold=3600000,retry=60000
 const curve={name:'ECDSA',namedCurve:'P-256'}
@@ -6,6 +6,7 @@ const bytes=text=>Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','
 
 // The site publishes the open half of its key at `url`. A failed load is
 // remembered for a minute, so bad passes cannot make the relay flood the site.
+// The check answers with the proven role, or undefined.
 export function badgeCheck(url){
   let key,until=0
   async function load(){
@@ -19,10 +20,10 @@ export function badgeCheck(url){
     }
   }
   return async(badge,now=Date.now())=>{
-    const [time,sign]=badge.split('.')
-    if(Number(time)<=now)return false
+    const [role,time,sign]=badge.split('.')
+    if(Number(time)<=now)return
     if(!key||until<=now){until=now+hold;key=load()}
     const open=await key
-    return !!open&&crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},open,bytes(sign),new TextEncoder().encode(badgeClaim(Number(time))))
+    return open&&await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},open,bytes(sign),new TextEncoder().encode(badgeClaim(role,Number(time))))?role:undefined
   }
 }

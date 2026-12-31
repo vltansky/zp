@@ -1,4 +1,5 @@
-import {markAdmin} from './cityHud.ts'
+import type {Role} from './roleBadge.ts'
+import {markRole} from './cityHud.ts'
 import {staleCar} from './driveGhost.ts'
 import {festSeat} from './newYear/gifts.ts'
 import {sparkler,festiveHat} from './newYear/sparkler.ts'
@@ -136,7 +137,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       ;(actor.drive??=peerDrive(wall)).receive(p,actor.motion,now,lag,{x,y,z,yaw:actor.yaw})
     }else actor.drive=undefined
   }
-  let display=(name:string)=>name,crowned:ReadonlySet<string>=new Set()
+  let display=(name:string)=>name,held:ReadonlyMap<string,Role>=new Map()
   const point=new T.Vector3()
   // Names of passengers stack in rows above the driver's.
   function label(name:string,pos:T.Vector3,height:number,line?:string,row=0,reach=35){
@@ -152,7 +153,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     }
     const text=display(name)
     if(tag.lastChild!.textContent!==text)tag.lastChild!.textContent=text
-    if(crowned.has(name)!==tag.hasAttribute('data-role'))markAdmin(tag,crowned.has(name))
+    markRole(tag,held.get(name))
     const bubble=tag.firstElementChild as HTMLElement
     if(bubble.textContent!==(line??''))bubble.textContent=line??''
     point.copy(pos)
@@ -186,9 +187,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
   // Returns how many other players are drawn within sight.
-  function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,admins?:ReadonlySet<string>){
+  function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,roles?:ReadonlyMap<string,Role>){
     if(showName)display=showName
-    if(admins)crowned=admins
+    if(roles)held=roles
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
     if(self&&shown&&lines.has(self))label(self,me,height,lines.get(self))

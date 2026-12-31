@@ -93,8 +93,8 @@ export class City {
   }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
-    return Array.from(this.peers.values(),({name,pose,sample,admin})=>({
-      name,...admin&&{admin:true},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+    return Array.from(this.peers.values(),({name,pose,sample,role})=>({
+      name,...role&&{role},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
     }))
   }
   fetch(request){
@@ -330,13 +330,14 @@ export class City {
       this.broadcast({...event,name:p.name})
     }
   }
-  // Everyone learns who is an admin only after the site's signature checks out.
+  // Everyone learns who holds a role only after the site's signature checks out.
   async crown(p,badge){
-    if(!this.proven||p.admin||p.badges>=3)return
+    if(!this.proven||p.role||p.badges>=3)return
     p.badges=(p.badges??0)+1
-    if(!await this.proven(badge)||p.admin||![...this.peers.values()].includes(p))return
-    p.admin=true
-    this.broadcast({type:'admin',name:p.name})
+    const role=await this.proven(badge)
+    if(!role||p.role||![...this.peers.values()].includes(p))return
+    p.role=role
+    this.broadcast({type:'role',name:p.name,role})
   }
   traffic(socket,p,event,allow){
     // Only the host's followers use these. Drop excess rather than the socket.

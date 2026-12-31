@@ -12,7 +12,7 @@ invocation_logs = false
 [vars]
 ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"
-# Public half of the key that signs admin badges. Remove it to turn badges off.
+# Public half of the key that signs admin and VIP badges. Remove it to turn badges off.
 BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
 [[durable_objects.bindings]]
 name = "CITY"

@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import type {Role} from './roleBadge.ts'
 import {blockedChat} from './chatFilter.ts'
 
 // A nickname replaces the guest number, unless someone else has the same one.
@@ -10,9 +11,12 @@ export function shownName(id:string,nick='',shared=false){
 }
 
 // The badge is drawn beside the name, never inside it, so a nickname cannot copy it.
-export function markAdmin(name:HTMLElement,admin:boolean){
-  if(admin)name.dataset.role=tr('Адмін')
+export function markRole(name:HTMLElement,role?:Role){
+  if(name.dataset.role===role)return
+  if(role)name.dataset.role=role
   else delete name.dataset.role
+  if(role)name.dataset.badge=role==='vip'?'VIP':tr('Адмін')
+  else delete name.dataset.badge
 }
 
 // Ukrainian count of people: 1 гравець, 2 гравці, 5 гравців, 21 гравець.

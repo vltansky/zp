@@ -1,8 +1,8 @@
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
 import {listPhotos} from './photoStore.ts'
-import {markAdmin} from './cityHud.ts'
-import {own} from './adminBadge.ts'
+import {markRole} from './cityHud.ts'
+import {own,type Role} from './roleBadge.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {avatarKey} from './accountAvatar.ts'
@@ -15,7 +15,7 @@ import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfi
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;admin?:true;owner?:true;badge?:string}
+type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;badge?:string}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
@@ -223,15 +223,16 @@ function setup(){
         <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
         <button type="button" data-logout>${tr('Вийти з облікового запису')}</button>
       </div>
-      <section data-admins hidden>
-        <h3>${tr('Адміни гри')}</h3>
+      <section data-roles hidden>
+        <h3>${tr('Адміни та VIP')}</h3>
         <p>${tr('Позначка з’явиться, коли людина увійде в гру з цією поштою. Адреси бачите лише ви.')}</p>
-        <form data-admin-form>
-          <label for="adminEmail">${tr('Електронна пошта')}</label>
-          <input id="adminEmail" type="email" autocomplete="off" maxlength="254" required>
+        <form data-role-form>
+          <label for="roleEmail">${tr('Електронна пошта')}</label>
+          <input id="roleEmail" type="email" autocomplete="off" maxlength="254" required>
+          <select aria-label="${tr('Роль')}"><option value="vip">VIP</option><option value="admin">${tr('Адмін')}</option></select>
           <button type="submit">${tr('Додати')}</button>
         </form>
-        <ul data-admin-list></ul>
+        <ul data-role-list></ul>
       </section>
       <fieldset data-local hidden><legend>${tr('Фото на цьому пристрої')}</legend><div data-choices></div>
         <button type="button" data-copy disabled>${tr('Копіювати вибрані фото')}</button>
@@ -248,40 +249,42 @@ function setup(){
   return panel
 }
 
-function adminList(panel:HTMLElement,currentView:()=>boolean,failure:(error:unknown,message:string)=>void){
-  const section=panel.querySelector<HTMLElement>('[data-admins]')!
-  const form=section.querySelector('form')!,input=form.querySelector('input')!,add=form.querySelector('button')!
-  const list=section.querySelector('ul')!
+function roleList(panel:HTMLElement,currentView:()=>boolean,failure:(error:unknown,message:string)=>void){
+  type Row={email:string;role:Role}
+  const section=panel.querySelector<HTMLElement>('[data-roles]')!
+  const form=section.querySelector('form')!,input=form.querySelector('input')!,choice=form.querySelector('select')!
+  const add=form.querySelector('button')!,list=section.querySelector('ul')!
   section.hidden=false
   add.disabled=false
   list.replaceChildren()
-  const draw=({emails}:{emails:string[]})=>{
+  const draw=({roles}:{roles:Row[]})=>{
     if(!currentView())return
-    list.replaceChildren(...emails.map(email=>{
+    list.replaceChildren(...roles.map(({email,role})=>{
       const row=document.createElement('li'),text=document.createElement('span'),remove=document.createElement('button')
       text.textContent=email
+      markRole(text,role)
       remove.type='button'
       remove.textContent=tr('Прибрати')
       remove.setAttribute('aria-label',tr('Прибрати')+' '+email)
-      remove.onclick=()=>void change(email,false,remove)
+      remove.onclick=()=>void change(email,null,remove)
       row.append(text,remove)
       return row
     }))
   }
-  async function change(email:string,admin:boolean,button:HTMLButtonElement){
+  async function change(email:string,role:string|null,button:HTMLButtonElement){
     button.disabled=true
     try{
-      draw(await post<{emails:string[]}>('/admins',{email,admin}))
+      draw(await post<{roles:Row[]}>('/roles',{email,role}))
       return true
-    }catch(error){if(currentView())failure(error,'Не вдалося змінити список адмінів.')}
+    }catch(error){if(currentView())failure(error,'Не вдалося змінити список ролей.')}
     finally{button.disabled=false}
     return false
   }
   form.onsubmit=async event=>{
     event.preventDefault()
-    if(!add.disabled&&await change(input.value,true,add))form.reset()
+    if(!add.disabled&&await change(input.value,choice.value,add))input.value=''
   }
-  request<{emails:string[]}>('/admins').then(draw,error=>{if(currentView())failure(error,'Не вдалося завантажити список адмінів.')})
+  request<{roles:Row[]}>('/roles').then(draw,error=>{if(currentView())failure(error,'Не вдалося завантажити список ролей.')})
 }
 
 export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string,returningFromWix=false){
@@ -313,7 +316,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   }
 
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
-  get('[data-admins]').hidden=true
+  get('[data-roles]').hidden=true
   importProgress.hidden=true
   login.disabled=false
   rows.replaceChildren();downloads.replaceChildren()
@@ -390,8 +393,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     const displayed=read()
     showCard(panel,displayed.nickname,session.member,currentView,status)
     get('[data-car]').textContent=displayed.car
-    markAdmin(get('[data-nickname]'),!!session.admin)
-    if(session.owner)adminList(panel,currentView,failure)
+    markRole(get('[data-nickname]'),session.role)
+    if(session.owner)roleList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true
       try{

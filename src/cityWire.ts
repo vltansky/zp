@@ -1,5 +1,5 @@
 import {readStrike,type Strike} from './streetDamage.ts'
-import {readBadge} from './adminBadge.ts'
+import {readBadge} from './roleBadge.ts'
 import {nickname} from './playerProfile.ts'
 import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
 

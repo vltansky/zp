@@ -10,7 +10,7 @@ function account(){
   const rows=new Map(),emails:Record<string,string>={[boss]:'Boss@Example.com',[friend]:'friend@example.com'}
   let member:string|null=null
   const handler=createHostedAccount({
-    publicOrigin:()=>site,currentMember:async()=>member,owners:['boss@example.com'],
+    publicOrigin:()=>site,currentMember:async()=>member,owners:['boss@example.com'],roles:[{email:'helper@example.com',role:'admin'}],
     confirmedEmail:async(id:string)=>emails[id],
     store:{
       get:async(id:string)=>rows.get(id),
@@ -28,25 +28,28 @@ function account(){
   return {ask,emails,rows}
 }
 
-test('only the owner edits the admin list, and only a confirmed email gets the role',async()=>{
+test('only the owner edits the roles, and only a confirmed email gets the role',async()=>{
   const {ask,emails,rows}=account()
   const owner=(await ask(boss,'/session')).body
   assert.equal(owner.owner,true)
-  assert.match(owner.badge,/^\d{13}\.[\w-]{86}$/)
+  assert.match(owner.badge,/^admin\.\d{13}\.[\w-]{86}$/)
   assert.deepEqual((await ask(friend,'/session')).body,{member:friend})
-  for(const as of [friend,null])for(const body of [undefined,{email:'friend@example.com',admin:true}])
-    assert.equal((await ask(as,'/admins',body)).status,as?403:401)
-  assert.equal((await ask(boss,'/admins',{email:'nonsense',admin:true})).status,400)
-  assert.deepEqual((await ask(boss,'/admins',{email:' Friend@Example.com ',admin:true})).body,{emails:['friend@example.com']})
+  for(const as of [friend,null])for(const body of [undefined,{email:'friend@example.com',role:'admin'}])
+    assert.equal((await ask(as,'/roles',body)).status,as?403:401)
+  assert.equal((await ask(boss,'/roles',{email:'nonsense',role:'vip'})).status,400)
+  assert.equal((await ask(boss,'/roles',{email:'friend@example.com',role:'king'})).status,400)
+  assert.deepEqual((await ask(boss,'/roles',{email:' Friend@Example.com ',role:'vip'})).body,
+    {roles:[{email:'helper@example.com',role:'admin'},{email:'friend@example.com',role:'vip'}]})
   const now=(await ask(friend,'/session')).body
-  assert.equal(now.admin,true)
+  assert.equal(now.role,'vip')
+  assert.match(now.badge,/^vip\./)
   assert.equal(now.owner,undefined)
-  assert.equal((await ask(friend,'/admins')).status,403)
+  assert.equal((await ask(friend,'/roles')).status,403)
   // Wix has not confirmed the address any more.
   emails[friend]=''
   assert.deepEqual((await ask(friend,'/session')).body,{member:friend})
   emails[friend]='friend@example.com'
-  await ask(boss,'/admins',{email:'friend@example.com',admin:false})
+  await ask(boss,'/roles',{email:'friend@example.com',role:null})
   assert.deepEqual((await ask(friend,'/session')).body,{member:friend})
   assert.equal('d' in (await ask(null,'/badge-key')).body,false,'the private key stays on the site')
   // A broken role lookup still signs the player in.
@@ -54,7 +57,7 @@ test('only the owner edits the admin list, and only a confirmed email gets the r
   assert.deepEqual((await ask(boss,'/session')).body,{member:boss})
 })
 
-type Wire={type:string,name:string,badges?:true,roster:{name:string,admin?:true}[]}
+type Wire={type:string,name:string,badges?:true,roster:{name:string,role?:string}[]}
 class Socket{
   got:Wire[]=[];closed=false
   listeners=new Map<string,(e:unknown)=>void>()
@@ -81,18 +84,21 @@ test('the relay shows the badge for a pass signed by the site and ignores every 
   const admin=join(room),other=join(room)
   t.after(()=>{for(const s of [...room.peers.keys()])room.drop(s,'left')})
   assert.equal(admin.of('welcome')[0].badges,true)
-  const [until,sign]=badge.split('.')
-  other.say({type:'pose',seq:1,x:0,y:1,z:0,yaw:0,model:0,jump:false,admin:true})
-  other.say({type:'badge',badge:Number(until)+1000+'.'+sign})
-  other.say({type:'badge',badge:'1000000000000.'+sign})
+  const [role,until,sign]=badge.split('.')
+  assert.equal(role,'admin')
+  other.say({type:'pose',seq:1,x:0,y:1,z:0,yaw:0,model:0,jump:false,role:'admin'})
+  other.say({type:'badge',badge:'admin.'+(Number(until)+1000)+'.'+sign})
+  other.say({type:'badge',badge:'admin.1000000000000.'+sign})
+  // A VIP pass cannot be relabelled either.
+  other.say({type:'badge',badge:'vip.'+until+'.'+sign})
   await settle()
   assert.equal(other.closed,false)
-  assert.equal(admin.of('admin').length,0,'altered and expired passes')
+  assert.equal(admin.of('role').length,0,'altered and expired passes')
   admin.say({type:'badge',badge})
   await settle()
   const {name}=admin.of('welcome')[0]
-  assert.deepEqual(other.of('admin'),[{type:'admin',name}])
-  assert.deepEqual(join(room).of('welcome')[0].roster.map(p=>p.admin),[true,undefined],'a later guest sees it too')
+  assert.deepEqual(other.of('role'),[{type:'role',name,role:'admin'}])
+  assert.deepEqual(join(room).of('welcome')[0].roster.map(p=>p.role),['admin',undefined],'a later guest sees it too')
   assert.equal(fetched.mock.callCount(),1)
   const old=join(new City(null,{CHAT:'on'}))
   assert.equal(old.of('welcome')[0].badges,undefined)

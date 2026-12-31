@@ -21,7 +21,7 @@ import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {heartbeat} from './heartbeat.ts'
-import {own} from './adminBadge.ts'
+import {own,type Role} from './roleBadge.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,shownName,type Link} from './cityHud.ts'
@@ -31,13 +31,14 @@ import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {sound} from './radio.ts'
 
-type Peer={name:string,pose?:Pose,admin?:true}
+type Peer={name:string,pose?:Pose,role?:Role}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
   |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
-  |{type:'join'|'leave'|'admin',name:string}
+  |{type:'join'|'leave',name:string}
+  |{type:'role',name:string,role:Role}
   |{type:'host',name?:string}
   |{type:'reject',id:number,reason?:'moderation'}
   |Pose&{name:string}
@@ -78,7 +79,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
-  const peers=new Map<string,number>(),admins=new Set<string>()
+  const peers=new Map<string,number>(),roles=new Map<string,Role>()
   // Whether this relay checks badges and has not been sent ours yet.
   let badges=false
   let roomId:string|undefined,fireworks=false
@@ -201,7 +202,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function show(next:Link=link){
     link=next
     const view=hud(link,peers.size,display(self))
-    ui.room={...view,names:[...peers.keys()].map(display),admins:new Set([...admins].map(display))}
+    ui.room={...view,names:[...peers.keys()].map(display),roles:new Map([...roles].map(([name,role])=>[display(name),role]))}
     chat.status(view,link==='online'?chatOn:view.online)
   }
   function post(ws:WebSocket,raw:string){
@@ -331,7 +332,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(ui.player.craft)ui.player.craft.places=[]
     fillSeats(cars[ui.player.model],[])
     peers.clear()
-    admins.clear()
+    roles.clear()
     badges=false
     carousels.clear()
     ui.pebble?.clear()
@@ -388,8 +389,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
-      admins.clear()
-      for(const peer of event.roster)if(peer.admin)admins.add(peer.name)
+      roles.clear()
+      for(const peer of event.roster)if(peer.role)roles.set(peer.name,peer.role)
       for(const peer of event.roster)if(peer.pose){
         const pose=readRide(peer.pose)
         actors.receive(peer.name,pose)
@@ -410,8 +411,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }else if(event.type==='host'){
       assigned=event.name
-    }else if(event.type==='admin'){
-      admins.add(event.name)
+    }else if(event.type==='role'){
+      roles.set(event.name,event.role)
       show()
     }else if(event.type==='join'){
       roster(peers,event,self)
@@ -424,7 +425,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pebble?.leave(event.name)
       ui.pastimes?.leave(event.name)
       bodies.delete(event.name)
-      admins.delete(event.name)
+      roles.delete(event.name)
       hosts.delete(event.name)
       if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
@@ -489,7 +490,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
             return
           }
         }
-        chat.append(event.name,event.text,event.name===self,display(event.name),reports,admins.has(event.name))
+        chat.append(event.name,event.text,event.name===self,display(event.name),reports,roles.get(event.name))
       }
     }
   }
@@ -691,7 +692,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
-      const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,admins)
+      const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
       telemetry?.crowd(near,bodies.size)
       const places=rides.places
       // From inside, a passenger must not see their own head.

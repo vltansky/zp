@@ -18,8 +18,11 @@
 #cityChat:not(.writing) #cityLog>:is(.old,:nth-last-child(n+6)){display:none}
 #cityChat.writing #cityLog{pointer-events:auto;overflow:auto;touch-action:pan-y}
 #cityChat output:not(:empty){display:block;background:var(--panel);padding:6px;border-radius:6px;margin-top:4px}
-/* Admin badge after a name: over the head, in chat, in the Tab list and in the account window. */
-[data-role]::after{content:attr(data-role);display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:var(--accent);color:#22170b;font:700 11px/1.4 system-ui;text-shadow:none;vertical-align:1px}
+/* Badges: over the head, in chat, in the Tab list and in the account window. Admin follows the name, VIP stands before a coloured one. */
+[data-role=admin]::after,[data-role=vip]::before{content:attr(data-badge);display:inline-block;padding:1px 6px;border-radius:5px;font:700 11px/1.4 system-ui;text-shadow:none;vertical-align:1px}
+[data-role=admin]::after{margin-left:6px;background:var(--accent);color:#22170b}
+[data-role=vip]::before{margin-right:6px;background:#ff8ae2;color:#2b0a24}
+[data-role=vip],#cityLog button[data-role=vip],#playerAccount [data-role=vip]{color:#ff9de8}
 .map-people{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;--who:#ff9ad5;user-select:none}
 .map-people>*{position:absolute;top:0;left:0}
 .map-people i{width:0;height:0}.map-people i[data-me],.map-people span[data-me]{--who:#6dffc1}

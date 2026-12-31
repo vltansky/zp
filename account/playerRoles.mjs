@@ -1,10 +1,10 @@
-import {badgeClaim,badgeFor} from '../src/adminBadge.ts'
+import {badgeClaim,badgeFor,isRole} from '../src/roleBadge.ts'
 
 // Rows of the admin-only accounts collection. Members' own rows start with a member ID.
-const listRow = 'zp-admins'
+const listRow = 'zp-roles'
 const keyRow = 'zp-badge-key'
 const curve = {name: 'ECDSA', namedCurve: 'P-256'}
-const maxAdmins = 100
+const maxRoles = 500
 
 const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 
@@ -13,18 +13,21 @@ export function cleanEmail(value) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : ''
 }
 
-export async function listAdmins(store) {
-  const emails = (await store.get(listRow))?.profile?.emails
-  return Array.isArray(emails) ? emails.map(cleanEmail).filter(Boolean) : []
+const clean = rows => rows.map(({email, role}) => ({email: cleanEmail(email), role})).filter(row => row.email && isRole(row.role))
+
+/** `first` is the list until the owner changes it for the first time. */
+export async function listRoles(store, first = []) {
+  const rows = (await store.get(listRow))?.profile?.roles
+  return clean(Array.isArray(rows) ? rows : first)
 }
 
-/** Adds or removes one address. Returns undefined when the list is full. */
-export async function setAdmin(store, email, admin) {
-  const others = (await listAdmins(store)).filter(other => other !== email)
-  if (admin && others.length >= maxAdmins) return undefined
-  const emails = admin ? [...others, email].sort() : others
-  await store.save(listRow, {kind: 'admins', profile: {emails}})
-  return emails
+/** Gives one address a role, or none. Returns undefined when the list is full. */
+export async function setRole(store, email, role, first) {
+  const others = (await listRoles(store, first)).filter(row => row.email !== email)
+  if (role && others.length >= maxRoles) return undefined
+  const roles = role ? [...others, {email, role}].sort((a, b) => a.role.localeCompare(b.role) || a.email.localeCompare(b.email)) : others
+  await store.save(listRow, {kind: 'roles', profile: {roles}})
+  return roles
 }
 
 // Created on first use, so there is no secret to configure. The private half
@@ -46,9 +49,9 @@ async function keys(store) {
 export const publicKey = async store => JSON.parse((await keys(store)).open)
 
 /** A signed pass that the relay checks before it shows the badge to others. */
-export async function badge(store, now = Date.now()) {
+export async function badge(store, role, now = Date.now()) {
   const until = now + badgeFor
   const secret = await crypto.subtle.importKey('jwk', JSON.parse((await keys(store)).secret), curve, false, ['sign'])
-  const sign = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, secret, new TextEncoder().encode(badgeClaim(until)))
-  return until + '.' + base64url(new Uint8Array(sign))
+  const sign = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, secret, new TextEncoder().encode(badgeClaim(role, until)))
+  return role + '.' + until + '.' + base64url(new Uint8Array(sign))
 }
