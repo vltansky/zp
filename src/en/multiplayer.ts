@@ -65,6 +65,7 @@ export default {
   'Добре, ви залишаєтесь на цьому сервері.':'All right, you are staying on this server.',
   // cityServers.ts
   'Сервери':'Servers',
+  'Змінити':'Change',
   'Грають':'Playing',
   'Ви тут':'You are here',
   'Повний':'Full',

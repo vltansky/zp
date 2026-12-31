@@ -428,7 +428,8 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 @media(max-width:520px){#moderation li{flex-wrap:wrap}#moderation bdi{flex-basis:60%}#moderation li button{flex:1}}
 /* One row of buttons may be wider than the chat lines below it. */
 body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--pad));flex-wrap:wrap}
-.cityBar #cityServer{white-space:nowrap;color:var(--muted)}
+#settings #cityServer{padding:0 4px;font-weight:600;white-space:nowrap}
+#serverOption[hidden]{display:none}
 #servers{width:min(460px,94vw);max-height:88dvh}
 #servers[open]{display:flex;flex-direction:column;gap:6px;padding:16px 18px;overflow:hidden}
 #servers header{display:flex;align-items:center;gap:12px;padding:0}

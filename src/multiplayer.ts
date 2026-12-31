@@ -299,7 +299,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return true
   }
   const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
-    ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})),()=>servers?.open())
+    ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})))
   const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
     const b=bodies.get(name)
     return {name,label:display(name),role:roles.get(name),metres:b&&Math.hypot(b.x-ui.player.x,b.z-ui.player.z)}
@@ -308,7 +308,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     post(socket,JSON.stringify({type:'moderate',name,act}))
     return true
   })
-  const servers=address?cityServers(ui,address,()=>ui.city,move):undefined
+  const servers=address?cityServers(address,()=>ui.city,move):undefined
   // Everyone else changes, the player stays where they are.
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.
@@ -457,7 +457,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       servers?.close()
     }
     ui.city=undefined
-    chat.server()
+    servers?.show()
     bodies.clear()
     telemetry?.lag.reset()
     hosts.clear()
@@ -538,7 +538,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       const city=event.city??1
       if(event.cities){
         ui.city=city
-        chat.server(city)
+        servers?.show(city)
       }
       // Later reconnects must not leave this server for one that was full.
       const asked=event.cities?wanted:undefined

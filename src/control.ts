@@ -427,6 +427,7 @@ export class Controls{
     <details id="homeScreen" hidden></details>
     <label>${tr('Нік у грі')}<input class="nick" id="nickname" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
+    <label id="serverOption" hidden>${tr('Сервер')}<button id="cityServer" type="button" aria-haspopup="dialog"></button></label>
     <h4>${tr('Графіка')}</h4>
     <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
@@ -1734,6 +1735,8 @@ export class Controls{
     window.addEventListener('keydown',e=>{
       if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
       if(accountsEnabled&&document.querySelector('#playerAccount[open]'))return
+      // Escape closes the server list and leaves the settings under it.
+      if(document.querySelector('#servers[open]'))return
       if(intro.dialog.open||connect.dialog.open){
         if(settings.open&&e.code==='Escape'){e.preventDefault();resume(false)}
         return
