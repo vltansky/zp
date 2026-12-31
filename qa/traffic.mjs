@@ -55,8 +55,9 @@ await withBrowser(async b=>{
       traffic.cars=[]
       fleet.update(cam)
       const base=new Map(fleet.group.children.map(m=>[m,m.count]))
-      for(const shape of [.1,.3,.5,.7,.8,.9,.96,.99,.77]){
-        const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
+      const privateCars=[.1,.3,.5,.7,.8,.9,.96,.99,.77].map(shape=>({shape,seed:0}))
+      for(const {shape,seed} of [...privateCars,{shape:.568,seed:63290576},{shape:.711,seed:40137071}]){
+        const car={shape,seed,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
         // Lamp sprites and shadow hulls share the pool but have no wheel pivots.
@@ -114,7 +115,7 @@ await withBrowser(async b=>{
     }
   })
   // Vehicle selection weights change the order in which models first appear.
-  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','Chevrolet Aveo']))
+  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','Chevrolet Aveo','Toyota Prius patrol','Peugeot Boxer 103']))
   // Away from other cars and trams the player can be the only fleet draw.
   // Keep the city at home and the camera in Dubovyi Hai, outside parked pages.
   await p.evaluate(()=>{

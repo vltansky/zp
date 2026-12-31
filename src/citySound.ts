@@ -1,3 +1,4 @@
+import {responseVolume} from './response.ts'
 import {storm,type Strike} from './storm.ts'
 import {underCanopy} from './platforms.ts'
 import {audioGestures} from './audioGestures.ts'
@@ -129,7 +130,10 @@ export async function citySound(world:World,trees:readonly number[][],existing?:
       if(wail)voices.push(wail)
       else if(siren){siren=undefined;sirenAt=t+420+Math.random()*480}
       // A patrol car in a chase sounds from where it drives.
-      if(!p.belowStreet)for(const c of cars)if(c.dash?.siren)voices.push(patrolSiren(c,t,p))
+      if(!p.belowStreet)for(const c of cars){
+        const volume=c.dash?.siren?1:responseVolume(c,t,p)
+        if(volume)voices.push(patrolSiren(c,t,p,volume))
+      }
       const rows=pool(voices)
       for(let i=0;i<rows.length;i+=seatStride){
         if(rows[i+seat.mode]===mode.world&&rows[i+seat.level])

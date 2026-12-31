@@ -1,3 +1,4 @@
+import {responseVolume} from '../src/response.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {patrolSiren,seatPool,sirenPass,thunder} from '../src/soundScene.ts'
@@ -103,4 +104,16 @@ test('the patrol siren of a chase is heard in a closed car a block away and does
   assert.ok(peak(beside)<.8)
   assert.ok(level(near,1,3)>.12&&level(far,1,3)>.05)
   assert.ok(level(beside,1,3)>level(near,1,3)&&level(near,1,3)>level(far,1,3)*1.4)
+})
+
+test('the occasional ambulance call reaches the driver, then fades into silence',()=>{
+  const c={seed:40137071,x:0,z:-21,u:0,v:1,speed:7},pool=seatPool(seats,seatStride)
+  const {left}=render(6,(t,post)=>{
+    c.z=-21+t*c.speed
+    const now=t+28-c.seed%29,gain=responseVolume(c,now,ear)
+    post({pose:[0,0,0,1,1],seats:pool(gain?[patrolSiren(c,now,ear,gain)]:[]).slice()})
+  })
+  assert.equal(level(left,0,.9),0)
+  assert.ok(level(left,2,4)>.03&&peak(left)<.8)
+  assert.ok(level(left,5.6,6)<.001)
 })

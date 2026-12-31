@@ -160,3 +160,11 @@ test('the Aveo can be taken from traffic, left on the kerb and driven again',()=
   assert.ok(p.toggle())
   assert.equal(p.borrowed?.model,10)
 })
+
+test('an emergency vehicle is never offered as a private car',()=>{
+  const {p,traffic,car}=roadside()
+  for(const seed of [63290576,40137071]){
+    traffic.cars=[{...car(.8),seed}]
+    assert.equal(p.nearbyCar!(),undefined)
+  }
+})

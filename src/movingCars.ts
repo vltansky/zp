@@ -1,4 +1,6 @@
 import {longBody} from './bulk.ts'
+import {responseModel} from './response.ts'
+import {responseBody,roofLights} from './responseBody.ts'
 import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
 import {glassCar} from './trafficGlass.ts'
@@ -49,6 +51,7 @@ const colors=[0xefeee9,0xefeee9,0xe9e7df,0xa9adb0,0x4a4d52,0x1d1e21,0x3b2437,0x6
 const recent=[0xf2f2ef,0xf2f2ef,0xf2f2ef,0xf2f2ef,0xa9adb0,0xa9adb0,0xa9adb0,0x4a4d52,
   0x4a4d52,0x141518,0x141518,0x141518,0x1f2f4a,0x1c3c92,0x5d84a3,0x6e1a22].map(n=>new T.Color(n))
 const paintOf=(model:number,paint:number)=>{
+  if(model===11||model===12)return recent[0]
   const list=model===3||model===6||model===10?recent:colors
   return list[Math.floor(paint*list.length)%list.length]
 }
@@ -57,7 +60,7 @@ const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
-const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18]
+const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18,.06,.14]
 const hash=(a:number,b:number)=>{const h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)}
 function carWear(model:number,a:number,b:number){
   return T.MathUtils.clamp(ageing[model]+(hash(a,b)-.5)*.7,0,1)
@@ -226,6 +229,13 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   fitFinish(aveo)
   fleet[10]=trafficModel(aveo,pool,stage,riders.driver)
   yield
+  for(const id of [11,12] as const){
+    const body=responseBody(id)
+    fitFinish(body)
+    fleet[id]=trafficModel(body,pool,stage,riders.driver)
+    yield
+  }
+  const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
   const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
@@ -337,11 +347,11 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Cull distant traffic while retaining nearby off-camera shadows.
       if(range>55&&dx*direction.x+dz*direction.z<range*cosine)continue
       // Identity follows the seeded car, independent of distance and rank.
-      const model=movingModel(car.shape),service=car.service
+      const response=responseModel(car),model=response||movingModel(car.shape),service=car.service
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
       if(!service&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
-      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:3
+      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:model===12?3.5:3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
@@ -390,10 +400,13 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           pose.multiply(rollMatrix.makeRotationX(-k.rollHit.angle));pose.elements[13]+=k.rollHit.lift
         }
       }
-      motion?.track(car,pose,range,Math.max(lampFits[model].head[0],-lampFits[model].tail[0][0])+.12,1.62,tracks[model][2]+.18)
+      const highRoof=model===12
+      motion?.track(car,pose,range,Math.max(lampFits[model].head[0],-lampFits[model].tail[0][0])+.12,highRoof?2.56:1.62,tracks[model][2]+.18)
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
-      fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,sight?.covers(car,camera,x,pose.elements[13]-.2,z,2.6,2),hash(car.paint,car.shape+37))
+      const covered=sight?.covers(car,camera,x,pose.elements[13]-.2,z,highRoof?2.8:2.6,highRoof?2.85:2)
+      fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,covered,hash(car.paint,car.shape+37))
       wear=0
+      if(response&&!covered&&!k?.rollHit&&range<105)beacon(pose,response,clock,car.seed)
       if(k?.rollHit)pose.copy(groundPose)
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)

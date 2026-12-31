@@ -15,7 +15,7 @@ const aveo={
 
 // A patch shares normals across its bends but keeps a crisp seam against
 // its neighbours. Rows are ordered along the vehicle, points across it.
-class Panels{
+export class Panels{
   private positions:number[]=[]
   private indices:number[]=[]
   add(rows:Corner[][],flip=false){

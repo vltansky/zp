@@ -1,3 +1,4 @@
+import {responseModel} from './response.ts'
 import type {Player} from './motion.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {bulkOf} from './bulk.ts'
@@ -26,7 +27,7 @@ export function nearbyCar(p:Player,traffic:Traffic,rows:readonly [number,Parked,
     const {service}=c,reach=service?8:4
     if(c.dash||Math.abs(p.x-c.x)>reach||Math.abs(p.z-c.z)>reach)continue
     const {x,z,u,v,shape,paint}=c,d=distance(x,z,u,v,service?bulkOf(service).half:undefined)
-    if(d>=best)continue
+    if(d>=best||responseModel(c))continue
     const y=p.world.ground(x,z,!c.lane||c.lane.road.bridge?undefined:p.world.height(x,z),true)
     if(Math.abs(p.y-y)>=1.6)continue
     const model=movingModel(shape)

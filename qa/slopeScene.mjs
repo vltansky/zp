@@ -1,3 +1,4 @@
+import {responseBody} from '../src/responseBody.ts'
 import * as T from 'three'
 import {terrainY} from '../src/lawnField.ts'
 import {garage} from '../src/garage.ts'
@@ -37,7 +38,7 @@ window.measure=async()=>{
   const rig=await garage()
   let sample=contacts()
   // The shadow-only proxy hull is not a contact surface.
-  const street=[rig.classic,...rig.models,compactSedan()]
+  const street=[rig.classic,...rig.models,compactSedan(),responseBody(11),responseBody(12)]
   const fleet=street.map(car=>trafficModel(car,(g,m)=>new T.InstancedMesh(g,m,1),
     (batch,m)=>{if(batch.layers.isEnabled(0))sample.visit(batch.geometry,m)},new T.BoxGeometry(.1,.1,.1)))
   const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false,tank:new NitroTank(),roadContact:new RoadContact()}

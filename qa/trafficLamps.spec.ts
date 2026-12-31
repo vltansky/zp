@@ -6,10 +6,10 @@ import {rainfall,snowfall} from '../src/wetness.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
-const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31]
+const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855,.87,.965],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31,4.46,4.92]
 
 test('every traffic model and the ZAZ-965 and the Lanos have lenses on its own bumpers and wings', ()=>{
-  assert.equal(lampFits.length,11)
+  assert.equal(lampFits.length,13)
   lampFits.forEach(({head,front,tail,back,stop},k)=>{
     for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[]]){
       assert.ok(Math.abs(x)<=length[k]/2+.02,`model ${k} lens ahead of the body at ${x}`)

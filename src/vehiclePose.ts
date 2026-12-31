@@ -23,7 +23,7 @@ export function vehiclePose(out:Matrix4,w:World,car:Motorist){
 // the garage. The collision envelope stays common to all passenger cars.
 export const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.655],[1.25,1.12,.716],
   [1.409,.999,.70],[1.436,1.037,.66],[1.335,1.155,.72],[1.1625,.9975,.614],[1.155,.868,.576],
-  [1.28,1.24,.695],[1.32,1.16,.725]] as const
+  [1.28,1.24,.695],[1.32,1.16,.725],[1.33,1.37,.753],[1.56,1.44,.817]] as const
 
 // Only bare terrain uses the streamed triangles. Keep the collision floor
 // on elevated decks and during page replacement. Never retain an evicted page.

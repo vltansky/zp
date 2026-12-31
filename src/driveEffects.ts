@@ -1,3 +1,4 @@
+import {responseModel} from './response.ts'
 import * as T from 'three'
 import {impacts} from './impact.ts'
 import type {Player} from './motion.ts'
@@ -129,7 +130,7 @@ export function driveEffects(){
           const c=cars[trafficCursor++],dx=c.x-p.x,dz=c.z-p.z
           if(c.service||c.speed<=4||dx*dx+dz*dz>26*26)continue
           const y=p.world.ground(c.x,c.z,c.lane?.road.bridge?undefined:p.world.height(c.x,c.z),true)
-          mist(c.x,y,c.z,c.u,c.v,c.speed,Math.max(0,movingModel(c.shape)))
+          mist(c.x,y,c.z,c.u,c.v,c.speed,responseModel(c)||Math.max(0,movingModel(c.shape)))
           trafficCredit--
         }
         trafficCredit%=1
