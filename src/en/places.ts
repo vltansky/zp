@@ -92,6 +92,7 @@ export default {
   'Тваринний ринок':'Pet Market',
   'Автостанція':'Bus station',
   'Районна адміністрація':'District administration',
+  'Бібліотека «Юний читач»':'Young Reader Library',
   'Бібліотека':'Library',
   'Аптека':'Pharmacy',
   'Банк':'Bank',

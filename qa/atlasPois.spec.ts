@@ -170,3 +170,12 @@ test('the Lakhtynska burial mound is labelled near the reported approach',()=>{
     assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<50)
   }
 })
+
+test('Young Reader is marked once on the street side of Lobanovskoho 14',()=>{
+  const hits=pois.filter(p=>p.label==='Бібліотека «Юний читач»')
+  assert.deepEqual(hits.map(p=>p.id),['n1533128848'])
+  const pin=hits[0],report:Point=[-1093,-1075]
+  assert.ok(labels(766,720,report,3,[report]).some(m=>m.poi===pin))
+  assert.ok(!world.wall(...pin.p,.32))
+  assert.ok(world.wall(pin.p[0],pin.p[1]-5,.32))
+})

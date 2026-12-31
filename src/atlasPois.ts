@@ -84,6 +84,7 @@ export function atlasPois(world:World){
     if(label)add('n'+m.node,'landmark',m.p,label)
   }
   for(const {id,p,name} of atlasLandmarks)add(id,'landmark',p,name)
+  add('n1533128848','civic',[-1099.3,-1108],'Бібліотека «Юний читач»')
   add('n3937095062','landmark',plinth.p,'Паротяг Кп4-456')
   add('children-railway','landmark',gate.p,'Дитяча залізниця')
   add('horse-theatre','landmark',theatreGate,'Кінний театр')
