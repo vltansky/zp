@@ -1,3 +1,4 @@
+import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
 import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
 import {withIslandBanks} from './khortytsia/banks.ts'
@@ -360,6 +361,7 @@ export class World {
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
+    city=withVictoryStream(city)
     city=withUkrndiogaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
@@ -485,9 +487,9 @@ export class World {
       for(let i=1;i<r.p.length;i++){
         const a=r.p[i-1],b=r.p[i],len=distance(a,b)
         if(len<.01)continue
-        // Water is indexed before roads. Mark pedestrian spans once, so
-        // the approach ramp engages on land without capturing underpasses.
-        if(banks&&r.bridge&&!isDrive(r)&&!isRail(r)&&!this.waterWalks.has(r)){
+        // Tram slabs share the pavement on mixed road crossings. Support
+        // feet on them as on footbridges. Heavy rail has its own floor.
+        if(banks&&r.bridge&&!isDrive(r)&&r.type!=='rail'&&!this.waterWalks.has(r)){
           const n=Math.ceil(len/3)
           for(let k=0;k<n;k++){
             const t=(k+.5)/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t
@@ -512,6 +514,7 @@ export class World {
     const {city,buildings,forecourts,campus}=yield* World.prepare(input,capture?.tracks)
     const baked=input.surveyIndex?.geometry
     this.city=city
+    this.originalHeight=victoryBanks(city,this.originalHeight)
     this.campus=campus
     // Planning may visit otherwise empty cells. Keep their stable iteration
     // order even when decorative layers arrive later in separate packs.
@@ -1078,11 +1081,17 @@ export class World {
   // `level` is the actor's own height: a deck far above keeps nobody dry.
   wet(x:number,z:number,level?:number) {
     const c=this.near(x,z),water=c.water
-    let inWater=false
-    for(let i=0;i<water.length;i++)if(water[i](x,z)){inWater=true;break}
-    if(!inWater||lockFloor(x,z)!==undefined)return false
+    let hit
+    for(let i=0;i<water.length;i++)if(water[i](x,z)){hit=water[i];break}
+    if(!hit||lockFloor(x,z)!==undefined)return false
     if(this.crossingAt(x,z,c)?.floor(x,z,level)!==undefined||this.forebayFloor?.(x,z)!==undefined)return false
     const edges=sortEdges(c).bridges
+    // On the graded stream a deck ramp can reach beyond the slab. Do not
+    // start a swim several metres up while the ramp still supports the feet.
+    if(level!==undefined&&edges.length&&this.basins.get(hit)?.gradedChannel){
+      const waterY=this.height(x,z)
+      if(level>waterY&&this.ground(x,z,level)>waterY)return false
+    }
     for(let i=0;i<edges.length;i++){
       const e=edges[i]
       if(!this.riverBridges.has(e.r.id)){
@@ -1100,12 +1109,16 @@ export class World {
   // Fountains and yard pools are small and stay solid.
   riverside(x:number,z:number){
     const levels=this.city.river?.levels,y=this.height(x,z)
-    if(!levels?.some(l=>y>l-.45&&y<l+4))return false
+    // A surveyed tributary can rise above the lower pool along its course.
+    const nearPool=levels?.some(l=>y>l-.45&&y<l+4)
     return this.near(x,z).water.some(hit=>{
       if(!hit(x,z))return false
+      const basin=this.basins.get(hit)
+      if(basin?.gradedChannel)return true
+      if(!nearPool||!levels)return false
       let river=this.rivers.get(hit)
       if(river===undefined){
-        const p=this.basins.get(hit)?.p??[]
+        const p=basin?.p??[]
         const wide=(i:0|1)=>p.reduce((m,q)=>Math.max(m,q[i]),-Infinity)-p.reduce((m,q)=>Math.min(m,q[i]),Infinity)
         river=Math.max(wide(0),wide(1))>80&&p.some(q=>levels.some(l=>Math.abs(this.height(q[0],q[1])-l)<=.45))
         this.rivers.set(hit,river)
