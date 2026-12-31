@@ -61,6 +61,7 @@ import {updateLampGrid} from './lampGrid.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {leftOut,programReady} from './programReady.ts'
 import {shaderWait} from './shaderWait.ts'
+import {pictureClues} from './pictureClues.ts'
 import {splitFacades} from './facadeRanges.ts'
 import {skipEmptyPools} from './emptyPools.ts'
 import {fleetSteps,type movingCars} from './movingCars.ts'
@@ -516,6 +517,9 @@ async function start(){
   }
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa')&&!params.has('eye'))
   optic.begin(sky.quality)
+  const warmPeer=device.mobile?(o:T.Object3D)=>optic.compileAsync(o,sky.quality):undefined
+  const clues=pictureClues(world.city.places)
+  telemetry?.clues(()=>clues.report(performance.now()))
   // The answers arrive a few frames late, so held test pictures go without.
   if(!params.has('qa')||params.has('hide'))optic.hidden=new HiddenDraws(renderer,scene,function*(){
     for(const page of district.pages.values())yield page.group
@@ -709,7 +713,7 @@ async function start(){
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
   ui.onFireworksWait=until=>fireworks?.wait(until)
   ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
-  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace)
+  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,warmPeer)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const skills=ui.touch?undefined:drivingHud()
@@ -822,7 +826,7 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
-    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace)
+    session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,warmPeer)
     if(session)sessionGroup.add(session.group)
   }
   const accountReturn=params.get('account')
@@ -1200,6 +1204,7 @@ async function start(){
     if(session)session.group.visible=true
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=true
     session?.frame(dt,now,!obscured,seeded)
+    clues.frame(now,p.x,p.z,session?.arrived()??0,renderer.info.programs?.length??0)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
     moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
     childTrain.frame(p,ui.paused?0:dt,cam.position)

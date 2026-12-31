@@ -8,42 +8,10 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {openGame,settle,withBrowser} from './harness.mjs'
 import {devServer} from './servers.mjs'
 import {gpuMemory} from './gpuMemory.mjs'
+import {fakeRelay} from './fakeRelay.mjs'
 
 const desktop=process.argv.includes('--desktop'),dir=process.argv.slice(2).find(a=>!a.startsWith('--'))??'dist/peer-crowd'
 await mkdir(dir,{recursive:true})
-// A relay inside the page: this check needs peers, not a network.
-function fakeRelay(){
-  const Native=window.WebSocket
-  window.WebSocket=class extends EventTarget{
-    static OPEN=1;static CONNECTING=0;static CLOSED=3
-    readyState=1;bufferedAmount=0
-    constructor(url,...rest){
-      if(!String(url).includes(':8787'))return new Native(url,...rest)
-      super()
-      window.__relay=this
-      setTimeout(()=>this.say({type:'welcome',name:'Гість 1',roomId:'r',roster:[{name:'Гість 1'}],chat:true,stream:true,host:true}),0)
-    }
-    say(e){this.onmessage?.({data:JSON.stringify(e)})}
-    send(raw){if(String(raw).includes('ping'))setTimeout(()=>this.onmessage?.({data:'pong'}),0)}
-    close(){this.readyState=3}
-  }
-  const names=new Set();let seq=0
-  // Peers stand ahead of the camera in rows, 10 to 150 m away.
-  window.__crowd=(n,pose)=>{
-    const p=sim.player,say=e=>window.__relay.say(e),yaw=window.__yaw??=p.yaw,at=window.__at??={x:p.x,y:p.y,z:p.z}
-    for(const name of [...names])if(+name.split(' ')[1]-2>=n){names.delete(name);say({type:'leave',name,count:names.size+1})}
-    const list=[]
-    for(let i=0;i<n;i++){
-      const name='Гість '+(i+2)
-      if(!names.has(name)){names.add(name);say({type:'join',name,count:names.size+1})}
-      const d=10+i*(n>1?140/29:0),side=((i*7)%5-2)*Math.min(3,d*.12)
-      list.push({type:'pose',name,seq:++seq,sent:Math.round(performance.now()),jump:false,
-        x:at.x+Math.sin(yaw)*d+Math.cos(yaw)*side,y:at.y,z:at.z-Math.cos(yaw)*d+Math.sin(yaw)*side,
-        yaw:0,model:i%6-1,...(pose??{})})
-    }
-    say({type:'poses',list})
-  }
-}
 const server=await devServer()
 try{
   await withBrowser(async browser=>{
@@ -63,8 +31,13 @@ try{
       while(root.parent)root=root.parent
       window.__peers=()=>root.getObjectByName('Other players').children
     })
-    const measure=async(n,pose)=>{
+    // A phone draws stand-ins until the shaders of a body are ready.
+    const whole=async(n,pose)=>{
       await page.evaluate(([n,pose])=>__crowd(n,pose),[n,pose])
+      await page.waitForFunction(n=>__peers().filter(o=>o.visible).length===n,desktop?n:Math.min(n,4),{timeout:120_000})
+    }
+    const measure=async(n,pose)=>{
+      await whole(n,pose)
       await settle(page,{frames:12,timeout:400_000})
       return page.evaluate(async([n,pose,module])=>{
         const {standIns}=await import(module)
@@ -88,11 +61,13 @@ try{
     // uploads shared shapes nobody has needed yet, so the second is the test.
     const rounds=[]
     for(let round=0;round<2;round++){
-      for(let i=0;i<12;i++)await page.evaluate(async m=>{
-        __crowd(14,{model:m,jump:true})
-        const f=sim.stats.frames
-        while(sim.stats.frames<f+4)await new Promise(requestAnimationFrame)
-      },i%6-1)
+      for(let i=0;i<12;i++){
+        await whole(14,{model:i%6-1,jump:true})
+        await page.evaluate(async()=>{
+          const f=sim.stats.frames
+          while(sim.stats.frames<f+4)await new Promise(requestAnimationFrame)
+        })
+      }
       rounds.push(await measure(14),await measure(0))
       console.log('after changes',JSON.stringify(rounds.slice(-2)))
     }

@@ -18,6 +18,7 @@ import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
 import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
+import {peerWarmup} from './peerWarmup.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
@@ -82,7 +83,7 @@ type Actor={
   drive?:ReturnType<typeof peerDrive>
   // The colour of a stand-in whose driver chose one.
   own?:T.Color
-  motion:Motion,pitch:number,roll:number,power:number
+  motion:Motion,pitch:number,roll:number,power:number,near?:boolean
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
 }
@@ -90,7 +91,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   blocked:(x:number,z:number,r:number)=>boolean,
   // Surface of the water around a point below it.
   surface?:(x:number,y:number,z:number)=>number|undefined,
-  trace?:ReturnType<typeof tyreTracks>['trace'],limit=fullPeers){
+  trace?:ReturnType<typeof tyreTracks>['trace'],
+  // Phones pass it to link a new body's shaders ahead, one at a time.
+  compile?:(object:T.Object3D)=>Promise<unknown>,limit=fullPeers){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
@@ -116,6 +119,18 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     }
     actor.unfade=actor.spark=actor.hat=actor.drink=actor.person=actor.car=actor.wheels=undefined
   }
+  // Faded copies lose the shader names of their paint, so the first ghost of a
+  // model links a set of its own. On a phone it stays solid until they are ready.
+  const faded=new Map<number,T.Object3D>()
+  function fadeReady(model:number){
+    if(!warmup)return true
+    let body=faded.get(model)
+    if(!body){
+      faded.set(model,body=clone(cars[model]))
+      fadeCar(body)
+    }
+    return warmup.ready(body)
+  }
   function leave(name:string){
     removeLabel(name)
     const actor=actors.get(name)
@@ -127,6 +142,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   const nearest=closest<Actor>(limit),enamels=new Map<number,T.Color>()
   // Fully drawn players of the last frame.
   let full=0
+  // Players who have come within sight so far, for the report of a lost picture.
+  let arrived=0
+  const warmup=compile&&peerWarmup(compile)
   // Players outside the full set are still placed, labelled, lit and counted.
   // Only their body comes from the batches of the street, which have no café glass,
   // sparkler, festive hat or fade of a stale car.
@@ -272,6 +290,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.position.z+=side*Math.sin(heading)
       }
       a.yaw+=turn
+      const close=cam.position.distanceToSquared(a.position)<=sight
+      if(close&&!a.near)arrived++
+      a.near=close
       if(name===driver){
         if(a.car)a.car.visible=false
         label(name,me,height,lines.get(name))
@@ -281,14 +302,14 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(p.hull){
         const {kind,index,landed,pitch,roll,power}=p.hull,{motion:m}=a,sin=Math.sin(a.yaw),cos=Math.cos(a.yaw)
         if(a.person)a.person.mesh.visible=false
-        if(cam.position.distanceToSquared(a.position)<=sight)near++
+        if(close)near++
         vessels.push({kind,index,landed,pitch:a.pitch=mix(a.pitch,pitch,blend),roll:a.roll=mix(a.roll,roll,blend),
           power:a.power=mix(a.power,power,blend*.3),x:a.position.x,y:a.position.y,z:a.position.z,yaw:a.yaw,
           speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside})
         label(name,a.position,tall(p),lines.get(name),0,reach(p))
         continue
       }
-      if(cam.position.distanceToSquared(a.position)>sight){
+      if(!close){
         if(a.car)a.car.visible=false
         if(a.person)a.person.mesh.visible=false
         if(a.drink)a.drink.group.visible=false
@@ -296,7 +317,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }
       near++
       let model:T.Object3D
-      const seat=p.model<0?seatAtPose(seats,p):undefined,whole=nearest.has(a)
+      const seat=p.model<0?seatAtPose(seats,p):undefined
+      const whole=nearest.has(a)&&(warmup?.ready(p.model<0?source:cars[p.model])??true)
       if(whole){full++;a.spot=undefined}
       // A stand-in shows from the next frame. The body stays for this one, so
       // the player never blinks out between the two.
@@ -318,7 +340,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         model=a.car
         // A clone starts in this player's own colour and wheels.
         if(!a.unfade)paintCar(model,hexOf(p.coat??0))
-        if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
+        if(p.ghost||staleCar(now,a.motion.at)){if(a.unfade||fadeReady(p.model))a.unfade??=fadeCar(model)}
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
         a.wheels!(metres,dt,p,a.motion,a.drive)
@@ -423,7 +445,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,pace,swimmers,
-    drawn:()=>full,
+    drawn:()=>full,arrived:()=>arrived,
     // Where a car is drawn now, ahead of its last report.
     place(name:string){
       const a=actors.get(name)

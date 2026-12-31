@@ -486,6 +486,11 @@
    "args": [
     "{out}"
    ]
+  },
+  "peerArrival": {
+   "args": [
+    "{out}"
+   ]
   }
  }
 }

@@ -460,6 +460,7 @@ function connect(){
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
   const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
+  let clues:(()=>Record<string,string|number>)|undefined
   function fault(issue:string,error?:unknown,resource='',hint=''){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
@@ -469,7 +470,7 @@ function connect(){
     const key=issue+detail+resource
     if(seen.has(key))return
     seen.add(key)
-    send('zp_fault',{issue,detail,...loading.status(),...play.company(),...resource&&{resource}})
+    send('zp_fault',{issue,detail,...loading.status(),...play.company(),...issue==='webgl'&&clues?.(),...resource&&{resource}})
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}
@@ -516,7 +517,7 @@ function connect(){
     stages.add(next)
     send('zp_stage',{stage:next})
   }
-  return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
+  return {...play,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
