@@ -82,10 +82,11 @@ const blockTones:Record<BlockWall,number[]>={
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
-  [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac]])
+  [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   ...kosmosWalls,
+  [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
   [163207059,'brick'], // Академіка Муравченка, 7, building record in docs/places/muravchenka.md

@@ -1,0 +1,14 @@
+{
+ "batch": "motorobudivnykiv-64",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://github.com/vltansky/zp/issues/606",
+ "rights": "reference only, not stored in repo",
+ "captured": "2026-12",
+ "note": "Месяц фиксации заявки. Дата самой фотографии неизвестна. Нижний кадр с угла Іванова, docs/places/motorobudivnykiv-64.md.",
+ "items": [
+  {"way":161851491,"fact":"wall","value":"render","note":"Гладкая розовая отделка простенков, светлые пояса."},
+  {"way":161851491,"fact":"levels","value":5,"note":"Первый этаж за козырьком и четыре ряда окон до карниза. Башенка выше."},
+  {"way":161851491,"fact":"entrances","value":null,"note":"Двор не виден."}
+ ]
+}
