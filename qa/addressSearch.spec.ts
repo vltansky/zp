@@ -368,6 +368,7 @@ test('district nicknames route from the dam to mapped streets without renaming a
     ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
     ['Хортицький район','проспект Ювілейний','Бабурка','Baburka'],
     ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
+    ['Павло-Кічкас','вулиця Історична','павло кичкас','Павло Кічкас','Pavlo-Kichkas'],
   ]){
     const dest=top(district,from)
     assert.equal(dest.label,district)

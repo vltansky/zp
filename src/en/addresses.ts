@@ -32,6 +32,7 @@ export default {
   'Південний мікрорайон':'Pivdennyi district',
   'Хортицький район':'Khortytskyi district',
   'Верхня Хортиця':'Verkhnia Khortytsia',
+  'Павло-Кічкас':'Pavlo-Kichkas',
   'м':'m',
   'км':'km',
   // Kinds of places, src/addressSearch.ts

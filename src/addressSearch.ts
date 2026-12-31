@@ -283,6 +283,7 @@ export class AddressIndex {
       ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
       ['Хортицький район','проспект Ювілейний','Бабурка','Baburka'],
       ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
+      ['Павло-Кічкас','вулиця Історична','Pavlo-Kichkas'],
     ]){
       const p=this.streets.find(s=>s.name===street)?.p
       if(p)this.landmarks.push({name,kind:'district',p,target:p,detail:street,
