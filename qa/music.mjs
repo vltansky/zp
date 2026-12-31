@@ -14,6 +14,7 @@ await withBrowser(async browser=>{
     },
     // Exercise real browser playback without contacting a live station.
     setup:page=>page.route('https://**',route=>route.fulfill({path:'assets/khorta-menu.mp3',contentType:'audio/mpeg'}))})
+  // Only the web build waits at the invitation before loading the city.
   if(await page.locator('#invite').isVisible())await page.locator('#invite').tap({force:true})
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
