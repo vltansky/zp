@@ -14,25 +14,38 @@ import type {Building,Elevation,Point} from './types.ts'
 type Lod=0|1|2
 const cream=0xf0debd,white=0xe3e2d9,iron=0x393d3c,bronze=0x98642c
 
-function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
+// Where the August 2016 panoramas show windows and balconies: one column under
+// the pediment towards Соборний, two columns towards Металургів. The two
+// sides facing the yards are not visible and keep a regular grid.
+type Bay=readonly [x:number,rows:readonly number[],balconies:readonly number[]]
+const lookoutBays:Readonly<Record<'avenue'|'side'|'yard',readonly Bay[]>>={
+  avenue:[[-3.57,[2],[2]],[0,[0,1,2,3,4],[3]],[3.57,[2],[2]]],
+  side:[[-2.55,[0,1,2,3,4],[2,4]],[2.55,[0,1,2,3,4],[2,4]]],
+  yard:[-3.57,0,3.57].map(x=>[x,[0,1,2,3,4],[]] as const)
+}
+
+function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean,bays:'avenue'|'side'|'yard'){
   const m=f.length/2
+  // White frieze between the arches and the cornice.
+  f.panel(m,y+26.35,2*m,top-y-26.9,.02,cream,f.batches.paint,6.7,1)
   for(const h of [4.17,18.9,22.7,top-y-.65]){
     if(lod<2)f.patina(m,y+h-.83,m*2-.2,.83,.015,0)
     f.box(m,y+h,m*2+.72,.29,.36,.42,cream,true)
     f.box(m,y+h+.28,m*2+.98,.12,.49,.58,0xffedce,true)
   }
-  for(const i of [-1,0,1]){
-    const x=m+i*3.57
-    for(let j=shop?1:0;j<5;j++){
+  for(const [at,rows,balconies] of lookoutBays[bays]){
+    const x=m+at
+    for(const j of rows){
+      if(shop&&!j)continue
       const sill=y+1.04+j*3.74
-      if(shop&&j===1&&!i){
+      if(shop&&j===1&&!at){
         disc(f,x,sill+.98,.395,0x282828,.048)
         medallion(f,x,sill+.98,.47,.105,.147,cream,Math.PI*2,8)
         f.box(x,sill+.42,1.16,.084,.19,.21,cream,true)
         continue
       }
       opening(f,x,sill,1.72,2.16,3+j,!lod)
-      const balcony=j===3||j===4&&i===0
+      const balcony=balconies.includes(j)
       if(lod<2&&j>0)f.patina(x,sill-(balcony?1.24:.83),balcony?3.27:2.13,balcony?.97:.77,.016,2)
       if(balcony){
         f.box(x,sill-.27,2.86,.21,.84,.93,cream,true)
@@ -48,13 +61,15 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
         if(lod<2)for(let k=-7;k<=7;k++)f.box(x+k*.19,sill-.07,.04,.82,.82,.045,iron)
       }
     }
-    if(!i){
+    if(!at){
       opening(f,x,y+19.63,1.26,1.98,4,!lod)
       for(const sign of [-1,1]){
         const p:[number,number,number]=[m+sign*1.65,y+21.6,.26]
         f.poly(p,[m,y+22.24,.26],[m,y+22.43,.26],[p[0],y+21.79,.26],cream)
       }
     }
+  }
+  for(const x of [-3.57,0,3.57].map(i=>m+i)){
     const spring=y+24.94
     f.panel(x,y+23.04,2.29,1.91,.08,0x211f21)
     for(let j=0;j<12;j++){
@@ -71,13 +86,13 @@ function tower(f:Face,y:number,top:number,lod:Lod,shop:boolean){
   }
   for(const sign of [-1,1]){
     const x=m+sign*(m-.58)
-    f.box(x,y,.94,top-y,.23,.27,cream)
     f.box(x,top-.29,.83,1.42,.22,.83,cream,true)
-    f.box(x,top+1.13,.45,.72,.07,.46,bronze,true)
+    f.box(x,top+1.13,.45,.72,.07,.46,cream,true)
+    f.box(x,top+1.85,.2,.62,-.05,.22,cream,true)
     if(lod<2)for(let j=0;j<4;j++){
       const u=x+sign*-j*1.56
       f.box(u,top+.96,.23,.63,.13,.23,cream,true)
-      f.box(u,top+1.59,.105,j?.43:.92,.07,.12,bronze,true)
+      f.box(u,top+1.59,.105,j?.43:.92,.07,.12,cream,true)
     }
   }
   f.box(m,y+23.89,2*m-1,.091,.23,.09,iron)
@@ -106,11 +121,11 @@ function lookout(b:Batches,ring:Point[],top:number,lod:Lod){
       f.box(m,top+6.7,1.34,.07,.1,.07,bronze)
     }
     f.box(m,top+9.24,2*m+.32,.39,.36,.44,cream,true)
-    const peak:[number,number,number]=[m,top+10.52,-radius]
+    const peak:[number,number,number]=[m,top+10.16,-radius]
     f.poly([-.16,top+9.63,.38],[2*m+.16,top+9.63,.38],peak,peak,0x944d39)
     if(!i){
-      f.box(m,top+10.4,.29,.56,.15-radius,.29,bronze,true)
-      f.box(m,top+10.85,.087,.39,.044-radius,.087,iron,true)
+      f.box(m,top+10.05,.29,.4,.15-radius,.29,cream,true)
+      f.box(m,top+10.4,.09,3.1,.045-radius,.09,iron,true)
     }
   }
 }
@@ -227,11 +242,11 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
   for(const [i,a] of ring.entries()){
     const end=ring[(i+1)%ring.length],f=new Face(a,end,b),m=f.length/2
     const y=elevation(f.x+m*f.u,f.z+m*f.v)
-    if(id===163553722)metalurhivPlaster(f,bottom,top,0xe1d8c7)
+    if(id===163553722)metalurhivPlaster(f,bottom,top,0xd5c7a6)
     else f.panel(m,bottom,2*m,top-bottom,0,0xb9ad97,b.stucco,3,.93)
     if(id===163553722){
       const row=shopfronts.get(building)?.get(a)??[]
-      tower(f,top-.66-7*3.74,top,lod,row.length>0)
+      tower(f,top-.66-7*3.74,top,lod,row.length>0,a===building.p[3]?'avenue':a===building.p[2]?'side':'yard')
       for(const shop of row)if(!towerShopFront(f,shop,y,lod===0))storefront(f,shop,y,id,4,lod===0)
     }else if(id===52501586){
       if(a===building.p[1]){

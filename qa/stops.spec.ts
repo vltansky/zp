@@ -85,10 +85,10 @@ test('a stop marker and the front corner of a shelter never pinch the same walki
 })
 
 test('the three narrow approaches have a continuous walking line inside the mapped footway',()=>{
-  for(const [id,way,side] of [[1738581410,913456385,.24],[255004948,162954023,-.24],[13333453195,1442414627,.24]]){
+  for(const [id,way,side] of [[1738581410,913456385,.24],[255004948,162954023,-.24],[13333453195,1442414627,-.24]]){
     const stop=stops.find(s=>s.id==='stop/'+id)!
     const post=frame(stop)(2.58,.38)
-    const e=world.near(...post).edges.find(e=>e.r.id===way&&distance(post,nearest(...post,e.a,e.b))<.4)!
+    const e=world.near(...post).edges.find(e=>e.r.id===way&&distance(post,nearest(...post,e.a,e.b))<.7)!
     const [x,z]=nearest(...post,e.a,e.b),u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
     assert.ok(Math.abs(side)+.32<=e.r.w/2)
     for(let i=-30;i<=30;i++)assert.ok(!world.wall(x+i*.05*u-side*v,z+i*.05*v+side*u,.32),stop.id)

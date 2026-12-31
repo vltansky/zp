@@ -37,7 +37,9 @@ const squareBlocks=new Set([60908477,60908481])
 const avenueTones=new Map([
   [60908477,0xd8b48d],[60908481,0xd6b896],
   [113812710,0xddd1bc],[114520204,0xe0d4bc],[163553701,0xbc9b7f],
-  [162775568,0xb39779],[162775557,0xb79372],[164165399,0xae9275],[60905833,0xbca186]
+  [162775568,0xb39779],[162775557,0xb79372],[164165399,0xae9275],[60905833,0xbca186],
+  // Pale paint of 20 on the August 2016 panorama, #396.
+  [516781902,0xdfe5dd]
 ])
 // Storeys, floor height and finish read from photographs. Unlike profiles
 // these keep the generated doors and the residential window grid.

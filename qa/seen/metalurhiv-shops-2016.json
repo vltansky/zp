@@ -1,0 +1,11 @@
+{
+ "batch": "metalurhiv-shops-2016",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://yandex.com/maps/?l=stv%2Csta&panorama%5Bpoint%5D=35.104216%2C47.857904&panorama%5Bdirection%5D=300.000000%2C0.000000",
+ "rights": "Панорама Яндекса, тільки для порівняння.",
+ "captured": "2016-08",
+ "items": [
+  {"way":430218952,"fact":"levels","value":3,"note":"Перший поверх з боку проспекту Металургів займають крамниці, під'їздів на вулицю не видно."}
+ ]
+}

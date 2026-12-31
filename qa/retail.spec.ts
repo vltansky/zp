@@ -51,7 +51,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Symchycha 57 restores the pharmacy beside the bank under its own arch (#272).
   // Dental surgery on Metalurhiv 5, inspection plan of November 2016 (#334).
   // Ivanova 1A regains the supermarket that moved to a separate pin (#386).
-  assert.equal(shops.length,1223)
+  // Ten shops on the corner of Sobornyi and Metalurhiv, panorama of 2016 (#395).
+  assert.equal(shops.length,1233)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

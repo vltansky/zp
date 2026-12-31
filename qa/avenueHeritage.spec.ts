@@ -40,8 +40,10 @@ test('every numbered municipal record and Commons addition resolves or has a sta
     assert.ok(b,String(id))
     assert.ok(buildingStyle(b).levels>0)
   }
+  // Металургів 18 is not in the register. Its front was read in the 2016 panorama (#395).
+  const read=new Set([430218952])
   for(const [id,[edge,rows,rise]] of avenueHeritage){
-    assert.ok(ids.has(id),String(id))
+    assert.ok(ids.has(id)||read.has(id),String(id))
     const b=blocks.get(id)!,style=buildingStyle(b)
     assert.equal(style.levels,rows,String(id))
     assert.equal(style.rise,rise,String(id))

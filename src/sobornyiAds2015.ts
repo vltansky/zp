@@ -72,11 +72,11 @@ for(const p of [[260,-330.25],[230,-354.87],[200,-378.98]] as Point[])median(p,a
 
 // 197 and 200. The common pair (Comedy, then ochre) ties both views
 // together. Further down, Gallery precedes the blue strip.
-span([-781.8,-1153.76],[-765.75,-1180.66],'gold')
-span([-812.01,-1178.41],[-795.51,-1205.88],'comedy')
-span([-872.45,-1227.72],[-855.53,-1255.7],'gold')
-span([-902.67,-1252.38],[-887.31,-1278.43],'gallery')
-span([-962.94,-1301.96],[-947.66,-1327.79],'blue')
+span([-781.62,-1153.93],[-765.89,-1180.47],'gold')
+span([-811.86,-1178.56],[-795.63,-1205.72],'comedy')
+span([-872.34,-1227.82],[-855.6,-1255.6],'gold')
+span([-902.58,-1252.44],[-887.35,-1278.37],'gallery')
+span([-962.93,-1301.93],[-947.49,-1327.91],'blue')
 // Council decision 28 (05.11.2014), annexes 45 and 46, near the square.
 median([-1093,-1429.84],avenue,'lease','independence')
 median([-1043,-1388.1],avenue,'lease','flights')
@@ -107,11 +107,11 @@ median([799,108.39],avenue,'tablet','brainAcademy')
 median([774,88.51],avenue,'laptop','brainAcademy')
 
 // Fotobus 2097557. Separate faces in the direction of Metalurhiv.
-for(const p of [[-208,-710.6],[-236,-733.5],[-264,-756.5],[-292,-779.3],[-320,-801.9],[-348,-824.3]] as Point[]){
+for(const p of [[-210.2,-712.4],[-236,-733.5],[-264,-756.5],[-292,-779.3],[-320,-801.9],[-348,-824.3]] as Point[]){
   median(p,avenue,p[0]>-264?'peace':p[0]===-292?'work':'distantRed',
     p[0]===-348?'traveller':p[0]===-320?'bakery':p[0]===-236?'cosmetics':'flights')
 }
-span([-573.99,-984.26],[-546.52,-1001.86],'birthday')
+span([-574.07,-984.2],[-546.42,-1002.01],'birthday')
 
 // Fotobus 1453341, looking the other way from Poliak.
 for(const p of [[104,-457.42],[124,-440.95],[148,-421.3],[172,-401.75]] as Point[]){
@@ -120,8 +120,8 @@ for(const p of [[104,-457.42],[124,-440.95],[148,-421.3],[172,-401.75]] as Point
 span([416.78,-218.88],[406.38,-193.15],'lemon')
 
 // Fotobus 2019714. Short frames cantilevered off two existing standards.
-sites.push({p:[-201.26,-722.63],angle:avenue,ad:{form:'bracket',art:'pork'}},
-  {p:[-170.85,-698.31],angle:avenue,ad:{form:'bracket',art:'tagliata'}})
+sites.push({p:[-198.72,-725.17],angle:avenue,ad:{form:'bracket',art:'pork'}},
+  {p:[-168.77,-700.21],angle:avenue,ad:{form:'bracket',art:'tagliata'}})
 // Voli, two distinct supports. Mylenko 51 is in the foreground of
 // the crossing. Transphoto 1005206 and 871837 show one changing slot.
 span([5038.22,3780.19],[5049.39,3752.88],'localBank')
@@ -131,7 +131,7 @@ span([4965.05,3688.89],[4977.69,3660.42],'varus')
 for(const p of [[4720,3365.4],[4700,3340.65],[4680,3315.89]] as Point[])median(p,-.68,'lease')
 
 // 868794 looks southeast past COLIN'S, away from the other yellow span.
-span([-231.05,-747.80],[-237.85,-714.72],'birthday')
+span([-230.42,-748.01],[-238.09,-714.88],'birthday')
 
 // 854016: bottom pair before the four September rows. 853533: red
 // concert board at the crest. The central suspension stays unobstructed.

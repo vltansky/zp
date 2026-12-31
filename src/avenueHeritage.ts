@@ -6,6 +6,7 @@ export const avenueHeritage=new Map<number,Elevation>([
   [476045791,[3,1,4.8,0xe3dfd2,'stone']],
   [379448288,[3,1,5.08,0xb58762,'brick']],
   [430220907,[1,5,3.5,0xe2d4b9,'block']],
+  [430218952,[2,3,3.5,0xe2d4b9,'block']],
   [162775557,[5,5,3.54,0xb79372,'block']],
   [3999289,[4,2,5.42,0xeee9db,'civic']],
   [214177914,[3,3,3.48,0xe0ca9f,'block']],

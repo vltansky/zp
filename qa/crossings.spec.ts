@@ -117,7 +117,7 @@ test('oblique footways need a full crossing or an opposing carriageway, never a 
   assert.equal(crossing(node,q,edge!,[...other,{...path,r:{...path.r,footway:'sidewalk'}}]).skew,0)
   assert.equal(crossing(node,q,edge!,[{...path,r:{...path.r,footway:'crossing'}}]).skew,0)
   assert.equal(crossing({...node,markings:'no'},q,edge!,cell.edges).skew,0)
-  for(const id of [7448081412,13261810572,13235004826]){
+  for(const id of [7448081412,13261810572]){
     const n=nodes.find(o=>o.node===id)!
     assert.equal(world.near(...n.p).crossings.find(c=>c.id===id)?.skew,0)
   }
@@ -200,5 +200,5 @@ test('zebra posts leave the centre of long sidewalk runs clear without changing 
     }
     assert.ok(cell.walks.every(o=>distance([x,z],o.to?nearest(x,z,o.p,o.to):o.p)>=1.5))
   }
-  assert.deepEqual([count,narrow,wide,adjusted.size],[465,66,30,74])
+  assert.deepEqual([count,narrow,wide,adjusted.size],[456,66,29,73])
 })

@@ -149,12 +149,15 @@ export function cabinHands({arms,body}:Arms,hold:Hold,sun:Sun){
       rotate(tip,new T.Quaternion().setFromAxisAngle(ahead.clone().cross(palm).normalize(),.85))
     }
     const [t0,t1,t2]=arm.thumb
-    // The thumb lies on the driver's side of the rim, its tip bent over it.
+    // The thumb closes beside the index finger, flat on the driver's side of
+    // the rim, and its tip bends down over the inner edge.
     const spot=(a:number,h:number,lift:number)=>rim.clone().addScaledVector(along,a).addScaledVector(ahead,h).addScaledVector(palm,-(hold.tube+lift))
-    aim(t0,pos(t1).sub(pos(t0)),spot(.020,-.030,.016).sub(pos(t0)))
-    const second=pos(t2).sub(pos(t1)),way=spot(.052,-.012,.010).addScaledVector(radial,-.008).sub(pos(t1)).normalize()
-    aim(t1,second,way.clone())
-    rotate(t2,new T.Quaternion().setFromUnitVectors(way,way.clone().addScaledVector(palm,.34).addScaledVector(radial,-.38).normalize()))
+    aim(t0,pos(t1).sub(pos(t0)),spot(.024,-.044,.020).sub(pos(t0)))
+    // Seen end on from the seat, the full length reads as a pointing finger.
+    t1.scale.setScalar(.94)
+    const way=spot(.056,-.016,.003).sub(pos(t1)).normalize()
+    aim(t1,pos(t2).sub(pos(t1)),way.clone())
+    rotate(t2,new T.Quaternion().setFromUnitVectors(way,way.clone().addScaledVector(palm,.30).addScaledVector(ahead,-.10).normalize()))
   }
   let last=9
   return {group,meshes,

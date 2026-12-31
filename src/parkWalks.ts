@@ -95,6 +95,7 @@ for(const shrubs of [sportsShrubs,tractorShrubs,tunnelShrubs]){
 
 const excluded=new Set(['parking','water','pitch','playground','flowerbed','sand'])
 const walks=new Set(['path','footway','pedestrian'])
+const square='Запорізька площа'
 const cache=new WeakMap<Cell,Fixture[]>()
 
 export function parkWalks(w:World,cell:Cell){
@@ -186,6 +187,8 @@ export function parkWalks(w:World,cell:Cell){
       // are shortcuts, with loose ground and no invented lamp circuit.
       const kind=r.id===fieldWalk?'seat':labour?(r.id!==labourAxis||n%6===1?'tree':n%4===1?'seat':'lamp'):
         publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
+      // The square's panorama shows bare grass and lamp posts beside the road (#393).
+      if(kind==='seat'&&publicWalk&&cell.edges.some(e=>e.r.name===square&&distance([px,pz],nearest(px,pz,e.a,e.b))<e.r.w/2+6))continue
       if(!publicWalk&&kind==='lamp'&&(!managed&&!boulevard||boulevard&&v<175))continue
       if(!publicWalk&&!managed&&!ravine&&!boulevard&&(kind!=='seat'||seed%2))continue
       const sides=bank?[bank]:seed%4<2?[1,-1]:[-1,1]

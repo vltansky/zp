@@ -50,6 +50,17 @@ export const panoramaShops:PhotographedShop[]=[
   {building:769123812,from:0,to:1,at:41.7,name:'Цирюльня',retail:'hairdresser',fascia:{width:3.7,tone:0x4b3a34}},
   {building:769123812,from:0,to:1,at:24.8,name:'Канцтовары',retail:'stationery',fascia:{width:4.7,tone:0xc7548a}},
   {building:769123812,from:0,to:1,at:20.1,name:'Чистий світ',retail:'chemist',fascia:{width:3.8,tone:0x3f9a4b}},
+  // Металлургов 18 and 20 and the side of Соборный, 179, issue #395.
+  {building:430220907,from:3,to:2,at:3.2,name:'Центральний Ломбард',retail:'pawnbroker',fascia:{width:6,tone:0xc92a23}},
+  {building:430220907,from:1,to:2,at:18.6,name:'Буфет №1',retail:'deli',fascia:{width:4.4,tone:0x2f55a8}},
+  {building:430218952,from:2,to:3,at:2.1,name:'Євро Ломбард',retail:'pawnbroker',fascia:{width:3.9,tone:0x1d3f94}},
+  {building:430218952,from:2,to:3,at:9.6,name:'Аптека Живая вода',retail:'pharmacy',fascia:{width:10.6,tone:0x2089b8}},
+  {building:430218952,from:2,to:3,at:20.4,name:'Ваша готівочка',retail:'yes',fascia:{width:4.7,tone:0x4d9a58}},
+  {building:430218952,from:2,to:3,at:26.8,name:'Швидко гроші',retail:'yes',fascia:{width:5,tone:0x27459a}},
+  {building:430218952,from:2,to:3,at:31.3,name:'Експрес займи',retail:'yes',fascia:{width:3.4,tone:0xd9a51f}},
+  {building:430218952,from:2,to:3,at:35.1,name:'Золотая лилия',retail:'jewelry',fascia:{width:3.8,tone:0x7c2430}},
+  {building:516781902,from:2,to:3,at:1.9,name:'Ломбард Сокол',retail:'pawnbroker',fascia:{width:3.2,tone:0xc92a23}},
+  {building:516781902,from:2,to:3,at:11.9,name:'Кондитерська лавка',retail:'confectionery',fascia:{width:3.6,tone:0x57382c}},
   // The rows off Соборный, docs/shop-rows.md.
   {building:138219143,from:3,to:2,at:30.1,name:'ОТП Банк',retail:'bank',fascia:{width:12.3,tone:0x4f9a3a}},
   {building:138219143,from:3,to:2,at:46.9,name:'Platinum Bank',retail:'bank',fascia:{width:18.6,tone:0x23262b}},

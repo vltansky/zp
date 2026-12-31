@@ -292,7 +292,7 @@ test('conversations leave a passing lane, use planted poses, then turn and walk 
 
 test('Sobornyi near Metalurhiv keeps walkers on the mapped outer sidewalks, off the green divider',()=>{
   const observer={x:-331,z:-818,yaw:306*Math.PI/180,drive:true}
-  const road=world.near(observer.x,observer.z).edges.find(e=>e.r.id===57016218&&e.a[0]===-292.82)!
+  const road=world.near(observer.x,observer.z).edges.find(e=>e.r.id===57016218&&e.a[0]===-293.94)!
   const u=(road.b[0]-road.a[0])/road.len,v=(road.b[1]-road.a[1])/road.len
   const median=(x:number,z:number)=>{
     const along=(x-road.a[0])*u+(z-road.a[1])*v,left=(x-road.a[0])*v-(z-road.a[1])*u

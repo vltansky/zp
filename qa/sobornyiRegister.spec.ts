@@ -28,12 +28,12 @@ test('a point mapped after 2016 is never evidence for a 2014–2016 sign',()=>{
   assert.equal(evidence({node:1,name:'Eva'},{seen:'2016-12-04',name:'Eva'})[0],'подтверждено')
 })
 
-test('each of the 178 bays has a distinct key, including all 48 priority shops',()=>{
+test('each of the 187 bays has a distinct key, including all 49 priority shops',()=>{
   const list=fronts()
   const keys=new Map(list.map(r=>[reviewKey(r),r]))
   assert.equal(keys.size,list.length)
-  assert.equal(list.length,178)
-  for(const [group,n] of [['pharmacy',12],['apelmon',1],['food',35]] as const)
+  assert.equal(list.length,187)
+  for(const [group,n] of [['pharmacy',13],['apelmon',1],['food',35]] as const)
     assert.equal(list.filter(r=>priorityGroup(r)===group).length,n,group)
   const reviews:Record<string,{name:string;note:string;accepted?:boolean}>=JSON.parse(
     readFileSync(new URL('sobornyiReviews.json',import.meta.url),'utf8'))
