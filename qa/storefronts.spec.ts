@@ -154,8 +154,20 @@ test('summer storefronts use the occupants before the retail conversions',()=>{
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
-  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
+  assert.deepEqual(ids,[118934176,163553759,163559953,378959351,1367410059,154151550,890644042,
     154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785])
+})
+
+test('Fortuna keeps a single frontage on Sobornyi and a clear approach',()=>{
+  const b=city.buildings.find(b=>b.id===163559953)!
+  const fronts=shopfronts.get(b)!
+  assert.equal(fronts.size,1)
+  const shops=fronts.get(b.p[4])!
+  assert.deepEqual(shops.map(f=>f.name),['Фортуна'])
+  const [door]=b.entrances!
+  assert.ok(Math.abs(shops[0].center-distance(b.p[4],door))<.02)
+  const [x,z]=door
+  for(let d=.5;d<=8;d+=.5)assert.ok(!world.wall(x+d*.635,z-d*.773,.32),String(d))
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{
