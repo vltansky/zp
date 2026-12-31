@@ -139,6 +139,9 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // The 2022 indoor pin replaces Silpo on way 353906841 from December 2015.
+  // The main sliding door faces Ivanova, see docs/places/silpo-ivanova.md.
+  [10108749104,['Сільпо',7.4,0xf9f8ed,{building:353906841,from:6,to:5,at:30.55}]],
   // Adjacent arches at Symchycha 57. The pharmacy traded in 2012 and 2017.
   // Keep only the trade, not the later chain (docs/places/symchycha-57.md).
   [3166315683,['ПриватБанк',2.36,0xf8f8ed,{building:311086221,from:3,to:2,at:17}]],

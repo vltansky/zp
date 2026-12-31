@@ -126,6 +126,7 @@
 - [Переезд через Середню Хортицю](serednia-khortytsia.md)
 - [Бульвар Шевченко и площадь Маяковского](shevchenka-maiakovskoho.md)
 - [Серікова, 28 и 30, особняк Коопа, диспансер и мельница](serikova.md)
+- [«Сільпо» на Іванова, 1А](silpo-ivanova.md)
 - [«Сільпо», Хортицьке шосе, 30-А](silpoKhortytske.md)
 - [«Сільпо», угол Кияшка и Вінтера, 30](silpo-kyiashka.md)
 - [«Славутич-Арена»](slavutych-arena.md)
