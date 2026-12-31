@@ -2,7 +2,7 @@ import {cabin} from './cabin.ts'
 import {device} from './deviceProfile.ts'
 import type {Riders} from './seated.ts'
 import {cityBus,longBody} from './bulk.ts'
-import {dniproT103} from './trolleyModel.ts'
+import {trolleyModel} from './trolleyModel.ts'
 import {trolleyRoof} from './trolleyBus.ts'
 import type {World} from './geography.ts'
 import {boardRef,type Service} from './busNetwork.ts'
@@ -20,7 +20,7 @@ import type {Motorist} from './traffic.ts'
 import {rearAd} from './avenuePosters.ts'
 import type {Rear2016} from './sobornyiAds2016.ts'
 import {uploadOnce} from './uploadOnce.ts'
-import {poleBase,poleGauge,poleTip,trolleyAxles,trolleyBody,trolleyDoorSide,trolleyDoors,trolleyLeaf,trolleyLength,wheelRadius} from './trolleybusBody.ts'
+import {type ThreeDoor,poleBase,poleGauge,poleTip,trolleyAxles,trolleyBody,trolleyDoorSide,trolleyDoors,trolleyLeaf,trolleyLength,wheelRadius} from './trolleybusBody.ts'
 
 export type Pool=(geometry:T.BufferGeometry,material:T.Material,parts:number,shadow?:boolean,receive?:boolean)=>T.InstancedMesh
 export type Stage=(batch:T.InstancedMesh,pose:T.Matrix4,color:T.Color)=>void
@@ -66,12 +66,13 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const wheel=busWheels(noCastPool,stage),lights=busLamps(buses,pool,stage)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
-  const trolley=trolleyBody(glass,pool,stage),dnipro=trolleyBody(glass,pool,stage,'dnipro')
-  let municipal:ReturnType<typeof trolleyBody>|undefined,cityLeaf:T.InstancedMesh|undefined
+  // Each variant shares one set of body and door pools across its fleet.
+  function model(kind:ThreeDoor){
+    return {body:trolleyBody(glass,pool,stage,kind),leaf:pool(trolleyLeaf(kind),fittingMaterial(),6,false,true)}
+  }
+  const models:Partial<Record<ThreeDoor,ReturnType<typeof model>>>={high:model('high'),dnipro:model('dnipro')}
   const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6,false,true))
   const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
-  const leaf=pool(trolleyLeaf(),fittingMaterial(),6,false,true)
-  const wideLeaf=pool(trolleyLeaf('dnipro'),fittingMaterial(),6,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)
   const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2,false,true)
   // From the hinge at (fx,fy,fz) to (tx,ty,tz), both in the vehicle frame.
@@ -111,17 +112,15 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     if(near)drawCabin(pose,longBody(service)?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger,tier)
     const display=near&&!service.outOfService
     if(longBody(service)){
-      const city=cityBus(service),modern=city||dniproT103(service,c.seed)
-      if(city){
-        municipal??=trolleyBody(glass,pool,stage,'city')
-        cityLeaf??=pool(trolleyLeaf('city'),fittingMaterial(),6,false,true)
-        municipal(pose,tier)
-      }else if(modern)dnipro(pose,tier)
-      else trolley(pose,tier)
+      const city=cityBus(service),kind=city?'city':trolleyModel(service,c.seed)
+      const modern=kind!=='high',laz=kind==='laz'
+      const car=models[kind]??=model(kind)
+      car.body(pose,tier)
       if(covered)return
       const half=trolleyLength/2
       if(display){
-        sign(half+.03,2.66,0,Math.PI/2,.62)
+        if(laz)sign(half+.015,1.36,.76,Math.PI/2,.43)
+        else sign(half+.03,2.66,0,Math.PI/2,.62)
         sign(city?1.87:.35+.75,2.7,trolleyDoorSide+.02,0,.5)
         sign(-half-.03,2.5,.55,-Math.PI/2,.45)
       }
@@ -162,12 +161,12 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         for(const side of sides){
           const dx=x+side*(w-width)/2
           if(!near){
-            panel(dx,1.37,trolleyDoorSide-.03,width,1.98,.04,city?0x08a8e2:0xe7e2d2)
+            panel(dx,1.37,trolleyDoorSide-.03,width,1.98,.04,laz?rubber:city?0x08a8e2:0xe7e2d2)
             continue
           }
           local.makeScale(width,1,1).setPosition(dx,0,trolleyDoorSide-.03).premultiply(pose)
-          stage(city?cityLeaf!:modern?wideLeaf:leaf,local,white)
-          panel(dx,modern?1.66:1.7,trolleyDoorSide-.032,width*.94,modern?1.26:1.1,1,0xffffff,doorGlass)
+          stage(car.leaf,local,white)
+          panel(dx,laz?1.43:modern?1.66:1.7,trolleyDoorSide-.032,width*.94,laz?1.74:modern?1.26:1.1,1,0xffffff,doorGlass)
         }
       }
       return

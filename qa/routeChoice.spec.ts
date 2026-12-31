@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {surveyWith} from './surveyWith.ts'
 import {Traffic} from '../src/traffic.ts'
-import {dniproT103} from '../src/trolleyModel.ts'
+import {trolleyModel} from '../src/trolleyModel.ts'
 import {Trams} from '../src/trams.ts'
 import {tramLines} from '../src/tramTrack.ts'
 import {Player} from '../src/motion.ts'
@@ -53,7 +53,7 @@ test('both three-door models on line 3 keep the chosen body when taken over',()=
     const p=new Player(world)
     driveRoute(p,trams,route)
     const c=p.borrowed!.bus!
-    assert.equal(dniproT103(c.service!,c.seed),route.model.endsWith('103'))
+    assert.equal(trolleyModel(c.service!,c.seed)==='dnipro',route.model.endsWith('103'))
   }
 })
 
@@ -94,5 +94,16 @@ test('both sampled rotations of 80 and 89 remain selectable under their actual v
       assert.equal(s.coach,option.model==='Bogdan A091')
       assert.equal(s.shuttle,s.coach?undefined:'Sprinter')
     }
+  }
+})
+
+test('the yellow E183D1 can be selected on line 14 without replacing the high-floor car',()=>{
+  const options=groups[1].filter(r=>r.ref==='14'&&'service' in r.vehicle&&r.vehicle.service?.trolleybus)
+  assert.equal(options.length,2)
+  for(const route of options){
+    const p=new Player(world)
+    driveRoute(p,trams,route)
+    const c=p.borrowed!.bus!
+    assert.equal(trolleyModel(c.service!,c.seed),route.model==='E183D1'?'laz':'high')
   }
 })

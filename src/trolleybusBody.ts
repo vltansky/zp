@@ -21,7 +21,8 @@ export const wheelRadius=.5
 export const trolleyDoorSide=1.25
 const front=trolleyLength/2,half=trolleyWidth/2
 // Car 633 on line 3, June 2015 (docs/trolleybuses.md). Paint only.
-type ThreeDoor='high'|'dnipro'|'city'
+export type ThreeDoor='high'|'dnipro'|'city'|'laz'
+const lemon:Finish=[0xffcb18,.36,.1,1,0],sky:Finish=[0x28a7de,.35,.1,1,0]
 const azure:Finish=[0x08a8e2,.36,.1,1,0]
 const ivory:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
 const navy:Finish=[0x243666,.36,.12,1,0],stripe:Finish=[0xd75a63,.4,.1,1,0]
@@ -116,10 +117,11 @@ function bar(f:Fittings,look:Finish|FinishName,axis:'x'|'y'|'z',x:number,y:numbe
   f.add(g.translate(x,y,z),look)
 }
 
-// Keep all three models on the same collision, axle and boarding frame.
+// Keep all variants on the same collision, axle and boarding frame.
 // T103 reference length 12.16 m is shortened by 32 cm here. See docs.
 export function trolleyShell(model:ThreeDoor='high'){
-  const city=model==='city',modern=model!=='high',paint=city?azure:ivory
+  const city=model==='city',laz=model==='laz',modern=model!=='high'
+  const paint=laz?lemon:city?azure:ivory,roof=laz?sky:paint
   const f=new Fittings(),glass:T.BufferGeometry[]=[]
   const rearEnd=tailX,noseEnd=noseX
   const doors=trolleyDoors.map(([x,w])=>[x-w/2,x+w/2] as const)
@@ -164,10 +166,14 @@ export function trolleyShell(model:ThreeDoor='high'){
         if(i&&i<bays&&opening(x)===sill)box('void',x-.003,x+.003,sill+.03,belt-.02,.002,.004)
         if(i===bays)continue
         // The rear window sill rises over the drive axle on the T103.
-        const w=pitch-post*2,centre=x+pitch/2,low=modern&&centre< -1.95?1.38:waist
+        const w=pitch-post*2,centre=x+pitch/2,low=modern&&!laz&&centre< -1.95?1.38:waist
         if(low!==waist)box(paint,x+post,x+pitch-post,waist,low,0)
         pane(f,glass,w,lintel-low,facing(yaw,centre,(low+lintel)/2,side*half),modern?.024:.07)
         if(modern){
+          if(laz&&w>.8&&i%2===0){
+            for(const k of [-1,1])box('plastic',centre+k*.35-.014,centre+k*.35+.014,2,lintel,.04)
+            box('rubber',centre-.37,centre+.37,2,2.04,.04)
+          }
           box('rubber',x+post,x+pitch-post,low-.043,low,.014)
           box('rubber',x+post,x+pitch-post,2.21,2.24,.014)
           continue
@@ -211,13 +217,19 @@ export function trolleyShell(model:ThreeDoor='high'){
   }
   // Rounded ends, then the cornice and roof edge around the whole body.
   const corners=[noseCorner(1),noseCorner(-1),tailCorner(-1),tailCorner(1)]
-  for(const at of corners){wall(f,modern?paint:blue,at,sill,belt);wall(f,paint,at,belt,lintel)}
+  for(const at of corners){wall(f,modern?paint:blue,at,sill,belt);wall(f,laz?'rubber':paint,at,belt,lintel)}
   const glazed=.97,apron=face([noseZ,...faceZ,-noseZ])
   if(modern){
     wall(f,paint,apron,sill,waist)
+    if(laz)wall(f,'rubber',face([noseZ,...faceZ,-noseZ],-.005),1.02,waist)
     // Broad flat windscreen, black surround and paired centre wipers.
     pane(f,glass,noseZ*2,lintel-waist,facing(Math.PI/2,front-.014,(waist+lintel)/2,0),.1)
     for(const side of [-1,1]){
+      if(laz){
+        f.add(new T.BoxGeometry(.016,.025,.86).rotateX(side*.25).translate(front+.009,1.26,side*.5),'plastic')
+        f.box('bumper',front+.035,.79,side*.76,.012,.018,.41)
+        continue
+      }
       f.add(new T.BoxGeometry(.012,1.1,.022).rotateX(side*.06).translate(front+.002,1.72,side*.07),'plastic')
       f.add(new T.BoxGeometry(.014,.58,.025).rotateX(-side*.53).translate(front+.015,1.4,side*.21),'plastic')
     }
@@ -243,13 +255,13 @@ export function trolleyShell(model:ThreeDoor='high'){
   pane(f,glass,hole*2,lintel-1.6,facing(-Math.PI/2,-front,(1.6+lintel)/2,0),.09)
   const close=(rows:number[][])=>rows.map(r=>[...r,...r.slice(0,3)]),around=ring().length+1
   wall(f,modern?'rubber':blue,[...ring(),ring()[0]],lintel,cornice)
-  wall(f,paint,[...ring(),ring()[0]],cornice,eaves)
+  wall(f,laz?'rubber':paint,[...ring(),ring()[0]],cornice,eaves)
   if(!modern)wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
   const profile=modern?[[0,eaves],[0,3.02],[.04,3.06],[.6,3.06]]:[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
-  f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),paint)
-  f.box(paint,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
+  f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),roof)
+  f.box(roof,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
   // Drip rail above the windows.
-  for(const side of [-1,1])f.box(paint,(rearEnd+noseEnd)/2,cornice+.006,side*(half+.008),noseEnd-rearEnd,.014,.02)
+  for(const side of [-1,1])f.box(laz?'rubber':paint,(rearEnd+noseEnd)/2,cornice+.006,side*(half+.008),noseEnd-rearEnd,.014,.02)
 
   if(modern){
     f.box('plastic',front-.012,2.67,0,.06,.39,2.27,.04)
@@ -298,7 +310,12 @@ export function trolleyShell(model:ThreeDoor='high'){
       f.box('plastic',.2-front,3.12,z,.05,.18,.05)
       f.box('plastic',.2-front,3.21,z,.05,.03,.15,.01)
     }
-    if(modern){
+    if(laz){
+      f.box(sky,-1.48,3.19,0,2.18,.265,1.59,.118)
+      f.box(hatch,-.22,3.21,0,.4,.22,1.28,.033)
+      for(let i=0;i<4;i++)f.box('bumper',-.012,3.14+i*.04,0,.024,.016,1.21)
+      f.box(sky,2.43,3.1,0,1.14,.094,1.07,.035)
+    }else if(modern){
       // Long roof enclosure and two smaller ventilators.
       f.box(paint,-.38,3.19,0,3.52,.26,1.67,.05)
       f.box(paint,3.58,3.16,0,1.36,.2,1.4,.04)
@@ -392,6 +409,12 @@ export function trolleyShell(model:ThreeDoor='high'){
 // are cut out, so the pooled glass shows the saloon behind.
 export function trolleyLeaf(model:ThreeDoor='high'){
   const f=new Fittings()
+  if(model==='laz'){
+    for(const side of [-1,1])f.box('rubber',side*.46,1.37,0,.087,1.96,.045)
+    for(const y of [.47,2.3])f.box('rubber',0,y,0,.96,.18,.043)
+    f.box(lemon,0,1.49,-.065,.034,.88,.04)
+    return f.geometry()
+  }
   if(model!=='high'){
     f.box(model==='city'?azure:ivory,0,.71,0,.96,.61,.035)
     f.box('rubber',0,1.03,0,.96,.045,.036)

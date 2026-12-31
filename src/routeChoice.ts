@@ -4,7 +4,7 @@ import type {Trams,Tram} from './trams.ts'
 import {hasT6} from './tramModel.ts'
 import {takeTram} from './tramDrive.ts'
 import {cityBus} from './bulk.ts'
-import {dniproT103} from './trolleyModel.ts'
+import {trolleyModel} from './trolleyModel.ts'
 import {takeBus} from './takenBus.ts'
 import type {Player} from './motion.ts'
 import {tr} from './i18n.ts'
@@ -21,7 +21,9 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
       const ref=boardRef(s)
       if(!ref)return
       const group=s.trolleybus||s.trolley?electric:s.coach?buses:vans
-      const model=cityBus(s)?'103.062':dniproT103(s,seed)?tr('Дніпро Т103'):s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
+      const body=trolleyModel(s,seed)
+      const model=cityBus(s)?'103.062':body==='laz'?'E183D1':body==='dnipro'?tr('Дніпро Т103'):
+        s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
         s.vehicle?.name.startsWith('PAZ-')?tr('Малий автобус'):s.vehicle?.name??(s.coach?tr('Богдан'):'Sprinter')
       const old=group.find(r=>r.ref===ref&&r.model===model)
       if(old){
@@ -40,7 +42,7 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
         const service=network.trolleyDeparture(stop,stop.id,(i+1)*28)
         const seed=stop.id*4
         add(service,seed)
-        if(dniproT103(service,seed))add(service,seed+1)
+        if(trolleyModel(service,seed)!==trolleyModel(service,seed+1))add(service,seed+1)
       }
     }
   }
