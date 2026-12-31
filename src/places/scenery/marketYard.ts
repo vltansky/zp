@@ -1,3 +1,4 @@
+import {withBorodynskyiMarket} from './borodynskyiMarket.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 
@@ -42,6 +43,7 @@ function cinemaPaving():Area{
 }
 
 export function withMarketYard(city:City):City{
+  city=withBorodynskyiMarket(city)
   const buildings:Building[]=[],areas:Area[]=[],details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===marketHall))areas.push(cinemaPaving())
   if(city.buildings.some(b=>b.id===marketHall)&&!city.buildings.some(b=>b.id===shedId)){

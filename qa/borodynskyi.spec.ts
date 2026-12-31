@@ -1,3 +1,4 @@
+import {importSource} from './mount.mjs'
 import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
@@ -73,6 +74,48 @@ test('the market turnaround and the walk from the stop to the church stay clear'
         const shift=walk?road.w/2-.4:0
         assert.ok([0,shift,-shift].some(d=>!scene.wall(a-d*dz/l,b+d*dx/l,walk?.4:.95)),[id,a,b].join())
       }
+    }
+  }
+})
+
+test('the glazed market hall has a paved approach between the annex and the counters',()=>{
+  const scene=packedWorld.world
+  const hall=scene.city.buildings.find(b=>b.id===154157904)!
+  assert.equal(hall.levels,1)
+  const apron=scene.city.areas.find(a=>a.id===-154157904)
+  assert.equal(apron?.use,'forecourt')
+  const [x,z]=hall.p[2]
+  const at=(s:number,d:number):Point=>[x-.57*s+.822*d,z+.822*s+.57*d]
+  for(const s of [12,16])assert.ok(scene.wall(...at(s,8),.3))
+  assert.ok(scene.wall(...at(29.75,6.05),.12))
+  assert.ok(!scene.wall(...at(27.9,4.2),.5))
+  for(let d=1;d<=28;d+=.5){
+    const p=at(31,d)
+    assert.ok(!scene.wall(...p,.6)&&!scene.wet(...p),p.join())
+  }
+})
+
+test('the market name faces the turnaround above the glass at every detail level',async()=>{
+  const {render}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {cap} from './src/roofline.ts'
+    import {batches} from './src/masonry.ts'
+    export function render(building,lod){
+      const b=batches()
+      const ok=buildingHooks.get(building.id).replace({building,lod,b,cap,elevation:()=>0})
+      return {ok,sign:b.sign.positions,glass:b.glass.positions.length}
+    }`)
+  const hall=packedWorld.world.city.buildings.find(b=>b.id===154157904)!
+  const [x,z]=hall.p[2]
+  for(const lod of [0,1,2]){
+    const {ok,sign,glass}=render(hall,lod)
+    assert.ok(ok)
+    assert.equal(sign.length,'БОРОДИНСЬКИЙРИНОК'.length*12)
+    if(lod<2)assert.ok(glass>0)
+    for(let i=0;i<sign.length;i+=3){
+      const dx=sign[i]-x,dz=sign[i+2]-z
+      assert.ok(Math.abs(-.57*dx+.822*dz-31)<5.3)
+      assert.ok(.822*dx+.57*dz>0&&sign[i+1]>7.5)
     }
   }
 })
