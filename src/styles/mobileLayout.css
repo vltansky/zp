@@ -18,8 +18,11 @@
   .touchUi #toast{top:calc(var(--top) + 60px);bottom:auto;max-width:56vw;width:max-content}
   .touchUi #photoPanel{max-width:calc(100vw - 2*var(--pad) - 2*max(var(--safeL),var(--safeR)))}
   .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
-  /* Fit five cards between cutouts before wrapping. Short screens keep vertical scrolling. */
-  .touchUi #chooser button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}
+  /* Fit six cards between cutouts before wrapping. Short screens keep vertical scrolling. */
+  .touchUi #chooser .cards:not(.routes){gap:6px}
+  .touchUi #chooser .cards:not(.routes) button{width:clamp(80px,16.666% - 5.02px,108px);min-height:78px;padding:4px 2px}
+  .touchUi #chooser .cards:not(.routes) button b{font-size:.78rem}
+  .touchUi #chooser .routes button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}
   .touchUi #chooser button svg{width:24px;height:24px;margin-bottom:0}
   .touchUi #chooser:not([hidden])~#pad.touch{display:none!important}
 }

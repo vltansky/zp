@@ -145,3 +145,18 @@ test('with no room beside the walker the car takes the nearest lane',()=>{
   assert.ok(p.toggle('garage'))
   assert.ok(p.drive&&Math.abs(p.x-70)<3.5,'x '+p.x)
 })
+
+test('the Aveo can be taken from traffic, left on the kerb and driven again',()=>{
+  const {p,traffic,car}=roadside()
+  traffic.cars=[car(1.45,.77)]
+  assert.ok(p.toggle())
+  assert.equal(traffic.cars.length,0)
+  assert.equal(p.model,3)
+  assert.equal(p.borrowed?.model,10)
+  assert.equal(p.speed,8)
+  p.speed=0
+  assert.ok(p.toggle())
+  assert.ok(p.byCar)
+  assert.ok(p.toggle())
+  assert.equal(p.borrowed?.model,10)
+})

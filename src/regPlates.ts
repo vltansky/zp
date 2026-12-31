@@ -25,6 +25,7 @@ export const fleetPlates={
   'VAZ-2104':'AP 4204 EK',
   'VAZ-2101':'AP 1983 AK',
   'Skoda Octavia':'AP 5284 CE',
+  'Chevrolet Aveo':'AP 2056 CA',
   Bogdan:'AP 0642 AA',
   Ruta:'AP 3521 BE',
   Sprinter:'AP 7315 BT'

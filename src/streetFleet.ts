@@ -305,7 +305,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   car.traverse(o=>{
     if(!(o instanceof T.Mesh)||o.userData.ownerAccessory)return
     const m=o.material as T.MeshStandardMaterial
-    const paint=['CarBody','ZAZ enamel','material_12','.019','primary'].includes(m.name)
+    const paint=['CarBody','Sedan enamel','ZAZ enamel','material_12','.019','primary'].includes(m.name)
     // The blue shell of the Nexia and the 2104 is one atlas with trim and
     // lamps. The shader repaints only its enamel, see `enamel` in carFinish.ts.
     const tinted=paint||Boolean(m.userData.enamel)

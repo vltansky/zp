@@ -51,7 +51,7 @@ await withBrowser(async browser=>{
   await page.fill('#searchInput','Соборний 152')
   await page.locator('#searchList[data-state=hits] li').first().click()
   assert.match(await page.locator('#welcome').innerText(),/152/)
-  assert.equal(await page.locator('.garage img').count(),10)
+  assert.equal(await page.locator('.garage img').count(),11)
   await click('.garage button:nth-child(10)')
   await click('.next')
   await page.waitForSelector('#welcome',{state:'hidden'})
@@ -66,7 +66,7 @@ await withBrowser(async browser=>{
     document.getElementById('sit').click()
     return [...start,work,trip.current()?.action]
   }),[true,3,6,true,'Робота','Шаурма','sip'])
-  for(const [key,index,body] of [['a',7,4],['s',8,5],['d',9,6],['5',3,null]]){
+  for(const [key,index,body] of [['a',7,4],['s',8,5],['d',9,6],['f',10,10],['5',3,null]]){
     await page.keyboard.press('v')
     await page.keyboard.press(key)
     assert.deepEqual(await page.evaluate(()=>[document.querySelector('#model').selectedIndex,uiTest.player.borrowed?.model??null]),[index,body])
@@ -76,7 +76,7 @@ await withBrowser(async browser=>{
   await page.evaluate(()=>{
     uiTest.prepareFlight=()=>new Promise(resolve=>{window.finishFlight=resolve})
   })
-  await click('.garage button:nth-child(11)')
+  await click('.garage button:nth-last-child(2)')
   await click('.next')
   await page.keyboard.press('Escape')
   await page.waitForFunction(()=>!uiTest.paused)

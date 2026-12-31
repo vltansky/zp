@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {terrainY} from '../src/lawnField.ts'
 import {garage} from '../src/garage.ts'
+import {compactSedan} from '../src/compactSedan.ts'
 import {trafficModel} from '../src/streetFleet.ts'
 import {trafficCarPose,WheelSupport,playerFleet,tracks} from '../src/vehiclePose.ts'
 import {NitroTank} from '../src/nitro.ts'
@@ -36,12 +37,13 @@ window.measure=async()=>{
   const rig=await garage()
   let sample=contacts()
   // The shadow-only proxy hull is not a contact surface.
-  const fleet=[rig.classic,...rig.models].map(car=>trafficModel(car,(g,m)=>new T.InstancedMesh(g,m,1),
+  const street=[rig.classic,...rig.models,compactSedan()]
+  const fleet=street.map(car=>trafficModel(car,(g,m)=>new T.InstancedMesh(g,m,1),
     (batch,m)=>{if(batch.layers.isEnabled(0))sample.visit(batch.geometry,m)},new T.BoxGeometry(.1,.1,.1)))
   const player={x:0,y:0,z:0,world,drive:true,model:0,speed:7,lean:0,dive:0,steer:0,handbrake:false,braking:false,tank:new NitroTank(),roadContact:new RoadContact()}
   const rows=[]
   for(const mode of ['traffic','player']){
-    const models=mode==='traffic'?[rig.classic,...rig.models]:rig.choices
+    const models=mode==='traffic'?street:rig.choices
     for(const [index,car] of models.entries()){
       let worst=0,shadow=0
       const planes=[[0,0,0],[.1,.12,0],[-.1,-.12,1.1],[.08,-.1,-2.3]]
@@ -55,8 +57,10 @@ window.measure=async()=>{
         for(const braking of [false,true]){
           sample=contacts()
           if(mode==='traffic'){
-            const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},index,world.ground,support)
-            const [front,rear,half]=tracks[index]
+            // ZAZ-965 and Lanos reserve axle slots 8 and 9 for the player.
+            const model=index>=8?index+2:index
+            const pose=trafficCarPose(new T.Matrix4(),world,{x:0,z:0,u:Math.sin(yaw),v:-Math.cos(yaw)},model,world.ground,support)
+            const [front,rear,half]=tracks[model]
             for(const side of [-1,1])for(const axle of [front,-rear]){
               const x=axle*Math.sin(yaw)+side*half*Math.cos(yaw),z=-axle*Math.cos(yaw)+side*half*Math.sin(yaw)
               const gap=support.contact(axle,side)-world.ground(x,z)

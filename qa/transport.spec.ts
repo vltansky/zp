@@ -54,7 +54,7 @@ test('street cars keep distinct cards and the existing transport shortcuts',()=>
   assert.equal(new Set(keys).size,choices.length)
   assert.deepEqual(keys.slice(-4),['8','9','0','L'])
   const p={model:2,drive:true}
-  for(const [i,profile] of [0,0,3].entries()){
+  for(const [i,profile] of [0,0,3,3].entries()){
     selectCar(p,7+i)
     assert.equal(p.model,profile)
     assert.equal(activeTransport(choices,p),8+i)

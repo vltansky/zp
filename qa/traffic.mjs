@@ -55,7 +55,7 @@ await withBrowser(async b=>{
       traffic.cars=[]
       fleet.update(cam)
       const base=new Map(fleet.group.children.map(m=>[m,m.count]))
-      for(const shape of [.1,.3,.5,.7,.8,.9,.96,.99]){
+      for(const shape of [.1,.3,.5,.7,.8,.9,.96,.99,.77]){
         const car={shape,x:cam.position.x,z:cam.position.z,u:1,v:0,paint:.5,metres:0}
         traffic.cars=[car]
         fleet.update(cam)
@@ -114,7 +114,7 @@ await withBrowser(async b=>{
     }
   })
   // Vehicle selection weights change the order in which models first appear.
-  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець']))
+  assert.deepEqual(new Set(checked),new Set(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','VAZ-2104','VAZ-2101','Skoda Octavia','ЗАЗ-968М Запорожець','Chevrolet Aveo']))
   // Away from other cars and trams the player can be the only fleet draw.
   // Keep the city at home and the camera in Dubovyi Hai, outside parked pages.
   await p.evaluate(()=>{
@@ -130,7 +130,7 @@ await withBrowser(async b=>{
     try{
       traffic.cars=[];trams.trams=[];traffic.worn=undefined
       check()
-      for(let model=0;model<8;model++){
+      for(const model of [0,1,2,3,4,5,6,7,10]){
         const borrowed={model,paint:.45,seed:.25,metres:0,parked:false}
         const car={x,y,z,yaw,borrowed,speed:0,roadContact:player.roadContact,compression:0,lean:0,dive:0,steer:0,wheelbase:2.5}
         check('driving '+model,{...car,drive:true})

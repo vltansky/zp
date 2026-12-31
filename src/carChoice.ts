@@ -2,11 +2,12 @@ import type {StreetCar} from './takeCar.ts'
 
 // The first seven menu entries are also handling profiles. Extra bodies use
 // the same controls and cabin as when picked up in traffic.
-export const streetHandling=[0,1,2,3,0,0,3,4]
+export const streetHandling=[0,1,2,3,0,0,3,4,5,6,3]
 const extra=[
   {name:'VAZ-2104',model:4,paint:.83},
   {name:'VAZ-2101',model:5,paint:.04},
-  {name:'Škoda Octavia',model:6,paint:.32}
+  {name:'Škoda Octavia',model:6,paint:.32},
+  {name:'Chevrolet Aveo',model:10,paint:.32}
 ]
 const first=7
 type Car={model:number;borrowed?:StreetCar}

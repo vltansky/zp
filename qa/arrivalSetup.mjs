@@ -31,7 +31,7 @@ await withBrowser(async browser=>{
     const {page,errors}=guest
     await page.locator('#arrivalSetup[open]').waitFor()
     assert.equal(await page.evaluate(()=>uiTest.paused),true)
-    assert.equal(await page.locator('#arrivalSetup .garage img').count(),10)
+    assert.equal(await page.locator('#arrivalSetup .garage img').count(),11)
     assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/Передній привід/)
 
     // Portrait phones keep a clear top window for the 3D showroom car; every viewport keeps .next visible.
@@ -56,13 +56,15 @@ await withBrowser(async browser=>{
     assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/Задній привід/)
 
     // Selecting an extra street car swaps live and persists it immediately.
-    await page.locator('#arrivalSetup .garage button[data-model="9"]').click()
-    assert.deepEqual(await page.evaluate(()=>[
-      uiTest.player.model,
-      uiTest.player.borrowed?.model??null,
-      document.querySelector('#model').selectedIndex,
-      localStorage.getItem('zp-account-car'),
-    ]),[3,6,9,'Škoda Octavia'])
+    for(const [index,body,name] of [[10,10,'Chevrolet Aveo'],[9,6,'Škoda Octavia']]){
+      await page.locator('#arrivalSetup .garage button[data-model="'+index+'"]').click()
+      assert.deepEqual(await page.evaluate(()=>[
+        uiTest.player.model,
+        uiTest.player.borrowed?.model??null,
+        document.querySelector('#model').selectedIndex,
+        localStorage.getItem('zp-account-car'),
+      ]),[3,body,index,name])
+    }
 
     // Hosted accounts expose 1-click Google/Facebook links plus fallback to #playerAccount.
     await page.fill('#arrivalSetup input.nick','Козак 16')

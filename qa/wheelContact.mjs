@@ -20,8 +20,8 @@ await withBrowser(async browser=>{
     await page.screenshot({path:resolve(out,(traffic?'traffic-':'')+(side<0?'front.png':'rear.png'))})
   }
   console.table(rows)
-  assert.equal(rows.filter(r=>r.mode==='player').length,6)
-  assert.equal(rows.filter(r=>r.mode==='traffic').length,8)
+  assert.equal(rows.filter(r=>r.mode==='player').length,7)
+  assert.equal(rows.filter(r=>r.mode==='traffic').length,9)
   // Include tyre tessellation and the traffic renderer's 12 mm road offset.
   for(const row of rows)assert.ok(row.mm<=22&&row.shadow<=12&&row.steers!==false,JSON.stringify(row))
 })

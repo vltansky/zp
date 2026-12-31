@@ -8,8 +8,8 @@ import {mkdir,writeFile} from 'node:fs/promises'
 // separate alternatives with commas.
 const [folder='dist/showroom',base='http://localhost:5199/zp/qa/showroom.html',filter='']=process.argv.slice(2)
 const shots=[]
-for(let k=0;k<8;k++)for(const view of ['front','rear','side'])shots.push([`traffic${k}-${view}`,`mode=traffic&model=${k}&view=${view}`])
-for(let k=0;k<8;k++)shots.push([`traffic${k}-wheel`,`mode=traffic&model=${k}&view=wheel`])
+for(const k of [0,1,2,3,4,5,6,7,10])for(const view of ['front','rear','side'])shots.push([`traffic${k}-${view}`,`mode=traffic&model=${k}&view=${view}`])
+for(const k of [0,1,2,3,4,5,6,7,10])shots.push([`traffic${k}-wheel`,`mode=traffic&model=${k}&view=wheel`])
 shots.push(['traffic-row-near','mode=traffic&row&view=top&dist=22'])
 shots.push(['traffic-row-mid','mode=traffic&row&view=front&dist=48&fov=30'])
 shots.push(['traffic-row-far','mode=traffic&row&view=front&dist=100&fov=18'])

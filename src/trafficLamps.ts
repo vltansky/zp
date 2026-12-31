@@ -40,7 +40,11 @@ export const lampFits:readonly Fit[]=[
   // Lanos, as built by data/lanos.py. The red pane wraps round the corner, so
   // two lenses follow it. The smoked pane above its outer end flashes.
   {head:[1.958,.65,.48,.17,.1,3,-.7,-.32],front:[1.846,.675,.66,.08,.085,3,-.81,-.94],
-    tail:[[-2.0065,.775,.455,.19,.084,8,0,.08],[-1.985,.775,.612,.12,.084,8,0,.36]],back:[-1.961,.858,.655,.1,.05,5,0,.6]}
+    tail:[[-2.0065,.775,.455,.19,.084,8,0,.08],[-1.985,.775,.612,.12,.084,8,0,.36]],back:[-1.961,.858,.655,.1,.05,5,0,.6]},
+  // Aveo T250, on the curved outer corners of the bonnet and boot.
+  {head:[2.117,.626,.533,.228,.127,5,-.084,-.31],front:[2.08,.665,.696,.058,.063,2,0,-.55],
+    tail:[[-2.089,.685,.58,.238,.099,5,0,.35],[-2.09,.84,.607,.144,.076,5,0,.35]],
+    back:[-2.071,.771,.658,.139,.041,6,0,.4],stop:[-1.396,1.033,0,.205,.027,8]}
 ]
 
 // One draw for every lens and halo of every car. Three otherwise unused

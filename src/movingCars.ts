@@ -17,6 +17,8 @@ import * as T from 'three'
 import type {HiddenDraws} from './hiddenDraws.ts'
 import {growPool,recolor,rematrix,rewear,writeMatrix} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
+import {compactSedan} from './compactSedan.ts'
+import {fitFinish} from './carFinish.ts'
 import {trafficModel} from './streetFleet.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
@@ -47,7 +49,7 @@ const colors=[0xefeee9,0xefeee9,0xe9e7df,0xa9adb0,0x4a4d52,0x1d1e21,0x3b2437,0x6
 const recent=[0xf2f2ef,0xf2f2ef,0xf2f2ef,0xf2f2ef,0xa9adb0,0xa9adb0,0xa9adb0,0x4a4d52,
   0x4a4d52,0x141518,0x141518,0x141518,0x1f2f4a,0x1c3c92,0x5d84a3,0x6e1a22].map(n=>new T.Color(n))
 const paintOf=(model:number,paint:number)=>{
-  const list=model===3||model===6?recent:colors
+  const list=model===3||model===6||model===10?recent:colors
   return list[Math.floor(paint*list.length)%list.length]
 }
 const warm=new T.Color(1,.81,.47)
@@ -55,7 +57,7 @@ const transform=new T.Matrix4(),pose=new T.Matrix4()
 const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
-const ageing=[.55,.42,.56,.22,.6,.68,.15,.72]
+const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18]
 const hash=(a:number,b:number)=>{const h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)}
 function carWear(model:number,a:number,b:number){
   return T.MathUtils.clamp(ageing[model]+(hash(a,b)-.5)*.7,0,1)
@@ -218,6 +220,11 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     yield
     fleet.push(trafficModel(car,pool,stage,riders.driver))
   }
+  yield
+  // The player-only 965 and Lanos occupy slots 8 and 9 in the axle and lamp tables.
+  const aveo=compactSedan()
+  fitFinish(aveo)
+  fleet[10]=trafficModel(aveo,pool,stage,riders.driver)
   yield
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()

@@ -8,5 +8,6 @@ import lanos from '../assets/garage-lanos.webp'
 import estate from '../assets/garage-6.webp'
 import saloon from '../assets/garage-7.webp'
 import octavia from '../assets/garage-8.webp'
+import aveo from '../assets/garage-9.webp'
 
-export const garagePhotos=[classic,samara,tavria,nexia,zaz968,zaz965,lanos,estate,saloon,octavia] as const
+export const garagePhotos=[classic,samara,tavria,nexia,zaz968,zaz965,lanos,estate,saloon,octavia,aveo] as const

@@ -11,6 +11,7 @@ const dir=process.argv[2]
 const viewportTag=(await readFile('index.html','utf8')).match(/<meta name="viewport"[^>]*>/)[0]
 const source=`
   import {PerspectiveCamera} from 'three'
+  import {carNames} from './src/carChoice.ts'
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
@@ -20,8 +21,8 @@ const source=`
   const {places}=city
   const world={cells:new Map(),city,street:()=>({edge:{r:{name:'проспект Соборний'}}})}
   const player={drive:true,speed:0,model:2,x:0,z:0,yaw:0,world}
-  const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','Daewoo Lanos','VAZ-2104','VAZ-2101','Škoda Octavia']
-  window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],models,new PerspectiveCamera(),{})
+  const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','Daewoo Lanos']
+  window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],carNames(models),new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
   changeRequestPanel(controls,models)
   const desk=createDesk({root:document.getElementById('ui'),hold(){},restoreWeather(){},player,world})

@@ -28,7 +28,7 @@ const view=q.get('view')??'front',hour=+(q.get('hour')??14),row=q.has('row')
 const dist=+(q.get('dist')??(row?14:view==='wheel'?2.1:6.2))
 const speed=+(q.get('speed')??0)/3.6
 // Middle of each `shape` band in movingCars.ts, one per traffic model.
-const shapes=[.075,.24,.385,.55,.695,.75,.93,.995]
+const shapes:Record<number,number>={0:.1,1:.3,2:.5,3:.7,4:.8,5:.9,6:.96,7:.99,10:.77}
 
 const canvas=document.querySelector('canvas')!
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
@@ -70,8 +70,8 @@ camera.lookAt(target)
 // Forward is +X in car poses, so a heading of 0 faces the front views.
 const traffic={cars:[] as Motorist[]} as unknown as Traffic
 if(mode==='traffic'){
-  const list=row?shapes.map((_,i)=>i):[model]
-  traffic.cars=list.map((k,i)=>({x:row?(i-3.5)*5.4:0,z:row?(i%2?-1.8:1.8):0,u:1,v:0,shape:shapes[k],paint:(k*.137+.05)%1,
+  const list=row?Object.keys(shapes).map(Number):[model]
+  traffic.cars=list.map((k,i)=>({x:row?(i-(list.length-1)/2)*5.4:0,z:row?(i%2?-1.8:1.8):0,u:1,v:0,shape:shapes[k],paint:(k*.137+.05)%1,
     metres:0,speed,braking:q.has('brake'),curvature:0,sweep:0}) as unknown as Motorist)
 }else if(mode==='parked'){
   // Rows draw through the traffic pools, as on a city page.
