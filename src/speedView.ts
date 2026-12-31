@@ -1,5 +1,6 @@
 import type {PerspectiveCamera} from 'three'
 import type {Player} from './motion.ts'
+import {clamp} from './geography.ts'
 
 const preference='zp-steady-chase'
 export function steadyChase(){
@@ -37,17 +38,24 @@ export class SpeedView{
     }
     const snap=reset||this.applied===undefined
     // Aim into a sustained bend without moving the collision-tested boom.
-    // Use actual rotation across the angle wrap. A slide correction should
-    // not point at the opposite pavement while the body is still rotating.
+    // Use actual rotation across the angle wrap. The chase heading trails the
+    // car by rate/7.5, so the aim leads by slightly less and returns at the
+    // same pace. A longer or quicker lead swings the view back after a bend.
     const delta=p.yaw-this.yaw
     this.yaw=p.yaw
-    if(snap||Math.abs(p.view)>.01||p.speed<=0)this.aim=0
+    if(snap)this.aim=0
     else if(dt>0){
-      const rate=Math.atan2(Math.sin(delta),Math.cos(delta))/dt
-      const turning=rate*p.steer>0&&p.steer*p.side<=0&&p.impactDelay<=0
-      const pace=Math.min(1,Math.max(0,(p.speed-5)/10))
-      const target=turning?Math.max(-1.15,Math.min(1.15,rate*1.6))*pace:0
-      this.aim+=(target-this.aim)*(1-Math.exp(-dt*(turning?5:10)))
+      const rate=Math.atan2(Math.sin(delta),Math.cos(delta))/dt,way=Math.sign(rate)
+      // A slide correction should not point at the opposite pavement while
+      // the body is still rotating. Every condition fades: a switch here
+      // jerked the lens mid-bend and on the first pixel of mouse look.
+      const steering=clamp(way*p.steer/.03,0,1)
+      const grip=1-clamp((way*p.side/Math.max(5,p.speed)-.04)/.06,0,1)
+      const pace=clamp((p.speed-5)/10,0,1)
+      const ahead=1-clamp(Math.abs(p.view)/.3,0,1)
+      const target=p.impactDelay>0?0:clamp(rate*1.3,-1.15,1.15)*steering*grip*pace*ahead
+      const easing=target*this.aim>=0&&Math.abs(target)>Math.abs(this.aim)?5:7.5
+      this.aim+=(target-this.aim)*(1-Math.exp(-dt*easing))
     }
     const boost=p.tank.boost
     this.lens+=(roadLens(p.speed)-this.lens)*(snap?1:1-Math.exp(-dt*6))

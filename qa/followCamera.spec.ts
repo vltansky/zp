@@ -6,6 +6,7 @@ import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
 import {steadyChase,saveSteadyChase} from '../src/speedView.ts'
 import {Player} from '../src/motion.ts'
+import {KeyboardDrive} from '../src/keyboardDrive.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 import {rows} from '../src/passageRows.ts'
 
@@ -345,9 +346,52 @@ test('desktop camera looks into sustained bends without shifting the car boom or
     assert.ok(Math.abs(step())<.005)
     p.steer*=-1
     for(let i=0;i<15;i++)step()
+    // The lead fades under manual look, it never lets go in one frame.
     p.view=control.p.view=.3
-    assert.ok(Math.abs(step())<1e-6)
+    let lead=step()
+    for(let i=0;i<40;i++){
+      const next=step()
+      assert.ok(Math.abs(lead-next)<.012,`${lead-next} rad in a frame`)
+      lead=next
+    }
+    assert.ok(Math.abs(lead)<.002)
   }
+})
+
+// Real tyres and key steering, seen through the desktop chase camera.
+function bend(kmh:number,keys:(t:number)=>string[],view=(_t:number)=>0){
+  const cam=new PerspectiveCamera(),follow=followCamera(cam),timing=new KeyboardDrive()
+  const p=new Player({ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,crossingAt:()=>undefined,pierStep:()=>false,
+    street:()=>({edge:{r:{w:400,name:''},a:[0,1e4],b:[0,-1e4],len:2e4},d:0,q:[0,0]})} as unknown as World)
+  Object.assign(p,{drive:true,pitch:-.035,speed:kmh/3.6,sport:true})
+  const dt=1/60,rates:number[]=[]
+  let last=0
+  for(let i=0;i<180;i++){
+    timing.frame(p,new Set(keys(i*dt)),i*dt*1000,dt,(step,f,s,fast,brake)=>{p.tick(step,f,s,fast,brake,false)})
+    p.view=view(i*dt)
+    follow(p,false,dt,false,true)
+    const d=cam.getWorldDirection(cam.position.clone()),yaw=Math.atan2(d.x,-d.z)
+    rates.push(Math.atan2(Math.sin(yaw-last),Math.cos(yaw-last))/dt)
+    last=yaw
+  }
+  return {rates,yaw:p.yaw}
+}
+test('the view turns into a bend in one sweep and never swings back after it',()=>{
+  for(const kmh of [20,40,60,90,120])for(const end of [.5,1.5]){
+    const {rates,yaw}=bend(kmh,t=>t>.3&&t<end?['KeyW','KeyD']:['KeyW']),label=`${kmh} km/h until ${end}`
+    assert.ok(yaw>.03,label)
+    // Radians per second. It swung back at .17 to .28 before.
+    assert.ok(Math.min(...rates)>-.02,`${label}: back at ${Math.min(...rates)}`)
+    const jerk=Math.max(...rates.map((r,i)=>i?Math.abs(r-rates[i-1]):0))
+    assert.ok(jerk<.35,`${label}: ${jerk} rad/s in a frame`)
+  }
+})
+test('brushing the mouse in a bend moves the view by no more than the mouse did',()=>{
+  const drive=(t:number)=>t>.3?['KeyW','KeyD']:['KeyW']
+  const plain=bend(60,drive),brushed=bend(60,drive,t=>t>1.4&&t<1.5?.012:0)
+  let apart=0
+  for(let i=0;i<plain.rates.length;i++)apart=Math.max(apart,Math.abs(plain.rates[i]-brushed.rates[i])/60)
+  assert.ok(apart<.015,`${apart} rad in a frame`)
 })
 
 test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=>{

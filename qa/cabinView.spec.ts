@@ -6,7 +6,7 @@ import {cabins,furnish} from '../src/cabinCars.ts'
 import {dialAngle} from '../src/cabinDials.ts'
 import {leaves,shadeCabin} from '../src/cabinLight.ts'
 import {armAngle,pivots,reachOf,wiperBeat} from '../src/cabinGlass.ts'
-import {cabin,inCabin} from '../src/cabinView.ts'
+import {cabin,driverHead,inCabin} from '../src/cabinView.ts'
 import {playerFleet} from '../src/vehiclePose.ts'
 
 test('every player car has a cockpit with the eye behind and between its glass edges',()=>{
@@ -135,4 +135,17 @@ test('early cockpit glass survives driver loading without retinting or changing 
   assert.equal(playerGlass(car),panes)
   assert.equal(pane.material.opacity,.1)
   assert.equal(glass.opacity,1)
+})
+
+test('body roll tips the cabin more than the horizon, wherever the driver looks',()=>{
+  const roll=.048,tilt=(q:T.Quaternion)=>new T.Vector3(0,1,0).applyQuaternion(q).angleTo(new T.Vector3(0,1,0))
+  for(const yaw of [0,1.2,-2])for(const view of [0,1.35]){
+    const body=new T.Quaternion().setFromEuler(new T.Euler(0,-yaw,roll,'YXZ'))
+    const look=new T.Quaternion().setFromEuler(new T.Euler(0,-view,0,'YXZ'))
+    const head=driverHead(new T.Quaternion(),body,roll,look)
+    assert.ok(tilt(head)>.01&&tilt(head)<.02)
+    // The road's own slope stays, and the look direction does not turn.
+    const slope=driverHead(new T.Quaternion(),body,0,look)
+    assert.ok(Math.abs(tilt(slope)-roll)<1e-6)
+  }
 })

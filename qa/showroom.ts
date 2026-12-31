@@ -123,8 +123,10 @@ fitDriver(fleet.choices,people.riders)
 if(mode==='player'&&q.has('cabin')){
   const probe={value:cube.texture}
   const drive=cabinView(fleet.choices,{streetSky:probe,lastSky:probe,streetMix:{value:1},streetReady:{value:0}} as unknown as Parameters<typeof cabinView>[1])
-  // &steer turns the wheel, &look and &tilt the driver's head.
-  const p={model,drive:true,speed:speed||40/3.6,steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
+  // &steer turns the wheel, &look and &tilt the driver's head, &lean rolls the car in a bend.
+  const lean=+(q.get('lean')??0)
+  if(lean)fleet.choices[model].rotation.z=lean
+  const p={model,drive:true,speed:speed||40/3.6,lean,roadContact:{suspension:{roll:0}},steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
   addEventListener('frame',()=>drive(p,camera,sky,1,performance.now()/1000,true))
 }
 

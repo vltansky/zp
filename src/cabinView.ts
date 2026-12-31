@@ -18,6 +18,12 @@ import {impacts} from './impact.ts'
 // built the first time it is asked for and then kept.
 type Fit={children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
+// Drivers hold their head up against body roll. The cabin leans around a view
+// that keeps most of its horizon, on top of the slope of the road itself.
+const upright=.65,ahead=new T.Vector3(0,0,1),level=new T.Quaternion()
+export function driverHead(out:T.Quaternion,body:T.Quaternion,roll:number,look:T.Quaternion){
+  return out.copy(body).multiply(level.setFromAxisAngle(ahead,-roll*upright)).multiply(look)
+}
 export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false){
   const hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
@@ -109,7 +115,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       camera.position.copy(eye.set(c.eye[0]+side,c.eye[1],c.eye[2]+back)).applyMatrix4(body.matrixWorld)
       // Turn the head within the car, so slopes and body roll tilt the view.
       turn.set(p.pitch*.9-.138,-p.view,0)
-      camera.quaternion.copy(body.quaternion).multiply(look.setFromEuler(turn))
+      driverHead(camera.quaternion,body.quaternion,p.lean+p.roadContact.suspension.roll,look.setFromEuler(turn))
       const wanted=lens+p.tank.boost*5
       if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
       applied=wanted
