@@ -22,7 +22,7 @@
 [data-role=admin]::after,[data-role=vip]::before{content:attr(data-badge);display:inline-block;padding:1px 6px;border-radius:5px;font:700 11px/1.4 system-ui;text-shadow:none;vertical-align:1px}
 [data-role=admin]::after{margin-left:6px;background:var(--accent);color:#22170b}
 [data-role=vip]::before{margin-right:6px;background:#ff8ae2;color:#2b0a24}
-[data-role=vip],#cityLog button[data-role=vip],#playerAccount [data-role=vip]{color:#ff9de8}
+[data-role=vip],.cityTag[data-role=vip],#cityLog button[data-role=vip],#playerAccount [data-role=vip]{color:#ff9de8}
 #overlook.hidePeers .map-people>:not([data-me]){display:none}
 :is(#mapPlayers,#overlookPlayers){position:relative}
 :is(#mapPlayers,#overlookPlayers)[aria-pressed=true]{color:#ff9ad5}
