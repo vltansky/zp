@@ -4,7 +4,7 @@ import {surveyWorld} from './surveyWorld.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {Player} from '../src/motion.ts'
 import {stair} from '../src/places/entrances/molodizhnyi.ts'
-import {palace,withTenisna} from '../src/places/scenery/tenisnaPlan.ts'
+import {arcade,palace,supermarket,withTenisna} from '../src/places/scenery/tenisnaPlan.ts'
 import type {Point} from '../src/types.ts'
 
 const {world,city}=surveyWorld
@@ -14,7 +14,8 @@ const at=(s:number,d:number):Point=>[2871.67+.921755*s+.387773*d,-5047.32-.38777
 test('only the Tenisna hall acquires three storeys from the photographed facade',()=>{
   const patched=withTenisna(city)
   assert.equal(patched,withTenisna(patched))
-  for(const [i,b] of city.buildings.entries())if(b.id!==palace)assert.equal(patched.buildings[i],b)
+  assert.equal(patched.buildings.find(b=>b.id===arcade)?.levels,2)
+  for(const [i,b] of city.buildings.entries())if(b.id!==palace&&b.id!==supermarket)assert.equal(patched.buildings[i],b)
   assert.equal(building.number,'42/50')
   const style=buildingStyle(building)
   assert.equal(style.levels,3)
