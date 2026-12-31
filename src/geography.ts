@@ -18,6 +18,7 @@ import {withInstituteSite} from './institutePlan.ts'
 import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
+import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
 import {withVodolikarnia} from './places/scenery/vodolikarniaPlan.ts'
@@ -342,6 +343,7 @@ export class World {
     // after the dated cafe catalogue has renamed, moved or added its venues.
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
+    city=withNorthernTram(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
     city=withVodolikarnia(city)
