@@ -3,8 +3,9 @@ import type {Controls} from './control.ts'
 import type {Role} from './roleBadge.ts'
 import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
+import {tagPicker,writeTags,type Person} from './chatTags.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{}){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[]){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -15,7 +16,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
-    <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
+    <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
@@ -31,6 +32,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const quick=panel.querySelector<HTMLElement>('#quickChat')!
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
   const button=(id:string)=>panel.querySelector<HTMLButtonElement>('#'+id)!
+  const tags=tagPicker(input,button('tagPlayer'),()=>people().filter(p=>!muted.has(p.name)))
+  form.after(tags.list)
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
@@ -65,6 +68,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   function close(discard=true){
     if(form.hidden)return
     form.hidden=true
+    tags.close()
     quick.hidden=true
     panel.classList.remove('writing')
     watch(false)
@@ -160,13 +164,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   window.addEventListener('pointerdown',e=>{
     if(!room().hidden&&!room().contains(e.target as Node)&&!phoneOnline.contains(e.target as Node))showRoom(false)
   },true)
-  function peek(name:string,label:string,text:string){
+  function peek(name:string,label:string,text:string,known:readonly Person[]){
     if(!ui.touch||silent)return
     const row=document.createElement('div')
     row.dataset.sender=name
     const who=document.createElement('b'),what=document.createElement('span')
     who.textContent=label
-    what.textContent=text
+    if(writeTags(what,text,known))row.classList.add('tagged')
     row.append(who,what)
     feed.append(row)
     while(feed.childElementCount>2)feed.firstChild!.remove()
@@ -184,6 +188,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     }else{
       e.stopImmediatePropagation()
       if(e.isComposing)return
+      if(tags.key(e.key)){e.preventDefault();return}
       if(e.key==='Escape'){e.preventDefault();close()}
       if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
     }
@@ -218,7 +223,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     }
     sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
     const message=document.createElement('bdi')
-    message.textContent=text
+    // Your own words can hold your name, but they do not call you.
+    const known=people(),called=writeTags(message,text,known)&&!self
+    if(called){
+      row.classList.add('tagged')
+      if(form.hidden)ui.toast(label+tr(' згадує вас у чаті'),4200)
+    }
     row.append(sender,' ',message)
     if(reportable&&!self){
       const flag=document.createElement('button')
@@ -235,11 +245,11 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     log.append(row)
     if(log.childElementCount>40)log.firstChild!.remove()
     log.scrollTop=log.scrollHeight
-    setTimeout(()=>row.classList.add('old'),12000)
+    setTimeout(()=>row.classList.add('old'),called?30000:12000)
     clearLine(name)
     lines.set(name,text)
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
-    if(!self)peek(name,label,text)
+    if(!self)peek(name,label,text,known)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
   // Every notice appears on connection, then once in `every` rounds of five minutes.

@@ -12,6 +12,8 @@ export default {
   'Сховати':'Hide',
   'Усім':'To everyone',
   'У ніку є лайка чи образа. Оберіть інший.':'This nickname contains a swear word or an insult. Pick another one.',
+  'Згадати гравця':'Mention a player',
+  'згадує вас у чаті':'mentioned you in the chat',
   'Чат недоступний':'Chat is unavailable',
   'Очікуємо підтвердження':'Waiting for confirmation',
   'Показати':'Show',

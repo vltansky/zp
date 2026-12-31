@@ -279,7 +279,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     post(socket,JSON.stringify({type:'report',name}))
     return true
   }
-  const chat=cityChat(ui,send,toggle,report,()=>admin.open())
+  const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
+    ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})))
   const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
     const b=bodies.get(name)
     return {name,label:display(name),role:roles.get(name),metres:b&&Math.hypot(b.x-ui.player.x,b.z-ui.player.z)}
