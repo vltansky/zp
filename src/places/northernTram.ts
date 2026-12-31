@@ -44,7 +44,9 @@ const shell:BuildingHooks['shell']=({building,b,y,bottom,lod})=>{
     f.panel(m,bottom,f.length,y+.31-bottom,0,grey,b.basement)
     f.panel(m,y+.31,f.length,h-y-.31,0,colour,brick?b.brick:b.stucco)
     if(i!==0)continue
-    f.box(m,h-.12,f.length+.28,.19,.15,depth+.3,trim,true)
+    // Flat booths have a 20 cm roof cap above the wall (roofTop).
+    // The white gatehouse has a stepped parapet and no landing deck.
+    f.box(m,h-.12,f.length+.28,white?.19:.32,.15,depth+.3,trim,true)
     if(white)sheetFront(f,y,h,lod)
     else if(brick)martensFront(f,y,lod)
     else{

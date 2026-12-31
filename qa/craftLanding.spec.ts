@@ -75,6 +75,33 @@ test('what stands or moves below keeps the helicopter hovering or sends it aside
   busy.busy=(x:number,z:number,r:number)=>Math.hypot(x-pad.x,z-pad.z-1)<r+1
   assert.equal(busy.landing(pad.x,pad.z,0,y),undefined)
 })
+test('the Tenisna ridges, stepped district hall, cathedral and gatehouse parapet exclude landings',()=>{
+  for(const id of [311086585,311086418,311086724,163207054,-34147493]){
+    const b=w.city.buildings.find((b:Building)=>b.id===id)
+    assert.ok(b)
+    assert.equal(deckOf(b),undefined,String(id))
+  }
+})
+
+test('the flat northern tram booths have a roof cap at the flight deck height',()=>{
+  const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
+  for(const id of [-17471539,-792238497,-753216225]){
+    const b=w.city.buildings.find((b:Building)=>b.id===id)!
+    const deck=deckOf(b)!
+    assert.ok(Number.isFinite(deck))
+    const [x,z]=middle(b,1)!
+    for(const lod of [0,1,2]){
+      const group=buildBuildings([b],w.height,lod,w.doors)
+      group.updateMatrixWorld(true)
+      group.traverse((o:InstanceType<typeof Mesh>)=>{if(o.isMesh)o.material=solid})
+      ray.set(new Vector3(x,deck+5,z),down)
+      assert.ok(Math.abs(ray.intersectObject(group,true)[0]?.point.y-deck)<.01,String([id,lod]))
+      group.traverse((o:InstanceType<typeof Mesh>)=>o.geometry?.dispose())
+    }
+  }
+  solid.dispose()
+})
+
 test('the raised café sign and dish at Peremohy 49-А exclude roof landings',()=>{
   const cafe=w.city.buildings.find((b:Building)=>b.id===1354162209)
   assert.ok(cafe)

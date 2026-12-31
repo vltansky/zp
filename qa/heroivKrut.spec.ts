@@ -115,6 +115,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   const panes=lods.map(lod=>{
     const group=buildBuildings(hosts,height,lod,world.doors)
     const centres:Point[]=[]
+    const clinicDoors:Point[]=[]
     const lobbyLeaves:{x:number;z:number;u:number;v:number}[]=[]
     for(const mesh of group.children){
       if(!mesh.isMesh||mesh.material.name!=='glass')continue
@@ -128,6 +129,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
         // Civic doors project 1.23 m from the mapped wall. School doors
         // have two 0.9 m leaves instead of a single atlas pane.
         const u=(p[i+3]-p[i])/w,v=(p[i+5]-p[i+2])/w
+        // Istorychna 65 has a double glazed door on each of its street walls.
+        if(Math.abs(w-2.14)<.003&&Math.abs(h-2.47)<.003)clinicDoors.push([x+v*.054,z-u*.054])
         if(Math.abs(w-1.7)<.003&&Math.abs(h-2.25)<.003)centres.push([x+v*1.23,z-u*1.23])
         if(Math.abs(w-.58)<.003&&Math.abs(h-1.51)<.003)lobbyLeaves.push({x,z,u,v})
         if(Math.abs(w-.745)<.003&&Math.abs(h-1.51)<.003){
@@ -143,6 +146,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
         centres.push([x+1.5*bay*u,z+1.5*bay*v])
     }
     return new Set(doors.filter(({b,p})=>{
+      if(b.id===311086644)return clinicDoors.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<.01)
       // At the hospital bend the door projects 336 mm along the outward
       // normal to clear the incoming plinth (qa/facadeClearance.spec.ts).
       if(b.id===1576983056&&p[0]===2606.04&&p[1]===2136.25)
@@ -158,6 +162,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.ok(!hosts.some(b=>b.id===529064384))
   assert.deepEqual(panes.map(set=>set.size),[115,257,257])
   assert.equal(visible.size,257)
+  for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
+    [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===354865190),'medical university lobby')
   assert.ok([...visible].some(d=>d.b.id===163553742))
