@@ -59,6 +59,10 @@ const paintOf=(model:number,paint:number)=>{
 }
 const warm=new T.Color(1,.81,.47)
 const transform=new T.Matrix4(),pose=new T.Matrix4()
+function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
+  const {head,tail}=lampFits[model]
+  motion.track(body,pose,range,Math.max(head[0],-tail[0][0])+.12,model===12?2.56:1.62,tracks[model][2]+.18)
+}
 const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
@@ -334,6 +338,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const pitch=support.pitch+(driving?ride.pitch+player.dive:0)
       pose.makeRotationFromEuler(bodyAngles.set(-bank,Math.PI/2-yaw,pitch,'YZX'))
         .setPosition(x,support.height+(driving?ride.height-player.compression:0)+(hit?.lift??0),z)
+      // Street cars bypass the garage mesh. Reproject their sprung pose too,
+      // or the chase camera smears the body as if it were stationary scenery.
+      if(driving&&motion)trackBody(motion,body,model,0)
       body.metres+=spinSpeed(speed)*dt
       wear=carWear(model,paint,seed)+(driving?2:0)
       fleet[model](pose,weathered(tint,paintOf(model,paint),wear),body.metres,0,
@@ -430,7 +437,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         }
       }
       const highRoof=model===12
-      motion?.track(car,pose,range,Math.max(lampFits[model].head[0],-lampFits[model].tail[0][0])+.12,highRoof?2.56:1.62,tracks[model][2]+.18)
+      if(motion)trackBody(motion,car,model,range)
       const blur=!device.mobile&&range<45?blurAmount(car.speed):0
       const covered=sight?.covers(car,camera,x,pose.elements[13]-.2,z,highRoof?2.8:2.6,highRoof?2.85:2)
       fleet[model](pose,weathered(tint,paintOf(model,car.paint),wear),roll(car),tier,car.curvature,car.sweep,support.twist,blur,covered,hash(car.paint,car.shape+37))
