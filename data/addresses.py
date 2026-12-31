@@ -180,6 +180,10 @@ def period_landmarks(marks, addresses):
                        "Zaporizhzhia Gymnasium No. 36"]
             # The campus centroid falls in the yard. Face the classroom block.
             mark[2:4] = next((a[2:4] for a in addresses if a[4] == "w1195063276"), mark[2:4])
+        elif mark[5] == "w469058663":
+            # The first trolleybus park used this site in 2015 (docs/places/trolley-park.md).
+            mark[4] = list(dict.fromkeys([*mark[4], "Перший тролейбусний парк", "Тролейбусний парк №1",
+                                         "Тролейбусне депо №1"]))
         elif mark[5] == "w60908531":
             # Search the host mall without inventing standalone shops (docs/places/ukraina.md).
             mark[4] = list(dict.fromkeys([*mark[4], "MEGASPORT", "Мегаспорт", "OGGI", "Melrose", "Сільпо Україна",
