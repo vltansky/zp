@@ -62,7 +62,9 @@ for(const b of city.buildings){
   for(const {a,end,length} of walls(b)){
     const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
     for(const shop of front.get(a)??[]){
-      const {center:c,source}=shop
+      const {source}=shop
+      // Ivanova 1A centres both the glass and the chain sign on the entrance.
+      const c=b.id===353906841&&source.node===10108749104?shopDoor(shop):shop.center
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
       const venue=cafeFor(source)

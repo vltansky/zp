@@ -142,7 +142,7 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
   const silpo=targets.filter(t=>t.name==='Сільпо')
   assert.deepEqual(silpo.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),[
-    92417267,113194755,119505544,119895677,162870687,195056824,200028071,224731164,296930077,432338037
+    92417267,113194755,119505544,119895677,162870687,195056824,200028071,224731164,296930077,353906841,432338037
   ])
   // Ukraina and Kyiashka own their signs. A second generic mark would cover them.
   assert.deepEqual(silpo.filter(t=>!t.mark).map(t=>[t.id,t.owned,t.surveyed]).sort((a,b)=>a[0]-b[0]),[
@@ -156,7 +156,7 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
-  assert.equal(report.brands,195)
+  assert.equal(report.brands,196)
   // Verify each claimed atlas cell against its tenant before wall placement.
   // A shop node, a photographed bay or a building can supply one mark.
   const {items,buildings}=surveyWorld.world.city
