@@ -1,0 +1,14 @@
+{
+ "batch": "nautilus",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "E. Guralnik, https://life.zp.ua/kafe-nautilus",
+ "rights": "reference only, not distributed",
+ "captured": "2012",
+ "note": "Рік за верхньою межею публікації 24.02.2012, точний рік літнього кадру невідомий. Із заходу на заокруглену частину. docs/places/nautilus.md",
+ "items": [
+  {"way":1354006765,"fact":"levels","value":2,"note":"Наземна зала й банкетна зала на другому поверсі, над скляним кутом піраміда."},
+  {"way":1354006765,"fact":"wall","value":"render","note":"Світле облицювання поряд із суцільним склінням, сині рами."},
+  {"way":1354006765,"fact":"entrances","value":null,"note":"Літні парасолі та дерева закривають нижню частину. Тильної стіни не видно."}
+ ]
+}
