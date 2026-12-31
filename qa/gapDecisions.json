@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 30758731, "name": "Зупинка ТЦ «Ашан»", "p": [3444, 3510], "status": "drawn", "why": "Спільна посадка №23 і №54 біля стіни магазину. #323, docs/places/panorama-corners.md"},
   {"id": 390550163, "name": "Автозаводська, 4", "p": [5161, 7005], "status": "drawn", "why": "Одноповерхова прибудова з аптекою, окрема від дев’ятиповерхівки. docs/places/chain-shops.md"},
   {"id": 200241838, "name": "Сорочинська, 9", "p": [-5791, 3385], "status": "drawn", "why": "Один торговельний поверх за контуром і точкою аптеки 2016 року. docs/places/chain-shops.md"},
   {"id": 115330946, "name": "Бульвар Центральний, 22", "p": [1778, 1674], "status": "drawn", "why": "12 поверхів замість п’яти. #405, docs/places/centralnyi-towers.md"},

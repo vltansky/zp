@@ -1,4 +1,4 @@
-import type {City} from '../../types.ts'
+import type {City,Item} from '../../types.ts'
 
 // Double rows beside the mapped service aisles between Auchan and Epitsentr.
 // Leave the cross-aisle and the turning space at the south end unoccupied.
@@ -6,6 +6,13 @@ const rows=new Set([355160877,355160882,355160883,355160893,355160894,859481434]
 export function withCityMallParking(city:City):City{
   const lot=city.areas.find(a=>a.parking?.id===199519500)
   if(!lot?.parking)return city
+  // Shared passenger stop for 23 and 54 by the Auchan wall. The minibus
+  // layover at the south end of the lot is not a second boarding point.
+  const stop:Item={type:'bus_stop',node:-30758731,name:'ТЦ «Ашан»',p:[3444.4,3509.7]}
+  if(city.roads.some(r=>r.id===355160887)&&!city.items.some(i=>i.type==='bus_stop'&&
+    (i.node===stop.node||Math.hypot(i.p[0]-stop.p[0],i.p[1]-stop.p[1])<8))){
+    city={...city,items:[...city.items,stop]}
+  }
   const cars=lot.parking.cars.slice()
   for(const r of city.roads){
     if(!rows.has(r.id)||r.type!=='service'||r.p.length!==2)continue

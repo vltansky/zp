@@ -37,7 +37,7 @@ test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()
 
 test('street props respect the full stop pad, including registry wings and tile edges',()=>{
   const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
-  assert.equal(sites.length,526)
+  assert.equal(sites.length,527)
   assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
   const registry=sites.filter(d=>d.kind==='shelter')
   assert.equal(registry.length,27)
@@ -80,7 +80,7 @@ test('a stop marker and the front corner of a shelter never pinch the same walki
       }
     }
   }
-  assert.equal(signs,498)
+  assert.equal(signs,499)
   assert.deepEqual(conflicts,[])
 })
 
@@ -121,12 +121,14 @@ test('recover Shevchenka at the kerb without moving the source or putting posts 
 })
 
 test('every surveyed stop has one platform on its reviewed verge',()=>{
+  const surveyed=[...nodes,...world.city.items.filter(i=>i.type==='bus_stop'&&i.node===-30758731)]
+  assert.equal(surveyed.length,500)
   const mapped=new Set(stops.map(s=>s.id))
-  const unresolved=nodes.filter(n=>!mapped.has('stop/'+n.node)).map(n=>n.node!).sort((a,b)=>a-b)
+  const unresolved=surveyed.filter(n=>!mapped.has('stop/'+n.node)).map(n=>n.node!).sort((a,b)=>a-b)
   assert.deepEqual(unresolved,[])
-  assert.equal(stops.length,nodes.length)
+  assert.equal(stops.length,surveyed.length)
   for(const s of stops){
-    const n=nodes.find(o=>'stop/'+o.node===s.id)!
+    const n=surveyed.find(o=>'stop/'+o.node===s.id)!
     if(distance(n.p,s.p[0])>6){
       const {edge,d}=world.street(...n.p,false,true)
       if(n.node===1461011200||n.node===3901484928){
@@ -210,7 +212,8 @@ test('Metalurhiv concrete blocks stay on the opposite pavement with walkable gap
 test('stop signs use only direct bus memberships and never borrow a nearby route or a missing name',()=>{
   const signs=stops.map(stopSign)
   const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
-  assert.equal(signs.filter(s=>s.name).length,460)
+  assert.equal(signs.filter(s=>s.name).length,461)
+  assert.deepEqual(sign(-30758731),{name:'ТЦ «Ашан»',trolley:false,electric:[],buses:[]})
   assert.equal(signs.filter(s=>s.buses.length).length,47)
   assert.deepEqual(sign(4471677093).buses,['38'])
   assert.deepEqual(sign(13201059047).buses,['38'])

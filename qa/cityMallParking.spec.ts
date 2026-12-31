@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {distance,inside,nearest} from '../src/geography.ts'
 import {withCityMallParking} from '../src/places/scenery/cityMallParking.ts'
+import {frame} from '../src/mapDetail.ts'
 import {packedWorld} from './packedWorld.ts'
 
 test('City Mall on Zaporizka keeps inner rows, both shop approaches and the cross-aisle clear',()=>{
@@ -37,4 +38,23 @@ test('City Mall on Zaporizka keeps inner rows, both shop approaches and the cros
     }
   }
   assert.equal(sides.size,6)
+})
+
+test('the shared Auchan stop faces the shop-side aisle and leaves the minibus layover separate',()=>{
+  const {world,city}=packedWorld
+  const patched=withCityMallParking(city)
+  assert.equal(withCityMallParking(patched),patched)
+  const stops=world.city.items.filter(n=>n.type==='bus_stop'&&distance(n.p,[3444,3510])<100)
+  assert.deepEqual(stops.map(n=>n.node),[-30758731])
+  const s=world.near(3446,3511).covers.find(d=>d.id==='stop/-30758731')!
+  const at=frame(s),p=s.p[0],{edge,q,d}=world.street(...p,false,true)
+  assert.equal(edge?.r.id,355160887)
+  assert.ok(distance(p,[3446,3511])<.2)
+  assert.ok(distance(at(0,d),q)<.05)
+  assert.ok(world.wall(...p,.12))
+  for(const side of [-1,1])for(let t=-1;t<d;t+=.25){
+    const [x,z]=at(side,t)
+    assert.ok(!world.wall(x,z,.35))
+    assert.ok(world.near(x,z).parked.every(c=>Math.hypot(c.x-x,c.z-z)>3))
+  }
 })
