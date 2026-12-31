@@ -4,6 +4,11 @@ export type AccountEntry='menu'|'album'|'connect'
 export type AccountProfile={nickname:string;car:string;avatar?:string}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
+export const googleLoginKey='zp-google-login'
+export function rememberProvider(provider?:string){
+  if(provider==='google')sessionStorage.setItem(googleLoginKey,'1')
+  else sessionStorage.removeItem(googleLoginKey)
+}
 export const wixReturnTo='/zp/?account=connected'
 export const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new URLSearchParams({idp:provider,returnToUrl:wixReturnTo})
 

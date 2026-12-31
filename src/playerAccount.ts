@@ -6,15 +6,16 @@ import {own} from './adminBadge.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {avatarKey} from './accountAvatar.ts'
-import {startSync,pendingKeys,markPending} from './accountSync.ts'
+import {seedProfile,type Defaults} from './googleProfile.ts'
+import {startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
 import {showCard} from './accountCard.ts'
 import {hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
-import {accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
+import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-type Session={member:null}|{member:string;profile?:AccountProfile;progress?:AccountProgress;admin?:true;owner?:true;badge?:string}
+type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;admin?:true;owner?:true;badge?:string}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
@@ -189,7 +190,7 @@ function setup(){
       <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
       ${hostedAccounts?`
       <div data-wix-social>
-        <a data-social-login href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
+        <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
         <a data-social-login href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
       </div>
       <details data-email-options>
@@ -320,7 +321,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   panel.showModal()
   let checkingSignIn=hostedAccounts&&returningFromWix
   try{
-    const session=await loadSession()
+    const google=checkingSignIn&&sessionStorage.getItem(googleLoginKey)==='1'
+    if(hostedAccounts)rememberProvider()
+    const session=await loadSession(google?{headers:{'X-ZP-Google':'1'}}:undefined)
     if(!currentView())return
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return')
@@ -332,7 +335,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       guest.hidden=false
       const loginError=initialMessage??(checkingSignIn?tr('Не вдалося увійти через Wix.'):'')
       status(loginError,!!loginError)
-      const remember=()=>{
+      const remember=(provider?:string)=>{
+        rememberProvider(provider)
         sessionStorage.setItem(entryKey,entry)
         const current=read()
         if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
@@ -341,7 +345,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(hostedAccounts){
         get<HTMLDetailsElement>('[data-email-options]').open=false
         for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
-          link.onclick=()=>{remember()}
+          link.onclick=()=>{remember(link.dataset.socialLogin)}
         }
         bindWixEmail(panel,remember,currentView,status)
       }
@@ -368,15 +372,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(initialized.member!==session.member)throw new Error('Wix member session changed')
       session.profile=initialized.profile
     }
-    // A returning player can already have an empty profile. Only seed an
-    // empty nickname from the explicit sign-in, never replace a chosen name.
-    if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.profile?.nickname&&!pendingKeys(session.member).has('zp-nick')){
+    if(hostedAccounts&&returningFromWix&&session.member!==saveScope){
       const pending=sessionStorage.getItem(pendingProfile)
-      const nick=pending&&nickname(JSON.parse(pending)?.nickname)
-      if(nick){
-        writeSave('zp-nick',nick,session.member)
-        markPending(session.member,'zp-nick')
-      }
+      await seedProfile(session.member,session.profile,pending?nickname(JSON.parse(pending)?.nickname):'',session.defaults)
+      if(!currentView())return
     }
     if(hostedAccounts)sessionStorage.removeItem(pendingProfile)
     if(session.member!==saveScope){

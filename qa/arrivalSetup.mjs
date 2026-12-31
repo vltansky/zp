@@ -76,6 +76,7 @@ await withBrowser(async browser=>{
       document.querySelector('#arrivalSetup [data-social-login="google"]').addEventListener('click',e=>e.preventDefault())
     })
     await google.click()
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-google-login')),'1')
     assert.deepEqual(await page.evaluate(()=>[
       sessionStorage.getItem('zp-account-entry'),
       JSON.parse(sessionStorage.getItem('zp-account-pending-profile')),

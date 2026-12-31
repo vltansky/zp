@@ -24,17 +24,23 @@ await withBrowser(async browser=>{
       }
     },scope)
     await page.route('**/*',route=>{
+      if(route.request().url().startsWith('https://lh3.googleusercontent.com/')){
+        return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},contentType:'image/png',path:'public/zp-192.png'})
+      }
       if(route.request().url().endsWith('/save')){
         Object.assign(session.profile,route.request().postDataJSON().profile)
         return route.fulfill({json:{}})
       }
       if(route.request().url().endsWith('/photos'))return route.fulfill({json:{photos:[]}})
       if(new URL(route.request().url()).pathname==='/api/zp/account/session'){
-        return session ? route.fulfill({json:session}) : route.fulfill({status:503,json:{error:'Wix unavailable'}})
+        return session ? route.fulfill({json:{...session,...(route.request().headers()['x-zp-google']==='1'&&{defaults:{nickname:'Лада',photo:'https://lh3.googleusercontent.com/a/test'}})}}) : route.fulfill({status:503,json:{error:'Wix unavailable'}})
       }
       return route.fulfill({contentType:'text/html',body:'<div id="ui"></div><script>'+script+'</script>'})
     })
-    if(connect)await page.addInitScript(()=>{
+    if(connect==='google')await page.addInitScript(()=>{
+      if(location.search==='?account=connected')sessionStorage.setItem('zp-google-login','1')
+    })
+    else if(connect)await page.addInitScript(()=>{
       if(location.search==='?account=connected')sessionStorage.setItem('zp-account-pending-profile',JSON.stringify({nickname:'Січ'}))
     })
     await page.goto('http://localhost/zp/'+(connect?'?account=connected':''))
@@ -84,6 +90,15 @@ await withBrowser(async browser=>{
   assert.equal(await connected.locator('#cardNick').inputValue(),'Січ')
   await connected.close()
 
+  for(const [nickname,avatar] of [['',''],['Козак',''],['','stork'],['Козак','star']]){
+    const google=await open({member,profile:{nickname,avatar,car:'Таврія'}},null,'google')
+    await google.waitForFunction(()=>location.search===''&&window.restoredAccount?.member,undefined,{timeout:5000})
+    await google.locator('#cardNick').waitFor({timeout:5000})
+    assert.equal(await google.locator('#cardNick').inputValue(),nickname||'Лада')
+    if(avatar)assert.equal(await google.getAttribute('[aria-pressed=true]','data-avatar'),avatar)
+    else assert.match(await google.getAttribute('[data-face] img','src',{timeout:3000}),/^data:image\/jpeg;/)
+    await google.close()
+  }
   const expired=await open({member:null},member)
   await expired.waitForFunction(()=>window.restoredAccount?.member===null,undefined,{timeout:5000})
   assert.equal(await expired.locator('#playerAccount[open]').count(),0)

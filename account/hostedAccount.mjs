@@ -133,11 +133,22 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       }
       if (method === 'GET' && route === '/badge-key') return json(await publicKey(store))
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.
-      const owner = await currentMember()
+      const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
+      const identity = await currentMember(google)
+      const owner = typeof identity === 'string' ? identity : identity?._id
       if (method === 'GET' && route === '/session') {
         if (!owner || !memberId.test(owner)) return json({member: null})
         const [state, rights] = await Promise.all([store.get(owner), role(owner)])
-        return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights})
+        // Only the display fields may cross the Wix boundary. Never derive a public name from email.
+        const defaults = {}
+        if (google && typeof identity === 'object') {
+          const name = [identity.profile?.nickname, identity.contact?.firstName]
+            .find(value => typeof value === 'string' && value.trim() && !value.includes('@'))
+          if (!state?.profile?.nickname && name) defaults.nickname = name
+          if (!state?.profile?.avatar && identity.profile?.photo?.url) defaults.photo = identity.profile.photo.url
+        }
+        return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights,
+          ...(Object.keys(defaults).length && {defaults})})
       }
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
       if (request.headers.get('x-zp-member') !== owner) return fail(409, 'The account changed in another tab')

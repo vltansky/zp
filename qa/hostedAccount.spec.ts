@@ -87,3 +87,22 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   equal((await hit('/photos/local-shot')).status,404)
   deepEqual(await hit('/photos').then(res=>res.json()),{photos:[]})
 })
+
+test('Google return exposes only missing display fields for the authenticated member',async()=>{
+  const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  const profile={nickname:'',avatar:''}
+  const photo='https://lh3.googleusercontent.com/a/test'
+  const handler=createHostedAccount({
+    currentMember:async(google:boolean)=>google?{_id:member,loginEmail:'private@example.com',
+      contact:{firstName:'Лада'},profile:{nickname:'private@example.com',photo:{url:photo}}}:member,
+    store:{get:async()=>({profile})},
+  })
+  const session=async(google=true)=>(await handler(new Request('https://example.com/api/zp/account/session',
+    google?{headers:{'X-ZP-Google':'1'}}:{}))).json()
+  deepEqual(await session(false),{member,profile})
+  deepEqual(await session(),{member,profile,defaults:{nickname:'Лада',photo}})
+  profile.nickname='Січ'
+  deepEqual(await session(),{member,profile,defaults:{photo}})
+  profile.avatar='star'
+  deepEqual(await session(),{member,profile})
+})

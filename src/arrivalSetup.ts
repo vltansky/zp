@@ -1,4 +1,4 @@
-import {prepareHostedSignIn,wixSocialUrl} from './accountEntry.ts'
+import {prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import {icon} from './controlIcons.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {tr} from './i18n.ts'
@@ -122,6 +122,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
       link.onclick=()=>{
         commitNick()
         prepareHostedSignIn('connect')
+        rememberProvider(link.dataset.socialLogin)
       }
     }
     const accountBtn=dialog.querySelector<HTMLButtonElement>('[data-login-progress]')

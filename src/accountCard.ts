@@ -6,7 +6,7 @@ import {tr} from './i18n.ts'
 import {nameField} from './playerProfile.ts'
 import {playerStore} from './playerSave.ts'
 
-async function portrait(file:File){
+export async function portrait(file:Blob){
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error()
   const bitmap=await createImageBitmap(file)
   try{
