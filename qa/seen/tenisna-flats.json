@@ -1,0 +1,12 @@
+{
+ "batch": "tenisna-flats",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182476/313333",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":311086585,"fact":"levels","value":null,"note":"С воздуха видна крыша и тень северного торца. Число рядов окон не читается."},
+  {"way":311086418,"fact":"levels","value":null,"note":"На летнем виде торец частично закрыт кронами. Окна не читаются."}
+ ]
+}

@@ -26,20 +26,7 @@ test('one two-floor supermarket has a single mapped retail tenant and faces a se
 })
 
 test('one entrance and five unsigned shops face Tenisna, only ATB has roof aerials',async()=>{
-  const {sample}=await importSource(`
-    import {doorways} from './src/doorways.ts'
-    import {buildingHooks} from './src/places/registry.ts'
-    import {batches} from './src/masonry.ts'
-    import {shopfronts,clockwise} from './src/storefronts.ts'
-    export function sample(building,fronts,lod){
-      const b=batches(),doors=[]
-      doorways.set(b,doors)
-      if(fronts)shopfronts.set(building,fronts)
-      const ok=buildingHooks.get(building.id).facade({b,building,ring:clockwise(building.p),
-        bottom:-1,y:0,top:7.54,elevation:()=>0,lod})
-      const peak=Math.max(...b.plain.positions.filter((_,i)=>i%3===1))
-      return {ok,doors,peak}
-    }`)
+  const {sample}=await loadFacade()
   for(const id of [supermarket,arcade]){
     const b=world.city.buildings.find(b=>b.id===id)!
     const apron=world.city.areas.find(a=>a.id===-id)!
@@ -60,3 +47,48 @@ test('one entrance and five unsigned shops face Tenisna, only ATB has roof aeria
     }
   }
 })
+
+test('the two mixed houses have separate shop doors facing Tenisna and one stair in each yard',async()=>{
+  const {packedWorld:{world}}=await import('./packedWorld.ts')
+  const {sample}=await loadFacade()
+  for(const id of [311086585,311086418]){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const apron=world.city.areas.find(a=>a.id===-id)!
+    assert.equal(buildingStyle(b).levels,2)
+    assert.equal(shopfronts.get(b)?.size??0,0)
+    for(const lod of [0,1,2]){
+      const {ok,doors}=sample(b,undefined,lod)
+      assert.ok(ok)
+      assert.equal(doors.length,lod?1:6)
+      let stairs=0
+      for(const {kind,name,x,z,nx,nz} of doors){
+        if(kind==='stair')stairs++
+        else assert.equal(kind,'shop')
+        assert.equal(name,undefined)
+        assert.ok(kind==='shop'?nx<-.9:nx>.9)
+        for(let d=.35;d<=4.9;d+=.25){
+          if(kind==='shop')assert.ok(inArea(x+nx*d,z+nz*d,apron))
+          assert.ok(!world.wall(x+nx*d,z+nz*d,.32))
+        }
+      }
+      assert.equal(stairs,1)
+    }
+  }
+})
+
+function loadFacade(){
+  return importSource(`
+    import {doorways} from './src/doorways.ts'
+    import {buildingHooks} from './src/places/registry.ts'
+    import {batches} from './src/masonry.ts'
+    import {shopfronts,clockwise} from './src/storefronts.ts'
+    export function sample(building,fronts,lod){
+      const b=batches(),doors=[]
+      doorways.set(b,doors)
+      if(fronts)shopfronts.set(building,fronts)
+      const ok=buildingHooks.get(building.id).facade({b,building,ring:clockwise(building.p),
+        bottom:-1,y:0,top:7.54,elevation:()=>0,lod})
+      const peak=Math.max(...b.plain.positions.filter((_,i)=>i%3===1))
+      return {ok,doors,peak}
+    }`)
+}
