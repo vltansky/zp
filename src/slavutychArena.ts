@@ -1,6 +1,6 @@
 import {hoistFlag} from './flagCloth.ts'
 import * as T from 'three'
-import {aisle,aisles,arenaCentre,arenaFence,arenaLevel,arenaTilt,boxes,columnGap,flight,flightLength,galleries,galleryPosts,
+import {aisle,aisles,arenaCentre,arenaDisplay,arenaFence,arenaLevel,arenaTilt,boxes,columnGap,flight,flightLength,galleries,galleryPosts,
   masts,office,rise,rowsEnd,seatTop,shelters,standPoint,stands,tread,walkway,type Stand} from './arenaPlan.ts'
 import {device} from './deviceProfile.ts'
 import {goal,pitchPaint} from './football.ts'
@@ -88,7 +88,7 @@ const seatMap=()=>canvasMap(64,64,g=>{
 // Printed boards share one sheet: 16 sector plates, the beer board of 2015 and the score.
 const cells={board:[0,.5,.75,.75],crest:[0,.75,.5,1],score:[.5,.75,1,1],poster:[.75,.5,1,.75],fans:[0,.125,1,.25],letters:[0,0,1,.125]} as const
 const plate=(n:number)=>[(n%8)/8,.25+Math.floor(n/8)*.125,(n%8+1)/8,.375+Math.floor(n/8)*.125] as const
-const prints=()=>canvasMap(1024,1024,g=>{
+function drawPrints(g:CanvasRenderingContext2D,home=0,away=0){
   g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
   g.textAlign='center';g.textBaseline='middle'
   const box=([l,t,r,b]:readonly [number,number,number,number],fill:string)=>{
@@ -111,7 +111,7 @@ const prints=()=>canvasMap(1024,1024,g=>{
   g.fillStyle='#e9dfbd';g.font='bold 70px Arial';g.fillText('АРЕНА',x-20,y+71)
   ;[x,y]=box(cells.score,'#0b0d0f')
   g.fillStyle='#e8a33a';g.font='bold 46px Arial';g.fillText('МЕТАЛУРГ',x-120,y-64);g.fillText('ГОСТІ',x+140,y-64)
-  g.font='bold 120px Arial';g.fillText('0 : 0',x,y+40)
+  g.font='bold 120px Arial';g.fillText(home+' : '+away,x,y+40)
   ;[x,y]=box(cells.poster,'#4a3f9c')
   g.fillStyle='#fff';g.font='italic bold 52px Georgia';g.fillText('Славутич',x,y-26)
   g.font='bold 34px Arial';g.fillText('АРЕНА',x,y+34)
@@ -125,7 +125,22 @@ const prints=()=>canvasMap(1024,1024,g=>{
     g.fillStyle=i%2?'#e8c22a':'#b3201f';g.fillRect(6+i*256,y-58,244,116)
     g.fillStyle='#15120f';g.font='bold 100px Arial';g.fillText(c,128+i*256,y+6)
   }
-})
+}
+function prints(w:World){
+  const map=canvasMap(1024,1024,drawPrints),canvas=map.image as HTMLCanvasElement,width=canvas.width
+  arenaDisplay.set(w,(home,away)=>{
+    // uploadOnce clears mobile canvases. Restore the same scaled sheet
+    // for the score change and release its pixels again after upload.
+    if(!canvas.width){
+      canvas.width=canvas.height=width
+      canvas.getContext('2d')!.scale(width/1024,width/1024)
+      uploadOnce(map)
+    }
+    drawPrints(canvas.getContext('2d')!,home,away)
+    map.needsUpdate=true
+  })
+  return map
+}
 
 function terraces(s:Stand,site:Site,solid:Sheets,seats:Sheets,metal:Sheets){
   const at=(a:number,h:number,d:number):V3=>{const [u,v]=standPoint(s,a,d);return [u,h,v]}
@@ -395,7 +410,7 @@ export function slavutychArena(w:World,site:Site,out:T.Group){
   const concrete=texture(plaster)
   concrete.repeat.set(.3,.3)
   out.add(solid.mesh(sheet(concrete,.93)),ground.mesh(sheet(concrete,.95),false),metal.mesh(sheet(ribs(),.55,.25)),
-    panels.mesh(sheet(cassettes(),.42,.35)),glass.mesh(sheet(glazing(),.16,.45)),print.mesh(sheet(prints(),.6),false))
+    panels.mesh(sheet(cassettes(),.42,.35)),glass.mesh(sheet(glazing(),.16,.45)),print.mesh(sheet(prints(w),.6),false))
   const cut=sheet(seatMap(),.6);cut.alphaTest=.5
   out.add(seats.mesh(cut))
 }

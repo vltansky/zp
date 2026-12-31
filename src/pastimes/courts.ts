@@ -1,4 +1,4 @@
-import {arenaCentre,arenaTilt} from '../arenaPlan.ts'
+import {arenaCentre,arenaDisplay,arenaTilt} from '../arenaPlan.ts'
 import {sportCourt} from '../courtFootprint.ts'
 import {osnovaHoop} from '../edu/osnovaPlan.ts'
 import {fields} from '../footballPlan.ts'
@@ -11,7 +11,7 @@ import type {Point} from '../types.ts'
 type Goal={u:number;half:number;height:number;depth:number;dir:number}
 /** The middle of a ring and the board behind it, over the ground at the pole. */
 type Hoop={u:number;v:number;board:number;pole:number;dir:number}
-export type Court={id:string;kind:'foot'|'basket';p:Point;angle:number;goals:Goal[];hoops:Hoop[]}
+export type Court={id:string;kind:'foot'|'basket';p:Point;angle:number;goals:Goal[];hoops:Hoop[];display?:typeof arenaDisplay}
 export const ring={radius:.226,height:3.05}
 
 export const onCourt=(c:Court,u:number,v:number):Point=>{
@@ -27,7 +27,7 @@ const stadium=(id:string,p:Point,angle:number,line:number,half:number,height:num
   ({id,kind:'foot',p,angle,hoops:[],goals:both(dir=>({u:dir*line,half,height,depth:1.6,dir}))})
 const large:Court[]=[
   ...fields.map((f,i)=>stadium('metalurh-'+i,[f.x,f.z],f.angle,f.l-3,f.small?2.5:3.66,f.small?2:2.44)),
-  stadium('arena',arenaCentre,-arenaTilt-Math.PI/2,52.5,3.66,2.44),
+  {...stadium('arena',arenaCentre,-arenaTilt-Math.PI/2,52.5,3.66,2.44),display:arenaDisplay},
   // The pole stands at the wall and the ring looks at the clearing.
   {id:'osnova',kind:'basket',p:osnovaHoop.p,angle:Math.PI/2-osnovaHoop.yaw,goals:[],
     hoops:[{u:1.95,v:0,board:1.655,pole:0,dir:-1}]}

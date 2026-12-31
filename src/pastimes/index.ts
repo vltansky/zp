@@ -112,11 +112,11 @@ export class Pastimes{
   fields(now:number){
     const p=this.ui.player,snow=this.snow.fields(now)
     if(snow)return snow
-    const party=this.around.party?.fields()
-    if(party)return party
     let mine:Ball|undefined
     for(const b of this.balls.values())if(b.owner==='me'&&(!mine||b.since>mine.since))mine=b
-    return mine?.fields(p,p.world.ground(mine.x,mine.z,mine.y))
+    // A festive hat must not hide a moving ball or a goal from the other player.
+    const pose=mine?.fields(p,p.world.ground(mine.x,mine.z,mine.y),now)
+    return mine&&pose&&(!mine.resting||mine.secondsLeft(now))?pose:this.around.party?.fields()??pose
   }
   receive(name:string,p:Pose){
     this.snow.receive(name,p,this.ui.player)
@@ -127,7 +127,13 @@ export class Pastimes{
       const d=Math.hypot(b.court.p[0]-p.x,b.court.p[1]-p.z)
       if(b.id===id&&d<best){best=d;near=b}
     }
-    near?.receive(name,p,(x,z,y)=>this.ui.player.world.ground(x,z,y),performance.now())
+    const now=performance.now()
+    if(near?.receive(name,p,(x,z,y)=>this.ui.player.world.ground(x,z,y),now))this.goal(near,now)
+  }
+  private goal(ball:Ball,now:number){
+    ball.court.display?.get(this.ui.player.world)?.(ball.score[0],ball.score[1])
+    const seconds=ball.secondsLeft(now)
+    this.ui.toast(tr('Гол! {score} · М’яч повернеться в центр через {n} с').replace('{score}',ball.score.join('–')).replace('{n}',String(seconds)),seconds*1000)
   }
   leave(name:string){this.snow.leave(name)}
   clear(){this.snow.clear()}
@@ -163,7 +169,10 @@ export class Pastimes{
       this.coffee.survey(w,p.x,p.z)
       const near=courtsNear(w,p.x,p.z),ids=new Set(near.map(c=>c.id))
       for(const c of near)if(!this.balls.has(c.id))this.balls.set(c.id,new Ball(c,w))
-      for(const [id,b] of this.balls)if(!ids.has(id)&&Math.hypot(b.x-p.x,b.z-p.z)>110)this.balls.delete(id)
+      for(const [id,b] of this.balls)if(!ids.has(id)&&Math.hypot(b.x-p.x,b.z-p.z)>110){
+        if(b.score[0]||b.score[1])b.court.display?.get(w)?.(0,0)
+        this.balls.delete(id)
+      }
     }
     if(!this.balls.size&&!this.ballScene)return
     if(!this.asked){
@@ -179,7 +188,7 @@ export class Pastimes{
       if(walking&&b.dribble(p,p.speed*s+p.side*c,p.side*s-p.speed*c,now))knock('bounce',audio,0,.35)
       b.step(still,dt,now,(what,power)=>{
         knock(noises[what],audio,Math.hypot(b.x-p.x,b.z-p.z),power)
-        if(what==='goal'&&b.owner==='me')this.ui.toast(tr('Гол!'),1800)
+        if(what==='goal')this.goal(b,now)
         if(what==='basket'&&b.owner==='me')this.ui.toast(tr('Точно в кільце!'),1800)
       },(x,y,z)=>{
         const victim=hitBody({x,y,z},foot.people)

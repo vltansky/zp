@@ -233,7 +233,7 @@ export default {
   'Пустити жабку':'Skip a stone',
   'Кинути м’яч':'Shoot the ball',
   'Ударити м’яч':'Kick the ball',
-  'Гол!':'Goal!',
+  'Гол! {score} · М’яч повернеться в центр через {n} с':'Goal! {score} · Ball back at the centre in {n} s',
   'Точно в кільце!':'Nothing but net!',
   'Кинути сніжку':'Throw a snowball',
   'Влучно!':'Nice shot!',

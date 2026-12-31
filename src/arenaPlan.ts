@@ -1,9 +1,12 @@
+import type {World} from './geography.ts'
 import type {MapDetail} from './mapDetail.ts'
 import type {Area,City,Point} from './types.ts'
 
 // «Славутич-Арена», the former central stadium «Металург», Лобановського, 21.
 // Plan from a satellite view tied to eight neighbouring houses, heights from
 // two street panoramas of August 2016. Evidence and gaps: docs/places/slavutych-arena.md
+// The pitch and its independently streamed stand share the existing display.
+export const arenaDisplay=new WeakMap<World,(home:number,away:number)=>void>()
 export const arenaCampus='w95359781'
 export const arenaCentre:Point=[-981,-1068],arenaTilt=.033,arenaLevel=74
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
