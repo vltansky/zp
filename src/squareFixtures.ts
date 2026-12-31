@@ -6,6 +6,8 @@ import {plazaBoards} from './aprilPlan.ts'
 import {pastedNotices} from './poliakMarker.ts'
 import {random,type World,type Cell} from './geography.ts'
 
+export {biriukSquare} from './places/scenery/biriukSquare.ts'
+
 const up=new T.Vector3(0,1,0)
 const pane=new T.PlaneGeometry(),tube=new T.CylinderGeometry(.5,.5,1,14)
 const bulb=new T.SphereGeometry(.5,10,7)
