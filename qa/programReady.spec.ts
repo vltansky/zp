@@ -158,3 +158,45 @@ test('a pass inside a held draw is finished',()=>{
   assert.deepEqual(drawn,[mesh,inner,mesh])
   assert.equal(inner.lookups,1)
 })
+
+test('a phone asks the driver about one shader only now and then and remembers the answer',()=>{
+  const {renderer}=setup()
+  let clock=0,asked=0
+  const p=program(),ask=p.isReady
+  p.isReady=function(){asked++;return ask.call(this)}
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>clock,200)
+  renderer.info.programs.push(p)
+  for(;clock<1000;clock+=8)assert.equal(gate.linking,true)
+  assert.ok(asked<=5,`${asked} questions in a second`)
+  p.ready=true;clock+=200
+  assert.equal(gate.linking,false)
+  const before=asked
+  for(let i=0;i<50;i++)assert.equal(gate.linking,false)
+  assert.equal(asked,before)
+})
+
+test('the loading screen can start linked shaders a few per frame',()=>{
+  const {gate,draw,renderer}=setup(),many=Array.from({length:10},()=>program(true))
+  renderer.info.programs.push(...many)
+  gate.active=true
+  gate.frame(Infinity,4)
+  assert.equal(gate.waiting,6)
+  assert.equal(gate.linking,false,'the driver is done, so the next frame may start at once')
+  const missed=leftOut(renderer as unknown as T.WebGLRenderer)
+  many.forEach(p=>draw(p))
+  assert.equal(missed(),true)
+  gate.frame(Infinity,4);gate.frame(Infinity,4)
+  assert.equal(gate.waiting,0)
+})
+
+test('a stuck shader does not hide the ones the driver has finished',()=>{
+  const {gate,draw,renderer,drawn}=setup(),stuck=program(),many=Array.from({length:6},()=>program(true))
+  renderer.info.programs.push(stuck,...many)
+  gate.active=true
+  let frames=0
+  while(gate.finished){assert.ok(++frames<5);gate.frame(Infinity,4)}
+  assert.equal(frames,2)
+  many.forEach(p=>draw(p));draw(stuck)
+  assert.deepEqual(drawn,many)
+  assert.equal(gate.linking,true)
+})

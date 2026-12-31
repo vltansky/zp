@@ -13,6 +13,7 @@ import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
+import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,progress,failed,land} from './startup.ts'
@@ -227,7 +228,7 @@ async function start(){
   scene.matrixAutoUpdate=false
   skipEmptyPools(renderer)
   if(device.mobile)splitFacades(renderer)
-  const shaders=programReady(renderer,scene)
+  const shaders=programReady(renderer,scene,undefined,mobileFast?200:0)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   player.sport=true
@@ -744,6 +745,7 @@ async function start(){
   // Build the traffic fleet, pedestrians and multiplayer beside the first city
   // frames. Compile shaders offscreen before revealing, so that a connection too
   // slow for the opening view still gets them without a stall while driving.
+  const turn=lifeTurn()
   async function cityLife(models:ReturnType<typeof loadLife>){
     const [rest,ped]=await models
     await resumeLater()
@@ -786,7 +788,11 @@ async function start(){
     // several times faster than one after another.
     // Three scans the whole city for lights per compile call. While the
     // loading view covers the phone, submit each complete group once.
-    if(mobileFast)meshes.push(...groups)
+    const late=mobileFast&&await turn.wait()
+    if(late){
+      await new Promise(resolve=>setTimeout(resolve,1500))
+      await buildInTurn(groups,mesh=>optic.compileAsync(mesh,sky.quality),resumeLater)
+    }else if(mobileFast)meshes.push(...groups)
     const building:Promise<unknown>[]=[]
     for(let i=0;i<meshes.length;i++){
       building.push(optic.compileAsync(meshes[i],sky.quality).catch(()=>{}))
@@ -838,6 +844,7 @@ async function start(){
   }
   function startRevealWork(){
     revealed=true
+    turn.opened()
     portals.reveal()
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(mobileFast)setTimeout(startDiscover,1500)
@@ -855,10 +862,10 @@ async function start(){
   }
   // The first two city frames can run while the worker simplifies vehicles.
   // Wait for its distance tiers too, so the first drive can use them.
-  const life=lifeModels&&Promise.all([
+  const life=lifeModels&&Promise.race([turn.postponed,Promise.all([
     cityLife(lifeModels).then(()=>mobileFast?fleetReady():undefined),
     mobileFast?startLeafNormals():undefined
-  ]).catch(error=>console.warn('Background vehicle preload failed',error))
+  ]).catch(error=>console.warn('Background vehicle preload failed',error))])
   if(walk)ui.atlas.guideWalk(walk)
   const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&!atHome&&player.drive,()=>ui.overlook.active,undefined,reason=>{
     if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
@@ -908,14 +915,16 @@ async function start(){
     if(pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
     const frameStart=performance.now()
     const elapsed=(now-last)/1000;last=now
-    const rehearsal=frames<opens&&now<buildingEnds,incomplete=leftOut(renderer)
+    const rehearsal=frames<opens&&(now<buildingEnds||mobileFast&&shaders.finished),incomplete=leftOut(renderer)
     if(rehearsal)shaders.active=true
     // Release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
     // Behind the loading screen or right after a jump nobody minds that flush.
     // Take them all: while one is missing, the full shadow map is drawn again.
     if(whole)settling=10
-    if(rehearsal||settling-->0)shaders.frame(Infinity)
+    // Metal builds a pipeline at the first draw. All the city's at once blocked
+    // an iPhone for 10-20 s, so its loading screen starts a few per frame.
+    if(rehearsal||settling-->0)shaders.frame(Infinity,rehearsal&&mobileFast?4:Infinity)
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
@@ -1202,7 +1211,9 @@ async function start(){
       aerialFog.density*=80/Math.hypot(80,height)
     }
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
-    shaders.active=rehearsal||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    // Past buildingEnds a phone draws every finished shader and keeps leaving out
+    // the rest. Forcing those all at once froze Safari for 14 seconds.
+    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){
@@ -1254,6 +1265,7 @@ async function start(){
     photo.finish(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
+      turn.cityBuilt(performance.now()-bootStart)
       progress(95)
       releaseWarmup?.()
       releaseWarmup=undefined

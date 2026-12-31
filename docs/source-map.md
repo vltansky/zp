@@ -54,7 +54,7 @@
 
 ## Запуск игры
 
-`src/launch.ts` ждёт жеста и начинает загрузку, `src/startup.ts` и `src/openingStreet.ts` показывают стартовую улицу, `src/main.ts` собирает мир и ведёт кадр. Автономный файл стартует с `src/standalone.ts`.
+`src/launch.ts` ждёт жеста и начинает загрузку, `src/startup.ts` и `src/openingStreet.ts` показывают стартовую улицу, `src/main.ts` собирает мир и ведёт кадр. Автономный файл стартует с `src/standalone.ts`. Готовность шейдеров — `src/programReady.ts`, очередь машин и прохожих на телефоне — `src/lifeShaders.ts`.
 
 ## Имена файлов в `src/`
 

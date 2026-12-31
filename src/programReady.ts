@@ -21,7 +21,7 @@ type Pending={at:number;tick:number}
 // stalling the main thread on the just-submitted frame.
 const linkGraceMs=24,linkGraceTicks=2,maxPollsPerFrame=2
 
-export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now()){
+export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now(),askEveryMs=0){
   const waiting=new Map<Program,Pending>(),linking=Symbol('linking')
   const lights=lightUniforms(()=>renderer.info.render.frame)
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
@@ -30,6 +30,18 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // the same few hundred variants, so keep each one until the context dies.
     program.usedTimes++
     waiting.set(program,{at:now(),tick})
+    // Each question is a synchronous trip to Safari's GPU process. Loading asked
+    // 13 000 a second and took that time from the very builds it waited for.
+    if(askEveryMs){
+      const ask=program.isReady
+      let ready=false,next=0
+      program.isReady=function(){
+        const time=now()
+        if(ready||time<next)return ready
+        next=time+askEveryMs
+        return ready=ask.call(program)
+      }
+    }
     const lookup=program.getUniforms
     // Three asks for uniforms after it has started the link and before it
     // touches GL state, so leaving here keeps the renderer consistent.
@@ -83,6 +95,11 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // True while the driver still builds a shader that a draw asked for.
     get linking(){
       for(const program of waiting.keys())if(!program.isReady())return true
+      return false
+    },
+    // True while a linked shader still waits for its turn in frame().
+    get finished(){
+      for(const program of waiting.keys())if(program.isReady())return true
       return false
     },
     // Loading screens and captures need complete pictures and may wait.
