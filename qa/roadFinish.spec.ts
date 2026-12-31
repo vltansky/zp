@@ -187,7 +187,8 @@ test('street treatments stay on asphalt and respect surveyed exceptions citywide
     if(profile==='yard')assert.ok(r.type==='service'&&r.w<5.4)
     if(profile==='avenue')assert.ok(r.name?.includes('Соборний'))
   }
-  assert.deepEqual(counts,{avenue:63,arterial:644,local:3482,yard:5637})
+  assert.deepEqual(counts,{avenue:63,arterial:644,local:3481,yard:5637})
+  assert.equal(asphaltProfile(byId(519961709)),undefined,'market walk')
   const samples=[163288101,36826483,36577573,516076220].map(byId)
   assert.deepEqual(samples.map(r=>asphaltProfile(r)),Object.keys(counts))
   assert.equal(new Set(samples.map(pavementInk)).size,4)
