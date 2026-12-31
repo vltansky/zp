@@ -23,7 +23,7 @@ export function showCard(panel:HTMLElement,nick:string,member:string,current:()=
   const labels=[tr('Авто'),tr('Лелека'),tr('Човен'),tr('Зірка')]
   root.innerHTML=`
     <span data-face></span>
-    <div><label for="cardNick">${tr('Нікнейм')}</label>
+    <div><label data-nickname for="cardNick">${tr('Нікнейм')}</label>
     <input id="cardNick" class="nick" maxlength="20" autocomplete="off" placeholder="${tr('Гість')}"></div>
     <div data-avatars role="group" aria-label="${tr('Аватар')}">
       ${avatars.map((id,i)=>`<button data-avatar="${id}" aria-label="${labels[i]}">${icon(id)}</button>`).join('')}
