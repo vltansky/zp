@@ -16,7 +16,8 @@ test('the 2015 grocery outline at Ivanova 1A regains its indoor Silpo pin on the
   const pins=world.city.items.filter(i=>i.node===10108749104)
   assert.equal(pins.length,1)
   const shop=fronts.get(b.p[6])![0]
-  assert.equal(shop.source,pins[0])
+  // Setting up a second World can remount a copy of this same surveyed pin.
+  assert.deepEqual(shop.source,pins[0])
   assert.equal(shop.name,'Сільпо')
   assert.equal(fronts.size,1)
   assert.equal([...pavedFronts(b)!.values()].flat().length,1)
