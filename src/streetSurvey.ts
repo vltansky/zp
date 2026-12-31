@@ -181,12 +181,12 @@ function show(world:World,houses:Place[],addresses:SurveyAddresses,place:Place,s
   <p>${tr('Показано наземні дороги без мостів.')} ${facts.length?tr('Цифри відповідають карткам під планом.'):tr('Фотосвідчення для цієї ділянки тут не позначено.')}</p>`}
   </div></aside>
   <div id="records">
-  ${facts.length?`<h2>${tr('Будинки на панорамах')}</h2>
+  ${facts.length?`<h2>${tr('Перевірені будинки')}</h2>
   <small>${tr('Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.')}</small>`:''}
   ${facts.map(({b,rows,note,date,estimated},i)=>`<div class="entry">
   <button><b style="background:${estimated?'#efcf91':'#56ecae'}">${i+1}</b><span></span></button>
-  <small>${tr('Панорама')} · ${date} · OSM ${b.id}</small>
-  <table><thead><tr><th>${tr('Ознака')}</th><th>${tr('На знімку')}</th><th>${tr('У моделі')}</th></tr></thead>
+  <small>${date} · OSM ${b.id}</small>
+  <table><thead><tr><th>${tr('Ознака')}</th><th>${tr('За джерелом')}</th><th>${tr('У моделі')}</th></tr></thead>
   <tbody>${rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table>
   ${note?'<small>'+note+'</small>':''}
   </div>`).join('')}
@@ -201,7 +201,7 @@ function show(world:World,houses:Place[],addresses:SurveyAddresses,place:Place,s
   }else header.setAttribute('href','?season=summer#'+place.id)
   const picker=root.querySelector('select')!
   const options=[...world.city.places,...houses]
-  for(const [label,items] of [[tr('Вхід у 3D'),world.city.places],[tr('Будинки на панорамах'),houses]] as const){
+  for(const [label,items] of [[tr('Вхід у 3D'),world.city.places],[tr('Перевірені будинки'),houses]] as const){
     const group=document.createElement('optgroup')
     group.label=label
     for(const p of items)group.append(new Option(placeName(p.name),p.id,false,p===place))

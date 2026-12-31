@@ -8,7 +8,10 @@ import type {Building,Place,Point} from './types.ts'
 // Keep this distinction and the dates in sync with qa/seen/.
 // The model gets these four storey counts from other inputs.
 const observedFloors=new Map([...countedFloors,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const])
+// Text records in centralnyi-towers and muravchenka-7 date the lookup, not a photograph.
+const records=new Set([115330946,115330947,115330955,117092384,117092411,163207059])
 const estimates=new Map([
+  [115330955,tr('В оголошеннях вказано 11 або 12 поверхів.')],
   [60908530,tr('Кількість поверхів на панорамі приблизна.')],
   [112577420,tr('Дерево закриває нижній ряд вікон.')],
   [143232568,tr('Нижню частину закривають дерева. Оцінка за сусіднім будинком на Яценка, 16-А.')],
@@ -20,7 +23,7 @@ const walls:Record<BlockWall,string>={brick:tr('Цегла'),panel:tr('Пане�
 export function observations(way:number){
   const wall=photographedWall.get(way),levels=observedFloors.get(way)
   return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
-    captured:way===475603812?'2011':'2016-08'}
+    captured:records.has(way)?'2026-12':way===475603812?'2011':'2016-08'}
 }
 
 export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){
@@ -51,5 +54,7 @@ export function compareHouse(b:Building){
     const shown=o.levels===null?tr('Закрито деревами'):o.uncertain?tr('Орієнтовно ')+o.levels:String(o.levels)
     rows.push([tr('Поверхи'),shown,String(style.levels)])
   }
-  return {rows,note:estimates.get(b.id),date:o.captured==='2011'?tr('2011 рік'):tr('серпень 2016'),estimated:o.uncertain||o.levels===null}
+  const date=o.captured==='2026-12'?tr('Дані перевірено у грудні 2026'):
+    tr('Панорама')+' · '+(o.captured==='2011'?tr('2011 рік'):tr('серпень 2016'))
+  return {rows,note:estimates.get(b.id),date,estimated:o.uncertain||o.levels===null}
 }

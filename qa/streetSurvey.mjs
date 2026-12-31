@@ -4,7 +4,7 @@ import {previewServer} from './servers.mjs'
 import {flatten,load} from './cityFacts.mjs'
 
 // Match the inspection batches in surveyBuildings.spec.ts independently of the rendered options.
-const batches=new Set(['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth'])
+const batches=new Set(['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7'])
 const expectedHouses=[...new Set(flatten(load().filter(b=>batches.has(b.batch))).map(o=>'b'+o.way))].sort()
 const server=await previewServer()
 try{
@@ -84,7 +84,7 @@ try{
       assert.equal(await picker.inputValue(),'b60908530')
       const houses=await picker.locator('optgroup:last-child option').evaluateAll(options=>options.map(o=>o.value))
       assert.deepEqual(houses.toSorted(),expectedHouses)
-      for(const id of mobile?['b60905911','b143232568']:houses){
+      for(const id of mobile?['b60905911','b143232568','b115330955']:houses){
         await picker.selectOption(id)
         assert.ok((await entry.innerText()).includes('OSM '+id.slice(1)),id)
         assert.equal(await page.locator('#arrival').isVisible(),false)
@@ -92,6 +92,11 @@ try{
         assert.equal(await page.locator('header a').getAttribute('href'),'https://www.openstreetmap.org/way/'+id.slice(1))
         assert.ok(await page.locator('#survey').evaluate(el=>el.scrollWidth<=el.clientWidth))
         if(id==='b60905911')assert.ok((await entry.innerText()).includes('Закрито деревами'))
+        if(id==='b115330955'){
+          const text=await entry.innerText()
+          assert.ok(text.includes('Дані перевірено у грудні 2026')&&text.includes('Орієнтовно 12'))
+          assert.ok(!text.includes('Панорама'))
+        }
         if(id==='b475603812')assert.ok((await entry.innerText()).includes('2011 рік'))
         if(process.argv[2]&&id==='b143232568')await page.screenshot({path:process.argv[2]+'-yatsenka-'+(mobile?'phone':'desktop')+'.png',fullPage:true})
       }
