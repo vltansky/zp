@@ -408,7 +408,7 @@ test('chat exposure observes the composer button on desktop and the phone menu e
       if(!elements.has(id))elements.set(id,{id,append(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
       return elements.get(id)
     }
-    const create=runInNewContext(source+'\ncityChat',{document:{createElement:item,getElementById:item},
+    const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:item,getElementById:item}),
       window:new EventTarget(),tr:(text:string)=>text,telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
     assert.ok(observed.includes(touch?'chatMenu':'#speak'),observed.join(','))
