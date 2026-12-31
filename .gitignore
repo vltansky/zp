@@ -21,3 +21,6 @@ dist/
 # Local Wix Headless test settings and server-only API key.
 /.env.local
 /.env.*.local
+
+# Built standalone chat page, published from vltansky.com.
+/chat-dist/
