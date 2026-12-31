@@ -1,0 +1,13 @@
+{
+ "batch": "respublikanska-88",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "DIM.RIA 33315808 та Findly 555867. docs/places/respublikanska-88.md",
+ "rights": "Only the building facts, no third-party images or listing text.",
+ "captured": "2026-12",
+ "note": "Місяць перевірки адресних записів.",
+ "items": [
+  {"way":311086360,"fact":"levels","value":5,"source":"https://findly.com.ua/properties/555867","note":"Республіканська, 88. Дві окремі картки, 1/5 та 4/5."},
+  {"way":311086360,"fact":"wall","value":"panel","source":"https://dom.ria.com/ru/realty-prodaja-kvartira-zaporoje-pavel-kichkas-respublikanskaya-ulitsa-33315808.html","note":"Панельний будинок."}
+ ]
+}

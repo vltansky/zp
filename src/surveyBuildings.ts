@@ -9,10 +9,10 @@ import type {Building,Place,Point} from './types.ts'
 // Counts may still drive the model when only a partial view exists.
 // Keep this distinction and the dates in sync with qa/seen/.
 // The model gets these storey counts from other inputs.
-const observedFloors=new Map([...countedFloors,[154244035,12] as const,[154244046,12] as const,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const,[161851491,5] as const,[112787644,9] as const])
+const observedFloors=new Map([...countedFloors,[311086360,5] as const,[154244035,12] as const,[154244046,12] as const,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const,[161851491,5] as const,[112787644,9] as const])
 // Text records and the undated Motorobudivnykiv photo date the lookup, not a photograph.
 const series=new Set(borodynskyiPanels)
-const records=new Set([...series,...kosmosWalls.map(([id])=>id),154244035,154244046,191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
+const records=new Set([...series,...kosmosWalls.map(([id])=>id),311086360,154244035,154244046,191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
 const yearOnly2016=new Set([112787644,476437850,476437853,476437854,476437852])
 const estimates=new Map([
   [476437853,tr('Кількість поверхів на панорамі приблизна.')],

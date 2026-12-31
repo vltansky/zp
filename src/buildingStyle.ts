@@ -47,7 +47,9 @@ const avenueTones=new Map([
 // these keep the generated doors and the residential window grid.
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
-const photographed=new Map<number,[number,number,number]>([
+// A storey count alone keeps the usual rise and the surveyed wall below.
+const photographed=new Map<number,[number,number,number]|[number]>([
+  [311086360,[5]], // Республіканська, 88 (docs/places/respublikanska-88.md)
   // Shkilna 6 and Ukrainska 37. Twelve storeys each, estimated rise
   // and pale finish from the 2016 corner view. docs/places/shkilna-towers.md
   [154244035,[12,3.05,0xc9c2b2]],[154244046,[12,3.05,0xc9c2b2]],
@@ -111,6 +113,7 @@ export const photographedWall=new Map<number,BlockWall>([
   // Honcharenka 10 and 10-А, Zhabotynskoho 13 and the block behind the
   // two-storey shops on Sobornyi. See docs/places/sobornyi-depth.md.
   [112577408,'brick'],[112577456,'render'],[118587483,'brick'],[60908593,'panel'],
+  [311086360,'panel'], // Республіканська, 88
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
@@ -209,7 +212,7 @@ export function buildingStyle(building:Building){
   // Fitted paint keeps its own wall unless a photograph names it: a corner in places/ may add only a tone.
   // Everything else follows the 2016 count.
   const block=levels===9&&borodynskyiSeries.has(id)&&!building.material&&!building.colour?'panel':
-    profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
+    profile||heritage||survey||seen?.length===3||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(building,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId
