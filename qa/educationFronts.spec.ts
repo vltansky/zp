@@ -18,10 +18,10 @@ test('school forecourts and the medical block retain their door through all thre
       const portals=[]
       try{
         for(const b of city.buildings){
-          const i=institutions.get(b),front=i?.front,medical=b.id===354865190
+          const i=institutions.get(b),front=i?.front,medical=b.id===354865190,gate=b.id===311086256
           const title=signs.get(b.id)
-          if(!title&&!medical&&(!front||i.kind!=='school'||!isSchool(b)||b.entrances?.length))continue
-          const target=medical?b.entrances[0]:world.doors.get(b)?.[0]?.p??front.door
+          if(!title&&!medical&&!gate&&(!front||i.kind!=='school'||!isSchool(b)||b.entrances?.length))continue
+          const target=medical||gate?b.entrances[0]:world.doors.get(b)?.[0]?.p??front.door
           for(const lod of [0,1,2]){
             const doors=[],letters=[]
             Face.prototype.text=function(str,x,y,height,...args){
@@ -56,7 +56,7 @@ test('school forecourts and the medical block retain their door through all thre
   // Expanding the city can add campuses. Keep the original coverage floor
   // and require all three distances at each central reference building.
   assert.ok(rows.length>=48*3)
-  for(const id of [49037742,60908526,164367176,103801283,194727930,354865190]){
+  for(const id of [49037742,60908526,164367176,103801283,194727930,354865190,311086256]){
     assert.deepEqual(rows.filter((r:{id:number})=>r.id===id).map((r:{lod:number})=>r.lod),[0,1,2])
   }
   for(const {id,lod,doors} of rows){

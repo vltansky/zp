@@ -182,7 +182,8 @@ BUILDING_FORM = {
     # 16 March 2016 programme, docs/places/zavodskyi-schools.md.
     82513303: dict(number="26", name="Музична школа №4"),
     # 2015 views from Biriuk Square, docs/places/pavlokichkaska.md.
-    311086256: dict(number="29", name="Запорізька гімназія №46", levels=3, colour="#c3c4c7"),
+    311086256: dict(number="29", name="Запорізька гімназія №46", levels=3, colour="#c3c4c7",
+                    entrances=[[4045.725, -4311.375]]),
     82513218: dict(number="25", levels=2, material="brick", colour="#bab8af", roof="flat", shop="dry_cleaning"),
     # Estimated heights above mean grade, see docs/places/orbita.md.
     117093256: dict(levels=3, height=12.6, roof="flat", material="brick"),

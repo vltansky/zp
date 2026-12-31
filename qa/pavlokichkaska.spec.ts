@@ -42,6 +42,7 @@ test('school 46 has one recessed street door and three classroom rows at every d
     }`)
   const school=world.city.buildings.find(b=>b.id===school46)!
   assert.equal(school.levels,3)
+  assert.deepEqual(school.entrances,[forecourt(0,0)])
   for(const lod of [0,1,2]){
     const {doors,counts}=sample(school,lod)
     assert.equal(doors.length,1)
