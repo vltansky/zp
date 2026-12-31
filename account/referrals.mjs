@@ -7,12 +7,18 @@ const week = 7 * 86400000
 const referralCode = /^[a-f0-9]{10}$/
 const reportGap = 300
 
-const rowOf = member => member + '-ref'
+export const rowOf = member => member + '-ref'
+
+async function codeFor(member) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('zp-ref:' + member)))
+  return [...digest.slice(0, 5)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export const codeKey = async member => 'zp-ref-' + await codeFor(member)
 
 /** The member's own code, reserved on first use. */
 export async function codeOf(store, member) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('zp-ref:' + member)))
-  const code = [...digest.slice(0, 5)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  const code = await codeFor(member)
   const key = 'zp-ref-' + code
   if (!await store.get(key)) await store.insertIfAbsent(key, {kind: 'referral-code', memberId: member})
   return code

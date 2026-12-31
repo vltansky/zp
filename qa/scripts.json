@@ -36,6 +36,11 @@
     "{out}"
    ]
   },
+  "accountDeletion": {
+   "args": [
+    "{out}"
+   ]
+  },
   "accountReferrals": {
    "args": [
     "{out}"

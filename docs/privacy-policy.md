@@ -1,0 +1,195 @@
+# Privacy policy draft / Чернетка політики конфіденційності
+
+Draft of 31.12.2026, not published and not legal advice. It describes what the code does today. Fill every `[…]` and settle the open points at the end before publishing. The deletion section becomes true once [account deletion](account-deletion.md) is released.
+
+---
+
+# Політика конфіденційності гри «Запоріжжя»
+
+Чинна з: `[дата]`
+
+Гра «Запоріжжя» — це сайт https://www.vltansky.com/zp/ і застосунок для Android, який відкриває цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
+
+## Коротко
+
+- Грати можна без облікового запису.
+- Ми не показуємо рекламу й не продаємо дані.
+- Чат, нікнейм і положення в грі бачать інші гравці.
+- Запити на зміни публікуються на GitHub, їх бачать усі.
+- Обліковий запис і його дані можна видалити.
+
+## Які дані ми обробляємо
+
+**Гра без облікового запису.** Прогрес, налаштування, нікнейм, фото й чернетки зберігаються у вашому браузері. Ми їх не бачимо, доки ви самі щось не надішлете.
+
+**Обліковий запис (за бажанням).** Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
+
+**Фото в хмарі.** Ми зберігаємо лише знімки гри, які ви самі вибрали для копіювання. Якщо ви створили публічне посилання, знімок побачить кожен, хто його має. Посилання можна вимкнути, але копії, які вже зберегли інші, ми прибрати не можемо.
+
+**Гра з іншими.** Інші гравці бачать ваш нікнейм, положення й дії в грі, повідомлення чату та позначку ролі, якщо вона є. Ми не зберігаємо історію чату. Сервер тимчасово використовує IP-адресу, щоб обмежувати порушників після скарг. Ці дані є лише в оперативній пам'яті.
+
+**Запити на зміни.** Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото й місце в грі публікуються на GitHub.** Нікнейм і дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
+
+**Запрошення друзів.** Якщо ви створили обліковий запис за посиланням друга, ми зберігаємо, хто вас запросив, дату, загальний час гри й час останньої гри. Ми також рахуємо, скільки браузерів відкрило посилання. Друг бачить лише загальну кількість запрошених.
+
+**Статистика.** Ми збираємо події гри: запуск, час і відстань, швидкість роботи, помилки, використані функції, тип пристрою й системи, сайт, з якого ви прийшли. Вони пов'язані з випадковим номером браузера, який змінюється кожні 30 днів, а не з обліковим записом. Тексту чату, пошти й нікнейму там немає. Статистика вимкнена, якщо браузер надсилає сигнал Do Not Track або Global Privacy Control.
+
+Гра не запитує доступ до геолокації, контактів чи файлів. Файл потрапляє до нас, лише якщо ви самі його вибрали. «Місце» в цій політиці — це місце на ігровій мапі.
+
+## Навіщо
+
+- щоб працювали гра, обліковий запис і мультиплеєр (виконання угоди з вами);
+- щоб захищати гравців від зловживань і виправляти помилки (законний інтерес);
+- щоб розуміти, як покращити гру (`[законний інтерес або згода]`);
+- щоб розглядати запити, які ви надіслали (ваша згода).
+
+## Хто отримує дані
+
+| Сервіс | Для чого |
+| --- | --- |
+| Wix | сайт, вхід, облікові записи, фото, запити |
+| Google, Facebook | вхід, якщо ви його вибрали |
+| Cloudflare | сервер мультиплеєра |
+| PostHog (США) | статистика |
+| GitHub | публічні запити на зміни |
+
+Як і будь-який сайт, ці сервіси отримують вашу IP-адресу під час з'єднання. Дані можуть оброблятися за межами вашої країни, зокрема в США. Ми також можемо розкрити дані, якщо цього вимагає закон.
+
+## Скільки зберігаємо
+
+| Дані | Строк |
+| --- | --- |
+| Обліковий запис, прогрес, фото в хмарі | доки ви їх не видалите |
+| Статистика | `[строк у PostHog]` |
+| Запити у нашій базі | `[пропозиція: 12 місяців]` |
+| Запити на GitHub | доки їх не видалять на ваш запит |
+| Скарги й тимчасові обмеження | до 30 хвилин після обмеження або до перезапуску сервера |
+| Дані у вашому браузері | доки ви їх не очистите |
+
+## Як видалити дані
+
+- **Обліковий запис:** у грі «Обліковий запис» → «Видалити обліковий запис» або на сторінці https://www.vltansky.com/zp/account-deletion/. Окреме фото з хмари можна видалити в тому самому вікні. Ми видалимо вхід, пошту, профіль, прогрес, фото в хмарі, публічні посилання й дані запрошень.
+- **Не можете увійти:** напишіть на `[електронна пошта]` з адреси облікового запису. Ми відповімо протягом `[30 днів]`.
+- **Запит на зміни:** напишіть нам і вкажіть номер або посилання на GitHub. Запити не пов'язані з обліковим записом, тому самі ми їх не знайдемо.
+- **Дані в браузері:** очистьте дані сайту vltansky.com у налаштуваннях браузера. Застосунок для Android використовує дані Chrome, тому його видалення їх не очищує.
+
+## Ваші права
+
+Ви можете попросити копію своїх даних, виправити чи видалити їх, обмежити обробку або заперечити проти неї. Напишіть на `[електронна пошта]`. Ви також можете поскаржитися до органу із захисту даних у своїй країні.
+
+## Діти
+
+Гра не призначена для дітей молодше `[13]` років. Якщо дитина передала нам дані, напишіть нам, і ми їх видалимо.
+
+## Безпека
+
+Дані передаються захищеним з'єднанням. Доступ до бази облікових записів мають лише адміністратори, а фото в хмарі приватні, доки ви не створите посилання.
+
+## Зміни
+
+Про важливі зміни ми повідомимо в грі або на цій сторінці й оновимо дату вгорі.
+
+---
+
+# Privacy policy for the game “Запоріжжя” (Zaporizhzhia)
+
+Effective: `[date]`
+
+“Запоріжжя” is the website https://www.vltansky.com/zp/ and an Android app that opens it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
+
+## In short
+
+- You can play without an account.
+- We show no ads and do not sell data.
+- Other players see your chat messages, nickname and position in the game.
+- Change requests are published on GitHub, where anyone can see them.
+- You can delete your account and its data.
+
+## What we process
+
+**Playing without an account.** Progress, settings, nickname, photos and drafts stay in your browser. We do not see them unless you send something yourself.
+
+**Account (optional).** Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
+
+**Cloud photos.** We store only the game pictures you choose to copy. If you create a public link, anyone with it can see that picture. You can turn the link off, but we cannot remove copies others have already saved.
+
+**Playing with others.** Other players see your nickname, position and actions in the game, chat messages and a role badge if you have one. We do not keep chat history. The server briefly uses your IP address to limit abusers after reports. This is held in memory only.
+
+**Change requests.** When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo and in-game place are published on GitHub.** Your nickname and browser details are not. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
+
+**Inviting friends.** If you create an account through a friend's link, we store who invited you, the date, your total play time and when you last played. We also count how many browsers opened the link. Your friend sees only the total number of people invited.
+
+**Statistics.** We collect game events: starts, time and distance, performance, errors, features used, device and system type, and the site you came from. They are tied to a random browser number that changes every 30 days, not to your account. They contain no chat text, email or nickname. Statistics are off if your browser sends a Do Not Track or Global Privacy Control signal.
+
+The game does not ask for your real location, contacts or files. We receive a file only if you pick it. “Place” in this policy means a place on the game map.
+
+## Why
+
+- to run the game, your account and multiplayer (our agreement with you);
+- to protect players from abuse and fix errors (legitimate interest);
+- to learn how to improve the game (`[legitimate interest or consent]`);
+- to handle requests you send (your consent).
+
+## Who receives data
+
+| Service | Purpose |
+| --- | --- |
+| Wix | website, sign-in, accounts, photos, requests |
+| Google, Facebook | sign-in, if you choose it |
+| Cloudflare | multiplayer server |
+| PostHog (USA) | statistics |
+| GitHub | public change requests |
+
+Like any website, these services receive your IP address when you connect. Data may be processed outside your country, including in the USA. We may also disclose data when the law requires it.
+
+## How long we keep it
+
+| Data | Period |
+| --- | --- |
+| Account, progress, cloud photos | until you delete them |
+| Statistics | `[PostHog retention period]` |
+| Requests in our database | `[proposal: 12 months]` |
+| Requests on GitHub | until removed at your request |
+| Reports and temporary limits | up to 30 minutes after a limit starts, or until the server restarts |
+| Data in your browser | until you clear it |
+
+## Deleting your data
+
+- **Account:** in the game, open “Обліковий запис” (Account) → “Видалити обліковий запис” (Delete account), or go to https://www.vltansky.com/zp/account-deletion/. You can delete a single cloud photo in the same window. We delete your sign-in, email, profile, progress, cloud photos, public links and invitation data.
+- **Cannot sign in:** write to `[email]` from the account's address. We reply within `[30 days]`.
+- **Change request:** write to us with its GitHub number or link. Requests are not tied to accounts, so we cannot find them ourselves.
+- **Browser data:** clear site data for vltansky.com in your browser settings. The Android app uses Chrome's data, so uninstalling it does not clear it.
+
+## Your rights
+
+You can ask for a copy of your data, have it corrected or deleted, restrict its use or object to it. Write to `[email]`. You can also complain to the data protection authority in your country.
+
+## Children
+
+The game is not intended for children under `[13]`. If a child has given us data, write to us and we will delete it.
+
+## Security
+
+Data travels over an encrypted connection. Only administrators can open the account database, and cloud photos stay private until you create a link.
+
+## Changes
+
+We will announce important changes in the game or on this page and update the date at the top.
+
+---
+
+# Open points before publishing
+
+| Point | Why it is open |
+| --- | --- |
+| Developer name and contact email | Both become public. Use the name shown on Google Play and an address made for this, not a work one |
+| PostHog IP setting | Events are sent with `$geoip_disable`, but PostHog still receives the IP address. Turn on “Discard client IP data” in project 829905. If it stays off, say so in the policy |
+| PostHog retention | Read the events retention window in the project settings |
+| Statistics: legitimate interest or consent | The game stores a browser number without asking. EU rules may require consent for that. A lawyer should decide |
+| Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Pick a period, then add the cleanup |
+| Voice files | The transcript replaces the link in the issue, but the public mp3 stays in Wix Media. Delete it at the same time |
+| Google name as nickname | The game fills in the Google name without asking, and other players see it. Asking first would be safer |
+| Minimum age | Must match the target audience in Play Console |
+| Site-wide data | Check in the Wix dashboard what the site itself collects: cookies, visitor analytics, contacts |
+
+Where each statement comes from: `src/telemetry.ts`, `src/playerAccount.ts`, `src/googleProfile.ts`, `account/hostedAccount.mjs`, `account/photoShare.mjs`, `account/referrals.mjs`, `src/changeRequestPanel.ts`, `skills/zp-change-requests/sync.mjs`, `relay/city.js`, `relay/rules.js`.

@@ -62,6 +62,13 @@ The site adapter must pass `store.referrals(inviter?)`, which lists rows with `k
 and `store.referralOpens()`, which lists rows with `kind: 'referral-opens'`.
 Without the first the feature is off and the section stays hidden.
 
+## Account deletion
+
+`POST /delete` removes the member's rows, photo files, role and Wix sign-in. `DELETE /photos/:id` removes one
+cloud photo with its link. The site adapter must pass `removeMember`, `store.owned(member)` and `media.remove(ids)`.
+Without them both are off and the buttons stay hidden. Every row about a player must carry their ID in `memberId`.
+[How it works and how to release it](../docs/account-deletion.md).
+
 ## Hosted photo links
 
 The production build uses `ZP_WIX_HOSTED=1` and the site's existing

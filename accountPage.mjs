@@ -1,0 +1,64 @@
+// Google Play needs a public page where a player can delete the account without the app.
+// Both values are shown to everyone. The page is not built until they are filled in.
+export const contact = {developer: '', email: ''}
+
+const file = 'account-deletion/index.html'
+const safe = text => text.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])
+
+export function render({developer, email}) {
+  const name = safe(developer), mail = `<a href="mailto:${safe(email)}">${safe(email)}</a>`
+  return `<!doctype html><html lang="uk"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Видалення облікового запису · Запоріжжя</title>
+<style>
+body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
+a{color:#12655c}
+h1{font:bold clamp(34px,6vw,54px)/1.1 Georgia;margin:.6em 0}
+h2{font-size:20px;margin:28px 0 8px}
+article+article{border-top:1px solid #bdc9c5;margin-top:48px}
+.go{display:inline-block;padding:14px 22px;border-radius:10px;background:#12655c;color:#fff;font-weight:700;text-decoration:none}
+</style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
+<main><article><h1>Видалення облікового запису</h1>
+<p>Гра «Запоріжжя». Розробник: ${name}.</p>
+<p><a class="go" href="/zp/?account=delete">Видалити обліковий запис</a></p>
+<p>Гра відкриється в браузері. Увійдіть, якщо ще не ввійшли, і підтвердьте видалення. Застосунок для цього не потрібен. У самій грі та сама кнопка є у вікні «Обліковий запис».</p>
+<h2>Не можете ввійти?</h2>
+<p>Напишіть на ${mail} з адреси облікового запису й попросіть видалити його.</p>
+<h2>Що буде видалено</h2>
+<ul><li>вхід у гру, електронна пошта, нікнейм і аватар</li><li>прогрес, досягнення й точка старту</li><li>фото в хмарі та публічні посилання на них</li><li>ваше посилання для друзів і лічильники запрошень</li></ul>
+<h2>Що залишиться</h2>
+<ul><li>Запити на зміни. Вони не пов'язані з обліковим записом. Щоб прибрати свій запит, напишіть нам його номер або посилання на GitHub.</li>
+<li>Дані на вашому пристрої: гостьовий прогрес і фото. Очистьте дані сайту в налаштуваннях браузера.</li></ul>
+<h2>Лише окремі дані</h2>
+<p>Фото з хмари можна видаляти по одному у вікні «Обліковий запис», не видаляючи весь запис.</p></article>
+<article id="en" lang="en"><h1>Delete your account</h1>
+<p>The game “Запоріжжя” (Zaporizhzhia). Developer: ${name}.</p>
+<p><a class="go" href="/zp/?account=delete&amp;lang=en">Delete account</a></p>
+<p>The game opens in your browser. Sign in if you have not already, then confirm. You do not need the app. In the game itself the same button is in the Account window.</p>
+<h2>Cannot sign in?</h2>
+<p>Write to ${mail} from the account's address and ask us to delete it.</p>
+<h2>What is deleted</h2>
+<ul><li>your sign-in, email, nickname and avatar</li><li>progress, achievements and start point</li><li>cloud photos and their public links</li><li>your invite link and invitation totals</li></ul>
+<h2>What stays</h2>
+<ul><li>Change requests. They are not linked to an account. To remove yours, send us its number or GitHub link.</li>
+<li>Data on your device: guest progress and photos. Clear site data in your browser settings.</li></ul>
+<h2>Only some data</h2>
+<p>You can delete cloud photos one by one in the Account window and keep the account.</p></article></main></html>`
+}
+
+export function accountPage(who = contact) {
+  const ready = !!(who.developer && who.email)
+  return {
+    name: 'game-account-page',
+    generateBundle() {
+      if (ready) this.emitFile({type: 'asset', fileName: file, source: render(who)})
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!ready || !/^\/zp\/account-deletion(?:\/|\/index\.html)?$/.test(req.url.split('?')[0])) return next()
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(render(who))
+      })
+    },
+  }
+}

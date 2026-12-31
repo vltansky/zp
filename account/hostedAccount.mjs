@@ -3,6 +3,7 @@ import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
+import {deleteAccount,deletePhoto,isClosed} from './deleteAccount.mjs'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
 import {codeOf,counting,invited,join,open,play,report} from './referrals.mjs'
@@ -70,7 +71,9 @@ function profile(value) {
 
 // `confirmedEmail` returns the member's sign-in address only when Wix has verified it.
 // `owners` may edit the roles and are admins themselves. `roles` is the list to start from.
-export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', owners = [], roles = [], store, media}) {
+// Deletion is offered only when the site passes `removeMember`, `store.owned` and `media.remove`.
+export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', removeMember, owners = [], roles = [], store, media}) {
+  const deletable = !!(removeMember && store.owned && media?.remove)
   const ownerEmails = new Set(owners.map(cleanEmail).filter(Boolean))
 
   async function isOwner(member) {
@@ -93,6 +96,10 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
     }
   }
 
+  async function refuseClosed(owner, row) {
+    if (isClosed(row ?? await store.get(owner))) throw new RequestError(410, 'The account is being deleted')
+  }
+
   async function readyPhoto(data) {
     if (!data.fileId) return undefined
     if (data.ready) return publicPhoto(data)
@@ -105,6 +112,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
     if (!Number.isSafeInteger(date) || date <= 0 || date > 8640000000000000) return fail(400, 'Invalid date')
     const bytes = await readBody(request, maxPhotoBytes, 'image/png')
     if (!pngSignature.every((byte,index) => bytes[index] === byte)) return fail(400, 'Invalid PNG')
+    await refuseClosed(owner)
     const key = owner + '-photo-' + id
     const reservation = {kind: 'photo', memberId: owner, photoId: id, date, ready: false}
     // Wix enforces unique item IDs, so two Worker isolates cannot upload the same shot concurrently.
@@ -122,6 +130,11 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       throw error
     }
     if (!file?.id || file.private !== true) return fail(502, 'Wix did not return a private file')
+    // The player may have deleted the photo or the whole account while the file was uploading.
+    if (deletable && !await store.get(key)) {
+      await media.remove([file.id])
+      return fail(410, 'The photo was deleted')
+    }
     const record = {...reservation, fileId: file.id, ready: file.operationStatus === 'READY'}
     await store.save(key, record)
     const ready = await readyPhoto(record)
@@ -157,6 +170,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         if (!owner || !memberId.test(owner)) return json({member: null})
         const [state, rights, timed] = await Promise.all([store.get(owner), role(owner), store.referrals
           ? counting(store, owner).catch(error => { console.error('Referral check failed', error?.name); return false }) : false])
+        if (isClosed(state)) return json({member: owner, deleting: true})
         // Only the display fields may cross the Wix boundary. Never derive a public name from email.
         const defaults = {}
         if (google && typeof identity === 'object') {
@@ -166,6 +180,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
           if (!state?.profile?.avatar && identity.profile?.photo?.url) defaults.photo = identity.profile.photo.url
         }
         return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights, ...(timed && {timed}),
+          ...(deletable && !rights.owner && {deletable}),
           ...(Object.keys(defaults).length && {defaults})})
       }
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
@@ -174,6 +189,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (method === 'POST' && route === '/initialize') {
         const body = await readJson(request)
         const created = await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
+        if (!created) await refuseClosed(owner)
         // A lost referral must not stop a new player from signing in.
         if (created && store.referrals) await join(store, owner, body.ref).catch(error => console.error('Referral failed', error?.name))
         return json({})
@@ -181,12 +197,20 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (method === 'POST' && route === '/save') {
         const change = await readJson(request)
         const old = await store.get(owner)
+        await refuseClosed(owner, old ?? {})
         await store.save(owner, {
           kind: 'profile', memberId: owner,
           profile: profile({...old?.profile, ...change.profile}),
           progress: mergeProgress(old?.progress, change.progress),
         })
         return json({})
+      }
+      if (deletable && method === 'POST' && route === '/delete') {
+        if ((await readJson(request)).confirm !== true) return fail(400, 'Confirm the deletion')
+        // Losing the owner would leave nobody who can manage the roles.
+        if (await isOwner(owner)) return fail(403, 'The owner account cannot be deleted here')
+        await deleteAccount({store, media, removeMember, confirmedEmail, roles}, owner)
+        return json({deleted: true})
       }
       if (route === '/roles' && ['GET', 'POST'].includes(method)) {
         if (!await isOwner(owner)) return fail(403, 'Only the owner can manage roles')
@@ -199,6 +223,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         return list ? json({roles: list}) : fail(409, 'The role list is full')
       }
       if (store.referrals && method === 'GET' && route === '/referrals') {
+        await refuseClosed(owner)
         const [code, counts, all] = await Promise.all([codeOf(store, owner), invited(store, owner), isOwner(owner)])
         return json({code, ...counts, ...(all && {report: await report(store)})})
       }
@@ -210,7 +235,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)
         const photos = await Promise.all(rows.filter(row => row.memberId === owner && row.kind === 'photo').map(readyPhoto))
-        return json({photos: photos.filter(Boolean)})
+        return json({photos: photos.filter(Boolean), ...(deletable && {deletable})})
       }
 
       const share = /^\/publish\/([a-zA-Z0-9_-]{1,48})$/.exec(route)
@@ -235,6 +260,10 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         if (stored?.memberId !== owner || stored.kind !== 'photo' || !await readyPhoto(stored)) return fail(404, 'Photo not found')
         const download = await media.downloadPrivate(stored.fileId)
         return json({url: download})
+      }
+      if (method === 'DELETE' && deletable) {
+        await deletePhoto(store, media, owner, id)
+        return json({})
       }
       return fail(405, 'Unsupported method')
     } catch (error) {

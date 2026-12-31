@@ -302,6 +302,14 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   gap: .4rem;
   margin: .5rem 0;
 }
+#playerAccount [data-downloads] div { display: flex; gap: .4rem; }
+#playerAccount [data-downloads] div button:first-child { flex: 1; }
+#playerAccount [data-delete-account] { width: 100%; margin-top: 1.5rem; color: #ffbdad; }
+#playerAccount [data-deletion] { margin-top: 1rem; line-height: 1.5; }
+#playerAccount [data-deletion] ul { margin: .5rem 0 1rem; padding-left: 1.25rem; }
+#playerAccount [data-deletion] form { display: grid; gap: .5rem; margin-top: 1rem; }
+#playerAccount [data-danger] { background: #b3392a; color: #fff; font-weight: 700; }
+#playerAccount [data-danger]:disabled { opacity: .55; }
 #playerAccount label {
   display: flex;
   align-items: center;

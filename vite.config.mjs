@@ -9,6 +9,7 @@ import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
+import {accountPage} from './accountPage.mjs'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, globSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -139,7 +140,7 @@ export default {
   build: { target: browserTarget, reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [workerTextures, shaderComments] },
-  plugins: [wixAccount(), changelog, assetCache, retainRelease, shaderComments, streetTextures, {
+  plugins: [wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, {
     // Binary models may be served without HTTP compression. Keep the gzip
     // envelope inside a binary asset so the loader owns decompression.
     name: 'packed-models',
