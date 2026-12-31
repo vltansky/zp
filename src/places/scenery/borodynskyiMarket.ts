@@ -13,7 +13,19 @@ export function withBorodynskyiRetail(city:City):City{
     buildings[i]={...shop,type:'retail'}
     city={...city,buildings}
   }
-  return withBorodynskyiMarket(city)
+  return withBorodynskyiMarket(withSchoolCourt(city))
+}
+
+// The aerial and the cover of the 2012 energy audit show hard paving
+// between the two wings. Preserve the open access from the north-east.
+function withSchoolCourt(city:City):City{
+  const school=city.buildings.find(b=>b.id===91462310)
+  if(school?.p.length!==22||city.areas.some(a=>a.id===-school.id))return city
+  const [x,z]=school.p[5],[a,b]=school.p[6],length=Math.hypot(a-x,b-z)
+  const u=(a-x)/length,v=(b-z)/length
+  const at=(s:number,d:number):Point=>[x+s*u+d*v,z+s*v-d*u]
+  const p=[at(0,0),at(0,19),at(24,19),at(29,14),at(39,14),at(39,0)]
+  return {...city,areas:[...city.areas,{id:-school.id,type:'pedestrian',use:'forecourt',surface:'asphalt',p}]}
 }
 
 // The two 2016 sight lines intersect about 31 m along the facade for

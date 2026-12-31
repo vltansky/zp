@@ -3,6 +3,8 @@ import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {borodynskyiPanels} from '../src/borodynskyiPanels.ts'
+import {schools} from '../src/schoolSites.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {distance, inside, isDrive, nearest} from '../src/geography.ts'
 import type {Point} from '../src/types.ts'
@@ -134,5 +136,60 @@ test('the market name faces the turnaround above the glass at every detail level
       assert.ok(Math.abs(-.57*dx+.822*dz-31)<5.3)
       assert.ok(.822*dx+.57*dz>0&&sign[i+1]>7.5)
     }
+  }
+})
+
+test('four school sites keep their own numbers and the 480A blocks retain nine panel rows',()=>{
+  const blocks=new Map(packedWorld.world.city.buildings.map(b=>[b.id,b]))
+  for(const [id,n] of [[91462310,69],[22206015,96],[87141213,100],[154159415,109]]){
+    const style=buildingStyle(blocks.get(id)!)
+    assert.equal(schools.get(id),n)
+    assert.ok(style.publicHall&&!style.domesticBalconies)
+  }
+  assert.equal(new Set(borodynskyiPanels).size,26)
+  for(const id of borodynskyiPanels){
+    const s=buildingStyle(blocks.get(id)!)
+    assert.deepEqual([s.levels,s.block],[9,'panel'],String(id))
+  }
+})
+
+test('the low wings, numbered tower storeys and courtyard landing survive all mesh levels',async()=>{
+  const {sample}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {doorways} from './src/doorways.ts'
+    import {batches} from './src/masonry.ts'
+    export function sample(building,lod,top){
+      const b=batches(),doors=[],caps=[]
+      doorways.set(b,doors)
+      const hooks=buildingHooks.get(building.id)
+      const result=(hooks.shell??hooks.facade)({building,lod,b,top,y:0,bottom:-1,ring:building.p.slice().reverse(),
+        cap:(_,p,h)=>caps.push(h),tint:0x888888})
+      return {result,doors,caps,finite:b.plain.positions.every(Number.isFinite)}
+    }`)
+  const scene=packedWorld.world
+  const school=scene.city.buildings.find(b=>b.id===91462310)!
+  const tower=scene.city.buildings.find(b=>b.id===725956111)!
+  const apron=scene.city.areas.find(a=>a.id===-school.id)!
+  const a=scene.approaches.find(a=>a.buildingId===school.id)!
+  assert.equal(apron.use,'forecourt')
+  assert.ok(a.u<0&&a.v<0)
+  let previous=-Infinity
+  for(let d=10;d>.38;d-=.1){
+    const x=a.x-a.v*d,z=a.z+a.u*d
+    assert.ok(inside(x,z,apron.p)&&!scene.wall(x,z,.34)&&!scene.wet(x,z))
+    const level=scene.ground(x,z)
+    assert.ok(level-previous<.21||previous===-Infinity,String(d))
+    previous=level
+  }
+  assert.ok(Math.abs(previous-a.floor)<.01)
+  for(const lod of [0,1,2]){
+    const s=sample(school,lod,11)
+    assert.ok(s.result&&s.finite)
+    assert.deepEqual(s.caps,[11,6.95,4.14,4.14,4.14,4.14])
+    assert.equal(s.doors.length,1)
+    const [door]=s.doors
+    assert.ok(Math.hypot(door.x-a.x+.2*a.v,door.z-a.z-.2*a.u)<.01)
+    const t=sample(tower,lod,49.46)
+    assert.ok(!t.result&&t.finite&&t.caps.length===1&&t.caps[0]>51&&t.caps[0]<52)
   }
 })

@@ -1,0 +1,14 @@
+{
+ "batch": "borodynskyi-school69",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "Екологічні Системи, ЕС3.031.125.02.03.06, http://mep.ecosys.com.ua/data/ea_report_school69.pdf",
+ "rights": "reference only, not distributed",
+ "captured": "2012",
+ "note": "Дата звіту, точна дата зйомки невідома. Обкладинка, рис. 3.1, 4.1.1, дах та вхід на с. 15–16. docs/places/borodynskyi.md",
+ "items": [
+  {"way":91462310,"fact":"levels","value":3,"note":"Три ряди вікон на головному фасаді. Крила з боку Ладозької одноповерхові."},
+  {"way":91462310,"fact":"wall","value":"brick","note":"Світла цегла з червоними простінками."},
+  {"way":91462310,"fact":"entrances","value":null,"note":"Видно тамбур і бічні двері, повного обходу немає."}
+ ]
+}

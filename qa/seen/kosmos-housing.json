@@ -1,0 +1,29 @@
+{
+ "batch": "kosmos-housing",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "PhotoBuildings, картки будинків і проєктів Запоріжжя",
+ "rights": "CC BY-SA, довідкові дані, без знімків",
+ "captured": "2026-12",
+ "note": "Рік звірки каталогу. Конструкцію встановлено за серією, не за знімком оздоблення у 2016 році. docs/places/kosmos-housing.md",
+ "items": [
+  {"way":195056862,"fact":"wall","value":"panel","note":"Ситова, 9 — https://photobuildings.com/object/266021/"},
+  {"way":195056737,"fact":"wall","value":"panel","note":"Ситова, 13 — https://photobuildings.com/object/266020/"},
+  {"way":195056746,"fact":"wall","value":"panel","note":"Ситова, 13-А — https://photobuildings.com/object/266019/"},
+  {"way":109442854,"fact":"wall","value":"panel","note":"Європейська, 8 — https://photobuildings.com/object/266025/"},
+  {"way":109442862,"fact":"wall","value":"panel","note":"Європейська, 10 — https://photobuildings.com/object/266024/"},
+  {"way":109442849,"fact":"wall","value":"panel","note":"Європейська, 12 — https://photobuildings.com/object/266023/"},
+  {"way":109442856,"fact":"wall","value":"panel","note":"Європейська, 14 — https://photobuildings.com/object/266022/"},
+  {"way":195056832,"fact":"wall","value":"panel","note":"Чумаченка, 5 — https://photobuildings.com/object/253483/"},
+  {"way":195056855,"fact":"wall","value":"panel","note":"Чумаченка, 8 — https://photobuildings.com/object/265825/"},
+  {"way":195056699,"fact":"wall","value":"brick","note":"Космічна, 102 — https://photobuildings.com/object/227042/"},
+  {"way":195056856,"fact":"wall","value":"brick","note":"Магара, 8 / Парамонова, 2 — https://photobuildings.com/object/110740/"},
+  {"way":195056853,"fact":"wall","value":"brick","note":"Парамонова, 8 — https://photobuildings.com/object/110739/"},
+  {"way":195056692,"fact":"wall","value":"brick","note":"Північно-Кільцева, 10 — https://photobuildings.com/object/110741/"},
+  {"way":195056748,"fact":"wall","value":"brick","note":"Ситова, 13-Б — https://photobuildings.com/object/110742/"},
+  {"way":195056705,"fact":"wall","value":"brick","note":"Ситова, 11 — https://photobuildings.com/object/110743/"},
+  {"way":195056808,"fact":"wall","value":"brick","note":"Чумаченка, 30-Б — https://photobuildings.com/object/110744/"},
+  {"way":195056812,"fact":"wall","value":"brick","note":"Говорухи, 34 — https://photobuildings.com/object/110751/"},
+  {"way":118705982,"fact":"wall","value":"brick","note":"Північно-Кільцева, 26 — https://photobuildings.com/object/166463/"}
+ ]
+}

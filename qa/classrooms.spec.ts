@@ -96,14 +96,18 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
   const rows=inspect(surveyWorld.city)
   // #1, #46 and the hand-modelled gymnasium #50 supplement the original 31
   // numbered blocks. Require both close and middle views of each.
-  const added=[60905951,311086256,901653413]
+  const added=[60905951,311086256,901653413,
+    99145195,99256205,51014156,50884890,200241943,
+    91462310,22206015,87141213,154159415,
+    1586481,112579543,112678890,112565559,
+    195056875,195056876,195056747]
   assert.equal(rows.filter(([id]:number[])=>!added.includes(id)).length,62)
   for(const id of added)assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
   // School 49 (98977339) now has its full doorway bay west of the old map edge.
   for(const [id,lod,n,aligned,clear] of rows){
     // The photographed school porches and gymnasium have their
-    // own plaques. Never add a generic board to a second facade there.
-    if([379096451,103801287,273097791,901653413,164362734].includes(id))assert.equal(n,0,'custom porch '+id)
+    // own entrance treatments. Never add a generic board to a second facade there.
+    if([379096451,103801287,273097791,901653413,164362734,91462310,99256205,112678890].includes(id))assert.equal(n,0,'custom porch '+id)
     else assert.equal(n,1,id+' sign count at '+lod)
     assert.ok(clear,id+' sign overlaps classroom at '+lod)
     assert.ok(aligned,id+' sign alignment at '+lod)

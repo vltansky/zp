@@ -46,5 +46,5 @@ test('school approaches lead from a single rendered door to a mapped walk or ser
   const school23=w.city.buildings.find(b=>b.id===273097791)!
   assert.ok(w.approaches.some(a=>a.buildingId===school23.id&&a.steps?.edge===5))
   assert.ok(!w.walkPlans.has(school23))
-  assert.deepEqual(linked.sort((a,b)=>a-b),[1,15,25,31,44,78,94])
+  assert.deepEqual(linked.sort((a,b)=>a-b),[1,15,25,31,44,45,78,80,94,97,103,108])
 })
