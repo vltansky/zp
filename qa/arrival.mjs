@@ -241,7 +241,7 @@ try{
     }
     // A constrained phone uses the same sheets without separate crops.
     const slow=Promise.withResolvers()
-    const light=await openGame(browser,{...player,base:server.game,query:'mobile=1',frames:false,
+    const light=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,
       waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
         await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>2}))
         await p.route('**/city-*.bin',()=>slow.promise)

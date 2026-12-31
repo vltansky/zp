@@ -243,7 +243,7 @@ async function open(){
   const query=new URLSearchParams(location.search)
   const asked=stored(()=>sessionStorage,'zp-lobby')
   if(asked)sessionStorage.removeItem('zp-lobby')
-  const lobby=directStart&&!!window.zpArrival&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal'].some(k=>query.has(k))&&
+  const lobby=directStart&&!!window.zpArrival&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
     !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
     await words

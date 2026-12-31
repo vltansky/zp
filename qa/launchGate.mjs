@@ -13,7 +13,7 @@ const [url,dir]=args.filter(a=>!a.startsWith('--'))
 const server=await serverFor(url,'preview')
 const heavy=/\.(bin|glb|mp3|png|jpg)$|\/(main|firstDrive|sobornyiTrees)-[^/]*\.js$|\.webp$/
 // The poster and the touch icon belong to the embedded flight.
-const light=/april-menu|arrival|zaporizhzhia-arms/
+const light=/april-menu|arrival|zaporizhzhia-arms|\/lobby\//
 const idle=measure?20000:4000
 
 async function visit(browser,{hash='',init=[visitor.init],setup,context={}}={}){
@@ -52,7 +52,7 @@ try{
       await shot(page,dir,name+'-title')
       if(measure){await page.close();continue}
       assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
-      assert.ok(await page.locator('#invite').isVisible(),'the invitation explains the wait')
+      assert.ok(await page.locator('#lobby .open .go').isVisible(),'the lobby offers a start')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),true)
       assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
       const pictures=posters()
@@ -65,20 +65,22 @@ try{
       if(name==='desktop')await page.mouse.move(300,300)
       else await page.touchscreen.tap(195,420)
       await requested(page)
-      assert.equal(await page.locator('#invite').count(),0)
-      // Further input during the flight must not activate a starter scene.
+      // Loading begins behind the lobby, and further input must not activate a starter scene.
       await page.waitForFunction(()=>window.zpArrival&&document.querySelector('.loadTrack span')?.textContent!=='0%')
-      if(name==='phone')await page.touchscreen.tap(195,420)
-      else await page.keyboard.press('w')
+      if(name==='desktop')await page.keyboard.press('w')
       assert.equal(await page.locator('#driveStart').count(),0)
       assert.ok(city().some(path=>/city-.*bin$/.test(path)))
       assert.ok(!city().some(path=>/(april|opening)-.*bin$/.test(path)))
       console.log(name,'first map downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
+      await page.locator('#lobby .open .go').click()
+      await page.locator('#lobby>.go').click()
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
       await shot(page,dir,name+'-flight')
       if(name==='desktop'){
         // The next visit starts loading without any input.
         await page.reload({waitUntil:'domcontentloaded'})
+        await page.locator('#lobby .open .go').click()
+        await page.locator('#lobby>.go').click()
         // CacheStorage can satisfy the whole survey without a resource timing
         // entry. Wait for the city to replace the flight on either path.
         await page.locator('#loading').waitFor({state:'detached'})

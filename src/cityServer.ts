@@ -32,7 +32,7 @@ export function pickServer(id?:number){
 export function pickedServer(){
   try{
     const id=Number(sessionStorage.getItem(slot))
-    if(Number.isInteger(id)&&id>0&&id<=cityServers)return id
+    if(Number.isInteger(id)&&id>0)return id
   }catch{/* Same as above. */}
 }
 
