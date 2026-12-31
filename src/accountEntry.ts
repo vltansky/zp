@@ -1,8 +1,9 @@
+import type {SpawnChoice} from './spawnChoice.ts'
 import type {Home} from './homeSave.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
-export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null}
+export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null;spawn?:SpawnChoice|null}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
 export const googleLoginKey='zp-google-login'

@@ -14,6 +14,7 @@ export type ArrivalSetupProfile={
   setNick:(nick:string,refused?:boolean)=>void
   selectCar:(model:number)=>void
   openAccount:()=>void
+  spawn:(root:HTMLElement)=>(complete:()=>void)=>void
 }
 
 // Shown once the opening zoom lands on the car: pick a car (swapped live on the
@@ -86,6 +87,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
         <div class="scroll">
           <div class="garage" role="group" aria-label="${tr('Авто')}"></div>
           <label class="nickField">${tr('Нік у грі')}<input class="nick" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
+          <div data-start></div>
           ${accountBlock}
         </div>
         <footer>
@@ -99,7 +101,8 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
 
     dialog.querySelector<HTMLButtonElement>('header .close')!.onclick=finish
     const go=dialog.querySelector<HTMLButtonElement>('.next')!
-    go.onclick=finish
+    const depart=profile.spawn(dialog.querySelector<HTMLElement>('[data-start]')!)
+    go.onclick=()=>depart(finish)
     go.autofocus=true
 
     input=dialog.querySelector<HTMLInputElement>('input.nick')!
@@ -110,7 +113,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
       e.stopPropagation()
       if(e.key==='Enter'&&!e.isComposing){
         e.preventDefault()
-        finish()
+        depart(finish)
       }
     }
 

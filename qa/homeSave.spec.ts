@@ -11,7 +11,8 @@ test('home is scoped, survives offline edits and clears, and reuses the startup 
   }
   const sessionStorage={getItem:()=>member}
   const events=Object.assign(new EventTarget(),{setTimeout:()=>0})
-  let body:unknown={member,profile:{home:cloud}},calls=0
+  const place={kind:'place',id:'festival'}
+  let body:unknown={member,profile:{home:cloud,spawn:place}},calls=0
   const request=async(path:string,opts:RequestInit)=>{
     calls++
     equal(path,'/api/zp/account/session')
@@ -22,14 +23,14 @@ test('home is scoped, survives offline edits and clears, and reuses the startup 
     __ZP_WIX_ACCOUNT__:true,__ZP_WIX_HOSTED__:true,window:events,document:events,
     sessionStorage,localStorage,fetch:request,
   }))Object.defineProperty(globalThis,key,{configurable:true,value})
-  const {saveHome,savedHome,initialHome,takeOpeningSession,hasHomeScope,restoreHome}=await import('../src/homeSave.ts')
+  const {saveHome,savedHome,initialSpawn,takeOpeningSession,hasHomeScope,restoreHome}=await import('../src/homeSave.ts')
   const {homeKey,readSave,writeSave}=await import('../src/playerSave.ts')
   const {startSync}=await import('../src/accountSync.ts')
   writeSave(homeKey,JSON.stringify(guest),null)
   equal(savedHome(),undefined)
   equal(hasHomeScope(),true)
-  deepEqual(await initialHome(),cloud)
-  deepEqual(await initialHome(),cloud)
+  deepEqual(await initialSpawn(),{home:cloud,choice:place})
+  deepEqual(await initialSpawn(),{home:cloud,choice:place})
   deepEqual(await takeOpeningSession(),body)
   equal(takeOpeningSession(),undefined)
   equal(calls,1)
@@ -51,7 +52,19 @@ test('home is scoped, survives offline edits and clears, and reuses the startup 
   restoreHome(member,undefined)
   equal(savedHome(),undefined)
   deepEqual(JSON.parse(readSave(homeKey,null)!),guest)
+  const {saveSpawnChoice,restoreSpawnChoice,savedSpawnChoice}=await import('../src/spawnChoice.ts')
+  saveSpawnChoice({kind:'random'})
+  restoreSpawnChoice(member,place)
+  deepEqual(savedSpawnChoice(),{kind:'random'})
+  await flush()
+  deepEqual(sent[2],{profile:{spawn:{kind:'random'}}})
+  saveSpawnChoice(null)
+  restoreSpawnChoice(member,place)
+  equal(savedSpawnChoice(),undefined)
+  await flush()
+  deepEqual(sent[3],{profile:{spawn:null}})
+  restoreSpawnChoice(member,place)
   body={member:'bob',profile:{home:cloud}}
-  equal(await initialHome(),undefined)
+  deepEqual(await initialSpawn(),{})
   equal(savedHome(),undefined)
 })

@@ -1,3 +1,4 @@
+import {savedSpawnChoice,saveSpawnChoice} from './spawnChoice.ts'
 import {tr} from './i18n.ts'
 import {savedHome,saveHome,type Home} from './homeSave.ts'
 import {saveScope} from './playerSave.ts'
@@ -38,6 +39,7 @@ export function homePicker(player:Player,search:HTMLDialogElement,openSearch:()=
     confirm.onclick=()=>{
       try{
         saveHome(home)
+        if(home&&savedSpawnChoice())saveSpawnChoice(null)
         message.textContent=home?tr('Дім збережено.'):tr('Дім видалено.')
         refresh()
       }catch{message.textContent=tr('Не вдалося зберегти зміни.')}

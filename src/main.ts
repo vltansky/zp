@@ -34,8 +34,8 @@ import {tyreSurface} from './vehiclePose.ts'
 import {tyreTracks} from './tyreTracks.ts'
 import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
-import {initialHome} from './homeSave.ts'
-import {homeDestination} from './homePosition.ts'
+import {initialSpawn} from './homeSave.ts'
+import {spawnDestination} from './spawnDestination.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {showroomCamera} from './showroomCamera.ts'
@@ -134,8 +134,8 @@ async function start(){
   const flying=!!window.zpArrival
   // Resolve the private start alongside city loading. Explicit trips and links
   // must keep their own destinations, including returning from another city.
-  const homeTask=directStart&&!seasonSpot&&!drive&&!arrivalPlace&&!params.has('trial')&&!params.has('meet')&&
-    !params.has('portal')&&params.get('account')!=='connected'?initialHome():undefined
+  const startTask=directStart&&!seasonSpot&&!drive&&!arrivalPlace&&!params.has('trial')&&!params.has('meet')&&
+    !params.has('portal')&&params.get('account')!=='connected'?initialSpawn():undefined
   const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
     ?askSpawn(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''):undefined
   const gentle=flying||!!drive||menu.open
@@ -294,12 +294,13 @@ async function start(){
   const heading=(p:Pick<Place,'p'|'target'>)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const homePin=await homeTask
-  const personal=homePin&&homeDestination(world,homePin,true)
-  const home=personal?.place
-  const street=home?undefined:await spawnTask
+  const startAt=await startTask
+  const personal=startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const preferred=personal?.place
+  const atHome=preferred&&!startAt?.choice
+  const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
-  const destination=flying&&(home??assigned??city.places.find(p=>p.id===openingId))
+  const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
@@ -420,7 +421,7 @@ async function start(){
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'station':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    arrivalPlace??home??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    arrivalPlace??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -816,7 +817,7 @@ async function start(){
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&lessonDue(firstVisit)
-  const shouldPromptArrival=directStart&&opening&&!home&&!seasonSpot&&player.drive&&!params.has('trial')&&
+  const shouldPromptArrival=directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
   function openArrivalSetup(){
@@ -857,7 +858,7 @@ async function start(){
     mobileFast?startLeafNormals():undefined
   ]).catch(error=>console.warn('Background vehicle preload failed',error))
   if(walk)ui.atlas.guideWalk(walk)
-  const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&!home&&player.drive,()=>ui.overlook.active,undefined,reason=>{
+  const arrivalShot=drive?.shot??arrivalCamera(directStart&&opening&&!atHome&&player.drive,()=>ui.overlook.active,undefined,reason=>{
     if(revealed&&(reason==='complete'||reason==='skip'))openArrivalSetup()
   })
   ui.arriving=()=>arrivalShot.active||(shouldPromptArrival&&!arrivalPrompted&&!revealed)

@@ -43,6 +43,14 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   equal((await hit('/initialize','POST','{"nickname":"Replacement"}')).status,200)
   deepEqual(await hit('/session').then(res=>res.json()),{member:alice,profile:{nickname:'Козак',car:'Таврія'}})
   const home={p:[41,52],target:[42,51]}
+  const saveSpawn=(spawn:unknown)=>hit('/save','POST',JSON.stringify({profile:{spawn}}))
+  const point={kind:'point',p:[55,56]}
+  for(const spawn of [{kind:'default'},{kind:'random'},{kind:'place',id:'island'},point]){
+    equal((await saveSpawn({...spawn,label:'private'})).status,200)
+    deepEqual((await (await hit('/session')).json()).profile.spawn,spawn)
+  }
+  equal((await saveSpawn({kind:'place',id:'bad id'})).status,400)
+  equal((await saveSpawn({kind:'point',p:[1,null]})).status,400)
   const saveHome=(home:unknown,member=alice)=>hit('/save','POST',JSON.stringify({profile:{home}}),member)
   equal((await saveHome({...home,label:'private',p:[41,52]})).status,200)
   deepEqual((await (await hit('/session')).json()).profile.home,home)
@@ -54,6 +62,9 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   const restored=await (await hit('/session')).json()
   equal(restored.profile.title,'scout')
   deepEqual(restored.profile.home,home)
+  deepEqual(restored.profile.spawn,point)
+  equal((await saveSpawn(null)).status,200)
+  equal((await (await hit('/session')).json()).profile.spawn,undefined)
   owner=bob
   equal((await (await hit('/session')).json()).profile,undefined)
   owner=alice
