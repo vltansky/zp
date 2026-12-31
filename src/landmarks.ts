@@ -1,4 +1,5 @@
 import {glow,nightPower} from './lampGlow.ts'
+import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import type {Swing} from './swing.ts'
 import {flagCloth,flagDepth} from './flagCloth.ts'
 import {recreationSites} from './labourRecreation.ts'
@@ -660,6 +661,16 @@ export function landmarks(w:World){
     const {oakSites}=await (oakChunk??=import('./oakGlade/draw.ts'))
     return [stampWork(id,[...points],margin,(s,out)=>oakSites[id](w,s,out))]
   })
+  if(hasGrove(w.city)){
+    lazy([gate],26,async()=>{
+      const {drawGate}=await import('./places/scenery/dubovyiGate.ts')
+      return [stampWork('dubovyi-gate',[gate],26,s=>drawGate(w,s))]
+    })
+    lazy([wheel],18,async()=>{
+      const {drawWheel}=await import('./places/scenery/dubovyiWheel.ts')
+      return [stampWork('dubovyi-wheel',[wheel],18,(s,out)=>drawWheel(w,s,out))]
+    })
+  }
   const portals=portalPoints(w.city)
   if(portals.length)lazy(portals,3,async()=>{
     const {drawPortals}=await import('./portal/model.ts')

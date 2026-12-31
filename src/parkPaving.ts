@@ -1,3 +1,4 @@
+import {paintGrove} from './places/scenery/dubovyiPlan.ts'
 import {equipment,paintRecreation,seatYaw} from './labourRecreationPlan.ts'
 import {playClearing,playSites,playTrees} from './labourParkMemory.ts'
 import {artFrames,upperCourt,roundGarden,gardenRadius} from './labourParkPlan.ts'
@@ -133,6 +134,7 @@ export function paintParkSoil(g:CanvasRenderingContext2D,c:Cell){
 }
 
 export function paintParkPaving(g:CanvasRenderingContext2D,w:World,c:Cell){
+  paintGrove(g,c.i,c.j)
   if(!c.areas.some(a=>a.type==='pedestrian'))return
   const park=unionLawns(c)
   g.save()

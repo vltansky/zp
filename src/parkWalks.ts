@@ -4,6 +4,7 @@ export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
 import {memorialTrees} from './places/scenery/refractoryPlan.ts'
 import {clinicFirs} from './places/scenery/vodolikarniaPlan.ts'
+import {groveClear,grovePlanting,groveWidth} from './places/scenery/dubovyiPlan.ts'
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
@@ -40,6 +41,7 @@ const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
 export function clearParkPlanting(x:number,z:number){
   if(onZavodskyiWalk(x,z)||islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   if(clearBiriuk(x,z))return true
+  if(groveClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (Math.abs(x-giraffeCentre[0])<2.3&&Math.abs(z-giraffeCentre[1])<2.3)||
     (x>526&&x<556&&z>450&&z<519)||
@@ -183,7 +185,7 @@ export function parkWalks(w:World,cell:Cell){
       const sides=bank?[bank]:seed%4<2?[1,-1]:[-1,1]
       const sites=sides.map((sign):[number,number]=>[sign,0])
       for(const [sign,shift] of sites){
-        const side=sign*(r.w/2+(kind==='tree'?2.55:1.03))
+        const side=sign*(groveWidth(r.id,px,pz,r.w)/2+(kind==='tree'?2.55:1.03))
         const x=px+dx*shift-dz*side,z=pz+dz*shift+dx*side,angle=Math.atan2(-dz,dx)+(sign>0?Math.PI:0)
         // Both alternatives must use the same owning cell. Otherwise
         // opposite banks can each place a copy of the same station.
@@ -276,6 +278,14 @@ export function parkWalks(w:World,cell:Cell){
   for(const [x,z] of clinicFirs){
     if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
     result.push({kind:'tree',x,z,shrub:8.3,species:Species.fir,a:0,seed:13688699})
+  }
+  const grove=grovePlanting.get(key(cell.i,cell.j))
+  if(grove){
+    for(const [i,[x,z]] of grove.entries()){
+      if(groveClear(x,z)||nearStem(w,x,z,3.5)||w.wall(x,z,2)||w.wet(x,z)||result.some(f=>Math.hypot(f.x-x,f.z-z)<3))continue
+      if(cell.edges.some(e=>distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+3.6))continue
+      result.push({kind:'tree',x,z,a:0,seed:31+i%4,shade:true,grove:true})
+    }
   }
   const planting=groves.get(key(cell.i,cell.j))
   if(planting&&w.near(...playSites.tunnel).areas.some(a=>a.p===playClearing))result.push(...planting)

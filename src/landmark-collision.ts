@@ -1,3 +1,4 @@
+import {groveBarriers,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import {quayBarriers} from './places/shore/plan.ts'
 import {oakBarriers} from './oakGlade/plan.ts'
 import {railBarriers,gate as railGate} from './childRail/plan.ts'
@@ -179,6 +180,7 @@ export function buildLandmarkObstacles(city:City){
   // Test cities are cut-outs. Only a map that holds the station gets its fixtures.
   const [west,north,east,south]=city.bounds??[0,0,0,0]
   if(railGate.p[0]>west&&railGate.p[0]<east&&railGate.p[1]>north&&railGate.p[1]<south)railBarriers((a,b,radius)=>line(a,b,radius))
+  if(hasGrove(city))groveBarriers(line)
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
