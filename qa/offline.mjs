@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {stations} from '../src/radioStations.ts'
 import cameras from './cameras.json' with {type:'json'}
 import {launch,freshStandalone} from './harness.mjs'
 
@@ -51,7 +52,11 @@ try{
   await tap('#menuBtn')
   await tap('#tab-transport')
   // Four of the game's own stations play without a network.
-  assert.equal(await page.locator('#station option').count(),7)
+  const choices=await page.locator('#station option').evaluateAll(opts=>opts.map(o=>o.value))
+  assert.equal(new Set(choices).size,choices.length)
+  assert.deepEqual(choices.filter(id=>!id.startsWith('live-')),stations.map(s=>s.id))
+  assert.equal(stations.length,4)
+  assert.equal(choices.filter(id=>id.startsWith('live-')).length,11)
   assert.equal(await text('#radioStatus'),'Вимкнути радіо')
   await tap('#music')
   assert.equal(await text('#radioStatus'),'Увімкнути радіо')
