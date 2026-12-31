@@ -14,9 +14,10 @@ import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
+import {tours,type Ride} from './rides.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
-import {startup,progress,failed,land} from './startup.ts'
+import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -141,6 +142,8 @@ async function start(){
   // must keep their own destinations, including returning from another city.
   const startTask=directStart&&!seasonSpot&&!drive&&!arrivalPlace&&!params.has('trial')&&!params.has('meet')&&
     !params.has('portal')&&params.get('account')!=='connected'?initialSpawn():undefined
+  // A place picked in the lobby wins over the kept start.
+  const lobby=startup.lobby
   const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
     ?askSpawn(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''):undefined
   const gentle=flying||!!drive||menu.open
@@ -299,10 +302,11 @@ async function start(){
   const heading=(p:Pick<Place,'p'|'target'>)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const startAt=await startTask
-  const personal=startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const picked=lobby&&await chosen(lobby.place)
+  const startAt=picked?.own??(lobby?undefined:await startTask)
+  const personal=picked?.at?{place:picked.at,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
   const preferred=personal?.place
-  const atHome=preferred&&!startAt?.choice
+  const atHome=preferred&&!lobby&&!startAt?.choice
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
@@ -831,9 +835,33 @@ async function start(){
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&lessonDue(firstVisit)
-  const shouldPromptArrival=directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
+  const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
+  let entered=!lobby,ride:Ride|undefined,riding=false
+  async function rideOff(){
+    if(!ride||riding)return
+    try{riding=await ui.startRide(ride)}catch(error){console.error('start ride',error)}
+  }
+  const rideNotes:Partial<Record<Ride,string>>={
+    stork:ui.touch?tr('Джойстик — поворот. Кнопки праворуч — вище й піке'):tr('A D — поворот, Пробіл — вище, Q — піке'),
+    heli:tr('Гвинт розкручується. Зачекайте кілька секунд'),
+    tram:ui.touch?tr('Ви водій трамвая. Джойстик уперед — хід, назад — гальмо'):tr('Ви водій трамвая. W — хід, S — гальмо, E — двері, G — дзвінок')
+  }
+  // After the opening: what to press, or the wait for a tram that is not here yet.
+  async function introduceRide(){
+    const from=[player.x,player.z]
+    for(let i=0;ride&&!riding&&tours.includes(ride)&&i<180;i++){
+      if(i%12===0)ui.toast(tr('Подаємо ваш транспорт…'),6200)
+      await new Promise(resolve=>setTimeout(resolve,500))
+      // A player who has driven off meanwhile is not pulled back.
+      if(!player.drive||Math.hypot(player.x-from[0],player.z-from[1])>12)return
+      if(!ui.paused&&ui.routeFleet?.()){await rideOff();break}
+    }
+    if(!ride)return
+    const note=riding?rideNotes[ride]:tr('Тут цей транспорт недоступний. Його можна вибрати в меню «Транспорт»')
+    if(note)ui.toast(note,5200)
+  }
   function openArrivalSetup(){
     if(arrivalPrompted||!shouldPromptArrival)return
     arrivalPrompted=true
@@ -855,6 +883,7 @@ async function start(){
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(mobileFast)setTimeout(startDiscover,1500)
     else startDiscover()
+    if(ride)void introduceRide()
     if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
@@ -862,7 +891,12 @@ async function start(){
     if(params.has('trial')&&directStart)void games.startTrial()
     else if(shouldPromptArrival){
       if(!arrivalShot.active)openArrivalSetup()
-    }else if(dueLesson)ui.firstRide()
+    }else if(picked?.map){
+      // The interface has no size until the loading screen is gone, and the map would open empty.
+      const openMap=()=>{document.querySelector('body>#loading')?requestAnimationFrame(openMap):document.getElementById('openMap')!.click()}
+      openMap()
+    }else if(dueLesson&&(!ride||riding))ui.firstRide()
+    if(picked?.own&&!personal)ui.toast(tr('Немає вільного місця поруч. Оберіть інший старт.'))
     groundQueue.activate()
     if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
   }
@@ -1302,6 +1336,22 @@ async function start(){
       })
       return
     }
+    if(frames===opens&&lobby&&!entered){
+      // The city is ready before the player. Take the picked car and draw it behind the picture.
+      lobby.loaded()
+      void chosen(lobby.ready).then(async pick=>{
+        entered=true
+        ui.takeCar(pick.car,pick.colour)
+        ui.setNick(pick.nick)
+        ride=pick.ride
+        // City transport arrives with the traffic. On phones that is after the opening.
+        if(ride)await rideOff()
+        opens=frames+(ride?4:2)
+        last=performance.now()
+        requestAnimationFrame(firstFrame)
+      }).catch(failStartup)
+      return
+    }
     if(frames===opens){
       if(window.zpArrival){
         progress(98)
@@ -1316,6 +1366,8 @@ async function start(){
           :warmup
         void ready.then(()=>{
           progress(100)
+          // The flight ends over the avenue. Other places open straight from their picture.
+          if(lobby&&!lobby.leave(!!ride))window.zpArrival?.skip()
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)

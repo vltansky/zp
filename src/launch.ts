@@ -21,7 +21,9 @@ import {directStart,openingId} from './menu.ts'
 import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {poweredBy} from './poweredBy.ts'
-import {loadsAtOnce} from './launchPolicy.ts'
+import {loadsAtOnce,robot} from './launchPolicy.ts'
+import {openLobby} from './lobby.ts'
+import {seasonSpot} from './season.ts'
 import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
@@ -236,7 +238,25 @@ async function open(){
   if(retry)sessionStorage.removeItem('zp-retry')
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})
-  if(!atOnce){
+  // Everyone who comes to play meets the lobby. Links, checks and robots pass it by.
+  // So do friends' invitations, races and a page that opens where the player already stood.
+  const query=new URLSearchParams(location.search)
+  const asked=stored(()=>sessionStorage,'zp-lobby')
+  if(asked)sessionStorage.removeItem('zp-lobby')
+  const lobby=directStart&&!!window.zpArrival&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
+    !navigator.webdriver&&!robot(navigator.userAgent)
+  if(lobby){
+    await words
+    startup.lobby=openLobby(()=>{
+      if(!stored(()=>localStorage,'zp-played'))showKeys()
+      showLoadingTips()
+    })
+    if(!atOnce){
+      telemetry?.loading('invite',0)
+      await gesture()
+      telemetry?.loading('accepted',0,startup.began)
+    }else await visible()
+  }else if(!atOnce){
     // The aerial poster drifts behind the invitation.
     const invite=document.createElement('p')
     invite.id='invite'
@@ -248,7 +268,7 @@ async function open(){
     invite.remove()
     showKeys()
   }else if(!location.search.includes('qa'))await visible()
-  showLoadingTips()
+  if(!lobby)showLoadingTips()
   await replacedPage
   await launch()
 }

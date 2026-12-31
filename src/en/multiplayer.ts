@@ -33,7 +33,6 @@ export default {
   'Завершити гру з другом':'End the game with your friend',
   'Приєднатися до спільного міста':'Join the shared city',
   'Доставку не підтверджено':'Delivery not confirmed',
-  'онлайн':'online',
   'Привіт!':'Hi!',
   'Дякую':'Thanks',
   'Їдь за мною':'Follow me',
@@ -42,9 +41,6 @@ export default {
   'Спільнота:':'Community:',
   'Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості':'This is an alpha version! Please send ideas and complaints about places through the in-game "I" button, which ties them to the spot on the map',
   // cityHud.ts
-  'гравець':'player',
-  'гравці':'players',
-  'гравців':'players',
   'У місто':'Join the city',
   'Онлайн':'Online',
   'Вкладки':'Tabs',
@@ -68,7 +64,6 @@ export default {
   'Ви ще тут? Торкніться екрана або натисніть клавішу, щоб залишитися на цьому сервері.':'Are you still here? Touch the screen or press a key to stay on this server.',
   'Добре, ви залишаєтесь на цьому сервері.':'All right, you are staying on this server.',
   // cityServers.ts
-  'Сервер':'Server',
   'Сервери':'Servers',
   'Грають':'Playing',
   'Ви тут':'You are here',

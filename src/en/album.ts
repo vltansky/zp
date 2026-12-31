@@ -23,7 +23,6 @@ export default {
   'Сталевар':'The Steelworker',
   'Проспект Металургів. Він прикриває очі рукою.':'Metalurhiv Avenue. He is shielding his eyes with his hand.',
   'Пам’ятник людям, які працюють біля печей.':'A monument to the people who work at the furnaces.',
-  'ДніпроГЕС':'DniproHES',
   'Гребля, якою можна переїхати на той берег.':'A dam you can drive across to the other bank.',
   'Дуга на 47 прольотів перегороджує Дніпро біля Хортиці.':'An arc of 47 spans holds back the Dnipro next to Khortytsia.',
   'Каскад «Райдуга»':'Raiduha Cascade',

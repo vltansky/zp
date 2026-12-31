@@ -31,7 +31,7 @@ import {playerDiscs,spinSpeed} from './wheelBlur.ts'
 import type {Player} from './motion.ts'
 import {coatOf,hexOf,paintCar} from './carPaint.ts'
 
-async function importCar(name:string,url:string,length:number,reversed:boolean){
+export async function importCar(name:string,url:string,length:number,reversed:boolean){
   const {scene}=await loadModel(url)
   const car=new T.Group()
   car.name=name
@@ -124,7 +124,7 @@ async function importCar(name:string,url:string,length:number,reversed:boolean){
 // coachwork() places opaque lampFace lenses 1.5mm ahead of lower Glass meshes
 // on Daewoo Nexia and VAZ-2104; drop the occluded backing meshes so they add
 // zero extra draws or z-fighting risk at far LODs.
-function dropLampBacking(car:T.Group){
+export function dropLampBacking(car:T.Group){
   if(car.name!=='Daewoo Nexia'&&car.name!=='VAZ-2104')return
   if(!car.getObjectByName('Fittings'))return
   for(const o of [...car.children]){

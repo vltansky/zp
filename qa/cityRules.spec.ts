@@ -5,8 +5,9 @@ import {assignHosts} from '../relay/hosts.js'
 import {banTime,focus,nearHost,plausible,reportAge,reports,reportsNeeded,reportWindow,sourceOf,spawnPicker} from '../relay/rules.js'
 import {closeReason,decode,revision} from '../src/cityWire.ts'
 import {spawnStreets} from '../src/spawnStreets.ts'
-import {citySeat} from '../src/citySeat.ts'
-import {arrival,shownCities} from '../src/cityServers.ts'
+import {citySeat,keptCity} from '../src/citySeat.ts'
+import {askCities,shownCities,startCity} from '../src/cityList.ts'
+import {arrival} from '../src/cityServers.ts'
 
 type Wire={type:string,cities?:true,name:string,resume:string,list:{name:string,x:number,jump:boolean}[]}
 class Socket{
@@ -368,4 +369,23 @@ test('a spawn is given only to the game and needs no socket',async()=>{
   assert.equal((await city.ask('spawn?city=3')).reply.status,200)
   assert.ok(city.rooms.has('public-3'))
   city.stop()
+})
+
+test('the lobby starts on the wanted server while it has room, or the first one with people and room',async()=>{
+  const start=(online:number[],wanted?:number)=>startCity({seats:200,online},wanted)
+  assert.equal(start([12,3,0]),1)
+  assert.equal(start([200,3,0]),2)
+  assert.equal(start([200,200,5]),3)
+  assert.equal(start([0,3,0]),2)
+  assert.equal(start([12,3,0],2),2)
+  assert.equal(start([12,200,0],2),1)
+  assert.equal(start([0,0,0]),undefined)
+  const asked=(body:unknown)=>askCities('wss://relay.test/',async url=>{
+    assert.equal(String(url),'https://relay.test/cities')
+    return new Response(JSON.stringify(body))
+  })
+  assert.deepEqual(await asked({seats:200,online:[1,0]}),{seats:200,online:[1,0]})
+  assert.equal(await asked({seats:200,online:'many'}),undefined)
+  const kept=(key:string|null)=>keptCity(()=>({getItem:()=>key,setItem(){},removeItem(){}}))
+  assert.deepEqual([kept(null),kept('abc'),kept('3-abc'),kept('10-abc')],[undefined,1,3,10])
 })

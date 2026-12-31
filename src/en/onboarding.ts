@@ -20,7 +20,6 @@ export default {
   'Щоб іти пішки, зупиніться й натисніть «Вийти».':'To walk, stop the car and tap “Exit”.',
   'Звідки':'From',
   'На чому':'How you travel',
-  'Поїхали':'Let’s go',
   'Далі — шаурма й пиво в «Думці»':'Then shawarma and beer at “Dumka”',
   // firstDrive.ts
   'Межа району':'Edge of the district',
@@ -37,9 +36,6 @@ export default {
   'Сядьте за столик':'Sit at a table',
   // arrivalSetup.ts
   'Оберіть авто':'Choose your car',
-  'Увійти, щоб зберегти прогрес':'Sign in to save progress',
-  'Інші способи входу':'Other sign-in options',
-  'Прогрес зберігається':'Progress saved',
   'Ви увійшли · прогрес зберігається':'Signed in · progress is saved',
   // welcome.ts
   'Дім':'Home',

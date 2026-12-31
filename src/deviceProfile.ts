@@ -106,10 +106,12 @@ function retryGraphics(){
   return new URLSearchParams(location.search).get('graphics')==='low'
 }
 
+// The lobby's car is drawn in a worker, which cannot measure the screen. Its name says what it runs on.
+export const carWorker='zp-car',phoneCarWorker='zp-car-phone'
 const browser=typeof window!=='undefined'&&typeof matchMedia==='function'
 // The phone closed the previous page while the player was looking at it.
 export const killed=browser?lastKill():undefined
-export const device=deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
+export const device=typeof window==='undefined'&&(globalThis as {name?:string}).name===phoneCarWorker?handheld:deviceBudget(browser&&mobileDevice(location.search,navigator.userAgent,navigator.maxTouchPoints,
   matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics(),
   browser?(navigator as Navigator&{deviceMemory?:number}).deviceMemory:undefined)
 export const recovering=device===recovery

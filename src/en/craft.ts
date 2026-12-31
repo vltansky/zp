@@ -1,8 +1,5 @@
 export default {
   // craftPlay.ts
-  'Моторний човен':'Motorboat',
-  'Гелікоптер':'Helicopter',
-  'Лелека':'Stork',
   'м над землею':'m above ground',
   'Сідаємо. Щоб летіти далі, керуйте або натисніть «Вище»':'Landing. To keep flying, steer or press “Up”',
   'Ви на даху. Знову злетіти — V, «Лелека»':'You are on a roof. To take off again: V, “Stork”',
@@ -15,6 +12,8 @@ export default {
   'Ви вийшли з гелікоптера':'You got out of the helicopter',
   'Ви у воді. Човен чекає поруч':'You are in the water. The boat waits beside you',
   'Ви вийшли на берег':'You stepped ashore',
+  'Подаємо ваш транспорт…':'Your ride is on its way…',
+  'Тут цей транспорт недоступний. Його можна вибрати в меню «Транспорт»':'Not available here. Pick it from the Transport menu',
   'Гвинт розкручується. Зачекайте кілька секунд':'The rotor is spinning up. Wait a few seconds',
   'Вийдіть надвір, щоб злетіти':'Go outside to take off',
   'Джойстик — поворот. Кнопки праворуч — вище й піке':'Joystick to turn. The buttons on the right climb and dive',

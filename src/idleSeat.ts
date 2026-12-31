@@ -1,5 +1,5 @@
 import {tr} from './i18n.ts'
-import {idleCity,type Cities} from './cityServers.ts'
+import {idleCity,type Cities} from './cityList.ts'
 import {galas,kyivMidnight} from './newYear/showPlan.ts'
 
 const minute=60_000

@@ -93,6 +93,32 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     const turn=Math.atan2(to.x-p.x,p.z-to.z)-p.yaw-p.view,ahead=Math.cos(turn)
     ui.toast((to.here?tr('Гелікоптер уже поруч: '):tr('Гелікоптер стоїть '))+(ahead>.7?tr('попереду'):ahead<-.7?tr('позаду'):Math.sin(turn)>0?tr('праворуч'):tr('ліворуч'))+', '+Math.round(to.away)+tr(' м'),3600)
   }
+  // Already at the controls when the city opens, for a start picked in the lobby.
+  function begin(kind:CraftKind,travel:(x:number,z:number)=>void){
+    if(p.drive)p.toggle()
+    p.stand()
+    if(kind==='stork'){
+      if(!craft.takeWing(p))return false
+    }else{
+      let index:number|undefined
+      if(kind==='heli'){
+        const to=craft.call(p,ui.others?.()??[])
+        if(typeof to==='string')return false
+        index=craft.markers().find(m=>m.kind==='heli'&&m.x===to.x&&m.z===to.z)?.index
+      }else{
+        const near=craft.markers().filter(m=>m.kind==='boat').sort((a,b)=>distance([a.x,a.z],[p.x,p.z])-distance([b.x,b.z],[p.x,p.z]))[0]
+        if(!near)return false
+        travel(near.x,near.z)
+        if(p.drive)p.toggle()
+        index=near.index
+      }
+      if(index===undefined||!craft.board({kind,index},p))return false
+    }
+    ui.atlas.goal=undefined
+    telemetry?.used('ride',kind)
+    ui.release();ui.mode()
+    return true
+  }
   function status(){
     const r=craft.readout
     if(craft.led)return tr('Ви пасажир')
@@ -177,7 +203,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     boat.hit=heli.hit=0
   }
   return {
-    use,guide,summon,wing,call,hud,hear,
+    use,guide,summon,begin,wing,call,hud,hear,
     get active(){return craft.active},
     get name(){return craft.active?names[craft.active]:''},
     get offer(){

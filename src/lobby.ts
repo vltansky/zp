@@ -1,0 +1,447 @@
+import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import type {Tell} from './carStage.ts'
+import {players} from './playerCount.ts'
+import {garagePhotos} from './garagePhotos.ts'
+import {initialSpawn,saveHome,savedHome,type Home} from './homeSave.ts'
+import {english,switchLanguage,tr} from './i18n.ts'
+import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
+import {keptCity} from './citySeat.ts'
+import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
+import {commitName,savedNick} from './playerProfile.ts'
+import {colours,coloursKey,factory,readColours} from './palette.ts'
+import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
+import {rides,type Ride} from './rides.ts'
+import {season} from './season.ts'
+import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
+import type {Hit} from './addressSearch.ts'
+import type {Place,Point} from './types.ts'
+
+// The start lobby: pick a place, then a car and its colour, while the city loads
+// behind the pictures. Nothing here needs Three.js, so it answers at once. The
+// car itself is drawn by a worker, see carStage.ts.
+type Pick={car:number;colour:number;nick:string;ride?:Ride}
+type Start={
+  /** The pose of a picture. */
+  at?:Place
+  /** The player's own start: home, an address, a random place. */
+  own?:{choice?:SpawnChoice;home?:Home}
+  /** Open the city map on arrival. */
+  map?:boolean
+}
+export type Lobby={
+  /** The start of this visit. An empty one is the usual start on the avenue. */
+  place:Promise<Start>
+  ready:Promise<Pick>
+  /** The city waits only for the player now. */
+  loaded:()=>void
+  /** Clears the lobby away. True when the flight over the avenue may follow. */
+  leave:(riding:boolean)=>boolean
+}
+
+type Panel={id:string;title:string;note:string;at?:[from:Point,towards:Point]}
+// `at`: where the car stands and what it faces. The avenue keeps its own start.
+const panels:readonly Panel[]=[
+  {id:'april',title:tr('Соборний'),note:tr('Проспект біля 12 Квітня')},
+  {id:'dam',title:tr('ДніпроГЕС'),note:tr('Просто на греблі'),at:[[-1453,-1917.6],[-1488.9,-1969.2]]},
+  {id:'island',title:tr('Хортиця'),note:tr('Біля Запорозької Січі'),at:[[-2619.5,-796],[-2621,-816]]},
+  {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]},
+  {id:'own',title:tr('Своє місце'),note:tr('Дім, адреса або точка на мапі')}
+]
+const own=panels.length-1
+const vaz=english?'VAZ-':'ВАЗ-'
+// The cars of the transport menu in its order: what is kept, what is shown.
+const cars:readonly (readonly [kept:string,shown:string])[]=[
+  ['VAZ-2107',vaz+'2107'],['ВАЗ-2109',vaz+'2109'],['ЗАЗ-1102 Таврія',tr('ЗАЗ-1102 Таврія')],['Daewoo Nexia','Daewoo Nexia'],
+  ['ЗАЗ-968М Запорожець',tr('ЗАЗ-968М Запорожець')],['ЗАЗ-965 Запорожець',tr('ЗАЗ-965 Запорожець')],['Daewoo Lanos','Daewoo Lanos'],
+  ['VAZ-2104',vaz+'2104'],['VAZ-2101',vaz+'2101'],['Škoda Octavia','Škoda Octavia'],['Chevrolet Aveo','Chevrolet Aveo']
+]
+// Which of them push with the rear wheels, as in handling.ts.
+const rear=new Set([0,4,5,7,8])
+const flying:readonly Ride[]=['stork','heli','boat']
+// The groups of the strip. Cars are numbers in the order above.
+const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
+  {title:tr('Авто'),kinds:cars.map((_,i)=>i)},
+  {title:tr('Небо й вода'),kinds:flying},
+  {title:tr('Міський транспорт'),kinds:rides.map(r=>r.id).filter(id=>!flying.includes(id)&&id!=='foot')},
+  {title:tr('Пішки'),kinds:['foot']}
+]
+// The quick places of the game's own start picker.
+const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
+const placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
+const picture=(name:string)=>'/zp/lobby/'+name+'.webp'
+const read=<T>(get:()=>T)=>{try{return get()}catch{return undefined/* Storage may be blocked. */}}
+
+export function openLobby(tips:()=>void):Lobby{
+  const loading=document.getElementById('loading')!
+  const root=document.createElement('div')
+  root.id='lobby'
+  loading.append(root)
+  let settlePlace!:(p:Start)=>void,settleReady!:(p:Pick)=>void
+  const lobby:Lobby={place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready=''}}
+  // An account may bring its home and last start a moment later.
+  let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
+  const kept=()=>{
+    const saved=savedSpawnChoice()
+    return saved&&saved.kind!=='default'?saved:home?{kind:'home'} as const:undefined
+  }
+  choice=kept()
+  let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
+  if(open<0||open===own&&!choice)open=choice?own:0
+  let stopCounting=()=>{},settleServer=()=>{}
+
+  function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
+    const e=document.createElement(tag)
+    e.className=className;e.textContent=text
+    parent.append(e)
+    return e
+  }
+  function button(parent:Element,className:string,text:string,click:()=>void){
+    const b=element(parent,'button',className,text)
+    b.type='button';b.onclick=click
+    return b
+  }
+  function phase(name:'place'|'garage'|'wait'){
+    root.replaceChildren()
+    loading.dataset.lobby=name
+  }
+
+  function account(parent:Element){
+    if(!accountsEnabled)return
+    const name=()=>saveScope?savedNick()||tr('Обліковий запис'):tr('Увійти')
+    const b=button(parent,'account',name(),()=>{
+      if(saveScope||!hostedAccounts)openPlayerAccount('connect')
+      else signIn()
+    })
+    if(saveScope)b.title=tr('Прогрес зберігається')
+  }
+  function signIn(){
+    const dialog=element(root,'dialog','signIn')
+    dialog.setAttribute('aria-labelledby','lobbySignIn')
+    element(dialog,'h2','',tr('Увійти, щоб зберегти прогрес')).id='lobbySignIn'
+    element(dialog,'p','',tr('Нік, авто, дім і відкриті місця будуть з вами на будь-якому пристрої.'))
+    for(const [id,title] of [['google','Google'],['facebook','Facebook']] as const){
+      const link=element(dialog,'a','plain',title)
+      link.href=wixSocialUrl(id)
+      link.onclick=()=>{prepareHostedSignIn('connect');rememberProvider(id)}
+    }
+    button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
+    button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
+    dialog.onkeydown=e=>e.stopPropagation()
+    dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+    dialog.onclose=()=>dialog.remove()
+    dialog.showModal()
+  }
+  // Everybody online, and which server to join. Without a choice it is the first one with people and a free seat.
+  function count(parent:Element){
+    const line=element(parent,'div','online'),total=element(line,'span')
+    const open=button(line,'server','',()=>toggle(list.hidden===true)),list=element(line,'div','servers')
+    const host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
+    const url=new URL(location.href),address=endpoint(url,configuredCity(url,host))
+    const linked=cityNumber(url.searchParams),kept=keptCity()
+    let cities:Cities={seats:0,online:[]},mine=linked??kept
+    line.hidden=list.hidden=true
+    list.setAttribute('role','menu')
+    open.setAttribute('aria-haspopup','menu')
+    const title=(id:number)=>tr('Сервер')+' '+id
+    function toggle(show:boolean){
+      list.hidden=!show
+      open.setAttribute('aria-expanded',String(show))
+      if(show)(list.querySelector<HTMLElement>('[aria-checked=true]')??list.querySelector('button'))?.focus()
+    }
+    function draw(){
+      const now=startCity(cities,mine),servers=shownCities(cities.online),had=list.contains(document.activeElement)
+      total.textContent=players(cities.online.reduce((n,k)=>n+k,0))+' '+tr('онлайн')
+      open.hidden=servers.length<2
+      if(open.hidden)toggle(false)
+      open.textContent=now?title(now):tr('Сервер')
+      list.replaceChildren(...servers.map(n=>{
+        const online=cities.online[n-1],full=online>=cities.seats
+        const b=button(list,'',title(n),()=>{mine=n;toggle(false);draw();open.focus()})
+        b.setAttribute('role','menuitemradio')
+        b.setAttribute('aria-checked',String(n===now))
+        b.disabled=full
+        element(b,'small','',full?tr('заповнений'):players(online))
+        return b
+      }))
+      if(had)list.querySelector<HTMLElement>('[aria-checked=true]')?.focus()
+    }
+    line.onkeydown=e=>{
+      if(list.hidden)return
+      const items=[...list.querySelectorAll<HTMLElement>('button:enabled')],at=items.indexOf(document.activeElement as HTMLElement)
+      const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0
+      if(step){e.preventDefault();items[(at+step+items.length)%items.length]?.focus()}
+      if(e.key==='Escape'){toggle(false);open.focus()}
+      e.stopPropagation()
+    }
+    const outside=(e:Event)=>{if(!list.hidden&&!line.contains(e.target as Node))toggle(false)}
+    document.addEventListener('pointerdown',outside)
+    const ask=async()=>{
+      if(document.hidden)return
+      const reply=address?await askCities(address):undefined
+      line.hidden=!reply?.online.some(Boolean)
+      if(reply){cities=reply;draw()}
+    }
+    void ask()
+    const timer=setInterval(()=>void ask(),20000)
+    // The relay reads the choice from the address, like an invitation's. A kept seat gives the same name back by itself.
+    settleServer=()=>{
+      const now=startCity(cities,mine)
+      if(!now||now===(linked??kept??1))return
+      const at=new URL(location.href)
+      at.searchParams.set('city',String(now))
+      history.replaceState(history.state,'',at)
+    }
+    stopCounting=()=>{clearInterval(timer);document.removeEventListener('pointerdown',outside)}
+  }
+
+  async function search(chosen:(hit:Hit)=>void){
+    const {addressPanel}=await import('./addressPanel.ts')
+    if(root.querySelector('#search'))return
+    const panel=addressPanel(root as HTMLElement,[],()=>[63,-489],hit=>{chosen(hit);panel.dialog.close()})
+    panel.dialog.addEventListener('close',()=>panel.dialog.remove())
+    panel.dialog.showModal()
+    panel.opened()
+  }
+
+  function places(){
+    phase('place')
+    const head=element(root,'header')
+    const title=element(head,'div','title')
+    element(title,'h1','',tr('Звідки почнемо?'))
+    count(title)
+    const tools=element(head,'div','tools')
+    account(tools)
+    const languages=element(tools,'div','languages')
+    for(const [id,name,short] of [['uk',`Українська`,'UA'],['en','English','EN']] as const){
+      const b=button(languages,'',name,()=>switchLanguage(id,()=>sessionStorage.setItem('zp-lobby','1')))
+      b.dataset.short=short
+      b.setAttribute('aria-pressed',String((id==='en')===english))
+    }
+    const row=element(root,'div','places')
+    const items=panels.map((p,i)=>{
+      const item=element(row,'section')
+      item.style.backgroundImage=`url(${picture(p.id+'-'+season)})`
+      // The whole picture opens a place. Only the open one shows its buttons.
+      const name=button(item,'name',p.title,()=>show(i,true))
+      const note=element(item,'p','',p.note)
+      const starts=i===own?element(item,'div','starts'):undefined
+      const actions=element(item,'div','actions')
+      const go=button(actions,'go',tr('Грати'),()=>choose(false))
+      button(actions,'plain',tr('Грати соло'),()=>choose(true))
+      return {item,name,note,go,actions,starts}
+    })
+    const mine=items[own]
+    function starts(){
+      const list=mine.starts!
+      list.replaceChildren()
+      const pick=(next:typeof choice,text='')=>{choice=next;label=text;asHome=false;starts();mine.go.focus({preventScroll:true})}
+      const find=button(list,'find',label||tr('Вулиця, будинок або місце'),()=>void search(hit=>pick({kind:'point',p:hit.target},hit.label)))
+      find.setAttribute('aria-pressed',String(!!label))
+      const add=(kind:'home'|'point'|'random'|'map',text:string,next:typeof choice)=>
+        button(list,'chip',text,()=>pick(next)).setAttribute('aria-pressed',String(!label&&choice?.kind===kind))
+      if(home)add('home',tr('Мій дім'),{kind:'home'})
+      const saved=savedSpawnChoice()
+      if(saved?.kind==='point')
+        button(list,'chip',tr('Минулий старт'),()=>pick(saved)).setAttribute('aria-pressed',String(!label&&choice?.kind===saved.kind))
+      for(const [id,name] of quick)button(list,'chip',name,()=>pick({kind:'place',id}))
+        .setAttribute('aria-pressed',String(!label&&choice?.kind==='place'&&choice.id===id))
+      add('random',tr('Випадкове місце'),{kind:'random'})
+      add('map',tr('На мапі'),{kind:'map'})
+      if(label){
+        const line=element(list,'label','keep'),box=element(line,'input')
+        box.type='checkbox';box.checked=asHome;box.onchange=()=>{asHome=box.checked}
+        line.append(tr('Зберегти як мій дім'))
+      }
+      mine.note.textContent=choice?.kind==='map'?tr('Мапа відкриється, щойно завантажиться місто'):panels[own].note
+    }
+    function show(i:number,focus=false){
+      open=i
+      items.forEach(({item,name,actions,starts},k)=>{
+        item.classList.toggle('open',k===i)
+        name.setAttribute('aria-expanded',String(k===i))
+        actions.inert=k!==i
+        if(starts)starts.inert=k!==i
+      })
+      if(focus)items[i].go.focus({preventScroll:true})
+    }
+    starts()
+    void initialSpawn().then(()=>{
+      const before=home
+      home=savedHome()
+      if(label||JSON.stringify(before)===JSON.stringify(home)&&choice)return
+      choice??=kept()
+      if(root.contains(row))starts()
+    })
+    root.onkeydown=e=>{
+      const step=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0
+      if(!step||e.target instanceof HTMLInputElement)return
+      e.preventDefault()
+      show((open+step+panels.length)%panels.length,true)
+    }
+    show(open,true)
+    function choose(solo:boolean){
+      // Nowhere picked yet: the button asks for the address instead.
+      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return}
+      const panel=panels[open]
+      read(()=>localStorage.setItem(placeKey,panel.id))
+      read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
+      if(!solo)settleServer()
+      stopCounting()
+      settlePlace(open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}})
+      garage()
+    }
+  }
+  function ownStart():Start{
+    if(!choice||choice.kind==='map')return {map:true}
+    if(choice.kind==='home')return {own:{home}}
+    const {kind}=choice
+    read(()=>{
+      if(kind==='point'&&asHome&&choice?.kind==='point'){
+        const [x,z]=choice.p
+        saveHome({p:[x,z],target:[x,z-1]})
+        saveSpawnChoice(null)
+      }else saveSpawnChoice(choice as SpawnChoice)
+    })
+    return {own:{choice}}
+  }
+
+  function garage(){
+    phase('garage')
+    const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
+    const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
+    const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
+    let car=saved<0?2:saved,colour=colourOf(car)
+    // Without a ride the player drives the car. The car stays theirs either way.
+    let ride:Ride|undefined=rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
+    element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    const stage=element(root,'div','stage')
+    // The picture holds the place until the worker has drawn the same car.
+    const poster=element(stage,'img')
+    poster.alt=''
+    const canvas=element(stage,'canvas')
+    const turn=element(stage,'p','hint',tr('Покрутіть'))
+    canvas.addEventListener('pointerdown',()=>turn.remove(),{once:true})
+    let live:{show:(model:number|Ride,hex?:number)=>void;stop:()=>void}|undefined,left=false
+    const seen=(m:Tell)=>{
+      if(m.type==='shown')stage.classList.toggle('live',m.model===(ride??car))
+      else{
+        console.warn('Lobby car',m.model,m.reason)
+        if(m.model===-1){live?.stop();live=undefined;turn.remove()}
+      }
+    }
+    void import('./carStage.ts').then(({carStage})=>{
+      if(left)return
+      live=carStage(canvas,seen)
+      if(live)live.show(ride??car,hex())
+      else turn.remove()
+    }).catch(()=>turn.remove())
+    const hex=()=>ride?undefined:colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
+
+    const card=element(root,'div','card')
+    const name=element(card,'h2'),about=element(card,'p','about')
+    const swatches=element(card,'div','paints')
+    swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
+    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
+      const b=button(swatches,n?'':'stock','',()=>{colour=n;draw()})
+      b.title=title;b.setAttribute('aria-label',title)
+      if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
+      return b
+    })
+    const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
+    nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
+    const strip=element(root,'div','strip')
+    strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
+    const tabs=element(root,'div','kinds')
+    tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Транспорт'))
+    const kinds=groups.map(g=>button(tabs,'',g.title,()=>take(g.kinds.includes(car)?car:g.kinds[0])))
+    const shot=(id:Ride)=>picture('cars/'+(id==='foot'?id+'-'+season:id))
+    let group=-1,thumbs:HTMLButtonElement[]=[]
+    function take(kind:number|Ride){
+      if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
+      else ride=kind
+      draw()
+    }
+    function fill(){
+      strip.replaceChildren()
+      thumbs=groups[group].kinds.map(kind=>{
+        const b=button(strip,'','',()=>take(kind)),image=element(b,'img')
+        image.alt='';image.src=typeof kind==='number'?garagePhotos[kind]:shot(kind)
+        b.append(typeof kind==='number'?cars[kind][1]:rides.find(r=>r.id===kind)!.name)
+        return b
+      })
+    }
+    const go=button(root,'go',tr('Поїхали'),()=>{
+      const all={...paints}
+      if(colour)all[factory[car][0]]=colours[colour-1].id
+      else delete all[factory[car][0]]
+      read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
+      read(()=>localStorage.setItem(rideKey,ride??''))
+      const pick={car,colour,ride,nick:commitName(nick).nick}
+      left=true
+      meter.disconnect()
+      live?.stop()
+      wait()
+      settleReady(pick)
+    })
+    // The button fills up while the city loads, and can be pressed all the while.
+    const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
+    load.ariaHidden='true'
+    const count=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
+    const meter=new MutationObserver(count)
+    if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
+    meter.observe(loading,{attributeFilter:['data-ready']})
+    count()
+    function draw(){
+      stage.classList.remove('live')
+      const kind=ride??car,other=rides.find(r=>r.id===ride),now=groups.findIndex(g=>g.kinds.includes(kind))
+      if(now!==group){group=now;fill()}
+      poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)
+      live?.show(kind,hex())
+      name.textContent=other?.name??cars[car][1]
+      about.textContent=other?.note??(rear.has(car)?tr('Задній привід'):tr('Передній привід'))
+      swatches.hidden=!!ride
+      kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
+      const at=groups[group].kinds.indexOf(kind),thumb=thumbs[at]
+      thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===at)))
+      strip.scrollLeft=thumb.offsetLeft-(strip.clientWidth-thumb.offsetWidth)/2
+      if(ride)return
+      paint[0].style.setProperty('--paint','#'+factory[car][1].toString(16).padStart(6,'0'))
+      paint.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===colour)))
+      // Keep a colour tried on one car when the player looks at another.
+      if(colour)paints[factory[car][0]]=colours[colour-1].id
+      else delete paints[factory[car][0]]
+    }
+    root.onkeydown=e=>{
+      const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
+      if(e.target===nick){
+        if(e.key==='Enter'&&!e.isComposing)go.click()
+        return
+      }
+      if(!step)return
+      e.preventDefault()
+      const all=groups.flatMap(g=>g.kinds)
+      take(all[(all.indexOf(ride??car)+step+all.length)%all.length])
+    }
+    draw()
+    go.focus({preventScroll:true})
+  }
+
+  // The usual loading screen comes back, over the chosen place.
+  const overAvenue=()=>panels[open].id==='april'||open===own&&choice?.kind==='map'
+  function wait(){
+    phase('wait')
+    root.onkeydown=null
+    if(!overAvenue())root.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    tips()
+  }
+  function leave(riding:boolean){
+    root.remove()
+    delete loading.dataset.lobby
+    delete loading.dataset.ready
+    return overAvenue()&&!riding
+  }
+  // Back from Google or Facebook: finish signing in now, not when the city has loaded.
+  configurePlayerAccount(()=>({nickname:savedNick(),car:read(()=>playerStore.getItem(chosenCarKey))??''}))
+  places()
+  return lobby
+}

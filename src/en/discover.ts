@@ -61,7 +61,6 @@ export default {
   'Усередині церква Покрови, курені, канцелярія, порохівня й школа. Зовні — корчма, кузня й гончарня.':'Inside are the Pokrova church, the barracks called kurins, the chancellery, the powder store and a school. Outside are a tavern, a smithy and a pottery.',
   // discover/, second dozen
   'Заповідник «Хортиця»':'Khortytsia reserve',
-  'На мапі':'On the map',
   'Є у фотоальбомі':'In your photo album',
   'Для фотоальбому: знайдіть це у фоторежимі':'For the photo album: find it in photo mode',
   'Театр імені Магара':'Mahar Theatre',

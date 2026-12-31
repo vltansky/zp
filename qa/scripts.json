@@ -24,6 +24,7 @@
   "evidence",
   "gapCensus",
   "live",
+  "lobbyCars",
   "run",
   "sobornyiPassages"
  ],
@@ -421,6 +422,11 @@
   },
   "stopGround": {},
   "launchGate": {},
+  "lobby": {
+   "args": [
+    "{out}"
+   ]
+  },
   "bootTasks": {
    "manual": "needs a ZP_PROFILE=1 build"
   },
