@@ -336,7 +336,9 @@ await withBrowser(async browser=>{
   if(parts.includes('touch')){
     const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(4)})
     if(out)await shot(page,out,'touch-city')
-    await page.locator('#gamesBtn').tap();await page.locator('#gameDesk[open]').waitFor()
+    await page.locator('#menuBtn').tap()
+    await page.locator('#gamesMenu').tap()
+    await page.locator('#gameDesk[open]').waitFor()
     await page.locator('#gameDesk li button[data-id="port-1"]').tap();await page.locator('#gameDesk footer .main').tap()
     // Real fingers first: hold the arrow and drag the stick over several drawn frames.
     const cdp=await page.context().newCDPSession(page),spot=async s=>{const b=await page.locator(s).boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2}}
