@@ -311,7 +311,13 @@ await withBrowser(async browser=>{
       if(!run()?.police)throw Error('no chase cars')
       for(let i=0;i<seconds*30&&sim.games.running;i++){
         const {thief,police,chase}=run(),c=chase.stopped?thief:police,back=chase.stopped?9:12
-        p.x=c.x-c.u*back;p.z=c.z-c.v*back;p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
+        // Switching from the patrol to the stopped car can span more than
+        // 40 m. Approach at pursuit speed or the game sees a map teleport.
+        const dx=c.x-c.u*back-p.x,dz=c.z-c.v*back-p.z
+        const step=chase.round.pace*dt
+        const share=chase.stopped?step/Math.max(step,Math.hypot(dx,dz)):1
+        p.x+=dx*share;p.z+=dz*share
+        p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
         sim.traffic.frame(p,dt);sim.games.frame(dt)
       }
       return {running:sim.games.running,closed:run()?.chase.closed,moving:sim.ui.traffic}
