@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import {launch,loadGame,standalone} from './harness.mjs'
 import {previewServer} from './servers.mjs'
+import {flatten,load} from './cityFacts.mjs'
 
+// Match the inspection batches in surveyBuildings.spec.ts independently of the rendered options.
+const batches=new Set(['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth'])
+const expectedHouses=[...new Set(flatten(load().filter(b=>batches.has(b.batch))).map(o=>'b'+o.way))].sort()
 const server=await previewServer()
 try{
   const browser=await launch()
@@ -79,7 +83,7 @@ try{
       await entry.locator('button').click()
       assert.equal(await picker.inputValue(),'b60908530')
       const houses=await picker.locator('optgroup:last-child option').evaluateAll(options=>options.map(o=>o.value))
-      assert.equal(houses.length,60)
+      assert.deepEqual(houses.toSorted(),expectedHouses)
       for(const id of mobile?['b60905911','b143232568']:houses){
         await picker.selectOption(id)
         assert.ok((await entry.innerText()).includes('OSM '+id.slice(1)),id)
