@@ -31,6 +31,13 @@ test('runtime dependencies and delivery mode only affect their consumers',()=>{
     ['qa/roadViews.json','src/menu.ts'])
   assert.deepEqual([...runtimeFiles("readFile('qa/'+name+'.json');list('lightViews')")],['qa/lightViews.json'])
   assert.equal(runtimeFiles("// import {World} from './src/geography.ts'",'qa/mount.mjs').size,0)
+  assert.equal(runtimeFiles("readGameCss(resolve(root,'src/game.css'))",'qa/mount.mjs').size,0)
+  assert.equal(runtimeFiles("const near=['qa/specs.mjs'].includes(args[0])",'qa/schedule.mjs').size,0)
+  assert.equal(mentionsSource('src/main.ts','riverOptics','async function main(){}'),false)
+  assert.equal(mentionsSource('src/en/world.ts','poplarYard','const world=sim.world'),false)
+  assert.equal(mentionsSource('src/newYear/district.ts','roads','sim.district.load(1)'),false)
+  assert.equal(mentionsSource('src/styles/chat.css','accountDeletion','getBoundingClientRect()'),false)
+  assert.equal(mentionsSource('src/styles/chat.css','chatDelivery',''),true)
   assert.ok(runtimeFiles('','qa/facadeBake.mjs').has('assets/masonry_stone_r.webp'))
   assert.ok(runtimeFiles('','qa/hairCards.mjs').has('assets/bob02.webp'))
   const names=['cityConnection','roads']

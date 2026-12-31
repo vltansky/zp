@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {gzipSync} from 'node:zlib'
+import {promisify} from 'node:util'
+import {gzip as gzipCb} from 'node:zlib'
 import test from 'node:test'
 import sharp from 'sharp'
 import {mobileModel} from '../mobileModels.mjs'
@@ -10,6 +11,7 @@ import {deviceBudget} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
 import {modelUrl} from '../src/mobileModelUrl.ts'
 
+const gzip=promisify(gzipCb)
 const mimeFormat:Record<string,string>={'image/jpeg':'jpeg','image/png':'png','image/webp':'webp'}
 
 function inspect(bytes:Buffer){
@@ -28,34 +30,38 @@ function inspect(bytes:Buffer){
 
 test('mobile variants are strictly smaller per model, preserve non-image bytes, and decode cleanly',async()=>{
   const limit=deviceBudget(true).modelTexture
-  let fullBytes=0,phoneBytes=0,fullPixels=0,phonePixels=0
-  for(const file of readdirSync('assets').filter(name=>name.endsWith('.glb'))){
-    const path='assets/'+file,bytes=readFileSync(path),original=inspect(bytes)
-    const packed=await mobileModel(path)
-    if(!original.images){assert.equal(packed,null);continue}
-    assert.ok(packed,file)
-    const originalGz=gzipSync(bytes).length,mobileGz=gzipSync(packed).length
-    assert.ok(packed.length<bytes.length,`${file} raw mobile (${packed.length}) should be < desktop (${bytes.length})`)
-    assert.ok(mobileGz<originalGz,`${file} gzipped mobile (${mobileGz}) should be < desktop (${originalGz})`)
-    fullBytes+=originalGz
-    phoneBytes+=mobileGz
-    const mobile=inspect(packed)
-    assert.deepEqual(mobile.scene,original.scene)
-    const allowWebp=Array.isArray(original.scene.extensionsUsed)&&original.scene.extensionsUsed.includes('EXT_texture_webp')
-    const imageByView=new Map<number,any>(mobile.images.map((image:any)=>[image.bufferView,image]))
-    for(const [index,data] of original.parts.entries()){
-      const image=imageByView.get(index)
-      if(!image){assert.deepEqual(mobile.parts[index],data);continue}
-      const {width,height}=await sharp(data).metadata()
-      const result=await sharp(mobile.parts[index]).metadata()
-      fullPixels+=width*height
-      phonePixels+=result.width*result.height
-      assert.deepEqual([result.width,result.height],fitSize(width,height,limit)??[width,height])
-      assert.equal(result.format,mimeFormat[image.mimeType],`${file} image ${index} mimeType ${image.mimeType} must match decoded format ${result.format}`)
-      assert.ok(image.mimeType==='image/jpeg'||image.mimeType==='image/png'||(allowWebp&&image.mimeType==='image/webp'),
-        `${file} image ${index} uses unsupported mimeType ${image.mimeType}`)
+  const files=readdirSync('assets').filter(name=>name.endsWith('.glb'))
+  let fullBytes=0,phoneBytes=0,fullPixels=0,phonePixels=0,cursor=0
+  // Bounded concurrency avoids libvips/gzip thread thrash while cutting wall time ~4x.
+  await Promise.all(Array.from({length:Math.min(4,files.length)},async()=>{
+    while(cursor<files.length){
+      const file=files[cursor++]
+      const path='assets/'+file,bytes=readFileSync(path),original=inspect(bytes)
+      const packed=await mobileModel(path)
+      if(!original.images){assert.equal(packed,null);continue}
+      assert.ok(packed,file)
+      const [originalGz,mobileGz]=await Promise.all([gzip(bytes),gzip(packed)])
+      assert.ok(packed.length<bytes.length,`${file} raw mobile (${packed.length}) should be < desktop (${bytes.length})`)
+      assert.ok(mobileGz.length<originalGz.length,`${file} gzipped mobile (${mobileGz.length}) should be < desktop (${originalGz.length})`)
+      fullBytes+=originalGz.length
+      phoneBytes+=mobileGz.length
+      const mobile=inspect(packed)
+      assert.deepEqual(mobile.scene,original.scene)
+      const allowWebp=Array.isArray(original.scene.extensionsUsed)&&original.scene.extensionsUsed.includes('EXT_texture_webp')
+      const imageByView=new Map<number,any>(mobile.images.map((image:any)=>[image.bufferView,image]))
+      await Promise.all(original.parts.map(async(data:Buffer,index:number)=>{
+        const image=imageByView.get(index)
+        if(!image){assert.deepEqual(mobile.parts[index],data);return}
+        const [{width,height},result]=await Promise.all([sharp(data).metadata(),sharp(mobile.parts[index]).metadata()])
+        fullPixels+=width*height
+        phonePixels+=result.width*result.height
+        assert.deepEqual([result.width,result.height],fitSize(width,height,limit)??[width,height])
+        assert.equal(result.format,mimeFormat[image.mimeType],`${file} image ${index} mimeType ${image.mimeType} must match decoded format ${result.format}`)
+        assert.ok(image.mimeType==='image/jpeg'||image.mimeType==='image/png'||(allowWebp&&image.mimeType==='image/webp'),
+          `${file} image ${index} uses unsupported mimeType ${image.mimeType}`)
+      }))
     }
-  }
+  }))
   assert.ok(phoneBytes<fullBytes)
   assert.ok(phonePixels<fullPixels/4)
 })

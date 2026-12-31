@@ -274,10 +274,16 @@ try{
   }
   commit()
   const pending=regular.filter(n=>!done.has(n))
+  const headlessPending=pending.filter(isHeadlessNode)
   const browserPending=pending.filter(n=>!isHeadlessNode(n))
   const distServer=serve&&browserPending.some(usesHttp)?await startDistServer():undefined
   try{
-    await pool(pending,jobs,browserPending.length>1,commit,distServer?.url)
+    // Run headless Node audits concurrently with Chrome scenarios: they use
+    // separate scheduler pools (cpu vs scenario), so neither blocks the other.
+    await Promise.all([
+      browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url):Promise.resolve(),
+      headlessPending.length?pool(headlessPending,1,false,commit):Promise.resolve(),
+    ])
     await pool(timed,1,false,commit)
   }finally{await distServer?.close()}
 }catch(error){

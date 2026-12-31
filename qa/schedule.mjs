@@ -19,7 +19,7 @@ const envInt=(name,fallback)=>{
 // for interactive work even on hosts with hardware acceleration.
 export const browserLimit=envInt('ZP_BROWSER_LIMIT',cores>=16&&memGiB>=32?2:1)
 export const cpuLimit=envInt('ZP_CPU_LIMIT',1)
-export const quickLimit=envInt('ZP_QUICK_LIMIT',1)
+export const quickLimit=envInt('ZP_QUICK_LIMIT',cores>=8?2:1)
 
 const root=resolve(import.meta.dirname,'..')
 const daemonSrc=join(root,'qa/scheduler/main.go')

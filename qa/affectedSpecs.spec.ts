@@ -54,3 +54,37 @@ test('the test runner and unknown qa files still force the full suite',async()=>
     assert.ok(plan.reason&&plan.bench,path)
   }
 })
+
+test('relay docs, relay JS, CSS modules and assets scanners avoid full-suite fallbacks',async()=>{
+  const all=['qa/agentDocs.spec.ts','qa/assetsMobile.spec.ts','qa/changelogPolicy.spec.ts','qa/cityRules.spec.ts','qa/multiplayer.spec.ts','qa/scripts.spec.ts']
+  const withGap=async()=>({
+    'qa/assetsMobile.spec.ts':{imports:[]},
+    'qa/multiplayer.spec.ts':{imports:[{path:'src/multiplayer.ts'}]},
+    'qa/gapAudit.mjs':{imports:[{path:'src/geography.ts'}]},
+  })
+  const readme=await selectSpecs(all,['relay/README.md'],withGap)
+  assert.equal(readme.reason,undefined)
+  assert.equal(readme.bench,false)
+  assert.deepEqual(readme.files,['qa/agentDocs.spec.ts','qa/changelogPolicy.spec.ts'])
+
+  const relay=await selectSpecs(all,['relay/city.js'],withGap)
+  assert.equal(relay.reason,undefined)
+  assert.equal(relay.bench,false)
+  assert.ok(relay.files.includes('qa/cityRules.spec.ts')&&!relay.files.includes('qa/assetsMobile.spec.ts'))
+
+  const css=await selectSpecs(all,['src/styles/chat.css'],withGap)
+  assert.equal(css.reason,undefined)
+  assert.equal(css.bench,false)
+  assert.ok(css.files.includes('qa/changelogPolicy.spec.ts')&&!css.files.includes('qa/assetsMobile.spec.ts'))
+
+  const mp=await selectSpecs(all,['src/multiplayer.ts'],withGap)
+  assert.equal(mp.reason,undefined)
+  assert.equal(mp.bench,false)
+  assert.ok(mp.files.includes('qa/multiplayer.spec.ts')&&!mp.files.includes('qa/assetsMobile.spec.ts'))
+
+  const geo=await selectSpecs([...all,'qa/riverBridges.spec.ts'],['src/geography.ts'],async()=>({
+    ...(await withGap()),
+    'qa/riverBridges.spec.ts':{imports:[{path:'src/geography.ts'}]},
+  }))
+  assert.equal(geo.bench,true)
+})

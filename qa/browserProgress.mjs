@@ -2,7 +2,7 @@
 // can share node_modules, but never a running plan or its output paths.
 import {dependencies} from './browserSelection.mjs'
 import {createHash} from 'node:crypto'
-import {mkdirSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs'
+import {globSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync} from 'node:fs'
 import {release} from 'node:os'
 import {dirname,join} from 'node:path'
 
@@ -39,12 +39,17 @@ export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
     'qa/browserSelection.mjs','qa/affectedSpecs.mjs','qa/graph/main.go','qa/failure.mjs','qa/schedule.mjs','qa/harness.mjs']
   const key=digest(JSON.stringify([process.version,process.arch,release(),chrome,
     settings.map(k=>[k,env[k]]),shared.map(fingerprint)]))
+  const styles=globSync('src/styles/*.css',{cwd:root}).sort()
   const keys={}
   for(const name of names){
     const entry='qa/'+name+'.mjs'
     if(!inputs?.[entry])continue
     const files=dependencies(entry,inputs)
     const component=isolated.has(name)&&files.has('qa/mount.mjs')
+    if(component){
+      files.add('src/game.css')
+      for(const style of styles)files.add(style)
+    }
     if(!component&&http(name))files.add('dist/index.html')
     keys[name]=digest(JSON.stringify([key,component?null:build,scripts.get(name),[...files].sort().map(fingerprint)]))
   }

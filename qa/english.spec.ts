@@ -16,7 +16,12 @@ addWords(rest)
 
 const cyrillic=/[а-яёіїєґ]/iu
 const sources=readdirSync('src',{recursive:true,encoding:'utf8'}).filter(f=>f.endsWith('.ts')).map(f=>'src/'+f.replaceAll('\\','/'))
-const read=(file:string)=>readFileSync(file,'utf8')
+const readCache=new Map<string,string>()
+const read=(file:string)=>{
+  let text=readCache.get(file)
+  if(text===undefined){text=readFileSync(file,'utf8');readCache.set(file,text)}
+  return text
+}
 const literal=/\btr\('((?:[^'\\]|\\.)*)'\)/g
 const plain=(text:string)=>text.replace(/\\(.)/g,'$1')
 const said=new Map(sources.map(f=>[f,[...read(f).matchAll(literal)].map(m=>plain(m[1])).filter(t=>cyrillic.test(t))] as const).filter(([,texts])=>texts.length))
@@ -56,10 +61,29 @@ test('texts used before the city loads are in the small dictionary',()=>{
 })
 
 test('the dictionaries hold no leftovers and no Cyrillic answers',()=>{
-  const everything=[...sources.filter(f=>!/\/en(?:Start)?\.ts$|\/en\//.test(f)),'data/atlasPois.json','data/city.json','data/addresses.json','data/outsideStreets.json','data/outside_streets.py','relay/requests.js','src/previewClient.js'].map(read).concat(gameClubs.map(c=>'Ігротека «'+c.name+'»')).join('\n')
-  const escaped=(t:string)=>t.replaceAll('"','\\"')
+  const srcText=[...sources.filter(f=>!/\/en(?:Start)?\.ts$|\/en\//.test(f)),'relay/requests.js','src/previewClient.js'].map(read).concat(gameClubs.map(c=>'Ігротека «'+c.name+'»')).join('\n')
+  const dataFiles=['data/atlasPois.json','data/city.json','data/addresses.json','data/outsideStreets.json','data/outside_streets.py']
+  // Extract quoted literals in one pass so ~99% of dictionary keys resolve in O(1)
+  // instead of scanning 35 MB of JSON per key. Substring fallback preserves exact semantics.
+  const literals=new Set<string>()
+  const indexLiterals=(text:string)=>{
+    for(const m of text.matchAll(/(['"])((?:(?!\1)[^\\\n]|\\.)*)\1/g)){
+      if(cyrillic.test(m[2]))literals.add(plain(m[2]))
+    }
+  }
+  indexLiterals(srcText)
+  let dataText:string|undefined
+  const data=()=>{
+    if(dataText===undefined){
+      dataText=dataFiles.map(read).join('\n')
+      indexLiterals(dataText)
+    }
+    return dataText
+  }
+  const has=(haystack:string,key:string)=>haystack.includes(key)||haystack.includes(key.replaceAll('"','\\"'))||haystack.includes(key.replaceAll("'","\\'"))
   for(const [key,value] of Object.entries({...start,...rest})){
-    assert.ok(everything.includes(key)||everything.includes(escaped(key))||everything.includes(key.replaceAll("'","\\'")),'Nothing says «'+key+'» any more')
+    const found=literals.has(key)||has(srcText,key)||(data(),literals.has(key))||has(data(),key)
+    assert.ok(found,'Nothing says «'+key+'» any more')
     assert.doesNotMatch(value,cyrillic,key)
     assert.ok(value.trim(),key)
   }
