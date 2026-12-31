@@ -1,3 +1,4 @@
+import {waitingPair} from './zaporizhkoks.ts'
 import type {Batch} from '../../street.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Elevation} from '../../types.ts'
@@ -6,6 +7,7 @@ import {detailFrame} from '../../detailPlay.ts'
 // Folded metal shelter by the rolling mill. Traffic faces local +v.
 // The existing transit pass owns its concrete apron and wooden seat.
 export function corrugatedShelter(batch:Batch,r:MapDetail,height:Elevation,lod:number){
+  if(r.id.startsWith('zaporizhkoks/'))return waitingPair(batch,r,height,lod)
   const {block,ground,shadow}=detailFrame(batch,r.p[0],r.angle??0,height)
   const paint=0x578f87,back=0x566a61,steel=0x534d40
   const bottom=Math.min(...[-2.11,2.11].flatMap(u=>[-.8,.9].map(v=>ground(u,v))))-.06
