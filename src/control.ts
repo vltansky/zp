@@ -136,6 +136,8 @@ export class Controls{
   // Snowballs, the ball and other small things to do on foot.
   pastimes?:Pastimes
   onCityJoin?:()=>void
+  // The server this player is on, for an invitation. Unset in solo and tabs.
+  city?:number
   // True once the browser has dropped the WebGL context. Only a reload recovers.
   pictureLost?:()=>boolean
   fireworkStarter?:(name:string)=>string

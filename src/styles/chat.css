@@ -426,3 +426,22 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #moderation li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
 #moderation li button[data-armed]{background:#e4573d;color:#fff;border-color:transparent;font-weight:700}
 @media(max-width:520px){#moderation li{flex-wrap:wrap}#moderation bdi{flex-basis:60%}#moderation li button{flex:1}}
+/* One row of buttons may be wider than the chat lines below it. */
+body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--pad));flex-wrap:wrap}
+.cityBar #cityServer{white-space:nowrap;color:var(--muted)}
+#servers{width:min(460px,94vw);max-height:88dvh}
+#servers[open]{display:flex;flex-direction:column;gap:6px;padding:16px 18px;overflow:hidden}
+#servers header{display:flex;align-items:center;gap:12px;padding:0}
+#servers h2,#servers p{margin:0}
+#servers h2{font-size:1.15rem}
+#servers header span{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+#servers header button{margin-left:auto}
+#servers p{color:var(--muted);font-size:.9rem}
+#servers p:empty{display:none}
+#servers ul{margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#servers li{display:grid;grid-template-columns:22px 1fr 68px 88px;align-items:center;gap:10px;min-height:56px;border-top:1px solid var(--line)}
+#servers li i{height:8px;border-radius:4px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--full) 100% no-repeat oklch(1 0 0/.12)}
+#servers li small{text-align:right;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#servers li em{text-align:center;font-style:normal;font-size:13px;color:var(--muted)}
+#servers li[aria-current] :is(b,em){color:var(--accent);font-weight:700}
+#servers li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}

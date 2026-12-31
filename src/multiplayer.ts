@@ -17,7 +17,7 @@ import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {coatOf} from './carPaint.ts'
-import {closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
+import {cityNumber,closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
 import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
@@ -25,6 +25,7 @@ import {holdTime} from './heldPeers.ts'
 import {heartbeat} from './heartbeat.ts'
 import {hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
+import {arrival,cityServers} from './cityServers.ts'
 import {own,type Role} from './roleBadge.ts'
 import type {Score} from './playerScore.ts'
 import {ownScore} from './scoreboard.ts'
@@ -41,7 +42,7 @@ type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
@@ -166,6 +167,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const seat=citySeat()
   const pace=hostPace()
   let hosting=false,npcSeq=0,lastNpc=0,greeted=false
+  // The server asked for by an invitation or in the list. Reconnects ask again.
+  let wanted=cityNumber(page.searchParams),moved=false
+  if(wanted){
+    seat.keep(undefined)
+    // A reload must return to the server of the seat key, not of the invitation.
+    const at=new URL(location.href)
+    at.searchParams.delete('city')
+    history.replaceState(history.state,'',at)
+  }
   // The earliest nearby player who is already broadcasting leads. Anyone with
   // a later player nearby and no leader broadcasts. A bus ride keeps its own
   // simulation because the trip follows a local vehicle.
@@ -285,7 +295,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return true
   }
   const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
-    ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})))
+    ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})),()=>servers?.open())
   const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
     const b=bodies.get(name)
     return {name,label:display(name),role:roles.get(name),metres:b&&Math.hypot(b.x-ui.player.x,b.z-ui.player.z)}
@@ -294,6 +304,18 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     post(socket,JSON.stringify({type:'moderate',name,act}))
     return true
   })
+  const servers=address?cityServers(ui,address,()=>ui.city,move):undefined
+  // Everyone else changes, the player stays where they are.
+  function move(city:number){
+    // The list can still be open while a lost connection waits for its next try.
+    if(!socket&&!retry||city===ui.city)return
+    wanted=city
+    moved=true
+    seat.keep(undefined)
+    origin=undefined
+    stop('connecting')
+    connect()
+  }
   // Use the existing ordered transport without touching the pending chat draft.
   let offered:{from:string;point:Point;until:number}|undefined
   let pendingPin=0,pinTimeout=0
@@ -410,7 +432,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     scores.clear()
     badges=moderated=scored=false
     passed=''
-    if(!reconnecting)admin.close()
+    if(!reconnecting){
+      admin.close()
+      servers?.close()
+    }
+    ui.city=undefined
+    chat.server()
     bodies.clear()
     telemetry?.lag.reset()
     hosts.clear()
@@ -488,10 +515,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       interval=stream?50:typeof event.rate==='number'&&event.rate>=fast&&event.rate<=1000?event.rate:legacy
       show('online')
       settle()
-      if(!greeted){
-        greeted=true
+      const city=event.city??1
+      if(event.cities){
+        ui.city=city
+        chat.server(city)
+      }
+      // Later reconnects must not leave this server for one that was full.
+      const asked=event.cities?wanted:undefined
+      if(asked!==city)wanted=undefined
+      if(!greeted||moved){
         const others=peers.size-1,keys=ui.touch?'':tr(' Tab — хто в місті, T — чат.')
-        ui.toast((event.city===2?tr('Перше місто заповнене, ви у другому: зараз ')+players(peers.size)+'.':others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
+        ui.toast((moved||asked||city>1?arrival(city,peers.size,asked):others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
+        greeted=true
+        moved=false
       }
     }else if(event.type==='host'){
       assigned=event.name
@@ -615,6 +651,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('fireworks','1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
+    if(wanted)url.searchParams.set('city',String(wanted))
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
     const ws=socket=new WebSocket(url)

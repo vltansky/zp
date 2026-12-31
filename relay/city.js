@@ -1,7 +1,7 @@
 import {overlappingCars,staleCar} from '../src/driveGhost.ts'
 import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,overlapsGala,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
-import {decode,revision,dropReason} from '../src/cityWire.ts'
+import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
@@ -14,28 +14,53 @@ export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
 
-// Player 301 lands in a second city instead of a refusal. The header tells a
-// city which one it is. It is always set here, so a client cannot choose it.
-// 503 means "not in this one" and is never shown to a player.
-const second='2-'
+// Ten equal cities. A player starts in the first one with room and may choose
+// another. Its number travels as `X-City`, which is always set here, so a client
+// cannot claim to be a relay. 503 means "not in this one" and is never shown to a player.
+const cityOf=(env,n)=>env.CITY.get(env.CITY.idFromName(n>1?'public-'+n:'public'))
+const numbers=Array.from({length:cities},(_,i)=>i+1)
+// A resume key names its city, the first one has no prefix.
+const prefixOf=n=>n>1?n+'-':''
+const listed=n=>n>=1&&n<=cities?n:undefined
 async function admit(request,env){
-  const ask=(name,city)=>{
+  const ask=(n,how='')=>{
     const forwarded=new Request(request)
-    forwarded.headers.set('X-City',city)
-    return env.CITY.get(env.CITY.idFromName(name)).fetch(forwarded)
+    forwarded.headers.set('X-City',n+how)
+    return cityOf(env,n).fetch(forwarded)
   }
-  // A dropped guest of the second city goes back to the people they left there.
-  if(new URL(request.url).searchParams.get('resume')?.startsWith(second)){
-    const back=await ask('public-2','2-return')
+  const params=new URL(request.url).searchParams
+  // A dropped guest goes back to the people they left there.
+  const left=listed(Number(/^(\d{1,2})-/.exec(params.get('resume')??'')?.[1]))
+  if(left){
+    const back=await ask(left,'-return')
     if(back.status!==503)return back
   }
-  const first=await ask('public','1')
-  return first.status===503?ask('public-2','2'):first
+  const chosen=cityNumber(params)
+  const order=chosen?[chosen,...numbers.filter(n=>n!==chosen)]:numbers
+  for(const n of order.slice(0,-1)){
+    const reply=await ask(n)
+    if(reply.status!==503)return reply
+  }
+  // Nobody is left to ask, so this one tells the player that all are full.
+  return ask(order.at(-1),'-last')
+}
+const cors=request=>({'content-type':'application/json','cache-control':'no-store',
+  'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'})
+// Every open server list asks again every few seconds. They share one count.
+const countTime=5000
+let counted={at:-Infinity,online:[]}
+async function list(request,env){
+  const now=Date.now()
+  if(now-counted.at>=countTime){
+    const online=await Promise.all(numbers.map(async n=>
+      Number(await (await cityOf(env,n).fetch(new Request('https://city/',{headers:{'X-City':'count'}}))).text())))
+    counted={at:now,online}
+  }
+  return new Response(JSON.stringify({seats,online:counted.online}),{headers:cors(request)})
 }
 async function spawn(request,env){
   const reply=await admit(request,env)
-  return new Response(reply.body,{status:reply.status,headers:{'content-type':'application/json','cache-control':'no-store',
-    'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'}})
+  return new Response(reply.body,{status:reply.status,headers:cors(request)})
 }
 
 export default {
@@ -45,17 +70,18 @@ export default {
     if(new URL(request.url).pathname===historyPath)return chatHistory(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
     if(new URL(request.url).pathname==='/'+spawnPath)return spawn(request,env)
+    if(new URL(request.url).pathname==='/'+citiesPath)return list(request,env)
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
     return admit(request,env)
   }
 }
 
-// Everyone shares one room until it is full. Each socket gets one pose batch per tick with
+// Each socket gets one pose batch per tick with
 // only the players near it, so outbound traffic grows with local density, not
 // with the square of the roster.
-// It holds this many only while arrivals are spread between the spawn streets:
-// three hundred in one place overload the single thread (qa/cityLoad.mjs).
-const seats=300
+// This many fit even in one place, 69% of a core. Three hundred together took
+// 94% (qa/cityLoad.mjs). More players need more cities, not more seats.
+const seats=200
 // A 20 Hz car can cross a frame boundary and send twice within 50 ms.
 // Half-period batches keep both samples without increasing the send budget.
 const poseTick=25
@@ -87,7 +113,7 @@ export class City {
   room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
   roomId=crypto.randomUUID()
-  // Which of the two cities this is. Known from the first join.
+  // Which of the cities this is. Known from the first join.
   city=1
   serial=0
   reports=reports()
@@ -138,19 +164,31 @@ export class City {
     }))
   }
   fetch(request){
-    const source=sourceOf(request.headers.get('CF-Connecting-IP'))
-    return this.memory?this.memory.mark(source).then(mark=>this.enter(request,mark)):this.enter(request,source)
+    const asked=request.headers.get('X-City')
+    if(asked==='count')return new Response(String(this.peers.size))
+    // An address travels between cities as it is, because each city marks it
+    // by itself, or cannot when its storage did not answer. It is never stored.
+    const told=asked==='ban'||asked==='mute'
+    const address=told?request.headers.get('X-Source'):sourceOf(request.headers.get('CF-Connecting-IP'))
+    const go=source=>{
+      if(!told)return this.enter(request,source,address)
+      this.punish(asked,source,Date.now())
+      return new Response(null,{status:204})
+    }
+    return this.memory?this.memory.mark(address).then(go):go(address)
   }
-  enter(request,source){
-    const now=Date.now(),url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
+  enter(request,source,address){
+    const now=Date.now(),url=new URL(request.url),params=url.searchParams
+    // Asked without a number, as in unit tests, it is the only city there is.
+    const [,number,how]=/^(\d+)(?:-(return|last))?$/.exec(request.headers.get('X-City'))??[,1,'last']
     const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
     if(url.pathname==='/'+spawnPath){
-      if(full&&city==='1')return new Response(null,{status:503})
+      if(full&&how!=='last')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
       return new Response(JSON.stringify({spot:this.pickSpawn(spawnStreets,poses,Date.now())}))
     }
-    if(city==='2-return'&&(!known||!this.peers.size&&now>=this.regather||full)||
-      full&&city==='1'&&params.get('v')===revision&&!this.reports.banned(source,now))
+    if(how==='return'&&(!known||!this.peers.size&&now>=this.regather||full)||
+      full&&how!=='last'&&params.get('v')===revision&&!this.reports.banned(source,now))
       return new Response(null,{status:503})
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
@@ -166,15 +204,14 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const other=city==='2'||city==='2-return'
-      this.city=other?2:1
-      const {name,key}=this.identify(held,socket,now,other?second:'')
-      const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const city=this.city=Number(number)
+      const {name,key}=this.identify(held,socket,now,prefixOf(city))
+      const peer={name,key,source,address,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -379,7 +416,7 @@ export class City {
       if(!q||q===p||q.source===p.source||now-p.since<reportAge||p.reported.has(q.name)||p.reported.size>=10)return
       p.reported.add(q.name)
       if(this.reports.add(q.source,p.source,now)){
-        this.punish('ban',q.source,now)
+        this.sentence('ban',q,now)
         this.drop(target,'banned',4005)
       }
     }else if(event.type==='npc'){
@@ -425,13 +462,21 @@ export class City {
     if(!ok)return
     if(act==='mute'){
       q.quiet=now+banTime
-      this.punish('mute',q.source,now)
+      this.sentence('mute',q,now)
       if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
       this.send(target,JSON.stringify({type:'muted'}))
     }else{
-      this.punish('ban',q.source,now)
+      this.sentence('ban',q,now)
       this.drop(target,'banned',4005)
     }
+  }
+  // Moving to another city must not lift a ban or a mute, so every city applies
+  // and saves it, an empty one too.
+  sentence(act,{source,address},now){
+    this.punish(act,source,now)
+    if(!this.env.CITY)return
+    for(const n of numbers)if(n!==this.city)
+      void cityOf(this.env,n).fetch(new Request('https://city/',{headers:{'X-City':act,'X-Source':address}})).catch(e=>console.error('City sentence',act,n,e?.message))
   }
   traffic(socket,p,event,allow){
     // Only the host's followers use these. Drop excess rather than the socket.

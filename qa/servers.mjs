@@ -104,6 +104,14 @@ export function relayInit(port){
         if(city)window.citySocket=this
       }
     }
+    // The spawn and the server list are plain requests to the same relay.
+    const http=from.replace(/^ws/,'http'),native=window.fetch
+    window.fetch=(input,init)=>{
+      const url=input instanceof Request?undefined:new URL(input,location.href)
+      if(url?.origin!==http)return native(input,init)
+      url.port=port
+      return native(url,init)
+    }
   },arg:{from:defaultRelay,port:String(port)}}
 }
 

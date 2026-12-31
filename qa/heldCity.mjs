@@ -48,7 +48,7 @@ async function city(browser){
     window.WebSocket=class{
       static OPEN=1
       readyState=1;bufferedAmount=0;sent=[]
-      constructor(){sockets.push(this)}
+      constructor(url){this.url=url;sockets.push(this)}
       send(raw){if(raw!=='ping')this.sent.push(JSON.parse(raw))}
       close(){this.readyState=3}
     }
@@ -226,6 +226,35 @@ async function noReturn(browser){
   }
 }
 
+// Another server is another set of people: nobody from the old one is held,
+// neither on a live connection nor while a lost one waits for its next try.
+async function otherServer(browser){
+  for(const lost of [false,true]){
+    const c=await city(browser)
+    await c.page.evaluate(()=>{window.fetch=async()=>({ok:true,json:async()=>({seats:200,online:[2,1]})})})
+    await c.say({type:'welcome',name:'Гість 1',roomId:'a',roster:[{name:'Гість 1'},car('Гість 2',-4)],chat:true,stream:true,cities:true,damage:[sign]})
+    await c.run(200)
+    await c.page.evaluate(()=>document.querySelector('#cityServer').click())
+    await c.run(50)
+    if(lost){
+      await c.drop()
+      await c.run(20)
+      assert.equal((await c.seen()).cars.length,1)
+    }
+    const before=await c.sockets()
+    await c.page.evaluate(()=>document.querySelector('#servers [data-city="2"]').click())
+    assert.equal(await c.sockets(),before+1,'the move does not wait')
+    assert.match(await c.page.evaluate(()=>String(sockets.at(-1).url)),/[?&]city=2\b/)
+    await c.run(50)
+    assert.equal((await c.seen()).cars.length,0,'the old server is gone at once')
+    assert.deepEqual(await c.damage(),[])
+    await c.say({type:'welcome',name:'Гість 1',roomId:'b',city:2,roster:[{name:'Гість 1'},car('Гість 2',9)],chat:true,stream:true,cities:true,damage:[]})
+    await c.run(200)
+    assert.deepEqual((await c.seen()).cars.map(o=>Math.round(o.x)),[9])
+    await c.done()
+  }
+}
+
 // In somebody's car: the seat is kept for the outage and survives only when the
 // same driver is still there under the same name.
 async function passenger(browser){
@@ -273,7 +302,7 @@ async function passenger(browser){
 
 const failed=[]
 await withBrowser(async browser=>{
-  for(const scene of [sameRoom,restart,droveOn,noReturn,passenger])
+  for(const scene of [sameRoom,restart,droveOn,noReturn,otherServer,passenger])
     try{await scene(browser);console.log(scene.name,'ok')}
     catch(e){failed.push(scene.name);console.error(scene.name,e)}
 })

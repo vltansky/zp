@@ -6,8 +6,9 @@ import {banTime,focus,nearHost,plausible,reportAge,reports,reportsNeeded,reportW
 import {closeReason,decode,revision} from '../src/cityWire.ts'
 import {spawnStreets} from '../src/spawnStreets.ts'
 import {citySeat} from '../src/citySeat.ts'
+import {arrival,shownCities} from '../src/cityServers.ts'
 
-type Wire={type:string,name:string,resume:string,list:{name:string,x:number,jump:boolean}[]}
+type Wire={type:string,cities?:true,name:string,resume:string,list:{name:string,x:number,jump:boolean}[]}
 class Socket{
   got:Wire[]=[]
   closed?:[number,string]
@@ -235,7 +236,7 @@ function relayWith(rooms=new Map<string,City>()){
     return room
   }}}
   const real=globalThis.Response
-  class Reply{status:number;body:unknown;constructor(body:unknown,init:{status?:number}={}){this.body=body;this.status=init.status??200}}
+  class Reply{status:number;body:unknown;constructor(body:unknown,init:{status?:number}={}){this.body=body;this.status=init.status??200}async text(){return this.body}}
   let ip=0
   return {rooms,async ask(path:string,headers:Record<string,string>={}){
     last=undefined!
@@ -248,15 +249,18 @@ function relayWith(rooms=new Map<string,City>()){
 }
 const seat=(resume='')=>`?stream=1&v=${revision}&resume=${resume}`
 
-test('player 301 joins a second city and returns to it',async()=>{
+type Admitted={city?:number;resume:string;name:string}
+const cityOf=(s:Socket)=>(s.of('welcome')[0] as unknown as Admitted).city??1
+
+test('player 201 joins a second city and returns to it',async()=>{
   const city=relayWith(),first:Socket[]=[]
-  for(let i=0;i<300;i++)first.push((await city.ask(seat())).socket)
+  for(let i=0;i<200;i++)first.push((await city.ask(seat())).socket)
   assert.ok(first.every(s=>!s.closed&&!('city' in s.of('welcome')[0])))
   assert.equal(city.rooms.size,1,'the second city exists only when needed')
-  // A client cannot pick its city.
+  // Only the worker says how a city is asked.
   const {socket:extra}=await city.ask(seat(),{'X-City':'2-return'})
   const welcome=extra.of('welcome')[0]
-  assert.equal((welcome as unknown as {city:number}).city,2)
+  assert.equal(cityOf(extra),2)
   assert.equal(city.rooms.get('public-2')!.peers.size,1)
   // A dropped player of the full first city takes their own seat back.
   const again=(await city.ask(seat(first[0].of('welcome')[0].resume))).socket
@@ -277,10 +281,73 @@ test('player 301 joins a second city and returns to it',async()=>{
   city.stop()
 })
 
+test('ten cities take 2000 players and the next one is told that all are full',async()=>{
+  const city=relayWith()
+  for(let n=1;n<=10;n++)for(let i=0;i<200;i++){
+    const {socket}=await city.ask(seat())
+    if(!i)assert.equal(cityOf(socket),n)
+  }
+  const counts=JSON.parse((await city.ask('cities')).reply.body as string)
+  assert.deepEqual(counts,{seats:200,online:Array(10).fill(200)})
+  assert.equal((await city.ask(seat())).socket.closed?.[0],4002)
+  assert.equal((await city.ask(seat()+'&city=4')).socket.closed?.[0],4002)
+  city.stop()
+})
+
+test('a player chooses a city, and a full one gives way to the first with room',async()=>{
+  const city=relayWith()
+  const third=(await city.ask(seat()+'&city=3')).socket
+  assert.equal(cityOf(third),3)
+  assert.equal(third.of('welcome')[0].cities,true)
+  const key=third.of('welcome')[0].resume
+  for(let i=1;i<200;i++)await city.ask(seat()+'&city=3')
+  assert.equal(cityOf((await city.ask(seat()+'&city=3')).socket),1)
+  // The seat key wins over the choice, so a reconnect keeps the name.
+  const back=(await city.ask(seat(key)+'&city=5')).socket
+  assert.equal(back.of('welcome')[0].name,third.of('welcome')[0].name)
+  for(const bad of ['0','11','-1','x','3.5',''])assert.equal(cityOf((await city.ask(seat()+'&city='+bad)).socket),1,bad)
+  // A client cannot pass for the worker and punish or count.
+  assert.equal(cityOf((await city.ask(seat(),{'X-City':'ban','X-Source':'10.0.0.1'})).socket),1)
+  city.stop()
+})
+
+test('removal and a chat ban follow the player to every other city',async()=>{
+  const asked:string[]=[]
+  const rooms=new Map<string,City>()
+  const env={CHAT:'on',CITY:{idFromName:(name:string)=>name,get:(name:string)=>{
+    const room=rooms.get(name)??new City(null,env as never)
+    rooms.set(name,room)
+    return {fetch:async(r:Request)=>{asked.push(name);return room.fetch(r)}}
+  }}}
+  const from=env.CITY.get('public-2')&&rooms.get('public-2')!
+  from.city=2
+  from.sentence('ban',{source:'10.0.0.9',address:'10.0.0.9'},Date.now())
+  from.sentence('mute',{source:'10.0.0.8',address:'10.0.0.8'},Date.now())
+  await new Promise(r=>setTimeout(r))
+  assert.equal(asked.length,18)
+  assert.ok(!asked.includes('public-2'))
+  for(const [name,room] of rooms){
+    assert.ok(room.reports.banned('10.0.0.9',Date.now()),name)
+    assert.ok(room.mutes.get('10.0.0.8')!>Date.now(),name)
+  }
+  for(const r of rooms.values())clearInterval(r.timer)
+})
+
+test('the server list shows cities with players and the own one, never an empty one',()=>{
+  assert.deepEqual(shownCities([200,163,68,0,0,0,0,0,0,0],2),[1,2,3])
+  assert.deepEqual(shownCities([0,0,5,0,0],1),[1,3])
+  assert.deepEqual(shownCities([1,0,0,2],1),[1,4])
+  assert.equal(arrival(2,163),'Ви на сервері 2, зараз 163 гравці.')
+  assert.equal(arrival(1,5,3),'Сервер 3 заповнений, ви на сервері 1, зараз 5 гравців.')
+})
+
 test('a spawn is given only to the game and needs no socket',async()=>{
   const city=relayWith(),{reply}=await city.ask('spawn')
   assert.deepEqual(JSON.parse(reply.body as string),{spot:'april'})
   assert.equal((await city.ask('spawn',{Origin:'https://elsewhere.test'})).reply.status,403)
   assert.equal(city.rooms.get('public')!.peers.size,0)
+  assert.equal((await city.ask('cities',{Origin:'https://elsewhere.test'})).reply.status,403)
+  assert.equal((await city.ask('spawn?city=3')).reply.status,200)
+  assert.ok(city.rooms.has('public-3'))
   city.stop()
 })
