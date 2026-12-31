@@ -48,6 +48,9 @@ const avenueTones=new Map([
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
 const photographed=new Map<number,[number,number,number]>([
+  // Shkilna 6 and Ukrainska 37. Twelve storeys each, estimated rise
+  // and pale finish from the 2016 corner view. docs/places/shkilna-towers.md
+  [154244035,[12,3.05,0xc9c2b2]],[154244046,[12,3.05,0xc9c2b2]],
   // №85 on Osnovna, two window rows in August 2016. See docs/places/zavodskyi-schools.md.
   [1551796994,[2,3.8,0xb2d5e2]],
   // Three double courses above the arcade. See docs/places/kosmos.md.
