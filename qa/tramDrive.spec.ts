@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Player} from '../src/motion.ts'
-import {Trams,tramStopState,type Tram} from '../src/trams.ts'
+import {halfLength,Trams,tramStopState,type Tram} from '../src/trams.ts'
 import {followTram,leaveTram,nearbyTram,nearestTramStop,takeTram} from '../src/tramDrive.ts'
-import {onward} from '../src/tramTrack.ts'
+import {callsAt,onward,tramLines,type Track} from '../src/tramTrack.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 // The player drives a tram of the street (#250). Rails, lines and stops are
@@ -61,13 +61,18 @@ test('the driver follows the line, makes the stops and stays on the rails',()=>{
 
 // #261. Reproduce the reported centre 10 m past the northbound mark and
 // mirror the run on the other track. The bogies cross a track joint here.
-function approach(road:number,name='БК "Заводський"'){
+function approach(road:number,name='БК "Заводський"',ref='16'){
   const trams=new Trams(world),p=new Player(world)
-  let track=trams.tracks.find(t=>t.road.id===road&&t.names.includes(name))!
-  let at=track.stops[track.names.indexOf(name)]-25
+  const line=tramLines.find(l=>l.ref===ref)!
+  const serves=(s:Track['service'][number])=>s.name===name&&callsAt(s,line)
+  let track=trams.tracks.find(t=>t.road.id===road&&t.service.some(serves))
+  assert.ok(track,`line ${ref} at ${name}, way ${road}`)
+  let at=track.stops[track.service.findIndex(serves)]-25
   while(at<0){track=track.prev[0];at+=track.len}
-  const t=trams['spawn'](track,at,1)!
-  assert.equal(t.line?.ref,'16')
+  const seed=tramLines.filter(l=>l.roads.has(track.road.id)).indexOf(line)
+  assert.ok(seed>=0)
+  const t=trams['spawn'](track,at,seed)!
+  assert.equal(t.line?.ref,ref)
   trams.trams=[t]
   takeTram(p,t)
   const c=t.driver!
@@ -118,6 +123,31 @@ test('Vodolikarnia can be found at the reported position and served on both trac
     c.open=true
     for(let i=0;i<80;i++)step()
     assert.deepEqual(c.event,{kind:'served',name:stop.name})
+  }
+})
+
+test('line 3 boards on both tracks at the seven reported stops, clear of the crossings',()=>{
+  // Rounded reference northings (Wikiroutes) and crossing centres (OSM).
+  const stops:[name:string,north:number,south:number,northZ:number,southZ:number,crossingZ?:number][]=[
+    ['ЗАЗ',813891110,163288118,5700,5770],
+    ['Автовокзал',813891110,163288118,5295,5293],
+    ['майдан Волі',813891122,334670110,3911,3839,3859],
+    ['вул. 1-а Ливарна',813891113,334670110,3546,3525,3531],
+    ['вул. Фортечна',813891113,334670110,3211,3167,3184],
+    ['Малий ринок',813891113,334670110,2734,2705,2717],
+    ['Майдан Вернадського',813891113,334670110,2270,2296],
+  ]
+  for(const [name,north,south,northZ,southZ,crossingZ] of stops){
+    for(const [road,z] of [[north,northZ],[south,southZ]]){
+      const {c,t,step,driveTo}=approach(road,name,'3')
+      driveTo(0)
+      const noseZ=t.z+t.v*halfLength
+      assert.ok(Math.abs(noseZ-z)<16,`${name} on ${road} near ${z}`)
+      if(crossingZ!==undefined)assert.ok((crossingZ-noseZ)*t.v>0,`${name} on ${road} crossed the junction`)
+      c.open=true
+      for(let i=0;i<80;i++)step()
+      assert.deepEqual(c.event,{kind:'served',name})
+    }
   }
 })
 

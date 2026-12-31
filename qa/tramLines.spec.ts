@@ -8,7 +8,7 @@ import {surveyWorld} from './surveyWorld.ts'
 
 // The whole tram class, city wide: every mapped line, every stop, every
 // double-track section. Figures come from data/tramLines.json (OSM extract
-// of 2026-12-19), the line 16 supplement and the spread geometry the World builds.
+// of 2026-12-19), the line 3 and 16 supplements and the spread geometry the World builds.
 const {city,world}=surveyWorld
 const bounds=city.bounds
 const tracks=trackGraph(world.city.roads,bounds)
@@ -38,21 +38,16 @@ test('every directed segment offers the nearest stop first and keeps its name',(
   }
 })
 
-test('line 16 calls at 38 stops towards Pavlo-Kichkas and 39 towards the station',()=>{
-  const north=[
-    'Вокзал "Запоріжжя-1"','ЗАЗ','Автовокзал','Пл. Соборна','вул. Троїцька','майдан Волі',
-    'вул. 1-а Ливарна','вул. Фортечна','Малий ринок','Майдан Вернадського','вул. Шкільна',
-    'Вулиця Перемоги','Бульв. Центральний','вул. Патріотична','Вул. Якова Новицького',
-    'Універмаг "Україна"','Запоріжцирк','вул. Заводська','вул. Діагональна','Завод склофлюсів',
-    'Запоріжкокс','Завод феросплавів','Автоколона','Північне шосе',"Шлаковий кар'єр",'Мартени',
-    'Листопрокат','Сталеварний з-д','Водолікарня','Шлакоблочний завод','ПрАТ "Запоріжвогнетрив"',
-    'вул. Павла Глазового','БК "Заводський"','вул. Фільтрова','Молодіжна','вул. Мирослава Симчича',
-    'вул. Вроцлавська','Павло-Кічкас',
-  ]
-  const south=[...north].reverse()
-  south.splice(south.indexOf('вул. Шкільна'),0,'Парк "Перемоги"')
-  const line=tramLines.find(l=>l.ref==='16')!
-  const start=tracks.find(t=>t.road.id===1193075796&&t.names.includes(north[0]))!
+const shared=[
+  'Вокзал "Запоріжжя-1"','ЗАЗ','Автовокзал','Пл. Соборна','вул. Троїцька','майдан Волі',
+  'вул. 1-а Ливарна','вул. Фортечна','Малий ринок','Майдан Вернадського','вул. Шкільна',
+  'Вулиця Перемоги','Бульв. Центральний','вул. Патріотична','Вул. Якова Новицького',
+  'Універмаг "Україна"','Запоріжцирк','вул. Заводська','вул. Діагональна',
+]
+
+function circuit(ref:string){
+  const line=tramLines.find(l=>l.ref===ref)!
+  const start=tracks.find(t=>t.road.id===1193075796&&t.names.includes(shared[0]))!
   const seen=new Set<Track>(),calls:string[]=[]
   let t=start
   while(!seen.has(t)){
@@ -61,11 +56,35 @@ test('line 16 calls at 38 stops towards Pavlo-Kichkas and 39 towards the station
     t=onward(t,line)
   }
   assert.equal(t.id,start.id)
-  assert.deepEqual(calls,[...north,...south])
+  return calls
+}
+
+function returning(north:string[]){
+  const south=[...north].reverse()
+  south.splice(south.indexOf('вул. Шкільна'),0,'Парк "Перемоги"')
+  return south
+}
+
+test('line 3 calls at 27 stops to Zaporizhzhia Live and 28 back, once on each approach',()=>{
+  const north=[...shared,'Південелектромонтаж','Доменна','Дніпроспецсталь','Запоріжсталь',
+    'Вулиця Цимлянська (Автомобільна)','Завод Штучних шкір','РМЗ','Запоріжжя-Ліве (висадка)']
+  const south=returning(north)
+  south[0]='Запоріжжя-Ліве (посадка)'
+  assert.deepEqual(circuit('3'),[...north,...south])
+})
+
+test('line 16 calls at 38 stops towards Pavlo-Kichkas and 39 towards the station',()=>{
+  const north=[...shared,'Завод склофлюсів',
+    'Запоріжкокс','Завод феросплавів','Автоколона','Північне шосе',"Шлаковий кар'єр",'Мартени',
+    'Листопрокат','Сталеварний з-д','Водолікарня','Шлакоблочний завод','ПрАТ "Запоріжвогнетрив"',
+    'вул. Павла Глазового','БК "Заводський"','вул. Фільтрова','Молодіжна','вул. Мирослава Симчича',
+    'вул. Вроцлавська','Павло-Кічкас',
+  ]
+  assert.deepEqual(circuit('16'),[...north,...returning(north)])
 })
 
 test('supplementary calls do not change the service on other lines sharing the track',()=>{
-  for(const line of tramLines.filter(l=>l.ref!=='16')){
+  for(const line of tramLines.filter(l=>l.ref!=='16'&&l.ref!=='3')){
     const served=tracks.filter(t=>line.roads.has(t.road.id)).flatMap(t=>t.service)
     assert.deepEqual(served.filter(s=>callsAt(s,line)).map(s=>s.id),served.filter(s=>typeof s.id==='number').map(s=>s.id))
   }

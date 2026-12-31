@@ -1,22 +1,7 @@
-// Supplement to the node-only OSM export. See docs/trams.md for the
-// locations, the two directional corrections and the 2015 park opening.
+// Line 16 north of Diahonalna. Shared stops and sources are in
+// tramStops.ts and docs/trams.md.
 // A single way can carry both legs of the Pavlo-Kichkas terminal loop.
-const estimates:[road:number,x:number,z:number,name:string][]=[
-  [813891110,5553.18,5868.89,'ЗАЗ'],
-  [163288118,5550.47,5870.27,'ЗАЗ'],
-  [813891110,5496.26,5292.52,'Автовокзал'],
-  [163288118,5493.89,5292.03,'Автовокзал'],
-  [813891122,5306.62,4264.14,'вул. Троїцька'],
-  [813891122,5039.49,3913.55,'майдан Волі'],
-  [334670110,4740.23,3547.50,'вул. 1-а Ливарна'],
-  [813891113,4460.96,3199.23,'вул. Фортечна'],
-  [334670110,4427.66,3161.86,'вул. Фортечна'],
-  [813891113,4064.54,2701.69,'Малий ринок'],
-  [334670110,4062.55,2703.36,'Малий ринок'],
-  [334670110,3728.36,2285.71,'Майдан Вернадського'],
-  [1006431811,2926.87,2116.75,'Парк "Перемоги"'],
-  [162943132,1581.12,1095.95,'Вул. Якова Новицького'],
-  [839629293,1613.30,-650.61,'вул. Діагональна'],
+export const line16=[
   [199832656,1924.09,-1176.29,'Завод склофлюсів'],
   [839629299,2210.17,-1647.03,'Запоріжкокс'],
   [199832656,2205.24,-1650.01,'Запоріжкокс'],
@@ -39,12 +24,4 @@ const estimates:[road:number,x:number,z:number,name:string][]=[
   [82379376,3107.84,-5011.92,'вул. Вроцлавська'],
   [82379376,2920.95,-4943.99,'Павло-Кічкас'],
   [82379376,2921.16,-4940.02,'Павло-Кічкас'],
-]
-
-export const tram16Stops=estimates.map(([road,x,z,name])=>({
-  id:`16/${road}/${x}`,road,p:[x,z],name,only:'16'
-}))
-
-// Retain the raw stop on other lines serving the shared track.
-export const tram16Skip=new Set([7123022642,7123022644,4788872122])
-export const tramStopNames=new Map([[5109093594,'вул. Патріотична']])
+] as const

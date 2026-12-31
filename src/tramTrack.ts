@@ -1,5 +1,5 @@
 import routes from '../data/tramLines.json' with {type:'json'}
-import {tram16Skip,tram16Stops,tramStopNames} from './places/traffic/tram16.ts'
+import {additionalStops,stopExceptions,tramStopNames} from './places/traffic/tramStops.ts'
 import type {Edge} from './geography.ts'
 import type {Point,Road} from './types.ts'
 
@@ -18,14 +18,15 @@ export type Track={
 }
 export type TramLine={id:number;ref:string;ways:number[];roads:Set<number>}
 export const tramLines:TramLine[]=routes.lines.map(l=>({...l,roads:new Set(l.ways)}))
-type Stop={id:number|string;road:number;p:number[];name:string|null;only?:string;except?:string}
+type Stop={id:number|string;road:number;p:number[];name:string|null;only?:string[];except?:string[]}
 export const tramStops:Stop[]=[
-  ...routes.stops.map(s=>({...s,name:s.name??tramStopNames.get(s.id)??null,except:tram16Skip.has(s.id)?'16':undefined})),
-  ...tram16Stops,
+  ...routes.stops.map(s=>({...s,name:s.name??tramStopNames.get(s.id)??null,except:stopExceptions.get(s.id)})),
+  ...additionalStops,
 ]
 
 export function callsAt(stop:Stop,line?:TramLine){
-  return stop.only?stop.only===line?.ref:!stop.except||stop.except!==line?.ref
+  const ref=line?.ref??''
+  return stop.only?stop.only.includes(ref):!stop.except?.includes(ref)
 }
 
 // A switch diverges at a few degrees, and OSM splits curves into short pieces.
