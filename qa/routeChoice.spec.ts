@@ -81,3 +81,18 @@ test('the diesel 103.062 starts on the documented section and only appears as a 
   assert.ok(s.coach&&!s.trolley&&!s.trolleybus)
   assert.equal(p.bulk?.discs.length,9)
 })
+
+test('both sampled rotations of 80 and 89 remain selectable under their actual vehicle classes',()=>{
+  for(const [ref,original] of [['80','LT35'],['89','Bogdan A091']]){
+    const options=groups.flat().filter(r=>r.ref===ref)
+    assert.deepEqual(options.map(r=>r.model),[original,'W903'])
+    for(const option of options){
+      const p=new Player(world)
+      driveRoute(p,trams,option)
+      const s=p.borrowed!.bus!.service!
+      assert.equal(s.vehicle?.name,option.model)
+      assert.equal(s.coach,option.model==='Bogdan A091')
+      assert.equal(s.shuttle,s.coach?undefined:'Sprinter')
+    }
+  }
+})

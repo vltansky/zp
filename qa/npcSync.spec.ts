@@ -315,3 +315,18 @@ test('the line 38 diesel bus mirrors as a coach with its full three-door footpri
   assert.equal(bulkOf(s).discs.length,9)
   assert.ok(!cityBus({...s,line:busLine(12432678)}),'preserve anonymous trips')
 })
+
+test('a white Sprinter shares its scheduled line and keeps its trim on the follower',()=>{
+  const cars=[-80,-89].flatMap(line=>[false,true].map(alt=>{
+    const vehicle=periodVehicle(String(-line),alt)!
+    const coach=vehicle.body==='Bogdan'
+    return car(-line*2+Number(alt),0,{service:{coach,vehicle,shuttle:coach?undefined:'Sprinter',
+      line:busLine(line),remaining:0,door:0,outOfService:false}})
+  }))
+  const packet=snapshot(sim(cars),crowd(),12,1)
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  mirror.receive('7',packet,1000)
+  mirror.follow('7')
+  mirror.frame(.016,1016)
+  assert.deepEqual(traffic.cars.map(c=>c.service?.vehicle?.name),['LT35','W903','Bogdan A091','W903'])
+})
