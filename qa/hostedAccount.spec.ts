@@ -42,6 +42,12 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   equal((await hit('/initialize','POST','{"nickname":"Козак","car":"Таврія"}')).status,200)
   equal((await hit('/initialize','POST','{"nickname":"Replacement"}')).status,200)
   deepEqual(await hit('/session').then(res=>res.json()),{member:alice,profile:{nickname:'Козак',car:'Таврія'}})
+  const progress={'zp-finds':'{"dam":{"at":1}}','zp-stats':'[["phone",30,110,[],1]]'}
+  await hit('/save','POST',JSON.stringify({profile:{title:'scout'},progress}))
+  await hit('/save','POST',JSON.stringify({progress}))
+  const restored=await (await hit('/session')).json()
+  equal(restored.profile.title,'scout')
+  deepEqual(restored.progress,progress)
   const update=(avatar:string)=>hit('/save','POST',JSON.stringify({profile:{avatar}}))
   await update('stork')
   equal((await (await hit('/session')).json()).profile.avatar,'stork')

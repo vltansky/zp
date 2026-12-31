@@ -1,7 +1,7 @@
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
-export type AccountProfile={nickname:string;car:string;avatar?:string}
+export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
 export const googleLoginKey='zp-google-login'
@@ -23,8 +23,8 @@ export function prepareHostedSignIn(entry:AccountEntry){
   return current
 }
 
-export let applyNickname:(name:string)=>void=()=>{}
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string)=>void){
+export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void){
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read

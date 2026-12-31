@@ -1,6 +1,8 @@
 // English for the texts used before the city loads: everything launch.ts imports
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
+  // playerProfile.ts
+  'Без лайки, будь ласка':'No swearing, please',
   // changeRequestPanel.ts
   'Запросити зміни':'Request a change',
   'Повторити':'Try again',

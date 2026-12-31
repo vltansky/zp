@@ -5,6 +5,7 @@ export default {
   'Сховати чат':'Hide chat',
   'Сховати':'Hide',
   'Усім':'To everyone',
+  'У ніку є лайка чи образа. Оберіть інший.':'This nickname contains a swear word or an insult. Pick another one.',
   'Чат недоступний':'Chat is unavailable',
   'Очікуємо підтвердження':'Waiting for confirmation',
   'Показати':'Show',

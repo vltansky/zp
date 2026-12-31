@@ -255,12 +255,12 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount [data-profile] {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: .75rem;
-  margin: .9rem 0;
+  gap: .45rem;
+  margin: .9rem 0 0;
 }
 #playerAccount [data-profile] div {
   min-width: 0;
-  padding: .65rem .75rem;
+  padding: .5rem .65rem;
   background: #ffffff09;
   border: 1px solid var(--line);
   border-radius: .6rem;
@@ -402,3 +402,28 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #playerAccount [data-face] img { width: 100%; }
 #playerAccount [data-card] svg { width: 55%; height: auto; }
 #playerAccount progress { width: 100%; height: .45rem; accent-color: var(--accent); }
+
+#playerAccount [data-title] {
+  display: block; color: var(--accent); font-size: .9rem; font-weight: 650; margin-top: .25rem;
+}
+#playerAccount [data-achievements] {
+  border-bottom: 1px solid var(--line); padding-block: .35rem; margin-bottom: .5rem;
+}
+#playerAccount [data-achievements] summary { cursor: pointer; line-height: 44px; font-weight: 650; }
+#playerAccount [data-earned] { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+#playerAccount [data-awards] { display: grid; gap: .4rem; padding-bottom: .5rem; }
+#playerAccount [data-award] {
+  display: grid; grid-template-columns: 2.5rem minmax(0,1fr); column-gap: .75rem;
+  width: 100%; padding: .65rem; align-items: center; text-align: left;
+  border: 1px solid var(--line); border-radius: .65rem; background: #ffffff06;
+}
+#playerAccount [data-award] :is(strong,small,span) { grid-column: 2; white-space: normal; line-height: 1.35; }
+#playerAccount [data-award] small { color: var(--muted); font-size: .85rem; }
+#playerAccount [data-award] span { color: var(--accent); font-size: .85rem; font-weight: 650; }
+#playerAccount [data-award] svg {
+  grid-row: 1 / 4; width: 2.5rem; height: 2.5rem; padding: .5rem; border-radius: 50%;
+  color: #271b0a; background: var(--accent);
+}
+#playerAccount [data-award][aria-pressed=true] { border-color: var(--accent); background: #ffbd4410; }
+#playerAccount [data-award]:disabled { opacity: 1; cursor: default; color: var(--muted); }
+#playerAccount [data-award]:disabled svg { background: #ffffff0d; color: var(--muted); }

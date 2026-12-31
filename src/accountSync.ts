@@ -1,6 +1,6 @@
 import {avatarKey} from './accountAvatar.ts'
 import {readProgress,type AccountProgress} from './accountProgress.ts'
-import {chosenCarKey,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
+import {titleKey,chosenCarKey,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
 import type {AccountProfile} from './accountEntry.ts'
 
 const pending='zp-pending-save'
@@ -32,6 +32,7 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
     const version=revision
     const profile:Partial<AccountProfile>={}
     if(keys.delete('zp-nick'))profile.nickname=readSave('zp-nick')??''
+    if(keys.delete(titleKey))profile.title=readSave(titleKey)??''
     if(keys.delete(avatarKey))profile.avatar=readSave(avatarKey)??''
     if(keys.delete(chosenCarKey))profile.car=readSave(chosenCarKey)??''
     running=send({profile,...(keys.size?{progress:readProgress(member!)}:{})}).then(()=>{

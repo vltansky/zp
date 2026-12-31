@@ -2,8 +2,7 @@ import {prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.
 import {icon} from './controlIcons.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {tr} from './i18n.ts'
-import {nameField,nickname} from './playerProfile.ts'
-import {playerStore} from './playerSave.ts'
+import {commitName,nameField} from './playerProfile.ts'
 import {transports} from './transport.ts'
 
 export type ArrivalSetupProfile={
@@ -12,7 +11,7 @@ export type ArrivalSetupProfile={
   readonly accountsEnabled:boolean
   readonly hostedAccounts:boolean
   readonly signedIn:boolean
-  setNick:(nick:string)=>void
+  setNick:(nick:string,refused?:boolean)=>void
   selectCar:(model:number)=>void
   openAccount:()=>void
 }
@@ -31,11 +30,8 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
 
   function commitNick(){
     if(!input)return
-    const nick=input.value=nickname(input.value)
-    if(nick!==profile.nick){
-      try{playerStore.setItem('zp-nick',nick)}catch{/* session only */}
-      profile.setNick(nick)
-    }
+    const {nick,refused}=commitName(input)
+    if(refused||nick!==profile.nick)profile.setNick(nick,refused)
   }
 
   function complete(){

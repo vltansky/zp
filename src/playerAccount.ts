@@ -9,10 +9,11 @@ import {avatarKey} from './accountAvatar.ts'
 import {seedProfile,type Defaults} from './googleProfile.ts'
 import {startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
+import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {countPlay,referral} from './referral.ts'
 import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
-import {hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
+import {titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
 import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
@@ -56,6 +57,17 @@ function renewBadge(){
 
 async function loadSession(options?:RequestInit){
   const session=await request<Session>('/session',options)
+  // A second device may have discovered places since this tab last signed in.
+  // Merge only the active account and refresh its open diary without a reload.
+  if(session.member&&session.member===saveScope){
+    const local=readProgress(session.member)
+    const merged=mergeProgress(local,session.progress)
+    if(JSON.stringify(merged)!==JSON.stringify(local)){
+      storeProgress(session.member,merged)
+      window.dispatchEvent(new Event('zp-progress-restored'))
+    }
+    if(!pendingKeys(session.member).has(titleKey))writeSave(titleKey,session.profile?.title??'',session.member)
+  }
   own.badge=session.member?session.badge??'':''
   renewBadge()
   // Before the reload into the member's save the request would carry the wrong account.
@@ -76,7 +88,7 @@ function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   const pending=pendingKeys(member)
-  for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar]] as const){
+  for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
     if(!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
   }
   nextSaveScope(member)
@@ -238,7 +250,15 @@ function setup(){
       <dl data-profile>
         <div><dt>${tr('Рівень')}</dt><dd data-level></dd><progress max="100"></progress></div>
         <div><dt>${tr('Авто')}</dt><dd data-car></dd></div>
+        <div><dt>${tr('Відкрито місць')}</dt><dd data-places></dd></div>
+        <div><dt>${tr('Улюблене авто')}</dt><dd data-favourite></dd></div>
+        <div><dt>${tr('Відстань')}</dt><dd data-distance></dd></div>
+        <div><dt>${tr('Час у грі')}</dt><dd data-playtime></dd></div>
       </dl>
+      <details data-achievements>
+        <summary>${tr('Досягнення')}<b data-earned></b></summary>
+        <div data-awards></div>
+      </details>
       <div data-account-actions>
         <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
         <button type="button" data-logout>${tr('Вийти з облікового запису')}</button>
@@ -412,6 +432,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     checkingSignIn=false
     status(initialMessage??'')
     member.hidden=false
+    flushPlayerStats()
     const displayed=read()
     showCard(panel,displayed.nickname,session.member,currentView,status)
     get('[data-car]').textContent=displayed.car
