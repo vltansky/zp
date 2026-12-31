@@ -3,6 +3,7 @@ import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
+import {codeOf,counting,invited,inviters,join,play} from './referrals.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -140,7 +141,8 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const owner = typeof identity === 'string' ? identity : identity?._id
       if (method === 'GET' && route === '/session') {
         if (!owner || !memberId.test(owner)) return json({member: null})
-        const [state, rights] = await Promise.all([store.get(owner), role(owner)])
+        const [state, rights, timed] = await Promise.all([store.get(owner), role(owner), store.referrals
+          ? counting(store, owner).catch(error => { console.error('Referral check failed', error?.name); return false }) : false])
         // Only the display fields may cross the Wix boundary. Never derive a public name from email.
         const defaults = {}
         if (google && typeof identity === 'object') {
@@ -149,7 +151,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
           if (!state?.profile?.nickname && name) defaults.nickname = name
           if (!state?.profile?.avatar && identity.profile?.photo?.url) defaults.photo = identity.profile.photo.url
         }
-        return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights,
+        return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights, ...(timed && {timed}),
           ...(Object.keys(defaults).length && {defaults})})
       }
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
@@ -157,7 +159,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
 
       if (method === 'POST' && route === '/initialize') {
         const body = await readJson(request)
-        await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
+        const created = await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
+        // A lost referral must not stop a new player from signing in.
+        if (created && store.referrals) await join(store, owner, body.ref).catch(error => console.error('Referral failed', error?.name))
         return json({})
       }
       if (method === 'POST' && route === '/save') {
@@ -179,6 +183,15 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         if (!email || role !== null && !isRole(role)) return fail(400, 'Invalid email or role')
         const list = await setRole(store, email, role, roles)
         return list ? json({roles: list}) : fail(409, 'The role list is full')
+      }
+      if (store.referrals && method === 'GET' && route === '/referrals') {
+        const [code, counts, all] = await Promise.all([codeOf(store, owner), invited(store, owner), isOwner(owner)])
+        return json({code, ...counts, ...(all && {people: await inviters(store)})})
+      }
+      if (store.referrals && method === 'POST' && route === '/play') {
+        const {seconds} = await readJson(request)
+        if (!Number.isFinite(seconds) || seconds <= 0) return fail(400, 'Invalid time')
+        return json({done: await play(store, owner, seconds)})
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

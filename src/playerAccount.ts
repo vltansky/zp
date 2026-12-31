@@ -10,12 +10,14 @@ import {seedProfile,type Defaults} from './googleProfile.ts'
 import {startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
 import {showCard} from './accountCard.ts'
+import {countPlay,referral} from './referral.ts'
+import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
 import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;badge?:string}
+type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
@@ -42,6 +44,10 @@ const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
 async function loadSession(options?:RequestInit){
   const session=await request<Session>('/session',options)
   own.badge=session.member?session.badge??'':''
+  // Before the reload into the member's save the request would carry the wrong account.
+  if(session.member&&session.timed&&session.member===saveScope)countPlay(seconds=>request('/play',{
+    method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds}),
+  }))
   return session
 }
 
@@ -223,6 +229,7 @@ function setup(){
         <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
         <button type="button" data-logout>${tr('Вийти з облікового запису')}</button>
       </div>
+${hostedAccounts?referralSection():''}
       <section data-roles hidden>
         <h3>${tr('Адміни та VIP')}</h3>
         <p>${tr('Позначка з’явиться, коли людина увійде в гру з цією поштою. Адреси бачите лише ви.')}</p>
@@ -317,6 +324,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
 
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
   get('[data-roles]').hidden=true
+  if(hostedAccounts)get('[data-referrals]').hidden=true
   importProgress.hidden=true
   login.disabled=false
   rows.replaceChildren();downloads.replaceChildren()
@@ -370,7 +378,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     if(hostedAccounts&&!session.profile){
       await request('/initialize',{method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},
-        body:sessionStorage.getItem(pendingProfile)??JSON.stringify(read())})
+        body:JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})})
       const initialized=await request<Session>('/session')
       if(initialized.member!==session.member)throw new Error('Wix member session changed')
       session.profile=initialized.profile
@@ -394,6 +402,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     showCard(panel,displayed.nickname,session.member,currentView,status)
     get('[data-car]').textContent=displayed.car
     markRole(get('[data-nickname]'),session.role)
+    // An extra: without it the account window still works.
+    if(hostedAccounts)request<Referrals>('/referrals').then(data=>{if(currentView())showReferrals(panel,data,status)},
+      error=>console.warn('Referrals:',error))
     if(session.owner)roleList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true

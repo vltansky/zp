@@ -47,6 +47,17 @@ is created on first use in the row `zp-badge-key`. Delete the row to replace it:
 the relay reads the new key within an hour. The roles give no powers yet: any
 future one must be checked on the relay or the site, never in the game.
 
+## Referral links
+
+Every signed-in player has a link `/zp/?ref=<code>` in the account window. The browser keeps the first
+code for 30 days. When a **new** account is created, `referrals.mjs` stores a row `<member>-ref` with the
+inviter. Existing accounts never count. The game then reports active play time (visible page, input within
+the last minute) every two minutes until one hour is reached. The server never adds more than the time that
+really passed. A player sees two totals, never names. An owner also sees who invited how many.
+
+The site adapter must pass `store.referrals(inviter?)`, which lists rows with `kind: 'referral'`.
+Without it the feature is off and the section stays hidden.
+
 ## Hosted photo links
 
 The production build uses `ZP_WIX_HOSTED=1` and the site's existing

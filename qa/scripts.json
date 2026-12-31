@@ -5,6 +5,7 @@
   "welcome": {},
   "accountRestore": {},
   "accountRoles": {"args":["{out}"]},
+  "accountReferrals": {"args":["{out}"]},
   "streetSurvey": {},
   "craft": {"args":["{out}"]},
   "storkSheet": {},

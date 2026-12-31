@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {withBrowser} from './harness.mjs'
+import {chatShell,mount} from './mount.mjs'
+// Usage: node qa/accountReferrals.mjs [folder for pictures]
+const out=process.argv[2]
+if(out)mkdirSync(out,{recursive:true})
+const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+const code='0123456789'
+const source=`
+  import {configurePlayerAccount,openPlayerAccount} from './src/accountEntry.ts'
+  configurePlayerAccount(()=>({nickname:'Форріс',car:'Таврія'}))
+  window.account=()=>openPlayerAccount('menu')
+`
+await withBrowser(async browser=>{
+  const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
+    const sent=[]
+    const {page,errors}=await mount(browser,source,{html:chatShell,viewport,query,deviceScaleFactor:2,
+      init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true;${scope?`sessionStorage.setItem('zp-wix-player','${scope}')`:''}`,
+      route:request=>{
+        const route=new URL(request.url()).pathname.split('/api/zp/account')[1]
+        if(route==='/session')return {json:{member,profile,timed:true}}
+        if(route==='/photos')return {json:{photos:[]}}
+        if(route==='/referrals')return data?{json:data}:{status:404,json:{error:'off'}}
+        if(route==='/play'||route==='/initialize'){sent.push([route,request.postDataJSON()]);return {json:{done:false}}}
+      }})
+    return {page,errors,sent}
+  }
+  const show=async page=>{
+    await page.evaluate(()=>window.account())
+    await page.waitForSelector('#playerAccount [data-member]:not([hidden])')
+  }
+  const people=[{nickname:'Форріс',joined:23,played:9},{nickname:'<b>x</b>',joined:2,played:0}]
+  for(const [name,viewport,data] of [['desktop',{width:1000,height:900},{code,joined:23,played:9,people}],
+    ['phone',{width:390,height:780},{code,joined:23,played:9}]]){
+    const {page,errors}=await open(data,viewport)
+    await show(page)
+    await page.waitForSelector('[data-referrals]:not([hidden])')
+    assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
+    assert.equal(await page.textContent('[data-joined]'),'23')
+    assert.equal(await page.textContent('[data-played]'),'9')
+    assert.equal(await page.locator('[data-inviters]').isVisible(),!!data.people)
+    if(data.people){
+      await page.click('[data-inviters] summary')
+      assert.deepEqual(await page.locator('[data-inviters] tbody td:first-child').allTextContents(),['Форріс','<b>x</b>'])
+    }
+    await page.evaluate(()=>{navigator.clipboard.writeText=async text=>{window.copied=text}})
+    await page.click('[data-referral-form] button')
+    await page.waitForFunction(()=>window.copied)
+    assert.equal(await page.evaluate(()=>window.copied),await page.inputValue('#referralLink'))
+    await page.locator('[data-referrals]').scrollIntoViewIfNeeded()
+    if(out)await page.screenshot({path:join(out,'referrals-'+name+'.png')})
+    assert.equal(await page.evaluate(()=>{const p=document.querySelector('#playerAccount');return p.scrollWidth>p.clientWidth}),false)
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+  {
+    const {page}=await open(undefined,{width:1000,height:760})
+    await show(page)
+    await page.waitForTimeout(300)
+    assert.equal(await page.locator('[data-referrals]').isVisible(),false,'no section while the site does not support it')
+    await page.close()
+  }
+  {
+    const {page,sent}=await open({code,joined:0,played:0},{width:1000,height:760},'ref='+code+'&account=connected','',null)
+    for(let i=0;i<50&&!sent.length;i++)await page.waitForTimeout(100)
+    assert.deepEqual(sent[0]?.[0],'/initialize')
+    assert.equal(sent[0][1].ref,code,'a new account carries the link it came from')
+    await page.close()
+  }
+  {
+    const {page,sent}=await open({code,joined:0,played:0},{width:1000,height:760})
+    await page.waitForTimeout(500)
+    await page.keyboard.press('w')
+    await page.waitForTimeout(5500)
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'))})
+    for(let i=0;i<20&&!sent.length;i++)await page.waitForTimeout(100)
+    assert.deepEqual(sent[0],['/play',{seconds:5}])
+    await page.close()
+  }
+  console.log('The link copies, totals show, new accounts carry the code and active time is reported.')
+})

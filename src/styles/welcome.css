@@ -268,11 +268,12 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount [data-profile] dt { color: var(--muted); font-size: .8rem; }
 #playerAccount [data-profile] dd { font-weight: 650; overflow-wrap: anywhere; }
 #playerAccount fieldset, #playerAccount [data-cloud] { margin-top: 1rem; }
-#playerAccount [data-roles] { margin-top: 1rem; }
-#playerAccount [data-roles] p { color: var(--muted); font-size: .9rem; line-height: 1.45; }
+#playerAccount :is([data-roles],[data-referrals]) { margin-top: 1rem; }
+#playerAccount :is([data-roles],[data-referrals]) p { color: var(--muted); font-size: .9rem; line-height: 1.45; }
 #playerAccount [data-roles] form { display: grid; grid-template-columns: 1fr auto auto; gap: 0 .5rem; }
-#playerAccount [data-roles] label { grid-column: 1 / -1; min-height: 2rem; font-size: .9rem; }
-#playerAccount [data-roles] :is(input,select) {
+#playerAccount [data-referrals] form { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; }
+#playerAccount :is([data-roles],[data-referrals]) label { grid-column: 1 / -1; min-height: 2rem; font-size: .9rem; }
+#playerAccount :is([data-roles],[data-referrals]) :is(input,select) {
   min-width: 0;
   min-height: 44px;
   padding: 0 .75rem;
@@ -286,6 +287,14 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount [data-roles] ul { margin: .5rem 0 0; padding: 0; list-style: none; }
 #playerAccount [data-roles] li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 #playerAccount [data-roles] li span { min-width: 0; overflow-wrap: anywhere; }
+#playerAccount [data-referrals] dl { display: block; margin: .75rem 0 0; padding: 0; border: 0; }
+#playerAccount [data-referrals] dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .2rem 0; }
+#playerAccount [data-referrals] dt { color: var(--muted); }
+#playerAccount [data-referrals] dd { font-weight: 650; }
+#playerAccount [data-referrals] summary { min-height: 44px; align-content: center; cursor: pointer; }
+#playerAccount [data-referrals] table { width: 100%; border-collapse: collapse; }
+#playerAccount [data-referrals] :is(th,td) { padding: .3rem 0 .3rem .75rem; text-align: right; font-size: .9rem; }
+#playerAccount [data-referrals] :is(th,td):first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
 #playerAccount [data-choices], #playerAccount [data-downloads] {
   display: grid;
   gap: .4rem;
