@@ -1,3 +1,4 @@
+import {bold} from './boldVans.ts'
 import * as T from 'three'
 import type {Motorist} from './traffic.ts'
 import type {Pool,Stage} from './busFleet.ts'
@@ -243,6 +244,7 @@ export function indicator(car:Motorist,pose:T.Matrix4){
   const e=pose.elements
   return Math.sign(side.x*e[8]+side.z*e[10])
 }
-// Two quick flashes of the main beam from a driver the player scares.
-export const winking=(car:Motorist,time:number)=>!!car.startled&&!car.service&&car.seed%3!==0&&(time*4)%1<.5
+// Two quick flashes of the main beam from a driver the player scares, or from
+// a minibus that wants the road.
+export const winking=(car:Motorist,time:number)=>!!car.startled&&(!car.service||bold(car.service))&&car.seed%3!==0&&(time*4)%1<.5
 export const flashing=(car:Motorist,time:number)=>(time*blink+car.seed*.618)%1<.5

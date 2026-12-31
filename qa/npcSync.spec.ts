@@ -317,7 +317,7 @@ test('joining and changing hosts preserve the visible approach until it leaves t
   look(-1)
   const traffic=new Traffic(w),foot=crowd(),sync=npcSync(w,traffic,foot)
   traffic.reset(p)
-  const [local,match,fresh]=traffic.cars.filter(c=>!c.service&&c.x<p.x&&c.z<p.z&&Math.hypot(p.x-c.x,p.z-c.z)<65)
+  const [local,match,fresh]=traffic.cars.filter(c=>!c.service&&c.x<p.x&&c.z<p.z&&Math.hypot(p.x-c.x,p.z-c.z)<140)
   const behind=traffic.cars.find(c=>!c.service&&c.x>p.x+15&&c.z>p.z+15)!
   traffic.cars=[local,match]
   const packet=snapshot(sim([{...match,x:match.x+2},fresh,behind]),foot,0,1)

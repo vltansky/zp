@@ -49,6 +49,10 @@ export function busLine(id:number):Line{
 export function throughCoach():Service{
   return {coach:true,line:transfer,door:0,remaining:0,outOfService:true}
 }
+// A minibus passing through: full, or running another line.
+export function throughVan():Service{
+  return {coach:false,shuttle:'Sprinter',line:transfer,door:0,remaining:0,outOfService:true}
+}
 const hubs=new Set([442086694,622289924,1054380481,1054380500,1738581407,3828659729,4126457164,4281115356,13432089245])
 // Start both liveries on different platforms so a short visit shows
 // the same variety as a full rotation. Preserve the two line 17 ride views.

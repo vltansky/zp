@@ -73,11 +73,15 @@ test('a dodge ends: the driver returns to the lane and drives on',()=>{
   const traffic=new Traffic(world),[x,z]=spots[1]
   const watcher={x,z,yaw:0,drive:false,belowStreet:true}
   traffic.reset(watcher)
-  const c=traffic.cars.find(c=>!c.service&&c.speed>7&&c.lane.len-c.at>40)!
-  traffic.cars=[c]
-  const u=-c.u,v=-c.v,p:Driver={x:c.x-u*60,z:c.z-v*60,yaw:Math.atan2(u,-v),drive:true,speed:16}
-  let most=0
-  for(let i=0;i<90;i++){p.x+=u*16*dt;p.z+=v*16*dt;traffic.frame(p,dt);most=Math.max(most,Math.abs(c.drift??0))}
+  // One driver in eight looks elsewhere. Meet them until somebody swerves.
+  let c!:Motorist,most=0
+  for(const one of traffic.cars.filter(c=>!c.service&&c.speed>7&&c.lane.len-c.at>40)){
+    c=one;most=0
+    traffic.cars=[c]
+    const u=-c.u,v=-c.v,p:Driver={x:c.x-u*60,z:c.z-v*60,yaw:Math.atan2(u,-v),drive:true,speed:16}
+    for(let i=0;i<90;i++){p.x+=u*16*dt;p.z+=v*16*dt;traffic.frame(p,dt);most=Math.max(most,Math.abs(c.drift??0))}
+    if(most>1)break
+  }
   assert.ok(most>1,String(most))
   const metres=c.metres
   for(let i=0;i<200;i++)traffic.frame(watcher,dt)
