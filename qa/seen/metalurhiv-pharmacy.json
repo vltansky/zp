@@ -1,0 +1,13 @@
+{
+ "batch": "metalurhiv-pharmacy",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://www.inform.zp.ua/ru/2025/10/24/342810_v-zaporozhe-otkryli-pervuyu-kruglosutochnuyu-apteku-gde-ona-nahoditsya/",
+ "rights": "Фото з публікації inform.zp.ua, тільки для порівняння. Дата за повідомленням про відкриття після ремонту.",
+ "captured": "2025-10",
+ "items": [
+  {"way":163553742,"fact":"levels","value":1,"note":"З проспекту видно низький одноповерховий корпус із входом під пласким козирком. Час роботи та сучасне оформлення не переносили."},
+  {"way":163553742,"fact":"wall","value":null,"note":"З боків входу вохриста поверхня. Під облицюванням матеріалу стін не видно."},
+  {"way":163553742,"fact":"entrances","value":null,"note":"Видно вхід з проспекту й поручні. Задню частину закриває фасад."}
+ ]
+}

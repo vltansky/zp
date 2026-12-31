@@ -77,7 +77,7 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
     [705716127,1013328535,2088778494,3166315683,4965892942,6328486889,6328503186,10961954482,11169830108,11435610418,13313040969].sort())
   const extra=signed.filter(i=>i.node===undefined)
   assert.deepEqual(extra.map(i=>i.name).filter(n=>n==='PROSTOR'||!panorama.has(n!)).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR','PROSTOR','PROSTOR',
-    'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик'].sort())
+    'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик','БігДент'].sort())
   assert.equal(elsewhere(items),elsewhere(city.items)+1+extra.length)
 })
 

@@ -39,6 +39,8 @@ const laterTenants=new Set(dated.later)
 const renamed=new Map(Object.entries(dated.renamed))
 // Yatsenka 2, September 2015. The sale to VARUS came in 2017 (docs/places/billa.md).
 renamed.set('w112577418','BILLA')
+// Verkhnia 7. Bank in 2016, anonymised under docs/no-russian-content.md.
+renamed.set('n1290307740','Банк')
 // Summer 2016 outline histories in docs/retail-footprints.md. One of
 // the three supermarkets had already changed hands by the winter cutoff.
 renamed.set('w113194755','Сільпо')
@@ -155,6 +157,8 @@ const datedPins=new Map<number,ShopPin>([
 const photographed:PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
+  {building:312042833,from:5,to:4,at:10.62,name:'БігДент',retail:'dentist',fascia:{width:5.6,tone:0x376f79}},
   // 12 March 2016, corner at Medvedieva. The return sign shares this shop.
   {building:113812710,from:0,to:11,at:3.42,name:'Пижама всем',retail:'clothes',fascia:{width:6.4,tone:0xa82420}},
   {building:143977979,from:4,to:5,at:33.5,name:'Аптека',retail:'pharmacy'},

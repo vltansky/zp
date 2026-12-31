@@ -49,7 +49,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Istorychna 22 regains the supermarket named on its outline in 2016 (#305).
   // The later Аврора pin on Tenisna becomes unsigned glazing (#282).
   // Symchycha 57 restores the pharmacy beside the bank under its own arch (#272).
-  assert.equal(shops.length,1221)
+  // Dental surgery on Metalurhiv 5, inspection plan of November 2016 (#334).
+  assert.equal(shops.length,1222)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

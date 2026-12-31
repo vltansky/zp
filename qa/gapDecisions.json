@@ -26,6 +26,9 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 312042833, "name": "БігДент", "p": [-210, -1118], "status": "drawn", "why": "Адреса підрозділу у наказі №600 від 30.11.2016, #334. docs/places/metalurhiv-medicine.md"},
+  {"id": 163553742, "name": "Аптека на Металургів, 7", "p": [-273, -1036], "status": "drawn", "why": "Одноповерхова аптека окремо від лікарні, #333."},
+  {"id": 901653412, "name": "Банк на Верхній, 7", "p": [-419, -611], "status": "drawn", "why": "Одноповерхове відділення банку у 2016 році, #330."},
   {"id": 228055325, "name": "БК «ЗАлК»", "p": [-10, -1295], "status": "drawn", "why": "Портик з шести колон, площа й порожній постамент, #336. docs/places/zalk.md"},
   {"id": 195056758, "name": "Лісове господарство на Чумаченка", "p": [9328, 7624], "status": "drawn", "why": "Скатний дах і офіс замість квартир, #332. docs/places/chumachenka.md"},
   {"id": -33447735101, "name": "Гаражі за Чумаченка 15-Г", "p": [9377, 7716], "status": "drawn", "why": "Два ряди вздовж повороту, #332."},
