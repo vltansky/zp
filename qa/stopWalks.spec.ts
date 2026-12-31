@@ -7,9 +7,10 @@ import {clearFootway} from '../src/stopWalks.ts'
 import {packedWorld} from './packedWorld.ts'
 
 test('passengers can take their first steps along the pavement after every stop exit',()=>{
-  const {city,world}=packedWorld
+  const {world}=packedWorld
   const stops=[...world.cells.values()].flatMap(c=>c.details).filter(s=>s.kind==='bus_stop')
-  assert.equal(stops.length,city.items.filter(i=>i.type==='bus_stop').length)
+  assert.equal(stops.filter(s=>s.id==='stop/-30758731').length,1)
+  assert.equal(stops.length,world.city.items.filter(i=>i.type==='bus_stop').length)
   const free=(x:number,z:number)=>clearFootway(world,x,z)
   const blocked:string[]=[]
   let exits=0
