@@ -5,7 +5,7 @@ import {carQuality} from './carFinish.ts'
 import {setAvenueTime} from './clockHands.ts'
 import {setShopTime} from './shopTime.ts'
 import type {Player} from './motion.ts'
-import {sunCascade,districtShadow,squareContrast,sunShadow} from './sunCascade.ts'
+import {sunCascade,districtShadow,follow,squareContrast,sunShadow} from './sunCascade.ts'
 import {ShadowCache} from './shadowCache.ts'
 import {castsProxyShadows} from './shadowProxy.ts'
 import {beamLevel,streetTime,updateLamps} from './lampGlow.ts'
@@ -171,6 +171,7 @@ export class Atmosphere {
   private lut=new AtmosphereLut(this.hour,this.weather)
   get atmosphereLut(){return this.lut.texture}
   private shadowRevision=-1
+  private nearShadowRevision=-1
   private actorsShown=false
   private lastBreeze=0
   private shadowCache=new ShadowCache()
@@ -361,7 +362,7 @@ export class Atmosphere {
       this.scene.fog.density=T.MathUtils.lerp(from.density,this.scene.fog.density,turnShape(seconds).share)
     }
   }
-  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p){
+  frame(p:T.Vector3,t:number,driver:Player,tilt:number,lamps:T.Vector3[],streamRevision=0,actorVisible=false,settled=true,breeze=false,lens=62,groundFocus=p,nearRevision=streamRevision){
     // Mix from the full new forecast, not from the previous frame's mixture.
     if(this.turn&&this.goal)this.show(this.goal)
     if(this.weather==='Clear'&&this.scene.fog instanceof T.FogExp2){
@@ -392,12 +393,19 @@ export class Atmosphere {
     fleckLight.clock.value=t
     const target=this.sun.target.position
     // Snap shadow coverage to a fixed grid instead of crawling across the façade.
-    const x=Math.round(groundFocus.x/6)*6,y=Math.round(groundFocus.y/3)*3,z=Math.round(groundFocus.z/6)*6
+    // During live driving, widen the grid with hysteresis so static shadow maps
+    // rebuild ~3x less often while staying well inside the 49/88 m near frustum;
+    // reference/QA views stay on the exact 6 m grid for pixel-stable captures.
+    const grid=this.steady?6:this.sun.shadow.mapSize.x===4096?16:12
+    const rise=this.steady?3:6
+    const hold=!this.steady&&!this.shadowCache.dirty&&nearRevision===this.nearShadowRevision&&!!this.sun.shadow.map
+    const x=follow(groundFocus.x,target.x,grid,hold),y=follow(groundFocus.y,target.y,rise,hold),z=follow(groundFocus.z,target.z,grid,hold)
     // Visible actors can animate while stationary. Keep one dirty frame
     // after switching to first person to erase their last shadow. Leaves
     // follow the breeze at a lower cadence than the actors.
     const sway=breeze&&!this.reduced&&t-this.lastBreeze>=.125
-    const moved=streamRevision!==this.shadowRevision||x!==target.x||y!==target.y||z!==target.z
+    const moved=nearRevision!==this.nearShadowRevision||x!==target.x||y!==target.y||z!==target.z
+    this.shadowCache.nearRevision=nearRevision
     if(moved)this.shadowCache.dirty=true
     if(moved||sway){this.shadowCache.stirred=true;this.lastBreeze=t}
     // Reduced mode must not skip actor frames either: the car moves every
@@ -406,6 +414,7 @@ export class Atmosphere {
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision
+    this.nearShadowRevision=nearRevision
     target.set(x,y,z)
     this.sun.position.copy(target).addScaledVector(this.dir,115)
     this.cascade.frame(groundFocus,this.dir,streamRevision,settled,this.steady,this.reduced)

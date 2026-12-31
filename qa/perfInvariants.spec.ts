@@ -254,3 +254,34 @@ test('SkylineBatches freezes static BatchedMesh updateMatrixWorld',()=>{
   assert.notEqual(batch.updateMatrixWorld,T.Object3D.prototype.updateMatrixWorld)
   a();b()
 })
+
+test('PageBatches near mode pools small shadow casters across lod=0 pages while skipping swaying foliage',()=>{
+  const scene=new T.Scene(),near=new PageBatches(scene,0,true)
+  const pole=new T.BoxGeometry() // 12 tris
+  const leaf=new T.BoxGeometry();leaf.userData.sway=true
+  const mat=new T.MeshStandardMaterial()
+  const make=(g:T.BufferGeometry,n:number,cast:boolean,withColor=true)=>{
+    const im=new T.InstancedMesh(g,mat,n)
+    im.castShadow=cast;im.receiveShadow=true
+    const m=new T.Matrix4(),c=new T.Color(0xffffff)
+    for(let i=0;i<n;i++){im.setMatrixAt(i,m.makeTranslation(i,0,0));if(withColor)im.setColorAt(i,c)}
+    return im
+  }
+  const p0=new T.Group(),p1=new T.Group()
+  const a0=make(pole,5,true,true),a1=make(pole,4,true,true)
+  const b0=make(pole,3,true,false),b1=make(pole,2,true,false)
+  const s0=make(leaf,5,true,true),s1=make(leaf,5,true,true)
+  p0.add(a0,b0,s0);p1.add(a1,b1,s1)
+  const l0=near.join(0,0,0,p0),l1=near.join(1,0,0,p1)
+  near.flush()
+  // Colored poles -> 1 pool (castShadow preserved), uncolored poles -> 1 pool, swaying leaves -> unpooled.
+  assert.equal(scene.children.length,2)
+  assert.equal(a0.visible,false);assert.equal(a1.visible,false)
+  assert.equal(b0.visible,false);assert.equal(b1.visible,false)
+  assert.equal(s0.visible,true);assert.equal(s1.visible,true)
+  const pools=scene.children as T.InstancedMesh[]
+  assert.ok(pools.every(p=>p.castShadow&&p.receiveShadow))
+  assert.deepEqual(pools.map(p=>p.count).sort((x,y)=>x-y),[5,9])
+  l0();l1()
+  assert.equal(scene.children.length,0)
+})

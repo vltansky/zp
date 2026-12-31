@@ -94,10 +94,15 @@ export class Birds{
       mesh.customDepthMaterial=depth
       mesh.boundingSphere=new T.Sphere();mesh.count=0;mesh.visible=false
       mesh.receiveShadow=true;mesh.castShadow=species!=='swift'
+      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
       this.pools.set(species+detail,{mesh,around:new T.Box3(),pose,coat,limit})
       this.group.add(mesh)
     }
     this.group.name='birds'
+    this.group.matrixAutoUpdate=this.group.matrixWorldAutoUpdate=false
+    this.group.updateMatrixWorld=function(force?:boolean){
+      if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+    }
   }
   // The horn sends up everything within earshot.
   horn=({x,z}:{x:number;z:number})=>{

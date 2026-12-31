@@ -58,6 +58,7 @@ export class ShadowCache{
   private gaps=false
   private lastSwayRevision=NaN
   private lastSwayAt=-Infinity
+  nearRevision=-1
   private readonly built=new T.Matrix4()
   private readonly collectSway=(o:T.Object3D)=>{
     if(sways(o)){o.layers.enable(swayLayer);this.swaying.push(o)}
@@ -76,6 +77,7 @@ export class ShadowCache{
   // Other lights and auxiliary views keep the stock path.
   install(renderer:T.WebGLRenderer,light:T.DirectionalLight,far:FarShadow,actors:T.Object3D[]){
     const shadowMap=renderer.shadowMap,base=shadowMap.render.bind(shadowMap)
+    const actorSet=new Set(actors)
     shadowMap.render=(lights,scene,camera)=>{
       if(!shadowMap.enabled||!shadowMap.autoUpdate){base(lights,scene,camera);return}
       let hasNear=false,distant=false
@@ -98,7 +100,7 @@ export class ShadowCache{
         try{base(rest,scene,camera)}finally{rest.length=0}
       }
       if(distant)this.renderFar(renderer,base,scene,camera,far)
-      if(near)this.render(renderer,base,scene,camera,light,actors,far.streamRevision)
+      if(near)this.render(renderer,base,scene,camera,light,actors,actorSet,this.nearRevision>=0?this.nearRevision:far.streamRevision)
     }
   }
   private dropSpare(){
@@ -106,12 +108,15 @@ export class ShadowCache{
     this.spare=null
     this.slice=-1
   }
-  private renderLight(base:T.WebGLShadowMap['render'],light:T.DirectionalLight,scene:T.Scene,camera:T.Camera){
+  private renderLight(base:T.WebGLShadowMap['render'],light:T.DirectionalLight,scene:T.Scene,camera:T.Camera,cull=true){
     light.updateMatrixWorld()
     light.target.updateMatrixWorld()
     light.shadow.updateMatrices(light)
     this.single[0]=light
-    try{withFrustumCull(light.shadow.camera,scene,()=>base(this.single,scene,camera))}finally{this.single.length=0}
+    try{
+      if(cull)withFrustumCull(light.shadow.camera,scene,()=>base(this.single,scene,camera))
+      else base(this.single,scene,camera)
+    }finally{this.single.length=0}
   }
   // A step along the street redraws several hundred distant casters. Build
   // that map beside the visible one, a share per frame, and swap it in whole.
@@ -170,14 +175,14 @@ export class ShadowCache{
   }
   // Returns whether a mesh still waiting for its shader was left out. It
   // would lose its shadow until the next change, so the layer stays due.
-  private draw(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,target:T.WebGLRenderTarget,over:boolean){
+  private draw(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,target:T.WebGLRenderTarget,over:boolean,cull=true){
     const {shadow}=light,live=shadow.map,clear=renderer.clear,incomplete=leftOut(renderer)
     shadow.map=target
     shadow.needsUpdate=true
     // Depth copied from the layer below must survive.
     if(over)renderer.clear=noop
     try{
-      this.renderLight(base,light,scene,camera)
+      this.renderLight(base,light,scene,camera,cull)
       discardColor(renderer,target)
     }
     finally{
@@ -189,7 +194,7 @@ export class ShadowCache{
     }
     return incomplete()
   }
-  private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[],streamRevision:number){
+  private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[],actorSet:Set<T.Object3D>,streamRevision:number){
     const {shadow}=light,{mapSize}=shadow
     if(this.still&&(this.still.width!==mapSize.x||this.still.height!==mapSize.y))this.dispose()
     let rebuiltStill=false
@@ -230,9 +235,10 @@ export class ShadowCache{
     const children=scene.children
     for(let i=0;i<children.length;i++){
       const o=children[i]
-      if(!(o instanceof T.Light)&&!actors.includes(o))this.hide(o)
+      if(!(o instanceof T.Light)&&!actorSet.has(o))this.hide(o)
     }
-    this.draw(renderer,base,scene,camera,light,live,true)
+    // Non-actor static subtrees are already hidden; skip frustum cull walk.
+    this.draw(renderer,base,scene,camera,light,live,true,false)
   }
   private copy(renderer:T.WebGLRenderer,from:T.WebGLRenderTarget,to:T.WebGLRenderTarget){
     renderer.initRenderTarget(to)

@@ -109,6 +109,11 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   let tilted=false
   let motion:Gait='Idle',heading=0,continuous=false
   body.visible=false
+  // Three traverses invisible subtrees in updateMatrixWorld; skip the 79-node
+  // character rig while hidden (driving/first-person) unless force-updated.
+  body.updateMatrixWorld=function(force?:boolean){
+    if(this.visible||force)T.Object3D.prototype.updateMatrixWorld.call(this,force)
+  }
   return {
     body,arms,passers,riders,animations,
     get motion(){return motion},
