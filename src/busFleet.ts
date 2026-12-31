@@ -138,7 +138,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
             if(inset<.5)panel(x,r,side*1.2,r*1.1,r*1.1,.03,0x858582,drums)
           }
         }
-        if(night>.03)panel(half-.018,.72,side*.86,.03,.2,.2,0xffe8b4,bulb)
+        if(night>.03)panel(half+.015,.72,side*.72,.03,.2,.2,0xffe8b4,bulb)
         if(c.braking||night>.03)panel(-half-.03,.77,side*1.015,.026,.2,.13,c.braking?0xff2714:0x992519,lamp)
       }
       for(const [x,w] of trolleyDoors){

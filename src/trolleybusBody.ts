@@ -22,9 +22,9 @@ export const trolleyDoorSide=1.25
 export const poleBase=[-2.9,3.36] as const,poleLength=6,poleGauge=.3,wireHeight=6.12
 
 const front=trolleyLength/2,half=trolleyWidth/2
-// Livery: cream body with a blue skirt and band. Not confirmed by dated
-// photos of Zaporizhzhia ZiUs in 2014-2016.
-const cream:Finish=[0xe7e2d2,.36,.1,1,0],blue:Finish=[0x2c5b94,.34,.12,1,0]
+// Car 633 on line 3, June 2015 (docs/trolleybuses.md). Paint only.
+const cream:Finish=[0xf1f0eb,.36,.1,1,0],blue:Finish=[0x145da4,.34,.12,1,0]
+const navy:Finish=[0x243666,.36,.12,1,0],stripe:Finish=[0xd75a63,.4,.1,1,0]
 const lining:Finish=[0x8b897c,.7,0,0,0],ceiling:Finish=[0xa9a697,.8,0,0,0],lino:Finish=[0x3a3632,.85,0,0,0]
 const hatch:Finish=[0x6f7475,.6,.3,0,0],indicator:Finish=[0xf27a12,.22,0,1,0]
 // Heights of the skirt, belt, glazing, cornice and roof edge.
@@ -83,10 +83,10 @@ function sheet(rows:number[][],normals:number[]|undefined,columns:number){
   else g.computeVertexNormals()
   return g
 }
-type Level=number|((x:number)=>number)
-const level=(y:Level,x:number)=>typeof y==='number'?y:y(x)
+type Level=number|((x:number,z:number)=>number)
+const level=(y:Level,x:number,z:number)=>typeof y==='number'?y:y(x,z)
 function wall(f:Fittings,look:Finish|FinishName,at:Station[],y0:Level,y1:Level){
-  f.add(sheet([y0,y1].map(y=>at.flatMap(([x,z])=>[x,level(y,x),z])),[...at,...at].flatMap(([,,nx,nz])=>[nx,0,nz]),at.length),look)
+  f.add(sheet([y0,y1].map(y=>at.flatMap(([x,z])=>[x,level(y,x,z),z])),[...at,...at].flatMap(([,,nx,nz])=>[nx,0,nz]),at.length),look)
 }
 
 function rounded(path:T.Path,w:number,h:number,r:number){
@@ -134,17 +134,20 @@ export function trolleyShell(){
       const cuts=[a,b]
       for(const x of trolleyAxles)if(x>a&&x<b){
         for(let i=0;i<=16;i++)cuts.push(x-reach*Math.cos(i*Math.PI/16))
-        cuts.push(x-cross,x+cross)
+        const lower=Math.sqrt(arch**2-(.65-wheelRadius)**2)
+        cuts.push(x-cross,x+cross,x-lower,x+lower)
       }
       cuts.sort((p,q)=>p-q)
       for(let i=0;i+1<cuts.length;i++){
         const [p,q]=[cuts[i],cuts[i+1]],mid=(p+q)/2
         if(q-p<1e-5)continue
         const at=straight(side,[p,q])
-        if(opening(mid)<belt)wall(f,blue,at,x=>Math.min(belt,opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))),belt)
-        wall(f,cream,at,x=>Math.max(belt,opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))),waist)
+        const bottom=(x:number)=>opening(T.MathUtils.clamp(x,p+1e-6,q-1e-6))
+        if(opening(mid)<.65)wall(f,cream,at,x=>Math.min(.65,bottom(x)),.65)
+        if(opening(mid)<belt)wall(f,navy,at,x=>T.MathUtils.clamp(bottom(x),.65,belt),belt)
+        wall(f,cream,at,x=>Math.max(belt,bottom(x)),waist)
       }
-      for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-cross,x+cross] as const)))box('silver',p,q,belt-.012,belt+.012,.009)
+      for(const [p,q] of runs(a,b,trolleyAxles.map(x=>[x-arch,x+arch] as const)))box(stripe,p,q,1.005,1.073,.006)
       // Glazing: one sealed window per bay between painted pillars.
       if(b-a<.4){wall(f,cream,straight(side,[a,b]),waist,lintel);continue}
       const bays=Math.max(1,Math.round((b-a)/1.35)),pitch=(b-a)/bays,post=.05
@@ -196,8 +199,12 @@ export function trolleyShell(){
   const corners=[noseCorner(1),noseCorner(-1),tailCorner(-1),tailCorner(1)]
   for(const at of corners){wall(f,blue,at,sill,belt);wall(f,cream,at,belt,lintel)}
   const glazed=.97,apron=face([noseZ,...faceZ,-noseZ])
-  wall(f,blue,apron,sill,belt)
-  wall(f,cream,apron,belt,waist)
+  // V-shaped stripe follows the curved front instead of a flat decal.
+  const edge=(_x:number,z:number)=>.68+.31*Math.abs(z)
+  wall(f,blue,apron,sill,edge)
+  wall(f,cream,apron,edge,(x,z)=>edge(x,z)+.024)
+  wall(f,stripe,apron,(x,z)=>edge(x,z)+.024,(x,z)=>edge(x,z)+.094)
+  wall(f,cream,apron,(x,z)=>edge(x,z)+.094,waist)
   for(const zs of [[noseZ,glazed],[-glazed,-noseZ],[.035,-.035]])wall(f,cream,face(zs),waist,lintel)
   for(const side of [-1,1]){
     const w=glazed-.035,z=side*(glazed+.035)/2,slope=2*bow*z/noseZ**2
@@ -213,6 +220,7 @@ export function trolleyShell(){
   const close=(rows:number[][])=>rows.map(r=>[...r,...r.slice(0,3)]),around=ring().length+1
   wall(f,blue,[...ring(),ring()[0]],lintel,cornice)
   wall(f,cream,[...ring(),ring()[0]],cornice,eaves)
+  wall(f,blue,face([noseZ,...faceZ,-noseZ],-.004),cornice,eaves)
   const profile=[[0,eaves],[.012,2.9],[.045,2.955],[.1,2.995],[.19,3.025],[.34,3.045],[.6,3.06]]
   f.add(sheet(close(profile.map(([d,y])=>ring(d).flatMap(([x,z])=>[x,y,z]))),undefined,around),cream)
   f.box(cream,0,3.055,0,trolleyLength-1.16,.012,trolleyWidth-1.16)
@@ -222,7 +230,6 @@ export function trolleyShell(){
   // Front: route board, bumper and towing eyes. The badge strip is steel.
   f.box('plastic',front-.012,2.67,0,.06,.31,1.3,.02)
   f.box('void',front+.02,2.67,0,.004,.27,1.24)
-  f.box('silver',front-.012,belt,0,.05,.026,2.02,.008)
   f.box('plastic',front+.015,.45,0,.15,.2,2.34,.05)
   f.box('silver',front+.093,.47,0,.008,.035,2.2)
   f.box('plastic',.02-front,.45,0,.15,.2,2.36,.05)
@@ -272,12 +279,13 @@ export function trolleyShell(){
 
   // Lamps are built facing +Z and turned to the direction of travel.
   const lamps=new Fittings()
-  for(const x of [-.86,.86]){
+  for(const x of [-.72,.72]){
     const at=bowed(x)
-    lamps.round(x,.72,at-.006,.105,1)
-    lamps.lens('amber',x*.76,.72,at+.006,.1,.09,1)
-    lamps.lens('red',x*1.18,.77,-front-.008,.13,.2,-1)
-    lamps.lens('amber',x*1.0,.77,-front-.008,.09,.2,-1)
+    lamps.box('plastic',x,.72,at,.3,.27,.045,.016)
+    lamps.round(x,.72,at+.017,.105,1)
+    lamps.lens('amber',x*1.32,.72,bowed(x*1.32)+.006,.1,.09,1)
+    lamps.lens('red',x*1.41,.77,-front-.008,.13,.2,-1)
+    lamps.lens('amber',x*1.2,.77,-front-.008,.09,.2,-1)
   }
   const shell=mergeGeometries([f.geometry(),lamps.sideways()])
   const panes=mergeGeometries(glass)
@@ -290,10 +298,9 @@ export function trolleyShell(){
 export function trolleyLeaf(){
   const f=new Fittings()
   for(const x of [-.25,.25]){
-    f.box(blue,x,.69,0,.46,.58,.034).box(cream,x,1.06,0,.46,.16,.034).box(cream,x,2.3,0,.46,.1,.034)
-    for(const k of [-1,1])f.box(cream,x+k*.2,1.7,0,.06,1.12,.034).box('rubber',x+k*.163,1.7,.003,.02,1.12,.036)
+    f.box(navy,x,.77,0,.46,.74,.034).box(navy,x,2.3,0,.46,.1,.034)
+    for(const k of [-1,1])f.box(navy,x+k*.2,1.7,0,.06,1.12,.034).box('rubber',x+k*.163,1.7,.003,.02,1.12,.036)
     for(const y of [1.15,2.24])f.box('rubber',x,y,.003,.34,.024,.036)
-    f.box('silver',x,.98,.019,.44,.02,.006)
   }
   for(const x of [-.49,0,.49])f.box('rubber',x,1.37,.002,.034,1.96,.03)
   f.box('steel',-.4,1.45,.034,.03,.4,.02)
