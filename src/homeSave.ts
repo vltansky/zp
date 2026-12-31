@@ -1,4 +1,5 @@
 import type {Point} from './types.ts'
+import {restoreSpawnChoice,savedSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import type {Session} from './playerAccount.ts'
 import {accountPath,homeKey,pendingKeys,playerStore,readSave,saveScope,writeSave} from './playerSave.ts'
 
@@ -28,7 +29,9 @@ export function saveHome(value:Home|null):void{
 }
 
 export function hasHomeScope():boolean{
-  return !!saveScope||!!savedHome()
+  if(saveScope||savedHome())return true
+  const choice=savedSpawnChoice()
+  return !!choice&&choice.kind!=='default'
 }
 
 export function restoreHome(member:string,value:unknown){
@@ -48,17 +51,19 @@ export function takeOpeningSession(){
   return session
 }
 
-export async function initialHome():Promise<Home|undefined>{
-  if(!saveScope)return savedHome()
+export async function initialSpawn():Promise<{home?:Home;choice?:SpawnChoice}>{
+  const local=()=>({home:savedHome(),choice:savedSpawnChoice()})
+  if(!saveScope)return local()
   try{
     opening??=fetch(accountPath+'/session',{
       headers:{'X-ZP-Member':saveScope},signal:AbortSignal.timeout(5000),
     }).then(response=>response.ok?response.json():undefined).catch(()=>undefined)
     const session=await opening
     if(session){
-      if(session.member!==saveScope)return
+      if(session.member!==saveScope)return {}
+      restoreSpawnChoice(saveScope,session.profile?.spawn)
       restoreHome(saveScope,session.profile?.home)
     }
   }catch{/* Offline or storage unavailable. Only this tab's scoped save is eligible. */}
-  return savedHome()
+  return local()
 }

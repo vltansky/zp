@@ -76,6 +76,7 @@ import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
 import {nameField,savedNick,saveStart} from './playerProfile.ts'
 import {welcome} from './welcome.ts'
+import {arrivalSpawn} from './arrivalSpawn.ts'
 import {arrivalSetup} from './arrivalSetup.ts'
 import {firstTrip,itinerary,type Places} from './firstTrip.ts'
 import {coach} from './lesson.ts'
@@ -474,6 +475,11 @@ export class Controls{
       void ready.then(()=>settle(action),()=>settle(failure))
     }
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
+      if(connect.dialog.open){
+        search.dialog.close()
+        departure.point(hit.target,hit.label)
+        return
+      }
       if(privateHome.select(hit))return
       if(intro.select(hit)){search.dialog.close();return}
       afterDestination(hit.target,search.dialog,()=>{
@@ -556,7 +562,22 @@ export class Controls{
       open(intro.dialog)
     }
     let afterArrival:(()=>void)|undefined
+    const departure=arrivalSpawn(player,p=>jump(p),()=>open(search.dialog),()=>{
+      const previous=atlas.selection
+      const button=el('homeMap')
+      const label=button.innerHTML
+      places.classList.add('pickSpawn')
+      button.textContent=tr('Почати тут')
+      places.addEventListener('close',()=>{
+        // Browsing private starts must not replace the shareable map selection.
+        places.classList.remove('pickSpawn')
+        button.innerHTML=label
+        select(previous)
+      },{once:true})
+      open(places)
+    },prefetch)
     const connect=arrivalSetup(models,{
+      spawn:departure.mount,
       get nick(){return ui.nick},
       get car(){return carIndex(player)},
       accountsEnabled,
@@ -982,6 +1003,11 @@ export class Controls{
       const p=atlas.selection
       const point=p.id.startsWith('poi/')?p.target:p.p
       const [x,z]=point
+      if(places.classList.contains('pickSpawn')){
+        places.close()
+        departure.point(point,placeName(p.current||p.name))
+        return
+      }
       privateHome.map({p:point,target:x===p.target[0]&&z===p.target[1]?[x,z-1]:p.target},placeName(p.current||p.name))
     }
     el('mark').onclick=()=>mark(destination())

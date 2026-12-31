@@ -359,6 +359,21 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
+// How this page came to be: enough to tell a browser reloading a background tab
+// from a person, a frame or our own reload. Read before the attribution is saved,
+// or every tab would look seen. The reload guards need the same tab storage.
+function arrival(){
+  const type=(globalThis.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming|undefined)?.type??''
+  let tab_seen='blocked'
+  try{tab_seen=sessionStorage.getItem('zp-attribution')==null?'no':'yes'}catch{/* Storage blocked. */}
+  return {
+    nav:/^(navigate|reload|back_forward|prerender)$/.test(type)?type:'unknown',
+    shown:(document as Document&{prerendering?:boolean}).prerendering?'prerender':document.hidden?'hidden':'visible',
+    framed:window.top===window?'no':'yes',
+    tab_seen
+  }
+}
+
 // Keep one ID for 30 days. Failures retain the run ID without exposing exception details.
 function browserIdentity(run:string){
   const key='zp-analytics'
@@ -393,6 +408,7 @@ function connect(){
   // label even when testing the plain production URL without query parameters.
   const automation=mode==='automation'||navigator.webdriver?'yes':'no'
   const probe=mode==='probe'||automation==='yes'?'yes':'no'
+  const opened=arrival()
   const referral=sessionAttribution(params,probe==='no')
   const run=crypto.randomUUID()
   const {distinct_id,id_storage}=probe==='no'?browserIdentity(run):{distinct_id:run,id_storage:undefined}
@@ -462,7 +478,7 @@ function connect(){
     else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
-  send('zp_open',id_storage?{id_storage}:undefined)
+  send('zp_open',{...opened,...id_storage&&{id_storage}})
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)

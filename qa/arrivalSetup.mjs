@@ -17,6 +17,57 @@ const source=`
 `
 
 await withBrowser(async browser=>{
+  // Changing the starting point must not finish the car sheet or replace its draft.
+  const start=await mount(browser,source,{viewport:{width:390,height:844},hasTouch:true})
+  try{
+    const {page,errors}=start
+    page.setDefaultTimeout(6000)
+    const choose=async key=>{
+      await page.locator('[data-spawn-toggle]').tap()
+      await page.locator('[data-spawn="'+key+'"]').tap()
+    }
+    const go=()=>page.locator('#arrivalSetup .next').tap()
+    const again=async()=>{
+      await page.waitForFunction(()=>!uiTest.paused)
+      await page.evaluate(()=>uiTest.openArrivalSetup())
+    }
+    const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zp-spawn-choice')))
+    await go()
+    assert.equal(await saved(),null)
+    await again()
+    await page.locator('#arrivalSetup .nick').fill('Лада')
+    await choose('map')
+    await page.locator('#list button').nth(1).tap()
+    await page.locator('#homeMap').tap()
+    assert.equal(await page.locator('#arrivalSetup .nick').inputValue(),'Лада')
+    assert.equal(await page.locator('[data-spawn-home]').isChecked(),false)
+    await go()
+    assert.equal((await saved()).kind,'point')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('zp-home')),null)
+    await again()
+    await choose('island')
+    await go()
+    assert.deepEqual(await saved(),{kind:'place',id:'island'})
+    assert.ok(await page.evaluate(()=>{
+      const {x,z,world}=uiTest.player
+      const p=world.city.places.find(p=>p.id==='island').p
+      return Math.hypot(x-p[0],z-p[1])<=120
+    }))
+    await again()
+    await choose('random')
+    await go()
+    assert.deepEqual(await saved(),{kind:'random'})
+    await again()
+    await choose('search')
+    await page.locator('#searchInput').fill('Соборний 152')
+    await page.locator('#searchList li:has(b)').first().tap()
+    await page.locator('[data-spawn-home]').check()
+    await go()
+    assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('zp-home')).p))
+    assert.equal(await saved(),null)
+    assert.deepEqual(errors,[])
+  }finally{await start.page.close()}
+
   // 1. Hosted account enabled, guest state: car picker, drive spec, arrows, 1-click social login, Enter-to-go.
   const guest=await mount(browser,source,{
     hasTouch:true,

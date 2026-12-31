@@ -1,4 +1,9 @@
 export default {
+  'Почати тут':'Start here',
+  'Почати з':'Start at',
+  'Проспект Соборний':'Sobornyi Avenue',
+  'Випадкове місце':'Random place',
+  'Зберегти як мій дім':'Save as my home',
   'Мій дім':'My home',
   'Зробити це місце домом':'Set home here',
   'Обрати дім за адресою':'Set home by address',

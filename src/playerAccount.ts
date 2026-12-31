@@ -13,6 +13,7 @@ import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {countPlay,referral} from './referral.ts'
 import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
+import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
@@ -63,6 +64,7 @@ async function loadSession(options?:RequestInit){
   if(session.member&&session.member===saveScope){
     rememberMember(session.member)
     restoreHome(session.member,session.profile?.home)
+    restoreSpawnChoice(session.member,session.profile?.spawn)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
     if(JSON.stringify(merged)!==JSON.stringify(local)){
@@ -91,6 +93,7 @@ function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   restoreHome(member,state.profile?.home)
+  restoreSpawnChoice(member,state.profile?.spawn)
   const pending=pendingKeys(member)
   for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
     if(!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
