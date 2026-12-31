@@ -8,7 +8,7 @@ export default {
   'S — гальмо й задній хід':'S to brake and reverse',
   'Миша — озирнутися':'Move the mouse to look around',
   'Джойстик угору':'Push the joystick up',
-  'Це газ. Гальмо — праворуч':'That’s the gas. The brake is on the right',
+  'Це газ. Щоб здати назад, тримайте «Гальмо»':'That’s the gas. Hold Brake to reverse.',
   'Джойстик убік':'Push the joystick sideways',
   'Так авто повертає':'That’s how the car turns',
   'LT — гальмо й задній хід':'LT to brake and reverse',
