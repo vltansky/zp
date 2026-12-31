@@ -144,3 +144,12 @@ test('the clothing market on Tenisna retains all three mapped buildings and the 
     assert.equal(buildingStyle(byId(id)).levels,1)
   }
 })
+
+test('Voznesenivskyi keeps the Peremohy gate and reaches the parking end by the river within its stall budget',()=>{
+  const {stalls,gate,aisles}=plans.find(p=>p.bazaar.osm==='w162824582')!
+  assert.equal(stalls.length,340)
+  assert.ok(gate&&Math.hypot(gate.x-1440,gate.z-1905)<5)
+  for(let z=1900;z<2200;z+=50)assert.ok(stalls.filter(s=>s.z>=z&&s.z<z+50).length>=20,String(z))
+  assert.ok(stalls.some(s=>s.z>2200&&s.x<1340))
+  assert.ok(aisles.some(([a,b])=>Math.min(a[1],b[1])<2000&&Math.max(a[1],b[1])>2180))
+})
