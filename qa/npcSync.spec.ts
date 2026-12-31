@@ -183,7 +183,7 @@ test('a delayed snapshot and its catch-up burst neither freeze nor launch moving
   const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
   const arrivals=[0,200,400,800,840,1000,1200]
   const xs:number[]=[]
-  for(let ms=0;ms<=1800;ms+=10){
+  for(let ms=0;ms<=2600;ms+=10){
     const i=arrivals.indexOf(ms)
     if(i>=0){
       mirror.receive('1',snapshot(sim([car(1,i*2,{speed:10,braking:false})]),crowd(),i*.2,i+1),ms)
@@ -194,10 +194,63 @@ test('a delayed snapshot and its catch-up burst neither freeze nor launch moving
   }
   assert.ok(xs[79]-xs[69]>.5,'keeps rolling during a delayed update')
   assert.ok(xs[100]<=10,'a 40 ms burst must not turn 10 m/s into 50 m/s')
-  assert.ok(xs[180]<=15.1,'prediction stops after a bounded coast')
-  mirror.receive('1',snapshot(sim([car(1,15,{speed:0})]),crowd(),2,8),1800)
-  mirror.frame(.5,2300)
-  assert.ok(Math.abs(traffic.cars[0].x-15)<.01)
+  assert.ok(xs[260]<=20.1,'prediction stops after a bounded coast')
+  mirror.receive('1',snapshot(sim([car(1,20,{speed:0})]),crowd(),2,8),2600)
+  mirror.frame(.5,3100)
+  assert.ok(Math.abs(traffic.cars[0].x-20)<.01)
+})
+
+// Shown speed of one car at 10 m/s, frame by frame, in m/s along its road.
+function playback(arrivals:number[],where:(ms:number)=>number,until:number,tick=10){
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd()),speeds:number[]=[]
+  let seq=0,x:number|undefined
+  for(let ms=0;ms<=until;ms+=tick){
+    while(arrivals.length&&arrivals[0]<=ms){
+      mirror.receive('1',snapshot(sim([car(1,where(arrivals.shift()!),{speed:10,braking:false})]),crowd(),ms/1000,++seq),ms)
+      mirror.follow('1')
+    }
+    mirror.frame(Math.min(.1,tick/1000),ms)
+    const at=traffic.cars[0].x
+    if(x!==undefined)speeds.push((at-x)/tick*1000)
+    x=at
+  }
+  return {speeds,x:x!}
+}
+const every=(from:number,to:number)=>Array.from({length:(to-from)/200+1},(_,i)=>from+i*200)
+
+test('traffic neither stops nor leaps when snapshots pause for a second',()=>{
+  const {speeds,x}=playback([...every(0,1000),...every(2000,5000)],ms=>ms/100,5000)
+  const seen=speeds.slice(30)
+  assert.ok(Math.min(...seen)>1,'slowest '+Math.min(...seen))
+  assert.ok(Math.max(...seen)<19,'fastest '+Math.max(...seen))
+  assert.ok(Math.abs(x-50)<1.5,'caught up: '+x)
+})
+
+test('traffic does not roll backwards after its host froze for a second',()=>{
+  // The host stood still for a second, and its physics made up only 100 ms of it.
+  const {speeds,x}=playback([...every(0,1000),...every(2000,5000)],ms=>(ms<2000?ms:ms-900)/100,5000)
+  const seen=speeds.slice(30)
+  assert.ok(Math.min(...seen)>1,'slowest '+Math.min(...seen))
+  assert.ok(Math.max(...seen)<19,'fastest '+Math.max(...seen))
+  assert.ok(Math.abs(x-41)<1.5,'back in step: '+x)
+})
+
+test('a viewer at five pictures a second still keeps up with the street',()=>{
+  const {speeds,x}=playback(every(0,4000),ms=>ms/100,4000,200)
+  assert.ok(Math.max(...speeds)<19,'fastest '+Math.max(...speeds))
+  assert.ok(Math.abs(x-40)<1.5,String(x))
+})
+
+test('a turning car coasts along its bend, a braking one stops early',()=>{
+  const traffic=sim(),mirror=npcSync(world(),traffic,crowd())
+  for(const [seq,x] of [[1,-2],[2,0]]){
+    mirror.receive('1',snapshot(sim([car(1,x,{speed:10,braking:false,curvature:.1}),car(2,x,{speed:10,z:50})]),crowd(),0,seq),seq*200)
+    mirror.follow('1')
+  }
+  for(let ms=400;ms<=2400;ms+=10)mirror.frame(.01,ms)
+  const [turning,braking]=traffic.cars
+  assert.ok(turning.z>6.5&&turning.v>.5,'follows the bend: '+turning.z)
+  assert.ok(braking.x<3.1,'does not run the line: '+braking.x)
 })
 
 test('a repeated position overrides stale speed until that vehicle moves again',()=>{

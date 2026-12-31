@@ -93,6 +93,35 @@ function keyed(rows:number[][]){
   })
 }
 
+// A mirrored car drives on at its last speed and bend while its host is late,
+// then eases to rest. One that was already braking stops sooner, or it would
+// run the line it was braking for. Seconds after the last snapshot.
+const coast=[.45,1.15],brake=[.2,.4]
+// Further than this from its place the car is not catching up, it is elsewhere.
+const lost=16
+function glide(c:Motorist,sample:Sample,age:number,dt:number){
+  const [hold,rest]=c.braking?brake:coast,t=Math.min(age,rest),late=Math.max(0,t-hold)
+  const pace=c.speed*(1-late/(rest-hold)),distance=Math.min(12,c.speed*(t-late*late/(2*(rest-hold))))
+  const bend=clamp((c.curvature??0)*distance,-1.2,1.2),yaw=sample.yaw+bend
+  // The chord of the arc driven since the snapshot.
+  const chord=distance*(Math.abs(bend)>1e-3?Math.sin(bend/2)/(bend/2):1),toward=sample.yaw+bend/2
+  const ex=sample.x+Math.cos(toward)*chord-c.x,ez=sample.z+Math.sin(toward)*chord-c.z
+  const shown=Math.atan2(c.v,c.u),k=1-Math.exp(-dt*12)
+  const u=Math.cos(yaw),v=Math.sin(yaw)
+  let along=ex*u+ez*v,across=ez*u-ex*v,turn=wrap(yaw-shown)
+  if(Math.hypot(ex,ez)<=lost){
+    // Pay an error back as a slightly faster or slower drive. A moving car
+    // never reverses to where a late host still has it, it waits to be caught.
+    along=clamp(along*k,c.speed>1?pace*.4*dt:-2*dt,(c.speed*1.4+4)*dt)
+    const side=(3+c.speed*.4)*dt
+    across=clamp(across*k,-side,side)
+    turn*=k
+  }
+  c.x+=u*along-v*across;c.z+=v*along+u*across
+  c.u=Math.cos(shown+turn);c.v=Math.sin(shown+turn)
+  c.metres+=pace*dt
+}
+
 type Observer=Parameters<Traffic['frame']>[0]
 type CarTrack=Track<Motorist>&{pending?:boolean}
 
@@ -125,6 +154,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   let hosts:Person[]|undefined
   let released:Motorist[]|undefined
   let solo=false,host:string|undefined,seq=0,time=0,received=0
+  let shownAt:number|undefined
   function apply(packet:Npc,now:number){
     if(packet.seq<=seq)return
     seq=packet.seq;time=packet.time;received=now
@@ -242,7 +272,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
   function clear(){
     transition=undefined;outgoing=[];joining=false
     cars.clear();people.clear()
-    seq=0
+    seq=0;shownAt=undefined
   }
   return {
     get host(){return host},
@@ -290,21 +320,12 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
     },
     frame(dt:number,now:number){
       const k=1-Math.exp(-dt*12)
-      // Packet spacing includes network jitter. Use the host's speed and heading
-      // for 200 ms, then brake to rest over one missed tick. Cap drift to 5 m
-      // so a stale car cannot travel indefinitely through an intersection.
-      const age=clamp((now-received)/1000,0,.4)
-      const lead=age-2.5*Math.max(0,age-.2)**2
-      for(const {item:c,sample} of cars.values()){
-        const distance=Math.min(5,c.speed*lead)
-        const p={x:sample.x+Math.cos(sample.yaw)*distance,z:sample.z+Math.sin(sample.yaw)*distance,yaw:sample.yaw}
-        const far=Math.hypot(p.x-c.x,p.z-c.z)>8
-        c.x=far?p.x:c.x+(p.x-c.x)*k
-        c.z=far?p.z:c.z+(p.z-c.z)*k
-        const yaw=Math.atan2(c.v,c.u),turn=far?wrap(p.yaw-yaw):wrap(p.yaw-yaw)*k
-        c.u=Math.cos(yaw+turn);c.v=Math.sin(yaw+turn)
-        c.metres+=c.speed*dt
-      }
+      // `dt` stops at the physics cap while the host's street runs on, so a
+      // slow picture has to cover the time that really passed.
+      const step=shownAt===undefined?dt:clamp((now-shownAt)/1000,dt,1)
+      shownAt=now
+      const age=Math.max(0,(now-received)/1000)
+      for(const {item:c,sample} of cars.values())glide(c,sample,age,step)
       for(const {item:w,motion,sample} of people.values()){
         const p=predict(motion,sample,now)
         const far=Math.hypot(p.x-w.x,p.z-w.z)>3

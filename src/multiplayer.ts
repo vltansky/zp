@@ -21,6 +21,7 @@ import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {heartbeat} from './heartbeat.ts'
+import {hostPace} from './hostPace.ts'
 import {own,type Role} from './roleBadge.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
@@ -149,6 +150,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // The relay's choice of host, when it makes one. `managed` is off for tabs and older relays.
   let managed=false,assigned:string|undefined,reports=false
   const seat=citySeat()
+  const pace=hostPace()
   let hosting=false,npcSeq=0,lastNpc=0,greeted=false
   // The earliest nearby player who is already broadcasting leads. Anyone with
   // a later player nearby and no leader broadcasts. A bus ride keeps its own
@@ -624,6 +626,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       origin=undefined
     },
     frame(dt:number,now:number,visible:boolean,trafficReady=true){
+      pace.frame(now)
       if(!self)return
       settled()
       // The account may answer after the city does, so wait for both.
@@ -648,7 +651,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const chair=p.cafe?seats.indexOf(p.cafe):-1,d=ui.drink
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
-        const canHost=managed&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
+        const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
         const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
