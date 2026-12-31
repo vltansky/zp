@@ -8,6 +8,7 @@ export const centres=new Map<number,readonly [start:number,fraction:number,heigh
   [162939766,[3,.59,11.8]],
   [199519495,[1,.30,10.7]],
   [199519505,[8,.49,11.3]],
+  [311086456,[1,.5,5.3]], // Avanhard faces the planted square, docs/places/avanhard.md
   [300598215,[2,.253,23]],
   [112577418,[2,.58,8.6]],
   [785827982,[1,.66,8.4]]

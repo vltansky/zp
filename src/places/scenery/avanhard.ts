@@ -1,7 +1,7 @@
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
 
-const avanhard=311086456
+export const avanhard=311086456
 
 // Along the shop front from its west corner, then towards the tram.
 export function squarePoint(s:number,d:number):Point{

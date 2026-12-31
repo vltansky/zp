@@ -1,0 +1,11 @@
+{
+ "batch": "avanhard",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182479/313336",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":311086456,"fact":"entrances","value":null,"note":"Видна полоса мощения со стороны сквера. Число дверей под кровлей не разобрать."}
+ ]
+}
