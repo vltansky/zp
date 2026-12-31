@@ -10,14 +10,13 @@ import type {Deed} from '../pastimes/index.ts'
 import {afoot} from '../pastimes/solid.ts'
 import {fireworkSound} from './fireworkSound.ts'
 import {fireworkScene} from './fireworkScene.ts'
-import {clearView,cooldown,countdown,festivalTree,fireworkFalloff,galas,launchChoice,launchReach,launchStand,launcherCooldown,nextGala,overlapsGala,readFireworks,roomCooldown,showDuration,type Fireworks,type Gala} from './showPlan.ts'
+import {clearView,clockLeft,cooldown,countdown,festivalTree,fireworkFalloff,galas,launchChoice,launchReach,launchStand,launcherCooldown,nextGala,overlapsGala,readFireworks,roomCooldown,showDuration,type Fireworks,type Gala} from './showPlan.ts'
 
 const [standX,standZ]=launchStand,[treeX,treeZ]=festivalTree.at,[photoX,photoZ]=atSleigh(0,1.5)
 const fullFalloff={sound:1,flash:1}
 
 function waitLabel(ms:number){
-  if(ms>=60_000)return tr('Наступний салют через {n} хв').replace('{n}',String(Math.ceil(ms/60_000)))
-  return tr('Наступний салют через {n} с').replace('{n}',String(Math.ceil(ms/1000)))
+  return tr('Наступний салют через {t}').replace('{t}',clockLeft(ms))
 }
 
 export class FireworkPlay{
@@ -31,6 +30,7 @@ export class FireworkPlay{
   private readonly hint=document.createElement('div')
   private lastShowEnd=0
   private lastOwnEnd=0
+  private lastAuthor=''
   private serverWait=0
   private bannerUntil=0
   private label=''
@@ -150,6 +150,7 @@ export class FireworkPlay{
     if(mine||asked)this.hidden=false
     this.show=show
     this.lastShowEnd=show.starts+showDuration
+    this.lastAuthor=show.name
     if(mine||asked)this.lastOwnEnd=show.starts+showDuration
     this.bannerUntil=Math.max(show.starts+6000,now+6000)
     this.heard=0
@@ -180,14 +181,25 @@ export class FireworkPlay{
       return {label:alternate?tr('Без змін'):tr('Запустити салют'),alternate,first:true,use:()=>this.start(p)}
     }
   }
+  private credit(id:string){
+    const name=!id?'':id==='solo'?this.ui.nick||tr('Ви'):this.ui.fireworkStarter?.(id)??id
+    return name&&tr('Автор салюту — {name}').replace('{name}',()=>name)
+  }
   private guide(paused:boolean,dt:number){
     const p=this.ui.player
     let title='',detail=''
     // One line at a time: a new player finishes the driving lesson first.
     const learning=document.body.classList.contains('learning')
-    if(!paused&&!learning&&!this.gala&&!this.show&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
-      const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz)
-      if(this.notice>0&&this.announced&&this.now()<this.announced.starts){
+    if(!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
+      const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz),now=this.now(),left=this.nextLaunch()-now
+      if(this.show){
+        // Whoever walks up while someone else's show runs learns when the button is free.
+        // The banner above already names the author at first.
+        if(d<=12&&left>0){
+          title=waitLabel(left)
+          if(this.status.hidden)detail=this.credit(this.lastAuthor)
+        }
+      }else if(this.notice>0&&this.announced&&this.now()<this.announced.starts){
         this.notice-=dt
         const rehearsal=this.announced.kind==='rehearsal'
         title=rehearsal?tr('О 23:00 за Києвом — репетиція салюту!'):tr('Опівночі за Києвом — новорічний салют!')
@@ -195,10 +207,14 @@ export class FireworkPlay{
       }else if(d<=launchReach&&afoot(p)){
         this.intro=0
         const choice=launchChoice(winter,this.ui.sky.light)
-        const left=this.nextLaunch()-this.now()
-        if(left>0)title=waitLabel(left)
-        else if(choice==='ready'&&!overlapsGala(this.now()+countdown))title=tr('Салют на площі Фестивальній')
-        else if(!overlapsGala(this.now()+countdown)){
+        if(overlapsGala(Math.max(now,now+left)+countdown))title=tr('Далі — спільний салют для всього міста')
+        else if(left>0){
+          title=waitLabel(left)
+          detail=this.credit(this.lastAuthor)
+        }else if(choice==='ready'){
+          title=tr('Можна запускати салют!')
+          detail=tr('Його побачить усе місто.')
+        }else{
           title=choice==='night'?tr('Перейти на ніч для салюту?'):choice==='winter'?tr('Увімкнути зиму для салюту?'):tr('Запустити салют зимової ночі?')
           detail=tr('Після салюту ваші налаштування повернуться.')
         }
@@ -206,7 +222,7 @@ export class FireworkPlay{
         const angle=Math.atan2(dx,-dz)-p.yaw
         const arrow='↑↗→↘↓↙←↖'[Math.round(angle*4/Math.PI)&7]
         title=tr('Пульт салюту')+'  '+arrow+' '+Math.round(d)+tr(' м')
-        detail=p.drive?tr('Вийдіть з авто біля ялинки.'):tr('Підійдіть до жовтої кнопки біля ялинки.')
+        detail=left>0?waitLabel(left):p.drive?tr('Вийдіть з авто біля ялинки.'):tr('Підійдіть до жовтої кнопки біля ялинки.')
       }else if(d>=95&&this.intro>0){
         // Count readable gameplay time, excluding loading, menus and tab suspension.
         this.intro-=dt
@@ -257,10 +273,7 @@ export class FireworkPlay{
     if(!covered&&!this.ui.photo.active&&active&&(remaining>0||playing&&now<this.bannerUntil)){
       if(this.gala)label=this.gala.kind==='rehearsal'?(timer||tr('Репетиція салюту'))+' · '+tr('Великий салют — опівночі.'):timer||tr('З Новим роком, Запоріжжя!')
       else{
-        const id=this.show.name
-        const name=id==='solo'?this.ui.nick||tr('Ви'):this.ui.fireworkStarter?.(id)??id
-        const credit=name?tr('Автор салюту — {name}').replace('{name}',()=>name):tr('Салют на площі Фестивальній')
-        label=(timer?timer+' · ':'')+credit
+        label=(timer?timer+' · ':'')+(this.credit(this.show.name)||tr('Салют на площі Фестивальній'))
       }
     }
     const showDismiss=!!label

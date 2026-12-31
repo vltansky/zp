@@ -3,7 +3,7 @@ import {AddressIndex} from '../src/addressSearch.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {City} from '../relay/city.js'
-import {clearView,cooldown,countdown,fireworkFalloff,galaPreview,galas,galaWindow,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,nextGala,overlapsGala,readFireworks,rehearsalDuration,rehearsalStart,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
+import {clearView,clockLeft,cooldown,countdown,fireworkFalloff,galaPreview,galas,galaWindow,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,nextGala,overlapsGala,readFireworks,rehearsalDuration,rehearsalStart,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 
 test('only a nearby player on foot can start one shared fireworks countdown',t=>{
   let now=Date.UTC(2026,11,29)
@@ -119,6 +119,10 @@ test('the one-time show starts at 00:00 on 1 January in Kyiv',()=>{
   assert.equal(overlapsGala(kyivMidnight-countdown-showDuration),false)
   assert.equal(overlapsGala(kyivMidnight-countdown-showDuration+1),true)
   assert.equal(overlapsGala(kyivMidnight+midnightDuration),false)
+})
+
+test('the wait at the button reads as minutes and seconds',()=>{
+  assert.deepEqual([100_000,60_000,59_001,900,0,-5].map(clockLeft),['1:40','1:00','1:00','0:01','0:00','0:00'])
 })
 
 test('the stand offers just the missing part of a winter night',()=>{

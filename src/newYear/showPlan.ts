@@ -61,6 +61,12 @@ export function clearView(eye:{x:number;z:number},yaw:number){
   return Math.abs(off)<clear?tree+(off<0?-clear:clear):ahead
 }
 
+/** 100 s as 1:40. */
+export const clockLeft=(ms:number)=>{
+  const s=Math.ceil(Math.max(0,ms)/1000)
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+}
+
 /** Match the moon icon in the game's time controls, including twilight. */
 export function launchChoice(winter:boolean,light:number){
   const night=light<.1
