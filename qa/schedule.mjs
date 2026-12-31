@@ -18,8 +18,9 @@ const envInt=(name,fallback)=>{
 // Two renderers consumed nine cores on a twelve-core Mac. Leave headroom
 // for interactive work even on hosts with hardware acceleration.
 export const browserLimit=envInt('ZP_BROWSER_LIMIT',cores>=16&&memGiB>=32?2:1)
+export const domLimit=envInt('ZP_DOM_LIMIT',cores>=8?3:2)
 export const cpuLimit=envInt('ZP_CPU_LIMIT',1)
-export const quickLimit=envInt('ZP_QUICK_LIMIT',1)
+export const quickLimit=envInt('ZP_QUICK_LIMIT',cores>=8?2:1)
 
 const root=resolve(import.meta.dirname,'..')
 const daemonSrc=join(root,'qa/scheduler/main.go')
@@ -62,6 +63,7 @@ async function openDaemon(){
   const child=spawn(bin,[
     '-sock',path,
     '-browser-limit',String(browserLimit),
+    '-dom-limit',String(domLimit),
     '-cpu-limit',String(cpuLimit),
     '-quick-limit',String(quickLimit),
     '-idle-ms',idleMs,
@@ -100,7 +102,7 @@ async function daemonAcquire(sock,kind,label,tree,limitSec){
           console.error(msg.text)
         }else if(msg.event==='granted'){
           settled=true;cleanup()
-          if(waited||!['scenario','measured'].includes(kind))
+          if(waited||!['scenario','measured','dom'].includes(kind))
             console.error('qa: running '+kind+' '+label+' PID '+process.pid+' '+basename(tree))
           // Hold socket open until release() or process exit; OS closes fd on SIGKILL.
           sock.unref()
@@ -165,6 +167,7 @@ function transaction(fn){
 }
 
 const single=new Set(['exclusive','measured','guard'])
+const exclusiveTiming=new Set(['exclusive','measured'])
 const cpu=new Set(['cpu','build','standalone','exclusive','measured'])
 const dist=new Set(['build','standalone','tree','browser','exclusive','guard'])
 const chrome=new Set(['browser','exclusive','scenario','measured','guard'])
@@ -178,6 +181,14 @@ function blockers(job,rows){
   if(job.kind==='quick'){
     const quicks=others.filter(r=>r.kind==='quick')
     if(quicks.length>=quickLimit)conflicts.push(...quicks)
+  }
+  if(job.kind==='dom'){
+    const doms=others.filter(r=>r.kind==='dom')
+    if(doms.length>=domLimit)conflicts.push(...doms)
+    conflicts.push(...others.filter(r=>exclusiveTiming.has(r.kind)))
+  }
+  if(exclusiveTiming.has(job.kind)){
+    conflicts.push(...others.filter(r=>r.kind==='dom'))
   }
   if(job.kind==='tree')conflicts.push(...others.filter(r=>r.kind==='tree'&&r.tree===job.tree))
   if(cpu.has(job.kind)){
@@ -218,7 +229,7 @@ async function sqliteAcquire(kind,label,tree,limit){
     }
     await sleep(250)
   }
-  if(last||!['scenario','measured'].includes(kind))console.error('qa: running '+kind+' '+label+' PID '+process.pid+' '+basename(tree))
+  if(last||!['scenario','measured','dom'].includes(kind))console.error('qa: running '+kind+' '+label+' PID '+process.pid+' '+basename(tree))
   return release
 }
 
@@ -226,7 +237,7 @@ let localChromeWaiters=0
 export async function acquire(kind,label){
   const tree=process.cwd(),limit=Number(process.env.ZP_WAIT??900)
   if(!Number.isFinite(limit)||limit<0)throw Error('ZP_WAIT must be nonnegative seconds')
-  if(kind!=='quick'&&!dist.has(kind)&&!chrome.has(kind)&&!cpu.has(kind))throw Error('Unknown QA resource '+kind)
+  if(kind!=='quick'&&kind!=='dom'&&!dist.has(kind)&&!chrome.has(kind)&&!cpu.has(kind))throw Error('Unknown QA resource '+kind)
   const isChrome=chrome.has(kind)
   if(isChrome)localChromeWaiters++
   try{

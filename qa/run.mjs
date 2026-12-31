@@ -17,9 +17,9 @@ import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
 import {changedFiles,importGraph} from './affectedSpecs.mjs'
 import {browserPlan,runtimeFiles} from './browserSelection.mjs'
-import {acquire,browserLimit} from './schedule.mjs'
+import {acquire,browserLimit,domLimit} from './schedule.mjs'
 import {chromeArgs,freshStandalone,hashStandalone,standalone,staleBuild} from './harness.mjs'
-import {checkpointPath,inputKeys,readProgress,remainingWork,reusable,saveProgress} from './browserProgress.mjs'
+import {checkpointPath,inputKeys,readProgress,recordBrowserPass,remainingWork,reusable,saveProgress,sharedPassDir} from './browserProgress.mjs'
 import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -33,7 +33,9 @@ const flags=dash<0?argv:argv.slice(0,dash)
 const extra=dash<0?undefined:argv.slice(dash+1)
 const option=name=>{const i=flags.indexOf(name);return i<0?undefined:flags[i+1]&&!flags[i+1].startsWith('--')?flags[i+1]:true}
 const resume=flags.includes('--resume')
+const fresh=flags.includes('--fresh')
 const checkpoint=checkpointPath(root)
+const sharedPasses=sharedPassDir(root)
 const last=readProgress(checkpoint)
 if(resume&&extra)throw Error('Run custom arguments fresh without --resume')
 const dry=flags.includes('--dry')
@@ -88,6 +90,32 @@ function isHeadlessNode(name){
   }
   headlessCache.set(name,ok)
   return ok
+}
+
+// Lightweight DOM-only mount scripts do not use WebGL or build a full World,
+// so several can run concurrently on one shared Chrome server without GPU contention.
+const domCache=new Map()
+function isLightweightDom(name){
+  if(domCache.has(name))return domCache.get(name)
+  const entry=scripts.get(name)
+  const file=join(root,'qa',name+'.mjs')
+  let ok=false
+  if(entry&&!entry.timing&&!entry.turns&&existsSync(file)){
+    const txt=readFileSync(file,'utf8')
+    ok=/from\s+['"]\.\/mount\.mjs['"]/.test(txt)&&
+      !/\b(?:openGame|loadGame|freshStandalone|standalone)\b|Zaporizhzhia\.html|dist\/index/.test(txt)&&
+      !/WebGLRenderer|getContext\(['"]webgl|models:\s*true|cityJson|readFile\([^)]*data\/city\.json/.test(txt)
+  }
+  domCache.set(name,ok)
+  return ok
+}
+
+function isMountOnly(name){
+  const file=join(root,'qa',name+'.mjs')
+  if(!existsSync(file))return false
+  const txt=readFileSync(file,'utf8')
+  return /from\s+['"]\.\/mount\.mjs['"]/.test(txt)&&
+    !/\b(?:openGame|loadGame|freshStandalone|standalone)\b|Zaporizhzhia\.html|dist\/index/.test(txt)
 }
 
 function usesHttp(name){
@@ -159,11 +187,14 @@ function run(name,wsEndpoint,distUrl){
   })
 }
 
-async function pool(names,size,useServer,complete,distUrl){
+async function pool(names,size,useServer,complete,distUrl,slotKind){
   const queue=[...names]
+  // For lightweight DOM-only mount scripts, share one Chrome server across all
+  // concurrent workers so we pay cold Chrome startup only once.
+  let sharedServer
   const workers=await Promise.allSettled(Array.from({length:Math.min(size,queue.length)},async()=>{
-    // Launch lazily after this worker owns a scenario slot so queued worktrees
-    // never spawn idle browsers, while giving each active slot its own Chrome server.
+    // Launch lazily after this worker owns a slot so queued worktrees
+    // never spawn idle browsers.
     let server
     try{
       while(queue.length){
@@ -173,14 +204,18 @@ async function pool(names,size,useServer,complete,distUrl){
         try{
           const waiting=Date.now()
           const headless=!entry.timing&&!entry.turns&&isHeadlessNode(name)
-          // Headless Node audits do not launch Chrome; admit them under cpu so they
-          // neither wait behind nor block Chrome scenario slots.
-          if(!entry.turns)release=await acquire(entry.timing?'measured':headless?'cpu':'scenario',name)
+          const kind=slotKind??(entry.timing?'measured':headless?'cpu':'scenario')
+          if(!entry.turns)release=await acquire(kind,name)
           const waitMs=Date.now()-waiting
           let ws
           if(useServer&&!entry.turns&&!headless){
-            server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
-            ws=server?.wsEndpoint()
+            if(kind==='dom'){
+              sharedServer??=chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
+              ws=(await sharedServer)?.wsEndpoint()
+            }else{
+              server??=await chromium.launchServer({channel:'chrome',headless:true,args:chromeArgs}).catch(()=>undefined)
+              ws=server?.wsEndpoint()
+            }
           }
           complete({...await run(name,ws,headless?undefined:distUrl),waitMs})
         }catch(error){queue.length=0;throw error}
@@ -188,6 +223,7 @@ async function pool(names,size,useServer,complete,distUrl){
       }
     }finally{await server?.close()}
   }))
+  await (await sharedServer)?.close()
   // Drain any active sibling before releasing dist on an admission timeout.
   const failed=workers.find(w=>w.status==='rejected')
   if(failed)throw failed.reason
@@ -229,21 +265,23 @@ const custom=extra!==undefined||names.some(n=>scripts.get(n).manual)
 if(resume&&custom)throw Error('Run manual scenarios fresh without --resume')
 const results=[]
 try{
+  const needsStandalone=names.some(n=>!isHeadlessNode(n)&&!isMountOnly(n))
   const waiting=Date.now()
-  if(!dry)await acquire('tree','qa/run.mjs')
+  if(!dry&&needsStandalone)await acquire('tree','qa/run.mjs')
   const treeWaitMs=Date.now()-waiting
   let fingerprints={}
-  const file=dry?standalone:await freshStandalone()
+  const file=dry||!needsStandalone?standalone:await freshStandalone()
   const indexFile=join(root,'dist/index.html')
-  const serve=(!dry||resume)&&existsSync(indexFile)&&!(await staleBuild(indexFile))
-  if(!custom&&(!dry||(resume&&!(await staleBuild(file))))){
-    const build=(await hashStandalone(file)).sha256
+  const serve=(!dry||resume)&&needsStandalone&&existsSync(indexFile)&&!(await staleBuild(indexFile))
+  const allowReuse=(resume||Boolean(base))&&!fresh&&!custom
+  if(!custom&&(!dry||!needsStandalone||(allowReuse&&!(await staleBuild(file))))){
+    const build=needsStandalone?(await hashStandalone(file)).sha256:null
     fingerprints=inputKeys(root,build,await browserInputs(),names,scripts,n=>serve&&usesHttp(n))
   }
   const {key,keys}=fingerprints
-  const passes=resume?reusable(last,keys,names,scripts):[]
+  const passes=allowReuse?reusable(resume?last:undefined,keys,names,scripts,{sharedDir:sharedPasses,allowShared:!fresh}):[]
   const done=new Set(passes.map(r=>r.name))
-  if(resume)console.log(`Resume: ${done.size} reusable, ${names.length-done.size} to run`+(!key?' (build unavailable)':!Object.keys(keys).length?' (missing dependency graph)':''))
+  if(resume||passes.length)console.log(`${resume?'Resume':'Cache'}: ${done.size} reusable, ${names.length-done.size} to run`+(!key?' (build unavailable)':!Object.keys(keys).length?' (missing dependency graph)':''))
   for(const n of names)console.log(`  ${n.padEnd(22)} ${done.has(n)?'reused pass':plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
   const durations={...last?.durations}
   function progress(){
@@ -265,7 +303,12 @@ try{
     if(result){
       results.push(result)
       done.add(result.name)
-      if(result.status==='pass')durations[result.name]=result.seconds
+      if(result.status==='pass'){
+        durations[result.name]=result.seconds
+        if(!custom&&!result.reused&&keys?.[result.name]&&!scripts.get(result.name).timing&&!scripts.get(result.name).manual){
+          recordBrowserPass(sharedPasses,result.name,keys[result.name],result.seconds)
+        }
+      }
     }
     const record={key,keys,base,all,known,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
     if(!custom)saveProgress(checkpoint,record)
@@ -274,11 +317,19 @@ try{
   }
   commit()
   const pending=regular.filter(n=>!done.has(n))
-  const browserPending=pending.filter(n=>!isHeadlessNode(n))
+  const headlessPending=pending.filter(isHeadlessNode)
+  const domPending=pending.filter(n=>!isHeadlessNode(n)&&isLightweightDom(n))
+  const browserPending=pending.filter(n=>!isHeadlessNode(n)&&!isLightweightDom(n))
   const distServer=serve&&browserPending.some(usesHttp)?await startDistServer():undefined
   try{
-    await pool(pending,jobs,browserPending.length>1,commit,distServer?.url)
-    await pool(timed,1,false,commit)
+    // Run WebGL scenarios, lightweight DOM-only mount tests (up to domLimit
+    // parallel tabs on one shared Chrome server), and headless Node audits concurrently.
+    await Promise.all([
+      browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario'):Promise.resolve(),
+      domPending.length?pool(domPending,domLimit,domPending.length>1,commit,undefined,'dom'):Promise.resolve(),
+      headlessPending.length?pool(headlessPending,1,false,commit,undefined,'cpu'):Promise.resolve(),
+    ])
+    await pool(timed,1,false,commit,undefined,'measured')
   }finally{await distServer?.close()}
 }catch(error){
   if(error.exitCode!==75)throw error

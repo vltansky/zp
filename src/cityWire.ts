@@ -141,6 +141,15 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
 
 // The same HTML is used for local previews and the offline build. Only the
 // two deployed origins may send their players into the public city.
+// The relay runs ten equal cities. `?city=3` asks for the third one, on the page
+// (an invitation) and on the relay. Numbers must keep their meaning between releases.
+export const cities=10
+export const citiesPath='cities'
+export function cityNumber(q:URLSearchParams){
+  const n=Number(/^\d{1,2}$/.exec(q.get('city')??'')?.[0])
+  return n>=1&&n<=cities?n:undefined
+}
+
 export function configuredCity(url:URL,host:string){
   if(url.origin==='https://vltansky.com'||url.origin==='https://www.vltansky.com')return host
   return ['localhost','127.0.0.1'].includes(url.hostname)&&host==='ws://127.0.0.1:8787/'?host:''

@@ -1,0 +1,13 @@
+{
+ "batch": "shkilna-towers",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Зіставлення двох адрес з панорамами 2016 року, docs/places/shkilna-towers.md",
+ "rights": "Building heights only. No third-party images or listing text.",
+ "captured": "2026-12",
+ "note": "Місяць перевірки адресних даних. Технічний пояс над верхніми вікнами не врахований.",
+ "items": [
+  {"way":154244035,"fact":"levels","value":12,"source":"https://dom.ria.com/arenda-kvartir/zaporozhye-ul-shkolnaia/","note":"Шкільна, 6. Перевірена картка, 12/12."},
+  {"way":154244046,"fact":"levels","value":12,"source":"https://lun.ua/sale/zp/ukrayinska-vulicya-37","note":"Українська, 37. Картка саме цього будинку, 9/12."}
+ ]
+}

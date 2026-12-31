@@ -109,6 +109,10 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
     socket.emit({type:'chat',id:3,text:'Так',name:'Гість 8'})
     socket.emit({type:'chat',id:4,text:'Чекаю біля мосту',name:'self'})
   })
+  // The real roster feeds the tags: this player and a guest are both found.
+  await page.evaluate(()=>socket.emit({type:'chat',id:4,text:'@self, зустрінь @Гість 7',name:'Гість 8'}))
+  assert.deepEqual(await page.locator('#cityLog .tagged mark').allTextContents(),['@self','@Гість 7'])
+  await page.evaluate(()=>document.querySelector('#cityLog .tagged').remove())
   await page.keyboard.press('t')
   const flags=page.locator('#cityLog .report')
   assert.equal(await flags.count(),2)

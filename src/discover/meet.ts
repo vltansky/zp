@@ -9,10 +9,12 @@ const minute=60_000,day=24*60*minute
 // Metres. Nearer than this two taps are the same stop.
 export const apart=25
 
-export function meetLink(base:string,{stops,at}:Meet){
+// Friends see each other only on one server, so the link names the sender's.
+export function meetLink(base:string,{stops,at}:Meet,city?:number){
   const url=new URL(base)
   url.searchParams.set('meet',stops.map(([x,z])=>Math.round(x)+'.'+Math.round(z)).join('_'))
   if(at!==undefined)url.searchParams.set('at',Math.round(at/minute).toString(36))
+  if(city)url.searchParams.set('city',String(city))
   return url.href
 }
 export function readMeet(search:string,[l,t,r,b]:readonly number[],now=Date.now()):Meet|undefined{

@@ -7,7 +7,9 @@ import {join,resolve} from 'node:path'
 import {selectSpecs} from './affectedSpecs.mjs'
 
 export const bench='qa/gapAudit.bench.ts'
-const keep=20,runtime=process.version+' '+process.platform
+// Several parallel worktrees save incremental passes every 5 s; 200 records
+// (~4 MB total) prevent concurrent threads from evicting each other's cache.
+const keep=200,runtime=process.version+' '+process.platform
 const git=(args,env)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1<<26,env:{...process.env,...env}}).trimEnd()
 const folder=()=>join(resolve(git(['rev-parse','--git-common-dir'])),'zp-passes')
 

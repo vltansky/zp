@@ -4,8 +4,9 @@ import {players} from './playerCount.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {initialSpawn,saveHome,savedHome,type Home} from './homeSave.ts'
 import {english,switchLanguage,tr} from './i18n.ts'
-import {askOnline,firstServer,pickServer} from './cityServer.ts'
-import type {CityServer} from './cityServer.ts'
+import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
+import {keptCity} from './citySeat.ts'
+import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -86,7 +87,7 @@ export function openLobby(tips:()=>void):Lobby{
   choice=kept()
   let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
-  let stopCounting=()=>{},server=():number|undefined=>undefined
+  let stopCounting=()=>{},settleServer=()=>{}
 
   function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
     const e=document.createElement(tag)
@@ -135,29 +136,31 @@ export function openLobby(tips:()=>void):Lobby{
     const line=element(parent,'div','online'),total=element(line,'span')
     const open=button(line,'server','',()=>toggle(list.hidden===true)),list=element(line,'div','servers')
     const host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
-    let servers:CityServer[]=[],mine:number|undefined
+    const url=new URL(location.href),address=endpoint(url,configuredCity(url,host))
+    const linked=cityNumber(url.searchParams),kept=keptCity()
+    let cities:Cities={seats:0,online:[]},mine=linked??kept
     line.hidden=list.hidden=true
     list.setAttribute('role','menu')
     open.setAttribute('aria-haspopup','menu')
     const title=(id:number)=>tr('Сервер')+' '+id
-    const chosenServer=()=>servers.some(s=>s.id===mine&&!s.full)?mine:firstServer(servers)
     function toggle(show:boolean){
       list.hidden=!show
       open.setAttribute('aria-expanded',String(show))
       if(show)(list.querySelector<HTMLElement>('[aria-checked=true]')??list.querySelector('button'))?.focus()
     }
     function draw(){
-      const now=chosenServer(),had=list.contains(document.activeElement)
-      total.textContent=players(servers.reduce((n,s)=>n+s.online,0))+' '+tr('онлайн')
+      const now=startCity(cities,mine),servers=shownCities(cities.online),had=list.contains(document.activeElement)
+      total.textContent=players(cities.online.reduce((n,k)=>n+k,0))+' '+tr('онлайн')
       open.hidden=servers.length<2
       if(open.hidden)toggle(false)
       open.textContent=now?title(now):tr('Сервер')
-      list.replaceChildren(...servers.map(s=>{
-        const b=button(list,'',title(s.id),()=>{mine=s.id;toggle(false);draw();open.focus()})
+      list.replaceChildren(...servers.map(n=>{
+        const online=cities.online[n-1],full=online>=cities.seats
+        const b=button(list,'',title(n),()=>{mine=n;toggle(false);draw();open.focus()})
         b.setAttribute('role','menuitemradio')
-        b.setAttribute('aria-checked',String(s.id===now))
-        b.disabled=s.full
-        element(b,'small','',s.full?tr('заповнений'):players(s.online))
+        b.setAttribute('aria-checked',String(n===now))
+        b.disabled=full
+        element(b,'small','',full?tr('заповнений'):players(online))
         return b
       }))
       if(had)list.querySelector<HTMLElement>('[aria-checked=true]')?.focus()
@@ -174,14 +177,20 @@ export function openLobby(tips:()=>void):Lobby{
     document.addEventListener('pointerdown',outside)
     const ask=async()=>{
       if(document.hidden)return
-      const reply=await askOnline(new URL(location.href),host)
-      servers=reply?.filter(s=>s.online)??[]
-      line.hidden=!reply
-      if(reply)draw()
+      const reply=address?await askCities(address):undefined
+      line.hidden=!reply?.online.some(Boolean)
+      if(reply){cities=reply;draw()}
     }
     void ask()
     const timer=setInterval(()=>void ask(),20000)
-    server=chosenServer
+    // The relay reads the choice from the address, like an invitation's. A kept seat gives the same name back by itself.
+    settleServer=()=>{
+      const now=startCity(cities,mine)
+      if(!now||now===(linked??kept??1))return
+      const at=new URL(location.href)
+      at.searchParams.set('city',String(now))
+      history.replaceState(history.state,'',at)
+    }
     stopCounting=()=>{clearInterval(timer);document.removeEventListener('pointerdown',outside)}
   }
 
@@ -276,7 +285,7 @@ export function openLobby(tips:()=>void):Lobby{
       const panel=panels[open]
       read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
-      pickServer(server())
+      if(!solo)settleServer()
       stopCounting()
       settlePlace(open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}})
       garage()

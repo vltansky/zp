@@ -403,3 +403,11 @@ test('the short cemetery name and English label select the same point on the Nas
     assert.deepEqual(hit.target,[5049.28,-4840.98])
   }
 })
+
+test('the Lakhtynska mound query distinguishes it from the mounds on Khortytsia',()=>{
+  for(const q of ['Лахтинський курган','Курган на Лахтинській','Курган на Лахтинской','Lakhtynskyi burial mound']){
+    const hit=top(q,[-5022,4012])
+    assert.equal(hit.label,'Лахтинський курган',q)
+    assert.deepEqual(hit.target,[-5051.47,4022.83])
+  }
+})

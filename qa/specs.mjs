@@ -45,7 +45,7 @@ async function execute(selected,verbose,first,finished,seed){
   // Packed city fixtures are memory-heavy even with one suite per host.
   // Scale down when host 1m load is already high so parallel agents don't thrash.
   const cores=availableParallelism()
-  const defaultCap=loadavg()[0]>=cores*0.75?2:4
+  const defaultCap=loadavg()[0]>=cores*0.85?3:Math.min(6,Math.max(4,Math.floor(cores/2)))
   const cap=Number(process.env.ZP_TEST_JOBS)||defaultCap
   const jobs=Math.min(cap,cores)
   const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]

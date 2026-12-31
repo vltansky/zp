@@ -3,8 +3,9 @@ import type {Controls} from './control.ts'
 import type {Role} from './roleBadge.ts'
 import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
+import {tagPicker,writeTags,type Person} from './chatTags.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{}){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[],servers:()=>void=()=>{}){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -12,10 +13,10 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="chatToggle" class="touch" aria-label="${tr('Чат і гравці')}" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
     <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
-    <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
+    <button id="moderate" hidden>${tr('Гравці')}</button><button id="cityServer" aria-haspopup="dialog" hidden></button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
-    <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
+    <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
@@ -24,13 +25,15 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const dock=document.createElement('div')
   dock.id='phoneChat'
   dock.hidden=true
-  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
+  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneServer" aria-haspopup="dialog" hidden></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
   if(ui.touch)document.getElementById('ui')!.append(dock)
   const phoneBtn=dock.querySelector<HTMLButtonElement>('#phoneChatBtn')!,phoneOnline=dock.querySelector<HTMLButtonElement>('#phoneOnline')!
   const feed=dock.querySelector<HTMLElement>('#phoneFeed')!
   const quick=panel.querySelector<HTMLElement>('#quickChat')!
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
   const button=(id:string)=>panel.querySelector<HTMLButtonElement>('#'+id)!
+  const tags=tagPicker(input,button('tagPlayer'),()=>people().filter(p=>!muted.has(p.name)))
+  form.after(tags.list)
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
@@ -65,6 +68,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   function close(discard=true){
     if(form.hidden)return
     form.hidden=true
+    tags.close()
     quick.hidden=true
     panel.classList.remove('writing')
     watch(false)
@@ -114,6 +118,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   button('speak').onclick=open
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
   for(const b of adminButtons)b.onclick=()=>{close(false);moderate()}
+  const serverButtons=[button('cityServer'),dock.querySelector<HTMLButtonElement>('#phoneServer')!]
+  for(const b of serverButtons)b.onclick=()=>{close(false);servers()}
   button('cancelChat').onclick=()=>close()
   button('silence').onclick=()=>{
     silent=!silent
@@ -160,13 +166,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   window.addEventListener('pointerdown',e=>{
     if(!room().hidden&&!room().contains(e.target as Node)&&!phoneOnline.contains(e.target as Node))showRoom(false)
   },true)
-  function peek(name:string,label:string,text:string){
+  function peek(name:string,label:string,text:string,known:readonly Person[]){
     if(!ui.touch||silent)return
     const row=document.createElement('div')
     row.dataset.sender=name
     const who=document.createElement('b'),what=document.createElement('span')
     who.textContent=label
-    what.textContent=text
+    if(writeTags(what,text,known))row.classList.add('tagged')
     row.append(who,what)
     feed.append(row)
     while(feed.childElementCount>2)feed.firstChild!.remove()
@@ -184,6 +190,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     }else{
       e.stopImmediatePropagation()
       if(e.isComposing)return
+      if(tags.key(e.key)){e.preventDefault();return}
       if(e.key==='Escape'){e.preventDefault();close()}
       if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
     }
@@ -218,7 +225,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     }
     sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
     const message=document.createElement('bdi')
-    message.textContent=text
+    // Your own words can hold your name, but they do not call you.
+    const known=people(),called=writeTags(message,text,known)&&!self
+    if(called){
+      row.classList.add('tagged')
+      if(form.hidden)ui.toast(label+tr(' згадує вас у чаті'),4200)
+    }
     row.append(sender,' ',message)
     if(reportable&&!self){
       const flag=document.createElement('button')
@@ -235,11 +247,11 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     log.append(row)
     if(log.childElementCount>40)log.firstChild!.remove()
     log.scrollTop=log.scrollHeight
-    setTimeout(()=>row.classList.add('old'),12000)
+    setTimeout(()=>row.classList.add('old'),called?30000:12000)
     clearLine(name)
     lines.set(name,text)
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
-    if(!self)peek(name,label,text)
+    if(!self)peek(name,label,text,known)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
   // Every notice appears on connection, then once in `every` rounds of five minutes.
@@ -368,7 +380,10 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!document.hidden&&systemConnected)systemTick()
   })
 
-  return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
+  return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},
+    // No number hides the buttons: solo, tabs or a relay without a choice.
+    server(n?:number){for(const b of serverButtons){b.hidden=!n;b.textContent=n?tr('Сервер')+' '+n:''}},
+    lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
       feed.replaceChildren()

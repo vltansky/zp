@@ -364,6 +364,13 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .touchUi #cityChat.writing form button{min-height:42px;padding:0 12px;border-radius:11px}
 .touchUi #cityChat.writing form button[type=submit],.touchUi #cityChat.writing form>button:not(#cancelChat){background:var(--accent);color:#191510;font-weight:700}
 .touchUi #cityChat.writing #cancelChat{color:var(--muted)}
+.touchUi #cityChat.writing form>button#tagPlayer{background:none;color:var(--accent);font-size:18px}
+/* The names sit between the messages and the field, away from the keyboard. */
+.touchUi #cityChat.writing form{order:1}
+.touchUi #cityChat.writing output{order:2}
+.touchUi #cityChat.writing #tagList{max-height:min(26dvh,calc(var(--vvh,100dvh) * .4));flex:0 1 auto;width:100%;margin:0 0 6px;background:#1b2430}
+.touchUi #cityChat.writing #tagList button{min-height:44px;font-size:15px}
+.touchUi #cityChat.writing:has(#tagList:not([hidden])) #quickChat{display:none!important}
 .touchUi #roomList{top:calc(var(--top) + 136px);left:calc(var(--pad) + var(--safeL));transform:none;max-height:min(60dvh,calc(100dvh - var(--top) - 148px));z-index:5;background:#101722f5}
 /* The list scrolls inside the panel, so its last row is not cut off. */
 .touchUi #roomList:not([hidden]){display:flex;flex-direction:column}
@@ -379,6 +386,16 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
   .touchUi #quickChat button{min-height:34px}
   .touchUi #roomList{top:calc(var(--top) + 132px)}
 }
+
+/* Tags: a name in a message, the list of names, and a message that calls this player. */
+:is(#cityLog,#phoneFeed) mark{background:none;color:#8ee0f0;font-weight:650}
+:is(#cityLog,#phoneFeed) mark[data-me]{color:#1b1408;background:var(--accent);border-radius:4px;padding:0 4px;text-shadow:none}
+#cityLog>div.tagged,#phoneFeed>div.tagged{background:#4a3712e6;box-shadow:inset 3px 0 var(--accent)}
+#tagPlayer{color:var(--accent);font-weight:700}
+#tagList{width:min(300px,100%);max-height:34dvh;margin-top:4px;padding:4px;overflow:auto;overscroll-behavior:contain;border-radius:9px;background:var(--panel);pointer-events:auto;touch-action:pan-y}
+#tagList[hidden]{display:none!important}
+#cityChat #tagList button{display:block;width:100%;text-align:left;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tagList button:is([aria-selected=true],:hover){background:#ffffff24}
 
 /* Local system notices have no player name or moderation buttons. */
 #cityLog>div.chatSystem{color:#d8f1f5;background:#0d2b35cc;border-left:3px solid #65c9dc;padding-left:9px}
@@ -409,3 +426,22 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #moderation li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
 #moderation li button[data-armed]{background:#e4573d;color:#fff;border-color:transparent;font-weight:700}
 @media(max-width:520px){#moderation li{flex-wrap:wrap}#moderation bdi{flex-basis:60%}#moderation li button{flex:1}}
+/* One row of buttons may be wider than the chat lines below it. */
+body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--pad));flex-wrap:wrap}
+.cityBar #cityServer{white-space:nowrap;color:var(--muted)}
+#servers{width:min(460px,94vw);max-height:88dvh}
+#servers[open]{display:flex;flex-direction:column;gap:6px;padding:16px 18px;overflow:hidden}
+#servers header{display:flex;align-items:center;gap:12px;padding:0}
+#servers h2,#servers p{margin:0}
+#servers h2{font-size:1.15rem}
+#servers header span{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+#servers header button{margin-left:auto}
+#servers p{color:var(--muted);font-size:.9rem}
+#servers p:empty{display:none}
+#servers ul{margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#servers li{display:grid;grid-template-columns:22px 1fr 68px 88px;align-items:center;gap:10px;min-height:56px;border-top:1px solid var(--line)}
+#servers li i{height:8px;border-radius:4px;background:linear-gradient(var(--accent),var(--accent)) 0/var(--full) 100% no-repeat oklch(1 0 0/.12)}
+#servers li small{text-align:right;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#servers li em{text-align:center;font-style:normal;font-size:13px;color:var(--muted)}
+#servers li[aria-current] :is(b,em){color:var(--accent);font-weight:700}
+#servers li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}

@@ -80,6 +80,10 @@ test('Separate map omissions, model estimates and authored floor corrections',()
   const inspect=(name:string)=>addressStoreys(addressOutlines(search(name)[0].place,w.city.buildings))
   assert.deepEqual(inspect('Автобусна 17'),{input:'1',model:'3',differs:true,estimated:true})
   assert.deepEqual(inspect('Соборний 177'),{input:'3',model:'5',differs:true,estimated:false})
+  assert.deepEqual(inspect('Українська 37'),{input:'14',model:'12',differs:true,estimated:false})
+  // Two different streets have a Шкільна 6. Follow the junction tower.
+  const tower=search('Шкільна 6').find(r=>r.place.id==='aw154244035')!.place
+  assert.deepEqual(addressStoreys(addressOutlines(tower,w.city.buildings)),{input:'не вказано',model:'12',differs:false,estimated:false})
   assert.deepEqual(inspect('Парковий 11'),{input:'5',model:'4',differs:true,estimated:false})
   assert.equal(addressStoreys([{id:1,p:[[0,0],[4,0],[4,8],[0,8]],type:'house'}]).input,'не вказано')
 })

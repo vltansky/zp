@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import {withBrowser} from './harness.mjs'
+import {chatShell,mount} from './mount.mjs'
+
+// Tag a player from the list, and see a message that calls this player.
+const out=process.env.SHOT
+await withBrowser(async browser=>{
+  for(const touch of [false,true]){
+    const {page,errors}=await mount(browser,`import {cityChat} from './src/cityChat.ts'
+window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:390,height:844}:{width:1000,height:600},
+      hasTouch:touch,deviceScaleFactor:2,html:chatShell+'<button id="chatMenu" hidden></button>'})
+    await page.evaluate(touch=>{
+      document.body.classList.toggle('touchUi',touch)
+      document.body.style.background='#5d7480'
+      window.sent=[];window.toasts=[]
+      const people=[{name:'Гість 1',label:'Гість 1',me:true},{name:'Гість 2',label:'Оля'},{name:'Гість 3',label:'Олег К'},{name:'Гість 4',label:'Макс'}]
+      people[0].label='Влад'
+      window.chat=game.cityChat({touch,release(){},toast:t=>toasts.push(t)},text=>sent.push(text),()=>{},()=>true,()=>{},()=>people)
+      chat.status({status:'Онлайн · 4 гравці',action:'У соло',tone:'online',online:true,name:'Влад'},true)
+    },touch)
+    const input=page.locator('#message'),list=page.locator('#tagList'),names=()=>list.locator('button').allTextContents()
+    const open=()=>touch?page.locator('#phoneChatBtn').tap():page.keyboard.press('t')
+    await page.evaluate(()=>chat.append('Гість 2','@Влад, їдемо на Хортицю?',false,'Оля',true))
+    assert.deepEqual(await page.evaluate(()=>toasts),['Оля згадує вас у чаті'])
+    assert.equal(await page.locator('#cityLog .tagged mark[data-me]').textContent(),'@Влад')
+    if(touch)assert.equal(await page.locator('#phoneFeed .tagged mark[data-me]').count(),1)
+    if(out)await page.screenshot({path:`${out}-${touch?'phone':'desktop'}-called.png`})
+
+    await open()
+    await input.fill('Привіт')
+    // The button works on layouts with no @ key and adds the space before it.
+    const at=page.locator('#tagPlayer')
+    await(touch?at.tap():at.click())
+    assert.equal(await input.inputValue(),'Привіт @')
+    assert.deepEqual(await names(),['Макс','Олег К','Оля'])
+    assert.equal(await input.evaluate(e=>e===document.activeElement),true)
+    await input.pressSequentially('Ол')
+    assert.deepEqual(await names(),['Олег К','Оля'])
+    if(out)await page.screenshot({path:`${out}-${touch?'phone':'desktop'}-list.png`})
+    if(touch)await list.locator('button').nth(1).tap()
+    else{
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+    }
+    assert.equal(await input.inputValue(),'Привіт @Оля ')
+    assert.equal(await list.isVisible(),false)
+    assert.equal(await input.evaluate(e=>e===document.activeElement),true)
+    assert.equal(await page.evaluate(()=>sent.length),0)
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await page.evaluate(()=>sent),['Привіт @Оля'])
+    await page.evaluate(()=>{chat.finish();chat.append('Гість 1',sent[0],true,'Влад')})
+    // Escape closes the list first and keeps the draft.
+    await open()
+    await input.pressSequentially('@М')
+    await page.keyboard.press('Escape')
+    assert.equal(await list.isVisible(),false)
+    assert.equal(await input.inputValue(),'@М')
+    await page.keyboard.press('Escape')
+    assert.equal(await input.isVisible(),false)
+    // Own words and a muted player never call.
+    await page.evaluate(()=>chat.append('Гість 1','я @Влад',true,'Влад'))
+    assert.equal(await page.evaluate(()=>toasts.length),1)
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+  console.log('PASS tags: list, keyboard, touch, highlight, notice')
+})

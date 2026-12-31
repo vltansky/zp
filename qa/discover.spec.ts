@@ -57,6 +57,7 @@ const untold=new Map([
   ['damba','a street'],['april','a street'],['balka','a green, no dated source'],
   ['metalurh','no dated source'],['plane','sources disagree about the aircraft'],['bucket','too few facts'],
   ['cross','a memorial to the dead is not for collecting'],['n6514842637','the defenders\u2019 alley, for the same reason'],
+  ['lakhtynskyi-kurhan','the burial mound is a map landmark, not a collectible'],
   ['w199831091','the cemetery is a wayfinding landmark only, out of respect for those buried there'],
   ['n12090441814','sources disagree about the year'],['n14076500539','sources disagree about the year'],
   ['n6534024185','sources disagree about the stones'],['w162939766','no history found'],['w312042813','no history found']

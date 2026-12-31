@@ -11,6 +11,7 @@ interface Host{
   player:Player
   atlas:Atlas
   touch:boolean
+  city?:number
   toast(s:string,ms?:number):void
   arrive?:(p:Point,label:string,then:()=>void)=>void
 }
@@ -22,8 +23,8 @@ const date=(at:number,timeZone?:string)=>new Date(at).toLocaleDateString(locale,
 // The value a datetime field expects, in the player's own zone.
 const local=(at:number)=>new Date(at-new Date(at).getTimezoneOffset()*60_000).toISOString().slice(0,16)
 
-// Friends agree on a place, an hour and up to five stops, and send a link. The
-// whole city is one room, so whoever comes is simply there.
+// Friends agree on a place, an hour and up to five stops, and send a link. It
+// leads to the sender's server, so whoever comes is simply there.
 export function invites(ui:Host,dlg:HTMLDialogElement,page:Page,sights:()=>readonly Sight[]){
   const {world}=ui.player,walk=outing()
   let draft:Point[]=[],plan:Meet|undefined,told=false,since=0
@@ -60,7 +61,7 @@ export function invites(ui:Host,dlg:HTMLDialogElement,page:Page,sights:()=>reado
       const at=select.value==='own'?new Date(own.value).getTime():Number(select.value)
       return at?{stops:draft,at}:{stops:draft}
     }
-    const fresh=()=>{own.parentElement!.hidden=select.value!=='own';field.value=meetLink(gameUrl,meet());said.textContent=''}
+    const fresh=()=>{own.parentElement!.hidden=select.value!=='own';field.value=meetLink(gameUrl,meet(),ui.city);said.textContent=''}
     select.onchange=own.oninput=fresh
     field.onfocus=()=>field.select()
     fresh()

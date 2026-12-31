@@ -123,6 +123,7 @@
   "changeRequestPanel": {},
   "chatDelivery": {},
   "chatNotices": {},
+  "chatTags": {},
   "cityConnection": {},
   "cityDamage": {
    "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
@@ -497,6 +498,10 @@
    "args": [
     "{out}"
    ]
+  },
+  "heldCity": {},
+  "reconnectGap": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
   }
  }
 }

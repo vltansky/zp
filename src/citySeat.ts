@@ -21,3 +21,11 @@ export function citySeat(page:Pick<Window,'addEventListener'>=window,store:()=>S
     keep(next?:string){key=next}
   }
 }
+
+/** The server that the kept seat belongs to, for the lobby. Keys of the first one carry no number. */
+export function keptCity(store:()=>Store=()=>sessionStorage){
+  try{
+    const key=store().getItem(slot)
+    return key?Number(/^(\d{1,2})-/.exec(key)?.[1]??1):undefined
+  }catch{/* Storage may be unavailable. */}
+}

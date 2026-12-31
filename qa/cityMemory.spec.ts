@@ -38,10 +38,10 @@ function setup(t:TestContext){
     return room
   }
   t.after(()=>{for(const r of rooms)clearInterval(r.timer)})
-  return {db,link,start}
+  return {db,link,start,env}
 }
 // Only Workers have the 101 response and the socket pair.
-async function join(room:City,ip:string,{resume='',city='1'}={}){
+async function join(room:City,ip:string,{resume='',city='1',source=''}={}){
   const real=globalThis.Response,socket=new Socket()
   let status=0
   // The storage answers through the same global, so other statuses stay real.
@@ -52,7 +52,7 @@ async function join(room:City,ip:string,{resume='',city='1'}={}){
   }
   Object.assign(globalThis,{WebSocketPair:class{0=new Socket();1=socket},Response:fake})
   try{const reply=await room.fetch({url:`https://relay/?stream=1&v=${revision}&resume=${resume}`,
-    headers:{get:(h:string)=>h==='X-City'?city:h==='CF-Connecting-IP'?ip:null}} as unknown as Request) as Response;status||=reply.status}
+    headers:{get:(h:string)=>h==='X-City'?city:h==='CF-Connecting-IP'?ip:h==='X-Source'?source||null:null}} as unknown as Request) as Response;status||=reply.status}
   finally{globalThis.Response=real;Reflect.deleteProperty(globalThis,'WebSocketPair')}
   return Object.assign(socket,{status})
 }
@@ -96,6 +96,45 @@ test('the second city takes its guests back while it is still empty after a rest
   const after=await start('city-2')
   assert.equal((await join(after,'1.1.1.5',{city:'2-return'})).status,503,'only known guests')
   assert.equal((await join(after,'1.1.1.1',{city:'2-return',resume:a.welcome!.resume})).welcome!.name,a.welcome!.name)
+})
+
+test('a ban reaches every city and outlives an emptied one',async t=>{
+  t.mock.method(console,'error',()=>{})
+  const {start,link,env}=setup(t),cities=new Map<string,City>()
+  Object.assign(env,{CITY:{idFromName:(n:string)=>n,get:(n:string)=>({fetch:async(r:Request)=>cities.get(n)!.fetch(r)})}})
+  const names=Array.from({length:10},(_,i)=>i?'public-'+(i+1):'public')
+  // One city never got its marks, so the address must reach it as it is.
+  for(const n of names){link.down=n==='public-3';cities.set(n,await start(n))}
+  link.down=false
+  const home=cities.get('public')!,bad=await join(home,'9.9.9.9'),loud=await join(home,'8.8.8.8')
+  home.sentence('ban',home.peers.get(bad),Date.now())
+  home.sentence('mute',home.peers.get(loud),Date.now())
+  await settle()
+  for(const [i,n] of names.entries()){
+    const city=String(i+1)
+    assert.deepEqual((await join(cities.get(n)!,'9.9.9.9',{city})).closed,[4005,'banned'],n)
+    // An empty city is evicted. The next player starts it anew.
+    if(n==='public-3')continue
+    const later=await start(n)
+    assert.deepEqual((await join(later,'9.9.9.9',{city})).closed,[4005,'banned'],n+' started anew')
+    assert.ok(later.peers.get(await join(later,'8.8.8.8',{city})).quiet>Date.now(),n)
+  }
+})
+
+test('a player cannot pass a sentence through their own headers',async t=>{
+  const {start}=setup(t),room=await start()
+  assert.ok((await join(room,'1.1.1.1',{source:'2.2.2.2'})).welcome)
+  assert.equal([...room.peers.values()][0].address,'1.1.1.1')
+})
+
+test('any city takes its guests back while it is still empty after a restart',async t=>{
+  for(const n of ['3','10']){
+    const {start}=setup(t),a=await join(await start('city-'+n),'1.1.1.1',{city:n})
+    await settle()
+    const back=await join(await start('city-'+n),'1.1.1.1',{city:n+'-return',resume:a.welcome!.resume})
+    assert.equal(back.welcome!.name,a.welcome!.name)
+    assert.equal(back.welcome!.city,Number(n))
+  }
 })
 
 test('the city opens and plays without its storage',async t=>{

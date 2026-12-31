@@ -1,5 +1,5 @@
 import type {Point} from './types.ts'
-import {configuredCity,endpoint} from './cityWire.ts'
+import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 
 export type SpawnStreet={id:string;x:number;z:number;yaw:number}
 // Where a newcomer may start when many arrive at once, all on Соборний проспект.
@@ -22,8 +22,10 @@ const patience=2000
 export async function askSpawn(url:URL,host:string,ask:typeof fetch=fetch):Promise<SpawnStreet|undefined>{
   const address=endpoint(url,configuredCity(url,host))
   if(!address)return
+  const spawn=new URL(spawnPath,address.replace(/^ws/,'http')),city=cityNumber(url.searchParams)
+  if(city)spawn.searchParams.set('city',String(city))
   try{
-    const reply=await ask(new URL(spawnPath,address.replace(/^ws/,'http')),{signal:AbortSignal.timeout(patience)})
+    const reply=await ask(spawn,{signal:AbortSignal.timeout(patience)})
     if(!reply.ok)return
     const {spot}:{spot?:unknown}=await reply.json()
     return spawnStreets.slice(1).find(s=>s.id===spot)

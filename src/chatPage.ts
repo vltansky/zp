@@ -4,6 +4,7 @@ import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
 import {revision} from '../src/cityWire.ts'
 import {nickname} from '../src/playerProfile.ts'
+import {tagPicker,writeTags,type Person} from '../src/chatTags.ts'
 
 // A slim chat client for /zp-chat. It joins the shared city relay as a listener:
 // it never sends a pose, so nobody in the city sees a car or a walker for it,
@@ -39,7 +40,7 @@ app.innerHTML=`
 <section id="feed" role="log" aria-live="polite"></section>
 <footer class="bottom">
   <div id="quick">${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
-  <form id="form"><input id="text" maxlength="280" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
+  <form id="form"><button id="tagPlayer" type="button"></button><input id="text" maxlength="280" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
   <button id="send" type="submit">${tr('Надіслати')}</button></form>
   <output id="note"></output>
 </footer>`
@@ -52,6 +53,11 @@ function display(name:string){
   const nick=name===self?myNick:peers.get(name)?.nick
   return shownName(name,nick??'')
 }
+const everyone=():Person[]=>[...(self?[self]:[]),...peers.keys()].map(name=>({name,label:display(name),me:name===self}))
+const tags=tagPicker(input,$<HTMLButtonElement>('tagPlayer'),()=>everyone().filter(p=>!muted.has(p.name)))
+form.before(tags.list)
+input.addEventListener('keydown',e=>{if(!e.isComposing&&tags.key(e.key))e.preventDefault()})
+input.addEventListener('blur',tags.close)
 let myNick=''
 try{myNick=nickname(localStorage.getItem('zp-nick'));if(blockedChat(myNick))myNick=''}catch{/* No saved nickname. */}
 
@@ -67,7 +73,7 @@ function status(){
   $('peopleTitle').textContent=text
   renderPeople()
   const usable=link==='online'
-  input.disabled=sendBtn.disabled=!usable
+  input.disabled=sendBtn.disabled=$<HTMLButtonElement>('tagPlayer').disabled=!usable
   for(const b of document.querySelectorAll<HTMLButtonElement>('#quick button'))b.disabled=!usable
 }
 
@@ -164,7 +170,7 @@ function append(name:string,text:string){
   sender.disabled=mine
   sender.title=mine?tr('Ви'):tr('Вимкнути повідомлення')
   sender.onclick=()=>mute(name,tr(' · повідомлення вимкнено'))
-  body.textContent=text
+  if(writeTags(body,text,everyone())&&!mine)row.classList.add('tagged')
   row.append(sender,' ',body)
   if(reports&&!mine){
     const flag=document.createElement('button')

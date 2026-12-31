@@ -9,10 +9,10 @@ const relay='ws://127.0.0.1:8787/'
 const strip=()=>{delete globalThis.OffscreenCanvas;delete globalThis.DecompressionStream;delete AbortSignal.timeout}
 const desktop={viewport:{width:800,height:450}},phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true,query:'mobile=1'}
 const cases={
-  // The relay before /online: no number, no servers, the usual shared city.
+  // A relay before /cities: no number, no servers, the usual shared city.
   older:{...desktop,festival:true},
-  servers:{...desktop,counts:[300,64,0,7],pick:'Сервер 4',wants:'4'},
-  default:{...phone,counts:[300,64,0],wants:'2',ride:[1,0]},
+  servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
+  default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:[1,0]},
   oldIphone:{...phone,strip:true}
 }
 const server=await previewServer()
@@ -26,8 +26,8 @@ try{
           const reply=await route.fetch()
           await route.fulfill({response:reply,body:(await reply.text()).replace(/(name="zp-relay" content=")[^"]*/,'$1'+relay)})
         })
-        await page.route(relay.replace('ws','http')+'online',route=>counts
-          ?route.fulfill({json:{servers:counts,seats:300},headers:{'access-control-allow-origin':'*'}}):route.fulfill({status:404}))
+        await page.route(relay.replace('ws','http')+'cities',route=>counts
+          ?route.fulfill({json:{seats:200,online:counts},headers:{'access-control-allow-origin':'*'}}):route.fulfill({status:404}))
         await page.routeWebSocket(url=>url.port==='8787',ws=>{
           sockets.push(new URL(ws.url()).searchParams)
           ws.send(JSON.stringify({type:'welcome',city:Number(wants)||undefined,name:'Гість 5',roster:[],chat:true,rate:100}))
@@ -38,7 +38,7 @@ try{
         if(counts){
           const list=page.locator('#lobby .servers button')
           await page.locator('#lobby .server').click()
-          assert.equal(await list.count(),counts.filter(Boolean).length,'empty servers stay hidden')
+          assert.equal(await list.count(),counts.slice(0,9).filter(Boolean).length,'empty servers and the one for idle players stay hidden')
           assert.ok(await list.first().isDisabled(),'a full server cannot be chosen')
           await shot(page,out,name+'-place')
           if(pick)await list.filter({hasText:pick}).click()
@@ -67,7 +67,7 @@ try{
         // A phone meets the others after its own street.
         for(let i=0;i<240&&!sockets.length;i++)await page.waitForTimeout(1000)
         assert.ok(sockets.length,'the shared city is joined')
-        assert.equal(sockets[0].get('server'),wants??null)
+        assert.equal(sockets[0].get('city'),wants??null)
         assert.deepEqual(errors,[])
         console.log(name,'ok')
       }finally{await page.close()}

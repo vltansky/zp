@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
 import {globSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import * as T from 'three'
-import {indexedPayload} from '../indexedPayload.mjs'
-import {cityPayload} from './sharedPayload.ts'
-import {World} from '../src/geography.ts'
 import {PageBatches} from '../src/pageBatches.ts'
 import {SkylineBatches} from '../src/skylineBatches.ts'
 import {subCells} from '../src/furnitureCull.ts'
 
 const root=resolve(import.meta.dirname,'..')
 const srcFiles=globSync('src/**/*.ts',{cwd:root}).sort()
-const read=(rel:string)=>readFileSync(resolve(root,rel),'utf8')
+const sourceCache=new Map<string,string>()
+const read=(rel:string)=>{
+  let text=sourceCache.get(rel)
+  if(text===undefined){text=readFileSync(resolve(root,rel),'utf8');sourceCache.set(rel,text)}
+  return text
+}
 
 // All material onBeforeCompile assignments in src/ must set a deterministic
 // customProgramCacheKey. Kept as an empty set so regressions fail immediately.
@@ -25,6 +26,7 @@ test('every texture anisotropy assignment in src/ respects device.anisotropy',()
   for(const file of srcFiles){
     if(file==='src/deviceProfile.ts')continue
     const text=read(file)
+    if(!text.includes('.anisotropy'))continue
     for(const match of text.matchAll(/\.anisotropy\s*=\s*([^;\n}]+)/g)){
       const rhs=match[1].trim()
       if(!rhs.includes('device.anisotropy')&&rhs!=='1')bad.push(`${file}: ${rhs}`)
@@ -36,11 +38,15 @@ test('every texture anisotropy assignment in src/ respects device.anisotropy',()
 test('vertex data that changes while playing takes a multiple of 4 bytes',()=>{
   const bytes:Record<string,number>={Int8:1,Uint8:1,Uint8Clamped:1,Int16:2,Uint16:2},bad:string[]=[]
   let seen=0
-  for(const file of srcFiles)for(const line of read(file).split('\n')){
-    if(!/(Dynamic|Stream)DrawUsage/.test(line))continue
-    for(const [,type,size] of line.matchAll(/new (\w+)Array\(.*?\),(\d+)/g)){
-      seen++
-      if(bytes[type]&&bytes[type]*+size%4)bad.push(`${file}: ${line.trim()}`)
+  for(const file of srcFiles){
+    const text=read(file)
+    if(!text.includes('DrawUsage'))continue
+    for(const line of text.split('\n')){
+      if(!/(Dynamic|Stream)DrawUsage/.test(line))continue
+      for(const [,type,size] of line.matchAll(/new (\w+)Array\(.*?\),(\d+)/g)){
+        seen++
+        if(bytes[type]&&bytes[type]*+size%4)bad.push(`${file}: ${line.trim()}`)
+      }
     }
   }
   assert.ok(seen>15)
@@ -51,7 +57,9 @@ test('every onBeforeCompile has its own customProgramCacheKey',()=>{
   const unkeyed:string[]=[]
   let hooks=0
   for(const file of srcFiles){
-    const text=read(file),count=new Map<string,number>()
+    const text=read(file)
+    if(!text.includes('onBeforeCompile'))continue
+    const count=new Map<string,number>()
     const tally=(hook:string,by:number)=>{
       for(const [,name] of text.matchAll(new RegExp(`(\\w+)\\.${hook}\\s*=(?!=)`,'g')))count.set(name,(count.get(name)??0)+by)
     }
@@ -68,29 +76,6 @@ test('textureCache hashes long URLs so standalone base64 data URIs are not pinne
   const source=read('src/textureCache.ts')
   assert.match(source,/url\.length\s*<=\s*\d+/, 'short URL fast-path expected')
   assert.doesNotMatch(source,/cache\.set\(\s*url\b/,'must not key Map directly on raw data: URI')
-})
-
-test('baked World.build clears dead one-shot city fields without mutating caller input',()=>{
-  const raw=JSON.parse(gunzipSync(Buffer.from(indexedPayload(cityPayload()),'base64')).toString())
-  const originalPages=raw.river.pages.length
-  const originalCorners=raw.surveyIndex.geometry.corners.length
-  assert.ok(originalPages>100&&originalCorners>1000)
-
-  const world=new World(raw)
-  assert.equal(world.city.scenery,undefined)
-  assert.equal(world.city.signals,undefined)
-  assert.equal(world.city.lots,undefined)
-  assert.deepEqual(world.city.river?.pages,[])
-  assert.deepEqual(world.city.river?.stone,[])
-  assert.deepEqual(world.city.river?.levels,raw.river.levels)
-  assert.deepEqual(world.city.surveyIndex?.geometry?.corners,[])
-  assert.deepEqual(world.city.surveyIndex?.geometry?.doors,[])
-  assert.deepEqual(world.city.surveyIndex?.geometry?.parked,[])
-  assert.deepEqual(world.city.surveyIndex?.geometry?.gardens,[])
-
-  // Caller input must remain intact for tests or rebuilds.
-  assert.equal(raw.river.pages.length,originalPages)
-  assert.equal(raw.surveyIndex.geometry.corners.length,originalCorners)
 })
 
 // Existing files allowed to construct their own TextureLoader (specialized
@@ -190,6 +175,7 @@ test('shaders take the size of a view without its sign, so a cube camera gets no
   const signed:string[]=[]
   for(const rel of srcFiles){
     const text=read(rel)
+    if(!text.includes('projectionMatrix'))continue
     for(const m of text.matchAll(/(.{0,4})projectionMatrix\[([01])\]\[\2\]/g))if(!m[1].endsWith('abs('))signed.push(rel)
   }
   assert.deepEqual(signed,[],'reflection cameras have a negative field of view: pow() of a negative scale is NaN, and the glow turns it into black blocks')

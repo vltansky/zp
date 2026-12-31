@@ -178,6 +178,8 @@ test('the game asks the relay for a street and never waits for a broken one',asy
   const answer=(body:unknown,status=200)=>(async(at:URL)=>{asked=at.href;return Response.json(body,{status})}) as unknown as typeof fetch
   assert.equal((await askSpawn(url,host,answer({spot:'hlinka'})))?.id,'hlinka')
   assert.equal(asked,'https://relay.test/spawn')
+  await askSpawn(new URL('https://vltansky.com/zp/?city=3'),host,answer({spot:'april'}))
+  assert.equal(asked,'https://relay.test/spawn?city=3','the street is chosen on the server of the invitation')
   for(const reply of [answer({spot:'april'}),answer({spot:'unknown'}),answer(null),answer({},404),(async()=>{throw Error('offline')}) as typeof fetch])
     assert.equal(await askSpawn(url,host,reply),undefined)
   asked=''

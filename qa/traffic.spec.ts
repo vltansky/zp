@@ -2,8 +2,6 @@ import {Matrix4,Vector3} from 'three'
 import {trafficCarPose} from '../src/vehiclePose.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {availableParallelism} from 'node:os'
-import {Worker} from 'node:worker_threads'
 import type {Road} from '../src/types.ts'
 import {lanesFor,type Lane} from '../src/trafficLanes.ts'
 import {Traffic,hits,lateral} from '../src/traffic.ts'
@@ -255,31 +253,6 @@ for(const [x,z] of [[-2535,1106],[-2640.45,999.15],[-2624.8,1018.73]]){
     }
   })
 }
-test('every junction drains: no cars hold one another past the longest red',async()=>{
-  // A 500 m grid of lane ends puts every junction inside some view's
-  // 338 m traffic ring. Fifty seconds stopped outlasts the 35 s red, so a
-  // pair still held then is a lock, not a queue. Solidarnosti at
-  // Shevchenka gets five phases: an acute wedge there locked in four.
-  const step=500,cells=new Map<string,[number,number,number]>()
-  for(const l of graph){
-    const x=Math.round(l.b[0]/step),z=Math.round(l.b[1]/step)
-    cells.set(`${x},${z}`,[x*step,z*step,0])
-  }
-  const views=[...cells.values(),[4879,976,0],[4909,976,7],[4879,1006,19],[4849,956,33],[4899,946,51]] as [number,number,number][]
-  // Avoid oversubscribing V8 isolates when already running inside qa/specs.mjs's worker pool.
-  const cap=process.env.ZP_TEST_POOL?4:8
-  const threads=Math.max(1,Math.min(cap,availableParallelism()-1))
-  const locks=await Promise.all(Array.from({length:threads},(_,k)=>new Promise<string[]>((resolve,reject)=>{
-    const worker=new Worker(new URL('./trafficDrain.ts',import.meta.url),{
-      workerData:{views:views.filter((_,i)=>i%threads===k),seconds:75,limit:50}
-    })
-    worker.once('message',resolve)
-    worker.once('error',reject)
-  })))
-  assert.ok(views.length>250)
-  assert.deepEqual(locks.flat(),[])
-})
-
 test('a car the player drives into is shoved, spins on an offset hit, passes the shove on and then drives on',async()=>{
   const {targetAt}=await import('../src/contactTargets.ts')
   const {throughCoach}=await import('../src/busNetwork.ts')

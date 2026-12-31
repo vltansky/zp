@@ -16,13 +16,13 @@ export async function mobileModel(id){
   const limit=deviceBudget(true).modelTexture
   const parts=gltf.bufferViews.map(({byteOffset=0,byteLength})=>bytes.subarray(end+8+byteOffset,end+8+byteOffset+byteLength))
   let changed=false
-  for(const image of gltf.images){
+  await Promise.all(gltf.images.map(async image=>{
     const index=image.bufferView
-    if(index===undefined)continue
+    if(index===undefined)return
     const raw=parts[index]
     const {width,height,hasAlpha}=await sharp(raw).metadata()
     const size=fitSize(width,height,limit)
-    if(!size)continue
+    if(!size)return
     const transparent=hasAlpha&&((await sharp(raw).stats()).channels.at(-1)?.min??255)<255
     const resized=sharp(raw).resize(...size)
     // Keep EXT_texture_webp where already declared. Core glTF 2.0 supports JPEG
@@ -39,7 +39,7 @@ export async function mobileModel(id){
       image.mimeType='image/jpeg'
     }
     changed=true
-  }
+  }))
   if(!changed)return null
   let length=0
   for(const [index,part] of parts.entries()){
