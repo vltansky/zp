@@ -6,16 +6,16 @@ import {glassOffice} from './scenery/glassPlan.ts'
 // apron, a pale upper storey and white grilles. The wording is obscured.
 const salmon=0xe0947a,pale=0xeec7b0,lime=0xe5ddd3,base=0x896457,cap=0x6f655f
 const shell:BuildingHooks['shell']=({building,b,y,bottom,lod})=>{
-  const {p}=building,h=y+8.2
+  const {p}=building,h=y+8.2+.66 // Wall height plus the office roof cap used by roofTop.
   for(const [i,a] of p.entries()){
     const f=new Face(a,p[(i+1)%4],b),w=f.length,m=w/2
     f.panel(m,bottom,w,y+.59-bottom,0,base,b.basement)
     f.panel(m,y+.59,w,3.51,0,salmon,b.stucco)
-    f.panel(m,y+4.1,w,4.1,0,pale,b.stucco)
+    f.panel(m,y+4.1,w,h-y-4.1,0,pale,b.stucco)
     f.box(m,h-.11,w+.29,.19,.17,.2,cap)
     if(!i){
       const depth=Math.hypot(p[0][0]-p[3][0],p[0][1]-p[3][1])
-      f.box(m,h-.09,w,.12,0,depth,cap)
+      f.box(m,h-.12,w,.12,0,depth,cap)
     }
     const front=i===3,number=i%2?11:6
     f.box(m,y+3.37,w+.28,.71,front?1.11:.21,front?1.16:.25,salmon)

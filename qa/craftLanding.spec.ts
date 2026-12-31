@@ -102,6 +102,12 @@ test('the flat northern tram booths have a roof cap at the flight deck height',(
   solid.dispose()
 })
 
+test('the ferroalloy skyline is not a clear landing deck',()=>{
+  const works=w.city.buildings.find((b:Building)=>b.id===-20996305)
+  assert.ok(works)
+  assert.equal(deckOf(works),undefined)
+})
+
 test('the raised café sign and dish at Peremohy 49-А exclude roof landings',()=>{
   const cafe=w.city.buildings.find((b:Building)=>b.id===1354162209)
   assert.ok(cafe)
@@ -112,9 +118,9 @@ test('every roof the rule calls flat is drawn as a clear slab at that height',()
   const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
   const decks=w.city.buildings.filter((b:Building)=>deckOf(b)!==undefined&&middle(b,2.6))
   assert.ok(decks.length>6000,String(decks.length))
-  // Every third, to stay within a few seconds.
-  for(let i=0;i<decks.length;i+=3){
-    const b=decks[i],deck=deckOf(b)!,group=buildBuildings([b],w.height,1,w.doors)
+  // Keep the custom office in the sample even if city order changes.
+  for(const b of decks.filter((b,i)=>i%3===0||b.id===93_000_041_661)){
+    const deck=deckOf(b)!,group=buildBuildings([b],w.height,1,w.doors)
     group.updateMatrixWorld(true)
     group.traverse((o:InstanceType<typeof Mesh>)=>{if(o.isMesh)o.material=solid})
     const [x,z]=middle(b,2.6)!
