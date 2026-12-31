@@ -1,42 +1,114 @@
 {
- "modules": ["arrivalScene","cityFacts","cityRoundProbe","failure","timing","freezeProbe","freezeTrace","gpuMemory","groundMask","guardRules","harness","headlessDom","mount","passageGeometry","realismReview","servers"],
- "tools": ["arrivalPosters","baseline","city","evidence","gapCensus","live","run","sobornyiPassages"],
+ "modules": [
+  "arrivalScene",
+  "cityFacts",
+  "cityRoundProbe",
+  "failure",
+  "timing",
+  "freezeProbe",
+  "freezeTrace",
+  "gpuMemory",
+  "groundMask",
+  "guardRules",
+  "harness",
+  "headlessDom",
+  "mount",
+  "passageGeometry",
+  "realismReview",
+  "servers"
+ ],
+ "tools": [
+  "arrivalPosters",
+  "baseline",
+  "city",
+  "evidence",
+  "gapCensus",
+  "live",
+  "run",
+  "sobornyiPassages"
+ ],
  "scripts": {
   "welcome": {},
   "privateHome": {},
   "accountRestore": {},
-  "accountRoles": {"args":["{out}"]},
-  "accountReferrals": {"args":["{out}"]},
+  "accountRoles": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "accountReferrals": {
+   "args": [
+    "{out}"
+   ]
+  },
   "streetSurvey": {},
-  "craft": {"args":["{out}"]},
+  "craft": {
+   "args": [
+    "{out}"
+   ]
+  },
   "storkSheet": {},
-  "swim": {"args":["{out}"]},
+  "swim": {
+   "args": [
+    "{out}"
+   ]
+  },
   "swimSheet": {},
-  "firstDrive": {"args":["{out}"],"timing":true},
-  "freezes": {"args":["{out}"],"timing":true},
-  "doors": {"args":["{out}"]},
-  "driverView": {"args":["{out}"]},
+  "firstDrive": {
+   "args": [
+    "{out}"
+   ],
+   "timing": true
+  },
+  "freezes": {
+   "args": [
+    "{out}"
+   ],
+   "timing": true
+  },
+  "doors": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "driverView": {
+   "args": [
+    "{out}"
+   ]
+  },
   "arrival": {},
   "arrivalSetup": {},
-  "repeatStart": {"timing":true},
+  "repeatStart": {
+   "timing": true
+  },
   "airPerspective": {},
   "poplarFluff": {},
   "poplarYard": {},
   "archDrive": {},
   "archPassage": {},
   "archiveGlazing": {},
-  "atlasBrowser": {"args":["{out}"]},
+  "atlasBrowser": {
+   "args": [
+    "{out}"
+   ]
+  },
   "avenue": {},
   "balconies": {},
   "bazaars": {},
   "benches": {},
   "bond": {},
-  "bounceCost": {"timing":true},
+  "bounceCost": {
+   "timing": true
+  },
   "bridgeTrip": {},
   "browser": {},
   "buses": {},
   "cafeHands": {},
-  "cafeSeat": {"args":["{out}"]},
+  "cafeSeat": {
+   "args": [
+    "{out}"
+   ]
+  },
   "cafeTabs": {},
   "canopyAudit": {},
   "carOcclusion": {},
@@ -45,54 +117,126 @@
   "chatDelivery": {},
   "chatNotices": {},
   "cityConnection": {},
-  "cityDamage": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
-  "cityRelay": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
-  "cityRound": {"args":["{out}"]},
+  "cityDamage": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
+  },
+  "cityRelay": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
+  },
+  "cityRound": {
+   "args": [
+    "{out}"
+   ]
+  },
   "citySound": {},
-  "cityStall": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
-  "citySpawn": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
+  "cityStall": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
+  },
+  "citySpawn": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
+  },
   "cityTabs": {},
   "clockCrossing": {},
-  "clubMemory": {"args":["{out}"]},
+  "clubMemory": {
+   "args": [
+    "{out}"
+   ]
+  },
   "compare": {},
   "controlInterruptions": {},
   "council": {},
-  "creativityPalace": {"args":["{out}"]},
-  "coverageOsmChrome": {"args":["{game}","{out}"]},
+  "creativityPalace": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "coverageOsmChrome": {
+   "args": [
+    "{game}",
+    "{out}"
+   ]
+  },
   "crownLight": {},
   "crownOffsets": {},
   "daylightContact": {},
   "distantPanes": {},
-  "driveReplay": {"timing":true},
+  "driveReplay": {
+   "timing": true
+  },
   "dvir": {},
   "excursions": {},
   "photoSharing": {},
   "eyeAdaptation": {},
   "facadeBake": {},
-  "facadeReview": {"manual":"needs a facade sweep in dist/facades first"},
-  "firstSteps": {"timing":true},
-  "floorGuessViews": {"args":["{out}"]},
-  "frameRelief": {"args":["--out","{out}"],"timing":true},
+  "facadeReview": {
+   "manual": "needs a facade sweep in dist/facades first"
+  },
+  "firstSteps": {
+   "timing": true
+  },
+  "floorGuessViews": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "frameRelief": {
+   "args": [
+    "--out",
+    "{out}"
+   ],
+   "timing": true
+  },
   "frontGardens": {},
   "frustum": {},
   "groundCache": {},
   "gameClock": {},
-  "games": {"args":["{out}","{game}"]},
-  "garageViews": {"args":["{out}"]},
-  "guard": {"args":["phone","--out","{out}"]},
-  "gate": {"smoke":true},
+  "games": {
+   "args": [
+    "{out}",
+    "{game}"
+   ]
+  },
+  "garageViews": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "guard": {
+   "args": [
+    "phone",
+    "--out",
+    "{out}"
+   ]
+  },
+  "gate": {
+   "smoke": true
+  },
   "glazing": {},
   "hairCards": {},
-  "hallWalk": {"args":["{out}"]},
+  "hallWalk": {
+   "args": [
+    "{out}"
+   ]
+  },
   "horizon": {},
   "housing": {},
-  "islandCourt": {"smoke":true},
+  "islandCourt": {
+   "smoke": true
+  },
   "landmarkReach": {},
   "lampSleeves": {},
-  "landscape": {"args":["{out}"]},
+  "landscape": {
+   "args": [
+    "{out}"
+   ]
+  },
   "pwa": {},
-  "cacheVisits": {"manual":"Measures cold and repeat visits against a local build"},
-  "liveGuestPhoto": {"manual":"uses the public Wix game and a fresh signed-out browser"},
+  "cacheVisits": {
+   "manual": "Measures cold and repeat visits against a local build"
+  },
+  "liveGuestPhoto": {
+   "manual": "uses the public Wix game and a fresh signed-out browser"
+  },
   "lawns": {},
   "layerAudit": {},
   "layerLinks": {},
@@ -103,27 +247,80 @@
   "handheldResolve": {},
   "pixelResolve": {},
   "mobile": {},
-  "mobileBootProfile": {"args":["--out","{out}"],"timing":true},
+  "mobileBootProfile": {
+   "args": [
+    "--out",
+    "{out}"
+   ],
+   "timing": true
+  },
   "mapDrag": {},
   "mapPeople": {},
-  "mobileMenu": {"args":["{out}"]},
-  "mobileMemory": {"args":["{out}"]},
-  "mobileShare": {"args":["{out}"],"timing":true},
-  "multiplayer": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay"},
-  "rideTogether": {"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay; three players, about 4 minutes"},
+  "mobileMenu": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "mobileMemory": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "mobileShare": {
+   "args": [
+    "{out}"
+   ],
+   "timing": true
+  },
+  "multiplayer": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay"
+  },
+  "rideTogether": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; three players, about 4 minutes"
+  },
   "music": {},
   "offline": {},
   "openingLife": {},
-  "overlookPerf": {"args": ["--out", "{out}"], "timing": true},
+  "overlookPerf": {
+   "args": [
+    "--out",
+    "{out}"
+   ],
+   "timing": true
+  },
   "palace": {},
   "passengerStreaming": {},
   "passengerViews": {},
   "people": {},
-  "peerDriveLive": {"args":["{out}"],"manual":"needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"},
-  "perf": {"args":["run","--out","{out}"],"timing":true},
-  "perfBreakdown": {"timing":true,"args":["phone","--out","{out}"]},
+  "peerDriveLive": {
+   "args": [
+    "{out}"
+   ],
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
+  },
+  "perf": {
+   "args": [
+    "run",
+    "--out",
+    "{out}"
+   ],
+   "timing": true
+  },
+  "perfBreakdown": {
+   "timing": true,
+   "args": [
+    "phone",
+    "--out",
+    "{out}"
+   ]
+  },
   "plates": {},
-  "play": {"args":["validation"],"timing":true},
+  "play": {
+   "args": [
+    "validation"
+   ],
+   "timing": true
+  },
   "playCourt": {},
   "plinthSurvey": {},
   "polyakBoarding": {},
@@ -134,44 +331,102 @@
   "porchSurvey": {},
   "porches": {},
   "portraits": {},
-  "publicDrive": {"args":["{out}"]},
-  "publicWalk": {"args":["{out}"]},
+  "publicDrive": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "publicWalk": {
+   "args": [
+    "{out}"
+   ]
+  },
   "radio": {},
-  "radioRender": {"args":["{out}"]},
+  "radioRender": {
+   "args": [
+    "{out}"
+   ]
+  },
   "realism": {},
   "recessWalk": {},
-  "renderBudget": {"timing":true},
-  "retailSurvey": {"long":true,"turns":true},
-  "retinaRecovery": {"args":["{out}"],"timing":true},
+  "renderBudget": {
+   "timing": true
+  },
+  "retailSurvey": {
+   "long": true,
+   "turns": true
+  },
+  "retinaRecovery": {
+   "args": [
+    "{out}"
+   ],
+   "timing": true
+  },
   "riverAccess": {},
   "riverWalk": {},
   "riverOptics": {},
   "roadBlocks": {},
-  "roadOverpasses": {"args":["{out}"]},
-  "roads": {"smoke":true},
-  "roam": {"args":["{out}","--parts","wild,under,land"]},
+  "roadOverpasses": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "roads": {
+   "smoke": true
+  },
+  "roam": {
+   "args": [
+    "{out}"
+   ]
+  },
   "roadsideTrees": {},
   "roofAudit": {},
-  "roam": {"args":["{out}"]},
   "rooms": {},
   "routeHome": {},
-  "schoolWalk": {"args":["{out}"]},
+  "schoolWalk": {
+   "args": [
+    "{out}"
+   ]
+  },
   "shopCoverage": {},
   "shopGlass": {},
   "shopInterior": {},
   "shopMovement": {},
   "shopWalkAudit": {},
   "shore": {},
-  "smokeSheet": {"args":["{out}/smoke.jpg"]},
+  "smokeSheet": {
+   "args": [
+    "{out}/smoke.jpg"
+   ]
+  },
   "snow": {},
-  "site": {"manual":"needs the vltansky.com site repo next to this one and its preview"},
-  "sotsmisto": {"args":["{out}"]},
+  "site": {
+   "manual": "needs the vltansky.com site repo next to this one and its preview"
+  },
+  "sotsmisto": {
+   "args": [
+    "{out}"
+   ]
+  },
   "stopGround": {},
   "launchGate": {},
-  "bootTasks": {"manual":"needs a ZP_PROFILE=1 build"},
-  "streamPlateau": {"timing":true},
-  "streaming": {"timing":true,"known":{"reason":"home streaming and upload p99 over budget on SwiftShader","renderer":"SwiftShader","assertion":"^AssertionError \\[ERR_ASSERTION\\]: home streaming and upload p99 [0-9]+([.][0-9]+)? ms$"}},
-  "stride": {"timing":true},
+  "bootTasks": {
+   "manual": "needs a ZP_PROFILE=1 build"
+  },
+  "streamPlateau": {
+   "timing": true
+  },
+  "streaming": {
+   "timing": true,
+   "known": {
+    "reason": "home streaming and upload p99 over budget on SwiftShader",
+    "renderer": "SwiftShader",
+    "assertion": "^AssertionError \\[ERR_ASSERTION\\]: home streaming and upload p99 [0-9]+([.][0-9]+)? ms$"
+   }
+  },
+  "stride": {
+   "timing": true
+  },
   "stumble": {},
   "subwayCrowd": {},
   "terraceSurvey": {},
@@ -179,21 +434,43 @@
   "trafficBodies": {},
   "townPortals": {},
   "traffic": {},
-  "trams": {"args":["{out}"]},
-  "trolleybuses": {"args":["{out}"]},
+  "trams": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "trolleybuses": {
+   "args": [
+    "{out}"
+   ]
+  },
   "transitRide": {},
   "traversal": {},
   "underpasses": {},
   "vehicleMotion": {},
-  "walkCadence": {"timing":true},
+  "walkCadence": {
+   "timing": true
+  },
   "walkGradeViews": {},
-  "walkGuide": {"args":["{game}","{out}"]},
-  "walkPerformance": {"timing":true},
+  "walkGuide": {
+   "args": [
+    "{game}",
+    "{out}"
+   ]
+  },
+  "walkPerformance": {
+   "timing": true
+  },
   "walks": {},
   "wheelContact": {},
   "streetWeather": {},
   "windowReflectance": {},
   "woodlandTurn": {},
-  "yardTrees": {}
+  "yardTrees": {},
+  "peerCrowd": {
+   "args": [
+    "{out}"
+   ]
+  }
  }
 }

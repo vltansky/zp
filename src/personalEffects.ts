@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {footContact} from './footContact.ts'
 import {lightBody} from './bounceLight.ts'
 import type {Run} from './stairPose.ts'
-import {pedestrianLimit} from './footTraffic.ts'
+import {crowdRoom} from './peerCrowd.ts'
 
 type Piece=[T.BufferGeometry,number]
 function batch(parts:Piece[]){
@@ -20,7 +20,7 @@ function batch(parts:Piece[]){
   })
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
   lightBody(mat)
-  const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,pedestrianLimit)
+  const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,crowdRoom)
   mesh.castShadow=mesh.receiveShadow=true
   mesh.frustumCulled=false
   return mesh
@@ -156,7 +156,7 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const cloth=[0x414956,0x674336,0x333235,0x586354,0x355877,0x844039,0xb1a48f].map(c=>new T.Color(c))
   // Caps in summer cotton and straw. Rucksacks keep the darker cloth.
   const caps=[0xe8e4da,0x674336,0x2d2e33,0xc9bda3,0x355877,0x844039,0xd9cfb6].map(c=>new T.Color(c))
-  const pose=new T.Matrix4(),shade=footContact(pedestrianLimit,material)
+  const pose=new T.Matrix4(),shade=footContact(crowdRoom,material)
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
   const slim=new T.Matrix4().makeScale(.84,.97,.7)

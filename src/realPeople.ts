@@ -3,7 +3,7 @@ import summerWear from '../assets/people.glb'
 import winterWear from '../assets/people-winter.glb'
 import {device} from './deviceProfile.ts'
 import {figureShader} from './figure.ts'
-import {pedestrianLimit} from './footTraffic.ts'
+import {crowdRoom} from './peerCrowd.ts'
 import {rematrix} from './instanceTint.ts'
 import {loadModel} from './models.ts'
 import {winter} from './season.ts'
@@ -91,10 +91,10 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         const g=new T.BufferGeometry()
         for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a as T.BufferAttribute)
         g.setIndex(o.geometry.index)
-        const pool=()=>new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+        const pool=()=>new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
         const phases=pool(),slopes=pool(),gaze=pool(),dyes=pool(),crowns=pool()
         g.setAttribute('stepPhase',phases);g.setAttribute('walkSlope',slopes);g.setAttribute('gaze',gaze);g.setAttribute('dye',dyes);g.setAttribute('crown',crowns)
-        const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
+        const mesh=new T.InstancedMesh(g,m,crowdRoom)
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         mesh.customDepthMaterial=depth
         mesh.count=0

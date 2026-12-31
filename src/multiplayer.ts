@@ -719,7 +719,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
       const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
-      telemetry?.crowd(near,bodies.size)
+      telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

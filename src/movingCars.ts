@@ -33,6 +33,7 @@ import type {tyreTracks} from './tyreTracks.ts'
 import {released,type Loose} from './looseCars.ts'
 import {flashing,winking,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
+import {standIns,type StandInCar} from './peerCrowd.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
@@ -247,7 +248,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
-  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
+  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>(),peerTiers=new TierMemory<StandInCar>()
   const nearby:[range:number,car:Parked,visible:boolean][]=[],nearbyPool:[range:number,car:Parked,visible:boolean][]=[]
   const drift=new Map<Parked,Loose>()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
@@ -327,6 +328,18 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(loose?.rollHit)pose.copy(groundPose)
       if(range<activeTyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
       if(loose)stamp(pose,0,.03,0,5.5,2.9,blob)
+    }
+    // Other players' cars beyond the few drawn in full. Their lamps and tyre
+    // marks come from peerCars.ts.
+    for(const car of standIns.cars){
+      const e=car.pose.elements,x=e[12],z=e[14],range=Math.hypot(x-camX,z-camZ)
+      bounds.center.set(x,e[13]+1,z);bounds.radius=3
+      const visible=view.intersectsSphere(bounds)
+      if(!visible&&range>18)continue
+      const lod=Math.max(range*1.8,range*2.5-10),tier=peerTiers.pick(car,screenRange(lod,camera.fov,reduced))
+      wear=2
+      fleet[car.model](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
+      wear=0
     }
     const body=player?.borrowed,at=player?.drive?player:player?.waiting
     if(player&&body&&at){
