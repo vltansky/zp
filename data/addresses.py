@@ -165,6 +165,10 @@ def period_landmarks(marks, addresses):
             # The pool was closed before conversion, see docs/places/orbita.md.
             mark[0] = "Колишній палац спорту «Орбіта»"
             mark[4] = ["Басейн Орбіта", "Палац спорту Орбіта"]
+        elif mark[5] == "w311086246":
+            # The city named it Молодіжний in 2018. Keep its period name on screen.
+            mark[4] = list(dict.fromkeys([*mark[4], "ЦКП Молодіжний", "Молодіжний", "ПК Молодіжний",
+                                         "Центр культурних послуг Молодіжний"]))
         elif mark[5] == "n4878818124":
             mark[0] = "Запорізька гімназія №46"
             mark[4] = ["Ліцей №46", "Школа №46", "Гимназия 46", "Gymnasium 46", "Запорізький академічний ліцей №46",
