@@ -80,6 +80,7 @@ export default {
   'Сісти у своє авто поруч або вийти':'Get into your car nearby or get out',
   'Закурити · затяжка · тримати — викинути':'Light a cigarette · drag · hold to put it out',
   'Вибрати транспорт: авто, гелікоптер, човен, лелека':'Choose transport: car, helicopter, boat, stork',
+  'Гальмо в авто · тримайте для заднього ходу':'Brake in a car · hold to reverse',
   'Нітро в авто':'Nitro in the car',
   'Гелікоптер, човен і лелека':'Helicopter, boat and stork',
   'Вперед і назад · поворот':'Forward and back · turn',

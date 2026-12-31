@@ -408,7 +408,7 @@ export default {
   // Buttons
   'Окремі кнопки газу й заднього ходу':'Separate gas and reverse buttons',
   'Задній хід':'Reverse',
-  'Гальмо й задній хід':'Brake and reverse',
+  'Назад — тримайте «Гальмо»':'Hold Brake to reverse',
   'Гальмо':'Brake',
   '«':'“',
   '»':'”',

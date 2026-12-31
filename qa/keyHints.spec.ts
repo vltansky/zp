@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {drivingPrompt,hintMode,hintRows} from '../src/keyHints.ts'
+import {pedals,pedalLayout} from '../src/controlIcons.ts'
 import {bindings} from '../src/pauseMenu.ts'
 
 const foot={drive:false}
@@ -55,4 +56,20 @@ test('every key on the line is in the full list',()=>{
 test('one action key: the list no longer teaches Y, B, L or N',()=>{
   const keys=bindings.filter(([name])=>name!=='Геймпад').flatMap(([,rows])=>rows.flatMap(([k])=>k.split(/ · | /)))
   for(const old of ['Y','B','L','N'])assert.ok(!keys.includes(old),old)
+})
+
+test('only the combined brake teaches hold to reverse, independently of the rear camera',()=>{
+  const transport=bindings.find(([group])=>group==='Транспорт')![1]
+  assert.deepEqual(transport.find(([key])=>key==='S · ↓'),['S · ↓','Гальмо в авто · тримайте для заднього ходу'])
+  assert.deepEqual(transport.find(([key])=>key==='Q'),['Q','Вид назад'])
+  const cue='Назад — тримайте «Гальмо»'
+  assert.ok(pedals().includes('id="FootBrake" aria-label="'+cue+'"'))
+  const labels:string[]=[]
+  const pad={classList:{toggle(){}},querySelector:(id:string)=>{
+    assert.equal(id,'#FootBrake')
+    return {setAttribute:(attr:string,label:string)=>{assert.equal(attr,'aria-label');labels.push(label)}}
+  }} as unknown as HTMLElement
+  pedalLayout(pad,true)
+  pedalLayout(pad,false)
+  assert.deepEqual(labels,['Гальмо',cue])
 })

@@ -46,7 +46,7 @@ export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" ti
 
 // The opening street and full city share the same touch controls.
 export function pedals(){
-  return `<button id="FootBrake" aria-label="${tr('Гальмо й задній хід')}"><span>${tr('Гальмо')}</span></button>
+  return `<button id="FootBrake" aria-label="${tr('Назад — тримайте «Гальмо»')}"><span>${tr('Гальмо')}</span></button>
     <button id="Throttle" aria-label="${tr('Газ')}"><span>${tr('Газ')}</span></button>
     <button id="Reverse" aria-label="${tr('Задній хід')}"><span>R</span></button>
     <button id="Nitro" aria-label="${tr('Нітро')}">${icon('nitro')}<span>${tr('Нітро')}</span></button>`
@@ -54,7 +54,7 @@ export function pedals(){
 
 export function pedalLayout(pad:HTMLElement,split:boolean){
   pad.classList.toggle('split',split)
-  pad.querySelector('#FootBrake')!.setAttribute('aria-label',split?tr('Гальмо'):tr('Гальмо й задній хід'))
+  pad.querySelector('#FootBrake')!.setAttribute('aria-label',split?tr('Гальмо'):tr('Назад — тримайте «Гальмо»'))
 }
 
 // Pointer capture keeps one thumb on the pad. Crossing a gap retains the
