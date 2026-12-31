@@ -64,6 +64,9 @@ export default {
   'Не вдалося. Гравець міг вийти, бути адміном або сидіти у вашій мережі.':'That did not work. The player may have left, be an admin or share your network.',
   'чат вимкнено на 30 хвилин':'chat off for 30 minutes',
   'прибрано з міста на 30 хвилин':'removed from the city for 30 minutes',
+  // idleSeat.ts
+  'Ви ще тут? Торкніться екрана або натисніть клавішу, щоб залишитися на цьому сервері.':'Are you still here? Touch the screen or press a key to stay on this server.',
+  'Добре, ви залишаєтесь на цьому сервері.':'All right, you are staying on this server.',
   // cityServers.ts
   'Сервер':'Server',
   'Сервери':'Servers',

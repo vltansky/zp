@@ -255,6 +255,46 @@ async function otherServer(browser){
   }
 }
 
+// A tab left in the background gives its seat on a nearly full server to
+// others, and the player is home again, under the same key, on coming back.
+async function idleTab(browser){
+  const c=await city(browser)
+  const crowd=Array.from({length:189},(_,i)=>({name:'Гість '+(i+2)}))
+  const here=(more)=>({type:'welcome',name:'Гість 1',chat:true,stream:true,cities:true,damage:[],...more})
+  await c.page.evaluate(()=>{window.fetch=async()=>({ok:true,json:async()=>({seats:200,online:[189,20,0,0,0,0,0,0,0,1]})})})
+  await c.say(here({roomId:'a',resume:'home',roster:[{name:'Гість 1'},car('Гість 2',-4),...crowd.slice(1)]}))
+  await c.run(200)
+  const look=hidden=>c.page.evaluate(hidden=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:hidden})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },hidden)
+  const wait=async ms=>{
+    for(let t=0;t<ms;t+=10000){
+      await c.page.evaluate(()=>sockets.at(-1).onmessage({data:'pong'}))
+      await c.page.clock.runFor(10000)
+    }
+  }
+  const url=()=>c.page.evaluate(()=>new URL(sockets.at(-1).url).searchParams.toString())
+  await look(true)
+  await wait(170000)
+  assert.equal(await c.sockets(),1,'a short absence costs nothing')
+  await wait(20000)
+  assert.equal(await c.sockets(),2)
+  assert.match(await url(),/city=10\b/)
+  assert.doesNotMatch(await url(),/resume/)
+  await c.say(here({roomId:'j',city:10,resume:'10-x',roster:[{name:'Гість 1'}]}))
+  await wait(300000)
+  assert.equal(await c.sockets(),2,'waiting is quiet')
+  await look(false)
+  await c.run(100)
+  assert.equal(await c.sockets(),3)
+  assert.match(await url(),/city=1&resume=home$/)
+  await c.say(here({roomId:'a',resume:'home',roster:[{name:'Гість 1'},car('Гість 2',9)]}))
+  await c.run(200)
+  assert.deepEqual((await c.seen()).cars.map(o=>Math.round(o.x)),[9])
+  await c.done()
+}
+
 // In somebody's car: the seat is kept for the outage and survives only when the
 // same driver is still there under the same name.
 async function passenger(browser){
@@ -302,7 +342,7 @@ async function passenger(browser){
 
 const failed=[]
 await withBrowser(async browser=>{
-  for(const scene of [sameRoom,restart,droveOn,noReturn,otherServer,passenger])
+  for(const scene of [sameRoom,restart,droveOn,noReturn,otherServer,idleTab,passenger])
     try{await scene(browser);console.log(scene.name,'ok')}
     catch(e){failed.push(scene.name);console.error(scene.name,e)}
 })

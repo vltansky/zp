@@ -48,7 +48,7 @@
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
-| Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityServers.ts`, `src/spawnStreets.ts`, `relay/` |
+| Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
 | Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
 

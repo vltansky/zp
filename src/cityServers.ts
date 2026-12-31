@@ -1,13 +1,15 @@
 import {tr} from './i18n.ts'
 import {icon} from './controlIcons.ts'
 import {players} from './cityHud.ts'
-import {citiesPath} from './cityWire.ts'
+import {cities,citiesPath} from './cityWire.ts'
 import type {Controls} from './control.ts'
 
 export type Cities={seats:number;online:number[]}
 const patience=4000,refresh=5000
+// The last server is where idle players wait. New players reach it only when all others are full.
+export const idleCity=cities
 
-async function askCities(address:string,ask:typeof fetch=fetch):Promise<Cities|undefined>{
+export async function askCities(address:string,ask:typeof fetch=fetch):Promise<Cities|undefined>{
   try{
     const reply=await ask(new URL(citiesPath,address.replace(/^ws/,'http')),{signal:AbortSignal.timeout(patience)})
     if(!reply.ok)return
@@ -16,8 +18,9 @@ async function askCities(address:string,ask:typeof fetch=fetch):Promise<Cities|u
   }catch{/* The caller shows that the list is unavailable. */}
 }
 // Cities with people. The player's own stays even when the shared count is a few seconds old.
+// Nobody plays on the waiting server, so it is not offered.
 export function shownCities(online:readonly number[],own?:number){
-  return online.map((_,i)=>i+1).filter(n=>online[n-1]||n===own)
+  return online.map((_,i)=>i+1).filter(n=>n===own||online[n-1]&&n!==idleCity)
 }
 
 // The list of servers. It only asks for a move, the relay decides who gets a seat.

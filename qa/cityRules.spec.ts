@@ -294,6 +294,22 @@ test('ten cities take 2000 players and the next one is told that all are full',a
   city.stop()
 })
 
+test('an idle player waits on the last server and returns under the same name',async()=>{
+  const city=relayWith()
+  await city.ask(seat())
+  for(const home of [1,2]){
+    const here=(await city.ask(seat()+'&city='+home)).socket,{name,resume}=here.of('welcome')[0]
+    await city.ask(seat()+'&city='+home)
+    here.listeners.get('close')!({})
+    const away=(await city.ask(seat()+'&city=10')).socket
+    assert.equal(cityOf(away),10)
+    away.listeners.get('close')!({})
+    const back=(await city.ask(seat(resume)+'&city='+home)).socket
+    assert.deepEqual([cityOf(back),back.of('welcome')[0].name],[home,name])
+  }
+  city.stop()
+})
+
 test('a player chooses a city, and a full one gives way to the first with room',async()=>{
   const city=relayWith()
   const third=(await city.ask(seat()+'&city=3')).socket
@@ -337,6 +353,8 @@ test('the server list shows cities with players and the own one, never an empty 
   assert.deepEqual(shownCities([200,163,68,0,0,0,0,0,0,0],2),[1,2,3])
   assert.deepEqual(shownCities([0,0,5,0,0],1),[1,3])
   assert.deepEqual(shownCities([1,0,0,2],1),[1,4])
+  assert.deepEqual(shownCities([190,0,0,0,0,0,0,0,0,30],1),[1],'the waiting server is not offered')
+  assert.deepEqual(shownCities([190,0,0,0,0,0,0,0,0,30],10),[1,10])
   assert.equal(arrival(2,163),'Ви на сервері 2, зараз 163 гравці.')
   assert.equal(arrival(1,5,3),'Сервер 3 заповнений, ви на сервері 1, зараз 5 гравців.')
 })

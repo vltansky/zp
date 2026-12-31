@@ -25,7 +25,8 @@ import {holdTime} from './heldPeers.ts'
 import {heartbeat} from './heartbeat.ts'
 import {hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
-import {arrival,cityServers} from './cityServers.ts'
+import {arrival,askCities,cityServers} from './cityServers.ts'
+import {idleSeat} from './idleSeat.ts'
 import {own,type Role} from './roleBadge.ts'
 import type {Score} from './playerScore.ts'
 import {ownScore} from './scoreboard.ts'
@@ -274,6 +275,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
     if(!retryDraft||!waiting)waiting=++request
+    idle?.talked()
     try{post(socket,JSON.stringify({type:'chat',text,id:waiting,...sentView()}))}
     catch{
       waiting=0
@@ -283,6 +285,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function toggle(){
     solo=!!tabs||!!socket||link==='reconnecting'
+    idle?.forget()
     try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
     if(solo){
       stop('solo')
@@ -309,13 +312,29 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.
     if(!socket&&!retry||city===ui.city)return
+    idle?.forget()
+    go(city)
+  }
+  function go(city:number,key?:string,quiet=false){
     wanted=city
-    moved=true
-    seat.keep(undefined)
+    moved=!quiet
+    seat.keep(key)
     origin=undefined
     stop('connecting')
     connect()
   }
+  const idle=address?idleSeat({
+    city:()=>ui.city,
+    online:()=>peers.size,
+    riding:()=>!!rides.driver||[...bodies.values()].some(b=>b.ride?.code===code(self)),
+    linked:()=>link==='online'||link==='connecting'||link==='reconnecting',
+    key:()=>seat.key,
+    place:()=>ui.player,
+    go,
+    cities:()=>askCities(address),
+    toast:(text,ms)=>ui.toast(text,ms),
+    report:telemetry?.idle
+  }):undefined
   // Use the existing ordered transport without touching the pending chat draft.
   let offered:{from:string;point:Point;until:number}|undefined
   let pendingPin=0,pinTimeout=0
@@ -485,7 +504,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       self=event.name
       managed=event.host===true
       reports=event.reports===true
-      seat.keep(event.resume)
+      seat.keep(idle?idle.landed(event.city??1,event.resume):event.resume)
       ui.onCityJoin?.()
       fireworks=event.fireworks===true
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
@@ -522,7 +541,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       // Later reconnects must not leave this server for one that was full.
       const asked=event.cities?wanted:undefined
-      if(asked!==city)wanted=undefined
+      // Away on the waiting server, a reconnect goes home by the seat key.
+      if(asked!==city||idle?.away)wanted=undefined
       if(!greeted||moved){
         const others=peers.size-1,keys=ui.touch?'':tr(' Tab — хто в місті, T — чат.')
         ui.toast((moved||asked||city>1?arrival(city,peers.size,asked):others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
@@ -721,7 +741,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // A broken connection may never finish the close handshake. Retire it now,
     // so an eventual close callback cannot delay or cancel the replacement.
     if(Date.now()-lastSeen>30000)lost(socket,1006,'client_timeout')
-    else if(socket.readyState===WebSocket.OPEN)post(socket,'ping')
+    else if(socket.readyState===WebSocket.OPEN){
+      post(socket,'ping')
+      if(self)idle?.tick()
+    }
   })
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
