@@ -22,7 +22,7 @@ const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="
 const cross='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'
 
 // I, the HUD chip, the menu, settings or R3 open the form for what is missing on the map.
-// Two remembered modes: «Голос» records at once, «Текст» opens the field. Enter sends.
+// Two remembered modes: «Текст» (the default) opens the field, «Голос» records at once. Enter sends.
 // `frame` draws the scene once and returns the WebGL canvas, so the request carries a picture of the view.
 export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCanvasElement){
   const models=carNames(garage)
@@ -37,11 +37,11 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   // without the player name and user agent; the outbox waits for a connection.
   dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">${tr('Запросити зміни')}</h2><p class="lead">${tr('У грі — Запоріжжя 2015–2016 років. Чого бракує або що не працює?')}</p></div>
     <button type="button" class="close" aria-label="${tr('Скасувати (Esc)')}">${cross}</button></header>
-    <div class="modes" role="group" aria-label="${tr('Спосіб запиту')}"><button type="button" data-mode="voice" aria-pressed="true">${tr('Голос')}</button><button type="button" data-mode="text" aria-pressed="false">${tr('Текст')}</button></div>
-    <div class="voicePane"><div class="take" tabindex="-1" data-state="idle"><button type="button" class="rec">${mic}<i aria-hidden="true"></i></button>
+    <div class="modes" role="group" aria-label="${tr('Спосіб запиту')}"><button type="button" data-mode="text" aria-pressed="true">${tr('Текст')}</button><button type="button" data-mode="voice" aria-pressed="false">${tr('Голос')}</button></div>
+    <div class="voicePane" hidden><div class="take" tabindex="-1" data-state="idle"><button type="button" class="rec">${mic}<i aria-hidden="true"></i></button>
     <div><b class="status" aria-live="polite"></b><span class="hint">${tr('До хвилини. Що саме, де, як виглядало')}</span><span class="timer" aria-live="off"></span></div></div>
     <div class="clip" hidden><audio controls preload="metadata"></audio><div class="voice"><button type="button" class="again">${tr('Перезаписати')}</button><button type="button" class="drop">${tr('Видалити')}</button></div></div></div>
-    <div class="field" id="changeText" hidden><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="${tr('Опис змін')}"
+    <div class="field" id="changeText"><textarea rows="4" maxlength="${maxText}" dir="auto" aria-label="${tr('Опис змін')}"
       placeholder="${tr('Будинок, вивіска, магазин, баг. Що саме, де, як виглядало')}"></textarea><span class="count" hidden></span></div>
     <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>${tr('Кадр')}</span><button type="button" class="x unshot" aria-label="${tr('Не додавати кадр')}">${cross}</button></span>
     <input type="file" accept="image/*" hidden>
@@ -68,8 +68,8 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   let method:InputMethod|undefined=draft.method,here:Spot|undefined,wasPaused=false,relock=false
   text.value=draft.text
   // `chosen` is the player's pick and survives reloads; `mode` may fall back to text for one opening.
-  let chosen:Mode='voice'
-  try{if(store?.getItem(modeKey)==='text')chosen='text'}catch{/* Voice by default. */}
+  let chosen:Mode='text'
+  try{if(store?.getItem(modeKey)==='voice')chosen='voice'}catch{/* Text by default. */}
   let mode=chosen
   const say=(message:string,kind='')=>{notice.textContent=message;notice.className=kind}
   const keep=()=>saveDraft(store,{text:text.value,method})
@@ -151,7 +151,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   }
   for(const b of modeButtons)b.onclick=()=>setMode(b.dataset.mode as Mode)
   paint(recorder.state)
-  if(!recorder.supported){modeButtons[0].disabled=true;modeButtons[0].title=tr('Запис голосу недоступний у цьому браузері')}
+  if(!recorder.supported){const voice=modeButtons.find(b=>b.dataset.mode==='voice')!;voice.disabled=true;voice.title=tr('Запис голосу недоступний у цьому браузері')}
   const flow=requestFlow(recorder,async request=>{
     here??=place()
     keep()

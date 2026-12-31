@@ -1,6 +1,6 @@
 # Change request
 
-**What:** the player says what is missing, by voice or text. It becomes a GitHub issue. Handling those issues: [zp-change-requests](../../../skills/zp-change-requests/SKILL.md).
+**What:** the player says what is missing, by text (the default, without the microphone) or voice. The form remembers the player's choice. It becomes a GitHub issue. Handling those issues: [zp-change-requests](../../../skills/zp-change-requests/SKILL.md).
 
 **Player path:** `I`, R3 on a gamepad, or «Запросити зміни» in the menu.
 

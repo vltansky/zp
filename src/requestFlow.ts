@@ -1,5 +1,5 @@
 import {tr} from './i18n.ts'
-// Voice-first change requests: I starts recording, Enter sends and returns to the game, Escape drops it.
+// Change requests start as text; voice records at once when the player chose it. Enter sends and returns to the game, Escape drops it.
 import {compose,type InputMethod,type Result} from './changeRequests.ts'
 import type {Clip,VoiceRecorder} from './voiceRecorder.ts'
 

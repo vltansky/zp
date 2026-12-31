@@ -42,6 +42,7 @@ function useTestMicrophone(){
   const capture=media.getUserMedia.bind(media)
   media.getUserMedia=async constraints=>{
     if(!constraints?.audio)throw Error('Expected the panel to request audio')
+    window.micRequests=(window.micRequests??0)+1
     const devices=await media.enumerateDevices()
     const input=devices.find(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&/fake/i.test(d.label))
     if(!input)throw Error('Chrome did not expose a non-default fake microphone')
@@ -50,7 +51,7 @@ function useTestMicrophone(){
 }
 async function mount(viewport,init=useTestMicrophone){
   const posts=[]
-  const {page,errors}=await mountSource(browser,source,{viewport,
+  const {page,errors,reload}=await mountSource(browser,source,{viewport,
     query:'qa&requests=https://requests.example'+(viewport.width<600?'&touch=1':''),
     route(request){
       if(!request.url().startsWith('https://requests.example/'))return
@@ -59,7 +60,7 @@ async function mount(viewport,init=useTestMicrophone){
     },
     init:[init]})
   assert.deepEqual(errors,[])
-  return {page,errors,posts}
+  return {page,errors,posts,reload}
 }
 // The mode switch, the recorder, the text field when shown, Send and the cross sit inside the visible viewport.
 async function inView(page,label){
@@ -75,7 +76,7 @@ async function inView(page,label){
   assert.deepEqual(box,[],label+': controls cut off')
 }
 try{
-  const {page,errors,posts}=await mount({width:1280,height:800})
+  const {page,errors,posts,reload}=await mount({width:1280,height:800})
   const k=page.keyboard
   const keys=()=>page.evaluate(()=>[...controls.keys])
   const open=()=>page.evaluate(()=>document.getElementById('changeRequest').open)
@@ -103,8 +104,20 @@ try{
   assert.deepEqual(await keys(),[],'held W released')
   assert.equal(await page.evaluate(()=>controls.paused),true)
   await k.up('w')
+  await page.waitForTimeout(300)
+  assert.equal(await text.isVisible(),true,'text by default')
+  assert.equal(await page.evaluate(()=>document.activeElement.tagName),'TEXTAREA','the text field is focused')
+  assert.equal(await page.locator('#changeRequest .modes [aria-pressed=true]').textContent(),'Текст')
+  assert.deepEqual(await page.locator('#changeRequest .modes button').allTextContents(),['Текст','Голос'])
+  assert.equal(await state(),'idle','the default form does not record')
+  assert.equal(await page.evaluate(()=>window.micRequests??0),0,'the default form does not ask for the microphone')
+  assert.equal(await stored(),null,'the default itself is not a pick')
+  await inView(page,'desktop text by default')
+  if(shots)await page.screenshot({path:shots+'/desktop-default-text.png'})
+  await pick('voice')
+  assert.equal(await stored(),'voice','voice is remembered')
   await recording()
-  assert.equal(await text.isVisible(),false,'voice by default: the text field waits behind «Текст»')
+  assert.equal(await text.isVisible(),false,'voice hides the text field')
   assert.equal(await page.locator('#changeRequest .modes [aria-pressed=true]').textContent(),'Голос')
   assert.match(await page.locator('#changeRequest .spot').textContent(),/^вулиця Правди · авто Таврія · x 75, z -111 · 47\.85100, 35\.11100$/)
   await page.waitForFunction(()=>/^0:0[1-9] \/ 1:00$/.test(document.querySelector('#changeRequest .timer').textContent))
@@ -144,6 +157,24 @@ try{
   await k.press('Escape')
   for(const key of ['Control+i','Alt+i'])await k.press(key)
   assert.equal(await open(),false,'Ctrl and Alt with I do nothing')
+
+  // Reload restores the player's choice of voice, and then of text.
+  const openHud=()=>page.evaluate(()=>document.getElementById('requestHud').click())
+  await reload()
+  await openHud()
+  await recording()
+  assert.equal(await page.locator('#changeRequest .modes [aria-pressed=true]').textContent(),'Голос','voice survives a reload')
+  await pick('text')
+  await k.press('Escape')
+  await reload()
+  await openHud()
+  assert.equal(await text.isVisible(),true,'text survives a reload')
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(()=>window.micRequests??0),0)
+  await pick('voice')
+  await recording()
+  await k.press('Escape')
+  await page.waitForTimeout(300)
 
   // Switching to «Текст» after a real take stops it and keeps the clip; text and voice go together.
   await k.press('i')
@@ -286,10 +317,13 @@ try{
   })
   const d=denied.page
   await d.evaluate(()=>document.getElementById('requestBtn').click())
+  assert.equal(await d.locator('#changeRequest textarea').isVisible(),true)
+  assert.equal(await d.locator('#changeRequest output.error').count(),0,'default text does not touch a denied microphone')
+  await d.locator('#changeRequest .modes [data-mode=voice]').click()
   await d.locator('#changeRequest output.error').waitFor()
   assert.equal(await d.locator('#changeRequest output').textContent(),'Немає доступу до мікрофона. Дозвольте його в налаштуваннях браузера')
   assert.equal(await d.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
-  assert.equal(await d.evaluate(()=>localStorage.getItem('zp-change-mode')),null,'the fallback is not the player\'s pick')
+  assert.equal(await d.evaluate(()=>localStorage.getItem('zp-change-mode')),'voice','the fallback does not overwrite the player\'s pick')
   await d.keyboard.type('Немає світлофора')
   if(shots)await d.screenshot({path:shots+'/mobile-denied.png'})
   await d.locator('#changeRequest input[type=file]').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('invalid')})
@@ -319,6 +353,11 @@ try{
 
   const mobile=await mount({width:390,height:760})
   await mobile.page.evaluate(()=>document.getElementById('requestBtn').click())
+  assert.equal(await mobile.page.locator('#changeRequest textarea').isVisible(),true,'phones open in text mode too')
+  await mobile.page.waitForTimeout(200)
+  assert.equal(await mobile.page.evaluate(()=>window.micRequests??0),0)
+  await inView(mobile.page,'phone text by default')
+  await mobile.page.locator('#changeRequest .modes [data-mode=voice]').click()
   await mobile.page.locator('#changeRequest .take[data-state=recording]').waitFor()
   const era=mobile.page.locator('#changeRequest .lead')
   assert.ok(await era.isVisible())
@@ -335,5 +374,5 @@ try{
   await inView(mobile.page,'phone with keyboard')
   if(shots)await mobile.page.screenshot({path:shots+'/mobile-keyboard.png'})
   assert.deepEqual(mobile.errors,[])
-  console.log('PASS change-request panel: explains itself, controls stay on screen on desktop and phones, I and the HUD chip capture the frame and record, Tab stays focus navigation, i types in the form, Enter sends voice, text and picture, Escape drops, remembered Голос/Текст with stray-take drop, stop/re-record, chips, public notice, mic denied, chooser, chat, settings')
+  console.log('PASS change-request panel: explains itself, controls stay on screen on desktop and phones, I and the HUD chip capture the frame and open text by default, Tab stays focus navigation, i types in the form, Enter sends voice, text and picture, Escape drops, remembered Голос/Текст with stray-take drop, stop/re-record, chips, public notice, mic denied, chooser, chat, settings')
 }finally{await browser.close()}

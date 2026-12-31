@@ -58,10 +58,13 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
     await r.fulfill(answer??{contentType:'text/html',body:html})
   })
   for(const fn of [init].flat())if(fn)await page.addInitScript(fn)
-  await page.goto('http://localhost/zp/?'+query)
-  if(css)await page.addStyleTag({content:await readGameCss(resolve(root,'src/game.css'))})
-  await page.addScriptTag({content:script})
-  return {page,errors}
+  const load=async()=>{
+    await page.goto('http://localhost/zp/?'+query)
+    if(css)await page.addStyleTag({content:await readGameCss(resolve(root,'src/game.css'))})
+    await page.addScriptTag({content:script})
+  }
+  await load()
+  return {page,errors,reload:load}
 }
 
 // Imports `source` in Node, straight from src/. Everything it reaches is the

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {withBrowser,openGame} from './harness.mjs'
 
-// The built game in Chrome: I and gamepad R3 copy the 3D view, record from a fake microphone and send
+// The built game in Chrome: I and gamepad R3 copy the 3D view, open text by default or record from a fake microphone and send
 // to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
 const shots=process.argv[2]
 if(shots)await mkdir(shots,{recursive:true})
@@ -32,19 +32,22 @@ await withBrowser(async browser=>{
   const tap=async button=>{await page.evaluate(b=>pad.press(b),button);await frames(2);await page.evaluate(b=>pad.release(b),button);await frames(2)}
   if(shots)await page.screenshot({path:shots+'/game-before-i.png'})
 
-  // Keyboard: I copies the view, then records; Enter sends everything.
+  // Keyboard: I copies the view and opens text; Enter sends the request.
   const drawsBefore=await page.evaluate(()=>sim.stats.frames)
   await page.keyboard.press('i')
   assert.equal(await open(),true)
-  await recording()
+  assert.equal(await page.locator('#changeRequest textarea').isVisible(),true,'text by default')
+  assert.equal(await page.locator('#changeRequest .take').getAttribute('data-state'),'idle','no recording by default')
   await page.locator('#changeRequest .shot').waitFor({state:'visible'})
   await page.waitForTimeout(1300)
-  if(shots)await page.screenshot({path:shots+'/game-i-recording.png'})
+  await page.locator('#changeRequest textarea').fill('Тут бракує лавки')
+  if(shots)await page.screenshot({path:shots+'/game-i-text.png'})
   await page.keyboard.press('Enter')
   await closed()
   assert.equal(posts.length,1)
   const [first]=posts
-  assert.match(first.audio.dataUrl,/^data:audio\/webm;base64,/)
+  assert.equal(first.text,'Тут бракує лавки')
+  assert.ok(!first.audio,'the default request has no audio')
   assert.match(first.screenshot.dataUrl,/^data:image\/jpeg;base64,\/9j\//)
   const bytes=Buffer.byteLength(JSON.stringify(first))
   assert.ok(bytes<450_000,'request '+bytes)
@@ -60,9 +63,20 @@ await withBrowser(async browser=>{
   assert.ok(look.mean>25&&look.dark<.5,'a lit scene: '+JSON.stringify(look))
   if(shots)await writeFile(shots+'/captured.jpg',Buffer.from(first.screenshot.dataUrl.split(',')[1],'base64'))
 
-  // Gamepad: R3 opens and records, A sends and closes.
+  // Gamepad: R3 opens in text mode by default; after the player picks voice, it opens and records. A sends and closes.
   await tap(11)
   assert.equal(await open(),true,'R3 opens the change request')
+  assert.equal(await page.locator('#changeRequest textarea').isVisible(),true)
+  assert.equal(await page.locator('#changeRequest .take').getAttribute('data-state'),'idle')
+  await tap(1)
+  await closed()
+  await page.keyboard.press('i')
+  await page.locator('#changeRequest .modes [data-mode=voice]').click()
+  await recording()
+  await page.keyboard.press('Escape')
+  await closed()
+  await tap(11)
+  assert.equal(await open(),true,'R3 reopens the change request')
   await recording()
   await page.waitForTimeout(1300)
   if(shots)await page.screenshot({path:shots+'/game-r3-recording.png'})
@@ -112,7 +126,7 @@ await withBrowser(async browser=>{
   await page.locator('#memoryBack').click()
   await page.locator('#places .close').click()
   assert.deepEqual(errors,[])
-  const sizes=posts.map(p=>({audio:p.audio.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
+  const sizes=posts.map(p=>({audio:p.audio?.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
   console.log(JSON.stringify({look,sizes,frames:drawsBefore}))
-  console.log('PASS game change request: I and R3 capture the lit view and record, Enter, A and R3 send, B cancels')
+  console.log('PASS game change request: I and R3 capture the lit view, open text by default and remember voice, Enter, A and R3 send, B cancels')
 },{args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']})
