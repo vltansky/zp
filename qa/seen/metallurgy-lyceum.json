@@ -1,0 +1,14 @@
+{
+ "batch": "metallurgy-lyceum",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimapia, NickSharov https://photos.wikimapia.org/p/00/05/58/23/17_full.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-06",
+ "note": "docs/places/metallurgy-lyceum.md",
+ "items": [
+  {"way":311086447,"fact":"levels","value":3,"note":"Три ряда окон на торце и на фасаде.","source":"khuzyurij https://photos.wikimapia.org/p/00/04/56/02/44_full.jpg","captured":"2014-12"},
+  {"way":311086447,"fact":"wall","value":"render","note":"Серо-голубая штукатурка и белые пилястры."},
+  {"way":311086447,"fact":"entrances","value":null,"note":"Центральный вход напротив зебры. Не видно дверей со двора."}
+ ]
+}
