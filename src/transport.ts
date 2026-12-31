@@ -12,14 +12,14 @@ export function transports(models:string[]):Transport[]{
   return [
     {kind:'foot',name:tr('Пішки'),note:tr('Біг — Shift'),icon:'walk'},
     ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(profileFor(model))?tr('Задній привід'):tr('Передній привід'),icon:'car',model})),
-    {kind:'bus',name:tr('Міський транспорт'),note:tr('Трамвай приїде на найближчу зупинку'),icon:'bus'},
+    {kind:'bus',name:tr('Міський транспорт'),note:tr('Маршрут і модель або посадка поруч'),icon:'bus'},
     {kind:'boat',name:tr('Моторний човен'),note:tr('Біля причалів Дніпра'),icon:'boat'},
     {kind:'heli',name:tr('Гелікоптер'),note:tr('Стане поруч із вами'),icon:'heli'},
     {kind:'stork',name:tr('Лелека'),note:tr('Злетіти просто звідси'),icon:'stork'}
   ]
 }
 export function activeTransport(list:Transport[],p:Parameters<typeof carIndex>[0]&{drive:boolean;trip?:unknown}){
-  const i=list.findIndex(t=>p.trip?t.kind==='bus':p.drive?t.model===carIndex(p):t.kind==='foot')
+  const i=list.findIndex(t=>p.trip||p.drive&&p.borrowed?.bus?t.kind==='bus':p.drive?t.model===carIndex(p):t.kind==='foot')
   return Math.max(0,i)
 }
 // Keyboard inside the open chooser. Arrows move the focus and skip

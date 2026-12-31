@@ -1,0 +1,49 @@
+import {boardRef,type Service} from './busNetwork.ts'
+import type {Traffic,Motorist} from './traffic.ts'
+import type {Trams,Tram} from './trams.ts'
+import {takeTram} from './tramDrive.ts'
+import {takeBus} from './takenBus.ts'
+import type {Player} from './motion.ts'
+import {tr} from './i18n.ts'
+
+type Route={ref:string;model:string;vehicle:Tram|Motorist}
+export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
+  const rail:Route[]=[],electric:Route[]=[],buses:Route[]=[],vans:Route[]=[]
+  for(const [ref,vehicle] of trams.departures(from))rail.push({ref,model:'Tatra T3',vehicle})
+  for(const network of [flow.buses,flow.trolleys])for(const stop of network.starts){
+    const add=(s:Service)=>{
+      const ref=boardRef(s)
+      if(!ref)return
+      const group=s.trolleybus||s.trolley?electric:s.coach?buses:vans
+      const model=s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
+        s.vehicle?.name.startsWith('PAZ-')?tr('Малий автобус'):s.vehicle?.name??(s.coach?tr('Богдан'):'Sprinter')
+      const old=group.find(r=>r.ref===ref&&r.model===model)
+      if(old){
+        const {a,u,v}=stop.lane
+        const d=Math.hypot(a[0]+u*stop.at-from.x,a[1]+v*stop.at-from.z)
+        if(d>=Math.hypot(old.vehicle.x-from.x,old.vehicle.z-from.z))return
+      }
+      const vehicle=flow.departure(stop.lane,stop.at,s,stop.id*4)
+      if(!vehicle)return
+      if(old)old.vehicle=vehicle
+      else group.push({ref,model,vehicle})
+    }
+    for(let i=0;i<stop.lines.length*2;i++)add(network.dispatch(stop,stop.id,false,i))
+    if(network===flow.buses&&network.serves(stop,true)){
+      for(let i=0;i<stop.trolleys.length;i++)add(network.trolleyDeparture(stop,stop.id,(i+1)*28))
+    }
+  }
+  return [rail,electric,buses,vans].map(group=>group.sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)||a.ref.localeCompare(b.ref)))
+}
+
+// After the normal district jump has loaded the street and cleared its old traffic.
+export function driveRoute(p:Player,trams:Trams,{vehicle:c}:Route){
+  if('tram' in c){
+    trams.trams.push(c)
+    takeTram(p,c)
+    return
+  }
+  p.board(p.model)
+  p.x=c.x;p.z=c.z;p.yaw=Math.atan2(c.u,-c.v);p.y=p.world.ground(c.x,c.z)
+  p.borrowed={model:0,paint:c.paint,seed:c.shape,parked:false,metres:0,bus:takeBus(c)}
+}

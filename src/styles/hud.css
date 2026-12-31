@@ -76,6 +76,10 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #chooser button:focus{outline:none;background:oklch(1 0 0/.12)}
 #chooser button[aria-current=true]{color:var(--accent)}
 #ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#requestHud,#gamesBtn,#menuBtn,#fullBtn,#photoHud,#find){visibility:hidden}
+#chooser .routes{padding:10px;border-radius:16px;background:#10151bec;box-shadow:0 6px 26px #0004}
+#chooser .routes button{min-height:80px;padding-top:22px;background:#ffffff0a;border-color:#ffffff12}
+#chooser .routes button:is(:hover,:focus){border-color:var(--accent);color:var(--accent);background:#ffffff16}
+#chooser .routes button small{color:#d7dce2}
 #chooser button:disabled{opacity:.42}
 #chooser p{margin:0;padding:6px 11px;font-size:.78rem;color:var(--ink);white-space:nowrap}
 #chooser p kbd+kbd{margin-left:3px}

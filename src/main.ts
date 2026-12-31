@@ -694,6 +694,7 @@ async function start(){
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
   const frameBus=takenBus()
   player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
+  ui.routeFleet=()=>fleet&&!games.running?trams:undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
   const doors=ui.door=doorPlay(ui,scene,world,district,()=>sky.light)
   const portals=townPortals(ui,calm,()=>games.running)

@@ -734,6 +734,12 @@ export class Traffic {
   private leaves(c:Motorist,body:Body&Pick<Motorist,'lane'>,p:Observer){
     return this.touches(c,p)&&(p.x-body.x)**2+(p.z-body.z)**2>(p.x-c.x)**2+(p.z-c.z)**2&&this.room(body)
   }
+  // Use the same kerb offset and obstacle checks as the scheduled fleet.
+  departure(lane:Lane,at:number,service:Service,seed:number){
+    const c=motorist({lane,at,seed,service,...position(lane,at,seed,service),u:lane.u,v:lane.v,
+      speed:0,cruise:.81,exit:exit(lane,seed,service),paint:.01,shape:.07,metres:0,braking:false})
+    if(this.room(c))return c
+  }
   private room(c:Body,solid=true){
     const pts=anchors(c),r=radius(c)-.05
     for(let i=0;i<pts.length;i++){

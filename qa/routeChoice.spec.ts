@@ -1,0 +1,45 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {surveyWith} from './surveyWith.ts'
+import {Traffic} from '../src/traffic.ts'
+import {Trams} from '../src/trams.ts'
+import {tramLines} from '../src/tramTrack.ts'
+import {Player} from '../src/motion.ts'
+import {driveRoute,routeChoices} from '../src/routeChoice.ts'
+import {activeTransport,transports} from '../src/transport.ts'
+
+const {world}=surveyWith('details','signals')
+const flow=new Traffic(world),trams=new Trams(world)
+const groups=routeChoices(flow,trams,{x:0,z:0})
+test('driver chooser offers distinct dispatchable services in each category',()=>{
+  const [rail,electric,buses,vans]=groups
+  assert.deepEqual(new Set(rail.map(r=>r.ref)),new Set(tramLines.map(l=>l.ref)))
+  assert.ok(electric.some(r=>r.ref==='17'))
+  assert.ok(buses.length&&vans.length)
+  assert.equal(vans.filter(r=>r.ref==='93').length,2)
+  assert.ok(!buses.concat(vans).some(r=>['17','18','29'].includes(r.ref)))
+  for(const group of groups)assert.equal(new Set(group.map(r=>r.ref+' '+r.model)).size,group.length)
+})
+test('every offered vehicle starts stopped, faces its route and can take the controls',()=>{
+  const p=new Player(world)
+  const list=transports(['car'])
+  for(const route of groups.flat()){
+    const {vehicle:c,ref}=route
+    p.trip=undefined;trams.trams=[]
+    p.place({...world.city.places[0],p:[c.x,c.z],target:[c.x+c.u,c.z+c.v]})
+    driveRoute(p,trams,route)
+    assert.equal(p.speed,0)
+    assert.equal(list[activeTransport(list,p)].kind,'bus')
+    assert.ok(Math.sin(p.yaw)*c.u-Math.cos(p.yaw)*c.v>.99)
+    if('tram' in c){
+      assert.equal(c.line?.ref,ref)
+      assert.ok(c.driver)
+      trams.reset(p)
+      assert.ok(trams.trams.includes(c))
+    }else{
+      assert.ok(p.drive)
+      assert.equal(p.borrowed?.bus?.service?.line.ref,ref)
+      assert.ok(p.free(p.x,p.z),ref+' '+route.model)
+    }
+  }
+})

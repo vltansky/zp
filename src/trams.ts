@@ -2,7 +2,7 @@ import {random,type World} from './geography.ts'
 import type {Bulk} from './bulk.ts'
 import {trackBed} from './tramPlan.ts'
 import {TramCalls} from './tramCalls.ts'
-import {callsAt,lineFor,onward,trackGraph,type Track,type TramLine} from './tramTrack.ts'
+import {callsAt,lineFor,onward,trackGraph,tramLines,type Track,type TramLine} from './tramTrack.ts'
 
 // Tatra T3 geometry from assets/tram.glb: bogie pivots 6.4 m apart,
 // 14.6 m over the couplers and 2.5 m wide.
@@ -175,6 +175,27 @@ export class Trams {
       x:0,z:0,u:1,v:0,front:pivot(track,at),rear:pivot(track,at),yFront:0,yRear:0}
     this.place(t)
     return t
+  }
+  // Start with the front bogie just short of a stop served by this line.
+  departures(from:{x:number;z:number}){
+    const options=new Map<string,Tram>()
+    for(const track of this.tracks){
+      if(!track.stops.length||track.exit)continue
+      let seed=0
+      for(const line of tramLines){
+        if(!line.roads.has(track.road.id))continue
+        const index=seed++
+
+        const mark=track.stops.findIndex((at,i)=>at>5&&callsAt(track.service[i],line))
+        if(mark<0)continue
+        const t=this.spawn(track,track.stops[mark]-5,index)
+        if(!t)continue
+        const chosen=options.get(line.ref)
+        if(chosen&&Math.hypot(chosen.x-from.x,chosen.z-from.z)<=Math.hypot(t.x-from.x,t.z-from.z))continue
+        if(!this.blockedHull(t))options.set(line.ref,t)
+      }
+    }
+    return options
   }
   // Trams that must pass a listed place for this player. A full network
   // gives up its farthest tram, well out of sight.

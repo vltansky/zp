@@ -12,6 +12,8 @@ import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {tramStopState,type Tram} from './trams.ts'
 import {boardRef,type Service} from './busNetwork.ts'
+import {driveRoute,routeChoices} from './routeChoice.ts'
+import type {Trams} from './trams.ts'
 import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
@@ -295,6 +297,7 @@ export class Controls{
   private clock=gameClock()
   private showHour=()=>{}
   onHorn?:()=>void
+  routeFleet?:()=>Trams|undefined
   orderTram?:(x:number,z:number)=>void
   // Seats in the vehicles of other players, from multiplayer.
   rides?:ReturnType<typeof ridePlay>
@@ -1045,7 +1048,16 @@ export class Controls{
       b.onclick=()=>pick(i)
       cards.append(b)
     })
-    const hide=()=>{chooser.hidden=true;this.last=0;if(!this.paused)capture()}
+    const garage=Array.from(cards.children)
+    let submenu=false
+    const restore=()=>{
+      if(!submenu)return
+      cards.classList.remove('routes')
+      cards.replaceChildren(...garage);submenu=false
+      enabled=list.map(()=>true)
+      card(list.findIndex(t=>t.kind==='bus')).focus()
+    }
+    const hide=()=>{chooser.hidden=true;restore();this.last=0;if(!this.paused)capture()}
     const choose=()=>{
       if(this.paused||this.photo.active)return
       if(player.clubAction){this.toast(player.room?tr('Спершу вийдіть надвір'):player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
@@ -1060,23 +1072,62 @@ export class Controls{
     }
     // The river and the air are built after the first streets.
     const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast(tr('Ще мить: місто завантажується'))}
+    const nearest=()=>{
+      hide()
+      if(this.traffic&&boardable(player,flow.cars)||player.nearbyTram?.()){el('ride').click();return}
+      // From anywhere else: the closest tram stop, where a tram will come.
+      const stop=nearestTramStop(player)
+      if(!stop)return
+      if(stop.away>12)atlas.goal=stop.p
+      if(this.traffic)this.orderTram?.(...stop.p)
+      this.toast(tr('Трамвайна зупинка «')+placeName(stop.name)+(this.traffic?tr('». Трамвай уже їде туди'):'»'),4200)
+    }
+    type Option={name:string;note?:string;action:()=>void}
+    const routeMenu=(options:Option[],back:()=>void)=>{
+      submenu=true
+      cards.classList.add('routes')
+      cards.replaceChildren()
+      options.push({name:tr('Повернутися'),action:back})
+      enabled=options.map(()=>true)
+      options.forEach(({name,note,action},i)=>{
+        const b=document.createElement('button')
+        b.innerHTML=(i<10?'<kbd>'+((i+1)%10)+'</kbd>':'')+'<b></b><small></small>'
+        b.querySelector('b')!.textContent=name
+        b.querySelector('small')!.textContent=note??''
+        b.onfocus=()=>{focus=i}
+        b.onclick=action
+        cards.append(b)
+      })
+      cards.scrollTop=0;card(0).focus()
+    }
+    const routes=()=>{
+      const fleet=this.traffic&&this.routeFleet?.()
+      if(!fleet){nearest();return}
+      const groups=routeChoices(flow,fleet,player)
+      const names=[tr('Трамваї'),tr('Тролейбуси'),tr('Автобуси'),tr('Маршрутки')]
+      const categories=()=>{
+        const options:Option[]=groups.flatMap((group,i)=>group.length?[{name:names[i],note:tr('За кермо'),action:()=>{
+          routeMenu(group.map(route=>({name:'№ '+route.ref,note:route.model,action:()=>{
+            hide()
+            const {x,z,u,v}=route.vehicle
+            jump({...arrival,id:'transit',p:[x,z],target:[x+u,z+v]})
+            driveRoute(player,fleet,route)
+            this.mode();this.release();atlas.goal=undefined
+          }})),categories)
+        }}]:[])
+        options.push({name:tr('Поруч'),note:tr('Посадка або виклик трамвая'),action:nearest})
+        routeMenu(options,restore)
+      }
+      categories()
+    }
     const pick=(i:number)=>{
       const t=list[i]
+      if(t.kind==='bus'){telemetry?.used('chooser','bus');routes();return}
       hide()
       if(i===activeTransport(list,player))return
       if(player.swim&&t.model!==undefined){this.toast(tr('Спершу вийдіть на берег'));return}
       // Garage slots are shared with the model select. Localized labels fail the telemetry allowlist.
       if(t.model===undefined)telemetry?.used('chooser',t.kind)
-      if(t.kind==='bus'){
-        if(this.traffic&&boardable(player,flow.cars)||player.nearbyTram?.()){el('ride').click();return}
-        // From anywhere else: the closest tram stop, where a tram will come.
-        const stop=nearestTramStop(player)
-        if(!stop)return
-        if(stop.away>12)atlas.goal=stop.p
-        if(this.traffic)this.orderTram?.(...stop.p)
-        this.toast(tr('Трамвайна зупинка «')+placeName(stop.name)+(this.traffic?tr('». Трамвай уже їде туди'):'»'),4200)
-        return
-      }
       if(t.kind==='foot'){el('mode').click();return}
       if(t.kind==='stork'){wing();return}
       if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast(tr('Ще мить: місто завантажується'));return}
@@ -1092,9 +1143,9 @@ export class Controls{
       }
     }
     const chooserInput=(code:string)=>{
-      const c=chooserKey(code,focus,enabled,shortcuts)
+      const c=chooserKey(code,focus,enabled,submenu?undefined:shortcuts)
       if(c?.focus!==undefined)card(c.focus).focus()
-      if(c?.pick!==undefined)pick(c.pick)
+      if(c?.pick!==undefined)card(c.pick).click()
       else if(c?.close)hide()
     }
     chooser.onclick=e=>{if(e.target===chooser)hide()}
