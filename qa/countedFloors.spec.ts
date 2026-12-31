@@ -36,3 +36,12 @@ test('Amatorska retains nine storeys across both later address splits',()=>{
     if(i)assert.deepEqual(row[i-1].p.slice(2).reverse(),b.p.slice(0,2))
   }
 })
+
+test('the Perspektyvna block has two floors including both smaller houses',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const houses=[311086312,311086478,311086590,311086507,311086344,1451573401,1451573404]
+  for(const id of houses){
+    assert.equal(buildingStyle(buildings.find(b=>b.id===id)!).levels,2,String(id))
+  }
+})
