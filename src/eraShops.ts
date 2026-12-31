@@ -139,6 +139,9 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Varus 10-А: move the deep indoor pin to the main entrance, keeping ALLO
+  // on the adjoining bay. The sign span is estimated (docs/places/varus-samsona.md).
+  [10242932793,['Varus',17.6,0xfffcf4,{building:195056679,from:2,to:1,at:9},'supermarket']],
   // The 2022 indoor pin replaces Silpo on way 353906841 from December 2015.
   // The main sliding door faces Ivanova, see docs/places/silpo-ivanova.md.
   [10108749104,['Сільпо',7.4,0xf9f8ed,{building:353906841,from:6,to:5,at:30.55}]],
