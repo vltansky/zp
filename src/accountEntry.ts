@@ -27,14 +27,20 @@ export function prepareHostedSignIn(entry:AccountEntry){
 
 export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
 export let mountProfileSpawn:((root:HTMLElement)=>void)|undefined
+let resumed=false
+let ready:((message:string)=>void)|undefined
+// The start lobby calls this first, then the game takes the same account over.
 export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn){
   mountProfileSpawn=spawn
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read
+  ready=onReady
+  if(resumed)return
+  resumed=true
   const state=new URLSearchParams(location.search).get('account')
   if(hostedAccounts||saveScope||state==='connected'||state==='ready'||state==='error'){
-    void import('./playerAccount.ts').then(account=>account.resume(read,state,onReady)).catch(console.error)
+    void import('./playerAccount.ts').then(account=>account.resume(()=>currentProfile(),state,message=>ready?.(message))).catch(console.error)
   }
 }
 

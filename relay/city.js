@@ -2,6 +2,7 @@ import {overlappingCars,staleCar} from '../src/driveGhost.ts'
 import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWindow,overlapsMidnight,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
+import {onlinePath} from '../src/onlineCount.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
@@ -32,10 +33,17 @@ async function admit(request,env){
   const first=await ask('public','1')
   return first.status===503?ask('public-2','2'):first
 }
+const answer=(request,body,status=200)=>new Response(body,{status,headers:{'content-type':'application/json','cache-control':'no-store',
+  'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'}})
 async function spawn(request,env){
   const reply=await admit(request,env)
-  return new Response(reply.body,{status:reply.status,headers:{'content-type':'application/json','cache-control':'no-store',
-    'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'}})
+  return answer(request,reply.body,reply.status)
+}
+// Everybody in both cities, for the start lobby. An empty second city is not woken for it.
+async function online(request,env){
+  const count=async name=>(await (await env.CITY.get(env.CITY.idFromName(name)).fetch(new Request(request))).json()).online
+  const first=await count('public')
+  return answer(request,JSON.stringify({online:first+(first<seats/2?0:await count('public-2'))}))
 }
 
 export default {
@@ -45,6 +53,7 @@ export default {
     if(new URL(request.url).pathname===historyPath)return chatHistory(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
     if(new URL(request.url).pathname==='/'+spawnPath)return spawn(request,env)
+    if(new URL(request.url).pathname==='/'+onlinePath)return online(request,env)
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
     return admit(request,env)
   }
@@ -144,6 +153,7 @@ export class City {
   enter(request,source){
     const now=Date.now(),url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
     const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
+    if(url.pathname==='/'+onlinePath)return new Response(JSON.stringify({online:this.peers.size}))
     if(url.pathname==='/'+spawnPath){
       if(full&&city==='1')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)

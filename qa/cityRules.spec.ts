@@ -235,7 +235,7 @@ function relayWith(rooms=new Map<string,City>()){
     return room
   }}}
   const real=globalThis.Response
-  class Reply{status:number;body:unknown;constructor(body:unknown,init:{status?:number}={}){this.body=body;this.status=init.status??200}}
+  class Reply{status:number;body:unknown;constructor(body:unknown,init:{status?:number}={}){this.body=body;this.status=init.status??200}async json(){return JSON.parse(this.body as string)}}
   let ip=0
   return {rooms,async ask(path:string,headers:Record<string,string>={}){
     last=undefined!
@@ -282,5 +282,15 @@ test('a spawn is given only to the game and needs no socket',async()=>{
   assert.deepEqual(JSON.parse(reply.body as string),{spot:'april'})
   assert.equal((await city.ask('spawn',{Origin:'https://elsewhere.test'})).reply.status,403)
   assert.equal(city.rooms.get('public')!.peers.size,0)
+  city.stop()
+})
+
+test('the start lobby learns how many play in both cities',async()=>{
+  const city=relayWith(),online=async()=>JSON.parse((await city.ask('online')).reply.body as string)
+  assert.deepEqual(await online(),{online:0})
+  assert.equal(city.rooms.size,1,'an empty second city is not woken')
+  for(let i=0;i<302;i++)await city.ask(seat())
+  assert.deepEqual(await online(),{online:302})
+  assert.equal((await city.ask('online',{Origin:'https://elsewhere.test'})).reply.status,403)
   city.stop()
 })

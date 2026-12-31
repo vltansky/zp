@@ -21,6 +21,7 @@ import {desktopTip} from './landscape.ts'
 import {poweredBy} from './poweredBy.ts'
 import {loadsAtOnce,robot} from './launchPolicy.ts'
 import {openLobby} from './lobby.ts'
+import {seasonSpot} from './season.ts'
 import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
@@ -239,7 +240,12 @@ async function open(){
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})
   // Everyone who comes to play meets the lobby. Links, checks and robots pass it by.
-  const lobby=directStart&&!!window.zpArrival&&!retry&&!navigator.webdriver&&!robot(navigator.userAgent)
+  // So do friends' invitations, races and a page that opens where the player already stood.
+  const query=new URLSearchParams(location.search)
+  const asked=stored(()=>sessionStorage,'zp-lobby')
+  if(asked)sessionStorage.removeItem('zp-lobby')
+  const lobby=directStart&&!!window.zpArrival&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal'].some(k=>query.has(k))&&
+    !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
     await words
     startup.lobby=openLobby(()=>{

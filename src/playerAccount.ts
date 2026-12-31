@@ -294,7 +294,8 @@ ${hostedAccounts?referralSection():''}
     dropThumbnails()
     for(const form of panel.querySelectorAll('form'))form.reset()
   })
-  document.getElementById('ui')!.append(panel)
+  // The lobby opens it before the game fills #ui.
+  document.body.append(panel)
   return panel
 }
 

@@ -300,10 +300,10 @@ async function start(){
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
   const picked=lobby&&await chosen(lobby.place)
-  const startAt=lobby?undefined:await startTask
-  const personal=picked?{place:picked,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const startAt=picked?.own??(lobby?undefined:await startTask)
+  const personal=picked?.at?{place:picked.at,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
   const preferred=personal?.place
-  const atHome=preferred&&!picked&&!startAt?.choice
+  const atHome=preferred&&!lobby&&!startAt?.choice
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
@@ -861,7 +861,12 @@ async function start(){
     if(params.has('trial')&&directStart)void games.startTrial()
     else if(shouldPromptArrival){
       if(!arrivalShot.active)openArrivalSetup()
+    }else if(picked?.map){
+      // The interface has no size until the loading screen is gone, and the map would open empty.
+      const openMap=()=>{document.querySelector('body>#loading')?requestAnimationFrame(openMap):document.getElementById('openMap')!.click()}
+      openMap()
     }else if(dueLesson)ui.firstRide()
+    if(picked?.own&&!personal)ui.toast(tr('Немає вільного місця поруч. Оберіть інший старт.'))
     groundQueue.activate()
     if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
   }

@@ -1,17 +1,33 @@
+import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import type {Tell} from './carStage.ts'
+import {players} from './playerCount.ts'
+import {garagePhotos} from './garagePhotos.ts'
+import {initialSpawn,saveHome,savedHome,type Home} from './homeSave.ts'
 import {english,switchLanguage,tr} from './i18n.ts'
+import {askOnline} from './onlineCount.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
-import {chosenCarKey,playerStore} from './playerSave.ts'
+import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {season} from './season.ts'
+import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
+import type {Hit} from './addressSearch.ts'
 import type {Place,Point} from './types.ts'
 
 // The start lobby: pick a place, then a car and its colour, while the city loads
-// behind the pictures. Nothing here needs Three.js, so it answers at once.
+// behind the pictures. Nothing here needs Three.js, so it answers at once. The
+// car itself is drawn by a worker, see carStage.ts.
 type Pick={car:number;colour:number;nick:string}
+type Start={
+  /** The pose of a picture. */
+  at?:Place
+  /** The player's own start: home, an address, a random place. */
+  own?:{choice?:SpawnChoice;home?:Home}
+  /** Open the city map on arrival. */
+  map?:boolean
+}
 export type Lobby={
-  /** The start of this visit. Undefined keeps the usual one on the avenue. */
-  place:Promise<Place|undefined>
-  placed:boolean
+  /** The start of this visit. An empty one is the usual start on the avenue. */
+  place:Promise<Start>
   ready:Promise<Pick>
   /** Clears the lobby away. True when the flight over the avenue may follow. */
   leave:()=>boolean
@@ -23,13 +39,16 @@ const panels:readonly Panel[]=[
   {id:'april',title:tr('Соборний'),note:tr('Проспект біля 12 Квітня')},
   {id:'dam',title:tr('ДніпроГЕС'),note:tr('Просто на греблі'),at:[[-1453,-1917.6],[-1488.9,-1969.2]]},
   {id:'island',title:tr('Хортиця'),note:tr('Біля Запорозької Січі'),at:[[-2619.5,-796],[-2621,-816]]},
-  {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]}
+  {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]},
+  {id:'own',title:tr('Своє місце'),note:tr('Дім, адреса або точка на мапі')}
 ]
+const own=panels.length-1
 const vaz=english?'VAZ-':'ВАЗ-'
-// The seven cars of the garage in its order: what is kept, what is shown.
+// The cars of the transport menu in its order: what is kept, what is shown.
 const cars:readonly (readonly [kept:string,shown:string])[]=[
   ['VAZ-2107',vaz+'2107'],['ВАЗ-2109',vaz+'2109'],['ЗАЗ-1102 Таврія',tr('ЗАЗ-1102 Таврія')],['Daewoo Nexia','Daewoo Nexia'],
-  ['ЗАЗ-968М Запорожець',tr('ЗАЗ-968М Запорожець')],['ЗАЗ-965 Запорожець',tr('ЗАЗ-965 Запорожець')],['Daewoo Lanos','Daewoo Lanos']
+  ['ЗАЗ-968М Запорожець',tr('ЗАЗ-968М Запорожець')],['ЗАЗ-965 Запорожець',tr('ЗАЗ-965 Запорожець')],['Daewoo Lanos','Daewoo Lanos'],
+  ['VAZ-2104',vaz+'2104'],['VAZ-2101',vaz+'2101'],['Škoda Octavia','Škoda Octavia'],['Chevrolet Aveo','Chevrolet Aveo']
 ]
 const placeKey='zp-lobby-place'
 const picture=(name:string)=>'/zp/lobby/'+name+'.webp'
@@ -40,14 +59,28 @@ export function openLobby(tips:()=>void):Lobby{
   const root=document.createElement('div')
   root.id='lobby'
   loading.append(root)
-  let settlePlace!:(p:Place|undefined)=>void,settleReady!:(p:Pick)=>void
-  const lobby:Lobby={placed:false,place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave}
-  let open=Math.max(0,panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey))))
+  let settlePlace!:(p:Start)=>void,settleReady!:(p:Pick)=>void
+  const lobby:Lobby={place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave}
+  // An account may bring its home and last start a moment later.
+  let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
+  const kept=()=>{
+    const saved=savedSpawnChoice()
+    return saved&&saved.kind!=='default'?saved:home?{kind:'home'} as const:undefined
+  }
+  choice=kept()
+  let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
+  if(open<0||open===own&&!choice)open=choice?own:0
+  let stopCounting=()=>{}
 
+  function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
+    const e=document.createElement(tag)
+    e.className=className;e.textContent=text
+    parent.append(e)
+    return e
+  }
   function button(parent:Element,className:string,text:string,click:()=>void){
-    const b=document.createElement('button')
-    b.type='button';b.className=className;b.textContent=text;b.onclick=click
-    parent.append(b)
+    const b=element(parent,'button',className,text)
+    b.type='button';b.onclick=click
     return b
   }
   function phase(name:'place'|'garage'|'wait'){
@@ -55,59 +88,153 @@ export function openLobby(tips:()=>void):Lobby{
     loading.dataset.lobby=name
   }
 
+  function account(parent:Element){
+    if(!accountsEnabled)return
+    const name=()=>saveScope?savedNick()||tr('Обліковий запис'):tr('Увійти')
+    const b=button(parent,'account',name(),()=>{
+      if(saveScope||!hostedAccounts)openPlayerAccount('connect')
+      else signIn()
+    })
+    if(saveScope)b.title=tr('Прогрес зберігається')
+  }
+  function signIn(){
+    const dialog=element(root,'dialog','signIn')
+    dialog.setAttribute('aria-labelledby','lobbySignIn')
+    element(dialog,'h2','',tr('Увійти, щоб зберегти прогрес')).id='lobbySignIn'
+    element(dialog,'p','',tr('Нік, авто, дім і відкриті місця будуть з вами на будь-якому пристрої.'))
+    for(const [id,title] of [['google','Google'],['facebook','Facebook']] as const){
+      const link=element(dialog,'a','plain',title)
+      link.href=wixSocialUrl(id)
+      link.onclick=()=>{prepareHostedSignIn('connect');rememberProvider(id)}
+    }
+    button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
+    button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
+    dialog.onkeydown=e=>e.stopPropagation()
+    dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+    dialog.onclose=()=>dialog.remove()
+    dialog.showModal()
+  }
+  function count(parent:Element){
+    const line=element(parent,'span','online')
+    line.hidden=true
+    const host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
+    const ask=async()=>{
+      if(document.hidden)return
+      const n=await askOnline(new URL(location.href),host)
+      line.hidden=n===undefined
+      if(n!==undefined)line.textContent=players(n)+' '+tr('онлайн')
+    }
+    void ask()
+    const timer=setInterval(()=>void ask(),20000)
+    stopCounting=()=>clearInterval(timer)
+  }
+
+  async function search(chosen:(hit:Hit)=>void){
+    const {addressPanel}=await import('./addressPanel.ts')
+    if(root.querySelector('#search'))return
+    const panel=addressPanel(root as HTMLElement,[],()=>[63,-489],hit=>{chosen(hit);panel.dialog.close()})
+    panel.dialog.addEventListener('close',()=>panel.dialog.remove())
+    panel.dialog.showModal()
+    panel.opened()
+  }
+
   function places(){
     phase('place')
-    const head=document.createElement('header')
-    const title=document.createElement('h1')
-    title.textContent=tr('Звідки почнемо?')
-    head.append(title)
-    const languages=document.createElement('div')
-    languages.className='languages'
-    for(const [id,label] of [['uk',`Українська`],['en','English']] as const)
-      button(languages,'',label,()=>switchLanguage(id)).setAttribute('aria-pressed',String((id==='en')===english))
-    head.append(languages)
-    const row=document.createElement('div')
-    row.className='places'
+    const head=element(root,'header')
+    const title=element(head,'div','title')
+    element(title,'h1','',tr('Звідки почнемо?'))
+    count(title)
+    const tools=element(head,'div','tools')
+    account(tools)
+    const languages=element(tools,'div','languages')
+    for(const [id,name,short] of [['uk',`Українська`,'UA'],['en','English','EN']] as const){
+      const b=button(languages,'',name,()=>switchLanguage(id,()=>sessionStorage.setItem('zp-lobby','1')))
+      b.dataset.short=short
+      b.setAttribute('aria-pressed',String((id==='en')===english))
+    }
+    const row=element(root,'div','places')
     const items=panels.map((p,i)=>{
-      const item=document.createElement('section')
+      const item=element(row,'section')
       item.style.backgroundImage=`url(${picture(p.id+'-'+season)})`
       // The whole picture opens a place. Only the open one shows its buttons.
       const name=button(item,'name',p.title,()=>show(i,true))
-      const note=document.createElement('p')
-      note.textContent=p.note
-      const actions=document.createElement('div')
-      actions.className='actions'
+      const note=element(item,'p','',p.note)
+      const starts=i===own?element(item,'div','starts'):undefined
+      const actions=element(item,'div','actions')
       const go=button(actions,'go',tr('Грати'),()=>choose(false))
       button(actions,'plain',tr('Грати соло'),()=>choose(true))
-      item.append(note,actions)
-      row.append(item)
-      return {item,name,go,actions}
+      return {item,name,note,go,actions,starts}
     })
+    const mine=items[own]
+    function starts(){
+      const list=mine.starts!
+      list.replaceChildren()
+      const pick=(next:typeof choice,text='')=>{choice=next;label=text;asHome=false;starts();mine.go.focus({preventScroll:true})}
+      const find=button(list,'find',label||tr('Вулиця, будинок або місце'),()=>void search(hit=>pick({kind:'point',p:hit.target},hit.label)))
+      find.setAttribute('aria-pressed',String(!!label))
+      const add=(kind:'home'|'point'|'random'|'map',text:string,next:typeof choice)=>
+        button(list,'chip',text,()=>pick(next)).setAttribute('aria-pressed',String(!label&&choice?.kind===kind))
+      if(home)add('home',tr('Мій дім'),{kind:'home'})
+      const saved=savedSpawnChoice()
+      if(saved?.kind==='point'||saved?.kind==='place')
+        button(list,'chip',tr('Минулий старт'),()=>pick(saved)).setAttribute('aria-pressed',String(!label&&choice?.kind===saved.kind))
+      add('random',tr('Випадкове місце'),{kind:'random'})
+      add('map',tr('На мапі'),{kind:'map'})
+      if(label){
+        const line=element(list,'label','keep'),box=element(line,'input')
+        box.type='checkbox';box.checked=asHome;box.onchange=()=>{asHome=box.checked}
+        line.append(tr('Зберегти як мій дім'))
+      }
+      mine.note.textContent=choice?.kind==='map'?tr('Мапа відкриється, щойно завантажиться місто'):panels[own].note
+    }
     function show(i:number,focus=false){
       open=i
-      items.forEach(({item,name,actions},k)=>{
+      items.forEach(({item,name,actions,starts},k)=>{
         item.classList.toggle('open',k===i)
         name.setAttribute('aria-expanded',String(k===i))
         actions.inert=k!==i
+        if(starts)starts.inert=k!==i
       })
       if(focus)items[i].go.focus({preventScroll:true})
     }
-    root.append(head,row)
+    starts()
+    void initialSpawn().then(()=>{
+      const before=home
+      home=savedHome()
+      if(label||JSON.stringify(before)===JSON.stringify(home)&&choice)return
+      choice??=kept()
+      if(root.contains(row))starts()
+    })
     root.onkeydown=e=>{
       const step=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0
-      if(!step)return
+      if(!step||e.target instanceof HTMLInputElement)return
       e.preventDefault()
       show((open+step+panels.length)%panels.length,true)
     }
     show(open,true)
+    function choose(solo:boolean){
+      // Nowhere picked yet: the button asks for the address instead.
+      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return}
+      const panel=panels[open]
+      read(()=>localStorage.setItem(placeKey,panel.id))
+      read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
+      stopCounting()
+      settlePlace(open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}})
+      garage()
+    }
   }
-  function choose(solo:boolean){
-    const panel=panels[open]
-    read(()=>localStorage.setItem(placeKey,panel.id))
-    read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
-    lobby.placed=true
-    settlePlace(panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]})
-    garage()
+  function ownStart():Start{
+    if(!choice||choice.kind==='map')return {map:true}
+    if(choice.kind==='home')return {own:{home}}
+    const {kind}=choice
+    read(()=>{
+      if(kind==='point'&&asHome&&choice?.kind==='point'){
+        const [x,z]=choice.p
+        saveHome({p:[x,z],target:[x,z-1]})
+        saveSpawnChoice(null)
+      }else saveSpawnChoice(choice as SpawnChoice)
+    })
+    return {own:{choice}}
   }
 
   function garage(){
@@ -116,37 +243,49 @@ export function openLobby(tips:()=>void):Lobby{
     const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     let car=saved<0?2:saved,colour=colourOf(car)
-    const back=document.createElement('div')
-    back.className='yard'
-    back.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
-    const shown=new Image()
-    shown.className='car'
-    shown.alt=''
-    const card=document.createElement('div')
-    card.className='card'
-    const name=document.createElement('h2')
-    const swatches=document.createElement('div')
-    swatches.className='paints'
+    element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    const stage=element(root,'div','stage')
+    // The picture holds the place until the worker has drawn the same car.
+    const poster=element(stage,'img')
+    poster.alt=''
+    const canvas=element(stage,'canvas')
+    const turn=element(stage,'p','hint',tr('Покрутіть авто'))
+    canvas.addEventListener('pointerdown',()=>turn.remove(),{once:true})
+    let live:{show:(model:number,hex?:number)=>void;stop:()=>void}|undefined,left=false
+    const seen=(m:Tell)=>{
+      if(m.type==='shown')stage.classList.toggle('live',m.model===car)
+      else{
+        console.warn('Lobby car',m.model,m.reason)
+        if(m.model<0){live?.stop();live=undefined;turn.remove()}
+      }
+    }
+    void import('./carStage.ts').then(({carStage})=>{
+      if(left)return
+      live=carStage(canvas,seen)
+      if(live)live.show(car,hex())
+      else turn.remove()
+    }).catch(()=>turn.remove())
+    const hex=()=>colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
+
+    const card=element(root,'div','card')
+    const name=element(card,'h2')
+    const swatches=element(card,'div','paints')
     swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
-    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((label,n)=>{
+    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
       const b=button(swatches,n?'':'stock','',()=>{colour=n;draw()})
-      b.title=label;b.setAttribute('aria-label',label)
+      b.title=title;b.setAttribute('aria-label',title)
       if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
       return b
     })
-    const nick=document.createElement('input')
+    const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
-    const label=document.createElement('label')
-    label.append(tr('Нік у грі'),nick)
-    card.append(name,swatches,label)
-    const strip=document.createElement('div')
-    strip.className='strip'
+    const strip=element(root,'div','strip')
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const thumbs=cars.map(([,title],i)=>{
       const b=button(strip,'','',()=>{car=i;colour=colourOf(i);draw()})
-      const image=new Image()
-      image.alt='';image.src=picture('cars/'+i+'-'+colourOf(i))
-      b.append(image,title)
+      const image=element(b,'img')
+      image.alt='';image.src=garagePhotos[i]
+      b.append(title)
       return b
     })
     const go=button(root,'go',tr('Поїхали'),()=>{
@@ -155,15 +294,18 @@ export function openLobby(tips:()=>void):Lobby{
       else delete all[factory[car][0]]
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
       const pick={car,colour,nick:commitName(nick).nick}
+      left=true
+      live?.stop()
       wait()
       settleReady(pick)
     })
     function draw(){
-      shown.src=picture('cars/'+car+'-'+colour)
+      stage.classList.remove('live')
+      poster.src=picture('cars/'+car+'-'+colour)
+      live?.show(car,hex())
       name.textContent=cars[car][1]
       thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===car)))
-      thumbs[car].scrollIntoView({block:'nearest',inline:'nearest'})
-      ;(thumbs[car].firstChild as HTMLImageElement).src=shown.src
+      strip.scrollLeft=thumbs[car].offsetLeft-(strip.clientWidth-thumbs[car].offsetWidth)/2
       paint[0].style.setProperty('--paint','#'+factory[car][1].toString(16).padStart(6,'0'))
       paint.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===colour)))
       // Keep a colour tried on one car when the player looks at another.
@@ -180,23 +322,25 @@ export function openLobby(tips:()=>void):Lobby{
       e.preventDefault()
       thumbs[(car+step+cars.length)%cars.length].click()
     }
-    root.append(back,shown,card,strip,go)
     draw()
     go.focus({preventScroll:true})
   }
 
   // The usual loading screen comes back, over the chosen place.
+  const overAvenue=()=>panels[open].id==='april'||open===own&&choice?.kind==='map'
   function wait(){
     phase('wait')
     root.onkeydown=null
-    if(panels[open].id!=='april')root.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    if(!overAvenue())root.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
     tips()
   }
   function leave(){
     root.remove()
     delete loading.dataset.lobby
-    return panels[open].id==='april'
+    return overAvenue()
   }
+  // Back from Google or Facebook: finish signing in now, not when the city has loaded.
+  configurePlayerAccount(()=>({nickname:savedNick(),car:read(()=>playerStore.getItem(chosenCarKey))??''}))
   places()
   return lobby
 }

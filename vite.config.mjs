@@ -132,34 +132,37 @@ const workerTextures={
   resolveFileUrl({fileName}){return JSON.stringify('/zp/'+fileName)}
 }
 
+// The lobby's worker loads the same packed cars as the page.
+const packedModels={
+  // Binary models may be served without HTTP compression. Keep the gzip
+  // envelope inside a binary asset so the loader owns decompression.
+  name: 'packed-models',
+  apply: 'build',
+  enforce: 'pre',
+  async load(id) {
+    if (!id.endsWith('.glb')) return
+    const raw = readFileSync(id)
+    const source = await cachedBuffer('glb-gz', raw, () => gzipSync(raw))
+    const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
+    const packed = await cachedBuffer('glb-mobile-gz-v1', raw, async () => {
+      const variant = await mobileModel(id)
+      return variant ? gzipSync(variant) : Buffer.alloc(0)
+    })
+    if(!packed.length||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
+    const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
+    return `import {modelUrl} from '/src/mobileModelUrl.ts'
+      export default modelUrl(import.meta.ROLLUP_FILE_URL_${ref},import.meta.ROLLUP_FILE_URL_${mobile})`
+  }
+}
+
 let maps
 export default {
   base: '/zp/',
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
   build: { target: browserTarget, reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [workerTextures, shaderComments] },
-  plugins: [wixAccount(), changelog, assetCache, retainRelease, shaderComments, streetTextures, {
-    // Binary models may be served without HTTP compression. Keep the gzip
-    // envelope inside a binary asset so the loader owns decompression.
-    name: 'packed-models',
-    apply: 'build',
-    enforce: 'pre',
-    async load(id) {
-      if (!id.endsWith('.glb')) return
-      const raw = readFileSync(id)
-      const source = await cachedBuffer('glb-gz', raw, () => gzipSync(raw))
-      const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
-      const packed = await cachedBuffer('glb-mobile-gz-v1', raw, async () => {
-        const variant = await mobileModel(id)
-        return variant ? gzipSync(variant) : Buffer.alloc(0)
-      })
-      if(!packed.length||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
-      const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
-      return `import {modelUrl} from '/src/mobileModelUrl.ts'
-        export default modelUrl(import.meta.ROLLUP_FILE_URL_${ref},import.meta.ROLLUP_FILE_URL_${mobile})`
-    }
-  }, {
+  worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
+  plugins: [wixAccount(), changelog, assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return
