@@ -97,7 +97,8 @@ export function idleSeat(game:Game,page:Pick<Document,'hidden'|'addEventListener
         game.report?.('leave')
         return game.leave()
       }
-      if(away||spent||!city||city===idleCity||game.online()<crowded||game.riding()||at-talked<talkFor||gathering(at)){
+      if(away||spent||!city||city===idleCity||game.online()<crowded||game.riding()||at-talked<talkFor||
+        gathering(at)||hidden===undefined&&fireworkNight(at)){
         asked=undefined
         return
       }

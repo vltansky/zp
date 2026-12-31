@@ -171,6 +171,17 @@ test('a passenger may be away, but a ride on the move and the firework night kee
   assert.ok(!fireworkNight(rehearsalStart-16*min)&&fireworkNight(kyivMidnight-30*min)&&!fireworkNight(kyivMidnight+31*min))
 })
 
+test('on a nearly full server an open game also stays from before the first show until after the last',async()=>{
+  const g=game(rehearsalStart-15*min)
+  g.wait(105*min-10_000)
+  assert.deepEqual([g.s.moves,g.s.toasts,g.s.left],[[],[],0])
+  // A hidden tab watches nothing and may give its seat between the shows.
+  const tab=game(rehearsalStart+5*min)
+  await tab.show(false)
+  tab.wait(4*min)
+  assert.equal(tab.s.moves.length,1)
+})
+
 test('the mark of an absent player travels in the place and moves nobody',()=>{
   const pose={type:'pose' as const,seq:1,y:3.25,yaw:0,model:-1,jump:false}
   for(const v of [-49999.98765,-.0004,0,12.5,4321.0987,49999.9]){
