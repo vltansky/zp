@@ -13,7 +13,7 @@ const observedFloors=new Map([...countedFloors,[311086360,5] as const,[154244035
 // Text records and the undated Motorobudivnykiv photo date the lookup, not a photograph.
 const series=new Set(borodynskyiPanels)
 const records=new Set([...series,...kosmosWalls.map(([id])=>id),311086360,154244035,154244046,191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
-const yearOnly2016=new Set([112787644,476437850,476437853,476437854,476437852])
+const yearOnly2016=new Set([445049845,112787644,476437850,476437853,476437854,476437852])
 const estimates=new Map([
   [476437853,tr('Кількість поверхів на панорамі приблизна.')],
   [476437854,tr('Кількість поверхів на панорамі приблизна.')],

@@ -29,6 +29,7 @@ export const countedFloors=new Map<number,number>([
   [353766678,3],  // Дніпровська, 45
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
+  [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)
   [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
   // One shop row and three residential wings behind it, docs/places/charivna-44.md.
   [476437850,1],[476437853,9],[476437854,9],[476437852,9],

@@ -83,6 +83,17 @@ test('the Tenisna ridges, stepped district hall, cathedral and gatehouse parapet
   }
 })
 
+test('the helicopter above Pidkova clears one storey at the reported spot',()=>{
+  const cafe=w.city.buildings.find(b=>b.id===445049845)!
+  const roof=roofTop(w,cafe)
+  assert.equal(roof.style.levels,1)
+  const x=2853,z=-4872,yaw=84*Math.PI/180
+  const landing=air.landing(x,z,yaw,w.height(x,z)+8)
+  assert.equal(landing?.roof?.b.id,cafe.id)
+  assert.equal(landing.y,roof.eaves)
+  assert.ok(w.wall(x,z,.32))
+})
+
 test('the flat northern tram booths have a roof cap at the flight deck height',()=>{
   const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
   for(const id of [-17471539,-792238497,-753216225]){
