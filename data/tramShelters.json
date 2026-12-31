@@ -11,5 +11,19 @@
     ],
     "angle": -2.529,
     "estimated": true
+  },
+  {
+    "kind": "shelter",
+    "id": "tram-platform/2098298410",
+    "name": "Сталеварний з-д",
+    "p": [
+      [
+        4964.25,
+        -3126.83
+      ]
+    ],
+    "angle": 2.1041,
+    "material": "corrugated_metal",
+    "estimated": true
   }
 ]

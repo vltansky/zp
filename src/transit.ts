@@ -33,20 +33,21 @@ const coords=course.getAttribute('uv')
 for(let i=0;i<coords.count;i++)coords.setXY(i,.42+coords.getX(i)*.084,.23+coords.getY(i)*.076)
 function seat(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   const {block,shadow,ground}=detailFrame(batch,r.p[0],r.angle??0,height)
+  const backrest=r.material!=='corrugated_metal'
   const wood=[0x76523a,0x88573c,0x79533a,0x7b5138]
   for(const u of [-1.34,1.34]){
     const base=ground(u,-.39)
     block([u,.2+base/2,-.39],.087,.48-base,.43,0x4e5050)
     block([u,.417,-.39],.08,.055,.61,0x3f4140)
-    block([u,.69,-.68],.064,.62,.069,0x414346)
+    if(backrest)block([u,.69,-.68],.064,.62,.069,0x414346)
     block([u,base+.025,-.39],.21,.066,.48,0x454440)
     if(lod===0){
-      for(let j=0;j<3;j++)for(const dx of [-.022,.022])block([u+dx,.69+j*.136,-.588],.018,.018,.009,0x938875)
+      if(backrest)for(let j=0;j<3;j++)for(const dx of [-.022,.022])block([u+dx,.69+j*.136,-.588],.018,.018,.009,0x938875)
       shadow(u,-.39,.42,.85)
     }
   }
   for(let i=0;i<4;i++)block([0,.47,-.57+i*.12],3.4,.058,.106,wood[i])
-  for(let i=0;i<3;i++)block([0,.69+i*.136,-.62],3.4,.11,.057,wood[i+1])
+  if(backrest)for(let i=0;i<3;i++)block([0,.69+i*.136,-.62],3.4,.11,.057,wood[i+1])
   shadow(0,-.38,5.3,1.52)
 }
 

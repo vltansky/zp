@@ -26,3 +26,23 @@ test('Park Peremohy has its own tram shelter with a clear approach and rail clea
     assert.ok(!detailBlocked(stop,u,v,.32)&&!world.wall(u,v,.32))
   }
 })
+
+test('the rolling-mill shelter faces the northbound rails with a walk-in front and three solid walls',()=>{
+  const stop=world.near(4964,-3127).details.find(d=>d.id==='tram-platform/2098298410')
+  assert.ok(stop)
+  assert.equal(stop.kind,'shelter')
+  assert.equal(stop.material,'corrugated_metal')
+  const at=frame(stop)
+  const rail=(u:number,v:number)=>{
+    const p=at(u,v)
+    return Math.min(...world.near(...p).edges.filter(e=>isRail(e.r)).map(e=>distance(nearest(...p,e.a,e.b),p)))
+  }
+  assert.ok(rail(0,1)<rail(0,0)-.95)
+  for(const side of [-1,1]){
+    for(let i=0;i<=16;i++)assert.ok(world.wall(...at(side*2.11,-.77+i*.1),.28))
+    assert.ok(rail(side*2.21,1.04)>2)
+  }
+  for(let i=0;i<=40;i++)assert.ok(world.wall(...at(-2+i*.1,-.8),.28))
+  assert.ok(underCanopy(stop,...at(0,.62)))
+  for(let i=0;i<=10;i++)assert.ok(!world.wall(...at(0,.32+i*.3),.32))
+})

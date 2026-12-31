@@ -4,10 +4,17 @@ import type {MapDetail} from './mapDetail.ts'
 export const pavilionFrame={front:.86,back:-.59,post:1.93}
 // The slim road-side posts stand flush with the eave, as in the photo.
 export const corner=(r:MapDetail)=>shelterSize(r).length/2-.07
+// A continuous back and two full-depth sides. Keep the waiting area
+// open at the front. Reuse the samples for movement and boarding.
+const foldedWalls=[
+  ...Array.from({length:22},(_,i)=>({u:(i-10.5)*.2,v:-.8,radius:.11})),
+  ...[-2.11,2.11].flatMap(u=>Array.from({length:9},(_,i)=>({u,v:-.64+i*.19,radius:.11}))),
+]
 // Avenue shelters add the two road-side posts and a short end panel to the
 // anchored rear posts and the bench. The panel stops well short of the
 // front, leaving the gap used to walk past the seat.
 export function pavilionWalls(r:MapDetail){
+  if(r.kind==='shelter'&&r.material==='corrugated_metal')return foldedWalls
   const kind=avenueShelter(r.id)
   if(!kind||latticeStop(r.id)||platform(r.id))return []
   const {front,back,post}=pavilionFrame

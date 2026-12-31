@@ -1,3 +1,4 @@
+import {corrugatedShelter} from './places/traffic/corrugatedShelter.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
@@ -20,6 +21,7 @@ const {front,back,post}=pavilionFrame
 const low=2.28,high=2.43
 
 export function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamps:T.Vector3[],bench:boolean){
+  if(r.material==='corrugated_metal')return corrugatedShelter(batch,r,height,lod)
   const kind=avenueShelter(r.id)
   if(!kind)return vaultShelter(batch,r,height,lod,lamps)
   if(kind==='advert')return advert(batch,r,height,lod)
