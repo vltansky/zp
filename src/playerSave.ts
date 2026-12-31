@@ -1,4 +1,7 @@
 const scopeKey='zp-wix-player'
+// The account this browser used last. A new tab starts under it, because finding
+// the Wix login only while the city loads would reload the page half way.
+const lastKey='zp-wix-last-player'
 export const playerSaveChanged='zp-player-save-changed'
 export const homeKey='zp-home'
 export const pending='zp-pending-save'
@@ -7,7 +10,22 @@ export const chosenCarKey='zp-account-car'
 
 function sessionScope(){
   if(!__ZP_WIX_ACCOUNT__)return null
-  try{return sessionStorage.getItem(scopeKey)}catch{return null}
+  try{
+    const own=sessionStorage.getItem(scopeKey)
+    if(own)return own
+    const last=localStorage.getItem(lastKey)
+    // Bind the tab now: another tab may sign in to a different account later.
+    if(last)sessionStorage.setItem(scopeKey,last)
+    return last
+  }catch{return null}
+}
+
+/** The next tab opens under this account, or as a guest after signing out. */
+export function rememberMember(member:string|null){
+  try{
+    if(member)localStorage.setItem(lastKey,member)
+    else localStorage.removeItem(lastKey)
+  }catch{/* Without storage a new tab finds the account while it loads. */}
 }
 
 declare const __ZP_WIX_ACCOUNT__:boolean
@@ -22,6 +40,7 @@ export function nextSaveScope(member:string|null){
   // so an object holding guest progress can never write into the member's save.
   if(member)sessionStorage.setItem(scopeKey,member)
   else sessionStorage.removeItem(scopeKey)
+  rememberMember(member)
 }
 
 function scopedKey(key:string,member:string|null){

@@ -14,7 +14,7 @@ import {showCard} from './accountCard.ts'
 import {countPlay,referral} from './referral.ts'
 import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
-import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
+import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
@@ -61,6 +61,7 @@ async function loadSession(options?:RequestInit){
   // A second device may have discovered places since this tab last signed in.
   // Merge only the active account and refresh its open diary without a reload.
   if(session.member&&session.member===saveScope){
+    rememberMember(session.member)
     restoreHome(session.member,session.profile?.home)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
