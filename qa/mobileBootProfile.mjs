@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
-import {launch} from './harness.mjs'
+import {launch,passLobby} from './harness.mjs'
 import {serverFor} from './servers.mjs'
 
 const root=resolve(import.meta.dirname,'..')
@@ -116,9 +116,11 @@ try{
   if(opt.cpu)await cdp.send('Profiler.start')
   t0=Date.now()
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000})
-  await page.waitForTimeout(600)
-  await page.touchscreen.tap(195,422).catch(()=>{})
-  await page.mouse.click(195,422).catch(()=>{})
+  await passLobby(page).catch(async()=>{
+    await page.waitForTimeout(600)
+    await page.touchscreen.tap(195,422).catch(()=>{})
+    await page.mouse.click(195,422).catch(()=>{})
+  })
   await page.waitForFunction(()=>!document.getElementById('loading')||document.getElementById('loading').style.display==='none'||document.getElementById('loading').hidden,undefined,{timeout:90000})
   const bootMs=Date.now()-t0
   const bootProfile=opt.cpu?summarizeProfile((await cdp.send('Profiler.stop')).profile):undefined
