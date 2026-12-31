@@ -1,3 +1,4 @@
+import {atlasLandmarks} from './atlasLandmarks.ts'
 import {decimal,english,placeName,tr} from './i18n.ts'
 import {gameClubs} from './gameClubs.ts'
 import type {Place,Point} from './types.ts'
@@ -270,6 +271,10 @@ export class AddressIndex {
     }
     this.crossings=data.crossings.map(([a,b,x,z])=>({a,b,p:[x,z]}))
     this.landmarks=data.landmarks.map(([name,kind,x,z,alts])=>({name,kind,p:[x,z],target:[x,z],keys:[...spoken(name),...alts].map(nameKey).filter(k=>k.tokens.length).map(known),weak:[],detail:landmarkKinds[kind]??'Орієнтир'}))
+    for(const {name,p,detail,aliases} of atlasLandmarks){
+      this.landmarks.push({name,kind:'landmark',p,target:p,detail,
+        keys:[...spoken(name),...aliases].map(n=>known(nameKey(n))),weak:[]})
+    }
     // District nicknames give a road destination, never a house number.
     // Reuse the indexed street point so the route ends on a known road.
     for(const [name,street,...aliases] of [

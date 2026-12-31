@@ -382,3 +382,12 @@ test('both names of the medical university lead to the campus, not its college',
   }
   assert.equal(top('Медичний коледж ЗДМУ').label,'Медичний коледж ЗДМУ')
 })
+
+test('the short cemetery name and English label select the same point on the Nasosna side',()=>{
+  for(const name of ['Павло-Кічкаське кладовище','Кічкаське кладовище','Кічкаський цвинтар','Pavlo-Kichkas Cemetery']){
+    const hit=top(name,[5293,-4842])
+    assert.equal(hit.label,'Павло-Кічкаське кладовище')
+    assert.equal(hit.detail,'вулиця Насосна')
+    assert.deepEqual(hit.target,[5049.28,-4840.98])
+  }
+})

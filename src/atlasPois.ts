@@ -1,3 +1,4 @@
+import {atlasLandmarks} from './atlasLandmarks.ts'
 import {cafeFor,cafes} from './cafes.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
 import {gameClubs} from './gameClubs.ts'
@@ -82,6 +83,7 @@ export function atlasPois(world:World){
     const label=typeof m.node==='number'?memorials.get(m.node):undefined
     if(label)add('n'+m.node,'landmark',m.p,label)
   }
+  for(const {id,p,name} of atlasLandmarks)add(id,'landmark',p,name)
   add('n3937095062','landmark',plinth.p,'Паротяг Кп4-456')
   add('children-railway','landmark',gate.p,'Дитяча залізниця')
   add('horse-theatre','landmark',theatreGate,'Кінний театр')

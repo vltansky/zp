@@ -145,3 +145,17 @@ test('the map categories offer reachable places including the first trip stops',
   for(const name of ['Думка','Шаурма'])assert.ok(places.some(p=>p.name===name),name)
   assert.deepEqual(places.filter(p=>!arrivalSpot(world,p.target,false)).map(p=>p.name),[])
 })
+
+test('Pavlo-Kichkas Cemetery has one visible marker by the approach from Nasosna',()=>{
+  const pins=pois.filter(p=>p.label==='Павло-Кічкаське кладовище')
+  assert.deepEqual(pins.map(p=>p.id),['w199831091'])
+  const pin=pins[0]
+  const report:Point=[5293,-4842]
+  assert.ok(labels(766,720,report,.85,[report]).some(m=>m.poi===pin))
+  // Panning the small map brings the entire name into view without clipping.
+  assert.ok(labels(390,465,pin.p,.85,[report]).some(m=>m.poi===pin))
+  for(const drive of [true,false]){
+    const spot=arrivalSpot(world,pin.p,drive)
+    assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<40)
+  }
+})
