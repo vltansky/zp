@@ -1,0 +1,14 @@
+{
+ "batch": "hydro-college",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Гідроенергетичний_технікум_в_селищі_Трансформаторного_заводу.jpg",
+ "rights": "reference only, not stored in repo",
+ "captured": "2014-09",
+ "note": "docs/places/hydro-college.md",
+ "items": [
+  {"way":119039159,"fact":"levels","value":null,"note":"Два яруса за портиком. С этой стороны не видны этажи всего комплекса с башней и поздней пристройкой."},
+  {"way":119039159,"fact":"wall","value":"render","note":"Светлая отделка, шесть колонн, пять пролётов."},
+  {"way":119039159,"fact":"entrances","value":null,"note":"Один главный вход. Двор и обратная сторона не видны."}
+ ]
+}

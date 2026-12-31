@@ -23,6 +23,7 @@ import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
+import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
@@ -349,6 +350,7 @@ export class World {
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withUkrndiogaz(city)
+    city=withHydroCollege(city)
     city=withNorthernTram(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
