@@ -1,6 +1,7 @@
 import {boardRef,type Service} from './busNetwork.ts'
 import type {Traffic,Motorist} from './traffic.ts'
 import type {Trams,Tram} from './trams.ts'
+import {hasT6} from './tramModel.ts'
 import {takeTram} from './tramDrive.ts'
 import {dniproT103} from './trolleyModel.ts'
 import {takeBus} from './takenBus.ts'
@@ -10,7 +11,10 @@ import {tr} from './i18n.ts'
 type Route={ref:string;model:string;vehicle:Tram|Motorist}
 export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
   const rail:Route[]=[],electric:Route[]=[],buses:Route[]=[],vans:Route[]=[]
-  for(const [ref,vehicle] of trams.departures(from))rail.push({ref,model:'Tatra T3',vehicle})
+  for(const [ref,vehicle] of trams.departures(from)){
+    rail.push({ref,model:'Tatra T3',vehicle:{...vehicle,model:'T3'}})
+    if(hasT6(ref))rail.push({ref,model:'Tatra T6B5',vehicle:{...vehicle,model:'T6B5'}})
+  }
   for(const network of [flow.buses,flow.trolleys])for(const stop of network.starts){
     const add=(s:Service,seed=stop.id*4)=>{
       const ref=boardRef(s)

@@ -1,3 +1,4 @@
+import {isT6} from '../src/tramModel.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {surveyWith} from './surveyWith.ts'
@@ -53,5 +54,18 @@ test('both three-door models on line 3 keep the chosen body when taken over',()=
     driveRoute(p,trams,route)
     const c=p.borrowed!.bus!
     assert.equal(dniproT103(c.service!,c.seed),route.model.endsWith('103'))
+  }
+})
+
+test('tram chooser pins the requested model without changing lines or stops',()=>{
+  for(const ref of ['3','16']){
+    const choices=groups[0].filter(r=>r.ref===ref)
+    assert.deepEqual(choices.map(r=>r.model),['Tatra T3','Tatra T6B5'])
+    for(const {vehicle,model} of choices){
+      assert.ok('tram' in vehicle)
+      assert.equal(isT6(vehicle),model==='Tatra T6B5')
+      assert.equal(vehicle.x,choices[0].vehicle.x)
+      assert.equal(vehicle.z,choices[0].vehicle.z)
+    }
   }
 })

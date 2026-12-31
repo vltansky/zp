@@ -8,13 +8,18 @@ import {farthest} from './vehicleLod.ts'
 
 // A continuous strip behind the glazing. Project in body coordinates so
 // neighbouring panes share the same horizon and interior fittings.
-export function tramGlass(source:T.BufferGeometry){
+export function tramPanes(source:T.BufferGeometry){
   const g=source.clone(),p=g.attributes.position,uv=[]
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i)
     uv.push((Math.abs(z)>6?x:z)/4,(p.getY(i)-1.45)/1)
   }
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  return g
+}
+
+export function tramGlass(source:T.BufferGeometry){
+  const g=tramPanes(source)
   const c=document.createElement('canvas')
   c.width=512;c.height=128
   const ctx=c.getContext('2d')!,sky=ctx.createLinearGradient(0,0,0,128)
@@ -51,7 +56,7 @@ function fleetNumber(text:string){
   const c=document.createElement('canvas')
   c.width=256;c.height=112
   const ctx=c.getContext('2d')!
-  ctx.fillStyle='#ece8dc';ctx.font='bold 112px Arial';ctx.textBaseline='middle';ctx.textAlign='center'
+  ctx.fillStyle=text==='423'?'#102b53':'#ece8dc';ctx.font='bold 112px Arial';ctx.textBaseline='middle';ctx.textAlign='center'
   ctx.fillText(text,128,62,240)
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(4,device.anisotropy)
@@ -71,7 +76,7 @@ export function tramDetails(pool:Pool,stage:Stage){
     if(!signs.has(key))signs.set(key,pool(new T.PlaneGeometry(),make(),3,false))
     return signs.get(key)!
   }
-  return (pose:T.Matrix4,ref:string|undefined,night:number,braking:boolean,tier:number,seed=0,door=0)=>{
+  return (pose:T.Matrix4,ref:string|undefined,night:number,braking:boolean,tier:number,seed=0,door=0,t6=false)=>{
     function box(x:number,y:number,z:number,l:number,h:number,d:number,c:number,angle=0){
       local.makeScale(l,h,d)
       if(angle)local.premultiply(rot.makeRotationX(angle))
@@ -100,24 +105,26 @@ export function tramDetails(pool:Pool,stage:Stage){
     stage(lenses,pose,white)
     // Open doors: the dark stairwell and its lit upper step, with the leaves
     // folded to both edges. The model keeps its closed leaves behind them.
+    const doorPaint=t6?(ref==='16'?0x184379:0xe2d9c6):0xb52c22
     if(door>.02&&tier!==farthest)for(const x of tramDoors){
       box(x,1.66,1.247,1.14*door,1.5,.03,0x14171a)
       box(x,1.02,1.262,1.1*door,.05,.03,0x8c8a82)
       for(const side of [-1,1])for(const leaf of [0,1])
-        box(x+side*(.57-leaf*.05),1.66,1.31,.03,1.44,.15*door,leaf?0xb52c22:0x6c7f8a)
+        box(x+side*(.57-leaf*.05),1.66,1.31,.03,1.44,.15*door,leaf?doorPaint:0x6c7f8a)
     }
     if(tier===farthest)return
     if(!ref)return
     // Digits painted on the front and the tail.
-    const digits=numbers[Math.floor(seed)%numbers.length],number=sign(digits,()=>fleetNumber(digits))
+    const digits=t6?(ref==='16'?'423':'442'):numbers[Math.floor(seed)%numbers.length]
+    const number=sign(digits,()=>fleetNumber(digits)),face=t6?6.916:7.012
     local.makeScale(.58,.25,1).premultiply(rot.makeRotationY(Math.PI/2))
-    stage(number,local.setPosition(7.012,1.13,0).premultiply(pose),white)
+    stage(number,local.setPosition(face,1.13,0).premultiply(pose),white)
     local.makeScale(.58,.25,1).premultiply(rot.makeRotationY(-Math.PI/2))
-    stage(number,local.setPosition(-7.012,1.18,0).premultiply(pose),white)
+    stage(number,local.setPosition(-face,1.18,0).premultiply(pose),white)
     const plate=sign('ref '+ref,()=>routePlate(ref))
     // Tilted with the windscreen.
-    local.makeRotationY(Math.PI/2).premultiply(rot.makeRotationZ(.27)).scale(card)
-    stage(plate,local.setPosition(6.93,1.7,.42).premultiply(pose),white)
+    local.makeRotationY(Math.PI/2).premultiply(rot.makeRotationZ(t6?0:.27)).scale(card)
+    stage(plate,local.setPosition(t6?6.913:6.93,t6?1.75:1.7,t6?.255:.42).premultiply(pose),white)
     stage(plate,local.makeScale(.42,.28,1).setPosition(4.1,1.75,1.25).premultiply(pose),white)
   }
 }

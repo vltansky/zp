@@ -1,8 +1,12 @@
+import {t6Body} from '../src/t6Body.ts'
+import {tramDoors,halfLength} from '../src/trams.ts'
+import {isT6} from '../src/tramModel.ts'
+import {tramLines} from '../src/tramTrack.ts'
 import {tramDetails} from '../src/tramDetails.ts'
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
-import {Box3,Vector3,Matrix4,InstancedMesh,type Mesh} from 'three'
+import {Box3,Vector3,Matrix4,InstancedMesh,Mesh,Raycaster} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {railOffset} from '../src/tramPlan.ts'
 
@@ -80,4 +84,39 @@ test('raised collector stays connected to the roof and reaches the wire in every
     }
     assert.ok(Math.abs(top-6.1)<.01)
   }
+})
+
+test('T6B5 shares the collision envelope, the three door centres and the pantograph seat',()=>{
+  const {body,blue,glass}=t6Body()
+  body.computeBoundingBox()
+  const {min,max}=body.boundingBox!
+  assert.ok(Math.abs(min.x+halfLength)<.001&&Math.abs(max.x-halfLength)<.001)
+  assert.ok(max.z<1.45&&min.z> -1.45)
+  assert.equal(body.attributes.position,blue.attributes.position)
+  assert.notEqual(body.attributes.color,blue.attributes.color)
+  assert.ok(body.index!.count/3<5000)
+  const panes=glass.attributes.position
+  for(const x of tramDoors){
+    const xs=[]
+    for(let i=0;i<panes.count;i++){
+      if(Math.abs(panes.getX(i)-x)<.6&&panes.getZ(i)>1.2&&panes.getY(i)<1)xs.push(panes.getX(i))
+    }
+    assert.equal(xs.length,8)
+    assert.ok(Math.abs((Math.min(...xs)+Math.max(...xs))/2-x)<.001)
+  }
+  const shell=new Mesh(body)
+  const cast=(x:number,y:number,z:number,dy:number,dz:number)=>
+    new Raycaster(new Vector3(x,y,z),new Vector3(0,dy,dz)).intersectObject(shell)[0]?.point
+  assert.ok(cast(2.6,4,0,-1,0).y>=3.035,'roof reaches the collector base')
+  assert.equal(cast(5.35,2,0,0,1),undefined,'door panes open onto the platform')
+  assert.equal(cast(2.6,2,0,0,1),undefined,'window opens onto the street')
+})
+
+test('T3 remains in rotation everywhere and T6B5 joins the two documented routes',()=>{
+  for(const line of tramLines){
+    const seeds=Array.from({length:128},(_,seed)=>isT6({line,seed}))
+    assert.ok(seeds.includes(false))
+    assert.equal(seeds.filter(Boolean).length,['3','16'].includes(line.ref)?32:0)
+  }
+  assert.equal(isT6({seed:32}),false)
 })

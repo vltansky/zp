@@ -62,6 +62,7 @@ export type TramDriver={
 }
 export type Tram={
   tram:true
+  model?:'T3'|'T6B5'
   seed:number;line?:TramLine
   // Front bogie: track and distance from its start.
   track:Track;at:number
