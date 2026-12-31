@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {withBrowser,openGame,settle} from './harness.mjs'
+import {withBrowser,openGame,settle,jumpTo} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
 await withBrowser(async browser=>{
@@ -43,5 +43,26 @@ await withBrowser(async browser=>{
     }
     console.log(weather,q,end)
   }
+  // #313. From the dam the nearer rocks can obscure the water. Count
+  // crowns on Khortytsia itself, not just any trees in the same direction.
+  await page.setViewportSize({width:390,height:844})
+  await page.evaluate(()=>{sim.sky.quality=0;sim.sky.hour=18;sim.sky.set()})
+  await jumpTo(page,{x:-1576,z:-1530,heading:225,fov:62},undefined,{drain:true})
+  const islandCrowns=await page.evaluate(({x,z})=>{
+    const shore=sim.sky.scene.getObjectByName('distant-shore')
+    const woods=shore.getObjectByName('distant-woodland')
+    if(!shore.visible||!woods.visible||woods.material.uniforms.strength.value<=0)return 0
+    const g=woods.geometry,s=g.getAttribute('summit')
+    const half=Math.atan(sim.cam.aspect*Math.tan(sim.cam.fov*Math.PI/360))
+    let count=0
+    for(let i=0;i<g.instanceCount;i++){
+      const dx=s.getX(i)-sim.cam.position.x,dz=s.getY(i)-sim.cam.position.z
+      if(Math.hypot(s.getX(i)-x,s.getY(i)-z)>120)continue
+      const angle=Math.atan2(dx,-dz)-sim.player.yaw
+      if(Math.cos(angle)>Math.cos(half))count++
+    }
+    return count
+  },views.find(v=>v.id==='island'))
+  assert.ok(islandCrowns>0,'Khortytsia missing from the portrait view at DniproHES')
   assert.deepEqual(errors,[])
 })
