@@ -1,4 +1,3 @@
-import {rememberReferral} from './referral.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
@@ -17,7 +16,6 @@ let currentProfile=():AccountProfile=>({nickname:'',car:''})
 
 export function prepareHostedSignIn(entry:AccountEntry){
   const current=currentProfile()
-  rememberReferral()
   try{
     sessionStorage.setItem(accountEntryKey,entry)
     if(hostedAccounts)sessionStorage.setItem(pendingProfileKey,JSON.stringify(current))
@@ -30,7 +28,6 @@ export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read
-  rememberReferral()
   const state=new URLSearchParams(location.search).get('account')
   if(hostedAccounts||saveScope||state==='connected'||state==='ready'||state==='error'){
     void import('./playerAccount.ts').then(account=>account.resume(read,state,onReady)).catch(console.error)

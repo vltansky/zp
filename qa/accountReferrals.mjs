@@ -10,6 +10,8 @@ const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const code='0123456789'
 const source=`
   import {configurePlayerAccount,openPlayerAccount} from './src/accountEntry.ts'
+  import {rememberReferral} from './src/referral.ts'
+  rememberReferral()
   configurePlayerAccount(()=>({nickname:'Форріс',car:'Таврія'}))
   window.account=()=>openPlayerAccount('menu')
 `

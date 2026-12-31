@@ -20,6 +20,8 @@ import {loadsAtOnce} from './launchPolicy.ts'
 import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
 import {telemetry} from './telemetry.ts'
+// A visitor may leave before the city loads and sign up later.
+import {rememberReferral} from './referral.ts'
 import {visiting} from './portal/gates.ts'
 
 // Only English players download the dictionary. Without it the game still starts, in Ukrainian.
@@ -213,6 +215,7 @@ function showKeys(){
   track.append(keys)
 }
 async function open(){
+  rememberReferral()
   // Starts now and is checked before the city loads, so the request overlaps the invitation.
   const replacedPage=leaveReplacedPage()
   if(new URLSearchParams(location.search).has('survey')){
