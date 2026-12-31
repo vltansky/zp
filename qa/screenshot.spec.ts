@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {blank,dataUrlBytes,fitShot,grabFrame,shotEncoder,shotSize,shotSteps,shotWidth,type Shot,type Surface} from '../src/screenshot.ts'
+import {blank,dataUrlBytes,fitShot,grabFrame,pastedImages,shotEncoder,shotSize,shotSteps,shotWidth,type Shot,type Surface} from '../src/screenshot.ts'
 import {attachShot,maxRequestBytes,payload,requestBytes,spot,submit,type Payload} from '../src/changeRequests.ts'
 import {wixItem} from '../src/wixRequests.ts'
 import {maxAudioBytes} from '../src/voiceRecorder.ts'
@@ -118,4 +118,24 @@ test('offline requests queue with their picture, or without it when the device i
   const [kept]=JSON.parse(tight.data.get('zp-change-outbox')!) as Payload[]
   assert.equal(kept.screenshot,undefined);assert.equal(kept.text,'Лавка')
   assert.equal((await submit(relay,body,quota(100),offline)).state,'failed')
+})
+
+test('pastedImages picks clipboard screenshots from items or files and ignores plain text',()=>{
+  const png=new File([new Uint8Array([1,2,3])],'shot.png',{type:'image/png'})
+  const jpg=new File([new Uint8Array([4,5])],'photo.jpg',{type:'image/jpeg'})
+  const pdf=new File([new Uint8Array([6])],'doc.pdf',{type:'application/pdf'})
+  const untyped=new File([new Uint8Array([7,8])],'clip',{type:''})
+  const item=(kind:string,type:string,file:File|null)=>({kind,type,getAsFile:()=>file})
+
+  assert.deepEqual(pastedImages(null),[])
+  assert.deepEqual(pastedImages(undefined),[])
+  assert.deepEqual(pastedImages({items:[item('string','text/plain',null)],files:[]}),[],'plain text yields no image')
+  assert.deepEqual(pastedImages({items:[item('file','application/pdf',pdf)],files:[pdf]}),[],'non-image files are ignored')
+  assert.deepEqual(pastedImages({items:[item('string','text/plain',null),item('file','image/png',png)],files:[png]}),[png],
+    'image item wins without duplicating from files')
+  assert.deepEqual(pastedImages({items:[item('file','image/png',png),item('file','image/jpeg',jpg)],files:[png,jpg]}),[png,jpg],
+    'multiple pasted images are all returned so the panel can reject them')
+  assert.deepEqual(pastedImages({items:[],files:[pdf,jpg]}),[jpg],'falls back to files when items has no image')
+  const [restored]=pastedImages({items:[item('file','image/png',untyped)]})
+  assert.equal(restored.type,'image/png','inherits image MIME type from DataTransferItem when File.type is empty')
 })

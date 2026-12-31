@@ -7,7 +7,7 @@ import {revision} from './cityWire.ts'
 import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
 import {requestFlow} from './requestFlow.ts'
-import {fitShot,grabFrame,readPhoto,withPhoto,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
+import {fitShot,grabFrame,pastedImages,readPhoto,withPhoto,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
 import {clock,dataUrl,maxAudioSec,recorderEnv,type RecState,voiceRecorder} from './voiceRecorder.ts'
 
 type Mode='voice'|'text'
@@ -45,7 +45,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
       placeholder="${tr('Будинок, вивіска, магазин, баг. Що саме, де, як виглядало')}"></textarea><span class="count" hidden></span></div>
     <div class="chips"><span class="chip shotChip" hidden><img class="shot" alt=""><span>${tr('Кадр')}</span><button type="button" class="x unshot" aria-label="${tr('Не додавати кадр')}">${cross}</button></span>
     <input type="file" accept="image/*" hidden>
-    <button type="button" class="chip pickPhoto">+ ${tr('Додати фото')}<span>${tr('або перетягніть сюди')}</span></button>
+    <button type="button" class="chip pickPhoto">+ ${tr('Додати фото')}<span>${tr('або перетягніть чи вставте')}</span></button>
     <span class="chip photoChip" hidden><img alt="">${tr('Фото')}<button type="button" class="x unphoto" aria-label="${tr('Видалити фото')}">${cross}</button></span>
     <span class="chip spot" title="${tr('Місце додається автоматично')}"></span>
     <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="${tr('Видалити голосове')}">${cross}</button></span>
@@ -195,7 +195,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     pick.hidden=send.disabled=pick.disabled=false
     dlg.classList.remove('dragging')
   }
-  async function attach(files:FileList){
+  async function attach(files:ArrayLike<File>){
     if(!dlg.open||flow.sending||loading||!files.length)return
     if(files.length!==1){say(tr('Виберіть одне фото'),'error');return}
     const selected=loading=files[0]
@@ -225,6 +225,14 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     e.preventDefault()
     void attach(e.dataTransfer.files)
   }
+  // Listen on window so Ctrl+V / Cmd+V attaches a clipboard screenshot even when focus is outside the textarea.
+  window.addEventListener('paste',e=>{
+    if(!dlg.open)return
+    const images=pastedImages(e.clipboardData)
+    if(!images.length)return
+    e.preventDefault()
+    void attach(images)
+  })
   $('.unphoto').onclick=()=>{if(!flow.sending){clearPhoto();pick.focus()}}
   $('.unshot').onclick=()=>{if(flow.sending)return;forget();if(mode==='text')focusText();else take.focus()}
   textChip.onclick=()=>setMode('text')

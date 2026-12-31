@@ -80,6 +80,23 @@ export function fitShot(encode:(scale:number,quality:number)=>Shot|undefined,roo
   }
 }
 
+type ClipboardFileItem={kind:string,type:string,getAsFile():File|null}
+// Extract image files from a clipboard payload. Prefers `items` (where browsers expose pasted screenshots)
+// and falls back to `files`, ignoring accompanying text entries such as copied filenames.
+export function pastedImages(data:{items?:ArrayLike<ClipboardFileItem>,files?:ArrayLike<File>}|null|undefined):File[]{
+  if(!data)return []
+  const images:File[]=[]
+  for(const item of Array.from(data.items??[])){
+    if(item.kind!=='file')continue
+    const file=item.getAsFile()
+    if(!file)continue
+    if(file.type.startsWith('image/'))images.push(file)
+    else if(!file.type&&item.type.startsWith('image/'))images.push(new File([file],file.name||'paste',{type:item.type}))
+  }
+  if(images.length)return images
+  return Array.from(data.files??[]).filter(file=>file.type.startsWith('image/'))
+}
+
 // Decode locally and redraw only the pixels, leaving filenames and camera metadata behind.
 export async function readPhoto(file:File){
   if(!file.type.startsWith('image/'))throw Error('Expected an image')

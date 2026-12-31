@@ -148,7 +148,7 @@ export default {
   'Від зупинки до Правди, 6':'From the bus stop to 6 Pravdy Street',
   'Натисніть M і виберіть на мапі, куди переміститися':'Press M and choose where to go on the map',
   'Додати фото':'Add photo',
-  'або перетягніть сюди':'or drop it here',
+  'або перетягніть чи вставте':'or drop or paste',
   'Виберіть одне фото':'Choose one photo',
   'Фото':'Photo',
   'зменшено':'resized',

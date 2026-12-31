@@ -272,8 +272,82 @@ try{
   assert.equal(await page.locator('#changeRequest .shot').isVisible(),false,'the picture is off this request')
   await page.locator('#changeRequest .textChip').click()
   assert.equal(await text.isVisible(),true)
+  // Ctrl+V / Cmd+V keydown stays un-prevented so native browser paste runs; plain text paste stays un-prevented.
+  assert.deepEqual(await page.evaluate(()=>{
+    const field=document.querySelector('#changeRequest textarea')
+    const ctrl=new KeyboardEvent('keydown',{key:'v',code:'KeyV',ctrlKey:true,bubbles:true,cancelable:true})
+    const meta=new KeyboardEvent('keydown',{key:'v',code:'KeyV',metaKey:true,bubbles:true,cancelable:true})
+    field.dispatchEvent(ctrl);field.dispatchEvent(meta)
+    const plain=new DataTransfer()
+    plain.setData('text/plain','додатковий текст')
+    const textPaste=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:plain})
+    field.dispatchEvent(textPaste)
+    return [ctrl.defaultPrevented,meta.defaultPrevented,textPaste.defaultPrevented]
+  }),[false,false,false],'paste shortcut and plain-text paste are left to the browser')
+  // Pasting a screenshot (even with a copied filename in text/plain) attaches the photo without altering text.
+  const pasteShot=async(target,colors)=>{
+    return page.evaluate(async({selector,colors})=>{
+      const data=new DataTransfer()
+      data.setData('text/plain','Screenshot.png')
+      for(const [i,color] of colors.entries()){
+        if(color==='bad'){
+          data.items.add(new File(['invalid'],`bad-${i}.png`,{type:'image/png'}))
+          continue
+        }
+        const canvas=new OffscreenCanvas(180,120),ctx=canvas.getContext('2d')
+        ctx.fillStyle=color;ctx.fillRect(0,0,180,120)
+        data.items.add(new File([await canvas.convertToBlob()],`paste-${i}.png`,{type:'image/png'}))
+      }
+      const ev=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data})
+      ;(selector?document.querySelector(selector):window).dispatchEvent(ev)
+      return ev.defaultPrevented
+    },{selector:target,colors})
+  }
+  assert.equal(await pasteShot('#changeRequest textarea',['#00cc44']),true,'image paste prevents filename insertion')
+  await photo.waitFor()
+  assert.equal(await text.inputValue(),'Тут бракує лавки','text draft stays intact after pasting a screenshot')
+  if(shots)await page.screenshot({path:shots+'/desktop-pasted-photo.png'})
+  // Pasting two images or a corrupt image reports the same errors as file upload.
+  assert.equal(await pasteShot('#changeRequest textarea',['#00cc44','#0044cc']),true)
+  await page.getByText('Виберіть одне фото',{exact:true}).waitFor()
+  assert.equal(await pasteShot('#changeRequest textarea',['bad']),true)
+  await page.getByText('Некоректний знімок',{exact:true}).waitFor()
+  // Pasting while in voice mode (focus outside textarea) also attaches and replaces the previous photo.
+  await pick('voice')
+  await recording()
+  assert.equal(await pasteShot('#changeRequest .take',['#0066ff']),true,'voice mode accepts clipboard screenshots too')
+  await page.waitForFunction(()=>document.querySelector('#changeRequest output').textContent==='')
+  assert.equal(await photo.isVisible(),true)
+  await pick('text')
   await text.fill('')
   await pick('voice')
+  await k.press('Escape')
+  // Pasting while closed does nothing and does not carry over to the next opening.
+  assert.equal(await pasteShot(null,['#00cc44']),false,'closed panel ignores paste')
+  await k.press('i')
+  assert.equal(await photo.isVisible(),false,'closed paste did not attach')
+  await k.press('Escape')
+  // Submit a request with a pasted screenshot (blue) on top of a real frame and verify the sent image.
+  await k.press('i')
+  await pick('text')
+  await text.fill('Вставлений скріншот')
+  assert.equal(await pasteShot('#changeRequest textarea',['rgb(0, 80, 255)']),true)
+  await photo.waitFor()
+  await k.press('Enter')
+  await page.waitForFunction(()=>!document.getElementById('changeRequest').open,null,{timeout:5000})
+  assert.equal(posts.length,3)
+  const pastedCombined=await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode()
+    const ctx=new OffscreenCanvas(img.width,img.height).getContext('2d')
+    ctx.drawImage(img,0,0)
+    return [img.width,img.height,...ctx.getImageData(360,405+60,1,1).data.slice(0,3)]
+  },posts[2].screenshot.dataUrl)
+  assert.deepEqual(pastedCombined.slice(0,2),[720,405+120])
+  assert.ok(pastedCombined[4]>240&&pastedCombined[2]<20,'the pasted blue screenshot follows the game frame: '+JSON.stringify(pastedCombined))
+  // Restore remembered voice mode for the settings check below.
+  await k.press('i')
+  await pick('voice')
+  await recording()
   await k.press('Escape')
 
   // The V chooser keeps its keys; chat keeps I in its field.
@@ -294,7 +368,7 @@ try{
   await recording()
   await k.press('Escape')
   assert.equal(await page.evaluate(()=>controls.paused),true,'settings still open')
-  assert.equal(posts.length,2)
+  assert.equal(posts.length,3)
   assert.deepEqual(errors,[])
 
   // No microphone: a short note, the form falls back to text with focus for this time only, Enter sends the text.
