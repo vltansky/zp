@@ -21,6 +21,7 @@ import {withSymchycha57} from './places/scenery/symchycha57.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
+import {withZalkSquare} from './places/scenery/zalkSquare.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
@@ -364,6 +365,7 @@ export class World {
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
     city=withBiriuk(city)
     city=withPavlokichkaska(city)
+    city=withZalkSquare(city)
     city=withTenisna(city)
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)
