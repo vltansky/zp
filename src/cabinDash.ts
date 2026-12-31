@@ -5,6 +5,8 @@ import {ownSnow} from './snowCover.ts'
 import {lightBody} from './bounceLight.ts'
 import {cabins,furnish} from './cabinCars.ts'
 import {cabinFinish} from './cabinFinish.ts'
+import {screenPane} from './cabinGlass.ts'
+import {cabinHands,type Arms} from './cabinHands.ts'
 import {shadeCabin} from './cabinLight.ts'
 import {dialAngle,dialSheet,type Dial} from './cabinDials.ts'
 import * as T from 'three'
@@ -90,7 +92,7 @@ export function dashParts(street:Street,c:Cockpit){
   const fabric=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95})
   const plain=[fabric,plastic,needle,fir,wood,thread]
   for(const m of plain)lightBody(ownSnow(m),'cabin')
-  return {cabin,finish,wheelPose,solid:finish.solid(),turning:finish.solid(wheelPose),fabric,plastic,face,needle,mirror,fir,wood,thread,
+  return {cabin,finish,wheelPose,solid:finish.solid(),turning:finish.solid(wheelPose),fabric,plastic,face,lens:finish.glass('lens'),screen:finish.glass('screen'),needle,mirror,fir,wood,thread,
     night(power:number){face.emissiveIntensity=.3+.5*power;needle.emissiveIntensity=.12+.7*power},
     dispose(){map.dispose();finish.dispose();mirror.dispose();for(const m of plain)m.dispose()}}
 }
@@ -117,6 +119,26 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   prints.geometry.setAttribute('shade',new T.BufferAttribute(shade,4,true))
   prints.geometry.setAttribute('finish',new T.BufferAttribute(dull,4,true))
 
+  // Clear plastic over the dials and the inner face of the windscreen.
+  finish.sun.cabinDeck.value.set(c.sill[0]-.025,c.sill[1]+.02,cabin.face.at[2],c.half[0]+.03)
+  const clear=(g:T.BufferGeometry,material:T.Material,order:number)=>{
+    const n=g.attributes.position.count,seen=new Uint8Array(n*4),smooth=new Uint8Array(n*4)
+    for(let i=0;i<n;i++){seen[i*4]=seen[i*4+1]=150;smooth[i*4]=13}
+    g.setAttribute('shade',new T.BufferAttribute(seen,4,true));g.setAttribute('finish',new T.BufferAttribute(smooth,4,true))
+    const mesh=new T.Mesh(g,material)
+    mesh.renderOrder=order;mesh.receiveShadow=true
+    group.add(mesh)
+  }
+  {
+    const {at,w,h,tilt}=cabin.face
+    // A shallow bulge, so that a window slides across it as the head moves.
+    const g=new T.PlaneGeometry(w,h,8,4),p=g.attributes.position
+    for(let i=0;i<p.count;i++)p.setZ(i,.014-.010*(p.getX(i)/w*2)**2-.004*(p.getY(i)/h*2)**2)
+    g.computeVertexNormals()
+    clear(g.toNonIndexed().rotateX(tilt-.10).translate(...at),m.lens,2)
+    clear(screenPane(c),m.screen,5)
+  }
+
   // The wheel turns about its own column.
   const wheel=new T.Group(),turn=new T.Group(),rim=new T.Mesh(made.wheel,m.turning)
   wheel.position.set(...cabin.wheel.at);wheel.rotation.x=cabin.wheel.tilt
@@ -130,7 +152,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     group.add(pivot)
     if(!d)return pivot
     const r=d.r*w/1024,dy=(.5-d.y/384)*h
-    pivot.position.set(at[0]+(d.x/1024-.5)*w,at[1],at[2]).addScaledVector(up,dy).addScaledVector(out,.0035)
+    pivot.position.set(at[0]+(d.x/1024-.5)*w,at[1],at[2]).addScaledVector(up,dy).addScaledVector(out,.0065)
     pivot.rotation.x=tilt
     const blade=new T.BufferGeometry().setFromPoints([[-.0014,-r*.16],[.0014,-r*.16],[.0005,r*.82],[-.0014,-r*.16],[.0005,r*.82],[-.0005,r*.82]].map(([x,y])=>new T.Vector3(x,y,.0008)))
     blade.computeVertexNormals()
@@ -147,8 +169,8 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   for(const sign of [-1,1]){
     const extra=sign>0&&(style==='metal'||style==='zaz')
     const [x,y,z,width,height,angle]=style==='classic'?[.82,1.059,-.748,.105,.081,.18]:
-      style==='samara'?[.785,.934,-.536,.141,.079,.21]:
-      style==='tavria'?[.819,.963,-.408,.138,.075,.16]:
+      style==='samara'?[.779,.934,-.517,.128,.074,.21]:
+      style==='tavria'?[.823,.963,-.408,.126,.071,.16]:
       style==='nexia'?[.866,.897,-.534,.136,.082,.29]:
       style==='lanos'?[.889,1.004,-.462,.138,.082,.17]:
       style==='metal'?[.724,.985,-.637,.096,.096,.16]:[.793,.945,-.657,.101,.069,0]
@@ -165,7 +187,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   const [by,bz]=c.brow,glass=new T.Vector3(-.026,by-.055,bz+.016)
   cases.push(box(.2,.058,.022,glass.x,glass.y,glass.z-.008,.010),box(.012,.07,.012,glass.x,by-.02,glass.z-.02,.005))
   add(cases,m.plastic)
-  add([...wings,new T.PlaneGeometry(.186,.046).translate(glass.x,glass.y,glass.z+.005)],m.mirror)
+  add([...wings,new T.PlaneGeometry(.182,.042).translate(glass.x,glass.y,glass.z+.005)],m.mirror)
   if(style==='tavria'){
     // Small fabric flag on a suction stand at the passenger end of the dash.
     const x=.108,z=-.63,y=.897
@@ -192,9 +214,9 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     beads.push(new T.BoxGeometry(.008,.047,.006).translate(0,-.091,0),
       new T.BoxGeometry(.03,.007,.006).translate(0,-.083,0))
     swing.add(new T.Mesh(mergeGeometries(beads),m.wood))
-  }else{
-    const tree=new T.Shape([[-.004,-.115],[-.004,-.1],[-.026,-.1],[-.011,-.082],[-.02,-.082],[-.007,-.064],[-.013,-.064],[0,-.04],[.013,-.064],[.007,-.064],[.02,-.082],[.011,-.082],[.026,-.1],[.004,-.1],[.004,-.115]].map(([x,y])=>new T.Vector2(x,y)))
-    swing.add(new T.Mesh(new T.ShapeGeometry(tree),m.fir),new T.Mesh(new T.BoxGeometry(.0008,.042,.0008).translate(0,-.021,0),m.thread))
+  }else if(style==='tavria'||style==='nexia'){
+    const tree=new T.Shape([[-.004,-.115],[-.004,-.1],[-.026,-.1],[-.011,-.082],[-.02,-.082],[-.007,-.064],[-.013,-.064],[0,-.04],[.013,-.064],[.007,-.064],[.02,-.082],[.011,-.082],[.026,-.1],[.004,-.1],[.004,-.115]].map(([x,y])=>new T.Vector2(x*.72,y*.72-.012)))
+    swing.add(new T.Mesh(new T.ExtrudeGeometry(tree,{depth:.0016,bevelEnabled:false}),m.fir),new T.Mesh(new T.BoxGeometry(.0008,.042,.0008).translate(0,-.021,0),m.thread))
   }
   group.add(swing)
 
@@ -206,6 +228,15 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     {position:array(rimAt,'position'),normal:array(rimAt,'normal'),out:made.wheel.attributes.shade.array as Uint8Array,stride:4,solid:false}
   ])
   let done=false,last=0
+  const still=new T.Matrix4()
+  finish.shadow.cast(solid,still);finish.shadow.cast(rim,m.wheelPose)
+  let turned=9,hands:ReturnType<typeof cabinHands>|undefined
+  const seat=(arms:Arms)=>{
+    if(hands)return
+    hands=cabinHands(arms,{at:cabin.wheel.at,tilt:cabin.wheel.tilt,rim:cabin.wheel.rim,tube:cabin.wheel.tube,eye:c.eye},finish.sun)
+    group.add(hands.group);turned=9
+    for(const mesh of hands.meshes)finish.shadow.cast(mesh,mesh.matrix)
+  }
   // Called every frame: turns the sun into the cabin's frame and spends a few
   // milliseconds, a quarter of a slow frame, on the shading until it is finished, then fades it in.
   const light=(car:T.Object3D,sun:T.Vector3,dt:number)=>{
@@ -213,6 +244,9 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     finish.sun.cabinSunAt.value.copy(sun).applyQuaternion(toBody.setFromRotationMatrix(body.extractRotation(car.matrixWorld)).invert())
     turn.updateMatrix()
     m.wheelPose.multiplyMatrices(wheel.matrix,turn.matrix)
+    finish.sun.cabinToWorld.value.setFromMatrix4(body)
+    finish.shadow.aim(finish.sun.cabinSunAt.value)
+    if(Math.abs(turn.rotation.z-turned)>.01){turned=turn.rotation.z;hands?.steer(turned);finish.shadow.moved()}
     if(done){finish.traced.value=Math.min(1,finish.traced.value+dt*2.5);return}
     // The game caps its own step, so a slow frame is measured by the clock.
     const now=performance.now(),frame=last?now-last:0
@@ -220,7 +254,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     done=trace(Math.max(4,Math.min(200,frame*.25)))
     if(done)for(const g of [made.solid,prints.geometry,made.wheel])g.attributes.shade.needsUpdate=true
   }
-  return {group,read,light,turn,swing}
+  return {group,read,light,turn,swing,shadow:finish.shadow,seat,hold(on:boolean){if(hands)hands.group.visible=on}}
 }
 
 // Some exports are one mesh inside and out. The driver's own copy loses what

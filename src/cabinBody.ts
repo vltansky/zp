@@ -5,8 +5,8 @@ import {box,frame,Kit,knob,pad,pipe,plate,ring,run,sheetOf,type P3,type Placed,t
 
 // Parts that every cabin has: floor, doors, roof lining, seats, pedals,
 // levers and the steering wheel. Sizes and colours come from each car.
-export const black:Finish=[0x393b3e,.62,0,.8]
-export const satin:Finish=[0x2b2c2e,.5,0,.25]
+export const black:Finish=[0x3a3937,.52,0,.8]
+export const satin:Finish=[0x2c2b2a,.42,0,.25]
 export const rubber:Finish=[0x29292a,.8,0,.35]
 export const chrome:Finish=[0xb9babc,.22,.95,0]
 export const steel:Finish=[0x77787a,.42,.8,0]
@@ -17,7 +17,7 @@ export type Tub={
   floor:number;tunnel:number;firewall:number;rear:number
   // Inner face of a door at the belt and near the floor.
   belt:number;doorTop:number;doorLow:number;outer:number
-  door:Finish;insert:Finish;sill:Finish;carpet:Finish;ceiling:Finish;pillar?:Finish
+  door:Finish;insert:Finish;sill:Finish;carpet:Finish;ceiling:Finish;pillar?:Finish;pillarSpan?:number;pillarIn?:number;rail?:Finish
   roof:(x:number,z:number)=>number
   seat:{x:number;z:number;y:number;width:number;back:number;head:boolean;cloth:Finish;side:Finish;rear:number}
 }
@@ -28,7 +28,7 @@ function doorX(t:Tub,y:number){return mix(t.doorLow,t.doorTop,T.MathUtils.clamp(
 const onDoor=(t:Tub,y:number,z:number,out=0,roll=0):Placed=>[doorX(t,y)-out,y,z,0,-Math.PI/2,roll]
 
 export function tub(k:Kit,t:Tub,roofed=true){
-  const {floor,firewall:zf,openings:o}=t,zr=Math.max(t.rear,t.seat.rear+.36),w=t.doorLow+.03
+  const {floor,firewall:zf,openings:o}=t,zr=Math.max(t.rear,t.seat.rear+.36),w=t.doorLow+.05
   // Floor with a tunnel, risen towards the pedals and the rear bench.
   k.add(t.carpet,sheetOf((u,v)=>{
     const x=(u*2-1)*w,z=mix(zf,zr,v),wide=t.tunnel>.15?.12:0,hump=t.tunnel*(1-smooth(Math.abs(x),.07+wide,.15+wide))
@@ -42,8 +42,10 @@ export function tub(k:Kit,t:Tub,roofed=true){
   }
   k.add(t.carpet,sheetOf((u,v)=>[(u*2-1)*(w+.03),mix(floor+.10,o.screen[0]-.05,v),zf+.0-.05*v],18,10))
   // Doors: a padded card that rolls over the sill of the window.
-  const card:Point[]=[[t.outer,t.belt+.004],[t.doorTop+.012,t.belt+.006],[t.doorTop,t.belt-.03],[doorX(t,t.belt-.10)-.006,t.belt-.10],[doorX(t,floor+.1),floor+.1],[t.doorLow+.02,floor+.02],[t.outer+.03,floor+.02]]
+  const card:Point[]=[[t.outer,t.belt+.004],[t.doorTop+.012,t.belt+.006],[t.doorTop,t.belt-.03],[doorX(t,t.belt-.10)-.006,t.belt-.10],[doorX(t,floor+.1),floor+.1],[t.doorLow+.01,floor-.02],[t.outer+.05,floor-.02]]
   k.pair(t.door,run(card,zf-.02,zr,{radius:.018,edge:.002,step:.11}))
+  // The welt where the padded top meets the card.
+  k.pair(satin,pipe([zf+.05,zf*.4,0,zr*.5,zr-.02].map(z=>[doorX(t,t.belt-.095)-.0065,t.belt-.095,z] as P3),.0032,6))
   k.pair(t.sill,run([[t.outer+.004,t.belt+.012],[t.doorTop+.02,t.belt+.012],[t.doorTop+.02,t.belt-.004],[t.outer+.004,t.belt-.004]],zf-.02,zr,{radius:.004,edge:.001,step:.16}))
   // Roof lining, two sheets with a seam down the middle of the car.
   const front=o.screen[3]+.015,back=o.rear[3]-.01
@@ -51,12 +53,20 @@ export function tub(k:Kit,t:Tub,roofed=true){
     const z=mix(front,back,v),half=o.side[2]+.03,x=(u*2-1)*half
     return [x,t.roof(x,z),z]
   },22,22))
+  if(t.rail){
+    // Trim over the side glass, from the pillar to the rear seat. It meets the
+    // lining above, so that no edge of either hangs in the air.
+    k.pair(t.rail,sheetOf((u,v)=>{
+      const z=mix(o.sideZ[1]-.13,Math.min(1.05,o.sideZ[3]+.1),u),x=mix(o.side[2]-.004,o.side[2]-.10,v)
+      return [x-.010*Math.sin(v*Math.PI),mix(o.side[3]-.012,Math.max(o.side[3]+.01,t.roof(x,z)+.004),Math.sin(v*Math.PI/2)),z]
+    },18,7))
+  }
   if(t.pillar){
     // Pillar covers: from the edge of the windscreen to the side glass.
-    const [y0,z0,y1,z1]=o.screen
+    const [y0,z0,y1,z1]=o.screen,span=t.pillarSpan??.62,inset=t.pillarIn??.012
     k.pair(t.pillar,sheetOf((u,v)=>{
-      const y=mix(y0-.06,y1+.02,v),q=(y-y0)/(y1-y0),a=[mix(o.screenHalf[0],o.screenHalf[1],q)-.012,mix(z0,z1,q)+.012] as const
-      const s=(y-o.side[1])/(o.side[3]-o.side[1]),b=[mix(a[0],mix(o.side[0],o.side[2],s)-.012,.62),mix(a[1],mix(o.sideZ[0],o.sideZ[1],s)+.012,.62)] as const
+      const y=mix(y0-.06,y1+(t.pillarSpan?.05:.02),v),q=(y-y0)/(y1-y0),a=[mix(o.screenHalf[0],o.screenHalf[1],q)-inset,mix(z0,z1,q)+inset] as const
+      const s=(y-o.side[1])/(o.side[3]-o.side[1]),b=[mix(a[0],mix(o.side[0],o.side[2],s)-inset,span),mix(a[1],mix(o.sideZ[0],o.sideZ[1],s)+inset,span)] as const
       const bulge=Math.sin(u*Math.PI)*.022
       return [mix(a[0],b[0],u)-bulge,y,mix(a[1],b[1],u)+bulge*.8]
     },8,14))
@@ -94,6 +104,11 @@ export function seats(k:Kit,t:Tub){
     split(pad(w,.17,d,.055,.036,p=>{
       if(p.y>0)p.y+=.026*smooth(Math.abs(p.x),centre-.03,centre+.05)-.018*Math.cos(Math.min(1,Math.abs(p.x)/centre)*Math.PI/2)-.02*smooth(p.z,-.15,.22)
     }),(x,yy)=>Math.abs(x)<centre&&yy>.02,[cx,y-.07,z-.06])
+    // Welts along the seams between cloth and bolster.
+    for(const q of [-1,1]){
+      k.add(side,pipe([-.235,-.19,-.10,0,.10,.20].map(zz=>[q*centre,.085+.013-.012-.02*smooth(zz,-.15,.22)-(zz<-.2?.026:0),zz] as P3),.0042,6),[cx,y-.07,z-.06])
+      k.add(side,pipe([-.42,-.3,-.1,.1,.3,.42].map(v=>[q*centre*(1-.17*smooth(v*h,h*.18,h*.5)),v*h,-.065-.014*(1-smooth(v*h,h*.3,h*.48))] as P3),.0042,6),[cx,y+h/2-.01,z+.27,.2])
+    }
     // Backrest, narrower at the shoulders.
     split(pad(w,h,.13,.05,.036,p=>{
       p.x*=1-.17*smooth(p.y,h*.18,h*.5)
@@ -135,6 +150,7 @@ export function levers(k:Kit,t:Tub,{x=0,z=-.24,top=.62,lean=.1,ball=satin,brake=
   if(!brake)return
   k.add(satin,pipe([[x,base+.02,z+.44],[x,base+.10,z+.34],[x,base+.165,z+.21]],.0125,10))
   k.add(rubber,pipe([[x,base+.115,z+.312],[x,base+.142,z+.258],[x,base+.168,z+.205]],.0165,12))
+  k.add(rubber,pad(.033,.033,.016,.013,.01),[x,base+.169,z+.204,.62]);k.add(satin,knob(.0065,.014,14),[x,base+.172,z+.198,.62+Math.PI])
   k.add(satin,pad(.05,.035,.12,.014),[x,base+.016,z+.42])
 }
 

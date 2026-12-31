@@ -122,7 +122,8 @@ fitDriver(fleet.choices,people.riders)
 // &cabin sits the camera behind the wheel, with the dashboard of that model.
 if(mode==='player'&&q.has('cabin')){
   const probe={value:cube.texture}
-  const drive=cabinView(fleet.choices,{streetSky:probe,lastSky:probe,streetMix:{value:1},streetReady:{value:0}} as unknown as Parameters<typeof cabinView>[1])
+  const drive=cabinView(fleet.choices,{streetSky:probe,lastSky:probe,streetMix:{value:1},streetReady:{value:0}} as unknown as Parameters<typeof cabinView>[1],false,renderer)
+  if(!q.has('nohands'))drive.hands(people)
   // &steer turns the wheel, &look and &tilt the driver's head, &lean rolls the car in a bend.
   const lean=+(q.get('lean')??0)
   if(lean)fleet.choices[model].rotation.z=lean

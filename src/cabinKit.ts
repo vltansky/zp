@@ -149,6 +149,44 @@ export function plate(w:number,h:number,depth:number,r=.006){
   return toCreasedNormals(new T.ExtrudeGeometry(shape,{depth:depth-bevel,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:4}),.6)
 }
 
+// The moulded middle of a steering wheel: every point of the outline can be
+// seen from the centre, so the skin is a fan of rays with a rounded brim.
+// The outline is the right half from top to bottom, in units of 'rim'.
+export function star(half:readonly Point[],rim:number,{depth=.02,round=.009,lift=.012,dish=0,soft=2,rays=160}:{depth?:number;round?:number;lift?:number;dish?:number;soft?:number;rays?:number}={}){
+  const all=[...half,...[...half].reverse().filter(([x])=>x>1e-6).map(([x,y])=>[-x,y] as const)],n=all.length
+  let reach=Array.from({length:rays},(_,k)=>{
+    const a=k/rays*Math.PI*2,c=Math.cos(a),s=Math.sin(a)
+    let far=0
+    for(let i=0;i<n;i++){
+      const [x0,y0]=all[i],[x1,y1]=all[(i+1)%n],dx=x1-x0,dy=y1-y0,d=c*dy-s*dx
+      if(Math.abs(d)<1e-9)continue
+      const t=(x0*dy-y0*dx)/d,u=(x0*s-y0*c)/d
+      if(t>0&&u>=-1e-6&&u<=1+1e-6)far=Math.max(far,t)
+    }
+    return far*rim
+  })
+  for(let k=0;k<soft;k++)reach=reach.map((r,i)=>(reach[(i+rays-1)%rays]+2*r+reach[(i+1)%rays])/4)
+  const inset=[1,.55,.2,0],inner=[0,.3,.6,.85],rows=inner.length+inset.length+1
+  const at=(row:number,k:number):P3=>{
+    const a=k/rays*Math.PI*2,edge=reach[k%rays],free=edge-round
+    let r=edge,low=0
+    if(row<inner.length)r=free*inner[row]
+    else if(row<rows-1){const e=1-inset[row-inner.length];r=edge-round*(1-e);low=round*(1-Math.sqrt(Math.max(0,1-e*e)))}
+    else low=depth
+    const q=r/rim
+    return [r*Math.cos(a),r*Math.sin(a),lift*(1-q*q)+dish*q*q-low]
+  }
+  const position:number[]=[]
+  for(let k=0;k<rays;k++)for(let row=0;row+1<rows;row++){
+    const a=at(row,k),b=at(row+1,k),c=at(row+1,k+1),d=at(row,k+1)
+    if(row)position.push(...a,...b,...d)
+    position.push(...b,...c,...d)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  return toCreasedNormals(g,.9)
+}
+
 export type Placed=readonly [x:number,y:number,z:number,tilt?:number,turn?:number,roll?:number]
 const turnBy=new T.Euler(),matrix=new T.Matrix4(),spin=new T.Quaternion(),place=new T.Vector3(),one=new T.Vector3(1,1,1)
 const pose=([x,y,z,tilt=0,turn=0,roll=0]:Placed)=>

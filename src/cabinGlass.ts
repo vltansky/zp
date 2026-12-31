@@ -12,6 +12,18 @@ export const reachOf=(c:Cockpit)=>Math.min(.46,Math.hypot(c.brow[0]-c.sill[0],c.
 export const wiperBeat=(storm:boolean)=>storm?{stroke:.95,cycle:.95}:{stroke:1.35,cycle:2.9}
 export const armAngle=(phase:number,stroke:number)=>phase<stroke?parked+sweep*(1-Math.cos(Math.PI*2*phase/stroke))/2:parked
 
+// The inner face of the glass in the cabin's own frame, texture coordinates in
+// metres up and across the pane.
+export function screenPane(c:Cockpit){
+  const slant=Math.hypot(c.brow[0]-c.sill[0],c.brow[1]-c.sill[1]),g=new T.PlaneGeometry(1,1,18,6),at=g.attributes.position,uv=g.attributes.uv
+  for(let i=0;i<at.count;i++){
+    const v=at.getY(i)+.5,x=at.getX(i)*2*(c.half[0]+(c.half[1]-c.half[0])*v)
+    at.setXYZ(i,x,c.sill[0]+(c.brow[0]-c.sill[0])*v,c.sill[1]+(c.brow[1]-c.sill[1])*v+c.bow*x*x+.012);uv.setXY(i,x,v*slant)
+  }
+  g.computeVertexNormals()
+  return g.toNonIndexed()
+}
+
 export function windscreen(c:Cockpit){
   const slant=Math.hypot(c.brow[0]-c.sill[0],c.brow[1]-c.sill[1]),reach=reachOf(c)
   // Local x across, y up the glass, z out of it towards the street.

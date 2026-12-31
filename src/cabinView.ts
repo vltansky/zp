@@ -10,6 +10,7 @@ import {armAngle,windscreen,wiperBeat} from './cabinGlass.ts'
 import {nightPower} from './lampGlow.ts'
 import {damp,rainfall} from './wetness.ts'
 import {crashTrauma,jolt} from './followCamera.ts'
+import type {Arms} from './cabinHands.ts'
 import {impacts} from './impact.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces
@@ -24,9 +25,9 @@ const upright=.65,ahead=new T.Vector3(0,0,1),level=new T.Quaternion()
 export function driverHead(out:T.Quaternion,body:T.Quaternion,roll:number,look:T.Quaternion){
   return out.copy(body).multiply(level.setFromAxisAngle(ahead,-roll*upright)).multiply(look)
 }
-export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false){
+export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false,renderer?:T.WebGLRenderer){
   const hits=impacts(),trauma=crashTrauma()
-  let struck={x:0,z:0}
+  let struck={x:0,z:0},driver:Arms|undefined
   const fits:(Fit|undefined)[]=[]
   let travel=0
   let shown:Fit|undefined,phase=0,glassWater=0,rpm=0,sway=0,swayPace=0,lastSpeed=0,applied=0
@@ -67,11 +68,11 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     set.screen.glass.visible=inside
     for(const o of set.hidden)o.visible=!inside&&(occupied||o.name!=='Seated driver')
     // The tint that hides the cabin from the street would dim it from within.
-    for(const m of set.panes)m.opacity=inside?.1:paneTint
+    for(const m of set.panes)m.opacity=inside?.03:paneTint
   }
   // Call after the garage has posed the car and before the sky follows the
   // camera: an eye taken from last frame's pose would swim inside the cabin.
-  return (p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false,place=0)=>{
+  const frame=(p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false,place=0)=>{
     // Glass wets within seconds and clears soon after the last drop.
     glassWater=sky.steady?damp.value:Math.max(0,Math.min(1,glassWater+dt*(rainfall.value>.05?rainfall.value/4:-1/14)))
     const hit=hits(p.impact)
@@ -140,10 +141,13 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     uniforms.lamp.value.setRGB(1.5,.82,.3).multiplyScalar(Math.min(1.4,near))
 
     if(!set.dash)return
+    if(driver)set.dash.seat(driver)
+    set.dash.hold(!place)
     const {turn:wheel,swing}=set.dash
     set.parts!.night(nightPower.value)
     wheel.rotation.z=-p.steer*5.2
     set.dash.light(body,sky.dir,dt)
+    if(renderer)set.dash.shadow.draw(renderer)
     // Match the gearing and shift drop of the audible engine, even on mute.
     const revs=engineMix({speed:p.speed,gear:p.gear,throttle:0,shifting:p.shiftTime>0,downshift:p.downshift,skid:0,drive:true,audible:false}).rpm/1000
     rpm+=(revs-rpm)*(1-Math.exp(-dt*6))
@@ -155,4 +159,6 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     swing.rotation.z=Math.max(-.6,Math.min(.6,sway))
     swing.rotation.x+=(push*.045-swing.rotation.x)*(1-Math.exp(-dt*5))
   }
+  // The figure on foot lends its arms once it has loaded.
+  return Object.assign(frame,{hands(figure:Arms){driver=figure}})
 }

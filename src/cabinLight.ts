@@ -60,29 +60,31 @@ export const sunThroughGlass=`
   uniform vec3 cabinSunAt,cabinPost;
   uniform vec4 cabinScreen,cabinRear,cabinHalf,cabinSide,cabinSideZ;
   float cabinEdge(float inside,float soft){return smoothstep(-soft,soft,inside);}
-  void cabinPane(vec3 p,vec3 d,vec4 line,vec2 wide,inout float best,inout float open){
+  void cabinPane(vec3 p,vec3 d,vec4 line,vec2 wide,float spread,inout float best,inout float open){
     vec2 n=vec2(line.w-line.y,line.x-line.z);
     float speed=dot(d.yz,n),t=dot(line.xy-p.yz,n)/(abs(speed)<1e-5?1e-5:speed);
     if(t<=0.||t>=best)return;
-    float v=(p.y+d.y*t-line.x)/(line.z-line.x),rise=length(n),soft=.005+.006*t;
+    float v=(p.y+d.y*t-line.x)/(line.z-line.x),rise=length(n),soft=.005+spread*t;
     best=t;
     open=cabinEdge(v*rise,soft)*cabinEdge((1.-v)*rise,soft)*cabinEdge(mix(wide.x,wide.y,clamp(v,0.,1.))-abs(p.x+d.x*t),soft);
   }
-  float cabinSunlight(vec3 p){
-    vec3 d=cabinSunAt;
+  // How far the way from p along d leads out through glass, 0..1. 'spread' is
+  // the width of the cone in radians: the sun's disc, or a blurred reflection.
+  float cabinOpen(vec3 p,vec3 d,float spread){
     float best=d.y>0.?(cabinPost.z-p.y)/d.y:99.,open=0.;
-    if(d.z<0.)cabinPane(p,d,cabinScreen,cabinHalf.xy,best,open);
-    else cabinPane(p,d,cabinRear,cabinHalf.zw,best,open);
+    if(d.z<0.)cabinPane(p,d,cabinScreen,cabinHalf.xy,spread,best,open);
+    else cabinPane(p,d,cabinRear,cabinHalf.zw,spread,best,open);
     float s=d.x<0.?-1.:1.,lean=(cabinSide.z-cabinSide.x)/(cabinSide.w-cabinSide.y);
     float t=(cabinSide.x+(p.y-cabinSide.y)*lean-p.x*s)/max(1e-5,d.x*s-d.y*lean);
     if(t>0.&&t<best){
-      float y=p.y+d.y*t,z=p.z+d.z*t,v=(y-cabinSide.y)/(cabinSide.w-cabinSide.y),soft=.005+.006*t;
+      float y=p.y+d.y*t,z=p.z+d.z*t,v=(y-cabinSide.y)/(cabinSide.w-cabinSide.y),soft=.005+spread*t;
       open=cabinEdge(y-cabinSide.y,soft)*cabinEdge(cabinSide.w-y,soft)
         *cabinEdge(z-mix(cabinSideZ.x,cabinSideZ.y,v),soft)*cabinEdge(mix(cabinSideZ.z,cabinSideZ.w,v)-z,soft)
         *max(cabinEdge(cabinPost.x-z,soft),cabinEdge(z-cabinPost.y,soft));
     }
     return open;
-  }`
+  }
+  float cabinSunlight(vec3 p){return cabinOpen(p,cabinSunAt,.006);}`
 
 const cell=.028,rays=40
 // Cosine-weighted directions about +Z.

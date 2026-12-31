@@ -69,7 +69,7 @@ test('a cabin stays light enough to draw and its daylight is traced to the end',
   for(const c of cabins){
     const {solid,wheel}=furnish(c),position=solid.attributes.position
     const triangles=(position.count+wheel.attributes.position.count)/3
-    assert.ok(triangles<70000,`${c.style}: ${triangles}`)
+    assert.ok(triangles<80000,`${c.style}: ${triangles}`)
     assert.ok(!Array.from(position.array).some(Number.isNaN))
   }
   const g=furnish(cabins[2]).solid,out=g.attributes.shade.array as Uint8Array

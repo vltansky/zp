@@ -67,8 +67,8 @@ const wide=(x:number,y:number,r:number,max:number,from=-128,to=128):Dial=>({x,y,
 export const faces:Record<FaceStyle,Face>={
   // 2107: rev counter left, speed right, lamps between, four small gauges.
   classic:{speed:wide(676,196,138,180),rev:wide(340,196,138,8),draw(g){
-    block(g,0,0,1024,faceHeight,'#1b1c1e',0)
-    block(g,20,18,984,348,'#222326',10)
+    block(g,0,0,1024,faceHeight,'#26272a',0)
+    block(g,20,18,984,348,'#303236',10)
     for(const d of [this.speed,this.rev!])disc(g,d.x,d.y,d.r+8,'#131315','#4d4d4a')
     marks(g,this.speed,{step:20,figure:.17})
     arc(g,340,196,138*.86,dialAngle(this.rev!,5.5),dialAngle(this.rev!,6),'#d7b13b',12)
@@ -115,7 +115,7 @@ export const faces:Record<FaceStyle,Face>={
     marks(g,this.speed,{step:20,figure:.155});label(g,'km/h',524,150,24);mileage(g,524,268,'087416',26,'#111')
     arc(g,196,214,140*.87,dialAngle(this.rev!,6),dialAngle(this.rev!,8),'#bb3524',14)
     marks(g,this.rev!,{step:1,figure:.19});label(g,'×1000',196,290,20)
-    small(g,848,170,118,'бак',{from:-62,to:62,needle:.7});small(g,848,300,96,'t°',{from:-62,to:62,needle:.45,red:[.86,1]})
+    small(g,848,152,100,'бак',{from:-62,to:62,needle:.7});small(g,848,300,90,'t°',{from:-62,to:62,needle:.45,red:[.86,1]})
     for(const [i,c] of ['#3a9b51','#3a9b51'].entries()){g.globalAlpha=.3;g.fillStyle=c;const x=i?694:354,s=i?1:-1;g.beginPath();g.moveTo(x+20*s,36);g.lineTo(x-10*s,18);g.lineTo(x-10*s,54);g.fill();g.globalAlpha=1}
   }},
   // 968M: a square speed dial between two round ones, in black crackle.
@@ -164,7 +164,7 @@ export const faces:Record<FaceStyle,Face>={
 // Regions of the sheet below the face, in pixels: x, y, width, height.
 export const printed={radio:[0,388,400,124],clock:[404,388,124,124],heater:[532,388,300,124],badge:[836,388,188,60],switches:[836,452,188,60]} as const
 export function dialSheet(style:FaceStyle){
-  const canvas=document.createElement('canvas'),scale=Math.min(1,device.textureSize/sheetSize[0]*2)
+  const canvas=document.createElement('canvas'),scale=device.mobile||device.textureSize<4096?Math.min(1,device.textureSize/sheetSize[0]*2):1.75
   canvas.width=sheetSize[0]*scale;canvas.height=sheetSize[1]*scale
   const g=canvas.getContext('2d')!
   g.scale(scale,scale)

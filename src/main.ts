@@ -483,7 +483,8 @@ async function start(){
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
-  const frameCabin=cabinView(garageFleet.choices,glazing.road,still)
+  const frameCabin=cabinView(garageFleet.choices,glazing.road,still,renderer)
+  if(pedestrian)frameCabin.hands(pedestrian)
   reflectCars(glazing.road)
   const showFineCrowns=(dt=1)=>{
     district.crownArrivals.update(dt)
@@ -738,6 +739,7 @@ async function start(){
     if(far)fleetGroup.add(far.group)
     bodyGroup.add(ped.body)
     armsGroup.add(ped.arms)
+    frameCabin.hands(ped)
     passersGroup.add(ped.passers.group)
     ped.resetHeading(player.yaw)
     if(mobileFast)await resumeLater()
