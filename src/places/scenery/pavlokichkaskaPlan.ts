@@ -1,6 +1,7 @@
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
 
+export const barracks=[1451573400,1451573401,1451573402,1451573403,1451573404,1451573405]
 export const school46=311086256
 // Origin at the recessed entrance on edge 11. South-east along the facade,
 // then out to the footway. Fence setbacks and service opening are estimates.
@@ -9,6 +10,13 @@ export function forecourt(s:number,d:number):Point{
 }
 
 export function withPavlokichkaska(city:City):City{
+  let buildings=city.buildings
+  for(const [i,b] of city.buildings.entries()){
+    if(b.type!=='house'||b.material||!barracks.includes(b.id))continue
+    if(buildings===city.buildings)buildings=buildings.slice()
+    buildings[i]={...b,material:'plaster',roof:'hipped',levels:2}
+  }
+  if(buildings!==city.buildings)city={...city,buildings}
   if(!city.buildings.some(b=>b.id===school46)||city.areas.some(a=>a.id===-school46))return city
   const runs:Point[][]=[
     [[-2,18],[-119,17],[-119,-98],[-5,-98]],
