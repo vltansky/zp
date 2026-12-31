@@ -1,0 +1,14 @@
+{
+ "batch": "trolley-park",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Перший Запорізький, https://1news.zp.ua/ru/v-zaporozhe-poyavilsya-pervyiy-cheshskiy-trolleybus-foto/",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-10",
+ "note": "docs/places/trolley-park.md",
+ "items": [
+  {"way":469058663,"fact":"levels","value":null,"note":"На фото площадки не виден весь корпус. Число этажей не определить."},
+  {"way":469058663,"fact":"wall","value":null,"note":"В кадре троллейбус, за ним ограда, по ней нельзя судить об отделке здания."},
+  {"way":469058663,"fact":"entrances","value":null,"note":"Со стоянки не видны все стены."}
+ ]
+}

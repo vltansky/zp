@@ -1,3 +1,4 @@
+import {parkBarriers,parkRegion,withTrolleyPark} from '../places/scenery/trolleyParkPlan.ts'
 import {winter} from '../season.ts'
 import type {Barrier,Disc} from '../khortytsia/plan.ts'
 import type {MapDetail} from '../mapDetail.ts'
@@ -96,6 +97,7 @@ const box=(id:number,at:(s:number,t:number)=>Point,s0:number,s1:number,t0:number
   ({id,type:'yes',levels:1,height,p:[at(s1,t0),at(s0,t0),at(s0,t1),at(s1,t1)],...extra})
 
 export function withCentre(city:City):City{
+  city=withTrolleyPark(city)
   if(!present(city,[1845,311])||city.buildings.some(b=>b.id===flowerId))return city
   const h=flowerHall,{tall,low}=wings,ruin={abandoned:true as const,type:'yes'}
   const ring=Array.from({length:drum.sides},(_,i):Point=>{const a=-i/drum.sides*Math.PI*2;return [1845+drum.radius*Math.sin(a),311-drum.radius*Math.cos(a)]})
@@ -119,6 +121,7 @@ export function withCentre(city:City):City{
 }
 
 export function centreBarriers(city:City,line:Barrier){
+  parkBarriers(city,line)
   worksBarriers(city,line)
   notesBarriers(city,line)
   if(!city.buildings.some(b=>b.id===flowerId))return
@@ -140,7 +143,7 @@ export function centreBarriers(city:City,line:Barrier){
 }
 
 /** Streamed groups of meshes. Their code loads with the first one that comes near. */
-export const centreRegions=[...worksRegions,...notesRegions,
+export const centreRegions=[parkRegion,...worksRegions,...notesRegions,
   {id:'festival-dry-fountain',points:[dryPool(0,0),dryPool(dryPoolSize.width,dryPoolSize.depth)],margin:4},
   {id:'festival-flagpoles',points:flagpoles.map(({p})=>p),margin:6},
   {id:'christ-saviour-cross',points:[cross.p],margin:4},
