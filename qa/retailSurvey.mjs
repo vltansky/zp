@@ -29,7 +29,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
         if(item.done)break
         // Reserve the report position before any await. Pages can finish out of order.
         const t=item.value,index=nextIndex++
-        const id=interiors[t.cell]+'-'+(t.node??t.id)
+        const id=interiors[t.cell]+'-'+(t.node??t.id)+(t.bay!=null?'-'+t.bay:'')
         await page.evaluate(async t=>{
           const {city,world,player,jump,stats,district}=sim
           // Web builds stream collision data. Until it arrives player.free

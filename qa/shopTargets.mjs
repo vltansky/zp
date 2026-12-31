@@ -3,7 +3,7 @@ import {shopDoor,shopfronts,walls} from '../src/storefronts.ts'
 import {cell,markCell} from '../src/chains.ts'
 import {retroId} from '../src/retroPlan.ts'
 import {surveyWorld} from './surveyWorld.ts'
-import {retailStyle} from '../src/retail.ts'
+import {interiors,retailStyle} from '../src/retail.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {bookshop,leshchynskyiShops,pliatskyNode,towerRetail} from '../src/avenueEvenPlan.ts'
 
@@ -55,12 +55,35 @@ const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192
 // easternBlock and metal17aFront own these two signs. Synthetic node
 // numbers shift with catalogue order, so match the venue and its building.
 const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
-const targets=[]
+// The avenue register tracks the mapped pins even where the historical
+// renderer has different tenants. Mesh checks need the visible bays.
+// The market and shopping centres use custom glazing. Their doors,
+// landings and glass are covered by borodynskyi{,Shops}.spec.ts.
+const borodynskyi=new Set([154151550,154157904,154151544,154151525,162870687,154151528])
+const grocerySigns=new Map([[162870687,[7,.19]],[154151544,[5,.51]]])
+const targets=[],mappedTargets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
   if(!front)continue
   for(const {a,end,length} of walls(b)){
     const u=(end[0]-a[0])/length,v=(end[1]-a[1])/length
+    // The five photographed bays in metalurhivFront.ts (3f134e92)
+    // replace both panorama pins on the platform side. Measure each
+    // display from the right end, independently of the renderer.
+    const platform=b.id===516781902&&length>50&&u>0
+    if(platform){
+      const depth=.268
+      for(const [name,layout,width,right] of [
+        ['Золоте яблуко','general',3.82,22.89],
+        ['Самий смак','bake',3.83,19.065],
+        ['Швидкогроші','bank',5.46,14.42],
+        ['Готівочка','bank',4.94,9.22],
+        ['Аптека','pharmacy',6.75,3.375]
+      ]){
+        targets.push({id:b.id,u,v,width:width-.18,doorOffset:0,name,photo:true,depth,bay:right,
+          x:end[0]-u*right-v*depth,z:end[1]-v*right+u*depth,cell:interiors.indexOf(layout)})
+      }
+    }
     for(const shop of front.get(a)??[]){
       const {source}=shop
       // Ivanova 1A centres both the glass and the chain sign on the entrance.
@@ -75,8 +98,17 @@ for(const b of city.buildings){
       const room=source.id===60908531?2:index
       // Espressio has a raised display at the front of the stair landing.
       const depth=venue?.id==='espressio'?.39:.268
-      targets.push({id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room})
+      const target={id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room}
+      mappedTargets.push(target)
+      if(platform)continue
+      if(!borodynskyi.has(b.id)){targets.push(target);continue}
+      // The annex has neither a period Varus logo nor a separate cafe.
+      // ATB and Silpo keep their atlas marks above the custom entrances.
+      const sign=grocerySigns.get(b.id)
+      if(!sign){targets.push({...target,surveyed:true,mark:undefined});continue}
+      const [edge,t]=sign,[x,z]=b.p[edge],[r,s]=b.p[(edge+1)%b.p.length]
+      targets.push({...target,surveyed:true,x:r+(x-r)*t,z:s+(z-s)*t})
     }
   }
 }
-export {targets,custom,periodTowers,surveyed}
+export {targets,mappedTargets,custom,periodTowers,surveyed}

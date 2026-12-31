@@ -100,7 +100,7 @@ if(!isMainThread){
   const {buildingTenant}=await import('../src/eraShops.ts')
   const {panoramaShops}=await import('../src/panoramaShops.ts')
   const {surveyWorld}=await import('./surveyWorld.ts')
-  const {targets,custom,periodTowers}=await import('./shopTargets.mjs')
+  const {targets,mappedTargets,custom,periodTowers}=await import('./shopTargets.mjs')
 
   // Five lit letters span the entrance arch, away from the building pin.
   const [a,b]=street,u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
@@ -156,7 +156,12 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
-  assert.equal(report.brands,196)
+  assert.equal(mappedTargets.filter(t=>t.mark).length,196)
+  const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
+  assert.ok(annex?.surveyed&&!annex.mark)
+  assert.equal(report.brands,195)
+  assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
+    ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.
   // A shop node, a photographed bay or a building can supply one mark.
   const {items,buildings}=surveyWorld.world.city

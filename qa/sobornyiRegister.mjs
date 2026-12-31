@@ -10,7 +10,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {cityJson} from './sharedPayload.ts'
 import {interiors} from '../src/retail.ts'
-import {targets} from './shopTargets.mjs'
+import {mappedTargets as targets} from './shopTargets.mjs'
 import {cafeFor} from '../src/cafes.ts'
 import {towerRetail} from '../src/avenueEvenPlan.ts'
 import {panoramaPins} from '../src/panoramaShops.ts'
