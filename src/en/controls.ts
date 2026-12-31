@@ -406,6 +406,8 @@ export default {
   'Усі клавіші':'All keys',
   'На дорогу':'Back to the road',
   // Buttons
+  'Окремі кнопки газу й заднього ходу':'Separate gas and reverse buttons',
+  'Задній хід':'Reverse',
   'Гальмо й задній хід':'Brake and reverse',
   'Гальмо':'Brake',
   '«':'“',

@@ -11,3 +11,11 @@ export function savedSteering(){
 export function saveSteering(value:number){
   try{localStorage.setItem(key,String(value))}catch{/* Keep the choice for this tab. */}
 }
+
+const splitKey='zp-split-pedals'
+export function savedSplitPedals(){
+  try{return localStorage.getItem(splitKey)==='1'}catch{return false}
+}
+export function saveSplitPedals(enabled:boolean){
+  try{localStorage.setItem(splitKey,enabled?'1':'0')}catch{/* Keep the choice for this tab. */}
+}

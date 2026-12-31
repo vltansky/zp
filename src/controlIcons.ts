@@ -44,15 +44,22 @@ export const shape=(id:string)=>icons.get(id)!
 export const icon=(id:string)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons.get(id)+'"/></svg>'
 export const button=(id:string,pic:string,label:string)=>'<button id="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(pic)+'</button>'
 
-// The opening street and full city share the same two touch controls.
+// The opening street and full city share the same touch controls.
 export function pedals(){
   return `<button id="FootBrake" aria-label="${tr('Гальмо й задній хід')}"><span>${tr('Гальмо')}</span></button>
+    <button id="Throttle" aria-label="${tr('Газ')}"><span>${tr('Газ')}</span></button>
+    <button id="Reverse" aria-label="${tr('Задній хід')}"><span>R</span></button>
     <button id="Nitro" aria-label="${tr('Нітро')}">${icon('nitro')}<span>${tr('Нітро')}</span></button>`
+}
+
+export function pedalLayout(pad:HTMLElement,split:boolean){
+  pad.classList.toggle('split',split)
+  pad.querySelector('#FootBrake')!.setAttribute('aria-label',split?tr('Гальмо'):tr('Гальмо й задній хід'))
 }
 
 // Pointer capture keeps one thumb on the pad. Crossing a gap retains the
 // last pedal so sliding across the pad takes just one finger.
-const pedalIds=new Set(['Nitro','FootBrake'])
+const pedalIds=new Set(['Nitro','FootBrake','Throttle','Reverse'])
 export function slidePedal(e:PointerEvent,current?:string){
   if(!current||!pedalIds.has(current))return
   const id=document.elementFromPoint(e.clientX,e.clientY)?.closest('#pad button')?.id

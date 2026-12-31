@@ -468,6 +468,6 @@ export default {
   'Заїдьте в розмітку':'Drive into the marks',
   'Кут':'Angle',
   'У місці':'In the bay',
-  'Легкий нахил джойстика рухає авто повільно. Кнопка «Гальмо» зупиняє авто, а потім дає задній хід.':'A light tilt of the joystick moves the car slowly. “Brake” stops the car, then reverses.',
+  'Для повільного руху трохи нахиліть джойстик. Утримуйте «Гальмо» для заднього ходу. З окремими педалями коротко натискайте «Газ», а для заднього ходу натисніть R.':'Tilt the stick slightly to creep forward. Hold Brake to reverse. With separate pedals, tap Gas to creep and use R to reverse.',
   'W і S уперед і назад, A і D кермо, Q показує вид назад. Станьте між лініями й зупиніться на секунду.':'W and S forward and back, A and D steer, Q looks back. Stand between the lines and stop for a second.',
 } as Readonly<Record<string,string>>

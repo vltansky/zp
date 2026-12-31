@@ -50,7 +50,7 @@ export default {
   // pauseMenu.ts
   'Пішки':'On foot',
   'Лівим пальцем рухайте джойстик, правим озирайтеся. Стрілка праворуч — стрибок, а біля паркана — перелізти. Закурити можна в меню «Транспорт і камера».':'Move the joystick with your left thumb and look around with the right. The arrow on the right jumps, and climbs over a fence next to one. To smoke, open “Transport and camera” in the menu.',
-  'Тримайте джойстик для розгону, рухайте вліво чи вправо, щоб кермувати. Відпустіть — авто котитиметься за інерцією. У повороті торкніться «Гальмо» для заносу, після зупинки утримуйте для заднього ходу. «Нітро» — прискорення.':'Hold the joystick to accelerate and move it left or right to steer. Let go and the car coasts. In a corner tap “Brake” to drift; after stopping, hold it to reverse. “Nitro” is a boost.',
+  'Рухайте джойстик убік, щоб кермувати. За замовчуванням він також дає газ, а «Гальмо» після зупинки вмикає задній хід. У налаштуваннях можна винести газ і задній хід (R) на окремі кнопки. У повороті торкніться «Гальмо» для заносу. «Нітро» — прискорення.':'Move the stick sideways to steer. By default it also accelerates, and holding Brake after stopping reverses. In Settings you can give Gas and Reverse (R) their own buttons. Tap Brake in a turn to drift. Nitro boosts speed.',
   'Сісти й вийти':'Getting in and out',
   'Зупиніться й натисніть «Вийти». Кнопка «Авто» праворуч повертає за кермо з будь-якого місця.':'Stop and tap “Get out”. The “Car” button on the right puts you back at the wheel from anywhere.',
   'Човен і гелікоптер':'Boat and helicopter',

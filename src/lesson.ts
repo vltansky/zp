@@ -76,12 +76,13 @@ const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:
     steer:[cap(tr('Лівий стік')),tr('Кермо'),tr('Правий стік — озирнутися')]
   }
 }
-export function lessonHtml(step:Step,input:Input){
+export function lessonHtml(step:Step,input:Input,split=false){
   if(step==='more')return input==='touch'
     ?'<div>'+icon('menu')+'<b>'+tr('Решта — в меню')+'</b></div><p>'+tr('Інші авто, перегони, місця')+'</p>'
     :'<div class="keys">'+([['F',tr('Вийти з авто')],['V',tr('Інший транспорт')],['J',tr('Перегони й завдання')],['Esc',tr('Меню')]] as const)
       .map(([key,what])=>'<span>'+cap(key)+what+'</span>').join('')+'</div>'
-  const [picture,title,note]=lines[input][step]
+  const [picture,title,note]=split&&input==='touch'&&step==='gas'
+    ?[icon('up'),tr('Газ'),tr('Натисніть газ праворуч')]:lines[input][step]
   return '<div>'+picture+'<b>'+title+'</b></div>'+'<p>'+note+'</p>'
 }
 
@@ -93,7 +94,7 @@ export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
   line.setAttribute('role','status')
   box.append(line)
   root.append(box)
-  let input:Input=touch?'touch':'keys'
+  let input:Input=touch?'touch':'keys',split=false
   const steps=lesson(step=>{
     document.body.classList.toggle('learning',!!step)
     document.body.dataset.lesson=step??''
@@ -103,7 +104,7 @@ export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
   })
   function draw(){
     if(!steps.step)return
-    line.innerHTML=lessonHtml(steps.step,input)
+    line.innerHTML=lessonHtml(steps.step,input,split)
     // Restart the entrance for every new line.
     line.style.animation='none';void line.offsetWidth;line.style.animation=''
   }
@@ -111,13 +112,13 @@ export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
     start:steps.start,
     stop:steps.stop,
     get active(){return !!steps.step},
-    frame(dt:number,p:Drive,view:{covered:boolean;pad:boolean;keys:Set<string>}){
+    frame(dt:number,p:Drive,view:{covered:boolean;pad:boolean;keys:Set<string>;split:boolean}){
       if(!steps.step)return
       // Menus, the map and the photo mode stop the clock too.
       if(box.hidden!==view.covered)box.hidden=view.covered
       if(view.covered)return
       const now:Input=view.pad?'pad':touch?'touch':'keys'
-      if(now!==input){input=now;draw()}
+      if(now!==input||split!==view.split){input=now;split=view.split;draw()}
       steps.tick(dt,p)
       box.classList.toggle('done',steps.done)
       for(const key of line.querySelectorAll<HTMLElement>('[data-code]'))

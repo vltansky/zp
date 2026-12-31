@@ -8,7 +8,7 @@ import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
 import {hud,markAdmin,type Hud} from './cityHud.ts'
-import {icon,button,pedals,slidePedal} from './controlIcons.ts'
+import {icon,button,pedals,pedalLayout,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {tramStopState,type Tram,type Trams} from './trams.ts'
@@ -48,7 +48,7 @@ import type {MapPerson} from './mapPeople.ts'
 import {addressPanel,travel as arriveAt} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
-import {saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
+import {saveSplitPedals,savedSplitPedals,saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
 import type {ridePlay} from './ridePlay.ts'
@@ -249,7 +249,7 @@ export class Controls{
   dragging=false
   steady=steadyChase()
   touch=touchMode(location.search,matchMedia('(pointer:coarse)').matches,navigator.maxTouchPoints,matchMedia('(hover:hover)').matches)
-  thumb=new Thumb(savedSteering())
+  thumb=new Thumb(savedSteering(),savedSplitPedals())
   look?:{id:number;at:Point;edge?:number}
   private lastLocation=''
   drink?:CafeDrink
@@ -397,6 +397,7 @@ export class Controls{
     <h4>${tr('Чутливість')}</h4>
     <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${this.sensitivity}"></label>
     <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
+    <label class="touch">${tr('Окремі кнопки газу й заднього ходу')}<input id="splitPedals" type="checkbox"></label>
     <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <h4>${tr('Про гру')}</h4>
     <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
@@ -1208,6 +1209,14 @@ export class Controls{
     }
     const wheel=el<HTMLInputElement>('steering')
     wheel.oninput=()=>saveSteering(this.thumb.sensitivity=steeringScale(wheel.valueAsNumber))
+    const split=el<HTMLInputElement>('splitPedals')
+    split.checked=this.thumb.splitPedals
+    pedalLayout(el('pad'),split.checked)
+    split.onchange=()=>{
+      this.release()
+      saveSplitPedals(this.thumb.splitPedals=split.checked)
+      pedalLayout(el('pad'),split.checked)
+    }
     const haptics=el<HTMLInputElement>('haptics')
     haptics.onchange=()=>saveHaptics(this.haptics=haptics.checked)
     hour.oninput=()=>{
@@ -1936,7 +1945,7 @@ export class Controls{
     if(this.coach.active)this.coach.frame(dt,{drive:p.drive&&!p.ride&&!p.trip&&!p.craft?.active,speed:p.speed,steer:s},{
       covered:this.paused||this.photo.active||this.overlook.active||!!this.operator||!el('chooser').hidden||
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
-      pad:this.padUsed,keys:this.keys})
+      pad:this.padUsed,keys:this.keys,split:this.thumb.splitPedals})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
     p.updateGhost(now,driving&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
     if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&

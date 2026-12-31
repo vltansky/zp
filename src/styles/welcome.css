@@ -58,7 +58,7 @@ body:has(#welcome[open]) #ui>:not(dialog){visibility:hidden}
 @media(max-height:440px){#coach,.touchUi #coach{top:64px;gap:4px}#coach p{margin-top:3px;font-size:.92rem}}
 @media(prefers-reduced-motion:no-preference){
   #coach>[role=status]{animation:hintIn .24s ease-out}
-  .touchUi[data-lesson=gas] #base{animation:beckon 1.5s ease-in-out infinite}
+  .touchUi[data-lesson=gas] :is(#stick:has(~ #pad:not(.split)) #base,#pad.split #Throttle){animation:beckon 1.5s ease-in-out infinite}
 }
 @keyframes beckon{50%{box-shadow:0 0 0 10px #ffc24d40;border-color:var(--accent)}}
 #overlook:has(.tourBar){cursor:default}
@@ -93,14 +93,30 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 .touchUi #stick:has(~ #pad.pedals) #base:not(.held){
   opacity:1;background:var(--glass);
   & #knob{display:grid;place-items:center;background:#fff}
-  & #knob::after{content:"Газ";color:#15232b;font:700 13px/1 system-ui}
-  html[lang=en] & #knob::after{content:"Gas"}
+  & #knob::after{content:var(--gas-label,"Газ");color:#15232b;font:700 13px/1 system-ui}
+  html[lang=en] &{--gas-label:"Gas"}
   &::before,&::after{
     content:"";position:absolute;width:8px;height:8px;
     border:solid white;border-width:2px 2px 0 0;
   }
   &::before{left:11%;transform:rotate(-135deg)}
   &::after{right:11%;transform:rotate(45deg)}
+}
+
+/* Keep the same footprint across the bottom. Reverse and nitro sit above
+   the normal braking and throttle row, including in the opening drive. */
+#pad:not(.pedals.split) :is(#Throttle,#Reverse){display:none}
+.touchUi #pad.pedals.split{
+  display:grid!important;grid-template-columns:repeat(2,var(--pedal));
+  & #Reverse{grid-area:1/1;font-size:18px}
+  & #Nitro{grid-area:1/2}
+  & #FootBrake{grid-area:2/1}
+  & #Throttle{grid-area:2/2;background:#195437c9;border:2px solid #91f8bd;color:white}
+}
+.touchUi.naming #pad.pedals.split button::after{display:none}
+.touchUi #stick:has(~ #pad.pedals.split) #base:not(.held) #knob::after{content:"↔";font-size:21px}
+@media(max-width:440px) and (orientation:portrait){
+  .touchUi.driving:has(#pad.pedals.split) #action:has(#viewSeat:not([hidden])){bottom:calc(var(--edge) + 2 * var(--pedal) + 18px)}
 }
 
 /* Only shown during a desktop free-drive skill chain. */

@@ -60,7 +60,8 @@ export class Thumb{
   value=rest
   private travel=0
   sensitivity:number
-  constructor(sensitivity=1){this.sensitivity=sensitivity}
+  splitPedals:boolean
+  constructor(sensitivity=1,splitPedals=false){this.sensitivity=sensitivity;this.splitPedals=splitPedals}
   get wheel(){return wheel(this.travel,this.sensitivity)}
   walk(keys:Drive){return steer(keys,this.value)}
   // Keep a quiet centre at speed. The outer thumb travel still reaches
@@ -73,9 +74,12 @@ export class Thumb{
     const wheel=x*(lock+(1-lock)*reach)
     // Hold the centre to accelerate straight. Precision missions still
     // scale throttle with travel so a light nudge can park the car.
-    const gas=sport?Number(this.id!==undefined):this.value.power
+    const gas=this.splitPedals?Number(!!buttons?.has('Throttle')):sport?Number(this.id!==undefined):this.value.power
     const result=steer(keys,{x:wheel,y:gas,power:0},pedal)
-    if(buttons?.has('FootBrake'))result.f=-1
+    // In split mode stop against the direction of travel. Only R can
+    // start reversing. The default brake still doubles as reverse.
+    if(buttons?.has('FootBrake'))result.f=this.splitPedals?(speed?-Math.sign(speed):0):-1
+    else if(this.splitPedals&&buttons?.has('Reverse'))result.f=-1
     return result
   }
   down(id:number,x:number,y:number){

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {driftBrake,Thumb,calm,deadzone,knob,sprint,steer,stick,touchMode} from '../src/joystick.ts'
-import {savedSteering,saveSteering,steering,steeringScale} from '../src/steeringSensitivity.ts'
+import {savedSplitPedals,saveSplitPedals,savedSteering,saveSteering,steering,steeringScale} from '../src/steeringSensitivity.ts'
 import {Player} from '../src/motion.ts'
 import type {World} from '../src/geography.ts'
 
@@ -203,7 +203,14 @@ test('the sensitivity choice starts at 1 and survives a reload',()=>{
       store.set([...store.keys()][0],raw)
       assert.equal(savedSteering(),value,raw)
     }
+    assert.equal(savedSplitPedals(),false)
+    saveSplitPedals(true)
+    assert.equal(savedSplitPedals(),true)
+    saveSplitPedals(false)
+    assert.equal(savedSplitPedals(),false)
     use(()=>{throw Error('blocked')})
+    saveSplitPedals(true)
+    assert.equal(savedSplitPedals(),false)
     saveSteering(1.2)
     assert.equal(savedSteering(),1,'a blocked store falls back to the default')
   }finally{
@@ -221,4 +228,40 @@ test('a racing thumb has full lock and extra countersteer',()=>{
   const mid=thumb(29,0)
   assert.ok(mid.drive(still,false,24,true,3).s>mid.drive(still,false,24,true,0).s)
   assert.equal(thumb(5,0).drive(still,false,24,true,3).s,0)
+})
+
+test('split pedals isolate steering from acceleration and leave the walking stick and keys alone',()=>{
+  const t=new Thumb(1,true)
+  t.down(1,0,0)
+  for(const sport of [true,false]){
+    for(const dy of [-60,0,60]){
+      t.move(1,60,dy,60)
+      assert.deepEqual(t.drive(still,false,0,sport),{...still,s:1})
+      assert.equal(t.drive(still,false,0,sport,0,new Set(['Throttle'])).f,1)
+      assert.equal(t.drive(still,false,0,sport,0,new Set(['Reverse'])).f,-1)
+      assert.equal(t.drive({...still,f:-1},false,0,sport).f,-1)
+      assert.deepEqual(t.walk(still),steer(still,t.value))
+    }
+  }
+  t.up(1)
+  assert.deepEqual(t.drive(still,false,0,true),still)
+  assert.equal(t.drive(still,true,0,true).f,1)
+})
+
+test('split brake stops in either direction and never starts reverse on its own',()=>{
+  const p=new Player(flat),t=new Thumb(1,true),buttons=new Set<string>()
+  p.drive=p.sport=true
+  for(const pedal of ['Throttle','Reverse']){
+    buttons.clear()
+    buttons.add(pedal)
+    const step=()=>{
+      const {f,s}=t.drive(still,false,p.speed,p.sport,p.side,buttons)
+      p.tick(.01,f,s,false,driftBrake(buttons,p.speed,s),false)
+    }
+    for(let i=0;i<80;i++)step()
+    assert.ok(pedal==='Throttle'?p.speed>0:p.speed<0)
+    buttons.add('FootBrake')
+    for(let i=0;i<140;i++)step()
+    assert.equal(p.speed,0)
+  }
 })

@@ -15,12 +15,12 @@ import {openingPacks} from './openingPacks.ts'
 import {openingTraffic} from './openingTraffic.ts'
 import {device,pixelRatio} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
-import {button,pedals,slidePedal} from './controlIcons.ts'
+import {button,pedals,pedalLayout,slidePedal} from './controlIcons.ts'
 import * as T from 'three'
 import {World} from './geography.ts'
 import {Player} from './motion.ts'
 import {driftBrake,Thumb,keyDrive,touchMode} from './joystick.ts'
-import {savedSteering} from './steeringSensitivity.ts'
+import {savedSplitPedals,savedSteering} from './steeringSensitivity.ts'
 import {touchGuard} from './touchGuard.ts'
 import {loadOpeningCar} from './models.ts'
 import tavria from '../assets/tavria.glb'
@@ -122,7 +122,8 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
   const dynamicChase=!touch&&!walking&&!steadyChase()&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   stick.hidden=hud.querySelector<HTMLElement>('#pad')!.hidden=!touch
   const {keys}=early,timing=new KeyboardDrive()
-  const thumb=new Thumb(savedSteering()),held=new Map<number,string>()
+  const thumb=new Thumb(savedSteering(),savedSplitPedals()),held=new Map<number,string>()
+  if(touch&&!walking)pedalLayout(hud.querySelector<HTMLElement>('#pad')!,thumb.splitPedals)
   const input=new AbortController(),{signal}=input
   if(touch)touchGuard([stick,canvas,hud.querySelector<HTMLElement>('#pad')!],()=>thumb.id!==undefined,signal)
   const clear=()=>{look=undefined;held.clear();thumb.reset();base.style.left=base.style.bottom=''}
