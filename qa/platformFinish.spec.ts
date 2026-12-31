@@ -11,7 +11,8 @@ const {world}=packedWorld
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{
-  assert.equal(stops.length,528)
+  assert.equal(stops.length,529)
+  assert.equal(stops.filter(s=>s.id==='stop/-30758731'&&s.kind==='bus_stop').length,1)
   for(const id of ['ferroalloys/-8.4','ferroalloys/8.4','glass/south','glass/north']){
     assert.equal(stops.filter(s=>s.id===id&&s.kind==='shelter').length,1,id)
   }
