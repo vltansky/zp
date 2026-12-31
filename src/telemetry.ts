@@ -362,6 +362,15 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
+// The family only, never a version. Browsers built on Chrome or Safari open pages
+// ahead in their own ways, so the ones that name themselves count as other.
+function browserFamily(agent:string){
+  return /Edg|OPR\/|OPiOS|OPT\/|SamsungBrowser|YaBrowser|Vivaldi|DuckDuckGo|Ddg\//.test(agent)?'other':
+    /Firefox\/|FxiOS/.test(agent)?'firefox':
+    /Chrome\/|CriOS/.test(agent)?'chrome':
+    /Version\/[\d.]+ .*Safari\//.test(agent)?'safari':'other'
+}
+
 // How this page came to be: enough to tell a browser reloading a background tab
 // from a person, a frame or our own reload. Read before the attribution is saved,
 // or every tab would look seen. The reload guards need the same tab storage.
@@ -481,7 +490,7 @@ function connect(){
     else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
-  send('zp_open',{...opened,...id_storage&&{id_storage}})
+  send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)

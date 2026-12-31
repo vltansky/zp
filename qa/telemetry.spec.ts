@@ -598,3 +598,34 @@ test('zp_open says how the page was opened, so a reload loop can be told apart',
   assert.equal(open({tab,timing:false}).nav,'unknown')
   assert.equal(open({tab,type:'private-detail'}).nav,'unknown')
 })
+
+test('zp_open names the browser coarsely and never sends its version',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const mac='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ',webkit='AppleWebKit/605.1.15 (KHTML, like Gecko) '
+  const blink=mac+'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.7.7.7 Safari/537.36',phone='Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) '+webkit
+  for(const [userAgent,expected] of [
+    [mac+webkit+'Version/26.1 Safari/605.1.15','safari'],
+    [phone+'Version/26.1 Mobile/15E148 Safari/604.1','safari'],
+    [blink,'chrome'],
+    [phone+'CriOS/143.7.7.7 Mobile/15E148 Safari/604.1','chrome'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0','firefox'],
+    [phone+'FxiOS/145.0 Mobile/15E148 Safari/605.1.15','firefox'],
+    // Built on Chrome or Safari, but with their own way of opening pages ahead.
+    [blink+' Edg/143.7.7.7','other'],
+    [blink+' OPR/127.0.0.0','other'],
+    [phone+'EdgiOS/143.7.7.7 Version/26.1 Mobile/15E148 Safari/604.1','other'],
+    ['Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/143.7.7.7 Mobile Safari/537.36','other'],
+    [phone+'Mobile/15E148 Instagram 400.0','other'],
+    [undefined,'other']
+  ]){
+    const events:string[]=[]
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{userAgent},
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    assert.equal(JSON.parse(events[0]).properties.browser,expected,userAgent)
+    assert.doesNotMatch(events[0],/143\.7|Mozilla|AppleWebKit/)
+  }
+})
