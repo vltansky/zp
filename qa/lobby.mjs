@@ -13,12 +13,13 @@ const cases={
   older:{...desktop,festival:true},
   servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
   default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:[1,0]},
+  iphone:{...phone,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',flat:true},
   oldIphone:{...phone,strip:true}
 }
 const server=await previewServer()
 try{
   await withBrowser(async browser=>{
-    for(const [name,{counts,pick,wants,ride,festival,strip:old,...context}] of Object.entries(cases)){
+    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,...context}] of Object.entries(cases)){
       if(only&&!only.split(',').includes(name))continue
       const sockets=[]
       const {page,errors}=await openGame(browser,{...visitor,init:old?[visitor.init,strip]:visitor.init,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',...context,async setup(page){
@@ -57,6 +58,11 @@ try{
           await page.locator('#lobby .strip button').nth(ride[1]).click()
         }
         assert.match(await page.locator('#lobby>.go small').innerText(),/%|готове/)
+        if(flat){
+          await page.waitForTimeout(6000)
+          assert.equal(await page.locator('#lobby .stage.live').count(),0,'an iPhone draws no second 3D view')
+          assert.ok(await page.locator('#lobby .stage img').evaluate(i=>i.naturalWidth>0),'it shows the picture of the car')
+        }
         await shot(page,out,name+'-garage')
         await page.locator('#lobby>.go').click()
         await page.locator('body>#loading').waitFor({state:'detached',timeout:240000})

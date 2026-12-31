@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {districtShadow,sunShadow} from '../src/sunCascade.ts'
-import {deviceBudget,mobileDevice,pixelRatio,takeGraphicsRetry,rememberGraphicsLoss} from '../src/deviceProfile.ts'
+import {deviceBudget,appleTouch,mobileDevice,pixelRatio,takeGraphicsRetry,rememberGraphicsLoss} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
 import {uploadOnce} from '../src/uploadOnce.ts'
 import * as T from 'three'
@@ -207,4 +207,11 @@ test('medium and high keep the presentation surface while the city scales down a
     }
   }
   assert.equal(presentationRatio(1.6,1.13,true),1.6,'preserve earned sharpness')
+})
+
+test('only iPhones and iPads keep the lobby picture instead of a second 3D view',()=>{
+  assert.equal(appleTouch('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)',5),true)
+  assert.equal(appleTouch('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',5),true)
+  assert.equal(appleTouch('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',0),false)
+  assert.equal(appleTouch('Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile',5),false)
 })

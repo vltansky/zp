@@ -1,5 +1,5 @@
 import StageWorker from './carStage.worker.ts?worker'
-import {carWorker,device,phoneCarWorker,recovering} from './deviceProfile.ts'
+import {appleTouch,carWorker,device,phoneCarWorker,recovering} from './deviceProfile.ts'
 import type {Ride} from './rides.ts'
 import {winter} from './season.ts'
 
@@ -9,8 +9,9 @@ export type Tell={type:'shown';model:number|Ride}|{type:'failed';model:number|Ri
 
 /** A car that turns under the pointer. Undefined where the browser cannot draw off the page. */
 export function carStage(canvas:HTMLCanvasElement,tell:(m:Tell)=>void){
-  // A phone that has just run out of memory keeps the pictures.
-  if(recovering||typeof canvas.transferControlToOffscreen!=='function')return
+  // A phone that has just run out of memory keeps the pictures. So does every iPhone: with
+  // a second 3D view beside the loading city, iOS took the city's picture away three times as often.
+  if(recovering||appleTouch(navigator.userAgent,navigator.maxTouchPoints)||typeof canvas.transferControlToOffscreen!=='function')return
   let worker:Worker
   try{worker=new StageWorker({name:device.mobile?phoneCarWorker:carWorker})}catch{return}
   const ask=(m:Ask,move:Transferable[]=[])=>worker.postMessage(m,move)

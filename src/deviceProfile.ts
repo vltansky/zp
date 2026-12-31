@@ -55,6 +55,11 @@ export function mobileDevice(search:string,agent:string,points:number,coarse:boo
   return /iPhone|iPad|iPod|Android|Mobile/i.test(agent)||/Macintosh/.test(agent)&&points>1||coarse&&!hover
 }
 
+// iPhones and iPads. An iPad calls itself a Mac.
+export function appleTouch(agent:string,points:number){
+  return /iPhone|iPad|iPod/.test(agent)||/Macintosh/.test(agent)&&points>1
+}
+
 export function deviceBudget(mobile:boolean,retry=false,memoryGB?:number):DeviceBudget{
   // The preview already treats 2 GB as constrained. Select before decoding
   // models and lighting, since lowering the frame scale cannot release them.
