@@ -79,7 +79,7 @@ export function createDesk(stage:Stage){
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div><button class="cup"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
-        (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Фарба, колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
+        (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
         '<ol>'+shown.map(m=>{
           const open=book.unlocked(m.id),n=book.stars(m.id),record=book.best(m.id)?.seconds
           return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'>'+(circuit?outline(m.level):'<span class="no">'+(tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+

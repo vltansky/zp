@@ -34,6 +34,7 @@ import {released,type Loose} from './looseCars.ts'
 import {flashing,winking,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 import {standIns,type StandInCar} from './peerCrowd.ts'
+import {coatOf,hexOf} from './carPaint.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
@@ -64,7 +65,7 @@ function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
   const {head,tail}=lampFits[model]
   motion.track(body,pose,range,Math.max(head[0],-tail[0][0])+.12,model===12?2.56:1.62,tracks[model][2]+.18)
 }
-const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()
+const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color(),ownPaint=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
 const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18,.06,.14]
@@ -355,8 +356,10 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // or the chase camera smears the body as if it were stationary scenery.
       if(driving&&motion)trackBody(motion,body,model,0)
       body.metres+=spinSpeed(speed)*dt
-      wear=carWear(model,paint,seed)+(driving?2:0)
-      fleet[model](pose,weathered(tint,paintOf(model,paint),wear),body.metres,0,
+      // A colour the player chose is fresh paint.
+      const chosen=hexOf(coatOf(player)),age=chosen===undefined?carWear(model,paint,seed):.1
+      wear=age+(driving?2:0)
+      fleet[model](pose,chosen===undefined?weathered(tint,paintOf(model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
       wear=0

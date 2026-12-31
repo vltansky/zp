@@ -12,18 +12,37 @@ import {damp,rainfall} from './wetness.ts'
 import {crashTrauma,jolt} from './followCamera.ts'
 import type {Arms} from './cabinHands.ts'
 import {impacts} from './impact.ts'
+import {coatOf,hexOf} from './carPaint.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces
 // and transparent glass, so this adds what a chase camera never needed: a
 // furnished cabin, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-type Fit={children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
+type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 // Drivers hold their head up against body roll. The cabin leans around a view
 // that keeps most of its horizon, on top of the slope of the road itself.
 const upright=.65,ahead=new T.Vector3(0,0,1),level=new T.Quaternion()
 export function driverHead(out:T.Quaternion,body:T.Quaternion,roll:number,look:T.Quaternion){
   return out.copy(body).multiply(level.setFromAxisAngle(ahead,-roll*upright)).multiply(look)
+}
+// Two old cars show bare body paint on the dash and the sills. It follows the
+// colour the player chose. The cabin is one mesh, so find it by its colour.
+function paintedSteel(cabin:T.Object3D,stock?:number){
+  const colour=(cabin.getObjectByName('Cabin') as T.Mesh|undefined)?.geometry.attributes.color
+  if(stock===undefined||!colour)return
+  const list=colour.array as Uint16Array,rgb=new T.Color(),at:number[]=[]
+  const ink=(hex:number)=>rgb.setHex(hex).toArray().map(v=>Math.trunc(v*65535))
+  const [r,g,b]=ink(stock)
+  for(let i=0;i<list.length;i+=4)if(list[i]===r&&list[i+1]===g&&list[i+2]===b)at.push(i)
+  let shown=stock
+  return (hex=stock)=>{
+    if(hex===shown)return
+    shown=hex
+    const next=ink(hex)
+    for(const i of at)list.set(next,i)
+    colour.needsUpdate=true
+  }
 }
 export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false,renderer?:T.WebGLRenderer){
   const hits=impacts(),trauma=crashTrauma()
@@ -49,6 +68,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       })
       set.dash=buildDash(c,set.parts,lining)
       choices[model].add(set.dash.group)
+      set.steel=paintedSteel(set.dash.group,c.steel)
       set.panes=playerGlass(choices[model])
     }
     // fitDriver can add the figure and simple interior after the first ride.
@@ -97,6 +117,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     shown=set
     set.screen.frame.visible=true
     seat(set,inside)
+    if(inside)set.steel?.(hexOf(coatOf(p)))
     if(inside&&place)for(const o of set.hidden)if(o.name==='Seated driver')o.visible=true
     const {uniforms,arms}=set.screen,storm=sky.weather==='Storm'
     const {stroke,cycle}=wiperBeat(storm)

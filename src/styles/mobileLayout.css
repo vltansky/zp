@@ -20,6 +20,12 @@
   .touchUi #chooser{padding:var(--pad) calc(var(--pad) + max(var(--safeL),var(--safeR)))}
   /* Fit six cards between cutouts before wrapping. Short screens keep vertical scrolling. */
   .touchUi #chooser .cards:not(.routes){gap:6px}
+  /* One line of colours, scrolled sideways, leaves room for every card. */
+  .touchUi #chooser .colours div{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+  .touchUi #chooser .colours button{flex:none}
+  .touchUi #chooser{gap:4px}
+  .touchUi #chooser .colours{margin-bottom:-8px}
+  .touchUi #chooser:not(.painting) .colours span{display:none}
   .touchUi #chooser .cards:not(.routes) button{width:clamp(80px,16.666% - 5.02px,108px);min-height:78px;padding:4px 2px}
   .touchUi #chooser .cards:not(.routes) button b{font-size:.78rem}
   .touchUi #chooser .routes button{width:clamp(90px,20% - 6.4px,108px);min-height:78px;padding:5px 3px}

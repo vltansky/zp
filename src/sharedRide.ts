@@ -10,7 +10,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth}
+export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
@@ -41,18 +41,30 @@ export const hullFields=(h:Hull)=>({
 // An older game draws the 968. That car is sent to the millimetre, which leaves
 // no mark.
 const listed=4,marks=[[5,.00041],[6,.00073]] as const
-export function carFields(model:number,y:number){
+// The colour of carPaint.ts hides behind that mark: hundred-thousandths of a
+// millimetre, then .37 of one more, which tells a colour from a height that
+// was never rounded. It stays within the .001 an older game allows a mark.
+const hueStep=1e-5,hueSign=.37,hues=99
+export function carFields(model:number,y:number,coat=0){
   const mark=marks.find(m=>m[0]===model)?.[1]??0
-  const level=Math.round((y-mark)*1000)/1000
-  return mark?{model:listed,y:level+mark}:{model,y:model===listed?level:y}
+  const level=Math.round((y-mark)*1000)/1000,hue=coat?(coat+hueSign)*hueStep/1000:0
+  return mark?{model:listed,y:level+mark+hue}:{model,y:model===listed||coat?level+hue:y}
 }
+const past=(y:number,mark:number)=>{const mm=(y-mark)*1000;return mm-Math.floor(mm+1e-7)}
 const marked=(y:number)=>marks.find(([,mark])=>Math.abs(y*1000-Math.floor(y*1000)-mark*1000)<.001)?.[0]
+function coatAt(y:number,model:number){
+  const n=past(y,marks.find(m=>m[0]===model)?.[1]??0)/hueStep-hueSign,coat=Math.round(n)
+  return coat>0&&coat<=hues&&Math.abs(n-coat)<.001?coat:undefined
+}
 // Reads a received pose back. Chairs and other cars pass through unchanged.
 export function readRide(p:Pose):Rider{
   const hidden=p.model===listed?marked(p.y):undefined
-  if(hidden!==undefined)return {...p,model:hidden}
+  if(p.model>=0){
+    const model=hidden??p.model,coat=coatAt(p.y,model)
+    return hidden===undefined&&!coat?p:{...p,model,...coat&&{coat}}
+  }
   const {seat,sip=0,cheer=0,...rest}=p
-  if(p.model>=0||seat===undefined||seat<passenger)return p
+  if(seat===undefined||seat<passenger)return p
   // Carousel seats and push counters are decoded against the mounted rig.
   if(seat>=2200&&seat<2400)return p
   if(seat<steering){

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {pedestrianLimit,type Person} from './footTraffic.ts'
 import {strides} from './stride.ts'
+import {enamelNames,factoryPaint} from './carPaint.ts'
 import {playerFleet} from './vehiclePose.ts'
 
 // A cloned player costs about 27 draws and 130 thousand triangles, so fourteen
@@ -64,15 +65,14 @@ export const fleetTwin=(model:number)=>{
   const id=playerFleet[model]
   return id===8?7:id===9?10:id
 }
-const paints=new Set(['CarBody','Sedan enamel','ZAZ enamel','material_12','.019','primary'])
 export function enamelOf(car:T.Object3D){
   const color=new T.Color(0xefeee9)
   car.traverse(o=>{
     if(!(o instanceof T.Mesh)||Array.isArray(o.material))return
-    const m=o.material as T.MeshStandardMaterial
+    const m=factoryPaint(o.material as T.MeshStandardMaterial)
     if(typeof o.userData.enamel==='number')color.setHex(o.userData.enamel)
     else if(m.userData.enamel)color.fromArray(m.userData.enamel)
-    else if(paints.has(m.name))color.copy(m.color)
+    else if(enamelNames.has(m.name))color.copy(m.color)
   })
   return color
 }

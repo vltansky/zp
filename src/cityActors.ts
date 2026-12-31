@@ -1,6 +1,8 @@
 import type {Role} from './roleBadge.ts'
 import {markRole} from './cityHud.ts'
 import {staleCar} from './driveGhost.ts'
+import {hexOf,paintCar} from './carPaint.ts'
+import {stockRims} from './carWheels.ts'
 import {festSeat} from './newYear/gifts.ts'
 import {readGesture} from './gesture.ts'
 import {gesturePose} from './gesturePose.ts'
@@ -78,6 +80,8 @@ type Actor={
   spot?:T.Object3D,standIn?:StandInCar,walker?:ReturnType<typeof guestWalker>
   // Present while the driver's client reports its own velocity.
   drive?:ReturnType<typeof peerDrive>
+  // The colour of a stand-in whose driver chose one.
+  own?:T.Color
   motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
@@ -138,6 +142,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     let color=enamels.get(p.model)
     if(!color)enamels.set(p.model,color=enamelOf(cars[p.model]))
     a.standIn??=standInCar(p.model,color)
+    const hex=hexOf(p.coat??0)
+    a.standIn.color=hex===undefined?color:(a.own??=new T.Color()).setHex(hex)
     a.standIn.metres+=dx*Math.sin(a.yaw)-dz*Math.cos(a.yaw)
     poseCar(a.standIn,spot,dx,dz)
     standIns.cars.push(a.standIn)
@@ -305,10 +311,13 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(!a.car){
           a.car=clone(cars[p.model])
           a.wheels=peerWheels(a.car,p.model)
+          stockRims(a.car)
           // The original may carry this player's own passengers.
           for(const o of a.car.children.filter(o=>o.name==='Seated passenger'))a.car.remove(o)
         }
         model=a.car
+        // A clone starts in this player's own colour and wheels.
+        if(!a.unfade)paintCar(model,hexOf(p.coat??0))
         if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)

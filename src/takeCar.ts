@@ -9,7 +9,7 @@ import {movingModel} from './vehiclePose.ts'
 
 import {streetHandling as handling} from './carChoice.ts'
 
-export type StreetCar={model:number;paint:number;seed:number;parked:boolean;metres:number;selected?:boolean;bus?:Motorist}
+export type StreetCar={model:number;paint:number;seed:number;parked:boolean;metres:number;selected?:boolean;coat?:number;bus?:Motorist}
 export type Pickup={x:number;y:number;z:number;yaw:number;speed:number;handling:number;body:StreetCar;take:()=>void}
 
 export function nearbyCar(p:Player,traffic:Traffic,rows:readonly [number,Parked,boolean][],loose:LooseCars,drop?:(c:Motorist)=>void){

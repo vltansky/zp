@@ -24,6 +24,7 @@ import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDri
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
+import {colourRow} from './colourRow.ts'
 import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
 import {honk} from './roadside.ts'
 import {bestTime,finishLine} from './bestTime.ts'
@@ -349,7 +350,7 @@ export class Controls{
     <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span></button>
     <div id="hint"></div>
     <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
-    <div id="chooser" role="dialog" aria-label="${tr('Вибір транспорту')}" hidden><div class="cards"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> ${tr('або')} <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> ${tr('Вибрати')} <kbd>Esc</kbd> ${tr('Закрити')}</p></div>
+    <div id="chooser" role="dialog" aria-label="${tr('Вибір транспорту')}" hidden><div class="cards"></div><div class="colours"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> ${tr('або')} <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> ${tr('Вибрати')} <kbd>C</kbd> ${tr('Наступний колір')} <kbd>Esc</kbd> ${tr('Закрити')}</p></div>
     <div id="pad" class="touch">${button('KeyQ','rear',tr('Вид назад'))}${button('cigarette','cigarette',tr('Затяжка'))}<button id="myCar" aria-label="${tr('Сісти в авто')}">${icon('car')}<span>${tr('Авто')}</span></button>${button('Space','jump',tr('Стрибок'))}${pedals()}</div>
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
@@ -383,6 +384,7 @@ export class Controls{
     <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button><button id="waveMenu">'+tr('Помахати')+'</button><button id="danceMenu">'+tr('Станцювати гопак')+'</button>':''}</div>
     <h4>${tr('Авто')}</h4>
     <label>${tr('Модель')}<select id="model"></select></label>
+    <div class="colours"></div>
     <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
     <button id="recover">${tr('Повернути авто на дорогу')} <kbd>X</kbd></button>
     <h4>${tr('Місто')}</h4>
@@ -745,6 +747,7 @@ export class Controls{
     const pause=(tab?:Tab)=>{
       const switching=settings.open&&tab&&tab!==current
       privateHome.refresh()
+      colour.show()
       if(tab)show(tab)
       else if(singlePane())home()
       el('menuPlace').textContent=el('name').textContent||tr('Запоріжжя')
@@ -1115,6 +1118,7 @@ export class Controls{
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:tr('Вибрана точка. Погляд на північ.')})
     }
     const model=el<HTMLSelectElement>('model')
+    const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name)
     for(const name of models)model.add(new Option(carLabel(name)))
     try{
       const preferred=models.findIndex(name=>name===playerStore.getItem(chosenCarKey))
@@ -1144,12 +1148,16 @@ export class Controls{
         rememberCar()
         telemetry?.used('model','car-'+model.selectedIndex)
       }
+      colour.show()
     }
     // V chooser. The world keeps running behind it; held keys are
     // released so the car coasts, and the cards take the pointer.
     const list=transports(models),chooser=el('chooser'),cards=chooser.querySelector('.cards')!
     const shortcuts=list.map(shortcut)
-    const card=(i:number)=>cards.children[i] as HTMLButtonElement
+    // Colours follow the cards on one path of the arrow keys.
+    const swatches=colour.buttons(chooser)
+    const card=(i:number)=>(cards.children[i]??swatches[i-cards.children.length]) as HTMLButtonElement
+    const reach=()=>[...list,...colour.available()?swatches:[]].map(()=>true)
     let focus=0,enabled:boolean[]=[]
     list.forEach((t,i)=>{
       const b=document.createElement('button')
@@ -1161,12 +1169,16 @@ export class Controls{
       cards.append(b)
     })
     const garage=Array.from(cards.children)
+    swatches.forEach((b,i)=>{
+      b.addEventListener('focus',()=>{focus=list.length+i})
+      b.addEventListener('click',()=>chooser.classList.add('painting'))
+    })
     let submenu=false
     const restore=()=>{
       if(!submenu)return
       cards.classList.remove('routes')
       cards.replaceChildren(...garage);submenu=false
-      enabled=list.map(()=>true)
+      enabled=reach()
       card(list.findIndex(t=>t.kind==='bus')).focus()
     }
     const hide=()=>{chooser.hidden=true;restore();this.last=0;if(!this.paused)capture()}
@@ -1177,7 +1189,8 @@ export class Controls{
       if(document.pointerLockElement)document.exitPointerLock()
       this.release();document.body.classList.remove('clean')
       const active=activeTransport(list,player)
-      enabled=list.map(()=>true)
+      colour.show();chooser.classList.remove('painting')
+      enabled=reach()
       list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
       telemetry?.used('open','chooser')
@@ -1255,8 +1268,12 @@ export class Controls{
       }
     }
     const chooserInput=(code:string)=>{
+      if(code==='KeyC'&&!submenu){colour.next();chooser.classList.add('painting');return}
       const c=chooserKey(code,focus,enabled,submenu?undefined:shortcuts)
-      if(c?.focus!==undefined)card(c.focus).focus()
+      if(c?.focus!==undefined){
+        if(c.focus<cards.children.length)chooser.classList.remove('painting')
+        card(c.focus).focus()
+      }
       if(c?.pick!==undefined)card(c.pick).click()
       else if(c?.close)hide()
     }

@@ -29,6 +29,7 @@ import {lada2107} from './lada2107.ts'
 import {restOf} from './restPose.ts'
 import {playerDiscs,spinSpeed} from './wheelBlur.ts'
 import type {Player} from './motion.ts'
+import {coatOf,hexOf,paintCar} from './carPaint.ts'
 
 async function importCar(name:string,url:string,length:number,reversed:boolean){
   const {scene}=await loadModel(url)
@@ -186,6 +187,7 @@ function createGarageController(
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
+      paintCar(choices[active],hexOf(coatOf(player)))
       if(driven!==player.drive){driven=player.drive;show(driven)}
       // Blurred rims cover the capped spin at speed (wheelBlur.ts).
       const spin=spinSpeed(p.speed)

@@ -60,6 +60,8 @@ export class Player extends Handling {
     else this.protection.update(now,Math.hypot(this.speed,this.side),input,this.occupied)
   }
   borrowed?:StreetCar
+  // The colour of a car another player drives or left behind, see carPaint.ts.
+  coat?:number
   override get bulk(){return this.borrowed?.bus&&bulkOf(this.borrowed.bus.service!)}
   // The vehicle as a row of discs along its axis.
   get discs(){return this.bulk?.discs??carProbes}

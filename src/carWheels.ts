@@ -157,13 +157,20 @@ export function tyreBox(g:T.BufferGeometry,matrix=new T.Matrix4(),box=new T.Box3
 // Replace everything on a hub with one wheel of the same size. The car must
 // stand at the origin. The pivot keeps its frame, so suspension and traffic
 // go on turning it as before.
+/** Other players' cars are copied from the garage, where this player may have changed the wheels. */
+export function stockRims(car:T.Object3D){
+  car.traverse(o=>{
+    const {tyre,style}=o.userData as {tyre?:[number,number];style?:WheelStyle}
+    if(o instanceof T.Mesh&&tyre&&style)o.geometry=wheelGeometry(style,...tyre)
+  })
+}
 export function fitWheel(pivot:T.Object3D,style:WheelStyle,box:T.Box3){
   pivot.updateWorldMatrix(true,true)
   const hub=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3())
   const radius=Math.round(size.y*500)/1000,width=Math.round(size.x*200)/200
   const wheel=new T.Mesh(wheelGeometry(style,radius,width),fittingMaterial())
   wheel.name='Tyre and rim'
-  wheel.userData.tyre=[radius,width]
+  wheel.userData.tyre=[radius,width];wheel.userData.style=style
   wheel.castShadow=wheel.receiveShadow=true
   pivot.clear()
   const place=new T.Matrix4().makeRotationY(hub.x<0?Math.PI:0).setPosition(hub)

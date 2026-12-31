@@ -10,7 +10,7 @@ const extra=[
   {name:'Chevrolet Aveo',model:10,paint:.32}
 ]
 const first=7
-type Car={model:number;borrowed?:StreetCar}
+type Car={model:number;borrowed?:StreetCar;coat?:number}
 export const carNames=(garage:string[])=>[...garage,...extra.map(c=>c.name)]
 export const profileFor=(index:number)=>streetHandling[extra[index-first]?.model]??index
 export function carIndex({model,borrowed}:Car){
@@ -20,5 +20,6 @@ export function carIndex({model,borrowed}:Car){
 export function selectCar(p:Car,index:number){
   const car=extra[index-first]
   p.model=profileFor(index)
+  p.coat=undefined
   p.borrowed=car?{model:car.model,paint:car.paint,seed:.5,metres:0,parked:false,selected:true}:undefined
 }

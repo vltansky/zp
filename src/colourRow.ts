@@ -1,0 +1,43 @@
+import {coatOf,colours,factory,setCoat} from './carPaint.ts'
+import {carIndex} from './carChoice.ts'
+import {tr} from './i18n.ts'
+import type {Player} from './motion.ts'
+
+// The row of colours under the transport cards and beside the car model in the
+// menu. A tap paints the car at once and leaves the row open to try another.
+export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:string)=>string){
+  const rows=[...hosts].map(host=>{
+    const name=document.createElement('span'),line=document.createElement('div')
+    line.setAttribute('role','group');line.setAttribute('aria-label',tr('Колір авто'))
+    const buttons=[tr('Заводський колір'),...colours.map(c=>c.name)].map((label,n)=>{
+      const b=document.createElement('button')
+      b.type='button';b.title=label;b.setAttribute('aria-label',label)
+      if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
+      else b.className='stock'
+      b.onclick=()=>{setCoat(p,n);show()}
+      line.append(b)
+      return b
+    })
+    host.append(name,line)
+    return {host,name,buttons}
+  })
+  // A bus keeps its livery and a passenger does not repaint the driver's car.
+  const available=()=>!p.borrowed?.bus&&!p.trip&&!p.ride
+  function show(){
+    const n=coatOf(p),stock=factory[carIndex(p)][1]
+    for(const {host,name,buttons} of rows){
+      host.hidden=!available()
+      name.textContent=title(n?colours[n-1].name:tr('Заводський колір'))
+      buttons[0].style.setProperty('--paint','#'+stock.toString(16).padStart(6,'0'))
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)))
+    }
+  }
+  show()
+  return {show,available,
+    buttons:(root:HTMLElement)=>rows.find(r=>root.contains(r.host))!.buttons,
+    next(){
+      if(!available())return
+      setCoat(p,(coatOf(p)+1)%(colours.length+1))
+      show()
+    }}
+}

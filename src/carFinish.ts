@@ -284,6 +284,9 @@ export function reflectCars(probe:Probe){
       s.uniforms.arches={value:new T.Vector4(...(m.userData.arches??[-1.3,1.15,.29,.29]))}
       s.uniforms.pane={value:new T.Vector2(...(m.userData.pane??[.86,1.35]))}
       s.uniforms.enamel={value:new T.Vector3(...(m.userData.enamel??[0,0,0]))}
+      // The player's own choice, see carPaint.ts. Traffic brings instance colours.
+      const own=new T.Color(m.userData.repaint??0)
+      s.uniforms.repaint={value:new T.Vector4(own.r,own.g,own.b,m.userData.repaint===undefined?0:1)}
       s.uniforms.clearcoat={value:pane?1:aged?.6:.95}
       s.uniforms.clearcoatRoughness={value:pane?.03:aged?.11:.045}
       // The 2107 alone retained its Z-up export. Express every pane in
@@ -319,6 +322,7 @@ export function reflectCars(probe:Probe){
         uniform vec4 arches;
         uniform vec2 pane;
         uniform vec3 enamel;
+        uniform vec4 repaint;
         uniform float bodyDust;
         uniform vec3 carMetals[4];
       `+noise+cabin+s.fragmentShader.replace('#include <color_fragment>',`
@@ -326,8 +330,12 @@ export function reflectCars(probe:Probe){
         ${pane?'#include <color_fragment>':`
           vec3 atlas=diffuseColor.rgb;
           #include <color_fragment>
-          #if defined(USE_MAP)&&defined(USE_COLOR)
-            if(enamel.x>0.){
+          #ifdef USE_MAP
+            vec4 chosen=repaint;
+            #ifdef USE_COLOR
+              chosen=vec4(vColor.rgb,1.);
+            #endif
+            if(enamel.x>0.&&chosen.a>.5){
               const vec3 luma=vec3(.2126,.7152,.0722);
               float own=1.-smoothstep(.16,.36,distance(atlas/max(length(atlas),1e-4),normalize(enamel)));
               // The scans fade a blue door into brown rust through purple.
@@ -342,7 +350,7 @@ export function reflectCars(probe:Probe){
               float even=min(1.15,bright/dot(enamel,luma));
               even=mix(even,1.,.7*smoothstep(.35,.7,even));
               enamelled=own;
-              diffuseColor.rgb=mix(atlas,vColor.rgb*even,own);
+              diffuseColor.rgb=mix(atlas,chosen.rgb*even,own);
             }
           #endif`}
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':'0.'};

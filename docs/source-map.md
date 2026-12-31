@@ -19,6 +19,7 @@
 | Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
 | Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/walker.ts` |
 | Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
+| Цвет машины игрока | `src/carPaint.ts`, `src/colourRow.ts`, [car-paint.md](car-paint.md) |
 | Лодки и вертолёт | `src/craft.ts` |
 | Полёт лелекой | `src/storkFlight.ts`, `src/relief.ts` (что птица видит под собой и впереди), `src/storkModel.ts`, `src/plumage.ts` |
 | Сигарета: рука, дым, кнопки | `src/smoking.ts` (время), `src/cigarette.ts` (вид), `src/smokeBreak.ts` (связь с игрой) |

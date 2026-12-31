@@ -1,4 +1,6 @@
 import {Vector4,Color} from 'three'
+import {coatOf,factory,hexOf} from './carPaint.ts'
+import {playerFleet} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 
 // Keep the closest cars, including cars behind the camera. The fleet has
@@ -12,13 +14,15 @@ export const trafficGlass={
 const {glassCars,glassAxes,glassPaint,glassCount}=trafficGlass
 const distances=new Float32Array(limit)
 let slots=0
-export const enamels=[0xc2ac8a,0x852124,0x7c9790,0x39435a,0x299cdb,0xfdc900,0xb6941a].map(n=>new Color(n))
+export const enamels=factory.slice(0,playerFleet.length).map(([,n])=>new Color(n))
+const own=new Color()
 export function beginGlass(enabled:boolean,night:number,p?:Player){
   glassCount.value=0
   trafficGlass.glassNight.value=night
   slots=enabled?limit:0
-  if(enabled&&p?.drive&&!p.rollHit?.air)
-    glassCar(0,p.x,p.y,p.z,Math.sin(p.yaw),-Math.cos(p.yaw),enamels[p.model],p.braking,p.speed,true)
+  if(!enabled||!p?.drive||p.rollHit?.air)return
+  const hex=hexOf(coatOf(p))
+  glassCar(0,p.x,p.y,p.z,Math.sin(p.yaw),-Math.cos(p.yaw),hex===undefined?enamels[p.model]:own.setHex(hex),p.braking,p.speed,true)
 }
 export function glassCar(range:number,x:number,y:number,z:number,u:number,v:number,paint:Color,braking:boolean,speed:number,driver=false){
   if(!slots||range>=34)return
