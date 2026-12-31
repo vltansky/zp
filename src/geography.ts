@@ -1,3 +1,4 @@
+import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
 import {withIslandBanks} from './khortytsia/banks.ts'
 import {lotBlocked} from './lotFence.ts'
@@ -406,7 +407,7 @@ export class World {
       city={...city,items:city.items.filter(i=>i!==coffee),details:details.some(d=>d.id===coffeeBooth)?details:[...details,booth]}
     }
     yield
-    let roads=lassaliaRoads(city,courtRoads(city)).map(sobornyiRoute).map(labourParkRoad).flatMap(medvedevaRoads)
+    let roads=lassaliaRoads(city,courtRoads(city)).map(sobornyiRoute).map(r=>metalurhivWalk(labourParkRoad(r))).flatMap(medvedevaRoads)
     if(index){
       for(const [i,p] of index.tracks)roads[i]={...roads[i],p}
     }else{
@@ -521,7 +522,7 @@ export class World {
     const banks=loopCut(city.roads,velycharaBanks(city.roads,bridgeApproaches(city.roads,this.originalHeight)))
     this.damCrossings=indexDamCrossings(city.roads,this.originalHeight)
     this.damCrossingList=[...this.damCrossings.values()]
-    this.height=buildHeight(city,banks,this.damCrossings)
+    this.height=buildHeight(city,metalurhivCut(city.roads,banks),this.damCrossings)
     // Doors, parking and movement must all see the same through routes.
     indexCourtArches(city)
     const steel=city.buildings.find(b=>b.id===steelId)

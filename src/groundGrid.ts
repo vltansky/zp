@@ -1,3 +1,4 @@
+import {bankPaths} from './places/terrain/metalurhivCut.ts'
 import {roundHouseId} from './roundGallery.ts'
 import {lanePath} from './kerbRun.ts'
 import {islandTrail,paintTrail,paintStrand} from './khortytsia/trails.ts'
@@ -75,7 +76,7 @@ import {plaza,beds,pavedAtPoliak,westApron,aprilKioskApron} from './aprilPlan.ts
 import {paths,polyakLinks,closeRoads,unlined,blockSidewalk} from './paths.ts'
 import {paintShops} from './shopPaving.ts'
 import {bazaars} from './bazaarGrounds.ts'
-import type {Point} from './types.ts'
+import type {Point,Road} from './types.ts'
 import {terrainStep} from './lawnField.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
@@ -498,13 +499,19 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
       }
     }
   }
+  const roadPath=(r:Road)=>{
+    g.beginPath()
+    const parts=bankPaths(r)
+    if(parts)for(const path of parts)pointPath(g,path)
+    else pointPath(g,r.p)
+  }
   // A tagged path can change material across a paved square, but the
   // unpaved shoulder still ends at the perimeter.
   const plazas=plazaPaths(cell.areas)
   outsidePlazas(g,plazas,x,z,size,()=>{
     for(const r of cell.roads){
       if(r.bridge||r.footway||isRail(r)||isDrive(r)||islandTrail(r))continue
-      g.beginPath();pointPath(g,r.p)
+      roadPath(r)
       line(r.w+.28,'#390020')
     }
   })
@@ -580,13 +587,13 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // road graph remains available for movement and pedestrian navigation.
   if(plazas.length)outsidePlazas(g,plazas,x,z,size,()=>{
     for(const r of cell.roads)if(inferredWalk(r)){
-      g.beginPath();pointPath(g,r.p);line(r.w,pavementInk(r))
+      roadPath(r);line(r.w,pavementInk(r))
     }
   })
   for(const r of cell.roads) {
     if(r.bridge||r.footway||plazas.length&&inferredWalk(r))continue
     const width=r.w
-    g.beginPath();pointPath(g,r.p)
+    roadPath(r)
     if(isRail(r)){line(3.5,'#003333');continue}
     if(!isDrive(r)){
       if(islandTrail(r))paintTrail(g,r)
