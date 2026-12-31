@@ -48,12 +48,23 @@ await withBrowser(async browser=>{
   }
   const stops=await page.evaluate(()=>{
     const p=sim.player
-    const canDrive=p.toggle()
+    const onDeck=p.free(p.x,p.z,true)
     const canExit=p.free(-825.55,1446.74,false)
     const canCross=p.free(-864,1439,false)
-    return {canDrive,canExit,canCross}
+    // Calling the car from a footpath now moves the driver to a clear lane.
+    const x=p.x,z=p.z
+    const called=p.toggle()
+    const {edge,d}=sim.world.street(p.x,p.z,false,true)
+    const lane=!!edge&&d<=edge.r.w/2&&!sim.world.wet(p.x,p.z)&&p.free(p.x,p.z,true,p.yaw)
+    const road={x:p.x,z:p.z,offset:d,distance:Math.hypot(p.x-x,p.z-z)}
+    const driving=called&&p.drive
+    const exited=driving&&p.toggle()&&!p.drive
+    return {onDeck,canExit,canCross,driving,lane,road,exited}
   })
-  assert.deepEqual(stops,{canDrive:false,canExit:false,canCross:false})
+  const {road,...access}=stops
+  console.log('shore car',road)
+  assert.ok(road.distance<120,JSON.stringify(road))
+  assert.deepEqual(access,{onDeck:false,canExit:false,canCross:false,driving:true,lane:true,exited:true})
   for(const [id,quality] of [['deck-photo',1],['deck-photo',0],['deck-photo',2],['beach-west',1],['north',1],['deck-return',1]]){
     const v=views.find(v=>v.id===id)
     await page.evaluate(({v,quality})=>{
