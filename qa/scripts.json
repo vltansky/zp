@@ -4,6 +4,7 @@
  "scripts": {
   "welcome": {},
   "accountRestore": {},
+  "accountAdmins": {"args":["{out}"]},
   "streetSurvey": {},
   "craft": {"args":["{out}"]},
   "storkSheet": {},

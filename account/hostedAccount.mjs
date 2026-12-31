@@ -1,5 +1,6 @@
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
+import {badge,cleanEmail,listAdmins,publicKey,setAdmin} from './adminRole.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -54,7 +55,30 @@ function profile(value) {
   }
 }
 
-export function createHostedAccount({publicOrigin, currentMember, store, media}) {
+// `confirmedEmail` returns the member's sign-in address only when Wix has verified it.
+// `owners` may edit the admin list and hold the role themselves.
+export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', owners = [], store, media}) {
+  const ownerEmails = new Set(owners.map(cleanEmail).filter(Boolean))
+
+  async function isOwner(member) {
+    return ownerEmails.size > 0 && ownerEmails.has(cleanEmail(await confirmedEmail(member)))
+  }
+
+  // A failed role check must not cost the player their saved progress.
+  async function role(member) {
+    if (!ownerEmails.size) return {}
+    try {
+      const email = cleanEmail(await confirmedEmail(member))
+      if (!email) return {}
+      const owner = ownerEmails.has(email)
+      if (!owner && !(await listAdmins(store)).includes(email)) return {}
+      return {admin: true, badge: await badge(store), ...(owner && {owner: true})}
+    } catch (error) {
+      console.error('Admin role check failed', error?.name)
+      return {}
+    }
+  }
+
   async function readyPhoto(data) {
     if (!data.fileId) return undefined
     if (data.ready) return publicPhoto(data)
@@ -105,12 +129,13 @@ export function createHostedAccount({publicOrigin, currentMember, store, media})
       if (method === 'GET' && route.startsWith('/shared/')) {
         return await publicShare(store, media, new URL(publicOrigin(request)).origin, route)
       }
+      if (method === 'GET' && route === '/badge-key') return json(await publicKey(store))
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.
       const owner = await currentMember()
       if (method === 'GET' && route === '/session') {
         if (!owner || !memberId.test(owner)) return json({member: null})
-        const state = await store.get(owner)
-        return json({member: owner, profile: state?.profile, progress: state?.progress})
+        const [state, rights] = await Promise.all([store.get(owner), role(owner)])
+        return json({member: owner, profile: state?.profile, progress: state?.progress, ...rights})
       }
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
       if (request.headers.get('x-zp-member') !== owner) return fail(409, 'The account changed in another tab')
@@ -129,6 +154,15 @@ export function createHostedAccount({publicOrigin, currentMember, store, media})
           progress: mergeProgress(old?.progress, change.progress),
         })
         return json({})
+      }
+      if (route === '/admins' && ['GET', 'POST'].includes(method)) {
+        if (!await isOwner(owner)) return fail(403, 'Only the owner can manage admins')
+        if (method === 'GET') return json({emails: await listAdmins(store)})
+        const change = await readJson(request)
+        const email = cleanEmail(change.email)
+        if (!email || typeof change.admin !== 'boolean') return fail(400, 'Invalid email')
+        const emails = await setAdmin(store, email, change.admin)
+        return emails ? json({emails}) : fail(409, 'The admin list is full')
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

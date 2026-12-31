@@ -1,6 +1,6 @@
 import {tr} from './i18n.ts'
 import type {Controls} from './control.ts'
-import type {Hud} from './cityHud.ts'
+import {markAdmin,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 
 export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false){
@@ -121,11 +121,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!failure)input.value=''
     notice.value=failure
   }
-  function append(name:string,text:string,self:boolean,label=name,reportable=false){
+  function append(name:string,text:string,self:boolean,label=name,reportable=false,admin=false){
     if(silent||muted.has(name))return
     const row=document.createElement('div'),sender=document.createElement('button')
     row.dataset.sender=name
     sender.textContent=label
+    markAdmin(sender,admin)
     sender.disabled=self
     sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
     const mute=(note:string)=>{

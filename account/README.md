@@ -30,6 +30,22 @@ The Wix API key stays in Vite's server process. The account controls are disable
 ordinary guest builds. When the game has no Wix test configuration, all guest features work
 without the account endpoint.
 
+## Admins
+
+The site adapter passes `owners` (sign-in addresses kept in the private site
+repository) and `confirmedEmail`. An owner sees «Адміни гри» in the account
+window and adds or removes people by email. The list is one row, `zp-admins`,
+in the accounts collection. Without `owners` the feature is off. An address counts only when Wix reports it as
+verified, and it can be listed before that person has an account.
+
+`GET /session` gives an admin a pass signed for 12 hours. The game sends it to
+the relay, which checks it against `GET /badge-key` and tells everyone. A changed
+client or a nickname cannot produce the badge. Removing someone takes the badge
+away the next time they open the game. The signing key
+is created on first use in the row `zp-badge-key`. Delete the row to replace it:
+the relay reads the new key within an hour. The role gives no powers yet: any
+future one must be checked on the relay or the site, never in the game.
+
 ## Hosted photo links
 
 The production build uses `ZP_WIX_HOSTED=1` and the site's existing

@@ -252,6 +252,24 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount [data-profile] dt { color: var(--muted); font-size: .8rem; }
 #playerAccount [data-profile] dd { font-weight: 650; overflow-wrap: anywhere; }
 #playerAccount fieldset, #playerAccount [data-cloud] { margin-top: 1rem; }
+#playerAccount [data-admins] { margin-top: 1rem; }
+#playerAccount [data-admins] p { color: var(--muted); font-size: .9rem; line-height: 1.45; }
+#playerAccount [data-admins] form { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; }
+#playerAccount [data-admins] label { grid-column: 1 / -1; min-height: 2rem; font-size: .9rem; }
+#playerAccount [data-admins] input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 .75rem;
+  color: var(--ink);
+  background: #0c1411;
+  border: 1px solid #738078;
+  border-radius: .6rem;
+  font: inherit;
+  font-size: 1rem;
+}
+#playerAccount [data-admins] ul { margin: .5rem 0 0; padding: 0; list-style: none; }
+#playerAccount [data-admins] li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+#playerAccount [data-admins] li span { min-width: 0; overflow-wrap: anywhere; }
 #playerAccount [data-choices], #playerAccount [data-downloads] {
   display: grid;
   gap: .4rem;

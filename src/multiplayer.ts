@@ -21,6 +21,7 @@ import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {heartbeat} from './heartbeat.ts'
+import {own} from './adminBadge.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,shownName,type Link} from './cityHud.ts'
@@ -30,13 +31,13 @@ import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {sound} from './radio.ts'
 
-type Peer={name:string,pose?:Pose}
+type Peer={name:string,pose?:Pose,admin?:true}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
-  |{type:'join'|'leave',name:string}
+  |{type:'join'|'leave'|'admin',name:string}
   |{type:'host',name?:string}
   |{type:'reject',id:number,reason?:'moderation'}
   |Pose&{name:string}
@@ -77,7 +78,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
-  const peers=new Map<string,number>()
+  const peers=new Map<string,number>(),admins=new Set<string>()
+  // Whether this relay checks badges and has not been sent ours yet.
+  let badges=false
   let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -198,7 +201,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function show(next:Link=link){
     link=next
     const view=hud(link,peers.size,display(self))
-    ui.room={...view,names:[...peers.keys()].map(display)}
+    ui.room={...view,names:[...peers.keys()].map(display),admins:new Set([...admins].map(display))}
     chat.status(view,link==='online'?chatOn:view.online)
   }
   function post(ws:WebSocket,raw:string){
@@ -327,6 +330,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(ui.player.craft)ui.player.craft.places=[]
     fillSeats(cars[ui.player.model],[])
     peers.clear()
+    admins.clear()
+    badges=false
     carousels.clear()
     ui.pebble?.clear()
     ui.pastimes?.clear()
@@ -381,6 +386,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(event.show)receive(event.show)
       attempt=0
       roster(peers,event,self)
+      badges=event.badges===true
+      admins.clear()
+      for(const peer of event.roster)if(peer.admin)admins.add(peer.name)
       for(const peer of event.roster)if(peer.pose){
         const pose=readRide(peer.pose)
         actors.receive(peer.name,pose)
@@ -401,6 +409,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }else if(event.type==='host'){
       assigned=event.name
+    }else if(event.type==='admin'){
+      admins.add(event.name)
+      show()
     }else if(event.type==='join'){
       roster(peers,event,self)
       if(socket)show()
@@ -412,6 +423,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pebble?.leave(event.name)
       ui.pastimes?.leave(event.name)
       bodies.delete(event.name)
+      admins.delete(event.name)
       hosts.delete(event.name)
       if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
@@ -476,7 +488,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
             return
           }
         }
-        chat.append(event.name,event.text,event.name===self,display(event.name),reports)
+        chat.append(event.name,event.text,event.name===self,display(event.name),reports,admins.has(event.name))
       }
     }
   }
@@ -612,6 +624,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     frame(dt:number,now:number,visible:boolean,trafficReady=true){
       if(!self)return
       settled()
+      // The account may answer after the city does, so wait for both.
+      if(badges&&own.badge&&socket&&ready(performance.now())){
+        badges=false
+        post(socket,JSON.stringify({type:'badge',badge:own.badge}))
+      }
       const p=ui.player
       const go=meter.frame(p,dt,p.drive&&!rides.seat)
       rides.frame(dt,now)
@@ -673,7 +690,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
-      actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display)
+      actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,admins)
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)

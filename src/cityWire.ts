@@ -1,4 +1,5 @@
 import {readStrike,type Strike} from './streetDamage.ts'
+import {readBadge} from './adminBadge.ts'
 import {nickname} from './playerProfile.ts'
 import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
 
@@ -38,6 +39,8 @@ export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 // Asks the relay to act on a guest. It carries no message text.
 export type Report={type:'report',name:string}
+// Carries the signed pass from the site. Only the relay sees it.
+type Badge={type:'badge',badge:string}
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
 // column order and clamps every value before it reaches the renderers.
@@ -47,7 +50,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|{type:'fireworks-request'}|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -64,6 +67,10 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|{type:'
   if(type==='fireworks-request')return {type}
   if(type==='fireworks')return readFireworks(data)??null
   if(type==='report')return typeof data.name==='string'&&/^Гість \d{1,9}$/.test(data.name)?{type,name:data.name}:null
+  if(type==='badge'){
+    const badge=readBadge(data.badge)
+    return badge?{type,badge}:null
+  }
   if(type==='strike')return readStrike(data)??null
   if(type==='chat'&&Number.isSafeInteger(id)&&id>0&&typeof data.text==='string'){
     const text=data.text.trim()

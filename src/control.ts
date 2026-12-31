@@ -7,7 +7,7 @@ import {english,placeName,switchLanguage,tr,type Language} from './i18n.ts'
 import {StoneGame,stoneTarget,releaseAngle} from './skippingStone.ts'
 import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
-import {hud,type Hud} from './cityHud.ts'
+import {hud,markAdmin,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
@@ -139,14 +139,14 @@ export class Controls{
     for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
     this.onNick?.()
   }
-  private roomView={...hud('solo'),names:[] as string[]}
+  private roomView={...hud('solo'),names:[] as string[],admins:undefined as ReadonlySet<string>|undefined}
   get roomSize(){return this.roomView.names.length}
-  set room(view:Hud & {names:string[]}){
-    this.roomView=view
+  set room(view:Hud & {names:string[],admins?:ReadonlySet<string>}){
+    this.roomView={admins:undefined,...view}
     if(!el('roomList').hidden)this.renderRoom()
   }
   private renderRoom(){
-    const {status,tone,names,name}=this.roomView
+    const {status,tone,names,name,admins}=this.roomView
     const title=el('roomTitle')
     title.textContent=!names.length&&this.nick?status+' · '+this.nick:status
     title.dataset.tone=tone
@@ -155,6 +155,7 @@ export class Controls{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
+      markAdmin(label,!!admins?.has(player))
       row.append(label)
       if(player===name){
         const self=document.createElement('small')

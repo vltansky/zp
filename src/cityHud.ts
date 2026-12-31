@@ -9,6 +9,12 @@ export function shownName(id:string,nick='',shared=false){
   return shared?nick+' · '+guest:nick
 }
 
+// The badge is drawn beside the name, never inside it, so a nickname cannot copy it.
+export function markAdmin(name:HTMLElement,admin:boolean){
+  if(admin)name.dataset.role=tr('Адмін')
+  else delete name.dataset.role
+}
+
 // Ukrainian count of people: 1 гравець, 2 гравці, 5 гравців, 21 гравець.
 export function players(n:number){
   const ten=n%10,hundred=n%100

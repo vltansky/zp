@@ -1,6 +1,8 @@
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
 import {listPhotos} from './photoStore.ts'
+import {markAdmin} from './cityHud.ts'
+import {own} from './adminBadge.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
@@ -8,7 +10,7 @@ import {accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixRetur
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-type Session={member:null}|{member:string;profile?:AccountProfile;progress?:AccountProgress}
+type Session={member:null}|{member:string;profile?:AccountProfile;progress?:AccountProgress;admin?:true;owner?:true;badge?:string}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
@@ -32,6 +34,12 @@ export async function request<T>(endpoint:string,options?:RequestInit):Promise<T
 const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
 })
+
+async function loadSession(options?:RequestInit){
+  const session=await request<Session>('/session',options)
+  own.badge=session.member?session.badge??'':''
+  return session
+}
 
 function accountURL(state?:string){
   const url=new URL(location.href)
@@ -79,7 +87,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   if(state!=='connected'&&state!=='ready'&&state!=='error'){
     if(!hostedAccounts)return
     try{
-      const session=await request<Session>('/session',{signal:AbortSignal.timeout(5000)})
+      const session=await loadSession({signal:AbortSignal.timeout(5000)})
       if(dialog?.open||session.member===saveScope)return
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
@@ -101,6 +109,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
     const withGuest=mergeProgress(current,readProgress(null))
     if(JSON.stringify(current)===JSON.stringify(withGuest)){
       onReady?.(tr('Ви увійшли · прогрес зберігається'))
+      void loadSession().catch(error=>console.warn('Wix account role:',error))
       return
     }
   }
@@ -225,6 +234,16 @@ function setup(){
         <button type="button" data-import hidden>${tr('Додати прогрес із пристрою')}</button>
         <button type="button" data-logout>${tr('Вийти з облікового запису')}</button>
       </div>
+      <section data-admins hidden>
+        <h3>${tr('Адміни гри')}</h3>
+        <p>${tr('Позначка з’явиться, коли людина увійде в гру з цією поштою. Адреси бачите лише ви.')}</p>
+        <form data-admin-form>
+          <label for="adminEmail">${tr('Електронна пошта')}</label>
+          <input id="adminEmail" type="email" autocomplete="off" maxlength="254" required>
+          <button type="submit">${tr('Додати')}</button>
+        </form>
+        <ul data-admin-list></ul>
+      </section>
       <fieldset data-local hidden><legend>${tr('Фото на цьому пристрої')}</legend><div data-choices></div>
         <button type="button" data-copy disabled>${tr('Копіювати вибрані фото')}</button>
       </fieldset>
@@ -238,6 +257,42 @@ function setup(){
   })
   document.getElementById('ui')!.append(panel)
   return panel
+}
+
+function adminList(panel:HTMLElement,currentView:()=>boolean,failure:(error:unknown,message:string)=>void){
+  const section=panel.querySelector<HTMLElement>('[data-admins]')!
+  const form=section.querySelector('form')!,input=form.querySelector('input')!,add=form.querySelector('button')!
+  const list=section.querySelector('ul')!
+  section.hidden=false
+  add.disabled=false
+  list.replaceChildren()
+  const draw=({emails}:{emails:string[]})=>{
+    if(!currentView())return
+    list.replaceChildren(...emails.map(email=>{
+      const row=document.createElement('li'),text=document.createElement('span'),remove=document.createElement('button')
+      text.textContent=email
+      remove.type='button'
+      remove.textContent=tr('Прибрати')
+      remove.setAttribute('aria-label',tr('Прибрати')+' '+email)
+      remove.onclick=()=>void change(email,false,remove)
+      row.append(text,remove)
+      return row
+    }))
+  }
+  async function change(email:string,admin:boolean,button:HTMLButtonElement){
+    button.disabled=true
+    try{
+      draw(await post<{emails:string[]}>('/admins',{email,admin}))
+      return true
+    }catch(error){if(currentView())failure(error,'Не вдалося змінити список адмінів.')}
+    finally{button.disabled=false}
+    return false
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    if(!add.disabled&&await change(input.value,true,add))form.reset()
+  }
+  request<{emails:string[]}>('/admins').then(draw,error=>{if(currentView())failure(error,'Не вдалося завантажити список адмінів.')})
 }
 
 export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string,returningFromWix=false){
@@ -270,6 +325,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   }
 
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
+  get('[data-admins]').hidden=true
   importProgress.hidden=true
   login.disabled=false
   rows.replaceChildren();downloads.replaceChildren()
@@ -277,7 +333,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   panel.showModal()
   let checkingSignIn=hostedAccounts&&returningFromWix
   try{
-    const session=await request<Session>('/session')
+    const session=await loadSession()
     if(!currentView())return
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return')
@@ -338,6 +394,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     const displayed=read()
     get('[data-nickname]').textContent=displayed.nickname
     get('[data-car]').textContent=displayed.car
+    markAdmin(get('[data-nickname]'),!!session.admin)
+    if(session.owner)adminList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true
       try{
