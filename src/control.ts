@@ -1046,7 +1046,7 @@ export class Controls{
       if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000))
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick)
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{

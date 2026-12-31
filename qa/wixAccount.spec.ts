@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {test} from 'node:test'
 import {once} from 'node:events'
 import {accountPath,createWixAccountHandler} from '../account/wixAccount.mjs'
-import {mergeProgress} from '../src/accountProgress.ts'
+import {experience,mergeProgress} from '../src/accountProgress.ts'
 
 const alice='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const bob='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
@@ -16,6 +16,7 @@ test('guest progress import keeps discoveries, better times, and the best taxi s
   equal(result['zp-taxi-best'],'30')
   deepEqual(JSON.parse(result['zp-games']!).best['yard-1'],{stars:3,pay:50,plays:4,seconds:20})
   deepEqual(mergeProgress(result,guest),result)
+  equal(experience(result),95)
 })
 
 test('Wix sign-in uses existing game preferences and selected photo backups are private and idempotent',async t=>{

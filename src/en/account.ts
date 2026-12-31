@@ -1,4 +1,10 @@
 export default {
+  'Рівень':'Level',
+  'Зірка':'Star',
+  'Аватар':'Avatar',
+  'Вибрати фото для профілю':'Choose profile photo',
+  'Досвід до наступного рівня':'Progress to next level',
+  'Не вдалося зберегти аватар.':'Could not save avatar.',
   'Обліковий запис':'Account',
   'Завантаження…':'Loading…',
   'Завантажити PNG':'Download PNG',

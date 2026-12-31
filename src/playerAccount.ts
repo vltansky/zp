@@ -5,7 +5,11 @@ import {markAdmin} from './cityHud.ts'
 import {own} from './adminBadge.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
-import {hostedAccounts,chosenCarKey,nextSaveScope,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
+import {avatarKey} from './accountAvatar.ts'
+import {startSync,pendingKeys,markPending} from './accountSync.ts'
+import {nickname} from './playerProfile.ts'
+import {showCard} from './accountCard.ts'
+import {hostedAccounts,chosenCarKey,nextSaveScope,readSave,saveScope,writeSave} from './playerSave.ts'
 import {accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
@@ -15,8 +19,7 @@ type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const path=hostedAccounts?'/api/zp/account':'/zp/__account'
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
-let profile:()=>AccountProfile
-let saveTimer=0
+let flush:(()=>Promise<void>)|undefined
 let dialog:HTMLDialogElement|undefined
 let previewUrls:string[]=[]
 let shown=0
@@ -51,39 +54,23 @@ function accountURL(state?:string){
 function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
-  if(!restore||readSave('zp-nick',member)===null)writeSave('zp-nick',state.profile?.nickname??'',member)
-  if(!restore||readSave(chosenCarKey,member)===null)writeSave(chosenCarKey,state.profile?.car??'',member)
+  const pending=pendingKeys(member)
+  for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar]] as const){
+    if(!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
+  }
   nextSaveScope(member)
   location.replace(accountURL(restore?undefined:'ready'))
 }
 
-const dirty=new Set<string>()
-function saveLater(event:Event){
-  dirty.add((event as CustomEvent<string>).detail)
-  clearTimeout(saveTimer)
-  saveTimer=window.setTimeout(async()=>{
-    const keys=new Set(dirty)
-    dirty.clear()
-    const change:{progress?:AccountProgress}={}
-    const updates:Partial<AccountProfile>={}
-    if(keys.delete('zp-nick'))updates.nickname=profile().nickname
-    if(keys.delete(chosenCarKey))updates.car=readSave(chosenCarKey)??profile().car
-    if(keys.size)change.progress=readProgress(saveScope)
-    try{
-      await post('/save',{...change,profile:updates})
-    }catch(error){
-      for(const key of keys)dirty.add(key)
-      if(updates.nickname!==undefined)dirty.add('zp-nick')
-      if(updates.car!==undefined)dirty.add(chosenCarKey)
-      console.error('Wix account save:',error)
-      dialog?.querySelector('[data-note]')?.replaceChildren(tr('Не вдалося синхронізувати прогрес.'))
-    }
-  },700)
-}
-
 export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
-  profile=read
-  if(saveScope)window.addEventListener(playerSaveChanged,saveLater)
+  flush=startSync(change=>request('/save',{
+    method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(change),
+  }),error=>{
+    console.error('Wix account save:',error)
+    const message=tr('Не вдалося синхронізувати прогрес.')
+    if(dialog?.open)dialog.querySelector('[data-note]')?.replaceChildren(message)
+    else onReady?.(message)
+  })
   if(state!=='connected'&&state!=='ready'&&state!=='error'){
     if(!hostedAccounts)return
     try{
@@ -226,8 +213,9 @@ function setup(){
       <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
     </div>
     <section data-member hidden>
+      <div data-card></div>
       <dl data-profile>
-        <div><dt>${tr('Нікнейм')}</dt><dd data-nickname></dd></div>
+        <div><dt>${tr('Рівень')}</dt><dd data-level></dd><progress max="100"></progress></div>
         <div><dt>${tr('Авто')}</dt><dd data-car></dd></div>
       </dl>
       <div data-account-actions>
@@ -296,7 +284,6 @@ function adminList(panel:HTMLElement,currentView:()=>boolean,failure:(error:unkn
 }
 
 export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMessage?:string,returningFromWix=false){
-  profile=read
   const panel=dialog??=setup()
   if(panel.open)return
   const view=++shown
@@ -381,6 +368,16 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(initialized.member!==session.member)throw new Error('Wix member session changed')
       session.profile=initialized.profile
     }
+    // A returning player can already have an empty profile. Only seed an
+    // empty nickname from the explicit sign-in, never replace a chosen name.
+    if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.profile?.nickname&&!pendingKeys(session.member).has('zp-nick')){
+      const pending=sessionStorage.getItem(pendingProfile)
+      const nick=pending&&nickname(JSON.parse(pending)?.nickname)
+      if(nick){
+        writeSave('zp-nick',nick,session.member)
+        markPending(session.member,'zp-nick')
+      }
+    }
     if(hostedAccounts)sessionStorage.removeItem(pendingProfile)
     if(session.member!==saveScope){
       sessionStorage.setItem(entryKey,entry)
@@ -392,13 +389,14 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     status(initialMessage??'')
     member.hidden=false
     const displayed=read()
-    get('[data-nickname]').textContent=displayed.nickname
+    showCard(panel,displayed.nickname,session.member,currentView,status)
     get('[data-car]').textContent=displayed.car
     markAdmin(get('[data-nickname]'),!!session.admin)
     if(session.owner)adminList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true
       try{
+        await flush?.()
         if(hostedAccounts){
           nextSaveScope(null)
           const form=document.createElement('form')
@@ -424,6 +422,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       importProgress.disabled=true
       try{
         const result=mergeProgress(mergeProgress(readProgress(session.member),session.progress),readProgress(null))
+        await flush?.()
         await post('/save',{progress:result})
         storeProgress(session.member,result)
         sessionStorage.setItem(entryKey,entry)

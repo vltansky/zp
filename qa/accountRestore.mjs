@@ -6,13 +6,14 @@ const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const profile={nickname:'Мрія',car:'Таврія'}
 const script=await bundle(`
   import {configurePlayerAccount} from './src/accountEntry.ts'
-  import {saveScope,readSave,chosenCarKey} from './src/playerSave.ts'
+  import {playerStore,saveScope,readSave,chosenCarKey} from './src/playerSave.ts'
+  window.discover=()=>playerStore.setItem('zp-album','["bridge"]')
   window.restoredAccount={member:saveScope,nickname:readSave('zp-nick'),car:readSave(chosenCarKey)}
-  configurePlayerAccount(()=>({nickname:'Гість',car:'Нива'}))
+  configurePlayerAccount(()=>window.restoredAccount,undefined,name=>window.restoredAccount.nickname=name)
 `)
 
 await withBrowser(async browser=>{
-  async function open(session,scope){
+  async function open(session,scope,connect=false){
     const page=await browser.newPage()
     await page.addInitScript(scope=>{
       window.__ZP_WIX_ACCOUNT__=true
@@ -23,12 +24,20 @@ await withBrowser(async browser=>{
       }
     },scope)
     await page.route('**/*',route=>{
+      if(route.request().url().endsWith('/save')){
+        Object.assign(session.profile,route.request().postDataJSON().profile)
+        return route.fulfill({json:{}})
+      }
+      if(route.request().url().endsWith('/photos'))return route.fulfill({json:{photos:[]}})
       if(new URL(route.request().url()).pathname==='/api/zp/account/session'){
         return session ? route.fulfill({json:session}) : route.fulfill({status:503,json:{error:'Wix unavailable'}})
       }
       return route.fulfill({contentType:'text/html',body:'<div id="ui"></div><script>'+script+'</script>'})
     })
-    await page.goto('http://localhost/zp/')
+    if(connect)await page.addInitScript(()=>{
+      if(location.search==='?account=connected')sessionStorage.setItem('zp-account-pending-profile',JSON.stringify({nickname:'Січ'}))
+    })
+    await page.goto('http://localhost/zp/'+(connect?'?account=connected':''))
     return page
   }
 
@@ -46,7 +55,34 @@ await withBrowser(async browser=>{
   await signedIn.reload()
   await signedIn.waitForFunction(member=>window.restoredAccount?.member===member,member,{timeout:5000})
   assert.deepEqual(await signedIn.evaluate(()=>window.restoredAccount),{member,...profile,nickname:'Локальна зміна'})
+  await signedIn.goto('http://localhost/zp/?account=ready')
+  const field=signedIn.locator('#cardNick')
+  await field.fill('Дніпро!')
+  await field.press('Enter')
+  await signedIn.locator('[data-avatar="stork"]').click()
+  assert.equal(await signedIn.evaluate(()=>window.restoredAccount.nickname),'Дніпро')
+  const save=()=>signedIn.waitForRequest('**/save',{timeout:3000}).then(req=>req.postDataJSON())
+  const sent=save()
+  await signedIn.evaluate(()=>{
+    window.discover()
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  assert.deepEqual(await sent,{profile:{nickname:'Дніпро',avatar:'stork'},progress:{'zp-album':'["bridge"]'}})
+  const photo=save()
+  await signedIn.locator('[type=file]').setInputFiles({
+    name:'avatar.png',mimeType:'image/png',buffer:await signedIn.screenshot(),
+  })
+  assert.match((await photo).profile.avatar,/^data:image\/jpeg;base64,/)
+  await signedIn.goto('http://localhost/zp/?account=ready')
+  assert.equal(await field.inputValue(),'Дніпро')
+  await signedIn.locator('[data-face] img').waitFor({timeout:3000})
+  assert.equal(await signedIn.locator('[data-level]').textContent(),'1 · 10 XP')
   await signedIn.close()
+
+  const connected=await open({member,profile:{nickname:'',car:'Таврія'}},null,true)
+  await connected.waitForFunction(()=>window.restoredAccount?.nickname==='Січ',undefined,{timeout:5000})
+  assert.equal(await connected.locator('#cardNick').inputValue(),'Січ')
+  await connected.close()
 
   const expired=await open({member:null},member)
   await expired.waitForFunction(()=>window.restoredAccount?.member===null,undefined,{timeout:5000})

@@ -1,7 +1,7 @@
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
-export type AccountProfile={nickname:string;car:string}
+export type AccountProfile={nickname:string;car:string;avatar?:string}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
 export const wixReturnTo='/zp/?account=connected'
@@ -18,7 +18,9 @@ export function prepareHostedSignIn(entry:AccountEntry){
   return current
 }
 
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void){
+export let applyNickname:(name:string)=>void=()=>{}
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string)=>void){
+  if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read
   const state=new URLSearchParams(location.search).get('account')

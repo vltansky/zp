@@ -1,3 +1,4 @@
+import {validAvatar} from '../src/accountAvatar.ts'
 import {randomUUID} from 'node:crypto'
 import {createClient, OAuthStrategy} from '@wix/sdk'
 import {mergeProgress} from '../src/accountProgress.ts'
@@ -50,6 +51,7 @@ async function readJson(request) {
 
 function profile(value) {
   return {
+    ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',
     car: typeof value?.car === 'string' ? value.car.slice(0, 80) : '',
   }

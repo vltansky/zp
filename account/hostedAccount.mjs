@@ -1,3 +1,4 @@
+import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
 import {badge,cleanEmail,listAdmins,publicKey,setAdmin} from './adminRole.mjs'
@@ -50,6 +51,7 @@ async function readJson(request) {
 
 function profile(value) {
   return {
+    ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',
     car: typeof value?.car === 'string' ? value.car.slice(0, 80) : '',
   }

@@ -59,3 +59,12 @@ export function storeProgress(member:string,progress:AccountProgress){
     if(value!==undefined)writeSave(key,value,member)
   }
 }
+
+// Derive XP from personal bests so importing the same save twice never pays twice.
+export function experience(data:AccountProgress){
+  let xp=new Set(discoveryList(data[discoveries])).size*10
+  for(const key of campaigns){
+    for(const best of Object.values(parse(data[key]).best))xp+=best.stars*25
+  }
+  return xp
+}
