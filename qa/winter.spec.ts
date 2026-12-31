@@ -10,7 +10,7 @@ const {forecasts,winterNames,winterPresets,seasons}=await import('../src/pauseMe
 const {falls,farView,raining,slippery,settleWetness,damp,pools,rainfall,snowfall}=await import('../src/wetness.ts')
 const {initialAtmosphere,lightingProfile}=await import('../src/lightingProfile.ts')
 const {growCrown}=await import('../src/winterCrown.ts')
-const {World}=await import('../src/geography.ts')
+const {World,nearest,distance}=await import('../src/geography.ts')
 const {girth}=await import('../src/newYear/spruce.ts')
 const {sites}=await import('../src/newYear/plan.ts')
 
@@ -67,12 +67,24 @@ test('bare crowns are full trees that fit their picture',()=>{
 
 const city=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 const world=new World(city)
+test('the illuminated tree stands between the clock and Sobornyi with space to walk around it',()=>{
+  const clock=city.items.find((item:{type:string})=>item.type==='clock').p
+  const {at:[x,z],out}=sites.find(t=>t.id==='boulevard')!
+  const road=world.near(x,z).edges.filter(e=>e.r.name==='Соборний проспект')
+  assert.ok(road.length)
+  const toAvenue=(u:number,v:number)=>Math.min(...road.map(e=>distance([u,v],nearest(u,v,e.a,e.b))-e.r.w/2))
+  assert.ok(toAvenue(x,z)>Math.SQRT2*out!+2)
+  assert.ok(toAvenue(x,z)+out!<toAvenue(clock[0],clock[1]))
+  assert.ok(Math.hypot(x-clock[0],z-clock[1])>out!+1.85+1.4)
+  assert.ok(world.street(x,z).d>out!+1.4)
+})
+
 test('every New Year tree stands clear of walls, water and carriageways',()=>{
   assert.ok(sites.length>=11)
   for(const {id,name,at:[x,z],out=0,...tree} of sites){
     const reach=Math.max(girth(tree,.05),out)
-    // Two trees stood on drained basins that winter.
-    const basin=id==='fair'||id==='boulevard'
+    // The fair tree stood on the drained fountain.
+    const basin=id==='fair'
     for(let a=0;a<16;a++){
       const u=x+Math.cos(a*Math.PI/8)*reach,v=z+Math.sin(a*Math.PI/8)*reach
       assert.ok(basin||!world.wet(u,v),`${name}: water`)

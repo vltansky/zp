@@ -1,3 +1,4 @@
+import {alongBoulevard,clockAngle} from '../boulevard.ts'
 import {tree,treeHeight} from '../places/scenery/biriukPlan.ts'
 import type {Point} from '../types.ts'
 
@@ -25,7 +26,7 @@ const shiny=[0xd8dde4,0xd9a21b,0xf2f4f7],bright=[0xb3121d,0xd9a21b,0x1c4fb8,0xe9
 export const sites:readonly Site[]=[
   {id:'festival',name:'Ялинка на площі Фестивальній',at:[2156,1311],h:24,r:5.6,seed:1915,out:7.6},
   {id:'fair',name:'Ялинка на площі Маяковського',at:[1400.34,519.45],h:22,r:5.5,seed:77,made:true,out:12.4},
-  {id:'boulevard',name:'Світлова ялинка на бульварі Шевченка',at:[404,-26],h:9,r:2.8,seed:3,coils:true,out:3.4,yaw:.89},
+  {id:'boulevard',name:'Світлова ялинка на бульварі Шевченка',at:alongBoulevard(0,-6.05),h:8,r:2.4,seed:3,coils:true,out:2.55,yaw:-clockAngle},
   {id:'glory',name:'Ялинка в парку Трудової слави',at:[488.5,268],h:2.3,r:.95,seed:8,fence:'rail',out:2.7,yaw:.3,hang:true,
     toys:{count:5,kinds:['ball'],colours:[0x1c4fb8,0xb3121d]},top:0xe0641c},
   {id:'circus',name:'Ялинка біля цирку',at:[1860,475],h:9,r:2.5,seed:15,made:true,fence:'rail',out:3.1,yaw:.2,

@@ -26,6 +26,9 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": -163458171, "name": "Світлова ялинка біля годинника", "p": [478.14, -116.13], "status": "drawn", "why": "Фото січня 2016, бік за спогадом #286. docs/places/shevchenka-maiakovskoho.md"},
+  {"id": -5674898, "name": "Ялинка навпроти електротехнічного коледжу", "p": [958, 205], "status": "open", "why": "Потрібен зимовий кадр 2015–2016, #289."},
+  {"id": -425071345, "name": "Мала ялинка біля арки Senator", "p": [1336, 597], "status": "open", "why": "Потрібен зимовий кадр 2015–2016, #291."},
   {"id": 9841607, "name": "Аркада на зупинці Діагональна", "p": [1616, -635], "status": "drawn", "why": "Открытые арки и магазин по фото 2014, 2016 и 2019 годов, docs/places/diagonal-cafe.md"},
   {"id": 39712872, "name": "Кафе біля зупинки «Діагональна»", "p": [1613, -625], "status": "drawn", "why": "Одноэтажная часть с арочными окнами по фото 2019 года, docs/places/diagonal-cafe.md"},
   {"id": 7175124, "name": "УкрНДІОГаз, Південне шосе, 1", "p": [271, -1649], "status": "drawn", "why": "Голубой фасад и крыльцо по фотографиям 2019 года, docs/places/ukrndiogaz.md"},
