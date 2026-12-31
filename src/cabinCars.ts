@@ -461,7 +461,7 @@ const lanos:Cabin={
       return [x,y-.009*(1-Math.cos(q)),z+.007*Math.sin(q)]
     }
     k.add(moulded,sheetOf((u,v)=>lip(u,v,-w,.17),72,5))
-    k.add(satin,sheetOf((u,v)=>{const x=mix(-.60,.16,u),[,y,z]=top(x,1);return [x,y-.017+.010*v,mix(z+.002,-.70,v)]},40,4))
+    k.add(satin,sheetOf((u,v)=>{const x=mix(-.60,.125,u),[,y,z]=top(x,1);return [x,y-.017+.010*v,mix(z+.002,-.70,v)]},40,4))
     // The passenger's side goes on down over a ledge, round the glovebox.
     const down:readonly Point[]=[[0,0],[.006,-.010],[.004,-.024],[-.018,-.044],[-.036,-.062],[-.045,-.10],[-.056,-.17],[-.066,-.205],[-.090,-.226],[-.20,-.236]]
     const face=new T.CatmullRomCurve3(down.map(([z,y])=>new T.Vector3(0,y,z)),false,'centripetal'),at=new T.Vector3()
@@ -480,8 +480,8 @@ const lanos:Cabin={
     // Vent on the raised end of the ledge, slots for the side glass over it.
     const vent={frame:satin,slat:[0x232426,.55,0,0] as Finish,upright:false,bars:1}
     const end=right(.650,.12)
-    k.add(satin,plate(.100,.112,.012,.014),[.650,.812,end[2]-.004,-.16,-.16]);k.vent(.084,.066,7,[.650,.798,end[2]+.010,-.16,-.16],vent)
-    for(let i=0;i<6;i++)k.add(dark,box(.004,.018,.003),[.621+i*.0115,.850,end[2]+.004-i*.002,-.16,-.16,-.55])
+    k.add(satin,plate(.086,.094,.012,.014),[.655,.796,end[2]-.014,-.16,.17]);k.vent(.074,.056,6,[.655,.784,end[2]-.001,-.16,.17],vent)
+    for(let i=0;i<6;i++)k.add(dark,box(.004,.018,.003),[.630+i*.010,.829,end[2]-.004-i*.002,-.16,.17,-.55])
     // Middle console: one leaning face that ends in a round tongue.
     const x0=-.137,x1=.150,mid=(x0+x1)/2,half=(x1-x0)/2,foot=(x:number)=>.462+.055*Math.abs((x-mid)/half)**5
     k.add(panelGrey,sheetOf((u,v)=>{
@@ -491,7 +491,7 @@ const lanos:Cabin={
     k.add(moulded,sheetOf((u,v)=>[x0,mix(foot(x0),brow(x0)-.012,v),mix(-.72,stackAt(mix(foot(x0),brow(x0),v))-.010,u)],4,12))
     k.add(moulded,sheetOf((u,v)=>{const x=mix(x0,x1,u);return [x,foot(x),mix(-.74,stackAt(foot(x))-.012,v)]},16,3))
     const on=(x:number,y:number,out=0):Placed=>[x,y,stackAt(y,out),stackLean]
-    k.vent(.122,.078,7,on(-.066,.862,.004),vent);k.vent(.118,.060,6,on(.062,.848,.004),vent)
+    k.vent(.122,.078,7,on(-.066,.862,.004),vent);k.vent(.104,.052,5,on(.056,.840,.004),vent)
     k.add(satin,plate(.262,.030,.006,.013),on(.007,.792,-.001))
     for(const [i,x] of [-.092,-.044,.052,.100].entries()){
       k.add(black,pad(.043,.021,.010,.004,.02),on(x,.792,.004))
@@ -518,12 +518,12 @@ const lanos:Cabin={
     // Box with the dials: shelf, cheeks and the frame of the glass.
     k.add(satin,sheetOf((u,v)=>[mix(-.60,x0,u),.792-.010*v,mix(-.70,-.545,v)],10,4))
     for(const x of [-.582,x0+.002])k.add(satin,sheetOf((u,v)=>[x,mix(.785,brow(x)-.010,v),mix(-.70,-.552,u)],4,6))
-    k.add(satin,box(.44,.165,.004).translate(-.36,.868,-.682))
+    k.add(satin,box(.42,.148,.004).translate(-.355,.858,-.682))
     k.add(satin,frame(.384,.158,.012,.016,.040),[-.35,.872,-.654,-.22])
     // End of the panel at the door: a small vent over the dial of the lamps.
     k.add(panelGrey,sheetOf((u,v)=>{const x=mix(-w,-.575,u),y=mix(.735,brow(x)-.010,v);return [x,y,edge(x)-.010-.012*Math.abs((x+.648)/.073)**6]},10,12))
     const left=edge(-.645)-.008
-    k.vent(.092,.060,6,[-.645,.858,left+.003,-.06,.14],vent)
+    k.vent(.092,.060,6,[-.645,.858,left+.003,-.06,-.14],vent)
     k.add(satin,ring(.034,.0045,10,40),[-.640,.780,left+.002]);k.add(black,knob(.029,.012,32),[-.640,.780,left]);k.add(black,pad(.046,.013,.016,.005,.02),[-.640,.780,left+.017])
     // Knee panel, sills and the tray under the column.
     k.add(moulded,pull([[-.80,.792],[-.560,.792],[-.535,.775],[-.545,.68],[-.585,.595],[-.80,.565]],-w,x0-.001,{radius:.022,edge:.005,bend:(x,y,z)=>[x,y,z-.035*Math.abs(x/w)**5]}))
@@ -550,14 +550,11 @@ const lanos:Cabin={
       p.x*=1-.30*low;p.z+=.010*(1-(p.x/.105)**2-(p.y/.075)**2)
     }),[0,-.010,.002])
     k.add(satin,box(.118,.0014,.002),[0,-.002,.0375])
+    // The pad flows into two broad spokes and one wide foot.
+    k.add(moulded,star([[0,.36],[.50,.36],[.66,.30],[.94,.33],[1,.02],[.70,-.06],[.55,-.30],[.40,-.52],[.31,-.95],[0,-1]],.187,{lift:.020,dish:-.004,depth:.026,round:.012}))
     for(const s of [-1,1]){
-      k.add(panelGrey,ring(.0135,.0016,8,28),[s*.088,.034,.026,0,s*.18]);k.add(panelGrey,knob(.0125,.006,24),[s*.088,.034,.0245,0,s*.18])
-      k.add(moulded,sheetOf((u,v)=>{
-        const q=(v-.5)*2,x=mix(.085,.180,u),middle=mix(.010,.034,u),h=mix(.040,.024,u)
-        return [s*x,middle+q*h,.004-.012*Math.sin(u*Math.PI)+.012*(1-q*q)]
-      },10,6))
+      k.add(panelGrey,ring(.0135,.0016,8,28),[s*.088,.034,.030,0,s*.18]);k.add(panelGrey,knob(.0125,.006,24),[s*.088,.034,.0285,0,s*.18])
     }
-    k.add(moulded,sheetOf((u,v)=>{const q=(u-.5)*2;return [q*mix(.048,.036,v),mix(-.062,-.180,v),.002-.010*Math.sin(v*Math.PI)+.012*(1-q*q)]},8,10))
     // A plain badge, no maker's sign.
     k.add(chrome,pipe([[-.022,.030,.0365],[-.012,.024,.0385],[0,.018,.0392],[.012,.024,.0385],[.022,.030,.0365]],.0014,6))
   }
