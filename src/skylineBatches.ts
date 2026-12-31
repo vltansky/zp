@@ -1,6 +1,10 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 
+function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
+  if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+}
+
 type Entry={geometryId:number;instanceId:number;vertices:number;indices:number}
 type SkylineBin={
   material:T.Material
@@ -120,6 +124,7 @@ export class SkylineBatches{
     batch.receiveShadow=true
     batch.visible=this.shown
     batch.matrixAutoUpdate=batch.matrixWorldAutoUpdate=false
+    batch.updateMatrixWorld=skipStaticMatrixWorld
     const bin:SkylineBin={
       material,batch,entries:new Map(),
       maxInstances,maxVertices,maxIndices,

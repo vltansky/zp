@@ -32,11 +32,22 @@ const light=600
 const triangles=(m:T.InstancedMesh)=>(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count
 const poolCapacity=(count:number)=>Math.max(32,Math.ceil(count*1.5))
 
+// Additive light halos (dst = dst + src) and polygon-offset ground decals
+// (contact shadows, court stripes) with depthWrite off commute across
+// disjoint 128 m pages; keep them under the triangle ceiling like lod=1 bins.
+function orderIndependentTransparent(m:T.Material){
+  if(m.depthWrite)return false
+  if(m.blending===T.AdditiveBlending||m.blending===T.CustomBlending&&m.blendDst===T.OneFactor)return true
+  return m instanceof T.MeshBasicMaterial&&m.polygonOffset&&m.polygonOffsetFactor<0
+}
+
 // Parts behind a visibility range sit inside a LOD and are not direct
-// children, shadows need page culling, and blended decals keep their order.
+// children, shadows need page culling, and order-dependent transparents
+// keep their per-page sort order.
 function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
   return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&!o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
-    !Array.isArray(o.material)&&!o.material.transparent&&(lod>1||triangles(o)<=light)
+    !Array.isArray(o.material)&&(!o.material.transparent||orderIndependentTransparent(o.material))&&
+    (lod>1&&!o.material.transparent||triangles(o)<=light)
 }
 
 export class PageBatches{
@@ -195,6 +206,13 @@ export class PageBatches{
     const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor!
     const matArr=mat.array as Float32Array,colArr=col.array as Float32Array
     let count=pool.mesh.count,dirty=false
+    let runStart=-1,runLen=0
+    const flushRun=()=>{
+      if(runLen<=0)return
+      mat.addUpdateRange(runStart*16,runLen*16)
+      col.addUpdateRange(runStart*3,runLen*3)
+      runLen=0
+    }
     for(let i=slots.length-1;i>=0;i--){
       const slot=slots[i]
       const last=--count
@@ -209,8 +227,9 @@ export class PageBatches{
           matArr.copyWithin(slot*16,last*16,last*16+16)
           colArr.copyWithin(slot*3,last*3,last*3+3)
           moved.slots[movedIdx]=slot
-          mat.addUpdateRange(slot*16,16)
-          col.addUpdateRange(slot*3,3)
+          if(runLen>0&&slot===runStart-1){runStart=slot;runLen++}
+          else if(runLen>0&&slot===runStart+runLen){runLen++}
+          else{flushRun();runStart=slot;runLen=1}
           dirty=true
         }
       }
@@ -223,6 +242,7 @@ export class PageBatches{
       pool.mesh.dispose()
       cluster.pools.delete(pool.key)
     }else if(dirty){
+      flushRun()
       mat.needsUpdate=true
       col.needsUpdate=true
     }

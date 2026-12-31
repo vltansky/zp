@@ -19,6 +19,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
   const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
   // Instance colours only dye the fabric, keeping the baked complexion
   // and hair independent from the clothes without separate draw calls.
+  finish.customProgramCacheKey=()=>'cabin-rider'
   finish.onBeforeCompile=s=>{
     s.vertexShader='attribute float fabric;\n'+s.vertexShader.replace('#include <color_vertex>',
       '#include <color_vertex>\nvColor.rgb=mix(color.rgb,vColor.rgb,fabric);')

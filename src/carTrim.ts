@@ -71,6 +71,7 @@ export function driverLamps(car:T.Group){
   const glass=head.material=head.material.clone()
   glass.emissive.setHex(0xffdeb0)
   glass.opacity=.3
+  glass.customProgramCacheKey=()=>'driver-headlamp'
   glass.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 lensPosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nlensPosition=position;')

@@ -247,7 +247,7 @@ async function start(){
   let streetOwnsSize=!!drive?.shared
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
   const retinaEnabled=!params.has('qa')&&!device.mobile&&!failedGraphics
-  const ratio=(native=retina.native)=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1?budget.scale:Math.min(1,budget.scale),native)
+  const ratio=(native=retina.native)=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1||device.mobile&&sky.quality===2?budget.scale:Math.min(1,budget.scale),native)
   // After the menu, a jump or another preset almost every mesh needs a new
   // program. Waiting once looks better than a city that appears in pieces.
   let preset=sky.quality,whole=false

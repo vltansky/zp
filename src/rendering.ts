@@ -14,6 +14,7 @@ export function finish(map:T.Texture){
   const material=new T.MeshStandardMaterial({map,normalMap:sharedTexture(textureNormal,false),
     roughnessMap:sharedTexture(textureRoughness,false),normalScale:new T.Vector2(1.73,1.73),vertexColors:true,roughness:.95})
   const paint=sharedTexture(aged),lime=sharedTexture(aggregate)
+  material.customProgramCacheKey=()=>'facade-paint'
   material.onBeforeCompile=s=>{
     s.uniforms.pigment={value:paint}
     s.uniforms.lime={value:lime}

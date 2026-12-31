@@ -1,3 +1,4 @@
+import {MapLabels,type LabelStyle} from './mapLabels.ts'
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
 import {shape} from './controlIcons.ts'
@@ -37,6 +38,16 @@ type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas']
 type Size={width:number;height:number}
 type MiniDraw={at:number;x:number;z:number;heading:number;goalX:number;goalZ:number;guide:Atlas['guide'];width:number;height:number}
 export interface Sight extends Place{icon:string;seen:boolean}
+const craftMark:LabelStyle={font:'bold 9px Arial',size:9,fill:'#112521'}
+const miniFirework:LabelStyle={font:'bold 13px system-ui',size:13,fill:'#ffd279'}
+const mapFirework:LabelStyle={font:'bold 21px system-ui',size:21,fill:'#ffd279'}
+const miniCaller:LabelStyle={font:'bold 10px Arial',size:10,fill:'#112521'}
+const mapCaller:LabelStyle={font:'bold 12px Arial',size:12,fill:'#112521'}
+const names=(size:number)=>{
+  const style=(fill:string):LabelStyle=>({font:`600 ${size}px system-ui`,size,fill,stroke:'#152321'})
+  return {seen:style('#9df5cc'),fresh:style('#ffc24d'),doing:style(doingTone)}
+}
+const miniNames=names(10),mapNames=names(12)
 export class Atlas{
   private readonly streets:MiniLayer
   private cone?:CanvasGradient
@@ -76,6 +87,7 @@ export class Atlas{
   private offered:readonly Activity[]=[]
   private nearby?:{x:number;z:number;list:readonly Activity[]}
   private readonly badges=new Map<string,Path2D>()
+  private readonly sprites=new MapLabels()
   private marks?:MapPeople
   // `reach` is the finish radius of a route between places, in metres.
   timed?:{route:string;drive:boolean;elapsed:number;reach?:number}
@@ -274,7 +286,7 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
-      this.drawSights(g,cx,cz,k,width,height,false)
+      this.drawSights(g,cx,cz,k,width,height,false,ratio)
       if(!this.exploring&&!this.doing){
         const active=this.destinations.findIndex(p=>this.selection.id===p.id)
         this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
@@ -288,12 +300,12 @@ export class Atlas{
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
       g.beginPath();g.arc(0,0,mini?6:7,0,TAU);g.fillStyle=m.kind==='heli'?'#ffd27a':'#8fd8ff';g.fill()
       g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
-      g.fillStyle='#112521';g.font='bold 9px Arial';g.textAlign='center';g.fillText(m.kind==='heli'?tr('Г'):tr('Ч'),0,3.2)
+      this.sprites.draw(g,m.kind==='heli'?tr('Г'):tr('Ч'),0,3.2,craftMark,ratio)
       g.restore()
     }
-    if(mini)this.drawSights(g,cx,cz,k,width,height,true)
+    if(mini)this.drawSights(g,cx,cz,k,width,height,true,ratio)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
-    if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width)
+    if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width,ratio)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -313,8 +325,7 @@ export class Atlas{
       g.beginPath();g.moveTo(0,0);g.lineTo(0,-offset);g.stroke()
       g.beginPath();g.arc(0,-offset,mini?7:13,0,TAU)
       g.fillStyle='#14223a';g.fill();g.stroke()
-      g.fillStyle='#ffd279';g.textAlign='center';g.font=mini?'bold 13px system-ui':'bold 21px system-ui'
-      g.fillText('✴',0,-offset+(mini?4:7));g.restore()
+      this.sprites.draw(g,'✴',0,-offset+(mini?4:7),mini?miniFirework:mapFirework,ratio);g.restore()
     }
     g.save();g.translate(x,z);g.scale(1/k,1/k);g.rotate(yaw+view)
     if(mini){
@@ -358,7 +369,7 @@ export class Atlas{
   // On the minimap the closest caller outside the circle waits at its rim.
   // An icon for each place, amber until the player has been there. Names go where
   // they do not cover another icon or name, so zooming in brings the rest.
-  private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean){
+  private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean,ratio:number){
     // The whole city at once has room for the icons only.
     const small=!mini&&!this.exploring&&k<.12,size=mini?9:small?8:11,taken:[number,number,number,number][]=[]
     const near:{s:Sight|Activity;x:number;y:number;on:boolean;tone:string;lines:string[]}[]=[]
@@ -380,7 +391,8 @@ export class Atlas{
     }
     if(!near.length)return
     g.save();g.translate(cx,cz);g.scale(1/k,1/k)
-    g.textAlign='center';g.lineJoin='round';g.lineCap='round';g.font='600 '+(mini?10:12)+'px system-ui'
+    g.lineJoin='round';g.lineCap='round'
+    const styles=mini?miniNames:mapNames
     for(const {s,x,y,on,tone,lines} of near.sort((a,b)=>+a.on-+b.on)){
       let badge=this.badges.get(s.icon)
       if(!badge)this.badges.set(s.icon,badge=new Path2D(shape(s.icon)))
@@ -391,13 +403,13 @@ export class Atlas{
       g.scale(fit,fit);g.translate(-12,-12);g.lineWidth=2.2;g.strokeStyle=on?'#152321':tone;g.stroke(badge)
       g.restore()
       if(!lines.length)continue
-      const half=Math.max(...lines.map(line=>g.measureText(line).width))/2,top=y+size+(on?5:2)
+      const style='seen' in s?s.seen?styles.seen:styles.fresh:styles.doing
+      const half=Math.max(...lines.map(line=>this.sprites.width(g,line,style.font)))/2,top=y+size+(on?5:2)
       const box:[number,number,number,number]=[x-half,top,x+half,top+13*lines.length]
       if(small&&!on||mini&&Math.hypot(Math.abs(x)+half,top+11)>width/2-3)continue
       if(!on&&taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue
       taken.push(box)
-      g.lineWidth=3;g.strokeStyle='#152321';g.fillStyle=tone
-      for(const [i,line] of lines.entries()){g.strokeText(line,x,top+11+i*13);g.fillText(line,x,top+11+i*13)}
+      for(const [i,line] of lines.entries())this.sprites.draw(g,line,x,top+11+i*13,style,ratio)
     }
     g.restore()
   }
@@ -420,7 +432,7 @@ export class Atlas{
     if(!this.nearby||Math.hypot(this.nearby.x-x,this.nearby.z-z)>8)this.nearby={x,z,list:nearbyActivities(world,[x,z],reach)}
     return this.nearby.list
   }
-  private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number){
+  private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number,ratio:number){
     const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
     for(const [i,{who,p,d}] of list.entries()){
@@ -429,8 +441,9 @@ export class Atlas{
       g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
       g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle='#ffc64d';g.fill()
       g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
-      g.fillStyle='#112521';g.font='bold '+(mini?10:12)+'px Arial';g.textAlign='center';g.fillText('★',0,mini?3.6:4.3)
+      this.sprites.draw(g,'★',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
       if(!mini){
+        g.textAlign='center'
         g.font='600 12px system-ui';g.lineWidth=3;g.strokeText(who,0,23)
         g.fillStyle='#ffe2a3';g.fillText(who,0,23)
       }

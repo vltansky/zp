@@ -1,6 +1,7 @@
 // Repeatable mobile cold-boot & driving profiler (iPhone 390x844 dpr=3, 4x CPU,
 // optional 4G network throttle and V8 CPU sampling).
 //   node qa/mobileBootProfile.mjs [--throttle] [--cpu] [--drive 12] [--out dir] [--strict]
+//   Strict gate overrides: [--min-fps 30] [--max-cb-p50 32] [--max-heap-mb 480] [--max-resize-warnings 1]
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
@@ -14,10 +15,21 @@ const {values:opt}=parseArgs({options:{
   cpu:{type:'boolean',default:false},
   strict:{type:'boolean',default:false},
   drive:{type:'string',default:'12'},
+  'min-fps':{type:'string',default:'30'},
+  'max-cb-p50':{type:'string',default:'32'},
+  'max-heap-mb':{type:'string',default:'480'},
+  'max-resize-warnings':{type:'string',default:'1'},
   out:{type:'string',default:join(root,'dist/qa/mobile-boot')},
   url:{type:'string'},
 }})
-const driveSec=Math.max(0,Number(opt.drive)||12)
+const num=(raw,fallback)=>{const n=Number(raw);return raw!==undefined&&Number.isFinite(n)?n:fallback}
+const driveSec=Math.max(0,num(opt.drive,12))
+const limits={
+  minFps:num(opt['min-fps'],30),
+  maxCbP50:num(opt['max-cb-p50'],32),
+  maxHeapMB:num(opt['max-heap-mb'],480),
+  maxResizeWarnings:num(opt['max-resize-warnings'],1),
+}
 
 function summarizeProfile(profile){
   const nodes=new Map(profile.nodes.map(n=>[n.id,n]))
@@ -131,17 +143,36 @@ try{
     const cbs=frames.map(f=>f.cb).sort((a,b)=>a-b)
     const pct=(a,p)=>a.length?a[Math.min(a.length-1,Math.floor(a.length*p))]:0
     const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0
+    const sized=frames.filter(f=>f.w>0&&f.h>0)
+    const fmtRes=f=>f?`${f.w}x${f.h}`:'0x0'
+    let resChanges=0
+    for(let i=1;i<sized.length;i++)if(sized[i].w!==sized[i-1].w||sized[i].h!==sized[i-1].h)resChanges++
     driveStats={
       frames:frames.length,
-      fps:+(1000/(avg(dts)||1)).toFixed(1),
-      low1Pct:+(1000/(pct(dts,.99)||1)).toFixed(1),
+      fps:frames.length?+(1000/(avg(dts)||1)).toFixed(1):0,
+      low1Pct:frames.length?+(1000/(pct(dts,.99)||1)).toFixed(1):0,
       dtP50:pct(dts,.5),dtP95:pct(dts,.95),dtP99:pct(dts,.99),dtMax:pct(dts,1),
       cbP50:pct(cbs,.5),cbP99:pct(cbs,.99),
+      resStart:fmtRes(sized[0]),
+      resEnd:fmtRes(sized.at(-1)),
+      resChanges,
       over33:frames.filter(f=>f.dt>33).length,
       over50:frames.filter(f=>f.dt>50).length,
       over100:frames.filter(f=>f.dt>100).length,
     }
   }
+
+  const gates=[
+    {name:'errors',ok:errors.length===0,actual:errors.length,limit:'=== 0'},
+    {name:'workerBeforeReveal',ok:workerBeforeReveal===false,actual:workerBeforeReveal,limit:'=== false'},
+    {name:'resizeWarnings',ok:resizeWarnings.length<=limits.maxResizeWarnings,actual:resizeWarnings.length,limit:`<= ${limits.maxResizeWarnings}`},
+    {name:'bootHeapMB',ok:bootHeapMB<=limits.maxHeapMB,actual:bootHeapMB,limit:`<= ${limits.maxHeapMB}MB`},
+    ...(driveSec>0?[
+      {name:'driveFrames',ok:(driveStats?.frames??0)>=10,actual:driveStats?.frames??0,limit:'>= 10'},
+      {name:'driveFps',ok:(driveStats?.fps??0)>=limits.minFps,actual:driveStats?.fps??0,limit:`>= ${limits.minFps}`},
+      {name:'driveCbP50',ok:(driveStats?.cbP50??Infinity)<=limits.maxCbP50,actual:driveStats?.cbP50??null,limit:`<= ${limits.maxCbP50}ms`},
+    ]:[]),
+  ]
 
   const report={
     throttle:opt.throttle,
@@ -152,6 +183,8 @@ try{
     workerBeforeReveal,
     resizeWarnings,
     drive:driveStats,
+    limits,
+    gates,
     bootProfile,
     driveProfile,
     errors,
@@ -162,7 +195,7 @@ try{
 
   console.log(`Mobile boot (4x CPU${opt.throttle?' + 4G':''}): ${report.bootSec}s | heap=${bootHeapMB}MB | reqs=${report.bootRequests} (${report.bootKB}KB) | workerBeforeReveal=${workerBeforeReveal} | resizeWarnings=${resizeWarnings.length}`)
   if(driveStats){
-    console.log(`Drive (${driveSec}s): FPS=${driveStats.fps} 1%low=${driveStats.low1Pct} | dt p50=${driveStats.dtP50} p95=${driveStats.dtP95} p99=${driveStats.dtP99} max=${driveStats.dtMax} | cb p50=${driveStats.cbP50} p99=${driveStats.cbP99} | >33ms=${driveStats.over33} >50ms=${driveStats.over50} >100ms=${driveStats.over100}`)
+    console.log(`Drive (${driveSec}s): FPS=${driveStats.fps} 1%low=${driveStats.low1Pct} | dt p50=${driveStats.dtP50} p95=${driveStats.dtP95} p99=${driveStats.dtP99} max=${driveStats.dtMax} | cb p50=${driveStats.cbP50} p99=${driveStats.cbP99} | res=${driveStats.resStart}->${driveStats.resEnd} (${driveStats.resChanges} changes) | >33ms=${driveStats.over33} >50ms=${driveStats.over50} >100ms=${driveStats.over100}`)
   }
   if(bootProfile){
     console.log(`\n=== BOOT CPU (${(bootProfile.totalMs/1000).toFixed(1)}s) ===`)
@@ -175,9 +208,10 @@ try{
   console.log(`Saved report to ${outFile}`)
 
   if(opt.strict){
-    assert.deepEqual(errors,[],'no page/console errors during mobile boot')
-    assert.equal(workerBeforeReveal,false,'groundWorker must stay deferred until after reveal on mobile cold boot')
-    assert.ok(resizeWarnings.length<=2,`too many oversized texture warnings (${resizeWarnings.length})`)
+    console.log('\n=== STRICT GATES ===')
+    for(const g of gates)console.log(`  [${g.ok?'PASS':'FAIL'}] ${g.name}: ${g.actual} (expected ${g.limit})`)
+    const failed=gates.filter(g=>!g.ok)
+    assert.equal(failed.length,0,`strict mobile boot gates failed: ${failed.map(g=>`${g.name}=${g.actual} (${g.limit})`).join(', ')}`)
   }
 }finally{
   await browser.close()

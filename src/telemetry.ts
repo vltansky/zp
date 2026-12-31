@@ -330,11 +330,22 @@ function connect(){
   }catch{/* Private browsing. */}
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
   // iPads report a Mac with a touch screen.
-  const agent=navigator.userAgent??'',device=/Android|iPhone|iPad|iPod|Mobile/.test(agent)||/Mac/.test(agent)&&navigator.maxTouchPoints>1?'phone':'desktop'
+  const agent=navigator.userAgent??'',touch=navigator.maxTouchPoints??0
+  const device=/Android|iPhone|iPad|iPod|Mobile/.test(agent)||/Mac/.test(agent)&&touch>1?'phone':'desktop'
+  // Coarse, bounded runtime traits only — never send raw userAgent, screen size, or GPU strings.
+  const os=/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':
+    /Android/.test(agent)?'android':
+    /Mac/.test(agent)?'mac':
+    /Windows|Win32|Win64|WOW64/.test(agent)?'win':
+    /Linux|X11/.test(agent)?'linux':'other'
+  const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
+    ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
+  const rawDpr=window.devicePixelRatio
+  const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
   const send:Send=(event,data)=>{
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,device,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
+        distinct_id,run,build,device,os,webview,dpr,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
         ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data}})
       // POST survives navigation without cookies, a Referer header or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,

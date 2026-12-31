@@ -2,9 +2,10 @@
 // probe cost early, keeping the same shader variants as resolution falls.
 // The first step only reduces shadows, reflections and light effects.
 const scales=[1,1,.92,.82,.70,.60] as const
-// A phone starts from 1.9 pixels per CSS pixel, so it has more to give and
-// needs larger steps to get a playable rate before the street has passed.
-const phoneScales=[1,1,.86,.72,.58,.47] as const
+// A phone needs a larger first step to get a playable rate before the street
+// has passed. It starts from 1.35 pixels per CSS pixel, so the smallest medium
+// picture keeps .81. Less than that turns into blocks on a 3x screen.
+const phoneScales=[1,1,.86,.76,.68,.60] as const
 // What a device drops when its processor holds the frames up: parts too small
 // to notice (a share of the view's height), then distant streets and the ring
 // of full detail. Pixels cannot help there. A shorter view alone saved 9% of

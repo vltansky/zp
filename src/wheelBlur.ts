@@ -36,6 +36,7 @@ export const discMaterial=new T.MeshStandardMaterial({map:typeof document==='und
 discMaterial.name='Wheel blur'
 // One draw: a thin disc needs no back-to-front pass split.
 discMaterial.forceSinglePass=true
+discMaterial.customProgramCacheKey=()=>'wheel-blur'
 discMaterial.onBeforeCompile=s=>{
   s.vertexShader='attribute float spinBlur;\nvarying float vSpinBlur;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSpinBlur=spinBlur;')
   s.fragmentShader='varying float vSpinBlur;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=vSpinBlur;')

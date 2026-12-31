@@ -3,47 +3,22 @@ import {globSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
+import * as T from 'three'
 import {indexedPayload} from '../indexedPayload.mjs'
 import {cityPayload} from './sharedPayload.ts'
 import {World} from '../src/geography.ts'
+import {PageBatches} from '../src/pageBatches.ts'
+import {SkylineBatches} from '../src/skylineBatches.ts'
+import {subCells} from '../src/furnitureCull.ts'
 
 const root=resolve(import.meta.dirname,'..')
 const srcFiles=globSync('src/**/*.ts',{cwd:root}).sort()
 const read=(rel:string)=>readFileSync(resolve(root,rel),'utf8')
 
-// Existing files with onBeforeCompile but no customProgramCacheKey.
-// This list may only shrink as hooks gain deterministic cache keys.
-const legacyUnkeyedObc=new Set([
-  'src/barriers.ts',
-  'src/bondShader.ts',
-  'src/bounceLight.ts',
-  'src/bridgeMaterials.ts',
-  'src/cabin.ts',
-  'src/cafeFurniture.ts',
-  'src/carTrim.ts',
-  'src/claddingShader.ts',
-  'src/clockHands.ts',
-  'src/detailPlay.ts',
-  'src/docks.ts',
-  'src/flowerbeds.ts',
-  'src/football.ts',
-  'src/furnitureCull.ts',
-  'src/ironwork.ts',
-  'src/lampGrid.ts',
-  'src/lawns.ts',
-  'src/masonry.ts',
-  'src/openingVehicle.ts',
-  'src/pintaBasin.ts',
-  'src/poliakBridge.ts',
-  'src/rendering.ts',
-  'src/shelter.ts',
-  'src/skyLighting.ts',
-  'src/tavernFurniture.ts',
-  'src/tramStreet.ts',
-  'src/transit.ts',
-  'src/vaultShelter.ts',
-  'src/wheelBlur.ts',
-])
+// All material onBeforeCompile assignments in src/ must set a deterministic
+// customProgramCacheKey. Kept as an empty set so regressions fail immediately.
+// doorFinish wraps materials that reflectCars has already given separate keys.
+const inheritedKeys=new Set(['src/carFinish.ts m'])
 
 test('every texture anisotropy assignment in src/ respects device.anisotropy',()=>{
   const bad:string[]=[]
@@ -72,15 +47,21 @@ test('vertex data that changes while playing takes a multiple of 4 bytes',()=>{
   assert.deepEqual(bad,[],'pad itemSize: Mac drivers convert other steps again after every change')
 })
 
-test('no new src/ file adds onBeforeCompile without customProgramCacheKey',()=>{
-  const newlyUnkeyed:string[]=[]
+test('every onBeforeCompile has its own customProgramCacheKey',()=>{
+  const unkeyed:string[]=[]
+  let hooks=0
   for(const file of srcFiles){
-    const text=read(file)
-    if(text.includes('onBeforeCompile')&&!text.includes('customProgramCacheKey')&&!legacyUnkeyedObc.has(file)){
-      newlyUnkeyed.push(file)
+    const text=read(file),count=new Map<string,number>()
+    const tally=(hook:string,by:number)=>{
+      for(const [,name] of text.matchAll(new RegExp(`(\\w+)\\.${hook}\\s*=(?!=)`,'g')))count.set(name,(count.get(name)??0)+by)
     }
+    tally('onBeforeCompile',1)
+    for(const n of count.values())hooks+=n
+    tally('customProgramCacheKey',-1)
+    for(const [name,left] of count)if(left>0&&!inheritedKeys.has(`${file} ${name}`))unkeyed.push(`${file} ${name}`)
   }
-  assert.deepEqual(newlyUnkeyed,[],'add deterministic customProgramCacheKey alongside onBeforeCompile')
+  assert.ok(hooks>100)
+  assert.deepEqual(unkeyed,[],'add a deterministic customProgramCacheKey for the same material')
 })
 
 test('textureCache hashes long URLs so standalone base64 data URIs are not pinned as Map keys',()=>{
@@ -212,4 +193,78 @@ test('shaders take the size of a view without its sign, so a cube camera gets no
     for(const m of text.matchAll(/(.{0,4})projectionMatrix\[([01])\]\[\2\]/g))if(!m[1].endsWith('abs('))signed.push(rel)
   }
   assert.deepEqual(signed,[],'reflection cameras have a negative field of view: pow() of a negative scale is NaN, and the glow turns it into black blocks')
+})
+
+test('PageBatches pools order-independent transparent decals, skips ordered blends, and coalesces removal upload ranges',()=>{
+  const scene=new T.Scene(),batches=new PageBatches(scene)
+  const quad=new T.PlaneGeometry()
+  const ao=new T.MeshBasicMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
+  const glow=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+  const ordered=new T.MeshStandardMaterial({transparent:true,depthWrite:false})
+  const makeMesh=(m:T.Material,n:number)=>{
+    const im=new T.InstancedMesh(quad,m,n)
+    const mat=new T.Matrix4(),col=new T.Color(0xffffff)
+    for(let i=0;i<n;i++){im.setMatrixAt(i,mat.makeTranslation(i,0,0));im.setColorAt(i,col)}
+    return im
+  }
+  const pages=[0,1,2].map(i=>{
+    const g=new T.Group()
+    const a=makeMesh(ao,6),l=makeMesh(glow,4),o=makeMesh(ordered,4)
+    g.add(a,l,o)
+    return {g,a,l,o,leave:batches.join(i,0,1,g)}
+  })
+  batches.flush()
+  // ao and glow each collapse 3 pages into 1 pool; ordered transparent stays unpooled.
+  assert.equal(scene.children.length,2)
+  assert.equal(pages[0].a.visible,false)
+  assert.equal(pages[0].l.visible,false)
+  assert.equal(pages[0].o.visible,true)
+
+  // Removing the first page shifts contiguous tail slots into [0..5] as one range, not 6.
+  const aoPool=scene.children.find(c=>(c as T.InstancedMesh).material===ao) as T.InstancedMesh
+  aoPool.instanceMatrix.clearUpdateRanges()
+  aoPool.instanceColor!.clearUpdateRanges()
+  pages[0].leave()
+  assert.equal(aoPool.count,12)
+  assert.equal(aoPool.instanceMatrix.updateRanges.length,1)
+  assert.deepEqual(aoPool.instanceMatrix.updateRanges[0],{start:0,count:6*16})
+  assert.equal(aoPool.instanceColor!.updateRanges.length,1)
+  assert.deepEqual(aoPool.instanceColor!.updateRanges[0],{start:0,count:6*3})
+
+  pages[1].leave();pages[2].leave()
+  assert.equal(scene.children.length,0)
+})
+
+test('subCells folds tiny boundary stragglers into nearest kept sub-cell without dropping stamps',()=>{
+  const geo=new T.BoxGeometry() // 12 triangles per stamp
+  const stamps:[T.Matrix4,T.Color][]=[],col=new T.Color(0xffffff)
+  const add=(x:number,z:number,n:number)=>{
+    for(let i=0;i<n;i++)stamps.push([new T.Matrix4().makeTranslation(x,0,z),col])
+  }
+  add(10,10,600)   // 7200 tris (kept)
+  add(74,10,600)   // 7200 tris (kept)
+  add(-1,10,2)     // 24 tris straggler -> folds into (0,0)
+  add(130,10,3)    // 36 tris straggler -> folds into (1,0)
+  const parts=subCells(geo,stamps)
+  assert.equal(parts.length,2)
+  assert.equal(parts.reduce((s,p)=>s+p.length,0),stamps.length)
+  assert.deepEqual(parts.map(p=>p.length).sort((a,b)=>a-b),[602,603])
+})
+
+test('SkylineBatches freezes static BatchedMesh updateMatrixWorld',()=>{
+  const scene=new T.Scene(),batches=new SkylineBatches(scene)
+  const mat=new T.MeshStandardMaterial()
+  const make=(i:number)=>{
+    const g=new T.Group(),m=new T.Mesh(new T.PlaneGeometry().translate(i*128,0,0),mat)
+    m.receiveShadow=true
+    g.add(m)
+    return batches.join(i,0,g)
+  }
+  const a=make(0),b=make(1)
+  batches.flush()
+  const batch=scene.children[0] as T.BatchedMesh
+  assert.equal(batch.matrixAutoUpdate,false)
+  assert.equal(batch.matrixWorldAutoUpdate,false)
+  assert.notEqual(batch.updateMatrixWorld,T.Object3D.prototype.updateMatrixWorld)
+  a();b()
 })

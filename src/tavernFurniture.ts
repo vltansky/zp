@@ -22,6 +22,7 @@ for(let i=0;i<cloth.count;i++){
 }
 runner.computeVertexNormals()
 const linen=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide})
+linen.customProgramCacheKey=()=>'tavern-runner'
 linen.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 weave;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>

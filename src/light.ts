@@ -141,7 +141,7 @@ export class Atmosphere {
   reduce(value:boolean){
     if(value===this.reduced)return
     this.reduced=value
-    this.set()
+    this.set(true)
   }
   dir=new T.Vector3()
   light=1
@@ -194,11 +194,13 @@ export class Atmosphere {
     scene.add(this.drops)
     this.set()
   }
-  set(){
+  set(reduceOnly=false){
     const {scene,sun,hour,weather,quality}=this
     carQuality(quality)
     const shadowSize=sunShadow(quality,this.reduced,this.maxShadowMapSize)
     const shadowExtent=shadowSize===4096?88:49
+    const nextCast=quality>0
+    const nearChanged=!reduceOnly||sun.shadow.mapSize.x!==shadowSize||sun.castShadow!==nextCast||!sun.shadow.map
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose()
       sun.shadow.map=null
@@ -249,13 +251,15 @@ export class Atmosphere {
     // Removing a shadow caster at sunset recompiles all receiving materials.
     // Retain its shader slot, but freeze the shadow map while the sun is off.
     sun.intensity=profile.sunIntensity
-    sun.castShadow=quality>0
-    sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
-    this.shadowCache.dirty=true
+    sun.castShadow=nextCast
+    if(nearChanged){
+      sun.shadow.needsUpdate=sun.castShadow&&(day>0||!sun.shadow.map)
+      this.shadowCache.dirty=true
+    }
     // Keep the shadow light count fixed while driving. Removing a cascade
     // recompiles every receiver, causing a long stall on the first downgrade.
     const farSize=districtShadow(quality,false,this.maxShadowMapSize,device.mobile&&!recovering)
-    this.cascade.set(sun,this.reduced?Math.min(farSize,1024):farSize)
+    this.cascade.set(sun,this.reduced?Math.min(farSize,1024):farSize,reduceOnly)
     // Sky bounce, ground bounce and haze share a time/weather profile.
     // Artificial lights retain their existing schedule as daylight fades.
     this.ambient.groundColor.copy(profile.groundColor)

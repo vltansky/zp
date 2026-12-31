@@ -271,6 +271,7 @@ function* signAtlas(){
   // house plates in the original interval stay unlit in the same draw.
   map.wrapS=T.RepeatWrapping
   const material=new T.MeshStandardMaterial({map,alphaTest:.42,roughness:.72,vertexColors:true})
+  material.customProgramCacheKey=()=>'facade-sign'
   material.onBeforeCompile=s=>{
     s.uniforms.signLight=signLight
     s.uniforms.shopHour=shopHour
@@ -371,6 +372,7 @@ class Batch {
 function stainedWood(){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.46})
   material.map=timberMap()
+  material.customProgramCacheKey=()=>'facade-timber'
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec3 grain=texture2D(map,vMapUv).rgb;

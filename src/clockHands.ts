@@ -13,6 +13,7 @@ export function setAvenueTime(hour:number){
 }
 
 const brass=new MeshStandardMaterial({name:'clock hands',color:0xffe9b8,emissive:0x614527,roughness:.71})
+brass.customProgramCacheKey=()=>'clock-hands'
 brass.onBeforeCompile=shader=>{
   shader.uniforms.dial={value:dial}
   shader.vertexShader='uniform vec4 dial;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -24,6 +25,7 @@ brass.onBeforeCompile=shader=>{
 // All four faces share a single instanced draw on the boulevard.
 // The hands move only in the vertex shader, so omit static shadow casters.
 export const boulevardHands=new MeshStandardMaterial({name:'boulevard clock hands',color:0x242428,roughness:.8})
+boulevardHands.customProgramCacheKey=brass.customProgramCacheKey
 boulevardHands.onBeforeCompile=brass.onBeforeCompile
 boulevardHands.userData.noShadow=true
 

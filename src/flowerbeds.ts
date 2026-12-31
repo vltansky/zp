@@ -46,6 +46,7 @@ function annuals(){
   // Blue stores petal intensity alone. Mipmaps average it linearly with
   // the foliage, so small blooms retain their tint along the road.
   // The original leaf palette has about 20% as much linear blue as green.
+  m.customProgramCacheKey=()=>'flowerbed-annuals'
   m.onBeforeCompile=(s,r)=>{
     upright(s,r)
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`

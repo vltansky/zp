@@ -8,6 +8,7 @@ const wood=new T.MeshStandardMaterial({roughness:.49})
 
 // Grain follows the boards through instance transforms. Derivatives fade
 // the thin seams in the distance without another texture or window probe.
+wood.customProgramCacheKey=()=>'cafe-table-wood'
 wood.onBeforeCompile=s=>{
   const varying='varying vec2 grain; varying vec2 boardUV;\n'
   s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`

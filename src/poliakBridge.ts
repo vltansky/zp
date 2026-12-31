@@ -20,6 +20,7 @@ const urn=lathe([[.38,0],[.36,.165],[.399,.289],[.424,.8],[.48,1.08],[.56,1.241]
 const foot=lathe([[.352,0],[.38,.06],[.498,.13],[.51,.193],[.494,.231],[.25,.245]])
 const sconce=lathe([[.047,0],[.121,.051],[.149,.143],[.194,.151],[.244,.194],[.239,.213],[.037,.229]],8)
 const globe=new T.MeshStandardMaterial({roughness:.49,emissive:0xffcc86})
+globe.customProgramCacheKey=()=>'poliak-globe'
 globe.onBeforeCompile=shader=>{
   shader.uniforms.poliakLamps=nightPower
   shader.fragmentShader='uniform float poliakLamps;\n'+shader.fragmentShader.replace(

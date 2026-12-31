@@ -340,7 +340,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ...(supported?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{type:T.HalfFloatType}),
     depthBuffer:false
   })
-  const bloomScene=new T.Scene(),doBloom={value:false},useAo={value:true},halo=bloomPyramid(bloomTarget)
+  const bloomScene=new T.Scene(),doBloom={value:false},useAo={value:true},useSmooth={value:true},halo=bloomPyramid(bloomTarget)
   bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -369,7 +369,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   const plume={value:new T.Vector4(0,0,0,0)}
   const m=new T.ShaderMaterial({
-    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useAo,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useAo,useSmooth,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -391,7 +391,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform float glow,disc,airDensity;
     uniform sampler2D image,occlusion,bloomMap,shaftMap,atmosphereLut;
     uniform vec2 aoSize;
-    uniform bool doBloom,useHistory;
+    uniform bool doBloom,useHistory,useSmooth;
     ${depthShader}
     ${mirroredWater}
     ${reprojection}
@@ -475,7 +475,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       pixel.rgb=finite(pixel.rgb);
       vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
       vec3 lo=pixel.rgb,hi=pixel.rgb;
-      ${device.mobile?'vec3 color=smoothCorners(pixel.rgb);':`
+      ${device.mobile?'vec3 color=useSmooth?smoothCorners(pixel.rgb):pixel.rgb;':`
       pixel.rgb=resolvePixel(pixel.rgb,lo,hi);
       vec3 color=contactLight(pixel,filteredShade(p,normal));`}
       if(pixel.a>1.94)color=waterMirror(p,color);
@@ -662,6 +662,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     resizeCurrent(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
+    useSmooth.value=!frame?.reduced
     aoSteps.value=quality>1?14:10
     setSamples(sampleCount(active,!!frame?.reduced))
     resizeTarget(dims.x,dims.y)

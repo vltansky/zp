@@ -231,6 +231,44 @@ test('distant shadow waits for settled tiles and switches off with the preset',(
   assert.equal(far.visible,false)
 })
 
+test('mobile reduced mode widens the far-cascade grid to 96 m and follows it gradually while streets stream',()=>{
+  const scene=new T.Scene(),sun=new T.DirectionalLight()
+  scene.add(sun)
+  const cascade=sunCascade(scene,true),dir=new T.Vector3(0,1,0)
+  const far=cascade.shadow.light
+  cascade.set(sun,1024)
+  assert.equal(far.visible,true)
+  cascade.frame(new T.Vector3(0,0,0),dir,1,true,true,true)
+  far.shadow.needsUpdate=false
+  // Within the 96 m grid hold window (60 m) and 32 m rise hold (20 m): no rebuild.
+  cascade.frame(new T.Vector3(55,19,0),dir,1,true,false,true)
+  assert.equal(far.shadow.needsUpdate,false)
+  assert.equal(far.target.position.x,0)
+  // The queue can stay busy for a whole drive. Waiting for it would uncover
+  // the street ahead and end in one synchronous redraw.
+  cascade.frame(new T.Vector3(70,0,0),dir,1,false,false,true)
+  assert.equal(far.shadow.needsUpdate,true)
+  assert.equal(cascade.shadow.gradual,true)
+  assert.equal(far.target.position.x,96)
+  // Jumps (step > 1) and whole updates still refresh immediately even while unsettled.
+  far.shadow.needsUpdate=false
+  cascade.frame(new T.Vector3(290,0,0),dir,1,false,false,true)
+  assert.equal(far.shadow.needsUpdate,true)
+  assert.equal(cascade.shadow.gradual,false)
+  assert.equal(far.target.position.x,288)
+  far.shadow.needsUpdate=false
+  cascade.frame(new T.Vector3(384,0,0),dir,1,false,true,true)
+  assert.equal(far.shadow.needsUpdate,true)
+  assert.equal(cascade.shadow.gradual,false)
+  assert.equal(far.target.position.x,384)
+  // Keeping cached maps on reduced toggle avoids a synchronous rebuild spike.
+  far.shadow.map={} as T.WebGLRenderTarget
+  far.shadow.needsUpdate=false
+  cascade.set(sun,1024,true)
+  assert.equal(far.shadow.needsUpdate,false)
+  assert.equal(far.visible,true)
+})
+
 test('a fast screen that cannot show every pixel keeps half of the extra ones',()=>{
   const b=new FrameBudget(1.77)
   // Vsync at 120 Hz: the full size misses every second refresh, half fits.
@@ -328,7 +366,7 @@ test('a busy processor drops small parts and distant streets, and gets them back
 test('a card too weak for the smallest picture also gets a lighter street',()=>{
   const b=new FrameBudget(1,true)
   for(let t=0;t<30;){const dt=.02+.06*b.scale**2;t+=dt;b.sample(dt,true,.006)}
-  assert.equal(b.scale,.47)
+  assert.equal(b.scale,.60)
   assert.equal(b.relief.reach,.5)
 })
 

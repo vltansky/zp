@@ -22,6 +22,7 @@ const course=new RoundedBoxGeometry(1,1,1,1,.036)
 const granite=new T.MeshStandardMaterial({...concreteMaps,roughness:.92,normalScale:new T.Vector2(.41,.41)})
 // The source slab is brown. Keep its aggregate and relief but use the
 // pale cement finish of the four blocks rather than the tram bed tint.
+granite.customProgramCacheKey=()=>'transit-granite'
 granite.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     vec3 scan=texture2D(map,vMapUv).rgb;

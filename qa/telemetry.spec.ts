@@ -406,3 +406,65 @@ test('a playable street is distinct from direct loading even after a background 
   load.ready()
   assert.equal(load.status().stage,'ready')
 })
+
+test('coarse runtime properties are bounded, classify OS/webview/DPR, and never leak raw UA',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function sample(navigator:object,devicePixelRatio?:number){
+    const events:any[]=[]
+    const window=Object.assign(new EventTarget(),devicePixelRatio===undefined?{}:{devicePixelRatio})
+    const document=Object.assign(new EventTarget(),{querySelector:()=>null})
+    const t=runInNewContext(source+'\ntelemetry',{window,document,location:{origin:'https://vltansky.com',pathname:'/zp/',search:''},
+      navigator,URLSearchParams,crypto,performance,
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(JSON.parse(body))}})
+    t.ready(0)
+    t.input()
+    t.frame(.02,true,1,'drive','Tavria','medium')
+    t.flush()
+    t.fault('runtime',new Error('secret'))
+    return events
+  }
+  const cases:[object,number|undefined,{device:string,os:string,webview:string,dpr:number}][]=[
+    [{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'},3,{device:'phone',os:'ios',webview:'no',dpr:3}],
+    [{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',maxTouchPoints:5},2,{device:'phone',os:'ios',webview:'no',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36'},2.625,{device:'phone',os:'android',webview:'no',dpr:3}],
+    [{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',maxTouchPoints:0},2,{device:'desktop',os:'mac',webview:'no',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'},1.25,{device:'desktop',os:'win',webview:'no',dpr:1}],
+    [{userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'},1.5,{device:'desktop',os:'linux',webview:'no',dpr:2}],
+    [{userAgent:'CustomBox/1.0 Online'},4,{device:'desktop',os:'other',webview:'no',dpr:3}],
+    [{},0,{device:'desktop',os:'other',webview:'no',dpr:1}],
+    [{},NaN,{device:'desktop',os:'other',webview:'no',dpr:1}],
+    [{},-2,{device:'desktop',os:'other',webview:'no',dpr:1}],
+    [{},Infinity,{device:'desktop',os:'other',webview:'no',dpr:1}],
+    // In-app WebViews across platforms
+    [{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 325.0.0'},3,{device:'phone',os:'ios',webview:'yes',dpr:3}],
+    [{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'},3,{device:'phone',os:'ios',webview:'yes',dpr:3}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.0.0 Mobile Safari/537.36'},2,{device:'phone',os:'android',webview:'yes',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 Telegram/10.9'},3,{device:'phone',os:'android',webview:'yes',dpr:3}],
+    [{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450.0]'},2,{device:'phone',os:'ios',webview:'yes',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 13; Redmi Note 12) AppleWebKit/537.36 BytedanceWebview/d8a21c6'},2,{device:'phone',os:'android',webview:'yes',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Viber/22.0.1'},2,{device:'phone',os:'android',webview:'yes',dpr:2}],
+    [{userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Line/14.2.0'},2,{device:'phone',os:'android',webview:'yes',dpr:2}],
+    // Non-Safari iOS browsers must not be flagged as in-app WebViews
+    [{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.6367.88 Mobile/15E148 Safari/604.1'},3,{device:'phone',os:'ios',webview:'no',dpr:3}],
+  ]
+  const allowedOs=new Set(['ios','android','mac','win','linux','other'])
+  for(const [nav,ratio,expected] of cases){
+    const events=sample(nav,ratio)
+    const names=events.map(e=>e.event)
+    assert.ok(names.includes('zp_open')&&names.includes('zp_ready')&&names.includes('zp_play')&&names.includes('zp_fault'))
+    for(const e of events){
+      const {device,os,webview,dpr}=e.properties
+      assert.deepEqual({device,os,webview,dpr},expected,JSON.stringify(nav))
+      assert.ok(allowedOs.has(os))
+      assert.ok(webview==='yes'||webview==='no')
+      assert.ok(dpr===1||dpr===2||dpr===3)
+    }
+    const serialized=JSON.stringify(events)
+    const raw=(nav as {userAgent?:string}).userAgent
+    if(raw&&raw.length>8)assert.ok(!serialized.includes(raw),'raw userAgent must never be transmitted')
+    assert.ok(!serialized.includes('Pixel')&&!serialized.includes('SM-S918B')&&!serialized.includes('Redmi'))
+  }
+})

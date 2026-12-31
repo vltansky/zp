@@ -11,6 +11,7 @@ const box=new T.BoxGeometry()
 export const trim=new T.MeshStandardMaterial({roughness:.57,metalness:.25})
 // Sheet laps and dirt at the roll-formed edge live on the same
 // instanced geometry at every distance, including the far canopy.
+trim.customProgramCacheKey=()=>'shelter-sheet'
 trim.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 sheetUv;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsheetUv=uv;')
   s.fragmentShader='varying vec2 sheetUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`
@@ -21,7 +22,8 @@ trim.onBeforeCompile=s=>{
     diffuseColor.rgb*=1.-.115*fold-.13*pow(abs(sheetUv.x*2.-1.),7.);
   `)
 }
-const lamp=new T.MeshStandardMaterial({roughness:.46})
+export const lamp=new T.MeshStandardMaterial({roughness:.46})
+lamp.customProgramCacheKey=()=>'shelter-lamp'
 lamp.onBeforeCompile=s=>{
   s.uniforms.nightPower=nightPower
   s.fragmentShader='uniform float nightPower;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',

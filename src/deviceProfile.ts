@@ -39,7 +39,7 @@ export type DeviceBudget={
 }
 
 const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:2,textureSize:Infinity,modelTexture:1024,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.9,1.9],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2,pedestrians:28,cars:48}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.35,1.7],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2,pedestrians:28,cars:48}
 
 // Keep retry settings on the current URL. A reload must pick them up before
 // the first model and the material arrays decode, even without web storage.
@@ -66,7 +66,8 @@ export function pixelRatio(budget:DeviceBudget,dpr:number,quality:number,width:n
   if(native&&!budget.mobile&&quality===2&&scale===1)return Math.min(dpr,2,Math.sqrt(5184000/(width*height)))
   const most=Math.min(dpr,Math.sqrt(budget.pixels/(width*height)))
   // Extra sharpness stays within the screen and the memory for its pixels.
-  return scale>1?Math.min(most,budget.ratios[quality]*scale):Math.min(most,budget.ratios[quality])*scale
+  // High starts closer to the sharp ceiling than medium and ends at the same one.
+  return scale>1?Math.min(most,Math.max(budget.ratios[quality],budget.sharpRatio),budget.ratios[quality]*scale):Math.min(most,budget.ratios[quality])*scale
 }
 
 // A browser refresh bypasses the in-game recovery link. Protect one load

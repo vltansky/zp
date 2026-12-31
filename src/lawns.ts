@@ -41,6 +41,7 @@ function blades(){
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.computeVertexNormals()
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  m.customProgramCacheKey=()=>rich?'lawn-turf':'lawn-clump'
   m.onBeforeCompile=(shader,renderer)=>{
     upright(shader,renderer)
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`

@@ -5,7 +5,7 @@ type Stamp=[T.Matrix4,T.Color]
 // and geometry, culled only as a whole. As with chunked MultiMeshes and
 // visibility ranges in Godot, a heavy bin is split into sub-cells with tight
 // bounds, and a part of small props is hidden beyond its visibility range.
-const subCell=64,subSplit=14000
+const subCell=64,subSplit=14000,stragglerTris=600
 // A part disappears when its largest prop is below about one pixel at
 // 1280 × 800, but never closer than the range of landmark details.
 const minRange=90,pixels=700,margin=.08
@@ -14,17 +14,37 @@ const minRange=90,pixels=700,margin=.08
 // Measured with qa/perf.mjs: 4000 triangles added 97 calls over five views for
 // 217k fewer triangles, 8000 added 32 calls for 148k, 14000 cuts draw-call
 // fragmentation on dense street furniture while still splitting huge bins.
+// Tiny boundary stragglers (< 600 tris) fold into their nearest sibling cell
+// so a couple of kerbs across a 64 m seam never spawn extra main+shadow draws.
 export function subCells(geo:T.BufferGeometry,stamps:Stamp[]){
   const tris=(geo.index?geo.index.count:geo.attributes.position.count)/3
   if(tris*stamps.length<subSplit)return [stamps]
-  const parts=new Map<string,Stamp[]>()
+  const parts=new Map<string,{ci:number;cj:number;stamps:Stamp[]}>()
   for(const stamp of stamps){
-    const e=stamp[0].elements,k=Math.floor(e[12]/subCell)+','+Math.floor(e[14]/subCell)
+    const e=stamp[0].elements,ci=Math.floor(e[12]/subCell),cj=Math.floor(e[14]/subCell)
+    const k=ci+','+cj
     const part=parts.get(k)
-    if(part)part.push(stamp)
-    else parts.set(k,[stamp])
+    if(part)part.stamps.push(stamp)
+    else parts.set(k,{ci,cj,stamps:[stamp]})
   }
-  return [...parts.values()]
+  const kept:{ci:number;cj:number;stamps:Stamp[]}[]=[]
+  const tiny:{ci:number;cj:number;stamps:Stamp[]}[]=[]
+  for(const part of parts.values()){
+    if(part.stamps.length*tris<stragglerTris)tiny.push(part)
+    else kept.push(part)
+  }
+  if(kept.length&&tiny.length){
+    for(const part of tiny){
+      let best=kept[0],bestDist=Infinity
+      for(const target of kept){
+        const d=Math.abs(target.ci-part.ci)+Math.abs(target.cj-part.cj)
+        if(d<bestDist){bestDist=d;best=target}
+      }
+      best.stamps.push(...part.stamps)
+    }
+    return kept.map(p=>p.stamps)
+  }
+  return [...parts.values()].map(p=>p.stamps)
 }
 
 // Wrap a part in a LOD whose far level is empty. The margin keeps a part

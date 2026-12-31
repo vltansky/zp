@@ -18,6 +18,7 @@ const masonry=new T.MeshStandardMaterial({map:sharedTexture(brick),roughness:.94
 const concrete=new T.MeshStandardMaterial({map:sharedTexture(mineral),roughness:.93})
 // The plaster scan carries a brown colour cast. Retain mineral variation
 // at a lower contrast for the poured panels rather than tinting them as brick.
+concrete.customProgramCacheKey=()=>'barrier-concrete'
 concrete.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
     vec3 mineral=texture2D(map,vMapUv).rgb;

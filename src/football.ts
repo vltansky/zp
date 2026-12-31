@@ -45,6 +45,7 @@ export function pitchPaint(l:number,b:number,small:boolean){
   }
   const map=uploadOnce(new T.CanvasTexture(canvas));map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,device.anisotropy)
   const mat=new T.MeshStandardMaterial({map,roughness:.93})
+  mat.customProgramCacheKey=()=>'football-pitch'
   mat.onBeforeCompile=shader=>{
     shader.uniforms.blades={value:turf}
     shader.fragmentShader='uniform sampler2D blades;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -75,6 +76,7 @@ function grid(light:boolean){
   // Gates and goal nets share one unit plane. Instance scales keep the
   // physical mesh spacing constant across panels of different lengths.
   t.repeat.setScalar(1/(light?1.1:.94))
+  mat.customProgramCacheKey=()=>'football-grid'
   mat.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       vMapUv*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));`)

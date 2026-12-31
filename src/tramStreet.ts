@@ -18,27 +18,30 @@ const slab=new T.MeshStandardMaterial({...concreteMaps,roughness:.88})
 const gravel=new T.MeshStandardMaterial({map:texture(soil),roughness:.98})
 // World UVs keep the scanned surface continuous across slabs, curves
 // and independently streamed pages. Use the same scale for its normals.
-for(const material of [slab,gravel])material.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-    #include <uv_vertex>
-    #ifdef USE_INSTANCING
-      vec2 bedXZ=(instanceMatrix*vec4(position,1.)).xz;
-      #ifdef USE_NORMALMAP
-        vMapUv=bedXZ*.171;
-        vNormalMapUv=vMapUv;
-      #else
-        vMapUv=bedXZ*.436;
+for(const material of [slab,gravel]){
+  material.customProgramCacheKey=()=>'tram-bed'
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec2 bedXZ=(instanceMatrix*vec4(position,1.)).xz;
+        #ifdef USE_NORMALMAP
+          vMapUv=bedXZ*.171;
+          vNormalMapUv=vMapUv;
+        #else
+          vMapUv=bedXZ*.436;
+        #endif
       #endif
-    #endif
-  `)
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-    #include <map_fragment>
-    float stoneLight=dot(diffuseColor.rgb,vec3(.32,.54,.14));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(stoneLight),.66);
-    #ifdef USE_NORMALMAP
-      diffuseColor.rgb=diffuseColor.rgb*.62+vec3(.076,.068,.057);
-    #endif
-  `)
+    `)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float stoneLight=dot(diffuseColor.rgb,vec3(.32,.54,.14));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(stoneLight),.66);
+      #ifdef USE_NORMALMAP
+        diffuseColor.rgb=diffuseColor.rgb*.62+vec3(.076,.068,.057);
+      #endif
+    `)
+  }
 }
 slab.normalScale.setScalar(.55)
 const steel=new T.MeshStandardMaterial({metalness:.54,roughness:.36})

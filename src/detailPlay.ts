@@ -20,6 +20,7 @@ const paintMaterial=new MeshBasicMaterial({
 // At eye level a transverse stripe can be thinner than one pixel.
 // Expand only the colour pass and blend the fraction of a pixel covered
 // by paint. The original stamp still bounds shadows and the CPU geometry.
+paintMaterial.customProgramCacheKey=()=>'court-stripe'
 paintMaterial.onBeforeCompile=shader=>{
   const varying='varying float stripeDistance;\n'
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`

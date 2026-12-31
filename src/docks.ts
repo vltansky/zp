@@ -10,6 +10,7 @@ const concrete=new T.MeshStandardMaterial({...concreteMaps,side:T.DoubleSide,rou
   normalScale:new T.Vector2(.43,.43)})
 // Keep paving joints in real metres. The same scan covers both the fascia
 // and the slabs, but the grid belongs only on horizontal walking surfaces.
+concrete.customProgramCacheKey=()=>'dock-concrete'
 concrete.onBeforeCompile=s=>{
   s.vertexShader='varying vec2 slab;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>

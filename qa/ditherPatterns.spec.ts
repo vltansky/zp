@@ -29,3 +29,11 @@ test('material dither stays out of the linear HDR target',()=>{
   assert.ok(ShaderChunk.dithering_fragment.includes('#ifdef DITHERING'))
   assert.ok(optics.includes("replace('#ifdef DITHERING'"))
 })
+
+test('mobile post skips smoothCorners HDR taps via useSmooth uniform in reduced mode',()=>{
+  assert.match(optics,/useSmooth=\{value:true\}/)
+  assert.match(optics,/useSmooth\.value=!frame\?\.reduced/)
+  assert.match(optics,/useSmooth\?smoothCorners\(pixel\.rgb\):pixel\.rgb/)
+  const resolve=readFileSync(new URL('../src/handheldResolve.ts',import.meta.url),'utf8')
+  assert.equal(resolve.includes('useSmooth'),false,'smoothCorners stays pure for standalone tests')
+})

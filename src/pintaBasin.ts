@@ -61,6 +61,7 @@ export function pintaBasin(b:Site,x:number,y:number,z:number,stone:T.Material,wa
   const carved=new T.MeshStandardMaterial({vertexColors:true,roughness:.79,
     map:roughGranite.map,bumpMap:roughGranite.map,bumpScale:.00085})
   // Worn limestone has less contrast than the polished granite scan.
+  carved.customProgramCacheKey=()=>'pinta-carved-stone'
   carved.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor.rgb *= .29 + .34 * texture2D(map, vMapUv).r;')

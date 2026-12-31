@@ -39,16 +39,20 @@ test('a handheld drawing buffer stays near 1.2 megapixels at every preset',()=>{
     assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h} q${q}`)
     assert.ok(r<=phone.ratios[q])
   }
-  // Both post-processed presets start at the handheld ceiling.
+  // Medium starts lighter to cut fill-rate (~50% fewer pixels than 1.9x) and
+  // earns up to sharpRatio on fast phones; high starts at 1.7x.
   assert.equal(pixelRatio(phone,3,0,390,844),1)
-  assert.equal(pixelRatio(phone,3,1,390,844),1.9)
-  assert.equal(pixelRatio(phone,3,2,390,844),pixelRatio(phone,3,1,390,844))
+  assert.equal(pixelRatio(phone,3,1,390,844),1.35)
+  assert.equal(pixelRatio(phone,3,2,390,844),1.7)
+  // Guard's mobile viewport (400x800 at dpr=1) stays pinned at 1.
+  for(const q of [0,1,2])assert.equal(pixelRatio(phone,1,q,400,800),1)
   // The retry after WebGL loss draws fewer pixels at every preset.
   for(const q of [0,1,2])assert.ok(pixelRatio(deviceBudget(true,true),3,q,390,844)<pixelRatio(phone,3,q,390,844))
   assert.ok(pixelRatio(phone,2,1,1024,1366)<1)
 })
 
-test('extra sharpness on a phone stays within its screen and its 1.2 megapixels',()=>{
+test('extra sharpness on a phone stays within its screen and its 1.2 megapixels',async()=>{
+  const {FrameBudget,presentationRatio}=await import('../src/frameBudget.ts')
   const phone=deviceBudget(true),grow=phone.sharpRatio/phone.ratios[1]
   assert.ok(Math.abs(pixelRatio(phone,3,1,390,844,grow)-1.9)<1e-9)
   assert.equal(pixelRatio(phone,1.6,1,390,844,grow),1.6,'never above the screen')
@@ -57,6 +61,19 @@ test('extra sharpness on a phone stays within its screen and its 1.2 megapixels'
     assert.ok(w*h*r*r<=phone.pixels*1.0001,`${w}x${h}`)
     assert.ok(r>=pixelRatio(phone,3,1,w,h),`${w}x${h}`)
   }
+  assert.equal(pixelRatio(phone,3,2,390,844,grow),1.9,'high is never blurrier than medium')
+  // A steady 60 Hz phone earns 1.35 -> 1.625 -> 1.9 in two FrameBudget steps,
+  // and presentationRatio passes earned sharpness through.
+  const budget=new FrameBudget(grow,true),base=pixelRatio(phone,3,1,390,844)
+  assert.equal(base,1.35)
+  const seen=new Set<number>([+pixelRatio(phone,3,1,390,844,budget.scale).toFixed(3)])
+  for(let i=0;i<60*20;i++){
+    budget.sample(1/60)
+    const city=pixelRatio(phone,3,1,390,844,budget.scale)
+    seen.add(+city.toFixed(3))
+    assert.equal(presentationRatio(city,base,true),Math.max(city,base))
+  }
+  assert.deepEqual([...seen],[1.35,1.625,1.9])
   // The retry after WebGL loss keeps its small picture.
   const retry=deviceBudget(true,true)
   assert.equal(retry.sharpRatio,retry.ratios[1])
@@ -158,7 +175,7 @@ test('native desktop promotion is bounded and never overrides a cut or handheld 
   assert.equal(pixelRatio(desktop,2,2,1440,900,.82,true),1.65*.82)
   assert.equal(pixelRatio(desktop,2,1,1440,900,1,true),1.13)
   assert.equal(pixelRatio(desktop,3,2,2880,1800,1,true),1)
-  assert.equal(pixelRatio(deviceBudget(true),3,2,390,844,1,true),1.9)
+  assert.equal(pixelRatio(deviceBudget(true),3,2,390,844,1,true),1.7)
 })
 
 test('a replacement phone tab can see a recent loss without inheriting it permanently',async()=>{

@@ -1,21 +1,15 @@
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
 import {frame,type MapDetail} from './mapDetail.ts'
-import {nightPower,localLamp} from './lampGlow.ts'
+import {localLamp} from './lampGlow.ts'
 import {avenueShelter,shelterSize} from './platforms.ts'
 import {corner,pavilionFrame} from './stopFixtures.ts'
-import {trim,vaultShelter} from './vaultShelter.ts'
+import {lamp,trim,vaultShelter} from './vaultShelter.ts'
 import {advert,galvanized} from './avenueKinds.ts'
 import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
 const box=new T.BoxGeometry()
-const lamp=new T.MeshStandardMaterial({roughness:.46})
-lamp.onBeforeCompile=s=>{
-  s.uniforms.nightPower=nightPower
-  s.fragmentShader='uniform float nightPower;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\n totalEmissiveRadiance+=nightPower*vec3(3.1,2.72,2.22);')
-}
 
 // Avenue frame read from the 25 September 2016 photo of «площа Поляка О.В.»
 // (Wikimedia Commons, Wladoff): navy square tube, a thin pale sheet rising

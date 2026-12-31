@@ -30,6 +30,8 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   const ctx=canvas.getContext('2d')!
   ctx.drawImage(image,0,0)
   const pixels=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+  // The survey is 2635 px wide. Give its canvas back now, not at a later GC.
+  canvas.width=canvas.height=0
   projectGranite(pixels,width,height,left,top,world.cells.values())
   const field=new T.DataTexture(pixels,width,height)
   field.magFilter=field.minFilter=T.LinearFilter

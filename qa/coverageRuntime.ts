@@ -80,7 +80,9 @@ function atlasPaths(world:World){
   }
   // Marks for things to do are not city data, and would hide the names they replace.
   Object.assign(atlas,{offers:()=>[],city,map,player:{x:0,z:0,yaw:0,view:0,world},
-    selection:world.city.places[0],labels:civicLabels(world.city),cx:(l+r)*.5,cz:(t+b)*.5,zoom:.5,
+    selection:world.city.places[0],labels:civicLabels(world.city),
+    // Icon names come from sprites, which need a real canvas.
+    sprites:{draw:(_:unknown,text:string)=>labels.add(text),width:()=>0},cx:(l+r)*.5,cz:(t+b)*.5,zoom:.5,
     mapSize:{width:r-l+1024,height:b-t+1024},stalls:[...kioskPlans(world.cells.values()).values()]})
   Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
   atlas.render()

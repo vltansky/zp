@@ -68,6 +68,7 @@
   "facadeReview": {"manual":"needs a facade sweep in dist/facades first"},
   "firstSteps": {"timing":true},
   "floorGuessViews": {"args":["{out}"]},
+  "frameRelief": {"args":["--out","{out}"],"timing":true},
   "frontGardens": {},
   "frustum": {},
   "groundCache": {},

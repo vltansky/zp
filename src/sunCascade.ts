@@ -142,7 +142,7 @@ function smoothShadows(){
   T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,smoothTaps)
 }
 
-export function sunCascade(scene:T.Scene){
+export function sunCascade(scene:T.Scene,mobile=device.mobile){
   smoothShadows()
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
@@ -190,11 +190,14 @@ export function sunCascade(scene:T.Scene){
   const sized=()=>mapShadow.reach>0?asked*2:asked
   return {
     shadow:state,
-    set(sun:T.DirectionalLight,resolution:number){
-      far.visible=far.castShadow=resolution>0&&supported
+    set(sun:T.DirectionalLight,resolution:number,keepCached=false){
+      const nextVisible=resolution>0&&supported
+      const same=keepCached&&far.visible===nextVisible&&(!nextVisible||asked===resolution&&!!shadow.map)
+      far.visible=far.castShadow=nextVisible
       if(far.visible){asked=resolution;resize(sized())}
       far.color.copy(sun.color)
       far.intensity=sun.intensity
+      if(same)return
       state.gradual=state.building=false
       shadow.needsUpdate=far.visible&&(far.intensity>0||!shadow.map)
       if(!far.visible&&shadow.map){
@@ -215,8 +218,11 @@ export function sunCascade(scene:T.Scene){
         shadow.needsUpdate=true
       }
       // At 48 m spacing even the held phone view stays within 30 m per axis,
-      // leaving the 130 m near pages inside the 192 m far projection.
-      const grid=wide?reach/6:device.mobile||reduced?48:24,rise=wide||device.mobile||reduced?24:12
+      // leaving the 130 m near pages inside the 192 m far projection. In
+      // mobile reduced mode widen to 96 m (32 m rise), 60 m per axis: fewer redraws, still covered.
+      const mobileReduced=mobile&&reduced
+      const grid=wide?reach/6:mobileReduced?96:mobile||reduced?48:24
+      const rise=wide?24:mobileReduced?32:mobile||reduced?24:12
       const hold=!whole&&!wide&&!shadow.needsUpdate&&revision===streamRevision
       const x=follow(p.x,target.x,grid,hold),y=follow(p.y,target.y,rise,hold),z=follow(p.z,target.z,grid,hold)
       const now=performance.now()
@@ -227,7 +233,8 @@ export function sunCascade(scene:T.Scene){
       // Finish the map being drawn before following the next step. A jump
       // leaves it behind.
       if(state.building&&step<=1)return
-      if(far.intensity&&(target.x!==x||target.y!==y||target.z!==z||settled&&revision!==streamRevision)){
+      const moved=target.x!==x||target.y!==y||target.z!==z
+      if(far.intensity&&(moved||settled&&revision!==streamRevision)){
         // A redraw already due at once stays so.
         state.gradual=!whole&&!wide&&step<=1&&(state.gradual||!shadow.needsUpdate)
         state.building=false
