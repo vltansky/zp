@@ -2,7 +2,8 @@ import {importSource} from './mount.mjs'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {visibleFronts,shopfronts} from '../src/storefronts.ts'
+import {chainFor} from '../src/chains.ts'
+import {visibleFronts,shopDoor,shopfronts} from '../src/storefronts.ts'
 import {displayKind,fascia,frontageTop,interiors,kinds,retailStyle} from '../src/retail.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
@@ -15,6 +16,20 @@ test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>
   const salon=end.find(f=>'node' in f.source&&f.source.node===4319752295)
   assert.equal(salon?.name,'Модна цирюльня')
   assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
+})
+
+test('Charivna 119-A has one ATB entrance on the projecting street bay',()=>{
+  const hall=world.city.buildings.find(b=>b.id===295806833)!
+  const fronts=visibleFronts(hall)!
+  assert.deepEqual([...fronts.keys()],[hall.p[7]])
+  const shops=fronts.get(hall.p[7])!
+  assert.equal(shops.length,1)
+  assert.equal(chainFor(shops[0].source)?.id,'atb')
+  const [x,z]=hall.p[7],[u,v]=hall.p[6],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shops[0])
+  for(let d=.6;d<10;d+=.25){
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  }
 })
 
 test('Charivna 44 has its own Zolota Osin on the low street row ahead of the flats',()=>{

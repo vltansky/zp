@@ -166,6 +166,9 @@ const datedPins=new Map<number,ShopPin>([
 const photographed:PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Чарівна, 119-А. Use the outline's name so the surveyed bay replaces
+  // the automatic courtyard door instead of adding a second supermarket.
+  {building:295806833,from:7,to:6,at:8.1,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:9.2,tone:0x204981}},
   // Чарівна, 44. West end of the shop row, docs/places/charivna-44.md.
   {building:476437850,from:2,to:1,at:10,name:'Золота Осінь',retail:'convenience',fascia:{width:13,tone:0x864127}},
   // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
