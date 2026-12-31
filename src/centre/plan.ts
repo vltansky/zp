@@ -1,3 +1,4 @@
+import {pear,pearBarriers,pearRegion} from '../places/scenery/tarasovaHrushaPlan.ts'
 import {parkBarriers,parkRegion,withTrolleyPark} from '../places/scenery/trolleyParkPlan.ts'
 import {winter} from '../season.ts'
 import type {Barrier,Disc} from '../khortytsia/plan.ts'
@@ -121,6 +122,7 @@ export function withCentre(city:City):City{
 }
 
 export function centreBarriers(city:City,line:Barrier){
+  pearBarriers(line)
   parkBarriers(city,line)
   worksBarriers(city,line)
   notesBarriers(city,line)
@@ -143,7 +145,7 @@ export function centreBarriers(city:City,line:Barrier){
 }
 
 /** Streamed groups of meshes. Their code loads with the first one that comes near. */
-export const centreRegions=[parkRegion,...worksRegions,...notesRegions,
+export const centreRegions=[pearRegion,parkRegion,...worksRegions,...notesRegions,
   {id:'festival-dry-fountain',points:[dryPool(0,0),dryPool(dryPoolSize.width,dryPoolSize.depth)],margin:4},
   {id:'festival-flagpoles',points:flagpoles.map(({p})=>p),margin:6},
   {id:'christ-saviour-cross',points:[cross.p],margin:4},
@@ -157,6 +159,7 @@ const cleared:readonly Disc[]=[[...market(8.5,9),12.5],[...dryPool(8.2,10.2),13]
   ...[-14,0,14].map((s):Disc=>[...field(s,0),15]),...boards.map(([x,z]):Disc=>[x,z,1.5]),...toyCars.map(([x,z]):Disc=>[x,z,1.2])]
 /** No surveyed or inferred tree may stand here. */
 export function centreClear(x:number,z:number){
+  if(x===pear[0]&&z===pear[1])return true
   if(worksClear(x,z)||notesClear(x,z))return true
   if(x<1230||x>2275||z<250||z>1530)return false
   for(const [u,v,r] of cleared)if((x-u)**2+(z-v)**2<r*r)return true
