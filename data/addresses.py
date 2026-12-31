@@ -191,22 +191,26 @@ def period_landmarks(marks, addresses):
     return sorted(marks, key=lambda m: (m[0], m[5]))
 
 
-def music_school(index, city):
-    # Neither the address nor the school node was present in the extract.
-    # Apply after keep_south too, since the old index supplies this district.
-    block = next((b for b in city["buildings"] if b["id"] == 82513303), None)
-    if not block:
-        return index
+def pavlokichkaska(index, city):
+    # These addresses are absent from the extract. Apply after keep_south too,
+    # since the old index supplies this district. See docs/places/pavlokichkaska.md.
     street = next((i for i, s in enumerate(index["streets"]) if s[0] == "вулиця Павлокічкаська"), None)
     if street is None:
         return index
-    x, z = map(r1, centroid(sh.Polygon(block["p"])))
-    ref = "w82513303"
-    number = block["number"]
-    rows = [a for a in index["addresses"] if a[:2] != [street, number]]
-    rows.append([street, number, x, z, ref])
-    marks = [m for m in index["landmarks"] if m[5] != ref]
-    marks.append(["Запорізька дитяча музична школа №4", "school", x, z, [block["name"], "ДМШ №4", "Music School 4"], ref])
+    rows, marks = index["addresses"], index["landmarks"]
+    for block in city["buildings"]:
+        if block["id"] not in (82513303, 82513218) or not block.get("number"):
+            continue
+        x, z = map(r1, centroid(sh.Polygon(block["p"])))
+        ref, number = "w" + str(block["id"]), block["number"]
+        rows = [a for a in rows if a[:2] != [street, number] and a[4] != ref]
+        rows.append([street, number, x, z, ref])
+        marks = [m for m in marks if m[5] != ref]
+        if block["id"] == 82513303:
+            marks.append(["Запорізька дитяча музична школа №4", "school", x, z, [block["name"], "ДМШ №4", "Music School 4"], ref])
+        else:
+            # The municipal record locates the service, not an individual door or a period sign.
+            marks.append(["Павлокічкаська, " + number, "building", x, z, ["Хімчистка", "Хімчистка на Павлокічкаській"], ref])
     index["addresses"] = sorted(rows, key=lambda r: (r[0], number_key(r[1])))
     index["landmarks"] = sorted(marks, key=lambda m: (m[0], m[5]))
     return index
@@ -267,7 +271,7 @@ def localize(index, city):
     index["streets"] = kept
     index["addresses"] = sorted(rows.values(), key=lambda r: (r[0], number_key(r[1])))
     index["landmarks"] = period_landmarks(index["landmarks"], index["addresses"])
-    return music_school(index, city)
+    return pavlokichkaska(index, city)
 
 
 def build(source, city):
@@ -527,7 +531,7 @@ def keep_south(old, new, city, edge=KEPT_EDGE):
     marks = extend_rows("landmarks", lambda r: (r[5], r[0]))
     landmarks = period_landmarks([r for _, r in marks], addresses)
     index = {"streets": [r for r, _ in table], "addresses": addresses, "crossings": crossings, "landmarks": landmarks}
-    return music_school(index, city)
+    return pavlokichkaska(index, city)
 
 
 if __name__ == "__main__":
