@@ -10,11 +10,10 @@ import {hud,type Hud} from './cityHud.ts'
 import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
-import {tramStopState,type Tram} from './trams.ts'
+import {tramStopState,type Tram,type Trams} from './trams.ts'
 import {boardRef,type Service} from './busNetwork.ts'
 import {driveRoute,routeChoices} from './routeChoice.ts'
-import type {Trams} from './trams.ts'
-import {leaveTram,nearestTramStop,takeTram} from './tramDrive.ts'
+import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
@@ -1294,7 +1293,7 @@ export class Controls{
     for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
     engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
     el('horn').onclick=()=>{
-      const tram=!!player.trip?.tram
+      const tram=!!player.trip?.tram?.driver
       if(!player.drive&&!tram||player.ride||this.paused)return
       if(sound.muted){this.toast(tr('Звук вимкнено'));return}
       this.onHorn?.()
@@ -1324,6 +1323,12 @@ export class Controls{
         if(!this.checkExit())this.toast(tr('Вихід на наступній зупинці'))
       }else{
         const car=boardable(player,flow.cars)
+        const rail=!car&&!player.byCar&&!player.nearbyCar?.()&&player.nearbyTram?.()
+        if(rail&&rideTram(player,rail)){
+          telemetry?.used('ride','tram')
+          atlas.goal=undefined;this.release();this.mode()
+          return
+        }
         if(!car&&this.talk?.offer){this.talk.use();return}
         if(!car&&this.door?.offer){this.door.use();return}
         if(!car&&(player.byCar||player.nearbyCar?.()||player.nearbyTram?.())){el('mode').click();return}
@@ -1355,7 +1360,7 @@ export class Controls{
       // focused button and gamepad clicks still get a quick throw.
       if(e.detail&&(this.canSkip||this.deed?.hold))return
       if(this.paused)return
-      if(player.trip?.tram){el('horn').click();return}
+      if(player.trip?.tram?.driver){el('horn').click();return}
       if(this.wheel){el('mode').click();return}
       if(this.deed){this.pastimes?.tap(performance.now());this.last=0;return}
       if(this.lightFluff){
@@ -1442,7 +1447,7 @@ export class Controls{
         if(player.inClub){telemetry?.used('club');this.toast(tr('Ігротека · спогад'))}
         return
       }
-      if(player.trip?.tram){
+      if(player.trip?.tram?.driver){
         const refused=leaveTram(player)
         if(refused)this.toast(refused==='speed'?tr('Спершу зупиніть трамвай'):tr('Тут не вийти. Проїдьте трохи далі'))
         else{this.release();this.toast(tr('Ви вийшли з трамвая'))}
@@ -1606,12 +1611,12 @@ export class Controls{
         }
         if(e.code==='KeyG'&&player.cafe){el('cheer').click();return}
         if(e.code==='Space'&&player.cafe){el('sip').click();return}
-        if(e.code==='KeyG'&&(player.drive||player.trip?.tram))el('horn').click()
+        if(e.code==='KeyG'&&(player.drive||player.trip?.tram?.driver))el('horn').click()
         if(e.code==='KeyG'&&this.vessels?.call())return
         if(e.code==='KeyL'){wing();return}
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
         if(e.code==='KeyV'){choose();return}
-        if(e.code==='KeyZ'&&player.drive){el('cabinSeat').click();return}
+        if(e.code==='KeyZ'&&(player.drive||player.trip?.tram?.driver)){el('cabinSeat').click();return}
         if(e.code==='KeyH')document.body.classList.toggle('clean')
       }
       this.keyDown(e)
@@ -1773,7 +1778,7 @@ export class Controls{
       this.toast(finalStop)
       return false
     }
-    if(!leaveService(p))return false
+    if(p.trip.tram?leaveTram(p)!==undefined:!leaveService(p))return false
     this.release();this.mode();this.toast(tr('Ви вийшли на зупинці'))
     return true
   }
@@ -1797,7 +1802,7 @@ export class Controls{
   }
   mode(){
     el('mode').innerHTML=this.player.drive?icon('walk')+tr('Вийти')+' <kbd>F</kbd>':icon('car')+tr('Сісти в авто')+' <kbd>F</kbd>'
-    const tram=!!this.player.trip?.tram
+    const tram=!!this.player.trip?.tram?.driver
     if(tram)el('mode').innerHTML=icon('walk')+tr('Вийти')+' <kbd>F</kbd>'
     else if(this.player.trip)el('mode').innerHTML=tr('Назад до посадки')+' <kbd>F</kbd>'
     const craft=this.vessels?.active
@@ -1811,7 +1816,7 @@ export class Controls{
     el('modeMenu').innerHTML=el('mode').innerHTML
     const {ride}=this.player
     if(ride&&!this.player.drive)el('mode').innerHTML=icon('walk')+tr('Вийти')+' <kbd>E</kbd>'
-    el('viewSeat').hidden=!this.player.drive
+    el('viewSeat').hidden=!this.player.drive&&!tram
     el('recover').hidden=!this.player.drive||!!ride
     el('horn').hidden=el('recover').hidden&&!tram
     el('speed').hidden=!this.player.drive&&!tram;this.last=0
@@ -1931,7 +1936,7 @@ export class Controls{
         this.turn(this.look.edge*2.6*dt*this.sensitivity,0)
       this.turn(...pad.look)
       this.lookDelay=Math.max(0,this.lookDelay-dt)
-      if((p.drive||p.trip?.tram||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
+      if((p.drive||p.trip?.tram?.driver||p.craft?.active)&&!this.dragging&&!this.lookDelay&&Math.abs(p.speed)>.4){
         const follow=1-Math.exp(-dt*4)
         p.view*=1-follow
         p.pitch+=(-.035-p.pitch)*follow
@@ -2032,22 +2037,24 @@ export class Controls{
       audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
+    const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
+    const boarding=rail&&canRideTram(p,rail)
     // An open door offers a seat first. Fingers get a second button for the wheel.
-    const wheel=this.wheel=this.touch&&!p.trip&&!!car&&!!free?.body.bus
-    const bell=this.touch&&!!tram
-    ride.hidden=!car
+    const wheel=this.wheel=this.touch&&!p.trip&&(!!car&&!!free?.body.bus||!!boarding)
+    const bell=this.touch&&!!tram?.driver
+    ride.hidden=!car&&!boarding
+    if(boarding)this.shown.html('ride',tramName(rail.line?.ref)+' <kbd>E</kbd>'+(!this.touch?' '+tr('За кермо')+' <kbd>F</kbd>':''))
     if(car){
       const service=car.service!
       const action=p.trip?p.trip.requested?tr('Вихід замовлено'):tr('Вийти'):serviceName(service)
       ride.hidden=!!p.trip&&(service.outOfService||!!service.noMoreStops)
-      if(tram){ride.hidden=p.speed>.1;this.shown.html('ride',(tram.driver?.open?tr('Зачинити двері'):tr('Відчинити двері'))+' <kbd>E</kbd>')}
+      if(tram?.driver){ride.hidden=p.speed>.1;this.shown.html('ride',(tram.driver?.open?tr('Зачинити двері'):tr('Відчинити двері'))+' <kbd>E</kbd>')}
       else this.shown.html('ride',ride.hidden?'':action+' <kbd>E</kbd>'+(free?.body.bus&&!this.touch?' '+tr('За кермо')+' <kbd>F</kbd>':''))
     }
     const offer=this.vessels?.offer
     const lift=this.rides?.prompt
-    const said=lift?.label??offer??(car?undefined:this.talk?.offer??this.door?.offer)
-    const rail=!said&&!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
-    const own=!said&&!car&&(p.byCar||!!free||!!rail)
+    const said=lift?.label??offer??(car||boarding?undefined:this.talk?.offer??this.door?.offer)
+    const own=!said&&!car&&!boarding&&(p.byCar||!!free||!!rail)
     const bus=(free?free.body:p.borrowed)?.bus
     const carKey=own||lift?.kind==='car'
     if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
@@ -2170,7 +2177,7 @@ export class Controls{
       atlas.guide=way?.guide
       if(!p.drive||!atlas.goal)this.gps.reset()
     }
-    if(p.drive||tram){
+    if(p.drive||tram?.driver){
       const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
       this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
       el('gear').classList.toggle('reverse',gear==='R')
@@ -2186,8 +2193,8 @@ export class Controls{
       this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
-    el('goal').hidden=!atlas.goal&&!tram
-    if(tram)this.tramBoard(tram)
+    el('goal').hidden=!atlas.goal&&!tram?.driver
+    if(tram?.driver)this.tramBoard(tram)
     else     if(atlas.goal){
       const mission=this.trip.label(distance(pos,atlas.goal)<(p.drive||p.craft?.active?55:9)||!!way?.arrived,p.seat?.venue==='Думка',p.drive||!!p.craft?.active)
       const left=metres(atlas.guide?.metres??distance(pos,atlas.goal))

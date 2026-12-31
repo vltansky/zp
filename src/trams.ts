@@ -79,6 +79,7 @@ export type Tram={
   door:number
   // The player at the controls, see tramDrive.ts.
   driver?:TramDriver
+  passenger?:boolean
   // Body centre, heading and the two bogie pivots, refreshed each step,
   // with the rail head height under each pivot.
   x:number;z:number;u:number;v:number
@@ -143,7 +144,7 @@ export class Trams {
     }
   }
   reset(p:Observer){
-    this.trams=this.trams.filter(t=>t.driver);this.clock=0;this.wave=0
+    this.trams=this.trams.filter(t=>t.driver||t.passenger);this.clock=0;this.wave=0
     this.wanted=undefined
     this.calls.reset()
     this.seed(p,true)
@@ -486,7 +487,7 @@ export class Trams {
       for(let hop=0;hop<220&&k!==goal.track&&!k.exit;hop++)k=onward(k,t.line)
       if(k!==goal.track)continue
       if(this.trams.length>=tramCapacity){
-        const far=this.trams.filter(o=>!o.driver).reduce((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)>Math.hypot(b.x-p.x,b.z-p.z)?a:b)
+        const far=this.trams.filter(o=>!o.driver&&!o.passenger).reduce((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)>Math.hypot(b.x-p.x,b.z-p.z)?a:b)
         this.trams=this.trams.filter(o=>o!==far)
       }
       t.speed=cruise*.8

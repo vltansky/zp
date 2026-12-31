@@ -7,7 +7,7 @@ import type {Motorist} from './traffic.ts'
 import type {Tram} from './trams.ts'
 import type {Point} from './types.ts'
 
-// With `tram` the player drives it, see tramDrive.ts, and `car` only mirrors its pose.
+// With `tram` the player rides or drives it, see tramDrive.ts, and `car` only mirrors its pose.
 export type Trip={car:Motorist;origin:Point;requested:boolean;tram?:Tram}
 function open(c:Motorist){
   const s=c.service
@@ -73,7 +73,7 @@ export function followService(p:Player){
 }
 export function releaseSeat(p:Player){
   if(p.trip)p.trip.car.service!.passenger=false
-  if(p.trip?.tram)p.trip.tram.driver=undefined
+  if(p.trip?.tram){p.trip.tram.driver=undefined;p.trip.tram.passenger=false}
   p.trip=undefined
 }
 export function leaveService(p:Player){

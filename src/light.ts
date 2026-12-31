@@ -27,7 +27,7 @@ import {nearbyRoofs} from './snowShelter.ts'
 import {holidaySnow,layoutSnow,snowRule} from './snowCover.ts'
 import './snowLay.ts'
 import {Lightning} from './storm.ts'
-import {inCabin,vehicleShell} from './cabinMode.ts'
+import {inCabin,inTram,vehicleShell} from './cabinMode.ts'
 import {stormBolt} from './stormBolt.ts'
 import {clearHaze,clearLighting,hazeByQuality,initialAtmosphere,lightingProfile,lightStops,sunDirection,weatherFogDensity} from './lightingProfile.ts'
 import {AtmosphereLut} from './atmosphereLut.ts'
@@ -443,7 +443,7 @@ export class Atmosphere {
     if(struck){this.bolt.strike(struck,eye);this.lightning.struck=undefined}
     this.bolt.frame(flash)
     const sheltered=!this.photo&&(driver.belowStreet||driver.inClub||!!driver.passage)
-    if(winter||this.savedWeather||snowRule.value[0])layoutSnow(sheltered,!this.photo&&(!!driver.trip&&!driver.trip.tram||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
+    if(winter||this.savedWeather||snowRule.value[0])layoutSnow(sheltered,!this.photo&&(!!driver.trip&&(!driver.trip.tram||inTram(driver.trip.tram))||inCabin(driver,false)),nearbyRoofs(driver.world.rooms,eye.x,eye.z,driver.world),this.reduced)
     // As bright as the sky a drop refracts: it shows against crowns and walls
     // and melts into the clouds. City glow keeps drops readable at night.
     this.rainTint.copy(profile.fogColor).multiplyScalar(.5+.62*this.light).lerp(flashSky,.2*(1-this.light)).lerp(flashSky,flash*.6)

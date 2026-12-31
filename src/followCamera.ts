@@ -1,3 +1,5 @@
+import {inTram} from './cabinMode.ts'
+import {tramPose} from './tramPose.ts'
 import {SpeedView} from './speedView.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
@@ -9,7 +11,7 @@ import {impacts,type Impact} from './impact.ts'
 // On foot the camera is always at eye level and in a car it is always the
 // chase boom, so every switch between them follows the player's state.
 // Transit rides and fixed reference views also stay at eye level.
-export const firstPerson=(p:Pick<Player,'drive'|'trip'>,fixed=false)=>fixed||(p.trip?!p.trip.tram:!p.drive)
+export const firstPerson=(p:Pick<Player,'drive'|'trip'>,fixed=false)=>fixed||(p.trip?!p.trip.tram||inTram(p.trip.tram):!p.drive)
 
 // Hits add up to at most one and drain within about half a second. The
 // shake is the square, so a nudge is barely seen and a crash is not.
@@ -129,6 +131,7 @@ function slideRoll(){
 }
 
 export function followCamera(camera:T.PerspectiveCamera,still=false){
+  const railPose=new T.Matrix4()
   const speedView=new SpeedView(),bank=slideRoll()
   const bob=gait(),dip=landingDip(),ride=roadRide(),hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0}
@@ -174,6 +177,13 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       const deck=fixed||still||p.drive||p.trip?undefined:p.tremor
       camera.position.set(p.x,stand+(sit-stand)*sitting*sitting*(3-2*sitting)+(deck?.y??0),p.z)
       camera.rotation.set(p.pitch+(deck?.pitch??0),-yaw,(walking?roll:0)+(deck?.roll??0),'YXZ')
+      if(rail&&inTram(rail)){
+        // Both seats use the same pitched bogie frame as the visible car.
+        tramPose(railPose,rail,rail.yFront,rail.yRear)
+        if(rail.driver){camera.position.set(5.44,2.06,-.5);camera.rotation.x-=.17}
+        else camera.position.set(-1.15,2.04,.84)
+        camera.position.applyMatrix4(railPose)
+      }
       p.swing?.rig.orient(camera)
       return true
     }

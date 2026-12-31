@@ -1,8 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {cabin,vehicleShell} from '../src/cabinMode.ts'
+import {firstPerson,followCamera} from '../src/followCamera.ts'
+import {tramPose} from '../src/tramPose.ts'
 import {Player} from '../src/motion.ts'
 import {halfLength,Trams,tramStopState,type Tram} from '../src/trams.ts'
-import {followTram,leaveTram,nearbyTram,nearestTramStop,takeTram} from '../src/tramDrive.ts'
+import {canRideTram,followTram,leaveTram,nearbyTram,nearestTramStop,rideTram,takeTram} from '../src/tramDrive.ts'
 import {callsAt,onward,tramLines,type Track} from '../src/tramTrack.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
@@ -254,4 +258,89 @@ test('a tram ordered to a stop comes from afar and waits there',()=>{
     if(near())waited+=dt
   }
   assert.ok(waited>30,`waited ${waited.toFixed(0)} s`)
+})
+
+test('a passenger needs a clear platform at an open door of a scheduled tram',()=>{
+  const {p,t}=depart()
+  t.speed=0;t.dwell=10
+  beside(p,t)
+  assert.ok(!rideTram(p,t),'closed door')
+  t.door=1
+  beside(p,t,-2)
+  assert.ok(!rideTram(p,t),'wrong side')
+  beside(p,t)
+  p.x+=t.u*2.6;p.z+=t.v*2.6
+  assert.ok(!rideTram(p,t),'between doors')
+  beside(p,t)
+  const line=t.line
+  t.line=undefined
+  assert.ok(!rideTram(p,t),'not in service')
+  t.line=line
+  p.obstacle=()=>true
+  assert.ok(!rideTram(p,t),'rail on the platform')
+  p.obstacle=()=>false
+  assert.ok(rideTram(p,t))
+  assert.ok(t.passenger&&!t.driver)
+  const other=new Player(world)
+  beside(other,t)
+  assert.ok(!nearbyTram(other,[t])&&!canRideTram(other,t))
+  p.obstacle=()=>true
+  assert.equal(leaveTram(p),'blocked')
+  const origin=p.trip!.origin
+  assert.equal(followTram(p,[]),false)
+  assert.deepEqual([p.x,p.z],origin)
+  assert.ok(!t.passenger&&!p.trip)
+})
+
+test('an AI tram carries its passenger to another stop and keeps its own timetable',()=>{
+  const {p,t,trams,step}=depart()
+  trams.trams=[t]
+  t.speed=0;t.dwell=2;t.door=1
+  beside(p,t)
+  assert.ok(rideTram(p,t))
+  const start=t.metres
+  let travelled=false
+  for(let i=0;i<20*180;i++){
+    step(-1,true)
+    assert.ok(p.trip&&!t.driver)
+    if(t.speed>1)travelled=true
+    if(!travelled)continue
+    if(t.door<.99){assert.equal(leaveTram(p),'speed');continue}
+    const dwell=t.dwell
+    assert.ok(t.served&&t.metres>start+10)
+    assert.equal(leaveTram(p),undefined)
+    assert.ok(!t.passenger&&!p.trip&&p.free(p.x,p.z))
+    assert.equal(t.dwell,dwell)
+    return
+  }
+  assert.fail('no second stop')
+})
+
+test('only the occupied interior follows the pitched bogies and shields the lens',()=>{
+  const {p,t}=depart()
+  t.speed=0;t.door=1;t.dwell=9
+  beside(p,t)
+  const cam=new PerspectiveCamera(),frame=followCamera(cam)
+  const eye=()=>{
+    frame(p,false)
+    return cam.position.clone().applyMatrix4(tramPose(new Matrix4(),t,t.yFront,t.yRear).invert())
+  }
+  const shell={x:0,y:0,z:0,yaw:0,half:0,length:0}
+  const saved=cabin.on
+  try{
+    cabin.on=false
+    assert.ok(rideTram(p,t))
+    t.yFront+=.36
+    assert.ok(eye().distanceTo(new Vector3(-1.15,2.04,.84))<1e-6)
+    assert.equal(vehicleShell(p,shell)?.length,7.3)
+    assert.equal(leaveTram(p),undefined)
+    takeTram(p,t)
+    assert.equal(firstPerson(p),false)
+    assert.equal(vehicleShell(p,shell),undefined)
+    cabin.on=true
+    assert.ok(eye().distanceTo(new Vector3(5.44,2.06,-.5))<1e-6)
+    assert.equal(vehicleShell(p,shell)?.length,7.3)
+    p.place(world.city.places[0])
+    assert.ok(!p.trip&&!t.driver&&!t.passenger)
+  }finally{cabin.on=saved}
 })

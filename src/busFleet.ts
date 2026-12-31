@@ -50,13 +50,12 @@ const up=new T.Vector3(0,1,0),dir=new T.Vector3(),turn=new T.Quaternion(),scale=
 const sides=[-1,1] as const,shuttleAxles=[-1.78,1.78] as const,coachAxles=[2.17,-1.35] as const
 const trolleyWheelSlots=[[trolleyAxles[0],.19],[trolleyAxles[1],.19],[trolleyAxles[1],.52]] as const
 
-export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World){
+export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World,drawCabin=cabin(pool,stage,riders)){
   const roof=w&&trolleyRoof(w,pool,stage),ivory=new T.Color(0xf3f1e7)
   const detail=new T.MeshStandardMaterial({roughness:.67,metalness:.12})
   const coach=busBody(buses,'Bogdan',glass,pool,stage)
   const sprinter=busBody(buses,'Sprinter',glass,pool,stage)
   const ruta=busBody(buses,'Ruta',glass,pool,stage)
-  const drawCabin=cabin(pool,stage,riders)
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
   // Trim, wheels, trolleybus door leaves, and roof poles sit inside or above
   // the bus/trolleybus shadowProxy hull; keep receiving shadows without casting.

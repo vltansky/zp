@@ -6,7 +6,9 @@ import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
 import {contactBack,trolleyAxles,trolleyLength} from './trolleybusBody.ts'
 import {wireLateral} from './trolleyContact.ts'
-import {tramFleet,tramPose} from './tramFleet.ts'
+import {tramFleet} from './tramFleet.ts'
+import {tramPose} from './tramPose.ts'
+import {cabin} from './cabin.ts'
 import type {Tram,Trams} from './trams.ts'
 import {contact,contactStrength} from './contact.ts'
 import {blurAmount,spinSpeed} from './wheelBlur.ts'
@@ -207,7 +209,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   }
   const lamps=trafficLamps(pool,stage)
   const glass=sharedGlass??new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
-  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w)
+  const drawCabin=cabin(pool,stage,riders)
+  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w,drawCabin)
   // Keep the model order used by traffic indices, yielding between cars.
   const fleet:ReturnType<typeof trafficModel>[]=[]
   for(const car of [source,...models]){
@@ -215,7 +218,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     fleet.push(trafficModel(car,pool,stage,riders.driver))
   }
   yield
-  const drawTram=tramFleet(tram,pool,stage)
+  const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
   const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
   const nearby:[range:number,car:Parked,visible:boolean][]=[],nearbyPool:[range:number,car:Parked,visible:boolean][]=[]
@@ -406,7 +409,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
       motion?.track(t,pose,range,7.6,3.6,1.3)
-      drawTram(t,pose,t.yFront,t.yRear,tier,night)
+      drawTram(t,pose,t.yFront,t.yRear,view,tier,night)
       wear=0
       stage(shade,transform.makeScale(16.2/6.45,1,2.9/3.46).setPosition(0,.03,0).premultiply(pose),alpha.setScalar(blob))
       if(night>.03)for(const side of sides)stage(beams,transform.makeTranslation(14.2,.05,side*.75).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))

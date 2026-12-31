@@ -1028,6 +1028,7 @@ async function start(){
     if(p.trip&&!ui.paused){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()
+      else if(p.trip.tram.passenger)ui.checkExit()
     }
     telemetry?.frame(elapsed,frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
       Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
