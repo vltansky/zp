@@ -135,6 +135,9 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
+  // to select the street wall reliably. See docs/places/istorychna-atb.md.
+  [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
   [2088778494,['Економ Продукти',12,0xea531a]],
   [6328486889,['Алло',3.1,0xd41136]],
   [6328503186,['EVA',3.5,0xf77921]],

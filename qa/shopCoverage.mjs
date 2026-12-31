@@ -155,7 +155,8 @@ if(!isMainThread){
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
-  assert.equal(report.brands,194)
+  assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
+  assert.equal(report.brands,195)
   // Verify each claimed atlas cell against its tenant before wall placement.
   // A shop node, a photographed bay or a building can supply one mark.
   const {items,buildings}=surveyWorld.world.city
