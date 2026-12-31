@@ -69,6 +69,6 @@ test('the look sensitivity choice starts at 1 and survives a reload',()=>{
 })
 
 test('menu links stay absolute, the standalone file has no site around it',()=>{
-  assert.deepEqual(links.map(l=>l.href),['https://savelife.in.ua/donate/','https://www.vltansky.com/zp/changelog/','https://t.me/+6QYslnfalZkxYTE8','https://github.com/vltansky/zp'])
+  assert.deepEqual(links.map(l=>l.href),['https://savelife.in.ua/donate/','https://www.vltansky.com/zp/changelog/','https://t.me/gta_zp','https://github.com/vltansky/zp'])
   assert.deepEqual(links.filter(l=>'highlighted' in l).map(l=>l.label),['Спільнота в Telegram'])
 })
