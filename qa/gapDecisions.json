@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 199519505, "name": "Епіцентр К", "p": [3338, 3431], "status": "drawn", "why": "Фасад зі стоянки, вхід, вежі й козирок за фото 2010 року, див. docs/places/epicentr.md."},
   {"id": 60908531, "name": "ТЦ «Україна», входы с Зайцева", "p": [1531, 773], "status": "drawn", "why": "Входы под MEGASPORT и со стоянки по контуру, MIDA по фото 2021 года. docs/places/ukraina.md"},
   {"id": 4921777522, "name": "Jobs Cafe у ТЦ «Україна»", "p": [1517, 840], "status": "drawn", "why": "Помещения 16 и 51 на плане ТЦ, лестница и перила по фото. docs/places/ukraina.md"},
   {"id": -60908531, "name": "Витрины двора ТЦ «Україна»", "p": [1519, 825], "status": "open", "why": "Не удалось привязать «Булочку», служебные двери и пандус. docs/places/ukraina.md"},
