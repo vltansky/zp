@@ -49,7 +49,7 @@ jobs:
   guest-photo:
     name: Guest play and local photo capture
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -60,5 +60,7 @@ jobs:
           node-version: '24.22.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check the live game in a clean browser, retrying once
-        run: node qa/liveGuestPhoto.mjs || node qa/liveGuestPhoto.mjs
+      # One visit asks for about 200 files. The host refused second visits that
+      # followed at once with 429, which hid the first failure.
+      - name: Check the live game in a clean browser, retrying once after two minutes
+        run: node qa/liveGuestPhoto.mjs || { sleep 120; node qa/liveGuestPhoto.mjs; }

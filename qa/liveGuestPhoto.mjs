@@ -13,17 +13,23 @@ await withBrowser(async browser=>{
     reducedMotion:'reduce',
   })
   await page.addInitScript(visitor.init)
-  const failedScripts=[]
-  page.on('response',response=>{
-    if(response.status()>=400&&response.url().startsWith(origin+'/zp/')&&response.request().resourceType()==='script'){
-      failedScripts.push({status:response.status(),url:response.url()})
-    }
-  })
+  // Refused files, with the headers that say who refused them and for how long.
+  const failures=[]
+  let requests=0
+  const own=url=>url.startsWith(origin+'/zp')
+  const refusal=response=>{
+    const headers=Object.entries(response.headers()).filter(([name])=>/^(retry-after|server|via|age|cf-|x-cache|x-wix-request-id)/.test(name))
+    return {status:response.status(),type:response.request().resourceType(),url:response.url(),headers:Object.fromEntries(headers)}
+  }
+  page.on('request',request=>{if(own(request.url()))requests++})
+  page.on('response',response=>{if(response.status()>=400&&own(response.url()))failures.push(refusal(response))})
   page.on('requestfailed',request=>{
-    if(request.url().startsWith(origin+'/zp/')&&request.resourceType()==='script'){
-      failedScripts.push({error:request.failure()?.errorText,url:request.url()})
-    }
+    // The game cancels some of its own downloads, and a page left on purpose cancels the rest.
+    const error=request.failure()?.errorText
+    if(error!=='net::ERR_ABORTED'&&own(request.url()))failures.push({error,type:request.resourceType(),url:request.url()})
   })
+  const started=Date.now(),timings={}
+  const reached=name=>{timings[name]=Math.round((Date.now()-started)/100)/10}
 
   // Dispatch the same button handler after checking that players can reach it.
   // Playwright's input stability wait can starve on this software WebGL runner.
@@ -40,7 +46,8 @@ await withBrowser(async browser=>{
   let stage='open game'
   try{
     const response=await page.goto(origin+'/zp/',{waitUntil:'domcontentloaded',timeout})
-    assert.ok(response?.ok(),'The game page did not return a successful response')
+    console.log('Game page HTTP status:',response?.status())
+    assert.ok(response?.ok(),'The game page answered with HTTP '+response?.status())
     stage='start as a guest'
     // A cold guest gets an invitation after the launch module installs its gesture listener.
     await page.locator('#invite, #shutter').first().waitFor({state:'attached',timeout})
@@ -48,17 +55,26 @@ await withBrowser(async browser=>{
     await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
     if(await page.locator('#playCity').isVisible())await activate('#playCity')
     if(await page.locator('#resume').isVisible())await activate('#resume')
+    reached('street')
+    // With reduced motion a phone first drives a small street. The menu and
+    // Photo Mode exist only once the whole city has loaded behind it.
+    stage='load the city'
+    await page.waitForFunction(()=>document.querySelector('#menuBtn')&&!document.querySelector('#cityProgress'),null,{timeout:240_000,polling:500})
+    reached('city')
     stage='open Photo Mode'
-    const pauseMenu=page.locator('#settings[open]')
-    // Headless Chrome can report a mouse even with a touch viewport. Use its
-    // actual menu control and retry while the opening camera owns input.
-    for(const deadline=Date.now()+timeout;Date.now()<deadline&&!await pauseMenu.isVisible();){
-      if(await page.locator('#menuBtn').isVisible())await activate('#menuBtn')
-      else await page.keyboard.press('Escape')
-      try{await pauseMenu.waitFor({state:'visible',timeout:2_000})}catch(error){
-        if(error.name!=='TimeoutError')throw error
-      }
+    // The car choice covers the menu, now or a few frames later. Leave it with
+    // its own button. Check and click in one step: a second click on the menu
+    // button would close the menu again.
+    for(const deadline=Date.now()+timeout;Date.now()<deadline;){
+      if(await page.evaluate(()=>{
+        if(document.querySelector('#settings[open]'))return true
+        const button=document.querySelector('#arrivalSetup[open] .next')??document.querySelector('#menuBtn')
+        if(button&&!button.disabled&&button.checkVisibility({visibilityProperty:true}))button.click()
+        return false
+      }))break
+      await page.waitForTimeout(1_000)
     }
+    reached('menu')
     await activate('#settings[open] #tab-transport')
     await activate('#settings[open] #photo')
     stage='capture guest photo'
@@ -75,17 +91,20 @@ await withBrowser(async browser=>{
     })
     assert.equal(image?.type,'image/png')
     assert.ok(image?.size>8,'The saved photo PNG is empty')
-    if(failedScripts.length)console.warn(JSON.stringify({scriptFailures:failedScripts}))
-    console.log('Guest entered the live game and captured one local photo.')
+    if(failures.length)console.warn(JSON.stringify({failures}))
+    console.log('Guest entered the live game and captured one local photo.',JSON.stringify({requests,timings}))
   }catch(error){
     const details=await page.evaluate(()=>({
+      url:location.pathname+location.search,
+      cityProgress:document.querySelector('#cityProgress')?.textContent,
+      menu:!!document.querySelector('#menuBtn'),
       loading:document.querySelector('#loading')?.textContent,
       gallery:document.querySelector('#photoGallery')?.textContent,
       toast:document.querySelector('#toast')?.textContent,
       dialogs:[...document.querySelectorAll('dialog[open]')].map(dialog=>dialog.id),
       photoMode:document.querySelector('#photoPanel')?.checkVisibility(),
     })).catch(()=>undefined)
-    console.error(JSON.stringify({stage,failedScripts,details}))
+    console.error(JSON.stringify({stage,requests,timings,failures,details}))
     throw error
   }
 })

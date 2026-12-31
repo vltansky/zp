@@ -35,6 +35,8 @@ body>#loading .loadTrack{
 }
 body>#loading .loadTrack::before,#invite::before{content:"Запоріжжя";position:static;display:inline-block;width:auto;height:auto;transform:none;background:none;font-size:clamp(38px,4.2vw,52px);line-height:1;font-weight:800;letter-spacing:-.035em}
 html[lang=en] body>#loading .loadTrack::before,html[lang=en] #invite::before{content:"Zaporizhzhia";font-size:clamp(34px,4.2vw,52px)}
+/* A failure message follows the title as bare text and would share its line. */
+body>#loading .loadTrack:has(>button)::before{display:block;margin-bottom:12px}
 #invite::before{display:block;margin-bottom:14px}
 body>#loading .loadTrack::after{content:none}
 body>#loading .loadTrack strong{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

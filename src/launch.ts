@@ -44,10 +44,10 @@ async function fetchMap(url:string,from:number,to:number){
   return bytes
 }
 async function downloadMap(url:string,from:number,to:number){
-  let http=false
+  let status=0
   async function read(response:Response,bump:()=>void){
-    http=!response.ok
-    if(http)throw Error('Map HTTP '+response.status)
+    status=response.ok?0:response.status
+    if(status)throw Error('Map HTTP '+response.status)
     // Compressed transfer sizes cannot be compared with decoded stream chunks.
     const length=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'))
     if(!response.body||typeof TransformStream==='undefined')return new Uint8Array(await response.arrayBuffer())
@@ -70,7 +70,7 @@ async function downloadMap(url:string,from:number,to:number){
   try{
     return await readPack(options=>fetch(url,options),read,downloadTimeout)
   }catch(error){
-    telemetry?.asset('map',error instanceof Error&&error.message==='Map timeout'?'timeout':http?'http':'network')
+    telemetry?.asset('map',error instanceof Error&&error.message==='Map timeout'?'timeout':status?'http':'network',undefined,status||undefined)
     throw error
   }
 }

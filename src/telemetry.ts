@@ -269,12 +269,12 @@ type Asset='map'|'texture'|'script'|'image'|'media'|'link'|'other'
 const linkKinds=new Set(['modulepreload','preload','stylesheet','manifest','icon','apple-touch-icon'])
 function assetMeter(send:Send){
   const seen=new Set<string>()
-  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load',rel?:string)=>{
+  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load',rel?:string,status?:number)=>{
     const kind=asset==='link'&&rel&&linkKinds.has(rel)?rel:undefined
-    const key=asset+reason+(kind??'')
+    const key=asset+reason+(kind??'')+(status??'')
     if(seen.has(key))return
     seen.add(key)
-    send('zp_asset_error',{asset,reason,...kind&&{kind}})
+    send('zp_asset_error',{asset,reason,...kind&&{kind},...status&&{status}})
   }
 }
 

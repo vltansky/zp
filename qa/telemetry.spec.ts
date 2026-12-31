@@ -419,6 +419,8 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   t.asset('link','load','modulepreload')
   t.asset('link','load','private')
   assert.deepEqual(events.slice(-2).map(e=>e.properties.kind),['modulepreload',undefined])
+  t.asset('map','http',undefined,429)
+  assert.deepEqual([events.at(-1)!.properties.reason,events.at(-1)!.properties.status],['http',429])
   assert.ok(!JSON.stringify(events).includes('private'))
 })
 
