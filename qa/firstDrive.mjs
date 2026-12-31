@@ -115,6 +115,7 @@ try{
     const full=report.frames.filter(f=>f.frame>0)
     assert.ok(full.some(f=>f.frame===1),'missed first full city frame')
     assert.ok(full.find(f=>f.frame===1).ms<50,'full city handoff must stay under 50 ms')
+    assert.equal(await page.locator('#arrivalSetup[open]').count(),0,'the garage must not interrupt a drive already in progress')
     await page.locator('#speed').waitFor()
     const speed=await page.locator('#kmh').innerText()
     console.log('Full city',speed)

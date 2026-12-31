@@ -1,3 +1,4 @@
+import {keyDrive} from './joystick.ts'
 import {cityPass,partLimit} from './sceneCull.ts'
 import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
@@ -804,7 +805,10 @@ async function start(){
   function openArrivalSetup(){
     if(arrivalPrompted||!shouldPromptArrival)return
     arrivalPrompted=true
-    if(ui.paused||ui.overlook.active||ui.photo.active||menu.open||games.trial||document.querySelector('#playerAccount[open]')){
+    // Opening the garage releases held controls. A player who already drove
+    // off on the loading street has chosen to continue in that car.
+    const underway=drive&&(Math.abs(player.speed)>.1||ui.keys.has('Nitro')||keyDrive(ui.keys).f!==0||drive.thumb.id!==undefined)
+    if(underway||ui.paused||ui.overlook.active||ui.photo.active||menu.open||games.trial||document.querySelector('#playerAccount[open]')){
       if(dueLesson)ui.firstRide()
       return
     }
