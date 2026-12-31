@@ -18,11 +18,15 @@ await withBrowser(async browser=>{
   await page.locator('#playCity').waitFor()
   const mute=page.locator('#theme')
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
+  // A pending request may not have a PerformanceResourceTiming entry yet.
+  const hasTitleSource=()=>page.evaluate(()=>window.tracks[0].hasAttribute('src'))
+  assert.equal(await hasTitleSource(),false,'no title track queued before touching the menu')
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('.mp3'))),false,'the theme waits for a gesture')
   // Neither the title opening nor the press that enters the city starts a snippet.
   await page.locator('#playCity').dispatchEvent('pointerdown')
   await page.locator('#playCity').dispatchEvent('pointerup')
   assert.equal(await page.evaluate(()=>window.playCalls),0)
+  assert.equal(await hasTitleSource(),false,'entering the city bypasses the theme')
   // A first touch on the title starts the theme, which rises in gently.
   await page.locator('.cityTitle').tap()
   await page.waitForFunction(()=>window.tracks[0]?.currentTime>.65)

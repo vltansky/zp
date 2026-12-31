@@ -72,6 +72,8 @@ export function titleMusic(menu:HTMLDialogElement){
   // Autoplay permission and the player's mute preference are independent.
   const play=()=>{
     if(intro!==theme||!theme.paused||!menu.open)return
+    // Assigning src starts a load even when play() is still gesture-gated.
+    if(!theme.hasAttribute('src'))theme.src=themeUrl
     void theme.play().then(()=>{if(intro===theme&&menu.open)fade(MENU_THEME_VOLUME,MENU_THEME_FADE_IN)},error=>{
       if(!theme.paused||error.name==='AbortError')return
       if(error.name!=='NotAllowedError')finish()
@@ -94,10 +96,7 @@ export function titleMusic(menu:HTMLDialogElement){
     if(menu.open){
       menu.append(button)
       button.hidden=false
-      if(start&&!intro){
-        intro=theme
-        theme.src=themeUrl
-      }
+      if(start&&!intro)intro=theme
     }else{
       document.getElementById('soundSlot')?.append(button)
       stop()
