@@ -7,7 +7,7 @@ export function tabRoute(url:URL,host:string){
     !['qa','reference','benchmark','multiplayer'].some(key=>url.searchParams.has(key))
 }
 
-type TabEvent={type:'leave',name:string}|(Exclude<NonNullable<ReturnType<typeof decode>>,{type:'fireworks-request'|'report'|'badge'}>&{name:string})
+type TabEvent={type:'leave',name:string}|(Exclude<NonNullable<ReturnType<typeof decode>>,{type:'fireworks-request'|'report'|'badge'|'moderate'}>&{name:string})
 export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   // A new channel and identity belong to one page lifetime, never shared storage.
   const bytes=crypto.getRandomValues(new Uint32Array(1))
@@ -33,7 +33,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
     }
     const event=decode(raw)
     // Only a validated position admits a peer. Match the relay's 12-player limit.
-    if(!event||event.type==='fireworks-request'||event.type==='report'||event.type==='badge'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
+    if(!event||event.type==='fireworks-request'||event.type==='report'||event.type==='badge'||event.type==='moderate'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
     seen.set(peer,Date.now())
     receive({...event,name:peer})
   }

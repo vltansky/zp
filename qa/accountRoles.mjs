@@ -70,6 +70,60 @@ await withBrowser(async browser=>{
   await page.evaluate(()=>window.chat())
   assert.deepEqual(await page.locator('#cityLog div>button:first-child').evaluateAll(list=>list.map(b=>b.dataset.badge)),['Адмін','VIP',undefined],
     'a nickname does not make a badge')
+  assert.equal(await page.locator('#moderate').isVisible(),false,'a VIP has no list of players')
   if(out)await page.locator('#cityChat').screenshot({path:join(out,'chat.png')})
+  const list=await mount(browser,`
+    import {moderation} from './src/moderation.ts'
+    window.asked=[]
+    const ui={paused:false,release(){},toast(){}}
+    window.ui=ui
+    window.list=moderation(ui,()=>[{name:'Гість 3',label:'Мрія',role:'vip',metres:1840},{name:'Гість 2',label:'Крикун',metres:12},{name:'Гість 4',label:'Козак',role:'admin'}],(...a)=>!!asked.push(a))
+    window.list.open()`,{viewport:{width:390,height:700},deviceScaleFactor:2})
+  const rows=list.page.locator('#moderation li')
+  assert.deepEqual(await rows.evaluateAll(l=>l.map(r=>r.dataset.name)),['Гість 2','Гість 3','Гість 4'],'nearest first')
+  assert.equal(await rows.nth(2).locator('button').count(),0,'admins cannot act on each other')
+  const remove=rows.first().locator('button').nth(1)
+  await remove.click()
+  assert.deepEqual(await list.page.evaluate(()=>window.asked),[],'the first press only asks')
+  if(out)await list.page.screenshot({path:join(out,'moderation.png')})
+  await remove.click()
+  assert.deepEqual(await list.page.evaluate(()=>window.asked),[['Гість 2','remove']])
+  await list.page.fill('#moderation input','мрі')
+  assert.equal(await list.page.locator('#moderation li:visible').count(),1)
+  await list.page.evaluate(()=>window.list.gone('Гість 3'))
+  assert.equal(await rows.count(),2)
+  // The first Escape clears the search field.
+  for(let i=0;i<2;i++)await list.page.keyboard.press('Escape')
+  await list.page.waitForFunction(()=>!document.querySelector('#moderation').open&&!window.ui.paused)
+  assert.deepEqual(list.errors,[])
+  // The real client: the button appears only for a proven admin on a relay that supports it.
+  const live=await mount(browser,`import {multiplayer} from './src/multiplayer.ts'
+    window.sent=[];window.toasts=[]
+    window.WebSocket=class{
+      static OPEN=1
+      readyState=1
+      constructor(){window.socket=this}
+      send(raw){if(raw!=='ping')sent.push(JSON.parse(raw))}
+      close(){}
+      emit(data){this.onmessage({data:JSON.stringify(data)})}
+    }
+    multiplayer({player:{drive:false,x:0,z:0},release(){},toast(t){toasts.push(t)}},{follow(){},guests(){},forget(){}},{add(){}})
+    socket.emit({type:'welcome',roomId:'r',chat:true,name:'Гість 1',badges:true,moderation:true,
+      roster:[{name:'Гість 2',pose:{type:'pose',seq:1,x:3,y:0,z:4,yaw:0,model:0,jump:false,nick:'Крикун'}}]})`,
+    {query:'qa&multiplayer=local',html:chatShell})
+  const button=live.page.locator('#moderate')
+  assert.equal(await button.isVisible(),false)
+  await live.page.evaluate(()=>socket.emit({type:'role',name:'Гість 1',role:'admin'}))
+  await button.click()
+  assert.match(await live.page.locator('#moderation li').innerText(),/Крикун\s+5 м/)
+  const mute=live.page.locator('#moderation li button').first()
+  await mute.click()
+  await mute.click()
+  assert.deepEqual(await live.page.evaluate(()=>sent.at(-1)),{type:'moderate',name:'Гість 2',act:'mute'})
+  await live.page.evaluate(()=>socket.emit({type:'moderated',name:'Гість 2',act:'mute',ok:true}))
+  assert.match(await live.page.evaluate(()=>toasts.at(-1)),/Крикун · чат вимкнено/)
+  await live.page.evaluate(()=>socket.emit({type:'leave',name:'Гість 2'}))
+  assert.equal(await live.page.locator('#moderation li').count(),0)
+  assert.deepEqual(live.errors,[])
   console.log('The owner gives and removes roles, others see no list, and only the relay flag draws a badge.')
 })

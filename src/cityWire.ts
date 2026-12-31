@@ -41,6 +41,10 @@ const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<10
 export type Report={type:'report',name:string}
 // Carries the signed pass from the site. Only the relay sees it.
 type Badge={type:'badge',badge:string}
+// What an admin asks of the relay. It obeys only a proven admin.
+export type Act='mute'|'remove'
+type Moderate={type:'moderate',name:string,act:Act}
+const guest=(v:unknown):v is string=>typeof v==='string'&&/^Гість \d{1,9}$/.test(v)
 type Chat={type:'chat',id:number,text:string}
 // A host's traffic snapshot. Rows are flat numbers. npcSync.ts owns the
 // column order and clamps every value before it reaches the renderers.
@@ -50,7 +54,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|{type:'fireworks-request'}|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|Moderate|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -66,7 +70,8 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|{
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
   if(type==='fireworks')return readFireworks(data)??null
-  if(type==='report')return typeof data.name==='string'&&/^Гість \d{1,9}$/.test(data.name)?{type,name:data.name}:null
+  if(type==='report')return guest(data.name)?{type,name:data.name}:null
+  if(type==='moderate')return guest(data.name)&&(data.act==='mute'||data.act==='remove')?{type,name:data.name,act:data.act}:null
   if(type==='badge'){
     const badge=readBadge(data.badge)
     return badge?{type,badge}:null

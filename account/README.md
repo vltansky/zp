@@ -39,13 +39,14 @@ VIP. `roles` is the list to start from. The first change saves the whole list as
 in the accounts collection. Without `owners` the feature is off. An address counts only when Wix reports it as
 verified, and it can be listed before that person has an account.
 
-`GET /session` gives a member with a role a pass signed for 12 hours. The game sends it to
+`GET /session` gives a member with a role a pass signed for one hour. The game sends it to
 the relay, which checks it against `GET /badge-key` and tells everyone. A changed
 client or a nickname cannot produce the badge. Removing someone takes the badge
 away the next time they open the game. The signing key
 is created on first use in the row `zp-badge-key`. Delete the row to replace it:
-the relay reads the new key within an hour. The roles give no powers yet: any
-future one must be checked on the relay or the site, never in the game.
+the relay reads the new key within an hour. An admin can mute or remove a
+player for 30 minutes, and the relay decides. Any further power must also be
+checked on the relay or the site, never in the game. VIP has no powers.
 
 ## Referral links
 

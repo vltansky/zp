@@ -16,12 +16,13 @@ import {fillSeats} from './driverSeat.ts'
 import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
-import {closeReason,configuredCity,endpoint,revision,type Npc,type Pose} from './cityWire.ts'
+import {closeReason,configuredCity,endpoint,revision,type Act,type Npc,type Pose} from './cityWire.ts'
 import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {heartbeat} from './heartbeat.ts'
 import {hostPace} from './hostPace.ts'
+import {moderation} from './moderation.ts'
 import {own,type Role} from './roleBadge.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
@@ -36,12 +37,14 @@ type Peer={name:string,pose?:Pose,role?:Role}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
+  |{type:'moderated',name:string,act:Act,ok:boolean}
+  |{type:'muted'}
   |{type:'host',name?:string}
-  |{type:'reject',id:number,reason?:'moderation'}
+  |{type:'reject',id:number,reason?:'moderation'|'muted'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
   |{type:'poses',list:(Pose&{name:string})[]}
@@ -81,8 +84,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>(),roles=new Map<string,Role>()
-  // Whether this relay checks badges and has not been sent ours yet.
-  let badges=false
+  // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
+  let badges=false,passed='',moderated=false
   let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -208,6 +211,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const chatOnline=link==='online'?chatOn:view.online
     chat.status(view,chatOnline)
     chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
+    chat.admin(link==='online'&&moderated&&roles.get(self)==='admin')
   }
   function post(ws:WebSocket,raw:string){
     if(raw!=='ping'){
@@ -254,7 +258,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     post(socket,JSON.stringify({type:'report',name}))
     return true
   }
-  const chat=cityChat(ui,send,toggle,report)
+  const chat=cityChat(ui,send,toggle,report,()=>admin.open())
+  const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
+    const b=bodies.get(name)
+    return {name,label:display(name),role:roles.get(name),metres:b&&Math.hypot(b.x-ui.player.x,b.z-ui.player.z)}
+  }),(name,act)=>{
+    if(!socket||socket.readyState!==WebSocket.OPEN)return false
+    post(socket,JSON.stringify({type:'moderate',name,act}))
+    return true
+  })
   // Use the existing ordered transport without touching the pending chat draft.
   let offered:{from:string;point:Point;until:number}|undefined
   let pendingPin=0,pinTimeout=0
@@ -337,7 +349,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     fillSeats(cars[ui.player.model],[])
     peers.clear()
     roles.clear()
-    badges=false
+    badges=moderated=false
+    passed=''
+    if(!reconnecting)admin.close()
     carousels.clear()
     ui.pebble?.clear()
     ui.pastimes?.clear()
@@ -393,6 +407,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
+      moderated=event.moderation===true
+      passed=''
       roles.clear()
       for(const peer of event.roster)if(peer.role)roles.set(peer.name,peer.role)
       for(const peer of event.roster)if(peer.pose){
@@ -415,6 +431,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }else if(event.type==='host'){
       assigned=event.name
+    }else if(event.type==='moderated'){
+      ui.toast(!event.ok?tr('Не вдалося. Гравець міг вийти, бути адміном або сидіти у вашій мережі.'):
+        display(event.name)+(event.act==='mute'?tr(' · чат вимкнено на 30 хвилин'):tr(' · прибрано з міста на 30 хвилин')),4500)
+    }else if(event.type==='muted'){
+      ui.toast(tr('Адмін вимкнув вам чат на 30 хвилин.'),6500)
     }else if(event.type==='role'){
       roles.set(event.name,event.role)
       show()
@@ -430,6 +451,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pastimes?.leave(event.name)
       bodies.delete(event.name)
       roles.delete(event.name)
+      admin.gone(event.name)
       hosts.delete(event.name)
       if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
@@ -480,7 +502,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         if(event.type==='chat')telemetry?.confirmed()
         clearTimeout(ack)
         waiting=0
-        chat.finish(event.type==='reject'?(event.reason==='moderation'?moderationNotice():tr('Зачекайте й повторіть')):'')
+        chat.finish(event.type==='reject'?(event.reason==='moderation'?moderationNotice():event.reason==='muted'?tr('Адмін вимкнув вам чат. Спробуйте пізніше.'):tr('Зачекайте й повторіть')):'')
       }
       if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
@@ -554,7 +576,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(code===4001)return stop('outdated')
     if(code===4005){
       stop('banned')
-      return ui.toast(tr('Інші гравці поскаржилися на вас. Спробуйте за пів години.'),6500)
+      return ui.toast(tr('Вас прибрали з міста через скарги або рішення адміна. Спробуйте за пів години.'),6500)
     }
     if(code===4002||code===4003)return stop('full')
     // Spread the first retry after a shared shutdown. Reserve it for established
@@ -632,8 +654,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!self)return
       settled()
       // The account may answer after the city does, so wait for both.
-      if(badges&&own.badge&&socket&&ready(performance.now())){
-        badges=false
+      if(badges&&own.badge&&own.badge!==passed&&socket&&ready(performance.now())){
+        passed=own.badge
         post(socket,JSON.stringify({type:'badge',badge:own.badge}))
       }
       const p=ui.player

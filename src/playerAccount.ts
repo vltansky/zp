@@ -2,7 +2,7 @@ import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
 import {listPhotos} from './photoStore.ts'
 import {markRole} from './cityHud.ts'
-import {own,type Role} from './roleBadge.ts'
+import {badgeRenew,own,type Role} from './roleBadge.ts'
 import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {avatarKey} from './accountAvatar.ts'
@@ -41,9 +41,23 @@ const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
 })
 
+let renewal=0
+function renewBadge(){
+  clearTimeout(renewal)
+  if(!own.badge)return
+  renewal=window.setTimeout(async()=>{
+    try{
+      const session=await request<Session>('/session')
+      own.badge=session.member===saveScope&&session.member?session.badge??'':''
+    }catch(error){console.warn('Wix account role:',error)}
+    renewBadge()
+  },badgeRenew)
+}
+
 async function loadSession(options?:RequestInit){
   const session=await request<Session>('/session',options)
   own.badge=session.member?session.badge??'':''
+  renewBadge()
   // Before the reload into the member's save the request would carry the wrong account.
   if(session.member&&session.timed&&session.member===saveScope)countPlay(seconds=>request('/play',{
     method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds}),

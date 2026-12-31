@@ -380,3 +380,20 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 @media(orientation:portrait){
   .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
 }
+
+/* An admin's list of players. */
+#moderation{width:min(560px,94vw);max-height:88dvh}
+#moderation[open]{display:flex;flex-direction:column;gap:10px;padding:16px 18px;overflow:hidden}
+#moderation header{display:flex;align-items:center;justify-content:space-between;padding:0}
+#moderation h2,#moderation p{margin:0}
+#moderation h2{font-size:1.15rem}
+#moderation p{color:var(--muted);font-size:.9rem}
+#moderation input{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:oklch(.13 .008 265);color:var(--ink);font:inherit;font-size:16px;user-select:text}
+#moderation ul{margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#moderation li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+#moderation li[hidden],#phoneChat button[hidden]{display:none!important}
+#moderation bdi{flex:1;min-width:0;overflow-wrap:anywhere}
+#moderation small{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#moderation li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
+#moderation li button[data-armed]{background:#e4573d;color:#fff;border-color:transparent;font-weight:700}
+@media(max-width:520px){#moderation li{flex-wrap:wrap}#moderation bdi{flex-basis:60%}#moderation li button{flex:1}}
