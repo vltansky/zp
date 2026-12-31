@@ -25,6 +25,13 @@ export const countedFloors=new Map<number,number>([
   // Яценка, 16-А: nine glazed rows over a ground floor. 14-А has the same
   // arched top and the same plan; trees hide its lower half.
   [143232562,10],[143232568,10],
+  // Шкільна on the July 2015 panoramas, docs/places/shkilna.md. A podium or
+  // trees hide the lowest rows of 1-А, 5 and the tower by Запорізька.
+  [164165397,13], // 1-А
+  [300601887,3],  // 3, the college
+  [52500957,6],   // 5
+  [60905941,10],  // the tower at the corner with Запорізька
+  [354412802,1],  // the pharmacy at the foot of 9-Б
   [60905870,6],   // Шкільна, 13
   [164033455,8],  // Запорізька, 30
   [60905942,3],   // Соборний, 106
