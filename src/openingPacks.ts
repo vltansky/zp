@@ -1,4 +1,5 @@
 import {cachedMap} from './streamCache.ts'
+import {gunzip} from './gunzip.ts'
 import {device} from './deviceProfile.ts'
 import {World} from './geography.ts'
 import type {City} from './types.ts'
@@ -58,9 +59,7 @@ export function openingPacks(city:Opening,mobile=device.mobile){
       const bytes=mobile?(await prefetched.get(i)??await binary(url)):undefined
       prefetched.delete(i)
       if(signal.aborted)return
-      const body=bytes?new Blob([bytes]).stream():await request(url)
-      const stream=body.pipeThrough(new DecompressionStream('gzip'))
-      const strip=await new Response(stream).json()
+      const strip=await (await gunzip(bytes??await request(url))).json()
       if(!strip)throw Error('Empty opening district')
       sides[i]=strip
       if(signal.aborted)return

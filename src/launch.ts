@@ -1,3 +1,4 @@
+import './oldSafari.ts'
 import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
@@ -9,6 +10,7 @@ import {GroundQueue} from './groundQueue.ts'
 import {device,killed,recovering} from './deviceProfile.ts'
 import {watchPage} from './pageKill.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
+import {gunzip} from './gunzip.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import satellite from '../assets/satellite.jpg'
 import rooms from '../assets/window_rooms.webp'
@@ -104,10 +106,7 @@ async function launch(){
         startup.cover=cachedMap(cover,()=>readPack(options=>fetch(cover,options),async response=>{
           if(!response.ok)throw Error('Cover HTTP '+response.status)
           return new Uint8Array(await response.arrayBuffer())
-        },downloadTimeout)).then(async bytes=>{
-          const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-          return new Uint8Array(await new Response(input).arrayBuffer())
-        })
+        },downloadTimeout)).then(async bytes=>new Uint8Array(await (await gunzip(bytes)).arrayBuffer()))
         void startup.cover.catch(()=>{})
       }
       if(window.zpArrival||device.mobile&&(location.hash||visiting))void startup.map.then(bytes=>{

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
 import {build} from 'esbuild'
+import {gunzip} from '../src/gunzip.ts'
 import {browserTarget} from '../browserTarget.mjs'
 import {periodName} from '../src/institutionPlan.ts'
 
@@ -14,6 +16,37 @@ const sources=readdirSync('src',{recursive:true,encoding:'utf8'}).filter(f=>/\.[
 test('sources contain no lookbehind', () => {
   const found=sources.filter(f=>lookbehind.test(readFileSync('src/'+f,'utf8')))
   assert.deepEqual(found,[])
+})
+
+// One direct use stopped the start on every iPhone before iOS 16.4. The ground
+// worker keeps its own, because GroundQueue does not start it without the API.
+test('only gunzip.ts and the guarded ground worker unpack with DecompressionStream', () => {
+  const found=sources.filter(f=>readFileSync('src/'+f,'utf8').includes('new DecompressionStream')).sort()
+  assert.deepEqual(found,['groundWorker.ts','gunzip.ts'])
+})
+
+test('gunzip gives the same bytes without DecompressionStream', async () => {
+  const text='Запоріжжя '.repeat(5000),native=globalThis.DecompressionStream
+  const pack=()=>new Uint8Array(gzipSync(text))
+  const read=async()=>{
+    const bytes=pack()
+    const unpacked=gunzip(bytes)
+    // The caller transfers the buffer to the ground worker straight away.
+    structuredClone(bytes.buffer,{transfer:[bytes.buffer]})
+    const stream=gunzip(new Blob([pack()]).stream())
+    return [await (await unpacked).text(),await (await stream).text()]
+  }
+  assert.deepEqual(await read(),[text,text])
+  try{
+    Reflect.deleteProperty(globalThis,'DecompressionStream')
+    assert.deepEqual(await read(),[text,text])
+    await assert.rejects(gunzip(pack().slice(0,40)))
+  }finally{globalThis.DecompressionStream=native}
+})
+
+test('both page entries load the Safari 15 gaps first', () => {
+  for(const entry of ['launch','standalone'])
+    assert.match(readFileSync('src/'+entry+'.ts','utf8'),/^import '\.\/oldSafari\.ts'\n/,entry)
 })
 
 test('game and worker bundles for Safari 15 keep no lookbehind or static blocks', async () => {

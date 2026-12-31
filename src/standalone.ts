@@ -1,3 +1,4 @@
+import './oldSafari.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import './standaloneWords.ts'
 import {startGame} from './main.ts'

@@ -1,6 +1,7 @@
 import {cachedFetch,dropCached} from './streamCache.ts'
 import {fitSize,originalModel} from './mobileModelUrl.ts'
 export {fitSize} from './mobileModelUrl.ts'
+import {gunzip} from './gunzip.ts'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {device} from './deviceProfile.ts'
@@ -53,9 +54,8 @@ export async function loadModel(url:string):Promise<GLTF>{
 async function unpack(loader:GLTFLoader,url:string){
   const response=await cachedFetch(url)
   if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
-  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   try{
-    return await loader.parseAsync(await new Response(stream).arrayBuffer(),'')
+    return await loader.parseAsync(await (await gunzip(response.body)).arrayBuffer(),'')
   }catch(error){
     await dropCached(url)
     throw error
