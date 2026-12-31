@@ -154,7 +154,7 @@ test('summer storefronts use the occupants before the retail conversions',()=>{
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
-  assert.deepEqual(ids,[118934176,163553759,163559953,378959351,1367410059,154151550,890644042,
+  assert.deepEqual(ids,[118934176,163553759,163559953,378959351,1367410059,82509828,154151550,890644042,
     154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785,195056679])
 })
 
@@ -170,6 +170,21 @@ test('a single Varus faces Samsona at the mapped entrance without displacing ALL
   const door:Point=[x+u*shopDoor(varus),z+v*shopDoor(varus)]
   assert.ok(distance(door,b.entrances![0])<1.1)
   for(let d=.5;d<=6;d+=.5)assert.ok(!world.wall(door[0]-v*d,door[1]+u*d,.32),String(d))
+})
+
+test('EVA belongs to the curved retail pavilion, separate from the tower at Pavlokichkaska 15',async()=>{
+  const {commercialWall}=await import('../src/centrePlan.ts')
+  const pavilion=city.buildings.find(b=>b.id===82509828)!
+  const tower=city.buildings.find(b=>b.id===82509789)!
+  assert.equal(commercialWall(pavilion),true)
+  assert.equal(commercialWall(tower),false)
+  const fronts=shopfronts.get(pavilion)!
+  assert.equal(fronts.size,1)
+  const [eva]=fronts.get(pavilion.p[6])!
+  assert.equal(retailStyle(eva.source,0).chain?.id,'eva')
+  const [x,z]=pavilion.p[6],[a,c]=pavilion.p[5],len=distance(pavilion.p[6],pavilion.p[5])
+  const u=(a-x)/len,v=(c-z)/len
+  for(let d=.5;d<=6;d+=.5)assert.ok(!world.wall(x+u*shopDoor(eva)-v*d,z+v*shopDoor(eva)+u*d,.32))
 })
 
 test('Fortuna keeps a single frontage on Sobornyi and a clear approach',()=>{
