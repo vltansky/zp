@@ -275,8 +275,78 @@ async function lostPicture(browser){
   })
   await page.clock.runFor(60000)
   assert.deepEqual(await sockets(),[true],'a lost page must not reconnect')
-  assert.notEqual(await page.evaluate(()=>localStorage.getItem('zp-solo')),'1','the reload must return to the city')
+  assert.notEqual(await page.evaluate(()=>sessionStorage.getItem('zp-solo')),'1','the reload must return to the city')
   assert.deepEqual(errors,[])
 }
 
-await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser),lostPicture(browser)]))
+// Solo must be a choice for this visit. Neither the handbrake after a click on
+// the bar, nor a press on an earlier day, nor a page restored behind the open
+// menu may leave a player alone.
+async function soloVisit(browser){
+  const context=await browser.newContext()
+  const errors=[]
+  await context.route('**/*',r=>r.fulfill({contentType:'text/html',body:
+    '<meta name="zp-relay" content="wss://relay.invalid/">'+chatShell+'<dialog id="cityMenu"></dialog>'}))
+  const visit=async(page,before)=>{
+    await page.goto('https://www.vltansky.com/zp/')
+    await page.evaluate(()=>{
+      window.fetch=async()=>{throw Error('offline')}
+      window.sockets=[]
+      window.WebSocket=class {
+        static OPEN=1
+        readyState=1
+        constructor(){sockets.push(this)}
+        send(){}
+        close(){}
+      }
+    })
+    if(before)await page.evaluate(before)
+    await page.addScriptTag({content:script})
+  }
+  const open=async()=>{
+    const page=await context.newPage()
+    page.on('pageerror',e=>errors.push(e.message))
+    return page
+  }
+  const sockets=page=>page.evaluate(()=>window.sockets.length)
+  const label=page=>page.locator('#connection').innerText()
+  const page=await open()
+  // Older versions kept the choice for every later visit.
+  await visit(page,()=>localStorage.setItem('zp-solo','1'))
+  assert.equal(await sockets(page),1,'a solo choice from an earlier visit must not keep the player alone')
+  await page.locator('#connection').click()
+  assert.equal(await label(page),'У місто')
+  await visit(page)
+  assert.equal(await sockets(page),0,'a reload keeps the solo choice of this visit')
+  await page.locator('#connection').click()
+  assert.equal(await sockets(page),1)
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Enter')
+  assert.equal(await label(page),'У соло','the handbrake must not press the clicked button again')
+  // The keyboard alone still works, and keeps its place in the tab order.
+  await page.locator('#connection').focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await label(page),'У місто')
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'connection')
+  // A new tab is a new visit.
+  const next=await open()
+  await visit(next)
+  assert.equal(await sockets(next),1,'a new visit starts in the city')
+  // Restored from the back-forward cache behind the menu: closing it joins again.
+  await next.evaluate(()=>{
+    window.dispatchEvent(new Event('pagehide'))
+    document.querySelector('#cityMenu').showModal()
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  assert.equal(await sockets(next),1,'the title takes no seat')
+  await next.evaluate(()=>new Promise(resolve=>{
+    const menu=document.querySelector('#cityMenu')
+    menu.addEventListener('close',()=>resolve(),{once:true})
+    menu.close()
+  }))
+  assert.equal(await sockets(next),2,'closing the menu after a restore must join the city')
+  assert.deepEqual(errors,[])
+  await context.close()
+}
+
+await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser),lostPicture(browser),soloVisit(browser)]))

@@ -105,9 +105,12 @@ await withBrowser(async browser=>{
   await b.locator('#connection').click()
   await count(a,0)
   assert.equal(await a.evaluate(()=>session.group.parent.getObjectByName('Peer tyre contact').visible),false)
+  // Solo belongs to the tab that chose it; a new one still joins the others.
   const c=await tab('/zp/index.html')
-  assert.equal(await c.locator('#speak').isVisible(),false)
+  await count(a,1)
+  assert.equal(await b.locator('#speak').isVisible(),false)
   await c.close()
+  await count(a,0)
   await b.locator('#connection').click()
   await count(b,1)
   await b.evaluate(()=>{session.jump();tick()})

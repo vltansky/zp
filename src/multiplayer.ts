@@ -247,7 +247,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function toggle(){
     solo=!!tabs||!!socket||link==='reconnecting'
-    try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
+    try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
     if(solo){
       stop('solo')
       if(address)ui.toast(tr('Ви граєте соло. «У місто» повертає до спільного міста.'))
@@ -620,14 +620,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!menu?.open)connect()})
-  // The title must not claim a public seat.
+  // The title must not claim a public seat. Closing it joins every time: a page
+  // restored from the back-forward cache behind the title is disconnected again.
+  menu?.addEventListener('close',()=>{if(!solo&&link==='solo')connect()})
   if(solo){
     stop('solo')
     if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
-  }else if(address&&menu?.open)menu.addEventListener('close',()=>{
-    if(!solo&&!socket)connect()
-  },{once:true})
-  else connect()
+  }else if(!address||!menu?.open)connect()
   return {
     startFireworks(){
       if(tabs){

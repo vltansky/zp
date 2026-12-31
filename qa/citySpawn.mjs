@@ -89,10 +89,10 @@ try{
     await has(page,'Соло')
     assert.equal(await page.locator('#connection').innerText(),'У місто')
     await page.locator('#cityChat .cityBar').screenshot({path:prefix+'-hud-solo.png'})
-    assert.equal(await page.evaluate(()=>localStorage.getItem('zp-solo')),'1')
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-solo')),'1')
     await page.locator('#connection').click()
     await has(page,'Онлайн · 2 гравці')
-    assert.equal(await page.evaluate(()=>localStorage.getItem('zp-solo')),'0')
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-solo')),'0')
   }
   await open.browser.close()
   // A phone joins while the first guest still holds the spawn.

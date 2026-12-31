@@ -29,8 +29,10 @@ export async function askSpawn(url:URL,host:string,ask:typeof fetch=fetch):Promi
     return spawnStreets.slice(1).find(s=>s.id===spot)
   }catch{/* The usual spawn needs no relay. */}
 }
+// Solo lasts for this tab's visit, reloads included. Kept in localStorage, one
+// accidental press used to leave the player alone on every later visit.
 export function playsSolo(){
-  try{return localStorage.getItem('zp-solo')==='1'}catch{return false/* Storage may be unavailable. */}
+  try{return sessionStorage.getItem('zp-solo')==='1'}catch{return false/* Storage may be unavailable. */}
 }
 export const facing=(s:Omit<SpawnStreet,'id'>):{p:Point;target:Point}=>
   ({p:[s.x,s.z],target:[s.x+Math.sin(s.yaw),s.z-Math.cos(s.yaw)]})

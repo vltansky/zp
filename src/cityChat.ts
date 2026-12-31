@@ -104,6 +104,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     chatToggle.setAttribute('aria-expanded',String(expanded))
     if(!expanded)close(false)
   }
+  // A clicked button keeps the focus, and the handbrake (Space) would press it
+  // again and take the player out of the city. Keyboard presses have no detail.
+  dock.addEventListener('click',e=>{
+    const pressed=(e.target as Element).closest('button')
+    if(e.detail&&pressed===document.activeElement)pressed?.blur()
+  })
   button('connection').onclick=toggle
   button('speak').onclick=open
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
