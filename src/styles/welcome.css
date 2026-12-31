@@ -292,9 +292,11 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #playerAccount [data-referrals] dt { color: var(--muted); }
 #playerAccount [data-referrals] dd { font-weight: 650; }
 #playerAccount [data-referrals] summary { min-height: 44px; align-content: center; cursor: pointer; }
-#playerAccount [data-referrals] table { width: 100%; border-collapse: collapse; }
-#playerAccount [data-referrals] :is(th,td) { padding: .3rem 0 .3rem .75rem; text-align: right; font-size: .9rem; }
-#playerAccount [data-referrals] :is(th,td):first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+#playerAccount [data-inviter-list] section { padding: .6rem 0; border-top: 1px solid var(--line); }
+#playerAccount [data-inviter-list] h4 { margin: 0; overflow-wrap: anywhere; }
+#playerAccount [data-inviter-list] dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(5.6rem,1fr)); gap: .4rem .75rem; margin-top: .35rem; }
+#playerAccount [data-inviter-list] dl div { display: block; padding: 0; }
+#playerAccount [data-inviter-list] dt { font-size: .75rem; }
 #playerAccount [data-choices], #playerAccount [data-downloads] {
   display: grid;
   gap: .4rem;

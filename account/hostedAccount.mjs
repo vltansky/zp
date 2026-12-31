@@ -5,7 +5,7 @@ import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
-import {codeOf,counting,invited,inviters,join,play} from './referrals.mjs'
+import {codeOf,counting,invited,join,open,play,report} from './referrals.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -144,6 +144,11 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         return await publicShare(store, media, new URL(publicOrigin(request)).origin, route, url.searchParams.get('via') === 'transfer')
       }
       if (method === 'GET' && route === '/badge-key') return json(await publicKey(store))
+      // Visitors have no account yet, so this one is open to guests.
+      if (store.referralOpens && method === 'POST' && route === '/open') {
+        await open(store, (await readJson(request)).code)
+        return json({})
+      }
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.
       const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
       const identity = await currentMember(google)
@@ -195,7 +200,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       }
       if (store.referrals && method === 'GET' && route === '/referrals') {
         const [code, counts, all] = await Promise.all([codeOf(store, owner), invited(store, owner), isOwner(owner)])
-        return json({code, ...counts, ...(all && {people: await inviters(store)})})
+        return json({code, ...counts, ...(all && {report: await report(store)})})
       }
       if (store.referrals && method === 'POST' && route === '/play') {
         const {seconds} = await readJson(request)

@@ -33,25 +33,27 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>window.account())
     await page.waitForSelector('#playerAccount [data-member]:not([hidden])')
   }
-  const people=[{nickname:'Форріс',joined:23,played:9},{nickname:'<b>x</b>',joined:2,played:0}]
-  for(const [name,viewport,data] of [['desktop',{width:1000,height:900},{code,joined:23,played:9,people}],
-    ['phone',{width:390,height:780},{code,joined:23,played:9}]]){
+  const report={total:{opened:75,joined:25,active:14,played:9,seconds:98000},
+    people:[{nickname:'Форріс',opened:61,joined:23,active:13,played:9,seconds:97000},{nickname:'<b>x</b>',opened:14,joined:2,active:1,played:0,seconds:1000}]}
+  for(const [name,viewport,data] of [['desktop',{width:1000,height:900},{code,joined:23,played:9,report}],
+    ['phone',{width:390,height:780},{code,joined:23,played:9,report}],['player',{width:390,height:780},{code,joined:23,played:9}]]){
     const {page,errors}=await open(data,viewport)
     await show(page)
     await page.waitForSelector('[data-referrals]:not([hidden])')
     assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')
     assert.equal(await page.textContent('[data-played]'),'9')
-    assert.equal(await page.locator('[data-inviters]').isVisible(),!!data.people)
-    if(data.people){
+    assert.equal(await page.locator('[data-inviters]').isVisible(),!!data.report)
+    if(data.report){
       await page.click('[data-inviters] summary')
-      assert.deepEqual(await page.locator('[data-inviters] tbody td:first-child').allTextContents(),['Форріс','<b>x</b>'])
+      assert.deepEqual(await page.locator('[data-inviters] h4').allTextContents(),['Усього','Форріс','<b>x</b>'])
+      assert.deepEqual(await page.locator('[data-inviter-list] section:first-child dd').allTextContents(),['75','25','14','9','27.2 год'])
     }
     await page.evaluate(()=>{navigator.clipboard.writeText=async text=>{window.copied=text}})
     await page.click('[data-referral-form] button')
     await page.waitForFunction(()=>window.copied)
     assert.equal(await page.evaluate(()=>window.copied),await page.inputValue('#referralLink'))
-    await page.locator('[data-referrals]').scrollIntoViewIfNeeded()
+    await page.locator(data.report?'[data-inviter-list]':'[data-referrals]').scrollIntoViewIfNeeded()
     if(out)await page.screenshot({path:join(out,'referrals-'+name+'.png')})
     assert.equal(await page.evaluate(()=>{const p=document.querySelector('#playerAccount');return p.scrollWidth>p.clientWidth}),false)
     assert.deepEqual(errors,[])

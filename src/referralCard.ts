@@ -1,7 +1,10 @@
 import {tr} from './i18n.ts'
 
 type Counts={joined:number;played:number}
-export type Referrals=Counts&{code:string;people?:(Counts&{nickname:string})[]}
+type Summary=Counts&{opened:number;active:number;seconds:number}
+export type Referrals=Counts&{code:string;report?:{total:Summary;people:(Summary&{nickname:string})[]}}
+
+const time=(seconds:number)=>seconds<3600?Math.round(seconds/60)+' '+tr('хв'):(seconds/3600).toFixed(1)+' '+tr('год')
 
 export const referralSection=()=>`
       <section data-referrals hidden>
@@ -17,7 +20,8 @@ export const referralSection=()=>`
           <div><dt>${tr('Грали щонайменше годину')}</dt><dd data-played></dd></div>
         </dl>
         <details data-inviters hidden><summary>${tr('Хто запросив гравців')}</summary>
-          <table><thead><tr><th>${tr('Гравець')}</th><th>${tr('Зареєструвалися')}</th><th>${tr('Від години')}</th></tr></thead><tbody></tbody></table>
+          <p>${tr('Активні — ті, хто грав за останні 7 днів. Час рахуємо після входу в обліковий запис.')}</p>
+          <div data-inviter-list></div>
         </details>
       </section>`
 
@@ -39,15 +43,24 @@ export function showReferrals(panel:HTMLElement,data:Referrals,status:(message:s
     }
   }
   const people=section.querySelector<HTMLElement>('[data-inviters]')!
-  people.hidden=!data.people?.length
-  people.querySelector('tbody')!.replaceChildren(...(data.people??[]).map(({nickname,joined,played})=>{
-    const row=document.createElement('tr')
-    row.append(...[nickname||tr('Гість'),joined,played].map(value=>{
-      const cell=document.createElement('td')
-      cell.textContent=String(value)
-      return cell
-    }))
-    return row
-  }))
+  people.hidden=!data.report?.people.length
+  if(data.report){
+    const block=(name:string,row:Summary)=>{
+      const box=document.createElement('section'),title=document.createElement('h4'),list=document.createElement('dl')
+      title.textContent=name
+      for(const [label,value] of [[tr('Відкрили'),row.opened],[tr('Зареєструвалися'),row.joined],[tr('Активні'),row.active],
+        [tr('Від години'),row.played],[tr('Час у грі'),time(row.seconds)]] as const){
+        const cell=document.createElement('div'),term=document.createElement('dt'),number=document.createElement('dd')
+        term.textContent=label
+        number.textContent=String(value)
+        cell.append(term,number)
+        list.append(cell)
+      }
+      box.append(title,list)
+      return box
+    }
+    people.querySelector('[data-inviter-list]')!.replaceChildren(block(tr('Усього'),data.report.total),
+      ...data.report.people.map(row=>block(row.nickname||tr('Гість'),row)))
+  }
   section.hidden=false
 }
