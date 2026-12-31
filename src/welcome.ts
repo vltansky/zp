@@ -8,7 +8,7 @@ import type {Hit} from './addressSearch.ts'
 import type {Places} from './firstTrip.ts'
 
 type Mode=number|'foot'|'stork'
-type Profile={nick:string;setNick:(s:string)=>void;tour:()=>void;mode:Mode}
+type Profile={nick:string;setNick:(s:string,refused?:boolean)=>void;tour:()=>void;mode:Mode}
 
 // The player's own route on one page: where from, where to, on what. Every choice
 // has an answer already, so «Поїхали» works at once. New players never have to

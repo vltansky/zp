@@ -23,8 +23,8 @@ export function prepareHostedSignIn(entry:AccountEntry){
   return current
 }
 
-export let applyNickname:(name:string)=>void=()=>{}
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string)=>void){
+export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void){
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read

@@ -135,8 +135,9 @@ export class Controls{
   private readonly shown=hudText(el)
   nick=savedNick()
   onNick?:()=>void
-  setNick=(name:string)=>{
+  setNick=(name:string,refused=false)=>{
     this.nick=name
+    if(refused)this.toast(tr('У ніку є лайка чи образа. Оберіть інший.'),5000)
     for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
     this.onNick?.()
   }

@@ -43,6 +43,9 @@ try{await withBrowser(async browser=>{
     const crowd=await b.wait('npc')
     await new Promise(r=>setTimeout(r,200))
     if(b.events.filter(e=>e.type==='npc').length!==1||crowd.cars[0].length!==13)throw Error('npc relay '+JSON.stringify(crowd))
+    // A modified client skips the check in the page, so the relay repeats it.
+    b.socket.send(JSON.stringify({type:'chat',id:1,text:'х у й'}))
+    if((await b.wait('reject')).reason!=='moderation')throw Error('swearing passed')
     for(let id=1;id<=4;id++)a.socket.send(JSON.stringify({type:'chat',id,name:'fake',text:'Привіт'}))
     await a.wait('reject')
     a.socket.close()
