@@ -188,6 +188,7 @@ export default {
   'Повернутися':'Back',
   'Низькопідлоговий':'Low-floor',
   'Високопідлоговий':'High-floor',
+  'Дніпро Т103':'Dnipro T103',
   'Малий автобус':'Small bus',
   'Богдан':'Bohdan',
   'Біля причалів Дніпра':'At the piers on the Dnipro',

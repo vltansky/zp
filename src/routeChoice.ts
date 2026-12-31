@@ -2,6 +2,7 @@ import {boardRef,type Service} from './busNetwork.ts'
 import type {Traffic,Motorist} from './traffic.ts'
 import type {Trams,Tram} from './trams.ts'
 import {takeTram} from './tramDrive.ts'
+import {dniproT103} from './trolleyModel.ts'
 import {takeBus} from './takenBus.ts'
 import type {Player} from './motion.ts'
 import {tr} from './i18n.ts'
@@ -11,11 +12,11 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
   const rail:Route[]=[],electric:Route[]=[],buses:Route[]=[],vans:Route[]=[]
   for(const [ref,vehicle] of trams.departures(from))rail.push({ref,model:'Tatra T3',vehicle})
   for(const network of [flow.buses,flow.trolleys])for(const stop of network.starts){
-    const add=(s:Service)=>{
+    const add=(s:Service,seed=stop.id*4)=>{
       const ref=boardRef(s)
       if(!ref)return
       const group=s.trolleybus||s.trolley?electric:s.coach?buses:vans
-      const model=s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
+      const model=dniproT103(s,seed)?tr('Дніпро Т103'):s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
         s.vehicle?.name.startsWith('PAZ-')?tr('Малий автобус'):s.vehicle?.name??(s.coach?tr('Богдан'):'Sprinter')
       const old=group.find(r=>r.ref===ref&&r.model===model)
       if(old){
@@ -23,14 +24,19 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
         const d=Math.hypot(a[0]+u*stop.at-from.x,a[1]+v*stop.at-from.z)
         if(d>=Math.hypot(old.vehicle.x-from.x,old.vehicle.z-from.z))return
       }
-      const vehicle=flow.departure(stop.lane,stop.at,s,stop.id*4)
+      const vehicle=flow.departure(stop.lane,stop.at,s,seed)
       if(!vehicle)return
       if(old)old.vehicle=vehicle
       else group.push({ref,model,vehicle})
     }
     for(let i=0;i<stop.lines.length*2;i++)add(network.dispatch(stop,stop.id,false,i))
     if(network===flow.buses&&network.serves(stop,true)){
-      for(let i=0;i<stop.trolleys.length;i++)add(network.trolleyDeparture(stop,stop.id,(i+1)*28))
+      for(let i=0;i<stop.trolleys.length;i++){
+        const service=network.trolleyDeparture(stop,stop.id,(i+1)*28)
+        const seed=stop.id*4
+        add(service,seed)
+        if(dniproT103(service,seed))add(service,seed+1)
+      }
     }
   }
   return [rail,electric,buses,vans].map(group=>group.sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)||a.ref.localeCompare(b.ref)))

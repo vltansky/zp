@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {surveyWith} from './surveyWith.ts'
 import {Traffic} from '../src/traffic.ts'
+import {dniproT103} from '../src/trolleyModel.ts'
 import {Trams} from '../src/trams.ts'
 import {tramLines} from '../src/tramTrack.ts'
 import {Player} from '../src/motion.ts'
@@ -41,5 +42,16 @@ test('every offered vehicle starts stopped, faces its route and can take the con
       assert.equal(p.borrowed?.bus?.service?.line.ref,ref)
       assert.ok(p.free(p.x,p.z),ref+' '+route.model)
     }
+  }
+})
+
+test('both three-door models on line 3 keep the chosen body when taken over',()=>{
+  const options=groups[1].filter(r=>r.ref==='3'&&'service' in r.vehicle&&r.vehicle.service?.trolleybus)
+  assert.equal(options.length,2)
+  for(const route of options){
+    const p=new Player(world)
+    driveRoute(p,trams,route)
+    const c=p.borrowed!.bus!
+    assert.equal(dniproT103(c.service!,c.seed),route.model.endsWith('103'))
   }
 })
