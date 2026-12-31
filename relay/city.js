@@ -2,26 +2,54 @@ import {overlappingCars,staleCar} from '../src/driveGhost.ts'
 import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWindow,overlapsMidnight,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
+import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
-import {focus,nearHost,plausible,repeated,reportAge,reports,sourceOf} from './rules.js'
+import {focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {changeRequests,path} from './requests.js'
 export {Requests} from './requests.js'
+
+// Player 301 lands in a second city instead of a refusal. The header tells a
+// city which one it is. It is always set here, so a client cannot choose it.
+// 503 means "not in this one" and is never shown to a player.
+const second='2-'
+async function admit(request,env){
+  const ask=(name,city)=>{
+    const forwarded=new Request(request)
+    forwarded.headers.set('X-City',city)
+    return env.CITY.get(env.CITY.idFromName(name)).fetch(forwarded)
+  }
+  // A dropped guest of the second city goes back to the people they left there.
+  if(new URL(request.url).searchParams.get('resume')?.startsWith(second)){
+    const back=await ask('public-2','2-return')
+    if(back.status!==503)return back
+  }
+  const first=await ask('public','1')
+  return first.status===503?ask('public-2','2'):first
+}
+async function spawn(request,env){
+  const reply=await admit(request,env)
+  return new Response(reply.body,{status:reply.status,headers:{'content-type':'application/json','cache-control':'no-store',
+    'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'}})
+}
 
 export default {
   fetch(request,env){
     // Plain HTTP with CORS for the static site. The socket rule below stays exact.
     if(new URL(request.url).pathname===path)return changeRequests(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
+    if(new URL(request.url).pathname==='/'+spawnPath)return spawn(request,env)
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
-    return env.CITY.get(env.CITY.idFromName('public')).fetch(request)
+    return admit(request,env)
   }
 }
 
-// One room for the whole city. Each socket gets one pose batch per tick with
+// Everyone shares one room until it is full. Each socket gets one pose batch per tick with
 // only the players near it, so outbound traffic grows with local density, not
 // with the square of the roster.
-const seats=200
+// It holds this many only while arrivals are spread between the spawn streets:
+// three hundred in one place overload the single thread (qa/cityLoad.mjs).
+const seats=300
 // A 20 Hz car can cross a frame boundary and send twice within 50 ms.
 // Half-period batches keep both samples without increasing the send budget.
 const poseTick=25
@@ -48,12 +76,13 @@ export class City {
     const raw=JSON.stringify(event)
     for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
   }
-  // Fixed one-second window. A shifting array would cost O(n) per frame at 200 seats.
+  // Fixed one-second window. A shifting array would cost O(n) per frame at a full room.
   room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
   roomId=crypto.randomUUID()
   serial=0
   reports=reports()
+  pickSpawn=spawnPicker()
   // Resume key to guest name. The key is known only to its own browser tab.
   names=new Map()
   ticks=0
@@ -65,15 +94,24 @@ export class City {
     }))
   }
   fetch(request){
+    const url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
+    const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
+    if(url.pathname==='/'+spawnPath){
+      if(full&&city==='1')return new Response(null,{status:503})
+      const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
+      return new Response(JSON.stringify({spot:this.pickSpawn(spawnStreets,poses,Date.now())}))
+    }
+    if(city==='2-return'&&(!known||!this.peers.size||full)||
+      full&&city==='1'&&params.get('v')===revision&&!this.reports.banned(sourceOf(request.headers.get('CF-Connecting-IP')),Date.now()))
+      return new Response(null,{status:503})
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
     const response=new Response(null,{status:101,webSocket:client})
     const now=Date.now(),source=sourceOf(request.headers.get('CF-Connecting-IP'))
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
-    const params=new URL(request.url).searchParams
     // Free the seat of the same player's dead connection before counting seats.
-    const held=params.get('v')===revision&&!this.reports.banned(source,now)?this.names.get(params.get('resume')):undefined
+    const held=params.get('v')===revision&&!this.reports.banned(source,now)?known:undefined
     if(held?.socket)this.drop(held.socket,dropReason.replaced)
     if(params.get('v')!==revision)socket.close(4001,'version')
     else if(this.reports.banned(source,now))socket.close(4005,'banned')
@@ -81,11 +119,12 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const {name,key}=this.identify(held,socket,now)
+      const other=city==='2'||city==='2-return'
+      const {name,key}=this.identify(held,socket,now,other?second:'')
       const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -97,9 +136,9 @@ export class City {
     return response
   }
   // A returning player keeps the name but gets a fresh key, so a copied one is useless.
-  identify(held,socket,now){
+  identify(held,socket,now,prefix){
     for(const [key,n] of this.names)if(n===held||!n.socket&&n.until<=now)this.names.delete(key)
-    const name=held?.name??'Гість '+(++this.serial),key=crypto.randomUUID()
+    const name=held?.name??'Гість '+(++this.serial),key=prefix+crypto.randomUUID()
     this.names.set(key,{name,socket,until:0})
     // Insertion order is age. Only connected players survive a flood of joins.
     if(this.names.size>nameLimit)for(const [old,n] of this.names)if(!n.socket){this.names.delete(old);break}

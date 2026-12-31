@@ -49,6 +49,7 @@ export default {
   'ще по келиху!':'another round!',
   'Tab — хто в місті, T — чат.':'Tab shows who is here, T opens the chat.',
   'Ви у спільному місті, зараз':'You are in the shared city, right now',
+  'Перше місто заповнене, ви у другому: зараз':'The first city is full, you are in the second one, right now',
   'Це спільне місто: інші гравці з’являться тут самі.':'This is a shared city: other players will appear here by themselves.',
   'Цей гелікоптер щойно взяв':'This helicopter was just taken by',
   'Зачекайте й повторіть':'Wait a little and try again',

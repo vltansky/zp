@@ -150,6 +150,42 @@ test('players parked at the shared opening take separate bays on the road',async
   assert.ok(!spawnSlots(p,origin).some(s=>Math.hypot(s.x-slots[1].x,s.z-slots[1].z)<1))
 })
 
+test('every spawn street has the bays of the usual one',async()=>{
+  const {Player}=await import('../src/motion.ts')
+  const {spawnSlots}=await import('../src/spawnSlots.ts')
+  const {facing,spawnStreets}=await import('../src/spawnStreets.ts')
+  const world=surveyWorld.world,april=world.city.places.find(p=>p.id==='april')!
+  assert.equal(spawnStreets[0].id,'april')
+  for(const [i,s] of spawnStreets.entries()){
+    const p=new Player(world)
+    p.place(i?{...april,...facing(s)}:april)
+    assert.ok(p.toggle('opening'),s.id)
+    assert.ok(Math.hypot(p.x-s.x,p.z-s.z)<3,s.id+' starts where the relay counts')
+    const {edge}=world.street(p.x,p.z,false,true)
+    assert.equal(edge?.r.name,'Соборний проспект',s.id)
+    assert.ok(edge!.r.oneway&&!edge!.r.bridge,s.id)
+    assert.ok(Math.cos(p.yaw-s.yaw)>.99,s.id+' faces along the traffic')
+    assert.equal(spawnSlots(p,{x:p.x,z:p.z,yaw:p.yaw}).length,12,s.id)
+    // Two streets stay out of each other's network range.
+    for(const t of spawnStreets.slice(i+1))assert.ok(Math.hypot(s.x-t.x,s.z-t.z)>300,s.id+' and '+t.id)
+  }
+})
+
+test('the game asks the relay for a street and never waits for a broken one',async()=>{
+  const {askSpawn}=await import('../src/spawnStreets.ts')
+  const url=new URL('https://vltansky.com/zp/'),host='wss://relay.test/'
+  let asked=''
+  const answer=(body:unknown,status=200)=>(async(at:URL)=>{asked=at.href;return Response.json(body,{status})}) as unknown as typeof fetch
+  assert.equal((await askSpawn(url,host,answer({spot:'hlinka'})))?.id,'hlinka')
+  assert.equal(asked,'https://relay.test/spawn')
+  for(const reply of [answer({spot:'april'}),answer({spot:'unknown'}),answer(null),answer({},404),(async()=>{throw Error('offline')}) as typeof fetch])
+    assert.equal(await askSpawn(url,host,reply),undefined)
+  asked=''
+  for(const at of ['https://vltansky.com/zp/?qa','https://vltansky.com/zp/#april','https://elsewhere.test/zp/'])
+    assert.equal(await askSpawn(new URL(at),host,answer({spot:'hlinka'})),undefined)
+  assert.equal(asked,'','fixed views never reach the relay')
+})
+
 test('solo, tabs, viewpoints and plain QA keep the deterministic spawn',async()=>{
   const {sharedSpawn}=await import('../src/spawnSlots.ts')
   const host='wss://relay.test/',local='ws://127.0.0.1:8787/'
@@ -197,7 +233,7 @@ test('relay disconnects preserve 4004 and report only known reasons',async()=>{
     const socket={close:(...args:unknown[])=>closed.push(args),send(){throw Error('send failed')}}
     const now=Date.now()
     room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(240).fill(now):[]})
-    if(reason==='room_rate')room.room={start:now,count:6400}
+    if(reason==='room_rate')room.room={start:now,count:300*32}
     if(reason==='idle_timeout')room.flush()
     else room.receive(socket,reason==='invalid_frame'?'{}':'ping')
     assert.deepEqual(closed,[[4004,reason]])

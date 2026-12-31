@@ -8,11 +8,11 @@ import {spinSpeed} from './wheelBlur.ts'
 import type {Motion} from './sampleMotion.ts'
 import type {Pose} from './cityWire.ts'
 
-// One dynamic batch for the room's 200 seats. Only active slots change each frame.
+// One dynamic batch for the room's 300 seats. Only active slots change each frame.
 export function peerLamps(scene:T.Scene){
   let mesh!:T.InstancedMesh
   const lamps=trafficLamps((geometry,material)=>{
-    mesh=new T.InstancedMesh(geometry,material,200*lampSlots)
+    mesh=new T.InstancedMesh(geometry,material,300*lampSlots)
     mesh.boundingSphere=new T.Sphere()
     mesh.count=0
     scene.add(mesh)

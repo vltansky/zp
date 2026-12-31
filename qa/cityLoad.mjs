@@ -9,7 +9,7 @@ import {revision} from '../src/cityWire.ts'
 import {posePeriod} from '../src/sendBudget.ts'
 
 // The seat cap itself is checked when `players` matches it.
-const cap=200,seconds=Number(process.argv[2]??15),seats=Number(process.argv[3]??cap),crowd=Number(process.argv[4]??seats/2)
+const cap=300,seconds=Number(process.argv[2]??15),seats=Number(process.argv[3]??cap),crowd=Number(process.argv[4]??Math.round(seats/3))
 const url='ws://127.0.0.1:'+(process.env.RELAY_PORT??8787)+'/?stream=1&v='+revision
 const sent=new Map()
 const lag=[]
@@ -24,7 +24,7 @@ function open(i){
       bytes+=e.data.length;frames++
       if(e.data==='pong')return
       const event=JSON.parse(e.data)
-      if(event.type==='welcome'){assert.equal(event.stream,true);bot.name=event.name;resolve(bot)}
+      if(event.type==='welcome'){assert.equal(event.stream,true);bot.name=event.name;bot.city=event.city;resolve(bot)}
       else if(event.type==='poses'){
         bot.batches++
         const now=performance.now()
@@ -47,8 +47,9 @@ await Promise.all(bots.map(b=>b.ready))
 const crowdNames=new Set(bots.filter(b=>!b.far).map(b=>b.name))
 if(seats===cap){
   const extra=open(seats)
-  await extra.ready.then(()=>assert.fail('one player too many admitted'),()=>{})
-  assert.equal(extra.closed,4002)
+  await extra.ready
+  assert.equal(extra.city,2,'one player too many shares the full city')
+  extra.ws.close()
 }
 
 const row=(n,w)=>Array.from({length:n},()=>Array.from({length:w},(_,k)=>k*1.5))

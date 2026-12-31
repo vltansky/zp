@@ -70,6 +70,7 @@ import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
 import {seasonSpot,winter} from './season.ts'
+import {askSpawn,facing,playsSolo} from './spawnStreets.ts'
 import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
 import type {TemporalFrame} from './temporalOptics.ts'
@@ -128,6 +129,9 @@ async function start(){
   const drive=startup.drive
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
+  // Asked while the map loads. A player already driving the starter street stays there.
+  const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
+    ?askSpawn(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''):undefined
   const gentle=flying||!!drive||menu.open
   // Start with the Tavria. Once the map arrives, overlap the remaining
   // downloads with city construction, including on a phone.
@@ -281,10 +285,12 @@ async function start(){
   }
   resize();window.addEventListener('resize',resize)
   progress(72)
-  const heading=(p:Place)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
+  const heading=(p:Pick<Place,'p'|'target'>)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const destination=flying&&city.places.find(p=>p.id===openingId)
+  const street=await spawnTask
+  const assigned=street&&facing(street)
+  const destination=flying&&(assigned??city.places.find(p=>p.id===openingId))
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
@@ -405,7 +411,7 @@ async function start(){
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'station':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    arrivalPlace??(seasonSpot&&!shared?{...arrival,p:[seasonSpot.x,seasonSpot.z],target:[seasonSpot.x+Math.sin(seasonSpot.yaw),seasonSpot.z-Math.cos(seasonSpot.yaw)]}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    arrivalPlace??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)

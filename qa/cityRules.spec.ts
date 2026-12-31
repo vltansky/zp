@@ -1,9 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {City} from '../relay/city.js'
+import relay,{City} from '../relay/city.js'
 import {assignHosts} from '../relay/hosts.js'
-import {banTime,focus,nearHost,plausible,reportAge,reports,reportsNeeded,reportWindow,sourceOf} from '../relay/rules.js'
+import {banTime,focus,nearHost,plausible,reportAge,reports,reportsNeeded,reportWindow,sourceOf,spawnPicker} from '../relay/rules.js'
 import {closeReason,decode,revision} from '../src/cityWire.ts'
+import {spawnStreets} from '../src/spawnStreets.ts'
 import {citySeat} from '../src/citySeat.ts'
 
 type Wire={type:string,name:string,resume:string,list:{name:string,x:number,jump:boolean}[]}
@@ -212,4 +213,74 @@ test('the seat key survives a reload but never reaches a duplicated tab',()=>{
   const broken=citySeat({addEventListener(){}} as unknown as Window,()=>{throw Error('blocked')})
   broken.keep('k2')
   assert.equal(broken.key,'k2')
+})
+
+test('newcomers fill the usual street first, then the emptiest one',()=>{
+  const pick=spawnPicker(),got:string[]=[]
+  for(let i=0;i<72;i++)got.push(pick(spawnStreets,[],i))
+  assert.ok(got.slice(0,12).every(id=>id==='april'))
+  for(const s of spawnStreets)assert.equal(got.filter(id=>id===s.id).length,12,s.id)
+  // Reservations of guests who never came expire.
+  assert.equal(pick(spawnStreets,[],80000),'april')
+  const parked=Array.from({length:12},()=>({x:spawnStreets[0].x,z:spawnStreets[0].z}))
+  assert.equal(spawnPicker()(spawnStreets,parked,0),'festival')
+  assert.equal(spawnPicker()(spawnStreets,parked.map(p=>({...p,x:p.x+200})),0),'april','players who drove away free the street')
+})
+
+// The worker in front of the rooms, with sockets and storage replaced.
+function relayWith(rooms=new Map<string,City>()){
+  const env={ORIGINS:'https://game.test',CITY:{idFromName:(name:string)=>name,get:(name:string)=>{
+    const room=rooms.get(name)??new City(null,{CHAT:'on'})
+    rooms.set(name,room)
+    return room
+  }}}
+  const real=globalThis.Response
+  class Reply{status:number;body:unknown;constructor(body:unknown,init:{status?:number}={}){this.body=body;this.status=init.status??200}}
+  let ip=0
+  return {rooms,async ask(path:string,headers:Record<string,string>={}){
+    last=undefined!
+    Object.assign(globalThis,{WebSocketPair:class{0=new Socket();1=last=new Socket()},Response:Reply})
+    try{
+      const reply=await relay.fetch(new Request('https://relay.test/'+path,{headers:{Origin:'https://game.test',Upgrade:'websocket','CF-Connecting-IP':'10.0.'+(++ip>>8)+'.'+(ip&255),...headers}}),env as never) as unknown as Reply
+      return {reply,socket:last}
+    }finally{globalThis.Response=real;Reflect.deleteProperty(globalThis,'WebSocketPair')}
+  },stop(){for(const r of rooms.values())clearInterval(r.timer)}}
+}
+const seat=(resume='')=>`?stream=1&v=${revision}&resume=${resume}`
+
+test('player 301 joins a second city and returns to it',async()=>{
+  const city=relayWith(),first:Socket[]=[]
+  for(let i=0;i<300;i++)first.push((await city.ask(seat())).socket)
+  assert.ok(first.every(s=>!s.closed&&!('city' in s.of('welcome')[0])))
+  assert.equal(city.rooms.size,1,'the second city exists only when needed')
+  // A client cannot pick its city.
+  const {socket:extra}=await city.ask(seat(),{'X-City':'2-return'})
+  const welcome=extra.of('welcome')[0]
+  assert.equal((welcome as unknown as {city:number}).city,2)
+  assert.equal(city.rooms.get('public-2')!.peers.size,1)
+  // A dropped player of the full first city takes their own seat back.
+  const again=(await city.ask(seat(first[0].of('welcome')[0].resume))).socket
+  assert.equal(again.of('welcome')[0].name,first[0].of('welcome')[0].name)
+  assert.equal(first[0].closed?.[1],'replaced')
+  // The second city is rejoined by key even after the first one has room.
+  await city.ask(seat())
+  first[1].listeners.get('close')!({})
+  const back=(await city.ask(seat(welcome.resume))).socket.of('welcome')[0]
+  assert.equal(back.name,welcome.name)
+  assert.equal(city.rooms.get('public-2')!.peers.size,2)
+  // Nobody is sent back to an empty second city.
+  for(const s of [...city.rooms.get('public-2')!.peers.keys()] as unknown as Socket[])s.listeners.get('close')!({})
+  assert.ok(!('city' in (await city.ask(seat(back.resume))).socket.of('welcome')[0]))
+  // An outdated game is told so instead of being moved.
+  const old=await city.ask('?v=old')
+  assert.deepEqual(old.socket.closed,[4001,'version'])
+  city.stop()
+})
+
+test('a spawn is given only to the game and needs no socket',async()=>{
+  const city=relayWith(),{reply}=await city.ask('spawn')
+  assert.deepEqual(JSON.parse(reply.body as string),{spot:'april'})
+  assert.equal((await city.ask('spawn',{Origin:'https://elsewhere.test'})).reply.status,403)
+  assert.equal(city.rooms.get('public')!.peers.size,0)
+  city.stop()
 })

@@ -25,6 +25,7 @@ import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,shownName,type Link} from './cityHud.ts'
 import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
+import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {sound} from './radio.ts'
@@ -33,7 +34,7 @@ type Peer={name:string,pose?:Pose}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'host',name?:string}
@@ -82,11 +83,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
   const meter=goMeter(),lag=linkLag()
-  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=false,chatOn=false,link:Link='solo',still=0
+  let previous='',seq=0,jump=true,last=0,lastSeen=0,solo=playsSolo(),chatOn=false,link:Link='solo',still=0
   // A relay without `rate` still caps poses at 5/s. Tabs have no cap.
   const legacy=210,fast=100
   let interval=legacy,stream=false,next=0,period=0
-  try{solo=localStorage.getItem('zp-solo')==='1'}catch{/* Storage may be unavailable. */}
   // Public players share one opening spawn. A later guest still parked there
   // takes the next free bay. Solo play and QA keep the surveyed spawn.
   const p0=ui.player
@@ -397,7 +397,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(!greeted){
         greeted=true
         const others=peers.size-1,keys=ui.touch?'':tr(' Tab — хто в місті, T — чат.')
-        ui.toast((others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
+        ui.toast((event.city===2?tr('Перше місто заповнене, ви у другому: зараз ')+players(peers.size)+'.':others?tr('Ви у спільному місті, зараз ')+players(peers.size)+'.':tr('Це спільне місто: інші гравці з’являться тут самі.'))+keys,6500)
       }
     }else if(event.type==='host'){
       assigned=event.name

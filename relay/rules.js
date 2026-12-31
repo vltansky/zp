@@ -33,6 +33,22 @@ export function repeated(times,now,limit=20){
   return times.push(now)>limit
 }
 
+// A newcomer's place on the map. The usual street, first in the list, fills
+// before the others. Guests still loading the city have no pose yet, so each
+// answer reserves its street for about as long as a phone needs to arrive.
+const crowded=12,around=80,arriving=75000,mostArriving=600
+export function spawnPicker(){
+  let given=[]
+  return (streets,poses,now)=>{
+    given=given.filter(g=>g.at>now-arriving).slice(-mostArriving)
+    const load=streets.map(s=>given.filter(g=>g.id===s.id).length+
+      poses.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<around).length)
+    const at=load[0]<crowded?0:load.indexOf(Math.min(...load)),{id}=streets[at]
+    given.push({id,at:now})
+    return id
+  }
+}
+
 // A home IPv6 line owns a whole /64, so its addresses count as one source.
 export function sourceOf(ip){
   if(!ip)return 'local'
