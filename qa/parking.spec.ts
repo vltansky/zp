@@ -123,12 +123,16 @@ test('parking grip follows the whole connected polygon across cells and excludes
 })
 
 test('parked wheel shadows follow the road and refresh after a shove without polling a stationary car',async()=>{
-  const {parkedSupport,parkedCurvature}=await import('../src/vehicle.ts')
+  const {parkedSupport,parkedCurvature,parkedModel}=await import('../src/vehicle.ts')
   const {tracks,markLift}=await import('../src/vehiclePose.ts')
   let reads=0
   const height=(x:number,z:number)=>x*.03-z*.08+x*z*.012
   const support=parkedSupport((x,z)=>{reads++;return height(x,z)})
-  for(const [model,[front,rear,half]] of tracks.entries()){
+  // Only ordinary parked cars use this steering and four-contact cache.
+  const parked=new Set(Array.from({length:1000},(_,i)=>parkedModel([0,0,0,0,0,0,undefined,i/1000])))
+  assert.deepEqual([...parked],[0,1,2,3,4,5,7])
+  for(const model of parked){
+    const [front,rear,half]=tracks[model]
     const car:import('../src/vehicle.ts').Parked=[1,.017,2,.3,0,.7]
     for(const [x,yaw] of [[1,.29],[1,.75],[2,.75]]){
       car[0]=x

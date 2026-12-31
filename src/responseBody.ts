@@ -3,6 +3,7 @@ import type {Pool,Stage} from './busFleet.ts'
 import {Fittings,fittingMaterial,type Corner,type Finish} from './carFittings.ts'
 import {wheelGeometry} from './carWheels.ts'
 import {Panels} from './compactSedan.ts'
+import {fleetPlates,patrolPlate} from './regPlates.ts'
 import {tracks} from './vehiclePose.ts'
 import {lampFits} from './trafficLamps.ts'
 
@@ -178,7 +179,7 @@ export function responseBody(model:Model){
     for(const [look,[x,y,z,w,h,,,sweep]] of [['headlamp',head],['amber',signal],['red',tail[0]],['white',back]] as const){
       trim.lens(look,s*z,y,-x,w,h,x>0?-1:1,'silver',.014,s*Math.atan(sweep??0))
     }
-    label(van?'AP 8362 CO':'08 0641',van?'#181818':'#fff',van?'#eee':'#17559b',.498,.112,0,s<0?(van?.414:.449):.674,s*(end+.037),s<0?Math.PI:0)
+    label(van?fleetPlates['Peugeot Boxer 103']:patrolPlate,van?'#181818':'#fff',van?'#eee':'#17559b',.498,.112,0,s<0?(van?.414:.449):.674,s*(end+.037),s<0?Math.PI:0)
   }
   if(van){
     trim.box('rubber',0,.557,-end-.016,.953,.266,.023,.011)

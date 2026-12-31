@@ -21,8 +21,14 @@ test('way 539949004 uses the visible road at each tyre and releases the old page
   const support=new WheelSupport()
   for(const model of tracks.keys()){
     support.fit(road,x,y,z,-.999997585,-.002197797,model)
-    assert.ok(support.twist>.014&&support.twist<=.04)
-    assert.ok(support.height>y+.05&&support.height<y+.066)
+    // A single track has no lateral twist. The Boxer's 3 m wheelbase
+    // spans a longer chord across the same diagonal than a passenger car.
+    if(tracks[model][2]===0){
+      assert.equal(support.bank,0)
+      assert.equal(support.twist,0)
+    }else assert.ok(support.twist>.014&&support.twist<=.04)
+    if(model===12)assert.ok(Math.abs(support.height-y-.07176)<.001)
+    else assert.ok(support.height>y+.05&&support.height<y+.066)
   }
   const floor=world.ground
   world.ground=()=>y+6
@@ -32,7 +38,7 @@ test('way 539949004 uses the visible road at each tyre and releases the old page
   assert.equal(road(x,z,y),y)
 })
 
-test('all traffic tyre shadows use the four road samples, even beyond suspension travel',()=>{
+test('all traffic tyre shadows use the road samples at each wheel, even beyond suspension travel',()=>{
   const support=new WheelSupport()
   let calls=0
   const road=(x:number,z:number)=>{calls++;return 32+.09*Math.abs(x+z)+.08*z}
@@ -43,6 +49,6 @@ test('all traffic tyre shadows use the four road samples, even beyond suspension
       const gap=support.contact(axle,side)-road(axle,side*half)
       assert.ok(gap>0&&gap<.012)
     }
-    assert.equal(calls,8)
+    assert.equal(calls,half===0?6:8)
   }
 })

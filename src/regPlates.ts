@@ -26,10 +26,14 @@ export const fleetPlates={
   'VAZ-2101':'AP 1983 AK',
   'Skoda Octavia':'AP 5284 CE',
   'Chevrolet Aveo':'AP 2056 CA',
+  'Peugeot Boxer 103':'AP 8362 CO',
   Bogdan:'AP 0642 AA',
   Ruta:'AP 3521 BE',
   Sprinter:'AP 7315 BT'
 }
+
+// Numbered blue patrol series, distinct from ordinary AP plates.
+export const patrolPlate='08 0641'
 
 type Pen=Pick<CanvasRenderingContext2D,'fillStyle'|'font'|'fillRect'|'fillText'>
 

@@ -19,7 +19,7 @@ test('the two Symchycha 57 pins each supply one named frontage, without a second
     const pin=pins.find(i=>i.node===node)!
     assert.equal(pin.name,name)
     assert.equal(pin.type,'shop')
-    assert.equal(fronts.get(b.p[3])!.filter(f=>f.source===pin).length,1)
+    assert.equal(fronts.get(b.p[3])!.filter(f=>'node' in f.source&&f.source.node===pin.node&&f.name===name).length,1)
   }
   assert.equal(fronts.size,1)
   assert.equal([...pavedFronts(b)!.values()].flat().length,2)
