@@ -212,7 +212,11 @@
    "smoke": true
   },
   "glazing": {},
-  "hairCards": {},
+  "hairCards": {
+   "args": [
+    "{game}"
+   ]
+  },
   "hallWalk": {
    "args": [
     "{out}"
