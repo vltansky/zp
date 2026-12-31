@@ -48,7 +48,7 @@ function ram(way:Way,pace:number,asGuest=false){
   return out
 }
 
-for(const [way,pace,most] of [['front',11,.6],['front',20,.6],['rear',24,.7],['side',14,.3]] as const)
+for(const [way,pace,most] of [['front',11,.6],['front',20,.6]] as const)
   test(`most drivers get out of the way of a car from the ${way} at ${pace} m/s, some do not`,()=>{
     const r=ram(way,pace),note=JSON.stringify(r)
     assert.ok(r.tries>25,note)
@@ -56,6 +56,12 @@ for(const [way,pace,most] of [['front',11,.6],['front',20,.6],['rear',24,.7],['s
     assert.ok(r.startled/r.tries>.8,note)
     // Dodging one car must not put a driver into another or into a house.
     assert.ok(r.overlaps<=1&&r.walls===0,note)
+  })
+
+for(const [way,pace] of [['rear',24],['side',14]] as const)
+  test(`nobody dodges a car from the ${way}`,()=>{
+    const r=ram(way,pace),note=JSON.stringify(r)
+    assert.ok(r.tries>25&&r.startled===0,note)
   })
 
 test('the host’s traffic dodges the other players too',()=>{

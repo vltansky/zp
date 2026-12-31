@@ -1037,16 +1037,16 @@ export class Traffic {
     if(!from){
       // A moment's scare that passed before the driver could react, or the end.
       if(d&&(!d.again||now>d.until))c.dodge=undefined
-    }else if(!d)c.dodge={act:now+reaction(c.seed),again:0,until:Infinity,front:false}
+    }else if(!d)c.dodge={act:now+reaction(c.seed),again:0,until:Infinity}
     else if(now>=d.act&&now>=d.again){
-      const next=choose(c,from,t,lateral(c.lane,c.seed,c.service,c.at),now,!c.service,(way,front)=>this.passable(c,way,front))
+      const next=choose(c,from,t,lateral(c.lane,c.seed,c.service,c.at),now,!c.service,way=>this.passable(c,way))
       next.act=d.act
       c.dodge=next
     }
     c.startled=!!c.dodge&&now>=c.dodge.act&&now<c.dodge.act+.9
   }
   // Could the car move over to this line, metres right of the road's axis?
-  private passable(c:Motorist,way:number,front:boolean){
+  private passable(c:Motorist,way:number){
     const {a,u,v,len,road}=c.lane,own=(c.z-a[1])*u-(c.x-a[0])*v
     for(const o of this.cars){
       if(o===c)continue
@@ -1059,7 +1059,7 @@ export class Traffic {
       if(o.u*u+o.v*v< -.3){if(Math.abs(side-way)<room)return false}
       else if(along<5+overhang(o)&&Math.abs(side-own)>1)return false
       // Never swing over the centre line to pass a queue.
-      else if(front&&!road.oneway&&way<0&&along>0)return false
+      else if(!road.oneway&&way<0&&along>0)return false
     }
     for(const ahead of [4.5,8,12]){
       const at=Math.min(len,c.at+ahead),x=a[0]+u*at-v*way,z=a[1]+v*at+u*way
@@ -1155,11 +1155,7 @@ export class Traffic {
       const over=overhang(c),cx=c.x,cz=c.z,cu=c.u,cv=c.v
       // Slow down for somebody head-on, but keep rolling: a car that has stopped
       // cannot steer. Once on its new line it minds the player as usual.
-      if(dodge?.front)target=Math.min(target,Math.max(5,limit*.6))
-      if(dodge?.stop){
-        const room=(dodge.stop.x-cx)*cu+(dodge.stop.z-cz)*cv
-        if(room<gap)gap=Math.max(0,room)
-      }
+      if(dodge)target=Math.min(target,Math.max(5,limit*.6))
       const evading=way!==undefined&&Math.abs((cz-c.lane.a[1])*c.lane.u-(cx-c.lane.a[0])*c.lane.v-way)>.35
       if(!evading&&!p.ghost&&!p.trip&&!p.belowStreet){
         const dx=p.x-cx,dz=p.z-cz,along=dx*cu+dz*cv,r=p.drive?2.02:1.55
