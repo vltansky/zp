@@ -1,28 +1,13 @@
 import {pools} from './damageParts.ts'
 import * as T from 'three'
-import {spanStart} from './thinWires.ts'
 
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
 }
 
-const defaultBefore=T.Object3D.prototype.onBeforeRender
-const defaultAfter=T.Object3D.prototype.onAfterRender
-function isIdentityTransform(o:T.Object3D){
-  const {position:p,quaternion:q,scale:s}=o
-  return p.x===0&&p.y===0&&p.z===0&&
-    q.x===0&&q.y===0&&q.z===0&&q.w===1&&
-    s.x===1&&s.y===1&&s.z===1
-}
-function hasOwnKeys(o:Record<string,unknown>){
-  for(const _ in o)return true
-  return false
-}
-
-type Key=number|string
 type Entry={source:T.InstancedMesh;slots:number[]}
 type Pool={
-  key:Key
+  key:number
   mesh:T.InstancedMesh
   capacity:number
   entries:Map<T.InstancedMesh,Entry>
@@ -31,22 +16,18 @@ type Pool={
   owner:Entry[]
   ownerIdx:number[]
 }
-type Bin={key:Key;sources:T.InstancedMesh[];count:number}
-type Cluster={members:Map<T.Object3D,number>;pools:Map<Key,Pool>;pooled:Map<T.InstancedMesh,Pool>}
+type Bin={key:number;sources:T.InstancedMesh[];count:number}
+type Cluster={members:Map<T.Object3D,number>;pools:Map<number,Pool>;pooled:Map<T.InstancedMesh,Pool>}
 
 // Every distant page repeats the same dozen crowns, trunks and poles with a
 // few instances each, about a hundred draws of 250 triangles in one frame.
 // Join them over four-by-four pages. The material, geometry and instance
 // attributes stay the same, so no new shader variant appears.
-const defaultSpan=4
+const span=4
 // The middle ring streams in dense tree bins that are worth culling page by
 // page. Merging them all added 25 to 75 thousand triangles per view, so only
 // bins cheaper than their own draw call join.
 const light=600
-// In 2x2 near (lod=0) clusters covering the immediate pages around the player,
-// small static props and shadow-casting fixtures share one draw without blowing
-// up frustum-cull triangle counts. Heavy kerbs/canopies stay per-page culled.
-const nearLight=1200
 
 const triangles=(m:T.InstancedMesh)=>(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count
 const poolCapacity=(count:number)=>Math.max(32,Math.ceil(count*1.5))
@@ -61,52 +42,24 @@ function orderIndependentTransparent(m:T.Material){
 }
 
 // Parts behind a visibility range sit inside a LOD and are not direct
-// children, distant shadows need page culling, and order-dependent transparents
+// children, shadows need page culling, and order-dependent transparents
 // keep their per-page sort order.
-function mergeable(o:T.Object3D,lod:number,allowNear:boolean):o is T.InstancedMesh{
-  if(!(o instanceof T.InstancedMesh)||!o.visible||o.count<=0||Array.isArray(o.material))return false
-  if(o.material.transparent&&!orderIndependentTransparent(o.material))return false
-  if(!allowNear){
-    return !o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
-      (lod>1&&!o.material.transparent||triangles(o)<=light)
-  }
-  // Keep ShadowCache sway meshes, thin-wire range splits, named special meshes,
-  // custom hooks, non-identity transforms, and heavy bins out of near pools.
-  return o.name===''&&
-    o.children.length===0&&
-    !o.morphTargetInfluences&&
-    o.onBeforeRender===defaultBefore&&
-    o.onAfterRender===defaultAfter&&
-    !hasOwnKeys(o.userData)&&
-    !o.geometry.userData.sway&&
-    !o.customDepthMaterial?.userData.sway&&
-    spanStart(o)===o.count&&
-    isIdentityTransform(o)&&
-    triangles(o)<=nearLight
-}
-
-function meshKey(mesh:T.InstancedMesh,allowNear:boolean):Key{
-  const mat=mesh.material as T.Material
-  if(!allowNear)return mesh.geometry.id*67108864+mat.id
-  return `${mesh.geometry.id}|${mat.id}|${mesh.castShadow?1:0}|${mesh.receiveShadow?1:0}|${mesh.customDepthMaterial?.id??0}|${mesh.renderOrder}|${mesh.layers.mask}|${mesh.instanceColor?1:0}`
+function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
+  return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&!o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
+    !Array.isArray(o.material)&&(!o.material.transparent||orderIndependentTransparent(o.material))&&
+    (lod>1&&!o.material.transparent||triangles(o)<=light)
 }
 
 export class PageBatches{
   private clusters=new Map<string,Cluster>()
   private dirty=new Set<Cluster>()
-  private binMap=new Map<Key,Bin>()
+  private binMap=new Map<number,Bin>()
   private work?:{cluster:Cluster;bins:Bin[]}
   private shown=true
   private scene:T.Scene
-  private readonly span:number
-  private readonly allowNear:boolean
-  constructor(scene:T.Scene,span=defaultSpan,allowNear=false){
-    this.scene=scene
-    this.span=span
-    this.allowNear=allowNear
-  }
+  constructor(scene:T.Scene){this.scene=scene}
   join(i:number,j:number,lod:number,furniture:T.Object3D){
-    const id=this.span>0?Math.floor(i/this.span)+','+Math.floor(j/this.span):'near'
+    const id=Math.floor(i/span)+','+Math.floor(j/span)
     let cluster=this.clusters.get(id)
     if(!cluster)this.clusters.set(id,cluster={members:new Map(),pools:new Map(),pooled:new Map()})
     const home=cluster
@@ -171,18 +124,16 @@ export class PageBatches{
     cluster.pools.delete(key)
     this.createPool(cluster,key,all,total)
   }
-  private createPool(cluster:Cluster,key:Key,sources:T.InstancedMesh[],count:number){
+  private createPool(cluster:Cluster,key:number,sources:T.InstancedMesh[],count:number){
     const capacity=poolCapacity(count)
-    const [first]=sources
-    const {geometry,material}=first
+    const [{geometry,material}]=sources
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.count=count
-    const hasColor=!!first.instanceColor
-    if(hasColor)mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
     const sphere=mesh.boundingSphere=new T.Sphere().makeEmpty()
     const pool:Pool={key,mesh,capacity,entries:new Map(),owner:[],ownerIdx:[]}
     const matArr=mesh.instanceMatrix.array as Float32Array
-    const colArr=hasColor?mesh.instanceColor!.array as Float32Array:undefined
+    const colArr=mesh.instanceColor.array as Float32Array
     let at=0
     for(const source of sources){
       const n=source.count
@@ -190,7 +141,7 @@ export class PageBatches{
       const entry:Entry={source,slots}
       pools.set(source,{mesh,slots})
       matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
-      if(colArr)colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
+      colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
       for(let k=0;k<n;k++){
         slots[k]=at+k
         pool.owner.push(entry)
@@ -204,19 +155,15 @@ export class PageBatches{
       cluster.pooled.set(source,pool)
     }
     mesh.visible=this.shown
-    mesh.castShadow=first.castShadow
-    mesh.receiveShadow=first.receiveShadow
-    if(first.customDepthMaterial)mesh.customDepthMaterial=first.customDepthMaterial
-    mesh.renderOrder=first.renderOrder
-    mesh.layers.mask=first.layers.mask
+    mesh.renderOrder=sources[0].renderOrder
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     mesh.updateMatrixWorld=skipStaticMatrixWorld
     cluster.pools.set(key,pool)
     this.scene.add(mesh)
   }
   private appendToPool(cluster:Cluster,pool:Pool,sources:T.InstancedMesh[]){
-    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor
-    const matArr=mat.array as Float32Array,colArr=col?.array as Float32Array|undefined
+    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor!
+    const matArr=mat.array as Float32Array,colArr=col.array as Float32Array
     const sphere=pool.mesh.boundingSphere!
     const start=pool.mesh.count
     let at=start
@@ -226,7 +173,7 @@ export class PageBatches{
       const entry:Entry={source,slots}
       pools.set(source,{mesh:pool.mesh,slots})
       matArr.set((source.instanceMatrix.array as Float32Array).subarray(0,n*16),at*16)
-      if(colArr)colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
+      colArr.set((source.instanceColor!.array as Float32Array).subarray(0,n*3),at*3)
       for(let k=0;k<n;k++){
         slots[k]=at+k
         pool.owner.push(entry)
@@ -243,11 +190,9 @@ export class PageBatches{
     pool.mesh.count=at
     if(added>0){
       mat.addUpdateRange(start*16,added*16)
+      col.addUpdateRange(start*3,added*3)
       mat.needsUpdate=true
-      if(col){
-        col.addUpdateRange(start*3,added*3)
-        col.needsUpdate=true
-      }
+      col.needsUpdate=true
     }
   }
   private removeFromPool(cluster:Cluster,pool:Pool,source:T.InstancedMesh){
@@ -258,14 +203,14 @@ export class PageBatches{
     cluster.pooled.delete(source)
     source.visible=true
     const slots=entry.slots
-    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor
-    const matArr=mat.array as Float32Array,colArr=col?.array as Float32Array|undefined
+    const mat=pool.mesh.instanceMatrix,col=pool.mesh.instanceColor!
+    const matArr=mat.array as Float32Array,colArr=col.array as Float32Array
     let count=pool.mesh.count,dirty=false
     let runStart=-1,runLen=0
     const flushRun=()=>{
       if(runLen<=0)return
       mat.addUpdateRange(runStart*16,runLen*16)
-      if(col)col.addUpdateRange(runStart*3,runLen*3)
+      col.addUpdateRange(runStart*3,runLen*3)
       runLen=0
     }
     for(let i=slots.length-1;i>=0;i--){
@@ -280,7 +225,7 @@ export class PageBatches{
           slots[movedIdx]=slot
         }else{
           matArr.copyWithin(slot*16,last*16,last*16+16)
-          if(colArr)colArr.copyWithin(slot*3,last*3,last*3+3)
+          colArr.copyWithin(slot*3,last*3,last*3+3)
           moved.slots[movedIdx]=slot
           if(runLen>0&&slot===runStart-1){runStart=slot;runLen++}
           else if(runLen>0&&slot===runStart+runLen){runLen++}
@@ -299,7 +244,7 @@ export class PageBatches{
     }else if(dirty){
       flushRun()
       mat.needsUpdate=true
-      if(col)col.needsUpdate=true
+      col.needsUpdate=true
     }
   }
   private bins(cluster:Cluster){
@@ -307,8 +252,8 @@ export class PageBatches{
     bins.clear()
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
       if(mesh instanceof T.InstancedMesh&&cluster.pooled.has(mesh))continue
-      if(!mergeable(mesh,lod,this.allowNear))continue
-      const key=meshKey(mesh,this.allowNear)
+      if(!mergeable(mesh,lod))continue
+      const key=mesh.geometry.id*67108864+(mesh.material as T.Material).id
       const bin=bins.get(key)
       if(bin){bin.sources.push(mesh);bin.count+=mesh.count}
       else bins.set(key,{key,sources:[mesh],count:mesh.count})
