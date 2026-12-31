@@ -159,3 +159,14 @@ test('Pavlo-Kichkas Cemetery has one visible marker by the approach from Nasosna
     assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<40)
   }
 })
+
+test('the Lakhtynska burial mound is labelled near the reported approach',()=>{
+  const pins=pois.filter(p=>p.label==='Лахтинський курган')
+  assert.deepEqual(pins.map(p=>p.id),['lakhtynskyi-kurhan'])
+  const report:Point=[-5022,4012],pin=pins[0]
+  assert.ok(labels(766,720,report,3.5,[report]).some(m=>m.poi===pin))
+  for(const drive of [true,false]){
+    const spot=arrivalSpot(world,pin.p,drive)
+    assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<50)
+  }
+})
