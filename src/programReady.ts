@@ -23,6 +23,9 @@ const linkGraceMs=24,linkGraceTicks=2,maxPollsPerFrame=2
 
 export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>performance.now()){
   const waiting=new Map<Program,Pending>(),linking=Symbol('linking')
+  // Programs a draw had to skip. Cars and people compile in the background
+  // too, and the opening city must not wait for those.
+  const wanted=new Set<Program>()
   const lights=lightUniforms(()=>renderer.info.render.frame)
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
   const adopt=(program:Program)=>{
@@ -34,9 +37,10 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Three asks for uniforms after it has started the link and before it
     // touches GL state, so leaving here keeps the renderer consistent.
     program.getUniforms=function(){
-      if(holding&&waiting.has(program))throw linking
+      if(holding&&waiting.has(program)){wanted.add(program);throw linking}
       program.getUniforms=lookup
       waiting.delete(program)
+      wanted.delete(program)
       const uniforms=lookup.call(program)
       lights(uniforms)
       return uniforms
@@ -48,6 +52,7 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     if(!programs||programs===hooked)return
     hooked=programs
     waiting.clear()
+    wanted.clear()
     programs.forEach(adopt)
     programs.push=(...added)=>{
       added.forEach(adopt)
@@ -82,7 +87,7 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     get waiting(){return waiting.size},
     // True while the driver still builds a shader that a draw asked for.
     get linking(){
-      for(const program of waiting.keys())if(!program.isReady())return true
+      for(const program of wanted)if(!program.isReady())return true
       return false
     },
     // Loading screens and captures need complete pictures and may wait.

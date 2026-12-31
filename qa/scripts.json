@@ -158,6 +158,7 @@
   "shopMovement": {},
   "shopWalkAudit": {},
   "shore": {},
+  "slowShaders": {"timing":true},
   "smokeSheet": {"args":["{out}/smoke.jpg"]},
   "snow": {},
   "site": {"manual":"needs the vltansky.com site repo next to this one and its preview"},

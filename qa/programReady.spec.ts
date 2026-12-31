@@ -147,6 +147,19 @@ test('the opening waits until every requested shader is linked',()=>{
   assert.deepEqual(drawn,[a,b])
 })
 
+test('the opening does not wait for shaders nothing on screen asked for',()=>{
+  const {renderer,gate,draw}=setup(),road=program(),driver=program()
+  gate.active=true
+  draw(road)
+  // Cars and people compile beside the first city frames.
+  renderer.info.programs.push(driver)
+  assert.equal(gate.linking,true)
+  road.ready=true
+  assert.equal(gate.linking,false,'the city is ready while cars still build')
+  gate.frame(Infinity);draw(driver)
+  assert.equal(gate.linking,true,'a car that came into view is waited for')
+})
+
 test('a pass inside a held draw is finished',()=>{
   const {renderer,gate,draw,drawn}=setup(),mesh=program(true),inner=program(),other={}
   draw(mesh)

@@ -851,7 +851,8 @@ async function start(){
   })
   const showroom=showroomCamera(sky.calm)
   // A slow download or worker must not hold the loading screen indefinitely.
-  const lifePatience=10_000
+  // Cars and people that miss it join the open city.
+  const lifePatience=mobileFast?4_000:10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
   // The first frames ask for a hundred shaders. Drawing at once would build
@@ -859,6 +860,11 @@ async function start(){
   // for the rest to build side by side and draw the same frame again.
   const bootStart=performance.now()
   const buildingEnds=bootStart+60_000
+  // Phone players left most often while the last shaders were being built.
+  // Past this moment open with what is ready: the other meshes appear as
+  // their shaders finish.
+  const gapsAllowed=mobileFast?bootStart+12_000:buildingEnds
+  let patchy=false
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
@@ -1176,7 +1182,7 @@ async function start(){
       aerialFog.density*=80/Math.hypot(80,height)
     }
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
-    shaders.active=rehearsal||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    shaders.active=rehearsal||patchy||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){
@@ -1210,13 +1216,17 @@ async function start(){
     script=spent/1000
     if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
-    if(rehearsal&&incomplete()){
+    // Until the gaps close even a paused frame keeps skipping: waiting there
+    // for every remaining shader would freeze the phone.
+    const gaps=(rehearsal||patchy)&&incomplete()
+    patchy=gaps&&performance.now()>=gapsAllowed
+    if(gaps&&!patchy){
       progress(94)
-      // Stop polling on context loss or past buildingEnds so a stalled
+      // Stop polling on context loss or past gapsAllowed so a stalled
       // KHR_parallel_shader_compile driver cannot freeze #loading forever.
       const again=()=>{
         if(lost())return
-        if(shaders.linking&&performance.now()<buildingEnds)setTimeout(again,8)
+        if(shaders.linking&&performance.now()<gapsAllowed)setTimeout(again,8)
         else requestAnimationFrame(firstFrame)
       }
       again()
