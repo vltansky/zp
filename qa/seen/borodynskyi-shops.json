@@ -1,0 +1,15 @@
+{
+ "batch": "borodynskyi-shops",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "captured": "2016",
+ "source": "Yandex, 35.070997,47.890395, 257.2°, 2016. Other views dated by gallery filenames or publication, exact dates unknown. docs/places/borodynskyi.md",
+ "rights": "reference only, not distributed",
+ "items": [
+  {"way":890594707,"fact":"levels","value":1,"note":"Одноповерховий ряд під зеленою смугою перед школою №96, видно край з північного заходу."},
+  {"way":890594707,"fact":"wall","value":null,"note":"Оздоблення закриває стіну."},
+  {"way":154151550,"fact":"levels","value":null,"captured":"2018","source":"https://knin.ua/realty-item/kontinent-1164 IMG_6556, IMG_7223, IMG_7225, 2018 gallery","note":"Один ряд вітрин над сходами. За ним житловий будинок, перекриття торгового залу не видно."},
+  {"way":154151525,"fact":"wall","value":null,"captured":"2018","source":"https://knin.ua/realty-item/kontinent-1164 IMG_7223, 2018 gallery","note":"Верхня смуга скла, нижній вхід під козирком, основа за облицюванням."},
+  {"way":162870687,"fact":"levels","value":null,"captured":"2023","source":"https://akzent.zp.ua/v-zaporozhe-s-auktsiona-prodali-torgovyj-tsentr-amstor-skolko-zaplatil-pobeditel-torgov-foto/","note":"Високий зал, два яруси скла вхідного порталу. Над рампою квадратні вікна. Кількість повних поверхів не видно."}
+ ]
+}

@@ -74,6 +74,7 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
 // One clear run outside the road ribbon for each public hard-surface polygon
 // touching a drivable street in the OSM coverage audit or period imagery.
 const lots:[id:number,x:number,z:number,degrees:number][]=[
+  [-162870687,-2639.91,-3852.4,125],[-154151544,-2817.25,-4489.39,125],
   [-474971661,911.02,1044.3,308],[-1643627351,785.14,434.66,129],
   [-475839945,-3142,-2365,270],[-475839948,-3203,-2362,240],
   [87409263,-3181,-1071,90],[155940805,6265,4214,120],[156580015,5734,6140,-16],

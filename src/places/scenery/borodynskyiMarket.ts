@@ -1,3 +1,4 @@
+import {withBorodynskyiStreets} from './borodynskyiStreets.ts'
 import type {Building,City,Point} from '../../types.ts'
 
 export const hall=154157904
@@ -13,7 +14,7 @@ export function withBorodynskyiRetail(city:City):City{
     buildings[i]={...shop,type:'retail'}
     city={...city,buildings}
   }
-  return withBorodynskyiMarket(city)
+  return withBorodynskyiStreets(withBorodynskyiMarket(city))
 }
 
 // The two 2016 sight lines intersect about 31 m along the facade for
