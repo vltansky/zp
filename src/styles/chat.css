@@ -308,3 +308,61 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
   #installSheet p,#installNow{margin-top:10px}
 }
 #installSheet.desktopInstall{margin:auto;border-radius:24px;width:min(440px,94vw)}
+
+/* Phone chat dock: «Чат» and «● N онлайн» under the minimap, then up to two
+   one-line messages that fade. The star (games) button leaves the phone HUD;
+   «Перегони» stays in the menu. */
+#phoneChat{display:none}
+#quickChat{display:none}
+.touchUi #phoneChat:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:5px;position:absolute;z-index:1;
+  top:calc(var(--top) + 92px);left:calc(var(--pad) + var(--safeL));max-width:min(300px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px));pointer-events:none}
+.noScreenChat.touchUi #phoneChat{display:none!important}
+.touchUi:has(#cityChat.writing) #phoneChat,.touchUi #ui:has(#chooser:not([hidden])) #phoneChat{visibility:hidden}
+.photograph #phoneChat,.touchUi.gaming #phoneChat,.touchUi.passenger #phoneChat{display:none!important}
+.phoneChatRow{display:flex;gap:6px;pointer-events:auto}
+.touchUi #phoneChat button{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:36px;padding:0 12px;border-radius:18px;
+  background:var(--glass);border:1px solid #fff4;color:var(--ink);font:650 13px/1 system-ui;white-space:nowrap;touch-action:manipulation}
+#phoneChatBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#phoneOnline i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+#phoneOnline[data-tone=online] i{background:oklch(.8 .17 150);box-shadow:0 0 6px oklch(.8 .17 150/.7)}
+#phoneOnline[data-tone=pending] i{background:oklch(.83 .14 85)}
+#phoneOnline b:empty{display:none}
+#phoneFeed{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:100%;pointer-events:none}
+#phoneFeed>div{display:flex;gap:6px;max-width:100%;padding:3px 9px;border-radius:11px;background:#09191cb3;color:#fff;font-size:12.5px;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #000;transition:opacity .9s}
+#phoneFeed b{flex:none;color:var(--accent);font-weight:700;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+#phoneFeed span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#phoneFeed>div.fading{opacity:0}
+@media(prefers-reduced-motion:reduce){#phoneFeed>div{transition:none}}
+/* The goal chip sits under the dock's messages in portrait. */
+.touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:calc(var(--top) + 176px)}
+
+/* Open chat on a phone: a sheet on the bottom edge of the visible area, above the keyboard. */
+.touchUi #ui #cityChat.writing{position:fixed;z-index:6;left:calc(8px + var(--safeL));right:calc(8px + var(--safeR));width:auto;
+  top:auto;bottom:calc(var(--kb,0px) + 8px);display:flex;flex-direction:column;max-height:calc(var(--vvh,100dvh) - 16px);
+  padding:8px;border-radius:18px;background:#101722f2;border:1px solid #ffffff2e;box-shadow:0 8px 32px #0007}
+.touchUi #cityChat.writing .cityBar{width:100%;background:none;border-radius:0;flex-wrap:nowrap}
+.touchUi #cityChat.writing :is(#chatToggle,#silence,#connection){display:none!important}
+.touchUi #cityChat.writing #cityStatus{padding-left:6px;font-weight:650}
+.touchUi #cityChat.writing #speak{display:none!important}
+.touchUi #cityChat.writing #cityLog{flex:1 1 auto;min-height:0;max-height:34dvh;overflow:auto;pointer-events:auto;touch-action:pan-y;margin:4px 0 6px}
+.touchUi #cityChat.writing #cityLog>.old{display:block}
+.touchUi #cityChat.writing #quickChat:not([hidden]){display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;touch-action:pan-x}
+.touchUi #quickChat button{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid #ffffff3d;background:#ffffff12;font-size:14px;white-space:nowrap}
+.touchUi #cityChat.writing form{width:100%;margin-top:0;background:#ffffff0f;border:1px solid #ffffff2e;border-radius:14px}
+.touchUi #cityChat.writing form button{min-height:42px;padding:0 12px;border-radius:11px}
+.touchUi #cityChat.writing form button[type=submit],.touchUi #cityChat.writing form>button:not(#cancelChat){background:var(--accent);color:#191510;font-weight:700}
+.touchUi #cityChat.writing #cancelChat{color:var(--muted)}
+.touchUi #roomList{top:calc(var(--top) + 136px);left:calc(var(--pad) + var(--safeL));transform:none;max-height:60dvh;z-index:5;background:#101722f5}
+
+/* Phone on its side: the dock stays under the minimap, one message only, and the sheet is compact. */
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi #phoneChat:not([hidden]){top:calc(var(--top) + 90px);max-width:min(340px,46vw)}
+  #phoneFeed>div:not(:last-child){display:none}
+  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:var(--top)}
+  .touchUi #cityChat.writing{left:max(8px,calc(var(--safeL) + 8px));right:max(8px,calc(var(--safeR) + 8px));bottom:calc(var(--kb,0px) + 6px);padding:6px 8px}
+  .touchUi #cityChat.writing #cityLog{max-height:calc(var(--vvh,100dvh) * .42)}
+  .touchUi #cityChat.writing #quickChat:not([hidden]){padding-bottom:4px}
+  .touchUi #quickChat button{min-height:34px}
+  .touchUi #roomList{top:calc(var(--top) + 132px)}
+}

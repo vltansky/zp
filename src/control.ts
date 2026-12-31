@@ -145,6 +145,11 @@ export class Controls{
     this.roomView={admins:undefined,...view}
     if(!el('roomList').hidden)this.renderRoom()
   }
+  // The phone's online count opens the same list as Tab.
+  showRoom(){
+    el('roomList').hidden=false
+    this.renderRoom()
+  }
   private renderRoom(){
     const {status,tone,names,name,admins}=this.roomView
     const title=el('roomTitle')
@@ -388,6 +393,7 @@ export class Controls{
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
     <label id="hudOption">${tr('Повний інтерфейс')}<input id="fullHud" type="checkbox"></label>
+    ${this.touch?'<label id="screenChatOption">'+tr('Чат на екрані')+'<input id="screenChat" type="checkbox" checked></label>':''}
     <label id="fullOption">${tr('Повноекранний режим')}<button id="full" aria-label="${fullscreenLabel(os)}">${icon('full')}${fullKeys}</button></label>
     <h4>${tr('Звук')}</h4>
     <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
@@ -419,6 +425,17 @@ export class Controls{
       }
     }
     document.body.classList.toggle('compactHud',!this.touch&&!fullHud.checked)
+    if(this.touch){
+      const screenChat=el<HTMLInputElement>('screenChat')
+      const apply=(on:boolean)=>{document.body.classList.toggle('noScreenChat',!on);screenChat.checked=on}
+      let on=true
+      try{on=localStorage.getItem('zp-screen-chat')!=='0'}catch{}
+      apply(on)
+      screenChat.onchange=()=>{
+        apply(screenChat.checked)
+        try{localStorage.setItem('zp-screen-chat',screenChat.checked?'1':'0')}catch{}
+      }
+    }
     this.hints=keyHints(el('hint'),this.touch)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)

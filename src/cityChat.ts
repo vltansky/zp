@@ -13,15 +13,27 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
     <button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
+    <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
+  // Phones: a «Чат» button and the online count under the minimap, with at most
+  // two fresh messages below them. The feed never takes touches.
+  const dock=document.createElement('div')
+  dock.id='phoneChat'
+  dock.hidden=true
+  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button></div><div id="phoneFeed" aria-hidden="true"></div>`
+  if(ui.touch)document.getElementById('ui')!.append(dock)
+  const phoneBtn=dock.querySelector<HTMLButtonElement>('#phoneChatBtn')!,phoneOnline=dock.querySelector<HTMLButtonElement>('#phoneOnline')!
+  const feed=dock.querySelector<HTMLElement>('#phoneFeed')!
+  const quick=panel.querySelector<HTMLElement>('#quickChat')!
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
   const button=(id:string)=>panel.querySelector<HTMLButtonElement>('#'+id)!
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
-  let pending=false,uncertain=false,available=false,silent=false,relock=false
+  let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
+  if(ui.touch)button('cancelChat').textContent=tr('Закрити')
   function clearLine(name:string){
     clearTimeout(expires.get(name))
     expires.delete(name)
@@ -29,10 +41,33 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   }
   // A late confirmation can clear only the original draft, never a subsequent edit.
   input.oninput=()=>{uncertain=false;notice.value=''}
+  // The keyboard shrinks the visual viewport on phones; the open panel sits on
+  // its bottom edge. Only the panel moves, the canvas keeps its size.
+  const view=window.visualViewport
+  function place(){
+    if(!view||form.hidden)return
+    const covered=Math.max(0,innerHeight-view.height-view.offsetTop)
+    panel.style.setProperty('--kb',covered+'px')
+    panel.style.setProperty('--vvh',view.height+'px')
+    panel.style.setProperty('--vvt',view.offsetTop+'px')
+  }
+  function watch(on:boolean){
+    if(!view||!ui.touch)return
+    view.removeEventListener('resize',place)
+    view.removeEventListener('scroll',place)
+    if(on){
+      view.addEventListener('resize',place)
+      view.addEventListener('scroll',place)
+      place()
+    }else for(const p of ['--kb','--vvh','--vvt'])panel.style.removeProperty(p)
+  }
   function close(discard=true){
     if(form.hidden)return
     form.hidden=true
+    quick.hidden=true
     panel.classList.remove('writing')
+    watch(false)
+    if(ui.touch)chatToggle.setAttribute('aria-expanded','false')
     if(discard){uncertain=false;input.value='';notice.value=''}
     input.blur()
     if(relock&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
@@ -50,6 +85,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     chatToggle.setAttribute('aria-expanded','true')
     panel.classList.add('writing')
     form.hidden=false
+    quick.hidden=!ui.touch
+    watch(true)
     telemetry?.used('open','chat')
     log.scrollTop=log.scrollHeight
     input.focus()
@@ -75,11 +112,10 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     log.hidden=silent
     button('silence').textContent=silent?tr('Показати'):tr('Сховати')
     for(const key of lines.keys())clearLine(key)
+    if(silent)feed.replaceChildren()
   }
-  form.onsubmit=e=>{
-    e.preventDefault()
+  function submit(text:string){
     if(form.hidden||pending)return
-    const text=input.value.trim()
     if(!text)return close()
     if([...text].length>140||/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text)){
       notice.value=tr('До 140 символів без керівних знаків')
@@ -92,6 +128,41 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     notice.value=tr('Надсилання…')
     send(text,uncertain)
     telemetry?.used('chat') // Legacy submit intent, including unconfirmed attempts.
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    submit(input.value.trim())
+  }
+  // Quick phrases go through the same send: length, rate limit, filter and reports.
+  for(const b of quick.querySelectorAll('button'))b.onclick=()=>{
+    uncertain=false
+    submit(b.textContent!.trim())
+  }
+  // Phone dock.
+  const room=()=>document.getElementById('roomList')!
+  function showRoom(show:boolean){
+    if(show)ui.showRoom?.()
+    else room().hidden=true
+    phoneOnline.setAttribute('aria-expanded',String(show))
+  }
+  phoneBtn.onclick=()=>{showRoom(false);open()}
+  phoneOnline.onclick=()=>showRoom(room().hasAttribute("hidden"))
+  // A tap anywhere else puts the player list away.
+  window.addEventListener('pointerdown',e=>{
+    if(!room().hidden&&!room().contains(e.target as Node)&&!phoneOnline.contains(e.target as Node))showRoom(false)
+  },true)
+  function peek(name:string,label:string,text:string){
+    if(!ui.touch||silent)return
+    const row=document.createElement('div')
+    row.dataset.sender=name
+    const who=document.createElement('b'),what=document.createElement('span')
+    who.textContent=label
+    what.textContent=text
+    row.append(who,what)
+    feed.append(row)
+    while(feed.childElementCount>2)feed.firstChild!.remove()
+    setTimeout(()=>row.classList.add('fading'),9500)
+    setTimeout(()=>row.remove(),10500)
   }
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{
@@ -133,6 +204,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       muted.add(name)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
+      for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
       ui.toast(label+note)
     }
     sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
@@ -158,27 +230,36 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     clearLine(name)
     lines.set(name,text)
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
+    if(!self)peek(name,label,text)
   }
   return {lines,append,finish,clearLine,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
+      feed.replaceChildren()
       muted.clear()
     },
-    status(view:Hud,online=false){
-      log.hidden=!online||silent
-      available=online
+    status(view:Hud,onlineNow=false){
+      log.hidden=!onlineNow||silent
+      available=onlineNow
+      online=onlineNow
       const status=panel.querySelector<HTMLElement>('#cityStatus')!
       chatToggle.setAttribute('aria-label',tr('Чат і гравці · ')+view.status)
       status.dataset.tone=view.tone
       status.querySelector('b')!.textContent=view.status
       status.querySelector('small')!.textContent=view.name
       status.title=view.name?tr('Ви: ')+view.name:''
+      phoneOnline.querySelector('b')!.textContent=String(ui.roomSize||'')
+      phoneOnline.dataset.tone=view.tone
+      phoneOnline.setAttribute('aria-label',view.status)
+      dock.hidden=!online
       button('connection').textContent=view.action
       button('connection').title=view.action===tr('У соло')?tr('Вийти зі спільного міста й грати самому'):
         view.action===tr('Вийти')?tr('Завершити гру з другом'):tr('Приєднатися до спільного міста')
-      button('speak').hidden=button('silence').hidden=!online
-      if(!online){
+      button('speak').hidden=button('silence').hidden=!onlineNow
+      if(!onlineNow){
         close(false)
+        room().hidden=true
+        feed.replaceChildren()
         if(pending)finish(tr('Доставку не підтверджено'),true)
         for(const name of lines.keys())clearLine(name)
       }

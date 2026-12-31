@@ -22,6 +22,12 @@ export default {
   'Завершити гру з другом':'End the game with your friend',
   'Приєднатися до спільного міста':'Join the shared city',
   'Доставку не підтверджено':'Delivery not confirmed',
+  'онлайн':'online',
+  'Привіт!':'Hi!',
+  'Дякую':'Thanks',
+  'Їдь за мною':'Follow me',
+  'Підвези':'Give me a ride',
+  'Чат на екрані':'Chat on screen',
   // cityHud.ts
   'гравець':'player',
   'гравці':'players',

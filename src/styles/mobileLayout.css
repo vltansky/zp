@@ -132,3 +132,7 @@
 @keyframes sheetUp{from{transform:translateY(60px);opacity:.3}}
 @media(prefers-reduced-motion:reduce){.touchUi #places,.touchUi #settings,.touchUi #settings *{animation:none!important;transition:none!important}}
 
+/* The star button (races and tasks) leaves the phone HUD; «Перегони» stays in the menu. */
+.touchUi #gamesBtn.touch{display:none!important}
+/* The star is gone, so «Запросити зміни» moves to the right edge, clear of the chat row. */
+.touchUi #requestHud{right:calc(var(--pad) + var(--safeR,0px))}
