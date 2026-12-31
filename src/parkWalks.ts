@@ -3,6 +3,8 @@ import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
 export {biryukPines} from './places/scenery/zavodskyiParks.ts'
 import {clearBiriuk} from './places/scenery/biriukPlan.ts'
 import {memorialTrees} from './places/scenery/refractoryPlan.ts'
+import {avenuePlanting} from './places/scenery/ferroGrove.ts'
+import {clearAvenue} from './places/scenery/ferroPlan.ts'
 import {rollingMillGrove} from './places/scenery/rollingMillGrove.ts'
 import {clinicFirs} from './places/scenery/vodolikarniaPlan.ts'
 import {firs as loopFirs} from './places/scenery/kichkasLoop.ts'
@@ -43,6 +45,7 @@ const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
 export function clearParkPlanting(x:number,z:number){
   if(onZavodskyiWalk(x,z)||islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
   if(clearBiriuk(x,z))return true
+  if(clearAvenue(x,z))return true
   if(groveClear(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (Math.abs(x-giraffeCentre[0])<2.3&&Math.abs(z-giraffeCentre[1])<2.3)||
@@ -277,6 +280,7 @@ export function parkWalks(w:World,cell:Cell){
     if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue
     result.push({kind:'tree',x,z,shrub:5.6,species:Species.fir,a:0,seed:40238296})
   }
+  result.push(...avenuePlanting(w,cell))
   result.push(...rollingMillGrove(w,cell))
   for(const [x,z] of clinicFirs){
     if(Math.floor(x/size)!==cell.i||Math.floor(z/size)!==cell.j)continue

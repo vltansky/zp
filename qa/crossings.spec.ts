@@ -28,7 +28,7 @@ test('the same Sobornyi crossing spans the 256 m page seam',()=>{
 })
 test('unmarked crossings reserve walking space but receive no paint or signs',()=>{
   const footprints=new Set([...world.cells.values()].flatMap(c=>c.crossings))
-  assert.equal([...footprints].filter(c=>c.paint==='dashes').length,1)
+  assert.equal([...footprints].filter(c=>c.paint==='dashes').length,2) // OSM + Diahonalna photo
   for(const node of nodes.filter(i=>i.markings==='no'||i.crossing==='unmarked')){
     const c=world.near(...node.p).crossings.find(c=>c.id===node.node)
     assert.ok(c)

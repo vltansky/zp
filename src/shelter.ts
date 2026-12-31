@@ -1,3 +1,4 @@
+import {blueFrame} from './places/traffic/blueFrame.ts'
 import {corrugatedShelter} from './places/traffic/corrugatedShelter.ts'
 import * as T from 'three'
 import {detailFrame} from './detailPlay.ts'
@@ -21,6 +22,7 @@ const {front,back,post}=pavilionFrame
 const low=2.28,high=2.43
 
 export function shelter(batch:Batch,r:MapDetail,height:Elevation,lod:number,lamps:T.Vector3[],bench:boolean){
+  if(r.material==='blue_frame')return blueFrame(batch,r,height,lod)
   if(r.material==='corrugated_metal')return corrugatedShelter(batch,r,height,lod)
   const kind=avenueShelter(r.id)
   if(!kind)return vaultShelter(batch,r,height,lod,lamps)

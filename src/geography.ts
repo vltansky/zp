@@ -31,6 +31,7 @@ import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
+import {withFerroalloys} from './places/scenery/ferroPlan.ts'
 import {withVodolikarnia} from './places/scenery/vodolikarniaPlan.ts'
 import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
 import {withSerikova} from './places/scenery/serikovaPlan.ts'
@@ -362,6 +363,7 @@ export class World {
     city=withNorthernTram(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
+    city=withFerroalloys(city)
     city=withVodolikarnia(city)
     city=withChumachenka(city)
     city=withCityMallParking(city)
