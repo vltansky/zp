@@ -12,7 +12,7 @@ import type {Building,Place,Point} from './types.ts'
 const observedFloors=new Map([...countedFloors,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const,[161851491,5] as const,[112787644,9] as const])
 // Text records and the undated Motorobudivnykiv photo date the lookup, not a photograph.
 const series=new Set(borodynskyiPanels)
-const records=new Set([...series,...kosmosWalls.map(([id])=>id),191695960,476437856,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
+const records=new Set([...series,...kosmosWalls.map(([id])=>id),191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
 const estimates=new Map([
   [115330955,tr('В оголошеннях вказано 11 або 12 поверхів.')],
   [60908530,tr('Кількість поверхів на панорамі приблизна.')],
