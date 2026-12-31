@@ -75,13 +75,34 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   const send=(event:string,data?:object)=>{events.push({event,...data})}
   const gone=loadingMeter(send)
   gone.at('invite',0)
-  gone.at('city',40,1000)
+  gone.at('city',40,1000,1000)
   gone.leave(9000)
   gone.leave(12000)
   const loaded=loadingMeter(send)
   loaded.ready()
   loaded.leave(9000)
-  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,waited_ms:8000}])
+  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,files_ms:8000,hidden_ms:0,waited_ms:8000}])
+})
+
+test('a load says how long each step was on screen and keeps background time apart',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.at('invite',0,0,100)
+  load.at('city',5,1000,1000)
+  load.at('city',70,1000,4000)
+  load.at('city',72,1000,5000)
+  load.at('city',92,1000,7000)
+  load.at('city',94,1000,8000)
+  load.leave(10000)
+  load.leave(10500) // The pagehide after a hidden page adds nothing.
+  assert.deepEqual([events[0].files_ms,events[0].scene_ms,events[0].shaders_ms,events[0].hidden_ms],[4000,2000,3000,0])
+  assert.ok(!('arrivals_ms' in events[0]))
+  load.at('city',95,1000,20000) // Reached in the background.
+  load.back(30000)
+  load.at('city',98,1000,31000)
+  assert.deepEqual(load.steps(31500),{files_ms:4000,scene_ms:2000,shaders_ms:3000,arrivals_ms:1000,reveal_ms:500,hidden_ms:20000})
+  load.ready()
+  assert.equal(events.length,1)
 })
 
 test('a choice counts once per visit and cannot carry typed text',()=>{

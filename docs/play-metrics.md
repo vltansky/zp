@@ -60,6 +60,18 @@ FROM events WHERE event='zp_stage' AND properties.coverage=1
 GROUP BY properties.device,properties.stage
 ```
 
+Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
+
+```sql
+SELECT properties.os AS os, properties.webview AS webview, event, count() AS runs,
+ median(toFloat(properties.files_ms)) AS files, median(toFloat(properties.scene_ms)) AS scene,
+ median(toFloat(properties.shaders_ms)) AS shaders, median(toFloat(properties.arrivals_ms)) AS arrivals,
+ median(toFloat(properties.reveal_ms)) AS reveal
+FROM events WHERE event IN ('zp_ready','zp_leave') AND properties.device='phone' AND properties.files_ms IS NOT NULL
+ AND properties.probe='no' AND properties.automation='no' AND timestamp>now()-INTERVAL 1 DAY
+GROUP BY os,webview,event ORDER BY os,webview,event
+```
+
 ## 3. Ресурсы и чат
 
 Карта и текстуры сообщают об окончательной ошибке после повторов. Событие DOM может означать и временный сбой. Категории могут пересекаться. URL, исключения, ник, текст, координаты и сетевые ID не отправляются. Подтверждение означает ответ сервера отправителю. Локальные вкладки, отметки маршрута, отказ и таймаут без ответа не считаются. Поздний ответ считается, пока запрос ещё ожидается. Старое `zp_use/chat` — только попытка за запуск.

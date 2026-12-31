@@ -175,17 +175,43 @@ export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
 export function loadingMeter(send:Send){
   let done=false, stage='open', percent=0, began=0, starter=0
   let graphics='normal',retry=0
+  const spent=new Map<string,number>()
+  let step='',mark=0,away=false,hidden=0
   const status=()=>({stage,percent,starter,graphics,retry})
+  // Charge the time since the last mark to the step on screen, or to the
+  // background: a hidden page draws no frames, so its wait is not slowness.
+  function charge(now:number){
+    if(step){
+      if(away)hidden+=now-mark
+      else spent.set(step,(spent.get(step)??0)+now-mark)
+    }
+    mark=now
+  }
+  function steps(now:number):Record<string,number>{
+    charge(now)
+    const out:Record<string,number>={}
+    for(const [name,ms] of spent)out[name+'_ms']=Math.round(ms)
+    if(step)out.hidden_ms=Math.round(hidden)
+    return out
+  }
   return {
-    at(next:string,n:number,since=0){stage=next;percent=n;began=since},
-    status,
+    at(next:string,n:number,since=0,now=performance.now()){
+      charge(now)
+      // The percentages are the progress() calls in main.ts.
+      step=next!=='city'?'':n<72?'files':n<92?'scene':n<95?'shaders':n<98?'arrivals':'reveal'
+      stage=next;percent=n;began=since
+    },
+    status,steps,
+    back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
     ready(){done=true;stage='ready'},
     leave(now:number){
+      const times=steps(now)
+      away=true
       if(done)return
       done=true
-      send('zp_leave',{...status(),waited_ms:Math.round(now-began)})
+      send('zp_leave',{...status(),...times,waited_ms:Math.round(now-began)})
     }
   }
 }
@@ -433,7 +459,7 @@ function connect(){
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)away()
-    else{visibleSince=performance.now();watch()}
+    else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
   send('zp_open',id_storage?{id_storage}:undefined)
@@ -454,7 +480,11 @@ function connect(){
   return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
     loading:stage,street:loading.street,boot:loading.boot,used:choiceMeter(send),mission:missionMeter(send),
-    ready(began=0){loading.ready();controls.reveal();send('zp_ready',{...loading.status(),load_ms:Math.round(performance.now()-began)})}}
+    ready(began=0){
+      const now=performance.now(),times=loading.steps(now)
+      loading.ready();controls.reveal()
+      send('zp_ready',{...loading.status(),...times,load_ms:Math.round(now-began)})
+    }}
 }
 
 function initialize(){
