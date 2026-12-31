@@ -13,7 +13,7 @@ const rows:Record<Exclude<HintMode,'none'>,Row[]>={
   guest:[['E',tr('Вийти')],[tr('Миша'),tr('Огляд')]]
 }
 const shift:Partial<Record<HintMode,Row>>={car:['Shift',tr('Нітро')],tram:['Shift',tr('Прискорення')],foot:['Shift',tr('Біг')],swim:['Shift',tr('Кроль')]}
-const shortcuts:Row[]=[['P',tr('Фото')],['T',tr('Чат')],['Tab',tr('Гравці (тримати)')],['M',tr('Мапа')],['K',tr('Усі клавіші')]]
+const shortcuts:Row[]=[['P',tr('Фото')],['T',tr('Чат')],['Tab',tr('Рахунок (тримати)')],['M',tr('Мапа')],['K',tr('Усі клавіші')]]
 const prompts={rear:['Q',tr('Вид назад')],recover:['X',tr('На дорогу')]} satisfies Record<string,Row>
 type Prompt=keyof typeof prompts
 export function drivingPrompt(speed:number,now:number,recoverUntil:number):Prompt|undefined{

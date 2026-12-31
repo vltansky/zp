@@ -127,6 +127,17 @@ await withBrowser(async browser=>{
   assert.ok(await room.isVisible())
   assert.equal(await pc.locator('#roomTitle').innerText(),'Соло')
   assert.deepEqual(await pc.evaluate(()=>[...controls.keys]),['KeyW'])
+  assert.equal(await pc.locator('#roomNames .self').innerText().then(t=>t.replace(/\s+/g,' ')),'Ви 0 хв 0 км 0 0','the own results show without anybody else')
+  await pc.evaluate(()=>{
+    localStorage.setItem('zp-stats',JSON.stringify([['a',4000,52300,[],1]]))
+    controls.room={status:'Онлайн',tone:'online',action:'',online:true,name:'Гість 8',names:['Гість 2','Гість 8','Гість 5'],
+      scores:new Map([['Гість 5',[90000,1250000,41,17]]])}
+  })
+  assert.deepEqual(await pc.locator('#roomNames bdi').allTextContents(),['Гість 5','Гість 8','Гість 2'],'the longest time leads, no score goes last')
+  assert.match(await pc.locator('#roomNames li').nth(1).innerText(),/25 год\s+1\s250 км\s+41\s+17/)
+  assert.match(await pc.locator('#roomNames .self').innerText(),/Ви\s+1 год 6 хв\s+52 км/)
+  assert.equal(await pc.locator('#roomNames li').nth(3).locator('.time').innerText(),'')
+  await pc.evaluate(()=>localStorage.removeItem('zp-stats'))
   await players(['Гість 8','Гість 2'])
   assert.equal(await pc.locator('#roomTitle').innerText(),'Онлайн · 2 гравці')
   assert.equal(await pc.locator('#roomNames small').innerText(),'Ви')

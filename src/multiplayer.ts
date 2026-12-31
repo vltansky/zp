@@ -25,6 +25,8 @@ import {heartbeat} from './heartbeat.ts'
 import {hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
 import {own,type Role} from './roleBadge.ts'
+import type {Score} from './playerScore.ts'
+import {ownScore} from './scoreboard.ts'
 import type {Guest} from './traffic.ts'
 import type {npcSync} from './npcSync.ts'
 import {hud,players,roster,shownName,type Link} from './cityHud.ts'
@@ -34,14 +36,15 @@ import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {sound} from './radio.ts'
 
-type Peer={name:string,pose?:Pose,role?:Role}
+type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',city?:number,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
+  |{type:'scores',list:[string,Score][]}
   |{type:'moderated',name:string,act:Act,ok:boolean}
   |{type:'muted'}
   |{type:'host',name?:string}
@@ -84,9 +87,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
-  const peers=new Map<string,number>(),roles=new Map<string,Role>()
+  const peers=new Map<string,number>(),roles=new Map<string,Role>(),scores=new Map<string,Score>()
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
+  // Whether this relay shares scores, the last one sent and when to look again.
+  let scored=false,told='',tellAt=0
   let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -208,7 +213,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   function show(next:Link=link){
     link=next
     const view=hud(link,peers.size,display(self))
-    ui.room={...view,names:[...peers.keys()].map(display),roles:new Map([...roles].map(([name,role])=>[display(name),role]))}
+    ui.room={...view,names:[...peers.keys()].map(display),roles:new Map([...roles].map(([name,role])=>[display(name),role])),
+      scores:new Map([...scores].map(([name,score])=>[display(name),score]))}
     const chatOnline=link==='online'?chatOn:view.online
     chat.status(view,chatOnline)
     chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
@@ -364,7 +370,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     fillSeats(cars[ui.player.model],[])
     peers.clear()
     roles.clear()
-    badges=moderated=false
+    scores.clear()
+    badges=moderated=scored=false
     passed=''
     if(!reconnecting)admin.close()
     carousels.clear()
@@ -425,6 +432,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       moderated=event.moderation===true
       passed=''
       roles.clear()
+      scored=event.scores===true
+      told='';tellAt=0
+      scores.clear()
+      for(const peer of event.roster)if(peer.score)scores.set(peer.name,peer.score)
       for(const peer of event.roster)if(peer.role)roles.set(peer.name,peer.role)
       for(const peer of event.roster)if(peer.pose){
         const pose=readRide(peer.pose)
@@ -454,6 +465,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else if(event.type==='role'){
       roles.set(event.name,event.role)
       show()
+    }else if(event.type==='scores'){
+      for(const [name,score] of event.list)if(peers.has(name))scores.set(name,score)
+      show()
     }else if(event.type==='join'){
       roster(peers,event,self)
       if(socket)show()
@@ -466,6 +480,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.pastimes?.leave(event.name)
       bodies.delete(event.name)
       roles.delete(event.name)
+      scores.delete(event.name)
       admin.gone(event.name)
       hosts.delete(event.name)
       if(crowd.host===event.name)telemetry?.lag.leave()
@@ -671,6 +686,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(badges&&own.badge&&own.badge!==passed&&socket&&ready(performance.now())){
         passed=own.badge
         post(socket,JSON.stringify({type:'badge',badge:own.badge}))
+      }
+      // Others see minutes, so once a minute is enough.
+      if(scored&&now>=tellAt&&socket&&ready(performance.now())){
+        tellAt=now+60000
+        const raw=JSON.stringify({type:'score',score:ownScore()})
+        if(raw!==told)post(socket,raw)
+        told=raw
       }
       const p=ui.player
       const go=meter.frame(p,dt,p.drive&&!rides.seat)

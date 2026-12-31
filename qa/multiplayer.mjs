@@ -21,7 +21,7 @@ async function reconnect(page){
   assert.equal(await page.locator('#cityStatus').innerText(),title,'reconnect changed the name')
   await page.locator('.cityTag:visible').first().waitFor({timeout:15000})
 }
-async function player(){
+async function player(seconds){
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   page.setDefaultTimeout(180000)
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
@@ -30,6 +30,7 @@ async function player(){
   // keeping the scene and the other client alive.
   const {script,arg}=relayInit(servers.relay.port)
   await page.addInitScript(script,arg)
+  await page.addInitScript(s=>localStorage.setItem('zp-stats',JSON.stringify([['qa',s,1000,[],1]])),seconds)
   await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off',base).href)
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   console.log('loaded',await page.locator('#cityStatus').innerText())
@@ -37,7 +38,16 @@ async function player(){
   return page
 }
 try{
-  const a=await player(),b=await player()
+  const a=await player(7260),b=await player(3600)
+  // Each sees the other's play time on Tab, the longer one first.
+  for(const page of [a,b]){
+    await page.waitForFunction(()=>{
+      window.sim.ui.showRoom()
+      return [...document.querySelectorAll('#roomNames li:not(.head) .time')].map(e=>e.textContent).join()==='2 год 1 хв,1 год'
+    },null,{timeout:90000})
+    await page.evaluate(()=>{document.getElementById('roomList').hidden=true})
+  }
+  console.log('scores shared')
   await a.bringToFront()
   await a.evaluate(()=>{
     const p=sim.player

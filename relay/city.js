@@ -63,7 +63,7 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
-const midTicks=200/poseTick,choiceTicks=500/poseTick
+const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
@@ -133,8 +133,8 @@ export class City {
   }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
-    return Array.from(this.peers.values(),({name,pose,sample,role})=>({
-      name,...role&&{role},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+    return Array.from(this.peers.values(),({name,pose,sample,role,score})=>({
+      name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
     }))
   }
   fetch(request){
@@ -174,7 +174,7 @@ export class City {
       peer.quiet=this.mutes.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...this.proven&&{badges:true,moderation:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -219,6 +219,7 @@ export class City {
   // Poses that changed since the last tick, each serialised once and shared by every recipient.
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
+    if(this.ticks%scoreTicks===0)this.tally()
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
@@ -252,6 +253,12 @@ export class City {
       for(const p of far)if(p!==me&&!close(p.pose,me.pose,near))list.push(p.raw)
       if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
     }
+  }
+  // One message with every changed score, so a full room costs a send per player, not per pair.
+  tally(){
+    const list=[]
+    for(const p of this.peers.values())if(p.scored){p.scored=false;list.push([p.name,p.score])}
+    if(list.length)this.broadcast({type:'scores',list})
   }
   // Whom each player watches closely. Unset while everyone near fits.
   focus(){
@@ -360,6 +367,10 @@ export class City {
       this.damageEvent(event)
     }else if(event.type==='badge'){
       void this.crown(p,event.badge)
+    }else if(event.type==='score'){
+      // Shown to others as the game counted it. Nothing is stored or rewarded.
+      p.score=event.score
+      p.scored=true
     }else if(event.type==='moderate'){
       this.moderate(socket,p,event,now,allow)
     }else if(event.type==='report'){

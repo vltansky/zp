@@ -55,15 +55,26 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
   body.driving:not(.touchUi,.compactHud) #toast{bottom:calc(var(--pad) + 168px)}
 }
 
-/* Hold Tab to check the current room without taking focus from the game. */
-#roomList{position:absolute;top:clamp(16px,12dvh,120px);left:50%;transform:translateX(-50%);width:min(320px,90vw);background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 8px 32px #0004;z-index:2}
-#roomTitle,#roomNames li{display:flex;align-items:center;gap:10px;padding:12px 18px}
+/* Hold Tab to check the room and the scores without taking focus from the game. */
+#roomList{position:absolute;top:clamp(16px,12dvh,120px);left:50%;transform:translateX(-50%);width:min(600px,94vw);background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 8px 32px #0004;z-index:2}
+#roomTitle{display:flex;align-items:center;gap:10px;padding:12px 18px}
+#roomNames li{display:grid;grid-template-columns:minmax(0,1fr) 104px 76px 52px 52px;align-items:center;gap:8px;padding:9px 18px}
+#roomNames li>span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#roomNames li>span:first-child{display:flex;align-items:center;gap:8px}
 #roomTitle::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
 #roomTitle[data-tone=online]::before{background:var(--accent);box-shadow:0 0 8px #61ffb775}
 #roomTitle[data-tone=pending]::before{background:#ffc46b}
 #roomNames{margin:0;padding:0;max-height:60dvh;overflow-y:auto;scrollbar-width:thin}
-#roomNames li{padding-block:9px;border-top:1px solid var(--line);font-size:.95rem;overflow-wrap:anywhere}
-#roomNames small{margin-left:auto;color:var(--accent);font-weight:600}
+#roomNames li{border-top:1px solid var(--line);font-size:.95rem;overflow-wrap:anywhere}
+/* The headings and the player's own row stay in view in a long list. */
+#roomNames :is(.head,.self){position:sticky;top:0;background:oklch(.22 .008 265);z-index:1}
+#roomNames .head{z-index:2;height:34px;box-sizing:border-box;padding-block:0;color:var(--muted);font-size:.78rem}
+#roomNames .self{top:34px;bottom:0}
+#roomNames small{color:var(--accent);font-weight:600}
+@media(max-width:560px){
+  #roomNames li{grid-template-columns:minmax(0,1fr) 88px 44px 44px;padding-inline:12px;gap:6px;font-size:.88rem}
+  #roomNames .way{display:none}
+}
 
 /* Boat and helicopter readout, in the place of the car dial. */
 #craftHud{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:0 14px;justify-content:center;padding:5px 12px 6px;max-width:min(560px,60vw);background:var(--panel);border-radius:9px;text-align:center;pointer-events:none}

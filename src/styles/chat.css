@@ -364,7 +364,9 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .touchUi #cityChat.writing form button{min-height:42px;padding:0 12px;border-radius:11px}
 .touchUi #cityChat.writing form button[type=submit],.touchUi #cityChat.writing form>button:not(#cancelChat){background:var(--accent);color:#191510;font-weight:700}
 .touchUi #cityChat.writing #cancelChat{color:var(--muted)}
-.touchUi #roomList{top:calc(var(--top) + 136px);left:calc(var(--pad) + var(--safeL));transform:none;max-height:60dvh;z-index:5;background:#101722f5}
+.touchUi #roomList{top:calc(var(--top) + 136px);left:calc(var(--pad) + var(--safeL));transform:none;max-height:min(60dvh,calc(100dvh - var(--top) - 148px));z-index:5;background:#101722f5}
+/* The list scrolls inside the panel, so its last row is not cut off. */
+.touchUi #roomList:not([hidden]){display:flex;flex-direction:column}
 
 /* Phone on its side: the dock stays under the minimap, one message only, and the sheet is compact. */
 @media(orientation:landscape) and (max-height:560px){

@@ -26,7 +26,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Фото в хмарі.** Ми зберігаємо лише знімки гри, які ви самі вибрали для копіювання. Якщо ви створили публічне посилання, знімок побачить кожен, хто його має. Посилання можна вимкнути, але копії, які вже зберегли інші, ми прибрати не можемо.
 
-**Гра з іншими.** Інші гравці бачать ваш нікнейм, положення й дії в грі, повідомлення чату та позначку ролі, якщо вона є. Ми не зберігаємо історію чату. Сервер тимчасово використовує IP-адресу, щоб обмежувати порушників після скарг. Ці дані є лише в оперативній пам'яті.
+**Гра з іншими.** Інші гравці бачать ваш нікнейм, положення й дії в грі, рахунок (час у грі, шлях, зірки, відкриті місця), повідомлення чату та позначку ролі, якщо вона є. Ми не зберігаємо історію чату. Сервер тимчасово використовує IP-адресу, щоб обмежувати порушників після скарг. Ці дані є лише в оперативній пам'яті.
 
 **Запити на зміни.** Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото й місце в грі публікуються на GitHub.** Нікнейм і дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
 
@@ -113,7 +113,7 @@ Effective: `[date]`
 
 **Cloud photos.** We store only the game pictures you choose to copy. If you create a public link, anyone with it can see that picture. You can turn the link off, but we cannot remove copies others have already saved.
 
-**Playing with others.** Other players see your nickname, position and actions in the game, chat messages and a role badge if you have one. We do not keep chat history. The server briefly uses your IP address to limit abusers after reports. This is held in memory only.
+**Playing with others.** Other players see your nickname, position and actions in the game, score (play time, distance, stars, places found), chat messages and a role badge if you have one. We do not keep chat history. The server briefly uses your IP address to limit abusers after reports. This is held in memory only.
 
 **Change requests.** When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo and in-game place are published on GitHub.** Your nickname and browser details are not. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
 

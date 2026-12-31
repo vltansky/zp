@@ -19,6 +19,8 @@ export default {
   'Немає зв’язку':'No connection',
   'Надсилання…':'Sending…',
   'Ви':'You',
+  'Шлях':'Distance',
+  'Зірки':'Stars',
   'Вимкнути повідомлення':'Mute messages',
   'повідомлення вимкнено':'messages muted',
   'Поскаржитися':'Report',

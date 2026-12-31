@@ -95,6 +95,8 @@ import {hudText} from './hudText.ts'
 import type {cafeDrink} from './cafeDrink.ts'
 import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
+import {ranking,type Score} from './playerScore.ts'
+import {ownScore,scoreCells,scoreColumns} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -151,10 +153,10 @@ export class Controls{
     for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
     this.onNick?.()
   }
-  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined}
+  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined,scores:undefined as ReadonlyMap<string,Score>|undefined}
   get roomSize(){return this.roomView.names.length}
-  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>}){
-    this.roomView={roles:undefined,...view}
+  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>}){
+    this.roomView={roles:undefined,scores:undefined,...view}
     if(!el('roomList').hidden)this.renderRoom()
   }
   // The phone's online count opens the same list as Tab.
@@ -164,21 +166,37 @@ export class Controls{
   }
   private renderRoom(){
     const {status,tone,names,name,roles}=this.roomView
+    // Alone, the list still shows the player's own results.
+    const me=names.length?name:this.nick||tr('Ви'),scores=new Map(this.roomView.scores).set(me,ownScore())
     const title=el('roomTitle')
     title.textContent=!names.length&&this.nick?status+' · '+this.nick:status
     title.dataset.tone=tone
     const list=el('roomNames'),scroll=list.scrollTop
-    list.replaceChildren(...names.map(player=>{
+    const head=document.createElement('li')
+    head.className='head'
+    head.setAttribute('aria-hidden','true')
+    head.append(document.createElement('span'),...scoreColumns().map(([kind,title])=>{
+      const cell=document.createElement('span')
+      cell.className=kind
+      cell.textContent=title
+      return cell
+    }))
+    list.replaceChildren(head,...ranking(names.length?names:[me],scores).map(player=>{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
       markRole(label,roles?.get(player))
-      row.append(label)
-      if(player===name){
-        const self=document.createElement('small')
-        self.textContent=tr('Ви')
-        row.append(self)
+      const who=document.createElement('span')
+      who.append(label)
+      if(player===me){
+        row.className='self'
+        if(me!==tr('Ви')){
+          const self=document.createElement('small')
+          self.textContent=tr('Ви')
+          who.append(self)
+        }
       }
+      row.append(who,...scoreCells(scores.get(player)))
       return row
     }))
     list.scrollTop=scroll
@@ -422,7 +440,7 @@ export class Controls{
     <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <h4>${tr('Про гру')}</h4>
     <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
-    <small>${tr('Чат зберігається на сервері, його може читати автор гри.')}</small>
+    <small>${tr('Чат зберігається на сервері, його може читати автор гри.')} ${tr('Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.')}</small>
     <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
