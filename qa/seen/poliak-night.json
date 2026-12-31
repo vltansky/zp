@@ -1,0 +1,12 @@
+{
+ "batch": "poliak-night",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "https://commons.wikimedia.org/wiki/File:Соборний_проспект,_Запоріжжя.jpg (повторная сверка по docs/poliak-towers.md)",
+ "rights": "reference only, not stored",
+ "captured": "2017-03",
+ "note": "docs/places/night-centre.md",
+ "items": [
+  {"way":312042971,"fact":"entrances","value":null,"note":"Ночной вид с проспекта показывает свет на карнизе. Дворовые подъезды не видны."}
+ ]
+}

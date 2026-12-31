@@ -103,7 +103,9 @@ export function updateLampGrid(heads:readonly number[],x:number,z:number){
   shown=heads
   centre.set(x,z)
   const corner=uniforms.lampCorner.value
-  corner.set(x,z).divideScalar(gridStep).floor().multiplyScalar(gridStep).subScalar(gridCells*gridStep/2)
+  // Align both maps to the coarser lattice. A half-texel shift of the
+  // facade field would change a stationary wall each time the car recentres it.
+  corner.set(x,z).divideScalar(washStep).floor().multiplyScalar(washStep).subScalar(gridCells*gridStep/2)
   fillGrid(grid,heads,corner.x,corner.y)
   map.needsUpdate=true
   fillWash(washSum,heads,corner.x,corner.y)

@@ -26,7 +26,9 @@ export function lampPlan([left,top,right,bottom]:readonly [number,number,number,
   return {left:left-rim,top:top-rim,step,width:Math.ceil((right-left+2*rim)/step),height:Math.ceil((bottom-top+2*rim)/step)}
 }
 
-export const lampRadius=18
+// Standard roadside masts stand 39 m apart. Their dim edges overlap even
+// on the opposite lane, without raising the peak directly below a lamp.
+export const lampRadius=22
 // The same pool of light that poolGrid in lampField.ts lays on street pages,
 // so a district keeps its brightness when its page arrives.
 export function lampPicture(lamps:Float32Array,{left,top,width,height,step}:LampPlan){

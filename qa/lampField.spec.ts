@@ -32,3 +32,17 @@ test('an empty tile has no borrowed glow and a source fades before the index gut
   assert.ok(values[70]<values[69])
   assert.equal(values[74],0)
 })
+
+test('both walks past the boulevard pools receive light from every twin standard',async()=>{
+  const {boulevardLights}=await import('../src/boulevard.ts')
+  const clock=w.city.items.find(o=>o.type==='clock')!
+  const poles=boulevardLights(clock.p)
+  assert.equal(poles.length,16)
+  for(const [x,z] of poles)assert.ok(w.near(x,z).bulbs?.some(([u,v])=>Math.hypot(x-u,z-v)<.01),[x,z].join())
+})
+
+test('single roadside lamps leave a dim overlap at the 39 m pitch of 12 April',()=>{
+  const cell={...w.at(0,0),bulbs:[[12,8],[51,8]] as [number,number][]}
+  const row=poolGrid(cell,128).slice(8*129,9*129)
+  assert.ok(row[32]>.01&&row[32]<.1)
+})

@@ -77,3 +77,19 @@ test('walls read the lamp field and the ground keeps its sixteen samplers',()=>{
   assert.ok(compile(true).includes('texture2D(lampWash'))
   assert.ok(!compile(false).includes('lampWash'))
 })
+
+test('driving across a grid refresh preserves the facade texel centres',async()=>{
+  const {updateLampGrid,washUniforms}=await import('../src/lampGrid.ts')
+  const {streetTime}=await import('../src/lampGlow.ts')
+  const {lampCorner,lampWash}=washUniforms
+  const pitch=gridCells*gridStep/lampWash.value.image.width
+  streetTime(0)
+  try{
+    const heads=[32,8,32,140]
+    updateLampGrid(heads,0,0)
+    const start=lampCorner.value.clone()
+    updateLampGrid(heads,53,5)
+    const delta=lampCorner.value.clone().sub(start).divideScalar(pitch)
+    assert.ok(delta.x>0&&Number.isInteger(delta.x)&&Number.isInteger(delta.y))
+  }finally{streetTime(1)}
+})

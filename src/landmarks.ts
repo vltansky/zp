@@ -1,3 +1,4 @@
+import {glow,nightPower} from './lampGlow.ts'
 import type {Swing} from './swing.ts'
 import {flagCloth,flagDepth} from './flagCloth.ts'
 import {recreationSites} from './labourRecreation.ts'
@@ -200,6 +201,21 @@ export class Site {
   }
 }
 
+// Reuse the dial texture for emission so the printed ticks stay dark.
+function backlit(material:T.MeshStandardMaterial){
+  material.customProgramCacheKey=()=>'landmark-backlight'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.nightPower=nightPower
+    shader.fragmentShader='uniform float nightPower;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance*=diffuseColor.rgb*nightPower;
+    `)
+  }
+  return material
+}
+const globeLight=backlit(new T.MeshStandardMaterial({emissive:0xffcb79,emissiveIntensity:2.4}))
+const halo=new T.PlaneGeometry()
+
 function dial(){
   const c=document.createElement('canvas')
   c.width=c.height=512
@@ -217,7 +233,7 @@ function dial(){
   g.beginPath();g.arc(0,0,14,0,tau);g.fill()
   const map=uploadOnce(new T.CanvasTexture(c))
   map.colorSpace=T.SRGBColorSpace
-  return new T.MeshStandardMaterial({map,roughness:.45})
+  return backlit(new T.MeshStandardMaterial({map,roughness:.45,emissive:0xffe5bb}))
 }
 
 function heart(){
@@ -327,7 +343,8 @@ function clock(w:World,s:Site){
     s.put(0,.52,0,.22,1.05,.22,0x583724,rod)
     for(const dir of [-1,1]){
       s.bar(0,4.06,0,dir*.8,4.24,0,.045,0x51322b)
-      s.put(dir*.8,4.43,0,.36,.36,.36,ivory,ball)
+      s.put(dir*.8,4.43,0,.36,.36,.36,ivory,ball,globeLight)
+      s.put(dir*.8,4.43,0,2,2,2,ivory,halo,glow)
       // The paired bowls sit on steel brackets below the globes.
       s.bar(0,2.95,0,dir*.51,3.15,0,.039,0x44362e)
       s.put(dir*.51,3.22,0,1,1,1,0xa75531,basket)
@@ -483,7 +500,8 @@ function* plantGlory(w:World,boulevard:Site,beds:ReturnType<typeof gloryBeds>){
       place(side*6.48,0)
       boulevard.put(0,1.96,0,.083,4.14,.083,0x535457,rod)
       boulevard.put(0,.32,0,.25,.79,.25,0x989997,rod)
-      boulevard.put(0,4.19,0,1,1,1,0xf6f4de,globe)
+      boulevard.put(0,4.19,0,1,1,1,0xf6f4de,globe,globeLight)
+      boulevard.put(0,4.19,0,2,2,2,0xffffff,halo,glow)
     }
   }
 }

@@ -1,5 +1,7 @@
 import {isDrive,size,type Edge,type Cell,type World} from './geography.ts'
 import {alleyBeds,alleyLight} from './hardscape.ts'
+import {boulevardLights} from './boulevard.ts'
+import {gloryBeds} from './gloryPlan.ts'
 import {damName} from './damba.ts'
 import {lampSite} from './trolleySupports.ts'
 import {roadsideLights} from './tramSupports.ts'
@@ -25,10 +27,17 @@ export function placeBulb(w:World,bulb:Point,order?:WeakMap<Point,number>){
 }
 
 export function* indexBulbs(w:World,edges:Edge[],record?:Point[]){
-  function add(x:number,z:number,nx:number,nz:number){
-    const bulb:Point=[x+nx*1.64,z+nz*1.64]
+  function add(x:number,z:number,nx:number,nz:number,reach=1.64){
+    const bulb:Point=[x+nx*reach,z+nz*reach]
     record?.push(bulb)
     placeBulb(w,bulb)
+  }
+  // One ground pool per standard also keeps the opening street proxy from
+  // drawing extra posts for the two globes on the same crossbar.
+  const clock=w.city.items.find(o=>o.type==='clock')
+  if(clock)for(const [x,z] of boulevardLights(clock.p))add(x,z,0,0)
+  for(const {x,z,angle} of gloryBeds(w.city))for(const side of [-1,1]){
+    add(x+side*6.48*Math.cos(angle),z-side*6.48*Math.sin(angle),0,0)
   }
   for(const a of w.city.areas){
     yield
@@ -43,8 +52,11 @@ export function* indexBulbs(w:World,edges:Edge[],record?:Point[]){
     const {a,b,len,r}=e
     if(r.bridge||r.name===damName)continue
     if(e.wires){
+      // On Sobornyi the two lower arms cancel. Centre the pool a third
+      // of the way to the long arm so the pavement also receives light.
+      const reach=r.name==='Соборний проспект'?2.49/3:1.64
       for(const s of e.wires)for(const p of s.poles){
-        add(p.x,p.z,(b[1]-a[1])/len*s.side,(a[0]-b[0])/len*s.side)
+        add(p.x,p.z,(b[1]-a[1])/len*s.side,(a[0]-b[0])/len*s.side,reach)
       }
     }else if(isDrive(r)&&r.w>=5.5&&r.id!==163288101&&r.id!==362227739){
       for(const l of roadsideLights(e))if(lampSite(w,l.x,l.z))add(l.x,l.z,l.nx,l.nz)

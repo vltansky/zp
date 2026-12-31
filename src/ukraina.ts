@@ -104,7 +104,7 @@ function roofSign(f:Face,top:number,lod:number){
   const title='УКРАЇНА', step=w*.061
   for(const [i,ch] of [...title].entries()){
     const x=c+(i-3)*step
-    f.text(ch,x,top+.37,step*1.18,d,gold)
+    f.text(ch,x,top+.37,step*1.18,d,gold,true)
     if(lod<2)f.box(x,top,.061,1.72,d-.12,.053,0x687271,true)
   }
   stripe(f,[w*.157,w*.244,w*.27,w*.295],top+.61,d,false)

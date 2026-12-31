@@ -16,7 +16,7 @@ const stream=new T.ShaderMaterial({
     attribute float phase;
     attribute vec2 pump;
     varying vec2 flow;
-    varying float sheen;
+    varying float sheen,lift;
     void main(){
       vec3 point=position;
       point.y+=pump.x*sin(1.3*time+pump.y);
@@ -34,12 +34,14 @@ const stream=new T.ShaderMaterial({
       p.xyz+=side*(uv.y*radius+.006*t*ripple);
       gl_Position=projectionMatrix*p;
       flow=vec2(pump.y>=0.?-t:t,uv.y);
+      // Match the height falloff of the drops along the continuous core.
+      lift=smoothstep(.15,3.8,point.y);
       sheen=.69+.31*ripple;
     }`,
   fragmentShader:`
     uniform float nightPower,time,rainfall;
     varying vec2 flow;
-    varying float sheen;
+    varying float sheen,lift;
     void main(){
       // Two bright edges around a clear core. Surface corrugations
       // travel down each arc and catch a narrow moving highlight.
@@ -49,7 +51,7 @@ const stream=new T.ShaderMaterial({
       float edge=(1.-smoothstep(.72,1.,abs(flow.y)))*(.34+.46*abs(side)+glint*.43);
       float tail=1.-smoothstep(.55,1.,flow.x)*(.5+.5*(1.-sheen));
       if(flow.x<0.)tail=1.-smoothstep(.28,1.,-flow.x);
-      vec3 tone=mix(vec3(.84,.951,1.),vec3(.35,.67,1.27),nightPower);
+      vec3 tone=mix(vec3(.84,.951,1.),mix(vec3(.24,.85,1.65),vec3(.15,.29,.47),lift),nightPower);
       gl_FragColor=vec4(tone*(.62+.74*glint+.22*sheen),edge*tail*(.47+.45*sheen));
       gl_FragColor*=mix(vec4(1.),vec4(.62,.6,.58,.8),min(1.,rainfall));
       #include <tonemapping_fragment>

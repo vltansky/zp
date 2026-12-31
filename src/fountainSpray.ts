@@ -14,9 +14,10 @@ import {pulsing,upright,type Jet} from './sprayPlan.ts'
 const spray=new T.PointsMaterial({size:.049,color:0xe6f6ff,opacity:.58,transparent:true,depthWrite:false})
 spray.customProgramCacheKey=()=>'fountain-spray'
 spray.onBeforeCompile=shader=>{
+  shader.uniforms.sprayNight=nightPower
   shader.uniforms.t=time
   shader.uniforms.rainfall=rainfall
-  shader.vertexShader='uniform float t; attribute vec4 launch; attribute float duration; attribute vec2 pulse; varying vec3 drop;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='uniform float t,sprayNight; varying vec3 sprayTint; attribute vec4 launch; attribute float duration; attribute vec2 pulse; varying vec3 drop;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     float flight=duration;
     float age=flight*fract(t/flight+launch.w);
     vec3 transformed=position+age*launch.xyz;
@@ -24,6 +25,10 @@ spray.onBeforeCompile=shader=>{
     // Free columns breathe with the pump; the landing time is unchanged.
     transformed.y+=age*(surge*(flight-age)-4.905*age);
   `).replace('#include <logdepthbuf_vertex>',`
+    // Light from the basin reaches the foot of a jet more than its crest.
+    // Use the moving height so falling droplets regain the colour at impact.
+    float lift=smoothstep(.15,3.8,transformed.y);
+    sprayTint=mix(vec3(1.),mix(vec3(.24,.74,1.42),vec3(.16,.23,.34),lift),sprayNight);
     // Project the instantaneous velocity so falling drops elongate
     // along their flight, while drops at the apex stay round.
     vec3 v=mat3(modelViewMatrix)*vec3(launch.x,launch.y-9.81*age+surge*(flight-2.*age),launch.z);
@@ -35,12 +40,12 @@ spray.onBeforeCompile=shader=>{
     gl_PointSize=clamp(gl_PointSize*diameter*(1.+.82*stretch),1.,14.);
     #include <logdepthbuf_vertex>
   `)
-  shader.fragmentShader='uniform float rainfall; varying vec3 drop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform float rainfall; varying vec3 sprayTint; varying vec3 drop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 q=(gl_PointCoord-.5)*vec2(1.,-1.);
     float side=dot(q,vec2(-drop.y,drop.x));
     float r=length(vec2(side*(1.+2.25*drop.z),dot(q,drop.xy)));
     diffuseColor.a*=1.-smoothstep(.18,.48,r);
-    diffuseColor.rgb*=.81+.53*(1.-smoothstep(.03,.21,abs(side+.07)));
+    diffuseColor.rgb*=sprayTint*(.81+.53*(1.-smoothstep(.03,.21,abs(side+.07))));
     // Without the sun the drops only carry the grey of the cloud.
     diffuseColor*=mix(vec4(1.),vec4(.62,.6,.58,.72),min(1.,rainfall));
     #include <opaque_fragment>
