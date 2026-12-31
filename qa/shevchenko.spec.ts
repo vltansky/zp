@@ -71,8 +71,9 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // The August 2016 panorama signs have their own list; compare the rest.
   const panorama=new Set(panoramaShops.map(s=>s.name))
   const signed=items.filter(i=>i.fascia&&elsewhere([i]))
+  // The signed supermarket at Istorychna 22 reuses node 10961954482 (#305).
   assert.deepEqual(signed.flatMap(i=>i.node&&!panoramaPins.has(i.node)?[i.node]:[]).sort(),
-    [705716127,1013328535,2088778494,4965892942,6328486889,6328503186,11169830108,11435610418].sort())
+    [705716127,1013328535,2088778494,4965892942,6328486889,6328503186,10961954482,11169830108,11435610418].sort())
   const extra=signed.filter(i=>i.node===undefined)
   assert.deepEqual(extra.map(i=>i.name).filter(n=>n==='PROSTOR'||!panorama.has(n!)).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR','PROSTOR','PROSTOR',
     'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик'].sort())

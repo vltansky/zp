@@ -3,17 +3,19 @@ import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 
 // The ZNU campus fence (institutionPlan.ts) closes one side of the 24-А / 22 gap.
-test('review retains both sides of the 871 leads, with local evidence and no automatic openings',()=>{
+test('review retains both sides of the 869 leads, with local evidence and no automatic openings',()=>{
   const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
   const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
   // Епіцентр К (199519505, restored with the 2016 ruins, data/ruins.json)
   // adds 13 service-road stubs at its loading walls.
-  assert.equal(rows.length,871)
+  assert.equal(rows.length,869)
   assert.ok(rows.every(row=>row.length===header.length))
-  for(const [kind,total] of [['gap',677],['stub',142],['pair',52]] as const){
+  for(const [kind,total] of [['gap',675],['stub',142],['pair',52]] as const){
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)
+  // Both ends of the 53-А / 53 gap are single-storey kiosks (#273).
+  assert.equal(group('878954818/1430908333').length,0)
   // 171 also owns a distant three-bay arch. Only the physical connector
   // at the neighbouring wing should account for this candidate.
   const spans=rows.filter(row=>row[11].includes('covered gap'))
