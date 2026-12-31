@@ -1,6 +1,7 @@
 import {cabin} from './cabin.ts'
 import {device} from './deviceProfile.ts'
 import type {Riders} from './seated.ts'
+import {dniproT103} from './trolleyModel.ts'
 import {trolleyRoof} from './trolleyBus.ts'
 import type {World} from './geography.ts'
 import {boardRef,type Service} from './busNetwork.ts'
@@ -64,10 +65,11 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
   const wheel=busWheels(noCastPool,stage),lights=busLamps(buses,pool,stage)
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
-  const trolley=trolleyBody(glass,pool,stage)
+  const trolley=trolleyBody(glass,pool,stage),dnipro=trolleyBody(glass,pool,stage,true)
   const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6,false,true))
   const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
   const leaf=pool(trolleyLeaf(),fittingMaterial(),6,false,true)
+  const wideLeaf=pool(trolleyLeaf(true),fittingMaterial(),6,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)
   const pole=pool(new T.CylinderGeometry(1,1,1,8).translate(0,.5,0),detail,2,false,true)
   // From the hinge at (fx,fy,fz) to (tx,ty,tz), both in the vehicle frame.
@@ -107,7 +109,9 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
     if(near)drawCabin(pose,service.trolleybus?'trolleybus':service.coach?'coach':'shuttle',c.seed,range,view,service.passenger,tier)
     const display=near&&!service.outOfService
     if(service.trolleybus){
-      trolley(pose,tier)
+      const modern=dniproT103(service,c.seed)
+      if(modern)dnipro(pose,tier)
+      else trolley(pose,tier)
       if(covered)return
       const half=trolleyLength/2
       if(display){
@@ -116,7 +120,7 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
         sign(-half-.03,2.5,.55,-Math.PI/2,.45)
       }
       // August 2016: one of the trolleybuses on the avenue carried it, others none.
-      if(near&&c.seed%3===0)rear('quickMoney',-half-.03,1.35,1.9,.6)
+      if(near&&!modern&&c.seed%3===0)rear('quickMoney',-half-.03,1.35,1.9,.6)
       // Poles on the pair when it is in reach, else hooked down on the roof.
       const lateral=range<140?wireAt(c):undefined
       const tip=lateral===undefined?undefined:poleTip(lateral)
@@ -138,8 +142,11 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
             if(inset<.5)panel(x,r,side*1.2,r*1.1,r*1.1,.03,0x858582,drums)
           }
         }
-        if(night>.03)panel(half+.015,.72,side*.72,.03,.2,.2,0xffe8b4,bulb)
-        if(c.braking||night>.03)panel(-half-.03,.77,side*1.015,.026,.2,.13,c.braking?0xff2714:0x992519,lamp)
+        if(night>.03){
+          if(modern)panel(half+.018,.72,side*.8,.028,.125,.125,0xffe8b4,bulb)
+          else panel(half+.015,.72,side*.72,.03,.2,.2,0xffe8b4,bulb)
+        }
+        if(c.braking||night>.03)panel(-half-(modern?.08:.03),modern?.96:.77,side*(modern?.96:1.015),.026,modern?.12:.2,.13,c.braking?0xff2714:0x992519,lamp)
       }
       for(const [x,w] of trolleyDoors){
         // Two leaves fold inward to the opening edges as the door opens.
@@ -151,8 +158,8 @@ export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandar
             continue
           }
           local.makeScale(width,1,1).setPosition(dx,0,trolleyDoorSide-.03).premultiply(pose)
-          stage(leaf,local,white)
-          panel(dx,1.7,trolleyDoorSide-.032,width*.94,1.1,1,0xffffff,doorGlass)
+          stage(modern?wideLeaf:leaf,local,white)
+          panel(dx,modern?1.66:1.7,trolleyDoorSide-.032,width*.94,modern?1.26:1.1,1,0xffffff,doorGlass)
         }
       }
       return

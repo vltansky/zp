@@ -2,6 +2,7 @@ import * as T from 'three'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {dniproT103} from '../src/trolleyModel.ts'
 import {Traffic} from '../src/traffic.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
 import {busOffset} from '../src/busNetwork.ts'
@@ -32,38 +33,53 @@ test('every trolleybus shows its route number, never the share-taxi plate',()=>{
   assert.equal(boardRef({line:{...lines[0],stops:[],trolleybus:false,roads:new Set(),nodes:new Set()}}),'')
 })
 
-test('the ZiU-682 body keeps its published size and its doors on the kerb side',()=>{
-  const {shell}=trolleyShell()
-  shell.computeBoundingBox()
-  const b=shell.boundingBox!
-  const wide=b.max.z-b.min.z
-  assert.ok(wide>=trolleyWidth&&wide<=trolleyWidth+.5,`${wide.toFixed(2)} m across the mirrors`)
-  assert.ok(Math.abs(b.max.x-b.min.x-trolleyLength)<.6,'length with mirrors and bumpers')
-  assert.ok(b.max.y>3.3&&b.max.y<3.45)
-  for(const [x,w] of trolleyDoors)assert.ok(Math.abs(x)+w/2<trolleyLength/2)
-  assert.ok(trolleyDoorSide>0)
-  const tip=poleTip(0)!
-  assert.ok(Math.abs(Math.hypot(tip[0]+2.9,tip[1]-3.36)-poleLength)<1e-9)
-  assert.equal(tip[1],wireHeight)
-  assert.ok(Math.abs(-tip[0]-contactBack)<1e-9)
-})
+for(const dnipro of [false,true]){
+  const body=dnipro?'Dnipro T103':'ZiU-682'
+  test(body+' fits the three-door collision frame with the doors on the kerb side',()=>{
+    const {shell}=trolleyShell(dnipro)
+    shell.computeBoundingBox()
+    const b=shell.boundingBox!
+    const wide=b.max.z-b.min.z
+    assert.ok(wide>=trolleyWidth&&wide<=trolleyWidth+.5,`${wide.toFixed(2)} m across the mirrors`)
+    assert.ok(Math.abs(b.max.x-b.min.x-trolleyLength)<.6,'length with mirrors and bumpers')
+    assert.ok(b.max.y>3.3&&b.max.y<3.45)
+    for(const [x,w] of trolleyDoors)assert.ok(Math.abs(x)+w/2<trolleyLength/2)
+    assert.ok(trolleyDoorSide>0)
+    const tip=poleTip(0)!
+    assert.ok(Math.abs(Math.hypot(tip[0]+2.9,tip[1]-3.36)-poleLength)<1e-9)
+    assert.equal(tip[1],wireHeight)
+    assert.ok(Math.abs(-tip[0]-contactBack)<1e-9)
+  })
 
-// Wall lining and panel seams must stop at the arch, or they cross the wheel.
-test('nothing of the ZiU-682 wall crosses its wheel arches',()=>{
-  const {shell}=trolleyShell(),mesh=new T.Mesh(shell,new T.MeshBasicMaterial({side:T.DoubleSide})),ray=new T.Raycaster(),crossed:string[]=[]
-  for(const axle of trolleyAxles)for(const side of [-1,1])for(let r=.14;r<.55;r+=.1)for(let i=0;i<=64;i++){
-    const a=i*Math.PI/64,x=axle+Math.cos(a)*r,y=wheelRadius+Math.sin(a)*r
-    ray.set(new T.Vector3(x,y,side*3),new T.Vector3(0,0,-side))
-    const hit=ray.intersectObject(mesh)[0]
-    if(hit&&Math.abs(hit.point.z)>.6)crossed.push([x,y,hit.point.z].map(v=>v.toFixed(2)).join(' '))
+  // Wall lining and panel seams must stop at the arch, or they cross the wheel.
+  test(body+' walls clear the wheel arches',()=>{
+    const {shell}=trolleyShell(dnipro),mesh=new T.Mesh(shell,new T.MeshBasicMaterial({side:T.DoubleSide})),ray=new T.Raycaster(),crossed:string[]=[]
+    for(const axle of trolleyAxles)for(const side of [-1,1])for(let r=.14;r<.55;r+=.1)for(let i=0;i<=64;i++){
+      const a=i*Math.PI/64,x=axle+Math.cos(a)*r,y=wheelRadius+Math.sin(a)*r
+      ray.set(new T.Vector3(x,y,side*3),new T.Vector3(0,0,-side))
+      const hit=ray.intersectObject(mesh)[0]
+      if(hit&&Math.abs(hit.point.z)>.6)crossed.push([x,y,hit.point.z].map(v=>v.toFixed(2)).join(' '))
+    }
+    // Seams are 6 mm wide and slip between rays, so their corners are checked.
+    const at=shell.attributes.position
+    for(let i=0;i<at.count;i++){
+      const z=Math.abs(at.getZ(i))
+      if(z>trolleyWidth/2-.02&&z<trolleyWidth/2+.01)for(const axle of trolleyAxles)if(Math.hypot(at.getX(i)-axle,at.getY(i)-wheelRadius)<.55)crossed.push(`seam ${at.getX(i).toFixed(2)} ${at.getY(i).toFixed(2)}`)
+    }
+    assert.deepEqual(crossed,[])
+  })
+}
+
+test('only the three-door fleet on line 3 mixes both models, including replicated seeds',()=>{
+  for(const ref of ['3','8','9','13','14','17']){
+    const line={...lines[0],ref,trolleybus:true,roads:new Set<number>(),nodes:new Set<number>()}
+    for(const seed of [1040182877,1040186692,1040186692+2**32]){
+      const service={line,trolleybus:true}
+      assert.equal(dniproT103(service,seed),ref==='3'&&seed!==1040182877)
+      assert.equal(dniproT103(service,seed>>>0),dniproT103(service,seed))
+      assert.equal(dniproT103({line},seed),false)
+    }
   }
-  // Seams are 6 mm wide and slip between rays, so their corners are checked.
-  const at=shell.attributes.position
-  for(let i=0;i<at.count;i++){
-    const z=Math.abs(at.getZ(i))
-    if(z>trolleyWidth/2-.02&&z<trolleyWidth/2+.01)for(const axle of trolleyAxles)if(Math.hypot(at.getX(i)-axle,at.getY(i)-wheelRadius)<.55)crossed.push(`seam ${at.getX(i).toFixed(2)} ${at.getY(i).toFixed(2)}`)
-  }
-  assert.deepEqual(crossed,[])
 })
 
 // Whole class: every lane of every trolleybus route, every 10 m, at the
