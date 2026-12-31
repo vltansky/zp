@@ -7,7 +7,8 @@ import type {Shelter} from './places/place.ts'
 
 // Four inward-facing edge equations and the vertical limits of each room.
 // Typed arrays stay shared when Three clones its built-in material uniforms.
-const capacity=8,stride=20
+const capacity=8
+export const stride=20
 const planes=new Float32Array(capacity*stride)
 export const snowRooms={value:planes}
 // Rain binds its own roof count as `snowRule`. The one in snowCover.ts reaches
@@ -19,8 +20,10 @@ let lastX=Infinity,lastZ=Infinity,active=0
 
 // Reuse the streamed map footprints instead of rendering a second depth pass.
 // The fixed uniform budget goes to interiors first, then nearby roofs.
-type Cover=Shelter&{grade?:number}
-function streetRoofs(w:World,x:number,z:number){
+export type Cover=Shelter&{grade?:number}
+/** Stop shelters, stair covers, decks and, unless told otherwise, parked cars,
+ * nearest first. `pit` is how far a stair cover reaches below the pavement. */
+export function streetRoofs(w:World,x:number,z:number,parked=true,pit=.4){
   const list:(Cover&{distance:number})[]=[],seen=new Set<Edge>(),details=new Set<Cell['details'][number]>()
   function add(cx:number,cz:number,u:number,v:number,l:number,d:number,floor:number,roof:number,grade=0){
     const distance=Math.hypot(Math.max(0,Math.abs((x-cx)*u+(z-cz)*v)-l),Math.max(0,Math.abs((z-cz)*u-(x-cx)*v)-d))
@@ -40,7 +43,7 @@ function streetRoofs(w:World,x:number,z:number){
         const spec=platform(r.id),offset=spec||r.portal||r.shelterRoof?0:.08
         const roof=r.portal??r.shelterRoof??(spec?{length:bayWidth*spec.bays,depth:2.16}:shelterSize(r))
         const y=w.height(cx,cz)
-        add(cx-v*offset,cz+u*offset,u,v,roof.length/2,roof.depth/2,y-.4,y+2.25)
+        add(cx-v*offset,cz+u*offset,u,v,roof.length/2,roof.depth/2,y-(r.portal?pit:.4),y+2.25)
       }
       for(const e of cell.edges){
         if(!e.r.bridge||!e.len||seen.has(e)||!w.bridges.has(e.r)&&!w.deckProfiles.has(e.r))continue
@@ -52,7 +55,7 @@ function streetRoofs(w:World,x:number,z:number){
   }
 
   // A car shields the ground, but its bonnet and roof still collect powder.
-  const cars=w.cells.get(key(Math.floor(x/size),Math.floor(z/size)))?.parked??[]
+  const cars=parked&&w.cells.get(key(Math.floor(x/size),Math.floor(z/size)))?.parked||[]
   for(const car of cars){
     if(Math.hypot(car.x-x,car.z-z)>14||isReleased(car.x,car.z))continue
     const y=w.height(car.x,car.z)
@@ -68,11 +71,16 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,wor
     roofs=Array.from(rooms.values()).flatMap(room=>room.shelters??[])
   }else if(loose===released.size&&Math.abs(lastX-x)<6&&Math.abs(lastZ-z)<6)return active
   loose=released.size;lastX=x;lastZ=z
+  const near=roofs.filter(({corners:[[cx,cz]]})=>Math.abs(cx-x)<=220&&Math.abs(cz-z)<=220)
+  active=packRoofs(planes,world?[...near,...streetRoofs(world,x,z)]:near)
+  return active
+}
+
+/** Write as many roofs as fit, in order, and return how many did. */
+export function packRoofs(planes:Float32Array,covers:readonly Cover[]){
+  const capacity=planes.length/stride
   let count=0,minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
-  const selected:Cover[]=world?[...roofs,...streetRoofs(world,x,z)]:roofs
-  for(const {corners,floor,roof,slope=0,grade} of selected){
-    const [cx,cz]=corners[0]
-    if(grade===undefined&&(Math.abs(cx-x)>220||Math.abs(cz-z)>220))continue
+  for(const {corners,floor,roof,slope=0,grade} of covers){
     const start=count++*stride
     for(let i=0;i<4;i++){
       const [a,b]=corners[i],[c,d]=corners[(i+1)%4],[u,v]=corners[(i+2)%4]
@@ -89,15 +97,15 @@ export function nearbyRoofs(rooms:World['rooms']|undefined,x:number,z:number,wor
   if(count){
     planes[3]=minX-.05;planes[7]=minZ-.05;planes[11]=maxX+.05;planes[15]=maxZ+.05
   }
-  active=count
   return count
 }
 
 /** underRoof() below for the processor, over the roofs nearbyRoofs() found last. */
-export function roofed(x:number,y:number,z:number){
-  if(!active||x<planes[3]||z<planes[7]||x>planes[11]||z>planes[15])return false
+export const roofed=(x:number,y:number,z:number)=>beneath(planes,active,x,y,z)
+export function beneath(planes:Float32Array,count:number,x:number,y:number,z:number){
+  if(!count||x<planes[3]||z<planes[7]||x>planes[11]||z>planes[15])return false
   const gap=(k:number)=>x*planes[k]+z*planes[k+1]+planes[k+2]
-  for(let k=0;k<active*stride;k+=stride){
+  for(let k=0;k<count*stride;k+=stride){
     if(y<planes[k+16])continue
     const side=Math.min(gap(k),gap(k+8)),along=gap(k+12)
     if(Math.min(side,gap(k+4),along)>=-.015&&y<planes[k+17]+side*planes[k+18]+along*planes[k+19])return true
@@ -105,7 +113,7 @@ export function roofed(x:number,y:number,z:number){
   return false
 }
 
-export const snowShelter=`
+export const roofShader=(capacity:number)=>`
 uniform vec4 snowRule;
 uniform vec4 snowRooms[${capacity*5}];
 bool underRoof(vec3 p){
@@ -124,3 +132,4 @@ bool underRoof(vec3 p){
   return false;
 }
 `
+export const snowShelter=roofShader(capacity)

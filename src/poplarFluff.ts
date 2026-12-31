@@ -4,7 +4,9 @@ import {poplarFlame} from './poplarFlame.ts'
 import {wind,windTime,windGust} from './breeze.ts'
 import {vehicleShell} from './cabinMode.ts'
 import {fluffSupply} from './streetSpecies.ts'
+import {fluffCapacity,fluffRooms,fluffRule,lift,shelterFluff} from './fluffShelter.ts'
 import {rainBlend} from './rain.ts'
+import {roofShader} from './snowShelter.ts'
 import {device} from './deviceProfile.ts'
 import {distance,key,nearest,random,size,type Edge,type World} from './geography.ts'
 import type {Player} from './motion.ts'
@@ -69,7 +71,7 @@ function airborne(map:T.Texture){
     style.setXY(i,roll(),0)
   }
   shape.setAttribute('position',position);shape.setAttribute('style',style)
-  const uniforms={shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
+  const uniforms={snowRule:fluffRule,snowRooms:fluffRooms,shell:{value:new T.Vector4()},shellAt:{value:new T.Vector3()},
     atlas:{value:map},clock:windTime,wind:{value:new T.Vector2(...wind)},light:{value:1},sun:{value:new T.Vector3()},pixels:{value:1},density:{value:1},
     roads:{value:Array.from({length:busyRoads},()=>new T.Vector4())},verge:{value:Array.from({length:busyRoads},()=>new T.Vector2())},roadCount:{value:0}}
   const mesh=new T.Points(shape,new T.ShaderMaterial({
@@ -85,6 +87,7 @@ function airborne(map:T.Texture){
       attribute vec2 style;
       varying vec4 tint;
       varying vec3 spin;
+      ${roofShader(fluffCapacity)}
       void main(){
         float seed=style.x,phase=seed*121.,t=clock;
         bool ambient=gl_VertexID<${floating};
@@ -131,6 +134,11 @@ function airborne(map:T.Texture){
           vec2 local=abs(vec2(dot(rel.xz,shell.xy),dot(rel.xz,vec2(-shell.y,shell.x))));
           float edge=max(max(local.x-shell.z,local.y-shell.w),abs(rel.y)-3.6);
           alpha*=smoothstep(0.,.18,edge);
+        }
+        // Per seed, so a window or a doorway still shows the street beyond it.
+        if(alpha>0.&&underRoof(p-vec3(0.,${lift},0.))){
+          tint=vec4(0.);spin=vec3(0.);gl_PointSize=1.;gl_Position=vec4(2.,2.,2.,1.);
+          return;
         }
         vec3 ray=p-cameraPosition;
         float d=max(.001,length(ray)),rim=pow(max(0.,dot(ray/d,sun)),6.);
@@ -300,6 +308,7 @@ export function poplarFluff(world:World){
       return
     }
     gather(eye)
+    shelterFluff(world,eye.x,eye.z,p)
     clock+=dt
     const density=(1-damp.value)*Math.max(0,1-rainfall.value)
     if(dt&&density>.4&&!p.drive&&!p.trip&&!p.ride&&!p.seat&&!p.roof&&Math.abs(p.vertical)<.1)footsteps(p)
