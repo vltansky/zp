@@ -288,6 +288,21 @@ function observe(send:Send){
   return {reveal,expose}
 }
 
+// In-app browsers throw into the page, often as it closes, without an error object.
+// Send a fixed word for the message and the script, never their text or address.
+export function blankError(e:{message?:string,filename?:string,lineno?:number,colno?:number},page:string){
+  const text=e.message??'',file=e.filename??''
+  const kind=!text?'none':/^Script error/i.test(text)?'script':/ResizeObserver loop/.test(text)?'resize':
+    /\bJava (?:object|bridge|exception)/i.test(text)?'java':
+    text.match(/^(?:Uncaught )?((?:Type|Range|Reference|Syntax|Security)?Error)\b/)?.[1]??'other'
+  let from='none'
+  if(file)try{
+    const url=new URL(file),home=new URL(page)
+    from=url.origin!==home.origin?'foreign':url.pathname===home.pathname?'page':'own'
+  }catch{from='foreign'}
+  return `blank ${kind} ${from} ${Number(e.lineno)||0}:${Number(e.colno)||0}`
+}
+
 const campaignFields=['utm_source','utm_medium','utm_campaign','utm_content','utm_term']
 
 function attribution(referrer:string,get:(key:string)=>unknown){
@@ -365,12 +380,12 @@ function connect(){
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
   const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
-  function fault(issue:string,error?:unknown,resource=''){
+  function fault(issue:string,error?:unknown,resource='',hint=''){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
     const detail=error instanceof Error?
       (error.constructor.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error')+' '+(error.stack?.match(/\.js:(\d+:\d+)/)?.[1]??''):
-      typeof error==='number'?String(error):''
+      typeof error==='number'?String(error):hint
     const key=issue+detail+resource
     if(seen.has(key))return
     seen.add(key)
@@ -392,7 +407,7 @@ function connect(){
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
-    if(e.target===window)return fault('runtime',e.error)
+    if(e.target===window)return fault('runtime',e.error,'',blankError(e,location.href))
     // Never send asset paths, user text or arbitrary custom element names.
     const tag=(e.target as Element|null)?.tagName??''
     asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other','load',(e.target as HTMLLinkElement|null)?.rel)

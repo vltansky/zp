@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
+import {blankError,movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -108,13 +108,13 @@ test('browser events omit private values and respect storage, privacy and offlin
   const {stripTypeScriptTypes}=await import('node:module')
   const {readFileSync}=await import('node:fs')
   const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
-  function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false){
+  function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false,error:object={error:new Error('private-text')}){
     const events:string[]=[]
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
-    runInNewContext(source,{window,document,location:{origin,pathname,search},navigator,URLSearchParams,crypto,performance,
+    runInNewContext(source,{window,document,location:{origin,pathname,search,href:origin+pathname+search},navigator,URL,URLSearchParams,crypto,performance,
       fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
-    for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),{error:new Error('private-text')}))
+    for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),error))
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
@@ -145,6 +145,23 @@ test('browser events omit private values and respect storage, privacy and offlin
   assert.equal(JSON.parse(bodies[0]).properties.automation,'no')
   assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])
   assert.ok(!bodies.join('').includes('private-text'))
+  const blank=visit(site,'',{},'/zp/',false,{error:null,message:'Uncaught private-text',filename:'https://private-text.example/'})
+  assert.equal(JSON.parse(blank[1]).properties.detail,'blank other foreign 0:0')
+  assert.ok(!blank.join('').includes('private-text'))
+})
+
+test('a script error without an error object says what kind it is and where it came from, never its text',()=>{
+  const page='https://vltansky.com/zp/?fresh=1#festival/76'
+  const cases:[Parameters<typeof blankError>[0],string][]=[
+    [{message:'Script error.',filename:'',lineno:0,colno:0},'blank script none 0:0'],
+    [{message:'ResizeObserver loop completed with undelivered notifications.',filename:'https://vltansky.com/zp/',lineno:0,colno:0},'blank resize page 0:0'],
+    [{message:'Uncaught Error: Java object is gone',filename:'https://vltansky.com/zp/',lineno:1,colno:4021},'blank java page 1:4021'],
+    [{message:'Uncaught TypeError: private-text is null',filename:'https://vltansky.com/zp/assets/index-a.js',lineno:7,colno:12},'blank TypeError own 7:12'],
+    [{message:'Uncaught private-text',filename:'https://private-text.example/a.js',lineno:3,colno:5},'blank other foreign 3:5'],
+    [{message:'PrivateError: private-text',filename:'private-text'},'blank other foreign 0:0'],
+    [{},'blank none none 0:0'],
+  ]
+  for(const [event,expected] of cases)assert.equal(blankError(event,page),expected)
 })
 
 test('PostHog keeps sanitized first-touch attribution for the tab and only the play funnel',async()=>{
