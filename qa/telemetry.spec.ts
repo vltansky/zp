@@ -569,3 +569,32 @@ test('zp_open reports browser ID storage outcomes without exposing storage error
   assert.equal(open({getItem:()=>{reads++;return null}},'?telemetry=probe').id_storage,undefined)
   assert.equal(reads,0)
 })
+
+test('zp_open says how the page was opened, so a reload loop can be told apart',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function open({type='navigate',page={},framed=false,tab={},timing=true}:{type?:string;page?:object;framed?:boolean;tab?:unknown;timing?:boolean}){
+    const events:string[]=[],window=Object.assign(new EventTarget(),{top:null as unknown})
+    window.top=framed?{}:window
+    runInNewContext(source,{window,location:new URL('https://vltansky.com/zp/'),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null,referrer:'',...page}),navigator:{},sessionStorage:tab,
+      performance:{now:()=>1,...timing?{getEntriesByType:()=>[{type}]}:{}},
+      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    const {nav,shown,framed:inside,tab_seen}=JSON.parse(events[0]).properties
+    return {nav,shown,framed:inside,tab_seen}
+  }
+  const saved=new Map<string,string>()
+  const tab={getItem:(k:string)=>saved.get(k)??null,setItem:(k:string,v:string)=>{saved.set(k,v)}}
+  assert.deepEqual(open({tab}),{nav:'navigate',shown:'visible',framed:'no',tab_seen:'no'})
+  assert.deepEqual(open({tab,type:'reload',page:{hidden:true}}),{nav:'reload',shown:'hidden',framed:'no',tab_seen:'yes'})
+  // A page the browser prepares ahead of a click is hidden too, but nobody reloads it.
+  assert.equal(open({tab,page:{hidden:true,prerendering:true}}).shown,'prerender')
+  assert.equal(open({tab,framed:true}).framed,'yes')
+  // Storage that forgets between loads would also disarm the once-in-ten-minutes reload guards.
+  assert.equal(open({type:'reload',tab:{getItem:()=>null,setItem:()=>{}}}).tab_seen,'no')
+  assert.equal(open({tab:{getItem(){throw Error('blocked')}}}).tab_seen,'blocked')
+  assert.equal(open({tab,timing:false}).nav,'unknown')
+  assert.equal(open({tab,type:'private-detail'}).nav,'unknown')
+})
