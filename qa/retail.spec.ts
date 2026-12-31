@@ -9,6 +9,14 @@ import {surveyWorld} from './surveyWorld.ts'
 const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
+test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>{
+  const block=world.city.buildings.find(b=>b.id===378794710)!
+  const end=visibleFronts(block)?.get(block.p[6])??[]
+  const salon=end.find(f=>'node' in f.source&&f.source.node===4319752295)
+  assert.equal(salon?.name,'Модна цирюльня')
+  assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
+})
+
 test('Charivna 44 has its own Zolota Osin on the low street row ahead of the flats',()=>{
   const row=world.city.buildings.find(b=>b.id===476437850)!
   const front=visibleFronts(row)?.get(row.p[2])??[]

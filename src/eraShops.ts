@@ -152,6 +152,9 @@ const datedPins=new Map<number,ShopPin>([
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
   [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
+  // Avramenka 5, July 2016. The salon opens on the short end of the
+  // block, not the courtyard return. See docs/places/avramenka-5.md.
+  [4319752295,['Модна цирюльня',6.95,0x824157,{building:378794710,from:6,to:5,at:3.8}]],
   [2088778494,['Економ Продукти',12,0xea531a]],
   [6328486889,['Алло',3.1,0xd41136]],
   [6328503186,['EVA',3.5,0xf77921]],
