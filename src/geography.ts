@@ -23,6 +23,7 @@ import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
 import {withSymchycha57} from './places/scenery/symchycha57.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
+import {withFortechnaKiosks} from './places/scenery/fortechnaKiosks.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
 import {withSingleStoreyServices} from './places/scenery/singleStoreyServices.ts'
 import {withZalkSquare} from './places/scenery/zalkSquare.ts'
@@ -380,6 +381,7 @@ export class World {
     city=withSingleStoreyServices(city)
     city=withZalkSquare(city)
     city=withTenisna(city)
+    city=withFortechnaKiosks(city)
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)
     city=withAvanhardSquare(city)
