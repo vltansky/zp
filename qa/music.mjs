@@ -20,6 +20,8 @@ await withBrowser(async browser=>{
   assert.equal(await mute.getAttribute('aria-pressed'),'false')
   // A pending request may not have a PerformanceResourceTiming entry yet.
   const hasTitleSource=()=>page.evaluate(()=>window.tracks[0].hasAttribute('src'))
+  // The first touch can dismiss #invite before the finger lifts over the menu.
+  await page.locator('.cityTitle').dispatchEvent('pointerup',{pointerType:'touch',pointerId:42})
   assert.equal(await hasTitleSource(),false,'no title track queued before touching the menu')
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('.mp3'))),false,'the theme waits for a gesture')
   // Neither the title opening nor the press that enters the city starts a snippet.

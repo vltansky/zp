@@ -114,8 +114,19 @@ export function titleMusic(menu:HTMLDialogElement){
     if(event.target instanceof Element&&event.target.closest('#playCity'))return
     play()
   }
-  menu.addEventListener('pointerdown',unlock)
-  menu.addEventListener('pointerup',unlock)
+  // A finger can land on the invitation and lift after the menu appears.
+  // Keep the release retry for touch browsers that need it to allow playback.
+  let pressed:number|undefined
+  menu.addEventListener('pointerdown',event=>{
+    pressed=event.target instanceof Element&&event.target.closest('#playCity')?undefined:event.pointerId
+    unlock(event)
+  })
+  menu.addEventListener('pointerup',event=>{
+    if(pressed!==event.pointerId)return
+    pressed=undefined
+    unlock(event)
+  })
+  menu.addEventListener('pointercancel',()=>{pressed=undefined})
   menu.addEventListener('keydown',unlock)
   new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['open']})
   sync()
