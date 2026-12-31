@@ -81,14 +81,18 @@
 #lobby .strip [aria-pressed=true]{color:#fff;border-color:var(--accent)}
 [data-lobby=garage] #lobby>.go{position:absolute;z-index:1;right:var(--edge);bottom:max(30px,env(safe-area-inset-bottom) + 14px);width:220px;height:64px;padding:0}
 
-/* The loading meter waits its turn: a thin line in the garage, the whole of it after. */
+[data-lobby=garage] #lobby>.go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(var(--accent),var(--accent)) left/var(--progress,0%) 100% no-repeat,#c08a35;transition:background-size .3s}
+[data-lobby=garage] #lobby>.go:hover{filter:brightness(1.08)}
+[data-lobby=garage][data-ready] #lobby>.go{background-size:100% 100%}
+#lobby>.go small{color:#22170b;font:600 13px/1 system-ui;font-variant-numeric:tabular-nums}
+
+/* The meter: a line along the top at first, then the button itself, the usual screen after. */
+[data-lobby=place] #lobby::after{content:"";position:absolute;z-index:4;top:0;left:0;width:var(--progress,0%);height:4px;background:var(--accent);transition:width .3s}
 #loading[data-lobby] .loadTrack{z-index:3}
-#loading[data-lobby=place] .loadTrack{visibility:hidden}
-#loading[data-lobby=garage] .loadTrack{place-self:start;margin:max(20px,env(safe-area-inset-top)) var(--edge) 0;width:min(300px,60vw)}
-#loading[data-lobby=garage] .loadTrack::before{display:none}
-#loading[data-lobby=garage] .loadTrack span{top:12px;font-size:14px;line-height:20px}
-#loading[data-lobby=garage] .loadTrack small{margin-top:0;font-size:14px;gap:8px;line-height:20px}
-#loading[data-lobby=garage] .loadTrack{width:min(300px,78vw)}
+#loading[data-lobby=place] .loadTrack,#loading[data-lobby=garage][data-ready] .loadTrack{visibility:hidden}
+#loading[data-lobby=garage] .loadTrack{place-self:start;margin:max(20px,env(safe-area-inset-top)) var(--edge) 0;width:min(300px,78vw)}
+#loading[data-lobby=garage] .loadTrack::before,#loading[data-lobby=garage] .loadTrack span,#loading[data-lobby=garage] .loadTrack small::after{display:none}
+#loading[data-lobby=garage] .loadTrack small{margin-top:0;font-size:14px;line-height:20px}
 #loading[data-lobby] #desktopTip,#loading:is([data-lobby=place],[data-lobby=garage]) .poweredBy{display:none}
 /* A failed start must always reach the player. */
 #loading[data-lobby]:has(.loadTrack button) .loadTrack{visibility:visible;padding:12px 16px;border-radius:12px;background:#10131ae6}
@@ -121,6 +125,7 @@
 #lobby .card{top:auto;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 246px);left:var(--edge);right:var(--edge);width:auto;transform:none}
 #lobby .paints{grid-template-columns:repeat(8,1fr);gap:0}
 #lobby .paints button{width:100%}
+#lobby .stage .hint{bottom:26px}
 #lobby .card label{margin-top:8px}
 #lobby .strip{right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 76px)}
 #lobby .kinds{right:0;bottom:calc(max(26px,env(safe-area-inset-bottom) + 12px) + 188px);gap:3px}

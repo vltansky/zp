@@ -97,6 +97,8 @@ export default {
   'Темно-зелена':'Dark green',
   'Оливкова':'Olive',
   'Поїхали':'Let’s go',
+  'Завантаження':'Loading',
+  'Місто готове':'The city is ready',
   'ДніпроГЕС':'DniproHES',
   'Хортиця':'Khortytsia',
   'Звідки почнемо?':'Where shall we start?',

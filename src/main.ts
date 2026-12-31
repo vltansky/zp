@@ -1332,6 +1332,7 @@ async function start(){
     }
     if(frames===opens&&lobby&&!entered){
       // The city is ready before the player. Take the picked car and draw it behind the picture.
+      lobby.loaded()
       void chosen(lobby.ready).then(async pick=>{
         entered=true
         ui.takeCar(pick.car,pick.colour)

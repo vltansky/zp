@@ -30,6 +30,8 @@ export type Lobby={
   /** The start of this visit. An empty one is the usual start on the avenue. */
   place:Promise<Start>
   ready:Promise<Pick>
+  /** The city waits only for the player now. */
+  loaded:()=>void
   /** Clears the lobby away. True when the flight over the avenue may follow. */
   leave:(riding:boolean)=>boolean
 }
@@ -73,7 +75,7 @@ export function openLobby(tips:()=>void):Lobby{
   root.id='lobby'
   loading.append(root)
   let settlePlace!:(p:Start)=>void,settleReady!:(p:Pick)=>void
-  const lobby:Lobby={place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave}
+  const lobby:Lobby={place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready=''}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -325,10 +327,19 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>localStorage.setItem(rideKey,ride??''))
       const pick={car,colour,ride,nick:commitName(nick).nick}
       left=true
+      meter.disconnect()
       live?.stop()
       wait()
       settleReady(pick)
     })
+    // The button fills up while the city loads, and can be pressed all the while.
+    const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
+    load.ariaHidden='true'
+    const count=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
+    const meter=new MutationObserver(count)
+    if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
+    meter.observe(loading,{attributeFilter:['data-ready']})
+    count()
     function draw(){
       stage.classList.remove('live')
       const kind=ride??car,other=rides.find(r=>r.id===ride),now=groups.findIndex(g=>g.kinds.includes(kind))
@@ -375,6 +386,7 @@ export function openLobby(tips:()=>void):Lobby{
   function leave(riding:boolean){
     root.remove()
     delete loading.dataset.lobby
+    delete loading.dataset.ready
     return overAvenue()&&!riding
   }
   // Back from Google or Facebook: finish signing in now, not when the city has loaded.
