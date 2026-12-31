@@ -30,6 +30,8 @@ export const countedFloors=new Map<number,number>([
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
   [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
+  // One shop row and three residential wings behind it, docs/places/charivna-44.md.
+  [476437850,1],[476437853,9],[476437854,9],[476437852,9],
   [476437856,14], // Чарівна, 52 (docs/places/charivna-52.md)
   [355061496,3],  // Червона, 22 (docs/places/chervona-22.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)

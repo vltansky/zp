@@ -13,7 +13,11 @@ const observedFloors=new Map([...countedFloors,[60905855,5] as const,[164041840,
 // Text records and the undated Motorobudivnykiv photo date the lookup, not a photograph.
 const series=new Set(borodynskyiPanels)
 const records=new Set([...series,...kosmosWalls.map(([id])=>id),191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
+const yearOnly2016=new Set([112787644,476437850,476437853,476437854,476437852])
 const estimates=new Map([
+  [476437853,tr('Кількість поверхів на панорамі приблизна.')],
+  [476437854,tr('Кількість поверхів на панорамі приблизна.')],
+  [476437852,tr('Кількість поверхів на панорамі приблизна.')],
   [115330955,tr('В оголошеннях вказано 11 або 12 поверхів.')],
   [60908530,tr('Кількість поверхів на панорамі приблизна.')],
   [112577420,tr('Дерево закриває нижній ряд вікон.')],
@@ -26,7 +30,7 @@ const walls:Record<BlockWall,string>={brick:tr('Цегла'),panel:tr('Пане�
 export function observations(way:number){
   const wall=series.has(way)?'panel':photographedWall.get(way),levels=observedFloors.get(way)
   return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
-    captured:records.has(way)?'2026-12':way===112787644?'2016':way===98942005?'2021-09':way===475603812?'2011':'2016-08'}
+    captured:records.has(way)?'2026-12':yearOnly2016.has(way)?'2016':way===98942005?'2021-09':way===475603812?'2011':'2016-08'}
 }
 
 export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){

@@ -160,6 +160,8 @@ const datedPins=new Map<number,ShopPin>([
 const photographed:PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Чарівна, 44. West end of the shop row, docs/places/charivna-44.md.
+  {building:476437850,from:2,to:1,at:10,name:'Золота Осінь',retail:'convenience',fascia:{width:13,tone:0x864127}},
   // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
   {building:312042833,from:5,to:4,at:10.62,name:'БігДент',retail:'dentist',fascia:{width:5.6,tone:0x376f79}},
   // 12 March 2016, corner at Medvedieva. The return sign shares this shop.
