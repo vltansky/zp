@@ -447,7 +447,6 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
-    atlas.people=()=>this.others()
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
@@ -769,6 +768,26 @@ export class Controls{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
     overlook.people=()=>this.others()
+    // Both maps share the preference. Remove flat-map hit targets with the dots.
+    // The 3D map keeps its own green position marker.
+    const playerLayer=(id:string)=>button(id,'people',tr('Інші гравці на мапі'))
+    el('zoom').insertAdjacentHTML('beforeend',playerLayer('mapPlayers'))
+    overlook.dialog.querySelector('.overlook-zoom')!.insertAdjacentHTML('beforeend',playerLayer('overlookPlayers'))
+    const mapButtons=[el('mapPlayers'),el('overlookPlayers')]
+    let showPlayers=true
+    try{showPlayers=localStorage.getItem('zp-map-players')!=='0'}catch{}
+    const syncPlayers=()=>{
+      atlas.people=showPlayers?overlook.people:undefined
+      overlook.dialog.classList.toggle('hidePeers',!showPlayers)
+      for(const b of mapButtons)b.setAttribute('aria-pressed',String(showPlayers))
+      if(places.open)atlas.showPeople()
+    }
+    for(const b of mapButtons)b.onclick=()=>{
+      showPlayers=!showPlayers
+      syncPlayers()
+      try{localStorage.setItem('zp-map-players',showPlayers?'1':'0')}catch{}
+    }
+    syncPlayers()
     overlook.self=()=>({name:'',x:player.x,y:player.y,z:player.z,yaw:player.yaw+player.view,drive:player.drive})
     const showOverlook=(touring=false)=>{
       cancelArrival()

@@ -48,6 +48,17 @@ await withBrowser(async browser=>{
     assert.ok(all.some(t=>/^Гість 6 · 2,6 км$/.test(t)),all.join())
     if(name==='desktop')assert.ok(all.includes('2 гравці')&&all.includes('Гість 4'),all.join())
     if(out)await page.screenshot({path:`${out}/people-3d-${name}.png`})
+    const press=selector=>view.hasTouch?page.tap(selector):page.click(selector)
+    const visible=()=>page.evaluate(()=>[...document.querySelectorAll('#overlook .map-people>*')].filter(e=>e.getClientRects().length).map(e=>e.tagName))
+    await press('#overlookPlayers')
+    assert.deepEqual(await visible(),['I','SPAN'],name+': only the local position and name remain')
+    assert.equal(await page.locator('#overlook .map-people :is(i[data-me] b,span[data-me]):visible').count(),2)
+    assert.equal(await page.locator('#mapPlayers').getAttribute('aria-pressed'),'false')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('zp-map-players')),'0')
+    assert.equal(await page.evaluate(()=>controls.others().length),5,'players stay in the city')
+    if(out)await page.screenshot({path:`${out}/hidden-3d-${name}.png`})
+    await press('#overlookPlayers')
+    assert.ok((await visible()).includes('BUTTON'))
     // A mark at the rim must stay on screen and clear of the map's own buttons.
     const clash=await page.evaluate(()=>{
       const box=e=>e.getBoundingClientRect(),solid=[...document.querySelectorAll('#overlook footer>*,#overlook .overlook-zoom')].map(box)
@@ -71,6 +82,13 @@ await withBrowser(async browser=>{
     await page.waitForFunction(()=>document.querySelector('#mapSide .map-people i'))
     assert.deepEqual(await texts(page,'#mapSide'),['Гість 2'])
     if(out)await page.screenshot({path:`${out}/people-flat-${name}.png`})
+    await press('#mapPlayers')
+    assert.equal(await page.locator('#mapSide .map-people').isVisible(),false)
+    assert.equal(await page.locator('#overlookPlayers').getAttribute('aria-pressed'),'false')
+    assert.equal(await page.evaluate(()=>controls.atlas.person([2000,-2000])),undefined)
+    if(out)await page.screenshot({path:`${out}/hidden-flat-${name}.png`})
+    await press('#mapPlayers')
+    assert.ok(await page.locator('#mapSide .map-people').isVisible())
     const at=await page.locator('#mapSide .map-people i').evaluate(e=>[e.getBoundingClientRect().x,e.getBoundingClientRect().y])
     await page.mouse.click(...at)
     assert.deepEqual(await page.evaluate(()=>[controls.atlas.selection.name,...controls.atlas.selection.p]),['Гість 2',2000,-2000])
@@ -78,14 +96,18 @@ await withBrowser(async browser=>{
     await page.locator('#mapSide .map-people button',{hasText:'Гість 2'}).click()
     assert.deepEqual(await page.evaluate(()=>[controls.atlas.cx,controls.atlas.cz]),[2000,-2000])
     // The minimap draws a player who is close.
-    assert.ok(await page.evaluate(()=>{
+    const miniHasDot=()=>page.evaluate(()=>{
       document.querySelectorAll('dialog[open]').forEach(d=>d.close())
       others=[{name:'Гість 2',x:30,y:0,z:-30,yaw:0,drive:false}]
       const {mini}=controls.atlas;controls.atlas.miniDraw=undefined;controls.atlas.render(true)
       const {data}=mini.getContext('2d').getImageData(0,0,mini.width,mini.height)
       for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===154&&data[i+2]===213)return true
       return false
-    }),name+': the minimap shows nobody')
+    })
+    assert.ok(await miniHasDot(),name+': the minimap shows nobody')
+    await page.evaluate(()=>document.getElementById('radar').click())
+    await press('#mapPlayers')
+    assert.equal(await miniHasDot(),false,name+': hidden guest still on the minimap')
     assert.deepEqual(errors,[])
     console.log('ok   '+name)
     await page.close()
