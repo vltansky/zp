@@ -31,6 +31,7 @@ export const countedFloors=new Map<number,number>([
   [279454653,5],  // Соборний, 42/24
   [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)
   [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
+  [530772047,9],[311086423,9],[1384451691,9], // Аматорська, 52, 50 та Компресорна, 28-А (docs/places/amatorska.md)
   // One shop row and three residential wings behind it, docs/places/charivna-44.md.
   [476437850,1],[476437853,9],[476437854,9],[476437852,9],
   [476437856,14], // Чарівна, 52 (docs/places/charivna-52.md)

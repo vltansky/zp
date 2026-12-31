@@ -25,3 +25,14 @@ test('counts leave the neighbours guesses alone',()=>{
   applyFloorGuesses(city.buildings)
   for(const b of city.buildings)assert.equal(b.guess,before.get(b.id),String(b.id))
 })
+
+test('Amatorska retains nine storeys across both later address splits',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const row=[530772047,311086423,1384451691].map(id=>buildings.find(b=>b.id===id)!)
+  assert.deepEqual(row.map(b=>b.number),['52','50','28-А'])
+  for(const [i,b] of row.entries()){
+    assert.equal(buildingStyle(b).levels,9)
+    if(i)assert.deepEqual(row[i-1].p.slice(2).reverse(),b.p.slice(0,2))
+  }
+})
