@@ -1,5 +1,6 @@
 const scopeKey='zp-wix-player'
 export const playerSaveChanged='zp-player-save-changed'
+export const titleKey='zp-title'
 export const chosenCarKey='zp-account-car'
 
 function sessionScope(){

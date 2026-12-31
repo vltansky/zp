@@ -21,6 +21,7 @@ import {doorPlay} from './doorPlay.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
+import {trackPlayerStats} from './playerStats.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
@@ -658,7 +659,8 @@ async function start(){
     }
     return {x:player.x,y:player.y,z:player.z}
   }
-  const ui:Controls=new Controls(player,sky,spawn,resize,arrival,carNames(garageFleet.choices.map(c=>c.name)),cam,traffic,{landing,teleport},district.prefetch)
+  const garageNames=carNames(garageFleet.choices.map(c=>c.name))
+  const ui:Controls=new Controls(player,sky,spawn,resize,arrival,garageNames,cam,traffic,{landing,teleport},district.prefetch)
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
@@ -856,6 +858,11 @@ async function start(){
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
+  if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
+    if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||lost())return
+    const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
+    return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
+  })
   // The first frames ask for a hundred shaders. Drawing at once would build
   // them one by one, so draw what is ready behind the loading picture, wait
   // for the rest to build side by side and draw the same frame again.

@@ -51,6 +51,7 @@ async function readJson(request) {
 
 function profile(value) {
   return {
+    ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
     ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',
     car: typeof value?.car === 'string' ? value.car.slice(0, 80) : '',

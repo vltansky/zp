@@ -9,6 +9,7 @@ import {duration} from '../itinerary.ts'
 import {metres} from '../navigation.ts'
 import {challenges} from './challenges.ts'
 import {diary} from './diary.ts'
+import {playerStore} from '../playerSave.ts'
 import {ghostRunner} from './ghost.ts'
 import {load} from './trace.ts'
 import {around,type Thing} from './around.ts'
@@ -68,7 +69,7 @@ const picture=(s:Photo,title:string)=>'<figure><img src="'+esc(s.src)+'" width="
 // Places tell their story to whoever comes by. Nothing here sets a task, pays or
 // blocks the way: a player who ignores the card never has to touch it.
 export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:boolean,busy:()=>boolean){
-  const p=ui.player,book=diary(()=>localStorage),find=finder(discoveries),talk=ui.talk
+  const p=ui.player,book=diary(()=>playerStore),find=finder(discoveries),talk=ui.talk
   let taken=new Set(found())
   const total=pages.length,known=(id:string)=>book.has(id)||taken.has(id),count=()=>pages.filter(d=>known(d.id)).length
   let hints=true,since=0,card=0,ask=0,shooting=false,sights:Sight[]=[]
@@ -220,6 +221,18 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     if(document.querySelector('#places[open]'))ui.atlas.render()
   }
   survey()
+  // Wix can finish restoring after this page's discovery controller starts.
+  // Refresh only on restore so the map and open checklist see the merged diary.
+  window.addEventListener('zp-progress-restored',()=>{
+    book.refresh()
+    taken=new Set(found())
+    survey()
+    if(dlg.open&&dlg.querySelector('ol [data-id]')){
+      const top=dlg.querySelector('.body')!.scrollTop
+      list(dlg.querySelector<HTMLElement>('[data-id]:focus')?.dataset.id)
+      dlg.querySelector('.body')!.scrollTop=top
+    }
+  })
   ui.atlas.sights=()=>sights
   ui.story=id=>{const d=pages.find(d=>pin+d.id===id);if(d){telemetry?.used('map','finds');story(d)}}
   function visit(d:Discovery){

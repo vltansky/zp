@@ -63,17 +63,20 @@ await withBrowser(async browser=>{
   assert.deepEqual(await signedIn.evaluate(()=>window.restoredAccount),{member,...profile,nickname:'Локальна зміна'})
   await signedIn.goto('http://localhost/zp/?account=ready')
   const field=signedIn.locator('#cardNick')
+  const save=()=>signedIn.waitForRequest('**/save',{timeout:10000}).then(req=>req.postDataJSON())
+  // Slow browsers can send the nickname and avatar in separate debounce windows.
+  const rename=save()
   await field.fill('Дніпро!')
   await field.press('Enter')
-  await signedIn.locator('[data-avatar="stork"]').click()
+  assert.equal((await rename).profile.nickname,'Дніпро')
   assert.equal(await signedIn.evaluate(()=>window.restoredAccount.nickname),'Дніпро')
-  const save=()=>signedIn.waitForRequest('**/save',{timeout:3000}).then(req=>req.postDataJSON())
   const sent=save()
   await signedIn.evaluate(()=>{
+    document.querySelector('[data-avatar="stork"]').click()
     window.discover()
     window.dispatchEvent(new Event('pagehide'))
   })
-  assert.deepEqual(await sent,{profile:{nickname:'Дніпро',avatar:'stork'},progress:{'zp-album':'["bridge"]'}})
+  assert.deepEqual(await sent,{profile:{avatar:'stork'},progress:{'zp-album':'["bridge"]'}})
   const photo=save()
   await signedIn.locator('[type=file]').setInputFiles({
     name:'avatar.png',mimeType:'image/png',buffer:await signedIn.screenshot(),
@@ -83,7 +86,34 @@ await withBrowser(async browser=>{
   assert.equal(await field.inputValue(),'Дніпро')
   await signedIn.locator('[data-face] img').waitFor({timeout:3000})
   assert.equal(await signedIn.locator('[data-level]').textContent(),'1 · 10 XP')
+  await signedIn.locator('[data-achievements] summary').click()
+  const scout=signedIn.locator('[data-award="scout"]')
+  assert.equal(await signedIn.locator('[data-award="guide"]').isDisabled(),true)
+  const equip=save()
+  await scout.click()
+  assert.equal((await equip).profile.title,'scout')
+  await signedIn.goto('http://localhost/zp/?account=ready')
+  await signedIn.locator('[data-title]').waitFor({timeout:5000})
+  assert.equal(await signedIn.locator('[data-title]').textContent(),'Слідопит')
+  await signedIn.locator('[data-achievements] summary').click()
+  const remove=save()
+  await scout.click()
+  assert.equal((await remove).profile.title,'')
+  assert.equal(await signedIn.locator('[data-title]').isHidden(),true)
   await signedIn.close()
+
+  const other=await open({member,profile:{...profile,title:'scout'},progress:{
+    'zp-stats':'[["phone",3700,5110,[["Nexia",70]],123]]',
+    'zp-finds':'{"dam":{"at":2},"tower":{"at":8}}','zp-album':'["dam"]',
+  }},member)
+  await other.goto('http://localhost/zp/?account=ready')
+  await other.locator('[data-title]').waitFor({timeout:5000})
+  assert.equal(await other.locator('[data-level]').textContent(),'1 · 20 XP')
+  assert.equal(await other.locator('[data-places]').textContent(),'2')
+  assert.equal(await other.locator('[data-favourite]').textContent(),'Nexia')
+  assert.match(await other.locator('[data-distance]').textContent(),/5,1/)
+  assert.match(await other.locator('[data-playtime]').textContent(),/1.*1/)
+  await other.close()
 
   const connected=await open({member,profile:{nickname:'',car:'Таврія'}},null,true)
   await connected.waitForFunction(()=>window.restoredAccount?.nickname==='Січ',undefined,{timeout:5000})

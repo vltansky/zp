@@ -4,6 +4,7 @@ import {experience,readProgress} from './accountProgress.ts'
 import {icon} from './controlIcons.ts'
 import {tr} from './i18n.ts'
 import {nameField} from './playerProfile.ts'
+import {showMilestones} from './profileMilestones.ts'
 import {playerStore} from './playerSave.ts'
 
 export async function portrait(file:Blob){
@@ -24,14 +25,16 @@ export function showCard(panel:HTMLElement,nick:string,member:string,current:()=
   root.innerHTML=`
     <span data-face></span>
     <div><label data-nickname for="cardNick">${tr('Нікнейм')}</label>
-    <input id="cardNick" class="nick" maxlength="20" autocomplete="off" placeholder="${tr('Гість')}"></div>
+    <input id="cardNick" class="nick" maxlength="20" autocomplete="off" placeholder="${tr('Гість')}"><span data-title hidden></span></div>
     <div data-avatars role="group" aria-label="${tr('Аватар')}">
       ${avatars.map((id,i)=>`<button data-avatar="${id}" aria-label="${labels[i]}">${icon(id)}</button>`).join('')}
       <button data-photo aria-label="${tr('Вибрати фото для профілю')}">${icon('camera')}</button>
       <input type="file" hidden accept="image/jpeg,image/png,image/webp">
     </div>`
   nameField(root.querySelector('#cardNick')!,nick,applyNickname)
-  const xp=experience(readProgress(member))
+  const data=readProgress(member)
+  showMilestones(panel,data,status)
+  const xp=experience(data)
   panel.querySelector('[data-level]')!.textContent=(1+Math.floor(xp/100))+' · '+xp+' XP'
   const bar=panel.querySelector('progress')!
   bar.value=xp%100

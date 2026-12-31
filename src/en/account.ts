@@ -1,4 +1,12 @@
 export default {
+  'Відкрито місць':'Places discovered',
+  'Улюблене авто':'Favourite car',
+  'Відстань':'Distance',
+  'Час у грі':'Time played',
+  'Досягнення':'Achievements',
+  'Зняти титул':'Remove title',
+  'Обрати титул':'Use title',
+  'Не вдалося зберегти титул.':'Could not save title.',
   'Рівень':'Level',
   'Зірка':'Star',
   'Аватар':'Avatar',
