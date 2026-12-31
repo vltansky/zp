@@ -1,0 +1,12 @@
+{
+ "batch": "istorychna-clinic",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182475/313343",
+ "rights": "Esri World Imagery Wayback. Только обмер, без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":311086644,"fact":"levels","value":null,"note":"Белая крыша напротив перекрёстка, частично скрыта кронами. Этажность с воздуха не установить."},
+  {"way":311086644,"fact":"entrances","value":null,"note":"Виден подход со стороны трамвая, сами двери скрыты выступом кровли."}
+ ]
+}
