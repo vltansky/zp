@@ -66,7 +66,7 @@ import {stampGrove,stampTree,nearTrunk} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {biryukPines,isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
-import {lens,localLamp} from './lampGlow.ts'
+import {globeLight,lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
 import {tramAt} from './tramPlan.ts'
 import {ownsDeck,railAndDeck} from './bridgeDeck.ts'
@@ -134,6 +134,7 @@ const groves=[
   // The rear court canopy sits beside the walks, outside the field.
   [895.3,981.5,8.9,1,3.2],[904.8,985.1,8.2,1,3],[926,963.8,9.2,1,3.7],
   [363,915,12,0],[385,911,9,1],[392,927,12,3],[361,927,11,1]]
+const globeRotation=new T.Quaternion()
 const lampGlobe=new T.SphereGeometry(.5,9,6)
 const pole=new T.CylinderGeometry(.5,.5,1,10)
 const castStone=new T.MeshStandardMaterial({...concreteMaps,roughness:.94,normalScale:new T.Vector2(.36,.36)})
@@ -588,7 +589,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         }
         if(near)lamps.push(localLamp(x,y+3.8,z))
         blocks.push([x,z,.15])
-      }else if(isParkWalk(x,z)){
+      }else if(fixture.boulevard||isParkWalk(x,z)){
         // The central alley of бульвар Шевченка has dark-brown twin-globe
         // standards with the bar across the walk, as at the fountains.
         const y=w.ground(x,z),bronze=0x4b3428,ox=Math.sin(a)*.66,oz=Math.cos(a)*.66
@@ -597,7 +598,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         batch.rod(x-ox*1.1,y+4.18,z-oz*1.1,x+ox*1.1,y+4.18,z+oz*1.1,.06,bronze)
         for(const s of [-1,1]){
           batch.block(x+s*ox,y+4.26,z+s*oz,.09,.18,.09,bronze,0,pole)
-          batch.block(x+s*ox,y+4.6,z+s*oz,.46,.46,.46,0xffefd2,0,lampGlobe)
+          batch.stamp(lampGlobe,globeLight,x+s*ox,y+4.6,z+s*oz,.42,.42,.42,globeRotation,0xffefd2)
           lens(batch,x+s*ox,y+4.6,z+s*oz,2)
         }
         if(near)lamps.push(localLamp(x,y+4.6,z))

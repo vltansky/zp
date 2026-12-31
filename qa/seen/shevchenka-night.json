@@ -1,0 +1,12 @@
+{
+ "batch": "shevchenka-night",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "https://commons.wikimedia.org/wiki/File:Запоріжжя,_бульвар_Тараса_Шевченка,_24_(фото_Kon_v_ant,_2016).jpg",
+ "rights": "Kon v ant, CC BY-SA 4.0, reference only, not stored",
+ "captured": "2016-11",
+ "note": "docs/places/night-centre.md",
+ "items": [
+  {"way":143977979,"fact":"entrances","value":null,"note":"С бульвара видны витрины и подсвеченная ротонда. Дворовые подъезды вне кадра."}
+ ]
+}

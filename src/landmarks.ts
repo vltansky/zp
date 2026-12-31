@@ -1,4 +1,4 @@
-import {glow,nightPower} from './lampGlow.ts'
+import {glow,backlit,globeLight} from './lampGlow.ts'
 import {loopMast,loopWire} from './places/scenery/kichkasLoop.ts'
 import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import type {Swing} from './swing.ts'
@@ -203,19 +203,6 @@ export class Site {
   }
 }
 
-// Reuse the dial texture for emission so the printed ticks stay dark.
-function backlit(material:T.MeshStandardMaterial){
-  material.customProgramCacheKey=()=>'landmark-backlight'
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.nightPower=nightPower
-    shader.fragmentShader='uniform float nightPower;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-      #include <emissivemap_fragment>
-      totalEmissiveRadiance*=diffuseColor.rgb*nightPower;
-    `)
-  }
-  return material
-}
-const globeLight=backlit(new T.MeshStandardMaterial({emissive:0xffcb79,emissiveIntensity:2.4}))
 const halo=new T.PlaneGeometry()
 
 function dial(){

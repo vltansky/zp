@@ -27,7 +27,7 @@ import {gardenSeats} from './gardenSeats.ts'
 import {nearStem} from './stemClearance.ts'
 import {inCrossing} from './crossings.ts'
 import {random,key,distance,inArea,nearest,size,type Cell,type World} from './geography.ts'
-import {clockAngle,farAlley,promenade,promenadeBeds} from './boulevard.ts'
+import {alleyStandards,clockAngle,farAlley,promenade,promenadeBeds} from './boulevard.ts'
 import {sidewalkBands} from './pavement.ts'
 import {offset} from './benchPlan.ts'
 import {aristokratForecourt} from './aristokratPlan.ts'
@@ -62,7 +62,7 @@ export function isParkWalk(x:number,z:number){
   return v>0&&v<635&&Math.abs((x-474.32)*c-(z+111.44)*s)<12
 }
 
-interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;grove?:boolean;shrub?:number;species?:number;row?:boolean;rail?:boolean}
+interface Fixture {x:number;z:number;a:number;kind:'seat'|'lamp'|'tree';seed:number;landing?:boolean;shade?:boolean;grove?:boolean;shrub?:number;species?:number;row?:boolean;rail?:boolean;boulevard?:boolean}
 // Odd stations have the same parity along a way. Seed shade species by
 // position so neighbouring street trees do not all become firs.
 export function parkTreeForm({x,z,seed,shade,species,shrub,grove}:Fixture):[number,number,number,number?]{
@@ -102,6 +102,10 @@ export function parkWalks(w:World,cell:Cell){
   const known=cache.get(cell)
   if(known)return known
   const result:Fixture[]=[]
+  if(cell.i>=0&&cell.i<=3&&cell.j>=-1&&cell.j<=3){
+    for(const [x,z] of alleyStandards)if(Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j)
+      result.push({kind:'lamp',x,z,a:clockAngle+Math.PI/2,seed:Math.round(x+z),boulevard:true})
+  }
   for(const f of squareFixtures)if(Math.floor(f.x/size)===cell.i&&Math.floor(f.z/size)===cell.j)result.push(f)
   for(const [x,z] of palaceLamps)if(Math.floor(x/size)===cell.i&&Math.floor(z/size)===cell.j)
     result.push({kind:'lamp',x,z,a:0,seed:Math.round(x+z)})
@@ -189,7 +193,7 @@ export function parkWalks(w:World,cell:Cell){
         publicWalk?(n%4===0?'seat':'lamp'):seed%3===0?'seat':seed%3===1?'tree':'lamp'
       // The square's panorama shows bare grass and lamp posts beside the road (#393).
       if(kind==='seat'&&publicWalk&&cell.edges.some(e=>e.r.name===square&&distance([px,pz],nearest(px,pz,e.a,e.b))<e.r.w/2+6))continue
-      if(!publicWalk&&kind==='lamp'&&(!managed&&!boulevard||boulevard&&v<175))continue
+      if(kind==='lamp'&&(boulevard||!publicWalk&&!managed))continue
       if(!publicWalk&&!managed&&!ravine&&!boulevard&&(kind!=='seat'||seed%2))continue
       const sides=bank?[bank]:seed%4<2?[1,-1]:[-1,1]
       const sites=sides.map((sign):[number,number]=>[sign,0])

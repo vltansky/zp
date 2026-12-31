@@ -12,7 +12,7 @@ import {inCrossing} from './crossings.ts'
 import {onPaving,pavement} from './pavement.ts'
 import {nearStem} from './stemClearance.ts'
 import {parkWalks} from './parkWalks.ts'
-import {promenade} from './boulevard.ts'
+import {farAlley,promenade} from './boulevard.ts'
 import type {Point} from './types.ts'
 
 // Only the stretches with overlapping crowns on the overhead views.
@@ -23,7 +23,7 @@ const park=new Set([36902348,944241473])
 // ways. Vehicle boulevards still require a surveyed planting corridor.
 const promenadeWay=(r:{type:string;name?:string})=>r.type==='pedestrian'&&/бульвар/iu.test(r.name??'')
 const hard=new Set(['parking','water','sand','pitch','pedestrian','square','playground','flowerbed'])
-const apron={type:'pedestrian',p:promenade}
+const apron={type:'pedestrian',p:promenade},alley={type:'pedestrian',p:farAlley}
 interface Crown {x:number;z:number;h:number;species:number;diameter:number}
 // Small groups on the open wedge toward Portova. Leave the diagonal
 // gaps between them clear, as visible in the aerial view.
@@ -87,7 +87,7 @@ export function boulevardCanopy(w:World,c:Cell){
   const fixtures=parkWalks(w,c)
   function open(x:number,z:number,island=false){
     const p:Point=[x,z]
-    if(nearPool(w.city,x,z)||blocksMemorialView(x,z)||inArea(x,z,apron)||onPaving(walks,x,z)||onPaving(margins,x,z))return false
+    if(nearPool(w.city,x,z)||blocksMemorialView(x,z)||inArea(x,z,apron)||inArea(x,z,alley)||onPaving(walks,x,z)||onPaving(margins,x,z))return false
     if(c.edges.some(e=>distance(p,nearest(x,z,e.a,e.b))<e.r.w/2+1.28))return false
     if(c.crossings.some(o=>inCrossing(o,x,z,4))||c.walks.some(o=>o.to&&distance(p,nearest(x,z,o.p,o.to))<2))return false
     if(c.areas.some(o=>hard.has(o.type)&&!(island&&o.type==='pedestrian')&&inArea(x,z,o)))return false

@@ -89,3 +89,17 @@ export function updateLamps(lights:T.PointLight[],lamps:T.Vector3[],p:T.Vector3,
     if(light.intensity)light.position.copy(lamp)
   }
 }
+
+// Reuse the dial texture for emission so the printed ticks stay dark.
+export function backlit(material:T.MeshStandardMaterial){
+  material.customProgramCacheKey=()=>'landmark-backlight'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.nightPower=nightPower
+    shader.fragmentShader='uniform float nightPower;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance*=diffuseColor.rgb*nightPower;
+    `)
+  }
+  return material
+}
+export const globeLight=backlit(new T.MeshStandardMaterial({emissive:0xffcb79,emissiveIntensity:2.4}))

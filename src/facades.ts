@@ -208,7 +208,7 @@ function lowPrices153(f:Face,x:number,y:number,w:number,h:number,d:number,near:b
   f.panel(left+.804,y-.29,1.14,.24,.312,0x175ba1)
 }
 
-export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean){
+export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:number,near:boolean,displayLighting=false){
   const {name,width:w,center:x}=front
   if(near){
     const door=shopDoor(front)
@@ -321,6 +321,12 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   // A room width is packed in 8 bits at decimetre precision. Divide
   // longer shop windows into three rooms, retaining the centre pane.
   function glass(bottom:number,height:number){
+    // A recessed display lamp sits behind the mullions. Keep the same
+    // lit transom at both detail levels without lighting the closed sign.
+    if(displayLighting){
+      f.lightStrip(x,bottom+height-.23,w-.34,.105,.276,0xfff3d8)
+      for(const dir of [-1,1])f.lightStrip(x+dir*(w/2-.26),bottom,.055,height-.23,.276,0xffe3ad)
+    }
     const count=w-.26>25.5?3:1,span=(w-.26)/count
     for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film,undefined,dress.hours)
   }

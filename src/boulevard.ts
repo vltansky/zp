@@ -39,6 +39,18 @@ export function boulevardLights([x,z]:Point){
   return lights
 }
 
+// Continue the two rows to the aviators. The pitch is estimated. Small
+// offsets keep the cross paths, benches and planted verges clear.
+// The light atlas and street geometry must agree even across cell seams.
+const rows:[number,number[]][]=[
+  [-8.4, [160,180,202,220,240,260,280,299,320,340,360,383,400,420,440,460,480,500,520,540,560,580,600,619,638,660,680,700,716]],
+  [6.1, [160,180,198,220,240,260,280,300,320,340,360,382,400,420,440,460,480,502,520,540,561,580,599,619,640,660]],
+  // The monument is offset from the axis. Flare the last stretch to
+  // preserve the forward view of the aircraft between the two rows.
+  [11,[680,700,716]]
+]
+export const alleyStandards=rows.flatMap(([u,row])=>row.map(v=>alongBoulevard(u,v)))
+
 // One layout for planting and seat clearance. The two diamond-shaped
 // pools need extra room beyond their corners.
 export const promenadeBeds=[-5.23,2.68].flatMap(u=>
