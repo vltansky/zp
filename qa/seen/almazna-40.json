@@ -1,0 +1,13 @@
+{
+ "batch": "almazna-40",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/19/182475/313332",
+ "rights": "Esri World Imagery Wayback. Только обмер без републикации.",
+ "captured": "2017-08",
+ "items": [
+  {"way":831778506,"fact":"levels","value":null,"note":"Вид сверху. Раздельные светлые крыши и кроны вместо единой кровли, число этажей не читается."},
+  {"way":831778506,"fact":"wall","value":null,"note":"Вид с орбиты, фасады не читаются."},
+  {"way":831778506,"fact":"entrances","value":null,"note":"Входы павильонов скрыты кровлями."}
+ ]
+}

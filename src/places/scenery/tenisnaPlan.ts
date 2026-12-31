@@ -1,8 +1,10 @@
 import type {Area,City,Point} from '../../types.ts'
+import {withAlmaznaMarket} from './almaznaPlan.ts'
 
 export const palace=311086246,supermarket=311086431,arcade=311086678
 
 export function withTenisna(city:City):City{
+  city=withAlmaznaMarket(city)
   let buildings=city.buildings
   const aprons:Area[]=[]
   for(const [i,b] of city.buildings.entries()){

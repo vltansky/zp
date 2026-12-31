@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {market} from '../src/places/scenery/almaznaPlan.ts'
 import assert from 'node:assert/strict'
 import {surveyWorld} from './surveyWorld.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
@@ -15,7 +16,7 @@ test('only the Tenisna hall acquires three storeys from the photographed facade'
   const patched=withTenisna(city)
   assert.equal(patched,withTenisna(patched))
   assert.equal(patched.buildings.find(b=>b.id===arcade)?.levels,2)
-  for(const [i,b] of city.buildings.entries())if(b.id!==palace&&b.id!==supermarket)assert.equal(patched.buildings[i],b)
+  for(const [i,b] of city.buildings.entries())if(b.id!==palace&&b.id!==supermarket&&b.id!==market)assert.equal(patched.buildings[i],b)
   assert.equal(building.number,'42/50')
   const style=buildingStyle(building)
   assert.equal(style.levels,3)
