@@ -141,7 +141,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       }
 
       if (method === 'GET' && route.startsWith('/shared/')) {
-        return await publicShare(store, media, new URL(publicOrigin(request)).origin, route)
+        return await publicShare(store, media, new URL(publicOrigin(request)).origin, route, url.searchParams.get('via') === 'transfer')
       }
       if (method === 'GET' && route === '/badge-key') return json(await publicKey(store))
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.

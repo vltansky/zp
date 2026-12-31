@@ -629,3 +629,39 @@ test('zp_open names the browser coarsely and never sends its version',async()=>{
     assert.doesNotMatch(events[0],/143\.7|Mozilla|AppleWebKit/)
   }
 })
+
+test('photo referrals classify this entry and controlled play without photo contents or tokens',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const data=new Map<string,string>()
+  const storage={getItem:(key:string)=>data.get(key)??null,setItem:(key:string,v:string)=>data.set(key,v)}
+  function visit(search:string,localStorage:unknown=storage){
+    const events:string[]=[]
+    const location=new URL('https://vltansky.com/zp/'+search+'#photo/secret')
+    const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage:storage,
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),URL,URLSearchParams,crypto,performance,localStorage,
+      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    t.frame(.1,true,1,'walk')
+    t.move('city','walk',.3)
+    t.move('city','walk',.5)
+    t.photoShare('handoff','story','gallery','photo')
+    assert.doesNotMatch(events.join(''),/secret/)
+    return events.map(body=>JSON.parse(body))
+  }
+  const first=visit('?season=summer&via=photo')
+  assert.deepEqual(first.map(e=>e.event),['zp_open','zp_started','zp_first_move','zp_photo_share'])
+  for(const {properties:p} of first.slice(0,3)){
+    assert.equal(p.photo_source,'photo')
+    assert.equal(p.photo_visitor,'new')
+  }
+  const share=first[3].properties
+  assert.deepEqual([share.action,share.format,share.surface,share.link],['handoff','story','gallery','photo'])
+  const next=visit('?via=published')[2].properties
+  assert.equal(next.photo_visitor,'returning')
+  assert.equal(next.photo_source,'published')
+  assert.equal(visit('?via=transfer')[2].properties.photo_source,'transfer')
+  assert.equal(visit('?via=photo',{})[2].properties.photo_visitor,'unknown')
+  for(const query of ['','?via=secret'])assert.equal(visit(query)[2].properties.photo_source,undefined)
+})

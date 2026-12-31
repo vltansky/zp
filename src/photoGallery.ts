@@ -5,6 +5,7 @@ import {platform} from './fullscreen.ts'
 import {viewPath} from './photoView.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 import {openPlayerAccount} from './accountEntry.ts'
+import {telemetry} from './telemetry.ts'
 import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
 import {gameUrl} from './gameUrl.ts'
@@ -179,6 +180,7 @@ export class PhotoGallery{
     this.get<HTMLButtonElement>('[data-original]').onclick=()=>{
       const photo=this.list[this.index]
       downloadPhoto(photo.blob,photoName(photo.date))
+      telemetry?.photoShare('download','original','gallery')
     }
     this.get<HTMLButtonElement>('[data-post]').onclick=()=>void this.toggleExport('post')
     this.get<HTMLButtonElement>('[data-copy-print]').onclick=async()=>{
@@ -186,8 +188,14 @@ export class PhotoGallery{
       const file=this.media
       try{
         const image=file&&file.type!=='video/mp4'?clipboardPng(file):socialPrint(photo)
-        if(!copiesImages()){downloadPhoto(await image,photoName(photo.date));return}
+        const format=this.format()
+        if(!copiesImages()){
+          downloadPhoto(await image,photoName(photo.date))
+          telemetry?.photoShare('download',format,'gallery')
+          return
+        }
         await copyImage(image)
+        telemetry?.photoShare('copy_image',format,'gallery')
         this.status(tr('Фото скопійовано'))
       }catch{this.status(tr('Не вдалося скопіювати. Завантажте фото.'))}
     }
@@ -195,14 +203,18 @@ export class PhotoGallery{
       const input=this.get<HTMLTextAreaElement>('[data-instagram-help] textarea')
       input.value=memory(this.list[this.index])+'\n'+this.link()
       try{
+        const format=this.format(),link=this.linkKind()
         await navigator.clipboard.writeText(input.value)
+        telemetry?.photoShare('copy_caption',format,'instagram',link)
         this.get('[data-caption]').textContent=tr('Підпис скопійовано')
       }catch{input.hidden=false;input.focus();input.select()}
     }
     this.get<HTMLButtonElement>('[data-story]').onclick=()=>void this.toggleExport('story')
     this.get<HTMLButtonElement>('[data-reel]').onclick=()=>void this.toggleExport('reel')
     this.get<HTMLButtonElement>('[data-download]').onclick=()=>{
-      if(this.media)downloadPhoto(this.media,this.media.name)
+      if(!this.media)return
+      downloadPhoto(this.media,this.media.name)
+      telemetry?.photoShare('download',this.format(),'gallery')
     }
     this.get<HTMLButtonElement>('[data-share]').onclick=()=>this.share()
     this.get<HTMLButtonElement>('[data-telegram]').onclick=()=>void this.telegram()
@@ -210,7 +222,9 @@ export class PhotoGallery{
       this.get('[data-telegram-help]').hidden=true
       const input=this.get<HTMLInputElement>('[data-link-box] input')
       try{
+        const format=this.format(),link=this.linkKind()
         await navigator.clipboard.writeText(input.value)
+        telemetry?.photoShare('copy_link',format,'gallery',link)
         this.status(tr('Посилання скопійовано'))
       }catch{this.get('[data-link-box]').hidden=false;input.hidden=false;input.focus();input.select()}
     }
@@ -273,9 +287,18 @@ export class PhotoGallery{
     if(this.imageUrl)(moving?video:image).src=this.imageUrl
   }
 
+  private format(){
+    return !this.media?'original':this.media.type==='video/mp4'?'reel':this.media.type==='image/jpeg'?'story':'post'
+  }
+
+  private linkKind(){return this.published?'published':'photo'}
+
   private link(){
     const photo=this.list[this.index]
-    return this.published||gameUrl+(photo?.view?viewPath(photo.view,photo.winter):'')
+    if(this.published)return this.published
+    const url=new URL(photo?.view?viewPath(photo.view,photo.winter):gameUrl,gameUrl)
+    url.searchParams.set('via','photo')
+    return url.href
   }
 
   private instagram(file:File){
@@ -293,9 +316,12 @@ export class PhotoGallery{
         :tr('В Instagram натисніть «Створити» → «Допис» і виберіть завантажений файл.')
     help.hidden=false
     help.scrollIntoView({block:'nearest'})
-    if(!touch)downloadPhoto(file,file.name)
+    if(!touch){
+      downloadPhoto(file,file.name)
+      telemetry?.photoShare('download',this.format(),'instagram')
+    }
     // Recording a Reel can outlast the gesture. Share stays available for a fresh tap.
-    else if(canShare&&navigator.userActivation?.isActive!==false)this.share()
+    else if(canShare&&navigator.userActivation?.isActive!==false)this.share('instagram')
   }
 
   private async telegram(){
@@ -308,12 +334,14 @@ export class PhotoGallery{
     const help=this.get('[data-telegram-help]')
     help.hidden=true
     this.status('')
-    if((touch||video||!copiesImages())&&canShare){this.share();return}
+    if((touch||video||!copiesImages())&&canShare){this.share('telegram');return}
 
+    const format=this.format()
     let message=''
     if(!video&&copiesImages()){
       try{
         await copyImage(clipboardPng(file))
+        telemetry?.photoShare('copy_image',format,'telegram')
         message=touch?tr('Фото скопійовано. Вставте його в чат Telegram.'):
           tr('Фото скопійовано. Відкрийте чат у Telegram і натисніть {keys}.')
             .replace('{keys}',platform(navigator,false)==='mac'?'⌘V':'Ctrl+V')
@@ -322,6 +350,7 @@ export class PhotoGallery{
     if(file!==(this.media??this.original))return
     if(!message){
       downloadPhoto(file,file.name)
+      telemetry?.photoShare('download',format,'telegram')
       message=tr('Прикріпіть завантажений файл до повідомлення в Telegram.')
     }
     this.get('[data-telegram-help] span').textContent=message
@@ -329,12 +358,20 @@ export class PhotoGallery{
     help.scrollIntoView({block:'nearest'})
   }
 
-  private share(){
+  private share(surface:'gallery'|'instagram'|'telegram'='gallery'){
     const file=this.media??this.original
     if(!file||!sharesFile(file))return
     const combined={files:[file],text:memory(this.list[this.index]),url:this.link()}
-    void navigator.share(navigator.canShare?.(combined)?combined:{files:[file]}).catch(error=>{
-      if(error.name!=='AbortError')this.status(tr('Завантажте файл і додайте його до допису.'))
+    const withLink=navigator.canShare?.(combined)
+    const format=this.format(),link=withLink?this.linkKind():'none'
+    telemetry?.photoShare('attempt',format,surface,link)
+    void navigator.share(withLink?combined:{files:[file]}).then(()=>{
+      // Resolution confirms the browser handoff only, never a social post.
+      telemetry?.photoShare('handoff',format,surface,link)
+    },error=>{
+      const cancel=error.name==='AbortError'
+      telemetry?.photoShare(cancel?'cancel':'failed',format,surface,link)
+      if(!cancel)this.status(tr('Завантажте файл і додайте його до допису.'))
     })
   }
 
@@ -352,6 +389,7 @@ export class PhotoGallery{
       const view=photo.view?viewPath(photo.view,photo.winter):''
       const {path}=await request<{path:string|null}>(endpoint,method==='POST'
         ?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify({view})}:{method})
+      if(method==='POST'&&path)telemetry?.photoShare('publish','original','gallery','published')
       if(photo!==this.list[this.index])return
       this.published=path?new URL(path,location.origin).href:''
       if(method!=='GET')this.status(path?tr('Публічне посилання готове'):tr('Публічне посилання вимкнено'))
@@ -417,7 +455,7 @@ export class PhotoGallery{
       const link=target.dataset.url=this.published
       target.replaceChildren()
       if(link)void import('uqr').then(({renderSVG})=>{
-        if(target.dataset.url===link)target.innerHTML=renderSVG(link,{border:4})
+        if(target.dataset.url===link)target.innerHTML=renderSVG(link+'?via=transfer',{border:4})
       }).catch(()=>{if(target.dataset.url===link)qr.hidden=true})
     }
     publish.hidden=!hostedAccounts

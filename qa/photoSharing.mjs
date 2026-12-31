@@ -84,7 +84,7 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>window.shared),'image/png')
   await page.evaluate(()=>document.body.classList.remove('touchUi'))
   const link=await album.locator('input').inputValue()
-  assert.ok(link.startsWith('https://www.vltansky.com/zp/?season=summer#photo/'))
+  assert.ok(link.startsWith('https://www.vltansky.com/zp/?season=summer&via=photo#photo/'))
   assert.equal(await page.evaluate(()=>window.sharedUrl),link)
   const post=album.locator('[data-post]')
   const instagram=album.locator('[data-instagram-help]')

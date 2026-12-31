@@ -422,6 +422,10 @@ function connect(){
   const probe=mode==='probe'||automation==='yes'?'yes':'no'
   const opened=arrival()
   const referral=sessionAttribution(params,probe==='no')
+  // Attribute this navigation, even in a tab with an earlier campaign.
+  // Never report the view hash, shared photo token or a sender identifier.
+  const via=params.get('via')
+  const photoSource=via==='photo'||via==='published'||via==='transfer'?via:undefined
   const run=crypto.randomUUID()
   const {distinct_id,id_storage}=probe==='no'?browserIdentity(run):{distinct_id:run,id_storage:undefined}
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
@@ -442,6 +446,9 @@ function connect(){
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
         distinct_id,run,build,device,os,webview,dpr,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
+        ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
+          photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
+            id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
         ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data}})
       // POST survives navigation without cookies, a Referer header or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
@@ -506,6 +513,9 @@ function connect(){
     send('zp_stage',{stage:next})
   }
   return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
+    photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
+      format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
+      send('zp_photo_share',{action,format,surface,link}),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
     loading:stage,street:loading.street,boot:loading.boot,used:choiceMeter(send),mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),

@@ -21,7 +21,7 @@ export async function manageShare(store,owner,id,method,view){
   return Response.json({path:root+token},{headers:{'Cache-Control':'no-store'}})
 }
 
-export async function publicShare(store,media,origin,route){
+export async function publicShare(store,media,origin,route,transfer=false){
   const match=/^\/shared\/([a-f0-9-]{36})(\/image\.png)?$/.exec(route)
   if(!match)return missing()
   const [,token,image]=match
@@ -40,7 +40,9 @@ export async function publicShare(store,media,origin,route){
     return new Response(response.body,{headers:{...headers,'Content-Type':'image/png'}})
   }
   const url=origin+root+token
-  const target='/zp/'+record.profile.view
+  const destination=new URL('/zp/'+record.profile.view,origin)
+  destination.searchParams.set('via',transfer?'transfer':'published')
+  const target=destination.pathname+destination.search+destination.hash
   return new Response(`<!doctype html><html lang="uk"><meta charset="utf-8">
 <title>Запоріжжя · Zaporizhzhia</title>
 <meta property="og:type" content="website">

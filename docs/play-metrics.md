@@ -11,6 +11,29 @@
 
 Для разбивки по источнику используйте `utm_source`, а при его отсутствии — `referring_domain`. События `zp_open`, `zp_started` и `zp_play` сохраняют источник первого входа в рамках вкладки через `sessionStorage`. Если хранилище недоступно, источник фиксируется на одну загрузку. Поле `referrer` содержит только протокол HTTP(S), хост с портом и путь. Если браузер не передал пригодный адрес, оба поля источника перехода равны `direct`. Из адреса игры берутся только непустые `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` и `utm_term` (до 200 символов каждое), даже при прямом входе.
 
+## Фото и новые игроки
+
+[Открыть SQL в PostHog US](https://us.posthog.com/project/829905/sql). За последние 30 дней считайте уникальные браузеры отдельно в каждом столбце. Один игрок мог и скопировать ссылку, и отправить файл. Не складывайте эти числа.
+
+```sql
+SELECT
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action='handoff') AS native_sharers,
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action IN ('copy_link','copy_caption')) AS link_copiers,
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action='publish') AS publishers,
+  uniqExactIf(distinct_id, event='zp_open' AND properties.shown='visible') AS photo_visitors,
+  uniqExactIf(distinct_id, event='zp_first_move') AS referred_players,
+  uniqExactIf(distinct_id, event='zp_first_move' AND properties.photo_visitor='new') AS new_players
+FROM events
+WHERE timestamp >= now() - INTERVAL 30 DAY
+  AND properties.probe='no'
+  AND (event='zp_photo_share' OR
+       (event IN ('zp_open','zp_first_move') AND properties.photo_source IN ('photo','published')))
+```
+
+- `zp_photo_share` фиксирует каждое действие. `attempt` — вызов системного меню, `handoff` — браузер подтвердил передачу, `cancel` и `failed` — отмена и ошибка. Ни один из этих исходов не доказывает публикацию в соцсети. Отдельные действия — `copy_image`, `copy_link`, `copy_caption`, `download` (запрос), `publish` (создание публичной ссылки). Поле `surface` указывает кнопку в игре, а не приложение получателя. `format` — исходный вариант, пост, история или ролик. `link` — тип приложенной ссылки или `none`.
+- На `zp_open`, `zp_started` и `zp_first_move` поле `photo_source` относится к текущему входу. Ссылки из альбома помечены `via=photo`, переход через публичное фото — `via=published`. Перенос на телефон через новый QR-код (`via=transfer`) исключён. Старые QR-коды неотличимы от публичных ссылок. Обычная ссылка из меню паузы и адрес, напечатанный на картинке, без метки.
+- `photo_visitor=new` означает, что именно при этом входе создана первая запись ID браузера. Возвраты и обновление ID дают `returning`, неизвестный статус — `unknown`. Для `new_players` требуется движение под управлением игрока в той же загрузке. Другая вкладка, перезагрузка до начала игры или потеря метки могут занизить число. На другом устройстве тот же человек может считаться новым. Исторические числа до выпуска восстановить нельзя.
+
 ## 1. Вход и поездка
 
 Сравнивайте долю от открытий и абсолютные числа. `zp_started` включает ввод на месте. Первое движение требует 25 см с управлением пешком или за рулём. Этап показывает, где пройден порог. Активная минута в городе суммирует время из отрезков zp_play в одном запуске. `zp_first_drive` — накопленные 10 м за рулём с продольным вводом, включая задний ход, без автобуса и чужой машины с пассажиром. Переход в город сохраняет счётчик. Разные пути запуска не образуют строгую последовательность.

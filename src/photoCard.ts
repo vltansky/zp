@@ -1,4 +1,5 @@
 import {copiesImages,copyImage,downloadPhoto,photoName} from './photoDelivery.ts'
+import {telemetry} from './telemetry.ts'
 import {tr} from './i18n.ts'
 
 const shownFor=8000
@@ -30,12 +31,13 @@ export class PhotoCard{
       const file=this.file
       if(!file)return
       downloadPhoto(file,file.name)
+      telemetry?.photoShare('download','original','card')
     }
     this.get('[data-copy]').onclick=async()=>{
       const file=this.file
       if(!file)return
       let message=tr('Фото скопійовано')
-      try{await copyImage(file)}
+      try{await copyImage(file);telemetry?.photoShare('copy_image','original','card')}
       catch{message=tr('Не вдалося скопіювати. Завантажте фото.')}
       // Another shot may have replaced this one meanwhile.
       if(file===this.file){this.say(message);this.linger()}

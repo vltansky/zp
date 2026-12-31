@@ -95,7 +95,10 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   owner=null
   const html=await hit(route).then(r=>r.text())
   equal(html.includes('property="og:image" content="'+origin+shared+'/image.png"'),true)
-  equal(html.includes('location.replace("/zp/'+view+'")'),true)
+  equal(html.includes('location.replace("/zp/'+view.replace('#','&via=published#')+'")'),true)
+  const transfer=await hit(route+'?via=transfer').then(r=>r.text())
+  equal(transfer.includes('location.replace("/zp/'+view.replace('#','&via=transfer#')+'")'),true)
+  equal(transfer.includes('via=published'),false)
   equal(html.includes(alice),false)
   const image=await hit(route+'/image.png')
   equal(image.headers.get('content-type'),'image/png')
