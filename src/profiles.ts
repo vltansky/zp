@@ -1,3 +1,4 @@
+import {baburkaPavilionProfiles} from './baburkaMarkets.ts'
 import {instituteId,instituteStorey} from './institutePlan.ts'
 import {dobrolubova19} from './quarter08.ts'
 import {clinic7} from './quarter22ClinicPlan.ts'
@@ -14,6 +15,7 @@ export const quarterColors = new Map<number,number>([
 
 export const HOME=138150860
 export const profiles = new Map<number, [number,number,number]>([
+  ...baburkaPavilionProfiles,
   // The archive locates the old shell but not its door or balconies.
   [dobrolubova19,[2,3.38,0xc5b6a1]],
   // The A-5 record covers 152. The attached street wing follows the

@@ -77,7 +77,7 @@ export function* planSteps(b:Bazaar,blocked:Blocked,stem?:Blocked):Generator<voi
           !blocked(px,pz,Math.hypot(w,d)/2+.5)&&!corners.some(q=>blocked(q[0],q[1],.4))
         if(ok){
           const trade=choose(b.trades,hash(h*1e9+block))
-          const list=signs[trade]
+          const list=b.signed===false?undefined:signs[trade]
           const n=candidates.length+1
           candidates.push({x:px,z:pz,angle,width:w,depth:d,style,trade,seed:(seed^Math.imul(n,2654435761))>>>0,
             sign:list&&hash(n+seed)<.34?list[Math.floor(hash(n*3+seed)*list.length)]:undefined,order:0,u:x,lane:v+side*(2.6+aisle/2)})

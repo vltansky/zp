@@ -1,4 +1,5 @@
 import {withBorodynskyiStreets} from './borodynskyiStreets.ts'
+import {stair96} from '../../edu/borodynskyi.ts'
 import type {Building,City,Point} from '../../types.ts'
 
 export const hall=154157904
@@ -14,7 +15,45 @@ export function withBorodynskyiRetail(city:City):City{
     buildings[i]={...shop,type:'retail'}
     city={...city,buildings}
   }
-  return withBorodynskyiStreets(withBorodynskyiMarket(city))
+  return withBorodynskyiStreets(withBorodynskyiMarket(withSchoolCourt(city)))
+}
+
+// The aerial and the cover of the 2012 energy audit show hard paving
+// between the two wings. Preserve the open access from the north-east.
+function withSchoolCourt(city:City):City{
+  city=schoolGates(city)
+  const school=city.buildings.find(b=>b.id===91462310)
+  if(school?.p.length!==22||city.areas.some(a=>a.id===-school.id))return city
+  const [x,z]=school.p[5],[a,b]=school.p[6],length=Math.hypot(a-x,b-z)
+  const u=(a-x)/length,v=(b-z)/length
+  const at=(s:number,d:number):Point=>[x+s*u+d*v,z+s*v-d*u]
+  const p=[at(0,0),at(0,19),at(24,19),at(29,14),at(39,14),at(39,0)]
+  return {...city,areas:[...city.areas,{id:-school.id,type:'pedestrian',use:'forecourt',surface:'asphalt',p}]}
+}
+
+// Replacing the generated school front also removes its default fence
+// opening. Carry the observed walks across the perimeter on the same
+// axis as their new entrance instead of cutting the vehicle network.
+function schoolGates(city:City):City{
+  const areas=city.areas.slice(),roads=city.roads.slice()
+  for(const [id,size,edge,fraction,left,right,depth,gate] of [
+    [22206015,22,stair96.edge,stair96.center,-17,11,26,59],
+    [87141213,12,1,.22,-6,18,21,48],
+    [154159415,20,9,.52,-5,6,16,0]
+  ]){
+    const school=city.buildings.find(b=>b.id===id)
+    if(school?.p.length!==size||areas.some(a=>a.id===-id))continue
+    const [x,z]=school.p[edge+1],[a,b]=school.p[edge],w=Math.hypot(a-x,b-z)
+    const u=(a-x)/w,v=(b-z)/w
+    const at=(s:number,d:number):Point=>[x+u*(s+w*fraction)-d*v,z+v*(s+w*fraction)+d*u]
+    const rect=(l:number,r:number,start:number,end:number)=>[at(l,start),at(r,start),at(r,end),at(l,end)]
+    const bed=id===22206015?rect(3,8,10,23):undefined
+    areas.push({id:-id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:rect(left,right,0,depth),holes:bed?[bed]:undefined})
+    if(bed)areas.push({type:'flowerbed',p:bed})
+    if(gate)roads.push({id:-id,type:'footway',w:3.1,surface:'asphalt',p:[at(0,depth-1),at(0,gate)]})
+  }
+  return areas.length===city.areas.length?city:{...city,areas,roads}
 }
 
 // The two 2016 sight lines intersect about 31 m along the facade for

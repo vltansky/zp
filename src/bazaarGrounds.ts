@@ -1,3 +1,4 @@
+import {baburkaMarkets} from './baburkaMarkets.ts'
 import type {Building,Point} from './types.ts'
 
 // Market grounds inside the map, from OpenStreetMap (© OpenStreetMap
@@ -15,6 +16,8 @@ export interface Bazaar {
   ground:Point[]
   // Main entrance: the nearest point of the boundary gets the gate arch.
   gate?:{at:Point,sign:Sign}
+  // Historical rows without evidence for any printed trade boards.
+  signed?:false
   // Row direction in radians. Defaults to the longest boundary edge.
   axis?:number
   styles:[Style,number][]
@@ -84,7 +87,8 @@ export const bazaars:Bazaar[]=[
     gate:{at:[2758,-5212],sign:'rechovyi'},styles:[['rack',1]],trades:[['clothes',1]]},
   {id:'avto',osm:'w513552272',name:'Авторинок «Слов’янський»',limit:40,
     ground:[[2097.1,-225.8],[2127,-200.3],[2087.2,-151.7],[2100.2,-141.1],[2049.7,-81.5],[1933.3,-175.3],[1966.8,-214.1],[1955.6,-225.4],[1986.7,-263.8],[2020.1,-235.6],[2007,-219.9],[2057.9,-178.3]],
-    gate:{at:[2000,-128],sign:'avto'},styles:[['tent',2],['rack',1]],trades:[['parts',1]]}
+    gate:{at:[2000,-128],sign:'avto'},styles:[['tent',2],['rack',1]],trades:[['parts',1]]},
+  ...baburkaMarkets
 ]
 
 const box=(p:Point[])=>[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))]

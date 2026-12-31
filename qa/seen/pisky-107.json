@@ -1,0 +1,13 @@
+{
+ "batch": "pisky-107",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "Yandex panorama 1283582670_750175336_23_1471331342 (35.1773131832,47.7771264104, 107.9°)",
+ "rights": "reference only, not redistributed",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":112678890,"fact":"wall","value":"brick"},
+  {"way":112678890,"fact":"levels","value":4}
+ ]
+}

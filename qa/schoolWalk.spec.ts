@@ -12,6 +12,10 @@ test('school approaches lead from a single rendered door to a mapped walk or ser
     const n=schools.get(b.id)
     if(!n)continue
     const doors=w.doors.get(b)
+    if(n===97||n===103){
+      assert.equal(b.entrances?.length,1)
+      assert.ok(!w.walkPlans.has(b))
+    }
     if(n===36)assert.deepEqual(b.entrances,[[5738.51,-1374.1]])
     // A mapped flight fixes the entrance. Never route to a different bay.
     const porch=w.approaches.find(a=>a.buildingId===b.id&&a.steps)
@@ -46,5 +50,5 @@ test('school approaches lead from a single rendered door to a mapped walk or ser
   const school23=w.city.buildings.find(b=>b.id===273097791)!
   assert.ok(w.approaches.some(a=>a.buildingId===school23.id&&a.steps?.edge===5))
   assert.ok(!w.walkPlans.has(school23))
-  assert.deepEqual(linked.sort((a,b)=>a-b),[1,15,25,31,44,78,94])
+  assert.deepEqual(linked.sort((a,b)=>a-b),[1,15,25,31,44,45,78,80,94,108])
 })

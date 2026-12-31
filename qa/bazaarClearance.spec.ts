@@ -33,7 +33,7 @@ test('every market keeps the same collision plan and clear openings at all three
   const blocks=obstacles(0)
   assert.deepEqual(obstacles(1),blocks)
   assert.deepEqual(obstacles(2),blocks)
-  assert.equal(blocks.length,2*bazaars.reduce((n,b)=>n+b.limit+1,0))
+  assert.equal(blocks.length,2*bazaars.reduce((n,b)=>n+b.limit+(b.gate?1:0),0))
   for(const [x,z] of trunks){
     assert.ok(!blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.15),String([x,z]))
   }
@@ -46,7 +46,13 @@ test('shoppers pass the two affected trees without losing either aisle',()=>{
   const ground=bazaars.find(b=>b.osm==='w697411070')!.ground
   const added=lines.filter(line=>line.every(p=>within(...p,ground)))
   assert.equal(added.length,2)
-  assert.equal(lines.length-added.length,73)
+  const yu=bazaars.find(b=>b.osm==='w98977350')!.ground
+  const covered=lines.filter(line=>line.every(p=>within(...p,yu)))
+  assert.equal(covered.length,5)
+  const west=bazaars.filter(b=>b.osm==='w99145206'||b.osm==='w98944323')
+  const rows=lines.filter(line=>west.some(b=>line.every(p=>within(...p,b.ground))))
+  assert.equal(rows.length,9)
+  assert.equal(lines.length-added.length-covered.length-rows.length,73)
   for(const p of trunks.slice(4,6)){
     assert.ok(lines.some(([a,b])=>distance(p,nearest(...p,a,b))<1),String(p))
   }

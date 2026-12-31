@@ -1,3 +1,5 @@
+import {kosmosAprons} from './kosmosPlan.ts'
+import {withPisky} from './piskyPlan.ts'
 import {withBorodynskyiRetail} from './borodynskyiMarket.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
@@ -43,8 +45,9 @@ function cinemaPaving():Area{
 }
 
 export function withMarketYard(city:City):City{
+  city=withPisky(city)
   city=withBorodynskyiRetail(city)
-  const buildings:Building[]=[],areas:Area[]=[],details:MapDetail[]=[]
+  const buildings:Building[]=[],areas:Area[]=kosmosAprons(city),details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===marketHall))areas.push(cinemaPaving())
   if(city.buildings.some(b=>b.id===marketHall)&&!city.buildings.some(b=>b.id===shedId)){
     buildings.push(shed(shedId,8,23.5,17.1,25,4.6),shed(garageId,38,56,17.1,23,3.6),

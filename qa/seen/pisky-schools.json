@@ -1,0 +1,15 @@
+{
+ "batch": "pisky-schools",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "Wikimapia EXIF 4720163, 4507729, 4311686",
+ "rights": "reference only, not redistributed",
+ "captured": "2015-03",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":112579543,"fact":"levels","value":4,"source":"Wikimapia 4720163, south elevation"},
+  {"way":112579543,"fact":"wall","value":"brick","source":"Wikimapia 4720163"},
+  {"way":1586481,"fact":"levels","value":3,"source":"Wikimapia 4507729","captured":"2014-11"},
+  {"way":372857613,"fact":"levels","value":3,"source":"Wikimapia 4311686, two glazed levels and open roof gallery","captured":"2014-08"}
+ ]
+}

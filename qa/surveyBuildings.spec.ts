@@ -7,7 +7,7 @@ import {packedWorld} from './packedWorld.ts'
 import {streetPlan} from '../src/streetProfile.ts'
 import {observations,surveyHouses,compareHouse} from '../src/surveyBuildings.ts'
 
-const seen=flatten(load().filter(b=>['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7'].includes(b.batch)))
+const seen=flatten(load().filter(b=>['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7','kosmos-housing','borodynskyi-480a','baburka-tower'].includes(b.batch)))
 const w=packedWorld.world
 const houses=surveyHouses(w.city.buildings,JSON.parse(readFileSync('data/addresses.json','utf8')))
 
